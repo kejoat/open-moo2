@@ -89,9 +89,16 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     for (std::size_t g = 0; g < t.history_scale.size(); ++g) {
         t.history_scale[g] = tail_u16(save, kHistoryScaleOffset + 2 * g);
     }
-    for (std::size_t k = 0; k < t.invader_built.size(); ++k) {
-        t.invader_built[k] = tail_u16(save, kInvaderBuiltOffset + 2 * k);
+    t.invaders.pressure = tail_s16(save, kInvaderStateOffset);
+    t.invaders.offense_points = tail_s16(save, kInvaderStateOffset + 2);
+    t.invaders.defense_points = tail_s16(save, kInvaderStateOffset + 4);
+    for (std::size_t k = 0; k < t.invaders.built.size(); ++k) {
+        t.invaders.defense[k] = tail_s16(save, kInvaderDefenseOffset + 2 * k);
+        t.invaders.built[k] = tail_s16(save, kInvaderBuiltOffset + 2 * k);
+        t.invaders.deployed[k] = tail_s16(save, kInvaderDeployedOffset + 2 * k);
     }
+    t.invaders.stopped = tail_u8(save, kInvaderStoppedOffset);
+    t.invaders.last_attack = tail_u32(save, kInvaderLastAttackOffset);
     t.reports_done = tail_u8(save, kReportsDoneOffset);
     for (std::size_t k = 0; k < t.interesting.size(); ++k) {
         t.interesting[k] = tail_u8(save, kInterestingOffset + k);
@@ -174,6 +181,27 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
         if (after.history_scale[g] != before->history_scale[g]) {
             put(kHistoryScaleOffset + 2 * g, after.history_scale[g], 2);
         }
+    }
+    const auto put_s16 = [&put](std::size_t offset, std::int16_t now, std::int16_t then) {
+        if (now != then) {
+            put(offset, static_cast<std::uint16_t>(now), 2);
+        }
+    };
+    const sim::InvaderState& inv = after.invaders;
+    const sim::InvaderState& was = before->invaders;
+    put_s16(kInvaderStateOffset, inv.pressure, was.pressure);
+    put_s16(kInvaderStateOffset + 2, inv.offense_points, was.offense_points);
+    put_s16(kInvaderStateOffset + 4, inv.defense_points, was.defense_points);
+    for (std::size_t k = 0; k < inv.built.size(); ++k) {
+        put_s16(kInvaderDefenseOffset + 2 * k, inv.defense[k], was.defense[k]);
+        put_s16(kInvaderBuiltOffset + 2 * k, inv.built[k], was.built[k]);
+        put_s16(kInvaderDeployedOffset + 2 * k, inv.deployed[k], was.deployed[k]);
+    }
+    if (inv.stopped != was.stopped) {
+        put(kInvaderStoppedOffset, inv.stopped, 1);
+    }
+    if (inv.last_attack != was.last_attack) {
+        put(kInvaderLastAttackOffset, inv.last_attack, 4);
     }
     if (after.reports_done != before->reports_done) {
         put(kReportsDoneOffset, after.reports_done, 1);

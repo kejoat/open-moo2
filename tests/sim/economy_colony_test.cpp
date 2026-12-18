@@ -436,3 +436,23 @@ TEST_CASE("economy: a finished ship item leaves construction, a repeat marker qu
     CHECK(s.colonies.u16(0, 0x117) == 0xFFF6);
     CHECK(s.num_ships == 4);
 }
+
+TEST_CASE("economy: a colony calculated twice in a row keeps its remembered job values (#192)", "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    EconomyState s = make_state(economy_cases::all().front());
+    Economy econ(s, rules);
+    constexpr int kResearchPerScientist = 0xDF, kResearch = 2;
+    econ.colony_pass(0);
+    const int value = econ.race_base(0, kResearch, 0);
+    s.job_memory = JobMemory{true, {}};
+    CHECK(econ.race_base(0, kResearch, 0) == value);
+    s.colonies.w8(0, kResearchPerScientist, s.colonies.u8(0, kResearchPerScientist) + 5);
+    CHECK(econ.race_base(0, kResearch, 0) == value);  // still the remembered value
+    s.colonies.w8(1, 0, 0);
+    CHECK(econ.race_base(1, kResearch, 0) ==
+          s.colonies.u8(1, kResearchPerScientist) + value - (s.colonies.u8(0, kResearchPerScientist) - 5));
+    CHECK(econ.race_base(0, kResearch, 0) == value + 5);  // another colony came in between
+    s.job_memory = JobMemory{};
+    s.colonies.w8(0, kResearchPerScientist, s.colonies.u8(0, kResearchPerScientist) - 5);
+    CHECK(econ.race_base(0, kResearch, 0) == value);
+}

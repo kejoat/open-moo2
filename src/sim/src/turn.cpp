@@ -26,7 +26,7 @@ constexpr int kStarHandover = 0x67;
 const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {1, "screen_callback_assign", K::ui_only, "installs the progress callback"},
     {2, "turn_progress_slices", K::ui_only, "progress bar shares"},
-    {3, "fn_invader_turn", K::not_ported, "race 13 routine (original/tools/invaders.py, no C++ port yet)"},
+    {3, "fn_invader_turn", K::ported, "income, buying, attack test and wave of the invaders (#192)"},
     {4, "player_picks_restore", K::not_ported, "hypothesis: restores the race pick bytes once"},
     {5, "ai_compute_data", K::partial,
      "the data pass tables, the planet worth tables, the ship strengths, the fleet planner's tables and the empire "
@@ -1257,6 +1257,15 @@ ColonyAttackRules colony_rules(const Ctx& c) {
 }
 
 // The routines of other areas the colony attack calls, on the battle step's tables.
+// A battle destroyed an invader ship.
+void invader_lost(Ctx& c, int hull, bool at_home) {
+    invader_ship_lost(c.ts.invaders, hull, at_home);
+    c.effect("battles", {7, hull, at_home ? 1 : 0});
+}
+
+// Step 3: one ship of an invader wave.
+int place_invader(Ctx& c, int size, int leader, int star);
+
 ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, ColonyLoss*& loss) {
     TurnState& ts = c.ts;
     ColonyAttackEnv e;
@@ -1316,7 +1325,10 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
         c.effect("ground", {colony, rebels, fighters, won ? 1 : 0});
     };
     e.monster_update = [&c](int side, int x, int other) { c.effect("battles", {6, side, x, other}); };
-    e.antaran_restock = [&c](int hull) { c.effect("battles", {12, hull}); };
+    e.antaran_restock = [&c](int hull) {
+        invader_ship_home(c.ts.invaders, hull);
+        c.effect("battles", {12, hull});
+    };
     e.screen = [&c](const char* what, int a, int b) {
         const std::string w = what;
         const int code = w == "bombing"         ? 1
@@ -1343,6 +1355,17 @@ void with_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>& fn) 
         loss_ptr = &loss;
         fn(fl, loss);
     });
+}
+
+int place_invader(Ctx& c, int size, int leader, int star) {
+    const int level = c.r.small.invaders.crew_level;
+    const int experience = c.r.small.crew_level_start[static_cast<std::size_t>(level)] + 1;
+    const auto design =
+        invader_design(size, c.ts.difficulty, c.ts.invader_names.at(static_cast<std::size_t>(size)), &c.r.design);
+    int slot = -1;
+    with_fleets(c,
+                [&](AiFleets& fl, ColonyLoss&) { slot = fl.invader_arrives(design, leader, star, level, experience); });
+    return slot;
 }
 
 void with_event_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>& fn) {
@@ -1410,7 +1433,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         loss.destroy_colony(colony, 1);
     };
     env.monster = [&c](int side, int, int other) { c.effect("battles", {6, side, other}); };
-    env.antaran = [&c](int hull, bool defence) { c.effect("battles", {7, hull, defence ? 1 : 0}); };
+    env.antaran = [&c](int hull, bool defence) { invader_lost(c, hull, defence); };
     TacticalSetup setup = tactical_setup(st, f, tc, env);
     if (!setup.unsupported.empty()) {
         if (why != nullptr) {
@@ -1493,7 +1516,7 @@ void battle_step(Ctx& c) {
             loss.destroy_colony(colony, 1);
         };
         ce.monster = [&c](int side, int, int other) { c.effect("battles", {6, side, other}); };
-        ce.antaran = [&c](int hull, bool defence) { c.effect("battles", {7, hull, defence ? 1 : 0}); };
+        ce.antaran = [&c](int hull, bool defence) { invader_lost(c, hull, defence); };
         BattleEnv be;
         be.strength = [&ai](int ship, int foe) { return ai.strength_now(ship, foe, false); };
         be.bomb_strengths = [&ai](int ship) { return ai.bomb_strengths_now(ship); };
@@ -1744,6 +1767,10 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
             replace(ts);
         } else {
             switch (info.number) {
+                case kStepInvaderTurn:
+                    invader_turn(ts, rules.small.invaders,
+                                 [&c](int size, int leader, int star) { return place_invader(c, size, leader, star); });
+                    break;
                 case kStepAiComputeData:
                     // the empire ratings of the data pass draw inside AiFleets::data_tables (#192)
                     with_ai(c, [&c](Ai& ai) {

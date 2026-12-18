@@ -35,6 +35,11 @@ Expected<TurnSmallRules, std::string> TurnSmallRules::from_rule_file(const RuleF
     OPENMOO2_TRY(scalar(f, "turn.ship_slot_reserved_owner", r.ship_slot_reserved_owner, 0, 15));
     OPENMOO2_TRY(scalar(f, "turn.ship_slot_cap", r.ship_slot_cap, 0, 500));
     OPENMOO2_TRY(scalar(f, "turn.ship_slot_invader_extra", r.ship_slot_invader_extra, 0, 500));
+    auto invaders = InvaderRules::from_rule_file(f);
+    if (!invaders) {
+        return Unexpected{invaders.error()};
+    }
+    r.invaders = *invaders;
     return r;
 }
 
@@ -453,7 +458,7 @@ void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) 
         }
     }
     int reserve = 0;  // slots for the invaders
-    for (const std::uint16_t n : ts.invader_built) {
+    for (const std::int16_t n : ts.invaders.built) {
         reserve += static_cast<std::int16_t>(n);
     }
     reserve = reserve > rules.ship_slot_cap ? rules.ship_slot_cap : reserve + rules.ship_slot_invader_extra;

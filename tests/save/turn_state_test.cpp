@@ -50,6 +50,12 @@ TEST_CASE("turn state: changed tables, stardate, generator and globals reach the
     state->event_world.last_event = 35040;
     state->event_world.delay = 4;
     state->council.next_turn = 30;
+    state->invaders.pressure = -3;
+    state->invaders.defense[0] = 7;
+    state->invaders.built[8] = 8;
+    state->invaders.deployed[8] = 9;
+    state->invaders.stopped = 1;
+    state->invaders.last_attack = 35041;
     REQUIRE_FALSE(save::apply_turn_state(s, *state).has_value());
 
     const auto again = save::to_turn_state(s);
@@ -61,6 +67,7 @@ TEST_CASE("turn state: changed tables, stardate, generator and globals reach the
     CHECK(again->event_world.last_event == 35040);
     CHECK(again->event_world.delay == 4);
     CHECK(again->council.next_turn == 30);
+    CHECK(again->invaders == state->invaders);
 }
 
 TEST_CASE("turn state: a bad count or stardate leaves the save unchanged", "[save][turn]") {

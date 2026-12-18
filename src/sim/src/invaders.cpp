@@ -1,0 +1,389 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The invaders' turn (step 3, 0x63D92). Docs: docs/re/rule-tables.md 2.1i; model: original/tools/invaders.py.
+#include "openmoo2/sim/invaders.hpp"
+
+#include <algorithm>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/sim/design_rules.hpp"
+#include "openmoo2/sim/turn.hpp"
+#include "rule_read.hpp"
+
+namespace openmoo2::sim {
+
+using namespace rule_read;
+
+Expected<InvaderRules, std::string> InvaderRules::from_rule_file(const RuleFile& f) {
+    InvaderRules r;
+    OPENMOO2_TRY(row(f, "turn.invader_cost", r.cost, 0, 255));
+    OPENMOO2_TRY(row(f, "turn.invader_max_offense", r.max_offense, 0, 255));
+    OPENMOO2_TRY(row(f, "turn.invader_max_defense", r.max_defense, 0, 255));
+    for (std::size_t k = kInvaderDesigns; k < r.cost.size(); ++k) {
+        if (r.cost[k] != 0) {
+            return Unexpected{at(*f.find("turn.invader_cost"), "turn.invader_cost") + ": column " +
+                              std::to_string(k + 1) + " must be 0 (there is no design of this size)"};
+        }
+    }
+    OPENMOO2_TRY(row(f, "turn.invader_delay", r.delay, 0, 10000));
+    OPENMOO2_TRY(scalar(f, "turn.invader_period", r.period, 1, 10000));
+    OPENMOO2_TRY(row(f, "turn.invader_bonus_pct", r.bonus_pct, 0, 1000));
+    OPENMOO2_TRY(row(f, "turn.invader_last_turn_size0", r.last_turn_size0, 0, 32767));
+    OPENMOO2_TRY(row(f, "turn.invader_last_turn_size1", r.last_turn_size1, 0, 32767));
+    OPENMOO2_TRY(scalar(f, "turn.invader_cost_cut_pct", r.cost_cut_pct, 1, 100));
+    OPENMOO2_TRY(scalar(f, "turn.invader_cost_cut_difficulty", r.cost_cut_difficulty, 0, 5));
+    OPENMOO2_TRY(scalar(f, "turn.invader_attack_roll", r.attack_roll, 1, 10000));
+    OPENMOO2_TRY(scalar(f, "turn.invader_wave_ships", r.wave_ships, 1, 100));
+    OPENMOO2_TRY(scalar(f, "turn.invader_crew_level", r.crew_level, 0, 4));
+    OPENMOO2_TRY(row(f, "turn.invader_human_weight_pct", r.human_weight_pct, 0, 1000));
+    OPENMOO2_TRY(scalar(f, "turn.invader_lucky_divisor", r.lucky_divisor, 1, 100));
+    return r;
+}
+
+namespace {
+
+constexpr std::int64_t kFirstTurn = 35000;
+// player record
+constexpr int kPlEliminated = 0x24, kPlControl = 0x28, kPlPopulation = 0xA6, kPlPickLuck = 0x8B9;
+constexpr int kHuman = 100;
+// star, planet and colony records
+constexpr int kStOrbit = 0x4A, kPlanetColony = 0, kCoOwner = 0, kCoState = 6;
+constexpr int kSizeWithCut = 4;    // the first ship of this size cuts the costs
+constexpr int kOnceOnlySizes = 3;  // sizes whose maximum entry is cleared when it is reached
+
+[[nodiscard]] std::int16_t s16(std::int64_t v) {
+    return static_cast<std::int16_t>(static_cast<std::uint16_t>(v & 0xFFFF));
+}
+
+[[nodiscard]] std::size_t ix(int k) {
+    return static_cast<std::size_t>(k);
+}
+
+[[nodiscard]] InvaderPrices& prices_of(InvaderState& s, const InvaderRules& r) {
+    if (!s.prices) {
+        s.prices = InvaderPrices{r.cost, r.max_offense, false};
+    }
+    return *s.prices;
+}
+
+void buy(InvaderState& s, const InvaderRules& r, bool attack, int since_start, int civilization, int difficulty) {
+    InvaderPrices& p = prices_of(s, r);
+    std::int16_t& points = attack ? s.offense_points : s.defense_points;
+    auto& ships = attack ? s.built : s.defense;
+    const auto allowed = [&](int size) {
+        if (size > 1) {
+            return true;
+        }
+        return since_start <= (size == 0 ? r.last_turn_size0 : r.last_turn_size1)[ix(difficulty)];
+    };
+    if (points < p.cost[0]) {  // the first test reads the cheapest size, whether it can still be built or not
+        return;
+    }
+    for (;;) {
+        int pick = -1;
+        for (int size = civilization == 2 ? 1 : 0; size < kInvaderSizes && pick == -1; ++size) {
+            const int limit = attack ? p.max_offense[ix(size)] : r.max_defense[ix(size)];
+            if (allowed(size) && p.cost[ix(size)] != 0 && points >= p.cost[ix(size)] && ships[ix(size)] < limit) {
+                pick = size;
+            }
+        }
+        if (pick == -1) {
+            return;
+        }
+        ships[ix(pick)] = s16(ships[ix(pick)] + 1);
+        // The attack table is read and cleared in the pass of the home defence too (original bug).
+        if (pick < kOnceOnlySizes && ships[ix(pick)] == p.max_offense[ix(pick)]) {
+            p.max_offense[ix(pick)] = 0;
+        }
+        points = s16(points - p.cost[ix(pick)]);
+        if (pick == kSizeWithCut && !p.cut && difficulty >= r.cost_cut_difficulty) {
+            p.cut = true;
+            for (int& c : p.cost) {
+                c = c * r.cost_cut_pct / 100;
+            }
+        }
+    }
+}
+
+}  // namespace
+
+void invader_economy(InvaderState& s, const InvaderRules& r, int turn, int civilization, int difficulty) {
+    const int difficulty_row = std::clamp(difficulty, 0, 4);
+    const int since_start = turn - r.delay[ix(std::clamp(civilization, 0, 2))];
+    if (turn == 0) {
+        prices_of(s, r).cut = false;  // the changed tables stay as they are (original bug)
+    }
+    if (since_start > 0 && since_start % r.period == 0) {
+        const int income = (r.bonus_pct[ix(difficulty_row)] * (since_start / r.period) + 99) / 100;
+        s.offense_points = s16(s.offense_points + income);
+        bool home_full = true;
+        for (int k = 0; k < kInvaderSizes; ++k) {
+            home_full = home_full && (r.max_defense[ix(k)] == 0 || s.defense[ix(k)] >= r.max_defense[ix(k)]);
+        }
+        std::int16_t& second = home_full ? s.offense_points : s.defense_points;
+        second = s16(second + income);
+    }
+    buy(s, r, true, since_start, civilization, difficulty_row);
+    buy(s, r, false, since_start, civilization, difficulty_row);
+}
+
+bool invader_attack_due(InvaderState& s, const InvaderRules& r, Rng& rng) {
+    const InvaderPrices& p = prices_of(s, r);
+    int attack = 0;
+    int home = 0;
+    for (int k = 0; k < kInvaderSizes; ++k) {
+        attack = s16(attack + p.cost[ix(k)] * s.built[ix(k)]);
+        home = s16(home + p.cost[ix(k)] * s.defense[ix(k)]);
+    }
+    if (attack * 4 < s16(home + attack + s.offense_points + s.defense_points)) {
+        return false;
+    }
+    for (int k = 0; k < kInvaderSizes; ++k) {
+        if (s.built[ix(k)] > s.deployed[ix(k)]) {
+            s.pressure = s16(s.pressure + 1);
+            break;
+        }
+    }
+    if (s.pressure <= 0) {
+        return false;
+    }
+    return static_cast<int>(rng.rnd(static_cast<std::uint32_t>(r.attack_roll))) - 1 < s.pressure + 1;
+}
+
+int invader_victim(TurnState& ts, const InvaderRules& r) {
+    const RecordTable& pl = ts.players;
+    std::vector<int> empires;
+    std::vector<std::uint16_t> weights;
+    for (int p = 0; p < ts.num_players; ++p) {
+        if (pl.u8(p, kPlEliminated) != 0) {
+            continue;
+        }
+        std::int16_t w = s16(pl.i16(p, kPlPopulation));
+        if (pl.u8(p, kPlControl) == kHuman) {
+            w = s16(w * r.human_weight_pct[ix(std::clamp(ts.difficulty, 0, 4))] / 100);
+        }
+        if (pl.u8(p, kPlPickLuck) == 1) {
+            w = s16(w / r.lucky_divisor);
+        }
+        empires.push_back(p);
+        weights.push_back(static_cast<std::uint16_t>(w));
+    }
+    if (empires.empty()) {
+        return -1;
+    }
+    // The weakest empire is spared; the others weigh the square of what they have above it. The smallest value is
+    // looked up in the unchanged population, so a small human weight can be below it (original quirk).
+    std::size_t weakest = 0;
+    int least = 32000;
+    for (std::size_t k = 0; k < empires.size(); ++k) {
+        const int population = pl.i16(empires[k], kPlPopulation);
+        if (population < least) {
+            least = population;
+            weakest = k;
+        }
+    }
+    if (empires.size() > 1) {
+        empires.erase(empires.begin() + static_cast<std::ptrdiff_t>(weakest));
+        weights.erase(weights.begin() + static_cast<std::ptrdiff_t>(weakest));
+    } else {
+        weights.clear();
+    }
+    for (std::uint16_t& w : weights) {
+        const std::uint32_t d =
+            static_cast<std::uint16_t>(static_cast<std::uint32_t>(w) - static_cast<std::uint32_t>(least));
+        w = static_cast<std::uint16_t>(d * d);
+    }
+    // 0x586D4: the weights are halved until their sum is below 0x200
+    std::uint32_t total = 0;
+    for (;;) {
+        total = 0;
+        for (const std::uint16_t w : weights) {
+            total += w;
+        }
+        if (total < 0x200) {
+            break;
+        }
+        for (std::uint16_t& w : weights) {
+            w = static_cast<std::uint16_t>(w / 2);
+        }
+    }
+    if (total == 0) {
+        return empires.front();
+    }
+    auto left = static_cast<std::int64_t>(ts.rng.rnd(total));
+    std::size_t k = 0;
+    left -= weights[0];
+    while (left > 0 && k + 1 < weights.size()) {
+        ++k;
+        left -= weights[k];
+    }
+    return empires[k];
+}
+
+int invader_target_star(TurnState& ts, int victim) {
+    std::vector<int> stars;
+    for (int star = 0; star < ts.num_stars; ++star) {
+        for (int orbit = 0; orbit < 5; ++orbit) {
+            const int planet = ts.stars.i16(star, kStOrbit + 2 * orbit);
+            const int colony = planet >= 0 ? ts.planets.i16(planet, kPlanetColony) : -1;
+            if (colony != -1 && ts.colonies.u8(colony, kCoState) == 0 && ts.colonies.i8(colony, kCoOwner) == victim) {
+                stars.push_back(star);
+                break;
+            }
+        }
+    }
+    const auto n = static_cast<std::uint32_t>(stars.size());
+    for (std::uint32_t k = 0; k < n / 2; ++k) {
+        const std::size_t a = ts.rng.rnd(n) - 1;
+        const std::size_t b = ts.rng.rnd(n) - 1;
+        std::swap(stars[a], stars[b]);
+    }
+    int target = -1;
+    for (std::uint32_t k = 0; k < n; ++k) {
+        if (ts.rng.rnd(k + 1) == 1) {
+            target = stars[k];
+        }
+    }
+    return target;
+}
+
+bool invader_turn(TurnState& ts, const InvaderRules& r, const InvaderPlace& place) {
+    InvaderState& s = ts.invaders;
+    if (ts.options.invader_attacks == 0 || s.stopped != 0) {
+        return false;
+    }
+    invader_economy(s, r, static_cast<int>(ts.stardate - kFirstTurn), ts.options.civilization_level, ts.difficulty);
+    if (!invader_attack_due(s, r, ts.rng)) {
+        return false;
+    }
+    s.pressure = 0;
+    const int victim = invader_victim(ts, r);
+    const int star = victim >= 0 ? invader_target_star(ts, victim) : -1;
+    if (star < 0) {
+        return false;  // a living empire has a star; the original would read outside its tables
+    }
+    int leader = -1;
+    for (int n = 0; n < r.wave_ships; ++n) {
+        int size = kInvaderSizes - 1;
+        while (size >= 0 && s.built[ix(size)] <= s.deployed[ix(size)]) {
+            --size;
+        }
+        if (size < 0) {
+            break;
+        }
+        const int slot = place(size, leader, star);
+        if (slot == -1) {
+            if (n == 0) {
+                return false;  // no free ship slot: the wave is lost, the counter starts again
+            }
+            break;
+        }
+        leader = n == 0 ? slot : leader;
+        s.deployed[ix(size)] = s16(s.deployed[ix(size)] + 1);
+    }
+    s.last_attack = static_cast<std::uint32_t>(ts.stardate);
+    return true;
+}
+
+std::array<std::uint8_t, 0x63> invader_design(int size, int difficulty, const std::string& name,
+                                              const DesignRules* design) {
+    struct Weapon {
+        std::uint8_t id = 0;
+        std::uint8_t count = 0;
+        std::uint8_t arc = 0;
+        std::uint8_t mods = 0;
+        std::uint8_t ammo = 0;
+    };
+    static const std::array<std::vector<Weapon>, kInvaderDesigns> kWeapons{{
+        {{4, 2, 1, 0, 0}, {0x18, 1, 0xF, 0, 0}},
+        {{4, 3, 1, 0, 0}, {4, 1, 1, 2, 0}, {0x18, 1, 0xF, 0, 10}},
+        {{4, 4, 1, 0, 0}, {4, 2, 1, 2, 0}, {0x18, 5, 0xF, 0, 10}, {0xD, 2, 0xF, 0, 0}, {0x1F, 3, 0xF, 0, 0}},
+        {{4, 10, 1, 0, 0},
+         {4, 4, 1, 2, 0},
+         {0x18, 15, 1, 0, 10},
+         {0xD, 2, 0xF, 0, 0},
+         {4, 10, 1, 4, 0},
+         {0xB, 4, 1, 0, 0}},
+        {{4, 20, 1, 0, 0},
+         {4, 5, 1, 2, 0},
+         {0x18, 30, 1, 0, 10},
+         {0xD, 3, 0xF, 0, 0},
+         {4, 20, 1, 4, 0},
+         {0xB, 5, 1, 2, 0},
+         {0x25, 1, 0xF, 0, 0},
+         {0x25, 12, 0xF, 0, 0}},
+    }};
+    // The device the difficulty 0..4 adds (0 = none).
+    static constexpr std::array<std::array<std::uint8_t, 5>, kInvaderDesigns> kExtraDevice{{
+        {0, 0, 0, 9, 9},
+        {0, 0, 0, 9, 0x15},
+        {0, 0, 9, 0x15, 0x26},
+        {0, 9, 0x15, 0x26, 0x26},
+        {9, 0x15, 0x26, 0x26, 0x26},
+    }};
+    constexpr int kDrive = 5, kFullHullSpeed = 13;  // design.drive: column of the speed of hull class 0
+    std::array<std::uint8_t, 0x63> d{};
+    if (size < 0 || size >= kInvaderDesigns) {
+        return d;
+    }
+    for (std::size_t i = 0; i < std::min<std::size_t>(name.size(), 0x0F); ++i) {
+        d[i] = static_cast<std::uint8_t>(name[i]);
+    }
+    d[0x10] = static_cast<std::uint8_t>(size);
+    d[0x13] = kDrive;
+    d[0x14] = 1;
+    d[0x15] = 5;  // computer
+    d[0x16] = 6;  // armour
+    const auto device = [&d](int id) { d[ix(0x17 + (id >> 3))] |= static_cast<std::uint8_t>(1U << (id & 7)); };
+    device(7);
+    device(0x18);
+    if (size > 2) {
+        device(0x21);
+        device(0x1A);
+    }
+    if (const int extra = kExtraDevice[ix(size)][ix(std::clamp(difficulty, 0, 4))]; extra != 0) {
+        device(extra);
+    }
+    std::size_t at = 0x1C;
+    for (const Weapon& w : kWeapons[ix(size)]) {
+        d[at] = w.id;
+        d[at + 2] = w.count;
+        d[at + 3] = w.count;
+        d[at + 4] = w.arc;
+        d[at + 5] = w.mods;
+        d[at + 7] = w.ammo;
+        at += 8;
+    }
+    d[0x5C] = static_cast<std::uint8_t>(size);
+    d[0x5D] = kInvaderOwner;
+    d[0x5E] = 0xF4;  // cost field: 500
+    d[0x5F] = 0x01;
+    d[0x60] = design != nullptr ? static_cast<std::uint8_t>(design->drive[kDrive][ix(kFullHullSpeed + size)]) : 0;
+    return d;
+}
+
+void invader_ship_lost(InvaderState& s, int size, bool at_home) {
+    if (size < 0 || size >= kInvaderSizes) {
+        return;
+    }
+    const auto drop = [size](auto& table) { table[ix(size)] = s16(std::max(table[ix(size)] - 1, 0)); };
+    if (!at_home) {
+        drop(s.built);
+        drop(s.deployed);
+        return;
+    }
+    drop(s.defense);
+    if (s.built[ix(size)] > 0) {  // a ship kept for attacks takes the place
+        drop(s.built);
+        s.defense[ix(size)] = s16(s.defense[ix(size)] + 1);
+    }
+}
+
+void invader_ship_home(InvaderState& s, int size) {
+    if (size >= 0 && size < kInvaderSizes) {
+        s.deployed[ix(size)] = s16(std::max(s.deployed[ix(size)] - 1, 0));
+    }
+}
+
+}  // namespace openmoo2::sim

@@ -3,8 +3,10 @@
 // Leaders (issue #129): rule tables and the C++ port against the generated cases of the model.
 #include "openmoo2/sim/leaders.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #include "leaders_cases.inc"
 #include "openmoo2/content/rule_set.hpp"
@@ -283,4 +285,30 @@ TEST_CASE("leaders: a computer empire sends its idle leaders to the best ship an
     CHECK(s.ships.i16(0, 0x74) == -1);
     CHECK(s.leaders.i16(5, 0x35) == 3);  // the idle officer takes the best ship left
     CHECK(s.leaders.u8(5, 0x37) == 5);
+}
+
+TEST_CASE("leaders: an effect runs where the original runs it, with the tables of that moment (#192)", "[leaders]") {
+    const LeaderRules rules = classic_leader_rules();
+    LeaderState s;
+    s.num_players = 1;
+    constexpr int kLeader = 7, kGift = 41;
+    int gift_at = -1;
+    for (int o = 0x23; o < 0x35 && gift_at < 0; ++o) {  // the gift bytes: found by the effect they cause
+        LeaderState probe;
+        probe.num_players = 1;
+        probe.leaders.w8(kLeader, o, kGift);
+        Leaders l(probe, rules);
+        l.gift_techs(0, kLeader);
+        gift_at = probe.effects.empty() ? -1 : o;
+    }
+    REQUIRE(gift_at > 0);
+    s.leaders.w8(kLeader, gift_at, kGift);
+    s.leaders.w8(kLeader, gift_at + 1, kGift);  // the same technology twice
+    std::vector<int> gained;
+    s.on_effect = [&gained](const LeaderEffect& e) { gained.push_back(e.b); };
+    s.tech_gate = [&gained](int, int tech) { return std::find(gained.begin(), gained.end(), tech) == gained.end(); };
+    Leaders l(s, rules);
+    l.gift_techs(0, kLeader);
+    CHECK(gained == std::vector<int>{kGift});  // the second gift sees the first gain
+    CHECK(s.effects.size() == 1);
 }

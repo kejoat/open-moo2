@@ -1429,6 +1429,14 @@ Expected<PreparedTurn, std::string> prepare_turn(Session& session) {
             ts.ship_names = std::move(*names);
         }
     }
+    // The invaders' ships are named after entries of the same list, eight names per hull size.
+    constexpr std::size_t kFirstInvaderName = 624, kNamesPerSize = 8;
+    for (std::size_t k = 0; k < ts.invader_names.size(); ++k) {
+        if (const std::size_t at = kFirstInvaderName + kNamesPerSize * k; at < ts.ship_names.size()) {
+            ts.invader_names[k] = ts.ship_names[at];
+        }
+    }
+    ts.invaders.prices = session.invader_prices;
     return prepared;
 }
 
@@ -1548,6 +1556,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                       stardate_before / 10, stardate_before % 10, state->stardate / 10, state->stardate % 10, ran,
                       report.runs.size(), state->draws.size(), state->effects.size());
     session.save = std::move(next);
+    session.invader_prices = state->invaders.prices;
     ++session.revision;
     session.pending_effects.push_back(audio::Effect::new_turn);
     if (end.over) {

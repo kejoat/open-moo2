@@ -130,6 +130,9 @@ struct Session {
     // The human's decisions at a council that convenes in the next turn end (from the council screen): end_turn hands
     // them to the turn and clears them. Without one a convened council is skipped (the headless paths).
     std::optional<sim::CouncilPlan> council_plan{};
+    // The invaders' cost and maximum tables, which the original changes in its memory and never saves: they last as
+    // long as the program runs (sim::InvaderPrices).
+    std::optional<sim::InvaderPrices> invader_prices{};
     // What follows the end of the game: the main menu (set by run(); empty = the end screens just close).
     std::function<ui::Transition()> main_menu{};
     std::uint16_t viewer = 0;  // the player the screens show the game for

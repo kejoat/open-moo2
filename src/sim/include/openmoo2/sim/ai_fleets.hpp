@@ -130,6 +130,10 @@ public:
     // 0xA16BF, roaming variant: a monster of owner `type` (10..14) appears some distance from `star` (draws) and flies
     // there. Returns its ship slot, -1 when no slot is free.
     int monster_arrives(int type, int star);
+    // One ship of an invader wave (0x643A0): the first one (`leader` -1) appears like an event's monster, the others at
+    // the place of the first; it flies to `star` with an experienced crew. Returns its ship slot or -1.
+    int invader_arrives(const std::array<std::uint8_t, 0x63>& design, int leader, int star, int crew_level,
+                        int crew_experience);
     // 0x100618: one of the empire's ships in flight is lost (a draw per ship); its leader goes to another ship of the
     // same fleet, to the pool or leaves. Returns the ship slot, -1 when the empire has none in flight.
     int lose_ship_in_flight(int empire);
@@ -287,6 +291,7 @@ private:
     [[nodiscard]] int monster_target(int ship, const std::vector<std::uint8_t>& marked);
     [[nodiscard]] std::array<std::uint8_t, 0x63> monster_design(int type) const;
     int create_ship(int owner, const std::array<std::uint8_t, 0x63>& design, int x, int y);
+    int create_ship_near(int owner, const std::array<std::uint8_t, 0x63>& design, int star);  // 0xA1762
     void idle_one(int dest, std::vector<int>& free, bool slowed);
     void transport_order(int ship, std::vector<std::uint8_t>& buf);
     int misc_faults_ = 0;

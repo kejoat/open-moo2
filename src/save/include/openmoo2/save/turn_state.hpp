@@ -21,7 +21,13 @@ inline constexpr std::size_t kCouncilWinnerOffset = 0x3283E;   // s16
 inline constexpr std::size_t kCouncilNextOffset = 0x32842;     // s16: turn of the next council
 inline constexpr std::size_t kLastEventOffset = 0x3284A;       // u32: stardate x 10 of the last random event
 inline constexpr std::size_t kEventDelayOffset = 0x3284E;      // u16: evaluations since the last event (counts up to 5)
-inline constexpr std::size_t kInvaderBuiltOffset = 0x32868;    // u16 x 9: invader ships built per size
+inline constexpr std::size_t kInvaderStateOffset =
+    0x32850;  // 0x42 bytes: counter, two resource pools (s16 each), then the fields below
+inline constexpr std::size_t kInvaderDefenseOffset = 0x32856;     // s16 x 9: ships of the home defence by size
+inline constexpr std::size_t kInvaderBuiltOffset = 0x32868;       // s16 x 9: ships built for attacks
+inline constexpr std::size_t kInvaderDeployedOffset = 0x3287A;    // s16 x 9: of these, sent out
+inline constexpr std::size_t kInvaderStoppedOffset = 0x3288C;     // u8: not 0 = no more attacks
+inline constexpr std::size_t kInvaderLastAttackOffset = 0x3288D;  // u32: stardate x 10 of the last wave
 inline constexpr std::size_t kHistoryIndexOffset =
     0x31C06;  // u16: next history write position = turn number (wraps at 350)
 inline constexpr std::size_t kHistoryScaleOffset =
