@@ -5,10 +5,18 @@
 #include "openmoo2/app/comforts.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
 
+#include "../save/synthetic_save.hpp"
+#include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 
 using namespace openmoo2;
+namespace fs = std::filesystem;
 
 namespace {
 
@@ -18,6 +26,39 @@ sim::ColoniesListRow row_of(std::uint16_t colony, std::int16_t item, bool autobu
     row.item = item;
     row.autobuild = autobuild;
     return row;
+}
+
+struct Game {
+    app::Options options;
+    app::Session session;
+    fs::path folder;
+};
+
+void setup(Game& g, const std::string& name) {
+    const auto data = test::make_galaxy_data(name + "-data");
+    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+    REQUIRE(parsed.has_value());
+    parsed->header.header_u32_0 = save::kFormatVersion;
+    for (save::Colony& c : parsed->colonies) {
+        c.owner = save::kColonyFreeOwner;
+        c.raw[0] = save::kColonyFreeOwner;
+    }
+    parsed->header.colony_slot_high_water = 10;
+    const fs::path file = data / "SAVE1.GAM";
+    REQUIRE(save::write_original_save_file(file, *parsed).has_value());
+    g.folder = data / "saves";
+    fs::remove_all(g.folder);
+    g.options.load = file.string();
+    g.options.data_dir = data.string();
+    g.options.auto_save_dir = g.folder.string();
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    g.session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    g.session.game_mode = save::SidecarMode::classic;  // an original save plays on in Classic (#203)
+}
+
+void write_text(const fs::path& path, const std::string& text) {
+    std::ofstream(path, std::ios::binary) << text;
 }
 
 }  // namespace
@@ -50,4 +91,46 @@ TEST_CASE("app: the next idle fleet goes round the viewer's fleets at stars", "[
     CHECK(app::next_idle_fleet(view, 0, std::uint16_t{1}) == std::size_t{0});
     CHECK(app::next_idle_fleet(view, 0, std::uint16_t{4}) == std::size_t{2});
     CHECK_FALSE(app::next_idle_fleet(view, 5, std::nullopt).has_value());
+}
+
+TEST_CASE("app: a quick save brings the game back as it was", "[app][comforts]") {
+    Game g;
+    setup(g, "openmoo2-quick-save");
+    REQUIRE(app::open_galaxy_map(g.options, g.session));
+    const fs::path path = app::quick_save_path(g.options, g.session);
+    REQUIRE(path.parent_path() == g.folder);
+    const auto written = g.session.save;
+    REQUIRE(app::write_quick_save(g.session, path).empty());
+    CHECK(g.session.save == written);  // saving changes nothing of the running game
+
+    auto later = std::make_shared<save::SaveFile>(*g.session.save);
+    later->header.stardate_x10 = static_cast<std::uint16_t>(later->header.stardate_x10 + 5);
+    g.session.save = later;
+    auto map = app::load_into_session(g.options, g.session, path);
+    REQUIRE(map.has_value());
+    CHECK((*map)->name() == "galaxy-map");
+    CHECK(g.session.save->header.stardate_x10 == written->header.stardate_x10);
+}
+
+TEST_CASE("app: an unusable quick save leaves the running game alone", "[app][comforts]") {
+    Game g;
+    setup(g, "openmoo2-quick-load-broken");
+    REQUIRE(app::open_galaxy_map(g.options, g.session));
+    const auto running = g.session.save;
+    const auto name = g.session.save_name;
+    fs::create_directories(g.folder);
+    const fs::path path = app::quick_save_path(g.options, g.session);
+    write_text(path, "not a save");
+    CHECK_FALSE(app::load_into_session(g.options, g.session, path).has_value());
+    CHECK(g.session.save == running);
+    CHECK(g.session.save_name == name);
+}
+
+TEST_CASE("app: a headless run without a saves folder has no quick save file", "[app][comforts]") {
+    app::Options options;
+    options.headless = true;
+    const app::Session session;
+    CHECK(app::quick_save_path(options, session).empty());
+    CHECK_FALSE(app::write_quick_save(session, "never-written.GAM").empty());  // no game
+    CHECK_FALSE(fs::exists("never-written.GAM"));
 }

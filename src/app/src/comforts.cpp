@@ -2,13 +2,19 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/app/comforts.hpp"
 
+#include <format>
+#include <system_error>
 #include <utility>
 
+#include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/colonies_list.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
@@ -18,6 +24,7 @@ namespace openmoo2::app {
 namespace {
 
 constexpr std::string_view kMapScreen = "galaxy-map";
+constexpr std::string_view kQuickSaveName = "QUICKSAVE";
 constexpr int kMostScreens = 8;  // more screens than ever lie over the map: a stop for screens that stay open
 
 }  // namespace
@@ -56,6 +63,71 @@ std::optional<std::size_t> next_idle_fleet(const sim::GalaxyView& view, std::uin
         }
     }
     return next ? next : first;
+}
+
+std::filesystem::path quick_save_path(const Options& options, const Session& session) {
+    std::filesystem::path dir;
+    if (!options.auto_save_dir.empty()) {
+        dir = content::from_utf8(options.auto_save_dir);
+    } else if (!options.headless) {
+        dir = default_saves_dir();
+    }
+    return dir.empty() ? dir : game_save_path(session, dir, kQuickSaveName);
+}
+
+std::string write_quick_save(const Session& session, const std::filesystem::path& path) {
+    if (!session.save) {
+        return "no game is running";
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(path.parent_path(), ec);
+    if (ec) {
+        return std::format("cannot create the folder '{}': {}", content::to_utf8(path.parent_path()), ec.message());
+    }
+    save::SaveFile copy = *session.save;
+    copy.header.description = "Quick save";
+    return write_game_save(session, copy, path);
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Options& options, Session& session,
+                                                                     const std::filesystem::path& path) {
+    // What open_galaxy_map sets, to put back when the file turns out to be unusable half way.
+    const auto save = session.save;
+    const auto save_name = session.save_name;
+    const auto game_mode = session.game_mode;
+    const auto sidecar = session.sidecar;
+    const auto journal = session.journal;
+    const auto prices = session.invader_prices;
+    const auto origin = session.origin;
+    const auto origin_sha256 = session.origin_sha256;
+    const auto viewer = session.viewer;
+    const bool choice = session.rules_choice_pending;
+    Options load = options;
+    load.load = content::to_utf8(path);
+    auto map = open_galaxy_map(load, session);
+    if (!map) {
+        session.save = save;
+        session.save_name = save_name;
+        session.game_mode = game_mode;
+        session.sidecar = sidecar;
+        session.journal = journal;
+        session.invader_prices = prices;
+        session.origin = origin;
+        session.origin_sha256 = origin_sha256;
+        session.viewer = viewer;
+        session.rules_choice_pending = choice;
+        return map;
+    }
+    // Nothing of the game before goes on.
+    session.save_to = content::from_utf8(options.save_to);
+    session.auto_save_dir = content::from_utf8(options.auto_save_dir);
+    session.pending_star_report.reset();
+    session.pending_landing.reset();
+    session.council_plan.reset();
+    session.game_end.reset();
+    session.end_scores.clear();
+    ++session.revision;
+    return map;
 }
 
 Comforts::Comforts(const Options& options, Session& session, ui::ScreenStack& stack, const ComfortSettings& settings)
@@ -98,6 +170,12 @@ void Comforts::run(ui::ComfortAction action) {
             if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(stack_.top())) {
                 stack_.request(map->press_turn());
             }
+            return;
+        case ui::ComfortAction::quick_save:
+            quick_save();
+            return;
+        case ui::ComfortAction::quick_load:
+            ask_quick_load();
             return;
         case ui::ComfortAction::next_colony:
             jump_to_colony();
@@ -170,6 +248,59 @@ void Comforts::open(ui::ComfortAction action) {
     stack_.push(std::move(*screen));
 }
 
+void Comforts::quick_save() {
+    const std::filesystem::path path = quick_save_path(options_, session_);
+    if (path.empty()) {
+        message("No folder for quick saves (--auto-save-dir)",
+                "Kein Ordner für Schnellspeicherungen (--auto-save-dir)");
+        return;
+    }
+    if (const std::string error = write_quick_save(session_, path); !error.empty()) {
+        OPENMOO2_LOG_WARN("app", "quick save: {}", error);
+        message("The game could not be saved (see the log)",
+                "Das Spiel konnte nicht gespeichert werden (siehe Protokoll)");
+        return;
+    }
+    OPENMOO2_LOG_INFO("app", "quick save written to {}", log::path_str(path));
+    message("Game saved", "Spiel gespeichert");
+}
+
+void Comforts::ask_quick_load() {
+    const std::filesystem::path path = quick_save_path(options_, session_);
+    std::error_code ec;
+    if (path.empty() || !std::filesystem::exists(path, ec)) {
+        message("There is no quick save yet", "Es gibt noch keinen Schnellspeicherstand");
+        return;
+    }
+    // Read it now: the question names its date, and an unusable file never costs the running game.
+    auto loaded = save::load_save_with_sidecar(path);
+    auto state = loaded ? save::to_game_state(loaded->save, content::to_utf8(path))
+                        : Expected<sim::GameState, save::SaveError>{Unexpected<save::SaveError>{loaded.error()}};
+    auto art = session_.assets ? ui::load_confirm_box_art(*session_.assets)
+                               : Unexpected<std::string>{std::string{"no data folder is open"}};
+    if (!state || !art || !fonts()) {
+        OPENMOO2_LOG_WARN("app", "quick load: {}", !state ? state.error().message : !art ? art.error() : "no fonts");
+        message("The quick save cannot be read (see the log)",
+                "Der Schnellspeicherstand ist nicht lesbar (siehe Protokoll)");
+        return;
+    }
+    const bool running = session_.save != nullptr && stack_.top()->name() != "main-menu";
+    const std::string date = std::format("{}.{}", state->stardate_x10 / 10, state->stardate_x10 % 10);
+    const std::string text =
+        session_.language == Language::german
+            ? std::format("Schnellspeicherstand von {} laden?{}", date,
+                          running ? " Was seitdem geschah, geht verloren." : "")
+            : std::format("Load the quick save of {}?{}", date, running ? " Everything since then is lost." : "");
+    stack_.push(std::make_unique<ui::ConfirmBoxScreen>(
+        std::move(*art), fonts(), render::utf8_to_font_text(text),
+        [this, path](bool yes) {
+            if (yes) {
+                load_now_ = path;
+            }
+        },
+        ui::box_text_base(ui::kQuestionKindBase, 0)));
+}
+
 void Comforts::jump_to_colony() {
     if (!session_.save || !session_.rules) {
         return;
@@ -210,6 +341,20 @@ void Comforts::jump_to_fleet() {
 
 void Comforts::tick() {
     layer_.tick();
+    if (!load_now_.empty()) {
+        const std::filesystem::path path = std::exchange(load_now_, {});
+        auto map = load_into_session(options_, session_, path);
+        if (!map) {
+            OPENMOO2_LOG_WARN("app", "quick load: {}", map.error());
+            message("The quick save cannot be loaded (see the log)",
+                    "Der Schnellspeicherstand lässt sich nicht laden (siehe Protokoll)");
+            return;
+        }
+        last_colony_.reset();
+        last_fleet_star_.reset();
+        stack_.reset(std::move(*map));
+        message("Game loaded", "Spiel geladen");
+    }
 }
 
 void Comforts::draw(ui::Surface& surface) {

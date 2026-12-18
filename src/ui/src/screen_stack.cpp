@@ -46,6 +46,16 @@ void ScreenStack::request(Transition transition) {
     }
 }
 
+void ScreenStack::reset(std::unique_ptr<Screen> base) {
+    while (!screens_.empty()) {
+        screens_.pop_back();  // from the top: a popup may refer to the screen below it
+    }
+    phase_ = Phase::none;
+    fade_ticks_ = 0;
+    pending_ = {};
+    push(std::move(base));
+}
+
 void ScreenStack::tick() {
     if (phase_ != Phase::none) {
         ++fade_ticks_;

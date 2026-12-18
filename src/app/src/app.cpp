@@ -667,12 +667,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
             return Unexpected<std::string>{std::format("no data folder: {} (give one with --data)", e.what())};
         }
     }
-    session.files = std::make_unique<content::DataFiles>(dir);
-    if (!session.files->error().empty()) {
-        return Unexpected<std::string>{session.files->error()};
+    // A game loaded in the running program (quick load) keeps the open data: the music player reads from it.
+    if (!session.files || !session.assets || session.files->dir() != dir) {
+        session.files = std::make_unique<content::DataFiles>(dir);
+        if (!session.files->error().empty()) {
+            return Unexpected<std::string>{session.files->error()};
+        }
+        session.start_edition_check(dir);
+        session.assets = std::make_unique<ui::Assets>(*session.files);
     }
-    session.start_edition_check(dir);
-    session.assets = std::make_unique<ui::Assets>(*session.files);
     session.save = save;
     session.save_name = options.load;
     session.drop_pending_notices();
