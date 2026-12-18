@@ -329,6 +329,12 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
                 std::cout << std::format("{:3} {}\n", y, row);
             }
         }
+        if (!content::environment_variable("OPENMOO2_AUDIENCE_DOTS").empty()) {
+            for (std::size_t k = 0; k < view->star_dots.size(); ++k) {
+                std::cout << std::format("DOT {} {} {} colour {}\n", k, view->star_dots[k].x, view->star_dots[k].y,
+                                         int(view->star_dots[k].colour));
+            }
+        }
         if (const std::string rgb_at = content::environment_variable("OPENMOO2_AUDIENCE_RGB"); !rgb_at.empty()) {
             // OPENMOO2_AUDIENCE_RGB=x,y,n prints n pixels from (x, y) to the right: ours (index and rgb) / capture
             int x0 = 0, y0 = 0, n = 0;

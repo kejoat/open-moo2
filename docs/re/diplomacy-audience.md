@@ -37,7 +37,7 @@ For the race `r` of the other empire (0..12, the player record's race byte +0x25
 
 The text never covers the entrance: the header, menu and message appear when the room is finished (*verified (run)*: no text in
 the early captures). The original picks a random start frame of the loop (static: a random number in front of the loop); the remake
-starts with frame 0. The pace is not measured (*hypothesis*: ten pictures a second, `AudienceScreen::kTicksPerFrame`).
+starts with frame 0. The entrance's pace is **static** (2026-12-18): every picture is drawn after waiting until two ticks of the 18.2 Hz BIOS clock have passed since the start of its pass (start-of-pass routine and wait routine around the pass), so about 9.1 pictures a second; the remake counts the 60 Hz screen ticks against that clock (`AudienceScreen::tick`). The hologram loop's pace is the same in the remake (*hypothesis*: the original's loop runs in the menu loop's redraw callback; its own wait was not found); a live time measurement was not made.
 
 ## Texts (verified)
 

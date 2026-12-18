@@ -183,17 +183,11 @@ constexpr render::Rect kMapBox{9, 170, 182, 112};
 constexpr std::int32_t kMapHitRadius =
     4;  // a click takes the candidate star within this many pixels (hypothesis: 3 seen)
 
-// Colours of the stars (6-bit values) by the empire colour number; -1 = held by nobody. Seen in captures of the picker
-// (numbers 0, 1, 2, 5, 7 and the white star; 3, 4 and 6 are from one reading each, hypothesis).
-constexpr std::array<std::array<int, 3>, 9> kMapStarColours{{{63, 0, 0},
-                                                             {63, 60, 0},
-                                                             {0, 63, 0},
-                                                             {60, 60, 62},
-                                                             {26, 35, 44},
-                                                             {58, 50, 30},
-                                                             {38, 24, 35},
-                                                             {63, 34, 0},
-                                                             {41, 41, 43}}};
+// Palette indices of the picker's star crosses (centre, arms) by the empire colour number; the last pair is a star
+// nobody holds. Colours 0, 1, 2, 4, 6 and the white pair were matched against captures (the scene palette part); 3, 5
+// and 7 are hypotheses (3 = grey like the white pair, 5 and 7 = the next entries of the table's colour ramps).
+constexpr std::array<std::array<std::uint8_t, 2>, 9> kMapStarColours{
+    {{242, 243}, {239, 240}, {238, 252}, {227, 225}, {233, 245}, {236, 235}, {231, 244}, {241, 246}, {227, 225}}};
 
 void draw_map_box(Surface& surface, const sim::AudienceView& view) {
     render::Framebuffer8& fb = surface.pixels();
@@ -215,8 +209,8 @@ void draw_map_box(Surface& surface, const sim::AudienceView& view) {
     }
     for (const sim::AudienceStarDot& dot : view.star_dots) {
         const auto& c = kMapStarColours[dot.colour < 0 ? 8 : static_cast<std::size_t>(dot.colour) % 8];
-        const std::uint8_t centre = render::closest_colour(surface.palette(), c[0], c[1], c[2]);
-        const std::uint8_t arm = render::closest_colour(surface.palette(), c[0] / 2, c[1] / 2, c[2] / 2);
+        const std::uint8_t centre = c[0];
+        const std::uint8_t arm = c[1];
         fb.put({dot.x, dot.y}, centre);
         for (const render::Point d : {render::Point{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
             fb.put({dot.x + d.x, dot.y + d.y}, arm);
@@ -1049,10 +1043,13 @@ Transition AudienceScreen::handle(const InputEvent& event) {
 }
 
 Transition AudienceScreen::tick() {
-    if (++ticks_ < kTicksPerFrame) {
+    constexpr std::int32_t kClockPerScreenTick = 18207;  // 18.2065 Hz x 1000: the clock ticks of one 1/60 s
+    constexpr std::int32_t kClockPerFrame = 2 * 60000;   // two 18.2 Hz ticks in the same unit
+    ticks_ += kClockPerScreenTick;
+    if (ticks_ < kClockPerFrame) {
         return Transition::stay();
     }
-    ticks_ = 0;
+    ticks_ -= kClockPerFrame;
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
     if (state_.frame < entrance - 1) {
         ++state_.frame;

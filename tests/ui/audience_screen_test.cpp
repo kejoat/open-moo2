@@ -64,7 +64,7 @@ TEST_CASE("audience scene: the entrance runs once, then the hologram loops", "[u
     for (int tick = 0; tick < 3 * ui::AudienceScreen::kTicksPerFrame; ++tick) {
         screen.tick();
     }
-    CHECK(screen.state().frame == 3);
+    CHECK(screen.state().frame == 3);  // 21 ticks of 1/60 s are 3.2 pictures of two 18.2 Hz ticks
     for (int tick = 0; tick < 40 * ui::AudienceScreen::kTicksPerFrame; ++tick) {
         screen.tick();
     }
@@ -73,8 +73,10 @@ TEST_CASE("audience scene: the entrance runs once, then the hologram loops", "[u
     CHECK(loop >= 0);
     CHECK(loop < static_cast<std::int32_t>(ui::kAudienceLoopFrames));
     // a full round of the loop comes back to the same frame
-    for (int tick = 0; tick < static_cast<int>(ui::kAudienceLoopFrames) * ui::AudienceScreen::kTicksPerFrame; ++tick) {
+    for (std::size_t steps = 0; steps < ui::kAudienceLoopFrames;) {
+        const std::int32_t before = screen.state().frame;
         screen.tick();
+        steps += screen.state().frame != before ? 1 : 0;
     }
     CHECK(screen.state().frame - static_cast<std::int32_t>(ui::kAudienceEntranceFrames) == loop);
 }
