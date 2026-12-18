@@ -557,6 +557,11 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
         return Unexpected<std::string>{std::format("galaxy map: {}", fonts.error())};
     }
     art->fonts = *fonts;
+    auto value_texts = load_map_value_texts(assets);
+    if (!value_texts) {
+        return Unexpected<std::string>{std::format("galaxy map: {}", value_texts.error())};
+    }
+    art->value_texts = std::move(*value_texts);
     art->stardate_separator = assets.language() == 1 || assets.language() == 2 ? ',' : '.';
     if (!error.empty()) {
         return Unexpected<std::string>{error};
@@ -643,6 +648,9 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     }
     surface.clear_clip();
     draw_stardate(surface, art, view);
+    if (view.values && art.fonts) {
+        draw_map_values(surface, *art.fonts, art.value_texts, *view.values, viewport.value_pulse);
+    }
 }
 
 GalaxyMapScreen::GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std::shared_ptr<const GalaxyMapArt> art)
@@ -851,6 +859,7 @@ Transition GalaxyMapScreen::tick() {
     }
     if (++ticks_ % kTicksPerStep == 0) {
         viewport_.animation = static_cast<std::uint8_t>((viewport_.animation + 1) & 7U);
+        viewport_.value_pulse = value_pulse(ticks_ / kTicksPerStep);
     }
     viewport_.black_hole_frame =
         static_cast<std::uint8_t>(ticks_ * kBlackHoleFramesPer600Ticks / 600U % kBlackHoleFrames);
@@ -863,6 +872,9 @@ void GalaxyMapScreen::set_overlays(const OverlaySettings* settings, sim::MapOver
 }
 
 void GalaxyMapScreen::draw(Surface& surface) {
+    if (values_source_) {
+        view_.values = values_source_();
+    }
     if (art_) {
         if (art_->frame && map_layout_.extra() != 0 && !wide_frame_) {
             wide_frame_ = make_wide_frame(*art_->frame, map_layout_);

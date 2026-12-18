@@ -58,6 +58,7 @@
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
+#include "openmoo2/save/map_values.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/remake_save.hpp"
@@ -699,6 +700,7 @@ static sim::ViewOptions session_view_options(const Session& session) {
 }
 
 namespace {
+ui::GalaxyMapScreen::ValuesSource map_values_source(Session& session);
 ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map, std::size_t icon,
                                 render::Point anchor);
 ui::Transition star_popup(Session& session, std::size_t star, render::Point origin, ui::PopupOptions options);
@@ -744,6 +746,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     if (session.game_mode == save::SidecarMode::modern) {
         map->set_camera(&session.map_camera);  // zoom and scroll (docs/design/widescreen.md); Classic has none
     }
+    map->set_values_source(map_values_source(session));
     // A click on a star opens its system popup; the popup opens the colony screen of an own colony (as the original:
     // star, star system popup, own planet). The session outlives every screen of the stack.
     map->set_star_handler([&session, galaxy = map.get()](std::size_t star, render::Point at) -> ui::Transition {
@@ -1076,6 +1079,28 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
 }
 
 namespace {
+
+// The values of the map's right panel (#240), computed again when the session has another save: every order, turn and
+// load makes a new one. Holding the save keeps its address from being used again.
+ui::GalaxyMapScreen::ValuesSource map_values_source(Session& session) {
+    return [&session, of = std::shared_ptr<const save::SaveFile>{},
+            values = std::optional<sim::MapValues>{}]() mutable -> std::optional<sim::MapValues> {
+        if (!session.save || !session.rules) {
+            return std::nullopt;
+        }
+        if (of != session.save) {
+            of = session.save;
+            values.reset();
+            auto fresh = save::to_map_values(*of, session.viewer, session.rules->research, session.save_name);
+            if (fresh) {
+                values = *fresh;
+            } else {
+                OPENMOO2_LOG_WARN("app", "map values: {}", fresh.error().message);
+            }
+        }
+        return values;
+    };
+}
 
 // The trip planner's answer for ships and a star (the fleet panel's hover readout); the nebula pictures come from the
 // data files as for the order itself.

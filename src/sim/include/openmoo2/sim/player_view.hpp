@@ -12,6 +12,7 @@
 
 #include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/sim/galaxy.hpp"
+#include "openmoo2/sim/map_values.hpp"
 
 namespace openmoo2::sim {
 
@@ -79,6 +80,7 @@ struct GalaxyView {
     std::vector<Nebula> nebulae{};   // in table order
     // Fleet icons in the original's list order; it draws them from the last to the first, so the first is on top.
     std::vector<FleetSight> fleets{};
+    std::optional<MapValues> values{};  // the right panel's numbers (save::to_map_values); empty = not drawn
 };
 
 // The original's order of the icon list: sorted by slot number, highest first, with its own unstable sort (shell sort
