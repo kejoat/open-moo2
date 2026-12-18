@@ -67,9 +67,10 @@ struct TacticalCampaign {
 // The battle state at the head of the round loop and what the end needs.
 struct TacticalSetup {
     TacticalState state;
-    int result = 0;              // the result so far: 1 (no defender), -1 (the net), else the winner check
-    bool screen = true;          // false: decided before the screen (the shortcut, or the net destroyed every ship)
-    int population = 0;          // the colony's population at the start (the end subtracts the population left)
+    int result = 0;           // the result so far: 1 (no defender), -1 (the net), else the winner check
+    bool screen = true;       // false: decided before the screen (the shortcut, or the net destroyed every ship)
+    bool extra_star = false;  // the battle is at the extra star (number = star count): a film plays before its screen
+    int population = 0;       // the colony's population at the start (the end subtracts the population left)
     std::vector<int> attackers;  // the fleets sorted by hull class as the original sorts its arguments in place
     std::vector<int> defenders;
     std::string unsupported;  // a path that is not ported (network play, a monster's control step): nothing was changed

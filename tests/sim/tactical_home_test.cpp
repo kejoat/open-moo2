@@ -131,6 +131,10 @@ TEST_CASE("extra star: the counted ships, one of the largest class and the fortr
     CHECK(c.ships.u16(0, sf::weapon(0, sf::w_id)) == 0);  // the planet slot is unarmed
 }
 
+TEST_CASE("extra star: the set-up says that the film of the star plays before the battle (#229)", "[sim][tactical]") {
+    CHECK(set_up(0, {1}).extra_star);
+}
+
 TEST_CASE("extra star: the defenders get a better special at the harder levels", "[sim][tactical]") {
     const TacticalSetup easy = set_up(0, {1});
     const TacticalSetup hard = set_up(3, {1});
