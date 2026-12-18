@@ -203,7 +203,7 @@ TEST_CASE("colony loss: conquered pops rise for their own empire and can take th
         ColonyAttackEnv env;
         bool rose = false;
         bool victory = false;
-        env.rising = [&](int colony, int rebels, int fighters, bool w) {
+        env.rising = [&](int colony, int rebels, int fighters, bool w, int, int) {
             CHECK(colony == kColony);
             CHECK(rebels == 0);
             CHECK(fighters >= 1);

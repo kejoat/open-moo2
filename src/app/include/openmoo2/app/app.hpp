@@ -142,6 +142,9 @@ struct Session {
     // The planet of a colony just founded by a colony ship (YES of the colonise question): the landing scene, the star
     // name prompt and the colony screen follow on the map's next prompt (docs/re/colonise-question.md, #205).
     std::optional<std::uint16_t> pending_landing{};
+    // The texts of the turn's reports (random event news, messages of the turn summary) not shown yet, in the
+    // original's order (app/src/turn_reports.cpp, docs/re/turn-reports.md, #225).
+    std::vector<std::string> pending_reports{};
     // The game's mode and the trusted sidecar of the loaded save: a save without sidecar (or with a stale or broken
     // one) is Classic. Set by open_galaxy_map; a game without a save starts in the mode of the command line.
     save::SidecarMode game_mode = save::SidecarMode::modern;

@@ -145,15 +145,18 @@ killed in transit (kind 0 / 5).
 
 ## 5. What the remake shows
 
-| Case | Original | Remake before #225 |
+| Case | Original | Remake (after #225) |
 |---|---|---|
 | research box, colonise question, arrival report, leader offer | probe chain 3 .. 8 | shown (the order 3, 7, 8 is kept; 6 is not run after a turn) |
-| event announcements | GNN screens, 2 pages per event, draws `rnd(4)` | **nothing**; the slots change silently |
-| invader wave popup | yes | nothing; the `rnd(10)` draw is missing |
-| settlers arrived / killed | message record 0 / 5 | nothing |
-| rising | message record 0 / 9 (two records) | an effect in the turn report only |
-| ship (and officer) lost in flight | message record 9 | the effect, no message |
-| turn summary screen | list of the records | no queue, no screen |
+| event announcements | GNN screens, 2 pages per event, draws `rnd(4)` | **the story of every announced slot as a notice box** over the map, slot order, text entry and draws as in section 2 (`sim::collect_news`, `app/turn_reports.cpp`); no studio, no intro page (its line is chosen and drawn, not shown), no picture, no music; placeholders filled: colony, star, two numbers with plural endings, race of the subject and the second empire with "the" / "your"; the other codes (research field, leaders, technologies, richness) are dropped |
+| invader wave popup | yes | not shown (the popup's text is not decoded); the `rnd(10)` draw is not made |
+| settlers arrived / killed / blockaded | message record 0 / 5 | record made by step 33 (effect `message`), shown as a box |
+| rising | message record 0 / 9 (two records) | the record for both empires with the original's text choice, shown as a box |
+| ship (and officer) lost to the warp beast | message record 9 | record for every empire (victim flag), the victim's box names the star and the officer's fate |
+| turn summary screen | list of the records | no list screen: one box per message that opens the summary (section 4); records of other kinds are not produced yet |
+
+The records are an effect `message` of the turn (`empire, kind, priority, bytes 2..7`), not part of the saved game: the original's
+queue lives in the save, the remake shows the reports right after the turn and forgets them.
 
 ## 6. Captures of the original (2026-12-18, 1.31 EN, headless instance 78)
 
@@ -163,3 +166,13 @@ Results: the intro page appears first with a line of the archive; a click shows 
 the monitor; with three events the second intro page uses the "elsewhere" lines (entries 4 .. 7); the order is the slot order;
 a last click returns to the galaxy map with the date advanced. The kind 6 story names the amount and "your" for the human
 (placeholder pair 0x8F, 0x90); kind 9 shows variant 3 (new) with the monitor picture of entry 11.
+
+### The turn summary screen (verified 2026-12-18)
+
+Provoked by a save whose treasury is negative (-50 BC): the turn scraps two buildings of the home colony and the summary opens by
+itself. Layout (640x480 capture): the window is the 380 x 350 picture `TURNSUM.LBX` entry 0 at (85, 50) with the title in the top bar;
+the rows are green text with a diamond bullet at x = 118, the text of a row wraps after about 313 pixels, lines 17 pixels apart and
+4 more pixels between two rows (first row at y = 103); a scroll arrow (entries 1 and 2, 11 x 15, two frames each) at the right
+edge of the window top and bottom, and a CLOSE button (entry 3, 65 x 19) centred at the bottom. The first record of the list was the
+building listed first by the colony step; a second record of the same kind followed. The remake does not draw this screen yet
+(open: #225 follow-up); the boxes of section 5 carry the same texts.

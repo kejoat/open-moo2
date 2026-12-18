@@ -78,7 +78,9 @@ struct ColonyAttackEnv {
     std::function<void(int planet, int cause, int leader, int outpost, int owner)> message = [](int, int, int, int,
                                                                                                 int) {};
     // a rising of conquered pops was fought (messages to the owner and to the rebels' empire)
-    std::function<void(int colony, int rebels, int fighters, bool won)> rising = [](int, int, int, bool) {};
+    // `owner` held the colony before the fight, `lost` = rebels that fell
+    std::function<void(int colony, int rebels, int fighters, bool won, int owner, int lost)> rising =
+        [](int, int, int, bool, int, int) {};
     std::function<void(int side, int x, int other)> monster_update = [](int, int, int) {};  // 0xF9711
     std::function<void(int hull)> antaran_restock = [](int) {};                             // 0x6485F
     // screens and clips: "bombing" (0xB4D02), "ground" (0xB7491), "captured_tech" (0x10D0DA), "monster_clip"
