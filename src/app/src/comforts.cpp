@@ -224,6 +224,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Optio
     const auto origin_sha256 = session.origin_sha256;
     const auto viewer = session.viewer;
     const bool choice = session.rules_choice_pending;
+    const auto camera = session.map_camera;
     Options load = options;
     load.load = content::to_utf8(path);
     auto map = open_galaxy_map(load, session);
@@ -238,6 +239,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Optio
         session.origin_sha256 = origin_sha256;
         session.viewer = viewer;
         session.rules_choice_pending = choice;
+        session.map_camera = camera;
         return map;
     }
     // Nothing of the game before goes on.
@@ -278,6 +280,7 @@ std::string Comforts::tooltip(render::Point at) {
         return {};
     }
     const ui::Screen* top = stack_.top();
+    at.x -= top->frame_x();  // the pointer is in pixels of the whole picture, a 640 column screen has its own
     if (const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(top)) {
         if (const auto icon = map->icon_at(at); icon && *icon < map->view().fleets.size()) {
             return ui::fleet_tooltip(map->view().fleets[*icon], session_.viewer, session_.language);

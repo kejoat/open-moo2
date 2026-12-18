@@ -217,7 +217,8 @@ public:
     // that shows the new state. Without a handler nothing happens.
     using TurnHandler = std::function<Transition()>;
     void set_turn_handler(TurnHandler handler) { turn_handler_ = std::move(handler); }
-    // Opens the panel of fleet icon `icon` as a click on it does (Shift + Tab, #234).
+    // Opens the panel of fleet icon `icon` as a click on it does (Shift + Tab, #234); a zoomed-in map moves there
+    // first.
     [[nodiscard]] Transition open_fleet(std::size_t icon);
     // Ends the turn as a click on TURN does (the T key, #234).
     [[nodiscard]] Transition press_turn() { return turn_handler_ ? turn_handler_() : Transition::stay(); }

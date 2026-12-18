@@ -83,7 +83,7 @@ TEST_CASE("more overlays: the marks of a star stay beside it and nothing is draw
     overlays.data.colonies = {{.colonies = 1, .idle = 0, .turns = 12, .growth = sim::GrowthMark::shrinking}, {}};
     const auto draw = [&](ui::Surface& s) {
         prepare(s);
-        s.set_clip(ui::kMapArea);
+        s.set_clip(ui::MapLayout{}.area());
         ui::draw_star_marks(s, art, view, viewport, overlays);
     };
     ui::Surface plain;
