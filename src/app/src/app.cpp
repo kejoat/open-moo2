@@ -1902,7 +1902,8 @@ namespace {
 // the order (a second ship for a planet, re-routing a ship that has a course) and the message after it. The order is
 // the MoveShips command; the boxes use the H strings 0x134 .. 0x13f.
 constexpr std::size_t kHSecondColony = 0x134, kHAlreadySet = 0x138, kHReroute = 0x139, kHRerouteNoStar = 0x13a,
-                      kHGuardOutpost = 0x13b, kHGuardColony = 0x13c, kHCourse = 0x13d, kHCourseMany = 0x13e, kHFlux = 0x13f;
+                      kHGuardOutpost = 0x13b, kHGuardColony = 0x13c, kHCourse = 0x13d, kHCourseMany = 0x13e,
+                      kHFlux = 0x13f;
 
 std::string h_text_of(Session& session, std::size_t number) {
     if (auto h = session.assets->h_strings()) {
@@ -1911,6 +1912,11 @@ std::string h_text_of(Session& session, std::size_t number) {
         }
     }
     return {};
+}
+
+// Both the second-ship question and the same-planet message name the star, not the planet (observed).
+std::string star_name_of(Session& session, std::uint16_t star) {
+    return star < session.save->stars.size() ? session.save->stars[star].name : std::string{};
 }
 
 ui::Transition notice(Session& session, const std::string& text) {
@@ -1952,7 +1958,6 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
         return static_cast<std::uint16_t>(s.raw[off] | (s.raw[off + 1] << 8));
     };
     const bool outpost = rec.raw[0x11] == 4;
-    const std::string planet_name = planet_display_name(session, star, planet);
     const std::string ship_name = rec.name;
     // Questions in the original's order (static reading); the first YES goes on to the next, a NO leaves all as it was.
     // 1. a second ship of the kind for a planet that one already flies to;
@@ -1965,14 +1970,15 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
     // 2. the ship has a course already: the same planet gets a message, another asks to re-route.
     const bool has_course = rec.mode == 1 || rec.mode == 2;
     if (has_course && word_at(rec, 0x24) == 1 && word_at(rec, 0x1C) == planet) {
-        return notice(session, format_game_text(h_text_of(session, kHAlreadySet),
-                                                std::array<FormatArg, 2>{std::string_view{ship_name},
-                                                                         std::string_view{planet_name}}));
+        return notice(session,
+                      format_game_text(h_text_of(session, kHAlreadySet),
+                                       std::array<FormatArg, 2>{std::string_view{ship_name},
+                                                                std::string_view{star_name_of(session, star)}}));
     }
     std::vector<std::string> questions;
     if (second) {
         questions.push_back(format_game_text(h_text_of(session, kHSecondColony + (outpost ? 1 : 0)),
-                                             std::array<FormatArg, 1>{std::string_view{planet_name}}));
+                                             std::array<FormatArg, 1>{std::string_view{star_name_of(session, star)}}));
     }
     if (has_course) {
         const std::string new_star = star < session.save->stars.size() ? session.save->stars[star].name : std::string{};
@@ -1989,16 +1995,16 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
                                  std::array<FormatArg, 2>{std::string_view{ship_name}, std::string_view{new_star}}));
         }
     }
-    // 3. a monster guards the star: the question names the star and the monster (observed: 0x13b outpost, 0x13c colony ship).
+    // 3. a monster guards the star: the question names the star and the monster (observed: 0x13b outpost, 0x13c colony
+    // ship).
     if (session.rules) {
         if (auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy)) {
             const std::string_view guard = sim::planet_guard(*view, star, planet);
             if (!guard.empty()) {
                 const std::string new_star =
                     star < session.save->stars.size() ? session.save->stars[star].name : std::string{};
-                questions.push_back(format_game_text(
-                    h_text_of(session, outpost ? kHGuardOutpost : kHGuardColony),
-                    std::array<FormatArg, 2>{std::string_view{new_star}, guard}));
+                questions.push_back(format_game_text(h_text_of(session, outpost ? kHGuardOutpost : kHGuardColony),
+                                                     std::array<FormatArg, 2>{std::string_view{new_star}, guard}));
             }
         }
     }

@@ -24,7 +24,8 @@ int sort_key(const PlanetsListPlanet& p, PlanetsSort sort) noexcept {
 
 }  // namespace
 
-std::int32_t nearest_ship(const PlanetsListView& view, std::uint8_t kind, std::size_t star) noexcept {
+std::int32_t nearest_ship(const PlanetsListView& view, std::uint8_t kind, std::size_t star,
+                          std::int32_t planet) noexcept {
     std::int32_t best = -1;
     std::int32_t best_cost = 0;
     for (std::size_t i = 0; i < view.ships.size(); ++i) {
@@ -33,7 +34,10 @@ std::int32_t nearest_ship(const PlanetsListView& view, std::uint8_t kind, std::s
             continue;
         }
         const std::int32_t cost = ship.eta[star] + ship.weight;
-        if (best < 0 || cost < best_cost) {
+        // Equal cost: the ship that already has the colonise order for this planet wins (observed, three variants).
+        const bool tie_ordered = best >= 0 && cost == best_cost && planet >= 0 && ship.colonise_planet == planet &&
+                                 view.ships[static_cast<std::size_t>(best)].colonise_planet != planet;
+        if (best < 0 || cost < best_cost || tie_ordered) {
             best = static_cast<std::int32_t>(i);
             best_cost = cost;
         }
@@ -51,7 +55,7 @@ std::string_view planet_guard(const PlanetsListView& view, std::uint16_t star, s
 }
 
 bool star_reachable(const PlanetsListView& view, std::uint8_t kind, std::size_t star) noexcept {
-    return nearest_ship(view, kind, star) >= 0;
+    return nearest_ship(view, kind, star, -1) >= 0;
 }
 
 bool star_blocked_by_black_hole(const PlanetsListView& view, std::uint8_t kind, std::size_t star) noexcept {
