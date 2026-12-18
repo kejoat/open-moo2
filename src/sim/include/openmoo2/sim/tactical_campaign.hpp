@@ -19,6 +19,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/sim/battles.hpp"
+#include "openmoo2/sim/colony_attack.hpp"
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/tactical_rules.hpp"
@@ -72,12 +73,19 @@ struct TacticalSetup {
     std::vector<int> defenders;
     std::string unsupported;  // a path that is not ported (the Antares battle, network play): nothing was changed
     std::string fault;        // the end of combat met a state the original never leaves (a loop guard ended it)
+    ColonyHits colony_hits;   // who applies the hits that strike the colony during the battle (the turn sets it)
 };
 
 // The set-up of the original's combat routine (0x47939 up to its round loop) from the campaign tables. The tables are
 // only read; the random state is the tables' (the net draws), it moves into the state.
 [[nodiscard]] TacticalSetup tactical_setup(const EconomyState& tables, const BattleFight& fight,
                                            const TacticalCampaign& campaign, const TacticalCampaignEnv& env);
+
+// The bombardment of a beaten colony with Tactical Combat on (0x42781): the fleet's warships fire ten volleys at the
+// planet; the record (attacker and colony given) gets the bomb and biological hits, which the caller applies. Changes
+// the random state and takes defences the colony still has. Returns "" or the path that is not ported (no change).
+[[nodiscard]] std::string tactical_bombardment(EconomyState& tables, const std::vector<int>& fleet, BombRecord& rec,
+                                               const TacticalCampaign& campaign, const TacticalCampaignEnv& env);
 
 // The end of combat (after the round loop, 0x4B184 and what follows it): the state's campaign tables and random state
 // move back into `tables`, the records are written back, the officers, relations and the colony are updated. Returns

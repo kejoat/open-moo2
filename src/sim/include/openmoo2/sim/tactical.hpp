@@ -18,6 +18,7 @@
 // colony damage beyond the first defence loss) are not guessed: they set unsupported() and the battle stops.
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -166,6 +167,10 @@ enum class TacticalRefusal : std::uint8_t {
 // The original shows a message for this reason (the others are clicks that do nothing).
 [[nodiscard]] bool tactical_refusal_shown(TacticalRefusal refusal) noexcept;
 
+// Bomb and biological hits that strike the colony during the battle (0xDD2F2, ColonyLoss::apply_bomb_hits) on the
+// battle's own tables; the record (BombRecord, sim/colony_attack.hpp) says what they destroyed.
+using ColonyHits = std::function<void(TacticalState& state, std::array<std::uint8_t, 0x49>& record)>;
+
 class TacticalBattle {
 public:
     TacticalBattle(TacticalState& state, const CombatRules& rules, const TacticalRules& tactical,
@@ -211,6 +216,10 @@ public:
     void ai_ship_turn();
     void end_of_round();
     [[nodiscard]] int winner() const;
+    // Who applies the hits on the colony; without it such a hit stops the battle (unsupported()).
+    void on_colony_hits(ColonyHits hits) { colony_hits_ = std::move(hits); }
+    // The volleys of a bombardment (0x42781): every record fires everything it has at the planet slot, ten times.
+    void bombard_planet();
 
     // ---- geometry and ranges ----
     [[nodiscard]] static int angle(int dx, int dy) noexcept;
@@ -335,6 +344,8 @@ private:
     [[nodiscard]] int partly_on_screen(int i) const;
     void snap_view(int x, int y);
     int fire_ship(int i, int dx, int dy, int t, int x, int y, int flag);
+    void lose_defences(int n);
+    int strike_colony(int bombs, int biological);
     void pre_weapon_specials(int i, int t, int flag);
     void retarget_missiles_at(int i);
     void kill_missile(int m);
@@ -406,6 +417,7 @@ private:
     int round_result_ = 0;
     int turns_ = 0;  // ship turns of this side turn (guard against an endless list)
     std::string unsupported_;
+    ColonyHits colony_hits_{};
     mutable std::uint32_t faults_ = 0;
 };
 

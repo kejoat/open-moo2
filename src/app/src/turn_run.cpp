@@ -319,6 +319,7 @@ private:
         run->rules = &session_.rules->tactical;
         run->design = &session_.rules->design;
         run->options = ts.tactical_options;
+        run->colony_hits = setup.colony_hits;  // works on the turn's tables, which wait for the battle's end
         run->max_rounds = kMaxRounds;
         run->in_turn = true;
         run->close_after = 2 * ui::ScreenStack::kTicksPerSecond;

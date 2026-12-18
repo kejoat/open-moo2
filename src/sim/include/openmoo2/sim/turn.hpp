@@ -317,8 +317,8 @@ struct TurnHooks {
     // After an invasion with a human on one side: `won` = the colony changed hands (the original replays the fight on a
     // screen).
     std::function<void(TurnState&, EconomyState& tables, int colony, int attacker, bool won)> invasion_shown{};
-    // The bombardment of a beaten colony with Tactical Combat on (0x42781, not ported): fills +2..+7 of the record
-    // (bomb and biological hits). Without a hook no hits fall (a note).
+    // Stands in for the bombardment of a beaten colony with Tactical Combat on (0x42781, sim::tactical_bombardment):
+    // fills +2..+7 of the record (bomb and biological hits). Without a hook the routine runs.
     std::function<void(TurnState&, EconomyState& tables, const std::vector<int>& fleet, BombRecord& rec)>
         tactical_bombardment{};
     // Called by run_tactical_battle after the set-up (phase 0) and after the round loop (phase 1; tests compare them).

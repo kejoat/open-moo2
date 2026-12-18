@@ -144,6 +144,7 @@ struct TacticalRun {
     // The battle begins with the first click on AUTO, and the computer plays both sides (a recorded AUTO battle).
     bool wait_for_auto = false;
     sim::TacticalOptions options{};
+    sim::ColonyHits colony_hits{};  // who applies bomb hits on the colony; without it such a hit stops the battle
     std::function<void(const TacticalRun& run, int result, int rounds, std::string_view unsupported)> on_end{};
     int max_rounds = kTacticalMaxRounds;
     // A battle of the turn (#187 part 5): the screen cannot be left before the battle has ended, and it closes by

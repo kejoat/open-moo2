@@ -1092,7 +1092,7 @@ std::pair<int, int> TacticalBattle::planet_damage(int dmg, int mods, int wflags)
         s_.bio_flag = 1;
         s_.bio_count = s16(s_.bio_count + 1);
         if (s_.effects != 0 && s16(s_.combat.colony_slot) != -1) {
-            unsupported("colony damage records of planet-slot hits");
+            (void)strike_colony(0, 1);
         }
         return {1, 0};
     }
@@ -1116,7 +1116,8 @@ std::pair<int, int> TacticalBattle::planet_damage(int dmg, int mods, int wflags)
         }
         S.w16(0, sf::structure_damage, S.i16(0, sf::structure_damage) + si);
         if (di < S.i16(0, sf::structure_damage)) {
-            unsupported("a colony losing defences to planet-slot damage");
+            lose_defences(S.i16(0, sf::structure_damage) / di);
+            S.w16(0, sf::structure_damage, S.i16(0, sf::structure_damage) % di);
         }
     } else {
         si = 0;
@@ -1136,11 +1137,97 @@ std::pair<int, int> TacticalBattle::planet_damage(int dmg, int mods, int wflags)
         if (S.i16(0, sf::structure_max) > 100) {
             s_.bomb_flag = 1;
             if (s_.effects != 0) {
-                unsupported("colony damage records of planet-slot hits");
+                const int hits = strike_colony(S.i16(0, sf::structure_max) / 100, 0);
+                S.w16(0, sf::structure_max, S.i16(0, sf::structure_max) - hits * 100);
             }
         }
     }
     return {s16(si + bx), flag};
+}
+
+// 0x3a19e: the colony loses up to n of its ground defence buildings (a random pick each) and the planet slot the
+// weapons that stood for them.
+void TacticalBattle::lose_defences(int n) {
+    RecordTable& S = ships();
+    const int colony = s16(s_.combat.colony_slot);
+    if (colony == -1) {
+        return;
+    }
+    // building id, the weapon kinds it stands for (-1: none)
+    constexpr std::array<std::array<int, 3>, 4> kDefences{{{0x1A, 1, 2}, {0x1B, 0, -1}, {0x2A, 5, -1}, {0x2F, 4, -1}}};
+    std::vector<std::array<int, 3>> standing;
+    for (const auto& d : kDefences) {
+        if (s_.combat.colony_tab.u8(colony, 0x136 + d[0]) != 0) {
+            standing.push_back(d);
+        }
+    }
+    n = std::min(s16(n), static_cast<int>(standing.size()));
+    for (; n > 0; --n) {
+        const auto pick = standing.begin() + (rnd(static_cast<int>(standing.size())) - 1);
+        const std::array<int, 3> lost = *pick;
+        s_.combat.colony_tab.w8(colony, 0x136 + lost[0], 0);  // 0x145EA does nothing else for these kinds
+        for (int k = 0; k < 8; ++k) {
+            const int kind = w_kind(S.i16(0, slot_off(k, sf::w_id)));
+            if (kind == lost[1] || kind == lost[2]) {
+                S.w16(0, slot_off(k, sf::w_id), 0);
+                S.w8(0, slot_off(k, sf::w_count), 0);
+            }
+        }
+        standing.erase(pick);
+    }
+}
+
+// Bomb and biological hits strike the colony at once (the record's results: the hits used up, a destroyed planetary
+// shield, which the planet slot loses too). Returns the bomb hits used up.
+int TacticalBattle::strike_colony(int bombs, int biological) {
+    if (!colony_hits_) {
+        unsupported("colony damage records of planet-slot hits");
+        return 0;
+    }
+    RecordTable& S = ships();
+    std::array<std::uint8_t, 0x49> rec{};
+    rec[0] = static_cast<std::uint8_t>(s_.combat.attacker_player & 0xFF);
+    rec[1] = static_cast<std::uint8_t>(s_.combat.colony_slot & 0xFF);
+    rec[2] = bombs > 0 ? 1 : 0;
+    rec[3] = static_cast<std::uint8_t>(bombs & 0xFF);
+    rec[4] = static_cast<std::uint8_t>((bombs >> 8) & 0xFF);
+    rec[5] = biological > 0 ? 1 : 0;
+    rec[6] = static_cast<std::uint8_t>(biological & 0xFF);
+    colony_hits_(s_, rec);
+    if (bombs <= 0) {
+        return 0;
+    }
+    constexpr std::array<int, 3> kShields{0x1C, 0x17, 0x18};  // the order the original asks in
+    for (std::size_t k = 0; k < kShields.size(); ++k) {
+        if (rec.at(0xEU + static_cast<std::size_t>(kShields.at(k))) != 0) {
+            const int points = t_.planet_shield.at(k);
+            S.w8(0, sf::shield_type, 0);
+            S.w16(0, sf::shield_facing, S.i16(0, sf::shield_facing) - points);
+            S.w16(0, sf::shield_facing + 2, S.i16(0, sf::shield_facing + 2) - points);
+            break;
+        }
+    }
+    return rec[0x45] | rec[0x46] << 8;
+}
+
+// ---- the bombardment with Tactical Combat on (0x42781) -------------------------------------------------------------
+void TacticalBattle::bombard_planet() {
+    RecordTable& S = ships();
+    for (int volley = 0; volley < 10 && !stopped(); ++volley) {
+        for (int i = 0; i < count(); ++i) {
+            for (int k = 0; k < 8; ++k) {
+                S.w8(i, slot_off(k, sf::w_state), 1);
+                S.w8(i, slot_off(k, sf::w_shots), S.u8(i, slot_off(k, sf::w_count)));
+                const int w = S.i16(i, slot_off(k, sf::w_id));
+                if (w > 0 && w_kind(w) != 1 && S.i16(i, slot_off(k, sf::w_ammo)) > 0) {
+                    S.w16(i, slot_off(k, sf::w_ammo), S.i16(i, slot_off(k, sf::w_ammo)) - 1);
+                }
+            }
+        }
+        for (int i = 1; i < count() && !stopped(); ++i) {
+            (void)fire_ship(i, 0, 0, 0, 0, 0, 0);
+        }
+    }
 }
 
 int TacticalBattle::planet_salvo(int a, int slot) {

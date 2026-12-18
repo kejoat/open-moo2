@@ -1264,6 +1264,42 @@ ColonyAttackRules colony_rules(const Ctx& c) {
     return ColonyAttackRules{&c.r.economy, &c.r.combat, &c.r.design, &c.r.ai, &c.r.leaders};
 }
 
+// What the tactical battle and bombardment read besides the battle step's tables.
+TacticalCampaign tactical_campaign(const Ctx& c) {
+    const TurnState& ts = c.ts;
+    TacticalCampaign tc;
+    tc.combat = &c.r.combat;
+    tc.tactical = &c.r.tactical;
+    tc.design = &c.r.design;
+    tc.setup = &c.r.tactical_setup;
+    tc.num_stars = ts.num_stars;
+    tc.num_players = ts.num_players;
+    tc.viewer = ts.current_player;
+    tc.tactical_off = ts.options.tactical_combat_off;
+    tc.stardate = static_cast<int>(ts.stardate);
+    tc.settings = ts.tactical_settings;
+    tc.pictures = ts.effect_pictures;
+    tc.options = ts.tactical_options;
+    return tc;
+}
+
+// Bomb and biological hits during a tactical battle: ColonyLoss works on the battle's tables for the call.
+ColonyHits battle_colony_hits(ColonyLoss& loss, EconomyState& st) {
+    return [&loss, &st](TacticalState& s, BombRecord& rec) {
+        const auto swap = [&s, &st] {
+            std::swap(st.players, s.combat.players);
+            std::swap(st.leaders, s.combat.leaders);
+            std::swap(st.ships, s.combat.ship_tab);
+            std::swap(st.colonies, s.combat.colony_tab);
+            std::swap(st.planets, s.planets);
+            std::swap(st.rng, s.combat.rng);
+        };
+        swap();
+        loss.apply_bomb_hits(rec);
+        swap();
+    };
+}
+
 // The routines of other areas the colony attack calls, on the battle step's tables.
 // A battle destroyed an invader ship.
 void invader_lost(Ctx& c, int hull, bool at_home) {
@@ -1315,13 +1351,23 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
         });
     };
     e.tactical_bombardment = [&c, &ts, &st](const std::vector<int>& fleet, int, BombRecord& rec) {
-        c.effect("battles", {14, rec[1]});
+        const auto report = [&c, &rec] {
+            c.effect("battles", {14, rec[1], rec[2], rec[3] | rec[4] << 8, rec[5], rec[6] | rec[7] << 8});
+        };
         if (c.hooks.tactical_bombardment) {
             c.hooks.tactical_bombardment(ts, st, fleet, rec);
+            report();
             return;
         }
-        ts.notes.emplace_back("the tactical bombardment of colony " + std::to_string(rec[1]) +
-                              " (Tactical Combat on) is not ported: no bomb hits");
+        TacticalCampaignEnv te;
+        const Movement mv(ts.movement_shell, c.r.movement, c.r.leaders);
+        te.in_nebula = [&mv](int x, int y) { return mv.in_nebula(x, y); };
+        const std::string why = tactical_bombardment(st, fleet, rec, tactical_campaign(c), te);
+        if (!why.empty()) {
+            ts.notes.emplace_back("the tactical bombardment of colony " + std::to_string(rec[1]) +
+                                  " stopped without hits: " + why);
+        }
+        report();
     };
     e.human_choice = [&c, &ts, &st](const ColonyChoice& q) {
         return c.hooks.colony_choice ? c.hooks.colony_choice(ts, st, q) : -1;
@@ -1398,19 +1444,7 @@ void with_event_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>
 // The tactical battle with AUTO on the tables of the battle step (see run_tactical_battle).
 std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, BattleFight& f, std::string* why) {
     TurnState& ts = c.ts;
-    TacticalCampaign tc;
-    tc.combat = &c.r.combat;
-    tc.tactical = &c.r.tactical;
-    tc.design = &c.r.design;
-    tc.setup = &c.r.tactical_setup;
-    tc.num_stars = ts.num_stars;
-    tc.num_players = ts.num_players;
-    tc.viewer = ts.current_player;
-    tc.tactical_off = ts.options.tactical_combat_off;
-    tc.stardate = static_cast<int>(ts.stardate);
-    tc.settings = ts.tactical_settings;
-    tc.pictures = ts.effect_pictures;
-    tc.options = ts.tactical_options;
+    const TacticalCampaign tc = tactical_campaign(c);
     TacticalCampaignEnv env;
     const Movement mv(ts.movement_shell, c.r.movement, c.r.leaders);
     env.in_nebula = [&mv](int x, int y) { return mv.in_nebula(x, y); };
@@ -1451,6 +1485,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
     env.monster = [&c](int side, int, int other) { c.effect("battles", {6, side, other}); };
     env.antaran = [&c](int hull, bool defence) { invader_lost(c, hull, defence); };
     TacticalSetup setup = tactical_setup(st, f, tc, env);
+    setup.colony_hits = battle_colony_hits(loss, st);
     if (!setup.unsupported.empty()) {
         if (why != nullptr) {
             *why = setup.unsupported;
@@ -1476,6 +1511,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
             result = *played;
         } else {
             TacticalBattle battle(setup.state, *tc.combat, *tc.tactical, tc.pictures, tc.options);
+            battle.on_colony_hits(setup.colony_hits);
             const TacticalBattle::Outcome out = battle.play(1000);
             if (!battle.unsupported().empty() || out.result == 0) {
                 if (why != nullptr) {
@@ -1740,6 +1776,7 @@ std::optional<int> run_tactical_battle(TurnState& ts, const TurnRules& rules, co
     TurnReport rep;
     Ctx c{ts, rules, hooks, rep};
     c.step = kStepTurnBattleSearch;
+    sync_shells(ts);  // run_turn does it before every step
     std::optional<int> result;
     with_ai(c, [&c, &ts, &fight, why, &result](Ai& ai) {
         EconomyState& st = ai.state();

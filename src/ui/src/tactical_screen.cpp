@@ -613,6 +613,7 @@ bool TacticalScreen::auto_on() const noexcept {
 void TacticalScreen::start() {
     TacticalRun& r = *run_;
     battle_ = std::make_unique<sim::TacticalBattle>(r.state, *r.combat, *r.rules, r.pictures, r.options);
+    battle_->on_colony_hits(r.colony_hits);
     if (r.wait_for_auto) {
         r.state.auto_attacker = 1;
         r.state.auto_defender = 1;

@@ -53,6 +53,7 @@ struct BattleCase {
     std::deque<int> tactical;
     std::deque<std::array<int, 3>> colony;   // colony, stage, choice
     std::deque<std::array<int, 5>> bombard;  // colony, flag +2, bomb hits, flag +5, biological hits
+    bool bombard_real = false;               // the original's own bombardment ran: `bombard` holds its results
     std::vector<std::vector<std::string>> calls;
 };
 
@@ -80,7 +81,11 @@ BattleCase read_case(const fs::path& path) {
             std::array<int, 4> a{};
             ls >> a[0] >> a[1] >> a[2] >> a[3];
             c.human.push_back(a);
-        } else if (key == "tactical_bombardment") {
+        } else if (key == "bombard") {
+            std::string how;
+            ls >> how;
+            c.bombard_real = how == "real";
+        } else if (key == "tactical_bombardment" || key == "bombard_result") {
             std::array<int, 5> a{};
             ls >> a[0] >> a[1] >> a[2] >> a[3] >> a[4];
             c.bombard.push_back(a);
@@ -164,7 +169,7 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
         }
         hull_names.push_back(n);
     }
-    int equal = 0, run = 0, battles = 0;
+    int equal = 0, run = 0, battles = 0, bombardments = 0;
     for (const auto& path : cases) {
         const std::string name = path.stem().string();
         BattleCase bc = read_case(path);
@@ -217,7 +222,7 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
             CHECK(a[1] == q.stage);
             return a[2];
         };
-        hooks.tactical_bombardment = [&bc](TurnState&, EconomyState&, const std::vector<int>&, BombRecord& rec) {
+        const auto drawn = [&bc](TurnState&, EconomyState&, const std::vector<int>&, BombRecord& rec) {
             if (bc.bombard.empty()) {
                 return;
             }
@@ -231,6 +236,9 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
             rec[6] = static_cast<std::uint8_t>(a[4] & 0xFF);
             rec[7] = static_cast<std::uint8_t>((a[4] >> 8) & 0xFF);
         };
+        if (!bc.bombard_real) {
+            hooks.tactical_bombardment = drawn;
+        }
         const TurnReport rep = run_turn(ts, *rules, hooks);
         ++run;
         std::vector<std::uint32_t> got;
@@ -244,6 +252,18 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
         const std::size_t diff = compare_tables(name, ts, orig);
         const bool same =
             rep.ok && got == bc.draws && ts.rng.seed() == bc.end && diff == 0 && ts.interesting == orig.interesting;
+        if (bc.bombard_real) {  // every bombardment, the trial ones too, has the original's hits
+            std::deque<std::array<int, 5>> hits;
+            for (const auto& e : ts.effects) {
+                if (e.source == "battles" && e.v.size() == 6 && e.v[0] == 14) {
+                    hits.push_back({static_cast<int>(e.v[1]), static_cast<int>(e.v[2]),
+                                    static_cast<std::int16_t>(e.v[3]), static_cast<int>(e.v[4]),
+                                    static_cast<std::int16_t>(e.v[5])});
+                }
+            }
+            CHECK(hits == bc.bombard);
+            bombardments += static_cast<int>(hits.size());
+        }
         int fights = 0;
         for (const auto& e : ts.effects) {
             fights += e.source == "battles" && !e.v.empty() && e.v[0] == 1 ? 1 : 0;
@@ -275,5 +295,6 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
         equal += same ? 1 : 0;
         CHECK(same);
     }
-    std::cout << "battle cases: " << equal << " of " << run << " equal, " << battles << " battles\n";
+    std::cout << "battle cases: " << equal << " of " << run << " equal, " << battles << " battles, " << bombardments
+              << " tactical bombardments\n";
 }

@@ -22,7 +22,6 @@ Expected<TacticalSetupRules, std::string> TacticalSetupRules::from_rule_file(con
     TacticalSetupRules r;
     OPENMOO2_TRY(matrix(f, "combat.hull_internal", r.hull_internal, 0, 30000));
     OPENMOO2_TRY(row(f, "combat.net_chance", r.net_chance, -32768, 32767));
-    OPENMOO2_TRY(row(f, "combat.planet_shield", r.planet_shield, 0, 255));
     return r;
 }
 
@@ -83,6 +82,7 @@ public:
     }
 
     void run();
+    void bombard(EconomyState& tables, BombRecord& rec);
 
 private:
     [[nodiscard]] RecordTable& R() { return cs_.ships; }
@@ -107,8 +107,11 @@ private:
     void load_ship(int ship, int slot);
     void internal_space(int slot);
     void special_devices(int slot);
-    void load_colony(int colony);
+    void load_colony(int colony, bool with_base);
     void load_base(int kind);
+    void take_tables();
+    [[nodiscard]] int hull_order(int a, int b) const;
+    void ordnance_values();
     [[nodiscard]] int apply_net();
     void deploy();
     [[nodiscard]] bool can_deploy(int x, int y, int fixed) const;
@@ -389,8 +392,8 @@ void Setup::load_ship(int ship, int i) {
     special_devices(i);
 }
 
-// 0x4AA36 (the planet slot) and 0x4A9E9 (with the orbital base 0x4BBD5)
-void Setup::load_colony(int colony) {
+// 0x4AA36 (the planet slot alone) and 0x4A9E9 (with the orbital base 0x4BBD5)
+void Setup::load_colony(int colony, bool with_base) {
     RecordTable& S = R();
     if (colony < 0) {
         S.w8(0, sf::owner, 8);
@@ -415,13 +418,13 @@ void Setup::load_colony(int colony) {
     S.w8(0, sf::original_owner, owner);
     int shield = 0;
     if (building(kBShieldA)) {
-        shield = c_.setup->planet_shield[0];
+        shield = c_.tactical->planet_shield[0];
         S.w8(0, sf::shield_type, kBShieldA);
     } else if (building(kBShieldB)) {
-        shield = c_.setup->planet_shield[1];
+        shield = c_.tactical->planet_shield[1];
         S.w8(0, sf::shield_type, kBShieldB);
     } else if (building(kBShieldC)) {
-        shield = c_.setup->planet_shield[2];
+        shield = c_.tactical->planet_shield[2];
         S.w8(0, sf::shield_type, kBShieldC);
     } else {
         S.w8(0, sf::shield_type, 0);
@@ -543,7 +546,7 @@ void Setup::load_colony(int colony) {
     } else if (building(kBStation8)) {
         kind = 8;
     }
-    if (kind != -1) {
+    if (kind != -1 && with_base) {
         load_base(kind);
         cs_.count = s16(cs_.count + 1);
     }
@@ -877,8 +880,7 @@ void Setup::deploy() {
     }
 }
 
-void Setup::run() {
-    const RecordTable& ships = t_.ships;
+void Setup::take_tables() {
     cs_.players = t_.players;
     cs_.leaders = t_.leaders;
     cs_.ship_tab = t_.ships;
@@ -891,6 +893,100 @@ void Setup::run() {
     cs_.ground_level = t_.difficulty;
     s_.n_players = c_.num_players;
     s_.stardate = c_.stardate;
+}
+
+int Setup::hull_order(int a, int b) const {
+    const int x = t_.ships.u8(a, kShHull);
+    const int y = t_.ships.u8(b, kShHull);
+    return x == y ? 0 : (x < y ? 1 : -1);
+}
+
+// 0x35f0a: the ordnance percentages of both sides (100 + the best officer skill among their ships)
+void Setup::ordnance_values() {
+    TacticalBattle tb(s_, *c_.combat, *c_.tactical, c_.pictures, c_.options);
+    Combat& cmb = tb.combat();
+    const auto ordnance = [this, &cmb](int side) {
+        int best = 0;
+        for (int i = 0; i < cs_.count; ++i) {
+            if (R().u8(i, sf::owner) == (side & 0xFFFF) && R().u8(i, sf::departed) == 0 &&
+                R().u8(i, sf::removed) == 0 && R().i16(i, sf::leader) > -1) {
+                best = std::max(best, s16(cmb.leader_skill_b(R().i16(i, sf::leader))));
+            }
+        }
+        return best;
+    };
+    const int att = cs_.attacker_player;
+    const int def = cs_.defender_player;
+    cs_.ordnance[static_cast<std::size_t>(att & 15)] = s16(ordnance(att) + 100);
+    cs_.ordnance[static_cast<std::size_t>(def & 15)] = s16(ordnance(def) + 100);
+}
+
+// 0x42781: the fleet's records and the planet slot at cell (0, 0), ten volleys at the planet, the hits into the record.
+// Defences the colony still has fall for good, also in the trial bombardment that only estimates the hits.
+void Setup::bombard(EconomyState& tables, BombRecord& rec) {
+    take_tables();
+    s_.effects = 0;
+    cs_.colony_slot = rec[1];
+    cs_.count = 1;
+    cs_.attacker_player = t_.ships.i8(f_.fa.front(), kShOwner);
+    cs_.defender_player = t_.colonies.i8(rec[1], kCoOwner);
+    // The original keeps the nebula word and the fighters' weapons of the last tactical battle here; this is the same
+    // when that battle was fought at this star.
+    cs_.nebula = env_.in_nebula(t_.stars.i16(f_.star, kStX), t_.stars.i16(f_.star, kStY)) ? 1 : 0;
+    for (const int side : {cs_.attacker_player, cs_.defender_player}) {
+        if (side >= 0 && side < 9) {
+            cs_.fighter_beam_weapon[static_cast<std::size_t>(side)] = best_point_defence(side);
+            cs_.fighter_bomb_weapon[static_cast<std::size_t>(side)] = tech_.bomb(side);
+        }
+    }
+    out_.attackers = f_.fa;
+    watcom_qsort(out_.attackers, [this](int a, int b) { return hull_order(a, b); });
+    for (const int ship : out_.attackers) {
+        if (t_.ships.u8(ship, kShKind) != 0) {
+            continue;
+        }
+        if (cs_.count >= kMaxRecords) {
+            break;
+        }
+        load_ship(ship, cs_.count);
+        R().w8(cs_.count, sf::grid_x, 0);
+        R().w8(cs_.count, sf::grid_y, 0);
+        cs_.count = s16(cs_.count + 1);
+    }
+    load_colony(rec[1], false);  // an orbital base does not fight back
+    ordnance_values();
+    R().w8(0, sf::grid_x, 0);
+    R().w8(0, sf::grid_y, 0);
+    {
+        TacticalBattle tb(s_, *c_.combat, *c_.tactical, c_.pictures, c_.options);
+        for (int i = 0; i < cs_.count; ++i) {
+            R().w16(i, sf::beam_attack, tb.combat().attack_bonus(i));
+            R().w16(i, sf::beam_defence, tb.combat().defence_bonus(i, 0));
+            R().w16(i, sf::missile_defence, tb.combat().defence_bonus(i, 1));
+            special_devices(i);
+        }
+    }
+    cs_.ships = first_records(cs_.ships, cs_.count);
+    TacticalBattle tb(s_, *c_.combat, *c_.tactical, c_.pictures, c_.options);
+    tb.bombard_planet();
+    out_.unsupported = tb.unsupported();
+    if (!out_.unsupported.empty()) {
+        return;
+    }
+    const int hits = cs_.ships.i16(0, sf::structure_max) / 100;
+    rec[2] = static_cast<std::uint8_t>(s_.bomb_flag & 0xFF);
+    rec[3] = static_cast<std::uint8_t>(hits & 0xFF);
+    rec[4] = static_cast<std::uint8_t>((hits >> 8) & 0xFF);
+    rec[5] = static_cast<std::uint8_t>(s_.bio_flag & 0xFF);
+    rec[6] = static_cast<std::uint8_t>(s_.bio_count & 0xFF);
+    rec[7] = static_cast<std::uint8_t>((s_.bio_count >> 8) & 0xFF);
+    tables.colonies = cs_.colony_tab;
+    tables.rng = cs_.rng;
+}
+
+void Setup::run() {
+    const RecordTable& ships = t_.ships;
+    take_tables();
     if (f_.star == c_.num_stars) {
         out_.unsupported = "the battle at the extra star (its fleet and planet loaders are not ported)";
         return;
@@ -933,11 +1029,7 @@ void Setup::run() {
         cs_.defender_player = t_.colonies.i8(f_.colony, kCoOwner);
     }
     cs_.nebula = env_.in_nebula(t_.stars.i16(f_.star, kStX), t_.stars.i16(f_.star, kStY)) ? 1 : 0;
-    const auto by_hull = [&ships](int a, int b) {
-        const int x = ships.u8(a, kShHull);
-        const int y = ships.u8(b, kShHull);
-        return x == y ? 0 : (x < y ? 1 : -1);
-    };
+    const auto by_hull = [this](int a, int b) { return hull_order(a, b); };
     std::vector<int>& fa = out_.attackers;
     fa = f_.fa;
     watcom_qsort(fa, by_hull);
@@ -1008,23 +1100,8 @@ void Setup::run() {
         load_ship(ship, cs_.count);
         cs_.count = s16(cs_.count + 1);
     }
-    load_colony(f_.colony);
-    {
-        TacticalBattle tb(s_, *c_.combat, *c_.tactical, c_.pictures, c_.options);
-        Combat& cmb = tb.combat();
-        const auto ordnance = [this, &cmb](int side) {
-            int best = 0;
-            for (int i = 0; i < cs_.count; ++i) {
-                if (R().u8(i, sf::owner) == (side & 0xFFFF) && R().u8(i, sf::departed) == 0 &&
-                    R().u8(i, sf::removed) == 0 && R().i16(i, sf::leader) > -1) {
-                    best = std::max(best, s16(cmb.leader_skill_b(R().i16(i, sf::leader))));
-                }
-            }
-            return best;
-        };
-        cs_.ordnance[static_cast<std::size_t>(att & 15)] = s16(ordnance(att) + 100);
-        cs_.ordnance[static_cast<std::size_t>(def & 15)] = s16(ordnance(def) + 100);
-    }
+    load_colony(f_.colony, true);
+    ordnance_values();
     for (int i = 0; i < cs_.count; ++i) {
         special_devices(i);
     }
@@ -1044,6 +1121,20 @@ TacticalSetup tactical_setup(const EconomyState& tables, const BattleFight& figh
     TacticalSetup out;
     Setup(tables, fight, campaign, env, out).run();
     return out;
+}
+
+std::string tactical_bombardment(EconomyState& tables, const std::vector<int>& fleet, BombRecord& rec,
+                                 const TacticalCampaign& campaign, const TacticalCampaignEnv& env) {
+    if (fleet.empty()) {
+        return {};  // nobody is in orbit: the original would read a stale fleet entry
+    }
+    BattleFight fight;
+    fight.fa = fleet;
+    fight.colony = rec[1];
+    fight.star = tables.planets.u8(tables.colonies.i16(rec[1], kCoPlanet), 2);
+    TacticalSetup out;
+    Setup(tables, fight, campaign, env, out).bombard(tables, rec);
+    return out.unsupported;
 }
 
 }  // namespace openmoo2::sim

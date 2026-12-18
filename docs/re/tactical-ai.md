@@ -220,16 +220,16 @@ captured save, `--variants 2`, up to 300 calls per routine):
 | Boarding, self-destruct, repairs, retreat, stack turn counters (section 11) | 0x2c129 (with the ground set-up 0xec767), 0x2bf73, 0x38312, 0x28168, 0x4cfe7, 0x35821, 0x35e0c, 0x45964 with 0x32d94 and 0x33b19, 0x44ea4 (without stacks in flight) | model, **0 mismatches** (2026-12-17: the captured battle and 6 variants: board_kind 2596, self-destruct 260, repairs 89 rounds, retreat 7, stack counters 171 calls; 12 mutated variants with specials, marines, damage and traits (`tactical_check.py --mutate --seed 7`): board_kind 1013, self-destruct 170, repairs 68 ship calls, boarding 16, take ship 3, destruction 18, explosion 9 calls); whole battles: the captured battle and 6 variants end with the original's random state and memory with **no original routine left** except the screen-only click fields 0x465d0 |
 | Still original code in the model | none of the rules; screen-only routines (click fields 0x465d0, cloak pictures 0xacb4a) and the safety test of a sphere weapon (0x27f9f, asked only for weapon 13) stay original code in the checks | monster control (0x29790) raises (not met) |
 | Stacks: launch, launch animation, flight, the volley with the effects on, point defence at a stack, fighter boarding, the missile impact test of a move, stacks as AI targets and in the side's missile strength, the planet slot's hits and bombs (section 14) | 0x3c892, 0xaf37e, 0x44ea4, 0x3ceb7, 0x3d2df, 0x3d299, 0x3bc80, 0x3ddd8, 0x36c9c, 0x37da8, 0x3eaa5, 0x3e7a9, 0x3ea09, 0x2aed2, 0x29f1b, 0x2afa9, 0x2b1fd, 0x2b7cc, 0x3dfe0, 0x3b332 stack part, 0x29480, 0xad98a with the effects on | model, **0 mismatches** (2026-12-17, the seven captures of section 14: launch 5, launch animation 5, stack moves 268, volleys 2..5, impact test 2..4, cell test 400, strength 24..36, stack values 105, kills 34, stack defence 50 calls per battle ...); whole battles: all seven end with the original's random state and memory |
-| Teleporters, monsters, the initiative option, network; colony damage beyond the first loss of a defence (0x3a19e) and the colony damage records (0xdd2f2) | 0x3b004 (teleporter cells), 0x29790, 0x3a19e, 0xdd2f2 | not in the model (they raise an error; no captured battle has them) |
+| Teleporters, monsters, the initiative option, network | 0x3b004 (teleporter cells), 0x29790 | not in the model (they raise an error; no captured battle has them) |
+| The colony's lost defences and the hits on the colony during a battle | 0x3a19e, 0xdd2f2 | not in the Python model (it raises an error); ported in C++ and checked in whole battles (combat.md 7h, 2026-12-18) |
 | C++ (`sim`) | all of the above (`sim/tactical.hpp`: `TacticalState`, `TacticalBattle::play`; paths the model lacks stop the battle with `unsupported()`) | **0 differences** in whole battles (2026-12-17): the captured battle, its 6 variants (seeds 1000..1005) and 13 mutated variants (seeds 2000..2007, 3000..3007 without the 3 the original itself does not finish) end with the original's result, rounds, random state, records, grid and globals (`tests/sim/tactical_played_test.cpp`, data-gated); unit cases of the model with invented values (`tests/sim/tactical_test.cpp`). Stacks and colonies (section 14): the seven new captures and 22 variants (seeds 5000/5001, mutated 6000/6001) equal as well, also with both fixes on and off and played on the tactical screen with AUTO |
 
 ## 8. Open points
 
 - Done 2026-12-17: the tactical screen plays a battle state with AUTO (`--tactical FILE`, section 12).
 - The human side's orders: section 15 (2026-12-18).
-- Teleporters of the computer's ships, monsters, sphere weapons with the effects on, the initiative option, network play, the colony losing a
-  defence or reporting damage (0x3a19e, 0xdd2f2) and point defence with a sphere weapon are not in the model: the C++
-  port stops there (`unsupported()`). Special weapons other than 0x26 run as checked with the effects off (combat.md 7b);
+- Teleporters of the computer's ships, monsters, sphere weapons with the effects on, the initiative option, network play
+  and point defence with a sphere weapon are not in the model: the C++ port stops there (`unsupported()`). Special weapons other than 0x26 run as checked with the effects off (combat.md 7b);
   with the effects on only 0x26 is checked.
 - Solved 2026-12-17: the variant battle with a self-destructing ship (seed 1000) diverged because the reference executor
   replaced the picture loader by a no-op, so the explosion animation read its frame count from linear address 6 (112
@@ -467,11 +467,11 @@ loss and the result (winner = the defender for a negative result, nobody for 666
 2. When the attacker is an empire: the biological weapon penalty (not ported: a note), and between two empires each
    side's loss counter of the other (+0x6EF + 2 x side) grows by its losses; with the real-attack byte the relations
    event 10 (-10000, star, population lost) when population was lost and event 11 (-15 x defender hull classes lost).
-3. The winner's officers on surviving ships gain experience (the defender's hull classes lost, at least 1, when the
-   attacker won; else half the attacker's); kept officers are re-housed on a ship of their empire without an officer
+3. The winner's officers on surviving ships gain experience: half the sum of (hull class + 1) of the ships the other side
+   lost, at least 1 (oracle-verified 2026-12-18; until then the attacker's officers wrongly got the full sum); kept officers are re-housed on a ship of their empire without an officer
    (else the pool when their empire still has a ship there, else they leave the game).
-4. Destroyed ships leave the campaign (their officer to the pool); the winner's surviving ships gain half the
-   experience figure (at least 1).
+4. Destroyed ships leave the campaign (their officer to the pool); the winner's surviving ships gain the
+   same experience as the officers.
 5. A colony left without population, not an outpost and without any building is destroyed (not ported: a note).
 6. After it: the monster updates (a beaten roaming monster side), the screen restored; result 666 becomes 0.
 
@@ -495,7 +495,8 @@ state at the loop end and the same campaign tables and random state after the en
 round loop does not model (missiles or fighters in flight, sphere weapons) and fall back to the auto-resolve. With the
 stack battles of section 14 merged (2026-12-17): **43 of the 54 played by the C++ with the same result, loop-end state,
 campaign tables and random state**; the other 11 stop at the incoming-stack test of the sphere weapon slot (not
-modelled) and fall back to the auto-resolve. The DOSBox capture of the recorded battle (cap-tac3, section 1) gives
+modelled) and fall back to the auto-resolve. Battles at colonies with strong bombers (2026-12-18, `--bombs
+--colony-real`, seeds 31 and 41): 56 of 56 set-ups and **65 of 65 ends equal**, none fell back. The DOSBox capture of the recorded battle (cap-tac3, section 1) gives
 the same records, deployment and globals as the C++ set-up from its save, except the screen's picture pointer (+0xC6)
 and the tables the turn's earlier steps change.
 
@@ -606,9 +607,8 @@ it asks the sphere weapon's safety test (0x27f9f) for every slot but uses the an
 stops at a sphere weapon in point defence).
 
 **The planet slot** (colony battles): its hits and the bombs (`combat_planet_damage`, `combat_planet_salvo`, combat.md
-7a) as checked by the combat oracle. A colony that loses a defence kind to the structure total (0x3a19e) or gets a damage
-record with the effects on (0xdd2f2) is not modelled yet (the captured colony battle took 2 hits); the C++ port stops
-there.
+7a) as checked by the combat oracle. The loss of a defence kind (0x3a19e) and the hits on the colony with the effects on (0xdd2f2, through
+`TacticalBattle::on_colony_hits`) are ported since 2026-12-18 (combat.md 7h); the Python model still stops there.
 
 ## 15. The human side's orders (2026-12-18, #187)
 

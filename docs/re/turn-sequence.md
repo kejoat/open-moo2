@@ -811,7 +811,8 @@ then decides differently can change the result of that preview.
 
 **The beaten colony** (2026-12-17, #187 part 5): see [`combat.md`](combat.md) 7h. **Verified:** with
 `battle_search_ref.py` running the colony attack, the building removal and the colony destruction for real (stand-ins: the
-screens, the human's two popups with drawn answers, the bombardment with Tactical Combat on with a drawn result), steps 5
+screens, the human's two popups with drawn answers, the bombardment with Tactical Combat on with a drawn result; the real one is
+checked since 2026-12-18 in 251 more cases, combat.md 7h), steps 5
 and 25 of the C++ loop equal the original in **717 of 717 cases** (draws, random state, every table byte; Tactical Combat
 off and on; mutations with weak colonies, transports, the mind-control pick, the planet-destroying weapon, monsters and side
 8 at colonies). The reference run had to get three start-up tables the program builds when a game starts (the research

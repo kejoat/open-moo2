@@ -95,7 +95,8 @@ def s32(v: int) -> int:
 
 
 class Runner:
-    def __init__(self, exe: Path, save: bytes):
+    def __init__(self, exe: Path, save: bytes, colony_real: bool = False):
+        self.colony_real = colony_real
         o = self.o = Oracle.from_exe(str(exe))
         patch_segment_ops(o)
         for addr, n in MEMMOVE_SEGMENT_OPS:
@@ -178,11 +179,32 @@ class Runner:
             colony, kind = s16(r["eax"]), s16(r["edx"])
             oo.w8(oo.r32(G_COLONIES_PTR) + colony * REC_COLONY + 0x136 + kind, 0)
             self.calls.append(("building_lost", colony, kind))
+        if self.colony_real:
+            self._real_colony()
+            return
         o.replace(F_REMOVE_BUILDING, building)       # keeps the caller's ECX like the original
 
         def destroy(oo, r):
             self.calls.append(("destroy_colony", (r["eax"] - oo.r32(G_COLONIES_PTR)) // REC_COLONY, s32(r["edx"])))
         o.replace(F_DESTROY_COLONY, destroy)
+
+    def _real_colony(self) -> None:
+        """The removal of a building (0x145EA) and what it recalculates run for real, with the start-up tables and the
+        stand-ins of the battle search runner (screens; the routines of other areas only logged)."""
+        from oracle import battle_search_ref as B
+        o = self.o
+        B.build_field_apps(o)
+        B.start_up_tables(o)
+        for a in B.NOOP:
+            if not any(a <= b < a + 6 for b in (*NOOP, *LOOP_NOOP)):      # the patch is six bytes long
+                self._const(a, 0)
+        for a, (name, regs, nstack) in B.LOGGED.items():
+            if a in NOOP or a in LOGGED or a in LOOP_NOOP:
+                continue
+
+            def fn(oo, r, name=name, regs=regs):
+                self.calls.append((name, *[s32(r[x]) for x in regs]))
+            o.replace(a, fn, ret_pop=4 * nstack)
 
     def _archive(self, name: str):
         if name not in self._lbx:
@@ -267,9 +289,11 @@ class Runner:
 DEFENCES = (40, 8, 41, 27, 26, 47, 42, 28, 23, 24)
 
 
-def make_fight(save: bytes, rng: random.Random, viewer: str) -> tuple[bytes, dict] | None:
+def make_fight(save: bytes, rng: random.Random, viewer: str, bombs: bool = False) -> tuple[bytes, dict] | None:
     """A battle at a random colony (or between two fleets at a star): ships of the attacker and the defender moved
-    into orbit there, war between them, colony defences toggled at random."""
+    into orbit there, war between them, colony defences toggled at random. With `bombs` always at a colony, which has
+    one or two defences (without any the battle is over at once), and the attacker's ships are big, can move and carry
+    bombs or biological weapons besides a strong first weapon, so that hits reach the colony."""
     b = bytearray(save)
     n_players = struct.unpack_from("<H", b, TABLES["player"][5])[0]
     n_ships = struct.unpack_from("<H", b, TABLES["ship"][5])[0]
@@ -287,7 +311,7 @@ def make_fight(save: bytes, rng: random.Random, viewer: str) -> tuple[bytes, dic
         return None
     a = rng.choice(players)
     colony = -1
-    if owned and rng.random() < 0.65:
+    if owned and (bombs or rng.random() < 0.65):
         cands = [c for c in owned if b[co + c * REC_COLONY] != a]
         if not cands:
             return None
@@ -296,7 +320,10 @@ def make_fight(save: bytes, rng: random.Random, viewer: str) -> tuple[bytes, dic
         planet = struct.unpack_from("<h", b, co + colony * REC_COLONY + 2)[0]
         star = b[plo + planet * 0x11 + 2]
         for k in DEFENCES:
-            b[co + colony * REC_COLONY + 0x136 + k] = 1 if rng.random() < 0.25 else 0
+            b[co + colony * REC_COLONY + 0x136 + k] = 1 if not bombs and rng.random() < 0.25 else 0
+        if bombs:
+            for k in rng.sample(sorted(DEFENCES), rng.choice((1, 1, 2))):
+                b[co + colony * REC_COLONY + 0x136 + k] = 1
     else:
         others = [p for p in ships_of if p != a]
         if not others:
@@ -314,13 +341,24 @@ def make_fight(save: bytes, rng: random.Random, viewer: str) -> tuple[bytes, dic
         struct.pack_into("<h", b, r + 0x65, star)
         struct.pack_into("<h", b, r + 0x67, struct.unpack_from("<h", b, sto + star * 0x71 + 0xF)[0])
         struct.pack_into("<h", b, r + 0x69, struct.unpack_from("<h", b, sto + star * 0x71 + 0x11)[0])
-    fa = rng.sample(ships_of[a], min(len(ships_of[a]), rng.choice((1, 1, 2, 3, 5, 8))))
+    fa = rng.sample(ships_of[a], min(len(ships_of[a]), rng.choice((4, 6, 8) if bombs else (1, 1, 2, 3, 5, 8))))
     pool = ships_of.get(d, [])
-    fd = rng.sample(pool, min(len(pool), rng.choice((0, 1, 2, 4) if colony >= 0 else (1, 2, 3, 5))))
+    fd = rng.sample(pool, min(len(pool), rng.choice((0, 0, 1) if bombs else (0, 1, 2, 4) if colony >= 0
+                                                  else (1, 2, 3, 5))))
     if not fd and colony < 0:
         return None
     for i in fa + fd:
         move(i)
+    if bombs:
+        for i in fa + fd:
+            b[so + i * REC_SHIP + 0x60] = max(b[so + i * REC_SHIP + 0x60], 16)  # speed 0: the original's end hangs
+        for i in fa:
+            b[so + i * REC_SHIP + 0x10] = rng.randint(2, 4)
+            n = rng.randint(8, 25)          # one salvo takes the last defence and goes on at the colony
+            struct.pack_into("<hBBBHB", b, so + i * REC_SHIP + 0x1C, rng.choice((2, 5, 9, 10)), n, n, 15, 0, 0)
+            for k in range(1, 3):       # weapon ids 21..26: bombs and biological weapons; 10 loads
+                n = rng.randint(1, 20)
+                struct.pack_into("<hBBBHB", b, so + i * REC_SHIP + 0x1C + 8 * k, rng.randint(21, 26), n, n, 15, 0, 10)
     if viewer == "random":
         viewer = rng.choice(("attacker", "defender", "other"))
     v = a if viewer == "attacker" else d if viewer == "defender" else next(
@@ -361,6 +399,9 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--viewer", choices=("attacker", "defender", "other", "random"), default="random")
     ap.add_argument("--max-insn", type=int, default=1_500_000_000, help="instruction budget of one battle")
+    ap.add_argument("--bombs", action="store_true", help="battles at weak colonies, the attacker's ships carry bombs")
+    ap.add_argument("--colony-real", action="store_true",
+                    help="run the removal of a building with its recalculations instead of clearing its byte")
     ap.add_argument("--verbose", action="store_true")
     a = ap.parse_args()
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO, format="%(message)s")
@@ -369,11 +410,11 @@ def main() -> int:
     rng = random.Random(a.seed)
     for sp in a.saves:
         save = sp.read_bytes()
-        runner = Runner(exe, save)
+        runner = Runner(exe, save, a.colony_real)
         k = tries = 0
         while k < a.fights and tries < a.fights * 10:
             tries += 1
-            made = make_fight(save, rng, a.viewer)
+            made = make_fight(save, rng, a.viewer, a.bombs)
             if made is None:
                 continue
             before, fight = made
@@ -382,13 +423,13 @@ def main() -> int:
                 after, info = runner.run(before, fight, a.max_insn)
             except OracleError as e:
                 log.warning("%s: the original did not finish: %s", name, e)
-                runner = Runner(exe, save)           # the emulator is left in an unusable state
+                runner = Runner(exe, save, a.colony_real)           # the emulator is left in an unusable state
                 k += 1
                 continue
             write_case(a.out, name, before, after, fight, info)
             if info["result"] is None:
                 log.info("%s: set-up only, the battle did not end: %s", name, info["error"].splitlines()[0])
-                runner = Runner(exe, save)
+                runner = Runner(exe, save, a.colony_real)
                 k += 1
                 continue
             log.info("%s: %s, result %d after %d rounds%s", name,

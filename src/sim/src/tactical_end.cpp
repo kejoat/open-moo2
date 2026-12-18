@@ -271,10 +271,8 @@ int End::run(int result) {
             }
         }
     }
-    // experience of the winner's officers and ships: the defender's hull classes lost when the attacker won, else half
-    // of the attacker's (at least 1; the ships get half of the attacker's figure too)
-    const int xp = std::max(1, winner == att ? amount_att : att_hulls / 2);
-    const int ship_xp = std::max(1, (winner == att ? amount_att : att_hulls) / 2);
+    // experience of the winner's officers and ships: half the hull classes the other side lost, at least 1
+    const int xp = std::max(1, (winner == att ? amount_att : att_hulls) / 2);
     for (int i = 1; i < s_.combat.count; ++i) {
         if ((S.u8(i, sf::removed) == 0 || S.u8(i, sf::retreating) == 2) && S.i16(i, sf::leader) != -1 &&
             S.u8(i, sf::owner) == (winner & 0xFFFF) && S.i16(i, kCampaignShip) != -1) {
@@ -323,7 +321,7 @@ int End::run(int result) {
             }
             env_.remove_ship(ship);
         } else if (S.u8(i, sf::owner) == (winner & 0xFFFF) && ship != -1) {
-            t_.ships.w16(ship, kShExperience, t_.ships.i16(ship, kShExperience) + ship_xp);
+            t_.ships.w16(ship, kShExperience, t_.ships.i16(ship, kShExperience) + xp);
         }
     }
     if (colony != -1 && t_.colonies.u8(colony, kCoOutpost) == 0 && t_.colonies.u8(colony, kCoPopulation) == 0) {
@@ -367,6 +365,7 @@ std::optional<int> campaign_tactical_battle(EconomyState& tables, const BattleFi
     int result = setup.result;
     if (setup.screen && result == 0) {  // the winner check before the loop may end it at once
         TacticalBattle battle(setup.state, *campaign.combat, *campaign.tactical, campaign.pictures, campaign.options);
+        battle.on_colony_hits(setup.colony_hits);
         const TacticalBattle::Outcome out = battle.play(1000);
         if (!battle.unsupported().empty() || out.result == 0) {
             if (why != nullptr) {

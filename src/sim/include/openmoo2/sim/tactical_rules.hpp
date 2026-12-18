@@ -26,6 +26,7 @@ struct TacticalRules {
     std::array<std::int32_t, 6> computer_tech{};  // technology number of computer 1..5
     std::array<std::int32_t, 6> officer_level{};  // experience at which officer level 0..5 starts
     std::int32_t no_famous_leader = 0;            // a leader that never counts as famous
+    std::array<std::int32_t, 3> planet_shield{};  // shield points of the planetary shield buildings 28, 23, 24
 
     [[nodiscard]] static Expected<TacticalRules, std::string> from_rule_file(const RuleFile& file);
 };
@@ -56,9 +57,8 @@ struct TacticalOptions {
 
 // Rule values of the set-up beyond the tables of combat.hpp and design_rules.hpp (combat.* entries).
 struct TacticalSetupRules {
-    RuleMatrix<9, 3> hull_internal{};             // by hull class: computer, drive and shield hit points
-    std::array<std::int32_t, 9> net_chance{};     // by hull class: percent chance that the defender's net hits a ship
-    std::array<std::int32_t, 3> planet_shield{};  // shield points of the planetary shield buildings 28, 23, 24
+    RuleMatrix<9, 3> hull_internal{};          // by hull class: computer, drive and shield hit points
+    std::array<std::int32_t, 9> net_chance{};  // by hull class: percent chance that the defender's net hits a ship
 
     [[nodiscard]] static Expected<TacticalSetupRules, std::string> from_rule_file(const RuleFile& file);
 };

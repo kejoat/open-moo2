@@ -241,7 +241,9 @@ biological attacks). One hit (0x3a3c3, damage, weapon flags):
   (mask of four kinds from the colony record, 0x3a142) the hit minus the **barrier** (facing 0) goes to the structure
   total, otherwise the hit minus the **shield** (facing 1) goes to the colony itself. Weapon flag 8 stops both, flag 0x20
   doubles both. The structure total grows by that damage; for every (armour bonus of the planet owner's best armour +
-  100) points the colony **loses a defence kind** (0x3a19e) and the total keeps the remainder. Damage to the colony
+  100) points the colony **loses a defence kind** (0x3a19e: a random pick of the buildings 26, 27, 42, 47 still standing,
+  one draw each; the planet slot loses the weapons of that kind: missiles and torpedoes, beams, special weapons, fighters)
+  and the total keeps the remainder. Damage to the colony
   adds to a second total (field +0xaa, stops growing at 32000); above 100 a colony damage record is handed to the colony
   routine (when the global at 0x1918f6 is set), which may name a loss (three byte results) taking points off the planet shield and
   barrier and switching the planet shield type to 0, and says how many points it used (x 100 taken off the total).
@@ -579,8 +581,8 @@ step matches **717 cases** in draws, random state and every table byte (Tactical
 colony attacks with bombing, biological hits, invasions, ownership changes with captured technologies, mind control,
 surrenders, destroyed colonies and planets, human choices). Stand-ins: the screens and clips, the two popups of the human
 attacker (an answer drawn by the tool and replayed; the bombing popup applies the hits as `colony_apply_combat_damage` does),
-the bombardment with Tactical Combat on (not ported: a drawn result, hook `TurnHooks::tactical_bombardment`), the monster
-state wrapper and the side-8 counters.
+the monster state wrapper and the side-8 counters. In those 717 cases the bombardment with Tactical Combat on was a drawn
+result too; with `--bombard real` the original's own routine runs (2026-12-18, see below).
 
 - **An outpost** (colony byte +6) is destroyed (cause 1); the empire's colony count in the presence row drops.
 - **Monster sides and side 8** (owner 8 and above): sides 10..14 first update their monster state (planet, -1). The bomb
@@ -592,8 +594,24 @@ state wrapper and the side-8 counters.
   star goes.
 - **The bombardment** (`colony_bombardment`): the attacker's warships in orbit (all 500 slots). With Tactical Combat off the
   auto-resolve records of the fleet and of the colony (the colony's own bases included) fire three volleys (missiles, beams,
-  bombs) at the planet record; bomb hits = the planet's damage / 40, no biological hits. With Tactical Combat on the tactical
-  records fire ten volleys and also biological weapons count (not ported).
+  bombs) at the planet record; bomb hits = the planet's damage / 40, no biological hits.
+- **The bombardment with Tactical Combat on** (`colony_bombardment_tactical` 0x42781, C++ `tactical_bombardment`): the
+  warships are loaded as tactical records, all at cell (0, 0) next to the planet slot (the colony's own bases are not
+  loaded, nobody fires back), and every ship fires everything it has at the planet, **ten volleys**. Before each volley all
+  slots are ready again with their full shots; a weapon with loads that is not a missile loses one load per volley, so bombs
+  and torpedoes count as in a battle of ten rounds. The combat effects are off here: damage is only counted. Bomb hits = the
+  damage that reached the colony / 100, biological hits = the successful draws (section 7a). Defence buildings that still
+  stand take the damage first and **fall for good, also in the trial bombardment** that only fills the human's question.
+  Quirk of the original: the damage total is a 16-bit word, so the strongest weapon can wrap it to a negative number, which
+  then counts as no bomb hits. **Verified** (routine oracle, 2026-12-18, `battle_search_ref.py --bombard real --arm`: all
+  weapon kinds, planetary shields, biological weapons): 251 cases of step 25 with 403 bombardments equal in hits, draws,
+  random state and every table byte. Hypothesis: the nebula flag and the fighters' weapons are leftovers of the last
+  tactical battle in the original; the port computes them for the star, which is the same when that battle was there.
+- **Hits during a battle** (combat effects on, section 7a): the bomb and biological hits strike the colony at once through
+  the same routine as after a battle (0xdd2f2); a planetary shield building that falls (asked in the order 28, 23, 24) also
+  takes its points off the planet slot. **Verified** (routine oracle, 2026-12-18, `tactical_setup_ref.py --bombs
+  --colony-real`): 65 of 65 finished battles equal at the end of the loop and after it; in 16 of them defences fell, in four
+  the colony itself lost pops, troops or buildings.
 - **One bomb hit** (`colony_building_destroy_pick`, a budget of hits): one draw over the standing buildings (all but 8, 9,
   26, 27, 40..42, 47), the infantry (costs 1, 2 with armour tech, +1 with race byte +0x8AA), the tanks (2, 3 with the tank tech,
   +1), the production in progress (one place) and the pops; a target costing more than the budget ends the bombing. The
@@ -649,7 +667,7 @@ state wrapper and the side-8 counters.
   out of the game), the message entry, a new home planet, the queue cleared (queued ships released), the planet free, the
   record zeroed with owner -1, the star masks.
 
-Not ported: the bombardment with Tactical Combat on (0x42781), network games (they send messages instead of the screens).
+Not ported: network games (they send messages instead of the screens).
 
 ## 8. Retreat (oracle-verified unless marked)
 
