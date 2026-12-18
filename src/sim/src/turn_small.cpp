@@ -627,4 +627,197 @@ void contact_recalc(MovementState& m, const Movement& mv) {
     }
 }
 
+namespace {
+constexpr int kShipKind = 0x11, kShipDrive = 0x13, kShipSpeed = 0x60, kShipOwner = 0x63, kShipMode = 0x64,
+              kShipStar = 0x65;
+constexpr int kStarBlocked = 0x2A, kStarBlockers = 0x2B, kStarHold = 0x36, kStarColonies = 0x38;
+constexpr int kStars = 72;
+bool bit(int mask, int k) {
+    return ((mask >> k) & 1) != 0;
+}
+}  // namespace
+
+void star_blockade_pass(TurnState& ts, const std::function<void(int, int, int, int)>& relation) {
+    constexpr int kTreaty = 0x627;
+    auto& st = ts.stars;
+    for (int star = ts.num_stars - 1; star >= 0; --star) {
+        for (int k = 0; k < 9; ++k) {
+            st.w8(star, kStarBlocked + k, 0);
+        }
+    }
+    for (int s = ts.num_ships - 1; s >= 0; --s) {
+        const int star = ts.ships.i16(s, kShipStar);
+        if (ts.ships.u8(s, kShipMode) != 0 || star >= kStars || ts.ships.u8(s, kShipKind) != 0) {
+            continue;
+        }
+        const int owner = ts.ships.i8(s, kShipOwner);
+        const int colonies = st.u8(star, kStarColonies);
+        if (owner >= 8) {
+            st.w8(star, kStarBlocked, colonies);
+            continue;
+        }
+        for (int q = ts.num_players - 1; q >= 0; --q) {
+            const int treaty = ts.players.u8(owner, kTreaty + q);
+            if (q != owner && bit(colonies, q) && treaty > 3 && treaty < 7) {
+                st.w8(star, kStarBlocked, st.u8(star, kStarBlocked) | (1 << q));
+                st.w8(star, kStarBlockers + q, st.u8(star, kStarBlockers + q) | (1 << owner));
+            }
+        }
+    }
+    for (int star = ts.num_stars - 1; star >= 0; --star) {
+        for (int q = ts.num_players - 1; q >= 0; --q) {
+            if (!bit(st.u8(star, kStarBlocked), q)) {
+                continue;
+            }
+            for (int o = ts.num_players - 1; o >= 0; --o) {
+                if (bit(st.u8(star, kStarBlockers + q), o) && !bit(st.u8(star, kStarColonies), o)) {
+                    const int amount = -static_cast<int>(ts.rng.rnd(5));
+                    relation(amount, o, q, star);
+                }
+            }
+        }
+    }
+}
+
+namespace {
+// A pop joins colony `c` (0xFF015). With enough farmers there an arriving farmer becomes a scientist; a pop that can
+// only farm (race 8 and above) instead sends the last farmer of an ordinary race to the laboratories.
+bool pop_arrives(TurnState& ts, int c, std::uint32_t pop, const std::function<int(int, int)>& race_limit) {
+    constexpr int kPops = 0x0A, kPopList = 0x0C, kFarmersWanted = 0xE0;
+    constexpr std::uint32_t kJobBits = 0x180;
+    auto& col = ts.colonies;
+    const int race = static_cast<int>((pop >> 16) & 0xF);
+    const int count = col.u8(c, kPops);
+    const int limit = race_limit(c, race);
+    int same = 0;  // the pops that need at least as good a planet
+    for (int k = count - 1; k >= 0; --k) {
+        if (race_limit(c, static_cast<int>(col.u32(c, kPopList + 4 * k) & 0xF)) <= limit) {
+            ++same;
+        }
+    }
+    if (same >= limit) {
+        return false;
+    }
+    std::uint32_t job = (pop >> 24) & 3;
+    if (job == 0) {
+        int farmers = 0;
+        int last = -1;
+        for (int k = count - 1; k >= 0; --k) {
+            const std::uint32_t w = col.u32(c, kPopList + 4 * k);
+            if ((w & kJobBits) == 0) {
+                ++farmers;
+                if (last == -1 && (w & 0xF) < 8) {
+                    last = k;
+                }
+            }
+        }
+        if (farmers >= col.u8(c, kFarmersWanted)) {
+            if (race < 8) {
+                job = 2;
+            } else if (last != -1) {
+                const std::uint32_t w = col.u32(c, kPopList + 4 * last);
+                col.w32(c, kPopList + 4 * last, (w & ~kJobBits) | 0x100);
+            }
+        }
+    }
+    // The word of the new slot keeps the bits the original does not write.
+    std::uint32_t w = col.u32(c, kPopList + 4 * count);
+    const auto r = static_cast<std::uint32_t>(race);
+    w = (w & ~std::uint32_t{0x5FF}) | r | ((r & 7) << 4) | (job << 7) | 0x200;
+    col.w32(c, kPopList + 4 * count, w);
+    col.w8(c, kPops, count + 1);
+    return true;
+}
+}  // namespace
+
+void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race_limit) {
+    constexpr int kCount = 0x40, kList = 0x42, kClosedBy = 25;
+    auto& pl = ts.players;
+    const int state = ts.events.u8(kClosedBy, 1);
+    const int closed = state == 2 || state == 4 || state == 6 ? ts.events.i16(kClosedBy, 3) : -1;
+    for (int p = ts.num_players - 1; p >= 0; --p) {
+        int k = 0;
+        while (k < pl.i16(p, kCount)) {
+            std::uint32_t w = pl.u32(p, kList + 4 * k);
+            const std::uint32_t left = (((w >> 20) & 0xF) - 1) & 0xF;
+            w = (w & ~std::uint32_t{0xF000FF}) | (left << 20) | 0xFA;
+            pl.w32(p, kList + 4 * k, w);
+            if (left != 0) {
+                ++k;
+                continue;
+            }
+            const int planet = static_cast<int>((w >> 8) & 0xFF);
+            const int star = ts.planets.u8(planet, 2);
+            const int colony = ts.planets.i16(planet, 0);
+            if (!bit(ts.stars.u8(star, kStarBlocked), p) && star != closed && colony != -1 &&
+                ts.colonies.u8(colony, 6) == 0 && ts.colonies.i8(colony, 0) == p) {
+                static_cast<void>(pop_arrives(ts, colony, w, race_limit));
+            }
+            const int count = pl.i16(p, kCount) - 1;
+            pl.w16(p, kCount, count);
+            for (int i = k; i < count; ++i) {
+                pl.w32(p, kList + 4 * i, pl.u32(p, kList + 4 * (i + 1)));
+            }
+        }
+    }
+}
+
+void ships_refresh(TurnState& ts, const std::array<int, 8>& drive, const std::function<int(int, int)>& speed) {
+    auto& sh = ts.ships;
+    for (int s = 0; s < ts.num_ships; ++s) {
+        const int owner = sh.i8(s, kShipOwner);
+        if (owner < 0 || sh.u8(s, kShipMode) != 0) {
+            continue;
+        }
+        if (owner < 8) {
+            const int best = drive[static_cast<std::size_t>(owner)];
+            const int old = sh.u8(s, kShipDrive);
+            if (old != best) {
+                const int hull = sh.u8(s, 0x10);
+                sh.w8(s, kShipSpeed, sh.u8(s, kShipSpeed) - speed(old, hull) + speed(best, hull));
+                sh.w8(s, kShipDrive, best);
+            }
+        }
+        const int star = sh.i16(s, kShipStar);
+        if (owner > 8 || star < 0 || star >= kStars || sh.u8(s, kShipKind) != 0 ||
+            !bit(ts.stars.u8(star, kStarColonies + owner / 8), owner % 8)) {
+            continue;
+        }
+        sh.w16(s, 0x7D, 0);
+        sh.w16(s, 0x7B, 0);
+        for (const int o : {0x6E, 0x6F, 0x70, 0x76, 0x77, 0x78, 0x79, 0x7A}) {
+            sh.w8(s, o, 0);
+        }
+        for (int k = 0; k < 8; ++k) {
+            sh.w8(s, 0x1F + 8 * k, sh.u8(s, 0x1E + 8 * k));
+        }
+    }
+}
+
+void star_hold_marks(TurnState& ts) {
+    std::array<int, kStars> here{};  // bit per owner with a ship in orbit or a colony
+    for (int s = ts.num_ships - 1; s >= 0; --s) {
+        const int star = ts.ships.i16(s, kShipStar);
+        if (ts.ships.i8(s, kShipOwner) != -1 && ts.ships.u8(s, kShipMode) == 0 && star >= 0 && star < kStars) {
+            here[static_cast<std::size_t>(star)] |= 1 << (ts.ships.u8(s, kShipOwner) & 0xF);
+        }
+    }
+    for (int c = ts.num_colonies - 1; c >= 0; --c) {
+        if (ts.colonies.u8(c, 0) != 0xFF) {
+            const int star = ts.planets.u8(ts.colonies.i16(c, 2), 2);
+            if (star < kStars) {
+                here[static_cast<std::size_t>(star)] |= 1 << (ts.colonies.u8(c, 0) & 0xF);
+            }
+        }
+    }
+    for (int star = std::min(ts.num_stars, kStars) - 1; star >= 0; --star) {
+        for (int p = ts.num_players - 1; p >= 0; --p) {
+            const int hold = ts.stars.u8(star, kStarHold);
+            if (bit(hold, p) && (here[static_cast<std::size_t>(star)] & ~(1 << p)) == 0) {
+                ts.stars.w8(star, kStarHold, hold & ~(1 << p));
+            }
+        }
+    }
+}
+
 }  // namespace openmoo2::sim

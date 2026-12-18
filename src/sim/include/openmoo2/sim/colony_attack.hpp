@@ -77,6 +77,8 @@ struct ColonyAttackEnv {
     // message queue entry of a destroyed colony (kind 7): planet, cause, leader removed, outpost flag, owner
     std::function<void(int planet, int cause, int leader, int outpost, int owner)> message = [](int, int, int, int,
                                                                                                 int) {};
+    // a rising of conquered pops was fought (messages to the owner and to the rebels' empire)
+    std::function<void(int colony, int rebels, int fighters, bool won)> rising = [](int, int, int, bool) {};
     std::function<void(int side, int x, int other)> monster_update = [](int, int, int) {};  // 0xF9711
     std::function<void(int hull)> antaran_restock = [](int) {};                             // 0x6485F
     // screens and clips: "bombing" (0xB4D02), "ground" (0xB7491), "captured_tech" (0x10D0DA), "monster_clip"
@@ -116,6 +118,9 @@ public:
     void apply_bomb_hits(BombRecord& rec);
     // 0xEC831: the two ground side blocks of an invasion of `colony` by the fleet.
     void invasion_info(const std::vector<int>& fleet, int n, int colony, ground::Block& a, ground::Block& b) const;
+    // 0xED260: the pops of a colony that were conquered and are not integrated yet (pop bit 10) may rise for their own
+    // empire (draws: the empire, the chance, the fighters, the rounds); when they win, the colony goes to it.
+    void rising(int colony);
     // 0xB1E19 / 0xB20A1: a queue slot is removed (a queued ship is released), the whole queue.
     void delete_queue_slot(int colony, int slot);
     void clear_queue(int colony);
@@ -133,6 +138,9 @@ protected:
     void population_owner(int colony, int owner);        // 0xECBF7
     void delete_from_queue(int colony, int item);        // 0xB206F
     [[nodiscard]] int infantry_limit(int colony) const;  // 0xED59D
+    // The defender's side of a ground fight (0xEC61E, 0xEC2AF) and both sides' strengths (0xEC3CE); the attacker's
+    // block `a` must hold its troops.
+    void defender_side(int colony, ground::Block& a, ground::Block& b) const;
 
     EconomyState& s_;
     ColonyAttackRules r_;
