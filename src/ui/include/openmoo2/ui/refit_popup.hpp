@@ -49,6 +49,7 @@ inline constexpr std::int32_t kRefitInfoWidth = 305;
 inline constexpr std::int32_t kRefitInfoHeight = 169;
 inline constexpr std::int32_t kRefitDesignRowX = 161;  // mouse field x range 161..478
 inline constexpr std::int32_t kRefitDesignNameX = 183;
+inline constexpr int kRefitDesignLineField = 6;  // field index of the "design screen" line
 inline constexpr std::int32_t kRefitDesignColonX = 320;
 inline constexpr std::int32_t kRefitDesignHullX = 458;  // right edge of the hull class name
 
@@ -94,7 +95,8 @@ void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const s
 
 // The field of grid cell `k` (0..14) of the page.
 [[nodiscard]] render::Rect refit_cell_rect(int k) noexcept;
-// The mouse field of design row `row` (0..4) or of the "design screen" line (5).
+// The mouse field of design row `row` (0..4) or of the "design screen" line (kRefitDesignLineField). The line sits in
+// the field below the sixth (scratch) slot's, where its text is drawn (y 205), not in the sixth slot's own field.
 [[nodiscard]] render::Rect refit_design_row_rect(int row) noexcept;
 
 // First popup: a click on a ship runs the original's checks (notices, the question about the ship's leader) and then

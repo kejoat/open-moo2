@@ -451,7 +451,7 @@ Transition RefitDesignScreen::handle(const InputEvent& event) {
                 state_.hover = row;
             }
         }
-        if (refit_design_row_rect(5).contains(event.pos)) {
+        if (refit_design_row_rect(kRefitDesignLineField).contains(event.pos)) {
             state_.hover = 5;
         }
         return Transition::stay();
@@ -471,7 +471,7 @@ Transition RefitDesignScreen::handle(const InputEvent& event) {
     if (cancel_rect().contains(event.pos)) {
         return Transition::pop();
     }
-    if (refit_design_row_rect(5).contains(event.pos)) {
+    if (refit_design_row_rect(kRefitDesignLineField).contains(event.pos)) {
         return design_screen_ ? design_screen_() : Transition::pop();
     }
     const sim::RefitShip& ship = view_->refit_ships[state_.ship];
