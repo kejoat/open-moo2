@@ -1438,7 +1438,7 @@ class MemBattle(C.Battle):
         if not self.completely_on_screen(i):
             self.snap_view(tdiv(s16(x), 20), tdiv(s16(y), 20))
         if S.original_owner > 9:
-            raise NotImplementedError('the explosion of a monster (0xaec7b, 0xaef91) is not in the model yet')
+            raise NotImplementedError('the explosion of a monster (0xaec7b) is only in the C++ port (tactical_play.cpp)')
         if s16(how) == 1:
             m.p16(0x1918FC, m.g16(0x1918FC))
             self.rnd(3)                   # 0xaec0b: the sound of the small explosion (from the game's stream)

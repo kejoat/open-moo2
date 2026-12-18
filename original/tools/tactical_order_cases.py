@@ -6,7 +6,8 @@ the original's own code plays a captured battle in Unicorn and gets the orders o
 poll, as if a player had clicked.
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\tactical_order_cases.py DUMPDIR OUTDIR
-        [--variants N --seed S] [--mutate] [--human attacker|defender] [--rounds R] [--stop K]
+        [--variants N --seed S] [--mutate] [--human attacker|defender] [--rounds R] [--stop K] [--initiative]
+        [--setup CASE ...]
 
 At every poll of the human ship turn (0x43c10) the script picks a random order, writes what the click leaves in memory
 (the map cell under the mouse, the mode words of the toggle buttons), returns the click field's id and logs the order
@@ -14,7 +15,9 @@ in the text form of `openmoo2::sim::parse_tactical_order` with a check line of t
 box is answered with yes, the boarding dialog with the order's kind and number. Orders the game refuses with a message
 are logged as `refused`. A case file (`*.ocase`) is the start state, `expect result R`, `expect rounds N`, the lines
 `order RNG SHIPS STACKS GRID CURRENT POINTER ok|refused TEXT` (FNV-1a sums), `=== end` and the end state. `--stop K`
-ends the case before order K with the state of that moment (to find a difference). The cases hold the player's game
+ends the case before order K with the state of that moment (to find a difference). `--setup` plays the battles set up in
+cases of oracle/tactical_setup_ref.py (e.g. against monsters) in the memory of DUMPDIR instead of its own battle;
+`--initiative` turns the ship initiative option on. The cases hold the player's game
 data: keep them under local/, never commit them. Set MOO2_REPO_ROOT in a worktree.
 """
 from __future__ import annotations
@@ -42,15 +45,20 @@ F_RETREAT, F_BOARD, F_SCAN, F_AUTO, F_END = 0x191896, 0x1918EC, 0x1918E6, 0x1918
 F_IMPACT, F_DESTRUCT = 0x1918B0, 0x1918AE
 MAP_X, MAP_Y, VIEW_X, VIEW_Y = 0x1918AA, 0x19189E, 0x1918F0, 0x1918F2
 W_SCAN, W_BOARD, W_PANEL, W_FIRE, W_FAST = 0x1918D4, 0x1918E8, 0x191876, 0x1918F4, 0x1918E0
+W_INITIATIVE = 0x175853
 LEGAL, GRID_W, GRID_H = 2000, 81, 68
 # drawing that only runs with a human side
-NOOP = {0x124D7A: 'page save', 0x128EDE: 'palette fade step', 0x124E36: 'page restore', 0x34C42: 'options panel slides',
+NOOP = {0x124D7A: 'page save', 0x128EDE: 'palette fade step', 0x124E36: 'page restore',
+        0x12DFB2: 'picture mirrored', 0x34C42: 'options panel slides',
         0x33C05: 'scan box', 0x12C2C6: 'frame timer wait', 0x1319E4: 'box position', 0x117174: 'input delay'}
 DISSOLVE, RNG_STATE = 0x12E550, 0x1B1E34                      # the teleport picture; the state of the random stream
 
 
 class Stop(Exception):
     pass
+
+
+MONSTER_CONTROL, MONSTER_CONTROL_END = 0x29790, 0x29837
 
 
 def fnv(data: bytes) -> int:
@@ -107,8 +115,10 @@ class HumanRef(TacticalRef):
                 self.o.w8(base + p * PLAYER_REC + CONTROL, HUMAN if p == me else 1)
         self.s16(VIEWER, me)
 
-    def _message(self, _o, _r) -> int:
-        self.shown = True
+    def _message(self, o, r) -> int:
+        # the message of a ship the monsters of side 11 take over is no answer to an order
+        if not MONSTER_CONTROL <= o.r32(r['esp']) - DC < MONSTER_CONTROL_END:
+            self.shown = True
         return 0
 
     def _board(self, o, r) -> int:
@@ -116,6 +126,12 @@ class HumanRef(TacticalRef):
         if self.g16(W_FAST) == 0:                             # the dialog ends with a full redraw
             self.s16(W_FIRE, 0x29A)
         return self.popup[0]
+
+    def _defences(self) -> bool:
+        """Whether a defence of the colony still stands: the click on the planet does nothing without one (0x45507)."""
+        colony = struct.unpack('<h', self.o.read(0x191878 + DD, 2))[0]
+        rec = self.o.r32(0x18AB18 + DD) + colony * 0x169
+        return colony != -1 and any(self.o.read(rec + k, 1)[0] for k in (0x150, 0x151, 0x160, 0x165))
 
     # --- the scripted player ------------------------------------------------------------------------------------
     def _poll(self, o, r) -> int:
@@ -196,10 +212,10 @@ class HumanRef(TacticalRef):
         if kind == 'weapon':
             k = rnd.randrange(8)
             return button(f'weapon {k}', F_SLOTS + 2 * k)
-        if kind == 'select':
+        if kind == 'select' and self.g16(W_INITIATIVE) == 0:  # with the initiative option the click does nothing
             own = [i for i in alive if ships[i][0x20] == me[0x20] and i != cur]
             entries = struct.unpack(f'<{n}h', o.read(0x18A96C + DD, 2 * n))
-            own = [i for i in own if i in entries or -1 in entries]
+            own = [i for i in own if (i in entries or -1 in entries) and (i != 0 or self._defences())]
             if own:
                 t = rnd.choice(own)
                 return f'select {t}', click_ship(t)
@@ -242,16 +258,24 @@ def equip(ref: HumanRef, rnd: random.Random) -> None:
             o.w8(rec + 0xB8 + k, 1)
 
 
-def write_case(dump: Path, out: Path, a: argparse.Namespace, seed: int | None) -> str:
+def write_case(dump: Path, out: Path, a: argparse.Namespace, seed: int | None, setup: Path | None = None) -> str:
     import tactical_data
     from oracle.tactical_check import vary
     rnd = random.Random(seed if seed is not None else 0)
     ref = HumanRef(dump, rnd, a.stop)
+    side = a.human
+    if setup is not None:
+        TC.load_state(ref.o, setup.read_text(encoding='utf-8').split('=== setup\n')[1].split('=== end\n')[0])
+        if not 0 <= ref.g16(0x1918AC if side == 'attacker' else 0x19188E) < 8:   # the monsters have no player
+            side = 'defender' if side == 'attacker' else 'attacker'
+    if a.initiative:
+        ref.s16(W_INITIATIVE, 1)
     if seed is not None:
-        vary(ref, rnd, a.mutate)
+        if setup is None:
+            vary(ref, rnd, a.mutate)
         if a.mutate:
             equip(ref, rnd)
-    ref.human(a.human)
+    ref.human(side)
     ref.s16(0x18AB10, 0)
     ref.s16(0x18AB12, 0)
     read = ref.o.read
@@ -286,10 +310,22 @@ def main() -> int:
     ap.add_argument('--mutate', action='store_true', help='also random devices, marines, damage and crews')
     ap.add_argument('--human', choices=('attacker', 'defender'), default='attacker')
     ap.add_argument('--rounds', type=int, default=8)
+    ap.add_argument('--initiative', action='store_true', help='with the ship initiative option')
+    ap.add_argument('--setup', type=Path, nargs='+', default=[], help='play the set-ups of these *.case files')
     ap.add_argument('--stop', type=int, help='end before this order (0 = the first) with the state of that moment')
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     tag = ('m' if a.mutate else 'v') + a.human[0]
+    tag = ('i' if a.initiative else '') + tag
+    if a.setup:
+        for case in a.setup:
+            if '=== setup' not in case.read_text(encoding='utf-8'):
+                continue                                      # decided without the screen
+            for v in range(max(1, a.variants)):
+                seed = a.seed * 1000 + v
+                path = a.out / f'{case.parent.name}-{case.stem}-{tag}{seed}.ocase'
+                print(f'{path.name}: {write_case(a.dump, path, a, seed, case)}', flush=True)
+        return 0
     jobs: list[tuple[int | None, Path]] = [(None, a.out / f'{a.dump.name}-{a.human[0]}.ocase')] if a.variants == 0 else []
     jobs += [(a.seed * 1000 + v, a.out / f'{a.dump.name}-{tag}{a.seed * 1000 + v}.ocase') for v in range(a.variants)]
     for seed, path in jobs:

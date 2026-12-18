@@ -5,7 +5,7 @@ as a test case for the C++ port (issue #187 part 4, docs/re/turn-sequence.md sec
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\battle_search_ref.py OUTDIR SAVE.GAM [...]
         [--variants N] [--seed S] [--tactical on|off|save] [--fight real|stub] [--bombard drawn|real] [--arm]
-        [--home] [--combat drawn|real] [--max-insn N]
+        [--home] [--monsters] [--combat drawn|real] [--initiative] [--max-insn N]
 
 Per case: OUTDIR/NAME.GAM (the save the step starts from, a variant of the input when --variants > 0),
 OUTDIR/NAME.after.GAM (the same save with the tables and globals as the original left them after the step) and
@@ -158,8 +158,10 @@ class Runner:
         self.st = SaveState(o, save)
         build_field_apps(o)
         o._heap = self.st.nebula + 0x10000
-        self.blocks = [o.alloc(0x30000) for _ in range(40)]
+        self.blocks = [o.alloc(0x30000) for _ in range(100)]
         start_up_tables(o)
+        self.fleets = o.alloc(0x1000)           # scratch memory of tactical_setup_ref.add_monster
+        self.initiative = 0
         self.draws: list[int] = []
         self.calls: list[tuple] = []
         o.uc.hook_add(UC_HOOK_CODE, self._on_random, None, F_RANDOM, F_RANDOM)
@@ -174,8 +176,11 @@ class Runner:
             o.uc.hook_add(UC_HOOK_CODE, self._on_bombard_done, None, BOMBARD_DONE, BOMBARD_DONE)
             # patched in memory instead of hooked: the fire routine calls them often
             for a in set(TACTICAL_NOOP) | set(SETUP_NOOP):
-                if a not in NOOP and a not in LOGGED and a not in (F_HEAP_MARK, F_HEAP_RELEASE, F_PICTURE):
+                if a not in NOOP and a not in LOGGED and a not in (F_HEAP_MARK, F_HEAP_RELEASE, F_PICTURE,
+                                                                   tactical_setup_ref.SCREEN_REBUILD):
                     self._const(a, 0)
+            for a, code in tactical_setup_ref.SCREEN_REBUILD_STUBS.items():
+                o.write(a, code)
             self._const(F_GLASS, self.dummy)
             self._const(F_BITMAP_SIZE, 0x100)
             self._const(F_BLOCK_SPACE, 0x100000)
@@ -388,7 +393,7 @@ class Runner:
             o.w8(G_TACTICAL_OFF, 1 if tactical == "off" else 0)
         settings = [0] * 6
         if self.combat is not None:
-            settings = [rng.randrange(2) for _ in range(5)] + [0]
+            settings = [rng.randrange(2) for _ in range(5)] + [self.initiative]
             for a, v in zip(tactical_setup_ref.SETTINGS, settings):
                 o.w8(a, v)
         self.first_setup = None
@@ -490,6 +495,23 @@ def provoke_battles(save: bytes, rng: random.Random, weaken: bool = False, arm: 
     return bytes(b)
 
 
+def monster_guests(runner: Runner, save: bytes, rng: random.Random) -> bytes:
+    """One to three monsters of every kind but the guardian, guards or roaming ones, at stars where empires have ships in
+    orbit (the original's own designs)."""
+    b = bytearray(save)
+    n_players = struct.unpack_from("<H", b, TABLES["player"][5])[0]
+    n_ships = struct.unpack_from("<H", b, TABLES["ship"][5])[0]
+    n_stars = struct.unpack_from("<H", b, TABLES["star"][5])[0]
+    so = TABLES["ship"][0]
+    stars = sorted({struct.unpack_from("<h", b, so + i * 0x81 + 0x65)[0] for i in range(n_ships)
+                    if b[so + i * 0x81 + 0x63] < n_players and b[so + i * 0x81 + 0x64] == 0} & set(range(1, n_stars)))
+    for star in rng.sample(stars, min(len(stars), rng.randint(2, 5))):
+        side, roaming = rng.randint(10, 14), rng.random() < 0.5
+        for _ in range(rng.choice((1, 1, 2, 3))):
+            tactical_setup_ref.add_monster(runner, b, side, roaming, star)
+    return bytes(b)
+
+
 HOME_COUNTS = 0x32856       # save offset: ships at the extra star by hull class, then the ones built and sent for attacks
 
 
@@ -557,6 +579,8 @@ def main() -> int:
     ap.add_argument("--arm", action="store_true",
                     help="with --provoke: random weapons of every kind on the moved warships, planetary shields")
     ap.add_argument("--home", action="store_true", help="warships of one or two empires at the extra star")
+    ap.add_argument("--monsters", action="store_true", help="monsters at stars with ships of the empires")
+    ap.add_argument("--initiative", action="store_true", help="with --combat real: the ship initiative option is on")
     ap.add_argument("--trace", default="", help="debug: hex addresses whose calls are logged with the draw count")
     ap.add_argument("--verbose", action="store_true")
     a = ap.parse_args()
@@ -568,7 +592,9 @@ def main() -> int:
     for sp in a.saves:
         save = sp.read_bytes()
         def new_runner() -> Runner:
-            return Runner(exe, save, a.bombard, a.combat, a.max_insn)
+            r = Runner(exe, save, a.bombard, a.combat, a.max_insn)
+            r.initiative = int(a.initiative)
+            return r
 
         runner = new_runner()
         if a.trace:
@@ -579,8 +605,11 @@ def main() -> int:
                 before = provoke_battles(before, rng, a.weaken, a.arm)
             if a.home:
                 before = home_fight(before, rng)
+            if a.monsters:
+                before = monster_guests(runner, before, rng)
             tag = ("w" if a.weaken else "p") if a.provoke else "h" if a.home else ""
             tag += "c" if a.combat == "real" else ""
+            tag += ("m" if a.monsters else "") + ("i" if a.initiative else "")
             tag += ("b" if a.bombard == "real" else "") + ("a" if a.arm else "")
             name = f"{sp.stem}-{a.tactical}-{a.fight}-{a.seed}{tag}-{k}"
             try:

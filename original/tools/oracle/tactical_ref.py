@@ -30,6 +30,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent.parent))
+from oracle.check_ai_colonies import SEGMENT_OPS  # noqa: E402
 from oracle.emu import Oracle, OracleError  # noqa: E402
 from unicorn import UC_HOOK_CODE  # noqa: E402
 from unicorn import x86_const as X  # noqa: E402
@@ -82,6 +83,8 @@ class TacticalRef:
     def __init__(self, dump: Path) -> None:
         self.o = o = Oracle()
         o.map(0, (dump / 'mem.bin').read_bytes())
+        for va, n in SEGMENT_OPS:            # the library's sort (the turn order of the initiative option)
+            o.write(va + DC, b'\x90' * n)
         self.draws: list[tuple[int, int]] = []
         self.marks: list[tuple] = []
         self.log = False
@@ -152,11 +155,10 @@ class TacticalRef:
                     trace.append(f'{v:06x} (after {names[j]})' if j >= 0 else f'{v:06x}')
             raise RuntimeError(f'routine {va:#x}: {e}\n  return addresses on the stack: ' + ', '.join(trace[:20]))
 
-    # --- the round loop of the combat routine (0x48afe..0x48d1d), default branch (no ship initiative option) ---
+    # --- the round loop of the combat routine (0x48afe..0x48d1d) ---
     def play(self, max_rounds: int = 100, auto: int = 1) -> tuple[int, int]:
         o = self.o
-        if self.g16(0x175853) != 0:
-            raise RuntimeError('the ship initiative option is on: its branch of the round loop is not written here')
+        initiative = self.g16(0x175853) != 0
         self.s16(0x18AB10, auto)         # AUTO for the attacker and the defender
         self.s16(0x18AB12, auto)
         att, dfd = self.g16(0x1918AC), self.g16(0x19188E)
@@ -182,22 +184,28 @@ class TacticalRef:
             def alive() -> bool:
                 return self.call(0x4545B) & 0xFFFF == 0
             self.s16(0x193540, -1)
-            self.side_turn(first, 0)
-            self.call(0x4545B)
-            self.call(0x4A5CE, eax=second)
-            if alive():
-                self.s16(0x193540, -1)
-                self.side_turn(second, 0)
+            if initiative:                   # 0x48beb..0x48c35: one turn for the ships of both sides, run as player 0's
+                self.side_turn(0, 0)
+                self.call(0x4A5CE, eax=first)
+                self.call(0x4A5CE, eax=second)
+                self.side_turn(0, 1)
+            else:
+                self.side_turn(first, 0)
                 self.call(0x4545B)
-            self.call(0x4A5CE, eax=first)
-            if alive():
-                self.s16(0x193540, -1)
-                self.side_turn(first, 1)
-                self.call(0x4A4E4, eax=first)
-            if alive():
-                self.s16(0x193540, -1)
-                self.side_turn(second, 1)
-                self.call(0x4A4E4, eax=second)
+                self.call(0x4A5CE, eax=second)
+                if alive():
+                    self.s16(0x193540, -1)
+                    self.side_turn(second, 0)
+                    self.call(0x4545B)
+                self.call(0x4A5CE, eax=first)
+                if alive():
+                    self.s16(0x193540, -1)
+                    self.side_turn(first, 1)
+                    self.call(0x4A4E4, eax=first)
+                if alive():
+                    self.s16(0x193540, -1)
+                    self.side_turn(second, 1)
+                    self.call(0x4A4E4, eax=second)
             result = struct.unpack('<h', struct.pack('<H', self.call(0x4545B) & 0xFFFF))[0]
             self.s16(0x191890, self.g16(0x191890) + 1)
             self.call(0x4A575)
