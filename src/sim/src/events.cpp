@@ -430,7 +430,9 @@ void Events::domination_tally() {
     std::array<int, 8> cnt{};
     const int half = td(w_.num_stars, 2);
     auto& ev = w_.events;
-    if (ev.u8(30, 5) < 3) {
+    // The phase is a signed word: a save whose slot was never used holds -1, which starts the tally at a quarter.
+    const int phase = ev.i16(30, 5);
+    if (phase < 3) {
         for (int s = 0; s < w_.num_stars; ++s) {
             const int m = w_.stars.u8(s, starMask);
             if (m == 0 || (m & (m - 1)) != 0) {
@@ -462,11 +464,10 @@ void Events::domination_tally() {
                 best = cnt[static_cast<std::size_t>(p & 7)];
             }
         }
-        const int phase = ev.u8(30, 5);
         const int lim = td((phase + 2) * half, 4);
         if (lim <= best || (phase == 2 && half - 2 <= best && best < half && w_.mode == 0)) {
             ev.w8(30, 1, 6);
-            ev.w8(30, 5, phase + 1);
+            ev.w16(30, 5, phase + 1);
             ev.w8(30, 0, who_best & 0xFF);
             ev.w16(30, 3, best & 0xFFFF);
         }

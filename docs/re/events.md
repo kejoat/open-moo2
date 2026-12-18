@@ -20,7 +20,8 @@ announcement screen routine `0x2027E` (UI only: `0x21371` builds the message of 
 Slot 30 and slot 31 are the storage of two other mechanisms (the creation routine writes them after every attempt):
 
 * slot 30 (`0x192CB2`): the **domination tally**. Per empire the stars it holds alone (star mask is a single bit) with a
-  living colony are counted; the best count is compared with `(phase + 2) x (stars / 2) / 4` (`phase` = byte +5, 0..2);
+  living colony are counted; the best count is compared with `(phase + 2) x (stars / 2) / 4` (`phase` = signed word +5, -1..2: a save whose slot
+  was never used holds -1, so the first mark is a quarter of `stars / 2`; verified, oracle 2026-12-18);
   at phase 2 also with "at least stars/2 - 2 and below stars/2" in normal mode. When it holds enough: state 6, subject =
   that empire, target = its star count, phase + 1. Stops after phase 3.
 * slot 31 (`0x192CBB`): a 1-in-40 roll (after turn 50, normal mode) sets state 6 and a word (+5) of `rnd(4) - 1`.
