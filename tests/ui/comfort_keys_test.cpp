@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The keys of the comforts (#234): which key means what on which screen, and the list of keys. No game data.
+#include "openmoo2/ui/comfort_keys.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "openmoo2/ui/key_help_screen.hpp"
+
+using namespace openmoo2;
+using ui::ComfortAction;
+
+namespace {
+
+ui::InputEvent letter(char c) {
+    ui::InputEvent e;
+    e.key = ui::Key::character;
+    e.character = c;
+    return e;
+}
+ui::InputEvent function(std::uint8_t n) {
+    ui::InputEvent e;
+    e.key = ui::Key::function;
+    e.number = n;
+    return e;
+}
+ui::InputEvent tab(bool shift) {
+    ui::InputEvent e;
+    e.key = ui::Key::tab;
+    e.shift = shift;
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("comfort keys: letters work on the map only, function keys on every main screen", "[ui][comforts]") {
+    const ComfortFeatures on;
+    CHECK(ui::comfort_action("galaxy-map", letter('c'), on) == ComfortAction::colonies);
+    CHECK(ui::comfort_action("galaxy-map", letter('t'), on) == ComfortAction::end_turn);
+    CHECK(ui::comfort_action("planets-list", function(2), on) == ComfortAction::colonies);
+    CHECK(ui::comfort_action("colony", function(1), on) == ComfortAction::help);
+    // The original's own letters of the lists, the settings key and the ship design key stay with the screens.
+    for (const char c : {'n', 'p', 'f', 'i', 's', 'r', 'b'}) {
+        CHECK_FALSE(ui::comfort_action("colonies-list", letter(c), on));
+    }
+    CHECK_FALSE(ui::comfort_action("leaders", letter('c'), on));
+    CHECK_FALSE(ui::comfort_action("galaxy-map", letter('d'), on));
+    CHECK_FALSE(ui::comfort_action("galaxy-map", function(10), on));
+    // Nothing leaves a screen with something unfinished.
+    for (const char* screen : {"build", "confirm-box", "notice-box", "tactical", "council", "landing"}) {
+        CHECK_FALSE(ui::comfort_action(screen, function(2), on));
+        CHECK_FALSE(ui::comfort_action(screen, function(5), on));
+        CHECK_FALSE(ui::comfort_action(screen, function(9), on));
+    }
+    ui::InputEvent ctrl = letter('c');
+    ctrl.ctrl = true;
+    CHECK_FALSE(ui::comfort_action("galaxy-map", ctrl, on));
+}
+
+TEST_CASE("comfort keys: Tab jumps, F5 and F9 save and load, every switch takes its keys away", "[ui][comforts]") {
+    const ComfortFeatures on;
+    CHECK(ui::comfort_action("galaxy-map", tab(false), on) == ComfortAction::next_colony);
+    CHECK(ui::comfort_action("galaxy-map", tab(true), on) == ComfortAction::next_fleet);
+    CHECK(ui::comfort_action("fleet-panel", tab(true), on) == ComfortAction::next_fleet);
+    CHECK_FALSE(ui::comfort_action("rules", tab(false), on));
+    CHECK(ui::comfort_action("fleets", function(5), on) == ComfortAction::quick_save);
+    CHECK(ui::comfort_action("main-menu", function(9), on) == ComfortAction::quick_load);
+    CHECK_FALSE(ui::comfort_action("main-menu", function(5), on));
+    const ComfortFeatures off = ComfortFeatures::none();
+    for (std::uint8_t n = 1; n <= 9; ++n) {
+        CHECK_FALSE(ui::comfort_action("galaxy-map", function(n), off));
+    }
+    for (char c = 'a'; c <= 'z'; ++c) {
+        CHECK_FALSE(ui::comfort_action("galaxy-map", letter(c), off));
+    }
+    CHECK_FALSE(ui::comfort_action("galaxy-map", tab(false), off));
+    CHECK_FALSE(ui::comfort_action("galaxy-map", tab(true), off));
+}
+
+TEST_CASE("comfort keys: the list shows the keys that are switched on, in both languages", "[ui][comforts]") {
+    const auto all = ui::active_key_help(ComfortFeatures{});
+    CHECK(all.size() == ui::key_help().size());
+    const auto few = ui::active_key_help(ComfortFeatures::none());
+    CHECK_FALSE(few.empty());
+    CHECK(few.size() < all.size());
+    for (const ui::KeyHelp& line : all) {
+        CHECK_FALSE(line.keys_english.empty());
+        CHECK_FALSE(line.keys_german.empty());
+        CHECK_FALSE(line.english.empty());
+        CHECK_FALSE(line.german.empty());
+    }
+    ui::KeyHelpScreen help(nullptr, nullptr, ComfortFeatures{}, Language::english);
+    CHECK_FALSE(help.opaque());
+    CHECK(help.handle(letter('x')).kind == ui::Transition::Kind::pop);
+}

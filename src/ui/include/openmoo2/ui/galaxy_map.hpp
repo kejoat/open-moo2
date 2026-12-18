@@ -192,6 +192,8 @@ public:
     // that shows the new state. Without a handler nothing happens.
     using TurnHandler = std::function<Transition()>;
     void set_turn_handler(TurnHandler handler) { turn_handler_ = std::move(handler); }
+    // The same without a click (the T key, #234).
+    [[nodiscard]] Transition press_turn() { return turn_handler_ ? turn_handler_() : Transition::stay(); }
 
     // A left click on the research readout of the right panel (kResearchReadout) opens the research box
     // (docs/re/research-screen.md section 5); the app installs the handler. Without one the click does nothing.

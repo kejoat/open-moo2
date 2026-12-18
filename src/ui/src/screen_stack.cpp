@@ -40,6 +40,12 @@ void ScreenStack::handle(const InputEvent& event) {
     apply(screens_.back()->handle(event));
 }
 
+void ScreenStack::request(Transition transition) {
+    if (!finished() && phase_ == Phase::none) {
+        apply(std::move(transition));
+    }
+}
+
 void ScreenStack::tick() {
     if (phase_ != Phase::none) {
         ++fade_ticks_;
