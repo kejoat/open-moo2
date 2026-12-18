@@ -6,17 +6,30 @@
 // a rule, a random draw or what a save holds: every action is one the player could do with the mouse. Remake mode
 // only: with the settings of Classic (ComfortFeatures::none) every function leaves the event to the screens.
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/sim/colonies_list_view.hpp"
+#include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/comfort_layer.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 namespace openmoo2::app {
+
+// The first colony after slot `after` that builds nothing (an empty build list, no automatic build), starting again at
+// the first one; nullopt when every colony has something to do. Outposts are not in the view.
+[[nodiscard]] std::optional<std::uint16_t> next_idle_colony(const sim::ColoniesListView& view,
+                                                            std::optional<std::uint16_t> after) noexcept;
+// The icon of the viewer's first fleet without an order at a star after star `after`, in the order of the stars,
+// starting again at the first one.
+[[nodiscard]] std::optional<std::size_t> next_idle_fleet(const sim::GalaxyView& view, std::uint16_t viewer,
+                                                         std::optional<std::uint16_t> after) noexcept;
 
 class Comforts {
 public:
@@ -38,6 +51,8 @@ private:
     ui::Screen* back_to_map();
     void open(ui::ComfortAction action);
     void open_help();
+    void jump_to_colony();
+    void jump_to_fleet();
     void message(std::string_view english, std::string_view german);
     // The fonts of the player's data with composed umlauts; null when no data is open.
     std::shared_ptr<const render::FontSet> fonts();
@@ -48,6 +63,8 @@ private:
     const ComfortSettings& settings_;
     ui::ComfortLayer layer_{};
     std::shared_ptr<const render::FontSet> fonts_{};
+    std::optional<std::uint16_t> last_colony_{};      // where Tab was last
+    std::optional<std::uint16_t> last_fleet_star_{};  // where Shift + Tab was last
 };
 
 }  // namespace openmoo2::app
