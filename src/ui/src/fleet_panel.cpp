@@ -36,7 +36,8 @@ constexpr std::array<std::size_t, 6> kButtonOrderSmall = {5, 4, 2, 1, 3, 0};
 constexpr std::array<std::size_t, 6> kButtonOrderLarge = {5, 4, 1, 2, 3, 0};
 
 // H strings of the status line (HESTRNGS entry numbers, docs/re/fleet-panel.md "Status line").
-constexpr std::size_t kHTransitEta = 0x6B;  // "ETA n turn" (0x6C: turns), a fleet in transit
+constexpr std::size_t kHTransitEta = 0x6B;       // "ETA n turn" (0x6C: turns), a fleet in transit
+constexpr std::int32_t kStatusWidthLimit = 112;  // pixels
 constexpr std::size_t kHFleet = 102, kHOrbiting = 103, kHTurnTo = 105, kHEta = 107, kHBlackHole = 109, kHImmobile = 110,
                       kHParsecTo = 111, kHBlockedRange = 113, kHFlux = 115, kHParsecs = 235;
 
@@ -242,8 +243,8 @@ PanelStatus fleet_panel_status(const FleetPanelArt& art, const sim::FleetPanelVi
         if (view.star != sim::kNoStar) {
             out.text = format_h(art, kHOrbiting, std::array<FormatArg, 1>{star_name(view.star)});
         } else if (view.first_mode == 1) {
-            // In transit (verified 2026-12-18, own and foreign fleets): the trip text of the planner, with the turns left
-            // and the destination's name when the viewer has explored it, else the turns only.
+            // In transit (verified 2026-12-18, own and foreign fleets): the trip text of the planner, with the turns
+            // left and the destination's name when the viewer has explored it, else the turns only.
             if (view.transit_star != sim::kNoStar && explored(view.transit_star)) {
                 out.text = format_h(art, kHTurnTo + (view.transit_eta == 1 ? 0 : 1),
                                     std::array<FormatArg, 2>{static_cast<std::int32_t>(view.transit_eta),
@@ -355,9 +356,19 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
             surface.draw(*it->second, {at.x + (large ? 1 : 0) + (54 - sz.w) / 2, at.y + (53 - sz.h) / 2});
         }
     }
+    // A long text ("n turns to <star>") is squeezed to the narrower letter spacing (observed 2026-12-18; the width
+    // limit is a calibrated guess between the texts seen: 17 and 18 characters squeezed, the short ones not).
+    std::optional<std::int32_t> spacing;
+    if (art.fonts) {
+        render::TextStyle probe;
+        probe.font = kTextFont;
+        if (render::text_width(*art.fonts, probe, status.text) > kStatusWidthLimit) {
+            spacing = 1;
+        }
+    }
     draw_centred(surface, art, status.text,
                  {box.x + (large ? 138 : 128), box.y + kPanelNameHeight + layout.grid_h + 10},
-                 status.green ? kGreen : kRed);
+                 status.green ? kGreen : kRed, kTextFont, spacing);
 }
 
 FleetPanel::FleetPanel(sim::FleetPanelView view, std::shared_ptr<const FleetPanelArt> art, render::Point anchor,
