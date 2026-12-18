@@ -43,7 +43,7 @@ player's data, named by number.
 Entry 0 = palette (24 x 24), entry 1 = the chamber (640 x 480, 10 frames). Per race r (0 .. 12) and seat k (0 .. 5):
 the speaking head `r * 6 + 2 + k` (77 x 94, 10 frames), the idle head `r * 6 + 0x50 + k` (77 x 94). Per candidate
 side s: the banner `0x9E + 2 r + s` (206 x 255, 10 frames) at x 115 + 205 s, y 225. Entries 184 .. 196 are 640 x 480
-pictures (one per race; the winner's ceremony, 0x169C9, not ported). The seats (x, y): (44, 96), (520, 100), (143, 148),
+pictures (one per race; the winner's ceremony, 0x169C9, ported: section 5). The seats (x, y): (44, 96), (520, 100), (143, 148),
 (444, 149), (215, 169), (377, 168); the voters take them in the vote order (most votes first), at most six.
 
 ## 2. The meeting (static; the remake reproduces the flow)
