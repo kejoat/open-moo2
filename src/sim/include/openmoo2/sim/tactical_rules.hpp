@@ -51,8 +51,8 @@ struct TacticalOptions {
     // frame counts.
     bool explosion_draws = false;
     // fix.combat.screen_independent_rules: the rules are those of the played game with the effects on (weapon arcs,
-    // explosions, the retreat flight) whatever the effects setting, and the view snap no longer fills the move grid:
-    // the grid is filled again after every destroyed ship instead.
+    // explosions, the retreat flight, stacks hit by beams) whatever the effects setting, and the view snap no longer
+    // fills the move grid: the grid is filled again after every destroyed ship instead.
     bool screen_independent_rules = false;
     // fix.combat.immobile_ship_end: at the end of a battle all holding beams let go, and a ship without combat speed
     // keeps its drive points; without it a loop guard ends the original's endless loop (docs/re/original-bugs.md L10).

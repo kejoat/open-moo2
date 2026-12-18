@@ -10,7 +10,8 @@ The dump is mapped 1:1 (DOSBox linear addresses), so the code runs at Ghidra VA 
 references stay valid. Only the round loop of the combat routine (0x48afe..0x48d1d, a dozen calls) is written here in
 Python; every routine it calls runs as original code. Replaced by no-ops: the screen drawing, page flips, frame
 updates, the input poll (nothing pressed), the AUTO toggle (AUTO stays on), sounds, picture reloads, the mouse
-picture set-up and the beam effect 0xa8197 (it saves and restores the random state: no effect on the stream).
+picture set-up, the beam effect 0xa8197 at a ship. At a missile or fighter stack the beam effect runs for real: it takes
+the units hit off the stack (it saves and restores the random state, so its own draws are not listed).
 Result: the draws of the main random stream (n and caller) in order, the battle result and the random state at the
 end. With `--rec` the draws are compared with the main stream of a recording (turn_seq_mainstream.py) between the
 indices --from and --to; exit 1 on a difference. Verified 2026-12-17: the recorded AUTO battle of two frigates against
@@ -37,8 +38,10 @@ from unicorn import x86_const as X  # noqa: E402
 
 DC, DD = 0x224000, 0x21E000          # Ghidra VA -> DOSBox linear: code, data
 RND = 0x1247A0
+BEAM_EFFECT, BEAM_EFFECT_END = 0xA8197, 0xA902A      # its draws are taken back at its end
 COMBAT_PTR, MISSILE_PTR, REC = 0x18A864, 0x18AB14, 0x139
-# routines replaced by no-ops (Ghidra VA: role); none of them draws from the main random stream or changes a record
+# routines replaced by no-ops (Ghidra VA: role); none of them draws from the main random stream or changes a record.
+# The beam effect is not one of them: see skip_ship_beams.
 NOOP = {
     0x2F4EE: 'combat screen draw', 0x2C6BA: 'full combat screen redraw', 0x2C555: 'screen refresh',
     0x2C601: 'full screen refresh', 0x2E2CD: 'weapon list panel', 0x3459E: 'systems panel', 0x1077D: 'page toggle',
@@ -46,7 +49,7 @@ NOOP = {
     0x147D7: 'play a sound effect', 0xADCFF: 'engine sound start', 0xADD24: 'engine sound end',
     0x12A478: 'picture draw (only the header of a picture is loaded)', 0x46F42: 'mouse pictures', 0x29616: 'AUTO toggle (no input: AUTO stays on)',
     0x249F9: 'text copy from the LBX files (shown only)', 0xA62E0: 'text box set-up (boarding result)',
-    0xA5EBF: 'text box (boarding result)', 0xA94A1: 'damage numbers drawn until done', 0xA9223: 'damage numbers drawn', 0x1171AB: 'input poll (nothing pressed)', 0x12C2A0: 'frame timer start', 0xA8197: 'beam effect (saves and restores the random state)',
+    0xA5EBF: 'text box (boarding result)', 0xA94A1: 'damage numbers drawn until done', 0xA9223: 'damage numbers drawn', 0x1171AB: 'input poll (nothing pressed)', 0x12C2A0: 'frame timer start', 0x12C2C6: 'frame timer wait',
     0x12B79D: 'palette from a picture', 0x131F7B: 'palette refresh (waits for the display retrace)',
     0x30062: 'one combat record drawn', 0x32B26: 'one ship drawn into a bitmap', 0x12F578: 'picture frame into a bitmap', 0x130098: 'bitmap drawn line by line', 0x1320E9: 'colour remap table set',
 }
@@ -77,6 +80,21 @@ def labels() -> tuple[list[int], list[str]]:
     return [a for a, _ in rows], [n for _, n in rows]
 
 
+def skip_ship_beams(o, delta: int = 0) -> None:
+    """The beam effect returns at once when its target is a ship (a mere drawing that needs the loaded pictures). At a
+    stack (4th stack argument) it runs: the routine itself takes the units hit off the stack and removes an empty one."""
+    if getattr(o, 'ship_beams_skipped', False):
+        return                           # a second hook would return twice
+    o.ship_beams_skipped = True
+
+    def at_entry(uc, _addr, _size, _) -> None:
+        esp = uc.reg_read(X.UC_X86_REG_ESP)
+        if o.r32(esp + 16) & 0xFFFF == 0:
+            uc.reg_write(X.UC_X86_REG_EIP, o.r32(esp))
+            uc.reg_write(X.UC_X86_REG_ESP, esp + 20)
+    o.uc.hook_add(UC_HOOK_CODE, at_entry, None, BEAM_EFFECT + delta, BEAM_EFFECT + delta)
+
+
 class TacticalRef:
     max_insn = 400_000_000           # per call: an endless loop of the original stops here
 
@@ -89,6 +107,10 @@ class TacticalRef:
         self.marks: list[tuple] = []
         self.log = False
         o.uc.hook_add(UC_HOOK_CODE, self._on_rnd, None, RND + DC, RND + DC)
+        self.main_draws: int | None = None   # length of the list when a beam effect began
+        skip_ship_beams(o, DC)
+        for va in (BEAM_EFFECT, BEAM_EFFECT_END):
+            o.uc.hook_add(UC_HOOK_CODE, self._on_beam, va == BEAM_EFFECT, va + DC, va + DC)
         for va in NOOP:
             o.replace(va + DC, lambda o, r: 0)
         self.data = install_dir()
@@ -104,6 +126,12 @@ class TacticalRef:
         ret = o.r32(o.uc.reg_read(X.UC_X86_REG_ESP)) - DC
         self.timer_callers[ret] = self.timer_callers.get(ret, 0) + 1
         return 0
+
+    def _on_beam(self, _uc, _addr, _size, begins: bool) -> None:
+        if begins:
+            self.main_draws = len(self.draws)
+        elif self.main_draws is not None:
+            del self.draws[self.main_draws:]     # the generator is put back too
 
     def _on_rnd(self, uc, _addr, _size, _):
         self.draws.append((uc.reg_read(X.UC_X86_REG_EAX), self.o.r32(uc.reg_read(X.UC_X86_REG_ESP)) - DC))

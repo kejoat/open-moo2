@@ -50,6 +50,7 @@ from oracle.emu import Oracle, OracleError  # noqa: E402
 from oracle.fleet_harness import MEMMOVE_SEGMENT_OPS  # noqa: E402
 from oracle.save_state import TABLES, TAIL, TAIL_START, SaveState  # noqa: E402
 from oracle.tactical_ref import NOOP as LOOP_NOOP  # noqa: E402
+from oracle.tactical_ref import skip_ship_beams  # noqa: E402
 from unicorn.x86_const import UC_X86_REG_EAX  # noqa: E402
 
 log = logging.getLogger("tactical_setup_ref")
@@ -74,7 +75,7 @@ NOOP = {
     0x2496C: "combat music", 0x11C2F0: "clear fields", 0x119281: "auto function off", 0x1196F7: "help list off",
     0x123E6C: "mouse list", 0x8A159: "fleet box palette", 0xC5BB9: "fade out", 0xC5B94: "fade percent",
     0x1205E6: "palette load", 0x13209C: "glass remap save", 0x1320E9: "glass remap restore", 0x49F99: "ship palette",
-    0x34286: "darken map", 0xA7518: "beam pictures", 0x131ACB: "glass remap colour", 0x1319E4: "palette gradient",
+    0x34286: "darken map", 0xA7518: "beam pictures", 0xA75C3: "beam colours", 0x131ACB: "glass remap colour", 0x1319E4: "palette gradient",
     0x1318D4: "palette changes", 0x133237: "glass remap update", 0x12B79D: "palette draw",
 0x465D0: "click fields", 0x1191CA: "auto function set",
     0x112C96: "sound fade", 0x2484F: "background music", 0x8A4C4: "ship icons", 0x8F1C4: "fade into screen",
@@ -184,6 +185,7 @@ class Runner:
         for a in list(NOOP) + list(LOOP_NOOP):
             if a not in (F_PICTURE, SCREEN_REBUILD, F_HEAP_MARK, F_HEAP_RELEASE):
                 self._const(a, 0)
+        skip_ship_beams(o)
         for a, code in SCREEN_REBUILD_STUBS.items():
             o.write(a, code)
         for a, (name, regs) in LOGGED.items():

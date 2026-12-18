@@ -68,10 +68,12 @@ constexpr std::array<RuleOptionDef, 51> kRegistry{{
      "Lesezugriffe entfallen."},
     {"fix.combat.screen_independent_rules", F, false, true, "Combat rules independent of the screen",
      "Kampfregeln unabhängig vom Bildschirm",
-     "1.31: weapon arcs, explosions and the retreat flight apply only with the combat effects on, and moving the view "
-     "frees the cells of a destroyed ship for the computer player's next move. Fix: the rules are those of the effects "
+     "1.31: weapon arcs, explosions, the retreat flight and the losses of missiles and fighters to beams apply only "
+     "with the combat effects on, and moving the view frees the cells of a destroyed ship for the computer player's "
+     "next move. Fix: the rules are those of the effects "
      "on in any case, and the cells are freed after every destroyed ship. Changes battle results.",
-     "1.31: Feuerwinkel, Explosionen und der Rückzugsflug gelten nur mit eingeschalteten Kampfeffekten, und erst das "
+     "1.31: Feuerwinkel, Explosionen, der Rückzugsflug und die Verluste von Raketen und Jägern durch Strahlen gelten "
+     "nur mit eingeschalteten Kampfeffekten, und erst das "
      "Verschieben der Ansicht gibt die Felder eines zerstörten Schiffs für den nächsten Zug des Computerspielers frei. "
      "Fix: Es gelten immer die Regeln mit Effekten, und die Felder werden nach jedem zerstörten Schiff frei. Ändert "
      "Kampfergebnisse."},

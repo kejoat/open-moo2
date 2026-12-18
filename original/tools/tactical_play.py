@@ -581,7 +581,7 @@ class MemBattle(C.Battle):
         target; with effects off every arc), and before a beam slot fires at a target that is not fully on screen the view
         snaps to it (which fills the grid again). Destroyed ships are removed with their positions (x, y), the firer at
         (dx, dy). Returns 1 when the last slot holding a weapon fired (0 when none held one: the original returns an
-        unset value there, docs/re/original-bugs.md U2)."""
+        unset value there, docs/re/original-bugs.md U2). The units beams hit leave the stack only with the effects on (Q17)."""
         m = self._m
         i, t, flag = s16(i), s16(t), s16(flag)
         I = self.ships[i]
@@ -595,6 +595,16 @@ class MemBattle(C.Battle):
             arc = 0xF
         acted = 0
         done = 0
+        beam_kills = [0] * 8                 # units hit per slot: the beam animation (0xa8197) takes them off the stack
+
+        def apply_beam_kills() -> None:
+            for j, kills in enumerate(beam_kills):
+                if kills > 0:
+                    M = self.missiles[t]
+                    M.count = M.count - kills
+                    if M.count <= 0:
+                        self.kill_missile(t)
+                beam_kills[j] = 0
         self.pre_weapon_specials(i, t, flag)
         ok = False
         if flag == 1 or not self.in_stasis(t):
@@ -629,6 +639,8 @@ class MemBattle(C.Battle):
                             elif not self.completely_on_screen(t):
                                 T = self.ships[t]
                                 self.snap_view(T.grid_x, T.grid_y)
+                        if kind != 0:
+                            apply_beam_kills()       # the beams fired so far are shown first
                         more = 1
                         while done == 0 and I.weapon_shots[k] != 0 and more == 1:
                             if self.is_dead(i) != 0:
@@ -669,7 +681,10 @@ class MemBattle(C.Battle):
                             I.cloak_state = 2
                         if I.cloak_state == 7:
                             I.cloak_state = 6
+                        if kind == 0 and flag != 0 and fx:
+                            beam_kills[k] = total
                 k += 1
+        apply_beam_kills()
         dead = s16(self.is_dead(i))
         if dead > 0:
             self.t.destroy_ship(i, dx, dy, dead)
