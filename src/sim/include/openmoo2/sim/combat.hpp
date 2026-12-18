@@ -130,8 +130,8 @@ struct CombatState {
     int attacker_count = 0;
     int defender_count = 0;
     int colony_flags = 0;  // colony defence bits still standing
-    std::array<std::int32_t, 9> fighter_bomb_type{};
-    std::array<std::int32_t, 9> fighter_beam_type{};
+    std::array<std::int32_t, 9> fighter_bomb_weapon{};
+    std::array<std::int32_t, 9> fighter_beam_weapon{};
     std::map<std::uint32_t, std::pair<int, std::int32_t>> extra{};  // linear address -> (size, value): globals touched
     Rng rng{};
 

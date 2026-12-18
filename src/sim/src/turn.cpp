@@ -63,7 +63,7 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
      "battles (#187): targets, the auto-resolve battle on the campaign tables, the tactical battle (AUTO), the attack "
      "on a beaten colony, retreats, discoveries; the human's choices are hooks; the bombardment with Tactical Combat "
      "on, network games and eliminations are not ported"},
-    {26, "fn_determine_event", K::ported,
+    {26, "random_event_step", K::ported,
      "with the technology picker, the fleet picker (its draw and the arrivals) and the maximum population (#210)"},
     {27, "leader_crew_training_step", K::ported, "crew experience of the empire's ships (#141)"},
     {28, "event_turn_effects", K::partial,

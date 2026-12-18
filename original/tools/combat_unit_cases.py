@@ -265,8 +265,8 @@ def random_state(rng: random.Random, w: World, nebula: int | None = None, parts:
         random_tables(rng, b)
     if "fighter" in parts:
         w.pdef = rng.choice([0, 0, 3])
-        b.fighter_bomb_type = [rng.choice(range(21, 27)) for _ in range(9)]
-        b.fighter_beam_type = [rng.choice(range(1, 14)) for _ in range(9)]
+        b.fighter_bomb_weapon = [rng.choice(range(21, 27)) for _ in range(9)]
+        b.fighter_beam_weapon = [rng.choice(range(1, 14)) for _ in range(9)]
     for m in b.missiles:
         m.weapon = rng.choice([28, 29, 30, 31, 28, 29, 30, 31, 15, 20] if "fighter" in parts
                               else [14, 15, 16, 17, 18, 19, 20, 0x28])
@@ -331,7 +331,7 @@ def params_string(w: World) -> str:
             f"dmode={tp.get('dmode', 0)},level={tp.get('level', 0)},g10={tp.get('g10', 0)},g12={tp.get('g12', 0)},g1900={tp.get('g1900', 0)},"
             f"turn={b.turn},acount={b.attacker_count},dcount={b.defender_count},cflags={b.colony_flags},"
             f"mode={w.mode},band={w.band},bearing={w.bearing},neb={b.nebula},att={b.attacker_player},"
-            f"pdef={w.pdef},fbomb={'/'.join(map(str, b.fighter_bomb_type))},fbeam={'/'.join(map(str, b.fighter_beam_type))},"
+            f"pdef={w.pdef},fbomb={'/'.join(map(str, b.fighter_bomb_weapon))},fbeam={'/'.join(map(str, b.fighter_beam_weapon))},"
             f"def={b.defender_player},cslot={b.colony_slot},count={b.count},ord={'/'.join(map(str, b.ordnance))}")
 
 

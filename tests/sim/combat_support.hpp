@@ -402,7 +402,7 @@ inline std::string run_case(const char* text, const CombatRules& rules, std::uin
             w.mode = val;
         } else if (key == "fbomb" || key == "fbeam") {
             const auto o = numbers(val, '/');
-            auto& arr = key == "fbomb" ? w.state.fighter_bomb_type : w.state.fighter_beam_type;
+            auto& arr = key == "fbomb" ? w.state.fighter_bomb_weapon : w.state.fighter_beam_weapon;
             for (std::size_t i = 0; i < o.size() && i < arr.size(); ++i) {
                 arr[i] = static_cast<std::int32_t>(o[i]);
             }

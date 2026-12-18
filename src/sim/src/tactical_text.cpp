@@ -32,8 +32,8 @@ std::vector<ArrayRef> arrays(TacticalState& s) {
         {"side_mode", {}, s.side_mode, {}},
         {"end_flags", s.end_flags, {}, {}},
         {"ordnance", {}, {}, s.combat.ordnance},
-        {"fighter_bomb", {}, {}, s.combat.fighter_bomb_type},
-        {"fighter_beam", {}, {}, s.combat.fighter_beam_type},
+        {"fighter_bomb", {}, {}, s.combat.fighter_bomb_weapon},
+        {"fighter_beam", {}, {}, s.combat.fighter_beam_weapon},
         {"layer", {}, {}, std::span<std::int32_t>(s.layer.data(), s.layer.size())},
     };
 }

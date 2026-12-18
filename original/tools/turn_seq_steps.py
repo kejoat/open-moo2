@@ -55,7 +55,7 @@ STEPS: tuple[Step, ...] = (
     Step(0x13747, 0xE4DC9, 'absorb_pass', '', 'stars, empires', 'council.py'),
     Step(0x1374C, 0xD574D, 'frame_stack_pop', '', '', '', 'hypothesis: pops one saved pointer frame, no game effect'),
     Step(0x13751, 0xE9D62, 'turn_battle_search', '', 'stars descending, opponents by shuffle (V)', 'combat.py', 'ends with the star discoveries 0xE9927 per star descending: one weighted pick per star with a one-shot special and ships of an empire (cash 2/3, markers)'),
-    Step(0x13756, 0x2230A, 'fn_determine_event', '', '', 'events.py'),
+    Step(0x13756, 0x2230A, 'random_event_step', '', '', 'events.py'),
     Step(0x1375B, 0x14A27, 'leader_crew_training_step', '', 'ship slots 0..499', 'turn_small.cpp', 'crew experience: +1 (+1 per own colony below with building 38) + the best colony leader skill 22/23 of the empire, capped at 500; level from the thresholds (verified 2026-12-16, tables equal on 3 pairs)'),
     Step(0x13760, 0x206A2, 'event_turn_effects', '', 'event slots', 'events.py'),
     Step(0x13765, 0xED8BF, 'supply_recall_pass', '', 'ships', 'movement.py', 'recall of ships parked beyond supply range (#137, oracle-verified)'),

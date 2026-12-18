@@ -21,7 +21,7 @@ start,end,label,steps
 0x01ffed,0x0200c2,diplomacy_pending_actions,6
 0x0206a2,0x0212e0,event_turn_effects,28
 0x021371,0x021af8,event_news_build,
-0x02230a,0x0228e0,fn_determine_event,26
+0x02230a,0x0228e0,random_event_step,26
 0x02373f,0x02377f,routine_02373f,
 0x023780,0x023832,event_damage_impact,28
 0x023833,0x0238a7,event_damage_accident,28

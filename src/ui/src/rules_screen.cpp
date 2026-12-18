@@ -226,7 +226,9 @@ Transition RulesScreen::click(render::Point p) {
     const std::array<sim::RulePreset, 4> order{sim::RulePreset::none, sim::RulePreset::all,
                                                sim::RulePreset::recommended, sim::RulePreset::custom};
     for (std::size_t i = 0; i < presets; ++i) {
-        if (rules_preset_rect(i).contains(p)) {
+        // Remake has no "All" preset (ADR 0006): its place in the row stays empty.
+        const bool absent = order[i] == sim::RulePreset::all && state_.mode != sim::RuleMode::classic;
+        if (!absent && rules_preset_rect(i).contains(p)) {
             set_preset(order[i]);
             return Transition::stay();
         }
@@ -354,14 +356,12 @@ void RulesScreen::draw(Surface& s) {
          {sim::RulePreset::recommended, tx.recommended},
          {sim::RulePreset::custom, tx.custom}}};
     for (std::size_t i = 0; i < presets.size(); ++i) {
-        const bool hidden = presets[i].first == sim::RulePreset::all && state_.mode != sim::RuleMode::classic;
+        if (presets[i].first == sim::RulePreset::all && state_.mode != sim::RuleMode::classic) {
+            continue;  // Remake has no "All" preset
+        }
         const render::Rect r = rules_preset_rect(i);
         const bool on = presets[i].first == current;
         box(s, r, on ? c[rc_select] : c[rc_panel], on ? c[rc_accent] : c[rc_border]);
-        if (hidden) {
-            text(s, art, kBodyFont, c[rc_dim], {r.x + (r.w - width_of(art, kBodyFont, "-")) / 2, r.y + 6}, "-");
-            continue;
-        }
         text(s, art, kBodyFont, on ? c[rc_text] : c[rc_dim],
              {r.x + (r.w - width_of(art, kBodyFont, presets[i].second)) / 2, r.y + 6}, presets[i].second);
     }

@@ -318,8 +318,8 @@ class Battle:
         self.launch_fx = lambda m, x, y, flag: None      # 0xaf37e: the launch animation of a stack (effects on)
         self.combat_init = 0                             # u16 at 0x175853: set while the combat starts (stacks keep shots 0xff)
         self.stardate = 0                                # s32 at 0x18afd8 (read by the formation table routine)
-        self.fighter_bomb_type = [0] * 9                 # s16 per player (0x191242): the bomb weapon of its fighters
-        self.fighter_beam_type = [0] * 9                 # s16 per player (0x191254): the beam weapon of its fighters
+        self.fighter_bomb_weapon = [0] * 9                 # s16 per player (0x191242): the bomb weapon of its fighters
+        self.fighter_beam_weapon = [0] * 9                 # s16 per player (0x191254): the beam weapon of its fighters
         self.capture = lambda ship, target, boarders, x, y: None   # 0x37da8: boarding by a capture stack (weapon 28)
         self.ground_rules = ground.GroundRules()        # tables of the ground fight (0xec15c family)
         self.take_ship = lambda t, x, y, flag: None     # 0x38312: the boarders take the ship (+ texts, sounds)
@@ -2218,7 +2218,7 @@ class Battle:
         M = self.missiles[m]
         t = M.target
         owner = self.ships[M.ship].owner
-        W = self.rules.weapons[s16(self.fighter_bomb_type[owner])]
+        W = self.rules.weapons[s16(self.fighter_bomb_weapon[owner])]
         flags = s16(W.flags)
         mods = 0x40 if W.flags & 0x100 else 0
         lo = W.dmin & 0xFFFF
@@ -2247,7 +2247,7 @@ class Battle:
         M = self.missiles[m]
         t = M.target
         owner = self.ships[M.ship].owner
-        W = self.rules.weapons[s16(self.fighter_beam_type[owner])]
+        W = self.rules.weapons[s16(self.fighter_beam_weapon[owner])]
         flags = s16(W.flags)
         mods = 0x40 if W.flags & 0x100 else 0
         lo = W.dmin & 0xFFFF

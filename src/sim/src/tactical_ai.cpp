@@ -291,9 +291,9 @@ int TacticalBattle::expected_stack_damage(int t, int w, int units, int mods, int
         if (w == 0x1C) {
             d = 100;
         } else if (w == 0x1D || w == 0x1E) {
-            d = w_dmax(table_word(s_.combat.fighter_bomb_type.data(), s_.combat.fighter_bomb_type.size(), owner));
+            d = w_dmax(table_word(s_.combat.fighter_bomb_weapon.data(), s_.combat.fighter_bomb_weapon.size(), owner));
         } else if (w == 0x1F) {
-            d = w_dmax(table_word(s_.combat.fighter_beam_type.data(), s_.combat.fighter_beam_type.size(), owner));
+            d = w_dmax(table_word(s_.combat.fighter_beam_weapon.data(), s_.combat.fighter_beam_weapon.size(), owner));
         } else {
             unsupported("a fighter weapon whose damage the original leaves undefined");
             return 0;
@@ -988,12 +988,12 @@ int TacticalBattle::stack_damage_value(int w, int owner) const {
         return 100;
     }
     if (w == 0x1D || w == 0x1E) {
-        return w_dmax(
-            table_word(s_.combat.fighter_bomb_type.data(), s_.combat.fighter_bomb_type.size(), static_cast<int>(p)));
+        return w_dmax(table_word(s_.combat.fighter_bomb_weapon.data(), s_.combat.fighter_bomb_weapon.size(),
+                                 static_cast<int>(p)));
     }
     if (w == 0x1F) {
-        return w_dmax(
-            table_word(s_.combat.fighter_beam_type.data(), s_.combat.fighter_beam_type.size(), static_cast<int>(p)));
+        return w_dmax(table_word(s_.combat.fighter_beam_weapon.data(), s_.combat.fighter_beam_weapon.size(),
+                                 static_cast<int>(p)));
     }
     return 0;
 }

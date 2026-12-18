@@ -134,10 +134,10 @@ void take_unwritten(TacticalState& got, const TacticalState& want) {
             got.combat.ordnance[k] = want.combat.ordnance[k];
         }
     }
-    for (std::size_t k = 0; k < got.combat.fighter_beam_type.size(); ++k) {
+    for (std::size_t k = 0; k < got.combat.fighter_beam_weapon.size(); ++k) {
         if (static_cast<int>(k) != att && static_cast<int>(k) != def) {
-            got.combat.fighter_beam_type[k] = want.combat.fighter_beam_type[k];
-            got.combat.fighter_bomb_type[k] = want.combat.fighter_bomb_type[k];
+            got.combat.fighter_beam_weapon[k] = want.combat.fighter_beam_weapon[k];
+            got.combat.fighter_bomb_weapon[k] = want.combat.fighter_bomb_weapon[k];
         }
     }
     // the cases keep only the campaign ships, colonies and planets of the battle (the end compares the whole tables)

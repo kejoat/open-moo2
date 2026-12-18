@@ -12,7 +12,7 @@ std::pair<int, int> Combat::fighter_bomb(int m, int facing) {
     RecordTable& K = s_.stacks;
     const int t = K.i16(m, mf::target);
     const int owner = s_.ships.u8(K.i16(m, mf::ship), sf::owner);
-    const int type = owner < 9 ? s_.fighter_bomb_type[static_cast<std::size_t>(owner)] : (fault(), 0);
+    const int type = owner < 9 ? s_.fighter_bomb_weapon[static_cast<std::size_t>(owner)] : (fault(), 0);
     const CombatWeapon w = r_.weapon(s16(type));
     const int flags = s16(w.flags);
     const int mods = (w.flags & 0x100) != 0 ? 0x40 : 0;
@@ -39,7 +39,7 @@ std::pair<int, int> Combat::fighter_beam(int m, int facing, int at_missile) {
     RecordTable& K = s_.stacks;
     const int t = K.i16(m, mf::target);
     const int owner = s_.ships.u8(K.i16(m, mf::ship), sf::owner);
-    const int type = owner < 9 ? s_.fighter_beam_type[static_cast<std::size_t>(owner)] : (fault(), 0);
+    const int type = owner < 9 ? s_.fighter_beam_weapon[static_cast<std::size_t>(owner)] : (fault(), 0);
     const CombatWeapon w = r_.weapon(s16(type));
     const int flags = s16(w.flags);
     const int mods = (w.flags & 0x100) != 0 ? 0x40 : 0;

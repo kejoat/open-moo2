@@ -1,0 +1,22 @@
+{
+  // local/ holds agent worktrees (full source copies), build trees, game installs and tools: the C/C++ indexer once
+  // used ~240 GB of virtual memory scanning it (2026-12-17). Keep it out of indexing, watching and search.
+  "C_Cpp.files.exclude": {
+    "**/local/**": true,
+    "**/original/install/**": true,
+    "**/original/cd/**": true,
+    "**/original/editions/**": true
+  },
+  "files.watcherExclude": {
+    "**/local/**": true,
+    "**/original/install/**": true,
+    "**/original/cd/**": true,
+    "**/original/editions/**": true
+  },
+  "search.exclude": {
+    "**/local/**": true
+  },
+  // Do not open every agent worktree as a repository of its own in the Source Control view.
+  "git.detectWorktrees": false,
+  "git.autoRepositoryDetection": "openEditors"
+}

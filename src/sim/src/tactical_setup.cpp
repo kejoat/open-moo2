@@ -988,12 +988,12 @@ void Setup::run() {
     }
     const int att = cs_.attacker_player;
     if (att < 9) {
-        cs_.fighter_beam_type[static_cast<std::size_t>(att)] = best_point_defence(att);
-        cs_.fighter_bomb_type[static_cast<std::size_t>(att)] = tech_.bomb(att);
+        cs_.fighter_beam_weapon[static_cast<std::size_t>(att)] = best_point_defence(att);
+        cs_.fighter_bomb_weapon[static_cast<std::size_t>(att)] = tech_.bomb(att);
     }
     if (def <= 8) {
-        cs_.fighter_beam_type[static_cast<std::size_t>(def)] = best_point_defence(def);
-        cs_.fighter_bomb_type[static_cast<std::size_t>(def)] = tech_.bomb(def);
+        cs_.fighter_beam_weapon[static_cast<std::size_t>(def)] = best_point_defence(def);
+        cs_.fighter_bomb_weapon[static_cast<std::size_t>(def)] = tech_.bomb(def);
     }
     std::vector<int>& fd = out_.defenders;
     watcom_qsort(fd, by_hull);

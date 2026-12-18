@@ -77,7 +77,7 @@ means the role was read from the code only.
 | 23 | `0x13747` | `0xe4dc9` | `absorb_pass` |  | stars, empires | 0 |  | 8 | `council.py` |  |
 | 24 | `0x1374c` | `0xd574d` | `frame_stack_pop` |  |  | 0 |  | 0 |  | hypothesis: pops one saved pointer frame, no game effect |
 | 25 | `0x13751` | `0xe9d62` | `turn_battle_search` |  | stars descending, opponents by shuffle (V) | 8..20 | `shuffle_bytes` n=1,2,3,4,5,6,7,8, `battle_pick_opponent` n=1,2, `weighted_pick_u8` n=1 | 79 | `combat.py`, `battles.cpp`, `turn_small.cpp` | **ported (#187 part 4, section 9)**; builds the ship presence table (per star and empire, monsters), runs the battles and the retreat pass, and ends with the **star discoveries** (`0xe9927`, section 8) |
-| 26 | `0x13756` | `0x2230a` | `fn_determine_event` |  |  | 1..5 | `fn_determine_event` n=29,40,512, `weighted_pick` n=4, `event_pick_colony_any` n=1 | 7 | `events.py` |  |
+| 26 | `0x13756` | `0x2230a` | `random_event_step` |  |  | 1..5 | `random_event_step` n=29,40,512, `weighted_pick` n=4, `event_pick_colony_any` n=1 | 7 | `events.py` |  |
 | 27 | `0x1375b` | `0x14a27` | `leader_crew_training_step` |  | ship slots 0..499 | 0 |  | 0 | `turn_small.cpp` | crew experience, see section 8 (verified: ship bytes +0x71 / +0x72 equal on the three turn pairs) |
 | 28 | `0x13760` | `0x206a2` | `event_turn_effects` |  | event slots | 0 |  | 18 | `events.py` |  |
 | 29 | `0x13765` | `0xed8bf` | `supply_recall_pass` |  | ships | 0 |  | 11 | `movement.py` | recall of ships parked beyond supply range (#137, oracle-verified) |
@@ -129,7 +129,7 @@ for each ratings block and 16 for the relaxing of relations), which makes a port
 | 21 `spy_turn` | 10 to 22 | `shuffle_bytes` over the empire lists, then the contests `rnd(100)` and the stealing picks ([`espionage.md`](espionage.md)) |
 | 22 `turn_colony_step` | 4 per colony | the shuffle of four items per colony: `rnd(4)`, `rnd(3)`, `rnd(2)`, `rnd(1)`, colonies ascending |
 | 25 `turn_battle_search` | 13 to 20 | `shuffle_bytes` of the battle list and `battle_pick_opponent` draws; **a real battle adds its own draws** (section 3a: 31 to 34 for a small auto-resolved battle, 538 for a colony with all defences that is bombed; [`combat.md`](combat.md)) |
-| 26 `fn_determine_event` | 1, or 5 on a turn with an event | `rnd(512)`, the event gate; when an event is rolled the type `rnd(29)`, a second pick `rnd(40)`, a weighted pick and the victim pick (`event_pick_colony_any`) follow ([`events.md`](events.md)) |
+| 26 `random_event_step` | 1, or 5 on a turn with an event | `rnd(512)`, the event gate; when an event is rolled the type `rnd(29)`, a second pick `rnd(40)`, a weighted pick and the victim pick (`event_pick_colony_any`) follow ([`events.md`](events.md)) |
 | 31 `turn_player_economy_step` | 5 per turn plus | `research_turn_check` `rnd(100)` per empire; an AI that gains a technology draws the ship design rolls (`rnd(20)`, `rnd(8)`, 32 x `rnd(100)`, the AI ship design routines, issue #131) right there |
 | 47 `leader_offer_roll` | 1 to 3 per empire | `rnd(100)`, then `leader_offer_pick` `rnd(n)` when an offer is made ([`leaders.md`](leaders.md)) |
 
@@ -321,7 +321,7 @@ the code.
    (15), research (16).
 3. **Housekeeping and movement:** dead ships out (17), report queue (18), treaty values (19), fleet movement (20).
 4. **Spies and colonies:** `spy_turn` (21), `turn_colony_step` (22), absorb pass (23).
-5. **Battles and events:** `turn_battle_search` (25), `fn_determine_event` (26), crew training (27), `event_turn_effects`
+5. **Battles and events:** `turn_battle_search` (25), `random_event_step` (26), crew training (27), `event_turn_effects`
    (28), monsters (29).
 6. **Economy:** `econ_colony_pass` (30), `turn_player_economy_step` (31), blockades (32), transports (33),
    `econ_colony_pass` again (34), ship slots (35).

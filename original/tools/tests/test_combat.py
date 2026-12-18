@@ -230,7 +230,7 @@ class SpecialWeaponsFightersLeaders(unittest.TestCase):
     def test_fighter_bomb_damage_formula(self):
         b = battle(3, [50, 50])
         b.rules.weapons[7] = C.Weapon(kind=3, flags=0, dmin=10, dmax=20)
-        b.fighter_bomb_type[0] = 7
+        b.fighter_bomb_weapon[0] = 7
         calls = []
         b.ship_damage = lambda t, d, f, m, w, dbl, byp, drv: (calls.append((t, d, f, m, w)), (2, d, 0))[1]
         b.missiles[0].count, b.missiles[0].ship, b.missiles[0].target = 2, 0, 2
@@ -241,8 +241,8 @@ class SpecialWeaponsFightersLeaders(unittest.TestCase):
     def _fighter_battle(self, weapon, shots):
         b = battle(4)
         b.rules.weapons[weapon] = C.Weapon(kind=4, flags=0, dmin=1, dmax=1)
-        b.fighter_beam_type[0] = 3
-        b.fighter_bomb_type[0] = 9
+        b.fighter_beam_weapon[0] = 3
+        b.fighter_bomb_weapon[0] = 9
         M = b.missiles[0]
         M.weapon, M.owner, M.ship, M.target, M.target_is_missile = weapon, 0, 1, 2, 0
         M.count, M.shots, M.state = 3, shots, 1

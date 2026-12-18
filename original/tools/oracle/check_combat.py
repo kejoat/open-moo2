@@ -136,8 +136,8 @@ class World:
         o.w8(G_COLONY_FLAGS, b.colony_flags)
         o.w32(G_RNG, b.rng.state)
         for k in range(9):
-            o.w16(G_FIGHTER_BOMB + 2 * k, b.fighter_bomb_type[k])
-            o.w16(G_FIGHTER_BEAM + 2 * k, b.fighter_beam_type[k])
+            o.w16(G_FIGHTER_BOMB + 2 * k, b.fighter_bomb_weapon[k])
+            o.w16(G_FIGHTER_BEAM + 2 * k, b.fighter_beam_weapon[k])
 
     def diff(self, b: C.Battle) -> list[str]:
         """Differences between the emulator state and the model state (empty = equal)."""
@@ -661,8 +661,8 @@ def check_fighter_volley(w: World, n: int, rng: random.Random):
             log.clear()
             alive["seq"] = list(seq)
             b.extra = {G_DRAW_EFFECTS: (2, 0)}
-            b.fighter_bomb_type = [rng.choice([rng.randrange(46), 28, 29, 30, 31, 3, 5, 7, 9]) for _ in range(9)]
-            b.fighter_beam_type = [rng.choice([rng.randrange(46), 1, 2, 3, 4, 6, 11]) for _ in range(9)]
+            b.fighter_bomb_weapon = [rng.choice([rng.randrange(46), 28, 29, 30, 31, 3, 5, 7, 9]) for _ in range(9)]
+            b.fighter_beam_weapon = [rng.choice([rng.randrange(46), 1, 2, 3, 4, 6, 11]) for _ in range(9)]
             for s_ in b.ships:
                 s_.owner = rng.randrange(9)
                 s_.structure_max = rng.randrange(1, 300)
@@ -1703,8 +1703,8 @@ def check_fighters(w: World, n: int, rng: random.Random):
             log.clear()
             alive["seq"] = list(seq)
             b.extra = {G_DRAW_EFFECTS: (2, 0)}
-            b.fighter_bomb_type = [rng.choice([rng.randrange(46), 28, 29, 30, 31, 3, 5, 7, 9]) for _ in range(9)]
-            b.fighter_beam_type = [rng.choice([rng.randrange(46), 1, 2, 3, 4, 6, 11]) for _ in range(9)]
+            b.fighter_bomb_weapon = [rng.choice([rng.randrange(46), 28, 29, 30, 31, 3, 5, 7, 9]) for _ in range(9)]
+            b.fighter_beam_weapon = [rng.choice([rng.randrange(46), 1, 2, 3, 4, 6, 11]) for _ in range(9)]
             for s_ in b.ships:
                 s_.owner = rng.randrange(9)
                 s_.structure_max = rng.randrange(1, 300)
