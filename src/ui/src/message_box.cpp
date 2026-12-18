@@ -335,9 +335,10 @@ void draw_warning_box(Surface& surface, const WarningBoxArt& art, const render::
             ts.colours = art.text_colours;
             ts.outline_style = 0;
             const std::int32_t w = render::text_width(fonts, ts, run.text);
-            render::draw_text(surface.pixels(), fonts, ts,
-                              {kTextLeft + (kTextWidth - w - 1) / 2, top + static_cast<std::int32_t>(i) * layout.pitch},
-                              run.text, nullptr);
+            render::draw_text(
+                surface.pixels(), fonts, ts,
+                {kTextLeft + ((kTextWidth - w - 1) >> 1), top + static_cast<std::int32_t>(i) * layout.pitch}, run.text,
+                nullptr);
         }
     }
 }

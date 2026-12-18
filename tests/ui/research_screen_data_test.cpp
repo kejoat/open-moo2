@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "diff_dump.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -136,6 +137,7 @@ TEST_CASE("research box: the screen equals DOSBox captures of the original (need
                 }
             }
         }
+        test::dump_screen_case(capture_path, surface, pal, *png);
         INFO(save_path << " vs " << capture_path << ": " << equal << " equal, " << differ << " differ (first at "
                        << first.x << "," << first.y << ")");
         CHECK(differ == 0);

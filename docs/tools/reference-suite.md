@@ -44,3 +44,13 @@ commit and how many cases there are. The folder is a copy of what the earlier pa
 it survives a clean-up of temporary folders. Case files hold absolute paths into `local/refs`. Never commit anything from
 it (game data). To make a reference again, run the tool named in the README; the case tools are in `original/tools/`
 (`*_cases.py`, `oracle/*_ref.py`) and the DOSBox captures come from `original/tools/headless/`.
+
+## Looking at one failing case
+
+Variables that only help to look at a failure (they are on the table's `excluded` list):
+
+- `OPENMOO2_SCREEN_DUMP=<folder>` (fleet panel, planets list, research box and audience screen tests): writes our picture
+  (`<capture name>.ours.png`) and a map of the differing pixels (`.diff.png`, red where ours differs) for every case;
+  the other screen tests have their own dump variables (`OPENMOO2_LEADERS_SCREEN_DUMP`, `OPENMOO2_LANDING_DUMP`, ...).
+- `OPENMOO2_STACK_REPORT=1` (Windows): the test program prints which test case pushed the main thread's stack deeper
+  and how much of the 1 MiB it had used then (issue #232).

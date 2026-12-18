@@ -834,15 +834,21 @@ Transition PlanetsListScreen::handle(const InputEvent& event) {
 }
 
 Transition PlanetsListScreen::handle_event(const InputEvent& event) {
+    bool closed_box = false;
     if (state_.warning_open) {
-        // The warning box is modal: any key or mouse click closes it and nothing else happens.
+        // The warning box is modal: any key closes it and nothing else happens; a mouse click closes it and then
+        // acts on the list as any click does, except that it opens no new box (the capture after a click on a map
+        // star of a system without listed planets with the box open shows that star scanned and no box, #231).
         if (event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down) {
             state_.warning_open = false;
             state_.warning.clear();
             state_.warning_frame = 0;
             state_.warning_step = 1;
+            closed_box = true;
         }
-        return Transition::stay();
+        if (event.type != InputEvent::Type::mouse_down) {
+            return Transition::stay();
+        }
     }
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape) {
@@ -902,7 +908,8 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                 event.pos.y <= at.y + 3) {
                 state_.scanned_star = static_cast<std::int32_t>(i);  // a click on a star scans it ...
                 state_.scan_by_ship = false;
-                if (state_.list.order.size() > kPlanetVisible && !planets_list_show_star(state_, view_, i)) {
+                if (state_.list.order.size() > kPlanetVisible && !planets_list_show_star(state_, view_, i) &&
+                    !closed_box) {
                     // ... and scrolls the list to it; a star without listed planets opens the warning box instead
                     state_.warning_open = true;
                     state_.warning = format_game_text(art_->texts.h_string(kHNoPlanetsInStar),

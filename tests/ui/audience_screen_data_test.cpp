@@ -28,6 +28,7 @@
 #include <string>
 #include <vector>
 
+#include "diff_dump.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -275,6 +276,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
             state.selected = selected;
             ui::draw_audience(surface, scene, *view, state);
             const formats::Palette pal = surface.rgb_palette();
+            test::dump_screen_case(capture_path, surface, pal, *png);
             std::map<std::pair<int, int>, int> blocks;
             for (std::int32_t y = 0; y < 480; ++y) {
                 for (std::int32_t x = 0; x < 640; ++x) {

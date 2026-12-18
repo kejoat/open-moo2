@@ -210,3 +210,32 @@ TEST_CASE("planets list: a map star without listed planets opens a modal warning
     screen.handle(key(ui::Key::character, '5'));
     CHECK_FALSE(screen.state().filters.in_range);
 }
+
+TEST_CASE("planets list: the click that closes a warning box scans the star under it and opens no new box (#231)",
+          "[ui][planets]") {
+    sim::PlanetsListView view = crowd(12);  // stars 0..5 have planets
+    view.map_scale = 15;
+    for (std::uint16_t i = 0; i < 8; ++i) {
+        sim::PlanetsMapStar star;
+        star.x = static_cast<std::uint16_t>(100 + i * 700);
+        star.y = static_cast<std::uint16_t>(100 + i * 300);
+        view.stars.push_back(star);
+    }
+    auto art = std::make_shared<ui::PlanetsListArt>();
+    ui::PlanetsListScreen screen(view, art);
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = ui::map_star_at(view, 7);  // no planet: opens the box
+    screen.handle(click);
+    REQUIRE(screen.state().warning_open);
+    click.pos = ui::map_star_at(view, 6);  // another star without planets: closes the box
+    screen.handle(click);
+    CHECK_FALSE(screen.state().warning_open);
+    CHECK(screen.state().scanned_star == 6);
+    // the next click on such a star opens the box again
+    click.pos = ui::map_star_at(view, 7);
+    screen.handle(click);
+    CHECK(screen.state().warning_open);
+    CHECK(screen.state().scanned_star == 7);
+}

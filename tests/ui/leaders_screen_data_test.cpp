@@ -6,8 +6,8 @@
 //
 //   <save.GAM> <capture.png> [key=<c>] [click=x,y] [hover=x,y] [star=<n>] [frame=<n>|search] [ignore=x,y,w,h]...
 //
-// `frame=` sets the system display's rotation counter (a capture shows any value); `frame=search` tries 0..1599 and
-// keeps the best.
+// `frame=` sets the system display's rotation counter (a capture shows any value); `frame=search` tries 0..1599
+// (`frames=N`: 0..N-1) and keeps the best.
 //
 // The steps replay in order on a fresh screen: `key=` sends a key (`s` the ship officers page, `c` the colony page,
 // `x` escape), `click=` a left click, `hover=` moves the pointer. Every pixel of the
@@ -94,6 +94,7 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         std::optional<std::uint32_t> frame;
         std::optional<std::int16_t> star;
         bool search = false;
+        std::uint32_t search_frames = 1600;  // frames=N: how many counter values the search tries (default 1600)
         while (words >> word) {
             ui::InputEvent e;
             if (word.rfind("key=", 0) == 0) {
@@ -116,6 +117,8 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
                 steps.push_back(e);
             } else if (word.rfind("star=", 0) == 0) {
                 star = static_cast<std::int16_t>(std::stoi(word.substr(5)));
+            } else if (word.rfind("frames=", 0) == 0) {
+                search_frames = static_cast<std::uint32_t>(std::stoul(word.substr(7)));
             } else if (word.rfind("frame=", 0) == 0) {
                 if (word.substr(6) == "search") {
                     search = true;
@@ -196,7 +199,7 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
             }
         };
         if (search) {
-            for (std::uint32_t f = 0; f < 1600 && !(differ == 0 && equal > 0); ++f) {
+            for (std::uint32_t f = 0; f < search_frames && !(differ == 0 && equal > 0); ++f) {
                 compare(f);
             }
         } else {
