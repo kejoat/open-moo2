@@ -281,7 +281,7 @@ TEST_CASE("tactical orders: a human ship waits, refuses wrong orders and moves",
     }
     REQUIRE(x >= 0);
     const int points = s.combat.ships.i16(cur, sf::moves_left);
-    CHECK(b.check_order({Kind::move, x, y}) == TacticalRefusal::none);
+    CHECK(b.order_check({Kind::move, x, y}) == TacticalRefusal::none);
     CHECK(b.order({Kind::move, x, y}) == TacticalRefusal::none);
     CHECK(s.combat.ships.u8(cur, sf::grid_x) == x);
     CHECK(s.combat.ships.u8(cur, sf::grid_y) == y);

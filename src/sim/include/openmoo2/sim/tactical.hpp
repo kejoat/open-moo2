@@ -199,7 +199,7 @@ public:
     // Carries out an order for the waiting ship.
     TacticalRefusal order(const TacticalOrder& order);
     // Whether the order would be carried out (the same checks).
-    [[nodiscard]] TacticalRefusal check_order(const TacticalOrder& order) const;
+    [[nodiscard]] TacticalRefusal order_check(const TacticalOrder& order) const;
     // AUTO off for a side while the computer plays it (the original polls the button during the ship turns).
     void stop_auto(int side);
     // The winner check of the last round that ended (taken before the round counter goes up, as the original does).

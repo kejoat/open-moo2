@@ -184,7 +184,7 @@ TacticalRefusal TacticalBattle::check_board(const TacticalOrder& order) const {
     return order.b < 0 || order.b > boarders_max() ? TacticalRefusal::board_count : TacticalRefusal::none;
 }
 
-TacticalRefusal TacticalBattle::check_order(const TacticalOrder& order) const {
+TacticalRefusal TacticalBattle::order_check(const TacticalOrder& order) const {
     if (!waiting()) {
         return TacticalRefusal::not_waiting;
     }
@@ -377,7 +377,7 @@ TacticalRefusal TacticalBattle::order(const TacticalOrder& order) {
     }
     RecordTable& S = ships();
     s_.refresh = 0;
-    const TacticalRefusal refusal = check_order(order);
+    const TacticalRefusal refusal = order_check(order);
     // The speed check of the boarding click also takes back the retreat of a target that cannot move.
     const bool boards = order.kind == Kind::raid || order.kind == Kind::capture;
     if (boards && c_.has_special(s_.current, kSpTransporter) == 0 &&

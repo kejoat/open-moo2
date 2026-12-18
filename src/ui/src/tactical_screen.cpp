@@ -87,7 +87,7 @@ std::array<std::int32_t, 7> ship_key(const TacticalShip& s, std::int32_t anim, b
 }
 
 // A ship that has had its turn (or left) shows its engines off.
-std::int32_t ship_frame(const TacticalShip& s, std::int32_t tick) {
+std::int32_t ship_picture_frame(const TacticalShip& s, std::int32_t tick) {
     return s.still ? 0 : tactical_engine_frame(tick, s.owner >= kOtherEngine ? 0 : s.slot);
 }
 
@@ -416,7 +416,7 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
             continue;
         }
         const bool defender = s.owner != setup.attacker;
-        const auto key = ship_key(s, ship_frame(s, setup.tick), defender);
+        const auto key = ship_key(s, ship_picture_frame(s, setup.tick), defender);
         if (const auto it = art.ships.find(key); it != art.ships.end() && it->second) {
             const render::Point o = tactical_ship_offset(s.hull, s.facing);
             surface.draw(*it->second, {cell_x(s.x) + o.x, cell_y(s.y) + o.y});
@@ -764,7 +764,7 @@ Transition TacticalScreen::order(const sim::TacticalOrder& order) {
 Transition TacticalScreen::board(int ship) {
     using Kind = sim::TacticalOrder::Kind;
     const sim::TacticalOrder probe{Kind::capture, ship, 0};
-    if (battle_->check_order(probe) != sim::TacticalRefusal::none) {
+    if (battle_->order_check(probe) != sim::TacticalRefusal::none) {
         return order(probe);  // refused: shows why
     }
     const int most = battle_->boarders_max();
@@ -810,7 +810,7 @@ Transition TacticalScreen::press(TacticalButton button) {
         case TacticalButton::options:  // only the self destruct of the original's options panel
             if (waiting()) {
                 const sim::TacticalOrder destruct{Kind::self_destruct};
-                return battle_->check_order(destruct) == sim::TacticalRefusal::none ? ask(tm::self_destruct, destruct)
+                return battle_->order_check(destruct) == sim::TacticalRefusal::none ? ask(tm::self_destruct, destruct)
                                                                                     : order(destruct);
             }
             break;
@@ -844,7 +844,7 @@ Transition TacticalScreen::click_map(render::Point at) {
         return order({Kind::select, p.index});
     }
     const sim::TacticalOrder fire{Kind::fire_ship, p.index};
-    if (battle_->check_order(fire) == sim::TacticalRefusal::target_in_stasis) {
+    if (battle_->order_check(fire) == sim::TacticalRefusal::target_in_stasis) {
         return ask(tm::release_stasis, {Kind::release_stasis, p.index});
     }
     return order(fire);

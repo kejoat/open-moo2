@@ -613,7 +613,7 @@ it asks the sphere weapon's safety test (0x27f9f) for every slot but uses the an
 A ship is played by the computer when its owner is no empire (> 7), its player is not human (control byte not 0x64) or
 AUTO is on for its side; otherwise the ship turn (0x42f7f, the other branch of section 3) waits in a loop for the player's
 input. C++: `TacticalBattle::step()` returns `waiting`, the program gives a `TacticalOrder` to `order()` (a pure command;
-`check_order()` tells without changing anything whether it is allowed). Names and arguments in the text form:
+`order_check()` tells without changing anything whether it is allowed). Names and arguments in the text form:
 [`../tools/tactical-state.md`](../tools/tactical-state.md).
 
 **A pass of the loop:** a ship in stasis or of another side loses its entry of the turn order, a dead ship is done by
