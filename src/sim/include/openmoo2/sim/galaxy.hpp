@@ -63,7 +63,8 @@ struct Empire {
     std::array<std::uint8_t, 3> scanner_state{};
     bool racial_stealth = false;  // player +0x8BB == 1: the empire's ships carry a stealth value of 500
     bool all_seeing = false;      // player +0x8BA != 0: the viewer sees every fleet
-    bool galactic_lore = false;   // player +0xE75 != 0: set by hiring an officer with one of the two skills of leaders.md
+    bool galactic_lore =
+        false;  // player +0xE75 != 0: set by hiring an officer with one of the two skills of leaders.md
 };
 
 inline constexpr std::size_t kSpecialBytes = 5;  // ship special bit fields (installed, damaged): bit n = special n
