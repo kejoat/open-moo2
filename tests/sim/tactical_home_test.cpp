@@ -5,6 +5,7 @@
 // tactical_setup_played_test.cpp (data-gated).
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <filesystem>
 #include <utility>
 #include <vector>
@@ -119,7 +120,7 @@ TEST_CASE("extra star: the counted ships, one of the largest class and the fortr
     std::array<int, 5> hulls{};  // the deployment orders the records: count them
     for (int i = 1; i < c.count; ++i) {
         if (c.ships.u8(i, sf::owner) == 8) {
-            ++hulls.at(c.ships.u8(i, sf::hull_class));
+            ++hulls.at(static_cast<std::size_t>(c.ships.u8(i, sf::hull_class)));
         }
     }
     CHECK(hulls == std::array<int, 5>{2, 0, 1, 0, 2});
