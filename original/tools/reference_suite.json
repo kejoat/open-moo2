@@ -451,6 +451,17 @@
    }
   },
   {
+   "id": "ui-ground",
+   "why": "ground combat screen against DOSBox captures (#229)",
+   "tests": [
+    "ground combat screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_GROUND_CASES": "refs:ui-ground/cases.txt"
+   }
+  },
+  {
    "id": "ui-landing",
    "why": "screens against DOSBox captures",
    "tests": [
@@ -656,6 +667,7 @@
   "OPENMOO2_BUILD_DUMP": "writes pictures of a case",
   "OPENMOO2_COUNCIL_DUMP": "writes pictures of a case",
   "OPENMOO2_GALAXY_DUMP": "writes pictures of a case",
+  "OPENMOO2_GROUND_DUMP": "writes pictures of a case",
   "OPENMOO2_LANDING_DUMP": "writes pictures of a case",
   "OPENMOO2_LEADERS_SCREEN_DUMP": "writes pictures of a case",
   "OPENMOO2_NEWGAME_DUMP": "writes pictures of a case",
