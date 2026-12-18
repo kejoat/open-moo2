@@ -3,9 +3,10 @@
 // The build screen's input handling and numbers on synthetic art (no game data); the pixel comparison with captures is
 // the data-gated build_screen_data_test.cpp.
 #include "openmoo2/ui/build_screen.hpp"
-#include "openmoo2/ui/refit_popup.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+
+#include "openmoo2/ui/refit_popup.hpp"
 
 using namespace openmoo2;
 
@@ -254,7 +255,8 @@ TEST_CASE("boxes: the notice box is sized for its text; the question box answers
     CHECK(notice.handle(click(5, 5)).kind == ui::Transition::Kind::pop);
 }
 
-TEST_CASE("refit popup 2: the design screen line is hovered and clicked where its text is drawn", "[ui][build][refit]") {
+TEST_CASE("refit popup 2: the design screen line is hovered and clicked where its text is drawn",
+          "[ui][build][refit]") {
     auto shared_view = std::make_shared<sim::BuildScreenView>();
     shared_view->refit_ships.resize(1);
     shared_view->refit_designs[0].named = true;
