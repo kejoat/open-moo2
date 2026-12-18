@@ -769,23 +769,9 @@ void ColonyLoss::invasion_info(const std::vector<int>& fleet, int n, int c, grou
         }
     }
     b.fill(0);
-    bset16(b, 0, col.i8(c, kCoOwner));
-    bset16(b, 0x22, bget16(a, 0));
-    bset16(b, 0x1A, c);
     bset16(b, 0x20, n);
-    bset16(b, 0xA, col.u16(c, kCoTanks));
-    bset16(b, 0xC, col.u16(c, kCoInfantry));
-    // militia: a fifth of the pops of player races that are not conquered (0xEC61E)
-    int free_pops = 0;
-    for (int k = col.u8(c, kCoPopulation) - 1; k >= 0; --k) {
-        const std::uint32_t w = col.u32(c, kCoPops + 4 * k);
-        if ((w & 0xF) < 8 && (w & 0x400) == 0) {
-            ++free_pops;
-        }
-    }
-    bset16(b, 0xE, free_pops / 5);
-    const auto put = [](ground::Block& x, const ground::Troop& t) { std::copy(t.begin(), t.end(), x.begin() + 0x24); };
-    put(a, ground::troop_block(*r_.combat, s_.players, s_.difficulty, bget16(a, 0), 0));
+    const ground::Troop ta = ground::troop_block(*r_.combat, s_.players, s_.difficulty, bget16(a, 0), 0);
+    std::copy(ta.begin(), ta.end(), a.begin() + 0x24);
     // the attacker's best commando officer on the fleet (0xEC2FD)
     for (int k = n - 1; k >= 0; --k) {
         const int lid = s_.ships.i16(fleet.at(static_cast<std::size_t>(k)), kShLeader);
@@ -804,7 +790,27 @@ void ColonyLoss::invasion_info(const std::vector<int>& fleet, int n, int c, grou
             a[0x36] = static_cast<std::uint8_t>(lid & 0xFF);
         }
     }
-    put(b, ground::troop_block(*r_.combat, s_.players, s_.difficulty, bget16(a, 0x22), 1));
+    defender_side(c, a, b);
+}
+
+void ColonyLoss::defender_side(int c, ground::Block& a, ground::Block& b) const {
+    const auto& col = s_.colonies;
+    bset16(b, 0, col.i8(c, kCoOwner));
+    bset16(b, 0x22, bget16(a, 0));
+    bset16(b, 0x1A, c);
+    bset16(b, 0xA, col.u16(c, kCoTanks));
+    bset16(b, 0xC, col.u16(c, kCoInfantry));
+    // militia: a fifth of the pops of player races that are not conquered (0xEC61E)
+    int free_pops = 0;
+    for (int k = col.u8(c, kCoPopulation) - 1; k >= 0; --k) {
+        const std::uint32_t w = col.u32(c, kCoPops + 4 * k);
+        if ((w & 0xF) < 8 && (w & 0x400) == 0) {
+            ++free_pops;
+        }
+    }
+    bset16(b, 0xE, free_pops / 5);
+    const ground::Troop tb = ground::troop_block(*r_.combat, s_.players, s_.difficulty, bget16(a, 0x22), 1);
+    std::copy(tb.begin(), tb.end(), b.begin() + 0x24);
     // the colony's governor (0xEC2AF); its byte takes the colony record's byte +4 (the original's quirk)
     if (const int lid = econ_.colony_officer(c); lid != -1) {
         const auto skills = s_.leaders.u32(lid, kLdSkills);
@@ -817,11 +823,75 @@ void ColonyLoss::invasion_info(const std::vector<int>& fleet, int n, int c, grou
             b[0x36] = static_cast<std::uint8_t>(col.u8(c, kCoOfficerByte));
         }
     }
-    ground::Troop ta{}, tb{};
-    std::copy(a.begin() + 0x24, a.begin() + 0x24 + ground::kTroop, ta.begin());
-    std::copy(b.begin() + 0x24, b.begin() + 0x24 + ground::kTroop, tb.begin());
-    ground::side_setup(a, ta, &tb);
-    ground::side_setup(b, tb, &ta);
+    ground::Troop own{}, other{};
+    std::copy(a.begin() + 0x24, a.begin() + 0x24 + ground::kTroop, own.begin());
+    std::copy(b.begin() + 0x24, b.begin() + 0x24 + ground::kTroop, other.begin());
+    ground::side_setup(a, own, &other);
+    ground::side_setup(b, other, &own);
+}
+
+// ---- 0xED260
+// ---------------------------------------------------------------------------------------------------------
+void ColonyLoss::rising(int c) {
+    constexpr int kCoIntegration = 0x12F, kCoPolice = 0x137, kPyDead = 0x24, kSettled = 4;
+    auto& col = s_.colonies;
+    if (col.u8(c, kCoIntegration) == kSettled) {
+        return;
+    }
+    std::array<int, 16> by_race{};
+    int n = 0;
+    for (int k = col.u8(c, kCoPopulation) - 1; k >= 0; --k) {
+        const std::uint32_t w = col.u32(c, kCoPops + 4 * k);
+        const int race = static_cast<int>(w & 0xF);
+        if ((w & 0x400) != 0 && race < 8 && s_.players.u8(race, kPyDead) == 0) {
+            ++n;
+            ++by_race[static_cast<std::size_t>(race)];
+        }
+    }
+    int sum = 0;
+    for (int p = 0; p < s_.num_players; ++p) {
+        sum += by_race[static_cast<std::size_t>(p)];
+    }
+    if (n == 0 || sum == 0) {
+        return;
+    }
+    int rebel = 0;
+    for (int r = rnd(sum); by_race[static_cast<std::size_t>(rebel)] < r; ++rebel) {
+        r -= by_race[static_cast<std::size_t>(rebel)];
+    }
+    int chance = n * 10;  // per mille
+    if (human(col.i8(c, kCoOwner)) && !human(rebel)) {
+        chance += s_.difficulty * 4 - 8;
+    }
+    if (col.u8(c, kCoPolice) != 0) {
+        chance /= 2;
+    }
+    if (col.u8(c, kCoIntegration) == 0) {
+        chance *= 2;
+    }
+    if (rnd(1000) > chance) {
+        return;
+    }
+    const int fighters = rnd(n);
+    ground::Block a{}, b{};
+    bset16(a, 0, rebel);
+    bset16(a, 0x22, col.i8(c, kCoOwner));
+    bset16(a, 0x1A, c);
+    bset16(a, 0x10, fighters);
+    const ground::Troop ta = ground::troop_block(*r_.combat, s_.players, s_.difficulty, rebel, 0);
+    std::copy(ta.begin(), ta.end(), a.begin() + 0x24);
+    defender_side(c, a, b);
+    while (a[0x16] < 4 && b[0x16] < 4) {
+        ground::fight_round(s_.rng, a, b);
+    }
+    env_.rising(c, rebel, fighters, a[0x16] < 4);
+    if (a[0x16] >= 4) {
+        return;
+    }
+    change_owner(c, rebel, nullptr);
+    col.w16(c, kCoInfantry, std::min({bget16(a, 0x10), 4, infantry_limit(c)}));
+    star_masks(s_.planets.u8(col_planet(c), kPlStar));
+    col.w16(c, kCoBuildItem, 0xFFD7);
 }
 
 }  // namespace openmoo2::sim

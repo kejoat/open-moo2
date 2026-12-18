@@ -75,20 +75,20 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {31, "turn_player_economy_step", K::partial,
      "treasury income, known-tech cost, research check with the design update inside every gain (the AI design "
      "draws), the cleared new-ship flags of the computer empires, the deficit sale (0xEE0B0) and the empire sums"},
-    {32, "star_blockade_pass", K::not_ported, "hypothesis: blockade masks"},
-    {33, "pop_transports_step", K::not_ported, "hypothesis: transports in flight"},
+    {32, "star_blockade_pass", K::ported, "blockade marks of the stars and the attitude a blockade costs (#192)"},
+    {33, "pop_transports_step", K::ported, "pops on their way between colonies; the report is not (#192)"},
     {34, "econ_colony_pass", K::ported, "second pass"},
     {35, "ship_slots_reserve", K::ported, "owner bytes of the free ship slots (#141)"},
     {36, "leader_experience_pass", K::ported, ""},
     {37, "leader_timers", K::ported, ""},
-    {38, "colony_ground_pass", K::not_ported, "hypothesis: ground fights of new colonies"},
-    {39, "ships_drive_upgrade", K::not_ported, "hypothesis: ships take the best drive"},
+    {38, "colony_ground_pass", K::ported, "risings of conquered pops; the report is an effect (#192)"},
+    {39, "ships_drive_upgrade", K::ported, "ships in orbit take the best drive, repairs at own colonies (#192)"},
     {40, "star_controller_pass", K::ported,
      "star controller bytes, base refunds and the free colony slot reservation (#141)"},
     {41, "contact_recalc", K::ported,
      "contacts rebuilt from the colonies and the ranges, then the loss of contacts (#141)"},
     {42, "diplomacy_first_contact", K::ported, "first meeting and new contacts of the human empires"},
-    {43, "star_hold_mask_update", K::not_ported, "star hold masks"},
+    {43, "star_hold_mask_update", K::ported, "an empire alone at a star loses its hold mark (#192)"},
     {44, "diplomacy_ai_messages", K::ported, ""},
     {45, "diplomacy_turn_end", K::ported, ""},
     {46, "council_trigger", K::partial, "the trigger test is ported; the session is a hook (council_session)"},
@@ -1312,6 +1312,9 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
     e.message = [&c](int planet, int cause, int leader, int outpost, int owner) {
         c.effect("battles", {11, planet, cause, leader, outpost, owner});
     };
+    e.rising = [&c](int colony, int rebels, int fighters, bool won) {
+        c.effect("ground", {colony, rebels, fighters, won ? 1 : 0});
+    };
     e.monster_update = [&c](int side, int x, int other) { c.effect("battles", {6, side, x, other}); };
     e.antaran_restock = [&c](int hull) { c.effect("battles", {12, hull}); };
     e.screen = [&c](const char* what, int a, int b) {
@@ -1326,22 +1329,27 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
     return e;
 }
 
+void with_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>& fn) {
+    TurnState& ts = c.ts;
+    with_ai(c, [&c, &ts, &fn](Ai& ai) {
+        EconomyState& st = ai.state();
+        const AiFleetEnv env = fleet_env(c);
+        ts.movement_shell.restrict_mode = ts.diplomacy.flux_state;
+        AiFleets fl(ai, ts.movement_shell, c.r.movement, c.r.leaders, ts.ai_fleet_data, env);
+        ColonyLoss* loss_ptr = nullptr;
+        const ColonyAttackRules rules = colony_rules(c);
+        const ColonyAttackEnv cae = colony_env(c, ai, fl, st, loss_ptr);
+        ColonyLoss loss(st, rules, cae);
+        loss_ptr = &loss;
+        fn(fl, loss);
+    });
+}
+
 void with_event_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>& fn) {
     TurnState& ts = c.ts;
     {
         EventLendBack back(ts);
-        with_ai(c, [&c, &ts, &fn](Ai& ai) {
-            EconomyState& st = ai.state();
-            const AiFleetEnv env = fleet_env(c);
-            ts.movement_shell.restrict_mode = ts.diplomacy.flux_state;
-            AiFleets fl(ai, ts.movement_shell, c.r.movement, c.r.leaders, ts.ai_fleet_data, env);
-            ColonyLoss* loss_ptr = nullptr;
-            const ColonyAttackRules rules = colony_rules(c);
-            const ColonyAttackEnv cae = colony_env(c, ai, fl, st, loss_ptr);
-            ColonyLoss loss(st, rules, cae);
-            loss_ptr = &loss;
-            fn(fl, loss);
-        });
+        with_fleets(c, fn);
     }
     // A monster may have raised the ship count.
     ts.event_world.num_ships = ts.num_ships;
@@ -1909,6 +1917,49 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     break;
                 case kStepTurnPlayerEconomyStep:
                     player_economy_step(c);
+                    break;
+                case kStepStarBlockadePass:
+                    star_blockade_pass(ts, [&c](int amount, int blocker, int blocked, int star) {
+                        with_diplomacy(c, [=](Diplomacy& d) { d.relation_event(amount, blocker, blocked, 7, star); });
+                    });
+                    break;
+                case kStepPopTransportsStep:
+                    pop_transports_step(ts, [&c](int colony, int race) {
+                        int limit = 0;
+                        with_economy(c, [&](Economy& e) { limit = e.colony_race_max_pop(colony, race); });
+                        return limit;
+                    });
+                    break;
+                case kStepColonyGroundPass:
+                    with_fleets(c, [&ts](AiFleets&, ColonyLoss& loss) {
+                        const RecordTable& col = ts.economy_shell.colonies;
+                        for (int k = 0; k < ts.num_colonies; ++k) {
+                            if (col.i8(k, 0) != -1 && col.u8(k, 6) == 0) {
+                                loss.rising(k);
+                            }
+                        }
+                    });
+                    break;
+                case kStepShipsDriveUpgrade: {
+                    std::array<int, 8> drive{};
+                    with_movement(c, [&drive](Movement& m) {
+                        for (int p = 0; p < 8; ++p) {
+                            drive[static_cast<std::size_t>(p)] = m.best_drive(p);
+                        }
+                        return true;
+                    });
+                    constexpr int kFullHullSpeed = 13;  // column of hull class 0 in design.drive
+                    ships_refresh(ts, drive, [&c](int type, int hull) {
+                        if (type >= kDesignDrives || hull > 5) {
+                            return 0;
+                        }
+                        return static_cast<int>(c.r.design.drive[static_cast<std::size_t>(type)]
+                                                                [static_cast<std::size_t>(kFullHullSpeed + hull)]);
+                    });
+                    break;
+                }
+                case kStepStarHoldMaskUpdate:
+                    star_hold_marks(ts);
                     break;
                 case kStepLeaderExperiencePass:
                     with_leaders(c, [](Leaders& l) { l.experience_pass(); });

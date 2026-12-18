@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The small turn steps (docs/re/turn-sequence.md section 8, issue #141 part 4b): crew training (step 27), the star
-// controller pass with the colony slot reservation (step 40) and the one-shot star discoveries (end of step 25). Pure
-// integer code on the TurnState tables; the amounts are in turn.rules.
+// The small turn steps (docs/re/turn-sequence.md section 8, issue #141 part 4b): crew training (step 27), the
+// blockade marks (32), pops on their way (33), drives and repairs (39), hold marks (43), the star controller pass with
+// the colony slot reservation (step 40) and the one-shot star discoveries (end of step 25). Pure integer code on the
+// TurnState tables; the amounts are in turn.rules.
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -97,6 +98,28 @@ void star_controller_pass(TurnState& state, int base_refund);
 // recounted from the colonies. `officer_level(leader)` = the leader's level, at most 5. Hypothesis for the treaty
 // part (no recorded turn has a treaty); the recount is verified on the turn pairs.
 void treaty_values_step(TurnState& state, const TurnSmallRules& rules, const std::function<int(int)>& officer_level);
+
+// Step 32: the blockade marks of every star, from the warships in orbit: star +0x2A = the empires whose colonies there
+// are blockaded, star +0x2B + q = by which empires the empire q is blockaded. A warship (kind 0) of an empire blocks
+// the colonies of every empire it is hostile to (treaty values 4..6); one of owner 8 and above blocks all of them. Then
+// every blockade by an empire without a colony at the star costs attitude: `relation(amount, blocker, blocked, star)`
+// with amount = -rnd(5), stars, blocked empires and blockers from the highest down.
+void star_blockade_pass(TurnState& state,
+                        const std::function<void(int amount, int blocker, int blocked, int star)>& relation);
+
+// Step 33: the pops on their way between the empire's colonies (player +0x40 count, +0x42 entries: bits 8-15 planet,
+// 16-19 race, 20-23 turns left, 24-25 job) come one turn closer. One that arrives joins the colony when it has room
+// (`race_limit(colony, race)`: the most pops of a race the colony can hold); without room, at a blockaded or closed
+// star, or when the empire has no colony there any more, it is lost.
+void pop_transports_step(TurnState& state, const std::function<int(int colony, int race)>& race_limit);
+
+// Step 39: every ship in orbit of an empire takes the best drive the empire knows (`drive[empire]`, the combat speed
+// follows `speed(drive, hull class)`), and every warship at a star where its empire has a colony is repaired and
+// rearmed.
+void ships_refresh(TurnState& state, const std::array<int, 8>& drive, const std::function<int(int, int)>& speed);
+
+// Step 43: an empire's hold mark of a star (+0x36) goes when nobody else has a ship or a colony there.
+void star_hold_marks(TurnState& state);
 
 // Step 35: hands the free ship slots (mode 5, or beyond the ship count) to the empires as owner bytes, in the order the
 // original reserves them: the first as many as the invaders have built (the nine counters of `invader_built`, plus two
