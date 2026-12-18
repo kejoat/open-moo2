@@ -13,6 +13,7 @@
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/sim/invaders.hpp"
 
 namespace openmoo2::sim {
 
@@ -44,6 +45,7 @@ struct TurnSmallRules {
     std::int32_t ship_slot_reserved_owner = 0;
     std::int32_t ship_slot_cap = 0;
     std::int32_t ship_slot_invader_extra = 0;
+    InvaderRules invaders{};  // step 3
     // fix.specials.claimed_system_keeps_planets (set per game, not read from files): the reset of a claimed marker
     // leaves the planet specials of the star alone.
     bool fix_claimed_system_keeps_planets = false;
@@ -122,10 +124,10 @@ void ships_refresh(TurnState& state, const std::array<int, 8>& drive, const std:
 void star_hold_marks(TurnState& state);
 
 // Step 35: hands the free ship slots (mode 5, or beyond the ship count) to the empires as owner bytes, in the order the
-// original reserves them: the first as many as the invaders have built (the nine counters of `invader_built`, plus two
-// while within the cap) get the reserved owner, then the viewer (the current player, single player only) up to its
-// queued builds (cap), then round robin from stardate mod empires up to each empire's queued builds, the rest to the
-// human-controlled empires. `viewer` = the current player global.
+// original reserves them: the first as many as the invaders have built (the nine counters of
+// `TurnState::invaders.built`, plus two while within the cap) get the reserved owner, then the viewer (the current
+// player, single player only) up to its queued builds (cap), then round robin from stardate mod empires up to each
+// empire's queued builds, the rest to the human-controlled empires. `viewer` = the current player global.
 void ship_slots_reserve(TurnState& state, const TurnSmallRules& rules, int viewer);
 
 // Step 41, first half: the contact table of every empire (+0x584) and its range marks (+0x595) are rebuilt from the

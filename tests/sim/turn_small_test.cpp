@@ -10,6 +10,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/movement.hpp"
@@ -221,8 +222,8 @@ TEST_CASE("turn small: the free ship slots go to the invaders, the viewer and th
     t.colonies.w16(0, 0x115, 0xFFFF);
     t.colonies.w16(1, 0x115, 0xFFFE);
     t.colonies.w16(2, 0x115, 0xFFFD);
-    t.invader_built[0] = 1;
-    t.invader_built[8] = 1;  // two built: reserve 2 + 2 = 4
+    t.invaders.built[0] = 1;
+    t.invaders.built[8] = 1;  // two built: reserve 2 + 2 = 4
     ship_slots_reserve(t, r.small, 0);
     for (int i = 0; i < 4; ++i) {
         CHECK(t.ships.u8(i, 0x63) == 8);
@@ -317,4 +318,115 @@ TEST_CASE("turn small: the artifact special pays its technologies through the ca
     t.stars.w8(0, 0x28, 10);
     star_discoveries(t, r.small, presence, fx);
     CHECK(artifacts_for == -1);
+}
+
+TEST_CASE("turn small: a hostile warship in orbit blockades a colony and costs attitude (#192)", "[sim][turn]") {
+    constexpr int kBlocked = 0x2A, kBlockers = 0x2B, kColonies = 0x38, kTreaty = 0x627;
+    TurnState t = free_ships_state(3);
+    t.num_stars = 3;
+    t.stars.w8(0, kColonies, 0b010);
+    t.stars.w8(1, kColonies, 0b011);  // both have a colony: a blockade without a cost
+    t.stars.w8(2, kColonies, 0b110);
+    t.stars.w8(2, kBlocked, 0xFF);  // an old mark goes
+    t.players.w8(0, kTreaty + 1, 4);
+    set_ship(t, 0, 0, 0, 0);
+    set_ship(t, 1, 0, 0, 1);
+    set_ship(t, 2, 0, 0, 2, 1);  // a colony ship blocks nothing
+    set_ship(t, 3, 2, 0, 0);     // at peace with empire 1
+    set_ship(t, 4, 10, 0, 2);    // a monster blocks every empire
+    std::vector<std::array<int, 4>> calls;
+    std::vector<Draw> log;
+    t.rng.set_log(&log);
+    star_blockade_pass(t, [&calls](int amount, int blocker, int blocked, int star) {
+        calls.push_back({amount, blocker, blocked, star});
+    });
+    t.rng.set_log(nullptr);
+    CHECK(t.stars.u8(0, kBlocked) == 0b010);
+    CHECK(t.stars.u8(0, kBlockers + 1) == 0b001);
+    CHECK(t.stars.u8(1, kBlocked) == 0b010);
+    CHECK(t.stars.u8(2, kBlocked) == 0b110);
+    CHECK(t.stars.u8(2, kBlockers + 1) == 0);
+    REQUIRE(calls.size() == 1);
+    CHECK(log.size() == 1);
+    CHECK(calls[0][0] <= -1);
+    CHECK(calls[0][0] >= -5);
+    CHECK(calls[0][1] == 0);
+    CHECK(calls[0][2] == 1);
+    CHECK(calls[0][3] == 0);
+}
+
+TEST_CASE("turn small: pops on their way arrive, or are lost without room or at a blockaded star (#192)",
+          "[sim][turn]") {
+    constexpr int kCount = 0x40, kList = 0x42, kPops = 0x0A, kPopList = 0x0C;
+    const auto start = [] {
+        TurnState t = free_ships_state(1);
+        t.num_stars = 1;
+        t.num_colonies = 1;
+        t.planets.w16(5, 0, 0);
+        t.planets.w8(5, 2, 0);
+        t.colonies.w8(0, 0, 0);
+        t.colonies.w16(0, 2, 5);
+        t.colonies.w8(0, kPops, 1);
+        // two pops of race 0 to planet 5: a worker that arrives now and one with three turns left
+        t.players.w16(0, kCount, 2);
+        t.players.w32(0, kList, (5U << 8) | (1U << 20) | (1U << 24));
+        t.players.w32(0, kList + 4, (5U << 8) | (3U << 20));
+        return t;
+    };
+    TurnState t = start();
+    pop_transports_step(t, [](int, int) { return 4; });
+    CHECK(t.colonies.u8(0, kPops) == 2);
+    CHECK((t.colonies.u32(0, kPopList + 4) & 0x3FF) == (0x200U | (1U << 7)));
+    CHECK(t.players.i16(0, kCount) == 1);
+    CHECK(((t.players.u32(0, kList) >> 20) & 0xF) == 2);
+
+    TurnState full = start();
+    pop_transports_step(full, [](int, int) { return 1; });
+    CHECK(full.colonies.u8(0, kPops) == 1);
+    CHECK(full.players.i16(0, kCount) == 1);  // lost
+
+    TurnState blocked = start();
+    blocked.stars.w8(0, 0x2A, 1);
+    pop_transports_step(blocked, [](int, int) { return 4; });
+    CHECK(blocked.colonies.u8(0, kPops) == 1);
+    CHECK(blocked.players.i16(0, kCount) == 1);
+}
+
+TEST_CASE("turn small: ships in orbit take the best drive and are repaired at an own colony (#192)", "[sim][turn]") {
+    constexpr int kDrive = 0x13, kSpeed = 0x60, kDamage = 0x7B, kLeft = 0x1F, kWeapons = 0x1E;
+    TurnState t = free_ships_state(1);
+    t.num_stars = 2;
+    t.stars.w8(0, 0x38, 1);
+    for (int s = 0; s < 3; ++s) {
+        set_ship(t, s, 0, s == 2 ? 1 : 0, s == 1 ? 1 : 0);  // at home, at an empty star, in flight
+        t.ships.w8(s, kDrive, 1);
+        t.ships.w8(s, kSpeed, 12);
+        t.ships.w16(s, kDamage, 30);
+        t.ships.w8(s, kWeapons, 5);
+        t.ships.w8(s, kLeft, 2);
+    }
+    ships_refresh(t, {3, 0, 0, 0, 0, 0, 0, 0}, [](int drive, int) { return 2 * drive; });
+    CHECK(t.ships.u8(0, kDrive) == 3);
+    CHECK(t.ships.u8(0, kSpeed) == 16);
+    CHECK(t.ships.u16(0, kDamage) == 0);
+    CHECK(t.ships.u8(0, kLeft) == 5);
+    CHECK(t.ships.u8(1, kDrive) == 3);
+    CHECK(t.ships.u16(1, kDamage) == 30);
+    CHECK(t.ships.u8(1, kLeft) == 2);
+    CHECK(t.ships.u8(2, kDrive) == 1);
+}
+
+TEST_CASE("turn small: the hold mark goes when an empire is alone at the star (#192)", "[sim][turn]") {
+    constexpr int kHold = 0x36;
+    TurnState t = free_ships_state(2);
+    t.num_stars = 2;
+    t.num_colonies = 0;
+    t.stars.w8(0, kHold, 0b01);
+    t.stars.w8(1, kHold, 0b01);
+    set_ship(t, 0, 0, 0, 0);
+    set_ship(t, 1, 0, 0, 1);
+    set_ship(t, 2, 1, 0, 1);
+    star_hold_marks(t);
+    CHECK(t.stars.u8(0, kHold) == 0);
+    CHECK(t.stars.u8(1, kHold) == 1);
 }

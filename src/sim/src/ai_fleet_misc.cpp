@@ -7,6 +7,7 @@
 
 #include "ai_internal.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
+#include "openmoo2/sim/invaders.hpp"
 #include "openmoo2/sim/watcom_qsort.hpp"
 
 namespace openmoo2::sim {
@@ -1150,7 +1151,7 @@ void AiFleets::monster_moves() {
 // ---- random events (#210)
 // ---------------------------------------------------------------------------------------------
 
-int AiFleets::monster_arrives(int type, int star) {
+int AiFleets::create_ship_near(int owner, const std::array<std::uint8_t, 0x63>& design, int star) {
     auto& s = st();
     // The original computes the position in pixels of the galaxy map at its current zoom, so the zoom the player left
     // the map at changes where the monster appears (quirk). `kIcon` is the size of the largest star icon a loaded game
@@ -1191,7 +1192,12 @@ int AiFleets::monster_arrives(int type, int star) {
     } else if (py > down(env_.galaxy_height) - kIcon) {  // the whole icon here, half of it above (as in the original)
         py = down(env_.galaxy_height) - kIcon;
     }
-    const int slot = create_ship(type, monster_design(type), up(px), up(py));
+    return create_ship(owner, design, up(px), up(py));
+}
+
+int AiFleets::monster_arrives(int type, int star) {
+    auto& s = st();
+    const int slot = create_ship_near(type, monster_design(type), star);
     if (slot == -1) {
         return -1;
     }
@@ -1201,6 +1207,27 @@ int AiFleets::monster_arrives(int type, int star) {
     }
     s.ships.w8(slot, kShMode, 1);
     s.ships.w16(slot, kShLoc, star + kTripBase);
+    return slot;
+}
+
+int AiFleets::invader_arrives(const std::array<std::uint8_t, 0x63>& design, int leader, int star, int crew_level,
+                              int crew_experience) {
+    constexpr int kCrewLevel = 0x71, kCrewExperience = 0x72;
+    auto& s = st();
+    const int slot = leader == -1
+                         ? create_ship_near(kInvaderOwner, design, star)
+                         : create_ship(kInvaderOwner, design, s.ships.i16(leader, kShX), s.ships.i16(leader, kShY));
+    if (slot == -1) {
+        return -1;
+    }
+    const auto trip = plan_trip({slot}, star);
+    if (trip[5] != 0) {
+        set_destination({slot}, star, trip);
+        s.ships.w8(slot, kShMode, 1);
+        s.ships.w16(slot, kShLoc, star + kTripBase);
+        s.ships.w8(slot, kCrewLevel, crew_level);
+        s.ships.w16(slot, kCrewExperience, crew_experience);
+    }
     return slot;
 }
 

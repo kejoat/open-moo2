@@ -36,3 +36,34 @@ table turn.treaty_leader_pct 1 2
 value turn.ship_slot_reserved_owner 8
 value turn.ship_slot_cap 20
 value turn.ship_slot_invader_extra 2
+# the invaders (step 3): resource points per ship by size (hull class 0..4, the last four columns have no design), the
+# most ships of a size they build for attacks and for the defence of their home
+table turn.invader_cost 1 9
+  2 5 12 30 75 0 0 0 0
+table turn.invader_max_offense 1 9
+  4 4 3 2 2 0 0 0 0
+table turn.invader_max_defense 1 9
+  0 0 3 2 7 0 0 0 0
+# turns before their first income by civilization level 0..2, the turns between two incomes, and the percent of the
+# income by difficulty 0..4 (income k = k x percent, rounded up)
+table turn.invader_delay 1 3
+  200 100 0
+value turn.invader_period 25
+table turn.invader_bonus_pct 1 5
+  100 100 100 150 200
+# turns after the delay up to which the sizes 0 and 1 are still built, by difficulty
+table turn.invader_last_turn_size0 1 5
+  100 100 100 83 62
+table turn.invader_last_turn_size1 1 5
+  199 199 199 133 100
+# the first ship of size 4 cuts every cost to this percent, from this difficulty on
+value turn.invader_cost_cut_pct 90
+value turn.invader_cost_cut_difficulty 3
+# sides of the attack roll, most ships of one wave, their crew level
+value turn.invader_attack_roll 200
+value turn.invader_wave_ships 6
+value turn.invader_crew_level 2
+# choice of the victim: percent of a human empire's population by difficulty, divisor for the pick "event luck"
+table turn.invader_human_weight_pct 1 5
+  10 20 100 150 300
+value turn.invader_lucky_divisor 3

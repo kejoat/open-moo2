@@ -61,6 +61,11 @@ F_SHIP_NAME = 0x6C897                           # reads the ship name list from 
 # The names of the colony ship, transport and outpost ship designs: 16 bytes per language in the program.
 DESIGN_NAMES = {0x174FEE: b"colony", 0x17504E: b"transport", 0x17510E: b"outpost"}
 LANGUAGES = 6
+# The names of the five invader designs, and the cost and maximum tables the invader routine changes in place (they last
+# until the program ends; every run starts with the first values).
+INVADER_NAMES = {0x170EA0: 7, 0x170EA7: 9, 0x170EB0: 9, 0x170EB9: 12, 0x170EC5: 10}   # address: size
+INVADER_TABLES, INVADER_TABLES_SIZE = 0x179734, 18
+INVADER_CUT = 0x19389A
 # The economy remembers the job values of the last colony (food, industry, research: colony pointer + empire byte); a run
 # starts without one, so a reference does not depend on the runs before it.
 JOB_MEMORY = (0x17B568, 0x17B56D, 0x17B572)
@@ -89,6 +94,9 @@ class TurnRunner(BS.Runner):
         for a, text in DESIGN_NAMES.items():
             for k in range(LANGUAGES):
                 o.write(a + 16 * k, text + b"\0")
+        for k, (a, size) in enumerate(INVADER_NAMES.items()):
+            o.write(a, (b"size%d" % k).ljust(size, b"\0"))
+        self.invader_tables = bytes(o.read(INVADER_TABLES, INVADER_TABLES_SIZE))
 
     def image(self, save: bytes) -> bytes:
         """The save file image of the emulator's present state."""
@@ -113,6 +121,8 @@ class TurnRunner(BS.Runner):
         o.w32(BS.RNG_STATE, struct.unpack_from("<I", save, 0x257)[0])
         for a in JOB_MEMORY:
             o.write(a, bytes(5))
+        o.write(INVADER_TABLES, self.invader_tables)
+        o.w8(INVADER_CUT, 0)
         self.draws, self.calls, self.cover = [], [], {}
         self._stubs(random.Random(1), "real", [])
         for a in REAL:
@@ -328,6 +338,28 @@ def vary(save: bytes, rng: random.Random) -> bytes:
     return bytes(b)
 
 
+def vary_invaders(save: bytes, rng: random.Random) -> bytes:
+    """The save with a random invader state for step 3: level, civilization, date, pools, ships and a counter that often
+    makes the attack certain."""
+    b = bytearray(save)
+    civilization = rng.randrange(3)
+    b[0x2E + 0xD3], b[0x2E + 0xD4], b[0x2E + 0xD9] = 1, rng.randrange(5), civilization
+    turn = (200, 100, 0)[civilization] + rng.choice((rng.randrange(1, 12) * 25, rng.randrange(1, 300)))
+    struct.pack_into("<I", b, 0x29, 35000 + turn)
+    built = [rng.choice((0, 0, 1, 2, 4)) for _ in range(5)] + [0] * 4
+    sent = [rng.randrange(0, n + 1) if rng.random() < 0.4 else 0 for n in built]
+    home = [0, 0, rng.randrange(4), rng.randrange(3), rng.randrange(8)] + [0] * 4
+    struct.pack_into("<3h27hBI", b, TAIL_OFF[0x191174], rng.choice((0, 5, 199, 250)), rng.randrange(0, 260),
+                     rng.randrange(0, 200), *home, *built, *sent, 0, 0)
+    for k in range(struct.unpack_from("<h", b, TABLES["player"][5])[0]):
+        at = TABLES["player"][0] + TABLES["player"][1] * k
+        b[at + 0x8B9] = rng.randrange(0, 2)
+    whole = struct.unpack_from("<H", b, 0x31BE4)[0]
+    struct.pack_into("<H", b, VIEW_SCALE_OFF, rng.choice((10, 15, 20, 30, whole)))
+    struct.pack_into("<I", b, 0x257, rng.randrange(1, 1 << 32))
+    return bytes(b)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("out", type=Path)
@@ -336,7 +368,8 @@ def main() -> int:
     ap.add_argument("--steps", type=int, nargs=2, default=(1, 51), metavar=("FIRST", "LAST"))
     ap.add_argument("--inject", default="", help="event kinds to inject, each in a run of its own (NAME_kNN)")
     ap.add_argument("--vary", type=int, default=0, metavar="N",
-                    help="N runs per save from a random changed state for the small passes (NAME_vNN)")
+                    help="N runs per save from a random changed state for the small passes, or for the invaders with "
+                         "--steps 3 3 (NAME_vNN)")
     ap.add_argument("--seed", type=int, default=1, help="seed of the injected slots and the changed states")
     ap.add_argument("--trace", default="", help="debug: hex addresses whose calls are logged with the draw count")
     a = ap.parse_args()
@@ -355,7 +388,8 @@ def main() -> int:
             changed = inject(save, kind, rng)
             if changed is not None:
                 jobs.append((f"{sp.stem}_k{kind:02d}", changed))
-        jobs += [(f"{sp.stem}_v{k:02d}", vary(save, rng)) for k in range(a.vary)]
+        change = vary_invaders if a.steps[1] == 3 else vary
+        jobs += [(f"{sp.stem}_v{k:02d}", change(save, rng)) for k in range(a.vary)]
     for name, save in jobs:
         if runner is None:
             runner = TurnRunner(exe, save)

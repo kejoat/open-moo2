@@ -240,9 +240,10 @@ struct TurnState {
     TacticalSettings tactical_settings{};
     EffectPictures effect_pictures{};
     TacticalOptions tactical_options{};
-    // The nine counters of invader ships built (save 0x32868, the global the invader routine keeps): free ship slots
-    // are reserved for them at step 35.
-    std::array<std::uint16_t, 9> invader_built{};
+    // The invaders (step 3): their resource pools and ship counters. Free ship slots are reserved for the built ones at
+    // step 35. `invader_names`: the texts their five designs copy (player's data).
+    InvaderState invaders{};
+    std::array<std::string, kInvaderDesigns> invader_names{};
     int step = 0;  // the step that runs (set by run_turn; hooks may read it)
     // "Something happened to empire k this turn" flags (save 0x31FC9..0x31FD0; step 18 clears them, the arrival of a
     // ship and a shortfall of an empire at step 31 set them).

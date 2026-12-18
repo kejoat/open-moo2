@@ -184,3 +184,62 @@ TEST_CASE("colony attack: mind control needs the race pick and a ship of hull cl
     s.players.w8(1, 0x8B8, 1);  // the owner has the pick too
     CHECK_FALSE(attack.mind_control_possible(0, kColony));
 }
+
+TEST_CASE("colony loss: conquered pops rise for their own empire and can take the colony (#192)", "[sim][colony]") {
+    constexpr std::uint32_t kConquered = 0x400;
+    constexpr int kIntegration = 0x12F, kPops = 8;
+    const auto captive = [] {
+        EconomyState s = world(kPops);
+        for (int k = 0; k < kPops; ++k) {
+            s.colonies.w32(kColony, 0xC + 4 * k, kConquered);  // race 0, conquered by empire 1
+        }
+        return s;
+    };
+    int risings = 0;
+    int won = 0;
+    for (std::uint32_t seed = 1; seed < 400; ++seed) {
+        EconomyState s = captive();
+        s.rng.set_seed(seed * 2654435761U);
+        ColonyAttackEnv env;
+        bool rose = false;
+        bool victory = false;
+        env.rising = [&](int colony, int rebels, int fighters, bool w) {
+            CHECK(colony == kColony);
+            CHECK(rebels == 0);
+            CHECK(fighters >= 1);
+            CHECK(fighters <= kPops);
+            rose = true;
+            victory = w;
+        };
+        ColonyLoss loss(s, attack_rules(), env);
+        loss.rising(kColony);
+        risings += rose ? 1 : 0;
+        won += victory ? 1 : 0;
+        CHECK(s.colonies.i8(kColony, 0) == (victory ? 0 : 1));
+        if (victory) {
+            CHECK(s.colonies.u16(kColony, 0x123) == 0xFFD7);
+        }
+    }
+    // 10 per mille and pop, doubled while the integration counter is 0: 160 of 1000.
+    CHECK(risings > 35);
+    CHECK(risings < 100);
+    CHECK(won > 0);
+
+    const auto draws = [](EconomyState& s) {
+        std::vector<Draw> log;
+        s.rng.set_log(&log);
+        ColonyAttackEnv env;
+        ColonyLoss loss(s, attack_rules(), env);
+        loss.rising(kColony);
+        s.rng.set_log(nullptr);
+        return log.size();
+    };
+    EconomyState loyal = world(kPops);
+    CHECK(draws(loyal) == 0);  // no conquered pops: no roll
+    EconomyState settled = captive();
+    settled.colonies.w8(kColony, kIntegration, 4);
+    CHECK(draws(settled) == 0);
+    EconomyState gone = captive();
+    gone.players.w8(0, 0x24, 1);  // the old empire is gone
+    CHECK(draws(gone) == 0);
+}

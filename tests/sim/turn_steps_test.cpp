@@ -144,6 +144,7 @@ void take_over(TurnState& ts, TurnState& orig) {
     ts.council.session = orig.council.session;
     ts.council.winner = orig.council.winner;
     ts.council.next_turn = orig.council.next_turn;
+    ts.invaders = orig.invaders;
 }
 
 // The differing bytes of all tables as "table record +offset: C++ original" (at most `limit` of them).
@@ -170,6 +171,22 @@ std::size_t compare(TurnState& ours, TurnState& orig, std::size_t limit, std::os
     if (ours.interesting != orig.interesting) {
         ++total;
         out << "    the per-empire flags differ\n";
+    }
+    const auto invaders = [](const InvaderState& s) {
+        std::ostringstream o;
+        o << s.pressure << " " << s.offense_points << " " << s.defense_points << " /";
+        for (const auto* t : {&s.defense, &s.built, &s.deployed}) {
+            for (int k = 0; k < kInvaderDesigns; ++k) {
+                o << " " << (*t)[static_cast<std::size_t>(k)];
+            }
+            o << " /";
+        }
+        o << " " << static_cast<int>(s.stopped) << " " << s.last_attack;
+        return o.str();
+    };
+    if (invaders(ours.invaders) != invaders(orig.invaders)) {
+        ++total;
+        out << "    invaders: C++ " << invaders(ours.invaders) << "\n    original: " << invaders(orig.invaders) << "\n";
     }
     return total;
 }
@@ -222,6 +239,7 @@ TEST_CASE("turn loop: every step of a turn equals the original's", "[turn][steps
         ts.colony_ship_name = "colony";
         ts.transport_name = "transport";
         ts.outpost_ship_name = "outpost";
+        ts.invader_names = {"size0", "size1", "size2", "size3", "size4"};
         // the text pointers 0x18A66C..0x18A67C
         ts.monster_names = {"t66c", "t670", "t674", "t678", "t67c"};
         for (int k = 0; k < 14 * 48; ++k) {
