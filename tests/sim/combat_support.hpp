@@ -135,7 +135,7 @@ inline void wire(Combat& c, CaseWorld& w) {
     h.bearing = [bearing](int, int) { return bearing; };
     h.bearing_xy = [](int, int, int) { return 0; };
     if (w.mode == "s") {
-        h.missile_defence = [](int wid, int o) { return (wid * 7 + o * 13) % 90 - 10; };
+        h.missile_defence = [](int wid, int o, int) { return (wid * 7 + o * 13) % 90 - 10; };
         h.planet_damage = [](int dmg, int, int) { return std::pair<int, int>{dmg - dmg / 4, 2}; };
         CombatState* st = &w.state;
         h.missile_damage = [st](int m, int dmg, int, int) {
@@ -280,7 +280,8 @@ inline Ret run_op(Combat& c, const std::string& op, const std::vector<std::int64
         r = {0};
     } else if (op == "missile_values") {
         const auto hits = c.missile_hits(I(0), I(2), I(1));
-        r = {c.missile_speed(I(0), I(1), I(2)), c.missile_dcv(I(0), I(2)), hits ? *hits : -1, c.fighter_attack(I(2))};
+        r = {c.missile_speed(I(0), I(1), I(2)), c.missile_dcv(I(0), I(2), 0), hits ? *hits : -1,
+             c.fighter_attack(I(2))};
     } else if (op == "missile_hit") {
         r = {c.missile_hit(I(0), I(1))};
     } else if (op == "missile_evasion") {

@@ -106,7 +106,7 @@ int Combat::q_missiles(int a, int t) {
     const int hull = Q.u8(a, qf::hull_class);
     int n = s16(hull < 9 ? r_.hull[static_cast<std::size_t>(hull)][1] : 0);
     if (!(w > 0 && n > 0)) {
-        return n;
+        return r_.fix_damage_quirks ? t : n;
     }
     int dmg = s16(r_.weapon(w).dmax);
     if (Q.i16(a, qf::missile_bonus) > 0) {
@@ -154,7 +154,7 @@ int Combat::q_specials(int a, int t) {
         n = static_cast<int>((n + 3) / 4);
     }
     if (!(w > 0 && s16(n) > 0)) {
-        return n;
+        return r_.fix_damage_quirks ? t : n;
     }
     for (;;) {
         const std::int64_t lo = r_.weapon(w).dmin;
@@ -237,24 +237,25 @@ int Combat::q_rounds(int strongest_damage) {
                 if (t != -1) {
                     if (i == 0 && (s_.colony_flags & 4) != 0) {
                         const int s = s16(q_target_strongest(i));
-                        if (s == -1) {  // the original damages the record before the table (quirk)
-                            fault();
-                            return 0;
-                        }
-                        for (int k = 0; k < 4; ++k) {
-                            q_damage(s, strongest_damage);
+                        // No enemy with hit points left (every one came with more damage than this battle gives it
+                        // hit points): the original damages the record before the table, so the hits are lost.
+                        const int hit = s == -1 && r_.fix_out_of_range_shot ? t : s;
+                        for (int k = 0; k < 4 && hit != -1; ++k) {
+                            q_damage(hit, strongest_damage);
                         }
                         t = s16(q_target(0));
                     }
+                    // The original throws the target away that a volley ends with: the next one starts at the first.
+                    const auto next = [&](int target) { t = r_.fix_damage_quirks ? s16(target) : t; };
                     if (t != -1 && (s_.turn < 4 || Q.u8(i, qf::hull_class) > 5 || i == 0)) {
                         if (Q.u8(i, qf::owner) == 8) {
-                            (void)q_beams(i, t);
+                            next(q_beams(i, t).value_or(t));
                         } else {
-                            (void)q_missiles(i, t);
+                            next(q_missiles(i, t));
                         }
                     }
                     if (t != -1 && (s_.turn > 2 || i == 0)) {
-                        (void)q_specials(i, t);
+                        next(q_specials(i, t));
                     }
                     if (t != -1 && (s_.turn > 2 || i == 0)) {
                         (void)q_beams(i, t);

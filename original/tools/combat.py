@@ -1556,10 +1556,9 @@ class Battle:
                     if t != -1:
                         if i == 0 and self.colony_flags & 4:
                             s = s16(self.q_target_strongest(i))
-                            if s == -1:           # the original damages the record before the table (quirk)
-                                raise ModelFault("strongest enemy -1")
-                            for _ in range(4):
-                                self.q_damage(s, strongest_damage)
+                            if s != -1:       # else the hits go to the memory before the table: lost, no draw
+                                for _ in range(4):
+                                    self.q_damage(s, strongest_damage)
                             t = s16(self.q_target(0))
                         if t != -1 and (self.turn < 4 or a.hull_class > 5 or i == 0):
                             if a.owner == 8:

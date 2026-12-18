@@ -78,7 +78,7 @@ BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile)
     } else {
         const int mw = s_.stacks.i16(t, mf::weapon);
         const int owner = S.u8(s_.stacks.i16(t, mf::ship), sf::owner);
-        diff = s16(S.i16(a, sf::beam_attack) - hooks.missile_defence(mw, owner));
+        diff = s16(S.i16(a, sf::beam_attack) - hooks.missile_defence(mw, owner, s_.stacks.u16(t, mf::mods)));
     }
     int shots = 1;
     if ((mods & 0x80) != 0) {  // auto fire: three shots at -20
@@ -119,8 +119,9 @@ BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile)
                 roll = 100;
             }
         }
-        if (has_special(t, sp::miss_chance) != 0 && rnd(100) <= 30) {
-            roll = -1000;  // tests the ship record even for a missile target
+        // the original tests the ship record even for a missile target (t is the stack's number then)
+        if ((at_missile == 0 || !r_.fix_damage_quirks) && has_special(t, sp::miss_chance) != 0 && rnd(100) <= 30) {
+            roll = -1000;
         }
         if (s16(roll) < threshold) {
             continue;
@@ -552,7 +553,8 @@ ShipDamageResult Combat::ship_damage(int t, int dmg, int facing, int mods, int w
             const int half = dmg / 2;
             S.w16(t, sf::structure_damage, S.i16(t, sf::structure_damage) + half);
             if (S.i16(t, sf::structure_max) > S.i16(t, sf::structure_damage)) {
-                S.w16(t, sf::structure_damage, S.i16(t, sf::structure_damage) + half);
+                S.w16(t, sf::structure_damage,
+                      S.i16(t, sf::structure_damage) + (r_.fix_damage_quirks ? 0 : half));  // the second time (quirk)
             } else {
                 S.w16(t, sf::structure_damage, S.i16(t, sf::structure_max));
             }
