@@ -28,6 +28,7 @@ struct AiQueueRow {
 };
 
 struct AiRules {
+    bool fix_colony_worth_flags = false;  // fix.ai.colony_worth_flags (set per game, not read from files)
     std::array<std::int32_t, kAiBuildingIds> building_tech{};  // enabling technology by building id
     std::array<std::int32_t, 9> hull_weight{};                 // fleet weight of a warship by hull class
     std::array<std::int32_t, 5> strength_bias{};               // by difficulty

@@ -144,7 +144,7 @@ public:
     [[nodiscard]] bool ai_devices_available(int p) const;
     [[nodiscard]] int ai_design_class(int p, int no_design_global);
     [[nodiscard]] bool special_legal(const RecordTable& design, int sid) const;
-    [[nodiscard]] int tier_known(int kind) const;
+    [[nodiscard]] int tier_known(int p, int kind) const;
     [[nodiscard]] int rival() const;
     [[nodiscard]] std::int64_t shield_level_of(int q) const;
     [[nodiscard]] std::int64_t shield_space(int p, int shield, int hull) const;

@@ -663,10 +663,12 @@ std::uint32_t Research::tech_value(int p, int a, const std::array<int, 12>& g) c
             w = econ::tdiv(s32(w * 2), prior + 3 - tier_c);
         }
     }
-    // The comparisons below put the tier WEIGHT against a tier of the other players: faithful to the original.
+    // The comparisons below put the tier WEIGHT against a tier of the other players: faithful to the original. Fix:
+    // the tier of the technology.
+    const std::int64_t own_tier = r_.fix_ai_quirks ? tier_c : ef;
     const auto scale = [&](int gv) {
-        if (ef < gv) {
-            w = s32(w * (gv - ef));
+        if (own_tier < gv) {
+            w = s32(w * (gv - own_tier));
         }
     };
     if (kind == 0x19) {
@@ -772,7 +774,7 @@ std::optional<int> Research::ai_choose_target_app(int p) {
     std::uint64_t best = 0;
     std::array<std::uint64_t, kResearchApps> weights{};
     if (any_cand) {
-        std::uint64_t rp = static_cast<std::uint32_t>(research_total(0));
+        std::uint64_t rp = static_cast<std::uint32_t>(research_total(r_.fix_ai_quirks ? p : 0));
         if (rp == 0) {
             rp = 1;
         }

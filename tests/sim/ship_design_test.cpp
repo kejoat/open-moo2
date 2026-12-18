@@ -233,7 +233,7 @@ struct DesignAdapter {
                 out.result = sd.special_legal(s.design, a) ? 1 : 0;
                 break;
             case 40:
-                out.result = sd.tier_known(b);
+                out.result = sd.tier_known(a, b);
                 break;
             case 41:
                 out.result = sd.rival();

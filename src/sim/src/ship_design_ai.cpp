@@ -301,11 +301,12 @@ int ShipDesign::tier_of(int tech) const {
     return r_.field_tier[static_cast<std::size_t>(f)];
 }
 
-int ShipDesign::tier_known(int kind) const {
-    // The original ignores its player argument and always reads empire 0's technologies (kept).
+int ShipDesign::tier_known(int p, int kind) const {
+    // The original ignores its player argument and always reads empire 0's technologies.
+    const int who = r_.fix_tech_of_player_zero ? p : 0;
     int best = 0;
     for (int t = 0; t < kResearchApps; ++t) {
-        if (r_.app_kind[static_cast<std::size_t>(t)] == kind && known(0, t)) {
+        if (r_.app_kind[static_cast<std::size_t>(t)] == kind && known(who, t)) {
             best = std::max(best, tier_of(t));
         }
     }
@@ -496,8 +497,9 @@ int ShipDesign::bomb_choice(int p) const {
         return 0;
     }
     sort_by_tier(ids, tiers);
-    (void)rival();
-    const std::int64_t cutoff = (static_cast<std::int64_t>(tier_known(0x21)) * 2 + kBombCutoffAdd) / 3 + tier_known(10);
+    const int q = rival();
+    const std::int64_t cutoff =
+        (static_cast<std::int64_t>(tier_known(q, 0x21)) * 2 + kBombCutoffAdd) / 3 + tier_known(q, 10);
     std::size_t i = 0;
     while (i < ids.size()) {
         const std::int64_t lvl =
@@ -542,7 +544,7 @@ std::pair<int, int> ShipDesign::missile_choice(int p, int hull, std::int64_t bud
     sort_by_tier(ids, tiers);
     const int q = rival();
     const std::int64_t shield = shield_level_of(q);
-    const int q_tier = tier_known(0x1C);
+    const int q_tier = tier_known(q, 0x1C);
     for (std::size_t i = 0; i < ids.size(); ++i) {
         const int tech = static_cast<int>(at(r_.weapon, ids[i], 0));
         if (s16(at(r_.weapon, ids[i], 5)) < shield + 4) {
@@ -825,7 +827,7 @@ BeamChoice ShipDesign::beam_choice(int p, int hull, int difficulty) {
         }
     }
     out.arc = {1, 1, 1};
-    const int tier = tier_known(0x12);
+    const int tier = tier_known(p, 0x12);
     std::array<int, 3> cnt{};
     for (std::size_t k = 0; k < 3; ++k) {
         for (const int m : {8, 16, 32, 64, 128, 256}) {
@@ -941,8 +943,7 @@ void ShipDesign::ai_design_ship(int p, RecordTable& d, int hull, int no_design_g
                 esi -= add_theme_specials(p, d, ctr, b);
                 break;
             case Step::wish: {
-                const bool use_b = tier_known(0x1A) >= tier_known(0x15);
-                (void)q;
+                const bool use_b = tier_known(q, 0x1A) >= tier_known(q, 0x15);
                 esi -= add_wishes(p, d, ctr, wish_list(kListShieldCompare[use_b ? 0 : 1]), b);
                 break;
             }
