@@ -93,15 +93,14 @@ FontSet with_composed_umlauts(FontSet fonts) {
             std::int16_t top = base.front().y;
             std::int16_t left = base.front().x;
             std::int16_t right = base.front().x;
-            std::uint8_t slot = base.front().slot;
+            std::array<std::int32_t, 8> used{};  // pixels per slot: the dots get the main one, not a soft corner's
             for (const GlyphPixel& p : base) {
-                if (p.y < top) {
-                    top = p.y;
-                    slot = p.slot;
-                }
+                top = std::min(top, p.y);
+                ++used[p.slot & 7U];
                 left = std::min(left, p.x);
                 right = std::max(right, p.x);
             }
+            const auto slot = static_cast<std::uint8_t>(std::ranges::max_element(used) - used.begin());
             std::vector<GlyphPixel> glyph = base;
             const auto dot_y = static_cast<std::int16_t>(top - 2);
             const auto mid = static_cast<std::int16_t>((left + right) / 2);
