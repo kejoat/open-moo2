@@ -113,7 +113,7 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
 
 // What the screen needs from the app. Everything optional; without a handler the panel only marks and closes.
 struct FleetPanelHooks {
-    // The map star under a screen point (nullopt when none), the stars' names and explored flags, their screen points.
+    // The map star under a canvas point (nullopt when none), the stars' names and explored flags, their screen points.
     std::function<std::optional<std::size_t>(render::Point)> star_at{};
     std::function<std::optional<sim::MovePlan>(const std::vector<std::uint16_t>& ships, std::size_t star)> plan{};
     // Sends the ships; `remaining` is the first ship that stays (the first unmarked one in grid order). Returns the
@@ -121,6 +121,8 @@ struct FleetPanelHooks {
     std::function<std::optional<sim::FleetPanelView>(const std::vector<std::uint16_t>& ships, std::size_t star,
                                                      std::optional<std::uint16_t> remaining)>
         order{};
+    // Zoom and scroll of the map below (Remake): gets the input outside the box in canvas pixels, true = used.
+    std::function<bool(const InputEvent& event)> navigate{};
     // The map draws the planned trip as a dashed line from the fleet icon to the star.
     std::function<void(TripLineKind kind, std::size_t star)> set_line{};
     std::function<void()> closed{};              // the panel is gone (the map's selected fleet ends)
@@ -146,6 +148,9 @@ private:
     void set_view(sim::FleetPanelView view);
     Transition close();
     void hover(std::optional<std::size_t> star);
+    // The map below works in canvas pixels, the panel in those of its own frame.
+    [[nodiscard]] std::optional<std::size_t> star_under(render::Point at) const;
+    bool move_map(const InputEvent& event);
     sim::FleetPanelView view_;
     std::shared_ptr<const FleetPanelArt> art_;
     render::Point anchor_{};

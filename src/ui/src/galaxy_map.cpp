@@ -37,15 +37,29 @@ render::Point centred(const render::Sprite& s, render::Point centre) noexcept {
     return {centre.x - half, centre.y - half};
 }
 
-// The four tiles of a 640x480 starfield layer shifted by its parallax offset.
+// The tiles of a 640x480 starfield layer shifted by its parallax offset: four, more on a wider canvas.
 void draw_starfield(Surface& surface, const render::Sprite& layer, render::Point offset) {
-    const render::Point tiles[] = {{offset.x, offset.y},
-                                   {offset.x - kScreenSize.w, offset.y},
-                                   {offset.x - kScreenSize.w, offset.y - kScreenSize.h},
-                                   {offset.x, offset.y - kScreenSize.h}};
-    for (const render::Point& p : tiles) {
-        surface.draw(layer, p);
+    for (std::int32_t x = offset.x - kScreenSize.w; x < surface.width(); x += kScreenSize.w) {
+        surface.draw(layer, {x, offset.y});
+        surface.draw(layer, {x, offset.y - kScreenSize.h});
     }
+}
+
+// How far the three starfield layers move per 100 map pixels the view moves: the deeper, the slower (our choice).
+constexpr std::array<std::int32_t, kStarfieldLayers> kParallaxPercent = {10, 20, 30};
+
+Parallax parallax_at(const MapViewport& view) noexcept {
+    const auto offset = [&](std::int32_t corner, std::int32_t percent, std::int32_t size) {
+        const std::int32_t pixels = std::max(corner, 0) * 10 / std::max<std::int32_t>(view.scale, 1);
+        const std::int32_t moved = pixels * percent / 100 % size;
+        return moved == 0 ? 0 : size - moved;
+    };
+    Parallax out{};
+    for (std::size_t k = 0; k < kStarfieldLayers; ++k) {
+        out[k] = {offset(view.x, kParallaxPercent[k], kScreenSize.w),
+                  offset(view.y, kParallaxPercent[k], kScreenSize.h)};
+    }
+    return out;
 }
 
 // Star names (docs/re/galaxy-map.md "Star names"): palette indices of colour slots 0 and 1 (the other slots repeat
@@ -97,6 +111,7 @@ void draw_star_names(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     style.outline_slot0 = kNameOutlineSlot0;
     style.hspace = kNameSpacing;
     const bool whole = viewport.scale == viewport.whole_scale;
+    const render::ClipRect area = MapLayout::for_width(surface.width()).area();
     for (const sim::StarSight& s : view.stars) {
         if (s.spectral == sim::StarClass::black_hole || s.name_tone == sim::NameTone::hidden) {
             continue;
@@ -112,11 +127,11 @@ void draw_star_names(Surface& surface, const GalaxyMapArt& art, const sim::Galax
         std::int32_t left = c.x + 1 - width / 2;
         // At the border the original skips the spacing of zero-width glyphs (issue #92; inside it does not).
         style.zero_width_no_advance = false;
-        if (whole && left < kMapArea.x1) {
-            left = kMapArea.x1;
+        if (whole && left < area.x1) {
+            left = area.x1;
             style.zero_width_no_advance = true;
-        } else if (whole && left + width > kMapArea.x2) {
-            left = kMapArea.x2 + 1 - width;
+        } else if (whole && left + width > area.x2) {
+            left = area.x2 + 1 - width;
             style.zero_width_no_advance = true;
         }
         const std::int32_t top = c.y + kStarSpriteWidths[std::min<std::size_t>(step + s.size, 5)] / 2 - s.size;
@@ -280,8 +295,8 @@ void draw_stardate(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
     const std::string text =
         std::format("{}{}{}", view.stardate_x10 / 10, art.stardate_separator, view.stardate_x10 % 10);
     const std::int32_t width = render::text_width(*art.fonts, style, text);
-    render::draw_text(surface.pixels(), *art.fonts, style, {kStardateCentre.x - width / 2, kStardateCentre.y}, text,
-                      nullptr);
+    const std::int32_t centre = kStardateCentre.x + MapLayout::for_width(surface.width()).shift(kStardateCentre);
+    render::draw_text(surface.pixels(), *art.fonts, style, {centre - width / 2, kStardateCentre.y}, text, nullptr);
 }
 
 // ---- Overlays (#170) ----
@@ -406,6 +421,16 @@ std::size_t fleet_icon_entry(std::uint8_t picture, std::size_t step) noexcept {
 
 MapViewport MapViewport::whole_galaxy(std::uint16_t max_scale, std::int16_t zoom_cap) noexcept {
     return {.scale = max_scale, .x = 0, .y = 0, .zoom_cap = zoom_cap, .whole_scale = max_scale};
+}
+
+MapViewport MapViewport::seen_by(const MapCamera& camera, const MapExtent& extent,
+                                 const MapLayout& layout) const noexcept {
+    MapViewport out = *this;
+    const render::Point corner = view_corner(camera, extent, layout);
+    out.scale = camera.scale == 0 ? extent.whole_scale : camera.scale;
+    out.x = static_cast<std::int16_t>(std::clamp(corner.x, -32768, 32767));
+    out.y = static_cast<std::int16_t>(std::clamp(corner.y, -32768, 32767));
+    return out;
 }
 
 std::size_t MapViewport::sprite_step() const noexcept {
@@ -541,30 +566,34 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
 
 void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
                      const MapViewport& viewport, const Parallax& parallax, const MapOverlays* overlays,
-                     const TripLine* trip) {
+                     const TripLine* trip, const WideFrame* wide_frame) {
+    const MapLayout layout = MapLayout::for_width(surface.width());
+    const render::ClipRect area = layout.area();
     // An opaque screen: start from black (index 0), whatever the previous screen left.
     surface.clear_clip();
     surface.fill(0);
     surface.set_palette(art.base_palette);
     surface.set_pointer_images(art.pointer_images);
     // Starfield (three layers, each tiled to follow its parallax offset), clipped to the map window.
-    surface.set_clip(kMapArea);
+    surface.set_clip(area);
     for (std::size_t k = 0; k < kStarfieldLayers; ++k) {
         if (art.starfield[k]) {
             draw_starfield(surface, *art.starfield[k], parallax[k]);
         }
     }
     // The frame with the panels; its palette part sets the screen colours 0..191.
-    surface.set_clip(kWholeScreen);
+    surface.set_clip({0, 0, surface.width() - 1, kScreenSize.h - 1});
     if (art.frame_palette) {
         surface.apply(*art.frame_palette);
     }
-    if (art.frame) {
+    if (art.frame && layout.extra() == 0) {
         surface.draw(*art.frame, {0, 0});
+    } else if (art.frame) {
+        draw_wide_frame(surface.pixels(), wide_frame != nullptr ? *wide_frame : make_wide_frame(*art.frame, layout));
     }
     // Nebulae: top-left corner at their galaxy coordinates.
     const std::size_t step = viewport.sprite_step();
-    surface.set_clip(kMapArea);
+    surface.set_clip(area);
     for (const sim::Nebula& n : view.nebulae) {
         if (n.kind < sim::kNebulaKinds && art.nebulae[n.kind][step]) {
             surface.draw(*art.nebulae[n.kind][step], viewport.to_screen(n.x, n.y));
@@ -600,7 +629,7 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
             continue;
         }
         const render::Point c = viewport.to_screen(s.x, s.y);
-        if (c.x <= kMapArea.x1 - 1 || c.x >= kMapArea.x2 || c.y <= kMapArea.y1 - 1 || c.y >= kMapArea.y2) {
+        if (c.x <= area.x1 - 1 || c.x >= area.x2 || c.y <= area.y1 - 1 || c.y >= area.y2) {
             continue;
         }
         const render::Sprite& sprite = *art.stars[cls][size_step];
@@ -608,7 +637,7 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     }
     draw_fleets(surface, art, view, viewport);
     if (overlays != nullptr && overlays->settings.any()) {
-        surface.set_clip(kMapArea);
+        surface.set_clip(area);
         draw_overlays(surface, art, view, viewport, *overlays);
         draw_star_marks(surface, art, view, viewport, *overlays);
     }
@@ -656,7 +685,8 @@ std::optional<std::size_t> GalaxyMapScreen::icon_at(render::Point at) const {
 }
 
 std::optional<std::size_t> GalaxyMapScreen::star_at(render::Point p) const {
-    if (p.x < kMapArea.x1 || p.x > kMapArea.x2 || p.y < kMapArea.y1 || p.y > kMapArea.y2) {
+    const render::ClipRect area = map_layout_.area();
+    if (p.x < area.x1 || p.x > area.x2 || p.y < area.y1 || p.y > area.y2) {
         return std::nullopt;
     }
     std::int32_t best = kStarPickRadius * kStarPickRadius + 1;
@@ -672,6 +702,38 @@ std::optional<std::size_t> GalaxyMapScreen::star_at(render::Point p) const {
     return pick;
 }
 
+MapExtent GalaxyMapScreen::extent() const noexcept {
+    return {.width = view_.width, .height = view_.height, .whole_scale = viewport_.whole_scale};
+}
+
+void GalaxyMapScreen::look() {
+    viewport_ = viewport_.seen_by(camera_ != nullptr ? *camera_ : MapCamera{}, extent(), map_layout_);
+    parallax_ = parallax_at(viewport_);
+}
+
+void GalaxyMapScreen::set_camera(MapCamera* camera) {
+    camera_ = camera;
+    look();
+}
+
+void GalaxyMapScreen::canvas_changed() {
+    map_layout_ = MapLayout::for_width(canvas_width());
+    wide_frame_.reset();
+    look();
+}
+
+bool GalaxyMapScreen::navigate(const InputEvent& event) {
+    if (camera_ == nullptr) {
+        return false;
+    }
+    const bool free_ground = event.type == InputEvent::Type::mouse_down && !star_at(event.pos) && !icon_at(event.pos);
+    if (!navigator_.handle(event, *camera_, extent(), map_layout_, free_ground)) {
+        return false;
+    }
+    look();
+    return true;
+}
+
 Transition GalaxyMapScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         return Transition::pop();
@@ -680,30 +742,44 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
         design_handler_) {
         return design_handler_();
     }
-    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
+    const bool left_click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
+    if (!left_click) {
+        navigate(event);
+        return Transition::stay();
+    }
+    {
         const render::Point p = event.pos;
-        if (colonies_handler_ && kColoniesButton.contains(p)) {
+        const auto hit = [&](render::Rect button) { return map_layout_.place(button).contains(p); };
+        if (camera_ != nullptr && (hit(kZoomInButton) || hit(kZoomOutButton))) {
+            const render::ClipRect a = map_layout_.area();
+            *camera_ = zoomed(*camera_, extent(), map_layout_, hit(kZoomInButton) ? 1 : -1,
+                              {(a.x1 + a.x2 + 1) / 2, (a.y1 + a.y2 + 1) / 2});
+            look();
+            return Transition::stay();
+        }
+        if (colonies_handler_ && hit(kColoniesButton)) {
             return colonies_handler_();
         }
-        if (kResearchReadout.contains(p)) {
+        if (hit(kResearchReadout)) {
             return research_handler_ ? research_handler_() : Transition::stay();
         }
-        if (turn_handler_ && kTurnButton.contains(p)) {
+        if (turn_handler_ && hit(kTurnButton)) {
             return turn_handler_();
         }
-        if (planets_handler_ && kPlanetsButton.contains(p)) {
+        if (planets_handler_ && hit(kPlanetsButton)) {
             return planets_handler_();
         }
-        if (leaders_handler_ && kLeadersButton.contains(p)) {
+        if (leaders_handler_ && hit(kLeadersButton)) {
             return leaders_handler_();
         }
-        if (diplomacy_handler_ && kRacesButton.contains(p)) {
+        if (diplomacy_handler_ && hit(kRacesButton)) {
             return diplomacy_handler_();
         }
-        if (fleets_handler_ && kFleetsButton.contains(p)) {
+        if (fleets_handler_ && hit(kFleetsButton)) {
             return fleets_handler_();
         }
-        if (p.x >= kMapArea.x1 && p.x <= kMapArea.x2 && p.y >= kMapArea.y1 && p.y <= kMapArea.y2) {
+        const render::ClipRect area = map_layout_.area();
+        if (p.x >= area.x1 && p.x <= area.x2 && p.y >= area.y1 && p.y <= area.y2) {
             // Inverse of to_screen (rounded down): a debugging aid, not the original's star picking.
             const std::int32_t gx = viewport_.x + (p.x - kMapOrigin) * viewport_.scale / 10;
             const std::int32_t gy = viewport_.y + (p.y - kMapOrigin) * viewport_.scale / 10;
@@ -736,6 +812,7 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
             if (pick < view_.stars.size() && star_handler_) {
                 return star_handler_(pick, viewport_.to_screen(view_.stars[pick].x, view_.stars[pick].y));
             }
+            navigate(event);
         }
     }
     return Transition::stay();
@@ -782,9 +859,12 @@ void GalaxyMapScreen::set_overlays(const OverlaySettings* settings, sim::MapOver
 
 void GalaxyMapScreen::draw(Surface& surface) {
     if (art_) {
+        if (art_->frame && map_layout_.extra() != 0 && !wide_frame_) {
+            wide_frame_ = make_wide_frame(*art_->frame, map_layout_);
+        }
         overlays_.settings = overlay_settings_ != nullptr ? *overlay_settings_ : OverlaySettings{};
         draw_galaxy_map(surface, *art_, view_, viewport_, parallax_, overlays_.settings.any() ? &overlays_ : nullptr,
-                        trip_ ? &*trip_ : nullptr);
+                        trip_ ? &*trip_ : nullptr, wide_frame_ ? &*wide_frame_ : nullptr);
     }
 }
 
