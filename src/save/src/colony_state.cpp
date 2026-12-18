@@ -24,6 +24,7 @@ std::uint32_t le32(const std::array<std::uint8_t, kColonySize>& raw, std::size_t
     return static_cast<std::uint32_t>(le16(raw, at)) | (static_cast<std::uint32_t>(le16(raw, at + 2)) << 16);
 }
 
+constexpr std::size_t kStarWormholeOffset = 0x29;  // star: the wormhole's other end, 0xFF none
 constexpr std::uint8_t kMaxPlanetType = 9;
 constexpr std::size_t kColonyOutpostOffset = 6;  // colony byte +6: non-zero = an outpost (static, #88)
 constexpr std::uint8_t kMaxScenery = 2;
@@ -143,6 +144,16 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
         v.viewer_colour = save.players[viewer].raw[kPlayerColourOffset];
     }
     v.explored = viewer < 8 && ((star_record.raw[kStarExploredOffset] >> viewer) & 1U) != 0;
+    // The wormhole byte counts as a signed number: 0xFF (none) and every other value above 127 mean "no line".
+    const std::uint8_t partner = star_record.raw[kStarWormholeOffset];
+    if (partner < 128) {
+        v.wormhole = true;
+        if (partner < save.star_count && partner < save.stars.size()) {
+            v.wormhole_end_name = save.stars[partner].name;
+            v.wormhole_end_explored =
+                viewer < 8 && ((save.stars[partner].raw[kStarExploredOffset] >> viewer) & 1U) != 0;
+        }
+    }
     const auto known = [&](sim::PlayerId owner) {
         return owner == viewer ||
                (viewer < save.players.size() && owner < 8 && save.players[viewer].raw[kPlayerKnownOffset + owner] != 0);

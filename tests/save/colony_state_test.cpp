@@ -164,3 +164,33 @@ TEST_CASE("star system view: the orbit slots with their colonies", "[save][colon
     CHECK_FALSE(foreign->slots[1].own);
     CHECK_FALSE(save::to_star_system_view(s, 99, 0, "test"));
 }
+
+TEST_CASE("star system view: the wormhole's other end, and whether the viewer explored it", "[save][colony]") {
+    save::Bytes b = colony_save();
+    const std::size_t s2 = save::kStarOffset + kStar * save::kStarSize;
+    const std::size_t s1 = save::kStarOffset + 1 * save::kStarSize;
+    b[s2 + 0x29] = 0xFF;  // none
+    {
+        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
+        REQUIRE(v);
+        CHECK_FALSE(v->wormhole);
+    }
+    b[s2 + 0x29] = 1;
+    b[s1 + 0x33] = 0;
+    {
+        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
+        REQUIRE(v);
+        CHECK(v->wormhole);
+        CHECK_FALSE(v->wormhole_end_explored);
+    }
+    b[s1 + 0x33] = 0x01;  // viewer 0 explored star 1
+    {
+        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
+        REQUIRE(v);
+        CHECK(v->wormhole_end_explored);
+        CHECK(v->wormhole_end_name == parsed(b).stars[1].name);
+        auto other = save::to_star_system_view(parsed(b), kStar, 1, "test");
+        REQUIRE(other);
+        CHECK_FALSE(other->wormhole_end_explored);
+    }
+}

@@ -234,3 +234,11 @@ TEST_CASE("race report view: title bytes, allies and wars come from the empire's
     CHECK(v->wars[0] == 5);
     CHECK(save::to_report_view(*file, 9, "crafted")->leader.empty());  // an empire outside the game: an empty view
 }
+
+TEST_CASE("races screen: the picker's star crosses by star kind and holder", "[save][races]") {
+    CHECK(save::picker_dot_colour(2, false, 0) == -1);  // nobody shown: white
+    CHECK(save::picker_dot_colour(2, true, 4) == 4);    // a holder the viewer knows: its colour
+    CHECK(save::picker_dot_colour(5, true, 4) == -1);   // kind 5 stays white
+    CHECK(save::picker_dot_colour(6, false, 0) == 9);   // kind 6 has its own cross, held or not
+    CHECK(save::picker_dot_colour(6, true, 4) == 9);
+}

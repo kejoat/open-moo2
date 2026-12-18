@@ -101,7 +101,7 @@ pixels of the 347x273 box equal (the fleet icon strip was ignored then); the une
 keeps the best, because the counter's value at the time of a capture is arbitrary (here 104: 24 of 40 frames for
 two planets, 26 of 39 for the third).
 
-Not reproduced: the star special line, the monster variant (see "Hover and details" and "Details, part 3").
+The star special line (a wormhole star's right-aligned line at the bottom right) is drawn since #235, see `leaders-screen.md` "System display"; verified on the leaders screen, the popup's position is static. Not reproduced: the monster variant (see "Hover and details" and "Details, part 3").
 
 ## Hover and details (issue #104, 2026-12-15, headless DOSBox 0.83.1, English 1.31, sample save)
 

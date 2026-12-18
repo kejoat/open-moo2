@@ -183,11 +183,20 @@ constexpr render::Rect kMapBox{9, 170, 182, 112};
 constexpr std::int32_t kMapHitRadius =
     4;  // a click takes the candidate star within this many pixels (hypothesis: 3 seen)
 
-// Palette indices of the picker's star crosses (centre, arms) by the empire colour number; the last pair is a star
-// nobody holds. Colours 0, 1, 2, 4, 6 and the white pair were matched against captures (the scene palette part); 3, 5
-// and 7 are hypotheses (3 = grey like the white pair, 5 and 7 = the next entries of the table's colour ramps).
-constexpr std::array<std::array<std::uint8_t, 2>, 9> kMapStarColours{
-    {{242, 243}, {239, 240}, {238, 252}, {227, 225}, {233, 245}, {236, 235}, {231, 244}, {241, 246}, {227, 225}}};
+// Palette indices of the picker's star crosses (centre, arms) by the empire colour number (0..7), then the white
+// pair of a star nobody shows as held (8) and the pair of a kind 6 star (9). Colours 0, 1, 2, 3, 4, 6 and both white
+// pairs were matched against captures (the scene palette part); 5 and 7 are hypotheses (the next entries of the
+// table's colour ramps).
+constexpr std::array<std::array<std::uint8_t, 2>, 10> kMapStarColours{{{242, 243},
+                                                                       {239, 240},
+                                                                       {238, 252},
+                                                                       {229, 227},
+                                                                       {233, 245},
+                                                                       {236, 235},
+                                                                       {231, 244},
+                                                                       {241, 246},
+                                                                       {227, 225},
+                                                                       {234, 233}}};
 
 void draw_map_box(Surface& surface, const sim::AudienceView& view) {
     render::Framebuffer8& fb = surface.pixels();
@@ -208,7 +217,8 @@ void draw_map_box(Surface& surface, const sim::AudienceView& view) {
         fb.put({kMapBox.x + kMapBox.w - 1, y}, outline);
     }
     for (const sim::AudienceStarDot& dot : view.star_dots) {
-        const auto& c = kMapStarColours[dot.colour < 0 ? 8 : static_cast<std::size_t>(dot.colour) % 8];
+        const auto& c =
+            kMapStarColours[dot.colour < 0 ? 8 : std::min<std::size_t>(static_cast<std::size_t>(dot.colour), 9)];
         const std::uint8_t centre = c[0];
         const std::uint8_t arm = c[1];
         fb.put({dot.x, dot.y}, centre);

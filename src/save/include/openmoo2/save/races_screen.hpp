@@ -60,6 +60,10 @@ inline constexpr std::size_t kLeaderNameFieldLength = 20;
                                                                       const sim::Command& command,
                                                                       std::string_view name = "<save>");
 
+// The colour number of a cross in the system picker's map: -1 white, 0..7 an empire colour, 9 the kind 6 picture.
+[[nodiscard]] std::int8_t picker_dot_colour(std::uint8_t star_kind, bool holder_shown,
+                                            std::uint8_t holder_colour) noexcept;
+
 // Fills the system pickers of `view` (the stars the empire may hand over, the stars the player may hand over, the
 // stars' names) and the demand 7 / gift 3 entries' flags; needs the rule tables for the supply range. Only reads the
 // save. Returns the error when the save cannot be turned into a game state.

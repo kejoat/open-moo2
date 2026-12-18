@@ -123,6 +123,11 @@ struct StarSystemView {
     std::uint8_t viewer_colour = 0;      // empire colour number of the viewer (the gate tooltips' text colour)
     std::vector<std::string> leaders{};  // by empire: leader name
     std::vector<std::string> races{};    // by empire: race name
+    // The star's wormhole (star byte +0x29, 0xFF none): the line at the bottom right of the system display names the
+    // other end when the viewer explored it (docs/re/star-system-popup.md "Star special line").
+    bool wormhole = false;
+    bool wormhole_end_explored = false;
+    std::string wormhole_end_name{};
 };
 
 }  // namespace openmoo2::sim
