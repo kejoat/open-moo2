@@ -1,0 +1,377 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
+r"""Runs the original's whole end-of-turn routine (0x136B3) on saves in the routine oracle and records the state after
+every step, for the step-by-step comparison with the C++ turn loop (issues #192, #210; docs/re/turn-sequence.md).
+
+    local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\turn_steps_ref.py OUTDIR SAVE.GAM [...]
+        [--steps FIRST LAST] [--inject KIND[,KIND...]] [--seed N] [--trace ADDR[,ADDR...]]
+
+Per save: OUTDIR/NAME.GAM (the save the turn starts from) and OUTDIR/NAME.steps (text):
+    init                      then `b OFFSET HEX` lines: what the load routine changed in the save image
+    step N STATE              step N ran; STATE is the generator state after it, followed by
+    d N                       every rnd(N) of the step in order,
+    c NAME ARG...             the calls of the stand-ins and
+    b OFFSET HEX              the bytes of the save image the step changed (file offsets of the 1.31 save)
+    end                       the turn finished
+The C++ test (tests/sim/turn_steps_test.cpp) runs the same turn, compares tables, counts and draws after every step and
+takes the original's state over before the next step, so every step of every turn is checked on its own.
+
+Nobody answers dialogs here: the human does nothing (select-combat dialog: no attack; popups, screens, clips and
+messages are stand-ins). A battle with a human side while Tactical Combat is on is not played (`c tactical`): such a
+step is not comparable. The player's texts are not loaded: name pointers point to neutral strings.
+--steps runs only that range of steps (others are skipped; the AI tables of step 5 need step 5). --inject writes event
+slots of these kinds (one per run, named NAME_kNN; a random colony, star, ship or empire that fits) before the steps
+run: the effects of the event kinds that rarely occur (#210; usually with --steps 28 28). Local data only, never commit the output.
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import random
+import re
+import struct
+import sys
+from pathlib import Path
+
+from unicorn import UC_HOOK_CODE
+from unicorn import x86_const as X
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parent.parent))
+from oracle import battle_search_ref as BS  # noqa: E402
+from oracle.check_rnd import default_exe  # noqa: E402
+from oracle.emu import OracleError  # noqa: E402
+from oracle.save_state import TABLES, TAIL, TAIL_START  # noqa: E402
+from turn_seq_steps import STEPS  # noqa: E402
+
+log = logging.getLogger("turn_steps_ref")
+MAX_INSN = 8_000_000_000
+ICON = 33
+# stand-ins of the battle reference that must run for real in a whole turn
+REAL = (0xE2D72, 0xE45FF, 0x233AB)
+NO_EFFECT = {0x1191CA: "progress callback", 0xEEB3A: "progress bar", 0xD574D: "frame pop", 0x123E6C: "mouse fields"}
+EVENTS, EVENT_REC = 0x192BA4, 9
+# The text pointers the program fills at start from the player's text files: they get neutral strings (`tHHH`, the low
+# bits of the pointer's address); the C++ test uses the same for the texts that reach a record.
+TEXT_POINTERS = range(0x18A630, 0x18A844, 4)
+# text table entries 0x2A and 0x48: the ship name formats (name and number, with and without a space)
+F_TEXT_ENTRY, F_SPRINTF = 0xCDF5C, 0x1265F2   # sprintf: the C library's uses far pointers the emulator cannot load
+F_SHIP_NAME = 0x6C897                           # reads the ship name list from an archive: neutral names `nINDEX`
+# The names of the colony ship, transport and outpost ship designs: 16 bytes per language in the program.
+DESIGN_NAMES = {0x174FEE: b"colony", 0x17504E: b"transport", 0x17510E: b"outpost"}
+LANGUAGES = 6
+# The economy remembers the job values of the last colony (food, industry, research: colony pointer + empire byte); a run
+# starts without one, so a reference does not depend on the runs before it.
+JOB_MEMORY = (0x17B568, 0x17B56D, 0x17B572)
+F_CLOCK = 0x13C905                              # the C library's clock (DOS call)
+NAME_FORMATS = {0x2A: b"%s %d", 0x48: b"%s%d"}
+TAIL_OFF = {}
+_off = TAIL_START
+for _dest, _size in TAIL:
+    TAIL_OFF[_dest] = _off
+    _off += _size
+
+
+class TurnRunner(BS.Runner):
+    """One emulator: `turn` loads a save and runs the steps."""
+
+    def __init__(self, exe: Path, save: bytes):
+        super().__init__(exe, save)
+        o = self.o
+        self.entry_text = o.alloc(0x100)
+        block = o.alloc(0x2000)
+        for k, a in enumerate(TEXT_POINTERS):
+            if o.r32(a) == 0:
+                text = f"t{a & 0xFFF:03x}".encode()
+                o.write(block + 16 * k, text + b"\0")
+                o.w32(a, block + 16 * k)
+        for a, text in DESIGN_NAMES.items():
+            for k in range(LANGUAGES):
+                o.write(a + 16 * k, text + b"\0")
+
+    def image(self, save: bytes) -> bytes:
+        """The save file image of the emulator's present state."""
+        o = self.o
+        b = bytearray(save)
+        for name, (off, size, n, _ptr, cnt, cnt_off) in TABLES.items():
+            b[off:off + size * n] = self.st.read_table(name)
+            if cnt:
+                b[cnt_off:cnt_off + 2] = o.read(cnt, 2)
+        for dest, size in TAIL:
+            off = TAIL_OFF[dest]
+            b[off:off + size] = o.read(self.st.nebula if dest == "nebula" else dest, size)
+        b[0x257:0x25B] = struct.pack("<I", o.r32(BS.RNG_STATE))
+        return bytes(b)
+
+    def prepare(self, save: bytes) -> None:
+        o = self.o
+        self.st.load(save)
+        o.w8(0x191F0D, 0)                       # no nebula pictures (not in a save)
+        o.w16(0x19196E, ICON)                   # the largest star icon as a loaded game has it (a monster's arrival)
+        o.w16(0x191954, ICON)
+        o.w32(BS.RNG_STATE, struct.unpack_from("<I", save, 0x257)[0])
+        for a in JOB_MEMORY:
+            o.write(a, bytes(5))
+        self.draws, self.calls, self.cover = [], [], {}
+        self._stubs(random.Random(1), "real", [])
+        for a in REAL:
+            o.unreplace(a)
+        for a in NO_EFFECT:
+            o.replace(a, lambda oo, r: None)
+
+        def text_entry(oo, r):
+            k = r["eax"] & 0xFFFF
+            at = self.entry_text + 32 * (1 + list(NAME_FORMATS).index(k) if k in NAME_FORMATS else 0)
+            oo.write(at, NAME_FORMATS.get(k, b"text") + b"\0")
+            return at
+        o.replace(F_TEXT_ENTRY, text_entry)
+
+        def ship_name(oo, r):                   # (race, hull class, picture, out): record of the ship name list
+            k = BS.s16(r["eax"]) * 48 + BS.s16(r["edx"]) * 8 + BS.s16(r["ebx"])
+            oo.write(r["ecx"], f"n{k}".encode() + b"\0")
+        o.replace(F_SHIP_NAME, ship_name)
+        o.replace(F_CLOCK, lambda oo, r: 0)
+
+        def text_at(a: int) -> bytes:
+            return o.read(a, 256).split(b"\0")[0]
+
+        def sprintf(oo, r):
+            sp = r["esp"]
+            fmt, args = text_at(oo.r32(sp + 8)).decode("latin-1"), iter(range(3, 20))
+
+            def one(m):
+                if m[0] == "%%":
+                    return "%"
+                v = oo.r32(sp + 4 * next(args))
+                if m[0][-1] == "s":
+                    return text_at(v).decode("latin-1")
+                return chr(v & 0xFF) if m[0][-1] == "c" else m[0].replace("l", "") % BS.s32(v)
+            text = re.sub(r"%[-0-9]*l?[%sdcuxX]", one, fmt)
+            oo.write(oo.r32(sp + 4), text.encode("latin-1") + b"\0")
+            return len(text)
+        o.replace(F_SPRINTF, sprintf)
+
+        def nobody(oo, r):                      # the select-combat dialog: no attack
+            oo.w16(r["ebx"], 0xFFFF)
+            oo.w16(r["ecx"], 0xFFFF)
+            self.calls.append(("human_target", BS.s16(r["eax"]), BS.s16(r["edx"])))
+        o.replace(BS.F_HUMAN_TARGET, nobody)
+
+    def turn(self, save: bytes, first: int, last: int, out) -> None:
+        o = self.o
+        self.prepare(save)
+        prev = save
+        prev = self._emit(out, "init", save, prev)
+        players = o.r16(0x191998)
+        for k, s in enumerate(STEPS, 1):
+            if k < first or k > last:
+                continue
+            if k == 3 and o.r8(TAIL_LIVE_INVADERS) == 0:
+                continue
+            self.draws, self.calls = [], []
+            args = range(players) if k == 47 else (0,)
+            try:
+                for a in args:
+                    if s.target not in NO_EFFECT:
+                        o.call(s.target, eax=a, max_insn=MAX_INSN)
+            except OracleError as e:
+                out.write(f"error step {k}: {e}\n")
+                raise OracleError(f"step {k} ({s.label}): {e}; callers {self.callers()}") from e
+            prev = self._emit(out, f"step {k} {o.r32(BS.RNG_STATE):#010x}", save, prev)
+        out.write("end\n")
+
+    def callers(self) -> str:
+        """The return addresses on the stack (words that follow a call instruction), innermost first."""
+        o = self.o
+        esp, found = o.uc.reg_read(X.UC_X86_REG_ESP), []
+        for k in range(400):
+            try:
+                v = o.r32(esp + 4 * k)
+                if 0x10000 < v < 0x160000 and o.r8(v - 5) == 0xE8:
+                    found.append(f"{v:#x}")
+            except OracleError:
+                break
+        return " ".join(found[:14])
+
+    def _emit(self, out, head: str, save: bytes, prev: bytes) -> bytes:
+        now = self.image(save)
+        out.write(head + "\n")
+        for n in self.draws:
+            out.write(f"d {n}\n")
+        for c in self.calls:
+            out.write("c " + " ".join(str(x) for x in c) + "\n")
+        i, n = 0, len(now)
+        while i < n:                            # runs of changed bytes; equal 4 KB blocks are skipped fast
+            if now[i:i + 4096] == prev[i:i + 4096]:
+                i += 4096
+                continue
+            end = min(n, i + 4096)
+            while i < end:
+                if now[i] == prev[i]:
+                    i += 1
+                    continue
+                j = i
+                while j < n and now[j] != prev[j]:
+                    j += 1
+                out.write(f"b {i:#x} {now[i:j].hex()}\n")
+                i = j
+        return now
+
+
+TAIL_LIVE_INVADERS = 0x191CAF   # the race 13 option byte of the live settings
+
+EVENT_OFF, EVENT_KINDS, VIEW_SCALE_OFF = 0x31FDA, 36, 0x32892
+
+
+def inject(save: bytes, kind: int, rng: random.Random) -> bytes | None:
+    """The save with only one event slot in use, of `kind`, set so that its effect happens this turn; None when the
+    save has nothing the event could hit. The map zoom (it changes where a monster appears) is drawn too."""
+    b = bytearray(save)
+
+    def rows(name):
+        off, size, n, _ptr, _cnt, cnt_off = TABLES[name]
+        n = struct.unpack_from("<h", b, cnt_off)[0] if cnt_off else n
+        return [(k, b[off + size * k:off + size * (k + 1)]) for k in range(n)]
+
+    cols = [(k, r) for k, r in rows("colony") if r[0] < 8 and r[0xA] > 0]
+    ships = [(k, r) for k, r in rows("ship") if r[0x63] < 8 and r[0x64] in (0, 1)]
+    if not cols or not ships:
+        return None
+    col, rec = rng.choice(cols)
+    planet = struct.unpack_from("<h", rec, 2)[0]
+    p_off, p_size = TABLES["planet"][:2]
+    star = b[p_off + p_size * planet + 2]
+    ship, srec = rng.choice([x for x in ships if x[1][0x64] == 1] or ships)
+    owner = rec[0]
+    other = rng.choice([p for p in range(struct.unpack_from("<h", b, TABLES["player"][5])[0]) if p != owner])
+    running, new = 2, 1
+    state, timer, target, x, y = new, 0, -1, 0, 0
+    if kind == 2:
+        state, timer, target, x, y = running, 1, col, 3000, 3000
+    elif kind in (7, 16, 17):
+        target, x, y = col, 3000, 3000
+    elif kind in (1, 10, 11, 12):
+        target = planet
+    elif kind in (4, 5):
+        target = other
+    elif kind == 6:
+        target = 300
+    elif kind in (8, 27):
+        owner, target = srec[0x63], ship
+    elif kind == 14:
+        target, x, y = star, 200, 200
+    elif kind == 15:
+        target, x = star, 40
+    elif 19 <= kind <= 23:
+        target, x = star, -1
+    elif kind == 24:
+        state, timer, target, x, y = running, 1, star, 30000, 30000
+    elif kind == 25:
+        target = star
+    elif kind == 26:
+        state, owner = running, srec[0x63]
+    b[EVENT_OFF:EVENT_OFF + EVENT_KINDS * EVENT_REC] = bytes(EVENT_KINDS * EVENT_REC)
+    struct.pack_into("<BBBhhh", b, EVENT_OFF + EVENT_REC * kind, owner, state, timer, target, x, y)
+    whole = struct.unpack_from("<H", b, 0x31BE4)[0]
+    struct.pack_into("<H", b, VIEW_SCALE_OFF, rng.choice((10, 15, 20, 30, whole)))
+    struct.pack_into("<I", b, 0x257, rng.randrange(1, 1 << 32))
+    return bytes(b)
+
+
+def vary(save: bytes, rng: random.Random) -> bytes:
+    """The save with a random changed state for the small passes (steps 32, 33, 38, 39 and 43): damaged ships with old
+    drives, wars, pops on their way, pops not yet integrated, hold marks at stars and a star closed by an event."""
+    b = bytearray(save)
+
+    def table(name):
+        off, size, n, _ptr, _cnt, cnt_off = TABLES[name]
+        if cnt_off:
+            n = min(n, struct.unpack_from("<h", b, cnt_off)[0])
+        return [off + size * k for k in range(n)]
+    empires, planets, stars = table("player"), table("planet"), table("star")
+    for at in table("ship"):
+        if b[at + 0x63] >= len(empires) or b[at + 0x64] > 1 or rng.random() < 0.4:
+            continue
+        b[at + 0x13], b[at + 0x60] = rng.randrange(1, 7), rng.randrange(10, 30)
+        for k in (0x6E, 0x6F, 0x70, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x7B, 0x7D):
+            b[at + k] = rng.randrange(0, 50)
+        for k in range(8):
+            b[at + 0x1F + 8 * k] = rng.randrange(0, b[at + 0x1E + 8 * k] + 1)
+    for p, at in enumerate(empires):
+        for q in range(p):
+            b[at + 0x627 + q] = b[empires[q] + 0x627 + p] = rng.choice((0, 0, 2, 3, 4, 5, 5, 6))
+            b[at + 0x584 + q] = b[empires[q] + 0x584 + p] = 1
+        n = rng.randrange(0, 9)
+        own = [k for k, pl in enumerate(planets) if 0 <= struct.unpack_from("<h", b, pl)[0] < 0x168
+               and b[TABLES["colony"][0] + 0x169 * struct.unpack_from("<h", b, pl)[0]] == p]
+        struct.pack_into("<H", b, at + 0x40, n)
+        for k in range(n):
+            dest = rng.choice(own) if own and rng.random() < 0.8 else rng.randrange(len(planets))
+            race = rng.choice((p, p, rng.randrange(len(empires)), 8, 9))
+            struct.pack_into("<I", b, at + 0x42 + 4 * k,
+                             0xFA | dest << 8 | race << 16 | rng.choice((1, 1, 1, 3)) << 20 | rng.randrange(3) << 24)
+    for at in table("colony"):
+        if b[at] >= len(empires) or b[at + 6]:
+            continue
+        if rng.random() < 0.5:
+            b[at + 0x12F], b[at + 0x137] = rng.randrange(0, 5), rng.randrange(0, 2)
+            for k in range(b[at + 0xA]):
+                if rng.random() < 0.7:
+                    w = struct.unpack_from("<I", b, at + 0xC + 4 * k)[0]
+                    race = rng.randrange(len(empires))
+                    struct.pack_into("<I", b, at + 0xC + 4 * k, w & ~0xF | race | 0x400)
+    for at in stars:
+        b[at + 0x36] = rng.randrange(1 << len(empires))
+    struct.pack_into("<BBBhhh", b, EVENT_OFF + EVENT_REC * 25, 0, 2, 1, rng.randrange(len(stars)), 0, 0)
+    struct.pack_into("<I", b, 0x257, rng.randrange(1, 1 << 32))
+    return bytes(b)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("out", type=Path)
+    ap.add_argument("saves", type=Path, nargs="+")
+    ap.add_argument("--exe", type=Path, default=None)
+    ap.add_argument("--steps", type=int, nargs=2, default=(1, 51), metavar=("FIRST", "LAST"))
+    ap.add_argument("--inject", default="", help="event kinds to inject, each in a run of its own (NAME_kNN)")
+    ap.add_argument("--vary", type=int, default=0, metavar="N",
+                    help="N runs per save from a random changed state for the small passes (NAME_vNN)")
+    ap.add_argument("--seed", type=int, default=1, help="seed of the injected slots and the changed states")
+    ap.add_argument("--trace", default="", help="debug: hex addresses whose calls are logged with the draw count")
+    a = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    exe = a.exe or default_exe()
+    a.out.mkdir(parents=True, exist_ok=True)
+    runner = None
+    bad = 0
+    rng = random.Random(a.seed)
+    jobs = []
+    for sp in a.saves:
+        save = sp.read_bytes()
+        if not a.inject and not a.vary:
+            jobs.append((sp.stem, save))
+        for kind in [int(x) for x in a.inject.split(",") if x]:
+            changed = inject(save, kind, rng)
+            if changed is not None:
+                jobs.append((f"{sp.stem}_k{kind:02d}", changed))
+        jobs += [(f"{sp.stem}_v{k:02d}", vary(save, rng)) for k in range(a.vary)]
+    for name, save in jobs:
+        if runner is None:
+            runner = TurnRunner(exe, save)
+            if a.trace:
+                runner.trace([int(x, 16) for x in a.trace.split(",")])
+        (a.out / f"{name}.GAM").write_bytes(save)
+        with open(a.out / f"{name}.steps", "w", encoding="ascii", newline="\n") as out:
+            try:
+                runner.turn(save, a.steps[0], a.steps[1], out)
+                log.info("%s: ok", name)
+            except OracleError as e:
+                bad += 1
+                log.warning("%s: the original did not finish: %s", name, e)
+                runner = None                   # a stopped run leaves the emulator's stack behind
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

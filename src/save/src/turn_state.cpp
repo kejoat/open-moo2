@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/research_state.hpp"
 
 namespace openmoo2::save {
@@ -52,6 +53,9 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     t.num_planets = save.planet_count;
     t.difficulty = eco->difficulty;
     t.galaxy_size = save.header.raw[kGalaxySizeOffset];
+    t.galaxy_width = tail_u16(save, kGalaxyWidthOffset);
+    t.galaxy_height = tail_u16(save, kGalaxyHeightOffset);
+    t.map_scale = tail_u16(save, kViewScaleOffset);
     t.game_mode = tail_u8(save, kGameModeOffset);
     t.options = research->options;
     t.stardate = research->options.stardate_x10;

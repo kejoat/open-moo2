@@ -307,7 +307,7 @@ TEST_CASE("fleet planner misc part: the C++ port reproduces the model on the pla
         env.difficulty = static_cast<int>(le32(sc, 5));
         env.stardate = static_cast<int>(le32(sc, 7));
         const auto& nm = c.at("name");
-        env.monster_name.assign(nm.begin(), nm.end());
+        env.monster_names[3].assign(nm.begin(), nm.end());
         env.design = &r.design;
         DiplomacyState ds;
         env.declare_war = [&](int a, int b) {

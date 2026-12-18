@@ -215,8 +215,14 @@ struct TurnState {
         ai_strengths{};  // step 5 fills it (u16 per ship and empire, 8 per ship); step 12 reads it
     // The data pass tables only the fleet planner reads (step 5 fills them, step 14 reads them; #192).
     AiFleetData ai_fleet_data{};
-    // The text the monster design routine copies into a new monster's design (player's data, never in the rules).
-    std::string monster_name{};
+    // The texts the monster design routines copy into a new monster's design (player's data, never in the rules):
+    // owners 10..14.
+    std::array<std::string, 5> monster_names{};
+    // Galaxy size in map units (save 0x31BE9 / 0x31BEB) and the zoom of the galaxy map the save was made with (0x32892,
+    // 0 = the whole galaxy): the position of an event's monster depends on them.
+    int galaxy_width = 0;
+    int galaxy_height = 0;
+    int map_scale = 0;
     // Texts of the player's own data the AI's design routines copy into designs (never in the rules): the hull class
     // names (class 5 is the largest AI design) and the names of the colony ship and transport designs. Empty is fine.
     std::vector<std::string> hull_names{};

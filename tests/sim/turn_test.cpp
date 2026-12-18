@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
 #include <filesystem>
 #include <set>
 #include <string>
@@ -338,4 +339,120 @@ TEST_CASE("turn: the event effects reach the other subsystems in step 28 (#210)"
     CHECK(t.players.u32(0, 0x32) == 300);
     CHECK(t.events.u8(0, 1) == 5);
     CHECK(t.events.u8(6, 1) == 5);
+}
+
+namespace {
+
+// Runs only step 28 on `t`.
+TurnReport run_event_step(TurnState& t, const TurnRules& rules) {
+    TurnHooks hooks;
+    for (int s = 1; s <= kTurnStepCount; ++s) {
+        if (s != kStepEventTurnEffects) {
+            hooks.replace[static_cast<std::size_t>(s)] = [](TurnState&) {};
+        }
+    }
+    return run_turn(t, rules, hooks);
+}
+
+// Two empires and one star with one planet in the middle of a small galaxy.
+TurnState event_state(std::uint32_t seed) {
+    TurnState t = empty_state();
+    t.rng.set_seed(seed);
+    t.num_players = 2;
+    t.players.w8(0, 0x28, 100);
+    t.num_stars = 1;
+    t.num_planets = 1;
+    t.galaxy_width = 506;
+    t.galaxy_height = 400;
+    t.map_scale = 10;
+    t.stars.w16(0, 0x0F, 250);
+    t.stars.w16(0, 0x11, 200);
+    for (int o = 0; o < 5; ++o) {
+        t.stars.w16(0, 0x4A + 2 * o, o == 0 ? 0 : 0xFFFF);
+    }
+    t.planets.w16(0, 0, 0xFFFF);
+    for (int i = 0; i < kShipSlotCount; ++i) {
+        t.ships.w8(i, 0x63, 8);  // free slot
+        t.ships.w8(i, 0x64, 5);
+        t.ships.w16(i, 0x74, 0xFFFF);
+    }
+    return t;
+}
+
+}  // namespace
+
+TEST_CASE("turn: an event brings a monster that flies to its star (#210)", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    for (int kind = 19; kind <= 23; ++kind) {
+        TurnState t = event_state(77U + static_cast<std::uint32_t>(kind));
+        t.monster_names = {"m10", "m11", "m12", "m13", "m14"};
+        t.events.w8(kind, 1, 1);
+        t.events.w16(kind, 3, 0);
+        t.events.w16(kind, 5, -1);
+        REQUIRE(run_event_step(t, rules).ok);
+        const int type = kind - 9;
+        REQUIRE(t.num_ships == 1);
+        CHECK(t.ships.u8(0, 0x63) == type);
+        CHECK(t.ships.u8(0, 0x5D) == type);
+        CHECK(t.ships.u8(0, 0x14) == 1);     // roaming
+        CHECK(t.ships.u8(0, 0x64) == 1);     // in flight
+        CHECK(t.ships.i16(0, 0x65) == 500);  // to star 0
+        CHECK(t.ships.u8(0, 1) == '1');
+        CHECK(t.ships.u8(0, 2) == '0' + type - 10);
+        const int dx = t.ships.i16(0, 0x67) - 250;
+        const int dy = t.ships.i16(0, 0x69) - 200;
+        CHECK(std::abs(dx) >= 30);
+        CHECK(std::abs(dx) <= 150);
+        CHECK(std::abs(dy) >= 30);
+        CHECK(std::abs(dy) <= 150);
+    }
+}
+
+TEST_CASE("turn: a running ship loss event takes one ship in flight, its leader changes ships (#210)", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    std::set<int> lost;
+    for (std::uint32_t seed = 1; seed <= 12; ++seed) {
+        TurnState t = event_state(seed * 7919U);
+        t.num_ships = 2;
+        for (int i = 0; i < 2; ++i) {
+            t.ships.w8(i, 0x63, 0);
+            t.ships.w8(i, 0x64, 1);
+            t.ships.w16(i, 0x65, 500);
+            t.ships.w8(i, 0x6C, 4);
+        }
+        t.ships.w16(0, 0x74, 4);
+        t.leaders.w8(4, 0x39, 1);
+        t.players.w8(0, 0x1CA, 3);
+        t.events.w8(26, 0, 0);
+        t.events.w8(26, 1, 2);
+        REQUIRE(run_event_step(t, rules).ok);
+        const int gone = t.ships.u8(0, 0x64) == 8 ? 0 : 1;
+        lost.insert(gone);
+        CHECK(t.ships.u8(gone, 0x64) == 8);
+        CHECK(t.ships.u8(1 - gone, 0x64) == 1);
+        CHECK(t.ships.i16(1 - gone, 0x74) == 4);
+    }
+    CHECK(lost.size() == 2);
+}
+
+TEST_CASE("turn: the star event that runs out kills the star's colonies (#210)", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = event_state(99U);
+    t.num_colonies = 1;
+    t.colonies.w8(0, 0, 0);
+    t.colonies.w16(0, 2, 0);
+    t.colonies.w8(0, 0x0A, 1);
+    t.planets.w16(0, 0, 0);
+    t.planets.w8(0, 8, 8);
+    t.players.w16(0, 0x29, 0xFFFF);
+    t.events.w8(24, 1, 2);
+    t.events.w8(24, 2, 1);
+    t.events.w16(24, 3, 0);
+    t.events.w16(24, 5, 30000);
+    t.events.w16(24, 7, 30000);
+    REQUIRE(run_event_step(t, rules).ok);
+    CHECK(t.colonies.i8(0, 0) == -1);
+    CHECK(t.planets.i16(0, 0) == -1);
+    CHECK(t.planets.u8(0, 8) == 1);
+    CHECK(t.events.u8(24, 1) == 5);
 }

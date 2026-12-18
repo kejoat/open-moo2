@@ -180,8 +180,45 @@ fleet picker's draw inside the creation):
 | queue item | 0xB206F | `queue_delete_item` (kind 1 removes item 0x2C) |
 | relation event | 0x4E3B5 | `Diplomacy::relation_event(amount, victim, target, 0)` |
 | lost leader / ship | 0x941C6 / 0xA163A | `Movement::leader_dismiss` / `Movement::remove_ship` |
-| colony damage, monster arrival, colony death, ship lost in flight (kind 26, 0x100618: a reservoir draw, the officer moves to another ship of the fleet) | | not ported: a note each; the damage answer is all zero |
+| colony damage (kinds 2, 7, 10) | 0xDD2F2 | `ColonyLoss::apply_bomb_hits` on the request record (the bomb record of a battle, attacker 0xFF): the same routine as a bombardment; the losses go back to the event (kind 7 shows them) |
+| colony death (kind 24) | 0xDCDAC | `ColonyLoss::destroy_colony(colony, -1)`: no message |
+| monster arrival (kinds 19 .. 23) | 0xA16BF | `AiFleets::monster_arrives`, below |
+| ship lost in flight (kind 26) | 0x100618 | `AiFleets::lose_ship_in_flight`, below |
 
 Verified (2026-12-17, 1.31 EN): the recorded original turn from the no-contact save `oN-t55` (an AI empire gets an event of
 kind 0) matches the C++ loop draw for draw in every step (`turn_parity_test`, the 86 design rolls in step 28), and the AI
 lockstep of that turn is byte-equal (players, ships, leaders). Unit test: `tests/sim/turn_test.cpp` (kinds 0 and 6 in step 28).
+
+### Monster arrival (0xA16BF)
+
+1. The roaming design of the monster's owner number (10 .. 14; the routines 0x57C0B, 0x57E1B, 0x57A02, 0x57D14, 0x57B1C).
+   Common: roaming flag, fixed drive of the owner (2, 4, 6, 6, 2), all-round arcs, combat speed = drive table value.
+
+   | Owner | Hull | Computer byte +0x15 | Special bit | Extra speed | Picture +0x5C | Weapons (id x count, mods, ammo) |
+   |---|---|---|---|---|---|---|
+   | 10 | 3 | 2 | 0x27 | 0 | 0x08 | 0x2D x 2; 0x17 x 5, ammo 10 |
+   | 11 | 4 | 5 | - | 0 | 0x09 | 0x2A x 1, mods 2; 0x1A x 5, ammo 10 |
+   | 12 | 4 | 5 | - | 4 | 0x0A | 0x29 x 20, mods 4; 0x28 x 1, mods 0x4000 |
+   | 13 | 3 | 4 | 0x13 | 8 | 0x0B | 0x2C x 2 |
+   | 14 | 4 | 2 | 0x0A | 0 | 0x0C | 0x2B x 5, mods 2 |
+
+2. The position (0xA1762) is computed in **pixels of the galaxy map at its present zoom** (`down(v) = v x 10 / scale`,
+   `up(v) = v x scale / 10`, scale word 0x191992, saved at 0x32892), with `s = down(30)` (one parsec): `n = rnd(5) + 1` steps,
+   `d = s x n + 10`. East is possible when `x + d < 526`, west when `x - d > 21`, south when `y + d < 420`, north when
+   `y - d > 21`; with both sides free `rnd(2) == 1` means west (then the same for north), with none the offset is 0. Offset
+   per axis = `s`, plus `rnd(s)` for each further step (x before y). The result is kept inside the map minus the size of the
+   largest star icon (33; 37 in a session that generated a new galaxy) and converted back with `up`.
+3. The ship is created there (0x100010) and gets the trip to the star (0xFF799, 0xFFD08); mode 1 and star + 500 are set
+   even when the trip plan fails.
+
+**Quirk:** the zoom the player left the galaxy map at changes where the monster appears (rounding, and how much of the
+map the fixed limits 526 x 420 cover). The turn loop takes the zoom stored in the save.
+
+### Ship lost in flight (0x100618)
+
+Every turn the event of kind 26 runs, its empire loses one ship in flight (mode 1): a reservoir pick from the highest slot down,
+`rnd(k)` for the k-th candidate. Its leader goes to the pool first. He stays there when he is still travelling
+(leader +0x37 > 0). Otherwise he leaves the empire, except when the player byte +0x1CA is 3: then he takes over the ship of
+kind 0 with the largest hull that has no leader and flies in the same fleet (same owner, mode, position, goal, speed byte +0x6C; the
+highest slot wins ties), stays in the pool when the fleet has no such ship, and leaves when there is no other ship. The lost
+ship gets mode 8 and is cleared by the next turn's clean-up step.
