@@ -140,6 +140,7 @@ public:
     void draw(Surface& surface) override;
 
     [[nodiscard]] const ColoniesListState& state() const noexcept { return state_; }
+    [[nodiscard]] const sim::ColoniesListView& view() const noexcept { return view_; }
     // The overlays to draw (Modern comfort settings, read at every drawing); null = none.
     void set_overlays(const OverlaySettings* settings) noexcept { overlays_ = settings; }
 

@@ -47,6 +47,8 @@ public:
     void pointer(render::Point at);
     // A click, a key or another screen: the tooltip goes away until the pointer moves and rests again.
     void hide_tooltip() noexcept;
+    // The player goes on: the message goes away too.
+    void dismiss() noexcept;
     void tick();
     void draw(Surface& surface) const;
 

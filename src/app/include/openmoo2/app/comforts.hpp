@@ -67,8 +67,9 @@ public:
 
     // True when the key press was a comfort's key; the screens must not get it then.
     bool key(const ui::InputEvent& event);
-    // True when a wheel event must not reach the screens: a list of the original while `wheel_lists` is off.
-    [[nodiscard]] bool blocks_wheel(const ui::InputEvent& event);
+    // A mouse event on its way to the screens (tooltips follow the pointer). True when they must not get it: the wheel
+    // over a list while `wheel_lists` is off.
+    [[nodiscard]] bool mouse(const ui::InputEvent& event);
     // One step of the screen clock, after the stack's.
     void tick();
     // Draws the message over the finished picture.
@@ -87,6 +88,10 @@ private:
     void jump_to_colony();
     void jump_to_fleet();
     void message(std::string_view english, std::string_view german);
+    // The tooltip of the top screen at a screen point, empty = none.
+    std::string tooltip(render::Point at);
+    // The viewer's colonies and figures of the running game, worked out once per state; null when not readable.
+    const sim::ColoniesListView* colonies();
     // The fonts of the player's data with composed umlauts; null when no data is open.
     std::shared_ptr<const render::FontSet> fonts();
 
@@ -96,6 +101,10 @@ private:
     const ComfortSettings& settings_;
     ui::ComfortLayer layer_{};
     std::shared_ptr<const render::FontSet> fonts_{};
+    std::int32_t width_ = 640;              // of the last drawn picture: the map's panel sits at its right border
+    const ui::Screen* last_top_ = nullptr;  // the tooltip belongs to this screen
+    std::shared_ptr<const save::SaveFile> colonies_of_{};
+    std::optional<sim::ColoniesListView> colonies_{};
     std::filesystem::path load_now_{};                // a quick load the player confirmed: done at the next tick
     std::optional<std::uint16_t> last_colony_{};      // where Tab was last
     std::optional<std::uint16_t> last_fleet_star_{};  // where Shift + Tab was last

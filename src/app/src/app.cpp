@@ -3122,7 +3122,9 @@ int run(const Options& cli_options) {
                     }
                     m.button = b.value_or(ui::MouseButton::left);
                     click_sound(m);
-                    stack.handle(m);
+                    if (!comforts.mouse(m)) {
+                        stack.handle(m);
+                    }
                     break;
                 }
                 case platform::EventType::mouse_wheel: {
@@ -3132,7 +3134,7 @@ int run(const Options& cli_options) {
                     mouse = m.pos;
                     m.button = ui::MouseButton::middle;  // screens that only react to the left button ignore it
                     m.wheel = e.wheel;
-                    if (!comforts.blocks_wheel(m)) {
+                    if (!comforts.mouse(m)) {
                         stack.handle(m);
                     }
                     break;
@@ -3151,7 +3153,7 @@ int run(const Options& cli_options) {
                 deliver_key(scripted);
             } else {
                 click_sound(scripted);
-                if (!comforts.blocks_wheel(scripted)) {
+                if (!comforts.mouse(scripted)) {
                     stack.handle(scripted);
                 }
             }

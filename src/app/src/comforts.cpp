@@ -20,9 +20,12 @@
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/colonies_list_screen.hpp"
+#include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/tooltips.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -227,7 +230,46 @@ Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Optio
 }
 
 Comforts::Comforts(const Options& options, Session& session, ui::ScreenStack& stack, const ComfortSettings& settings)
-    : options_(options), session_(session), stack_(stack), settings_(settings) {}
+    : options_(options), session_(session), stack_(stack), settings_(settings) {
+    layer_.set_source([this](render::Point at) { return tooltip(at); });
+}
+
+const sim::ColoniesListView* Comforts::colonies() {
+    if (!session_.save || !session_.rules) {
+        return nullptr;
+    }
+    if (colonies_of_ != session_.save) {
+        colonies_of_ = session_.save;
+        colonies_.reset();
+        if (auto view = save::to_colonies_list_view(*session_.save, session_.viewer, session_.rules->economy)) {
+            colonies_ = std::move(*view);
+        } else {
+            OPENMOO2_LOG_WARN("app", "figures of the empire: {}", view.error().message);
+        }
+    }
+    return colonies_ ? &*colonies_ : nullptr;
+}
+
+std::string Comforts::tooltip(render::Point at) {
+    if (!settings_.comforts.tooltips || stack_.finished() || stack_.empty() || stack_.fading()) {
+        return {};
+    }
+    const ui::Screen* top = stack_.top();
+    if (const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(top)) {
+        if (const auto icon = map->icon_at(at); icon && *icon < map->view().fleets.size()) {
+            return ui::fleet_tooltip(map->view().fleets[*icon], session_.viewer, session_.language);
+        }
+        const auto* view = colonies();
+        return view == nullptr ? std::string{} : ui::map_panel_tooltip(at, width_, view->empire, session_.language);
+    }
+    if (const auto* colony = dynamic_cast<const ui::ColonyScreen*>(top)) {
+        return ui::colony_tooltip(at, colony->view(), session_.language);
+    }
+    if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top)) {
+        return ui::colonies_list_tooltip(at, list->state(), list->view(), session_.language);
+    }
+    return {};
+}
 
 std::shared_ptr<const render::FontSet> Comforts::fonts() {
     if (!fonts_ && session_.assets) {
@@ -246,6 +288,7 @@ void Comforts::message(std::string_view english, std::string_view german) {
 }
 
 bool Comforts::key(const ui::InputEvent& event) {
+    layer_.dismiss();
     if (stack_.finished() || stack_.fading()) {
         return false;
     }
@@ -257,7 +300,17 @@ bool Comforts::key(const ui::InputEvent& event) {
     return true;
 }
 
-bool Comforts::blocks_wheel(const ui::InputEvent& event) {
+bool Comforts::mouse(const ui::InputEvent& event) {
+    if (event.type == ui::InputEvent::Type::mouse_move) {
+        if (settings_.comforts.tooltips) {
+            layer_.set_fonts(fonts());
+            layer_.pointer(event.pos);
+        }
+        return false;
+    }
+    if (event.type != ui::InputEvent::Type::mouse_up) {
+        layer_.dismiss();  // not on the release: it may belong to the click that brought the message
+    }
     return event.type == ui::InputEvent::Type::mouse_wheel && !settings_.comforts.wheel_lists && !stack_.empty() &&
            ui::is_wheel_list(stack_.top()->name());
 }
@@ -406,9 +459,8 @@ void Comforts::jump_to_colony() {
     if (!session_.save || !session_.rules) {
         return;
     }
-    auto view = save::to_colonies_list_view(*session_.save, session_.viewer, session_.rules->economy);
-    if (!view) {
-        OPENMOO2_LOG_WARN("app", "next idle colony: {}", view.error().message);
+    const sim::ColoniesListView* view = colonies();
+    if (view == nullptr) {
         return;
     }
     const auto colony = next_idle_colony(*view, last_colony_);
@@ -441,6 +493,10 @@ void Comforts::jump_to_fleet() {
 }
 
 void Comforts::tick() {
+    if (const ui::Screen* top = stack_.finished() || stack_.empty() ? nullptr : stack_.top(); top != last_top_) {
+        last_top_ = top;
+        layer_.hide_tooltip();
+    }
     layer_.tick();
     if (!load_now_.empty()) {
         const std::filesystem::path path = std::exchange(load_now_, {});
@@ -459,6 +515,7 @@ void Comforts::tick() {
 }
 
 void Comforts::draw(ui::Surface& surface) {
+    width_ = surface.pixels().size().w;
     layer_.draw(surface);
 }
 
