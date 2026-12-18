@@ -98,12 +98,13 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 |---|---|
 | switches, texts, file keys | `core/comfort_features.hpp` (`kComfortFlags`), `core/comfort_settings.*` |
 | which key means what | `ui/comfort_keys.*` |
-| list of keys, second settings page, messages and tooltips | `ui/key_help_screen.*`, `ui/comforts_screen.*`, `ui/comfort_layer.*`, `ui/tooltips.*` |
+| list of keys (a help box in the original's look, #233), messages and tooltips | `ui/key_help_screen.*`, `ui/comfort_layer.*`, `ui/tooltips.*` |
+| rows of the settings dialog | `ui/settings_screen.cpp` (`make_rows`, from the tables) |
 | actions | `app/comforts.*` (`Comforts`), called from the main loop |
 
-A new switch needs one line in `kComfortFlags`; the settings file and the settings page follow from it.
+A new switch needs one line in `kComfortFlags`; the settings file and the settings dialog follow from it.
 
 ## Tests
 
-`tests/core/comfort_settings_test.cpp`, `tests/ui/comfort_keys_test.cpp`, `tests/ui/comforts_screen_test.cpp`,
+`tests/core/comfort_settings_test.cpp`, `tests/ui/comfort_keys_test.cpp`, `tests/ui/comfort_layer_test.cpp`, `tests/ui/settings_screen_test.cpp`,
 `tests/ui/tooltips_test.cpp`, `tests/app/comforts_test.cpp`.

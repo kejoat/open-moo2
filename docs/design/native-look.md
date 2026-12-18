@@ -1,0 +1,80 @@
+# Added screens look like the original's (#233)
+
+Screens the original does not have (the Rules window, the settings dialog, help boxes, whatever comes later) are built
+from the original's own parts, so a player cannot tell them from the original's screens. Owner's wish of 2026-12-18.
+This page is the rule book for them; the code is `ui/native_look.hpp` (shared parts), `ui/settings_screen.cpp` and
+`ui/rules_screen.cpp` (examples). The original's screens themselves never change.
+
+## Rules
+
+1. **Nothing of the game is in the repository.** Every picture, colour and font comes from the player's data at run
+   time. The code holds archive and entry numbers, cut positions and 6-bit colour values only.
+2. **Pick the look by the place.** A dialog over a running game is *metal*; a step of the new-game flow is *console*.
+   Do not mix them and do not invent a third one: no flat boxes, no thin one-colour frames, no own palettes.
+3. **Reuse the parts** below. A part that is missing goes into `native_look`, not into a screen.
+4. **Behave like the original**: a button shows its pressed picture while it is held and acts on the release; Escape
+   leaves; a click beside a dialog leaves it; the right button on an option opens its help box and elsewhere leaves;
+   the wheel scrolls lists (an addition). What can be clicked sounds (`Screen::click_sound`: field or button), what
+   cannot stays silent.
+5. **Readable**: group long lists under headings; labels are short because the heading names the group; one
+   explanation belongs to the row under the pointer and stands at a fixed place; the state is shown by a switch or box,
+   never by colour alone; what cannot be chosen is dimmed and says why.
+6. **English and German**, both checked for room by the test "every text has room" (`tests/ui/native_look_test.cpp`,
+   needs `MOO2_LBX_DIR`).
+7. **Transitions**: the new-game steps keep the original's fades; a dialog opens and closes at once, as the original's.
+
+## The metal look (`MetalArt`, `MetalPanel`)
+
+The original's settings dialog ([`../re/game-menu.md`](../re/game-menu.md)), palette 0.
+
+| Part | How |
+|---|---|
+| Frame | the dialog's picture with its title, switch column and button wiped (`fill_with_tile`: plain rows or columns next to them are repeated over them), made larger by `stretched`, which repeats a range whose ends fit together without a seam: rows 173..230 (the notches of the side pipes repeat every 58 rows), columns 74..179 |
+| Title | font 4, capitals, bold (`TextLook::bold`), light grey, centred, 14 below the top |
+| List field | 22 from the left, 32 below the top; rows 17 apart, the first at 38; labels 52 from the left |
+| Labels | font 2, spacing 1, orange (63,34,0); outline black, at the shade pixels (15,5,0) |
+| Headings | font 3, grey (41,41,44), no switch beside them |
+| Switch | the 22 x 12 switch in the column, 26 from the left, 3 below the row's top; the column runs on without a switch beside other rows |
+| Choice | its value right-aligned in the label's colours; a click takes the next one |
+| Volume | the ten segments of the original's volume bars, 155 x 12 |
+| Explanation | below a line of the field's own border; font 2, green (18,36,14), at most three lines of 13 |
+| Buttons | in a recess (`draw_socket`), 20 high, as wide as the longer of both languages needs |
+
+**Other palettes**: the dialog opens over any screen and keeps that screen's palette. `NativePainter` turns every colour
+into the closest one there, with the original's own colour search (as its message boxes do). Lit parts
+(`NativePainter::lamp`) are blue; where the palette has no usable blue (the new-game screens) they are green, otherwise
+on and off would look alike.
+
+## The console look (`ConsoleArt`)
+
+The original's custom race screen ([`../re/new-game.md`](../re/new-game.md)), palette 9 with that screen's colours.
+
+| Part | How |
+|---|---|
+| Frame | the pipe frame with the green grid, 640 x 480, and the name plate at (131, 0) for the title |
+| Headings | font 4, left edge 2 left of the boxes below them |
+| Options | box 14 x 9 (free, taken, not available), label 20 right of it in font 2, then a dotted leader (a dot every 4 pixels) and a right-aligned remark; rows 16 or 17 apart |
+| Explanation | below the list: the option's name in font 3, then up to six lines of 13 |
+| Buttons | 21 high at y 448 in the lower corners of the frame |
+
+Colours are palette entries of that screen: free 145/149, taken 122/157, not available 137/145 (shade/body), outline 119.
+The row under the pointer is written as bright as a taken one; its box still shows the state.
+
+## Shared parts
+
+- **Buttons** (`ButtonArt`, `draw_button`, `ButtonRow`): the original's buttons carry their word in the picture.
+  `blank_face` replaces the rows of the lettering by the plain rows above and below, which have the same shine;
+  `with_width` adds or removes columns in the middle; the label is font 4, capitals, bold. Dimmed = the same face at 60 %
+  brightness (the original darkens its dimmed buttons alike). Held = the pressed picture with orange lettering.
+- **Scroll bar** (`ScrollBarArt`, `ListScroller`, `draw_scroll_bar`): track and arrows of the original's fleet panel, the
+  thumb in its green. Arrow = one row, wheel = three rows, the thumb can be dragged, a press in the track brings it there.
+  It is only drawn when there is something to scroll.
+- **Help box** (`HelpBoxScreen`, `draw_help_box`): the original's text box with a title. Any click or key closes it. The
+  list of keys (F1, `KeyHelpScreen`) is one with two columns.
+- **Without game data** (tests) the screens work the same and draw nothing, so behaviour is tested with made-up data.
+
+## A new setting
+
+One entry in `make_rows()` (`src/ui/src/settings_screen.cpp`) with group, label and explanation in both languages:
+`switch_row`, `choice_row` or `volume_row`, for a member of `ComfortSettings` or of a struct in it. A table of switches kept
+elsewhere is added with a loop, as `kComfortFlags` and `kMoreOverlayFlags` are. Headings, scrolling, keys, help box and the checks of the tests follow by themselves.

@@ -248,15 +248,13 @@ Read-only: the size list, the count buttons, the replacement boxes, the name fie
 test `tests/ui/ship_design_data_test.cpp` (`OPENMOO2_DESIGN_CASES`: lines `<save> <capture.png> slot=N [ignore=x,y,w,h]`), unit tests
 `tests/sim/ship_design_screen_test.cpp`, `tests/save/ship_design_screen_test.cpp`, `tests/ui/ship_design_screen_test.cpp`.
 
-## Remake-only screens (the Rules window, #156)
+## Remake-only screens (#156, #233)
 
-Screens with no original counterpart (so far the Rules window, `ui::RulesScreen`) cannot be compared with captures and
-need not look like the original's pictures. Style decision (2026-12-16): they draw **flat panels and 1-pixel
-borders** with a small set of colours (background, panel, border, text, dim text, accent, selection, stub tag) that the
-screen looks up in the **new-game palette** (FONTS.LBX palette 9) with the original's colour search, so the
-original's mouse pointers and fonts keep working in Classic and Modern presentation alike, and text uses the
-original's fonts (body font 2, title font 4). They are 640x480 like every screen, take input as `InputEvent`s and are
-tested with synthetic art (no game data). Details of the window: [`rule-options.md`](rule-options.md).
+Screens with no original counterpart (the Rules window `ui::RulesScreen`, the settings dialog `ui::SettingsScreen`, the help box
+`ui::HelpBoxScreen`) are put together from the original's own frames, buttons, switches, scroll bars and fonts, cut at run time from
+the player's data, so they look as if the original had them (owner, 2026-12-18; before that they were flat panels). Rules, parts, colours and
+spacing: [`native-look.md`](native-look.md); shared code `ui/native_look.hpp`. They take input as `InputEvent`s and are tested without game
+data: a screen without pictures behaves the same and draws nothing. Details of the Rules window: [`rule-options.md`](rule-options.md).
 Their texts exist in English and German (UTF-8 in the source; umlauts are composed glyphs, see "Language and umlauts" there);
 the mouse wheel is an input event of its own (`InputEvent::Type::mouse_wheel`, delivered with the middle button so that
 screens that only look for the left button ignore it; input script command `wheel`).
