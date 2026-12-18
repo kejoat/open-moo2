@@ -14,7 +14,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 50> kRegistry{{
+constexpr std::array<RuleOptionDef, 51> kRegistry{{
     {"fix.ai.colony_job_loop", F, true, false, "AI colony job loop limit", "Begrenzung der KI-Kolonie-Schleife",
      "1.31: five loops that move population between farming, work and science have no iteration limit and can hang. "
      "Fix: they end after a limit.",
