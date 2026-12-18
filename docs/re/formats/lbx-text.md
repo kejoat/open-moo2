@@ -235,8 +235,9 @@ the glyphs drawn by the viewer from `FONTSG.LBX`):*
 | 0x7C `\|` | sharp s |
 
 The other bytes 0x20-0x7F keep their ASCII look (0x5C and 0x7E occur rarely and were not identified). The game selects the font
-archive with the language byte (static); that the German strings are printed with `FONTSG.LBX` is *hypothesis*, supported
-by the glyph shapes. The French, Italian and Spanish sets are expected to work the same way (not examined). The viewer
+archive with the language byte (static); that the German strings are printed with `FONTSG.LBX` is *verified* (2026-12-18,
+#220: the German 1.31 original draws the colony build screen's item names and the colonies list with the umlauts and the
+sharp s; the remake takes the fonts, blend colours and palettes of the data's language file, `ui::Assets::font_archive_name`). The French, Italian and Spanish sets are expected to work the same way (not examined). The viewer
 (issue #72) draws a text archive with the font of its language (`ESTRGERM`, `HGSTRNGS`, `DIPLOMSG`, `GER_HELP` and the like
 -> `FONTSG.LBX`, else `FONTS.LBX`), font number 1, and shows the codes below 0x20, 0x80 and up as tokens in its own font.
 

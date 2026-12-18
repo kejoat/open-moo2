@@ -40,13 +40,20 @@ public:
     [[nodiscard]] Expected<std::shared_ptr<const render::Sprite>, std::string> sprite(std::string_view archive,
                                                                                       std::size_t entry,
                                                                                       std::size_t frame = 0);
-    // Palette n of the font archive (entry n + 1; docs/re/formats/lbx-palettes.md), with its 20 mouse cursors.
+    // Palette n of the language's font archive (entry n + 1; docs/re/formats/lbx-palettes.md), with its 20 mouse
+    // cursors.
     [[nodiscard]] Expected<std::shared_ptr<const formats::PaletteEntry>, std::string> font_palette(std::size_t n);
 
-    // The six fonts of the font archive (entry 0), glyphs decoded once.
+    // The font archive of the data's language: FONTSG.LBX / FONTSF.LBX / FONTSS.LBX / FONTSI.LBX when the data has it,
+    // else FONTS.LBX. Its entry 0 holds the fonts every text of the data is drawn with, its other entries the palettes
+    // (the language files differ from FONTS.LBX in both).
+    [[nodiscard]] std::string font_archive_name() const;
+
+    // The six fonts of the language's font archive (entry 0), glyphs decoded once.
     [[nodiscard]] Expected<std::shared_ptr<const render::FontSet>, std::string> fonts();
 
-    // The 16 blend colours of the font archive (entry 0), for translucent pictures (Surface::set_blend_colours).
+    // The 16 blend colours of the language's font archive (entry 0), for translucent pictures
+    // (Surface::set_blend_colours).
     [[nodiscard]] Expected<std::array<formats::BlendColour, formats::kFontBlendCount>, std::string> blend_colours();
     // The game's H strings (HESTRNGS.LBX or the data's language variant, entry 0), addressed by number like the
     // original's message routine.
