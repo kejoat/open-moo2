@@ -90,12 +90,10 @@ Recording read_recording(const fs::path& path) {
     return rec;
 }
 
-// Steps whose draws the C++ loop must reproduce exactly (verified 2026-12-15 on 10 recordings of 10 saves; 12 and 13
-// since #141 part 4a); the others are only reported: 26 (the victim weights of an event) and 44 (contact
-// recalculation, step 41), see docs/re/turn-sequence.md "C++ turn loop". Grows with the ports.
-const std::vector<int>& must_match_steps() {
-    static const std::vector<int> steps = {5, 8, 9, 10, 12, 13, 16, 21, 22, 26, 31, 47};
-    return steps;
+// The draws of every step must match. One exception: in the recording `battle1` the human chose a target in step 25
+// (the remake's turn has no human here, so it plays on with the next battle).
+bool may_differ(const std::string& recording, int step) {
+    return recording == "battle1" && step == 25;
 }
 
 struct Row {
@@ -306,7 +304,7 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
         const std::string name = draws_path.stem().string();
         const auto saved = save::read_save_file(fs::path(dir) / (name + ".GAM"));
         if (!saved.has_value()) {
-            std::cout << "turn parity " << name << ": skipped, " << saved.error().message << "\n";
+            FAIL_CHECK("turn parity " << name << ": draws without a readable save: " << saved.error().message);
             continue;
         }
         auto loaded = save::to_turn_state(*saved, name);
@@ -473,6 +471,8 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
             REQUIRE(after_save.has_value());
             auto after_state = save::to_turn_state(*after_save, name + ".after");
             REQUIRE(after_state.has_value());
+            INFO(name << ": the after-save must be one turn later, or the recording is of no use here");
+            REQUIRE(after_state->stardate == ts.stardate);
             report_tables(name, start_tables, ts, *after_state, writers);
             check_after_turn(name, start_tables, ts, *after_state);
             // Since #141 part 5 every table equals the original's after one whole turn (the AI design names need the
@@ -490,12 +490,10 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
                       << ts.num_colonies << " vs " << after_state->num_colonies << ", ships " << ts.num_ships << " vs "
                       << after_state->num_ships << "\n";
         }
-        for (const int step : must_match_steps()) {
-            for (const Row& row : rows) {
-                if (row.step == step && row.recorded) {
-                    INFO(name << " step " << step << " " << row.label << ": " << row.first_diff);
-                    CHECK(row.first_diff.empty());
-                }
+        for (const Row& row : rows) {
+            if (row.recorded && !may_differ(name, row.step)) {
+                INFO(name << " step " << row.step << " " << row.label << ": " << row.first_diff);
+                CHECK(row.first_diff.empty());
             }
         }
     }
