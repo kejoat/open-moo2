@@ -287,8 +287,11 @@ public:
         worker_.reset();
         return next_map(session_, name_, err, true);
     }
+    // The map behind a dialog follows the width of the canvas, like the map of the turn.
+    [[nodiscard]] bool wide() const noexcept override { return true; }
     void draw(ui::Surface& surface) override {
         if (backdrop_) {
+            backdrop_->set_canvas_width(canvas_width());
             backdrop_->draw(surface);
         } else {
             surface.fill(0);

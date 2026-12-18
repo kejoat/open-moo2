@@ -62,6 +62,7 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
     s.language = stored.language;
     s.last_rules_classic = stored.last_rules_classic;
     s.last_rules_remake = stored.last_rules_remake;
+    s.widescreen = Widescreen::off;
     s.overlays = {};  // Classic shows the original's pictures only
     s.comforts = ComfortFeatures::none();
     return s;
@@ -152,6 +153,17 @@ ComfortParse parse_comfort_settings(std::string_view text) {
             flag(s.auto_save_every_turn);
         } else if (key == "video_letterbox") {
             flag(s.video_letterbox);
+        } else if (key == "widescreen") {
+            const std::string v = lower(value);
+            if (v == "off") {
+                s.widescreen = Widescreen::off;
+            } else if (v == "crisp") {
+                s.widescreen = Widescreen::crisp;
+            } else if (v == "fill") {
+                s.widescreen = Widescreen::fill;
+            } else {
+                warn("off, crisp or fill");
+            }
         } else if (key == "overlay_scan_range") {
             flag(s.overlays.scan_range);
         } else if (key == "overlay_colony_badges") {
@@ -233,6 +245,11 @@ std::string format_comfort_settings(const ComfortSettings& s) {
         "auto_save_every_turn = {}\n"
         "# Modern only: scale videos up to the largest size that fits the window.\n"
         "video_letterbox = {}\n"
+        "# Modern only: use the width of the window (a wider galaxy map, stars around the other screens). crisp = "
+        "only\n"
+        "# whole pixel sizes where that nearly fills the window, fill = always fill the window, off = 640x480 with "
+        "bars.\n"
+        "widescreen = {}\n"
         "\n"
         "# Modern only: information layers on the original screens (they never change a result).\n"
         "# Galaxy map: scanner range of own colonies, colony counts, ship counts of own fleets, arrival turns.\n"
@@ -244,9 +261,12 @@ std::string format_comfort_settings(const ComfortSettings& s) {
         "overlay_list_growth = {}\n"
         "{}{}",
         s.language == Language::german ? "de" : "en", s.music_volume, s.effects_volume, s.voice_volume, s.fade_speed,
-        s.animation_speed, b(s.skip_intro), b(s.auto_save_every_turn), b(s.video_letterbox), b(s.overlays.scan_range),
-        b(s.overlays.colony_badges), b(s.overlays.fleet_ships), b(s.overlays.arrivals), b(s.overlays.list_growth), more,
-        remembered);
+        s.animation_speed, b(s.skip_intro), b(s.auto_save_every_turn), b(s.video_letterbox),
+        s.widescreen == Widescreen::off     ? "off"
+        : s.widescreen == Widescreen::crisp ? "crisp"
+                                            : "fill",
+        b(s.overlays.scan_range), b(s.overlays.colony_badges), b(s.overlays.fleet_ships), b(s.overlays.arrivals),
+        b(s.overlays.list_growth), more, remembered);
 }
 
 }  // namespace openmoo2

@@ -33,12 +33,13 @@ enum class SettingsRow : std::uint8_t {
     overlay_fleet_ships,
     overlay_arrivals,
     overlay_list_growth,
-    language,  // choice: English / German (#194)
-    defaults,  // button: back to the original's values
-    more,      // button: the page of the comforts and the further overlays (#234, ui/comforts_screen.hpp)
-    close,     // button: save and leave
+    widescreen,  // choice: off / crisp / fill (#164)
+    language,    // choice: English / German (#194)
+    defaults,    // button: back to the original's values
+    more,        // button: the page of the comforts and the further overlays (#234, ui/comforts_screen.hpp)
+    close,       // button: save and leave
 };
-inline constexpr int kSettingsRowCount = 17;
+inline constexpr int kSettingsRowCount = 18;
 inline constexpr int kSettingsVolumeStep = 10;
 
 struct SettingsChoice {

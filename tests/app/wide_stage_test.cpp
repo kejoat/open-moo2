@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Which runs use the width of the window and what the window's picture is made of (docs/design/widescreen.md).
+#include "../../src/app/src/wide_stage.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <string_view>
+#include <vector>
+
+#include "../ui/galaxy_fixture.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/content/data_files.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+app::ParseResult parse(std::vector<std::string_view> args) {
+    return app::parse_options(args);
+}
+
+render::Presentation layout(const app::Options& o, Widescreen setting, render::Size window) {
+    return render::compute_presentation(window, app::run_scaling(o, setting));
+}
+
+}  // namespace
+
+TEST_CASE("widescreen: the command line option", "[app][options][wide]") {
+    CHECK(parse({"--canvas-width", "854"}).options.canvas_width == 854);
+    CHECK(parse({"--canvas-width", "window"}).options.canvas_from_window);
+    for (const std::string_view bad : {"853", "638", "1282", "x", "-640"}) {
+        CHECK(parse({"--canvas-width", bad}).error.find(bad) != std::string::npos);
+    }
+    CHECK(parse({"--canvas-width", "854", "--classic"}).error.find("--classic") != std::string::npos);
+}
+
+TEST_CASE("widescreen: who gets more than 640 columns", "[app][scaling][wide]") {
+    const render::Size window{1920, 1080};
+    app::Options o;  // a player's run
+    CHECK(layout(o, Widescreen::crisp, window).logical == render::Size{960, 540});
+    CHECK(app::wide_canvas_width(o, Widescreen::crisp, layout(o, Widescreen::crisp, window)) == 960);
+    CHECK(app::wide_canvas_width(o, Widescreen::fill, layout(o, Widescreen::fill, window)) == 854);
+    // Off: exactly the presentation without widescreen.
+    CHECK(layout(o, Widescreen::off, window) ==
+          render::compute_presentation(window, app::scaling_for(app::Presentation::modern)));
+    CHECK(app::wide_canvas_width(o, Widescreen::off, layout(o, Widescreen::off, window)) == 640);
+
+    app::Options classic;
+    classic.presentation = app::Presentation::classic;
+    CHECK(layout(classic, Widescreen::fill, window).logical == render::Size{640, 480});
+    CHECK_FALSE(app::uses_wide_stage(classic, Widescreen::fill));
+
+    // Scripted runs: 640x480 whatever the setting says, unless asked.
+    app::Options scripted;
+    scripted.headless = true;
+    CHECK_FALSE(app::uses_wide_stage(scripted, Widescreen::crisp));
+    scripted = {};
+    scripted.snap = "a.png";
+    CHECK_FALSE(app::uses_wide_stage(scripted, Widescreen::crisp));
+    scripted = {};
+    scripted.input_script = "s.txt";
+    CHECK_FALSE(app::uses_wide_stage(scripted, Widescreen::crisp));
+    scripted.canvas_from_window = true;
+    CHECK(app::uses_wide_stage(scripted, Widescreen::crisp));
+    CHECK_FALSE(app::uses_wide_stage(scripted, Widescreen::off));
+    scripted.canvas_from_window = false;
+    scripted.canvas_width = 1120;
+    CHECK(layout(scripted, Widescreen::off, window).logical == render::Size{1120, 480});
+    CHECK(app::wide_canvas_width(scripted, Widescreen::off, layout(scripted, Widescreen::off, window)) == 1120);
+}
+
+TEST_CASE("widescreen: the screen in the middle, darkened stars around it, the pointer on top", "[app][scene][wide]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-wide-stage"));
+    ui::Assets assets(files);
+    ui::Backdrop backdrop;
+    backdrop.load(assets);
+    ui::Surface surface;
+    formats::Vga6Palette white{};
+    white.fill({63, 63, 63});
+    surface.set_palette(white);
+    app::WideStage stage;
+    const auto red = [](const render::Rgba32Image& p, render::Point at) {
+        return p.bytes[static_cast<std::size_t>(at.y) * p.pitch() + static_cast<std::size_t>(at.x) * 4];
+    };
+    CHECK(app::picture_origin({960, 540}, 640) == render::Point{160, 30});
+    CHECK(app::picture_origin({960, 540}, 960) == render::Point{0, 30});
+    {
+        const render::Rgba32Image& p = stage.compose(surface, {960, 540}, &backdrop, 10, std::nullopt);
+        CHECK(p.size == render::Size{960, 540});
+        CHECK(red(p, {160, 30}) == 255);
+        CHECK(red(p, {799, 509}) == 255);
+        CHECK(red(p, {159, 30}) == 0);
+        CHECK(red(p, {800, 509}) == 0);
+        CHECK(red(p, {30, 30}) > 0);  // a star of the field, darker than its colour (10 * 255 / 63)
+        CHECK(red(p, {30, 30}) < 40);
+        CHECK(p.bytes[3] == 255);
+    }
+    // Half faded: the screen and the stars around it.
+    CHECK(red(stage.compose(surface, {960, 540}, &backdrop, 5, std::nullopt), {160, 30}) < 130);
+    CHECK(red(stage.compose(surface, {960, 540}, &backdrop, 0, std::nullopt), {30, 30}) == 0);
+    // Without a star field: black.
+    CHECK(red(stage.compose(surface, {960, 540}, nullptr, 10, std::nullopt), {30, 30}) == 0);
+
+    formats::PaletteEntry images{};
+    images.cursors[0].fill(1);
+    const app::WideStage::Pointer pointer{&images, 1, {4, 5}};
+    const render::Rgba32Image& p = stage.compose(surface, {960, 540}, &backdrop, 10, pointer);
+    CHECK(red(p, {4, 5}) == 255);  // the pointer is visible outside the screen too
+    CHECK(red(p, {3, 5}) == 0);
+}
+
+TEST_CASE("backdrop: darkest beside the screen", "[ui][wide]") {
+    CHECK(ui::backdrop_brightness(1) < ui::backdrop_brightness(12));
+    CHECK(ui::backdrop_brightness(12) < ui::backdrop_brightness(24));
+    CHECK(ui::backdrop_brightness(24) == ui::backdrop_brightness(500));
+    CHECK(ui::backdrop_brightness(500) < 100);
+}

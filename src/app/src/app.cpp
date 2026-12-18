@@ -101,6 +101,7 @@
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "turn_run.hpp"
+#include "wide_stage.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -141,19 +142,35 @@ std::optional<ui::MouseButton> mouse_button(std::uint8_t sdl_button) noexcept {
     }
 }
 
-// Window pixel -> screen pixel: through the presentation to the canvas, then relative to the centred 640x480 screen.
-render::Point screen_pixel(const render::Presentation& p, render::Point window_pixel) noexcept {
-    const render::Point c = render::window_to_logical(p, window_pixel);
-    const render::Point o = screen_origin(p.logical);
-    return {c.x - o.x, c.y - o.y};
-}
-
 // The pointer to draw into a snapshot (--snap-pointer): cursor number and screen position. The pointer is an overlay in
 // the original, so the default picture stays without it.
 struct SnapPointer {
     int number = 0;
     render::Point at{};
 };
+
+bool write_png(const std::string& path, render::Size size, const std::vector<std::uint8_t>& rgb) {
+    const auto png =
+        formats::encode_png_rgb(static_cast<std::uint32_t>(size.w), static_cast<std::uint32_t>(size.h), rgb);
+    std::ofstream out(content::from_utf8(path), std::ios::binary);
+    out.write(reinterpret_cast<const char*>(png.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+              static_cast<std::streamsize>(png.size()));
+    if (!out) {
+        return false;
+    }
+    OPENMOO2_LOG_INFO("app", "screenshot written: {} ({}x{})", path, size.w, size.h);
+    return true;
+}
+
+// --canvas-width runs: the whole picture of the window, as WideStage composed it.
+bool write_snapshot(const render::Rgba32Image& picture, const std::string& path) {
+    std::vector<std::uint8_t> rgb;
+    rgb.reserve(picture.bytes.size() / 4 * 3);
+    for (std::size_t i = 0; i + 3 < picture.bytes.size(); i += 4) {
+        rgb.insert(rgb.end(), {picture.bytes[i], picture.bytes[i + 1], picture.bytes[i + 2]});
+    }
+    return write_png(path, picture.size, rgb);
+}
 
 std::optional<SnapPointer> pointer_for_snapshot(const Options& options, const ui::ScreenStack& stack,
                                                 const std::optional<render::Point>& mouse) {
@@ -179,16 +196,7 @@ bool write_snapshot(const ui::Surface& surface, const std::string& path, const s
         rgb.push_back(pal.colors[i].g);
         rgb.push_back(pal.colors[i].b);
     }
-    const auto png =
-        formats::encode_png_rgb(static_cast<std::uint32_t>(fb.width()), static_cast<std::uint32_t>(fb.height()), rgb);
-    std::ofstream out(content::from_utf8(path), std::ios::binary);
-    out.write(reinterpret_cast<const char*>(png.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-              static_cast<std::streamsize>(png.size()));
-    if (!out) {
-        return false;
-    }
-    OPENMOO2_LOG_INFO("app", "screenshot written: {} ({}x{})", path, fb.width(), fb.height());
-    return true;
+    return write_png(path, fb.size(), rgb);
 }
 
 // True while the console log shows errors: then a failure is printed by the log line alone (once).
@@ -679,6 +687,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.save = save;
     session.save_name = options.load;
     session.drop_pending_notices();
+    session.map_camera = {};
     return build_galaxy_map(session, options.load);
 }
 
@@ -694,6 +703,16 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
                                 render::Point anchor);
 ui::Transition star_popup(Session& session, std::size_t star, render::Point origin, ui::PopupOptions options);
 }  // namespace
+
+// Where the 640 column frame of a popup about the map point `at` goes on a wide canvas, and the point inside it.
+struct MapPopupPlace {
+    std::int32_t shift = 0;
+    render::Point anchor{};
+};
+static MapPopupPlace map_popup_place(const ui::GalaxyMapScreen& map, render::Point at) noexcept {
+    const std::int32_t shift = ui::map_frame_shift(map.canvas_width(), at.x);
+    return {shift, {at.x - ui::frame_left(map.canvas_width(), shift), at.y}};
+}
 
 Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& session, const std::string& name) {
     if (!session.save || !session.assets) {
@@ -722,10 +741,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     auto map = std::make_unique<ui::GalaxyMapScreen>(
         std::move(view), ui::MapViewport::whole_galaxy(scale, block->zoom_cap), std::move(*art));
     map->set_overlays(&session.overlays, std::move(overlay_data));
+    if (session.game_mode == save::SidecarMode::modern) {
+        map->set_camera(&session.map_camera);  // zoom and scroll (docs/design/widescreen.md); Classic has none
+    }
     // A click on a star opens its system popup; the popup opens the colony screen of an own colony (as the original:
     // star, star system popup, own planet). The session outlives every screen of the stack.
-    map->set_star_handler([&session](std::size_t star, render::Point at) -> ui::Transition {
-        return star_popup(session, star, ui::popup_origin(at), {});
+    map->set_star_handler([&session, galaxy = map.get()](std::size_t star, render::Point at) -> ui::Transition {
+        const MapPopupPlace place = map_popup_place(*galaxy, at);
+        ui::Transition t = star_popup(session, star, ui::popup_origin(place.anchor), {});
+        if (t.next) {
+            t.next->set_frame_shift(place.shift);
+        }
+        return t;
     });
     // A click on a fleet icon opens the fleet panel.
     map->set_fleet_handler([&session, name](ui::GalaxyMapScreen& galaxy, std::size_t icon, render::Point anchor) {
@@ -1095,6 +1122,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         hooks.stars.push_back({s.name, s.explored});
     }
     hooks.star_at = [&map](render::Point at) { return map.star_at(at); };
+    hooks.navigate = [&map](const ui::InputEvent& event) { return map.navigate(event); };
     hooks.plan = [&session](const std::vector<std::uint16_t>& ships, std::size_t star) {
         return plan_ships(session, ships, star);
     };
@@ -1135,8 +1163,10 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         }
         return std::move(**next);
     };
-    return ui::Transition::push(
-        std::make_unique<ui::FleetPanel>(std::move(*view), std::move(*art), anchor, std::move(hooks)));
+    const MapPopupPlace place = map_popup_place(map, anchor);
+    auto panel = std::make_unique<ui::FleetPanel>(std::move(*view), std::move(*art), place.anchor, std::move(hooks));
+    panel->set_frame_shift(place.shift);
+    return ui::Transition::push(std::move(panel));
 }
 
 }  // namespace
@@ -2730,7 +2760,10 @@ int run(const Options& cli_options) {
     InputScript script;
     std::int64_t frame_limit = options.frames;
     if (!options.input_script.empty()) {
-        auto loaded = load_input_script(options.input_script);
+        const std::int32_t any = render::kMaxFramebufferSide;
+        auto loaded = load_input_script(
+            options.input_script, options.canvas_from_window ? render::Size{any, any}
+                                                             : render::Size{std::max(options.canvas_width, 640), 480});
         if (!loaded) {
             report_error(loaded.error());
             return 1;
@@ -2935,6 +2968,9 @@ int run(const Options& cli_options) {
     platform::Platform platform({.app_name = "OpenMOO2", .headless = options.headless});
     platform::Window window({.title = "OpenMOO2",
                              .size = options.window_size,
+                             .base_size = uses_wide_stage(options, comfort.widescreen) && options.canvas_width == 0
+                                              ? render::Size{854, 480}
+                                              : render::kClassicSize,
                              .resizable = true,
                              .fullscreen = options.fullscreen,
                              .vsync = options.vsync && !options.headless});
@@ -3086,12 +3122,50 @@ int run(const Options& cli_options) {
         report_error("--settings-screen: the screen could not be opened (it needs the game's data folder)");
         return 1;
     }
-    const render::ScalingSettings scaling = scaling_for(options.presentation);
     ui::Surface surface;
     render::Framebuffer8 canvas;
-    render::Presentation p = window.layout(scaling);
+    WideStage wide_stage;
+    ui::Backdrop backdrop;
+    const ui::Assets* backdrop_assets = nullptr;  // whose pictures the backdrop shows
+    // The setting and the window may change at any time (settings screen, resizing, F11).
+    render::Size logged_stage{};
+    const auto lay_out = [&]() {
+        const render::Presentation now = window.layout(run_scaling(options, comfort.widescreen));
+        stack.set_canvas_width(wide_canvas_width(options, comfort.widescreen, now));
+        if (logged_stage != now.logical) {
+            logged_stage = now.logical;
+            OPENMOO2_LOG_INFO("app", "canvas {}x{}, scale {}, dest {},{} {}x{}", now.logical.w, now.logical.h,
+                              now.scale, now.dest.x, now.dest.y, now.dest.w, now.dest.h);
+        }
+        return now;
+    };
+    render::Presentation p = lay_out();
+    // The picture sits in the middle of the canvas; its width depends on the visible screen.
+    const auto origin = [&]() { return picture_origin(p.logical, stack.picture_width()); };
+    const auto on_picture = [&](render::Point canvas_pixel) {
+        const render::Point o = origin();
+        return render::Point{canvas_pixel.x - o.x, canvas_pixel.y - o.y};
+    };
+    // Snapshots and scripted positions are those of the whole canvas with --canvas-width, else of the screen picture.
+    const bool whole_canvas = options.canvas_width > 0 || options.canvas_from_window;
     const bool original_pointer = pointer_style(options) == PointerStyle::original;
-    std::optional<render::Point> mouse;  // last mouse position in screen pixels; none until the mouse moved
+    std::optional<render::Point> mouse;  // last mouse position in canvas pixels; none until the mouse moved
+    const auto wide_run = [&]() { return uses_wide_stage(options, comfort.widescreen); };
+    const auto compose = [&](bool with_pointer) -> const render::Rgba32Image& {
+        std::optional<WideStage::Pointer> pointer;
+        if (with_pointer && mouse && surface.pointer_images() != nullptr) {
+            pointer = {surface.pointer_images().get(), stack.pointer_cursor(on_picture(*mouse)), *mouse};
+        }
+        const bool stars = backdrop.loaded() && stack.top() != nullptr && !stack.top()->black_surround();
+        return wide_stage.compose(surface, p.logical, stars ? &backdrop : nullptr, stack.fade_level(), pointer);
+    };
+    const auto snapshot = [&](const std::string& path) {
+        if (whole_canvas) {
+            return write_snapshot(compose(options.snap_pointer), path);
+        }
+        const std::optional<render::Point> at = mouse ? std::optional{on_picture(*mouse)} : std::nullopt;
+        return write_snapshot(surface, path, pointer_for_snapshot(options, stack, at), stack.fade_level());
+    };
     using Clock = std::chrono::steady_clock;
     const auto tick_length = std::chrono::nanoseconds{1'000'000'000 / ui::ScreenStack::kTicksPerSecond};
     auto next_tick = Clock::now();
@@ -3117,8 +3191,8 @@ int run(const Options& cli_options) {
                     m.type = e.type == platform::EventType::mouse_move   ? ui::InputEvent::Type::mouse_move
                              : e.type == platform::EventType::mouse_down ? ui::InputEvent::Type::mouse_down
                                                                          : ui::InputEvent::Type::mouse_up;
-                    m.pos = screen_pixel(p, e.pos);
-                    mouse = m.pos;
+                    mouse = render::window_to_logical(p, e.pos);
+                    m.pos = on_picture(*mouse);
                     const auto b = mouse_button(e.button);
                     if (e.type != platform::EventType::mouse_move && !b) {
                         break;  // extra mouse buttons: no meaning yet
@@ -3133,8 +3207,8 @@ int run(const Options& cli_options) {
                 case platform::EventType::mouse_wheel: {
                     ui::InputEvent m;
                     m.type = ui::InputEvent::Type::mouse_wheel;
-                    m.pos = screen_pixel(p, e.pos);
-                    mouse = m.pos;
+                    mouse = render::window_to_logical(p, e.pos);
+                    m.pos = on_picture(*mouse);
                     m.button = ui::MouseButton::middle;  // screens that only react to the left button ignore it
                     m.wheel = e.wheel;
                     if (!comforts.mouse(m)) {
@@ -3148,9 +3222,12 @@ int run(const Options& cli_options) {
         }
         // Scripted input of this tick, through the same path as the translated platform events.
         while (next_event < script.events.size() && script.events[next_event].tick <= frame) {
-            const ui::InputEvent& scripted = script.events[next_event++].event;
+            ui::InputEvent scripted = script.events[next_event++].event;
             if (scripted.type != ui::InputEvent::Type::key_down) {
-                mouse = scripted.pos;  // like a platform mouse event: the pointer appears at the scripted position
+                // Like a platform mouse event: the pointer appears at the scripted position.
+                const render::Point o = origin();
+                mouse = whole_canvas ? scripted.pos : render::Point{scripted.pos.x + o.x, scripted.pos.y + o.y};
+                scripted.pos = on_picture(*mouse);
             }
             if (scripted.type == ui::InputEvent::Type::key_down) {
                 deliver_key(scripted);
@@ -3179,28 +3256,31 @@ int run(const Options& cli_options) {
             }
         }
         sync_game_audio();
-        p = window.layout(scaling);
-        if (canvas.size() != p.logical) {
-            canvas.resize(p.logical);
-            OPENMOO2_LOG_INFO("app", "canvas {}x{}, scale {}, dest {},{} {}x{}", p.logical.w, p.logical.h, p.scale,
-                              p.dest.x, p.dest.y, p.dest.w, p.dest.h);
-        }
+        p = lay_out();
         stack.draw(surface);
         comforts.draw(surface);
-        place_screen(surface.pixels(), canvas, bar_index);
         // The original's pointer is an overlay of the displayed frame: not part of the screen picture (--snap) and
         // drawn only once the mouse was seen. The system pointer is hidden while the game has its own pictures.
         const bool own_pointer = original_pointer && surface.pointer_images() != nullptr;
         window.set_system_pointer_visible(!own_pointer);
-        if (own_pointer && mouse) {
-            const render::Point o = screen_origin(canvas.size());
-            ui::draw_pointer(canvas, *surface.pointer_images(), stack.pointer_cursor(*mouse),
-                             {mouse->x + o.x, mouse->y + o.y});
+        if (wide_run()) {
+            if (session.assets && session.assets.get() != backdrop_assets) {
+                backdrop_assets = session.assets.get();
+                backdrop.load(*session.assets);
+            }
+            window.present(compose(own_pointer), p);
+        } else {
+            if (canvas.size() != p.logical) {
+                canvas.resize(p.logical);
+            }
+            place_screen(surface.pixels(), canvas, bar_index);
+            if (own_pointer && mouse) {
+                ui::draw_pointer(canvas, *surface.pointer_images(), stack.pointer_cursor(on_picture(*mouse)), *mouse);
+            }
+            window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
         }
-        window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
-        const std::optional<SnapPointer> snap_pointer = pointer_for_snapshot(options, stack, mouse);
         for (const auto& [tick, path] : options.snap_at) {
-            if (tick == frame && !write_snapshot(surface, path, snap_pointer, stack.fade_level())) {
+            if (tick == frame && !snapshot(path)) {
                 report_error(std::format("cannot write the screenshot '{}'", path));
                 return 1;
             }
@@ -3213,8 +3293,7 @@ int run(const Options& cli_options) {
     OPENMOO2_LOG_INFO("app", "left the main loop after {} frames", frame);
     // Scripted runs wait for the edition note; an interactive run that ends early does not wait for the hashing.
     session.finish_edition_check(options.headless || options.frames > 0);
-    if (!options.snap.empty() &&
-        !write_snapshot(surface, options.snap, pointer_for_snapshot(options, stack, mouse), stack.fade_level())) {
+    if (!options.snap.empty() && !snapshot(options.snap)) {
         report_error(std::format("cannot write the screenshot '{}'", options.snap));
         return 1;
     }

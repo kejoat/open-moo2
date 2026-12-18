@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "wide_stage.hpp"
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/ui/pointer.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+// The pointer pictures are indexed; their pixels are found by drawing them on an empty (index 0) patch.
+void draw_pointer_rgba(render::Rgba32Image& picture, const WideStage::Pointer& pointer,
+                       const formats::Palette& palette) {
+    constexpr auto kSide = static_cast<std::int32_t>(formats::kCursorSize);
+    render::Framebuffer8 patch({kSide, kSide}, 0);
+    ui::draw_pointer(patch, *pointer.images, pointer.number, {0, 0});
+    for (std::int32_t y = 0; y < kSide; ++y) {
+        for (std::int32_t x = 0; x < kSide; ++x) {
+            const std::uint8_t index = patch.at({x, y});
+            const render::Point to{pointer.at.x + x, pointer.at.y + y};
+            if (index == 0 || to.x < 0 || to.y < 0 || to.x >= picture.size.w || to.y >= picture.size.h) {
+                continue;
+            }
+            const std::size_t at =
+                static_cast<std::size_t>(to.y) * picture.pitch() + static_cast<std::size_t>(to.x) * 4;
+            picture.bytes[at] = palette.colors[index].r;
+            picture.bytes[at + 1] = palette.colors[index].g;
+            picture.bytes[at + 2] = palette.colors[index].b;
+        }
+    }
+}
+
+}  // namespace
+
+bool uses_wide_stage(const Options& options, Widescreen setting) noexcept {
+    if (options.presentation == Presentation::classic) {
+        return false;
+    }
+    if (options.canvas_width > 0) {
+        return true;
+    }
+    const bool scripted =
+        options.headless || !options.snap.empty() || !options.snap_at.empty() || !options.input_script.empty();
+    return setting != Widescreen::off && (options.canvas_from_window || !scripted);
+}
+
+render::ScalingSettings run_scaling(const Options& options, Widescreen setting) noexcept {
+    render::ScalingSettings s = scaling_for(options.presentation);
+    if (!uses_wide_stage(options, setting)) {
+        return s;
+    }
+    if (options.canvas_width > 0) {
+        s.mode = render::AspectMode::fixed;
+        s.fixed_size = {options.canvas_width, render::kClassicSize.h};
+        return s;
+    }
+    s.mode = render::AspectMode::wide;
+    s.fill = setting == Widescreen::fill;
+    return s;
+}
+
+std::int32_t wide_canvas_width(const Options& options, Widescreen setting,
+                               const render::Presentation& presentation) noexcept {
+    return uses_wide_stage(options, setting) ? render::widescreen_canvas_width(presentation.logical)
+                                             : render::kClassicSize.w;
+}
+
+render::Point picture_origin(render::Size stage, std::int32_t columns) noexcept {
+    return {(stage.w - columns) / 2, (stage.h - render::kClassicSize.h) / 2};
+}
+
+const render::Rgba32Image& WideStage::compose(const ui::Surface& surface, render::Size stage, ui::Backdrop* backdrop,
+                                              std::int32_t fade_level, const std::optional<Pointer>& pointer) {
+    const render::Point at = picture_origin(stage, surface.width());
+    const render::Rect hole{at.x, at.y, surface.width(), render::kClassicSize.h};
+    const formats::Palette palette = surface.rgb_palette(fade_level);
+    if (canvas_.size() != stage) {
+        canvas_.resize(stage);
+    }
+    canvas_.blit(surface.pixels(), at);
+    render::to_rgba32(canvas_, palette, picture_);
+    if (stage != surface.pixels().size()) {
+        static const render::Rgba32Image kNone{};
+        const render::Rgba32Image& around = backdrop != nullptr ? backdrop->picture(stage, hole) : kNone;
+        if (around.size == stage) {
+            render::draw_surround(picture_, around, hole, fade_level);
+        } else {
+            render::draw_surround(picture_, picture_, hole, 0);  // black
+        }
+    }
+    if (pointer && pointer->images != nullptr) {
+        draw_pointer_rgba(picture_, *pointer, palette);
+    }
+    return picture_;
+}
+
+}  // namespace openmoo2::app
