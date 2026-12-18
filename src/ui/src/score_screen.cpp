@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <format>
+#include <utility>
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
@@ -132,6 +133,51 @@ void draw_eliminated(Surface& surface, const ScoreArt& art, const render::FontSe
 }
 
 }  // namespace
+
+std::vector<ScoreIcon> score_icon_layout(const sim::ScoreView& view) {
+    // The original shuffles both rows and picks a job picture per inhabitant with the game's generator, so no two
+    // captures are equal. A screen must not draw from the simulation's stream: this stream depends only on what the
+    // screen shows (same idea as the council ceremony's order), so a screen looks the same every time it is drawn.
+    std::uint64_t x = 0x5C0DE1C0ULL + static_cast<std::uint64_t>(view.turns) * 0x9E3779B97F4A7C15ULL +
+                      static_cast<std::uint64_t>(view.people) * 0xD1B54A32D192ED03ULL +
+                      static_cast<std::uint64_t>(view.parts.score) * 0x8CB92BA72F3D8DD7ULL +
+                      static_cast<std::uint64_t>(view.captured_colonists);
+    const auto next = [&x](std::size_t bound) {
+        x ^= x >> 30;
+        x *= 0xBF58476D1CE4E5B9ULL;
+        x ^= x >> 27;
+        x *= 0x94D049BB133111EBULL;
+        x ^= x >> 31;
+        return static_cast<std::size_t>(x % bound);
+    };
+    const auto shuffle = [&next](std::vector<ScoreIcon>& icons) {
+        for (std::size_t i = icons.size(); i > 1; --i) {
+            std::swap(icons[i - 1], icons[next(i)]);
+        }
+    };
+    std::vector<ScoreIcon> layout;
+    for (std::uint8_t race : view.people_icons) {
+        layout.push_back({race, static_cast<std::uint8_t>(next(3)), false});
+    }
+    shuffle(layout);
+    // The colonists row: the races of the eliminated empires side by side (own race when none), counted per race.
+    const int gold = std::min(sim::kScoreMaxIcons, view.captured_colonists);
+    std::vector<std::size_t> sources;
+    for (const sim::ScoreEliminated& e : view.eliminated) {
+        sources.push_back(static_cast<std::size_t>(e.race));
+    }
+    if (sources.empty()) {
+        sources.push_back(static_cast<std::size_t>(view.race));
+    }
+    std::vector<ScoreIcon> captured;
+    for (int i = 0; i < gold; ++i) {
+        const std::size_t race = sources[static_cast<std::size_t>(i) * sources.size() / static_cast<std::size_t>(gold)];
+        captured.push_back({static_cast<std::uint8_t>(race), 0, true});
+    }
+    shuffle(captured);
+    layout.insert(layout.end(), captured.begin(), captured.end());
+    return layout;
+}
 
 Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& assets) {
     auto art = std::make_shared<ScoreArt>();
@@ -273,12 +319,18 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
     row(surface, fonts, y, with_number(art.time, view.turns), view.parts.time);
     y += 22;
     row(surface, fonts, y, with_number(art.people, view.people), view.parts.people);
-    // The people icons: up to 16 in a row, 22 pixels apart (the original shuffles them; the remake keeps the order).
-    for (std::size_t i = 0; i < view.people_icons.size(); ++i) {
-        const std::size_t race = std::min<std::size_t>(view.people_icons[i], art.pop_icons.size() - 1);
-        if (race < art.pop_icons.size() && art.pop_icons[race][i % 3]) {
-            surface.draw(*art.pop_icons[race][i % 3], {kLeft - 3 + static_cast<std::int32_t>(i) * 22, y + 15});
+    // The people icons: up to 16 in a row, 22 pixels apart, shuffled with a job picture each.
+    const std::vector<ScoreIcon> layout = score_icon_layout(view);
+    std::int32_t slot = 0;
+    for (const ScoreIcon& icon : layout) {
+        if (icon.gold) {
+            continue;
         }
+        const std::size_t race = std::min<std::size_t>(icon.race, art.pop_icons.size() - 1);
+        if (race < art.pop_icons.size() && art.pop_icons[race][icon.job]) {
+            surface.draw(*art.pop_icons[race][icon.job], {kLeft - 3 + slot * 22, y + 15});
+        }
+        ++slot;
     }
     y += 45;
     const std::size_t dead = view.eliminated.size();
@@ -290,23 +342,17 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
     y += 67;
     const std::string& cap = view.captured_colonists == 1 ? art.one_captured : art.many_captured;
     row(surface, fonts, y, with_number(cap, view.captured_colonists), view.parts.captured);
-    // The gold icons show the races the colonists were taken from: the eliminated empires' races side by side (the
-    // original counts them per race), else the own race.
-    const int icons = std::min(sim::kScoreMaxIcons, view.captured_colonists);
-    std::vector<std::size_t> sources;
-    for (const sim::ScoreEliminated& e : view.eliminated) {
-        sources.push_back(static_cast<std::size_t>(e.race));
-    }
-    if (sources.empty()) {
-        sources.push_back(static_cast<std::size_t>(view.race));
-    }
-    for (int i = 0; i < icons; ++i) {
-        const std::size_t race =
-            std::min(sources[static_cast<std::size_t>(i) * sources.size() / static_cast<std::size_t>(icons)],
-                     art.gold_icons.size() - 1);
-        if (race < art.gold_icons.size() && art.gold_icons[race]) {
-            surface.draw(*art.gold_icons[race], {kLeft - 3 + i * 22, y + 15});
+    // The gold icons show the races the colonists were taken from.
+    slot = 0;
+    for (const ScoreIcon& icon : layout) {
+        if (!icon.gold) {
+            continue;
         }
+        const std::size_t race = std::min<std::size_t>(icon.race, art.gold_icons.size() - 1);
+        if (race < art.gold_icons.size() && art.gold_icons[race]) {
+            surface.draw(*art.gold_icons[race], {kLeft - 3 + slot * 22, y + 15});
+        }
+        ++slot;
     }
     y += 45;
     row(surface, fonts, y, art.technology, view.parts.tech);
