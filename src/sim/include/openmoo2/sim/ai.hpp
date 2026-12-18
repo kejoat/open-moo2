@@ -265,6 +265,9 @@ public:
     // The original's single-colony recalculation (the colony step, its owner's food shipping and sums), which the
     // screens run after every change; the player commands use it too (sim/commands.hpp).
     void colony_calculation(int c);
+    // The same for the colonies of empire `p` at a star (0xE2AB1) and for all its colonies (0xE2D72).
+    void star_calculation(int star, int p);
+    void player_calculations(int p);
 
     // A ship record for empire `p` copied from its design slot `slot`, placed at colony `c`'s star (the ship table's
     // first free slot of the empire; -1 when none), and the colony ship (kind 1), transport (2) or outpost ship (4)
@@ -295,7 +298,6 @@ private:
     void set_job(int c, int k, int job);
     void pass_out_imports(int player, int colony);
     void post_production(int p);
-    void player_calculations(int p);
     void clear_queue(int c);
     void min_max_ri(AiEntry& e);
     void required(AiEntry& e);

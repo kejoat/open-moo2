@@ -182,6 +182,19 @@ void Ai::colony_calculation(int c) {
     econ_.player_stats(owner);
 }
 
+void Ai::star_calculation(int star, int p) {
+    constexpr int kOrbits = 0x4A;
+    for (int k = 4; k >= 0; --k) {
+        const int planet = s_.stars.i16(star, kOrbits + 2 * k);
+        const int c = planet == -1 ? -1 : s_.planets.i16(planet, 0);
+        if (c != -1 && s_.colonies.i8(c, 0) == p && s_.colonies.u8(c, 6) == 0) {
+            econ_.colony_pass(c);
+            pass_out_imports(p, c);
+        }
+    }
+    econ_.player_stats(p);
+}
+
 // Food shipping, growth rates and specialty of the empire's colonies.
 void Ai::post_production(int p) {
     econ_.food_shipping(p);
