@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The player's save games (#236, docs/design/save-games.md): the save folder, the slots, saving and loading from
+// inside a game. Synthetic data only; every folder is a temporary one.
+#include "openmoo2/app/save_slots.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+#include "../save/synthetic_save.hpp"
+#include "../ui/galaxy_fixture.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/turn_state.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+struct Game {
+    fs::path root;
+    fs::path data;
+    app::Options options;
+    app::Session session;
+};
+
+save::SaveFile synthetic_game(std::uint32_t seed, std::uint16_t stardate) {
+    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(seed), "s.gam");
+    REQUIRE(parsed.has_value());
+    parsed->header.header_u32_0 = save::kFormatVersion;
+    for (save::Colony& c : parsed->colonies) {
+        c.owner = save::kColonyFreeOwner;
+        c.raw[0] = save::kColonyFreeOwner;
+    }
+    parsed->header.colony_slot_high_water = 10;
+    parsed->tail[save::kGameModeOffset - save::kTailOffset] = 0;
+    parsed->header.raw[save::kDifficultyOffset] = 2;
+    parsed->header.stardate_x10 = stardate;
+    parsed->header.raw[save::kStardateHighOffset] = 0;
+    parsed->header.raw[save::kStardateHighOffset + 1] = 0;
+    return std::move(*parsed);
+}
+
+// A running game at stardate 3500.1 (no auto-save due) with a save folder that does not exist yet.
+Game running_game(const std::string& name, save::SidecarMode mode) {
+    Game g;
+    g.data = test::make_galaxy_data(name + "-data");
+    g.root = fs::temp_directory_path() / (name + "-saves");
+    fs::remove_all(g.root);
+    const fs::path start = g.root.parent_path() / (name + "-start") / "START.GAM";
+    fs::remove_all(start.parent_path());
+    fs::create_directories(start.parent_path());
+    REQUIRE(save::write_original_save_file(start, synthetic_game(7, 35001)).has_value());
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    g.session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    g.session.game_mode = mode;
+    g.session.program_mode = mode;
+    g.session.save_dir = g.root;
+    g.options.data_dir = g.data.string();
+    g.options.load = start.string();
+    const auto map = app::open_galaxy_map(g.options, g.session);
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map.has_value());
+    return g;
+}
+
+save::Bytes state_of(const app::Session& s) {
+    auto bytes = save::serialize_save(*s.save, "state");
+    REQUIRE(bytes.has_value());
+    return *bytes;
+}
+
+}  // namespace
+
+TEST_CASE("save folder: option, then setting, then the user's folder; a headless run has none", "[app][saves]") {
+    app::Options options;
+    ComfortSettings settings;
+    CHECK(app::save_folder(options, settings) == app::default_saves_dir());
+    options.headless = true;
+    CHECK(app::save_folder(options, settings).empty());
+    settings.save_dir = "from-settings";
+    CHECK(app::save_folder(options, settings) == fs::path("from-settings"));
+    options.save_dir = "from-option";
+    CHECK(app::save_folder(options, settings) == fs::path("from-option"));
+}
+
+TEST_CASE("saves: both modes save to a slot and load it again", "[app][saves]") {
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        Game g = running_game(classic ? "openmoo2-slots-classic" : "openmoo2-slots-remake", mode);
+        CHECK(app::list_saves(g.session).front().empty());  // a missing folder is an empty list
+        const save::Bytes before = state_of(g.session);
+        const std::string err = app::save_to_slot(g.session, 3, "My game");
+        INFO(err);
+        REQUIRE(err.empty());
+        CHECK(g.session.options.last_slot == 3);
+        CHECK(state_of(g.session) == before);  // saving does not change the running game
+        CHECK(fs::exists(g.root / (classic ? "SAVE3.GAM" : "SAVE3.omsave")));
+        const auto lists = app::list_saves(g.session);
+        REQUIRE(lists.size() == 1);
+        const app::SaveSlot& slot = lists.front().slots[2];
+        CHECK(slot.state == app::SlotState::ready);
+        CHECK(slot.name == "My game");
+        CHECK(slot.stardate_x10 == 35001);
+        CHECK(slot.remake == !classic);
+        CHECK(slot.time.has_value());
+        CHECK(lists.front().slots[3].state == app::SlotState::empty);
+        // Nothing but the save (and its sidecar) is left in the folder: the temporary file became the save.
+        for (const auto& e : fs::directory_iterator(g.root)) {
+            CHECK(e.path().filename().string().starts_with("SAVE3"));
+        }
+        auto loaded = app::load_game(g.options, g.session, slot.file);
+        INFO((loaded ? std::string{} : loaded.error()));
+        REQUIRE(loaded.has_value());
+        CHECK(loaded->map != nullptr);
+        CHECK(loaded->rules_window == nullptr);
+        CHECK(g.session.game_mode == mode);
+        CHECK(g.session.save->header.stardate_x10 == 35001);
+    }
+}
+
+TEST_CASE("saves: the name defaults to ruler, race and colonies and is cut to the field", "[app][saves]") {
+    Game g = running_game("openmoo2-slots-name", save::SidecarMode::modern);
+    auto changed = std::make_shared<save::SaveFile>(*g.session.save);
+    changed->players[g.session.viewer].leader = "Ann";
+    changed->players[g.session.viewer].race = "Testers";
+    g.session.save = changed;
+    const std::string name = app::default_save_name(g.session);
+    CHECK(name.starts_with("Ann, Testers, 0 "));
+    REQUIRE(app::save_to_slot(g.session, 1, "").empty());
+    CHECK(app::list_saves(g.session).front().slots[0].name == name);
+    REQUIRE(app::save_to_slot(g.session, 2, std::string(60, 'x')).empty());
+    CHECK(app::list_saves(g.session).front().slots[1].name == std::string(36, 'x'));
+    CHECK_FALSE(app::save_to_slot(g.session, 0, "a").empty());
+    CHECK_FALSE(app::save_to_slot(g.session, 11, "a").empty());
+}
+
+TEST_CASE("saves: the folder of the original game is never written to, its saves load", "[app][saves]") {
+    Game g = running_game("openmoo2-slots-original", save::SidecarMode::modern);
+    // The folder of the data holds archives, as an installed game does.
+    g.session.save_dir = g.data;
+    CHECK_FALSE(app::save_folder_problem(g.data).empty());
+    CHECK_FALSE(app::save_to_slot(g.session, 1, "a").empty());
+    CHECK_FALSE(app::write_auto_save(g.session).empty() && g.session.options.auto_save);
+    CHECK_FALSE(fs::exists(g.data / "SAVE1.omsave"));
+    g.session.save_dir = g.root;
+    REQUIRE(save::write_original_save_file(g.data / "save4.gam", synthetic_game(9, 35123)).has_value());
+    const auto dirs = app::original_save_folders(g.data);
+    REQUIRE(dirs.size() == 1);
+    g.session.original_save_dirs = dirs;
+    const auto lists = app::list_saves(g.session);
+    REQUIRE(lists.size() == 2);
+    CHECK(lists[1].kind == app::SaveListKind::original);
+    CHECK(lists[1].slots[3].stardate_x10 == 35123);  // the file name in any letter case
+    auto loaded = app::load_game(g.options, g.session, lists[1].slots[3].file);
+    REQUIRE(loaded.has_value());
+    CHECK(g.session.game_mode == save::SidecarMode::modern);  // imported into the Remake
+    fs::remove(g.data / "save4.gam");
+}
+
+TEST_CASE("saves: a damaged file is named as such and leaves the running game alone", "[app][saves]") {
+    Game g = running_game("openmoo2-slots-damaged", save::SidecarMode::modern);
+    g.session.journal = {"35001 test"};
+    g.session.pending_reports = {"still to show"};
+    fs::create_directories(g.root);
+    std::ofstream(g.root / "SAVE2.GAM", std::ios::binary) << "not a save";
+    std::ofstream(g.root / "SAVE4.omsave", std::ios::binary) << "OMOO2SAV broken";
+    const auto lists = app::list_saves(g.session);
+    const save::Bytes before = state_of(g.session);
+    for (const std::size_t i : {std::size_t{1}, std::size_t{3}}) {
+        const app::SaveSlot& slot = lists.front().slots[i];
+        CHECK(slot.state == app::SlotState::damaged);
+        CHECK_FALSE(slot.problem.empty());
+        CHECK(slot.problem.find(g.root.string()) == std::string::npos);  // the message names the file, not the path
+        const auto loaded = app::load_game(g.options, g.session, slot.file);
+        REQUIRE_FALSE(loaded.has_value());
+        CHECK(loaded.error().find(slot.file.filename().string()) != std::string::npos);
+    }
+    CHECK(state_of(g.session) == before);
+    CHECK(g.session.journal == std::vector<std::string>{"35001 test"});
+    CHECK(g.session.pending_reports == std::vector<std::string>{"still to show"});
+    CHECK(g.session.game_mode == save::SidecarMode::modern);
+}
+
+TEST_CASE("saves: a folder that cannot be created is an error and the turn goes on", "[app][saves][turn]") {
+    Game g = running_game("openmoo2-slots-nofolder", save::SidecarMode::modern);
+    std::ofstream(g.root, std::ios::binary) << "a file where the folder should be";
+    CHECK_FALSE(app::save_to_slot(g.session, 1, "a").empty());
+    auto due = std::make_shared<save::SaveFile>(*g.session.save);
+    due->header.stardate_x10 = 35004;
+    g.session.save = due;
+    REQUIRE(app::end_turn(g.session).empty());
+    CHECK(g.session.save->header.stardate_x10 == 35005);
+    REQUIRE_FALSE(g.session.pending_reports.empty());
+    CHECK(g.session.pending_reports.back().find("auto-save") != std::string::npos);
+    fs::remove(g.root);
+}
+
+TEST_CASE("saves: the auto-save goes to slot 10 of the save folder unless it is switched off", "[app][saves][turn]") {
+    Game g = running_game("openmoo2-slots-auto", save::SidecarMode::modern);
+    auto due = std::make_shared<save::SaveFile>(*g.session.save);
+    due->header.stardate_x10 = 35004;
+    g.session.save = due;
+    g.session.options.auto_save = false;
+    REQUIRE(app::end_turn(g.session).empty());
+    CHECK_FALSE(fs::exists(g.root));
+    g.session.save = due;
+    g.session.options.auto_save = true;
+    REQUIRE(app::end_turn(g.session).empty());
+    const auto lists = app::list_saves(g.session);
+    const app::SaveSlot& slot = lists.front().slots[9];
+    CHECK(slot.state == app::SlotState::ready);
+    CHECK(slot.stardate_x10 == 35004);
+    CHECK(g.session.options.last_slot == 0);  // the auto-save is not the player's last slot
+}
+
+TEST_CASE("saves: the newer file stands in a slot that has both formats, other files get a list", "[app][saves]") {
+    Game g = running_game("openmoo2-slots-both", save::SidecarMode::modern);
+    REQUIRE(app::save_to_slot(g.session, 5, "remake").empty());
+    save::SaveFile old = synthetic_game(9, 35200);
+    old.header.description = "original";
+    REQUIRE(save::write_original_save_file(g.root / "SAVE5.GAM", old).has_value());
+    REQUIRE(save::write_original_save_file(g.root / "QUICKSAVE.GAM", old).has_value());
+    const auto now = fs::last_write_time(g.root / "SAVE5.omsave");
+    fs::last_write_time(g.root / "SAVE5.GAM", now - std::chrono::hours(1));
+    auto lists = app::list_saves(g.session);
+    REQUIRE(lists.size() == 3);
+    CHECK(lists[0].slots[4].name == "remake");
+    CHECK(lists[1].kind == app::SaveListKind::own_second);
+    CHECK(lists[1].slots[4].name == "original");
+    CHECK(lists[2].kind == app::SaveListKind::others);
+    CHECK(lists[2].slots[0].name == "original");
+    fs::last_write_time(g.root / "SAVE5.GAM", now + std::chrono::hours(1));
+    lists = app::list_saves(g.session);
+    CHECK(lists[0].slots[4].name == "original");
+}
+
+TEST_CASE("saves: nothing of the last game goes on after a load", "[app][saves][turn]") {
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const std::string tag = mode == save::SidecarMode::classic ? "c" : "r";
+        Game played = running_game("openmoo2-slots-reset-a" + tag, mode);
+        // Game B, another galaxy, as a save of the same folder.
+        fs::create_directories(played.root);
+        const fs::path b = played.root / "SAVE6.GAM";
+        REQUIRE(save::write_original_save_file(b, synthetic_game(21, 35040)).has_value());
+        REQUIRE(app::end_turn(played.session).empty());
+        // What a game may leave behind.
+        app::Session& s = played.session;
+        s.journal.emplace_back("35002 test");
+        s.council_plan.emplace();
+        s.pending_star_report = 3;
+        s.pending_landing = 4;
+        s.pending_reports = {"a report"};
+        s.game_end.emplace();
+        s.end_scores.resize(2);
+        *s.report_tab = 2;
+        s.sidecar.emplace();
+        s.sidecar->options = {"fix.popup.colony_ship_count"};
+        const std::uint64_t revision = s.revision;
+        auto loaded = app::load_game(played.options, s, b);
+        REQUIRE(loaded.has_value());
+        CHECK(s.revision > revision);
+        CHECK((loaded->rules_window != nullptr) == (mode == save::SidecarMode::modern));
+
+        Game direct = running_game("openmoo2-slots-reset-b" + tag, mode);
+        app::Session fresh;
+        fresh.rules = direct.session.rules;
+        fresh.game_mode = mode;
+        fresh.program_mode = mode;
+        app::Options options = direct.options;
+        options.load = b.string();
+        REQUIRE(app::open_galaxy_map(options, fresh).has_value());
+        const auto same = [&] {
+            CHECK(state_of(s) == state_of(fresh));
+            CHECK(s.journal == fresh.journal);
+            CHECK(s.council_plan.has_value() == fresh.council_plan.has_value());
+            CHECK(s.pending_star_report == fresh.pending_star_report);
+            CHECK(s.pending_landing == fresh.pending_landing);
+            CHECK(s.pending_reports == fresh.pending_reports);
+            CHECK(s.game_end.has_value() == fresh.game_end.has_value());
+            CHECK(s.end_scores.size() == fresh.end_scores.size());
+            CHECK(*s.report_tab == *fresh.report_tab);
+            CHECK(s.game_mode == fresh.game_mode);
+            CHECK(s.viewer == fresh.viewer);
+            CHECK(s.origin == fresh.origin);
+            CHECK(s.origin_sha256 == fresh.origin_sha256);
+            const save::Sidecar a = app::make_sidecar(s);
+            const save::Sidecar c = app::make_sidecar(fresh);
+            CHECK(a.mode == c.mode);
+            CHECK(a.options == c.options);
+            CHECK(a.journal == c.journal);
+            CHECK(a.overlays == c.overlays);
+        };
+        same();
+        s.invader_prices.reset();  // kept on purpose, as in the original (Session::invader_prices)
+        for (int turn = 0; turn < 3; ++turn) {
+            REQUIRE(app::end_turn(s).empty());
+            REQUIRE(app::end_turn(fresh).empty());
+        }
+        same();
+    }
+}
+
+TEST_CASE("saves: saving, loading and playing on gives the same game as playing without", "[app][saves][turn]") {
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const std::string tag = mode == save::SidecarMode::classic ? "c" : "r";
+        Game with = running_game("openmoo2-slots-same-a" + tag, mode);
+        Game without = running_game("openmoo2-slots-same-b" + tag, mode);
+        REQUIRE(app::end_turn(with.session).empty());
+        REQUIRE(app::end_turn(without.session).empty());
+        REQUIRE(app::save_to_slot(with.session, 2, "x").empty());
+        const auto lists = app::list_saves(with.session);
+        REQUIRE(app::load_game(with.options, with.session, lists.front().slots[1].file).has_value());
+        for (int turn = 0; turn < 3; ++turn) {
+            REQUIRE(app::end_turn(with.session).empty());
+            REQUIRE(app::end_turn(without.session).empty());
+        }
+        // The name and the slot number of the save are no part of the game.
+        auto a = std::make_shared<save::SaveFile>(*with.session.save);
+        a->header.description = without.session.save->header.description;
+        a->header.save_counter = without.session.save->header.save_counter;
+        with.session.save = a;
+        CHECK(state_of(with.session) == state_of(without.session));
+        CHECK(with.session.journal == without.session.journal);
+    }
+}

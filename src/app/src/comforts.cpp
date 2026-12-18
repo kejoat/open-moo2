@@ -32,7 +32,6 @@ namespace openmoo2::app {
 namespace {
 
 constexpr std::string_view kMapScreen = "galaxy-map";
-constexpr std::string_view kQuickSaveName = "QUICKSAVE";
 constexpr int kMostScreens = 8;  // more screens than ever lie over the map: a stop for screens that stay open
 
 }  // namespace
@@ -157,101 +156,6 @@ std::vector<std::int16_t> own_colony_distances(const Session& session) {
         }
     }
     return sim::own_colony_parsecs(stars, own);
-}
-
-void shift_auto_saves(const Session& session, const std::filesystem::path& dir, int slots) {
-    const auto file = [&](int slot) {
-        return game_save_path(session, dir, slot == 1 ? std::string{"AUTOSAVE"} : std::format("AUTOSAVE{}", slot));
-    };
-    const auto move = [](const std::filesystem::path& from, const std::filesystem::path& to) {
-        std::error_code ec;
-        if (!std::filesystem::exists(from, ec)) {
-            std::filesystem::remove(to, ec);  // a sidecar must not stay behind beside another save
-            return true;
-        }
-        std::filesystem::rename(from, to, ec);
-        if (ec) {
-            OPENMOO2_LOG_WARN("app", "auto-save: cannot rename {} to {}: {}", log::path_str(from), log::path_str(to),
-                              ec.message());
-        }
-        return !ec;
-    };
-    for (int slot = std::min(slots, kAutosaveSlotsMax); slot > 1; --slot) {
-        std::error_code ec;
-        if (!std::filesystem::exists(file(slot - 1), ec)) {
-            continue;
-        }
-        if (move(file(slot - 1), file(slot))) {
-            move(save::sidecar_path(file(slot - 1)), save::sidecar_path(file(slot)));
-        }
-    }
-}
-
-std::filesystem::path quick_save_path(const Options& options, const Session& session) {
-    std::filesystem::path dir;
-    if (!options.auto_save_dir.empty()) {
-        dir = content::from_utf8(options.auto_save_dir);
-    } else if (!options.headless) {
-        dir = default_saves_dir();
-    }
-    return dir.empty() ? dir : game_save_path(session, dir, kQuickSaveName);
-}
-
-std::string write_quick_save(const Session& session, const std::filesystem::path& path) {
-    if (!session.save) {
-        return "no game is running";
-    }
-    std::error_code ec;
-    std::filesystem::create_directories(path.parent_path(), ec);
-    if (ec) {
-        return std::format("cannot create the folder '{}': {}", content::to_utf8(path.parent_path()), ec.message());
-    }
-    save::SaveFile copy = *session.save;
-    copy.header.description = "Quick save";
-    return write_game_save(session, copy, path);
-}
-
-Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Options& options, Session& session,
-                                                                     const std::filesystem::path& path) {
-    // What open_galaxy_map sets, to put back when the file turns out to be unusable half way.
-    const auto save = session.save;
-    const auto save_name = session.save_name;
-    const auto game_mode = session.game_mode;
-    const auto sidecar = session.sidecar;
-    const auto journal = session.journal;
-    const auto prices = session.invader_prices;
-    const auto origin = session.origin;
-    const auto origin_sha256 = session.origin_sha256;
-    const auto viewer = session.viewer;
-    const bool choice = session.rules_choice_pending;
-    const auto camera = session.map_camera;
-    Options load = options;
-    load.load = content::to_utf8(path);
-    auto map = open_galaxy_map(load, session);
-    if (!map) {
-        session.save = save;
-        session.save_name = save_name;
-        session.game_mode = game_mode;
-        session.sidecar = sidecar;
-        session.journal = journal;
-        session.invader_prices = prices;
-        session.origin = origin;
-        session.origin_sha256 = origin_sha256;
-        session.viewer = viewer;
-        session.rules_choice_pending = choice;
-        session.map_camera = camera;
-        return map;
-    }
-    // Nothing of the game before goes on.
-    session.save_to = content::from_utf8(options.save_to);
-    session.auto_save_dir = content::from_utf8(options.auto_save_dir);
-    session.pending_star_report.reset();
-    session.pending_landing.reset();
-    session.council_plan.reset();
-    session.game_end.reset();
-    session.end_scores.clear();
-    ++session.revision;
-    return map;
 }
 
 Comforts::Comforts(const Options& options, Session& session, ui::ScreenStack& stack, const ComfortSettings& settings)
@@ -431,8 +335,7 @@ void Comforts::open(ui::ComfortAction action) {
 void Comforts::quick_save() {
     const std::filesystem::path path = quick_save_path(options_, session_);
     if (path.empty()) {
-        message("No folder for quick saves (--auto-save-dir)",
-                "Kein Ordner für Schnellspeicherungen (--auto-save-dir)");
+        message("No folder for quick saves (--save-dir)", "Kein Ordner für Schnellspeicherungen (--save-dir)");
         return;
     }
     if (const std::string error = write_quick_save(session_, path); !error.empty()) {

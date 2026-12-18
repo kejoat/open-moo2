@@ -45,6 +45,22 @@ TEST_CASE("comfort settings: the formatted file parses back to the same values",
     CHECK(p.settings == s);
 }
 
+TEST_CASE("comfort settings: the save folder and the original's switches round-trip and stay in Classic (#236)",
+          "[core][settings]") {
+    ComfortSettings s = default_comfort_settings();
+    s.save_dir = "D:\\Games\\my {saves}";
+    s.game.auto_save = false;
+    s.game.enemy_moves = true;
+    s.game.last_slot = 7;
+    const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
+    CHECK(p.warnings.empty());
+    CHECK(p.settings == s);
+    const ComfortSettings classic = effective_comfort_settings(s, true);
+    CHECK(classic.save_dir == s.save_dir);
+    CHECK(classic.game == s.game);
+    CHECK(parse_comfort_settings("game_last_slot = 11\n").warnings.size() == 1);
+}
+
 TEST_CASE("comfort settings: bad lines warn and keep the default of that key", "[core][settings]") {
     const ComfortParse p = parse_comfort_settings(
         "# comment\r\nmusic_volume = 140\r\nEFFECTS_VOLUME=40\r\nfade_speed = 10\r\nskip_intro = maybe\r\n"

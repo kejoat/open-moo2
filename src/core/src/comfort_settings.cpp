@@ -64,6 +64,8 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
     s.last_rules_classic = stored.last_rules_classic;
     s.last_rules_remake = stored.last_rules_remake;
     s.widescreen = Widescreen::off;
+    s.save_dir = stored.save_dir;
+    s.game = stored.game;
     s.overlays = {};  // Classic shows the original's pictures only
     s.comforts = ComfortFeatures::none();
     return s;
@@ -189,6 +191,13 @@ ComfortParse parse_comfort_settings(std::string_view text) {
         } else if (const auto overlay = std::ranges::find(kMoreOverlayFlags, key, &OverlayFlag::key);
                    overlay != kMoreOverlayFlags.end()) {
             flag(s.overlays.*(overlay->member));
+        } else if (key == "save_dir") {
+            s.save_dir = std::string{value};
+        } else if (key == "game_last_slot") {
+            number(s.game.last_slot, 0, 10);
+        } else if (const auto option = std::ranges::find(kGameOptionFields, key, &GameOptionField::key);
+                   option != kGameOptionFields.end()) {
+            flag(s.game.*(option->field));
         } else {
             result.warnings.push_back(std::format("line {}: unknown setting '{}' ignored", line_no, key));
         }
@@ -229,6 +238,18 @@ std::string format_comfort_settings(const ComfortSettings& s) {
             remembered += std::format("last_rules_remake = {}\n", join(*s.last_rules_remake));
         }
     }
+    // The comment lines end before the values: a folder name may hold any character.
+    std::string game = std::format(
+        "\n# The folder of the save games; empty = the saves folder beside the imported data. Never the "
+        "original game's folder.\nsave_dir = {}\n",
+        s.save_dir);
+    game +=
+        "\n# The switches of the settings page in the GAME menu, in its order, and the save slot used last (0 = "
+        "none).\n";
+    for (const GameOptionField& option : kGameOptionFields) {
+        game += std::format("{} = {}\n", option.key, b(s.game.*(option.field)));
+    }
+    game += std::format("game_last_slot = {}\n", s.game.last_slot);
     return std::format(
         "# OpenMOO2 comfort settings (never part of a save, never a rule). Edit here or in the game (F10, Modern).\n"
         "# Unknown or invalid lines are reported in the log and ignored.\n"
@@ -270,14 +291,14 @@ std::string format_comfort_settings(const ComfortSettings& s) {
         "overlay_arrivals = {}\n"
         "# Colonies list: population / maximum and growth under every colony name.\n"
         "overlay_list_growth = {}\n"
-        "{}{}",
+        "{}{}{}",
         s.language == Language::german ? "de" : "en", s.music_volume, s.effects_volume, s.voice_volume, s.fade_speed,
         s.animation_speed, b(s.skip_intro), b(s.auto_save_every_turn), b(s.video_letterbox),
         s.widescreen == Widescreen::off     ? "off"
         : s.widescreen == Widescreen::crisp ? "crisp"
                                             : "fill",
         b(s.ship_initiative), b(s.overlays.scan_range), b(s.overlays.colony_badges), b(s.overlays.fleet_ships),
-        b(s.overlays.arrivals), b(s.overlays.list_growth), more, remembered);
+        b(s.overlays.arrivals), b(s.overlays.list_growth), more, game, remembered);
 }
 
 }  // namespace openmoo2

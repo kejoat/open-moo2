@@ -11,6 +11,7 @@ openmoo2_add_module(app
         src/input_script.cpp
         src/new_game.cpp
         src/options.cpp
+        src/save_slots.cpp
         src/settings_store.cpp
         src/turn_reports.cpp
         src/turn_run.cpp

@@ -26,8 +26,10 @@ enum class Key : std::uint8_t {
     page_down,
     home,
     end,
-    function,   // F1..F12: InputEvent::number holds 1..12
-    character,  // a letter or digit: InputEvent::character holds it ('a'-'z' lower case, as labelled; '0'-'9')
+    del,       // the delete key
+    function,  // F1..F12: InputEvent::number holds 1..12
+    // a letter, digit, '-', '.' or '/': InputEvent::character holds it ('a'-'z' lower case, as labelled; '0'-'9')
+    character,
 };
 
 enum class MouseButton : std::uint8_t { left, right, middle };

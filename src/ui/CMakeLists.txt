@@ -34,6 +34,8 @@ openmoo2_add_module(ui
         src/more_overlays.cpp
         src/colony_screen.cpp
         src/galaxy_map.cpp
+        src/game_menu.cpp
+        src/game_menu_screen.cpp
         src/ground_screen.cpp
         src/map_camera.cpp
         src/map_layout.cpp

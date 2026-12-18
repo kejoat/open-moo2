@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The player options of the original's settings dialog (the SETTINGS page of its GAME menu, docs/re/game-menu.md):
+// thirteen switches and the number of the save slot used last. The original keeps them in its settings file and never
+// takes them from a save; the remake keeps them in its own settings file (comfort_settings.hpp), in both modes.
+#include <array>
+#include <cstddef>
+#include <string_view>
+
+namespace openmoo2 {
+
+struct GameOptions {
+    bool turn_summary = true;         // the reports after a turn end
+    bool turn_wait = true;            // wait for a click at the end of the turn's movements
+    bool enemy_moves = false;         // show the moves of other empires
+    bool expanding_help = false;      // help boxes open with an animation
+    bool auto_select_ships = true;    // a fleet panel opens with its ships chosen
+    bool animations = true;           // opening animations, the landing scene
+    bool auto_select_colony = false;  // a star with an own colony opens the colony at once
+    bool relocation_lines = true;     // lines from stars that send their new ships elsewhere
+    bool event_news = true;           // random events as news; off = only a text box
+    bool drop_endless_items = false;  // trade goods and housing leave a build list that gets something else to build
+    bool auto_save = true;            // the game before every 4th turn end goes to slot 10
+    bool serious_reports = false;     // the turn summary opens for serious messages only
+    bool ship_initiative = false;     // ships act in the order of their initiative in a battle
+    int last_slot = 0;                // the save slot used last (1 .. 10), 0 = none
+
+    friend bool operator==(const GameOptions&, const GameOptions&) = default;
+};
+
+inline constexpr std::size_t kGameOptionCount = 13;
+
+struct GameOptionField {
+    std::string_view key;  // the name in the settings file
+    bool GameOptions::* field;
+};
+// In the order of the original's dialog.
+inline constexpr std::array<GameOptionField, kGameOptionCount> kGameOptionFields{{
+    {"game_turn_summary", &GameOptions::turn_summary},
+    {"game_turn_wait", &GameOptions::turn_wait},
+    {"game_enemy_moves", &GameOptions::enemy_moves},
+    {"game_expanding_help", &GameOptions::expanding_help},
+    {"game_auto_select_ships", &GameOptions::auto_select_ships},
+    {"game_animations", &GameOptions::animations},
+    {"game_auto_select_colony", &GameOptions::auto_select_colony},
+    {"game_relocation_lines", &GameOptions::relocation_lines},
+    {"game_event_news", &GameOptions::event_news},
+    {"game_drop_endless_items", &GameOptions::drop_endless_items},
+    {"game_auto_save", &GameOptions::auto_save},
+    {"game_serious_reports", &GameOptions::serious_reports},
+    {"game_ship_initiative", &GameOptions::ship_initiative},
+}};
+
+}  // namespace openmoo2

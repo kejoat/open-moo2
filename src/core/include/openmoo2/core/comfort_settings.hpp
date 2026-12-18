@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "openmoo2/core/comfort_features.hpp"
+#include "openmoo2/core/game_options.hpp"
 
 namespace openmoo2 {
 
@@ -103,6 +104,10 @@ struct ComfortSettings {
     // pre-selects; the rules of a game are still chosen in the window and stored in its sidecar.
     std::optional<std::vector<std::string>> last_rules_classic{};
     std::optional<std::vector<std::string>> last_rules_remake{};
+    // The folder of the save games (#236, docs/design/save-games.md), UTF-8; empty = the per-user default folder.
+    std::string save_dir{};
+    // The switches of the original's own settings dialog; both modes.
+    GameOptions game{};
 
     friend bool operator==(const ComfortSettings&, const ComfortSettings&) = default;
 };

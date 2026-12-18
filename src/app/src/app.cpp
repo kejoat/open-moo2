@@ -30,6 +30,7 @@
 #include "game_sound.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/input_script.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/audio/game_audio.hpp"
@@ -443,7 +444,8 @@ ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept
     if (keycode >= k::f1 && keycode <= k::f12) {
         e.key = ui::Key::function;
         e.number = static_cast<std::uint8_t>(keycode - k::f1 + 1);
-    } else if ((keycode >= 'a' && keycode <= 'z') || (keycode >= '0' && keycode <= '9')) {
+    } else if ((keycode >= 'a' && keycode <= 'z') || (keycode >= '0' && keycode <= '9') || keycode == '-' ||
+               keycode == '.' || keycode == '/') {
         e.key = ui::Key::character;
         e.character = static_cast<char>(keycode);
     } else {
@@ -486,6 +488,9 @@ ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept
                 break;
             case k::end:
                 e.key = ui::Key::end;
+                break;
+            case k::del:
+                e.key = ui::Key::del;
                 break;
             default:
                 e.key = ui::Key::other;
@@ -613,7 +618,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     }
     // The mode the program runs in (set by the caller from the command line). An original save plays on in Classic;
     // Remake mode imports it into the Remake format (#203, open-decisions A6).
-    const bool import_run = session.game_mode == save::SidecarMode::modern && !save_read->remake;
+    const bool import_run =
+        session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern && !save_read->remake;
+    bool offer_rules = false;
     if (import_run) {
         // The community 1.50 line changed the file layout from 1.50.25 on (a different size is the one sign the bytes
         // give, docs/re/community-patches.md); reading such a file as the 1.31 layout would misread the whole game.
@@ -628,12 +635,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         // the game keeps the 1.31 rules and the rule choice is offered once (A6).
         if (!save_read->sidecar) {
             save_read->sidecar = save::Sidecar{};
-            session.rules_choice_pending = true;
+            offer_rules = true;
             OPENMOO2_LOG_INFO("app", "{}: original save imported into the Remake format with the 1.31 rules",
                               options.load);
         }
         save_read->sidecar->mode = save::SidecarMode::modern;
     }
+    session.forget_game();
+    session.rules_choice_pending = offer_rules;
     // No trusted sidecar = a Classic game, whatever the presentation mode (ADR 0007), except an import above.
     session.game_mode = save_read->mode();
     session.sidecar = std::move(save_read->sidecar);
@@ -676,19 +685,20 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
             return Unexpected<std::string>{std::format("no data folder: {} (give one with --data)", e.what())};
         }
     }
-    // A game loaded in the running program (quick load) keeps the open data: the music player reads from it.
-    if (!session.files || !session.assets || session.files->dir() != dir) {
+    // Loading from inside a game keeps the open data: the music and sounds play from the same files.
+    if (!session.files || session.files->dir() != dir || !session.files->error().empty()) {
+        session.assets.reset();
         session.files = std::make_unique<content::DataFiles>(dir);
         if (!session.files->error().empty()) {
             return Unexpected<std::string>{session.files->error()};
         }
         session.start_edition_check(dir);
+    }
+    if (!session.assets) {
         session.assets = std::make_unique<ui::Assets>(*session.files);
     }
     session.save = save;
     session.save_name = options.load;
-    session.drop_pending_notices();
-    session.map_camera = {};
     return build_galaxy_map(session, options.load);
 }
 
@@ -981,25 +991,19 @@ static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules&
     return r;
 }
 
-// The original's auto-save routine: the game before the turn goes to slot 10 (SAVE10.GAM). Without a folder
-// (--auto-save-dir) only the cadence is logged.
+// The original's auto-save routine: the game before the turn goes to slot 10. Without a folder only the cadence is
+// logged. Returns the error text; the turn goes on without the auto-save.
 static std::string auto_save(const Session& session, std::int64_t stardate_x10) {
-    if (session.auto_save_dir.empty()) {
-        OPENMOO2_LOG_INFO("app", "auto-save due at stardate {}.{}; no --auto-save-dir, nothing written",
+    if (auto_save_folder(session).empty()) {
+        OPENMOO2_LOG_INFO("app", "auto-save due at stardate {}.{}; it is off or has no folder, nothing written",
                           stardate_x10 / 10, stardate_x10 % 10);
         return {};
     }
-    save::SaveFile copy = *session.save;
-    copy.header.description = "Auto-save";
-    std::error_code ec;  // a failure shows up in the write below
-    std::filesystem::create_directories(session.auto_save_dir, ec);
-    const std::filesystem::path path = game_save_path(session, session.auto_save_dir, "SAVE10");
-    if (std::string err = write_game_save(session, copy, path); !err.empty()) {
-        return std::format("auto-save: {}", err);
+    std::string err = write_auto_save(session);
+    if (!err.empty()) {
+        OPENMOO2_LOG_WARN("app", "auto-save at stardate {}.{}: {}", stardate_x10 / 10, stardate_x10 % 10, err);
     }
-    OPENMOO2_LOG_INFO("app", "auto-save at stardate {}.{} written to {}", stardate_x10 / 10, stardate_x10 % 10,
-                      log::path_str(path));
-    return {};
+    return err;
 }
 
 // The texts the design routines copy into ship records come from the player's own data: the six hull class names (the
@@ -1635,10 +1639,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     const std::int64_t stardate_before = state->stardate;
     // The auto-save comes first and writes the state before the turn (turn_advance of the original: game modes 0 and 1,
     // stardate x 10 a multiple of 4, slot 10).
+    std::string auto_save_error;
     if (state->game_mode <= 1 && stardate_before % 4 == 0) {
-        if (std::string err = auto_save(session, stardate_before); !err.empty()) {
-            return err;
-        }
+        auto_save_error = auto_save(session, stardate_before);
     }
     // Comfort setting (#161): an own slot before every turn end. A failure is logged, the turn goes on.
     if (!session.turn_save_dir.empty()) {
@@ -1703,6 +1706,12 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                        state->council.winner, state->council.current, state->council.num_players, state->council.mode,
                        state->council.suppress_end);
     collect_turn_reports(session, *state);
+    if (!auto_save_error.empty()) {  // shown like the other reports of the turn, never lost silently
+        session.pending_reports.push_back(
+            session.language == Language::german
+                ? std::format("Automatisches Speichern ist fehlgeschlagen: {}", auto_save_error)
+                : std::format("The auto-save failed: {}", auto_save_error));
+    }
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {
         return err->message;
@@ -2778,7 +2787,7 @@ int run(const Options& cli_options) {
         if (!c.auto_save_every_turn) {
             return std::filesystem::path{};
         }
-        return options.auto_save_dir.empty() ? default_saves_dir() : content::from_utf8(options.auto_save_dir);
+        return options.auto_save_dir.empty() ? save_folder(options, c) : content::from_utf8(options.auto_save_dir);
     };
     OPENMOO2_LOG_SCOPE("app::run", "mode={} headless={} frames={} load={}",
                        options.presentation == Presentation::classic ? "classic" : "modern", options.headless,
@@ -2819,6 +2828,19 @@ int run(const Options& cli_options) {
     };
     session.game_mode =
         options.presentation == Presentation::classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+    session.program_mode = session.game_mode;
+    session.save_dir = save_folder(options, comfort);
+    session.auto_save_dir = content::from_utf8(options.auto_save_dir);
+    session.options = comfort.game;
+    try {
+        session.original_save_dirs = original_save_folders(
+            options.data_dir.empty() ? content::default_data_dir() : content::from_utf8(options.data_dir));
+    } catch (const content::ImportError&) {
+        OPENMOO2_LOG_DEBUG("app", "no data folder yet, no saves of the original game listed");
+    }
+    if (std::string problem = save_folder_problem(session.save_dir); !problem.empty()) {
+        OPENMOO2_LOG_WARN("app", "{}", problem);
+    }
     auto rules = load_rules(options);
     if (!rules) {
         report_error(rules.error());
@@ -2867,7 +2889,6 @@ int run(const Options& cli_options) {
         }
     } else {
         session.save_to = content::from_utf8(options.save_to);
-        session.auto_save_dir = content::from_utf8(options.auto_save_dir);
         if (!options.save_to.empty() && options.turns == 0) {
             OPENMOO2_LOG_WARN("app",
                               "--save-to {} is written after every turn end; without --turns no turn runs, so nothing "

@@ -41,6 +41,7 @@ struct Options {
     std::vector<std::string> orders{};  // --order TEXT (repeatable): player commands applied after loading (tests)
     std::string save_to{};        // --save-to FILE: write the game (original format + sidecar) after every turn end
     std::string auto_save_dir{};  // --auto-save-dir DIR: where the auto-save (every 4th turn) writes its slot 10 file
+    std::string save_dir{};       // --save-dir DIR: the folder of the save games (default: settings, per-user folder)
     bool colonies = false;        // open the colonies list over the map (needs --load)
     bool research = false;        // open the research box over the map (needs --load)
     bool planets = false;         // open the planets list over the map (needs --load)

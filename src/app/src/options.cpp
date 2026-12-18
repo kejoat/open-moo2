@@ -143,6 +143,11 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             if (result.error.empty() && o.auto_save_dir.empty()) {
                 result.error = "--auto-save-dir needs a folder name";
             }
+        } else if (a == "--save-dir") {
+            o.save_dir = std::string{value()};
+            if (result.error.empty() && o.save_dir.empty()) {
+                result.error = "--save-dir needs a folder name";
+            }
         } else if (a == "--colonies") {
             o.colonies = true;
         } else if (a == "--research") {
@@ -276,10 +281,13 @@ std::string_view usage_text() noexcept {
            "  --save-to FILE   write the game after every turn end (of a loaded game or of a new game started from\n"
            "                   the menu, which is also written once when it starts): a Classic game as original save\n"
            "                   + sidecar, a Remake game as Remake save (docs/design/remake-save.md)\n"
-           "  --auto-save-dir DIR  folder for the auto-save: SAVE10.GAM (+ sidecar; Remake: SAVE10.omsave) is\n"
-           "                   written there before every turn\n"
-           "                   end whose stardate x 10 is a multiple of 4, as the original does (without it no\n"
-           "                   auto-save is written)\n"
+           "  --save-dir DIR   folder of the save games (default: save_dir of the settings file, else the saves "
+           "folder\n"
+           "                   beside the imported data); created when needed, never the original game's folder.\n"
+           "                   Headless runs save nothing without it\n"
+           "  --auto-save-dir DIR  another folder for the auto-save: SAVE10.GAM (+ sidecar; Remake: SAVE10.omsave) is\n"
+           "                   written before every turn end whose stardate x 10 is a multiple of 4, as the original\n"
+           "                   does (default: the save folder, while the auto-save switch of the GAME menu is on)\n"
            "  --colonies       open the colonies list of the current player over the map (needs --load; in the game:\n"
            "                   the COLONIES button)\n"
            "  --research       open the research box over the map (needs --load; in the game: click the research\n"
