@@ -104,9 +104,19 @@ struct Session {
     std::shared_ptr<std::size_t> report_tab = std::make_shared<std::size_t>(0);
     std::filesystem::path save_to{};  // --save-to: where every turn end writes the game (empty = no)
     // --auto-save-dir: the folder of the auto-save (SAVE10.GAM, written before the turn end when the stardate x 10 is a
-    // multiple of 4, as the original does). Empty = no auto-save: the original writes into its own game folder, the
-    // remake has no save folder setting yet, so it never writes there unasked.
+    // multiple of 4, as the original does). Empty = the save folder, while the auto-save option is on
+    // (auto_save_folder, save_slots.hpp).
     std::filesystem::path auto_save_dir{};
+    // The player's save folder and the folders with saves of the original game, which are only read (#236,
+    // save_slots.hpp). Empty = the program neither lists nor writes saves (tests, headless runs without --save-dir).
+    std::filesystem::path save_dir{};
+    std::vector<std::filesystem::path> original_save_dirs{};
+    // The switches of the original's settings dialog and the slot used last; `remember_options` stores a change in the
+    // settings file (unset in tests).
+    GameOptions options{};
+    std::function<void(const GameOptions&)> remember_options{};
+    // What the GAME button of the map opens (set by run(), game_menu.hpp); unset = nothing.
+    std::function<ui::Transition()> game_menu{};
     // Comfort setting "auto-save every turn" (#161): the folder that gets AUTOSAVE.GAM (+ sidecar) before every turn
     // end, on top of the cadence above. Empty = off.
     std::filesystem::path turn_save_dir{};
@@ -155,12 +165,28 @@ struct Session {
     // The texts of the turn's reports (random event news, messages of the turn summary) not shown yet, in the
     // original's order (app/src/turn_reports.cpp, docs/re/turn-reports.md, #225).
     std::vector<std::string> pending_reports{};
-    // Another game starts (loaded or new): what the last one had still to show is gone, e.g. when it ended with the
-    // turn.
-    void drop_pending_notices() {
+    // Another game starts (loaded or new): nothing of the last one goes on. Its notices still to show, its orders for
+    // the council, its end, its journal and settings are gone; only the invaders' tables stay, as in the original
+    // (`invader_prices`).
+    void forget_game() {
+        report_tab = std::make_shared<std::size_t>(0);
+        council_plan.reset();
+        pending_star_report.reset();
         pending_landing.reset();
         pending_reports.clear();
+        pending_effects.clear();
+        game_end.reset();
+        end_scores.clear();
+        sidecar.reset();
+        journal.clear();
+        origin.clear();
+        origin_sha256.clear();
+        rules_choice_pending = false;
+        map_camera = {};
     }
+    // The mode the program runs in (the start parameter): every game starts or is loaded in it, whatever the last one
+    // was. Unset in tests: `game_mode` is used as it stands.
+    std::optional<save::SidecarMode> program_mode{};
     // The game's mode and the trusted sidecar of the loaded save: a save without sidecar (or with a stale or broken
     // one) is Classic. Set by open_galaxy_map; a game without a save starts in the mode of the command line.
     save::SidecarMode game_mode = save::SidecarMode::modern;

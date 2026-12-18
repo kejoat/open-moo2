@@ -1,0 +1,446 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The game menu's input, the opening and closing of its panel, and the warning box over it.
+#include <algorithm>
+#include <utility>
+
+#include "game_menu_layout.hpp"
+#include "openmoo2/ui/game_menu.hpp"
+
+namespace openmoo2::ui {
+
+using namespace game_menu;
+
+GameMenuScreen::GameMenuScreen(std::shared_ptr<const GameMenuArt> art, GameMenuState start, GameMenuActions actions)
+    : art_(std::move(art)), actions_(std::move(actions)), state_(std::move(start)) {
+    open_page(art_->main_menu ? GameMenuPage::load : state_.page);
+    if (!art_->main_menu && state_.options.animations) {
+        state_.slide = 0;
+    }
+}
+
+std::optional<GameMenuButton> GameMenuScreen::button_at(render::Point at) const {
+    const render::Rect o = game_menu_panel(*art_, state_.page);
+    const auto hit = [&](const GameMenuArt::Button& b, render::Point p) {
+        return b[0] && render::Rect{o.x + p.x, o.y + p.y, b[0]->size.w, b[0]->size.h}.contains(at);
+    };
+    switch (state_.page) {
+        case GameMenuPage::main:
+            for (std::size_t b = 0; b < kMainButtons.size(); ++b) {
+                if (hit(art_->main_buttons[b], kMainButtonAt[b])) {
+                    return kMainButtons[b];
+                }
+            }
+            break;
+        case GameMenuPage::settings:
+            if (hit(art_->accept, kAcceptAt)) {
+                return GameMenuButton::accept;
+            }
+            break;
+        case GameMenuPage::load:
+        case GameMenuPage::save: {
+            const auto& buttons = state_.page == GameMenuPage::save ? art_->save_buttons : art_->load_buttons;
+            for (std::size_t b = 0; b < buttons.size(); ++b) {
+                if (hit(buttons[b], kListButtonAt[b])) {
+                    return kListButtons[b];
+                }
+            }
+            break;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<std::size_t> GameMenuScreen::row_at(render::Point at) const {
+    const render::Rect o = game_menu_panel(*art_, state_.page);
+    const auto find = [&](std::size_t rows, render::Rect first, std::int32_t pitch) -> std::optional<std::size_t> {
+        for (std::size_t i = 0; i < rows; ++i) {
+            if (render::Rect{o.x + first.x, o.y + first.y + static_cast<std::int32_t>(i) * pitch, first.w, first.h}
+                    .contains(at)) {
+                return i;
+            }
+        }
+        return std::nullopt;
+    };
+    switch (state_.page) {
+        case GameMenuPage::settings:
+            return find(kGameOptionCount + (state_.more_settings.empty() ? 0U : 1U),
+                        {kOptionAt.x, kOptionAt.y, kOptionWidth, kOptionPitch}, kOptionPitch);
+        case GameMenuPage::load:
+        case GameMenuPage::save:
+            return find(kSaveRows, {kRowX, kRowY, kRowWidth, kRowHeight}, kRowPitch);
+        case GameMenuPage::main:
+            break;
+    }
+    return std::nullopt;
+}
+
+bool GameMenuScreen::on_pager(render::Point at) const {
+    const render::Rect o = game_menu_panel(*art_, state_.page);
+    return state_.page == GameMenuPage::load && state_.lists.size() > 1 &&
+           render::Rect{o.x + kPager.x, o.y + kPager.y, kPager.w, kPager.h}.contains(at);
+}
+
+void GameMenuScreen::turn_list(bool forward) {
+    const std::size_t n = state_.lists.size();
+    if (n > 1) {
+        state_.list = (state_.list + (forward ? 1 : n - 1)) % n;
+    }
+}
+
+void GameMenuScreen::open_page(GameMenuPage page) {
+    state_.page = page;
+    state_.pressed.reset();
+    state_.edit.reset();
+    held_row_.reset();
+    slider_.reset();
+    if (page == GameMenuPage::load || page == GameMenuPage::save) {
+        state_.lists = actions_.lists ? actions_.lists() : std::vector<SaveRows>{};
+        state_.last_slot = actions_.last_slot ? actions_.last_slot() : 0;
+        state_.list = 0;
+        const auto empty = [](const SaveRow& r) { return r.state == SaveRow::State::empty; };
+        if (page == GameMenuPage::load && state_.lists.size() > 1 && std::ranges::all_of(state_.lists[0].rows, empty)) {
+            state_.list = 1;  // nothing saved yet: the first list that holds something
+        }
+    }
+}
+
+Transition GameMenuScreen::close() {
+    if (!art_->main_menu && state_.options.animations) {
+        closing_ = true;
+        slide_step_ = 0;
+        return Transition::stay();
+    }
+    return Transition::pop();
+}
+
+Transition GameMenuScreen::load_row(std::size_t row) {
+    if (state_.list >= state_.lists.size()) {
+        return Transition::stay();
+    }
+    const bool ready = state_.lists[state_.list].rows[row].state == SaveRow::State::ready;
+    const auto& action = ready ? actions_.load : actions_.not_loadable;
+    return action ? action(state_.list, row) : Transition::stay();
+}
+
+void GameMenuScreen::start_edit(std::size_t row) {
+    if (state_.lists.empty()) {
+        return;
+    }
+    const SaveRow& r = state_.lists[0].rows[row];
+    SaveNameEdit edit;
+    edit.row = row;
+    edit.text = r.state == SaveRow::State::empty ? art_->empty_slot : r.name;
+    edit.cursor = edit.text.size();
+    edit.cursor_on = true;
+    state_.edit = std::move(edit);
+    ticks_ = 0;
+}
+
+Transition GameMenuScreen::save_chosen() {
+    if (state_.lists.empty() || !actions_.save) {
+        return Transition::stay();
+    }
+    std::size_t row = 0;
+    std::string name;  // empty = the app's default name
+    if (state_.edit) {
+        row = state_.edit->row;
+        if (state_.edit->touched || state_.lists[0].rows[row].state != SaveRow::State::empty) {
+            name = state_.edit->text;
+        }
+    } else if (state_.last_slot >= 1 && state_.last_slot <= static_cast<int>(kSaveRows)) {
+        row = static_cast<std::size_t>(state_.last_slot) - 1;
+        if (state_.lists[0].rows[row].state == SaveRow::State::ready) {
+            name = state_.lists[0].rows[row].name;
+        }
+    } else {
+        return Transition::stay();
+    }
+    std::optional<Transition> problem = actions_.save(row, name);
+    open_page(GameMenuPage::save);  // the list as it is on the disk now
+    return problem ? std::move(*problem) : close();
+}
+
+void GameMenuScreen::type(char c) {
+    SaveNameEdit& e = *state_.edit;
+    e.touched = true;
+    std::string longer = e.text;
+    longer.insert(e.cursor, 1, c);
+    if (longer.size() > kSaveNameKeys ||
+        render::text_width(*art_->fonts, game_menu_row_style(*art_, kNameFont, false), longer) > kSaveNameWidth) {
+        return;
+    }
+    e.text = std::move(longer);
+    ++e.cursor;
+}
+
+void GameMenuScreen::toggle(std::size_t option) {
+    bool& value = state_.options.*(kGameOptionFields[option].field);
+    value = !value;
+    if (actions_.options) {
+        actions_.options(state_.options);
+    }
+}
+
+Transition GameMenuScreen::act(GameMenuButton button) {
+    const auto call = [](const std::function<Transition()>& action) { return action ? action() : Transition::stay(); };
+    switch (button) {
+        case GameMenuButton::save:
+            open_page(GameMenuPage::save);
+            break;
+        case GameMenuButton::load:
+            open_page(GameMenuPage::load);
+            break;
+        case GameMenuButton::new_game:
+            return call(actions_.new_game);
+        case GameMenuButton::quit:
+            return call(actions_.quit);
+        case GameMenuButton::settings:
+            open_page(GameMenuPage::settings);
+            break;
+        case GameMenuButton::close:
+            return close();
+        case GameMenuButton::accept:
+            open_page(GameMenuPage::main);
+            break;
+        case GameMenuButton::confirm:
+            if (state_.page == GameMenuPage::save) {
+                return save_chosen();
+            }
+            if (state_.list == 0 && state_.last_slot >= 1 && state_.last_slot <= static_cast<int>(kSaveRows)) {
+                return load_row(static_cast<std::size_t>(state_.last_slot) - 1);
+            }
+            break;
+        case GameMenuButton::cancel:
+            if (art_->main_menu) {
+                return Transition::pop();
+            }
+            open_page(GameMenuPage::main);
+            break;
+    }
+    return Transition::stay();
+}
+
+Transition GameMenuScreen::edit_key(const InputEvent& e) {
+    SaveNameEdit& edit = *state_.edit;
+    switch (e.key) {
+        case Key::escape:
+            open_page(GameMenuPage::main);
+            break;
+        case Key::enter:
+            return save_chosen();
+        case Key::backspace:
+            if (!edit.touched) {  // the first key: the old name goes
+                edit.text.clear();
+                edit.cursor = 0;
+            } else if (edit.cursor > 0) {
+                edit.text.erase(--edit.cursor, 1);
+            }
+            edit.touched = true;
+            break;
+        case Key::del:
+            if (edit.cursor < edit.text.size()) {
+                edit.text.erase(edit.cursor, 1);
+            }
+            edit.touched = true;
+            break;
+        case Key::left:
+            edit.cursor -= edit.cursor > 0 ? 1 : 0;
+            edit.touched = true;
+            break;
+        case Key::right:
+            edit.cursor += edit.cursor < edit.text.size() ? 1 : 0;
+            edit.touched = true;
+            break;
+        case Key::space:
+            type(' ');
+            break;
+        case Key::character:
+            type(e.shift && e.character >= 'a' && e.character <= 'z' ? static_cast<char>(e.character - 'a' + 'A')
+                                                                     : e.character);
+            break;
+        default:
+            break;
+    }
+    return Transition::stay();
+}
+
+Transition GameMenuScreen::key(const InputEvent& e) {
+    if (state_.edit) {
+        return edit_key(e);
+    }
+    if (e.key == Key::escape) {
+        return close();
+    }
+    if (state_.page == GameMenuPage::load && (e.key == Key::page_down || e.key == Key::page_up)) {
+        turn_list(e.key == Key::page_down);
+        return Transition::stay();
+    }
+    if (state_.page == GameMenuPage::settings && e.key == Key::function && e.alt) {
+        const auto option = std::ranges::find(kOptionKeys, static_cast<int>(e.number));
+        if (option != kOptionKeys.end()) {
+            toggle(static_cast<std::size_t>(option - kOptionKeys.begin()));
+        }
+        return Transition::stay();
+    }
+    if (e.key != Key::character) {
+        return Transition::stay();
+    }
+    struct HotKey {
+        GameMenuPage page;
+        char key;
+        GameMenuButton button;
+    };
+    static constexpr std::array<HotKey, 10> kHotKeys{{
+        {GameMenuPage::main, 's', GameMenuButton::save},
+        {GameMenuPage::main, 'l', GameMenuButton::load},
+        {GameMenuPage::main, 'n', GameMenuButton::new_game},
+        {GameMenuPage::main, 'q', GameMenuButton::quit},
+        {GameMenuPage::main, 'o', GameMenuButton::settings},
+        {GameMenuPage::settings, 'a', GameMenuButton::accept},
+        {GameMenuPage::load, 'l', GameMenuButton::confirm},
+        {GameMenuPage::load, 'c', GameMenuButton::cancel},
+        {GameMenuPage::save, 's', GameMenuButton::confirm},
+        {GameMenuPage::save, 'c', GameMenuButton::cancel},
+    }};
+    for (const HotKey& k : kHotKeys) {
+        if (k.page == state_.page && k.key == e.character) {
+            return act(k.button);
+        }
+    }
+    return Transition::stay();
+}
+
+void GameMenuScreen::drag(render::Point at, bool released) {
+    const std::int32_t x = at.x - game_menu_panel(*art_, state_.page).x - kSliderX;
+    (*slider_ == 0 ? state_.music : state_.effects) = std::clamp(x, 0, kGameMenuSliderMax);
+    if (actions_.volumes) {
+        const auto percent = [](std::int32_t pos) {
+            const int v = pos * 100 / kGameMenuSliderMax;
+            return v < 6 ? 0 : v;  // as low as that the original switches the sound off
+        };
+        actions_.volumes(percent(state_.music), percent(state_.effects), released);
+    }
+}
+
+void GameMenuScreen::press(render::Point at) {
+    const render::Rect o = game_menu_panel(*art_, state_.page);
+    state_.pressed = button_at(at);
+    held_row_ = state_.pressed ? std::nullopt : row_at(at);
+    held_pager_ = on_pager(at);
+    held_outside_ = !art_->main_menu && !o.contains(at);
+    for (std::size_t i = 0; state_.page == GameMenuPage::main && i < kSliderY.size(); ++i) {
+        if (render::Rect{o.x + kSliderX, o.y + kSliderY[i], kGameMenuSliderWidth, kSliderHeight}.contains(at)) {
+            slider_ = static_cast<int>(i);
+            drag(at, false);
+        }
+    }
+}
+
+Transition GameMenuScreen::release(render::Point at) {
+    const render::Rect o = game_menu_panel(*art_, state_.page);
+    const auto button = std::exchange(state_.pressed, std::nullopt);
+    const auto row = std::exchange(held_row_, std::nullopt);
+    const bool outside = std::exchange(held_outside_, false);
+    const bool pager = std::exchange(held_pager_, false);
+    if (slider_) {
+        drag(at, true);
+        slider_.reset();
+    } else if (button) {
+        return button_at(at) == button ? act(*button) : Transition::stay();
+    } else if (pager) {
+        if (on_pager(at)) {
+            turn_list(at.x >= o.x + kPager.x + kPager.w / 2);
+        }
+    } else if (outside) {
+        return o.contains(at) ? Transition::stay() : close();
+    } else if (row && row_at(at) == row) {
+        if (state_.page == GameMenuPage::load) {
+            return load_row(*row);
+        }
+        if (state_.page == GameMenuPage::save) {
+            start_edit(*row);
+        } else if (*row < kGameOptionCount) {
+            toggle(*row);
+        } else if (actions_.more_settings) {
+            return actions_.more_settings();
+        }
+    }
+    return Transition::stay();
+}
+
+Transition GameMenuScreen::handle(const InputEvent& event) {
+    if (closing_ || state_.slide) {
+        return Transition::stay();  // while the panel moves
+    }
+    switch (event.type) {
+        case InputEvent::Type::key_down:
+            return key(event);
+        case InputEvent::Type::mouse_down:
+            if (event.button == MouseButton::left) {
+                press(event.pos);
+            }
+            break;
+        case InputEvent::Type::mouse_up:
+            return event.button == MouseButton::left ? release(event.pos) : Transition::stay();
+        case InputEvent::Type::mouse_move:
+            if (slider_) {
+                drag(event.pos, false);
+            }
+            break;
+        case InputEvent::Type::mouse_wheel:
+            break;
+    }
+    return Transition::stay();
+}
+
+Transition GameMenuScreen::tick() {
+    ++ticks_;
+    if (state_.edit) {
+        state_.edit->cursor_on = (ticks_ / kSaveNameCursorTicks) % 2 == 0;
+    }
+    if (!closing_ && !state_.slide) {
+        return Transition::stay();
+    }
+    const std::int32_t height = game_menu_panel(*art_, state_.page).h;
+    const std::int32_t moved = game_menu_slide(height, ++slide_step_);
+    if (slide_step_ < kGameMenuSlideSteps) {
+        state_.slide = closing_ ? height - moved : moved;
+        return Transition::stay();
+    }
+    state_.slide.reset();
+    slide_step_ = 0;
+    return closing_ ? Transition::pop() : Transition::stay();
+}
+
+void GameMenuScreen::draw(Surface& surface) {
+    draw_game_menu(surface, *art_, state_);
+}
+
+// ---- the warning box -------------------------------------------------------------------------------------------
+
+WarningBoxScreen::WarningBoxScreen(std::shared_ptr<const WarningBoxArt> art,
+                                   std::shared_ptr<const render::FontSet> fonts, std::string text)
+    : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)) {}
+
+Transition WarningBoxScreen::handle(const InputEvent& event) {
+    const bool closes = event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_up;
+    return closes ? Transition::pop() : Transition::stay();
+}
+
+Transition WarningBoxScreen::tick() {
+    constexpr std::int32_t kTicksPerFrame = 6;
+    if (++ticks_ % kTicksPerFrame == 0) {
+        step_ = (step_ + 1) % (2 * (kWarningBoxFrames - 1));
+    }
+    return Transition::stay();
+}
+
+void WarningBoxScreen::draw(Surface& surface) {
+    if (art_ && fonts_) {
+        const std::size_t last = kWarningBoxFrames - 1;
+        draw_warning_box(surface, *art_, *fonts_, text_, step_ <= last ? step_ : 2 * last - step_);
+    }
+}
+
+}  // namespace openmoo2::ui

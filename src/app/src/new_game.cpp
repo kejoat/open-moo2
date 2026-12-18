@@ -226,12 +226,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     session.save = std::make_shared<const save::SaveFile>(std::move(*built));
     session.save_name = "new game";
-    session.drop_pending_notices();
-    session.map_camera = {};
+    session.forget_game();
     session.origin = std::string{save::kOriginNewGame};
     session.origin_sha256.clear();
     // The chosen rule options go into the sidecar ("modified rules"); none = no sidecar content beyond the defaults.
-    session.sidecar.reset();
     if (!session.new_game_rule_options.empty()) {
         save::Sidecar sc;
         sc.mode = session.game_mode;
@@ -245,7 +243,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     session.viewer = 0;
     session.save_to = content::from_utf8(options.save_to);
-    session.auto_save_dir = content::from_utf8(options.auto_save_dir);
     if (!session.save_to.empty()) {
         if (const std::string err = write_game_save(session, *session.save, session.save_to); !err.empty()) {
             return Unexpected<std::string>{err};
@@ -313,6 +310,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
     if (!session.assets) {
         session.assets = std::make_unique<ui::Assets>(*session.files);
     }
+    session.game_mode = session.program_mode.value_or(session.game_mode);  // a new game starts in the program's mode
     auto art = ui::load_main_menu_art(*session.assets);
     if (!art) {
         return Unexpected<std::string>{art.error()};

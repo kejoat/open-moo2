@@ -185,6 +185,14 @@ void ScreenStack::apply(Transition t) {
                 push(std::move(t.next));
             }
             return;
+        case Transition::Kind::restart:
+            while (!screens_.empty()) {  // from the top: a popup may still name the screen below it
+                OPENMOO2_LOG_INFO("ui", "screen '{}' closed", screens_.back()->name());
+                screens_.pop_back();
+            }
+            push(std::move(t.next));
+            push(std::move(t.above));
+            return;
         case Transition::Kind::quit:
             OPENMOO2_LOG_INFO("ui", "screen '{}' asked to quit", screens_.back()->name());
             quit_ = true;

@@ -35,6 +35,10 @@ public:
         if (e.key == ui::Key::character && e.character == 'r') {
             return ui::Transition::replace(std::make_unique<FakeScreen>("replacement", *log_, true, 55));
         }
+        if (e.key == ui::Key::character && e.character == 's') {
+            return ui::Transition::restart(std::make_unique<FakeScreen>("new base", *log_, true, 11),
+                                           std::make_unique<FakeScreen>("over it", *log_, false, 12));
+        }
         if (e.key == ui::Key::character && e.character == 'q') {
             return ui::Transition::quit();
         }
@@ -107,6 +111,20 @@ TEST_CASE("screen stack: pop, replace and quit are applied after the handler ret
     stack.handle(key(ui::Key::character, 'q'));
     CHECK(stack.finished());
     CHECK(stack.size() == 1);  // quitting keeps the screens; the app ends the loop
+}
+
+TEST_CASE("screen stack: restart closes every screen and starts with a new one (#236)", "[ui][screens]") {
+    Log log;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<FakeScreen>("map", log, true, 5));
+    stack.push(std::make_unique<FakeScreen>("menu", log, false, 6));
+    log.lines.clear();
+    stack.handle(key(ui::Key::character, 's'));
+    CHECK(log.lines == std::vector<std::string>{"menu got input", "menu destroyed", "map destroyed"});
+    REQUIRE(stack.size() == 2);
+    CHECK(stack.top()->name() == "over it");
+    stack.handle(key(ui::Key::escape));
+    CHECK(stack.top()->name() == "new base");
 }
 
 TEST_CASE("screen stack: closing the last screen finishes, an empty stack draws black", "[ui][screens]") {

@@ -1,0 +1,311 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The game menu's data and pictures; its input is in game_menu_screen.cpp.
+#include "openmoo2/ui/game_menu.hpp"
+
+#include <algorithm>
+#include <format>
+#include <utility>
+
+#include "game_menu_layout.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+using namespace game_menu;
+
+constexpr std::string_view kArchive = "GAME.LBX";
+constexpr std::string_view kMenuArchive = "MAINMENU.LBX";
+constexpr std::size_t kMapPalette = 0;
+constexpr std::size_t kMenuPalette = 5;
+constexpr std::size_t kMenuBackdrop = 21;
+
+// GAME.LBX entries (docs/re/game-menu.md "Pictures").
+constexpr std::array<std::size_t, 4> kPanelEntry{0, 8, 11, 14};
+constexpr std::array<std::size_t, 6> kMainButtonEntry{1, 2, 3, 4, 5, 6};
+constexpr std::size_t kVolumeEntry = 7;
+constexpr std::size_t kCheckEntry = 9;
+constexpr std::size_t kAcceptEntry = 10;
+constexpr std::array<std::size_t, 2> kLoadButtonEntry{12, 13};
+constexpr std::array<std::size_t, 2> kSaveButtonEntry{15, 13};
+constexpr std::array<std::size_t, 3> kIconEntry{16, 17, 18};
+constexpr std::size_t kMenuPanelEntry = 20;
+constexpr std::array<std::size_t, 2> kMenuButtonEntry{21, 22};
+constexpr std::array<std::size_t, 3> kMenuIconEntry{23, 24, 25};
+
+constexpr std::array<std::size_t, kGameOptionCount> kOptionStrings{0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAC,
+                                                                   0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0x187};
+constexpr std::size_t kEmptySlotString = 0x184;
+
+render::TextStyle text_style(std::size_t font, std::uint8_t shade, std::uint8_t body, std::uint8_t light) {
+    render::TextStyle s;
+    s.font = font;
+    s.colours = {shade, body, light, body, body, body, body, body};
+    s.hspace = 1;
+    return s;
+}
+
+struct Painter {
+    Surface& surface;
+    const GameMenuArt& art;
+    render::Point at;  // the panel's corner
+    std::optional<render::ClipRect> clip;
+
+    void picture(const std::shared_ptr<const render::Sprite>& sprite, render::Point p) const {
+        if (sprite) {
+            surface.draw(*sprite, {at.x + p.x, at.y + p.y});
+        }
+    }
+    void text(const render::TextStyle& style, render::Point p, std::string_view t) const {
+        render::draw_text(surface.pixels(), *art.fonts, style, {at.x + p.x, at.y + p.y}, t, clip ? &*clip : nullptr);
+    }
+};
+
+void draw_main_page(const Painter& p, const GameMenuState& s) {
+    for (std::size_t b = 0; b < kMainButtons.size(); ++b) {
+        // The panel shows the buttons as they stand: only a pressed one is drawn over it.
+        if (s.pressed == kMainButtons[b]) {
+            p.picture(p.art.main_buttons[b][1], kMainButtonAt[b]);
+        }
+    }
+    const std::array<std::int32_t, 2> level{s.music, s.effects};
+    for (std::size_t i = 0; i < level.size(); ++i) {
+        const render::Point at{p.at.x + kSliderX, p.at.y + kSliderY[i]};
+        render::ClipRect lit{at.x, at.y, at.x + level[i], at.y + 13};
+        if (p.clip) {
+            lit = {std::max(lit.x1, p.clip->x1), std::max(lit.y1, p.clip->y1), std::min(lit.x2, p.clip->x2),
+                   std::min(lit.y2, p.clip->y2)};
+        }
+        if (p.art.volume_bar && lit.x1 <= lit.x2 && lit.y1 <= lit.y2) {
+            p.surface.set_clip(lit);
+            p.surface.draw(*p.art.volume_bar, at);
+        }
+        if (p.clip) {
+            p.surface.set_clip(*p.clip);
+        } else {
+            p.surface.clear_clip();
+        }
+    }
+}
+
+void draw_settings_page(const Painter& p, const GameMenuState& s) {
+    const render::TextStyle style = text_style(kNameFont, 0x55, 0x7E, 0x55);
+    for (std::size_t i = 0; i < kGameOptionCount; ++i) {
+        const std::int32_t y = kOptionAt.y + static_cast<std::int32_t>(i) * kOptionPitch;
+        p.picture(p.art.check[s.options.*(kGameOptionFields[i].field) ? 1 : 0], {kOptionAt.x, y});
+        p.text(style, {kOptionTextX, y + 2}, p.art.option_texts[i]);
+        if (kOptionKeys[i] != 0) {
+            p.text(style, {kOptionKeyX, y + 2}, std::format("(ALT-F{})", kOptionKeys[i]));
+        }
+    }
+    if (!s.more_settings.empty()) {
+        const std::int32_t y = kOptionAt.y + static_cast<std::int32_t>(kGameOptionCount) * kOptionPitch;
+        p.text(style, {kOptionTextX, y + 2}, s.more_settings);
+        p.text(style, {kOptionKeyX, y + 2}, "(F10)");
+    }
+    if (s.pressed == GameMenuButton::accept) {
+        p.picture(p.art.accept[1], kAcceptAt);
+    }
+}
+
+void draw_pager(const Painter& p, const GameMenuState& s) {
+    const auto centred = [&p](const render::TextStyle& style, std::int32_t y, std::string_view t) {
+        const std::int32_t w = render::text_width(*p.art.fonts, style, t);
+        p.text(style, {kPager.x + (kPager.w - w) / 2, y}, t);
+    };
+    centred(game_menu_row_style(p.art, kNameFont, true), kPager.y,
+            std::format("< {}/{} >", s.list + 1, s.lists.size()));
+    centred(game_menu_row_style(p.art, kDateFont, false), kPager.y + kSecondLineDown, s.lists[s.list].label);
+}
+
+void draw_name_edit(const Painter& p, const SaveNameEdit& e, const render::TextStyle& style, std::int32_t y) {
+    p.text(style, {kSaveNameX, y}, e.text);
+    if (e.cursor_on) {
+        const std::string before = e.text.substr(0, e.cursor);
+        p.text(style, {kSaveNameX + render::text_width(*p.art.fonts, style, before), y}, "_");
+    }
+}
+
+void draw_list_page(const Painter& p, const GameMenuState& s) {
+    const bool save = s.page == GameMenuPage::save;
+    const auto& buttons = save ? p.art.save_buttons : p.art.load_buttons;
+    for (std::size_t b = 0; b < buttons.size(); ++b) {
+        if (s.pressed == kListButtons[b]) {
+            p.picture(buttons[b][1], kListButtonAt[b]);
+        }
+    }
+    if (s.lists.empty()) {
+        return;
+    }
+    const std::size_t list = save ? 0 : std::min(s.list, s.lists.size() - 1);
+    for (std::size_t i = 0; i < kSaveRows; ++i) {
+        const SaveRow& row = s.lists[list].rows[i];
+        const std::int32_t y = kRowY + static_cast<std::int32_t>(i) * kRowPitch;
+        const bool bright = list == 0 && s.last_slot == static_cast<int>(i) + 1;
+        const render::TextStyle name = game_menu_row_style(p.art, kNameFont, bright);
+        const render::TextStyle line = game_menu_row_style(p.art, kDateFont, bright);
+        if (row.state != SaveRow::State::empty && row.icon < p.art.icons.size()) {
+            p.picture(p.art.icons[row.icon], {kIconX, kIconDown + y});
+        }
+        if (save && s.edit && s.edit->row == i) {
+            draw_name_edit(p, *s.edit, name, y);
+        } else {
+            p.text(name, {save ? kSaveNameX : kNameX, y},
+                   row.state == SaveRow::State::empty ? p.art.empty_slot : row.name);
+        }
+        const std::int32_t x = save ? kSaveLineX : kNameX;
+        p.text(line, {x, y + kSecondLineDown}, row.stardate);
+        p.text(line, {x + kDateRight, y + kSecondLineDown}, row.date);
+    }
+    if (!save && s.lists.size() > 1) {
+        draw_pager(p, s);
+    }
+}
+
+}  // namespace
+
+// The colours of a list line: the slot used last is bright.
+render::TextStyle game_menu_row_style(const GameMenuArt& art, std::size_t font, bool bright) {
+    if (art.main_menu) {
+        return bright ? text_style(font, 0xFB, 0xFC, 0xFC) : text_style(font, 0xFE, 0xFF, 0xFF);
+    }
+    return bright ? text_style(font, 0x59, 0x7E, 0x5B) : text_style(font, 0x56, 0x5B, 0x59);
+}
+
+render::Rect game_menu_panel(const GameMenuArt& art, GameMenuPage page) {
+    const auto& panel = art.panels[static_cast<std::size_t>(page)];
+    const render::Size size = panel ? panel->size : render::Size{279, 378};
+    if (!art.main_menu) {
+        return {kGameMenuAt.x, kGameMenuAt.y, size.w, size.h};
+    }
+    return {(kScreenSize.w - size.w) / 2, (kScreenSize.h - size.h) / 2, size.w, size.h};
+}
+
+Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(Assets& assets, bool main_menu) {
+    auto art = std::make_shared<GameMenuArt>();
+    art->main_menu = main_menu;
+    std::string error;
+    const auto failed = [&error](const std::string& e) {
+        if (error.empty()) {
+            error = e;
+        }
+    };
+    const auto sprite = [&](std::string_view archive, std::size_t entry,
+                            std::size_t frame) -> std::shared_ptr<const render::Sprite> {
+        auto s = assets.sprite(archive, entry, frame);
+        if (!s) {
+            failed(s.error());
+            return nullptr;
+        }
+        return *s;
+    };
+    const auto button = [&](std::size_t entry) {
+        return GameMenuArt::Button{sprite(kArchive, entry, 0), sprite(kArchive, entry, 1)};
+    };
+    if (auto palette = assets.font_palette(main_menu ? kMenuPalette : kMapPalette)) {
+        art->palette = (*palette)->colours;
+        art->pointer_images = *palette;
+    } else {
+        failed(palette.error());
+    }
+    if (main_menu) {
+        art->backdrop = sprite(kMenuArchive, kMenuBackdrop, 0);
+        if (auto picture = assets.picture(kMenuArchive, kMenuBackdrop)) {
+            art->backdrop_palette = (*picture)->palette;
+        }
+        art->panels[static_cast<std::size_t>(GameMenuPage::load)] = sprite(kArchive, kMenuPanelEntry, 0);
+        art->load_buttons = {button(kMenuButtonEntry[0]), button(kMenuButtonEntry[1])};
+    } else {
+        for (std::size_t i = 0; i < art->panels.size(); ++i) {
+            art->panels[i] = sprite(kArchive, kPanelEntry[i], 0);
+        }
+        for (std::size_t i = 0; i < art->main_buttons.size(); ++i) {
+            art->main_buttons[i] = button(kMainButtonEntry[i]);
+        }
+        art->volume_bar = sprite(kArchive, kVolumeEntry, 0);
+        art->check = button(kCheckEntry);
+        art->accept = button(kAcceptEntry);
+        art->load_buttons = {button(kLoadButtonEntry[0]), button(kLoadButtonEntry[1])};
+        art->save_buttons = {button(kSaveButtonEntry[0]), button(kSaveButtonEntry[1])};
+    }
+    for (std::size_t i = 0; i < art->icons.size(); ++i) {
+        art->icons[i] = sprite(kArchive, main_menu ? kMenuIconEntry[i] : kIconEntry[i], 0);
+    }
+    if (auto fonts = assets.fonts()) {
+        art->fonts = *fonts;
+    } else {
+        failed(fonts.error());
+    }
+    if (auto h = assets.h_strings()) {
+        const auto text = [&h](std::size_t number) {
+            auto t = (*h)->at(number);
+            return t ? std::string{*t} : std::string{};
+        };
+        for (std::size_t i = 0; i < kOptionStrings.size(); ++i) {
+            art->option_texts[i] = text(kOptionStrings[i]);
+        }
+        art->empty_slot = text(kEmptySlotString);
+    } else {
+        failed(h.error());
+    }
+    Surface screen;
+    screen.set_palette(art->palette);
+    if (art->backdrop_palette) {
+        screen.apply(*art->backdrop_palette);
+    }
+    if (auto warning = load_warning_box_art(assets, screen.palette())) {
+        art->warning = *warning;
+    } else {
+        failed(warning.error());
+    }
+    if (!error.empty()) {
+        return Unexpected<std::string>{std::format("game menu: {}", error)};
+    }
+    return std::shared_ptr<const GameMenuArt>{std::move(art)};
+}
+
+std::int32_t game_menu_slide(std::int32_t height, std::int32_t step) noexcept {
+    std::int32_t out = 0;
+    for (std::int32_t n = 1; n <= step; ++n) {
+        out += height * n / 100;
+    }
+    return std::min(out, height);
+}
+
+void draw_game_menu(Surface& surface, const GameMenuArt& art, const GameMenuState& state) {
+    const render::Rect panel = game_menu_panel(art, state.page);
+    Painter p{surface, art, {panel.x, panel.y}, std::nullopt};
+    surface.clear_clip();
+    if (art.main_menu) {
+        surface.set_palette(art.palette);
+        surface.set_pointer_images(art.pointer_images);
+        if (art.backdrop_palette) {
+            surface.apply(*art.backdrop_palette);
+        }
+        if (art.backdrop) {
+            surface.draw(*art.backdrop, {0, 0});
+        }
+    }
+    if (state.slide && *state.slide < panel.h) {
+        const std::int32_t out = std::max(*state.slide, 0);
+        p.clip = render::ClipRect{panel.x, panel.y, panel.x + panel.w, panel.y + out + 1};
+        p.at.y += out - panel.h - 4;
+        surface.set_clip(*p.clip);
+    }
+    p.picture(art.panels[static_cast<std::size_t>(state.page)], {0, 0});
+    switch (state.page) {
+        case GameMenuPage::main:
+            draw_main_page(p, state);
+            break;
+        case GameMenuPage::settings:
+            draw_settings_page(p, state);
+            break;
+        case GameMenuPage::load:
+        case GameMenuPage::save:
+            draw_list_page(p, state);
+            break;
+    }
+    surface.clear_clip();
+}
+
+}  // namespace openmoo2::ui

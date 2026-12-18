@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/colonies_list_view.hpp"
@@ -48,21 +49,6 @@ namespace openmoo2::app {
 
 // Per star the parsecs to the viewer's nearest colony (overlay `distances`); empty when the game cannot be read.
 [[nodiscard]] std::vector<std::int16_t> own_colony_distances(const Session& session);
-
-// Makes room for the next AUTOSAVE (comfort setting `autosave_slots`): with `slots` > 1 AUTOSAVE becomes AUTOSAVE2,
-// AUTOSAVE2 becomes AUTOSAVE3 and so on up to `slots`; the file beyond that is replaced. Sidecars move along. A file
-// that cannot be moved is logged and stays, the turn goes on.
-void shift_auto_saves(const Session& session, const std::filesystem::path& dir, int slots);
-
-// The file of the quick save in the saves folder: `--auto-save-dir`, else the player's own folder; empty for a headless
-// run without that option, so that a test never writes into the player's folder.
-[[nodiscard]] std::filesystem::path quick_save_path(const Options& options, const Session& session);
-// Writes the running game to `path` (the format of its mode). Returns the error text, empty on success.
-[[nodiscard]] std::string write_quick_save(const Session& session, const std::filesystem::path& path);
-// Loads `path` as the session's game and returns its galaxy map. When that fails the running game is unchanged.
-[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Options& options,
-                                                                                   Session& session,
-                                                                                   const std::filesystem::path& path);
 
 class Comforts {
 public:

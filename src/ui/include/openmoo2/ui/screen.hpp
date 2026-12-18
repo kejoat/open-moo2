@@ -29,10 +29,12 @@ struct Transition {
         push,     // `next` opens on top (a popup or a sub-screen); the current screen stays below
         pop,      // the current screen closes; the one below gets input again (an empty stack ends the program)
         replace,  // the current screen closes and `next` takes its place
+        restart,  // every open screen closes and `next` becomes the only one (another game, the main menu)
         quit,     // leave the program
     };
     Kind kind = Kind::stay;
     std::unique_ptr<Screen> next{};
+    std::unique_ptr<Screen> above{};  // restart only: a screen that opens over `next` at once
     // The picture fades to black before the transition happens / fades in from black after it (the original does this
     // between some of the new-game screens; ScreenStack::fade_level, docs/re/new-game.md "Fades").
     bool fade_out = false;
@@ -48,6 +50,9 @@ struct Transition {
     [[nodiscard]] static Transition pop() { return {Kind::pop, nullptr}; }
     [[nodiscard]] static Transition replace(std::unique_ptr<Screen> screen) {
         return {Kind::replace, std::move(screen)};
+    }
+    [[nodiscard]] static Transition restart(std::unique_ptr<Screen> screen, std::unique_ptr<Screen> over = nullptr) {
+        return {Kind::restart, std::move(screen), std::move(over)};
     }
     [[nodiscard]] static Transition quit() { return {Kind::quit, nullptr}; }
 };

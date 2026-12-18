@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The save games of the player (#236, docs/design/save-games.md): the folder they live in, the ten slots of the
+// original's lists (SAVE1 .. SAVE10, slot 10 = auto-save), writing the running game to a slot and loading another game
+// into the session. No screens here: the GAME menu (app/src/game_menu.cpp) and quick saves are built on these calls.
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::app {
+
+inline constexpr int kSaveSlots = 10;
+inline constexpr int kAutoSaveSlot = 10;
+
+enum class SlotState : std::uint8_t {
+    empty,    // no file
+    ready,    // loads
+    damaged,  // a file that is no readable save; `problem` says why
+    network,  // a game of a multiplayer mode the program cannot continue
+};
+
+// A file's time in the player's time zone.
+struct SaveTime {
+    int year = 0;
+    int month = 0;  // 1 .. 12
+    int day = 0;
+    int hour = 0;
+    int minute = 0;
+    friend bool operator==(const SaveTime&, const SaveTime&) = default;
+};
+
+struct SaveSlot {
+    int number = 0;  // 1 .. 10; in the list of other files their place
+    SlotState state = SlotState::empty;
+    std::filesystem::path file{};  // empty for an empty slot
+    std::string name{};            // the name the player gave it, in the codes of the game's fonts
+    std::uint16_t stardate_x10 = 0;
+    std::optional<SaveTime> time{};
+    std::uint8_t game_mode = 0;  // 0 one player, 1 at one computer, 2 and 3 network and modem
+    bool remake = false;         // the Remake's own format (else an original save)
+    std::string problem{};
+};
+
+enum class SaveListKind : std::uint8_t {
+    own,         // the ten slots of the save folder: the only list the program writes to
+    own_second,  // a slot that holds a save of both formats: the older one
+    others,      // quick saves, auto-saves of every turn and further files, newest first, ten to a list
+    original,    // the saves of the original game: loading only
+};
+
+struct SaveList {
+    SaveListKind kind = SaveListKind::own;
+    std::filesystem::path dir{};
+    std::array<SaveSlot, kSaveSlots> slots{};
+    [[nodiscard]] bool empty() const noexcept;  // no slot has a file
+};
+
+// The folder for the player's saves: --save-dir, else `save_dir` of the settings, else the per-user default
+// (default_saves_dir). A headless run has no default: without an explicit folder the result is empty and nothing is
+// read or written.
+[[nodiscard]] std::filesystem::path save_folder(const Options& options, const ComfortSettings& settings);
+// The folders that may hold saves of the original game: the data folder when it is an installed game, else the folder
+// the data was imported from. Never written to.
+[[nodiscard]] std::vector<std::filesystem::path> original_save_folders(const std::filesystem::path& data_dir);
+// Why the program must not write saves into `dir`: it belongs to the original game. Empty = it may.
+[[nodiscard]] std::string save_folder_problem(const std::filesystem::path& dir);
+
+// What the file holds; never an error, `state` and `problem` tell what is wrong.
+[[nodiscard]] SaveSlot read_save_slot(const std::filesystem::path& file, int number);
+// The lists of the session, the own one first (always there); the others only when they hold a file.
+[[nodiscard]] std::vector<SaveList> list_saves(const Session& session);
+
+// The name a save gets when the player types none: ruler, race, number of colonies, as the original builds it.
+[[nodiscard]] std::string default_save_name(Session& session);
+// Writes the running game to slot 1 .. 10 of the save folder under `name` (empty = default_save_name) in the format of
+// its mode; creates the folder. The file is replaced only after the new one is complete. Returns the error text.
+[[nodiscard]] std::string save_to_slot(Session& session, int number, std::string_view name);
+
+// The auto-save of the original (slot 10, before a turn end and when the player leaves): the folder it goes to, empty
+// = none. Writing is save_to_slot's.
+[[nodiscard]] std::filesystem::path auto_save_folder(const Session& session);
+[[nodiscard]] std::string write_auto_save(const Session& session);
+
+// Makes room for the next AUTOSAVE (comfort setting `autosave_slots`): with `slots` > 1 AUTOSAVE becomes AUTOSAVE2,
+// AUTOSAVE2 becomes AUTOSAVE3 and so on up to `slots`; the file beyond that is replaced. Sidecars move along. A file
+// that cannot be moved is logged and stays, the turn goes on.
+void shift_auto_saves(const Session& session, const std::filesystem::path& dir, int slots);
+
+// The file of the quick save: in `--auto-save-dir`, else in the save folder of the session; empty without a folder.
+[[nodiscard]] std::filesystem::path quick_save_path(const Options& options, const Session& session);
+// Writes the running game to `path` (the format of its mode). Returns the error text, empty on success.
+[[nodiscard]] std::string write_quick_save(const Session& session, const std::filesystem::path& path);
+// Loads `path` as the session's game and returns its galaxy map: nothing of the running game goes on (journal,
+// notices, council, end of game). When that fails the running game is unchanged and the error names the file.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Options& options,
+                                                                                   Session& session,
+                                                                                   const std::filesystem::path& path);
+
+struct LoadedGame {
+    std::unique_ptr<ui::Screen> map{};
+    std::unique_ptr<ui::Screen> rules_window{};  // an imported original save: opens over the map (#203)
+    [[nodiscard]] ui::Transition transition() && {
+        return ui::Transition::restart(std::move(map), std::move(rules_window));
+    }
+};
+// load_into_session for the menus: with the rule choice of an imported save and as a transition that closes every
+// screen of the running game.
+[[nodiscard]] Expected<LoadedGame, std::string> load_game(const Options& options, Session& session,
+                                                          const std::filesystem::path& file);
+
+}  // namespace openmoo2::app
