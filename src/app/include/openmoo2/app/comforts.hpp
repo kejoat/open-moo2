@@ -33,6 +33,11 @@ namespace openmoo2::app {
 [[nodiscard]] std::optional<std::size_t> next_idle_fleet(const sim::GalaxyView& view, std::uint16_t viewer,
                                                          std::optional<std::uint16_t> after) noexcept;
 
+// Makes room for the next AUTOSAVE (comfort setting `autosave_slots`): with `slots` > 1 AUTOSAVE becomes AUTOSAVE2,
+// AUTOSAVE2 becomes AUTOSAVE3 and so on up to `slots`; the file beyond that is replaced. Sidecars move along. A file
+// that cannot be moved is logged and stays, the turn goes on.
+void shift_auto_saves(const Session& session, const std::filesystem::path& dir, int slots);
+
 // The file of the quick save in the saves folder: `--auto-save-dir`, else the player's own folder; empty for a headless
 // run without that option, so that a test never writes into the player's folder.
 [[nodiscard]] std::filesystem::path quick_save_path(const Options& options, const Session& session);
