@@ -61,14 +61,24 @@ struct GalaxyOptions {
     bool no_space_monsters = false;      // no space monsters (guarded systems)
     bool rich_neighbour_planet = false;  // the planet near each home is at least large and mineral rich
     bool richer_home_systems = false;    // every home system is guaranteed 4 planets instead of 3 attempts
+    bool star_cluster = false;           // the stars of the size on the map of the next smaller size (#239)
     bool double_stars = false;           // twice the stars on a map of about twice the area (#163)
     // fix.galaxy.home_planet_minimum (a fix, not a map option): after the 1.31 attempts, further attempts go on until
     // every home system has at least 2 planets; the draws of the 1.31 attempts are unchanged.
     bool home_planet_minimum = false;
+    // fix.galaxy.nebula_kind_repeat: a nebula kind already drawn is drawn again, so that no two nebulae look the same.
+    bool distinct_nebula_kinds = false;
+    // fix.galaxy.generator_quirks: the food world of a home is searched with a list of its own, the planet limit looks
+    // at the body it removes, the monsters keep their distance in galaxy units.
+    bool fix_generator_quirks = false;
+    // fix.newgame.advanced_start_lists: the planet lists of the advanced start per empire, without stale records, and
+    // an unfinished round is taken back completely.
+    bool fix_advanced_start_lists = false;
 
     [[nodiscard]] bool any() const noexcept {
         return no_wormholes || no_black_holes || no_nebulae || no_orion || no_splinter_worlds || no_space_monsters ||
-               rich_neighbour_planet || richer_home_systems || double_stars || home_planet_minimum;
+               rich_neighbour_planet || richer_home_systems || star_cluster || double_stars || home_planet_minimum ||
+               distinct_nebula_kinds || fix_generator_quirks || fix_advanced_start_lists;
     }
 };
 
@@ -78,10 +88,12 @@ inline constexpr int kOriginalStarSlots = 72;
 inline constexpr int kOrbitsPerStar = 5;
 
 // The size of the galaxy a new game gets (docs/design/large-galaxies.md): the size table's row of the rule set, or,
-// with `double_stars`, twice its stars on a map 1.4 times as wide and high. Positions are placed at the row's own map
-// scale (`scale`, so stars keep the original's spacing in pixels); the whole map is shown at `whole_scale`. The star
-// table gets `star_slots` records (the stars plus the free map point record, at least the original's 72) and the
-// planet table five per star slot.
+// with `double_stars`, twice its stars on a map 1.4 times as wide and high; with `star_cluster` the map is the one of
+// the next smaller size, placed at three quarters of its scale so that the stars fit (1.40b23's "cluster" is this for
+// the largest size: 71 stars on the map of the second largest at scale 15 instead of 20). Positions are placed at the
+// row's own map scale (`scale`, so stars keep the original's spacing in pixels); the whole map is shown at
+// `whole_scale`. The star table gets `star_slots` records (the stars plus the free map point record, at least the
+// original's 72) and the planet table five per star slot.
 struct GalaxyDimensions {
     int stars = 0;
     int cols = 0;  // placement grid

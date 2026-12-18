@@ -217,3 +217,27 @@ TEST_CASE("new game state: missing rule tables and bad counts are errors with th
     REQUIRE_FALSE(bad_pool.has_value());
     CHECK(bad_pool.error().message.find("5 records") != std::string::npos);
 }
+
+TEST_CASE("new game state: a post-warp start knows more technologies, only at an average start", "[newgame][save]") {
+    const auto known = [](const save::SaveFile& s, std::size_t p) {
+        int n = 0;
+        for (std::size_t a = 0; a < 204; ++a) {
+            n += s.players[p].raw[0x117 + a] == 3 ? 1 : 0;  // the state of every technology
+        }
+        return n;
+    };
+    for (const std::uint8_t tech : {std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{2}}) {
+        save::NewGameStateInput in = make_input(3, 1, tech, 0x5150);
+        in.settings.tactical_combat = true;
+        const auto plain = save::build_new_game_save(in, "plain");
+        in.post_warp_start = true;
+        const auto post = save::build_new_game_save(in, "post");
+        REQUIRE(plain.has_value());
+        REQUIRE(post.has_value());
+        for (std::size_t p = 0; p < 3; ++p) {
+            INFO("level " << int{tech} << " player " << p << ": " << known(*plain, p) << " -> " << known(*post, p));
+            CHECK((known(*post, p) > known(*plain, p) + 10) == (tech == 1));
+            CHECK((known(*post, p) == known(*plain, p)) == (tech != 1));
+        }
+    }
+}

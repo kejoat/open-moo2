@@ -237,3 +237,22 @@ processing at all. The parity oracle is the exact 1.31 install only.
   memory that stores n, caller and result (as in [`rng.md`](rng.md)).
 - The driver scripts were throw-away (local, not committed); every step above is a REST memory read/write, a click or a
   key press of `headless.ps1`.
+
+## Appendix: the two extra entries of the options screen (D1, D2; static, 2026-12-19, #239)
+
+Both are a marker on top of an entry 1.31 has (option-state area, data offset 0x4dd: +1 "Post Warp", +2 "Cluster"), so
+the settings bytes of the save keep the values of that entry.
+
+- **Post Warp** = tech level *average* (1) with the marker. Clicking the box goes average, post warp, advanced. At the
+  end of the new-game routine (1.31 0x1278a, before the last reseed) the cave code calls the gain-a-technology routine
+  (0xe4204) for every empire with a list of 23 technology numbers, before that with 5 more when Tactical Combat is on;
+  then it writes four research field states: fields 3, 4 and 21 = 3 (done), field 20 = 2 (can be researched). The 28
+  numbers are the table at data offset 0x802. The start fleets are built before, so they are those of an average start.
+- **Cluster** = galaxy size *large* (2) with the marker. The generator runs with size class 3 (71 stars, its grid and
+  splinter limit), but the size set-up (0x8cf09) gives it the extent of large (1011 x 800), placement scale 15,
+  whole-map scale 20 and zoom step 3.
+
+Remake: two options instead of hidden entries: `opt.newgame.post_warp_start` (the same technologies and field states at
+an average start, then the ship designs once more) and `opt.galaxy.star_cluster` (every size above small on the map of
+the next smaller size at three quarters of its scale; for huge these are the numbers above, except that the nebulae use
+the whole map instead of the 506 x 400 pixel corner).
