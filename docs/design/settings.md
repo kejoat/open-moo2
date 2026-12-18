@@ -18,15 +18,19 @@ starts, ADR 0006), never stored in a save or its sidecar, and never touch parity
 | `skip_intro` | true/false | false | no start-up videos (`--skip-intro` does the same) | `Options::skip_intro` |
 | `auto_save_every_turn` | true/false | false | an own slot `AUTOSAVE.GAM` (+ sidecar) written **before every turn end**, on top of the original's slot-10 cadence (every 4th turn, `--auto-save-dir`). Folder: `--auto-save-dir`, else `.../OpenMOO2/saves` next to the data folder. A write failure is logged, the turn goes on | `Session::turn_save_dir`, `app::end_turn` |
 | `video_letterbox` | true/false | false | videos scaled to the largest size that fits (#57; `--video-letterbox` does the same) | `Options::video_letterbox` |
+| `keys_screens`, `keys_idle`, `quick_save`, `wheel_lists` | true/false each | true | keys for every main screen and the F1 list, next idle colony / fleet, quick save and load, the wheel over lists (#234, [`comfort-features.md`](comfort-features.md)); forced off in Classic | `Session::comforts`, `app::Comforts` |
+| `turn_warning`, `tooltips` | true/false each | false | question before a turn with forgotten orders, tooltips (#234); forced off in Classic | `app::ask_before_turn`, `ui::ComfortLayer` |
+| `autosave_slots` | 1..10 | 1 | how many files `auto_save_every_turn` keeps: `AUTOSAVE`, `AUTOSAVE2`, ... (#234) | `app::shift_auto_saves` |
+| `overlay_unexplored`, `overlay_colony_state`, `overlay_production`, `overlay_research_turns`, `overlay_list_net`, `overlay_distances` | true/false each | false | the second group of information layers (#170, [`overlays.md`](overlays.md)); forced off in Classic | `Session::overlays`, `ui/more_overlays.*` |
 | `overlay_scan_range`, `overlay_colony_badges`, `overlay_fleet_ships`, `overlay_arrivals`, `overlay_list_growth` | true/false each | false | information layers on the galaxy map and the colonies list (#170, [`overlays.md`](overlays.md)); Modern only, forced off in Classic | `Session::overlays`, read by `GalaxyMapScreen` and `ColoniesListScreen` at every drawing |
 
-The input extras of ADR 0004 (pointer style, key bindings) are not part of this first set: `--pointer` stays a command
+The other input extras of ADR 0004 (pointer style, own key bindings) are not part of this set: `--pointer` stays a command
 line option.
 
 ## Classic
 
 Classic keeps the original's defaults (`effective_comfort_settings(stored, classic = true)`): fade speed, animation
-speed, video scaling and the extra auto-save are forced to the original's values whatever the file says. Only the
+speed, video scaling, the extra auto-save, the comforts of #234 and every overlay are forced to the original's values whatever the file says. Only the
 device-level comforts apply in Classic, because the original has them too: the volumes and skipping the start-up videos
 (the original's `/skipintro`). The settings screen is not offered in Classic (the file can still be edited).
 
@@ -64,10 +68,15 @@ choose from Off/Slow/Normal/Fast (a hand-edited value in between steps to the ne
 (`language`, below; the umlaut mechanism is described in `rule-options.md`); more languages follow with the translation
 files (C5).
 
+**More...** opens the second page, `ui::ComfortsScreen` (`ui/comforts_screen.*`): the switches of #234 and the
+second group of overlays. Its rows are built from `kComfortFlags` and `kMoreOverlayFlags` (`core/`), so a new switch
+needs one line there; the line under the rows explains the focused one. Up/Down/Tab, Space/Enter, Left/Right and the
+mouse work as on the first page; Escape goes back to it, and the file is written when the first page closes.
+
 ## Tests
 
 `tests/core/comfort_settings_test.cpp`, `tests/audio/volume_sink_test.cpp`, `tests/ui/settings_screen_test.cpp`,
-`tests/ui/screen_stack_test.cpp` (animation and fade speed), `tests/app/settings_store_test.cpp`,
+`tests/ui/comforts_screen_test.cpp`, `tests/ui/screen_stack_test.cpp` (animation and fade speed), `tests/app/settings_store_test.cpp`,
 `tests/app/options_test.cpp`. Screenshots: `openmoo2 --headless --data DIR --settings FILE --settings-screen
 --snap-at N out.png`.
 

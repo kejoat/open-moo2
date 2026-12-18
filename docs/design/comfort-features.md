@@ -40,7 +40,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K9 | Faster repeated turns: run on until something happens | medium | M | off | later: it needs the list of events that stop it, which the turn reports (#225, #226) define |
 | K10 | Default build list for new colonies | high | L | off | later: it gives orders, so it belongs to the commands (and to network play), not to the view |
 | K11 | Own keys (change the key of an action) | medium | M | - | later |
-| K12 | Load and save screen of the Remake with all files and their turn | high | M | - | later, an issue of its own: it is a missing screen, not a switch |
+| K12 | Load and save screen of the Remake with all files and their turn | high | M | - | the game menu (#236): a missing screen, not a switch |
 | K13 | "Select all" and "repeat the last order" for fleets | medium | M | off | later |
 
 **Defaults, open for the owner.** The rule used here: what waits for a key or the wheel is **on**, because nothing
