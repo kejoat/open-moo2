@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
+"""Runs the tests that compare the remake with the original (issue #230) with all reference cases.
+
+About 60 C++ tests skip themselves unless environment variables point to the player's data and to reference cases
+made from the original (saves, DOSBox captures, results of the original's own routines). No CI machine has them, so
+this command runs them on the owner's PC before every merge to `main`. It sets the variables from the table
+`reference_suite.json` (variable -> folder or file under `local/refs`, or the installed game), runs the test program
+headless and muted in a few processes side by side, and prints how many tests ran, passed, failed and skipped, with the
+reason of every skip. A skip that is not on the table's short list of allowed skips counts as an error: a silent
+skip is how a broken match with the original went unnoticed.
+
+Examples:
+    py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-debug
+    py -3 -I original/tools/reference_suite.py --build-dir local/build/linux-gcc-debug --only battles
+    py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-debug --json > suite.json
+    py -3 -I original/tools/reference_suite.py --list          (the table: runs, variables, exclusions)
+    py -3 -I C:/Repository/game-moo2/local/tmp/heavy.py -- py -3 -I original/tools/reference_suite.py --build-dir ...
+
+Exit codes: 0 all ran and passed, nothing unexpected skipped; 1 a test failed or crashed, or a test skipped that is
+not allowed; 2 setup error (no test program, a reference missing, bad table or arguments).
+The reference cases are made once by the tools named in `local/refs/README.md` and are never changed by this command.
+Everything it writes goes to a temporary folder that is removed at the end (`--keep` keeps it).
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+from pathlib import Path
+
+log = logging.getLogger("reference_suite")
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def main_checkout() -> Path:
+    """The folder that holds local/refs and original/install: this checkout, or the main one when run in a worktree."""
+    given = os.getenv("MOO2_REPO_ROOT")
+    for c in ([Path(given)] if given else []) + [REPO, *REPO.parents]:
+        if (c / "local" / "refs").is_dir() or (c / "original" / "install").is_dir():
+            return c
+    return REPO
+
+
+MAIN = main_checkout()
+TABLE = Path(__file__).with_name("reference_suite.json")
+MAX_JOBS = 4
+EXIT_OK, EXIT_FAIL, EXIT_SETUP = 0, 1, 2
+
+
+class SetupError(Exception):
+    """A problem with the arguments, the table or the references; the message names the path or value involved."""
+
+
+@dataclass
+class TestResult:
+    name: str
+    status: str  # passed | failed | skipped
+    detail: str = ""  # failure text or skip reason
+    run: str = ""
+    seconds: float = 0.0
+
+
+@dataclass
+class RunResult:
+    run_id: str
+    exit_code: int = 0
+    seconds: float = 0.0
+    assertions: int = 0
+    tests: list[TestResult] = field(default_factory=list)
+    problem: str = ""  # the whole run failed: crash, nothing matched, no report
+
+
+def load_table(path: Path = TABLE) -> dict:
+    try:
+        table = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SetupError(f"cannot read the table {path}: {exc}") from exc
+    for key in ("runs", "excluded", "allowed_skips"):
+        if key not in table:
+            raise SetupError(f"{path}: the key '{key}' is missing")
+    ids = [r.get("id") for r in table["runs"]]
+    if len(ids) != len(set(ids)) or None in ids:
+        raise SetupError(f"{path}: run ids must be present and unique: {ids}")
+    return table
+
+
+def table_variables(table: dict) -> set[str]:
+    """Every environment variable the table sets or deliberately leaves out."""
+    names = set(table["excluded"])
+    for run in table["runs"]:
+        names.update(run.get("env", {}))
+    return names
+
+
+def resolve_value(spec: str, refs: Path, game: Path, scratch: Path, run_id: str) -> tuple[str, list[Path]]:
+    """Turns a table value into the string for the variable and the paths that must exist.
+
+    Kinds: game (the installed game), install:NAME (another install next to it), edition:NAME (an untouched
+    snapshot in original/editions), refs:PATH (under local/refs),
+    tmp:NAME (a fresh output folder), lit:TEXT; several parts joined by ';' give a ';' list."""
+    values, must_exist = [], []
+    for part in spec.split(";"):
+        kind, _, rest = part.partition(":")
+        if kind == "game":
+            values.append(str(game))
+            must_exist.append(game)
+        elif kind == "install":
+            path = game.parent / rest
+            values.append(str(path))
+            must_exist.append(path)
+        elif kind == "edition":  # an untouched edition snapshot under original/editions
+            path = game.parent.parent / "editions" / rest
+            values.append(str(path))
+            must_exist.append(path)
+        elif kind == "refs":
+            path = refs / rest
+            values.append(str(path))
+            must_exist.append(path)
+        elif kind == "tmp":  # an output folder the test writes to
+            path = scratch / run_id / rest
+            path.mkdir(parents=True, exist_ok=True)
+            values.append(str(path))
+        elif kind == "lit":
+            values.append(rest)
+        else:
+            raise SetupError(f"table value '{part}': unknown kind '{kind}' (use game, install:NAME, edition:NAME, refs:PATH, tmp:NAME or lit:TEXT)")
+    return ";".join(values), must_exist
+
+
+def catch_filter(items: list[str]) -> str:
+    """Catch2 test spec: items starting with '[' or '~' are tags, others are test names (escaped; a trailing * stays)."""
+    parts = []
+    for item in items:
+        if item[:1] in "[~":
+            parts.append(item)
+            continue
+        star = item.endswith("*")
+        body = item[:-1] if star else item
+        body = re.sub(r"([,\[\]\\])", r"\\\1", body)
+        parts.append(f'"{body}{"*" if star else ""}"')
+    return ",".join(parts)
+
+
+def find_test_program(build_dir: Path) -> Path:
+    for rel in ("tests/openmoo2_tests.exe", "tests/openmoo2_tests", "openmoo2_tests.exe", "openmoo2_tests"):
+        candidate = build_dir / rel
+        if candidate.is_file():
+            return candidate
+    if build_dir.is_file():
+        return build_dir
+    raise SetupError(f"no test program 'openmoo2_tests' under {build_dir} (build it first; the build folder is a parameter)")
+
+
+def parse_junit(path: Path, run_id: str) -> tuple[list[TestResult], int]:
+    root = ET.parse(path).getroot()
+    assertions = sum(int(s.get("tests", "0")) for s in root.iter("testsuite"))
+    out = []
+    for case in root.iter("testcase"):
+        name = case.get("name", "?")
+        seconds = float(case.get("time", "0") or 0)
+        failure = case.find("failure")
+        if failure is None:
+            failure = case.find("error")
+        skipped = case.find("skipped")
+        if failure is not None:
+            text = (failure.text or failure.get("message") or "").strip()
+            out.append(TestResult(name, "failed", text[:1200], run_id, seconds))
+        elif skipped is not None:
+            lines = [ln.strip() for ln in (skipped.text or "").strip().splitlines()]
+            lines = [ln for ln in lines if ln and ln != "SKIPPED" and not ln.startswith("at ")]
+            out.append(TestResult(name, "skipped", " ".join(lines) or "(no reason given)", run_id, seconds))
+        else:
+            out.append(TestResult(name, "passed", "", run_id, seconds))
+    return out, assertions
+
+
+def run_one(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout: int) -> RunResult:
+    run_id = run["id"]
+    result = RunResult(run_id)
+    env = dict(os.environ)
+    # headless and muted: no window, no sound
+    env.update({"SDL_VIDEODRIVER": "offscreen", "SDL_AUDIODRIVER": "dummy", "OPENMOO2_MUTE": "1",
+                "OPENMOO2_RULES_DIR": str(REPO / "data" / "rules")})  # the rule tables of the checkout being checked
+    for var in [k for k in env if k.startswith(("MOO2_", "OPENMOO2_")) and k not in ("OPENMOO2_MUTE", "OPENMOO2_RULES_DIR")]:
+        del env[var]  # a stray variable of the caller must not change a run
+    for var, spec in run.get("env", {}).items():
+        env[var] = resolve_value(spec, refs, game, scratch, run_id)[0]
+    workdir = scratch / (run_id + "-cwd")  # own working folder: the crash tests write their scratch folders there
+    workdir.mkdir(parents=True, exist_ok=True)
+    report = scratch / f"{run_id}.xml"
+    cmd = [str(exe), "-r", "junit", "-o", str(report)]
+    spec = catch_filter(run["tests"])
+    cmd.append(spec)
+    started = time.monotonic()
+    try:
+        proc = subprocess.run(cmd, env=env, cwd=str(workdir), capture_output=True, text=True, timeout=timeout,
+                              stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        result.problem = f"timeout after {timeout} s"
+        result.exit_code = -1
+        return result
+    result.seconds = time.monotonic() - started
+    result.exit_code = proc.returncode
+    if report.is_file() and report.stat().st_size > 0:
+        try:
+            result.tests, result.assertions = parse_junit(report, run_id)
+        except ET.ParseError as exc:
+            result.problem = f"the report {report} is damaged: {exc}"
+    tail = (proc.stdout + proc.stderr).strip().splitlines()[-6:]
+    if not result.tests and not result.problem and run.get("optional"):
+        log.warning("run %s: no test matched %s (optional: %s)", run_id, spec, run["optional"])
+    elif not result.tests and not result.problem:
+        result.problem = f"no test ran (exit code {proc.returncode}, filter {spec}): " + " | ".join(tail)
+    elif proc.returncode not in (0,) and not any(t.status == "failed" for t in result.tests):
+        result.problem = f"the program ended with exit code {proc.returncode} without a failed test: " + " | ".join(tail)
+    return result
+
+
+def allowed_skip(name: str, table: dict) -> str | None:
+    for entry in table["allowed_skips"]:
+        if name.startswith(entry["test"]):
+            return entry["reason"]
+    return None
+
+
+def combine(results: list[RunResult], table: dict) -> dict:
+    """One status per test over all runs: failed if any run failed it, passed if some run passed it, else skipped."""
+    per_test: dict[str, list[TestResult]] = {}
+    for res in results:
+        for t in res.tests:
+            per_test.setdefault(t.name, []).append(t)
+    failed, passed, skipped = [], [], []
+    for name, entries in per_test.items():
+        fails = [e for e in entries if e.status == "failed"]
+        if fails:
+            failed.append(fails[0])
+        elif any(e.status == "passed" for e in entries):
+            passed.append(next(e for e in entries if e.status == "passed"))
+        else:
+            skipped.append(entries[0])
+    unexpected = [t for t in skipped if allowed_skip(t.name, table) is None]
+    return {"failed": failed, "passed": passed, "skipped": skipped, "unexpected": unexpected}
+
+
+def build_report(results: list[RunResult], combined: dict, table: dict, seconds: float) -> dict:
+    return {
+        "ran": len(combined["passed"]) + len(combined["failed"]),
+        "passed": len(combined["passed"]),
+        "failed": len(combined["failed"]),
+        "skipped": len(combined["skipped"]),
+        "unexpected_skips": len(combined["unexpected"]),
+        "assertions": sum(r.assertions for r in results),
+        "seconds": round(seconds, 1),
+        "runs": [{"id": r.run_id, "seconds": round(r.seconds, 1), "tests": len(r.tests), "problem": r.problem}
+                 for r in results],
+        "failures": [{"test": t.name, "run": t.run, "detail": t.detail} for t in combined["failed"]],
+        "skips": [{"test": t.name, "reason": t.detail, "allowed": allowed_skip(t.name, table)} for t in combined["skipped"]],
+        "problems": [{"run": r.run_id, "problem": r.problem} for r in results if r.problem],
+    }
+
+
+def print_report(rep: dict, out=None) -> None:
+    stream = out or sys.stdout
+
+    def emit(text: str) -> None:
+        print(text, file=stream)
+
+    emit(f"reference suite: ran {rep['ran']}, passed {rep['passed']}, failed {rep['failed']}, skipped {rep['skipped']} "
+          f"({rep['assertions']} assertions, {rep['seconds']} s)")
+    for run in rep["runs"]:
+        emit(f"  run {run['id']}: {run['tests']} tests, {run['seconds']} s")
+    for p in rep["problems"]:
+        emit(f"PROBLEM in run {p['run']}: {p['problem']}")
+    for f in rep["failures"]:
+        first = " / ".join(ln.strip() for ln in f["detail"].splitlines()[:6])
+        emit(f"FAILED [{f['run']}] {f['test']}\n    {first[:600]}")
+    for s in rep["skips"]:
+        tag = f"allowed: {s['allowed']}" if s["allowed"] else "NOT ALLOWED"
+        emit(f"SKIPPED ({tag}) {s['test']}\n    reason: {s['reason']}")
+    verdict = "OK" if not (rep["failed"] or rep["unexpected_skips"] or rep["problems"]) else "NOT OK"
+    emit(f"result: {verdict}")
+
+
+def check_references(runs: list[dict], refs: Path, game: Path, scratch: Path) -> None:
+    missing = []
+    for run in runs:
+        for var, spec in run.get("env", {}).items():
+            _, paths = resolve_value(spec, refs, game, scratch, run["id"])
+            missing += [f"{var} ({run['id']}): {p}" for p in paths if not p.exists()]
+    if missing:
+        raise SetupError("reference missing (see local/refs/README.md for how to make it again):\n  " + "\n  ".join(missing))
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--build-dir", type=Path, help="build folder of the tests (the program is tests/openmoo2_tests[.exe] in it)")
+    ap.add_argument("--refs", type=Path, default=MAIN / "local" / "refs", help="reference folder (default local/refs)")
+    ap.add_argument("--game", type=Path, default=MAIN / "original" / "install" / "1.31-en", help="installed game data")
+    ap.add_argument("--only", help="only the runs whose id contains this text")
+    ap.add_argument("--jobs", type=int, default=MAX_JOBS, help=f"processes side by side (1 to {MAX_JOBS}, default {MAX_JOBS})")
+    ap.add_argument("--timeout", type=int, default=1500, help="seconds per run before it counts as hung (default 1500)")
+    ap.add_argument("--json", action="store_true", help="print the report as JSON on stdout (the text goes to stderr)")
+    ap.add_argument("--list", action="store_true", help="print the table (runs, variables, exclusions) and exit")
+    ap.add_argument("--keep", action="store_true", help="keep the temporary folder with the reports")
+    ap.add_argument("--verbose", action="store_true")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING, format="%(levelname)s %(message)s")
+    try:
+        table = load_table()
+        if args.list:
+            for run in table["runs"]:
+                print(f"{run['id']}: tests {run['tests']}; {run.get('why', '')}")
+                for var, spec in run.get("env", {}).items():
+                    print(f"    {var} = {spec}")
+            for var, why in sorted(table["excluded"].items()):
+                print(f"excluded {var}: {why}")
+            for a in table["allowed_skips"]:
+                print(f"allowed skip '{a['test']}': {a['reason']}")
+            return EXIT_OK
+        if args.build_dir is None:
+            raise SetupError("--build-dir is required (e.g. --build-dir local/build/windows-debug)")
+        if not 1 <= args.jobs <= MAX_JOBS:
+            raise SetupError(f"--jobs {args.jobs}: use 1 to {MAX_JOBS}")
+        exe = find_test_program(args.build_dir.resolve())
+        refs, game = args.refs.resolve(), args.game.resolve()
+        runs = [r for r in table["runs"] if not args.only or args.only in r["id"]]
+        if not runs:
+            raise SetupError(f"--only '{args.only}' matches no run id; --list shows them")
+        scratch = Path(tempfile.mkdtemp(prefix="openmoo2-refsuite-"))
+        try:
+            check_references(runs, refs, game, scratch)
+            started = time.monotonic()
+            with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+                futures = [pool.submit(run_one, r, exe, refs, game, scratch, args.timeout) for r in runs]
+                results = [f.result() for f in futures]
+            rep_table = table if not args.only else {**table, "allowed_skips": table["allowed_skips"]}
+            combined = combine(results, rep_table)
+            if args.only:  # a part of the runs: tests of other runs are not expected to have run
+                combined["unexpected"] = []
+            report = build_report(results, combined, table, time.monotonic() - started)
+        finally:
+            if args.keep:
+                print(f"reports kept in {scratch}", file=sys.stderr)
+            else:
+                shutil.rmtree(scratch, ignore_errors=True)
+    except SetupError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_SETUP
+    if args.json:
+        print(json.dumps(report, indent=2))
+        print_report(report, sys.stderr)
+    else:
+        print_report(report)
+    bad = report["failed"] or report["problems"] or (report["unexpected_skips"] and not args.only)
+    return EXIT_FAIL if bad else EXIT_OK
+
+
+if __name__ == "__main__":
+    sys.exit(main())

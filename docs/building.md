@@ -117,7 +117,7 @@ parity: a recording made with `original/tools/rng_record.py`, see [`re/rng.md`](
 [`re/galaxy-map.md`](re/galaxy-map.md) and `tests/ui/galaxy_map_data_test.cpp`) and `OPENMOO2_ECONOMY_CASES` with
 `MOO2_SAVE_DIR` (the economy on real saves against the model, see [`re/economy.md`](re/economy.md) "C++ port") and `OPENMOO2_LEADERS_CASES` with
 `MOO2_SAVE_DIR` (leaders, events, council and end of the game on real saves, see [`re/council.md`](re/council.md) "C++ port"). Never on
-CI runners.
+CI runners. **One command sets all of these** and runs them: [`tools/reference-suite.md`](tools/reference-suite.md) (before every merge to `main`).
 
 ## Logging and crash reports
 

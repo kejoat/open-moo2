@@ -1,0 +1,673 @@
+{
+ "runs": [
+  {
+   "id": "game-data",
+   "why": "the formats, the save round trip and the pictures and texts of the installed game (every other test of the tag skips here and runs in its own run below)",
+   "tests": [
+    "[data]~[smk]"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "MOO2_SAVE_DIR": "refs:saves",
+    "MOO2_GFX_DIGESTS": "refs:digests/gfx-1.31-en.txt",
+    "MOO2_TEXT_DIGESTS": "refs:digests/text-en.txt",
+    "MOO2_SAVE_WRITE_DIR": "tmp:save-write"
+   }
+  },
+  {
+   "id": "smk-clips",
+   "why": "every video frame and sound against decoded references",
+   "tests": [
+    "smk: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "MOO2_SMK_REF_DIR": "refs:smk-ref"
+   }
+  },
+  {
+   "id": "import-edition-en",
+   "why": "the importer on an untouched English edition snapshot (the working install 1.31-en has 3 changed files and detects as 'close')",
+   "tests": [
+    "import: real game folders*"
+   ],
+   "env": {
+    "MOO2_IMPORT_SOURCES": "edition:digital-a-installed",
+    "MOO2_IMPORT_WORK": "tmp:import"
+   }
+  },
+  {
+   "id": "import-install-de",
+   "why": "the importer on the German install",
+   "tests": [
+    "import: real game folders*"
+   ],
+   "env": {
+    "MOO2_IMPORT_SOURCES": "install:1.31-de",
+    "MOO2_IMPORT_WORK": "tmp:import"
+   }
+  },
+  {
+   "id": "economy",
+   "why": "",
+   "tests": [
+    "economy: the C++ pass*"
+   ],
+   "env": {
+    "MOO2_SAVE_DIR": "refs:saves",
+    "OPENMOO2_ECONOMY_CASES": "refs:economy/cases.txt"
+   }
+  },
+  {
+   "id": "diplomacy",
+   "why": "",
+   "tests": [
+    "diplomacy and espionage*"
+   ],
+   "env": {
+    "MOO2_SAVE_DIR": "refs:saves",
+    "OPENMOO2_DIPLOMACY_CASES": "refs:diplomacy/cases.txt"
+   }
+  },
+  {
+   "id": "leaders",
+   "why": "",
+   "tests": [
+    "leaders, events, council and end of the game*"
+   ],
+   "env": {
+    "MOO2_SAVE_DIR": "refs:leaders/saves",
+    "OPENMOO2_LEADERS_CASES": "refs:leaders/cases.txt"
+   }
+  },
+  {
+   "id": "movement",
+   "why": "",
+   "tests": [
+    "fleet movement: the C++ port*"
+   ],
+   "env": {
+    "MOO2_SAVE_DIR": "refs:movement/saves",
+    "OPENMOO2_MOVEMENT_CASES": "refs:movement/cases.txt"
+   }
+  },
+  {
+   "id": "ship-design",
+   "why": "",
+   "tests": [
+    "ship design: the C++ port*"
+   ],
+   "env": {
+    "MOO2_SAVE_DIR": "refs:movement/saves",
+    "OPENMOO2_DESIGN_CASES": "refs:design-sim/cases.txt"
+   }
+  },
+  {
+   "id": "research",
+   "why": "",
+   "tests": [
+    "research: the C++ turn*"
+   ],
+   "env": {
+    "MOO2_SAVE_DIR": "refs:saves",
+    "OPENMOO2_RESEARCH_CASES": "refs:research/cases.txt"
+   }
+  },
+  {
+   "id": "ai-planner",
+   "why": "",
+   "tests": [
+    "ai: the C++ data pass, needs*"
+   ],
+   "env": {
+    "MOO2_SAVE_DIR": "refs:saves",
+    "OPENMOO2_AI_CASES": "refs:ai/cases.txt"
+   }
+  },
+  {
+   "id": "ai-fleet-data",
+   "why": "",
+   "tests": [
+    "ai fleet data*"
+   ],
+   "env": {
+    "MOO2_SAVE_DIR": "refs:fleet-data/saves",
+    "OPENMOO2_AI_FLEET_CASES": "refs:fleet-data/cases.txt"
+   }
+  },
+  {
+   "id": "ai-fleet-attackcolony",
+   "why": "",
+   "tests": [
+    "ai fleets: the C++ colony ship*"
+   ],
+   "env": {
+    "OPENMOO2_FLEET_CASES": "refs:fleet-attackcolony/cases.txt"
+   }
+  },
+  {
+   "id": "ai-fleet-defence",
+   "why": "",
+   "tests": [
+    "defence: the C++ port*"
+   ],
+   "env": {
+    "OPENMOO2_FLEET_DEFENCE_CASES": "refs:fleet-defence/cases.txt"
+   }
+  },
+  {
+   "id": "ai-fleet-misc",
+   "why": "",
+   "tests": [
+    "fleet planner misc part*"
+   ],
+   "env": {
+    "OPENMOO2_AI_FLEET_MISC_CASES": "refs:fleet-misc/cases.bin"
+   }
+  },
+  {
+   "id": "galaxy-generator",
+   "why": "",
+   "tests": [
+    "galaxy generator: parity*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_GALAXY_CASES": "refs:galaxy-sim/cases.txt"
+   }
+  },
+  {
+   "id": "newgame-setup",
+   "why": "",
+   "tests": [
+    "new game set-up: parity*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_NEWGAME_SIM_CASES": "refs:newgame-sim/cases.txt"
+   }
+  },
+  {
+   "id": "newgame-state",
+   "why": "",
+   "tests": [
+    "new game state*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_NEWGAME_SAVES": "refs:newgame-state/cases.txt",
+    "OPENMOO2_NEWGAME_OUT": "tmp:out"
+   }
+  },
+  {
+   "id": "battles-step25",
+   "why": "",
+   "tests": [
+    "battles: step 25*"
+   ],
+   "env": {
+    "OPENMOO2_BATTLE_CASES": "refs:battle-steps"
+   }
+  },
+  {
+   "id": "tactical-setup",
+   "why": "",
+   "tests": [
+    "tactical set-up and end*"
+   ],
+   "env": {
+    "OPENMOO2_TACTICAL_SETUP_CASES": "refs:tactical-setup"
+   }
+  },
+  {
+   "id": "tactical-battles",
+   "why": "",
+   "tests": [
+    "tactical: played battles*"
+   ],
+   "env": {
+    "OPENMOO2_TACTICAL_BATTLES": "refs:tactical-battles"
+   }
+  },
+  {
+   "id": "tactical-orders",
+   "why": "",
+   "tests": [
+    "tactical orders: battles*"
+   ],
+   "env": {
+    "OPENMOO2_TACTICAL_ORDERS": "refs:tactical-orders"
+   }
+  },
+  {
+   "id": "combat-auto",
+   "why": "",
+   "tests": [
+    "combat: played auto-resolve*"
+   ],
+   "env": {
+    "OPENMOO2_COMBAT_BATTLES": "refs:combat"
+   }
+  },
+  {
+   "id": "turn-pairs",
+   "why": "",
+   "tests": [
+    "turn loop: the draws of every step*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_PAIRS": "refs:turn-pairs",
+    "OPENMOO2_TURN_DATA": "game"
+   }
+  },
+  {
+   "id": "turn-steps-contact",
+   "why": "",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/contact"
+   }
+  },
+  {
+   "id": "turn-steps-nocontact",
+   "why": "",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/nocontact"
+   }
+  },
+  {
+   "id": "turn-steps-events",
+   "why": "",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/events"
+   }
+  },
+  {
+   "id": "turn-steps-invaders",
+   "why": "",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/invaders"
+   }
+  },
+  {
+   "id": "turn-steps-small",
+   "why": "",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/small"
+   }
+  },
+  {
+   "id": "orders",
+   "why": "",
+   "tests": [
+    "commands: the same orders*"
+   ],
+   "env": {
+    "OPENMOO2_ORDER_CASES": "refs:orders/cases.txt"
+   }
+  },
+  {
+   "id": "colonise-answer",
+   "why": "",
+   "tests": [
+    "commands: the colonise answer*"
+   ],
+   "env": {
+    "OPENMOO2_COLONISE_CASES": "refs:colonise-cmd/cases.txt"
+   }
+  },
+  {
+   "id": "diplomacy-orders",
+   "why": "",
+   "tests": [
+    "diplomacy commands*"
+   ],
+   "env": {
+    "OPENMOO2_DIPLOMACY_ORDER_CASES": "refs:diplomacy-orders/cases.txt",
+    "MOO2_LBX_DIR": "game"
+   }
+  },
+  {
+   "id": "council-save",
+   "why": "",
+   "tests": [
+    "council: the preview run*"
+   ],
+   "env": {
+    "OPENMOO2_COUNCIL_SAVE": "refs:saves/SAVE_011.GAM"
+   }
+  },
+  {
+   "id": "ui-audience",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "audience scene*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_AUDIENCE_CASES": "refs:ui-audience/cases.txt"
+   }
+  },
+  {
+   "id": "ui-report",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "race report*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_REPORT_CASES": "refs:ui-report/cases.txt"
+   }
+  },
+  {
+   "id": "ui-build",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "build screen and boxes*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_BUILD_CASES": "refs:ui-build/cases.txt"
+   }
+  },
+  {
+   "id": "ui-colony",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "colony screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_COLONY_CASES": "refs:ui-colony/cases.txt"
+   }
+  },
+  {
+   "id": "ui-colonies",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "colonies list*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_COLONIES_CASES": "refs:ui-colonies/cases.txt"
+   }
+  },
+  {
+   "id": "ui-council-screens",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "council screens*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_COUNCIL_CASES": "refs:ui-council/cases.txt"
+   }
+  },
+  {
+   "id": "ui-fleet-panel",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "fleet panel*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_PANEL_CASES": "refs:ui-panel/cases.txt"
+   }
+  },
+  {
+   "id": "ui-fleets",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "fleets screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_FLEETS_CASES": "refs:ui-fleets/cases.txt"
+   }
+  },
+  {
+   "id": "ui-galaxy-map",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "galaxy map*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_GALAXY_CASES": "refs:ui-galaxy/cases.txt"
+   }
+  },
+  {
+   "id": "ui-landing",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "landing scene*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_LANDING_CASES": "refs:ui-landing/cases.txt"
+   }
+  },
+  {
+   "id": "ui-leaders-screen-1",
+   "why": "screens against DOSBox captures (slow: the cases are split over runs that go side by side)",
+   "tests": [
+    "leaders screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_LEADERS_SCREEN_CASES": "refs:ui-leaders/cases-1.txt"
+   }
+  },
+  {
+   "id": "ui-leaders-screen-2",
+   "why": "screens against DOSBox captures (slow: the cases are split over runs that go side by side)",
+   "tests": [
+    "leaders screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_LEADERS_SCREEN_CASES": "refs:ui-leaders/cases-2.txt"
+   }
+  },
+  {
+   "id": "ui-newgame-screens",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "new game screens*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_NEWGAME_CASES": "refs:ui-newgame/cases.txt"
+   }
+  },
+  {
+   "id": "ui-planets",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "planets list: the screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_PLANETS_CASES": "refs:ui-planets/cases.txt"
+   }
+  },
+  {
+   "id": "ui-planets-notice",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "planets list: the notice box*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_PLANETS_NOTICE_CASES": "refs:ui-notice/cases.txt"
+   }
+  },
+  {
+   "id": "ui-races",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "diplomacy screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_RACES_SCREEN_CASES": "refs:ui-races/cases.txt"
+   }
+  },
+  {
+   "id": "ui-research-box",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "research box*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_RESEARCH_CASES": "refs:ui-research/cases.txt"
+   }
+  },
+  {
+   "id": "ui-score",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "score screen and hall of fame*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_SCORE_CASES": "refs:ui-score/cases.txt"
+   }
+  },
+  {
+   "id": "ui-ship-design-screen",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "ship design screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_DESIGN_CASES": "refs:ui-design/cases.txt"
+   }
+  },
+  {
+   "id": "ui-popup-1",
+   "why": "screens against DOSBox captures (slow: the cases are split over runs that go side by side)",
+   "tests": [
+    "star system popup*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_POPUP_CASES": "refs:ui-popup/cases-1.txt"
+   }
+  },
+  {
+   "id": "ui-popup-2",
+   "why": "screens against DOSBox captures (slow: the cases are split over runs that go side by side)",
+   "tests": [
+    "star system popup*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_POPUP_CASES": "refs:ui-popup/cases-2.txt"
+   }
+  },
+  {
+   "id": "ui-popup-3",
+   "why": "screens against DOSBox captures (slow: the cases are split over runs that go side by side)",
+   "tests": [
+    "star system popup*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_POPUP_CASES": "refs:ui-popup/cases-3.txt"
+   }
+  },
+  {
+   "id": "ui-tactical-screen",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "tactical screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_TACTICAL_CASES": "refs:ui-tactical/cases.txt"
+   }
+  },
+  {
+   "id": "ui-planets-trip",
+   "why": "",
+   "tests": [
+    "planets list: the trip planner*"
+   ],
+   "env": {
+    "OPENMOO2_TRIP_CASES": "refs:trip/cases.txt"
+   }
+  },
+  {
+   "id": "viewer-captures",
+   "why": "",
+   "tests": [
+    "exit check: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_CAPTURE_MAINMENU": "refs:viewer/main-menu.png",
+    "OPENMOO2_CAPTURE_RACESEL": "refs:viewer/race-selection.png"
+   }
+  },
+  {
+   "id": "colony-handover",
+   "why": "hand-over and destruction of a colony by the council bodies against the original's routines",
+   "optional": "the test comes with branch feat-score-and-text; remove this key after that merge",
+   "tests": [
+    "council bodies: a colony's hand-over*"
+   ],
+   "env": {
+    "OPENMOO2_HANDOVER_CASES": "refs:colony-handover"
+   }
+  }
+ ],
+ "excluded": {
+  "OPENMOO2_BATTLE_DUMP": "writes a dump of a differing case; for looking at one failure",
+  "OPENMOO2_TACTICAL_SETUP_DUMP": "writes a dump of a case; for looking at one failure",
+  "OPENMOO2_TACTICAL_SETUP_ONLY": "selects single cases by a part of the name",
+  "OPENMOO2_TACTICAL_SETUP_PLAY_ALL": "switch that plays every case to the end (slow); the default checks set-up and end",
+  "OPENMOO2_TURN_WRONG": "prints more detail of wrong bytes",
+  "OPENMOO2_TURN_REPLAY_DESIGN": "switch for a replay experiment of the design step",
+  "OPENMOO2_TURN_STEPS_ONLY": "selects single steps",
+  "OPENMOO2_TURN_STEPS_VERBOSE": "prints more detail",
+  "OPENMOO2_TURN_STEPS_LIST": "only lists the cases",
+  "OPENMOO2_WRITEBACK_DIR": "writes the saves back for the original to load (by hand)",
+  "OPENMOO2_AUDIENCE_DIFFMAP": "writes a difference map of one case",
+  "OPENMOO2_AUDIENCE_DOTS": "prints dots of one case",
+  "OPENMOO2_AUDIENCE_RGB": "prints colours at one point",
+  "OPENMOO2_BUILD_DUMP": "writes pictures of a case",
+  "OPENMOO2_COUNCIL_DUMP": "writes pictures of a case",
+  "OPENMOO2_GALAXY_DUMP": "writes pictures of a case",
+  "OPENMOO2_LANDING_DUMP": "writes pictures of a case",
+  "OPENMOO2_LEADERS_SCREEN_DUMP": "writes pictures of a case",
+  "OPENMOO2_NEWGAME_DUMP": "writes pictures of a case",
+  "OPENMOO2_REPORT_DUMP": "writes pictures of a case",
+  "OPENMOO2_SCORE_DUMP": "writes pictures of a case",
+  "OPENMOO2_POPUP_DUMP": "writes pictures of a case",
+  "MOO2_SMK_EXTRA_DIR": "a second folder of clips (other language); the game folder has them already",
+  "OPENMOO2_RNG_RECORDING": "needs a recording made in the running original with original/tools/rng_record.py (DOSBox); none is kept, see allowed_skips"
+ },
+ "allowed_skips": [
+  {
+   "test": "rng parity: recorded draws of the original",
+   "reason": "needs a recording of the running original (rng_record.py, DOSBox); not made yet"
+  }
+ ]
+}
