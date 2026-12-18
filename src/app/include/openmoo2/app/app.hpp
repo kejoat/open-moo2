@@ -113,6 +113,7 @@ struct Session {
     OverlaySettings overlays{};
     // The comforts in force (#234, effective settings: all off in Classic); run() keeps them current.
     ComfortFeatures comforts = ComfortFeatures::none();
+    bool turn_confirmed = false;  // the question before this turn was answered with YES: do not ask again
     // Called after a turn end in which the end-of-game checks found the game over (docs/re/council.md section 6). The
     // score screen and the end clips are not ported: without a hook the program only logs it and the turns go on.
     std::function<void(const GameEnd&)> game_over_hook{};

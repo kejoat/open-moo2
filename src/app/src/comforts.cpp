@@ -15,8 +15,10 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/sidecar.hpp"
+#include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
@@ -65,6 +67,70 @@ std::optional<std::size_t> next_idle_fleet(const sim::GalaxyView& view, std::uin
         }
     }
     return next ? next : first;
+}
+
+std::string forgotten_orders(const Session& session) {
+    if (!session.save || !session.rules) {
+        return {};
+    }
+    const bool de = session.language == Language::german;
+    std::string text;
+    if (auto view = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy)) {
+        std::size_t idle = 0;
+        std::string first;
+        for (const sim::ColoniesListRow& row : view->rows) {
+            if (row.item == sim::kNoQueueItem && !row.autobuild) {
+                first = idle++ == 0 ? row.planet_name : first;
+            }
+        }
+        if (idle == 1) {
+            text = de ? std::format("{} baut nichts.", first) : std::format("{} builds nothing.", first);
+        } else if (idle > 1) {
+            text =
+                de ? std::format("{} Kolonien bauen nichts.", idle) : std::format("{} colonies build nothing.", idle);
+        }
+    } else {
+        OPENMOO2_LOG_WARN("app", "question before the turn: {}", view.error().message);
+    }
+    if (auto research = save::to_research_state(*session.save);
+        research && sim::research_needs_choice(*research, session.viewer)) {
+        text += text.empty() ? "" : " ";
+        text += de ? "Es wird nichts erforscht." : "No research is chosen.";
+    }
+    if (!text.empty()) {
+        text += de ? " Runde trotzdem beenden?" : " End the turn anyway?";
+    }
+    return text;
+}
+
+std::optional<ui::Transition> ask_before_turn(Session& session, ui::GalaxyMapScreen& map) {
+    if (std::exchange(session.turn_confirmed, false) || !session.comforts.turn_warning || !session.assets) {
+        return std::nullopt;
+    }
+    const std::string text = forgotten_orders(session);
+    if (text.empty()) {
+        return std::nullopt;
+    }
+    auto art = ui::load_confirm_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    if (!art || !fonts) {
+        OPENMOO2_LOG_WARN("app", "question before the turn: {}", !art ? art.error() : fonts.error());
+        return std::nullopt;
+    }
+    auto composed = std::make_shared<const render::FontSet>(render::with_composed_umlauts(**fonts));
+    // The turn replaces the map, so it runs from the map's own tick once the box is gone.
+    auto answer = [&session, &map](bool yes) {
+        if (yes) {
+            map.set_start_prompt([&session](ui::GalaxyMapScreen& self) {
+                session.turn_confirmed = true;
+                ui::Transition next = self.press_turn();
+                session.turn_confirmed = false;
+                return next;
+            });
+        }
+    };
+    return ui::Transition::push(std::make_unique<ui::ConfirmBoxScreen>(
+        std::move(*art), std::move(composed), text, std::move(answer), ui::box_text_base(ui::kQuestionKindBase, 0)));
 }
 
 void shift_auto_saves(const Session& session, const std::filesystem::path& dir, int slots) {

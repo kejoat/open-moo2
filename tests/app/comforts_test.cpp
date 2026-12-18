@@ -165,3 +165,18 @@ TEST_CASE("app: the auto-save files rotate up to the chosen number", "[app][comf
     CHECK_FALSE(fs::exists(dir / "AUTOSAVE4.GAM"));
     fs::remove_all(dir);
 }
+
+TEST_CASE("app: the turn is only questioned with the switch on", "[app][comforts]") {
+    Game g;
+    setup(g, "openmoo2-turn-question");
+    auto map = app::open_galaxy_map(g.options, g.session);
+    REQUIRE(map);
+    auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(map->get());
+    REQUIRE(galaxy != nullptr);
+    CHECK_FALSE(g.session.comforts.turn_warning);
+    CHECK_FALSE(app::ask_before_turn(g.session, *galaxy).has_value());
+    g.session.comforts.turn_warning = true;
+    g.session.turn_confirmed = true;  // YES was pressed: never asked twice, and only this once
+    CHECK_FALSE(app::ask_before_turn(g.session, *galaxy).has_value());
+    CHECK_FALSE(g.session.turn_confirmed);
+}
