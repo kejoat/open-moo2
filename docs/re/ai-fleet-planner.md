@@ -224,7 +224,8 @@ info +0xE + foe) with `n` = the met count +0xC; else hull class + 1.
 **Quirks** kept by the port: `ai_trip_via_colony` puts every ship of the group back at the first ship's place after the
 second trip plan; a group in flight contains the colony ship twice (it is also one of "the ships at its place"); the
 fleet list refresh of a colony ship order (0xA1C0D: weapon slot 0 = 0xFFFF and +0x24 = 0 for ships of kind 1 and 4) is
-a movement effect the models only record (`ship_refresh`) - the checks stub it and compare the call count.
+part of every move order. *Verified (oracle) 2026-12-18* with the routine running for real: 400 cases, 0 mismatches. The
+first checks replaced it by a stand-in, which hid the write from the reference cases (#230).
 
 **Player view** (hypothesis from the code): a computer empire sends colony ships first to the best free planets nobody
 else can reach; contested planets only get a colony ship when an escort strong enough to beat everything that can

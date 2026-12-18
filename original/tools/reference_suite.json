@@ -629,7 +629,6 @@
   {
    "id": "colony-handover",
    "why": "hand-over and destruction of a colony by the council bodies against the original's routines",
-   "optional": "the test comes with branch feat-score-and-text; remove this key after that merge",
    "tests": [
     "council bodies: a colony's hand-over*"
    ],

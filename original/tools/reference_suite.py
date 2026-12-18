@@ -339,7 +339,9 @@ def main(argv: list[str] | None = None) -> int:
         runs = [r for r in table["runs"] if not args.only or args.only in r["id"]]
         if not runs:
             raise SetupError(f"--only '{args.only}' matches no run id; --list shows them")
-        scratch = Path(tempfile.mkdtemp(prefix="openmoo2-refsuite-"))
+        temp = MAIN / "local" / "tmp"  # everything of the project stays in its folder
+        temp.mkdir(parents=True, exist_ok=True)
+        scratch = Path(tempfile.mkdtemp(prefix="refsuite-", dir=temp))
         try:
             check_references(runs, refs, game, scratch)
             started = time.monotonic()

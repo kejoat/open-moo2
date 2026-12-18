@@ -151,7 +151,6 @@ def run(env: FleetEnv, saves: list, n: int, seed: int, only: str | None, control
         case = env.case(gather_fleet(save, rng, p))
         f = case.f
         g = f.g
-        env.refreshes.clear()
         f.world.effects.clear()
         setup(env, f, p, rng.randrange(5), rng.getrandbits(32), mem)
         boost(env, f, p, rng)
@@ -199,9 +198,6 @@ def run(env: FleetEnv, saves: list, n: int, seed: int, only: str | None, control
                 e.append(f"star marks [{i // 10}][{i % 10}]: orig {marks[i]} model {f.star_marks[i]}")
             if tgt is not None and o.read(mem["tgt"], 10) != bytes(tgt):
                 e.append(f"target orig {o.read(mem['tgt'], 10).hex()} model {bytes(tgt).hex()}")
-            n_eff = sum(1 for x_ in f.world.effects if x_[0] == "ship_refresh")
-            if len(env.refreshes) != n_eff:
-                e.append(f"fleet list refreshes orig {len(env.refreshes)} model {n_eff}")
         stats[stage] += 1
         if e:
             errs.append(f"case {k} stage {stage} empire {p}: " + "; ".join(e[:4]))
