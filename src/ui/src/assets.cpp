@@ -203,11 +203,21 @@ Expected<std::string, std::string> Assets::help_text(std::size_t record) {
 }
 
 Expected<std::string, std::string> Assets::main_text(std::size_t entry) {
-    auto bytes = files_->entry("MAINTEXT.LBX", entry);
+    // The language's own file holds the texts of the data's language (German, French, Spanish, Italian: the same 14
+    // entries; verified 2026-12-18 with the German data, the build screen's description of an item is German there).
+    constexpr std::string_view kMainTextArchives[] = {"MAINTEXT.LBX", "MAINGERM.LBX", "MAINFREN.LBX", "MAINSPAN.LBX",
+                                                      "MAINITAL.LBX"};
+    const unsigned n = language();
+    std::string_view archive = n < std::size(kMainTextArchives) ? kMainTextArchives[n] : kMainTextArchives[0];
+    auto bytes = files_->entry(archive, entry);
+    if (!bytes && n != 0) {
+        archive = kMainTextArchives[0];
+        bytes = files_->entry(archive, entry);
+    }
     if (!bytes) {
         return Unexpected<std::string>{bytes.error()};
     }
-    auto text = formats::parse_message(*bytes, std::format("MAINTEXT.LBX:{}", entry));
+    auto text = formats::parse_message(*bytes, std::format("{}:{}", archive, entry));
     if (!text) {
         return Unexpected<std::string>{text.error().message};
     }
