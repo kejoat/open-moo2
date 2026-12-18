@@ -104,3 +104,20 @@ count of figures is the number of seated voters + 1; the messages are drawn at r
 with the game's generator, the remake with a private one: the simulation's stream stays out of a screen). The remake
 loads the pictures and texts only when the human is a candidate; data-gated test against a capture of the first
 figure (`tests/ui/council_screen_data_test.cpp`: text pixels equal; the figure itself equals frame 0 of the entry).
+
+## 5. Animation (*verified* for the pace and the speaking head, 2026-12-18; the rest *hypothesis*)
+
+The waiting loops of the screen (opening, statements, the votes, the result, the ceremony) draw the screen, switch the
+video page and wait for **two ticks of the 18.2 Hz BIOS timer** (about 110 ms), so every animated picture advances
+one frame per loop, 9.1 frames a second, and wraps from its last frame (9) to 0. Measured: 28 headless snapshots
+of a speaking voter with the timer read before and after each (intervals from 24 to 97 timer ticks): the speaking
+head's frame is `(ticks / 2) mod 10` within the error of the snapshot instant; a rate of one frame per 10 ticks is ruled
+out by the different intervals. **Which pictures move** (the draw routine advances a sprite when it draws it, and puts
+a banner's counter back unless that candidate votes): the speaking voter's head (10 frames; the idle heads have one
+frame), the banner of the candidate who votes now (verified: while the human's menu is up his banner runs through
+its frames and the other one stands still; after the votes both stand on the frame they reached), the chamber (10 frames,
+delta frames that the original draws onto its two alternating video pages, so a snapshot shows a mixture of two
+compositions; the remake composes frames 0..f in order, *hypothesis* for the exact look), and the ceremony's figure (10
+frames). The counters start at frame 0 and keep their value when their picture stops moving (*hypothesis* for the
+start; the first snapshot of a speaker already showed a later frame). `ui::CouncilScreen::tick` runs it from the
+60 Hz screen clock with the same clock arithmetic as the audience scene.
