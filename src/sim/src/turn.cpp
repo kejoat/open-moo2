@@ -526,7 +526,7 @@ void council_colony_routines(Ctx& c, int colony, int owner, bool destroy);
 // next turn's colony passes.
 void colony_to_empire(TurnState& ts, int colony, int owner) {
     constexpr int kColOwner = 0, kColPlanet = 2, kColCount = 0x0A, kColPops = 0x0C, kColTransfer = 0x13F,
-                  kColOrder = 0x129, kColFlag = 0xDC, kPlanetStarAt = 2, kStarPresent = 0x33;
+                  kColOrder = 0x129, kPlanetStarAt = 2;
     const int old = ts.colonies.i8(colony, kColOwner);
     if (ts.colonies.u8(colony, kColTransfer) != 0) {
         ts.colonies.w8(colony, kColTransfer, 0);
@@ -542,9 +542,16 @@ void colony_to_empire(TurnState& ts, int colony, int owner) {
     }
     const int planet = ts.colonies.i16(colony, kColPlanet);
     star_marks(ts, ts.planets.u8(planet, kPlanetStarAt));
-    ts.colonies.w8(colony, kColFlag, 0);
-    const int star = ts.planets.u8(planet, kPlanetStarAt);
-    ts.stars.w8(star, kStarPresent, ts.stars.u8(star, kStarPresent) | ((1 << (owner & 31)) & 0xFF));
+}
+
+// The end of 0xE481F, after the recalculations: the colony's flag byte is cleared and the star's present mask gains
+// the new owner.
+void colony_to_empire_tail(RecordTable& colonies, const RecordTable& planets, RecordTable& stars, int colony,
+                           int owner) {
+    constexpr int kColPlanet = 2, kColFlag = 0xDC, kPlanetStarAt = 2, kStarPresent = 0x33;
+    colonies.w8(colony, kColFlag, 0);
+    const int star = planets.u8(colonies.i16(colony, kColPlanet), kPlanetStarAt);
+    stars.w8(star, kStarPresent, stars.u8(star, kStarPresent) | ((1 << (owner & 31)) & 0xFF));
 }
 
 // The bodies behind the council's hand-over and absorption effects (docs/re/council.md sections 5 and 9b): the star
@@ -1642,14 +1649,20 @@ void council_colony_routines(Ctx& c, int colony, int owner, bool destroy) {
             return;
         }
         // The rest of 0xE481F after the star marks: the fleet travel times (when the colony was transferring), the
-        // colony's environment, the pops above the race limits, the queue, and the new owner's empire sums.
+        // colony's environment, the pops above the race limits, the queue, the colony step and food shipping and the
+        // new owner's empire sums.
         if (st.colonies.u8(colony, 0x163) != 0) {
             cae.recompute_etas(-1);
         }
         ai.economy().environment(colony);
         loss.population_limits(colony);
         loss.clear_queue(colony);
+        // 0xE1E84: only for a colony whose byte +6 is clear.
+        if (st.colonies.u8(colony, 6) == 0) {
+            ai.colony_step_and_shipping(colony);
+        }
         ai.economy().player_stats(owner);
+        colony_to_empire_tail(st.colonies, st.planets, st.stars, colony, owner);
     });
 }
 
@@ -2113,6 +2126,29 @@ void apply_council_bodies(TurnState& ts, const TurnRules& rules, const std::vect
     Ctx c{ts, rules, hooks, report};
     c.step = 1;
     apply_end_bodies(c, effects);
+}
+
+void apply_colony_hand_over(TurnState& ts, const TurnRules& rules, int colony, int owner) {
+    sync_shells(ts);
+    TurnReport report;
+    const TurnHooks hooks;
+    Ctx c{ts, rules, hooks, report};
+    c.step = 1;
+    ts.rng.set_log(&ts.draws);
+    colony_to_empire(ts, colony, owner);
+    council_colony_routines(c, colony, owner, false);
+    ts.rng.set_log(nullptr);
+}
+
+void apply_colony_destruction(TurnState& ts, const TurnRules& rules, int colony) {
+    sync_shells(ts);
+    TurnReport report;
+    const TurnHooks hooks;
+    Ctx c{ts, rules, hooks, report};
+    c.step = 1;
+    ts.rng.set_log(&ts.draws);
+    council_colony_routines(c, colony, -1, true);
+    ts.rng.set_log(nullptr);
 }
 
 void apply_tech_gain_effects(TurnState& ts, const TurnRules& rules, const std::vector<ResearchEffect>& effects) {

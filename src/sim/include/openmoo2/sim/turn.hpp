@@ -339,6 +339,11 @@ void apply_tech_gain_effects(TurnState& state, const TurnRules& rules, const std
 // runs this itself after the absorb pass and the council session; it is public for the tests.
 void apply_council_bodies(TurnState& state, const TurnRules& rules, const std::vector<CouncilEffect>& effects);
 
+// The two colony bodies of the council's hand-over and absorption alone (0xE481F: the colony passes to `owner` with
+// the recalculations; 0xDCDAC: the colony is destroyed without a message), for the comparison with the original.
+void apply_colony_hand_over(TurnState& state, const TurnRules& rules, int colony, int owner);
+void apply_colony_destruction(TurnState& state, const TurnRules& rules, int colony);
+
 // Runs one end-of-turn on `state`: the 51 steps in order, then the stardate counter + 1. Every draw is logged in
 // state.draws; the generator's log pointer is reset on return. Steps whose condition is not met are listed with
 // ran = false.
