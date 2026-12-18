@@ -1,0 +1,789 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/native_look.hpp"
+
+#include <algorithm>
+#include <format>
+#include <utility>
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::string_view kGameArchive = "GAME.LBX";
+constexpr std::string_view kBufferArchive = "BUFFER0.LBX";
+constexpr std::string_view kRaceOptArchive = "RACEOPT.LBX";
+constexpr std::string_view kPatchArchive = "PATCH13.LBX";
+constexpr std::size_t kMetalPalette = 0;
+constexpr std::size_t kConsolePalette = 9;
+
+// ---- geometry of the original's settings dialog (entry 29 of the menu archive, docs/re/game-menu.md) ----
+constexpr std::size_t kDialogEntry = 29;
+constexpr std::size_t kMenuEntry = 0;
+constexpr std::size_t kVolumeLitEntry = 7;
+constexpr std::size_t kSwitchEntry = 9;
+constexpr std::size_t kAcceptEntry = 10;
+constexpr render::Rect kTitleArea{58, 14, 164, 15};
+constexpr render::Rect kTitleTile{26, 14, 32, 15};
+constexpr render::Rect kSocketArea{90, 330, 90, 36};
+constexpr render::Rect kSocketTile{34, 330, 50, 36};
+constexpr render::Rect kSocketPart{91, 331, 88, 33};  // the recess around the ACCEPT button
+constexpr render::Point kSocketButton{97, 338};       // the button in it
+constexpr std::int32_t kListLeft = 22;                // the dark field: x 22 .. 254, y 32 .. 327
+constexpr std::int32_t kListRight = 255;
+constexpr std::int32_t kListTop = 32;
+constexpr std::int32_t kListBottom = 328;
+constexpr render::Rect kColumnArea{22, 32, 26, 296};   // the switch column in the field
+constexpr render::Rect kFieldTile{60, 32, 26, 296};    // a plain part of the field
+constexpr render::Rect kColumnTop{22, 32, 26, 9};      // its upper end, down to the first switch
+constexpr render::Rect kColumnRail{22, 41, 26, 17};    // a row of the column with its switch
+constexpr std::int32_t kRailPlainRow = 14;             // the row of it that lies between two switches
+constexpr render::Rect kColumnBottom{22, 325, 26, 3};  // its lower end
+constexpr render::Point kSwitchAt{26, 3};              // x from the panel, y from the row's top
+constexpr render::Rect kRulePart{60, 29, 26, 3};       // the line around the field
+constexpr render::Rect kDarkVolume{62, 194, 155, 12};  // the dark segments in the game menu
+// Where the frame is cut to make it larger: the columns / rows from `kCutFrom` to `kCutBefore` repeat with no visible
+// seam (side notches every 58 rows, plain rail above and below between the corner pieces).
+constexpr render::Point kCutFrom{74, 173};
+constexpr render::Point kCutBefore{180, 231};
+
+// Texts of the original's dialogs (6-bit values seen in the running game, 2026-12-18).
+constexpr formats::Vga6 kOrange{63, 34, 0};
+constexpr std::size_t kButtonFont = 4;
+constexpr std::int32_t kHelpTitleDown = 12;  // from the top of the box
+constexpr std::int32_t kHelpTextDown = 44;
+constexpr std::int32_t kHelpTextX = 20;
+constexpr std::int32_t kHelpTextExtra = 8;
+
+// Loads pictures and keeps the first error.
+class PartLoader {
+public:
+    explicit PartLoader(Assets& assets) : assets_(&assets) {}
+    PixelImage image(std::string_view archive, std::size_t entry, std::size_t frame = 0) {
+        auto sprite = assets_->sprite(archive, entry, frame);
+        if (!sprite) {
+            note(sprite.error());
+            return {};
+        }
+        return to_pixels(**sprite);
+    }
+    // A picture that must have this size (the cuts below depend on it).
+    PixelImage image_sized(std::string_view archive, std::size_t entry, render::Size size, std::size_t frame = 0) {
+        PixelImage img = image(archive, entry, frame);
+        if (!img.empty() && !(img.size == size)) {
+            note(std::format("{} entry {}: picture is {}x{}, expected {}x{}", archive, entry, img.size.w, img.size.h,
+                             size.w, size.h));
+        }
+        return img;
+    }
+    std::shared_ptr<const formats::PaletteEntry> palette(std::size_t n) {
+        auto p = assets_->font_palette(n);
+        if (!p) {
+            note(p.error());
+            return nullptr;
+        }
+        return *p;
+    }
+    // `base` with the palette part of a picture on top.
+    formats::Vga6Palette with_part(formats::Vga6Palette base, std::string_view archive, std::size_t entry) {
+        auto picture = assets_->picture(archive, entry);
+        if (!picture) {
+            note(picture.error());
+            return base;
+        }
+        if (const auto& part = (*picture)->palette) {
+            for (std::size_t i = 0; i < part->colours.size() && part->start + i < base.size(); ++i) {
+                base[part->start + i] = part->colours[i];
+            }
+        }
+        return base;
+    }
+    std::shared_ptr<const render::FontSet> fonts() {
+        auto f = assets_->fonts();
+        if (!f) {
+            note(f.error());
+            return nullptr;
+        }
+        return std::make_shared<const render::FontSet>(render::with_composed_umlauts(**f));
+    }
+    std::shared_ptr<const HelpBoxArt> help(std::shared_ptr<const render::FontSet> fonts) {
+        auto box = load_notice_box_art(*assets_);
+        if (!box) {
+            note(box.error());
+            return nullptr;
+        }
+        auto art = std::make_shared<HelpBoxArt>();
+        art->box = *box;
+        art->fonts = std::move(fonts);
+        return art;
+    }
+    ScrollBarArt scroll() {
+        ScrollBarArt art;
+        if (const auto pal = palette(kMetalPalette)) {
+            art.palette = pal->colours;
+        }
+        art.track = image_sized(kBufferArchive, 57, {15, 106});
+        for (std::size_t end = 0; end < 2; ++end) {
+            for (std::size_t frame = 0; frame < 2; ++frame) {
+                art.arrows[end][frame] = image(kBufferArchive, 58 + end, frame);
+            }
+        }
+        // The colours of the original's thumb in its fleet panel, left to right.
+        constexpr std::array<std::uint8_t, 8> kThumb{115, 115, 114, 114, 113, 113, 112, 112};
+        for (std::size_t i = 0; i < kThumb.size(); ++i) {
+            art.thumb[i] = art.palette[kThumb[i]];
+        }
+        return art;
+    }
+    void note(const std::string& e) {
+        if (error_.empty()) {
+            error_ = e;
+        }
+    }
+    [[nodiscard]] const std::string& error() const { return error_; }
+
+private:
+    Assets* assets_;
+    std::string error_{};
+};
+
+PixelImage recoloured(PixelImage image, const formats::Vga6Palette& from, const formats::Vga6Palette& to) {
+    const ColourFinder finder(to);
+    std::array<std::int16_t, 256> map{};
+    for (std::size_t i = 0; i < map.size(); ++i) {
+        map[i] = from[i] == to[i] ? static_cast<std::int16_t>(i) : std::int16_t{finder.closest(from[i])};
+    }
+    for (std::int16_t& v : image.pixels) {
+        if (v >= 0) {
+            v = map[static_cast<std::size_t>(v)];
+        }
+    }
+    return image;
+}
+
+}  // namespace
+
+// ---- pictures ---------------------------------------------------------------------------------------------------
+
+PixelImage::PixelImage(render::Size s, std::int16_t fill)
+    : size(s), pixels(static_cast<std::size_t>(std::max(s.w, 0)) * static_cast<std::size_t>(std::max(s.h, 0)), fill) {}
+
+std::int16_t PixelImage::at(std::int32_t x, std::int32_t y) const noexcept {
+    if (x < 0 || y < 0 || x >= size.w || y >= size.h) {
+        return kClear;
+    }
+    return pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(size.w) + static_cast<std::size_t>(x)];
+}
+
+void PixelImage::set(std::int32_t x, std::int32_t y, std::int16_t value) noexcept {
+    if (x >= 0 && y >= 0 && x < size.w && y < size.h) {
+        pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(size.w) + static_cast<std::size_t>(x)] = value;
+    }
+}
+
+PixelImage to_pixels(const render::Sprite& sprite) {
+    PixelImage out(sprite.size);
+    if (sprite.coding == render::Sprite::Coding::raw) {
+        for (std::size_t i = 0; i < out.pixels.size() && i < sprite.bytes.size(); ++i) {
+            out.pixels[i] = sprite.bytes[i] == 0 ? PixelImage::kClear : std::int16_t{sprite.bytes[i]};
+        }
+        return out;
+    }
+    for (const render::SpriteRun& run : sprite.runs) {
+        for (std::uint32_t i = 0; i < run.count; ++i) {
+            out.set(run.column + static_cast<std::int32_t>(i), run.row, sprite.bytes[run.offset + i]);
+        }
+    }
+    return out;
+}
+
+PixelImage cropped(const PixelImage& image, render::Rect part) {
+    PixelImage out({part.w, part.h});
+    for (std::int32_t y = 0; y < part.h; ++y) {
+        for (std::int32_t x = 0; x < part.w; ++x) {
+            out.set(x, y, image.at(part.x + x, part.y + y));
+        }
+    }
+    return out;
+}
+
+void fill_with_tile(PixelImage& image, render::Rect area, render::Rect tile) {
+    if (tile.empty()) {
+        return;
+    }
+    const PixelImage part = cropped(image, tile);
+    for (std::int32_t y = 0; y < area.h; ++y) {
+        for (std::int32_t x = 0; x < area.w; ++x) {
+            image.set(area.x + x, area.y + y, part.at(x % tile.w, y % tile.h));
+        }
+    }
+}
+
+PixelImage stretched(const PixelImage& image, render::Size extra, render::Point before, render::Point from) {
+    // The source column / row of an output column / row.
+    const auto source = [](std::int32_t out, std::int32_t add, std::int32_t cut, std::int32_t start) {
+        if (out < cut) {
+            return out;
+        }
+        if (out >= cut + add) {
+            return out - add;
+        }
+        return start < cut ? start + (out - cut) % (cut - start) : cut;
+    };
+    PixelImage out({image.size.w + extra.w, image.size.h + extra.h});
+    for (std::int32_t y = 0; y < out.size.h; ++y) {
+        const std::int32_t sy = source(y, extra.h, before.y, from.y);
+        for (std::int32_t x = 0; x < out.size.w; ++x) {
+            out.set(x, y, image.at(source(x, extra.w, before.x, from.x), sy));
+        }
+    }
+    return out;
+}
+
+PixelImage blank_face(const PixelImage& button, render::Rect letters) {
+    PixelImage out = button;
+    for (std::int32_t y = letters.y; y < letters.y + letters.h; ++y) {
+        const std::int32_t from = y - letters.y < letters.h / 2 ? letters.y - 1 : letters.y + letters.h;
+        for (std::int32_t x = letters.x; x < letters.x + letters.w; ++x) {
+            out.set(x, y, button.at(x, from));
+        }
+    }
+    return out;
+}
+
+PixelImage with_width(const PixelImage& image, std::int32_t width) {
+    const std::int32_t middle = image.size.w / 2;
+    if (width >= image.size.w) {
+        return stretched(image, {width - image.size.w, 0}, {middle, 0}, {std::max(middle - 8, 0), 0});
+    }
+    PixelImage out({width, image.size.h});
+    const std::int32_t left = width / 2;
+    for (std::int32_t y = 0; y < out.size.h; ++y) {
+        for (std::int32_t x = 0; x < width; ++x) {
+            out.set(x, y, image.at(x < left ? x : image.size.w - width + x, y));
+        }
+    }
+    return out;
+}
+
+PixelImage dimmed(const PixelImage& image, const formats::Vga6Palette& palette, std::int32_t percent) {
+    formats::Vga6Palette dark = palette;
+    for (formats::Vga6& c : dark) {
+        c.r = static_cast<std::uint8_t>(c.r * percent / 100);
+        c.g = static_cast<std::uint8_t>(c.g * percent / 100);
+        c.b = static_cast<std::uint8_t>(c.b * percent / 100);
+    }
+    return recoloured(image, dark, palette);
+}
+
+// ---- drawing ----------------------------------------------------------------------------------------------------
+
+NativePainter::NativePainter(Surface& surface, const formats::Vga6Palette& picture_palette,
+                             const render::FontSet* fonts)
+    : surface_(&surface), pictures_(picture_palette), fonts_(fonts), finder_(surface.palette()) {
+    const formats::Vga6Palette& screen = surface.palette();
+    for (std::size_t i = 0; i < remap_.size(); ++i) {
+        remap_[i] =
+            picture_palette[i] == screen[i] ? static_cast<std::uint8_t>(i) : finder_.closest(picture_palette[i]);
+    }
+}
+
+void NativePainter::lamp(const PixelImage& image, render::Point at, const render::ClipRect* clip) {
+    if (!lamp_) {
+        // Lit parts are blue. A screen palette without a strong blue would turn them grey, and lit and unlit would look
+        // the same: there they light up green (as the taken boxes of the new-game screens) when that comes out closer.
+        const formats::Vga6Palette& screen = surface_->palette();
+        const auto miss = [&](const formats::Vga6& c) { return colour_distance(screen[finder_.closest(c)], c); };
+        constexpr formats::Vga6 kBlue{0, 0, 63};
+        constexpr formats::Vga6 kGreen{0, 63, 0};
+        constexpr std::int32_t kClose = 400;  // 20 of 63 steps off
+        lamp_ = remap_;
+        if (miss(kBlue) > kClose && miss(kGreen) < miss(kBlue)) {
+            for (std::size_t i = 0; i < lamp_->size(); ++i) {
+                const formats::Vga6& c = pictures_[i];
+                if (c.b > c.g + 8 && c.b > c.r + 8) {
+                    (*lamp_)[i] = finder_.closest({c.r, c.b, c.g});
+                }
+            }
+        }
+    }
+    blit(image, at, clip, *lamp_);
+}
+
+void NativePainter::image(const PixelImage& image, render::Point at, const render::ClipRect* clip) {
+    blit(image, at, clip, remap_);
+}
+
+void NativePainter::blit(const PixelImage& image, render::Point at, const render::ClipRect* clip,
+                         const PictureRemap& remap) {
+    for (std::int32_t y = 0; y < image.size.h; ++y) {
+        for (std::int32_t x = 0; x < image.size.w; ++x) {
+            const std::int16_t v = image.at(x, y);
+            const render::Point p{at.x + x, at.y + y};
+            if (v < 0 || (clip != nullptr && (p.x < clip->x1 || p.y < clip->y1 || p.x > clip->x2 || p.y > clip->y2))) {
+                continue;
+            }
+            surface_->pixels().put(p, remap[static_cast<std::size_t>(v)]);
+        }
+    }
+}
+
+std::uint8_t NativePainter::colour(const formats::Vga6& c) const {
+    return c == formats::Vga6{} ? std::uint8_t{0} : finder_.closest(c);
+}
+
+namespace {
+
+render::TextStyle style_of(const NativePainter& painter, const TextLook& look, const render::FontSet& fonts) {
+    render::TextStyle style;
+    style.font = look.font;
+    style.colours.fill(painter.colour(look.body));
+    style.colours[0] = painter.colour(look.shade);
+    style.outline_style = look.outline;
+    style.outline_colour = painter.colour(look.outline_colour);
+    if (look.shade_outline) {
+        style.outline_slot0 = painter.colour(*look.shade_outline);
+    }
+    style.hspace = look.hspace;
+    if (look.bold) {
+        style.hspace = look.hspace.value_or(fonts.faces[look.font].hspace) + 1;
+    }
+    return style;
+}
+
+}  // namespace
+
+std::int32_t NativePainter::width(const TextLook& look, std::string_view utf8) const {
+    if (fonts_ == nullptr) {
+        return 0;
+    }
+    return render::text_width(*fonts_, style_of(*this, look, *fonts_), render::utf8_to_font_text(utf8));
+}
+
+std::int32_t NativePainter::text(const TextLook& look, render::Point at, std::string_view utf8, TextPlace place) const {
+    if (fonts_ == nullptr) {
+        return 0;
+    }
+    const std::int32_t w = width(look, utf8);
+    const std::int32_t x = place == TextPlace::left ? at.x : (place == TextPlace::right ? at.x - w : at.x - w / 2);
+    line(look, {x, at.y}, render::utf8_to_font_text(utf8));
+    return w;
+}
+
+void NativePainter::line(const TextLook& look, render::Point at, std::string_view font_text) const {
+    if (fonts_ == nullptr) {
+        return;
+    }
+    render::TextStyle style = style_of(*this, look, *fonts_);
+    if (look.bold) {
+        // The second stroke first, so the outline of the first one does not cut into it.
+        render::draw_text(surface_->pixels(), *fonts_, style, {at.x + 1, at.y}, font_text, nullptr);
+        style.outline_style = 0;
+    }
+    render::draw_text(surface_->pixels(), *fonts_, style, at, font_text, nullptr);
+}
+
+std::vector<std::string> NativePainter::wrap(const TextLook& look, std::string_view utf8, std::int32_t width) const {
+    std::vector<std::string> out;
+    if (fonts_ == nullptr) {
+        return out;
+    }
+    const render::TextStyle style = style_of(*this, look, *fonts_);
+    const std::string text = render::utf8_to_font_text(utf8);
+    std::string current;
+    for (std::size_t pos = 0; pos < text.size();) {
+        const std::size_t end = std::min(text.find(' ', pos), text.size());
+        const std::string word = text.substr(pos, end - pos);
+        const std::string longer = current.empty() ? word : current + ' ' + word;
+        if (!current.empty() && render::text_width(*fonts_, style, longer) > width) {
+            out.push_back(std::exchange(current, word));
+        } else {
+            current = longer;
+        }
+        pos = end + 1;
+    }
+    if (!current.empty()) {
+        out.push_back(std::move(current));
+    }
+    return out;
+}
+
+// ---- scrolling --------------------------------------------------------------------------------------------------
+
+void ListScroller::set_total(std::size_t total) noexcept {
+    total_ = total;
+    first_ = std::min(first_, max_first());
+}
+
+void ListScroller::scroll_to(std::size_t first) noexcept {
+    first_ = std::min(first, max_first());
+}
+
+void ListScroller::scroll_by(std::int32_t rows) noexcept {
+    const auto next =
+        std::clamp(static_cast<std::int64_t>(first_) + rows, std::int64_t{0}, static_cast<std::int64_t>(max_first()));
+    first_ = static_cast<std::size_t>(next);
+}
+
+void ListScroller::show(std::size_t row) noexcept {
+    if (row < first_) {
+        scroll_to(row);
+    } else if (row >= first_ + visible_) {
+        scroll_to(row + 1 - visible_);
+    }
+}
+
+render::Rect ListScroller::arrow(std::size_t index) const noexcept {
+    return {bar_.x, index == 0 ? bar_.y : bar_.y + bar_.h - kScrollArrowHeight, bar_.w, kScrollArrowHeight};
+}
+
+render::Rect ListScroller::track() const noexcept {
+    return {bar_.x, bar_.y + kScrollArrowHeight, bar_.w, bar_.h - 2 * kScrollArrowHeight};
+}
+
+render::Rect ListScroller::thumb() const noexcept {
+    const render::Rect t = track();
+    const render::Rect inner{t.x + 4, t.y + 2, 8, t.h - 4};
+    if (!scrolls()) {
+        return inner;
+    }
+    const auto total = static_cast<std::int32_t>(total_);
+    const std::int32_t h = std::max<std::int32_t>(12, inner.h * static_cast<std::int32_t>(visible_) / total);
+    const std::int32_t top =
+        inner.y + (inner.h - h) * static_cast<std::int32_t>(first_) / static_cast<std::int32_t>(max_first());
+    return {inner.x, top, inner.w, h};
+}
+
+void ListScroller::drag_to(std::int32_t thumb_top) noexcept {
+    const render::Rect t = track();
+    const std::int32_t span = t.h - 4 - thumb().h;
+    if (!scrolls() || span <= 0) {
+        return;
+    }
+    const std::int32_t rel = std::clamp(thumb_top - (t.y + 2), 0, span);
+    first_ = static_cast<std::size_t>((rel * static_cast<std::int32_t>(max_first()) + span / 2) / span);
+}
+
+bool ListScroller::handle(const InputEvent& e) noexcept {
+    switch (e.type) {
+        case InputEvent::Type::mouse_wheel:
+            scroll_by(-e.wheel * kWheelRows);  // wheel up shows earlier rows
+            return true;
+        case InputEvent::Type::mouse_move:
+            if (drag_) {
+                drag_to(e.pos.y - *drag_);
+                return true;
+            }
+            return pressed_.has_value();
+        case InputEvent::Type::mouse_up: {
+            const bool mine = drag_.has_value() || pressed_.has_value();
+            drag_.reset();
+            pressed_.reset();
+            return mine;
+        }
+        case InputEvent::Type::mouse_down:
+            break;
+        default:
+            return false;
+    }
+    if (e.button != MouseButton::left || !bar_.contains(e.pos)) {
+        return false;
+    }
+    if (!scrolls()) {
+        return true;
+    }
+    for (std::size_t i = 0; i < 2; ++i) {
+        if (arrow(i).contains(e.pos)) {
+            pressed_ = i;
+            scroll_by(i == 0 ? -1 : 1);
+            return true;
+        }
+    }
+    // A press on the thumb drags it; elsewhere in the track the thumb jumps there first.
+    const render::Rect t = thumb();
+    const bool on_thumb = e.pos.y >= t.y && e.pos.y < t.y + t.h;
+    drag_ = on_thumb ? e.pos.y - t.y : t.h / 2;
+    drag_to(e.pos.y - *drag_);
+    return true;
+}
+
+// ---- buttons ----------------------------------------------------------------------------------------------------
+
+std::optional<std::size_t> ButtonRow::at(render::Point p) const {
+    for (std::size_t i = 0; i < rects_.size(); ++i) {
+        if (rects_[i].contains(p)) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<std::size_t> ButtonRow::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
+        const auto hit = at(e.pos);
+        pressed_ = hit && enabled_[*hit] ? hit : std::nullopt;
+        inside_ = pressed_.has_value();
+        return std::nullopt;
+    }
+    if (!pressed_) {
+        return std::nullopt;
+    }
+    if (e.type == InputEvent::Type::mouse_move) {
+        inside_ = rects_[*pressed_].contains(e.pos);
+    } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
+        const std::size_t button = *pressed_;
+        pressed_.reset();
+        inside_ = false;
+        if (rects_[button].contains(e.pos)) {
+            return button;
+        }
+    }
+    return std::nullopt;
+}
+
+// ---- loading ----------------------------------------------------------------------------------------------------
+
+Expected<std::shared_ptr<const MetalArt>, std::string> load_metal_art(Assets& assets) {
+    PartLoader l(assets);
+    auto art = std::make_shared<MetalArt>();
+    if (const auto pal = l.palette(kMetalPalette)) {
+        art->palette = pal->colours;
+    }
+    art->fonts = l.fonts();
+    PixelImage frame = l.image_sized(kGameArchive, kDialogEntry, kMetalPanelSize);
+    const PixelImage menu = l.image_sized(kGameArchive, kMenuEntry, kMetalPanelSize);
+    art->socket = cropped(frame, kSocketPart);
+    art->switches = {l.image(kGameArchive, kSwitchEntry, 0), l.image(kGameArchive, kSwitchEntry, 1)};
+    art->column = {cropped(frame, kColumnTop), cropped(frame, kColumnRail), cropped(frame, kColumnBottom)};
+    // The rail without its switch: where the switch is, the plain row between two switches.
+    PixelImage& rail = art->column[1];
+    for (std::int32_t y = 0; y < art->switches[0].size.h; ++y) {
+        for (std::int32_t x = 0; x < art->switches[0].size.w; ++x) {
+            if (art->switches[0].at(x, y) >= 0) {
+                const std::int32_t column = kSwitchAt.x - kColumnRail.x + x;
+                rail.set(column, y, rail.at(column, kRailPlainRow));
+            }
+        }
+    }
+    art->rule = cropped(frame, kRulePart);
+    fill_with_tile(frame, kTitleArea, kTitleTile);
+    fill_with_tile(frame, kSocketArea, kSocketTile);
+    fill_with_tile(frame, kColumnArea, kFieldTile);
+    art->frame = std::move(frame);
+    art->volume = {cropped(menu, kDarkVolume), l.image(kGameArchive, kVolumeLitEntry)};
+    ButtonArt& b = art->button;
+    b.faces[0] = blank_face(l.image(kGameArchive, kAcceptEntry, 0), {5, 6, 65, 8});
+    b.faces[1] = blank_face(l.image(kGameArchive, kAcceptEntry, 1), {7, 7, 64, 9});
+    b.faces[2] = dimmed(b.faces[0], art->palette, 60);
+    b.label_top = {3, 5};
+    b.label = {.font = kButtonFont, .shade = {13, 13, 15}, .body = {0, 3, 0}, .bold = true};
+    b.pressed_label = {.font = kButtonFont, .shade = {42, 29, 20}, .body = kOrange, .bold = true};
+    b.dim_label = {.font = kButtonFont, .shade = {10, 10, 12}, .body = {0, 3, 0}, .bold = true};
+    art->scroll = l.scroll();
+    art->help = l.help(art->fonts);
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{std::format("dialog parts: {}", l.error())};
+    }
+    return std::shared_ptr<const MetalArt>{std::move(art)};
+}
+
+Expected<std::shared_ptr<const ConsoleArt>, std::string> load_console_art(Assets& assets) {
+    PartLoader l(assets);
+    auto art = std::make_shared<ConsoleArt>();
+    art->pointer_images = l.palette(kConsolePalette);
+    const formats::Vga6Palette base = art->pointer_images ? art->pointer_images->colours : formats::Vga6Palette{};
+    // The custom race screen's palette (its greens), and its frame with the plain device at the bottom, which belongs
+    // to the other new-game screens and has fewer colours of its own.
+    art->palette = l.with_part(base, kRaceOptArchive, 4);
+    art->backdrop =
+        recoloured(l.image_sized(kRaceOptArchive, 0, kScreenSize), l.with_part(base, kRaceOptArchive, 0), art->palette);
+    art->name_bar = l.image(kPatchArchive, 0);
+    art->boxes = {l.image(kRaceOptArchive, 1, 0), l.image(kRaceOptArchive, 1, 1), l.image(kRaceOptArchive, 5, 0)};
+    art->fonts = l.fonts();
+    ButtonArt& b = art->button;
+    b.faces[0] = blank_face(l.image(kRaceOptArchive, 2, 0), {12, 7, 44, 9});
+    b.faces[1] = blank_face(l.image(kRaceOptArchive, 2, 1), {13, 9, 45, 9});
+    b.faces[2] = dimmed(b.faces[0], art->palette, 60);
+    b.label_top = {4, 6};
+    b.label = {.font = kButtonFont, .shade = {12, 11, 8}, .body = {2, 2, 2}, .bold = true};
+    b.pressed_label = {.font = kButtonFont, .shade = {42, 25, 10}, .body = kOrange, .bold = true};
+    b.dim_label = {.font = kButtonFont, .shade = {8, 7, 5}, .body = {2, 2, 2}, .bold = true};
+    art->scroll = l.scroll();
+    art->help = l.help(art->fonts);
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{std::format("console parts: {}", l.error())};
+    }
+    return std::shared_ptr<const ConsoleArt>{std::move(art)};
+}
+
+// ---- the metal dialog -------------------------------------------------------------------------------------------
+
+render::Rect MetalPanel::rect() const noexcept {
+    return {at.x, at.y, kMetalPanelSize.w + extra.w, kMetalPanelSize.h + extra.h};
+}
+
+render::Rect MetalPanel::list() const noexcept {
+    return {at.x + kListLeft, at.y + kListTop, kListRight - kListLeft + extra.w, kListBottom - kListTop + extra.h};
+}
+
+render::Rect MetalPanel::button(std::int32_t centre_x, std::int32_t width) const noexcept {
+    return {at.x + centre_x - width / 2, at.y + extra.h + kSocketButton.y, width, kMetalButtonHeight};
+}
+
+void draw_metal_panel(NativePainter& painter, const MetalArt& art, const MetalPanel& panel, std::string_view title,
+                      std::int32_t column_height) {
+    if (art.frame.empty()) {
+        return;
+    }
+    painter.image(stretched(art.frame, panel.extra, kCutBefore, kCutFrom), panel.at);
+    const render::Rect list = panel.list();
+    if (column_height > 0) {
+        painter.image(art.column[0], {list.x, list.y});
+        const std::int32_t bottom = list.y + column_height - art.column[2].size.h;
+        const render::ClipRect clip{list.x, list.y, list.x + list.w - 1, bottom - 1};
+        for (std::int32_t y = list.y + art.column[0].size.h; y < bottom; y += art.column[1].size.h) {
+            painter.image(art.column[1], {list.x, y}, &clip);
+        }
+        painter.image(art.column[2], {list.x, bottom});
+    }
+    // The lettering of the original's dialog titles: wide light capitals with a dark edge.
+    const TextLook look{.font = 4,
+                        .shade = {30, 30, 33},
+                        .body = {49, 49, 51},
+                        .outline = 1,
+                        .outline_colour = {9, 9, 11},
+                        .bold = true};
+    painter.text(look, {panel.rect().x + panel.rect().w / 2, panel.at.y + 14}, upper_utf8(title), TextPlace::centre);
+}
+
+void draw_switch(NativePainter& painter, const MetalArt& art, const MetalPanel& panel, std::int32_t row_top, bool on) {
+    painter.lamp(art.switches[on ? 1 : 0], {panel.at.x + kSwitchAt.x, row_top + kSwitchAt.y});
+}
+
+void draw_volume_bar(NativePainter& painter, const MetalArt& art, render::Point at, std::int32_t percent) {
+    painter.lamp(art.volume[0], at);
+    const std::int32_t lit = (art.volume[1].size.w * std::clamp(percent, 0, 100) + 50) / 100;
+    if (lit > 0) {
+        const render::ClipRect clip{at.x, at.y, at.x + lit - 1, at.y + art.volume[1].size.h - 1};
+        painter.lamp(art.volume[1], at, &clip);
+    }
+}
+
+void draw_metal_rule(NativePainter& painter, const MetalArt& art, const MetalPanel& panel, std::int32_t y) {
+    if (art.rule.empty()) {
+        return;
+    }
+    const render::Rect list = panel.list();
+    const render::ClipRect clip{list.x, y, list.x + list.w - 1, y + art.rule.size.h - 1};
+    for (std::int32_t x = list.x; x < list.x + list.w; x += art.rule.size.w) {
+        painter.image(art.rule, {x, y}, &clip);
+    }
+}
+
+void draw_socket(NativePainter& painter, const MetalArt& art, render::Rect button) {
+    if (art.socket.empty()) {
+        return;
+    }
+    const std::int32_t border = kSocketPart.w - 75;  // 75 = the width of the button that belongs in it
+    painter.image(with_width(art.socket, button.w + border),
+                  {button.x - (kSocketButton.x - kSocketPart.x), button.y - (kSocketButton.y - kSocketPart.y)});
+}
+
+void draw_button(NativePainter& painter, const ButtonArt& art, render::Rect r, std::string_view label, bool pressed,
+                 bool enabled) {
+    const std::size_t face = !enabled ? 2 : (pressed ? 1 : 0);
+    if (art.faces[face].empty()) {
+        return;
+    }
+    painter.image(with_width(art.faces[face], r.w), {r.x, r.y});
+    const TextLook& look = !enabled ? art.dim_label : (pressed ? art.pressed_label : art.label);
+    const std::size_t down = face == 1 ? 1 : 0;
+    painter.text(look, {r.x + r.w / 2 + static_cast<std::int32_t>(down), r.y + art.label_top[down]}, upper_utf8(label),
+                 TextPlace::centre);
+}
+
+void draw_scroll_bar(Surface& surface, const ScrollBarArt& art, const ListScroller& scroller) {
+    if (art.track.empty() || !scroller.scrolls()) {
+        return;
+    }
+    NativePainter painter(surface, art.palette, nullptr);
+    const render::Rect track = scroller.track();
+    surface.pixels().fill_rect({track.x + 3, track.y + 2, 9, track.h - 4}, painter.colour({0, 3, 4}));
+    const std::int32_t middle = art.track.size.h / 2;
+    if (track.h >= art.track.size.h) {
+        painter.image(stretched(art.track, {0, track.h - art.track.size.h}, {0, middle}, {0, middle - 20}),
+                      {track.x, track.y});
+    } else {
+        // Shorter than the original's: its upper and lower part.
+        const std::int32_t upper = track.h / 2;
+        const std::int32_t lower = track.h - upper;
+        painter.image(cropped(art.track, {0, 0, art.track.size.w, upper}), {track.x, track.y});
+        painter.image(cropped(art.track, {0, art.track.size.h - lower, art.track.size.w, lower}),
+                      {track.x, track.y + upper});
+    }
+    const render::Rect thumb = scroller.thumb();
+    for (std::int32_t c = 0; c < thumb.w; ++c) {
+        // The first and the last line are a pixel shorter at both sides, as the original's.
+        const std::int32_t round = c == 0 || c == thumb.w - 1 ? 1 : 0;
+        surface.pixels().fill_rect({thumb.x + c, thumb.y + round, 1, thumb.h - 2 * round},
+                                   painter.colour(art.thumb[static_cast<std::size_t>(c)]));
+    }
+    const auto pressed = scroller.pressed_arrow();  // lit while it is held
+    for (std::size_t i = 0; i < 2; ++i) {
+        const render::Rect a = scroller.arrow(i);
+        painter.lamp(art.arrows[i][pressed == i ? 1 : 0], {a.x + 1, a.y});
+    }
+}
+
+// ---- the help box -----------------------------------------------------------------------------------------------
+
+HelpBoxScreen::HelpBoxScreen(std::shared_ptr<const HelpBoxArt> art, std::string title, std::string text)
+    : art_(std::move(art)), title_(std::move(title)), text_(std::move(text)) {}
+
+Transition HelpBoxScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down || e.type == InputEvent::Type::mouse_down) {
+        return Transition::pop();
+    }
+    return Transition::stay();
+}
+
+void HelpBoxScreen::draw(Surface& surface) {
+    if (!art_ || !art_->box || !art_->fonts) {
+        return;
+    }
+    NativePainter painter(surface, surface.palette(), art_->fonts.get());
+    const auto lines = painter.wrap(kHelpBoxText, text_, kHelpBoxTextWidth);
+    render::Point at = draw_help_box(surface, painter, *art_->box, title_, lines.size());
+    for (const auto& line : lines) {
+        painter.line(kHelpBoxText, at, line);
+        at.y += kHelpBoxPitch;
+    }
+}
+
+render::Point draw_help_box(Surface& surface, const NativePainter& painter, const NoticeBoxArt& art,
+                            std::string_view title, std::size_t lines) {
+    TextLook look = kHelpBoxText;
+    look.font = 4;
+    const NoticeLayout box =
+        draw_notice_frame(surface, art, static_cast<std::int32_t>(lines) * kHelpBoxPitch + kHelpTextExtra);
+    painter.text(look, {box.at.x + kHelpTextX, box.at.y + kHelpTitleDown}, title);
+    return {box.at.x + kHelpTextX, box.at.y + kHelpTextDown};
+}
+
+std::string upper_utf8(std::string_view utf8) {
+    std::string out{utf8};
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        const auto c = static_cast<unsigned char>(out[i]);
+        if (c >= 'a' && c <= 'z') {
+            out[i] = static_cast<char>(c - 'a' + 'A');
+        } else if (c == 0xC3U && i + 1 < out.size()) {
+            const auto next = static_cast<unsigned char>(out[i + 1]);
+            if (next >= 0xA0U && next <= 0xBEU && next != 0xB7U) {  // the lower-case letters of Latin-1
+                out[i + 1] = static_cast<char>(next - 0x20U);
+            }
+            ++i;
+        }
+    }
+    return out;
+}
+
+}  // namespace openmoo2::ui

@@ -2,10 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The Rules window of the new-game flow (issues #156, #165, docs/design/rule-options.md, docs/design/ui-screens.md
-// "Remake-only screens"): a preset row, a "Bug fixes" page, a "Rule changes" page (Remake only) and a help line per
-// option. Rules are chosen only here, before a game starts (open-decisions A5). Remake-only, so it has no original
-// picture to match: flat panels on the new-game palette, the original's fonts, 640x480 like every screen.
-#include <array>
+// "Remake-only screens"): presets, a "Bug fixes" page, a "Rule changes" page (Remake only) and an explanation per
+// option. Rules are chosen only here, before a game starts (open-decisions A5). The original has no such screen; it is
+// drawn like the custom race screen, which belongs to the same steps (#233, ui/native_look.hpp).
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -13,45 +12,15 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
-#include "openmoo2/core/expected.hpp"
-#include "openmoo2/formats/palette_entry.hpp"
-#include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/rule_options.hpp"
-#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
-
-// Palette indices of the window's colours: background, panel, border, text, dim text, accent, selection, stub.
-enum RulesColour : std::size_t {
-    rc_back,
-    rc_panel,
-    rc_border,
-    rc_text,
-    rc_dim,
-    rc_accent,
-    rc_select,
-    rc_stub,
-    rc_count
-};
-
-struct RulesArt {
-    formats::Vga6Palette base_palette{};  // FONTS.LBX palette 9 (the new-game screens' palette)
-    std::shared_ptr<const formats::PaletteEntry> pointer_images{};
-    std::array<std::uint8_t, rc_count> colours{
-        {0, 1, 2, 3, 4, 5, 6, 7}};  // nearest palette entries of the wanted colours
-    std::shared_ptr<const render::FontSet>
-        fonts{};  // the game's fonts plus composed umlauts (render::with_composed_umlauts)
-};
-
-[[nodiscard]] Expected<std::shared_ptr<const RulesArt>, std::string> load_rules_art(Assets& assets);
-
-inline constexpr std::int32_t kRulesRowTop = 104;
-inline constexpr std::int32_t kRulesRowHeight = 22;
-inline constexpr std::size_t kRulesRowsVisible = 11;
 
 enum class RulesPage : std::uint8_t { fixes, changes };
 
@@ -59,52 +28,85 @@ struct RulesState {
     sim::RuleMode mode = sim::RuleMode::remake;
     std::vector<std::string> enabled{};  // sorted ids
     RulesPage page = RulesPage::fixes;
-    std::size_t first = 0;                        // first visible row of the page
-    std::optional<std::size_t> cursor{};          // row (index into the page's list) that the help line describes
-    std::optional<std::size_t> pressed_button{};  // 0 back, 1 accept
-    std::string note{};                           // one line under the list (why a click did nothing)
-    bool dragging_thumb = false;                  // the scroll bar's thumb follows the pointer (#197)
-    std::int32_t drag_offset = 0;                 // pointer y minus thumb top at the press
+    std::optional<std::size_t> cursor{};         // row (index into the page's options) that is explained
+    std::optional<sim::RulePreset> at_preset{};  // the preset under the pointer, explained instead
+    std::optional<RulesPage> at_page{};          // the same for a page
+    std::string note{};                          // why a click did nothing
 };
+
+// A line of the list: the heading of a group or an option (index into page_rows()).
+struct RulesLine {
+    std::optional<std::size_t> heading{};  // group number, see rules_group_title
+    std::size_t row = 0;
+};
+// The group an option is listed in, from the area in its id, and the groups' titles.
+[[nodiscard]] std::size_t rules_group(std::string_view id) noexcept;
+[[nodiscard]] Bilingual rules_group_title(std::size_t group) noexcept;
 
 class RulesScreen final : public Screen {
 public:
     using Accept = std::function<Transition(const std::vector<std::string>&)>;
-    // `registry` must outlive the screen (the built-in one is static). `initial` is validated by the caller.
-    RulesScreen(std::shared_ptr<const RulesArt> art, std::span<const sim::RuleOptionDef> registry, sim::RuleMode mode,
+    // `registry` must outlive the screen (the built-in one is static). `initial` is validated by the caller. Without
+    // `art` (no game data) the screen works but draws nothing.
+    RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const sim::RuleOptionDef> registry, sim::RuleMode mode,
                 std::vector<std::string> initial, Accept accept, Language language = Language::english);
     [[nodiscard]] std::string_view name() const noexcept override { return "rules"; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
     [[nodiscard]] const RulesState& state() const noexcept { return state_; }
+    [[nodiscard]] const ListScroller& scroller() const noexcept { return scroller_; }
 
-    // The registry entries listed on the current page, in order.
-    [[nodiscard]] std::vector<const sim::RuleOptionDef*> page_rows() const;
+    // The registry entries listed on the current page, in the order of the list (by group, then as registered).
+    [[nodiscard]] const std::vector<const sim::RuleOptionDef*>& page_rows() const noexcept { return rows_; }
+    // The line shown at `visible_line`, or null below the end of the list.
+    [[nodiscard]] const RulesLine* line_at(std::size_t visible_line) const noexcept;
     void set_preset(sim::RulePreset preset);
     void toggle(const sim::RuleOptionDef& def);
-    // Scrolls the list by `rows` (positive = down), clamped; the mouse wheel and the scroll bar use it.
-    void scroll_by(std::int32_t rows);
+    void show_page(RulesPage page);
     [[nodiscard]] Language language() const noexcept { return language_; }
 
 private:
     Transition click(render::Point p);
-    std::shared_ptr<const RulesArt> art_;
+    Transition key(const InputEvent& event);
+    Transition help_at(render::Point p) const;
+    Transition accept() const;
+    void point_at(render::Point p);
+    void move_cursor(std::int32_t step);
+    // What is under a screen pixel.
+    [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const noexcept;
+    [[nodiscard]] std::optional<sim::RulePreset> preset_at(render::Point p) const noexcept;
+    [[nodiscard]] std::optional<RulesPage> page_at(render::Point p) const noexcept;
+    struct Explained {
+        std::string_view title{};
+        std::string_view text{};
+    };
+    [[nodiscard]] Explained explained() const;
+    // The remark behind an option in the list: planned, or (Classic) a correction that changes how the game plays.
+    [[nodiscard]] std::string_view tag_of(const sim::RuleOptionDef& def) const;
+    void draw_choices(NativePainter& painter) const;
+    void draw_list(NativePainter& painter) const;
+    void draw_explanation(NativePainter& painter) const;
+
+    std::shared_ptr<const ConsoleArt> art_;
     std::span<const sim::RuleOptionDef> registry_;
     Accept accept_;
     Language language_ = Language::english;
     RulesState state_{};
+    std::vector<const sim::RuleOptionDef*> rows_{};
+    std::vector<RulesLine> lines_{};
+    ListScroller scroller_;
+    ButtonRow buttons_;
 };
 
 // Layout (screen pixels), shared by the screen and the tests.
-[[nodiscard]] render::Rect rules_preset_rect(std::size_t index);  // 0 none, 1 all, 2 recommended, 3 custom
-[[nodiscard]] render::Rect rules_tab_rect(std::size_t index);     // 0 bug fixes, 1 rule changes
-[[nodiscard]] render::Rect rules_row_rect(std::size_t visible_row);
-[[nodiscard]] render::Rect rules_button_rect(std::size_t index);  // 0 back, 1 accept
-// The scroll bar at the right edge of the list (#197): the track, and the thumb for `first` of `total` rows (the whole
-// track when everything is visible). `rules_first_for_thumb_top` maps a thumb top back to the first visible row.
-[[nodiscard]] render::Rect rules_scroll_track_rect();
-[[nodiscard]] render::Rect rules_scroll_thumb_rect(std::size_t first, std::size_t total);
-[[nodiscard]] std::size_t rules_first_for_thumb_top(std::int32_t thumb_top, std::size_t total);
-inline constexpr std::int32_t kRulesWheelRows = 3;  // rows per wheel notch
+inline constexpr std::size_t kRulesLinesVisible = 18;
+inline constexpr std::int32_t kRulesLinePitch = 16;
+// 0 none, 1 all, 2 recommended, 3 custom. Remake has no "All" (an empty rectangle), the others close up.
+[[nodiscard]] render::Rect rules_preset_rect(std::size_t index, sim::RuleMode mode) noexcept;
+[[nodiscard]] render::Rect rules_page_rect(std::size_t index) noexcept;  // 0 bug fixes, 1 rule changes
+[[nodiscard]] render::Rect rules_line_rect(std::size_t visible_line) noexcept;
+[[nodiscard]] render::Rect rules_button_rect(std::size_t index) noexcept;  // 0 back, 1 accept
+[[nodiscard]] render::Rect rules_scroll_rect() noexcept;                   // the bar with its arrows
 
 }  // namespace openmoo2::ui

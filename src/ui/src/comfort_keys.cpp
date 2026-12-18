@@ -14,8 +14,8 @@ constexpr std::array<std::string_view, 10> kMainScreens{
     "galaxy-map", "colonies-list", "planets-list", "fleets",       "leaders",
     "races",      "colony",        "fleet-panel",  "research-box", "star-system-popup"};
 
-// Screens where F1 has no effect: the list itself, the settings pages and what plays by itself.
-constexpr std::array<std::string_view, 5> kNoHelp{"video", "settings", "comforts", "key-help", "turn-battles"};
+// Screens where F1 has no effect: the list itself, the settings, their help boxes and what plays by itself.
+constexpr std::array<std::string_view, 5> kNoHelp{"video", "settings", "help-box", "key-help", "turn-battles"};
 
 constexpr std::array<std::string_view, 5> kWheelLists{"colonies-list", "planets-list", "fleets", "fleet-panel",
                                                       "refit-ships"};

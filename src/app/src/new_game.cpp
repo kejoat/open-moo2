@@ -346,7 +346,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
                                    OPENMOO2_LOG_WARN("app", "new game: the rule tables are not open");
                                    return ui::Transition::stay();
                                }
-                               auto rules_art = ui::load_rules_art(*session.assets);
+                               auto rules_art = ui::load_console_art(*session.assets);
                                if (!rules_art) {
                                    OPENMOO2_LOG_WARN("app", "{}", rules_art.error());
                                    return ui::Transition::stay();
@@ -414,7 +414,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_import_rules_screen(Sess
     if (!session.assets || !session.rules) {
         return Unexpected<std::string>{"the data or the rule tables are not open"};
     }
-    auto rules_art = ui::load_rules_art(*session.assets);
+    auto rules_art = ui::load_console_art(*session.assets);
     if (!rules_art) {
         return Unexpected<std::string>{rules_art.error()};
     }

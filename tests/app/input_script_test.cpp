@@ -24,6 +24,19 @@ std::string error_of(std::string_view text) {
 }
 }  // namespace
 
+TEST_CASE("input script: press and release are the two halves of a click", "[app][input-script]") {
+    const auto s = app::parse_input_script("at 1 press 5 6\nat 3 release 7 8 right\n", "s.txt");
+    REQUIRE(s);
+    using Type = ui::InputEvent::Type;
+    REQUIRE(s->events.size() == 4);
+    CHECK(s->events[0].event.type == Type::mouse_move);
+    CHECK(s->events[1].event.type == Type::mouse_down);
+    CHECK(s->events[2].event.type == Type::mouse_move);
+    CHECK(s->events[3].event.type == Type::mouse_up);
+    CHECK(s->events[3].event.button == ui::MouseButton::right);
+    CHECK(s->events[3].tick == 3);
+}
+
 TEST_CASE("input script: keys, clicks and moves are parsed in tick order", "[app][input-script]") {
     const auto r = app::parse_input_script(
         "# comment\n\nat 5 key escape\nat 2 click 10 20 right  # trailing\nat 2 key shift+a\nat 3 move 639 479\nat 4 "
