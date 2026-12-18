@@ -244,6 +244,8 @@ TEST_CASE("tactical set-up and end equal the original's combat routine on the or
         if (want_setup) {
             ts.effect_pictures = want_setup->pictures;
             ts.tactical_side_modes = want_setup->state.side_mode;  // left over from the battle before
+            ts.tactical_fighter_beam = want_setup->state.combat.fighter_beam_weapon;
+            ts.tactical_fighter_bomb = want_setup->state.combat.fighter_bomb_weapon;
         }
         std::string setup_diff = "no set-up";
         int first_round = 0;

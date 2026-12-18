@@ -111,7 +111,7 @@ int TacticalBattle::next_ship() {
         if (s_.initiative != 0 || (completely_on_screen(cur) == 0 && s_.order_snap != 0)) {
             snap_view(S.u8(cur, sf::grid_x), S.u8(cur, sf::grid_y));
         }
-        fill_grid(cur);
+        screen_rebuild();
         const int owner = S.u8(cur, sf::owner);
         s_.side_auto = owner == (s_.combat.attacker_player & 0xFFFF) ? s_.auto_attacker : s_.auto_defender;
         if (s_.network != 0) {

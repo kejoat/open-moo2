@@ -376,6 +376,7 @@ private:
                                                          int b_count, int b_bonus) const;
     void ai_board(int a, int t, int kind);
     void take_ship(int t, int x, int y);
+    void monster_control(int t);
     [[nodiscard]] int engineer_bonus(int side) const;
     void repair_all();
     void repair_ship(int i, int pct);

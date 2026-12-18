@@ -10,11 +10,33 @@ namespace openmoo2::sim {
 
 constexpr int kFacing = 0x23;  // facing 0..15 of a ship record
 
+int Combat::fighter_beam_weapon(int owner) const {
+    constexpr int kUnused = 16;  // words behind the table that nothing writes
+    const auto n = static_cast<int>(s_.fighter_beam_weapon.size());
+    if (owner < 0 || owner >= n + kUnused) {
+        fault();
+        return 0;
+    }
+    return owner < n ? s16(s_.fighter_beam_weapon[static_cast<std::size_t>(owner)]) : 0;
+}
+
+int Combat::fighter_bomb_weapon(int owner) const {
+    const auto n = static_cast<int>(s_.fighter_bomb_weapon.size());
+    if (owner >= n) {
+        return fighter_beam_weapon(owner - n);
+    }
+    if (owner < 0) {
+        fault();
+        return 0;
+    }
+    return s16(s_.fighter_bomb_weapon[static_cast<std::size_t>(owner)]);
+}
+
 std::pair<int, int> Combat::fighter_bomb(int m, int facing) {
     RecordTable& K = s_.stacks;
     const int t = K.i16(m, mf::target);
     const int owner = s_.ships.u8(K.i16(m, mf::ship), sf::owner);
-    const int type = owner < 9 ? s_.fighter_bomb_weapon[static_cast<std::size_t>(owner)] : (fault(), 0);
+    const int type = fighter_bomb_weapon(owner);
     const CombatWeapon w = r_.weapon(s16(type));
     const int flags = s16(w.flags);
     const int mods = (w.flags & 0x100) != 0 ? 0x40 : 0;
@@ -41,7 +63,7 @@ std::pair<int, int> Combat::fighter_beam(int m, int facing, int at_missile) {
     RecordTable& K = s_.stacks;
     const int t = K.i16(m, mf::target);
     const int owner = s_.ships.u8(K.i16(m, mf::ship), sf::owner);
-    const int type = owner < 9 ? s_.fighter_beam_weapon[static_cast<std::size_t>(owner)] : (fault(), 0);
+    const int type = fighter_beam_weapon(owner);
     const CombatWeapon w = r_.weapon(s16(type));
     const int flags = s16(w.flags);
     const int mods = (w.flags & 0x100) != 0 ? 0x40 : 0;
@@ -146,6 +168,7 @@ void Combat::special_all_facings(int a, int t, int shots) {
 void Combat::special_hold(int a, int t) {
     s_.ships.w8(a, sf::tractor_target, t);
     s_.ships.w16(t, sf::speed, current_speed(t));
+    hooks.screen_rebuild();
 }
 
 void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile, int draw_effects) {

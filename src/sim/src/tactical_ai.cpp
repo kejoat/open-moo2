@@ -12,11 +12,11 @@ namespace openmoo2::sim {
 
 namespace {
 constexpr int kSlot = 11;
+constexpr int kControlSide = 11;  // the monster that takes over ships without marines
 constexpr int kSlotWorks = 0xB8;  // u8 per special the ship has, in the order of their ids
 int slot_off(int k, int field) {
     return sf::weapon_base + kSlot * s16(k) + field;
 }
-constexpr int kRecordBlock = 0x100C2 / kCombatShipRecord;  // ship records the cleared record block holds
 int want_range(int role) {
     return role == 0 ? 3 : role == 1 ? 15 : role == 2 ? 50 : -1;
 }
@@ -292,9 +292,9 @@ int TacticalBattle::expected_stack_damage(int t, int w, int units, int mods, int
         if (w == 0x1C) {
             d = 100;
         } else if (w == 0x1D || w == 0x1E) {
-            d = w_dmax(table_word(s_.combat.fighter_bomb_weapon.data(), s_.combat.fighter_bomb_weapon.size(), owner));
+            d = w_dmax(c_.fighter_bomb_weapon(owner));
         } else if (w == 0x1F) {
-            d = w_dmax(table_word(s_.combat.fighter_beam_weapon.data(), s_.combat.fighter_beam_weapon.size(), owner));
+            d = w_dmax(c_.fighter_beam_weapon(owner));
         } else {
             unsupported("a fighter weapon whose damage the original leaves undefined");
             return 0;
@@ -984,17 +984,15 @@ int TacticalBattle::stack_damage_value(int w, int owner) const {
     if (w_kind(w) != 4) {
         return w_dmax(w);
     }
-    const std::size_t p = static_cast<std::size_t>(owner & 0xFF);
+    const int p = owner & 0xFF;
     if (w == 0x1C) {
         return 100;
     }
     if (w == 0x1D || w == 0x1E) {
-        return w_dmax(table_word(s_.combat.fighter_bomb_weapon.data(), s_.combat.fighter_bomb_weapon.size(),
-                                 static_cast<int>(p)));
+        return w_dmax(c_.fighter_bomb_weapon(p));
     }
     if (w == 0x1F) {
-        return w_dmax(table_word(s_.combat.fighter_beam_weapon.data(), s_.combat.fighter_beam_weapon.size(),
-                                 static_cast<int>(p)));
+        return w_dmax(c_.fighter_beam_weapon(p));
     }
     return 0;
 }
@@ -1397,9 +1395,8 @@ void TacticalBattle::ai_ship_turn() {
                 } else {
                     acted = fire_ship(cur, S.u8(cur, sf::grid_x) * 20, S.u8(cur, sf::grid_y) * 20, tgt,
                                       S.u8(tgt, sf::grid_x) * 20, S.u8(tgt, sf::grid_y) * 20, 0);
-                    if (owner == 0xB) {
-                        unsupported("the control step of a monster");
-                        return;
+                    if (S.u8(cur, sf::owner) == kControlSide && !stopped()) {
+                        monster_control(tgt);
                     }
                 }
                 (void)stasis_count(owner);

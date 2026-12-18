@@ -18,7 +18,9 @@ int slot_off(int k, int field) {
     return sf::weapon_base + kSlot * s16(k) + field;
 }
 constexpr int kFacing = 0x23, kSpecialSlotOk = 0xB8, kShipIndex = 0x1E, kSpTransporter = 0x23;
-constexpr int kSpRepair = 3, kSpFastMissiles = 12, kSpBeamRecharge = 16, kSpCrystal = 0xB;
+constexpr int kFirstMonster = 10;  // sides 10..14
+constexpr int kControlSide = 11;   // the monster that takes over ships without marines
+constexpr int kSpRepair = 3, kSpFastMissiles = 12, kSpBeamRecharge = 16;
 }  // namespace
 
 int TacticalBattle::officer_level(int officer) const {
@@ -121,7 +123,7 @@ void TacticalBattle::snap_view(int x, int y) {
     s_.view_x = nx;
     s_.view_y = ny;
     if (!options_.screen_independent_rules) {
-        fill_grid(s_.current);  // Q9: the snap fills the move grid again for the current ship
+        screen_rebuild();  // Q9: the snap fills the move grid again for the current ship
     }
 }
 
@@ -427,9 +429,9 @@ void TacticalBattle::destroy_ship(int i, int x, int y, int how) {
     } else {
         S.w8(i, sf::removed, 5);
     }
-    if (S.u8(i, sf::original_owner) == kSpCrystal) {
+    if (S.u8(i, sf::original_owner) == kControlSide) {
         for (int j = 1; j < count(); ++j) {
-            if (S.u8(j, sf::owner) == kSpCrystal && j != i) {
+            if (S.u8(j, sf::owner) == kControlSide && j != i) {
                 S.w8(j, sf::owner, other);
             }
         }
@@ -444,16 +446,20 @@ void TacticalBattle::destroy_fx(int i, int x, int y, int how) {
     if (effects_on() && completely_on_screen(i) == 0) {
         snap_view(s16(x) / 20, s16(y) / 20);
     }
-    if (S.u8(i, sf::original_owner) > 9) {
-        unsupported("the explosion of a monster");
+    if (S.u8(i, sf::original_owner) >= kFirstMonster) {
+        // a monster breaks up in its own picture whatever destroyed it: no draws and no blast at its neighbours
+        S.w16(i, sf::web_damage, 0);
+        S.w8(i, sf::removed, 5);
+        screen_rebuild();
         return;
     }
     if (s16(how) == 1) {
+        S.w16(i, sf::web_damage, 0);
         if (!options_.explosion_draws) {
             (void)rnd(3);  // Q8: the sound of the small explosion is picked from the game's stream
         }
         S.w8(i, sf::removed, 5);
-        fill_grid(s_.current);
+        screen_rebuild();
         return;
     }
     sphere_fx(i, x, y, s16(how), explosion_shots(i));
@@ -618,6 +624,9 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
                 destroy_ship(h.ship, S.u8(h.ship, sf::grid_x) * 20, S.u8(h.ship, sf::grid_y) * 20, dead);
             }
         }
+    }
+    if (rules_effects()) {
+        screen_rebuild();
     }
 }
 
@@ -828,6 +837,7 @@ void TacticalBattle::turn_to_face(int i, int x, int y) {
     }
     rotate(i, f, (S.u8(i, sf::grid_x) - s_.view_x) * 20, (S.u8(i, sf::grid_y) - s_.view_y) * 20);
     fill_grid(i);
+    screen_rebuild();
 }
 
 int TacticalBattle::move_ship(int i, int x, int y) {
@@ -1361,6 +1371,18 @@ void TacticalBattle::ai_board(int a, int t, int kind) {
     if (s_.network != 0) {
         unsupported("network battles");
     }
+}
+
+// The control step of side 11 after it fired at a ship (0x29790): a target without marines changes sides and fights on.
+void TacticalBattle::monster_control(int t) {
+    RecordTable& S = ships();
+    t = s16(t);
+    if (t == 0 || S.u8(t, sf::removed) != 0 || S.u8(t, sf::marines) != 0) {
+        return;
+    }
+    take_ship(t, S.u8(t, sf::grid_x) * 20, S.u8(t, sf::grid_y) * 20);
+    S.w8(t, sf::departed, 0);
+    screen_rebuild();  // after the message
 }
 
 void TacticalBattle::take_ship(int t, int x, int y) {
