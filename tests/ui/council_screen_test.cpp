@@ -278,3 +278,56 @@ TEST_CASE("council screen: without ceremony texts, or when another empire was el
     CHECK(screen.handle(digit('1')).kind == ui::Transition::Kind::pop);  // winner 1 is not the human (0)
     CHECK(f.calls == 1);
 }
+
+TEST_CASE("council screen: the animation runs one frame per two ticks of the 18.2 Hz clock", "[ui][council]") {
+    Fixture f;
+    sim::CouncilOutcome none;
+    auto screen = f.make(none);
+    const auto dummy = std::make_shared<const render::Sprite>();
+    const std::vector<std::shared_ptr<const render::Sprite>> ten(10, dummy);
+    f.art->chamber_frames = ten;
+    f.art->speaking_frames[0] = ten;
+    f.art->banner_frames = {ten, ten};
+    // 60 screen ticks are one second: 9 steps (18.2 clock ticks, one picture per two).
+    for (int i = 0; i < 60; ++i) {
+        screen.tick();
+    }
+    CHECK(screen.state().chamber_frame == 9);
+    CHECK(screen.state().head_frame[0] == 0);  // nobody speaks
+    CHECK(screen.state().banner_frame[0] == 0);
+    for (int i = 0; i < 60; ++i) {
+        screen.tick();
+    }
+    CHECK(screen.state().chamber_frame == 8);  // 18 steps: wrapped at 10
+}
+
+TEST_CASE("council screen: only the speaker's head and the voting candidate's banner move on", "[ui][council]") {
+    ui::CouncilArt art;
+    const auto dummy = std::make_shared<const render::Sprite>();
+    const std::vector<std::shared_ptr<const render::Sprite>> ten(10, dummy);
+    art.chamber_frames = ten;
+    art.speaking_frames[1] = ten;
+    art.speaking_frames[0] = ten;
+    art.banner_frames = {ten, ten};
+    sim::CouncilView v = view();
+    ui::CouncilState state;
+    state.stage = ui::CouncilStage::ai_vote;
+    state.steps = {{1, 5, 1, 2}, {-1, 2, 1, 3}};  // a voter in seat 1, then the second candidate's own vote
+    ui::animate_council(art, v, state);
+    CHECK(state.head_frame[1] == 1);
+    CHECK(state.head_frame[0] == 0);
+    CHECK(state.banner_frame[0] == 0);
+    CHECK(state.banner_frame[1] == 0);
+    state.step = 1;
+    ui::animate_council(art, v, state);
+    CHECK(state.head_frame[1] == 1);    // it keeps its frame
+    CHECK(state.banner_frame[1] == 1);  // candidate empire 2 is on the second side
+    CHECK(state.banner_frame[0] == 0);
+    state.stage = ui::CouncilStage::vote_menu;  // the human (empire 0) is no candidate here: nothing moves
+    ui::animate_council(art, v, state);
+    CHECK(state.banner_frame[1] == 1);
+    v.candidate = {0, 2};
+    ui::animate_council(art, v, state);
+    CHECK(state.banner_frame[0] == 1);  // the human's menu moves his banner
+    CHECK(state.chamber_frame == 4);
+}

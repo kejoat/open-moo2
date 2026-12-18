@@ -5,8 +5,9 @@
 // their seats and the two candidates, the opening statements, the human's vote (a menu of the two candidates and
 // abstaining), the count and, when a candidate wins, the answer (accept or refuse the ruling). Texts are the player's
 // own (JIMTEXT messages as formats, the leaders' names); pictures from COUNCIL.LBX.
-// Layout, colours and click zones equal captures of the original (docs/re/council-screens.md section 0). **Not exact:**
-// the chamber, speaking heads and banners are not animated.
+// Layout, colours and click zones equal captures of the original (docs/re/council-screens.md section 0). The animation
+// runs at the original's pace (one frame per two ticks of the 18.2 Hz clock, verified for the speaking head); which
+// frame each picture starts on and how the chamber's delta frames look are hypotheses (section 5 there).
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -54,6 +55,12 @@ struct CouncilArt {
     // k the one of the voter in seat k; `ceremony_text` the 14 congratulations. Empty = no ceremony.
     std::vector<std::shared_ptr<const render::Sprite>> figure{};
     std::vector<std::string> ceremony_text{};
+    // All frames of the animated pictures, frame 0 first (empty = only the single frame above). The chamber's frames
+    // are deltas: frame f is frames 0 .. f drawn in order.
+    std::vector<std::shared_ptr<const render::Sprite>> chamber_frames{};
+    std::array<std::vector<std::shared_ptr<const render::Sprite>>, kCouncilSeats> speaking_frames{};
+    std::array<std::vector<std::shared_ptr<const render::Sprite>>, 2> banner_frames{};
+    std::vector<std::vector<std::shared_ptr<const render::Sprite>>> figure_frames{};
     std::shared_ptr<const render::FontSet> fonts{};
     // JIMTEXT messages by number (formats with %s and %d).
     std::vector<std::string> text{};
@@ -110,7 +117,19 @@ struct CouncilState {
     // congratulation (a number below kCeremonyMessages) of every figure.
     std::size_t ceremony_step = 0;
     std::vector<int> ceremony_messages{};
+    // The animation: the clock in thousandths of an 18.2 Hz tick since the last step, the frame of the chamber, of
+    // each seat's speaking head, of each banner and of each ceremony figure.
+    std::int32_t clock = 0;
+    std::size_t chamber_frame = 0;
+    std::array<std::size_t, kCouncilSeats> head_frame{};
+    std::array<std::size_t, 2> banner_frame{};
+    std::vector<std::size_t> figure_frame{};
 };
+
+// One animation step (every two ticks of the 18.2 Hz clock): the chamber always moves on; the speaking voter's head,
+// the banner of the candidate who votes now (also the human's, while his menu is up) and the ceremony's figure move
+// on too, everything else stays on its frame (verified 2026-12-18 on the speaking head and the banners).
+void animate_council(const CouncilArt& art, const sim::CouncilView& view, CouncilState& state);
 
 void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state);
 
@@ -127,6 +146,7 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "council"; }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const CouncilState& state() const noexcept { return state_; }
 

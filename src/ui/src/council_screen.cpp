@@ -134,6 +134,15 @@ void draw_bottom_message(Surface& surface, const CouncilArt& art, const std::str
     }
 }
 
+using Frames = std::vector<std::shared_ptr<const render::Sprite>>;
+const Frames kNoFrames{};
+
+// The frame `index` of an animated picture, its single sprite when the frames are not loaded.
+const std::shared_ptr<const render::Sprite>& picked(const std::shared_ptr<const render::Sprite>& single,
+                                                    const Frames& frames, std::size_t index) {
+    return index < frames.size() && frames[index] ? frames[index] : single;
+}
+
 struct Who {
     std::string leader;
     int race = 0;
@@ -318,6 +327,24 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
         return fail(chamber.error());
     }
     art->chamber = *chamber;
+    // All frames of an animated picture (empty when it cannot be read: then its first frame is drawn).
+    const auto frames_of = [&](std::size_t entry) {
+        std::vector<std::shared_ptr<const render::Sprite>> out;
+        const auto pic = assets.picture(kCouncilArchive, entry);
+        if (!pic) {
+            return out;
+        }
+        for (std::size_t f = 0; f < (*pic)->frame_count; ++f) {
+            const auto frame = assets.sprite(kCouncilArchive, entry, f);
+            if (!frame) {
+                out.clear();
+                break;
+            }
+            out.push_back(*frame);
+        }
+        return out;
+    };
+    art->chamber_frames = frames_of(kCouncilChamber);
     for (std::size_t k = 0; k < view.voters.size() && k < kCouncilSeats; ++k) {
         const std::size_t race = static_cast<std::size_t>(std::clamp(view.voters[k].race, 0, 12));
         auto idle = assets.sprite(kCouncilArchive, race * 6 + kCouncilIdle + k);
@@ -328,6 +355,7 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
         auto speaking = assets.sprite(kCouncilArchive, race * 6 + kCouncilSpeaking + k);
         if (speaking) {
             art->speaking[k] = *speaking;
+            art->speaking_frames[k] = frames_of(race * 6 + kCouncilSpeaking + k);
         }
     }
     for (std::size_t side = 0; side < 2; ++side) {
@@ -337,6 +365,7 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
             return fail(banner.error());
         }
         art->banner[side] = *banner;
+        art->banner_frames[side] = frames_of(kCouncilBanner + 2 * race + side);
     }
     auto fonts = assets.fonts();
     if (!fonts) {
@@ -360,12 +389,14 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
             races.push_back(static_cast<std::size_t>(std::clamp(view.voters[k].race, 0, 12)));
         }
         std::vector<std::shared_ptr<const render::Sprite>> figures;
+        std::vector<std::vector<std::shared_ptr<const render::Sprite>>> figure_frames;
         for (const std::size_t race : races) {
             auto figure = assets.sprite(kCouncilArchive, kCouncilFigure + race);
             if (!figure) {
                 break;
             }
             figures.push_back(*figure);
+            figure_frames.push_back(frames_of(kCouncilFigure + race));
         }
         std::vector<std::string> texts;
         for (std::size_t n = 0; n < kCeremonyMessages && figures.size() == races.size(); ++n) {
@@ -381,6 +412,7 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
         }
         if (figures.size() == races.size() && texts.size() == kCeremonyMessages) {
             art->figure = std::move(figures);
+            art->figure_frames = std::move(figure_frames);
             art->ceremony_text = std::move(texts);
         }
     }
@@ -413,7 +445,12 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
     if (art.palette) {
         surface.apply(*art.palette);
     }
-    if (art.chamber) {
+    if (!art.chamber_frames.empty()) {
+        // The delta frames: frame f is frames 0 .. f drawn in order.
+        for (std::size_t f = 0; f <= std::min(state.chamber_frame, art.chamber_frames.size() - 1); ++f) {
+            surface.draw(*art.chamber_frames[f], {0, 0});
+        }
+    } else if (art.chamber) {
         surface.draw(*art.chamber, {0, 0});
     }
     if (state.stage == CouncilStage::ceremony) {
@@ -425,7 +462,11 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
             }
         }
         if (state.ceremony_step < art.figure.size() && art.figure[state.ceremony_step]) {
-            surface.draw(*art.figure[state.ceremony_step], {0, 0});
+            const auto& frames =
+                state.ceremony_step < art.figure_frames.size() ? art.figure_frames[state.ceremony_step] : kNoFrames;
+            const std::size_t frame =
+                state.ceremony_step < state.figure_frame.size() ? state.figure_frame[state.ceremony_step] : 0;
+            surface.draw(*picked(art.figure[state.ceremony_step], frames, frame), {0, 0});
         }
         if (art.fonts && state.ceremony_step < state.ceremony_messages.size()) {
             const auto message = static_cast<std::size_t>(state.ceremony_messages[state.ceremony_step]);
@@ -435,18 +476,21 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
         }
         return;
     }
-    // The voter who speaks now shows the speaking head (frame 0; the original animates it).
+    // The voter who speaks now shows the speaking head on its current frame.
     const bool speaking = state.stage == CouncilStage::ai_vote && state.step < state.steps.size();
     const int speaker = speaking ? state.steps[state.step].voter : -1;
     for (std::size_t k = 0; k < view.voters.size() && k < kCouncilSeats; ++k) {
-        const auto& head = static_cast<int>(k) == speaker && art.speaking[k] ? art.speaking[k] : art.idle[k];
-        if (head) {
-            surface.draw(*head, {kCouncilSeatAt[k][0], kCouncilSeatAt[k][1]});
+        const auto* head = &art.idle[k];
+        if (static_cast<int>(k) == speaker && art.speaking[k]) {
+            head = &picked(art.speaking[k], art.speaking_frames[k], state.head_frame[k]);
+        }
+        if (*head) {
+            surface.draw(**head, {kCouncilSeatAt[k][0], kCouncilSeatAt[k][1]});
         }
     }
     for (std::size_t side = 0; side < 2; ++side) {
         if (art.banner[side]) {
-            surface.draw(*art.banner[side],
+            surface.draw(*picked(art.banner[side], art.banner_frames[side], state.banner_frame[side]),
                          {kCouncilBannerAt[0] + static_cast<std::int32_t>(side) * 205, kCouncilBannerAt[1]});
         }
     }
@@ -482,6 +526,49 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
         return;
     }
     draw_bottom_message(surface, art, text);
+}
+
+void animate_council(const CouncilArt& art, const sim::CouncilView& view, CouncilState& state) {
+    const auto next = [](std::size_t frame, std::size_t count) { return count > 1 ? (frame + 1) % count : 0; };
+    state.chamber_frame = next(state.chamber_frame, art.chamber_frames.size());
+    const bool voting = state.stage == CouncilStage::ai_vote && state.step < state.steps.size();
+    if (voting) {
+        const CouncilVoteStep& step = state.steps[state.step];
+        if (step.voter >= 0 && static_cast<std::size_t>(step.voter) < kCouncilSeats) {
+            const auto k = static_cast<std::size_t>(step.voter);
+            state.head_frame[k] = next(state.head_frame[k], art.speaking_frames[k].size());
+        }
+    }
+    for (std::size_t side = 0; side < 2; ++side) {
+        // The candidate who votes now (a candidate's own vote, or the human's menu) is the one whose banner moves.
+        const bool own_vote =
+            voting && state.steps[state.step].voter < 0 && state.steps[state.step].empire == view.candidate[side];
+        const bool human_menu = state.stage == CouncilStage::vote_menu && view.candidate[side] == view.human;
+        if (own_vote || human_menu) {
+            state.banner_frame[side] = next(state.banner_frame[side], art.banner_frames[side].size());
+        }
+    }
+    if (state.stage == CouncilStage::ceremony) {
+        if (state.figure_frame.size() < art.figure_frames.size()) {
+            state.figure_frame.resize(art.figure_frames.size(), 0);
+        }
+        if (state.ceremony_step < art.figure_frames.size()) {
+            state.figure_frame[state.ceremony_step] =
+                next(state.figure_frame[state.ceremony_step], art.figure_frames[state.ceremony_step].size());
+        }
+    }
+}
+
+Transition CouncilScreen::tick() {
+    // One picture per two ticks of the original's 18.2 Hz clock (the screen clock runs at 60 Hz).
+    constexpr std::int32_t kClockPerScreenTick = 18207;  // 18.2065 Hz x 1000: the clock ticks of one 1/60 s
+    constexpr std::int32_t kClockPerFrame = 2 * 60000;   // two 18.2 Hz ticks in the same unit
+    state_.clock += kClockPerScreenTick;
+    if (state_.clock >= kClockPerFrame) {
+        state_.clock -= kClockPerFrame;
+        animate_council(*art_, view_, state_);
+    }
+    return Transition::stay();
 }
 
 CouncilScreen::CouncilScreen(sim::CouncilView view, std::shared_ptr<const CouncilArt> art, Outcome outcome, Done done)
