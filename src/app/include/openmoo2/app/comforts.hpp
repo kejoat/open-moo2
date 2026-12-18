@@ -22,6 +22,10 @@
 #include "openmoo2/ui/comfort_layer.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
+namespace openmoo2::ui {
+class GalaxyMapScreen;
+}
+
 namespace openmoo2::app {
 
 // The first colony after slot `after` that builds nothing (an empty build list, no automatic build), starting again at
@@ -32,6 +36,14 @@ namespace openmoo2::app {
 // starting again at the first one.
 [[nodiscard]] std::optional<std::size_t> next_idle_fleet(const sim::GalaxyView& view, std::uint16_t viewer,
                                                          std::optional<std::uint16_t> after) noexcept;
+
+// What the player may have forgotten before the turn ends, as the text of the question in the session's language (in
+// the fonts' codes: it may hold a planet's name); empty when every colony builds something and a research project runs.
+// Never an error: what cannot be read is logged and not asked about.
+[[nodiscard]] std::string forgotten_orders(const Session& session);
+// The question box with that text over `map`, when the comfort `turn_warning` is on and something was forgotten; YES
+// ends the turn. nullopt = end the turn at once.
+[[nodiscard]] std::optional<ui::Transition> ask_before_turn(Session& session, ui::GalaxyMapScreen& map);
 
 // Makes room for the next AUTOSAVE (comfort setting `autosave_slots`): with `slots` > 1 AUTOSAVE becomes AUTOSAVE2,
 // AUTOSAVE2 becomes AUTOSAVE3 and so on up to `slots`; the file beyond that is replaced. Sidecars move along. A file

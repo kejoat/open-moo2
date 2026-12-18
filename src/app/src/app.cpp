@@ -799,7 +799,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     // turn pauses for the human's tactical battles (turn_run.hpp, #187); a game end opens the end-of-game screens
     // (#207).
     const auto run_turn = [&session, name]() -> ui::Transition { return turn_button(session, name); };
-    map->set_turn_handler([&session, run_turn]() -> ui::Transition {
+    map->set_turn_handler([&session, run_turn, self = map.get()]() -> ui::Transition {
+        if (auto question = ask_before_turn(session, *self)) {
+            return std::move(*question);
+        }
         auto preview = preview_council(session);
         if (!preview) {
             OPENMOO2_LOG_WARN("app", "{}", preview.error());
