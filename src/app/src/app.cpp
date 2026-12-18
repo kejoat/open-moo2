@@ -3156,7 +3156,7 @@ int run(const Options& cli_options) {
         if (with_pointer && mouse && surface.pointer_images() != nullptr) {
             pointer = {surface.pointer_images().get(), stack.pointer_cursor(on_picture(*mouse)), *mouse};
         }
-        const bool stars = backdrop.loaded() && stack.top() != nullptr && !stack.top()->black_surround();
+        const bool stars = wide_run() && backdrop.loaded() && stack.top() != nullptr && !stack.top()->black_surround();
         return wide_stage.compose(surface, p.logical, stars ? &backdrop : nullptr, stack.fade_level(), pointer);
     };
     const auto snapshot = [&](const std::string& path) {
