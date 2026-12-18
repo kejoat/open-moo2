@@ -69,21 +69,57 @@ render::TextStyle make_style(const render::FontSet& fonts, std::size_t font, con
     return ts;
 }
 
+// A text wider than its box gets a narrower letter spacing, one pixel at a time down to 1 (German item names are
+// the usual case: verified 2026-12-18 in the German original, a 17-letter name sits inside the 138-pixel box with the
+// spacing 1; #224).
+void squeeze_spacing(const render::FontSet& fonts, render::TextStyle& ts, std::string_view text, std::int32_t width) {
+    std::int32_t spacing = ts.hspace.value_or(fonts.faces[ts.font].hspace);
+    while (spacing > 1 && render::text_width(fonts, ts, text) > width) {
+        --spacing;
+        ts.hspace = spacing;
+    }
+}
+
+// The font and letter spacing a whole list is drawn with: the original's fitted font (docs/re/planets-list.md) applied
+// to the longest name of the list, so that every name of the list shares the size: from `font` with the font's own
+// spacing the spacing drops to 1, then the next smaller font starts again at its own spacing, until the longest name
+// is narrower than `width`.
+render::TextStyle fit_list_style(const render::FontSet& fonts, render::TextStyle ts,
+                                 const std::vector<std::string>& names, std::int32_t width) {
+    const auto widest = [&](const render::TextStyle& style) {
+        std::int32_t w = 0;
+        for (const std::string& name : names) {
+            w = std::max(w, render::text_width(fonts, style, name));
+        }
+        return w;
+    };
+    for (;;) {
+        std::int32_t spacing = fonts.faces[ts.font].hspace;
+        for (; spacing >= 1; --spacing) {
+            ts.hspace = spacing;
+            if (widest(ts) < width) {
+                return ts;
+            }
+        }
+        if (ts.font <= 1) {
+            ts.hspace = 1;
+            return ts;
+        }
+        --ts.font;
+    }
+}
+
 // Left aligned, squeezed to `width` by the spacing and then cut at the box.
 void draw_left(Surface& surface, const render::FontSet& fonts, render::TextStyle ts, render::Point at,
                std::string_view text, std::int32_t width) {
-    while (render::text_width(fonts, ts, text) > width && ts.hspace && *ts.hspace > 0) {
-        ts.hspace = *ts.hspace - 1;
-    }
+    squeeze_spacing(fonts, ts, text, width);
     const render::ClipRect clip{at.x, 0, at.x + width, 479};
     render::draw_text(surface.pixels(), fonts, ts, at, text, &clip);
 }
 
 void draw_centred(Surface& surface, const render::FontSet& fonts, render::TextStyle ts, std::int32_t centre,
                   std::int32_t top, std::string_view text, std::int32_t width) {
-    while (render::text_width(fonts, ts, text) > width && ts.hspace && *ts.hspace > 0) {
-        ts.hspace = *ts.hspace - 1;
-    }
+    squeeze_spacing(fonts, ts, text, width);
     const std::int32_t w = render::text_width(fonts, ts, text);
     render::draw_text(surface.pixels(), fonts, ts, {centre - w / 2, top}, text, nullptr);
 }
@@ -463,10 +499,17 @@ void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
     {
         const std::int32_t pitch = list_pitch(buildings.size());
         const std::size_t font = list_font(pitch);
+        std::vector<std::string> names;
+        for (const std::int16_t code : buildings) {
+            names.push_back(art.texts.item_name(view, code));
+        }
+        const render::TextStyle fitted =
+            fit_list_style(fonts, make_style(fonts, font, kBright), names, kBuildLeftWidth);
         for (std::size_t i = 0; i < buildings.size(); ++i) {
             const std::int16_t code = buildings[i];
             // Items in the queue use the bright set, the others the dim one.
-            const render::TextStyle ts = make_style(fonts, font, editor.in_queue(code) ? kBright : kDim);
+            render::TextStyle ts = fitted;
+            ts.colours = editor.in_queue(code) ? kBright : kDim;
             draw_left(surface, fonts, ts, {kBuildLeftX, kBuildListTop + pitch * static_cast<std::int32_t>(i)},
                       art.texts.item_name(view, code), kBuildLeftWidth);
         }
@@ -474,14 +517,22 @@ void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
     const auto ships = build_ship_list(view, editor);
     const std::int32_t pitch = list_pitch(ships.size());
     const std::size_t font = list_font(pitch);
+    std::vector<std::string> ship_names;
+    for (const auto& entry : ships) {
+        if (entry.code != sim::kQueueGap) {
+            ship_names.push_back(art.texts.item_name(view, entry.code));
+        }
+    }
+    const render::TextStyle fitted =
+        fit_list_style(fonts, make_style(fonts, font, kBright), ship_names, kBuildRightWidth);
     for (std::size_t i = 0; i < ships.size(); ++i) {
         if (ships[i].code == sim::kQueueGap) {
             continue;
         }
         // In DESIGN mode every design slot is bright, buildable or not (seen on the original).
         const bool design_slot = ships[i].code <= kDesignSlotFirst && ships[i].code > kDesignSlotFirst - 50;
-        const render::TextStyle ts =
-            make_style(fonts, font, ships[i].dim && !(state.design_mode && design_slot) ? kDim : kBright);
+        render::TextStyle ts = fitted;
+        ts.colours = ships[i].dim && !(state.design_mode && design_slot) ? kDim : kBright;
         draw_left(surface, fonts, ts, {kBuildRightX, kBuildListTop + pitch * static_cast<std::int32_t>(i)},
                   art.texts.item_name(view, ships[i].code), kBuildRightWidth);
     }
