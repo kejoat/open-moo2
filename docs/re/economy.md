@@ -163,6 +163,16 @@ Per pop of the job (bit 9 set), from the last pop to the first, in 1/20 units:
 
 Rounding effect for players: a colony's output is rounded once (half up), not per pop.
 
+### Job memory
+
+*Verified* (oracle, #192, 2026-12-18). `base` is not computed for every pop: per job the original remembers the values per race of the
+**last colony it calculated** (colony pointer and empire at 0x17B568 / 0x17B56C food, 0x17B56D / 0x17B571 industry, 0x17B572 / 0x17B576
+research; values 0x1A2358, 0x1A2362, 0x1A236C, 0x63 = not yet known) and forgets them only when another colony or empire comes. A colony that
+is calculated twice in a row, with a change of its job values in between (a building sold by the deficit sale, minerals changed by an
+event), therefore still produces with the **old** values, while its bytes +0xDD..+0xDF already show the new ones; the next full pass corrects
+it. A colony without farming does not touch the food set. The C++ keeps this memory for the length of a turn (`JobMemory`, switched on by
+`run_turn`); screens and commands calculate without it ([`original-bugs.md`](original-bugs.md) Q12).
+
 ## Food shipping (per empire)
 
 capacity = freighters (+0x36) - 5 x (+0x40). For every colony of the empire (no blackout): d = food - food upkeep;

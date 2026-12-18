@@ -54,7 +54,7 @@ means the role was read from the code only.
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | `0x136c7` | `0x1191ca` | `screen_callback_assign` | game mode <= 1 |  | 0 |  | 0 |  | installs the progress callback |
 | 2 | `0x136cc` | `0xeeb3a` | `turn_progress_slices` |  | players ascending | 0 |  | 0 |  | hypothesis: share of the progress bar per living empire |
-| 3 | `0x136e3` | `0x63d92` | `fn_invader_turn` | race 13 option on and no custom-game flag |  | 0 |  | 5 | `invaders.py` |  |
+| 3 | `0x136e3` | `0x63d92` | `fn_invader_turn` | race 13 option on and no custom-game flag |  | 0..n | attack roll `rnd(200)`, victim, stars, places | 5 | `invaders.py`, C++ `invaders.cpp` | verified (oracle, #192; section 8) |
 | 4 | `0x136e8` | `0xdcbb0` | `player_picks_restore` |  | players descending | 0 |  | 0 |  | hypothesis: copies the 31 race pick bytes from +0x8BE to +0x89F once (flag +0x8DE) |
 | 5 | `0x136ed` | `0xd3d34` | `ai_compute_data` |  | colonies, stars, empires | 8..100 | `ai_empire_ratings` n=2 | 1 |  | AI data pass; 100 draws rnd(2) through ai_empire_ratings |
 | 6 | `0x136f2` | `0x1ffed` | `diplomacy_pending_actions` |  | ordered pairs | 0 |  | 4 | `diplomacy.py` |  |
@@ -83,18 +83,18 @@ means the role was read from the code only.
 | 29 | `0x13765` | `0xed8bf` | `supply_recall_pass` |  | ships | 0 |  | 11 | `movement.py` | recall of ships parked beyond supply range (#137, oracle-verified) |
 | 30 | `0x1376a` | `0xe2b31` | `econ_colony_pass` |  | colonies descending, empires ascending (food), colonies descending, empires ascending (sums) (V) | 0 |  | 0 | `economy.py` | first of two passes |
 | 31 | `0x1376f` | `0xe4f49` | `turn_player_economy_step` |  | empires descending (V) | 2..47 | `research_turn_check` n=100, `routine_05fa87` n=20, `routine_0616a5` n=8, `routine_060b59` n=100 | 10 | `economy.py` | includes research_turn_check (research.py); at the end of each living empire it sets that empire's "interesting" flag when its s16 at +0xB0 or +0x38 is negative (#177) |
-| 32 | `0x13774` | `0xe5097` | `star_blockade_pass` |  | stars, ships | 0 |  | 2 |  | verified (2026-12-17, #172): rebuilds the blockade masks (clear and set branch, live) and raises the relation event for a war pair |
-| 33 | `0x13779` | `0xff212` | `pop_transports_step` |  | empires descending | 0 |  | 0 |  | hypothesis: pop transports in flight: countdown, arrival |
+| 32 | `0x13774` | `0xe5097` | `star_blockade_pass` |  | stars, ships | 0 |  | 2 |  | verified (2026-12-17, #172): rebuilds the blockade masks (clear and set branch, live) and raises the relation event for a war pair; ported, oracle (#192) |
+| 33 | `0x13779` | `0xff212` | `pop_transports_step` |  | empires descending | 0 |  | 0 |  | verified (oracle, #192): pops on their way between colonies: countdown, arrival, loss; ported |
 | 34 | `0x1377e` | `0xe2b31` | `econ_colony_pass` |  | as above | 0 |  | 0 | `economy.py` | second pass |
 | 35 | `0x13783` | `0x10011b` | `ship_slots_reserve` |  | colonies, ships | 0 |  | 0 |  | ported in #141 part 5 (`ship_slots_reserve`, verified on 3 pairs): owner bytes of the free ship slots |
 | 36 | `0x13788` | `0x92fda` | `leader_experience_pass` |  | leader records | 0 |  | 0 | `leaders.py` |  |
 | 37 | `0x1378d` | `0x934cf` | `leader_timers` |  | leader records | 0 |  | 0 | `leaders.py` |  |
-| 38 | `0x13792` | `0xed44a` | `colony_ground_pass` |  | colonies ascending (V) | 0 |  | 13 |  | hypothesis: newly integrated colonies: ground fights and messages |
-| 39 | `0x13797` | `0x580f5` | `ships_drive_upgrade` |  | ships ascending | 0 |  | 0 |  | verified (2026-12-17, #172): a ship of kind 0 in orbit with another drive than the owner's best known one gets that drive back (live poke) |
+| 38 | `0x13792` | `0xed44a` | `colony_ground_pass` |  | colonies ascending (V) | 0 |  | 13 |  | verified (oracle, #192): conquered pops that are not integrated may rise for their old empire; ported |
+| 39 | `0x13797` | `0x580f5` | `ships_drive_upgrade` |  | ships ascending | 0 |  | 0 |  | verified (2026-12-17, #172): a ship of kind 0 in orbit with another drive than the owner's best known one gets that drive back (live poke); the repair at own colonies: oracle (#192); ported |
 | 40 | `0x1379c` | `0xe64f4` | `star_controller_pass` |  | stars descending (V) | 0 |  | 0 | `turn_small.cpp` | the controller byte of every star (claim pass `0xe6170`), refund of the building-11 colonies, then the **reservation byte +1 of the free colony slots** (section 8; verified: stars and colonies tables equal on the three pairs) |
 | 41 | `0x137a1` | `0xeb192` | `contact_recalc` |  | empires descending, stars descending (V) | 0 |  | 0 | `espionage.py`, `turn_small.cpp` | rebuilds the contact rows (+0x584) and range marks (+0x595) from the colony pairs, then the loss of contacts (section 8) |
 | 42 | `0x137a6` | `0x50b57` | `diplomacy_first_contact` |  | humans | 0 |  | 1 | `diplomacy.py` | first meeting of a human with an empire: warflag, treaty cleared, bond, a relation event of the AI subject or a memo between two humans; no draws (verified by the step 44 draws of two recordings, section 8) |
-| 43 | `0x137ab` | `0x10087d` | `star_hold_mask_update` |  | stars descending, empires descending | 0 |  | 0 |  |  |
+| 43 | `0x137ab` | `0x10087d` | `star_hold_mask_update` |  | stars descending, empires descending | 0 |  | 0 |  | verified (oracle, #192): the hold mark goes when the empire is alone at the star; ported |
 | 44 | `0x137b0` | `0x4eb06` | `diplomacy_ai_messages` |  | AIs | 0 |  | 16 | `diplomacy_talk.py` |  |
 | 45 | `0x137b5` | `0x4dab2` | `diplomacy_turn_end` |  | pairs | 0 |  | 1 | `diplomacy.py` |  |
 | 46 | `0x137cc` | `0x168af` | `council_trigger` | game mode 0 and end suppression 0 |  | 0 |  | 15 | `council.py` |  |
@@ -276,7 +276,7 @@ reason; every `labels.csv` comment says which.
 | `v150_leader_offer_shuffle` | **verified** (section 3b): random order of the empires for the leader offers, bytes read in the running 1.50 |
 | `battle_next_pair` | **verified** (2026-12-17, oracle, #187 part 4: the whole step 25 against the battle search, 44 cases); live: called once per battle plus one final call |
 | `council_speech_pick` | hypothesis revised: 5 draws on refusal and on acceptance, none without a result (section 3a) |
-| `colony_ground_pass` / `colony_ground_event` | hypothesis (2026-12-17 repeat: all 8 pops of the only human colony flagged with bit 4, state 3, three turns: no event, no change, so the chance threshold was 0; effect on an event: `last_completed` set to 0xFFD7). Static: acts when the integration state is **not** 4 (older text said 4), pop entries with bit 4 in their last byte, race record byte +0xF = 0, then a weighted pick and `rnd(1000)`; two live pokes gave no draw in step 38 |
+| `colony_ground_pass` / `colony_ground_event` | **verified** (2026-12-18, oracle, #192; section 8 "steps 3, 32, ..."): risings of conquered pops. The quiet live turns of 2026-12-17 were just small chances (8 pops: 80 to 160 of 1000) |
 | `ships_drive_upgrade` | **verified** (2026-12-17): the drive byte (+0x13) of a human ship poked from 1 to 4 reads 1 again (the best known drive) after one turn; a speed byte alone is not rewritten (2026-12-16). The table adjustment of the speed byte was not observed (it read 0 before and after: a later recompute) |
 | `ai_fleet_pass`, `ai_fleet_planner`, `ai_monster_moves` | **verified** by the routine oracle (#192, 300 cases of the whole step, 2026-12-17; older live note: planner called for AIs 4, 3, 2, 1 and the order routine once in step 14, no AI ship ordered in the 5 recorded pairs) |
 | `treaty_values_step` | recount **verified** (the counters `+0x5A2` and `+0x5C4` rise together by 1 when an empire gains a colony: 3 pairs). Growth part **verified** (2026-12-17, live): trade flag `+0x62F` and research flag `+0x637` poked between the human and two AIs with the values `+0x5A4` / `+0x5C6` at -10: after one turn the targets `+0x5B4` / `+0x5D6` were recomputed (6 and 4 for the two sides of the trade pair, 6 and 2 for research) and each value moved by one (-10 to -9, a fifth of the target rounded down); pairs without the flag stayed 0. A later step clears poked flags and treaty bytes of pairs without contact, so the value then stays |
@@ -373,7 +373,7 @@ sides meet in the first round (with 10 they start about 300 move points apart).
   battle against a colony, an exact draw replay of a 1.50 played battle (section 3b: the hook loses about 0.5 percent).
 - Answered in part 4: why big fights are shorter in 1.40b23 / 1.50 (a bankrupt test empire, no cap, section 3b), the 1.50 leader
   offer shuffle (verified), the extra growth rolls (only for over-populated colonies; the 1.50 growth code was not read to the end).
-- The roles marked *hypothesis*: 8 of the 25 remain after 2026-12-17 (`colony_ground_pass`/`colony_ground_event`, `event_messages`, `bombard_screen`, `bombard_strike_step`, `colony_building_destroy_pick`, `frame_stack_pop`, `council_speech_pick`, and the progress-bar use of `turn_progress_slices`); section 3c lists each with its reason (a real bombardment, a firing uprising chance, no observable effect).
+- The roles marked *hypothesis*: 7 of the 25 remain after 2026-12-18 (`event_messages`, `bombard_screen`, `bombard_strike_step`, `colony_building_destroy_pick`, `frame_stack_pop`, `council_speech_pick`, and the progress-bar use of `turn_progress_slices`); section 3c lists each with its reason (a real bombardment, a firing uprising chance, no observable effect).
 - Council live poke: the code is at linear = Ghidra VA + 0x224000 (0x23A93C for the stars test jl, the same bytes in 1.40b23);
   0x210bb3 of older notes is a stale copy.
 - Harness calls (hl click/snap via wsl) block for seconds while the game runs; a turn's ~2400 ring entries are written in well
@@ -535,6 +535,43 @@ is not 1 (static reading, hypothesis). (2) Two AI warships (kind 0, owner 3, in 
 (+0x65 / +0x67 / +0x69 / +0x6a, 7 bytes in the start pairs): step 14 (AI fleet pass, not ported). (3) Players bytes at
 +0x50e..+0x5c4 (mid-game 77 bytes, start pairs 2): the per-empire statistic block (probably steps 19 and 33). (4) The effects of
 the specials 7 and 10 of the discoveries.
+
+### The steps 3, 32, 33, 38, 39 and 43 (issue #192, 2026-12-18)
+
+All **verified** with the step comparison (below): every table, counter, draw and the generator state after the step equal the
+original's. Code: `invaders.cpp` (3), `turn_small.cpp` (32, 33, 39, 43), `colony_loss.cpp` `rising` (38).
+
+- **Step 3, the invaders** ([`rule-tables.md`](rule-tables.md) 2.1i): income, buying, attack test, victim, target star and the wave.
+  The first ship appears like an event's monster at a drawn place near the target star (it depends on the map zoom), the others at
+  the same place. Draws: the attack roll, the victim, two per half of the victim's stars (a shuffle) and one per star, the place. The
+  cost and maximum tables are changed in memory and not saved ([`original-bugs.md`](original-bugs.md) Q13).
+- **Step 32, blockades.** Star +0x2A = the empires whose colonies there are blockaded, +0x2B + q = the empires that blockade q. A
+  warship (kind 0) in orbit blocks every empire its owner is at war with (treaty byte 4..6) that has a colony there; a ship of owner
+  8 or above blocks all of them. Then, stars, blocked and blocking empires from the highest down, every blockader **without** a colony
+  at the star costs `rnd(5)` attitude (relation event, code 7).
+- **Step 33, pops on their way** (player +0x40 count, +0x42 entries of 4 bytes: bits 8-15 planet, 16-19 race, 20-23 turns left,
+  24-25 job). An arriving pop joins when the colony can still hold one of its race; it is **lost** when there is no room, when the star is
+  blockaded or closed by an event, or when the colony is not the empire's any more. A farmer who arrives at a colony with enough
+  farmers becomes a scientist.
+- **Step 38, risings** (0xED260 per colony; nothing once the integration state +0x12F is 4). The n conquered pops (pop bit 10) whose old
+  empire still lives: one empire is drawn by their numbers, then they rise when `rnd(1000) <= n x 10`, halved with the building of
+  +0x137, doubled while the state is 0, and for a human's colony with pops of a computer empire changed by `difficulty x 4 - 8`
+  first. `rnd(n)` of them fight the garrison and the militia (a fifth of the free pops). When they win the colony goes to their empire
+  with at most 4 infantry.
+- **Step 39, ships in orbit** take the best drive their empire knows (the combat speed byte changes by the difference of the two
+  drives); a warship (kind 0) at a star where its empire has a colony is repaired and its ammunition refilled.
+- **Step 43**: an empire's hold mark of a star (+0x36) goes when no other owner has a ship in orbit or a colony there.
+
+### Comparing every step of a turn with the original's code (issue #192, 2026-12-18)
+
+[`turn_steps_ref.py`](../../original/tools/oracle/turn_steps_ref.py) runs the original's whole turn routine on a save in the routine oracle
+and records after each of the 51 steps the changed bytes, the draws, the calls and the generator state. The data-gated test
+`tests/sim/turn_steps_test.cpp` (`OPENMOO2_TURN_STEPS` = the folder of the recordings) runs the C++ turn on the same save, compares after every
+step and goes on from the original's state, so **one wrong step never hides the next**. `--inject` puts an event of a chosen kind into
+the save, `--vary` gives random states for rare steps. Recordings are game data and stay local. Compared with the lockstep this needs
+no playing of the original; the recorder itself reproduces the saves
+DOSBox wrote in 123 of 123 no-contact turns. `--data` gives it the nebula pictures of the installed game; they are not in a save, and a
+galaxy with nebulae takes another course without them (with contact 19 instead of 68 of 91 saves reproduced).
 
 ### Turn number, history block and empire flags (issue #177)
 

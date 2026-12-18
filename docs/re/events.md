@@ -190,6 +190,9 @@ Verified (2026-12-17, 1.31 EN): the recorded original turn from the no-contact s
 kind 0) matches the C++ loop draw for draw in every step (`turn_parity_test`, the 86 design rolls in step 28), and the AI
 lockstep of that turn is byte-equal (players, ships, leaders). Unit test: `tests/sim/turn_test.cpp` (kinds 0 and 6 in step 28).
 
+**Verified** (routine oracle, 2026-12-18): 23 event kinds were put into 23 saves of a game with contact (529 cases, step 28): every
+table, draw and the generator state equal the original's in all 529 cases, the four effects of this table included.
+
 ### Monster arrival (0xA16BF)
 
 1. The roaming design of the monster's owner number (10 .. 14; the routines 0x57C0B, 0x57E1B, 0x57A02, 0x57D14, 0x57B1C).

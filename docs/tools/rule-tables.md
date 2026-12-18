@@ -151,6 +151,9 @@ the player's own data at run time.
 
 `turn.rules`: the crew experience thresholds and cap, the building and the two colony leader skills of the crew training, the cash of the star specials 2 and 3 and the 
 markers a claimed special becomes (`turn.*`). Typed by `sim/turn_small.hpp`, used by steps 25 (end), 27 and 40 of the turn loop ([`../re/turn-sequence.md`](../re/turn-sequence.md) section 8).
+`turn.invader_*` (step 3, typed by `sim/invaders.hpp`): the invaders' ship costs and maxima per size, income (delay, period, percent by
+difficulty), the turns up to which the two small sizes are built, the cost cut, the attack roll, the wave size, their crew level and the
+weights of the victim pick ([`../re/rule-tables.md`](../re/rule-tables.md) 2.1i).
 
 ## Movement tables (area `movement`)
 

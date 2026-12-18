@@ -197,7 +197,10 @@ layouts and the special record ids stay in the code. A leader is `leader record 
 | `sim/leaders.hpp`, `src/leaders.cpp` | `LeaderState` (player, leader, ship and star tables as bytes, stardate, generator) and `Leaders`: levels, offer chance / pick / make / roll, experience, release, timers, unassign, die, limbo, gift techs, commit (hire / offer), assign to colony / ship, famous bonus, hire cost, AI wants / offers / rescue, initial offers, `turn()` |
 
 What leaves the leader code is `LeaderState::effects` (recalculate a star or an empire, gain a tech); the tech availability test is a
-hook (`tech_gate`, the research port's `may_get`).
+hook (`tech_gate`, the research port's `may_get`). In the turn loop `LeaderState::on_effect` runs each effect at the place where the
+original calls its routine (0xE2AB1 the empire's colonies at one star, 0xE2D72 all its colonies, 0xE4204 the technology gain with the
+design update), so a second gift, the next assignment and the following steps see the new values (*verified*: step 11 of the step
+comparison, #192).
 
 **Tests.** `tests/sim/leaders_test.cpp` replays generated cases (`leaders_cases.inc`, written by
 `original/tools/leaders_unit_cases.py` from the model: 40 invented worlds, about 2,350 operations covering every function above, with the

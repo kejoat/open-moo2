@@ -601,22 +601,41 @@ are *verified* by the lockstep turns that complete buildings.
 | no contact, fixes 1 and 2 | 123 | the first 15 turns; 71 of 123 | turn 16 (a building completed) |
 | no contact, with the building routine | 123 | **the first 68 turns**; 87 of 123 | turn 69: a random event of kind 0 (technology found) |
 | no contact, with events and the leader assignment (#210, #211) | 123 | **the first 78 turns**; 88 of 123 (83 with equal ship and leader records, before 76) | turn 79: step 13, the colony building choice of one AI (below) |
+| no contact, four more causes fixed (fixes 3 to 6 below) | 123 | **all 123** (draws and generator too) | none |
+| no contact, with the steps and fixes 7 to 12 | 123 | **all 123** | none |
 | with contact (an early save, 4 AI, 14 contact pairs; 91 turns from its second save) | 91 | 11 of 91 | turn 1 |
+| with contact, all fixes | 91 | **68 of 91**, the most this series allows (below) | turn 1: the player's answer to a message |
+| with contact, **step comparison** against the original's code (below) | 91 | **all 91 turns equal in every step** (all tables, draws) | none |
 
-Open causes found on the way (not fixed here):
+The four causes of the differences from turn 79 on:
 
-- **Events (steps 26 and 28)**: wired in #210 ([`events.md`](events.md) "In the turn loop"); turn 69 of the no-contact
-  run is now byte-equal.
-- **AI assignment of idle leaders** (step 11, 0xD73D4 with 0xD6FDA / 0xD7078 / 0xD7171, travel turns 0x98E4B): ported
-  in #211 ([`leaders.md`](leaders.md) section 11); the hire of `oN-t48` now ends on the same ship as in the original.
-- **Turn 79 (no contact, save `oN-t65`, recorded turn `et-n65`, local)**: the next divergence after #210 / #211. Step 13
-  differs at the first computer empire of the pass (empire 4, 20 BC in the treasury): after its empire building planner
-  (`rnd(700)`, `rnd(5)`) the C++ makes colony building choices (the gate 0xD2754: queue head "nothing yet", housing, trade
-  goods or empty) with `rnd(380)`, `rnd(380)`, `rnd(1)`, `rnd(1)` where the original draws nothing, and the jobs and industry
-  of its colony 8 differ afterwards (hypothesis: the planner leaves other queue heads in the original, e.g. its six-way
-  choice or the forced items). Every other step of that turn matches draw for draw. Not analysed further.
-- **With contact**: most differences are the human side of the original run: the harness answers the AI's audiences and
-  messages (player +0x657 message, +0x827 / +0x828 gift memory of the pair with the human), which the headless remake never
-  sees; then treasury differences from tributes and battles. Not analysed further.
-- Leader offer rolls (+0x5A1 offered record, +0xE6A last offer stardate) differ in some late turns; a draw position or
-  candidate count, not analysed.
+3. **The money test of the empire building planner** reads treasury, income and upkeep again for every colony (0xD1A51); the remake kept the
+   values of the start, and one AI made a colony building choice where the original sets trade goods (turn 79).
+4. **The deficit sale** of step 31 was missing ([`economy.md`](economy.md) "Deficit sale"; nine turns).
+5. After the last empire of step 13 every left queue head 0xFFDB becomes 0xFFFE, trade goods (0xD6F9C; turn 99 on).
+6. **The citizen recount** of step 19 stopped at 25 pops per colony.
+
+With contact (2026-12-18):
+
+7. The star count event reads its phase as a signed word ([`events.md`](events.md), slot 30).
+8. A colony calculated twice in a row works with remembered job values ([`economy.md`](economy.md) "Job memory").
+9. A leader's recalculations and gifts run inside the step ([`leaders.md`](leaders.md)).
+10. The steps 32, 33, 38, 39 and 43 were missing ([`turn-sequence.md`](turn-sequence.md) section 8).
+11. A technology completed in step 31 left the best drive, speed and supply range (+0x59F, +0x5A0, +0x324) of the empires as they were;
+   the gain routine (0xE4204) updates them (0x10038C) right after the ship designs.
+12. The invaders' step 3 was missing ([`rule-tables.md`](rule-tables.md) 2.1i).
+
+**What the count with contact can reach.** Between two turns of the recorded game the player also acted (the script answers messages
+and gives orders), which a headless turn cannot know. How many turns that concerns is measured, not assumed: the **original's own turn
+code**, run on the same saves in the routine oracle with the nebula pictures of the player's data, reproduces the computer empires of the
+next save in **68 of 91** turns (no contact: 123 of 123), and the remake fails on the same 23. In these the save differs by a cleared
+message and the memory of refused offers (+0x657, +0x827, +0x828; 17 turns), by a technology that both the human and a computer empire
+have gained (6 turns, *hypothesis*: an exchange the player accepted) or by a battle of the human (2 turns, *hypothesis*: fought on the
+screen); some have two of them. In all 91 turns the program's empire
+records equal the end state of the original's code (design names left out: the oracle has neutral ones).
+
+An earlier measurement without the nebula pictures gave only 19 of 91 for the original's code and was misleading: without them fleets take
+other courses and every later draw differs.
+
+Not ported yet: the steps 4, 7 and 49 (no difference in any of these turns) and the messages of the steps
+([`turn-sequence.md`](turn-sequence.md)).
