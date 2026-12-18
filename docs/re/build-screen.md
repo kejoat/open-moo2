@@ -57,6 +57,14 @@ list entries that are *not* in the queue, right list entries the colony cannot b
 | cost lines | 4 | x 306, y 21 + 13 k | k = 2 for the first, then 3, 4 |
 | description | 3 | x 209, y 119, width 248 | 15 pixels between lines, see below |
 
+**Long names (verified 2026-12-18, #224, German 1.31 data, headless original):** each of the two lists is drawn with
+one font and spacing for all its names: the original's fitted font (docs/re/planets-list.md) applied to the longest
+name of the list. From the font the pitch rule gives and the font's own spacing (2) the spacing drops to 1; if the
+longest name is still not narrower than the list's width (171 building list, 138 ship list) the next smaller font
+starts again at its own spacing. With German data the longest ship name made the whole ship list one font size smaller
+than with English data. The remake's German screen (description in the language's main text file `MAINGERM.LBX`,
+the language's help and fonts) equals the capture pixel for pixel except the road and plant picture cells.
+
 A long list shrinks: its pitch is `(469 - 13 - 19 / 3) / count` (at most 19, at least 1) and the font drops by two sizes
 (by three when the pitch is 14 or less) (*static*).
 
