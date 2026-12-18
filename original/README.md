@@ -212,7 +212,10 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   explored it (star +0x33 bit n), else not at all. Font by map scale 10/15/20/30 -> 3/2/2/1, spacing 1, outline style
   4; the outline of colour-slot-0 pixels uses palette index 1, the others 2; empire colour -> palette index pairs are in
   the doc. In the whole-galaxy view names stick to the window edges, zoomed in they are cut per pixel. Open: the
-  highlighted name under the pointer, an upper-case rule, wormhole lines.
+  highlighted name under the pointer, an upper-case rule. Wormhole lines (*verified* 2026-12-18, #222): solid, colour 4, between a
+  star and its partner (star +0x29) when the viewer explored the star or sees everything; under the star names. The fleet whose
+  panel is open shows its course and arrival time even when the line is hidden otherwise; a foreign fleet's ships are drawn in the
+  owner's colours.
 - **Fleets on the galaxy map** (#108, [`galaxy-map.md`](../docs/re/galaxy-map.md) "Fleets"; *verified 2026-12-15* on 24
   edited and 3 natural saves, 14 captures equal pixel for pixel with lines and panel masked): fleets are not stored in
   the save; the original rebuilds them from the ship table by position, owner and the trip field (star number in
@@ -591,7 +594,11 @@ fonts, outline, colour slots, positions) are pixel-equal in the remake; the othe
 a message waiting for a click, the human's menu comes after them. The message texts fill the vote number, leader and
 race names and the year from text codes of the player's tables. The video player ends every clip by starting random
 background music. A refused ruling hands colonies, ships, officers and technologies to the new owner and eliminates the
-absorbed empire (remake: ported; leftover colonies and the recalculation chain still open).
+absorbed empire (remake: ported). **Answer and ceremony (*verified* 2026-12-18, live captures):** a click beside the rows
+of the answer menu does nothing; after a refusal one message says so and, when the human was elected, names the other
+candidate as the winner. When the human was elected and accepts, the other candidate and then every voter comes
+forward with one of 14 congratulations (none twice), a click each; then the film and the score follow. Pace of
+the animation: one picture per two ticks of the 18.2 Hz clock.
 ## Random events (#109, [`docs/re/events.md`](../docs/re/events.md))
 
 *Verified 2026-12-15:* event creation, the per-turn effects, the victim/colony/star/ship pickers, the event-luck roll, the
@@ -888,8 +895,18 @@ byte. Still stand-ins: relation wrappers, the end message, colony destruction, b
 speed, bonuses, initiative, the auto-resolve battle with its loader, ground fights, boarding, raids, fighters,
 special weapons) are ported to C++ (`sim`) with the values in `data/rules/classic-1.31/combat.rules`; about 650
 generated cases equal the model (negative controls: a changed rule table or seed fails), and the four captured played
-battles end with the original's result, RNG state and record bytes (data-gated). Not ported yet: planet-slot damage,
-the tactical fire loop, stack launch and flight, the spherical effect, retreat.
+battles end with the original's result, RNG state and record bytes (data-gated). **Tactical battles (#187, 2026-12-18; [`docs/re/tactical-ai.md`](../docs/re/tactical-ai.md)):** whole tactical
+battles are ported, by the computer and by hand. Compared with the original's own code in the routine oracle: 91 battles
+with 1,621 human orders, 220 set-ups and 231 ends of battles, 780 runs of the battle step, all equal. *Verified* in the
+running original: three battles with 67 orders, the target dialog, the treaty question, the popup over a beaten colony.
+How a battle by hand works: a ship stays current after firing and is done by itself only without move points and
+loaded weapons; a ship that was done can be chosen again; a click on a weapon holds it back for one volley, a second
+one switches it off; boarding needs an adjacent ship, or with the transporter four cells and the facing shield down; a
+retreat happens at the ship's next turn. With Tactical Combat on a bombardment is ten volleys of what is in the weapon slots
+(0x42781; with it off the hull is armed with the best known weapons), and defence buildings it destroys stay destroyed, also when
+only the estimate was shown. The computer's side modes (0x191B4C) are never cleared between battles, so a battle can
+depend on the one before. The loop at 0x4B9E1 that gives every ship its speed back has no limit and hangs for a ship without
+combat speed. Open: monsters and the initiative option (#228), the ground combat screen (#229), the messages when attacked (#226).
 
 ## Project state (2026-12-16)
 
