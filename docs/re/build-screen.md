@@ -162,6 +162,10 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
   appears (*static*). With them it opens two popups in turn (#208, *verified* pixel for pixel with captures of the original,
   headless, 2026-12-17: plain and hovering states of both, see below).
 
+**Buttons behind the popups (verified 2026-12-18, #224):** while either REFIT popup is open the REFIT and DESIGN buttons
+show the frame's dimmed pictures (mean brightness of the button strip 241 before, 105 with a popup open, in the captures
+of the original; the remake's strip equals the capture with 0 differing values in both popup states).
+
 **Popup 1, "select ship"** (`REFITPUP.LBX` entry 0, 348 x 470 at **(147, 6)**; CANCEL entry 3 at (274, 440), two frames). The list is
 every ship record of the viewer with owner byte +0x63 = the viewer, mode +0x64 < 3 (in orbit), star +0x65 = the colony's star and
 kind +0x11 = 0 (not a colony, outpost or transport ship), up to 500, in record order. Grid of 5 x 3 cells (fields x 161 + 60 c,
