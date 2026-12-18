@@ -108,6 +108,10 @@ Runs with `--headless`, `--snap`, `--snap-at` or `--input-script` ignore the set
 - The original's panel readouts are not drawn on the map yet; they will use `MapLayout` positions.
 - Nothing that is a rule depends on the visible area: the map is a view only.
 
+With the comforts (#234): tooltips and messages are drawn over the whole picture; the question what lies under the
+pointer is asked in the pixels of the screen on top. Shift + Tab centres a zoomed-in map on the fleet's star. The F1
+list names the wheel and the arrow keys.
+
 ## Open questions for the owner
 
 1. Is `crisp` the right default, or should the program start with `off`?

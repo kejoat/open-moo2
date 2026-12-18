@@ -824,6 +824,11 @@ Transition GalaxyMapScreen::open_fleet(std::size_t icon) {
     }
     const sim::FleetSight& f = view_.fleets[icon];
     const bool at_star = f.star < view_.stars.size() && f.spot != sim::FleetSpot::in_transit;
+    if (camera_ != nullptr && camera_->scale != 0) {  // zoomed in: the fleet may be outside the window
+        camera_->middle =
+            at_star ? render::Point{view_.stars[f.star].x, view_.stars[f.star].y} : render::Point{f.x, f.y};
+        look();
+    }
     return fleet_handler_(
         *this, icon,
         at_star ? viewport_.to_screen(view_.stars[f.star].x, view_.stars[f.star].y) : viewport_.to_screen(f.x, f.y));

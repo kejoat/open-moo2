@@ -247,3 +247,28 @@ TEST_CASE("galaxy map screen on a wide canvas: stars, buttons, zoom and a resize
     stack.draw(s);
     CHECK(std::ranges::equal(s.pixels().pixels(), narrow));
 }
+
+TEST_CASE("galaxy map screen: opening a fleet from the keyboard brings its star into the zoomed window (#234)",
+          "[ui][galaxy][wide]") {
+    sim::GalaxyView view = wide_view();
+    view.fleets.push_back({.star = 1, .x = 700, .y = 300});
+    ui::GalaxyMapScreen map(view, ui::MapViewport::whole_galaxy(15, 1), nullptr);
+    ui::MapCamera camera{.scale = 10, .middle = {0, 0}};
+    map.set_camera(&camera);
+    std::optional<render::Point> at;
+    map.set_fleet_handler([&](ui::GalaxyMapScreen&, std::size_t, render::Point anchor) {
+        at = anchor;
+        return ui::Transition::stay();
+    });
+    CHECK_FALSE(ui::MapLayout{}.area().x2 >= map.viewport().to_screen(700, 300).x);  // outside before
+    (void)map.open_fleet(0);
+    REQUIRE(at);
+    CHECK(camera.middle == render::Point{700, 300});
+    CHECK(*at == map.viewport().to_screen(700, 300));
+    CHECK(at->x <= ui::MapLayout{}.area().x2);
+    // The whole galaxy needs no camera movement.
+    camera = {};
+    map.set_camera(&camera);
+    (void)map.open_fleet(0);
+    CHECK(camera == ui::MapCamera{});
+}
