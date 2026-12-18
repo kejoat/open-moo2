@@ -240,6 +240,10 @@ struct TurnState {
     TacticalSettings tactical_settings{};
     EffectPictures effect_pictures{};
     TacticalOptions tactical_options{};
+    // The computer's side modes the last tactical battle ended with: the original never clears them, and the first
+    // round of the next battle reads them (docs/re/original-bugs.md Q14). Not in any save, so every turn starts with
+    // zero, as the original does after a program start.
+    std::array<std::uint8_t, kTacticalSides> tactical_side_modes{};
     // The invaders (step 3): their resource pools and ship counters. Free ship slots are reserved for the built ones at
     // step 35. `invader_names`: the texts their five designs copy (player's data).
     InvaderState invaders{};

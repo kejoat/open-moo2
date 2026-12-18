@@ -78,6 +78,7 @@ NOOP = {
     0x128EDE: "screen area", 0x12C2C6: "frame timer wait (the tick never moves here)",
     0x124E36: "page copy", 0x138CE0: "screen blit", 0x1112EC: "picture heap mark", 0x1113CC: "picture heap release",
     0x12DFB2: "picture flip", 0xA93AA: "damage number added", 0xA9867: "damage numbers drawn",
+    0x3DBD1: "fighter stack drawn (restores the random state)",
 }
 # stand-ins whose calls are logged: address -> (name, argument registers)
 LOGGED = {0xF9711: ("monster_update", ("eax", "edx", "ebx")), 0x646F9: ("antaran_defence", ("eax",)),
@@ -104,7 +105,7 @@ class Runner:
         self.st = SaveState(o, save)
         o.map(0, b"", 0x1000)                   # the BIOS data area: the screen's timer reads its tick (0x46C) there
         o._heap = self.st.nebula + 0x10000
-        self.blocks = [o.alloc(0x30000) for _ in range(12)]
+        self.blocks = [o.alloc(0x30000) for _ in range(40)]
         self.dummy = o.alloc(0x20000)
         self.fleets = o.alloc(0x1000)
         self.calls: list[tuple] = []
@@ -289,11 +290,13 @@ class Runner:
 DEFENCES = (40, 8, 41, 27, 26, 47, 42, 28, 23, 24)
 
 
-def make_fight(save: bytes, rng: random.Random, viewer: str, bombs: bool = False) -> tuple[bytes, dict] | None:
+def make_fight(save: bytes, rng: random.Random, viewer: str, bombs: bool = False,
+               spheres: bool = False) -> tuple[bytes, dict] | None:
     """A battle at a random colony (or between two fleets at a star): ships of the attacker and the defender moved
     into orbit there, war between them, colony defences toggled at random. With `bombs` always at a colony, which has
     one or two defences (without any the battle is over at once), and the attacker's ships are big, can move and carry
-    bombs or biological weapons besides a strong first weapon, so that hits reach the colony."""
+    bombs or biological weapons besides a strong first weapon, so that hits reach the colony. With `spheres` the ships of both sides can move and
+    carry a sphere weapon (13, 36, 44) and missiles, torpedoes or fighters."""
     b = bytearray(save)
     n_players = struct.unpack_from("<H", b, TABLES["player"][5])[0]
     n_ships = struct.unpack_from("<H", b, TABLES["ship"][5])[0]
@@ -359,6 +362,14 @@ def make_fight(save: bytes, rng: random.Random, viewer: str, bombs: bool = False
             for k in range(1, 3):       # weapon ids 21..26: bombs and biological weapons; 10 loads
                 n = rng.randint(1, 20)
                 struct.pack_into("<hBBBHB", b, so + i * REC_SHIP + 0x1C + 8 * k, rng.randint(21, 26), n, n, 15, 0, 10)
+    if spheres:
+        for i in fa + fd:
+            r = so + i * REC_SHIP
+            b[r + 0x60] = max(b[r + 0x60], 12)
+            b[r + 0x10] = rng.randint(1, 4)
+            n, m = rng.randint(1, 4), rng.randint(1, 6)
+            struct.pack_into("<hBBBHB", b, r + 0x1C + 8, rng.choice((13, 13, 36, 44)), n, n, 15, 0, 0)
+            struct.pack_into("<hBBBHB", b, r + 0x1C + 16, rng.choice((14, 15, 16, 17, 18, 28, 29, 30)), m, m, 15, 0, 5)
     if viewer == "random":
         viewer = rng.choice(("attacker", "defender", "other"))
     v = a if viewer == "attacker" else d if viewer == "defender" else next(
@@ -400,6 +411,8 @@ def main() -> int:
     ap.add_argument("--viewer", choices=("attacker", "defender", "other", "random"), default="random")
     ap.add_argument("--max-insn", type=int, default=1_500_000_000, help="instruction budget of one battle")
     ap.add_argument("--bombs", action="store_true", help="battles at weak colonies, the attacker's ships carry bombs")
+    ap.add_argument("--spheres", action="store_true",
+                    help="the ships of both sides carry a sphere weapon and missiles, torpedoes or fighters")
     ap.add_argument("--colony-real", action="store_true",
                     help="run the removal of a building with its recalculations instead of clearing its byte")
     ap.add_argument("--verbose", action="store_true")
@@ -414,7 +427,7 @@ def main() -> int:
         k = tries = 0
         while k < a.fights and tries < a.fights * 10:
             tries += 1
-            made = make_fight(save, rng, a.viewer, a.bombs)
+            made = make_fight(save, rng, a.viewer, a.bombs, a.spheres)
             if made is None:
                 continue
             before, fight = made

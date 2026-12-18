@@ -1486,6 +1486,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
     env.antaran = [&c](int hull, bool defence) { invader_lost(c, hull, defence); };
     TacticalSetup setup = tactical_setup(st, f, tc, env);
     setup.colony_hits = battle_colony_hits(loss, st);
+    setup.state.side_mode = ts.tactical_side_modes;
     if (!setup.unsupported.empty()) {
         if (why != nullptr) {
             *why = setup.unsupported;
@@ -1528,6 +1529,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         }
         return std::nullopt;
     }
+    ts.tactical_side_modes = setup.state.side_mode;
     const int r = tactical_end_of_combat(st, setup, f, result, tc, env);
     if (!setup.fault.empty()) {
         ts.notes.emplace_back("tactical battle at star " + std::to_string(f.star) + ": " + setup.fault);

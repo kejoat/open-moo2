@@ -3,6 +3,7 @@
 // Tactical battle: rules, options, the state, the binding of the combat rules and the geometry (docs/re/tactical-ai.md
 // sections 4, 5; the model is original/tools/tactical_model.py).
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 
 #include "openmoo2/sim/tactical.hpp"
@@ -24,6 +25,7 @@ Expected<TacticalRules, std::string> TacticalRules::from_rule_file(const RuleFil
     OPENMOO2_TRY(row(f, "leaders.level_start", r.officer_level, 0, 32767));
     OPENMOO2_TRY(scalar(f, "leaders.no_famous_leader", r.no_famous_leader, 0, 66));
     OPENMOO2_TRY(row(f, "combat.planet_shield", r.planet_shield, 0, 255));
+    OPENMOO2_TRY(row(f, "combat.planet_shield_level", r.planet_shield_level, -32768, 32767));
     return r;
 }
 
@@ -192,6 +194,13 @@ int TacticalBattle::w_dmax(int w) const {
 
 int TacticalBattle::shield_level(int type) const {
     type = s16(type);
+    // the planet slot's shield type is the number of its shield building (Q15)
+    constexpr std::array<int, 3> kShieldBuildings{28, 23, 24};
+    for (std::size_t b = 0; b < kShieldBuildings.size(); ++b) {
+        if (type == kShieldBuildings.at(b)) {
+            return t_.planet_shield_level.at(b);
+        }
+    }
     if (type < 0 || type >= static_cast<int>(r_.shield_level.size())) {
         return 0;
     }

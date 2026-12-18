@@ -1007,6 +1007,52 @@ int TacticalBattle::will_damage(int i, int k) const {
     return d > sh ? 1 : 0;
 }
 
+// 0x27f26: an enemy stack that can harm ship i is on its way to it (a sphere weapon is kept for the point defence
+// then).
+bool TacticalBattle::stacks_incoming(int i) const {
+    const RecordTable& K = stacks();
+    for (int k = 0; k < kTacticalStacks; ++k) {
+        if (K.i16(k, mf::target) == s16(i) && K.i16(k, mf::weapon) > 0 && K.u8(k, mf::target_is_stack) == 0 &&
+            will_damage(i, k) != 0 && (K.i16(k, mf::owner) & 0xFFFF) != ships().u8(i, sf::owner)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// 0x27f9f: whether a sphere round ship a hurts the enemy at least as much as the own side: ships within range 2 (twice
+// at range 1) and the units of the stacks within range 2 (not torpedoes) are weighed against each other.
+bool TacticalBattle::sphere_safe(int a) const {
+    const RecordTable& S = ships();
+    const RecordTable& K = stacks();
+    a = s16(a);
+    int own = 0;
+    int foes = 0;
+    for (int i = 1; i < count(); ++i) {
+        if (S.u8(i, sf::removed) != 0 || i == a || c_.in_stasis(i)) {
+            continue;
+        }
+        const int r = s16(range_to_ship(a, i));
+        const int near = r <= 1 ? 2 : r == 2 ? 1 : 0;
+        (S.u8(i, sf::owner) == S.u8(a, sf::owner) ? own : foes) += near;
+    }
+    std::int64_t v = 15LL * foes - 10LL * own;
+    for (int k = 0; k < kTacticalStacks; ++k) {
+        const int w = K.i16(k, mf::weapon);
+        if (w <= 0 || w_kind(w) == 2 || s16(range_to_stack(a, k)) >= 3) {
+            continue;
+        }
+        const bool fighters = w_kind(w) == 4;
+        const int units = K.i16(k, mf::count);
+        if ((K.i16(k, mf::owner) & 0xFFFF) == S.u8(a, sf::owner)) {
+            v -= static_cast<std::int64_t>(units) * (fighters ? 8 : 1);
+        } else {
+            v += static_cast<std::int64_t>(units) * (fighters ? 5 : 1);
+        }
+    }
+    return s16(v) >= 0;
+}
+
 int TacticalBattle::stack_target_value(int a, int k, int with_range) {
     const RecordTable& S = ships();
     const RecordTable& K = stacks();
@@ -1322,15 +1368,8 @@ void TacticalBattle::ai_ship_turn() {
                 }
                 const int w = S.i16(cur, slot_off(k, sf::w_id));
                 int tgt = -1;
-                if (w == 0xD) {
-                    unsupported("the incoming-stack test of the sphere weapon slot");
-                    return;
-                }
-                if (w == 0x24) {
-                    unsupported("the safety test of a sphere weapon");
-                    return;
-                }
-                if (w == 0x20 && s16(stasis_count(owner)) < 2) {
+                if ((w == 0xD && stacks_incoming(cur)) || ((w == 0x24 || w == 0xD) && !sphere_safe(cur)) ||
+                    (w == 0x20 && s16(stasis_count(owner)) < 2)) {
                     tgt = -1;
                 } else {
                     S.w8(cur, slot_off(k, sf::w_state), 1);

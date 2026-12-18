@@ -84,6 +84,9 @@ def render(rules, ground, armour_bonus, tactical=None) -> str:
             "class at the start of a battle", t["net_chance"])
         row("combat.planet_shield", "columns = shield points of the planet slot with the planetary shield buildings 28, "
             "23, 24", t["planet_shield"])
+        row("combat.planet_shield_level", "columns = planetary shield buildings 28, 23, 24: the shield level the "
+            "computer player's estimates read for the planet slot (the original looks the building number up in its "
+            "table of ship shields, past the end)", t["planet_shield_level"])
     out.append("# ---- ground fights --------------------------------------------------------------------------------------")
     mat("ground.armour", "rows = armour level 0..6; columns = technology number, strength byte, hit point byte",
         [[ground.armour_tech[k], ground.armour_a[k], ground.armour_b[k]] for k in range(7)])
@@ -116,6 +119,7 @@ def tactical_tables(o) -> dict:
                           for c in range(9)],
         "net_chance": [w(0x178EC8 + 2 * k) for k in range(9)],
         "planet_shield": [o.r8(0x14AA5), o.r8(0x14AAB), o.r8(0x14AA8)],
+        "planet_shield_level": [w(0x1776C1 + 0x3B * b) for b in (28, 23, 24)],
     }
 
 

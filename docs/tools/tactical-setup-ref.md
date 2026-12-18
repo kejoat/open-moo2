@@ -6,12 +6,15 @@ port of the set-up and the end ([`../re/tactical-ai.md`](../re/tactical-ai.md) s
 
 ```
 local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\tactical_setup_ref.py OUTDIR SAVE.GAM [...]
-    [--fights N] [--seed S] [--viewer attacker|defender|other|random] [--max-insn N]
+    [--fights N] [--seed S] [--viewer attacker|defender|other|random] [--max-insn N] [--bombs] [--spheres]
+    [--colony-real]
 ```
 
 Per save it makes `--fights` battles: ships of a random empire moved into orbit at a random colony of another empire
 (or at a star with ships of another side), war between the two, the colony's defence buildings toggled at random, the
-viewer (current player) and the option bytes of the game settings chosen at random. Set `MOO2_REPO_ROOT` in a worktree so
+viewer (current player) and the option bytes of the game settings chosen at random. `--bombs` gives the attackers bombs
+and biological weapons, `--spheres` gives the ships of both sides a sphere weapon and missiles, torpedoes or fighters,
+`--colony-real` runs the removal of a colony's building as original code instead of a logged stand-in. Set `MOO2_REPO_ROOT` in a worktree so
 the installed game (`original/install`) is found: the LBX loader hands out the player's own entries (some rules read
 picture headers).
 

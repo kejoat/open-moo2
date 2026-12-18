@@ -85,8 +85,9 @@ the range damage table, which the computer player's estimate at range 12 reads),
 `combat.explosion_front` (5 x 25: blast front radius by explosion kind and frame) and `combat.shield_tech`,
 `combat.drive_tech`, `combat.computer_tech` (technology numbers by level); the set-up of a battle
 (`sim/tactical_rules.hpp` `TacticalSetupRules`, section 13 there) adds `combat.hull_internal` (9 x 3: computer, drive and
-shield hit points by hull class), `combat.net_chance` (by hull class) and `combat.planet_shield` (the three planetary
-shield buildings). Weapons are addressed by id, specials by bit,
+shield hit points by hull class), `combat.net_chance` (by hull class) `combat.planet_shield` (the three planetary
+shield buildings) and `combat.planet_shield_level` (the level the computer player's estimates read for them,
+[`../re/original-bugs.md`](../re/original-bugs.md) Q15). Weapons are addressed by id, specials by bit,
 technologies by number: which weapon or special does what stays in the code. `original/tools/combat_rules_gen.py` writes the
 file from the official 1.31 program (numbers only).
 

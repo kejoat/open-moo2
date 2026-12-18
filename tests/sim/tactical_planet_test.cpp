@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The planet slot of a tactical battle and the bombardment with Tactical Combat on (docs/re/combat.md 7a and 7h, issue
-// #187) on small synthetic states. The parity with the original is in battles_played_test.cpp and
-// tactical_setup_played_test.cpp (data-gated).
+// The planet slot of a tactical battle, the bombardment with Tactical Combat on (docs/re/combat.md 7a and 7h, issue
+// #187) and the safety tests of the sphere weapons (docs/re/tactical-ai.md 3 and 14) on small synthetic states. The
+// parity with the original is in battles_played_test.cpp and tactical_setup_played_test.cpp (data-gated).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -20,6 +20,13 @@ namespace openmoo2::sim {
 class TacticalTestAccess {
 public:
     static void lose_defences(TacticalBattle& tb, int n) { tb.lose_defences(n); }
+    static bool sphere_safe(TacticalBattle& tb, int i) { return tb.sphere_safe(i); }
+    static bool stacks_incoming(TacticalBattle& tb, int i) { return tb.stacks_incoming(i); }
+    // ship i, dx pixels beside its place, fires its defence at stack m
+    static void point_defence(TacticalBattle& tb, int i, int dx, int m) {
+        const auto [ox, oy] = tb.center_offsets(i);
+        tb.point_defence(i, tb.ships().u8(i, sf::grid_x) * 20 + ox + dx, tb.ships().u8(i, sf::grid_y) * 20 + oy, m);
+    }
     static std::pair<int, int> planet_damage(TacticalBattle& tb, int dmg, int flags) {
         return tb.planet_damage(dmg, 0, flags);
     }
@@ -244,4 +251,111 @@ TEST_CASE("tactical bombardment: ten volleys give bomb or biological hits", "[si
         CHECK(bombard(s, {})[2] == 0);
         CHECK(s.rng.seed() == seed);
     }
+}
+
+// Three ships of the invented battle: ship 1 with the sphere weapon, 2 its friend, 3 an enemy, far apart; no stacks.
+struct SphereBattle : ColonyBattle {
+    SphereBattle() : ColonyBattle({}) {
+        RecordTable& S = state.combat.ships;
+        state.combat.count = 4;
+        const int own = state.combat.attacker_player;
+        const int foe = state.combat.defender_player;
+        place(1, own, 10, 10);
+        place(2, own, 10, 60);
+        place(3, foe, 60, 10);
+        for (int k = 0; k < 8; ++k) {
+            S.w16(1, sf::weapon(k, sf::w_id), 0);
+        }
+        for (int k = 0; k < kTacticalStacks; ++k) {
+            state.combat.stacks.w16(k, mf::weapon, 0);
+        }
+    }
+    void place(int i, int owner, int x, int y) {
+        RecordTable& S = state.combat.ships;
+        S.w8(i, sf::owner, owner);
+        S.w8(i, sf::hull_class, 1);
+        S.w8(i, sf::removed, 0);
+        S.w8(i, sf::stasis_by, 0xFF);
+        S.w16(i, sf::shield_hp, 0);
+        S.w8(i, sf::grid_x, x);
+        S.w8(i, sf::grid_y, y);
+    }
+    void stack(int k, int weapon, int owner, int target, int count, int x, int y) {
+        RecordTable& K = state.combat.stacks;
+        K.w16(k, mf::weapon, weapon);
+        K.w16(k, mf::owner, owner);
+        K.w16(k, mf::ship, 3);
+        K.w16(k, mf::target, target);
+        K.w8(k, mf::target_is_stack, 0);
+        K.w16(k, mf::count, count);
+        K.w16(k, mf::x, x);
+        K.w16(k, mf::y, y);
+    }
+};
+
+TEST_CASE("tactical battle: a sphere weapon is fired only when it hurts the enemy at least as much", "[sim]") {
+    SphereBattle b;
+    const int own = b.state.combat.attacker_player;
+    const int foe = b.state.combat.defender_player;
+    const auto safe = [&b] {
+        auto tb = b.battle();
+        return TacticalTestAccess::sphere_safe(tb, 1);
+    };
+    CHECK(safe());  // nobody near: nothing to lose
+    b.place(2, own, 12, 10);
+    CHECK_FALSE(safe());
+    b.place(3, foe, 8, 10);
+    CHECK(safe());  // an enemy next to it weighs 15, a friend 10
+    b.state.combat.ships.w8(3, sf::stasis_by, 2);
+    CHECK_FALSE(safe());  // a held ship does not count
+    b.state.combat.ships.w8(3, sf::stasis_by, 0xFF);
+    b.place(3, foe, 60, 10);
+    b.stack(0, kMissile, foe, 1, 19, 200, 200);
+    CHECK_FALSE(safe());  // 19 missiles against a friend twice within range 1 (20)
+    b.stack(0, kMissile, foe, 1, 20, 200, 200);
+    CHECK(safe());
+    b.stack(0, kMissile, foe, 1, 20, 1200, 200);
+    CHECK_FALSE(safe());  // too far away
+}
+
+TEST_CASE("tactical battle: the computer keeps the sphere weapon while missiles come at the ship", "[sim]") {
+    SphereBattle b;
+    const int own = b.state.combat.attacker_player;
+    const int foe = b.state.combat.defender_player;
+    const auto incoming = [&b] {
+        auto tb = b.battle();
+        return TacticalTestAccess::stacks_incoming(tb, 1);
+    };
+    CHECK_FALSE(incoming());
+    b.stack(3, kMissile, foe, 2, 10, 800, 200);
+    CHECK_FALSE(incoming());  // at another ship
+    b.stack(3, kMissile, foe, 1, 10, 800, 200);
+    CHECK(incoming());
+    b.stack(3, kMissile, own, 1, 10, 800, 200);
+    CHECK_FALSE(incoming());  // an own stack
+}
+
+TEST_CASE("tactical battle: the sphere weapon defends a ship only where it stands", "[sim]") {
+    SphereBattle b;
+    const int foe = b.state.combat.defender_player;
+    RecordTable& S = b.state.combat.ships;
+    b.state.effects = 0;
+    S.w16(1, sf::weapon(0, sf::w_id), 13);
+    S.w8(1, sf::weapon(0, sf::w_count), 8);
+    S.w8(1, sf::weapon(0, sf::w_shots), 8);
+    S.w8(1, sf::weapon(0, sf::w_arc), 0xF);
+    S.w16(1, sf::weapon(0, sf::w_ammo), -1);
+    S.w8(1, sf::weapon(0, sf::w_state), 1);
+    b.stack(0, kMissile, foe, 1, 40, 210, 200);
+    auto away = b;
+    {
+        auto tb = away.battle();
+        TacticalTestAccess::point_defence(tb, 1, 20, 0);
+        CHECK(tb.unsupported().empty());
+        CHECK(away.state.combat.ships.u8(1, sf::weapon(0, sf::w_shots)) == 8);
+    }
+    auto tb = b.battle();
+    TacticalTestAccess::point_defence(tb, 1, 0, 0);
+    CHECK(tb.unsupported().empty());
+    CHECK(S.u8(1, sf::weapon(0, sf::w_shots)) == 0);
 }

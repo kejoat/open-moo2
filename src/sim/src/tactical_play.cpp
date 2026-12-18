@@ -217,8 +217,11 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                             S.w16(i, slot_off(k, sf::w_ammo), S.i16(i, slot_off(k, sf::w_ammo)) - 1);
                         } else if (kind == 5) {
                             if (fx && (wid == 0xD || wid == 0x24 || wid == 0x2C)) {
-                                unsupported("a sphere weapon with the effects on");
-                                break;
+                                sphere_fx(i, dx, dy,
+                                          wid == 0x2C   ? 0
+                                          : wid == 0x24 ? 1
+                                                        : 2,
+                                          S.u8(i, slot_off(k, sf::w_shots)));
                             }
                             if (wid == 0x26 && flag == 0 && screen && completely_on_screen(t) == 0) {
                                 snap_view(S.u8(t, sf::grid_x), S.u8(t, sf::grid_y));  // 0xad98a with the effects on
@@ -2003,13 +2006,15 @@ void TacticalBattle::point_defence(int i, int x, int y, int m) {
     }
     for (int k = 0; k < 8 && K.i16(m, mf::weapon) > 0 && !stopped(); ++k) {
         const int w = S.i16(i, slot_off(k, sf::w_id));
-        if (w == 13) {
-            unsupported("the safety test of a sphere weapon");
-            break;
-        }
+        const bool sphere = w == 0xD && saved[static_cast<std::size_t>(k)] != -1 && sphere_safe(i);
         S.w8(i, slot_off(k, sf::w_state), 1);
-        if ((w_kind(w) == 0 && (S.u16(i, slot_off(k, sf::w_mods)) & 4) != 0) || w == 0x21) {
-            (void)fire_ship(i, s16(x - ox), s16(y - oy), m, K.i16(m, mf::x), K.i16(m, mf::y), 1);
+        if ((w_kind(w) == 0 && (S.u16(i, slot_off(k, sf::w_mods)) & 4) != 0) || sphere || w == 0x21) {
+            const int px = s16(x - ox);
+            const int py = s16(y - oy);
+            // the sphere weapon only where the ship stands, not at a point of its way
+            if (w != 0xD || (px == S.u8(i, sf::grid_x) * 20 && py == S.u8(i, sf::grid_y) * 20)) {
+                (void)fire_ship(i, px, py, m, K.i16(m, mf::x), K.i16(m, mf::y), 1);
+            }
         }
         S.w8(i, slot_off(k, sf::w_state), 0xFF);
     }

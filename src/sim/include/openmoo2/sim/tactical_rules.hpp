@@ -13,6 +13,8 @@
 
 namespace openmoo2::sim {
 
+inline constexpr int kTacticalSides = 15;  // side numbers 0..14 (players 0..7, 8 the extra opponent, monsters)
+
 // Rule values of the tactical battle beyond CombatRules, from the same rule files (combat.* and leaders.* entries).
 struct TacticalRules {
     // The four words after the range damage table: the computer player's estimate at range 12 reads the two range
@@ -27,6 +29,8 @@ struct TacticalRules {
     std::array<std::int32_t, 6> officer_level{};  // experience at which officer level 0..5 starts
     std::int32_t no_famous_leader = 0;            // a leader that never counts as famous
     std::array<std::int32_t, 3> planet_shield{};  // shield points of the planetary shield buildings 28, 23, 24
+    // the shield level the estimates read for those buildings (docs/re/original-bugs.md Q15)
+    std::array<std::int32_t, 3> planet_shield_level{};
 
     [[nodiscard]] static Expected<TacticalRules, std::string> from_rule_file(const RuleFile& file);
 };

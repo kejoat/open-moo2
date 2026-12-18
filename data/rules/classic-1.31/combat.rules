@@ -203,6 +203,10 @@ table combat.net_chance 1 9
 table combat.planet_shield 1 3
   5 20 10
 
+# columns = planetary shield buildings 28, 23, 24: the shield level the computer player's estimates read for the planet slot (the original looks the building number up in its table of ship shields, past the end)
+table combat.planet_shield_level 1 3
+  -50 1024 23
+
 # ---- ground fights --------------------------------------------------------------------------------------
 # rows = armour level 0..6; columns = technology number, strength byte, hit point byte
 table ground.armour 7 3

@@ -769,8 +769,8 @@ does not answer), and the tables after the turn of the three turn pairs stay byt
 **The tactical battle inside the turn** (2026-12-17, #187 part 5): without `TurnHooks::tactical_battle` the turn plays a
 human's battle with Tactical Combat on with AUTO for both sides (`run_tactical_battle`): the set-up from the campaign
 tables, the C++ round loop and the end of combat ([`tactical-ai.md`](tactical-ai.md) section 13, verified against the
-original's whole combat routine in the routine oracle). Where the battle reaches a path that is not ported (missiles or
-fighters in flight, sphere weapons, monsters' control step, the battle at the extra star, the initiative option) the
+original's whole combat routine in the routine oracle). Where the battle reaches a path that is not ported (teleporters
+of the computer's ships, monsters' control step, the battle at the extra star, the initiative option) the
 tables are left unchanged and the auto-resolve fights it instead, with a note. **In the program** the TURN button runs
 the turn on a worker thread with the hook `TurnHooks::tactical_play` (`src/app/src/turn_run.cpp`): the turn pauses after
 the set-up, the tactical screen shows the battle, the human gives his ships their orders or presses AUTO and the screen plays it with the same C++ round

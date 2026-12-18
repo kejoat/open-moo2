@@ -137,8 +137,8 @@ pass with the ships sorted by initiative (`combat.md` section 3); not reproduced
       it turns to face the target (`tactical_turn_to_face` 0x3fa61): a turn costs 2 move points per facing step (1 with
       special 18, 0 with special 17; read in the disassembly) and stops early when the points run out.
    4. **Fire**: every weapon slot state +0x5a is set to 0xff, then per slot 0..7: a slot of weapon 13 is skipped while
-      stacks are coming at the ship (`tactical_ai_stacks_incoming`), weapons 13 and 36 when their sphere would hit a
-      friendly ship (`combat_sphere_weapon_safe`), weapon 32 (stasis) unless at least two enemy ships are free. Else the
+      stacks are coming at the ship (`tactical_ai_stacks_incoming`), weapons 13 and 36 when their sphere would cost
+      the own side more than the enemy (`combat_sphere_weapon_safe`, section 16), weapon 32 (stasis) unless at least two enemy ships are free. Else the
       slot is armed (state 1) and the **fire target** is chosen (`tactical_ai_fire_target` 0x2b09e): the best enemy
       ship by the target value **with range** (only ships that a working, loaded slot of the ship can reach in its arc
       and range; the previous target x 10 and the fleet target x 5, both at most 60000) and the best enemy stack
@@ -218,7 +218,7 @@ captured save, `--variants 2`, up to 300 calls per routine):
 | The oracle-checked combat model (`combat.py`) bound to the image: speed, beam attack and defence, beam shot, damage, internal damage, turn start, point defence and its range, shield recharge, lasting damage, vortex | 0x4528f, 0x366dd, 0x35d0d, 0x394f7, 0x39985, 0x3897a, 0x42b70, 0x36ed1, 0x37173, 0x4a790, 0x4a5ce, 0x4a4e4 | model, **0 mismatches** (lasting damage and vortex: not met in the battles, checked by the combat oracle only) |
 | Whole battles | the round loop with all of the above | the captured battle and 6 variants (one with a self-destructing ship and its explosion): same random state and memory at the end as the original |
 | Boarding, self-destruct, repairs, retreat, stack turn counters (section 11) | 0x2c129 (with the ground set-up 0xec767), 0x2bf73, 0x38312, 0x28168, 0x4cfe7, 0x35821, 0x35e0c, 0x45964 with 0x32d94 and 0x33b19, 0x44ea4 (without stacks in flight) | model, **0 mismatches** (2026-12-17: the captured battle and 6 variants: board_kind 2596, self-destruct 260, repairs 89 rounds, retreat 7, stack counters 171 calls; 12 mutated variants with specials, marines, damage and traits (`tactical_check.py --mutate --seed 7`): board_kind 1013, self-destruct 170, repairs 68 ship calls, boarding 16, take ship 3, destruction 18, explosion 9 calls); whole battles: the captured battle and 6 variants end with the original's random state and memory with **no original routine left** except the screen-only click fields 0x465d0 |
-| Still original code in the model | none of the rules; screen-only routines (click fields 0x465d0, cloak pictures 0xacb4a) and the safety test of a sphere weapon (0x27f9f, asked only for weapon 13) stay original code in the checks | monster control (0x29790) raises (not met) |
+| Still original code in the model | none of the rules; screen-only routines (click fields 0x465d0, cloak pictures 0xacb4a) and the safety test of a sphere weapon (0x27f9f, asked only for weapon 13) stay original code in the checks of the Python model (the C++ port has it, section 16) | monster control (0x29790) raises (not met) |
 | Stacks: launch, launch animation, flight, the volley with the effects on, point defence at a stack, fighter boarding, the missile impact test of a move, stacks as AI targets and in the side's missile strength, the planet slot's hits and bombs (section 14) | 0x3c892, 0xaf37e, 0x44ea4, 0x3ceb7, 0x3d2df, 0x3d299, 0x3bc80, 0x3ddd8, 0x36c9c, 0x37da8, 0x3eaa5, 0x3e7a9, 0x3ea09, 0x2aed2, 0x29f1b, 0x2afa9, 0x2b1fd, 0x2b7cc, 0x3dfe0, 0x3b332 stack part, 0x29480, 0xad98a with the effects on | model, **0 mismatches** (2026-12-17, the seven captures of section 14: launch 5, launch animation 5, stack moves 268, volleys 2..5, impact test 2..4, cell test 400, strength 24..36, stack values 105, kills 34, stack defence 50 calls per battle ...); whole battles: all seven end with the original's random state and memory |
 | Teleporters, monsters, the initiative option, network | 0x3b004 (teleporter cells), 0x29790 | not in the model (they raise an error; no captured battle has them) |
 | The colony's lost defences and the hits on the colony during a battle | 0x3a19e, 0xdd2f2 | not in the Python model (it raises an error); ported in C++ and checked in whole battles (combat.md 7h, 2026-12-18) |
@@ -228,8 +228,8 @@ captured save, `--variants 2`, up to 300 calls per routine):
 
 - Done 2026-12-17: the tactical screen plays a battle state with AUTO (`--tactical FILE`, section 12).
 - The human side's orders: section 15 (2026-12-18).
-- Teleporters of the computer's ships, monsters, sphere weapons with the effects on, the initiative option, network play
-  and point defence with a sphere weapon are not in the model: the C++ port stops there (`unsupported()`). Special weapons other than 0x26 run as checked with the effects off (combat.md 7b);
+- Teleporters of the computer's ships, monsters, the initiative option and network play are not in the model: the C++
+  port stops there (`unsupported()`). The sphere weapons: section 16. Special weapons other than 0x26 run as checked with the effects off (combat.md 7b);
   with the effects on only 0x26 is checked.
 - Solved 2026-12-17: the variant battle with a self-destructing ship (seed 1000) diverged because the reference executor
   replaced the picture loader by a no-op, so the explosion animation read its frame count from linear address 6 (112
@@ -494,8 +494,7 @@ state); 54 battles ended within the budget: **24 of them played by the C++ AUTO 
 state at the loop end and the same campaign tables and random state after the end**; the other 30 reach a path the
 round loop does not model (missiles or fighters in flight, sphere weapons) and fall back to the auto-resolve. With the
 stack battles of section 14 merged (2026-12-17): **43 of the 54 played by the C++ with the same result, loop-end state,
-campaign tables and random state**; the other 11 stop at the incoming-stack test of the sphere weapon slot (not
-modelled) and fall back to the auto-resolve. Battles at colonies with strong bombers (2026-12-18, `--bombs
+campaign tables and random state**; with the sphere weapons (section 16, 2026-12-18) **all 54**, none falls back. Battles at colonies with strong bombers (2026-12-18, `--bombs
 --colony-real`, seeds 31 and 41): 56 of 56 set-ups and **65 of 65 ends equal**, none fell back. The DOSBox capture of the recorded battle (cap-tac3, section 1) gives
 the same records, deployment and globals as the C++ set-up from its save, except the screen's picture pointer (+0xC6)
 and the tables the turn's earlier steps change.
@@ -603,8 +602,7 @@ ship does not fly; a shortened move flies to the new end. The step word becomes 
 - `tactical_ai_fighters_out` (0x29480): fighters under way count as ammunition in the out-of-ammunition check.
 
 **Point defence at a stack** (`combat_point_defence_fire` 0x36c9c, combat.md 7) runs as checked by the combat oracle;
-it asks the sphere weapon's safety test (0x27f9f) for every slot but uses the answer only for weapon 13 (the C++ port
-stops at a sphere weapon in point defence).
+it asks the sphere weapon's safety test (0x27f9f) for every slot but uses the answer only for weapon 13 (section 16).
 
 **The planet slot** (colony battles): its hits and the bombs (`combat_planet_damage`, `combat_planet_salvo`, combat.md
 7a) as checked by the combat oracle. The loss of a defence kind (0x3a19e) and the hits on the colony with the effects on (0xdd2f2, through
@@ -672,3 +670,31 @@ Beam fire, retreat, self-destruct, teleport and a boarding attack were not click
 reference executor.
 
 Found on the way: the comparison of the side mode in section 3.
+
+## 16. Sphere weapons (2026-12-18, #187)
+
+Weapons 13 (shots that fly apart in a sphere, also used as point defence), 36 and 44 hit everything around the firing
+ship (combat.md 7d). *Verified* against the original's whole combat routine (below).
+
+- **Safety test** (`combat_sphere_weapon_safe` 0x27f9f), asked by the computer before it arms a slot of weapon 13 or 36
+  and by the point defence of every ship (also a human's) for weapon 13: each other ship that is not held in stasis
+  counts 2 within range 1 and 1 at range 2; the sum is 15 x the enemy's count - 10 x the own count. Missile and fighter
+  stacks within range 2 (not torpedoes) add their units for the enemy's (fighters x 5) and take them off for the own
+  (fighters x 8). The weapon is fired when the sum is not negative, so also with nobody near.
+- **Incoming stacks** (`tactical_ai_stacks_incoming` 0x27f26): the computer does not fire weapon 13 in its own turn while
+  an enemy stack that can harm the ship is aimed at it; the weapon is kept for the point defence.
+- **Point defence** (0x36c9c): weapon 13 fires at a stack only when its slot was not switched off, the safety test passes
+  and the ship is at its own cell (a stack met on the ship's way does not trigger it).
+- **Effects on:** the fire loop draws the sphere (0xade18, kinds 0, 1, 2 for weapons 44, 36, 13), which also applies the
+  hits, before it asks the special weapon routine.
+- **Leftover side modes:** the mode bytes of section 3 step 1 are never cleared between battles
+  ([`original-bugs.md`](original-bugs.md) Q14); the C++ keeps them in `TurnState::tactical_side_modes`
+  for the battles of one turn.
+- **Planet slot:** special weapons are rated with the shield level of the target record, which for the planet slot (and
+  for the first stack of a battle, whose number is 0) is a word past the shield table ([`original-bugs.md`](original-bugs.md) Q15).
+
+**Check:** `tactical_setup_ref.py --spheres --colony-real` gives the ships of both sides a sphere weapon in slot 1 and
+missiles, torpedoes or fighters in slot 2. Result (2026-12-18, seeds 51 and 61, battles from 9 saves):
+**58 of 58 set-ups and 62 of 62 ends equal** (result, loop-end state, campaign tables, random state; battles decided
+before the first round count only as ends), none fell back. In the 24 battles of seed 51 the original fired 31 sphere
+weapons and the safety test gave both answers. The 97 older cases stay equal, now with 54 of 54 ends.

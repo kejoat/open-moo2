@@ -125,7 +125,6 @@ void take_unwritten(TacticalState& got, const TacticalState& want) {
     }
     got.grid = want.grid;
     got.turn_list = want.turn_list;
-    got.side_mode = want.side_mode;
     got.end_flags = want.end_flags;
     const int att = got.combat.attacker_player;
     const int def = got.combat.defender_player;
@@ -244,6 +243,7 @@ TEST_CASE("tactical set-up and end equal the original's combat routine on the or
         auto want_end = parse_tactical_state(sc.end);
         if (want_setup) {
             ts.effect_pictures = want_setup->pictures;
+            ts.tactical_side_modes = want_setup->state.side_mode;  // left over from the battle before
         }
         std::string setup_diff = "no set-up";
         int first_round = 0;
