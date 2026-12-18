@@ -255,6 +255,9 @@ void Diplomacy::ai_peace() {
                     make_peace(j, i);
                 } else {
                     s_.peace_talks.emplace_back(i, static_cast<int>(third));
+                    if (s_.hooks.surrender) {
+                        s_.hooks.surrender(i, static_cast<int>(third));
+                    }
                 }
             }
         }

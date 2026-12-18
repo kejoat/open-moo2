@@ -496,7 +496,33 @@ def vary_spies(save: bytes, rng: random.Random) -> bytes:
     return bytes(b)
 
 
-VARIATIONS = {"small": vary, "invaders": vary_invaders, "roles": vary_roles, "talks": vary_talks, "spies": vary_spies}
+def vary_falls(save: bytes, rng: random.Random) -> bytes:
+    """vary_talks plus empires that fall: one loses every colony to another empire, one serves a master, some systems
+    are marked for a hand-over (steps 23 and 25: hand-over, absorption and elimination of an empire)."""
+    b = bytearray(vary_talks(save, rng))
+    off, size, _n, _ptr, _cnt, cnt_off = TABLES["player"]
+    n = struct.unpack_from("<h", b, cnt_off)[0]
+    fallen, heir = rng.sample(range(n), 2)
+    c_off, c_size, *_rest = TABLES["colony"]
+    if rng.random() < 0.6:
+        for k in range(struct.unpack_from("<h", b, TABLES["colony"][5])[0]):
+            at = c_off + c_size * k
+            if b[at] == fallen and (b[at + 6] == 0 or rng.random() < 0.5):
+                b[at] = heir
+        b[off + size * fallen + 0x204] = rng.choice((0xFF, heir))
+    if rng.random() < 0.6:
+        servant, master = rng.sample(range(n), 2)
+        b[off + size * servant + 0xE72] = master
+    s_off, s_size, *_rest = TABLES["star"]
+    for k in range(struct.unpack_from("<h", b, TABLES["star"][5])[0]):
+        at = s_off + s_size * k
+        for p in range(n):
+            if b[at + 0x38] >> p & 1 and rng.random() < 0.05:
+                b[at + 0x67 + p] = rng.choice([q for q in range(n) if q != p])
+    return bytes(b)
+
+
+VARIATIONS = {"falls": vary_falls, "small": vary, "invaders": vary_invaders, "roles": vary_roles, "talks": vary_talks, "spies": vary_spies}
 
 
 def main() -> int:
@@ -514,7 +540,7 @@ def main() -> int:
                          "--steps 3 3 (NAME_vNN)")
     ap.add_argument("--change", choices=sorted(VARIATIONS), default="",
                     help="what --vary changes: small (steps 32 to 43), invaders (step 3), roles (steps 4, 7, 16 and 49), "
-                         "talks (the diplomacy steps 6 to 10 and 42 to 47), spies (step 21); default: invaders with "
+                         "talks (the diplomacy steps 6 to 10 and 42 to 47), spies (step 21), falls (steps 23 and 25); default: invaders with "
                          "--steps 3 3, else small")
     ap.add_argument("--seed", type=int, default=1, help="seed of the injected slots and the changed states")
     ap.add_argument("--trace", default="", help="debug: hex addresses whose calls are logged with the draw count")
