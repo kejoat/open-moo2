@@ -18,6 +18,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/geometry.hpp"
@@ -104,6 +105,9 @@ struct ResearchBoxState {
 // button, and for the hovered slot the highlight. Does not clear anything.
 void draw_research_box(Surface& surface, const ResearchBoxArt& art, const ResearchBoxState& state);
 
+// Expected turns of the projects by slot; nullopt = no figure (no research at all).
+using ResearchTurns = std::array<std::optional<int>, sim::kResearchColumns>;
+
 class ResearchBoxScreen final : public Screen {
 public:
     // Called with the slot's field and the chosen app when a line is clicked; returns the transition (the app pops the
@@ -120,6 +124,12 @@ public:
     void draw(Surface& surface) override;
 
     void set_pick_handler(PickHandler handler) { pick_ = std::move(handler); }
+    // The overlay `research_turns` (Modern comfort setting, read at every drawing; null = none).
+    void set_overlays(const OverlaySettings* settings, const ResearchTurns& turns, Language language) {
+        overlays_ = settings;
+        turns_ = turns;
+        language_ = language;
+    }
     [[nodiscard]] const ResearchBoxState& state() const noexcept { return state_; }
 
 private:
@@ -127,6 +137,9 @@ private:
     sim::ResearchBoxView view_;
     ResearchBoxState state_{};
     PickHandler pick_{};
+    const OverlaySettings* overlays_ = nullptr;
+    ResearchTurns turns_{};
+    Language language_ = Language::english;
 };
 
 }  // namespace openmoo2::ui

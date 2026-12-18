@@ -69,6 +69,9 @@ public:
     // Turns shown for the current target: -1 never, 0 already done; nullopt when the original would not terminate
     // within `limit` steps.
     [[nodiscard]] std::optional<int> turns_until(int player, std::int64_t limit = 1'000'000) const;
+    // The same estimate for any cost: `acc` points collected, `rp` a turn; -1 = never.
+    [[nodiscard]] static std::optional<int> expected_turns(std::int64_t acc, int cost, int rp,
+                                                           std::int64_t limit = 1'000'000) noexcept;
     // Statistic stored at player +0x224: cost of the known techs.
     [[nodiscard]] int known_cost(int player) const;
     // Can the player still obtain app `app` (trade, steal, gift)?

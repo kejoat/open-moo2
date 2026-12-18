@@ -31,6 +31,7 @@ openmoo2_add_module(ui
         src/comfort_layer.cpp
         src/comforts_screen.cpp
         src/key_help_screen.cpp
+        src/more_overlays.cpp
         src/colony_screen.cpp
         src/galaxy_map.cpp
         src/landing_screen.cpp

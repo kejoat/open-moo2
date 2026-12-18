@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
@@ -44,6 +45,9 @@ namespace openmoo2::app {
 // The question box with that text over `map`, when the comfort `turn_warning` is on and something was forgotten; YES
 // ends the turn. nullopt = end the turn at once.
 [[nodiscard]] std::optional<ui::Transition> ask_before_turn(Session& session, ui::GalaxyMapScreen& map);
+
+// Per star the parsecs to the viewer's nearest colony (overlay `distances`); empty when the game cannot be read.
+[[nodiscard]] std::vector<std::int16_t> own_colony_distances(const Session& session);
 
 // Makes room for the next AUTOSAVE (comfort setting `autosave_slots`): with `slots` > 1 AUTOSAVE becomes AUTOSAVE2,
 // AUTOSAVE2 becomes AUTOSAVE3 and so on up to `slots`; the file beyond that is replaced. Sidecars move along. A file
@@ -92,6 +96,8 @@ private:
     std::string tooltip(render::Point at);
     // The viewer's colonies and figures of the running game, worked out once per state; null when not readable.
     const sim::ColoniesListView* colonies();
+    // Gives the galaxy map the growth and production marks of the running state, when an overlay shows them.
+    void refresh_star_marks();
     // The fonts of the player's data with composed umlauts; null when no data is open.
     std::shared_ptr<const render::FontSet> fonts();
 
@@ -105,6 +111,8 @@ private:
     const ui::Screen* last_top_ = nullptr;  // the tooltip belongs to this screen
     std::shared_ptr<const save::SaveFile> colonies_of_{};
     std::optional<sim::ColoniesListView> colonies_{};
+    const ui::Screen* marked_map_ = nullptr;  // the map that has the marks of this state
+    std::shared_ptr<const save::SaveFile> marked_save_{};
     std::filesystem::path load_now_{};                // a quick load the player confirmed: done at the next tick
     std::optional<std::uint16_t> last_colony_{};      // where Tab was last
     std::optional<std::uint16_t> last_fleet_star_{};  // where Shift + Tab was last

@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Drawing of the second group of overlays (#170, docs/design/overlays.md): unexplored stars, growth and production on
+// the galaxy map, net output in the colonies list, distances in the planets list, turns in the research box. Each
+// function draws over the finished original picture and only what its switch asks for, so a screen that does not call
+// it keeps the original's pixels.
+#include <cstdint>
+#include <vector>
+
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/colonies_list_view.hpp"
+#include "openmoo2/ui/colonies_list_screen.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/planets_list_screen.hpp"
+#include "openmoo2/ui/research_screen.hpp"
+#include "openmoo2/ui/surface.hpp"
+
+namespace openmoo2::ui {
+
+// The map layers `unexplored`, `colony_state` and `production`; the surface's clip is the map window.
+void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
+                     const MapViewport& viewport, const MapOverlays& overlays);
+
+// Food, industry and research left after the upkeep, at the right end of each job column of the visible rows.
+void draw_net_output(Surface& surface, const render::FontSet& fonts, const sim::ColoniesListView& view,
+                     const ColoniesListState& state);
+
+// The parsecs to the nearest own colony (per star), under the size column of the visible rows.
+void draw_distances(Surface& surface, const render::FontSet& fonts, const sim::PlanetsListView& view,
+                    const PlanetsListState& state, const std::vector<std::int16_t>& parsecs);
+
+// "about N turns" in every slot of the research box that has a figure.
+void draw_research_turns(Surface& surface, const render::FontSet& fonts, const ResearchTurns& turns, Language language);
+
+}  // namespace openmoo2::ui

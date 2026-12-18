@@ -2174,6 +2174,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
         return Unexpected<std::string>{art.error()};
     }
     auto screen = std::make_unique<ui::PlanetsListScreen>(std::move(*view), std::move(*art));
+    screen->set_overlays(&session.overlays, own_colony_distances(session));
     // SEND: a row click orders the nearest colony or outpost ship to the planet (move order + colonise order).
     screen->set_send_handler([&session](std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {
         return send_flow(session, ship, star, planet);
@@ -2271,7 +2272,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
+    const ui::ResearchTurns turns = sim::research_turns(*state, session.viewer, *view);
     auto box = std::make_unique<ui::ResearchBoxScreen>(std::move(*art), std::move(*view));
+    box->set_overlays(&session.overlays, turns, session.language);
     // A click on a line sends the research choice; the box closes when the order was applied.
     box->set_pick_handler([&session](std::uint8_t field, std::uint16_t app) -> ui::Transition {
         const sim::CommandResult r = issue_command(

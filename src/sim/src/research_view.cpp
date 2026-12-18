@@ -75,6 +75,7 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
             }
         }
         slot.remaining = std::max(cost - accumulated, 0);
+        slot.cost = cost;
         slot.all_lines = slot.target && (free_research || is_special_research_field(field));
         for (ResearchLine& line : slot.lines) {
             // A repeatable field's line carries the numeral, so it never equals the target app's plain name.
@@ -83,6 +84,25 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
         }
     }
     return view;
+}
+
+std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchState& state, int player,
+                                                                const ResearchBoxView& view) {
+    constexpr int kOffPoints = 0xAC;
+    std::array<std::optional<int>, kResearchColumns> out{};
+    if (player < 0 || player >= state.num_players) {
+        return out;
+    }
+    const auto collected = static_cast<std::int32_t>(state.players.u32(player, kOffAccumulated));
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        if (view.slots[i].present) {
+            out[i] = Research::expected_turns(collected, view.slots[i].cost, state.players.i16(player, kOffPoints));
+            if (out[i] && *out[i] < 0) {
+                out[i].reset();
+            }
+        }
+    }
+    return out;
 }
 
 bool research_needs_choice(const ResearchState& state, int player) {

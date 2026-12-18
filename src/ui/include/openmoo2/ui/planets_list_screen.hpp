@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/sprite.hpp"
@@ -170,6 +171,12 @@ public:
     };
     using Refresh = std::function<std::optional<Update>()>;
     void set_refresh(Refresh refresh) { refresh_ = std::move(refresh); }
+    // The overlay `distances` (Modern comfort setting, read at every drawing; null = none): per star the parsecs to the
+    // nearest own colony.
+    void set_overlays(const OverlaySettings* settings, std::vector<std::int16_t> parsecs) {
+        overlays_ = settings;
+        parsecs_ = std::move(parsecs);
+    }
 
 private:
     Transition handle_event(const InputEvent& event);
@@ -179,6 +186,8 @@ private:
     PlanetsListState state_{};
     Send send_{};
     Refresh refresh_{};
+    const OverlaySettings* overlays_ = nullptr;
+    std::vector<std::int16_t> parsecs_{};
 };
 
 }  // namespace openmoo2::ui

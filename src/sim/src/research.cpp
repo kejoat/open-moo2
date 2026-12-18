@@ -49,9 +49,10 @@ std::optional<int> Research::turns_until(int player, std::int64_t limit) const {
     if (field_state(player, f) == 3) {
         return 0;
     }
-    const int rp = research_total(player);
-    const int cost = field_cost(player, f);
-    std::int64_t acc = accumulated(player);
+    return expected_turns(accumulated(player), field_cost(player, f), research_total(player), limit);
+}
+
+std::optional<int> Research::expected_turns(std::int64_t acc, int cost, int rp, std::int64_t limit) noexcept {
     if (rp == 0 && acc <= cost) {
         return -1;
     }

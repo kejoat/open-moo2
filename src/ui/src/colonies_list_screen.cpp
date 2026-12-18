@@ -10,6 +10,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 
 namespace openmoo2::ui {
@@ -661,6 +662,9 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
 void ColoniesListScreen::draw(Surface& surface) {
     refresh();
     draw_colonies_list(surface, *art_, view_, state_, overlays_);
+    if (overlays_ != nullptr && overlays_->list_net && art_->fonts) {
+        draw_net_output(surface, *art_->fonts, view_, state_);
+    }
 }
 
 }  // namespace openmoo2::ui

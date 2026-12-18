@@ -123,6 +123,10 @@ struct MapOverlays {
     sim::MapOverlayView data{};
 };
 
+// Sizes the overlays place their marks by: the width of a star's picture and the height of the star names.
+[[nodiscard]] std::int32_t star_sprite_width(std::size_t step, std::uint8_t size) noexcept;
+[[nodiscard]] std::int32_t map_name_height(const GalaxyMapArt& art, const MapViewport& viewport) noexcept;
+
 // The eight corners of the scanner range outline around a star, in galaxy units: the original measures a distance as
 // the larger axis difference plus half the smaller one, so equal-distance points form an octagon, not a circle.
 [[nodiscard]] std::array<render::Point, 8> scan_outline(std::int32_t cx, std::int32_t cy, std::int32_t radius) noexcept;
@@ -158,6 +162,8 @@ public:
     // The overlays to draw (Modern comfort settings, docs/design/overlays.md): `settings` is read at every drawing, so
     // the settings screen acts at once; `data` is the view's derived data. Null settings = none.
     void set_overlays(const OverlaySettings* settings, sim::MapOverlayView data);
+    // New figures after an order changed a colony (the growth and production marks).
+    void set_star_colonies(std::vector<sim::StarColonies> colonies) { overlays_.data.colonies = std::move(colonies); }
 
     // A screen that opens over the map once, at the first tick (the new game's home star name prompt).
     using StartPrompt = std::function<Transition(GalaxyMapScreen&)>;

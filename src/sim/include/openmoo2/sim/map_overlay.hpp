@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/star_colonies.hpp"
 
 namespace openmoo2::sim {
 
@@ -31,6 +32,8 @@ struct MapOverlayView {
     std::uint8_t viewer_colour = 0xFF;  // empire colour number 0..7 of the viewer (text colour); 0xFF = unknown
     std::vector<StarOverlay> stars{};
     std::vector<Arrival> arrivals{};  // one per destination star, ordered by star index
+    // Growth and production per star (star_colonies, from the colonies list); empty = not worked out.
+    std::vector<StarColonies> colonies{};
 };
 
 // Scanner range of an empire in parsecs without buildings (the visibility rule of the player view).

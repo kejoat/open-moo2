@@ -7,6 +7,7 @@
 #include <format>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 
 namespace openmoo2::ui {
@@ -980,6 +981,9 @@ void PlanetsListScreen::draw(Surface& surface) {
         }
     }
     draw_planets_list(surface, *art_, view_, state_);
+    if (overlays_ != nullptr && overlays_->distances && art_->fonts && !state_.warning_open) {
+        draw_distances(surface, *art_->fonts, view_, state_, parsecs_);
+    }
     if (state_.warning_open) {
         // The original's box draws its lights once per pass and steps the frame to and fro between 0 and 6.
         if (state_.warning_frame == 0) {
