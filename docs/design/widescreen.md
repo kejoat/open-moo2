@@ -52,17 +52,19 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 
 ## Screens
 
-- A screen says with `Screen::wide()` that it can use the extra width; only the galaxy map does. `Screen::layout(width)`
-  tells it the width before any input or drawing.
+- A screen says with `Screen::wide()` that it can use the extra width; only the galaxy map does. The screen stack sets
+  `Screen::canvas_width()` before any input or drawing and calls `canvas_changed()` when it changes.
 - The **bottom visible screen** decides: if it is wide, the surface has the canvas width; if not, the surface is the
   640x480 one, drawn by exactly the code of before.
 - A **popup over the wide map** is not changed: the screen stack gives it a 640x480 frame of the surface (copied out, drawn
   by the popup, copied back), so its coordinates, clip rectangles and blending stay the original's. The stack
   subtracts the frame's position from the mouse position. Frames are centred, unless the popup belongs to a point of
-  the map: then the frame is moved so that the box comes to lie beside the star (`map_frame_shift`).
+  the map: then the frame is moved so that the box comes to lie beside the star (`map_frame_shift`,
+  `Screen::set_frame_shift`).
 - **Backdrop**: the star field of the map, darkened, with a shadow towards the screen. It is converted to RGB with its own
   palette, so it never takes colours from the screen's 256. It fades together with the screen. Around videos, and
-  without game data, the surround stays black.
+  without game data, the surround stays black. `ui::Backdrop` makes the picture, `app::WideStage` puts everything
+  together, mouse pointer included.
 
 ## The galaxy map
 
@@ -92,13 +94,13 @@ comparison with the original's captures).
 
 ## Tools
 
-`--snap`, `--snap-at` and `--input-script` work at 640x480 unless `--canvas-width` is given:
+`--snap`, `--snap-at` and `--input-script` work at 640x480 unless `--canvas-width` is given ([`../tools/input-script.md`](../tools/input-script.md)):
 
 - `--canvas-width N` (even, 640..1280; not with `--classic`) fixes the canvas width. Snapshots are then N x 480 pictures of
   the canvas including the backdrop; script positions are pixels of that picture.
 - `--canvas-width window` takes the width from the window (`--window WxH`) and the setting, as an interactive run does.
 
-Headless runs without the option ignore the setting.
+Runs with `--headless`, `--snap`, `--snap-at` or `--input-script` ignore the setting without the option.
 
 ## Limits
 
