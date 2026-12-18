@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/app/comforts.hpp"
 
+#include <algorithm>
 #include <format>
 #include <system_error>
 #include <utility>
@@ -15,6 +16,7 @@
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
@@ -63,6 +65,34 @@ std::optional<std::size_t> next_idle_fleet(const sim::GalaxyView& view, std::uin
         }
     }
     return next ? next : first;
+}
+
+void shift_auto_saves(const Session& session, const std::filesystem::path& dir, int slots) {
+    const auto file = [&](int slot) {
+        return game_save_path(session, dir, slot == 1 ? std::string{"AUTOSAVE"} : std::format("AUTOSAVE{}", slot));
+    };
+    const auto move = [](const std::filesystem::path& from, const std::filesystem::path& to) {
+        std::error_code ec;
+        if (!std::filesystem::exists(from, ec)) {
+            std::filesystem::remove(to, ec);  // a sidecar must not stay behind beside another save
+            return true;
+        }
+        std::filesystem::rename(from, to, ec);
+        if (ec) {
+            OPENMOO2_LOG_WARN("app", "auto-save: cannot rename {} to {}: {}", log::path_str(from), log::path_str(to),
+                              ec.message());
+        }
+        return !ec;
+    };
+    for (int slot = std::min(slots, kAutosaveSlotsMax); slot > 1; --slot) {
+        std::error_code ec;
+        if (!std::filesystem::exists(file(slot - 1), ec)) {
+            continue;
+        }
+        if (move(file(slot - 1), file(slot))) {
+            move(save::sidecar_path(file(slot - 1)), save::sidecar_path(file(slot)));
+        }
+    }
 }
 
 std::filesystem::path quick_save_path(const Options& options, const Session& session) {

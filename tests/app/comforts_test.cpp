@@ -61,6 +61,11 @@ void write_text(const fs::path& path, const std::string& text) {
     std::ofstream(path, std::ios::binary) << text;
 }
 
+std::string read_text(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), {}};
+}
+
 }  // namespace
 
 TEST_CASE("app: the next idle colony goes round the colonies that build nothing", "[app][comforts]") {
@@ -133,4 +138,30 @@ TEST_CASE("app: a headless run without a saves folder has no quick save file", "
     CHECK(app::quick_save_path(options, session).empty());
     CHECK_FALSE(app::write_quick_save(session, "never-written.GAM").empty());  // no game
     CHECK_FALSE(fs::exists("never-written.GAM"));
+}
+
+TEST_CASE("app: the auto-save files rotate up to the chosen number", "[app][comforts]") {
+    app::Session session;
+    session.game_mode = save::SidecarMode::classic;
+    const fs::path dir = fs::temp_directory_path() / "openmoo2-auto-save-slots";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    const fs::path first = dir / "AUTOSAVE.GAM";
+    const auto write_turn = [&](const std::string& turn, int slots) {
+        app::shift_auto_saves(session, dir, slots);
+        write_text(first, turn);
+        write_text(save::sidecar_path(first), "side " + turn);
+    };
+    write_turn("1", 1);
+    write_turn("2", 1);
+    CHECK_FALSE(fs::exists(dir / "AUTOSAVE2.GAM"));  // one file: as before the setting existed
+    for (const char* turn : {"3", "4", "5"}) {
+        write_turn(turn, 3);
+    }
+    CHECK(read_text(first) == "5");
+    CHECK(read_text(dir / "AUTOSAVE2.GAM") == "4");
+    CHECK(read_text(dir / "AUTOSAVE3.GAM") == "3");
+    CHECK(read_text(save::sidecar_path(dir / "AUTOSAVE3.GAM")) == "side 3");
+    CHECK_FALSE(fs::exists(dir / "AUTOSAVE4.GAM"));
+    fs::remove_all(dir);
 }

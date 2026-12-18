@@ -1587,6 +1587,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         std::error_code ec;
         std::filesystem::create_directories(session.turn_save_dir, ec);
         const std::filesystem::path path = game_save_path(session, session.turn_save_dir, "AUTOSAVE");
+        shift_auto_saves(session, session.turn_save_dir, session.comforts.autosave_slots);
         if (std::string err = write_game_save(session, copy, path); !err.empty()) {
             OPENMOO2_LOG_WARN("app", "auto-save of every turn: {}", err);
         } else {
