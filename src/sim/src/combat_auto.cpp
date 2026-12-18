@@ -298,6 +298,43 @@ int Combat::colony_hit_points() {
     return s16(n) * 0x28;  // only the low 16 bits are defined (the upper half is the caller's register)
 }
 
+void Combat::q_load_home(const std::array<int, 9>& ships) {
+    constexpr int kSide = 8;
+    constexpr int kFortress = 8;  // hull class of the fortress record
+    const int arm = s16(rule_at(r_.armour_bonus.data(), r_.armour_bonus.size(), hooks.best_armour(kSide)));
+    const auto load = [&](int hull) {
+        RecordTable& Q = s_.q;
+        const auto& h = r_.hull[static_cast<std::size_t>(hull)];
+        const bool fortress = hull == kFortress;
+        const int slot = s16(s_.count);
+        Q.w8(slot, qf::owner, kSide);
+        Q.w8(slot, qf::hull_class, hull);
+        Q.w16(slot, qf::ship, -1);
+        Q.w16(slot, qf::aux, -1);
+        Q.w8(slot, qf::state, 0);
+        Q.w16(slot, qf::leader, fortress ? 0 : -1);  // the fortress keeps the cleared word
+        Q.w16(slot, qf::shield, fortress ? 7 : hooks.best_shield(kSide));
+        Q.w16(slot, qf::missile_weapon, hooks.best_missile(kSide));
+        Q.w16(slot, qf::beam_weapon, hooks.best_beam(kSide));
+        Q.w16(slot, qf::bomb_weapon, fortress ? 0 : hooks.best_bomb(kSide));
+        Q.w16(slot, qf::special_weapon, fortress ? 0 : hooks.hull_special(kSide, hull));
+        Q.w16(slot, qf::missile_defence, 0);
+        Q.w16(slot, qf::beam_defence, s16(h[4] + (fortress ? 45 : 95)));
+        Q.w16(slot, qf::beam_attack, s16(hooks.best_beam_attack(kSide) + 45));
+        Q.w16(slot, qf::beam_bonus, 105);
+        Q.w16(slot, qf::missile_bonus, 0);
+        Q.w16(slot, qf::hit_points, s16(tdiv(static_cast<std::int64_t>(arm + 100) * h[5], 100)));
+        Q.w16(slot, qf::damage, 0);
+        s_.count = s16(s_.count + 1);
+    };
+    for (int hull = 0; hull < 5; ++hull) {
+        for (int k = 0; k < ships[static_cast<std::size_t>(hull)]; ++k) {
+            load(hull);
+        }
+    }
+    load(kFortress);
+}
+
 void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int bonus_b, int stack1) {
     RecordTable& Q = s_.q;
     const RecordTable& T = s_.ship_tab;

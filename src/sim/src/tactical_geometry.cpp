@@ -143,6 +143,11 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
         destroy_ship(t, ships().u8(t, sf::grid_x) * 20, ships().u8(t, sf::grid_y) * 20, how);
     };
     h.take_ship = [this](int t, int x, int y, int) { take_ship(t, x, y); };
+    h.show_ship = [this](int i, bool always) {
+        if ((always || effects_on()) && completely_on_screen(i) == 0) {
+            snap_view(ships().u8(i, sf::grid_x), ships().u8(i, sf::grid_y));
+        }
+    };
     h.retarget_missiles_at = [this](int i) { retarget_missiles_at(i); };
     h.planet_defences = [this]() { return colony_defences(); };
 }

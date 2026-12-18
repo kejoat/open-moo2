@@ -220,7 +220,7 @@ captured save, `--variants 2`, up to 300 calls per routine):
 | Boarding, self-destruct, repairs, retreat, stack turn counters (section 11) | 0x2c129 (with the ground set-up 0xec767), 0x2bf73, 0x38312, 0x28168, 0x4cfe7, 0x35821, 0x35e0c, 0x45964 with 0x32d94 and 0x33b19, 0x44ea4 (without stacks in flight) | model, **0 mismatches** (2026-12-17: the captured battle and 6 variants: board_kind 2596, self-destruct 260, repairs 89 rounds, retreat 7, stack counters 171 calls; 12 mutated variants with specials, marines, damage and traits (`tactical_check.py --mutate --seed 7`): board_kind 1013, self-destruct 170, repairs 68 ship calls, boarding 16, take ship 3, destruction 18, explosion 9 calls); whole battles: the captured battle and 6 variants end with the original's random state and memory with **no original routine left** except the screen-only click fields 0x465d0 |
 | Still original code in the model | none of the rules; screen-only routines (click fields 0x465d0, cloak pictures 0xacb4a) and the safety test of a sphere weapon (0x27f9f, asked only for weapon 13) stay original code in the checks of the Python model (the C++ port has it, section 16) | monster control (0x29790) raises (not met) |
 | Stacks: launch, launch animation, flight, the volley with the effects on, point defence at a stack, fighter boarding, the missile impact test of a move, stacks as AI targets and in the side's missile strength, the planet slot's hits and bombs (section 14) | 0x3c892, 0xaf37e, 0x44ea4, 0x3ceb7, 0x3d2df, 0x3d299, 0x3bc80, 0x3ddd8, 0x36c9c, 0x37da8, 0x3eaa5, 0x3e7a9, 0x3ea09, 0x2aed2, 0x29f1b, 0x2afa9, 0x2b1fd, 0x2b7cc, 0x3dfe0, 0x3b332 stack part, 0x29480, 0xad98a with the effects on | model, **0 mismatches** (2026-12-17, the seven captures of section 14: launch 5, launch animation 5, stack moves 268, volleys 2..5, impact test 2..4, cell test 400, strength 24..36, stack values 105, kills 34, stack defence 50 calls per battle ...); whole battles: all seven end with the original's random state and memory |
-| Teleporters, monsters, the initiative option, network | 0x3b004 (teleporter cells), 0x29790 | not in the model (they raise an error; no captured battle has them) |
+| Teleporters, monsters, the initiative option, network | 0x3b004 (teleporter cells), 0x29790 | not in the Python model (they raise an error); teleporters are ported in C++ and checked in whole battles (section 17) |
 | The colony's lost defences and the hits on the colony during a battle | 0x3a19e, 0xdd2f2 | not in the Python model (it raises an error); ported in C++ and checked in whole battles (combat.md 7h, 2026-12-18) |
 | C++ (`sim`) | all of the above (`sim/tactical.hpp`: `TacticalState`, `TacticalBattle::play`; paths the model lacks stop the battle with `unsupported()`) | **0 differences** in whole battles (2026-12-17): the captured battle, its 6 variants (seeds 1000..1005) and 13 mutated variants (seeds 2000..2007, 3000..3007 without the 3 the original itself does not finish) end with the original's result, rounds, random state, records, grid and globals (`tests/sim/tactical_played_test.cpp`, data-gated); unit cases of the model with invented values (`tests/sim/tactical_test.cpp`). Stacks and colonies (section 14): the seven new captures and 22 variants (seeds 5000/5001, mutated 6000/6001) equal as well, also with both fixes on and off and played on the tactical screen with AUTO |
 
@@ -228,13 +228,13 @@ captured save, `--variants 2`, up to 300 calls per routine):
 
 - Done 2026-12-17: the tactical screen plays a battle state with AUTO (`--tactical FILE`, section 12).
 - The human side's orders: section 15 (2026-12-18).
-- Teleporters of the computer's ships, monsters, the initiative option and network play are not in the model: the C++
-  port stops there (`unsupported()`). The sphere weapons: section 16. Special weapons other than 0x26 run as checked with the effects off (combat.md 7b);
-  with the effects on only 0x26 is checked.
+- The control step and the explosion of a monster, the initiative option and network play are not ported: the C++ stops
+  there (`unsupported()`). The sphere weapons: section 16; teleporters and weapon 0x22 with the effects on: section 17.
 - Solved 2026-12-17: the variant battle with a self-destructing ship (seed 1000) diverged because the reference executor
   replaced the picture loader by a no-op, so the explosion animation read its frame count from linear address 6 (112
   frames instead of 12) and ran past its radius table into stack data. See section 9.
-- More captured battles: monsters (sides 10..14), the initiative option, the Antares battle. Colony, missile and fighter
+- More captured battles: monsters (sides 10..14), the initiative option, the extra star (section 17 is checked in the
+  routine oracle only). Colony, missile and fighter
   battles: section 14 (the seed jump of the colony recording of [`turn-sequence.md`](turn-sequence.md) 3a is the stack
   drawing routine's timer seed inside a saved and restored bracket).
 - Done 2026-12-17: the set-up of a battle from the campaign tables (with the deployment) and its end (section 13).
@@ -499,8 +499,8 @@ campaign tables and random state**; with the sphere weapons (section 16, 2026-12
 the same records, deployment and globals as the C++ set-up from its save, except the screen's picture pointer (+0xC6)
 and the tables the turn's earlier steps change.
 
-Not ported (the turn falls back to the auto-resolve): the battle at the extra star (its fleet and planet loaders
-0x4D141, 0x4A8D3), network play, and every path the round loop does not model (section 8). Battles the original does
+Not ported (the turn falls back to the auto-resolve): network play and every path the round loop does not model
+(section 8). The battle at the extra star: section 17. Battles the original does
 not end within the oracle's instruction budget (most battles with colony defences or many ships: the computer player's
 estimates are costly to emulate) are compared up to the set-up.
 
@@ -698,3 +698,44 @@ missiles, torpedoes or fighters in slot 2. Result (2026-12-18, seeds 51 and 61, 
 **58 of 58 set-ups and 62 of 62 ends equal** (result, loop-end state, campaign tables, random state; battles decided
 before the first round count only as ends), none fell back. In the 24 battles of seed 51 the original fired 31 sphere
 weapons and the safety test gave both answers. The 97 older cases stay equal, now with 54 of 54 ends.
+
+## 17. The battle at the extra star (2026-12-18, #187)
+
+The star past the last one of the galaxy (number = star count) belongs to side 8. *Verified* in the routine oracle
+(whole combat routine and whole turn step 25, below); not yet seen in a live battle.
+
+- **Who fights:** every fleet in orbit there attacks side 8 in step 25. A human is **not asked** (0xe7cdb answers side 8
+  at once, without the star's visit bit), the computer and the monsters pick side 8 as well.
+- **Defenders** (0x4D141): the ships at home by hull class 0..4 from the counters (save 0x32856, u16 x 9), **at least
+  one of class 4** (the loader writes the missing one into the counter), then a fortress (0x4D18E) that has no drive and
+  officer 66. Their equipment is fixed: rule tables `combat.home_ship`, `combat.home_special` and
+  `combat.home_weapon`; `combat.home_jammer` gives a ship one more special that gets better with the hull class and the
+  difficulty (the fortress is the same at every level). All have computer 5, armour type 6, crew level 3; the ships
+  have drive 5. The planet slot (0x4A8D3) is unarmed, without a colony or defences.
+- **Set-up:** no nebula, no net, and no "attacker wins without a screen" shortcut: the fortress always fights.
+- **Lost ships:** at the end a dead record of side 8 with a drive takes one off the home counter (0x646F9); if a ship of
+  that class had been built for an attack (save 0x32868) it moves home instead. Away from the extra star a lost ship
+  of side 8 lowers the counters of the built and the sent ships (0x6474B, save 0x3287A).
+- **Auto-resolve** (0x3FEF2, Tactical Combat off): the same counters, one record per ship (beam defence of the hull class
+  + 95, beam attack + 45, beam bonus 105, shield value 7, the fixed weapons of side 8) and a fortress with the hit
+  points of hull class 8 (beam defence + 45, no bombs or specials). Its first two shortcuts are those of every battle.
+- **Strengths:** the data pass (turn step 5) leaves out ships at the extra star and on the way there: their strength is 0
+  in the ship table and in the empire's power block (+0x5EC), and their automatic equipment is not updated in that step.
+
+**Rules found with these battles** (ships with many weapons and specials; they hold everywhere):
+
+- A reflected beam strikes the firer's shield facing **as seen from the firer** (the bearing to its target).
+- **Weapon 0x22** with the effects on turns its target: 8 facing steps (4 at the faster ship flight) plus 19 rolls of
+  1..13, and further rolls while the sum modulo 16 is 15, 0 or 1. With the effects off it does not turn it
+  ([`original-bugs.md`](original-bugs.md) Q9).
+- **Teleporting** (specials 33 and 22) draws 18 numbers from the game's stream for its animation, 8 at the faster flight,
+  none while fast forwarding (Q8).
+- The **view snaps** to the target also for the energy discharge and the weapons 0x20 (even with the effects off), 0x22,
+  0x23, 0x25 and 0x2D, which fills the move grid again (Q9).
+
+**Check:** `tactical_setup_ref.py --home` gives fleets of 2 to 24 large ships at the extra star, random counters and a
+random difficulty: **136 of 136 set-ups and 136 of 136 ends equal** (seeds 71, 74, 75 and 76; result, loop-end state, tables, random
+state, the three counters). `battle_search_ref.py --home` runs the whole turn step 25: **240 of 240 cases** with 529
+battles equal (tables, draws, counters; 200 with the auto-resolve, 40 with a drawn tactical result). **In the program**
+(headless): a human fleet at the extra star gets no question, the tactical screen opens with the defenders, and AUTO
+plays it to the end; after a victory the turn ends the game.

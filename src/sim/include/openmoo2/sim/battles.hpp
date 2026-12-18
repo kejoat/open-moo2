@@ -189,6 +189,8 @@ struct CampaignCombatEnv {
     std::function<void(int side, int x, int other)> monster = [](int, int, int) {};
     std::function<void(int hull, bool defence)> antaran = [](int, bool) {};
     std::function<int(int flag)> net_apply = [](int) { return 0; };
+    // the extra star's ships by hull class; the loader writes the largest one it adds into the counter
+    std::function<std::array<int, 9>()> home_ships = [] { return std::array<int, 9>{0, 0, 0, 0, 1}; };
 };
 
 // The auto-resolve battle (0x40148) on the campaign tables of `state`: the tables move into a CombatState for the

@@ -358,6 +358,7 @@ void Combat::web_turn(int side) {
             for (int f = 0; f < 4; ++f) {
                 ship_damage(i, S.i16(i, sf::web_damage), f, 0, 0, 0, 0, 0);
             }
+            hooks.show_ship(i, false);
             const int dead = is_dead(i);
             if (dead == 0) {
                 S.w16(i, sf::web_damage, std::max(S.i16(i, sf::web_damage) - 5, 0));

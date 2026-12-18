@@ -75,9 +75,10 @@ LOGGED = {0x77423: ("message_box", (), 0), 0x3FDAA: ("message_box_titled", (), 0
           0x980DB: ("orion_leader", ("eax",), 0),
           0xE2D72: ("colony_recalc", ("eax",), 0), 0xF9711: ("monster_update", ("eax", "edx", "ebx"), 0),
           0x40D40: ("combat_message", ("eax", "edx", "ebx", "ecx"), 1),
-          0x646F9: ("antaran_defence", ("eax",), 0), 0x6474B: ("antaran_offence", ("eax",), 0),
           0x6485F: ("antaran_restock", ("eax",), 0),
           0xE45FF: ("eliminate", ("eax",), 0), 0x233AB: ("eliminated_event", ("eax",), 0)}
+# routines that run and are logged too: the counters of the invaders' ships
+WATCHED = {0x646F9: "antaran_defence", 0x6474B: "antaran_offence"}
 F_HUMAN_TARGET, F_DRAGON_POPUP, F_TACTICAL, F_STRATEGIC = 0xE7CDB, 0xCC735, 0x47939, 0x40148
 F_MESSAGE, F_ALLOC_FIRST, F_ALLOC_NEXT = 0xEF629, 0x110CEE, 0x110D3C
 F_NET_APPLY, F_COLONY_POPUP, F_BOMBING_POPUP, F_APPLY_BOMB_HITS = 0x3868F, 0xCA6A6, 0xCAB21, 0xDD2F2
@@ -173,6 +174,8 @@ class Runner:
             self._const(F_BITMAP_SIZE, 0x100)
             self._const(F_BLOCK_SPACE, 0x100000)
         o.uc.hook_add(UC_HOOK_CODE, self._on_bombing_popup, None, F_BOMBING_POPUP, F_BOMBING_POPUP)
+        for a in WATCHED:
+            o.uc.hook_add(UC_HOOK_CODE, self._on_watched, None, a, a)
         self.cover: dict[int, int] = {}
         for a in COVER:
             o.uc.hook_add(UC_HOOK_CODE, self._on_cover, None, a, a)
@@ -191,6 +194,10 @@ class Runner:
         o, rec = self.o, uc.reg_read(X.UC_X86_REG_ESI)
         self.answers.append(("bombard_result", o.r8(rec + 1), o.r8(rec + 2), s16(o.r16(rec + 3)), o.r8(rec + 5),
                              s16(o.r16(rec + 6)), f"{o.r32(RNG_STATE):#010x}"))
+
+    def _on_watched(self, uc, address, size, _):
+        from unicorn import x86_const as X
+        self.calls.append((WATCHED[address], s32(uc.reg_read(X.UC_X86_REG_EAX))))
 
     def _on_cover(self, uc, address, size, _):
         self.cover[address] = self.cover.get(address, 0) + 1
@@ -299,6 +306,11 @@ class Runner:
             star, player = s16(r["eax"]), s16(r["edx"])
             oo.w16(r["ebx"], 0xFFFF)
             oo.w16(r["ecx"], 0xFFFF)
+            if star == s16(oo.r16(TABLES["star"][4])):    # the extra star: the routine answers without a question
+                oo.w16(r["ebx"], 8)
+                answers.append(("human_home", star, player))
+                self.calls.append(("human_target", star, player, 8, -1))
+                return
             nc, ns = s16(oo.r16(G_TARGET_COLONIES)), s16(oo.r16(G_TARGET_SIDES))
             if nc <= 0 and ns <= 0:
                 self.calls.append(("human_target", star, player, -1, -1))
@@ -450,6 +462,36 @@ def provoke_battles(save: bytes, rng: random.Random, weaken: bool = False, arm: 
     return bytes(b)
 
 
+HOME_COUNTS = 0x32856       # save offset: ships at the extra star by hull class, then the ones built and sent for attacks
+
+
+def home_fight(save: bytes, rng: random.Random) -> bytes:
+    """Sends warships of one or two empires to the extra star (number = star count); the fleet that defends it and
+    the ships built for attacks are drawn."""
+    b = bytearray(save)
+    n_players = struct.unpack_from("<H", b, TABLES["player"][5])[0]
+    n_ships = struct.unpack_from("<H", b, TABLES["ship"][5])[0]
+    star = struct.unpack_from("<H", b, TABLES["star"][5])[0]
+    so, sto = TABLES["ship"][0], TABLES["star"][0]
+    strong = rng.random() < 0.5
+    for p in rng.sample(range(n_players), min(n_players, rng.choice((1, 1, 2)))):
+        for i in range(n_ships):
+            r = so + i * 0x81
+            if b[r + 0x63] != p or b[r + 0x11] != 0 or b[r + 0x64] >= 3 or rng.random() > (0.9 if strong else 0.5):
+                continue
+            b[r + 0x64] = 0
+            struct.pack_into("<h", b, r + 0x65, star)
+            b[r + 0x67:r + 0x6B] = b[sto + star * 0x71 + 0xF:sto + star * 0x71 + 0x13]
+            if strong:
+                b[r + 0x10] = rng.randint(3, 5)
+    for k in range(9):
+        home = rng.choice((0, 0, 1) if strong else (0, 1, 2)) if k < 5 else 0
+        struct.pack_into("<h", b, HOME_COUNTS + 2 * k, home)
+        struct.pack_into("<h", b, HOME_COUNTS + 0x12 + 2 * k, rng.choice((0, 0, 1)) if k < 5 else 0)
+        struct.pack_into("<h", b, HOME_COUNTS + 0x24 + 2 * k, 0)
+    return bytes(b)
+
+
 def write_case(out: Path, name: str, before: bytes, after: bytes, info: dict, fight: str, bombard: str) -> None:
     (out / f"{name}.GAM").write_bytes(before)
     (out / f"{name}.after.GAM").write_bytes(after)
@@ -479,6 +521,7 @@ def main() -> int:
                     help="with --provoke: weaker target colonies and transports of the attacker in orbit")
     ap.add_argument("--arm", action="store_true",
                     help="with --provoke: random weapons of every kind on the moved warships, planetary shields")
+    ap.add_argument("--home", action="store_true", help="warships of one or two empires at the extra star")
     ap.add_argument("--trace", default="", help="debug: hex addresses whose calls are logged with the draw count")
     ap.add_argument("--verbose", action="store_true")
     a = ap.parse_args()
@@ -496,7 +539,9 @@ def main() -> int:
             before = save if a.variants == 0 else mutate_fleets(save, rng)
             if a.provoke:
                 before = provoke_battles(before, rng, a.weaken, a.arm)
-            tag = ("w" if a.weaken else "p") if a.provoke else ""
+            if a.home:
+                before = home_fight(before, rng)
+            tag = ("w" if a.weaken else "p") if a.provoke else "h" if a.home else ""
             tag += ("b" if a.bombard == "real" else "") + ("a" if a.arm else "")
             name = f"{sp.stem}-{a.tactical}-{a.fight}-{a.seed}{tag}-{k}"
             try:

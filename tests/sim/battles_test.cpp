@@ -145,6 +145,29 @@ TEST_CASE("battles: a human attacker chooses through the hook; declining marks t
     CHECK(bs.battles == 0);
 }
 
+TEST_CASE("battles: a human fleet at the extra star attacks without a question", "[sim][battles]") {
+    EconomyState s = two_empires(true);
+    warship(s, 0, 0, 8);
+    std::vector<BattleFight> fights;
+    int asked = 0;
+    BattleEnv hooks;
+    hooks.human_target = [&asked](int, int) {
+        ++asked;
+        return std::pair<int, int>{-1, -1};
+    };
+    hooks.strategic = [&fights](const BattleFight& f) {
+        fights.push_back(f);
+        return -1;
+    };
+    BattleSearch bs(s, 8, 1, 0, hooks);
+    bs.run();
+    CHECK(asked == 0);
+    REQUIRE(fights.size() == 1);
+    CHECK(fights[0].defender == 8);
+    CHECK(fights[0].star == 8);
+    CHECK(fights[0].colony == -1);
+}
+
 TEST_CASE("battles: empires without a colony are eliminated, the last attacker byte is reset", "[sim][battles]") {
     EconomyState s = two_empires(false);
     s.players.w8(0, 0x204, 1);

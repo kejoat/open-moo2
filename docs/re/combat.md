@@ -254,7 +254,9 @@ biological attacks). One hit (0x3a3c3, damage, weapon flags):
 
 ## 7b. Special weapons, fighters and leader bonuses (oracle-verified 2026-12-15, #89)
 
-All with the combat effects switched off (global 0x1918f6 = 0; the draw and sound branches are not modelled).
+All with the combat effects switched off (global 0x1918f6 = 0; the draw and sound branches are not modelled). With the
+effects on weapon 0x22 also turns its target and the view snaps to the target of several weapons, which can change a
+battle: [`tactical-ai.md`](tactical-ai.md) sections 10 and 17.
 
 - **Special weapon dispatch** (0x3a82f; arguments: ship, x, y, target, slot, a flag "target is a missile stack"): chosen by
   the slot's weapon id. 0xd, 0x24, 0x2c: effect only, the slot's remaining shots are cleared. 0x20 (stasis hold):
@@ -308,7 +310,7 @@ All with the combat effects switched off (global 0x1918f6 = 0; the draw and soun
   needs ammunition 0, every other kind more than 0), in range (0x39f1d) and a legal target (0x389e8) fires; an empty shot
   counter with the fired byte 1 is reloaded from the slot's count (fired byte 0); a cloaked firer in state 1 becomes 2 and 4 becomes 6
   before firing, 3 becomes 2 and 7 becomes 6 afterwards. Then, while shots are left and nothing ended: **beam** (kind 0): the
-  beam routine; a reflected part comes back as damage on the firer (facing from the bearing, weapon flags passed on), one
+  beam routine; a reflected part comes back as damage on the firer (facing from the firer's bearing to the target, weapon flags passed on), one
   shot is used; **missile, torpedo, fighters** (kinds 1, 2, 4): launch routine 0x3c892, a torpedo's ammunition becomes the weapon's
   reload value (record byte +13), others lose one; the shots are cleared; **bomb** (kind 3): the planet salvo 0x3a6ca, shots
   cleared, one ammunition used; **special** (kind 5): the special weapon routine, the stasis weapon (0x20) ends the slot. After

@@ -207,6 +207,60 @@ table combat.planet_shield 1 3
 table combat.planet_shield_level 1 3
   -50 1024 23
 
+# rows = hull class 0..4 of the ships at the extra star, then its fortress; columns = marines, armour, structure, base speed
+table combat.home_ship 6 4
+  5 40 40 18
+  8 100 100 16
+  12 300 300 14
+  20 500 500 13
+  30 800 800 12
+  80 3600 3600 0
+
+# rows as combat.home_ship; columns = up to 8 specials (bit numbers, 0 = none)
+table combat.home_special 6 8
+  7 24 0 0 0 0 0 0
+  7 24 0 0 0 0 0 0
+  7 24 0 0 0 0 0 0
+  7 24 26 33 0 0 0 0
+  7 24 26 33 0 0 0 0
+  5 7 14 24 26 27 29 32
+
+# rows = hull class 0..4; columns = difficulty 0..4: one more special (0 = none)
+table combat.home_jammer 5 5
+  0 0 0 9 9
+  0 0 0 9 21
+  0 0 9 21 38
+  0 9 21 38 38
+  9 21 38 38 38
+
+# rows = weapon slots in order; columns = row of combat.home_ship, weapon, count, arc, modifications, ammunition
+table combat.home_weapon 25 6
+  0 4 2 1 0 -1
+  1 4 3 1 0 -1
+  1 4 1 1 2 -1
+  1 24 1 15 0 10
+  2 4 4 1 0 -1
+  2 4 2 1 2 -1
+  2 24 5 15 0 10
+  2 13 2 15 0 -1
+  3 4 6 1 0 -1
+  3 4 2 1 2 -1
+  3 24 15 15 0 10
+  3 13 2 15 0 -1
+  3 4 8 1 4 -1
+  3 11 2 1 0 -1
+  4 4 10 1 0 -1
+  4 4 2 1 2 -1
+  4 24 20 15 0 10
+  4 13 3 15 0 -1
+  4 4 15 1 4 -1
+  4 11 2 1 2 -1
+  4 37 1 15 0 -1
+  5 11 6 15 2 -1
+  5 4 12 15 0 -1
+  5 4 26 15 4 -1
+  5 4 12 15 2 -1
+
 # ---- ground fights --------------------------------------------------------------------------------------
 # rows = armour level 0..6; columns = technology number, strength byte, hit point byte
 table ground.armour 7 3

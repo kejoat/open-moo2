@@ -58,6 +58,7 @@ struct TacticalCampaign {
     int viewer = 0;        // the current player: the deployment and the first view depend on it
     int tactical_off = 0;  // the "Tactical Combat off" byte (0 here; kept in the state)
     int stardate = 0;
+    std::array<int, 9> home_ships{};  // the extra star's ships by hull class (classes 0..4 fight)
     TacticalSettings settings{};
     EffectPictures pictures{};
     TacticalOptions options{};
@@ -71,7 +72,7 @@ struct TacticalSetup {
     int population = 0;          // the colony's population at the start (the end subtracts the population left)
     std::vector<int> attackers;  // the fleets sorted by hull class as the original sorts its arguments in place
     std::vector<int> defenders;
-    std::string unsupported;  // a path that is not ported (the Antares battle, network play): nothing was changed
+    std::string unsupported;  // a path that is not ported (network play, a monster's control step): nothing was changed
     std::string fault;        // the end of combat met a state the original never leaves (a loop guard ended it)
     ColonyHits colony_hits;   // who applies the hits that strike the colony during the battle (the turn sets it)
 };

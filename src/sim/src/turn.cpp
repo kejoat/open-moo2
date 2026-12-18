@@ -1264,6 +1264,19 @@ ColonyAttackRules colony_rules(const Ctx& c) {
     return ColonyAttackRules{&c.r.economy, &c.r.combat, &c.r.design, &c.r.ai, &c.r.leaders};
 }
 
+// The ships that defend the extra star by hull class: there is always one of class 4, and the loaders of both battles
+// (0x4D141, 0x3FEF2) write it into the counter.
+std::array<int, 9> home_fleet(TurnState& ts) {
+    if (ts.invaders.defense[4] < 1) {
+        ts.invaders.defense[4] = 1;
+    }
+    std::array<int, 9> n{};
+    for (std::size_t k = 0; k < n.size(); ++k) {
+        n[k] = ts.invaders.defense[k];
+    }
+    return n;
+}
+
 // What the tactical battle and bombardment read besides the battle step's tables.
 TacticalCampaign tactical_campaign(const Ctx& c) {
     const TurnState& ts = c.ts;
@@ -1280,6 +1293,9 @@ TacticalCampaign tactical_campaign(const Ctx& c) {
     tc.settings = ts.tactical_settings;
     tc.pictures = ts.effect_pictures;
     tc.options = ts.tactical_options;
+    for (std::size_t k = 0; k < tc.home_ships.size(); ++k) {
+        tc.home_ships[k] = ts.invaders.defense[k];
+    }
     return tc;
 }
 
@@ -1530,6 +1546,9 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         return std::nullopt;
     }
     ts.tactical_side_modes = setup.state.side_mode;
+    if (f.star == ts.num_stars) {
+        (void)home_fleet(ts);  // the set-up (0x4D141) writes the ship it adds into the counter
+    }
     const int r = tactical_end_of_combat(st, setup, f, result, tc, env);
     if (!setup.fault.empty()) {
         ts.notes.emplace_back("tactical battle at star " + std::to_string(f.star) + ": " + setup.fault);
@@ -1574,6 +1593,7 @@ void battle_step(Ctx& c) {
         };
         ce.monster = [&c](int side, int, int other) { c.effect("battles", {6, side, other}); };
         ce.antaran = [&c](int hull, bool defence) { invader_lost(c, hull, defence); };
+        ce.home_ships = [&ts] { return home_fleet(ts); };
         BattleEnv be;
         be.strength = [&ai](int ship, int foe) { return ai.strength_now(ship, foe, false); };
         be.bomb_strengths = [&ai](int ship) { return ai.bomb_strengths_now(ship); };

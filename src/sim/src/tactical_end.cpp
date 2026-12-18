@@ -312,7 +312,10 @@ int End::run(int result) {
     }
     for (int i = 1; i < s_.combat.count; ++i) {
         const int ship = S.i16(i, kCampaignShip);
-        if (S.u8(i, sf::removed) == 5 && ship != -1 && S.u8(i, sf::retreating) != 2) {
+        if (f_.star == c_.num_stars && S.u8(i, sf::owner) == 8 && S.u8(i, sf::removed) == 5 &&
+            S.u8(i, sf::drive) != 0) {
+            env_.antaran(S.u8(i, sf::hull_class), true);  // a ship of the extra star's defence
+        } else if (S.u8(i, sf::removed) == 5 && ship != -1 && S.u8(i, sf::retreating) != 2) {
             if (S.u8(i, sf::owner) == 8) {
                 env_.antaran(S.u8(i, sf::hull_class), false);
             }

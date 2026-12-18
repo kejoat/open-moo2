@@ -19,8 +19,8 @@ constexpr int kModBits[] = {1, 2, 5, 7, 8, 9, 10, 11, 12, 13, 14};
 constexpr std::array<int, 4> kPlanetShieldThreshold{2, 7, 12, 22};  // damage a planetary shield of level 0..3 stops
 // ship record offsets (0x81 bytes)
 constexpr int kShHull = 0x10, kShShield = 0x12, kShComputer = 0x15, kShSpecials = 0x17, kShWeapons = 0x1C,
-              kShOwner = 0x63, kShMode = 0x64, kShCrew = 0x71, kShOfficer = 0x74, kShArmourDamage = 0x7B,
-              kShStructDamage = 0x7D;
+              kShOwner = 0x63, kShMode = 0x64, kShTrip = 0x65, kShCrew = 0x71, kShOfficer = 0x74,
+              kShArmourDamage = 0x7B, kShStructDamage = 0x7D;
 
 constexpr std::int32_t s8c(std::int64_t v) noexcept {
     return static_cast<std::int8_t>(static_cast<std::uint8_t>(v & 0xFF));
@@ -347,7 +347,13 @@ std::vector<std::uint16_t> Ai::strength_pass() {
     for (int i = s_.num_ships - 1; i >= 0; --i) {
         const auto& sh = dstate_.ships;
         const int b = i * kDesignShipRecord;
-        if (s8c(sh.u8(0, b + kShMode)) >= 3) {
+        const int mode = s8c(sh.u8(0, b + kShMode));
+        if (mode >= 3) {
+            continue;
+        }
+        // Ships at the extra star or on the way there count for nothing (and keep their equipment here).
+        const int star = s16(sh.u16(0, b + kShTrip)) - (mode == 1 ? 500 : 0);
+        if (mode < 2 && num_stars_ > 0 && star >= num_stars_) {
             continue;
         }
         const int owner = s8c(sh.u8(0, b + kShOwner));

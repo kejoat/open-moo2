@@ -714,7 +714,8 @@ does not answer), and the tables after the turn of the three turn pairs stay byt
    orbit (mode 0), 5 = a transport (kind 2) in orbit, 6 = ships in orbit, 7 = number of colonies at the star, 8..9 (u16)
    transports arriving next turn, 10 = transports on the way; per star a byte of monster sides (bit k = side 8 + k in
    orbit) and a word of sides that **must attack** there: every empire with a warship (kind 0) in orbit and every monster
-   side. The extra star (number = star count) always has bit 0 of the monster byte.
+   side. The extra star (number = star count) always has bit 0 of the monster byte: side 8 is there, its fleet comes from
+   counters and not from ship records ([`tactical-ai.md`](tactical-ai.md) section 17), and a human attacker is not asked.
 2. **Battle list:** stars 0 .. star count + 1 with a side that must attack and no space anomaly (event slot 25 running
    there); `shuffle_bytes` (`rnd(n)`, `rnd(n-1)` ... `rnd(1)`, the draws at the start of the step).
 3. **Loop** (single player only; network games fight elsewhere): from the end of the list a star and an attacker
@@ -769,8 +770,8 @@ does not answer), and the tables after the turn of the three turn pairs stay byt
 **The tactical battle inside the turn** (2026-12-17, #187 part 5): without `TurnHooks::tactical_battle` the turn plays a
 human's battle with Tactical Combat on with AUTO for both sides (`run_tactical_battle`): the set-up from the campaign
 tables, the C++ round loop and the end of combat ([`tactical-ai.md`](tactical-ai.md) section 13, verified against the
-original's whole combat routine in the routine oracle). Where the battle reaches a path that is not ported (teleporters
-of the computer's ships, monsters' control step, the battle at the extra star, the initiative option) the
+original's whole combat routine in the routine oracle). Where the battle reaches a path that is not ported
+(monsters' control step, the initiative option) the
 tables are left unchanged and the auto-resolve fights it instead, with a note. **In the program** the TURN button runs
 the turn on a worker thread with the hook `TurnHooks::tactical_play` (`src/app/src/turn_run.cpp`): the turn pauses after
 the set-up, the tactical screen shows the battle, the human gives his ships their orders or presses AUTO and the screen plays it with the same C++ round

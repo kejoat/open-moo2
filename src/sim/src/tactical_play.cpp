@@ -201,7 +201,7 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                         if (kind == 0) {
                             const BeamResult b = c_.beam_fire(i, t, wid, mods, flag);
                             if (s16(b.reflected) > 0) {
-                                const int fac = Combat::facing_shield(bearing(t, i));
+                                const int fac = Combat::facing_shield(bearing(i, t));  // of the firer
                                 (void)c_.ship_damage(i, b.reflected, fac, 0, w_flags(wid), 0, 0, 0);
                             }
                             total = s16(total + b.total);
@@ -226,7 +226,9 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                             if (wid == 0x26 && flag == 0 && screen && completely_on_screen(t) == 0) {
                                 snap_view(S.u8(t, sf::grid_x), S.u8(t, sf::grid_y));  // 0xad98a with the effects on
                             }
-                            c_.special_weapon(i, dx, dy, t, k, flag, fx ? 1 : 0);
+                            // 2: fewer frames at the faster flight, which turn the target of weapon 0x22 less (Q9)
+                            const int frames = s_.super_fast == 1 && !options_.screen_independent_rules ? 2 : 1;
+                            c_.special_weapon(i, dx, dy, t, k, flag, fx ? frames : 0);
                             if (S.i16(i, slot_off(k, sf::w_id)) == kWeaponFreeze) {
                                 more = 0;
                             }
@@ -842,8 +844,18 @@ int TacticalBattle::move_ship(int i, int x, int y) {
         // special 0x16 shows such cells) it still gets there and the device stays unused, as in the original.
         if (range_to_xy(i, ex, ey) < 0x15) {
             set_flag48(i, 0);
-            if (s_.fast_forward == 0 && on_screen(x, y) == 0) {
-                snap_view(x, y);
+            if (s_.fast_forward == 0) {
+                if (on_screen(x, y) == 0) {
+                    snap_view(x, y);
+                }
+                // Q8: the animation (ten frames, every second one at the faster flight) dissolves the ship at both
+                // places; every partly dissolved picture takes a draw from the game's stream.
+                for (int frame = 0; frame < 10 && !options_.explosion_draws; frame += s_.super_fast == 1 ? 2 : 1) {
+                    if (frame > 0) {
+                        (void)rnd(1000);
+                        (void)rnd(1000);
+                    }
+                }
             }
         }
         S.w8(i, sf::grid_x, x & 0xFF);

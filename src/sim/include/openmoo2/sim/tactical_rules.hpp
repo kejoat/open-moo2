@@ -45,9 +45,10 @@ using EffectPictures = std::array<EffectPicture, 5>;
 
 // Rule options of the tactical battle (ADR 0006; off = the original 1.31 behaviour, docs/re/original-bugs.md Q8, Q9).
 struct TacticalOptions {
-    // fix.combat.explosion_draws: the shaking of ships near an explosion and the small explosion's sound pick draw
-    // nothing from the game's random stream, and the exploding ship is gone before its blast hits (as at the end of
-    // the animation), so the battle depends neither on the effects setting nor on the picture frame counts.
+    // fix.combat.explosion_draws: the shaking of ships near an explosion, the small explosion's sound pick and the
+    // teleport animation draw nothing from the game's random stream, and the exploding ship is gone before its blast
+    // hits (as at the end of the animation), so the battle depends neither on the effects setting nor on the picture
+    // frame counts.
     bool explosion_draws = false;
     // fix.combat.screen_independent_rules: the rules are those of the played game with the effects on (weapon arcs,
     // explosions, the retreat flight) whatever the effects setting, and the view snap no longer fills the move grid:
@@ -63,6 +64,11 @@ struct TacticalOptions {
 struct TacticalSetupRules {
     RuleMatrix<9, 3> hull_internal{};          // by hull class: computer, drive and shield hit points
     std::array<std::int32_t, 9> net_chance{};  // by hull class: percent chance that the defender's net hits a ship
+    // The extra star's own ships by hull class 0..4 and its fortress (row 5), docs/re/tactical-ai.md 17.
+    RuleMatrix<6, 4> home_ship{};     // marines, armour, structure, base speed
+    RuleMatrix<6, 8> home_special{};  // special numbers, 0 = none
+    RuleMatrix<5, 5> home_jammer{};   // by difficulty 0..4: one more special, 0 = none
+    RuleMatrix<25, 6> home_weapon{};  // row of home_ship, weapon, count, arc, modifications, ammunition
 
     [[nodiscard]] static Expected<TacticalSetupRules, std::string> from_rule_file(const RuleFile& file);
 };

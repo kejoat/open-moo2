@@ -589,7 +589,7 @@ stardate 3500 + 25 turns and the first attacks come much later), so only the lay
 |---|---|---|---|
 | +0 | s16 | `invasion_pressure` | raised when a deployed fleet is smaller than the built one, then used in the attack chance roll |
 | +2 / +4 | s16 | `offense_points` / `defense_points` | resource pools: at every 25th turn after a start delay the offense pool grows by `n x 100%` rounded up (n = number of the mark; 150% on Hard, 200% on Impossible), and a second amount goes to the defense pool, or to the offense pool when the defense is full (matches the earlier live note, #48) |
-| +6 | 9 x s16 | `defense_ships0..8` | defensive ships built, by ship size 0 .. 8 |
+| +6 | 9 x s16 | `defense_ships0..8` | defensive ships built, by ship size 0 .. 8: the fleet of the battle at the extra star ([`../tactical-ai.md`](../tactical-ai.md) 17) |
 | +0x18 | 9 x s16 | `offense_ships0..8` | offensive ships built, by size |
 | +0x2A | 9 x s16 | `offense_deployed0..8` | offensive ships currently deployed, by size |
 | +0x3C | u8 | `invasion_stopped` | the turn logic skips the invasion check when set (stays 0 in the saves) |

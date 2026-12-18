@@ -2693,7 +2693,7 @@ class Battle:
                             if kind == 0:
                                 fl, hit_total, o2, reflected = self.beam_weapon(i, t, wid, I.weapon_mods[k], flag)
                                 if s16(reflected) > 0:
-                                    fac = self.facing_shield(self.bearing(t, i))
+                                    fac = self.facing_shield(self.bearing(i, t))
                                     res = self.ship_damage(i, reflected, fac, 0, self.rules.weapons[wid].flags, 0, 0, 0)
                                     reflected = s16(res[1])
                                     got1 = s16(got1 + reflected)

@@ -177,6 +177,8 @@ struct CombatHooks {
     std::function<void(int, int, int, int)> take_ship = [](int, int, int, int) {};  // (ship, x, y, text flag)
     std::function<void(int, int, int, int, int)> capture;  // (ship, target, boarders, x, y); default: resolve_capture
     std::function<std::pair<int, int>(int)> center_offsets = [](int) { return std::pair<int, int>{0, 0}; };
+    // the view snaps to a ship not fully on screen, with the effects on or (true) always (view = game state, Q9)
+    std::function<void(int, bool)> show_ship = [](int, bool) {};
     std::function<void(int)> retarget_missiles_at = [](int) {};  // stacks aimed at a ship pick new targets
     std::function<int()> planet_defences = []() { return 0; };
     // auto-resolve loader (0x416cf): best known components of a player, outside combat
@@ -298,6 +300,8 @@ public:
     [[nodiscard]] int colony_hit_points();
     // The loader of one side (0x416cf); `ships` = campaign ship indices (`n` of them), empty for a colony-only side.
     void q_load_side(const std::vector<int>& ships, int n, int bonus_a, int bonus_b, int stack1);
+    // 0x3FEF2: the ships that defend the extra star (how many by hull class) and its fortress.
+    void q_load_home(const std::array<int, 9>& ships);
     // The auto-resolve battle as a whole (0x40148): fleets are campaign ship numbers (`fd` empty: the colony in slot
     // `colony` defends), `star` = the star count is the Antaran home. Returns the 16-bit result (attacker count minus
     // defender count); see section 7f.
@@ -312,6 +316,7 @@ public:
     // ---- fighters, special weapons, energy store (section 7b) ----
     std::pair<int, int> fighter_bomb(int m, int facing);
     std::pair<int, int> fighter_beam(int m, int facing, int at_missile);
+    void gyro_spin(int t, int steps);
     void special_gyro(int a, int t, int shots);
     void special_web(int a, int t, int slot);
     void special_all_facings(int a, int t, int shots);

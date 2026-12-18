@@ -22,6 +22,10 @@ Expected<TacticalSetupRules, std::string> TacticalSetupRules::from_rule_file(con
     TacticalSetupRules r;
     OPENMOO2_TRY(matrix(f, "combat.hull_internal", r.hull_internal, 0, 30000));
     OPENMOO2_TRY(row(f, "combat.net_chance", r.net_chance, -32768, 32767));
+    OPENMOO2_TRY(matrix(f, "combat.home_ship", r.home_ship, 0, 30000));
+    OPENMOO2_TRY(matrix(f, "combat.home_special", r.home_special, 0, 39));
+    OPENMOO2_TRY(matrix(f, "combat.home_jammer", r.home_jammer, 0, 39));
+    OPENMOO2_TRY(matrix(f, "combat.home_weapon", r.home_weapon, -1, 255));
     return r;
 }
 
@@ -39,6 +43,7 @@ constexpr int kPlTech = 0x117;
 // combat record fields the set-up writes besides combat.hpp's
 constexpr int kCampaignShip = 0x1E, kFacing = 0x23, kPicture = 0xC4, kSlotWorking = 0xB8, kWeaponHp = 0xCE,
               kWeaponUnitHp = 0xDE, kSpecialHp = 0xEE;
+constexpr int kHomeLeader = 66;                           // the officer of the extra star's fortress
 constexpr int kMaxRecords = 0x100C2 / kCombatShipRecord;  // the block the original allocates for the records
 
 // colony buildings (+0x136 + id) the set-up reads
@@ -109,6 +114,8 @@ private:
     void special_devices(int slot);
     void load_colony(int colony, bool with_base);
     void load_base(int kind);
+    void load_home_ship(int row);
+    void load_home();
     void take_tables();
     [[nodiscard]] int hull_order(int a, int b) const;
     void ordnance_values();
@@ -706,6 +713,83 @@ void Setup::load_base(int kind) {
     }
 }
 
+// 0x4D10E (a ship of hull class 0..4) and 0x4D18E (row 5, the fortress): a record of the extra star's defence. The
+// fixed equipment is in the rule tables; the harder the game, the better the jammer.
+void Setup::load_home_ship(int row) {
+    RecordTable& S = R();
+    const int i = cs_.count;
+    const auto r = static_cast<std::size_t>(row);
+    const bool fortress = row == 5;
+    const auto& values = c_.setup->home_ship[r];
+    S.w8(i, sf::owner, 8);
+    S.w8(i, sf::original_owner, 8);
+    S.w16(i, kCampaignShip, -1);
+    S.w8(i, sf::hull_class, fortress ? 4 : row);
+    S.w16(i, kPicture, row);
+    S.w8(i, sf::drive, fortress ? 0 : 5);
+    S.w8(i, sf::computer, 5);
+    S.w8(i, sf::armour_type, 6);
+    S.w8(i, sf::crew_level, 3);
+    S.w16(i, sf::leader, fortress ? kHomeLeader : -1);
+    S.w8(i, sf::marines, values[0]);
+    S.w16(i, sf::armour, values[1]);
+    S.w16(i, sf::structure_max, values[2]);
+    S.w8(i, sf::base_speed, values[3]);
+    for (const std::int32_t special : c_.setup->home_special[r]) {
+        if (special != 0) {
+            set_bit(S, i, sf::specials, special);
+        }
+    }
+    if (!fortress) {
+        const int jammer = c_.setup->home_jammer[r][static_cast<std::size_t>(std::clamp(t_.difficulty, 0, 4))];
+        if (jammer != 0) {
+            set_bit(S, i, sf::specials, jammer);
+        }
+    }
+    int slot = 0;
+    for (const auto& w : c_.setup->home_weapon) {
+        if (w[0] != row || slot >= 8) {
+            continue;
+        }
+        S.w16(i, slot_field(slot, sf::w_id), w[1]);
+        S.w8(i, slot_field(slot, sf::w_count), w[2]);
+        S.w8(i, slot_field(slot, sf::w_shots), w[2]);
+        S.w8(i, slot_field(slot, sf::w_arc), w[3]);
+        S.w16(i, slot_field(slot, sf::w_mods), w[4]);
+        S.w16(i, slot_field(slot, sf::w_ammo), w[5]);
+        S.w8(i, slot_field(slot, sf::w_state), 1);
+        ++slot;
+    }
+    if (fortress) {
+        for (int k = 0; k < 8; ++k) {
+            S.w8(i, kSlotWorking + k, 1);
+        }
+    }
+    internal_space(i);
+    cs_.count = s16(cs_.count + 1);
+}
+
+// 0x4D141 and 0x4A8D3: the ships at the extra star (at least one of the largest class), the fortress and a planet slot
+// without weapons or defences.
+void Setup::load_home() {
+    for (int hull = 0; hull < 5; ++hull) {
+        const int n = c_.home_ships[static_cast<std::size_t>(hull)];
+        for (int k = 0; k < (hull == 4 ? std::max(n, 1) : n) && cs_.count < kMaxRecords - 1; ++k) {
+            load_home_ship(hull);
+        }
+    }
+    load_home_ship(5);
+    RecordTable& S = R();
+    S.w16(0, kCampaignShip, -1);
+    S.w16(0, sf::leader, -1);
+    S.w8(0, sf::hull_class, 5);
+    S.w8(0, sf::owner, 8);
+    S.w8(0, sf::original_owner, 8);
+    S.w8(0, sf::computer, 5);
+    S.w8(0, sf::armour_type, 6);
+    internal_space(0);
+}
+
 // 0x3868F with flag 0 (the tactical battle): every loaded record is hit with the chance of its hull class; a hit
 // ship loses its shields and takes 20-point hits until rnd(401) + 149 points are spent or it is dead. 1 = every ship
 // was destroyed.
@@ -987,10 +1071,7 @@ void Setup::bombard(EconomyState& tables, BombRecord& rec) {
 void Setup::run() {
     const RecordTable& ships = t_.ships;
     take_tables();
-    if (f_.star == c_.num_stars) {
-        out_.unsupported = "the battle at the extra star (its fleet and planet loaders are not ported)";
-        return;
-    }
+    const bool home = f_.star == c_.num_stars;  // the extra star, defended by side 8
     if (f_.fa.empty()) {
         out_.unsupported = "a battle without attacking ships";
         return;
@@ -1018,7 +1099,9 @@ void Setup::run() {
     cs_.colony_slot = s16(f_.colony);
     cs_.count = 1;
     cs_.attacker_player = ships.i8(f_.fa.front(), kShOwner);
-    if (f_.colony == -1) {
+    if (home) {
+        cs_.defender_player = 8;
+    } else if (f_.colony == -1) {
         cs_.defender_player = f_.fd.empty() ? 0 : ships.i8(f_.fd.front(), kShOwner);
         if (f_.fd.empty()) {
             out_.unsupported = "a battle without a defender";
@@ -1028,7 +1111,7 @@ void Setup::run() {
         out_.population = t_.colonies.u8(f_.colony, kCoPopulation);
         cs_.defender_player = t_.colonies.i8(f_.colony, kCoOwner);
     }
-    cs_.nebula = env_.in_nebula(t_.stars.i16(f_.star, kStX), t_.stars.i16(f_.star, kStY)) ? 1 : 0;
+    cs_.nebula = !home && env_.in_nebula(t_.stars.i16(f_.star, kStX), t_.stars.i16(f_.star, kStY)) ? 1 : 0;
     const auto by_hull = [this](int a, int b) { return hull_order(a, b); };
     std::vector<int>& fa = out_.attackers;
     fa = f_.fa;
@@ -1069,7 +1152,7 @@ void Setup::run() {
         }
         return false;
     };
-    if (no_warship && !decided && (f_.colony == -1 || !has_defences(f_.colony))) {
+    if (no_warship && !decided && !home && (f_.colony == -1 || !has_defences(f_.colony))) {
         decided = true;
         out_.result = 1;
     }
@@ -1087,20 +1170,24 @@ void Setup::run() {
         cs_.fighter_beam_weapon[static_cast<std::size_t>(def)] = best_point_defence(def);
         cs_.fighter_bomb_weapon[static_cast<std::size_t>(def)] = tech_.bomb(def);
     }
-    std::vector<int>& fd = out_.defenders;
-    watcom_qsort(fd, by_hull);
-    n = 0;
-    for (const int ship : fd) {
-        if (ships.u8(ship, kShKind) != 0) {
-            continue;
+    if (home) {
+        load_home();
+    } else {
+        std::vector<int>& fd = out_.defenders;
+        watcom_qsort(fd, by_hull);
+        n = 0;
+        for (const int ship : fd) {
+            if (ships.u8(ship, kShKind) != 0) {
+                continue;
+            }
+            if (++n >= 100) {
+                continue;
+            }
+            load_ship(ship, cs_.count);
+            cs_.count = s16(cs_.count + 1);
         }
-        if (++n >= 100) {
-            continue;
-        }
-        load_ship(ship, cs_.count);
-        cs_.count = s16(cs_.count + 1);
+        load_colony(f_.colony, true);
     }
-    load_colony(f_.colony, true);
     ordnance_values();
     for (int i = 0; i < cs_.count; ++i) {
         special_devices(i);

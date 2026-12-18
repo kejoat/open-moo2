@@ -158,7 +158,7 @@ void take_unwritten(TacticalState& got, const TacticalState& want) {
             got.combat.ships.w8(i, k, want.combat.ships.u8(i, k));
         }
     }
-    for (int i = 1; i < n; ++i) {
+    for (int i = 0; i < n; ++i) {
         if (got.combat.ships.i16(i, 0x1E) == -1) {
             for (int k = 0; k < 0x1E; ++k) {
                 got.combat.ships.w8(i, k, want.combat.ships.u8(i, k));
@@ -323,12 +323,14 @@ TEST_CASE("tactical set-up and end equal the original's combat routine on the or
         auto wanted = save::to_turn_state(*after, name + ".after");
         REQUIRE(wanted.has_value());
         const std::size_t diff = compare_tables(name, ts, *wanted);
-        const bool same = diff == 0 && *result == sc.result && end_diff.empty() && ts.rng.seed() == wanted->rng.seed();
+        const bool counters = ts.invaders == wanted->invaders;
+        const bool same =
+            diff == 0 && counters && *result == sc.result && end_diff.empty() && ts.rng.seed() == wanted->rng.seed();
         ends_equal += same ? 1 : 0;
         if (!same) {
             std::cout << name << ": end differs: result " << *result << " want " << sc.result << ", " << diff
-                      << " table bytes, loop end " << (end_diff.empty() ? "equal" : end_diff) << ", first round apart "
-                      << first_round << "\n";
+                      << " table bytes, " << (counters ? "" : "the invader counters, ") << "loop end "
+                      << (end_diff.empty() ? "equal" : end_diff) << ", first round apart " << first_round << "\n";
         }
     }
     std::cout << "tactical set-up cases: " << setups_equal << "/" << setups << " set-ups equal, " << ends_equal << "/"

@@ -8,6 +8,8 @@
 
 namespace openmoo2::sim {
 
+constexpr int kFacing = 0x23;  // facing 0..15 of a ship record
+
 std::pair<int, int> Combat::fighter_bomb(int m, int facing) {
     RecordTable& K = s_.stacks;
     const int t = K.i16(m, mf::target);
@@ -83,6 +85,20 @@ std::pair<int, int> Combat::fighter_beam(int m, int facing, int at_missile) {
     return {tot1, tot2};
 }
 
+// The first part of 0xAC136, only with the effects on: the target turns one facing step per frame of the beam's second
+// half (0xABC5D, 8 frames, 4 at the faster flight), then by 19 rolls of 1..13 steps and by further rolls while their
+// sum is within one step of a full turn. The new facing stays.
+void Combat::gyro_spin(int t, int steps) {
+    int spin = 0;
+    for (int k = 0; k < 19; ++k) {
+        spin += rnd(13);
+    }
+    while (spin % 16 == 15 || spin % 16 < 2) {
+        spin += rnd(13);
+    }
+    s_.ships.w8(t, kFacing, (s_.ships.u8(t, kFacing) + steps + spin) % 16);
+}
+
 void Combat::special_gyro(int a, int t, int shots) {
     RecordTable& S = s_.ships;
     const CombatWeapon w = r_.weapon(0x22);
@@ -153,6 +169,7 @@ void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile
         clear();
     } else if (w == kWeaponFreeze) {
         if (t != 0 && at_missile == 0) {
+            hooks.show_ship(t, true);
             S.w8(t, sf::stasis_by, a);
             hooks.retarget_missiles_at(t);
             S.w8(a, sf::weapon(slot, sf::w_shots), S.u8(a, sf::weapon(slot, sf::w_shots)) - 1);
@@ -166,11 +183,16 @@ void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile
         }
     } else if (w == 0x22) {
         if (t != 0 && at_missile == 0) {
+            hooks.show_ship(t, false);
+            if (draw_effects != 0) {
+                gyro_spin(t, draw_effects == 2 ? 4 : 8);
+            }
             special_gyro(a, t, shots);
             clear();
         }
     } else if (w == 0x23 || w == 0x2D) {
         if (t != 0) {
+            hooks.show_ship(t, false);
             special_web(a, t, slot);
             clear();
         } else if (draw_effects == 0) {
@@ -178,6 +200,7 @@ void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile
         }
     } else if (w == kWeaponVortex) {
         if (t != 0 && at_missile == 0) {
+            hooks.show_ship(t, false);
             vortex_hit(a, t);
             clear();
         }
@@ -221,6 +244,7 @@ void Combat::energy_discharge(int a, int t) {
                           has_special(a, sp::armour_bypass), 0);
     }
     const int dead = is_dead(t);
+    hooks.show_ship(t, false);
     if (dead != 0) {
         hooks.destroy_ship(t, dead);
     }

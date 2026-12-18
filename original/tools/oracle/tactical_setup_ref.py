@@ -49,6 +49,7 @@ from oracle.emu import Oracle, OracleError  # noqa: E402
 from oracle.fleet_harness import MEMMOVE_SEGMENT_OPS  # noqa: E402
 from oracle.save_state import TABLES, TAIL, TAIL_START, SaveState  # noqa: E402
 from oracle.tactical_ref import NOOP as LOOP_NOOP  # noqa: E402
+from unicorn.x86_const import UC_X86_REG_EAX  # noqa: E402
 
 log = logging.getLogger("tactical_setup_ref")
 
@@ -58,6 +59,7 @@ G_AUTO_A, G_AUTO_D = 0x18AB10, 0x18AB12
 SETTINGS = (0x191C90, 0x191C91, 0x191C92, 0x191C93, 0x191C94, 0x191BE9)
 F_ALLOC_FIRST, F_ALLOC_NEXT, F_LBX, F_PICTURE = 0x110CEE, 0x110D3C, 0x126B42, 0x127C27
 F_GLASS, F_BITMAP_SIZE = 0x132065, 0x12DAA4
+F_VANISH = 0x12E550                              # a picture dissolved to a percentage (the teleport animation)
 F_REMOVE_BUILDING, F_DESTROY_COLONY = 0x145EA, 0xDCDAC
 F_PLANET_NAME, G_NAME_BUFFER = 0x77B42, 0x187F78
 F_NUMBERS_DONE, F_BLOCK_SPACE = 0xA929A, 0x111499
@@ -78,11 +80,12 @@ NOOP = {
     0x128EDE: "screen area", 0x12C2C6: "frame timer wait (the tick never moves here)",
     0x124E36: "page copy", 0x138CE0: "screen blit", 0x1112EC: "picture heap mark", 0x1113CC: "picture heap release",
     0x12DFB2: "picture flip", 0xA93AA: "damage number added", 0xA9867: "damage numbers drawn",
-    0x3DBD1: "fighter stack drawn (restores the random state)",
+    0x3DBD1: "fighter stack drawn (restores the random state)", 0x2D1ED: "ship portrait drawn", 0x2F445: "crew level stars",
 }
 # stand-ins whose calls are logged: address -> (name, argument registers)
-LOGGED = {0xF9711: ("monster_update", ("eax", "edx", "ebx")), 0x646F9: ("antaran_defence", ("eax",)),
-          0x6474B: ("antaran_offence", ("eax",))}
+LOGGED = {0xF9711: ("monster_update", ("eax", "edx", "ebx"))}
+# logged and run: the counters of side 8's ships
+WATCHED = {0x646F9: "antaran_defence", 0x6474B: "antaran_offence"}
 
 
 def s16(v: int) -> int:
@@ -154,6 +157,9 @@ class Runner:
             def fn(oo, r, name=name, regs=regs):
                 self.calls.append((name, *[s32(r[x]) for x in regs]))
             o.replace(a, fn)
+        for a, name in WATCHED.items():
+            o.uc.hook_add(UC_HOOK_CODE, lambda uc, _a, _n, name: self.calls.append(
+                (name, s32(uc.reg_read(UC_X86_REG_EAX)))), name, a, a)
 
         def alloc(oo, r):
             if self.used >= len(self.blocks):
@@ -169,6 +175,11 @@ class Runner:
         self._const(F_BITMAP_SIZE, 0x100)
         self._const(F_BLOCK_SPACE, 0x100000)        # room for every ship picture
         o.replace(F_PICTURE, self._picture_header)
+
+        def vanish(oo, r):                  # a picture partly dissolved: one draw picks the start of its pattern
+            if 0 < s16(r["ebx"]) < 100:
+                self.rnd(1000)
+        o.replace(F_VANISH, vanish)
         self._const(F_NUMBERS_DONE, 1)              # the damage numbers on the screen have run out
 
         def planet_name(oo, r):            # the planet slot's name (text of the screen): left empty
@@ -189,6 +200,15 @@ class Runner:
             self.calls.append(("destroy_colony", (r["eax"] - oo.r32(G_COLONIES_PTR)) // REC_COLONY, s32(r["edx"])))
         o.replace(F_DESTROY_COLONY, destroy)
 
+    def rnd(self, n: int) -> int:
+        """The game's random routine (0x1247A0) on its state: 1..n."""
+        q = 0xFFFFFFFF // n
+        while True:
+            state = (self.o.r32(RNG_STATE) * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
+            self.o.w32(RNG_STATE, state)
+            if state < q * n:
+                return state // q + 1
+
     def _real_colony(self) -> None:
         """The removal of a building (0x145EA) and what it recalculates run for real, with the start-up tables and the
         stand-ins of the battle search runner (screens; the routines of other areas only logged)."""
@@ -200,7 +220,7 @@ class Runner:
             if not any(a <= b < a + 6 for b in (*NOOP, *LOOP_NOOP)):      # the patch is six bytes long
                 self._const(a, 0)
         for a, (name, regs, nstack) in B.LOGGED.items():
-            if a in NOOP or a in LOGGED or a in LOOP_NOOP:
+            if a in NOOP or a in LOGGED or a in WATCHED or a in LOOP_NOOP:
                 continue
 
             def fn(oo, r, name=name, regs=regs):
@@ -288,6 +308,56 @@ class Runner:
 # colony building ids (+0x136 + id) the set-up reads: the three orbital stations 40, 8, 41; the beam, missile and
 # fighter defences 27, 26, 47; building 42 (one more planet weapon); the three planetary shields 28, 23, 24
 DEFENCES = (40, 8, 41, 27, 26, 47, 42, 28, 23, 24)
+
+
+HOME_COUNTS, DIFFICULTY = 0x32856, 0x2E + 0xD4      # save offsets: ships at the extra star by hull class, difficulty
+
+
+def make_home_fight(save: bytes, rng: random.Random, viewer: str) -> tuple[bytes, dict] | None:
+    """An empire's big ships at the extra star (number = star count, side 8): its ships by hull class and the ships
+    built for attacks elsewhere are drawn, as is the difficulty (the ships there get one more special above 2)."""
+    b = bytearray(save)
+    n_players = struct.unpack_from("<H", b, TABLES["player"][5])[0]
+    n_ships = struct.unpack_from("<H", b, TABLES["ship"][5])[0]
+    star = struct.unpack_from("<H", b, TABLES["star"][5])[0]
+    so, sto = TABLES["ship"][0], TABLES["star"][0]
+    ships_of: dict[int, list[int]] = {}
+    for i in range(n_ships):
+        r = so + i * REC_SHIP
+        if b[r + 0x64] < 3 and b[r + 0x63] < n_players:
+            ships_of.setdefault(b[r + 0x63], []).append(i)
+    if not ships_of:
+        return None
+    strong = rng.random() < 0.6                  # ships that can win: biggest hull, best shields, computer and armour
+    a = rng.choice(sorted(ships_of))
+    pool = sorted(i for v in ships_of.values() for i in v) if strong else ships_of[a]
+    fa = rng.sample(pool, min(len(pool), rng.choice((12, 16, 24) if strong else (2, 4, 6, 9))))
+    for i in fa:
+        r = so + i * REC_SHIP
+        b[r + 0x63], b[r + 0x64] = a, 0
+        struct.pack_into("<h", b, r + 0x65, star)
+        struct.pack_into("<h", b, r + 0x67, struct.unpack_from("<h", b, sto + star * 0x71 + 0xF)[0])
+        struct.pack_into("<h", b, r + 0x69, struct.unpack_from("<h", b, sto + star * 0x71 + 0x11)[0])
+        b[r + 0x10] = rng.randint(2, 5)
+        b[r + 0x60] = max(b[r + 0x60], 12)
+        if strong:
+            b[r + 0x10], b[r + 0x12], b[r + 0x15], b[r + 0x16], b[r + 0x60] = 5, 5, 5, 6, 20
+        for k in range(2):
+            n = 99 if strong else rng.randint(10, 60)
+            struct.pack_into("<hBBBHB", b, r + 0x1C + 8 * k, rng.choice((5, 9, 10, 11)), n, n, 15, 0, 0)
+        if rng.random() < 0.5:               # a special weapon, some of which turn or hold the target
+            struct.pack_into("<hBBBHB", b, r + 0x1C + 16, rng.choice((32, 34, 35, 37, 38, 39, 45)), 2, 2, 15, 0, 0)
+    for k in range(9):
+        struct.pack_into("<h", b, HOME_COUNTS + 2 * k, rng.choice((0, 0, 0, 1) if strong else (0, 0, 1, 1, 2))
+                         if k < 5 else 0)
+        struct.pack_into("<h", b, HOME_COUNTS + 0x12 + 2 * k, rng.choice((0, 0, 1)) if k < 5 else 0)
+        struct.pack_into("<h", b, HOME_COUNTS + 0x24 + 2 * k, 0)
+    b[DIFFICULTY] = rng.randrange(5)
+    v = next((p for p in range(n_players) if p != a), a) if viewer == "other" or (
+        viewer == "random" and rng.random() < 0.5) else a
+    settings = [rng.randrange(2) for _ in range(5)] + [0]
+    return bytes(b), dict(attacker=a, defender=8, star=star, colony=-1, ai_retreat=rng.randrange(2), fa=fa, fd=[],
+                          viewer=min(v, 7), settings=settings)
 
 
 def make_fight(save: bytes, rng: random.Random, viewer: str, bombs: bool = False,
@@ -413,6 +483,7 @@ def main() -> int:
     ap.add_argument("--bombs", action="store_true", help="battles at weak colonies, the attacker's ships carry bombs")
     ap.add_argument("--spheres", action="store_true",
                     help="the ships of both sides carry a sphere weapon and missiles, torpedoes or fighters")
+    ap.add_argument("--home", action="store_true", help="battles at the extra star against its own ships")
     ap.add_argument("--colony-real", action="store_true",
                     help="run the removal of a building with its recalculations instead of clearing its byte")
     ap.add_argument("--verbose", action="store_true")
@@ -427,7 +498,8 @@ def main() -> int:
         k = tries = 0
         while k < a.fights and tries < a.fights * 10:
             tries += 1
-            made = make_fight(save, rng, a.viewer, a.bombs, a.spheres)
+            made = (make_home_fight(save, rng, a.viewer) if a.home
+                    else make_fight(save, rng, a.viewer, a.bombs, a.spheres))
             if made is None:
                 continue
             before, fight = made

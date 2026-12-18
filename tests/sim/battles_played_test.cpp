@@ -250,8 +250,8 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
             ++first;
         }
         const std::size_t diff = compare_tables(name, ts, orig);
-        const bool same =
-            rep.ok && got == bc.draws && ts.rng.seed() == bc.end && diff == 0 && ts.interesting == orig.interesting;
+        const bool same = rep.ok && got == bc.draws && ts.rng.seed() == bc.end && diff == 0 &&
+                          ts.interesting == orig.interesting && ts.invaders == orig.invaders;
         if (bc.bombard_real) {  // every bombardment, the trial ones too, has the original's hits
             std::deque<std::array<int, 5>> hits;
             for (const auto& e : ts.effects) {

@@ -87,6 +87,14 @@ def render(rules, ground, armour_bonus, tactical=None) -> str:
         row("combat.planet_shield_level", "columns = planetary shield buildings 28, 23, 24: the shield level the "
             "computer player's estimates read for the planet slot (the original looks the building number up in its "
             "table of ship shields, past the end)", t["planet_shield_level"])
+        mat("combat.home_ship", "rows = hull class 0..4 of the ships at the extra star, then its fortress; columns = "
+            "marines, armour, structure, base speed", t["home_ship"])
+        mat("combat.home_special", "rows as combat.home_ship; columns = up to 8 specials (bit numbers, 0 = none)",
+            t["home_special"])
+        mat("combat.home_jammer", "rows = hull class 0..4; columns = difficulty 0..4: one more special (0 = none)",
+            t["home_jammer"])
+        mat("combat.home_weapon", "rows = weapon slots in order; columns = row of combat.home_ship, weapon, count, arc, "
+            "modifications, ammunition", t["home_weapon"])
     out.append("# ---- ground fights --------------------------------------------------------------------------------------")
     mat("ground.armour", "rows = armour level 0..6; columns = technology number, strength byte, hit point byte",
         [[ground.armour_tech[k], ground.armour_a[k], ground.armour_b[k]] for k in range(7)])
@@ -98,6 +106,42 @@ def render(rules, ground, armour_bonus, tactical=None) -> str:
         [ground.other_armour_a, ground.other_armour_b, ground.other_rifle_a, ground.other_rifle_b,
          ground.other_shield_a, ground.other_shield_b])
     return "\n".join(out)
+
+
+def home_tables(o) -> dict:
+    """The ships and the fortress of the extra star: the original's loaders 0x4D10E (record=EAX, hull class=EDX) and
+    0x4D18E run for every hull class and difficulty, the records read back."""
+    import struct
+    records = o.alloc(0x100C2)
+    o.w32(0x18A864, records)
+    o.w32(0x18FF98, o.alloc(0xEA9 * 9))         # the fortress counts its weapons with a miniaturisation of no empire
+    o.w16(0x19188E, 8)
+
+    def load(call, *regs) -> bytes:
+        o.write(records, bytes(0x139 * 3))
+        o.w16(0x1918C0, 1)
+        o.call(call, eax=regs[0] if regs else 0, edx=regs[1] if regs else 0)
+        return bytes(o.read(records + 0x139, 0x139))
+
+    def bits(r: bytes) -> list[int]:
+        return [b for b in range(40) if r[0x4C + b // 8] >> (b % 8) & 1]
+    ships, specials, jammers, weapons = [], [], [], []
+    for row in range(6):
+        recs = []
+        for difficulty in range(5):
+            o.w8(0x191CB0, difficulty)
+            recs.append(load(0x4D10E, 1, row) if row < 5 else load(0x4D18E))
+        r = recs[0]
+        ships.append([r[0xAF], struct.unpack_from("<h", r, 0xAA)[0], struct.unpack_from("<h", r, 0xC2)[0], r[0x3A]])
+        common = [b for b in bits(r) if all(b in bits(x) for x in recs)]
+        specials.append((common + [0] * 8)[:8])
+        if row < 5:
+            jammers.append([sum(b for b in bits(x) if b not in common) for x in recs])
+        for k in range(8):
+            w, n, arc, mods, ammo = struct.unpack_from("<hBBHh", r, 0x52 + 11 * k)
+            if w != 0:
+                weapons.append([row, w, n, arc, mods, ammo])
+    return {"home_ship": ships, "home_special": specials, "home_jammer": jammers, "home_weapon": weapons}
 
 
 def tactical_tables(o) -> dict:
@@ -120,6 +164,7 @@ def tactical_tables(o) -> dict:
         "net_chance": [w(0x178EC8 + 2 * k) for k in range(9)],
         "planet_shield": [o.r8(0x14AA5), o.r8(0x14AAB), o.r8(0x14AA8)],
         "planet_shield_level": [w(0x1776C1 + 0x3B * b) for b in (28, 23, 24)],
+        **home_tables(o),
     }
 
 

@@ -697,7 +697,9 @@ void BattleSearch::run() {
         if (attacker < 8) {
             if (human(attacker)) {
                 if (((s_.stars.u8(star, kStDeclined) >> attacker) & 1) == 0) {
-                    if (!target_colonies_.empty() || !target_sides_.empty()) {
+                    if (star == num_stars_) {
+                        side = 8;  // the extra star: the attack needs no question
+                    } else if (!target_colonies_.empty() || !target_sides_.empty()) {
                         if (interesting != nullptr) {
                             (*interesting)[static_cast<std::size_t>(attacker)] = 1;
                         }
@@ -980,8 +982,10 @@ int with_campaign_combat(EconomyState& st, int num_stars, int tactical_off, cons
         c.leader_combat_bonuses(fleet, n, best);
         return std::array<int, 5>{best[0], best[1], best[3], best[4], best[2]};
     };
-    h.load = [&c](SideKind kind, const std::vector<int>& fleet, int n, const std::array<int, 5>& bon) {
-        if (kind != SideKind::antaran_home) {
+    h.load = [&c, &env](SideKind kind, const std::vector<int>& fleet, int n, const std::array<int, 5>& bon) {
+        if (kind == SideKind::antaran_home) {
+            c.q_load_home(env.home_ships());
+        } else {
             c.q_load_side(fleet, n, bon[0], bon[1], bon[2]);
         }
     };
