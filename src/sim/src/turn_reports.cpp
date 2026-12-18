@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/sim/turn_reports.hpp"
 
+#include <cstdint>
+
 namespace openmoo2::sim {
 
 namespace {
@@ -14,7 +16,117 @@ constexpr int kStringRisingOwn = 105, kStringSettler1 = 97, kStringSettlers = 98
 constexpr int kNoShip = 0xFFFF, kNoLeader = 0xFF;
 }  // namespace
 
-std::vector<NewsItem> collect_news(RecordTable& events, Rng& rng) {
+StoryArgs story_args(int kind, int state, int subject, int timer, int target, int a, int b,
+                     const RecordTable& planets) {
+    StoryArgs r;
+    r.subject = subject;
+    target = static_cast<std::int16_t>(target);  // the original reads every field as a signed 16-bit number
+    const bool planet_ok = target >= 0 && target < planets.count();
+    const auto planet_star = [&]() -> std::optional<int> {
+        return planet_ok ? std::optional<int>{planets.u8(target, 2)} : std::nullopt;
+    };
+    switch (kind) {
+        case 0:
+            r.tech1 = target;
+            r.tech2 = a;
+            break;
+        case 1:
+            if (planet_ok) {
+                r.colony = planets.u16(target, 0);
+            }
+            break;
+        case 2:
+            r.colony = target;
+            r.n1 = timer;
+            if (b != 0) {
+                r.n2 = (b - a) * 100 / b;  // the original divides unguarded
+            }
+            break;
+        case 3:
+            r.field = a;
+            r.n1 = target;
+            break;
+        case 4:
+        case 5:
+            r.second = target;
+            break;
+        case 6:
+            r.n1 = target;
+            break;
+        case 7:
+            r.colony = target;
+            r.n2 = b;
+            r.n1 = a < 1 ? b : a;
+            break;
+        case 8:
+            if (a != -1) {
+                r.leader_record = a;
+            }
+            break;
+        case 10:
+            r.star = planet_star();
+            break;
+        case 11:
+        case 12:
+            r.star = planet_star();
+            if (planet_ok) {
+                r.n1 = planets.u8(target, 10);
+            }
+            break;
+        case 14:
+            r.star = target;
+            break;
+        case 15:
+            r.star = target;
+            r.n1 = a;
+            break;
+        case 16:
+            r.colony = target;
+            r.n1 = a;
+            break;
+        case 17:
+            r.colony = target;
+            break;
+        case 18:
+            r.field = target;
+            break;
+        case 19:
+        case 20:
+        case 21:
+        case 22:
+        case 23:
+            if (state == ev_run_news) {
+                r.star = planet_star();
+            }
+            break;
+        case 24:
+            r.star = target;
+            r.n2 = a;
+            r.n1 = timer;
+            break;
+        case 25:
+            r.star = target;
+            break;
+        case 28:
+            r.n1 = target;
+            r.star = a;
+            break;
+        case 30:
+            r.n1 = target;
+            break;
+        case 34:
+            r.second = target;
+            break;
+        case 35:
+            r.leader_empire = target;
+            break;
+        default:
+            break;
+    }
+    return r;
+}
+
+std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& planets, Rng& rng) {
     std::vector<NewsItem> items;
     for (int k = 0; k < events.count(); ++k) {
         const int state = events.u8(k, kSlotState);
@@ -25,7 +137,7 @@ std::vector<NewsItem> collect_news(RecordTable& events, Rng& rng) {
         it.slot = k;
         it.kind = k;
         it.state = state;
-        it.subject = events.u8(k, kSlotSubject);
+        it.subject = events.i8(k, kSlotSubject);
         it.timer = events.i8(k, kSlotTimer);
         it.target = events.u16(k, kSlotTarget);
         it.a = events.i16(k, kSlotA);
@@ -37,8 +149,11 @@ std::vector<NewsItem> collect_news(RecordTable& events, Rng& rng) {
         if (it.variant < 0) {
             continue;
         }
-        if (k >= 19 && k <= 23 && (it.variant == 0 || it.variant == 3)) {
-            events.w16(k, kSlotTarget, 0xFFFF);  // the story told where the monster is: the star target is cleared
+        it.args = story_args(k, state, it.subject, it.timer, it.target, it.a, it.b, planets);
+        // The builder clears the monster's star target when it tells the story (kind 19 only when it appears, the
+        // others also when it attacks a star).
+        if (k >= 19 && k <= 23 && (it.variant == 0 || (it.variant == 3 && k != 19))) {
+            events.w16(k, kSlotTarget, 0xFFFF);
         }
         it.story_entry = news_story_entry(k, it.variant);
         const int pick = static_cast<int>(rng.rnd(4)) - 1;

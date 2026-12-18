@@ -7,6 +7,7 @@
 // R string number and its values, the caller reads the player's own data.
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "openmoo2/sim/events.hpp"
@@ -16,6 +17,21 @@
 namespace openmoo2::sim {
 
 // ---- the news of the random events (docs/re/turn-reports.md section 2) ----
+
+// The values a story's placeholder codes read (docs/re/turn-reports.md section 2). A kind sets only the ones its
+// stories use; the others stay empty. `second` and `subject` are empire numbers (-1: none).
+struct StoryArgs {
+    int subject = -1;
+    int second = -1;
+    std::optional<int> colony;         // colony slot number
+    std::optional<int> n1, n2;         // numbers; n1 also indexes the richness words
+    std::optional<int> field;          // research field
+    std::optional<int> leader_empire;  // empire whose emperor name is told
+    std::optional<int> leader_record;  // leader record
+    std::optional<int> star;
+    std::optional<int> tech1, tech2;  // technology (application) numbers
+    friend bool operator==(const StoryArgs&, const StoryArgs&) = default;
+};
 
 struct NewsItem {
     int slot = 0;  // event slot = kind number
@@ -29,7 +45,12 @@ struct NewsItem {
     int timer = 0;
     int intro_entry = 0;  // entry of the intro line in the event text archive
     int story_entry = 0;  // entry of the story in the event text archive
+    StoryArgs args{};
 };
+
+// The values of one slot's story as the original's story builder picks them (a planet is read from `planets`).
+[[nodiscard]] StoryArgs story_args(int kind, int state, int subject, int timer, int target, int a, int b,
+                                   const RecordTable& planets);
 
 [[nodiscard]] constexpr int news_story_entry(int kind, int variant) noexcept {
     return 4 * (kind + 2) + variant;
@@ -100,7 +121,7 @@ template <typename Draw>
 // The items of one empire's announcement run, in slot order. Draws come in the original's order per item: the
 // builder's variant draw first, then the intro line's rnd(4); the first item of the run gets the intro entries 0..3,
 // the following ones 4..7. The slots are edited as the builder does (a monster's attack target is cleared).
-[[nodiscard]] std::vector<NewsItem> collect_news(RecordTable& events, Rng& rng);
+[[nodiscard]] std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& planets, Rng& rng);
 
 // ---- the messages of the turn summary (docs/re/turn-reports.md section 4) ----
 

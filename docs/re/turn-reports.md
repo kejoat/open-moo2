@@ -48,47 +48,72 @@ order was 6, 9, 12):
 Text archive: entry = `4 x (kind + 2) + variant` (152 entries, a placeholder text for variants that do not exist);
 the archive letter follows the language of the data (E, F, G, I, S, P). With the option byte at settings +9 (0x191BE5) not
 equal to 1 the story is shown in a plain text box instead (hypothesis: that switch is the news animation switch).
-Placeholders in the stories (codes 0x80 .. 0x92, [`formats/lbx-text.md`](formats/lbx-text.md)): colony name (0x80), numbers
-(0x81, 0x82) with plural endings by their value (0x83, 0x84: English only), race word of the subject (0x85), research field
-name (0x86, 0x87), leader names (0x88, 0x89, 0x8A), star name (0x8B), richness class word (0x8C), technology names (0x8D,
-0x8E), and "the" / "your" / race name pairs for the subject (0x8F, 0x90) and the second empire (0x91, 0x92): an empire that
-is the human gets "your" instead of the race name.
 
-Variant and fields per kind (state s of the slot; "a", "b", "timer", "target" are the slot fields; *static* unless noted):
+Placeholders in the stories (codes 0x80 .. 0x92, [`formats/lbx-text.md`](formats/lbx-text.md)). The story builder hands the
+placeholder decoder these values (*static*, read from both routines 2026-12-18; the checks against the running original are in
+section 6): each code reads one of them:
 
-| Kind | Entries (variant: when) | Fields used |
+| Code | Value | Source in the builder |
 |---|---|---|
-| 0 tech gift | 8 (one technology), 9 (a != 0: two) | target, a = technologies |
-| 1 climate change | 12 | colony of target planet |
-| 2 comet | 16 (s 6), 17 (s 4 and a != 0: percent destroyed), 18 (s 5 and a < 1: destroyed), 19 (s 5, a >= 1: struck) | colony, timer = years, percent = (b - a) x 100 / b |
-| 3 virus | 20 | a = research field |
-| 4, 5 | 24, 28 | target empire (second empire in the story) |
-| 6 treasury gift | 32 (*verified* 2026-12-18, amount in the story) | target = amount |
-| 7 earthquake | 36 (a >= 1: a million colonists, b buildings), 37 (a < 1: buildings only) | colony, a, b |
-| 8 ship explosion | 40, 41 (a != -1: an officer died) | race word, leader record a |
+| 0x80 | colony name (planet name with its number in the system) | colony slot `colony` |
+| 0x81 / 0x82 | number 1 / number 2 (signed 16 bit) | `n1` / `n2` |
+| 0x83 / 0x84 | plural ending of `n1` / `n2`: appended when the number is above 1 or zero, English data only | `n1` / `n2` |
+| 0x85 | race word of the subject | `subject` |
+| 0x86 | name of a research field (the first 83 names of the technology list) | `field` |
+| 0x87 | name of the research field numbered by `n1` | `n1` |
+| 0x88 | emperor name of an empire | `leader_empire` |
+| 0x89 | name of a leader record | `leader_record` |
+| 0x8A | race word of the second empire | `second` |
+| 0x8B | star name | `star` |
+| 0x8C | richness class word numbered by `n1` (0 .. 4) | `n1` |
+| 0x8D / 0x8E | names of two technologies (applications; list index 83 + number) | `tech1` / `tech2` |
+| 0x8F + 0x90 | " the " and the race word of the subject; for the human "" and "your" | `subject` |
+| 0x91 + 0x92 | the same for the second empire | `second` |
+
+At the start of the text the word after the code gets a capital letter ("Your"). Values the kind does not set hold stale
+register contents in the original; the stories never use them. The remake shows a story only when every code it contains has a
+value, otherwise it logs a warning and leaves the story out.
+
+Per kind (state s of the slot; "a", "b", "timer", "target" are the slot fields, signed 16 bit, the subject byte is signed;
+`planet(t)` means the planet record numbered by the target; *static* unless noted; the number 1 / 2 are the placeholders'
+numbers):
+
+| Kind | Entries (variant: when) | Values handed to the stories |
+|---|---|---|
+| 0 tech gift | 8 (one technology), 9 (a != 0: two) | tech1 = target, tech2 = a |
+| 1 climate change | 12 | colony = colony of `planet(target)` |
+| 2 comet | 16 (s 6), 17 (s 4 and a != 0: percent destroyed), 18 (s 5 and a < 1: destroyed), 19 (s 5, a >= 1: struck) | colony = target, n1 = timer (years), n2 = (b - a) x 100 / b (an unguarded division) |
+| 2 comet (3: struck) | 90, 80 | the subject's race word and the colony: equal |
+| 3 virus | 20 | field = a, n1 = target (research points lost) |
+| 4, 5 | 24, 28 | second = target |
+| 6 treasury gift | 32 (*verified* 2026-12-18) | n1 = target (amount) |
+| 7 earthquake | 36 (a >= 1: a million colonists, b buildings), 37 (a < 1: buildings only) | colony = target, n2 = b, n1 = a (variant 37: n1 = b) |
+| 8 ship explosion | 40, 41 (a != -1: an officer died) | leader_record = a (variant 41) |
 | 9 hyperspace flux | 46 (s 5: ended), 47 (s 6: new; *verified* 2026-12-18) | none |
-| 10 industrial accident | 48 | star of the planet |
-| 11 mineral depletion | 52 | star, new richness word |
-| 12 mineral deposit | 56 | star |
-| 13 mutiny | (60; never created) | |
-| 14 pirates | 64 (s 6), 66 (s 5); s 4 shows nothing | star |
-| 15 pirate raid | 68 | star, amount |
-| 16 plague | 72 (s 6), 73 (s 4), 74 (s 5) | colony |
-| 17 population boom | 76 (s 6), 78 (s 5); s 4 shows nothing | colony |
-| 18 research breakthrough | 80 | field |
-| 19 .. 23 monsters (amoeba, crystal, dragon, eel, hydra) | base + 0 (s 6), + 1 (s 5 and a != -1: destroyed by empire a), + 2 (s 5 and a = -1: left), + 3 (s 4 with a star target: it attacked the star) | star, a; the builder clears the target (-1) of the slot after the story |
-| 24 supernova | 104 (s 6), 105 (s 4), 106 (s 5, a < 1: averted), 107 (s 5: it happened) | star, timer = years, a = research still needed |
-| 25 space anomaly | 110 (s 5), 111 (s 6) | star |
-| 26 warp beast | 114 (s 5), 115 (s 6) | none |
-| 27 warp funnel | 118 (s 5), 119 (s 6) | subject |
-| 28 wormhole | 120 | a = ship count |
-| 29 empire destroyed | 124 + `rnd(4) - 1` | subject, race word |
-| 30 domination tally | 128 + phase (0 .. 3) | subject, a = star count |
-| 31 ranking roll | 132 + a, followed by a ranking list of the empires (up to six lines: production, population, a stat word, fleet strength) | a |
-| 32 Orion visited | 136 + `rnd(4) - 1` | subject |
-| 33 final victory over the invaders of the end game | 140 + `rnd(4) - 1` | subject |
-| 34 surrender | 144 + `rnd(4) - 1` | subject, target |
-| 35 rebel assimilation | 148 + `rnd(4) - 1` (the archive holds placeholders) | subject, target |
+| 10 industrial accident | 48 | star = star of `planet(target)` |
+| 11 mineral depletion | 52 | star = star of `planet(target)`, n1 = richness of that planet (the new value) |
+| 12 mineral deposit | 56 | the same |
+| 13 mutiny | (60; never created) | none |
+| 14 pirates | 64 (s 6), 66 (s 5); s 4 shows nothing | star = target (a star number) |
+| 15 pirate raid | 68 | star = target, n1 = a (amount) |
+| 16 plague | 72 (s 6), 73 (s 4), 74 (s 5) | colony = target, n1 = a |
+| 17 population boom | 76 (s 6), 78 (s 5); s 4 shows nothing | colony = target |
+| 18 research breakthrough | 80 | field = target |
+| 19 .. 23 monsters (amoeba, crystal, dragon, eel, hydra) | base + 0 (s 6: the target is cleared), + 1 (s 5 and a != -1), + 2 (s 5 and a = -1), + 3 (s 4 and target != -1: it attacked the star; the target is cleared except for kind 19) | star = star of `planet(target)` (variant 3 only) |
+| 24 supernova | 104 (s 6), 105 (s 4), 106 (s 5, a < 1: averted), 107 (s 5: it happened) | star = target, n1 = timer (years), n2 = a (research still needed) |
+| 25 space anomaly | 110 (s 5), 111 (s 6) | star = target |
+| 26 warp beast, 27 warp funnel | 114 / 118 (s 5), 115 / 119 (s 6) | none |
+| 28 wormhole | 120 | n1 = target, star = a |
+| 29 empire destroyed | 124 + `rnd(4) - 1` | none (the subject) |
+| 30 domination tally | 128 + min(a, 3) | n1 = target |
+| 31 ranking roll | 132 + a, followed by a ranking list of the empires (up to six lines: production, population, a stat word, fleet strength) | n1 = 0 |
+| 32 Orion visited | 136 + `rnd(4) - 1` | leader_empire = subject |
+| 33 final victory over the invaders of the end game | 140 + `rnd(4) - 1` | none |
+| 34 surrender | 144 + `rnd(4) - 1` | second = target |
+| 35 rebel assimilation | 148 + `rnd(4) - 1` (the archive holds placeholders) | leader_empire = target |
+
+The other kinds with a story (the slot's `state` decides) show nothing in the states not listed. The subject of every story is the
+slot's own subject byte; no kind replaces it (the monsters' "destroyed by" and the comet's "struck" texts name the subject, *verified* 2026-12-18 with subject 3).
 
 **Draws** (static): the builder draws `rnd(4)` for the kinds with a random variant (29, 32 .. 35) **before** the intro
 line's `rnd(4)`; every announcement draws the intro line's `rnd(4)`. They happen after the turn routine and are visible in
@@ -176,3 +201,33 @@ the rows are green text with a diamond bullet at x = 118, the text of a row wrap
 edge of the window top and bottom, and a CLOSE button (entry 3, 65 x 19) centred at the bottom. The first record of the list was the
 building listed first by the colony step; a second record of the same kind followed. The remake does not draw this screen yet
 (open: #225 follow-up); the boxes of section 5 carry the same texts.
+
+### Story placeholders checked against the running original (verified 2026-12-18)
+
+Method: copies of a start-of-game save with one to six event slots written into the slot table (state 6, subject an AI empire,
+targets chosen from the save: the human's colony 2 on its home planet 88, stars, a leader record), TURN, a snapshot after each
+click of the news pages; the same copy run in the remake (`--input-script`), compared word for word. The turn's own event step
+rewrites some slots before the news is built (it set the earthquake's numbers, the virus loss, the plague's state and the
+supernova's outcome), so the numbers shown are the step's, equal in both programs.
+
+| Kind (variant shown) | Codes | Result |
+|---|---|---|
+| 0 tech gift (0) | 8D | the technology named by application 10 is the name at list index 83 + 10: equal |
+| 2 comet (3: struck) | 90, 80 | the subject's race word and the colony: equal |
+| 3 virus | 86, 81 | field = a (name at list index a), the loss number as the step left it: equal |
+| 7 earthquake (0) | 80, 81, 82 | colony printed with its first-place word ("... Prime", not "I"); numbers equal |
+| 8 ship explosion (1) | 85, 89 | the officer named by leader record a: equal |
+| 11 mineral depletion | 8B, 8C | star of the planet, the richness word of the new class: equal |
+| 15 pirate raid | 8B, 81, 8F | star = target (a star number), amount = a: equal |
+| 16 plague (2, after the step) | 80, 8F | equal |
+| 18 research breakthrough | 90, 86 | field name, race of the subject: equal |
+| 20 monster (1: destroyed) | 8F, 90 | the subject's empire (the slot subject, 3), not a: equal |
+| 24 supernova (2, after the step) | 8B | star = target (a star number): equal |
+| 28 wormhole | 81, 8F, 8B | number = target, star = a (not "a = ship count"): equal |
+
+The story text puts the word " the " (with its leading space) behind the story's own space, so the picture shows two spaces
+("for  the ..."): the original does not trim it. A kind that the original does not announce after the step (the injected comet
+and monster slots in state 4 or 5, the supernova and others when the step ended them) is not announced by the remake either:
+same stories, same order, in all five saves compared. An injected pirate slot (kind 14, state 6, a star as target) makes the original's program end during the turn (no
+game creates such a slot this way; not investigated); the remake shows the story of the ended pirates there.
+

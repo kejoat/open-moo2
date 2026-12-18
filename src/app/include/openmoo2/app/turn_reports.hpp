@@ -3,12 +3,15 @@
 #pragma once
 // The reports after a turn end (docs/re/turn-reports.md, issue #225): the news of the random events and the messages of
 // the turn summary, built from the turn's state with the texts of the player's own data and shown as notice boxes.
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::app {
@@ -22,19 +25,41 @@ void collect_turn_reports(Session& session, sim::TurnState& state);
 // again so the next one follows when the box closes).
 ui::Transition next_turn_report(Session& session);
 
-// Text of a story with its placeholder codes filled (exposed for tests): `fields` = the slot's values.
+// Text of a story with its placeholder codes filled (exposed for tests).
+// What the placeholder codes of a story are replaced by; a value that is empty is one the story's kind did not set,
+// and a story that needs it is not shown (docs/re/turn-reports.md section 2).
 struct StoryValues {
-    std::string viewer_word{};   // "your"
-    std::string third_word{};    // "the"
-    std::string subject_race{};  // race of the subject
-    std::string second_race{};   // race of the second empire
+    std::string viewer_word{};  // "your"
+    std::string third_word{};   // "the"
+    bool english = true;        // plural endings exist in English only
     bool subject_is_viewer = false;
     bool second_is_viewer = false;
-    std::string colony{};  // colony or planet name
-    std::string star{};
-    int count1 = 0;
-    int count2 = 0;
+    std::optional<std::string> subject_race;      // 0x85, 0x90
+    std::optional<std::string> second_race;       // 0x8A, 0x92
+    std::optional<std::string> colony;            // 0x80
+    std::optional<std::string> field;             // 0x86
+    std::optional<std::string> field_n1;          // 0x87 (the field numbered by the first number)
+    std::optional<std::string> leader_of_empire;  // 0x88
+    std::optional<std::string> leader_record;     // 0x89
+    std::optional<std::string> star;              // 0x8B
+    std::optional<std::string> richness;          // 0x8C (the word numbered by the first number)
+    std::optional<std::string> tech1, tech2;      // 0x8D, 0x8E
+    std::optional<int> n1, n2;                    // 0x81, 0x83 / 0x82, 0x84
 };
-[[nodiscard]] std::string expand_story(std::string_view text, const StoryValues& v);
+
+// Where the names come from (the game's data); each returns nothing for a number out of range.
+struct StoryNames {
+    std::function<std::optional<std::string>(int)> race, leader_of_empire, colony, star, leader_record, field, tech,
+        richness;
+};
+// The values of one story from the numbers its kind set (`base` carries the words and the language switch).
+[[nodiscard]] StoryValues story_values(const sim::StoryArgs& args, int viewer, const StoryNames& names,
+                                       const StoryValues& base);
+
+struct ExpandedStory {
+    std::string text{};
+    int missing_code = 0;  // the first code whose value the kind did not set (0: none; the text is then complete)
+};
+[[nodiscard]] ExpandedStory expand_story(std::string_view text, const StoryValues& v);
 
 }  // namespace openmoo2::app
