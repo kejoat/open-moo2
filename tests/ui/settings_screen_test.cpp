@@ -85,17 +85,19 @@ TEST_CASE("settings screen: the Defaults button restores the original's values",
     CHECK(screen.values() == default_comfort_settings());
 }
 
-TEST_CASE("settings screen: the overlay rows switch their boxes and stay inside the panel (#170)", "[ui][settings]") {
+TEST_CASE("settings screen: the initiative and overlay rows switch their boxes and stay inside the panel (#170)",
+          "[ui][settings]") {
     ComfortSettings v;
     for (const SettingsRow row :
-         {SettingsRow::overlay_scan_range, SettingsRow::overlay_colony_badges, SettingsRow::overlay_fleet_ships,
-          SettingsRow::overlay_arrivals, SettingsRow::overlay_list_growth}) {
+         {SettingsRow::ship_initiative, SettingsRow::overlay_scan_range, SettingsRow::overlay_colony_badges,
+          SettingsRow::overlay_fleet_ships, SettingsRow::overlay_arrivals, SettingsRow::overlay_list_growth}) {
         const render::Rect band = ui::settings_row_rect(row);
         CHECK(band.y + band.h <= ui::settings_row_rect(SettingsRow::defaults).y);
         CHECK(ui::settings_row_at({band.x + 5, band.y + 5}) == row);
         CHECK(ui::settings_click(v, {300, band.y + 8}));
     }
     CHECK(v.overlays == OverlaySettings{true, true, true, true, true});
+    CHECK(v.ship_initiative);
     CHECK(ui::settings_step(v, SettingsRow::overlay_arrivals, -1));
     CHECK_FALSE(v.overlays.arrivals);
 }

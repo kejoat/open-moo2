@@ -4,6 +4,10 @@ Per-user preferences that **never change a game result**: they are not rule opti
 starts, ADR 0006), never stored in a save or its sidecar, and never touch parity tests. The set is the owner's list of
 2026-12-15 (`open-decisions.md` C3).
 
+**One exception:** `ship_initiative` does change battles. It is one of the original's own game settings (since version
+1.3), which the original keeps in its settings file and not in a save, so it lives in the player's settings here too; it is
+no rule option and the Rules window does not list it.
+
 ## The settings
 
 | Key | Values | Default | Effect | Where wired |
@@ -18,6 +22,7 @@ starts, ADR 0006), never stored in a save or its sidecar, and never touch parity
 | `skip_intro` | true/false | false | no start-up videos (`--skip-intro` does the same) | `Options::skip_intro` |
 | `auto_save_every_turn` | true/false | false | an own slot `AUTOSAVE.GAM` (+ sidecar) written **before every turn end**, on top of the original's slot-10 cadence (every 4th turn, `--auto-save-dir`). Folder: `--auto-save-dir`, else `.../OpenMOO2/saves` next to the data folder. A write failure is logged, the turn goes on | `Session::turn_save_dir`, `app::end_turn` |
 | `video_letterbox` | true/false | false | videos scaled to the largest size that fits (#57; `--video-letterbox` does the same) | `Options::video_letterbox` |
+| `ship_initiative` | true/false | false | tactical battles: the ships of both sides act in one turn in falling initiative ([`../re/tactical-ai.md`](../re/tactical-ai.md) section 19) | `Session::ship_initiative` -> `TurnState::tactical_settings` (`app::end_turn`) |
 | `keys_screens`, `keys_idle`, `quick_save`, `wheel_lists` | true/false each | true | keys for every main screen and the F1 list, next idle colony / fleet, quick save and load, the wheel over lists (#234, [`comfort-features.md`](comfort-features.md)); forced off in Classic | `Session::comforts`, `app::Comforts` |
 | `turn_warning`, `tooltips` | true/false each | false | question before a turn with forgotten orders, tooltips (#234); forced off in Classic | `app::ask_before_turn`, `ui::ComfortLayer` |
 | `autosave_slots` | 1..10 | 1 | how many files `auto_save_every_turn` keeps: `AUTOSAVE`, `AUTOSAVE2`, ... (#234) | `app::shift_auto_saves` |
@@ -32,8 +37,8 @@ line option.
 
 Classic keeps the original's defaults (`effective_comfort_settings(stored, classic = true)`): fade speed, animation
 speed, video scaling, the extra auto-save, the comforts of #234 and every overlay are forced to the original's values whatever the file says. Only the
-device-level comforts apply in Classic, because the original has them too: the volumes and skipping the start-up videos
-(the original's `/skipintro`). The settings screen is not offered in Classic (the file can still be edited).
+device-level comforts apply in Classic, because the original has them too: the volumes, skipping the start-up videos
+(the original's `/skipintro`) and ship initiative (a setting of the original). The settings screen is not offered in Classic (the file can still be edited).
 
 ## The file
 

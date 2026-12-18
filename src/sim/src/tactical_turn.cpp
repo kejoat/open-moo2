@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/sim/watcom_qsort.hpp"
 
 namespace openmoo2::sim {
 
@@ -171,9 +172,14 @@ bool TacticalBattle::side_begin(int side, int phase) {
     if (n == dep || stopped()) {
         return false;
     }
-    if (opt != 0) {
-        unsupported("the ship initiative option");
-        return false;
+    if (opt != 0) {  // falling initiative; equal ones end as the original's sort leaves them
+        std::vector<std::int16_t> list(s_.turn_list.begin(), s_.turn_list.begin() + std::min(n, kTacticalTurnList));
+        watcom_qsort(list, [this](std::int16_t a, std::int16_t b) {
+            const int ia = c_.initiative(a);
+            const int ib = c_.initiative(b);
+            return ia == ib ? 0 : ib < ia ? -1 : 1;
+        });
+        std::copy(list.begin(), list.end(), s_.turn_list.begin());
     }
     set_turn_entry(n, kEndMarker);
     for (int j = n + 1; j < kTacticalTurnList; ++j) {
@@ -258,9 +264,10 @@ void TacticalBattle::side_finish() {
     if (phase == 0) {
         move_stacks(side);
     }
+    const bool all_sides = opt != 0 && options_.initiative_updates_all_sides;
     for (int i = 0; i < count(); ++i) {
         if (S.u8(i, sf::removed) != 0 || S.u8(i, sf::departed) != 0 || c_.in_stasis(i) ||
-            S.u8(i, sf::owner) != (side & 0xFFFF)) {
+            (S.u8(i, sf::owner) != (side & 0xFFFF) && !all_sides)) {
             continue;
         }
         for (int k = 0; k < 8; ++k) {
@@ -336,6 +343,21 @@ void TacticalBattle::round_finish() {
 
 // What follows a side's turn: lasting damage of the other side's ships (phase 0), the vortexes of the side (phase 1).
 void TacticalBattle::after_part() {
+    stage_ = Stage::part_start;
+    if (s_.initiative != 0) {
+        if (part_ > 0) {
+            part_ = 4;
+            return;
+        }
+        for (const int side : {first_side(), second_side()}) {
+            if (options_.initiative_vortex_counts) {
+                c_.vortex_turn(side);
+            }
+            c_.web_turn(side);
+        }
+        part_ = 1;
+        return;
+    }
     const int other = part_ % 2 == 0 ? second_side() : first_side();
     const int own = part_ % 2 == 0 ? first_side() : second_side();
     if (part_ < 2) {
@@ -344,7 +366,6 @@ void TacticalBattle::after_part() {
         c_.vortex_turn(own);
     }
     ++part_;
-    stage_ = Stage::part_start;
 }
 
 // The extra opponent (side 8) acts first as a defender, else the attacker.
@@ -357,11 +378,11 @@ int TacticalBattle::second_side() const {
 }
 
 // Goes on to the next ship turn (or the end of a side's turn, or of the round): first side, second side, then both
-// once more for their ships with special 34. Nothing happens while a human ship waits for an order.
+// once more for their ships with special 34. With the initiative option (parts 0 and 1) one turn for the ships of both
+// sides, which the original runs as player 0's, and one for the ships with special 34, whoever has won meanwhile.
+// Nothing happens while a human ship waits for an order.
 TacticalBattle::Step TacticalBattle::step() {
-    if (s_.initiative != 0) {
-        unsupported("the ship initiative option");
-    }
+    const bool initiative = s_.initiative != 0;
     while (!stopped()) {
         if (stage_ == Stage::round_start) {
             round_begin();
@@ -381,15 +402,19 @@ TacticalBattle::Step TacticalBattle::step() {
         } else if (part_ == 4) {
             round_finish();
             return Step::round_over;
-        } else if (part_ > 0 && winner() != 0) {  // decided: the remaining turns are skipped, the web still hurts
+        } else if (!initiative && part_ > 0 &&
+                   winner() != 0) {  // decided: the remaining turns are skipped, the web still hurts
             if (part_ == 1) {
                 after_part();
             } else {
                 part_ = 4;
             }
         } else {
-            s_.fleet_aim = -1;
-            if (side_begin(part_ % 2 == 0 ? first_side() : second_side(), part_ / 2)) {
+            if (!initiative || part_ == 0) {
+                s_.fleet_aim = -1;
+            }
+            const int side = part_ % 2 == 0 ? first_side() : second_side();
+            if (initiative ? side_begin(0, part_) : side_begin(side, part_ / 2)) {
                 stage_ = Stage::ships;
             } else if (!stopped()) {
                 after_part();
@@ -414,10 +439,6 @@ int TacticalBattle::play_round() {
 
 TacticalBattle::Outcome TacticalBattle::play(int max_rounds) {
     Outcome out;
-    if (s_.initiative != 0) {
-        unsupported("the ship initiative option");
-        return out;
-    }
     s_.auto_attacker = 1;
     s_.auto_defender = 1;
     while (out.result == 0 && out.rounds < max_rounds && !stopped()) {

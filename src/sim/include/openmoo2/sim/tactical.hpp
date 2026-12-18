@@ -14,8 +14,8 @@
 // combat rules of combat.hpp, bound to this state. The model this follows is original/tools/tactical_model.py and
 // tactical_play.py (checked against the original routine by routine and in whole battles).
 //
-// Paths the model does not have yet (teleporters, monsters, the ship initiative option, network play) are
-// not guessed: they set unsupported() and the battle stops.
+// Paths the port does not have (network play, values the original leaves undefined) are not guessed: they set
+// unsupported() and the battle stops.
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -61,7 +61,7 @@ struct TacticalState {
     int view_x = 0;      // top-left cell of the 32 x 18 view
     int view_y = 0;
     std::array<int, 6> layer{};  // screen layer offsets moved by the view (screen only, kept for comparisons)
-    int initiative = 0;          // ship initiative option (its round loop is not modelled)
+    int initiative = 0;          // ship initiative option: the ships of both sides act in one turn order
     int effects = 0;             // 1 = the combat effects are drawn (the played game)
     int fast_forward = 0;
     int network = 0;
@@ -144,6 +144,7 @@ enum class TacticalRefusal : std::uint8_t {
     bad_target,           // no such record, stack, slot or cell
     cell_not_legal,       // the ship cannot fly there
     own_ship,             // fire at an own ship
+    fixed_order,          // another own ship while the initiative option fixes the turn order
     target_in_stasis,     // fire at a ship in stasis (the original asks whether to release it)
     target_cloaked,       // fire at a cloaked ship
     retreat_blocked,      // an enemy device blocks the retreat
@@ -274,7 +275,8 @@ private:
     // the steps of a round (tactical_turn.cpp) and the human orders (tactical_order.cpp)
     void round_begin();
     void round_finish();
-    // Starts a side's turn (phase 0, or 1: only ships with special 34 act); false when no ship can act.
+    // Starts a side's turn (phase 0, or 1: only ships with special 34 act); false when no ship can act. With the
+    // initiative option both sides act in it, in falling initiative.
     [[nodiscard]] bool side_begin(int side, int phase);
     void ship_turn();
     void side_finish();

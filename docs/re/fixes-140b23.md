@@ -26,7 +26,7 @@ or is **static** (read in Ghidra, hypothesis). Code is described in own words; r
 | 11 | 0x14609f, 0x1461c6 | `vesa_detect`, `vesa_total_memory` | false VESA message (A10) | static |
 | 12 | 0x13742-0x13770 | `turn_end_sequence` | credit cheat fix and its rule change (B1, B7) | **verified** |
 | 13 | 0x7b12d, 0x7b1f6 | `home_planet_minimum` | improved home systems, `/planets` default 2 (D3) | **verified** |
-| 14 | 0x48c01, 0x48c0e | `tactical_combat_main` | tech #113 with ship initiative (B4) | static |
+| 14 | 0x48c01, 0x48c0e | `tactical_combat_main` | tech #113 with ship initiative (B4) | 1.31 side verified (oracle), 1.40 side static |
 | 15 | 0x5bede, 0x5cc51 | `race_selection_draw`, `race_selection_screen` | "Last Race" removed from multiplayer, E23 (F7, E23) | static |
 
 Also unconditional but without rule effect: the redraw bounds checks (A1, 14 sites in the video code), the "Post Warp"
@@ -41,7 +41,8 @@ default (exe-diff section 4.3).
 - **1.31:** at the end of a combat turn the routine walks over all combat ships and, **only for ships of the player
   passed in**, resets the weapon-fired state and advances the cloak state machine (cloak animation states, a 10-step
   counter after which a phased ship falls back to normal cloaking). With ship initiative on, the tactical combat calls
-  this update with player 0 only (see 0x48bf5), so only player 0's ships get these updates.
+  this update with player 0 only (see 0x48bf5), so only player 0's ships get these updates (verified in the routine
+  oracle, 2026-12-18, [`tactical-ai.md`](tactical-ai.md) section 19).
 - **1.40b23:** the owner test is removed (6 bytes NOP): every ship is updated on every call.
 - **Player view:** with ship initiative on, tech #209 of non-player-0 ships never wears off in 1.31 (static).
   Possible side effect without initiative, if the routine runs once per side and turn: the counters of all ships
@@ -174,12 +175,13 @@ English 0, `docs/re/setup.md`). Against the exact English 1.31 EXE the code diff
 
 ### 14. tech #113 with ship initiative (0x48c01, 0x48c0e)
 
-- In the combat loop used when ship initiative is on (the branch taken when the word at 1.31 data 0x175853 is non-zero;
-  that this word is the ship-initiative setting is a hypothesis from this and item 1), 1.31 calls the tech #223 damage
+- In the combat loop used when ship initiative is on (the branch taken when the word at 1.31 data 0x175853 is non-zero,
+  set from the option byte 0x191be9 at the set-up; the branch sorts the ships by initiative), 1.31 calls the tech #223 damage
   step for both sides; 1.40b23 calls the tech #113 step first and then the tech #223 step at both places
   (cave 0x1694b9).
 - **Player view:** with ship initiative on, a ship caught by a tech #113 is destroyed instead of only held.
-  **Mapping:** "tech #113 with INI bug" (B4). Static. (exe-diff 4.3 grouped these two calls with the redraw fixes.)
+  **Mapping:** "tech #113 with INI bug" (B4). Static; the 1.31 loop is verified in the routine oracle
+  ([`tactical-ai.md`](tactical-ai.md) section 19). (exe-diff 4.3 grouped these two calls with the redraw fixes.)
 
 ### 15. Race selection extras (0x5bede, 0x5cc51)
 

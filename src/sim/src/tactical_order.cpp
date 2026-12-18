@@ -224,6 +224,9 @@ TacticalRefusal TacticalBattle::order_check(const TacticalOrder& order) const {
             return stacks().i16(a, mf::owner) == S.u8(cur, sf::owner) ? TacticalRefusal::own_ship
                                                                       : TacticalRefusal::none;
         case Kind::select:
+            if (s_.initiative != 0) {  // the turn order is fixed
+                return TacticalRefusal::fixed_order;
+            }
             if (a < 0 || a >= count() || S.u8(a, sf::removed) != 0 || S.u8(a, sf::owner) != S.u8(cur, sf::owner) ||
                 (a == 0 && s16(colony_defences()) < 1)) {
                 return TacticalRefusal::bad_target;
@@ -461,7 +464,15 @@ TacticalRefusal TacticalBattle::order(const TacticalOrder& order) {
             break;
         }
         case Kind::end_turn:
-            no_ship_ = 1;
+            if (s_.initiative != 0) {  // the ships of the other side still act
+                const int owner = S.u8(cur, sf::owner);
+                if (owner < kTacticalSides) {
+                    s_.end_flags[static_cast<std::size_t>(owner)] = 1;
+                }
+                no_ship_ = next_ship();
+            } else {
+                no_ship_ = 1;
+            }
             break;
         case Kind::scan_mode:
             s_.scan = 1 - s_.scan;

@@ -28,6 +28,7 @@ enum class SettingsRow : std::uint8_t {
     skip_intro,
     auto_save_every_turn,
     video_letterbox,
+    ship_initiative,  // tactical battles in falling initiative (a game setting of the original)
     overlay_scan_range,
     overlay_colony_badges,
     overlay_fleet_ships,

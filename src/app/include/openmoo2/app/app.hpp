@@ -118,6 +118,8 @@ struct Session {
     bool turn_confirmed = false;  // the question before this turn was answered with YES: do not ask again
     // Zoom and scroll of the galaxy map (Remake); kept over a turn end, reset with a loaded or new game.
     ui::MapCamera map_camera{};
+    // The setting "ship initiative": the tactical battles of the next turn ends use it (both modes).
+    bool ship_initiative = false;
     // Called after a turn end in which the end-of-game checks found the game over (docs/re/council.md section 6). The
     // score screen and the end clips are not ported: without a hook the program only logs it and the turns go on.
     std::function<void(const GameEnd&)> game_over_hook{};

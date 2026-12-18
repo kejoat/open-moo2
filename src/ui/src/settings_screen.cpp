@@ -100,6 +100,8 @@ bool* flag_of(ComfortSettings& v, SettingsRow r) {
             return &v.skip_intro;
         case SettingsRow::auto_save_every_turn:
             return &v.auto_save_every_turn;
+        case SettingsRow::ship_initiative:
+            return &v.ship_initiative;
         case SettingsRow::overlay_scan_range:
             return &v.overlays.scan_range;
         case SettingsRow::overlay_colony_badges:
@@ -138,6 +140,8 @@ std::string_view row_label(SettingsRow r, Language lang) {
                 return "Automatisch speichern";
             case SettingsRow::video_letterbox:
                 return "Videos vergrößern";
+            case SettingsRow::ship_initiative:
+                return "Kampf: Schiffsinitiative";
             case SettingsRow::overlay_scan_range:
                 return "Karte: Scanreichweite";
             case SettingsRow::overlay_colony_badges:
@@ -178,6 +182,8 @@ std::string_view row_label(SettingsRow r, Language lang) {
             return "Auto-save every turn";
         case SettingsRow::video_letterbox:
             return "Scale up videos";
+        case SettingsRow::ship_initiative:
+            return "Battle: ship initiative";
         case SettingsRow::overlay_scan_range:
             return "Map: scanner range";
         case SettingsRow::overlay_colony_badges:

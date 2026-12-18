@@ -353,12 +353,6 @@ private:
             OPENMOO2_LOG_WARN("app", "tactical battle: no rule tables or pictures; the auto-resolve fights it");
             return nullptr;
         }
-        if (setup.state.initiative != 0) {
-            OPENMOO2_LOG_WARN("app",
-                              "tactical battle: the ship initiative option is not ported; the auto-resolve "
-                              "fights it");
-            return nullptr;
-        }
         auto run = std::make_unique<ui::TacticalRun>();
         run->state = setup.state;
         run->pictures = ts.effect_pictures;
