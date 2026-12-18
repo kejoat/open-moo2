@@ -138,15 +138,17 @@ std::vector<ScoreIcon> score_icon_layout(const sim::ScoreView& view) {
     // The original shuffles both rows and picks a job picture per inhabitant with the game's generator, so no two
     // captures are equal. A screen must not draw from the simulation's stream: this stream depends only on what the
     // screen shows (same idea as the council ceremony's order), so a screen looks the same every time it is drawn.
-    std::uint64_t x = 0x5C0DE1C0ULL + static_cast<std::uint64_t>(view.turns) * 0x9E3779B97F4A7C15ULL +
-                      static_cast<std::uint64_t>(view.people) * 0xD1B54A32D192ED03ULL +
-                      static_cast<std::uint64_t>(view.parts.score) * 0x8CB92BA72F3D8DD7ULL +
-                      static_cast<std::uint64_t>(view.captured_colonists);
+    constexpr std::uint64_t kSeed = 0x5C0DE1C0, kTurns = 0x9E3779B97F4A7C15, kPeople = 0xD1B54A32D192ED03,
+                            kScore = 0x8CB92BA72F3D8DD7;
+    std::uint64_t x =
+        kSeed + static_cast<std::uint64_t>(view.turns) * kTurns + static_cast<std::uint64_t>(view.people) * kPeople +
+        static_cast<std::uint64_t>(view.parts.score) * kScore + static_cast<std::uint64_t>(view.captured_colonists);
+    constexpr std::uint64_t kMixA = 0xBF58476D1CE4E5B9, kMixB = 0x94D049BB133111EB;
     const auto next = [&x](std::size_t bound) {
         x ^= x >> 30;
-        x *= 0xBF58476D1CE4E5B9ULL;
+        x *= kMixA;
         x ^= x >> 27;
-        x *= 0x94D049BB133111EBULL;
+        x *= kMixB;
         x ^= x >> 31;
         return static_cast<std::size_t>(x % bound);
     };
