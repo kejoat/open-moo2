@@ -353,6 +353,12 @@ bool Ai::build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, 
     auto& pl = s_.players;
     auto& ships = s_.ships;
     AiNeeds& nm = needs_;
+    // The original asks the costs at colony 0 and takes the priority mark of the colony whose number is the list
+    // position. Fix: both of the colony that builds.
+    const int cost_at = r_.fix_colony_worth_flags ? c : 0;
+    if (r_.fix_colony_worth_flags) {
+        rec_i = rec_c;
+    }
     const int star = s_.planets.u8(econ_.planet_of(c), 2);
     const std::uint8_t* cnt = data_.counts(star, p);
     const int s0 = cnt[0];
@@ -372,7 +378,7 @@ bool Ai::build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, 
     const auto cost = [&](int slot) {
         return static_cast<std::int64_t>(pl.i16(p, kPDesign0 + slot * kDesignSize + 0x5E));
     };
-    const auto prod_cost = [&](int item) { return static_cast<std::int64_t>(s16(econ_.item_cost(0, item))); };
+    const auto prod_cost = [&](int item) { return static_cast<std::int64_t>(s16(econ_.item_cost(cost_at, item))); };
     const auto bonus = [&]() {
         const int d = pl.i16(p, 0x3C) - pl.i16(p, 0x3A);
         return pl.i16(p, 0x3A) < pl.i16(p, 0x3C) ? 2 * d : 0;

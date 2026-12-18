@@ -75,7 +75,9 @@ int Ai::colony_worth(int c, int player) const {
     const int difficulty = s_.difficulty;
     const int planet = econ_.planet_of(c);
     const int race = data_.colony_rec(c)[0];
-    const int fl = race;  // the flags are read from the dominant race's record (verified quirk)
+    // The original reads the food, water and gravity picks from the dominant race's record (for a colony of androids
+    // or natives that is no player record at all). Fix: from the empire that asks, like its growth and gravity tech.
+    const int fl = r_.fix_colony_worth_flags ? player : race;
     const int room = static_cast<int>(
         tdiv(s16(econ_.max_population(planet, race)) + s16(econ_.max_population(planet, player)) + 1, 2));
     const int ptype = pl.u8(planet, kPlType);
