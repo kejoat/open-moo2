@@ -731,6 +731,17 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+Transition GalaxyMapScreen::open_fleet(std::size_t icon) {
+    if (!fleet_handler_ || icon >= view_.fleets.size()) {
+        return Transition::stay();
+    }
+    const sim::FleetSight& f = view_.fleets[icon];
+    const bool at_star = f.star < view_.stars.size() && f.spot != sim::FleetSpot::in_transit;
+    return fleet_handler_(
+        *this, icon,
+        at_star ? viewport_.to_screen(view_.stars[f.star].x, view_.stars[f.star].y) : viewport_.to_screen(f.x, f.y));
+}
+
 void GalaxyMapScreen::rename_own_star(const std::string& name) {
     for (sim::StarSight& star : view_.stars) {
         if (star.name_tone == sim::NameTone::owner) {

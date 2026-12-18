@@ -4,9 +4,11 @@
 
 #include <utility>
 
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
@@ -19,6 +21,42 @@ constexpr std::string_view kMapScreen = "galaxy-map";
 constexpr int kMostScreens = 8;  // more screens than ever lie over the map: a stop for screens that stay open
 
 }  // namespace
+
+std::optional<std::uint16_t> next_idle_colony(const sim::ColoniesListView& view,
+                                              std::optional<std::uint16_t> after) noexcept {
+    std::optional<std::uint16_t> first;
+    for (const sim::ColoniesListRow& row : view.rows) {
+        if (row.item != sim::kNoQueueItem || row.autobuild) {
+            continue;
+        }
+        if (!after || row.colony > *after) {
+            return row.colony;  // the rows are in slot order
+        }
+        if (!first) {
+            first = row.colony;
+        }
+    }
+    return first;
+}
+
+std::optional<std::size_t> next_idle_fleet(const sim::GalaxyView& view, std::uint16_t viewer,
+                                           std::optional<std::uint16_t> after) noexcept {
+    std::optional<std::size_t> next;
+    std::optional<std::size_t> first;
+    for (std::size_t i = 0; i < view.fleets.size(); ++i) {
+        const sim::FleetSight& f = view.fleets[i];
+        if (f.owner != viewer || f.spot != sim::FleetSpot::star_primary || f.star >= view.stars.size()) {
+            continue;
+        }
+        if (!first || f.star < view.fleets[*first].star) {
+            first = i;
+        }
+        if (after && f.star > *after && (!next || f.star < view.fleets[*next].star)) {
+            next = i;
+        }
+    }
+    return next ? next : first;
+}
 
 Comforts::Comforts(const Options& options, Session& session, ui::ScreenStack& stack, const ComfortSettings& settings)
     : options_(options), session_(session), stack_(stack), settings_(settings) {}
@@ -60,6 +98,12 @@ void Comforts::run(ui::ComfortAction action) {
             if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(stack_.top())) {
                 stack_.request(map->press_turn());
             }
+            return;
+        case ui::ComfortAction::next_colony:
+            jump_to_colony();
+            return;
+        case ui::ComfortAction::next_fleet:
+            jump_to_fleet();
             return;
         default:
             open(action);
@@ -124,6 +168,44 @@ void Comforts::open(ui::ComfortAction action) {
         return;
     }
     stack_.push(std::move(*screen));
+}
+
+void Comforts::jump_to_colony() {
+    if (!session_.save || !session_.rules) {
+        return;
+    }
+    auto view = save::to_colonies_list_view(*session_.save, session_.viewer, session_.rules->economy);
+    if (!view) {
+        OPENMOO2_LOG_WARN("app", "next idle colony: {}", view.error().message);
+        return;
+    }
+    const auto colony = next_idle_colony(*view, last_colony_);
+    if (!colony) {
+        message("Every colony is building something", "Jede Kolonie baut etwas");
+        return;
+    }
+    last_colony_ = colony;
+    // The build screen itself, not the colony screen below it: leaving that one fills an empty list.
+    auto screen = open_build_screen(session_, *colony);
+    if (!screen) {
+        OPENMOO2_LOG_WARN("app", "next idle colony: {}", screen.error());
+        return;
+    }
+    stack_.push(std::move(*screen));
+}
+
+void Comforts::jump_to_fleet() {
+    auto* map = dynamic_cast<ui::GalaxyMapScreen*>(back_to_map());
+    if (map == nullptr) {
+        return;
+    }
+    const auto icon = next_idle_fleet(map->view(), session_.viewer, last_fleet_star_);
+    if (!icon) {
+        message("No fleet waits for an order", "Keine Flotte wartet auf einen Befehl");
+        return;
+    }
+    last_fleet_star_ = map->view().fleets[*icon].star;
+    stack_.request(map->open_fleet(*icon));
 }
 
 void Comforts::tick() {
