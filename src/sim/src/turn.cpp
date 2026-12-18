@@ -239,6 +239,10 @@ void with_espionage(Ctx& c, Fn fn) {
 }
 
 // ---- leaders ----
+// The recalculations and technology gains a leader's hire, arrival or new level brings (defined after the shells).
+void leader_effect(Ctx& c, const LeaderEffect& e);
+[[nodiscard]] bool leader_tech_gate(Ctx& c, int player, int tech);
+
 template <class Fn>
 void with_leaders(Ctx& c, Fn fn) {
     TurnState& ts = c.ts;
@@ -249,8 +253,30 @@ void with_leaders(Ctx& c, Fn fn) {
     lend.table(st.ships, ts.ships);
     lend.table(st.stars, ts.stars);
     Stream stream(ts, st.rng);
+    // A call into another subsystem gets the loop's tables and generator back for its scope.
+    const auto hand_back = [&ts, &st](const auto& call) {
+        const auto swap = [&ts, &st] {
+            std::swap(st.players, ts.players);
+            std::swap(st.leaders, ts.leaders);
+            std::swap(st.ships, ts.ships);
+            std::swap(st.stars, ts.stars);
+        };
+        swap();
+        ts.rng = st.rng;
+        call();
+        st.rng = ts.rng;
+        swap();
+    };
+    st.on_effect = [&c, hand_back](const LeaderEffect& e) { hand_back([&c, &e] { leader_effect(c, e); }); };
+    st.tech_gate = [&c, hand_back](int player, int tech) {
+        bool may = false;
+        hand_back([&] { may = leader_tech_gate(c, player, tech); });
+        return may;
+    };
     Leaders l(st, c.r.leaders);
     fn(l);
+    st.on_effect = nullptr;
+    st.tech_gate = nullptr;
     for (const auto& e : st.effects) {
         c.effect("leaders", {static_cast<std::int64_t>(e.kind), e.a, e.b});
     }
@@ -445,15 +471,23 @@ template <class Fn>
 void with_research(Ctx& c, Fn fn) {
     TurnState& ts = c.ts;
     ResearchState& st = ts.research_shell;
-    Lend lend;
-    lend.table(st.players, ts.players);
-    Stream stream(ts, st.rng);
-    Research r(st, c.r.research);
-    fn(r);
-    for (const auto& e : st.effects) {
-        c.effect("research", {static_cast<std::int64_t>(e.kind), e.player, e.value});
+    bool marks = false;
+    {
+        Lend lend;
+        lend.table(st.players, ts.players);
+        Stream stream(ts, st.rng);
+        Research r(st, c.r.research);
+        fn(r);
+        for (const auto& e : st.effects) {
+            c.effect("research", {static_cast<std::int64_t>(e.kind), e.player, e.value});
+            marks = marks || e.kind == ResearchEffectKind::all_colonies_update;
+        }
+        st.effects.clear();
     }
-    st.effects.clear();
+    // A technology that shows on the stars: the original refreshes the marks of every star inside the gain.
+    for (int s = marks ? ts.num_stars - 1 : -1; s >= 0; --s) {
+        recalc_star_marks(ts.stars, ts.planets, ts.colonies, ts.players, s);
+    }
 }
 
 // ---- events ----
@@ -754,6 +788,37 @@ void with_research_designs(Ctx& c, Fn fn) {
     st.on_design_lists = nullptr;
 }
 
+// A technology gain (0xE4204) with everything the original runs inside it: the design update (with_research_designs),
+// the star marks (with_research), and the recalculation of the empire's colonies and sums.
+void gain_technology(Ctx& c, int player, int tech) {
+    with_research_designs(c, [&c, player, tech](Research& r) {
+        if (!r.gain_app(player, tech)) {
+            c.fail("research", "a technology gain the original would not leave");
+        }
+    });
+    with_ai(c, [player](Ai& ai) { ai.player_calculations(player); });
+}
+
+bool leader_tech_gate(Ctx& c, int player, int tech) {
+    bool may = false;
+    with_research(c, [&may, player, tech](Research& r) { may = r.may_get(player, tech); });
+    return may;
+}
+
+void leader_effect(Ctx& c, const LeaderEffect& e) {
+    switch (e.kind) {
+        case LeaderEffectKind::recalc_star:
+            with_ai(c, [&e](Ai& ai) { ai.star_calculation(e.a, e.b); });
+            break;
+        case LeaderEffectKind::recalc_empire:
+            with_ai(c, [&e](Ai& ai) { ai.player_calculations(e.a); });
+            break;
+        case LeaderEffectKind::gain_tech:
+            gain_technology(c, e.a, e.b);
+            break;
+    }
+}
+
 // ---- the event steps (26 creation, 28 effects; docs/re/events.md "In the turn loop", #210) ----
 // The event world holds the loop's tables and generator while an event step runs; a call into another subsystem gets
 // them back for its scope.
@@ -883,13 +948,8 @@ void apply_event_effect(Ctx& c, const EventEffect& e) {
     const auto v = [&e](std::size_t i) { return i < e.v.size() ? static_cast<int>(e.v[i]) : 0; };
     switch (e.kind) {
         case EventEffectKind::gain_tech: {
-            // The tech gain (0xE4204) with the empire's design update inside (an AI's design draws).
             EventLendBack back(ts);
-            with_research_designs(c, [&c, &v](Research& r) {
-                if (!r.gain_app(v(0), v(1))) {
-                    c.fail("research", "a technology gain the original would not leave");
-                }
-            });
+            gain_technology(c, v(0), v(1));
             break;
         }
         case EventEffectKind::research_complete: {

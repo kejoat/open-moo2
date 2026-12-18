@@ -49,6 +49,9 @@ struct LeaderState {
     std::int64_t stardate = 35000;
     Rng rng{};
     std::vector<LeaderEffect> effects{};
+    // Called at the place where the original runs the effect's routine (recalculation, technology gain); the effect is
+    // recorded either way.
+    std::function<void(const LeaderEffect&)> on_effect{};
     // The original's tech availability test (research.hpp may_get): (empire, tech) -> may the empire gain it.
     // Empty = every tech may be gained.
     std::function<bool(int, int)> tech_gate{};
@@ -113,7 +116,12 @@ private:
     [[nodiscard]] bool counts_towards_limit(int lid) const;
     [[nodiscard]] std::int64_t turns_played() const { return s_.stardate - r_.start_stardate; }
     [[nodiscard]] bool famous_of(int player) const;
-    void effect(LeaderEffectKind k, int a, int b = 0) { s_.effects.push_back({k, a, b}); }
+    void effect(LeaderEffectKind k, int a, int b = 0) {
+        s_.effects.push_back({k, a, b});
+        if (s_.on_effect) {
+            s_.on_effect({k, a, b});
+        }
+    }
     [[nodiscard]] bool may_gain(int player, int tech) const { return !s_.tech_gate || s_.tech_gate(player, tech); }
     [[nodiscard]] bool better_ship(int best, int ship) const;
     [[nodiscard]] int ship_travel(int lid, int ship) const;
