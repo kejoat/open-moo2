@@ -123,6 +123,9 @@ struct BuildScreenState {
     static constexpr std::int32_t kNoHover = 0x7FFF;
     std::int32_t hover_code = kNoHover;  // item under the pointer; kNoHover = none (the selection shows queue slot 0)
     bool design_mode = false;  // DESIGN was clicked: the design slots of the ship list show in the bright colours
+    // A REFIT popup is open over the screen: REFIT and DESIGN show as the frame's dimmed pictures (verified 2026-12-18
+    // in the original, both popups; #224).
+    bool popup_open = false;
 };
 
 // The sorted building list of the screen: trade goods, housing, then the ids sorted by name.

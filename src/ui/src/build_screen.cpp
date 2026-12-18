@@ -699,7 +699,7 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
 }
 
 void draw_buttons(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
-                  const BuildQueueEditor& editor) {
+                  const BuildQueueEditor& editor, const BuildScreenState& state) {
     surface.clear_clip();
     const auto put = [&](const std::shared_ptr<const render::Sprite>& s, render::Point at) {
         if (s) {
@@ -710,7 +710,7 @@ void draw_buttons(Surface& surface, const BuildScreenArt& art, const sim::BuildS
     put(editor.repeat_mode() ? art.repeat_on : art.repeat, kBuildRepeatAt);
     put(art.cancel, kBuildCancelAt);
     put(art.ok, kBuildOkAt);
-    if (view.design_buttons) {
+    if (view.design_buttons && !state.popup_open) {
         put(art.refit, kBuildRefitAt);
         put(art.design, kBuildDesignAt);
     }
@@ -743,7 +743,7 @@ void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::B
     draw_lists(surface, art, view, state, editor);
     draw_queue(surface, art, view, editor);
     draw_selection(surface, art, view, editor, state);
-    draw_buttons(surface, art, view, editor);
+    draw_buttons(surface, art, view, editor, state);
 }
 
 BuildScreen::BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art, Commit commit, Buy buy,
@@ -1034,6 +1034,8 @@ Transition BuildScreen::handle(const InputEvent& event) {
 
 void BuildScreen::draw(Surface& surface) {
     if (art_) {
+        // The popups hold a copy of the view they read (`popup_view_`) while they are open.
+        state_.popup_open = popup_view_ && popup_view_.use_count() > 1;
         draw_build_screen(surface, *art_, view_, editor_, state_);
     }
 }
