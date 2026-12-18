@@ -237,6 +237,58 @@ int entry_at(const ReportArt& art, const ReportState& state, render::Point pos) 
     return -1;
 }
 
+std::string load_technology_lists(Assets& assets, const std::array<std::vector<sim::ReportGroup>, kReportTabs>& tabs,
+                                  const std::array<bool, 256>& viewer_knows, ReportArt& art) {
+    std::string error;
+    const auto keep = [&](const std::string& e) {
+        if (error.empty()) {
+            error = e;
+        }
+    };
+    if (auto grid = assets.sprite("APP_PICS.LBX", 0)) {
+        art.grid = *grid;
+    } else {
+        keep(grid.error());
+    }
+    auto names = assets.tech_names();
+    if (!names) {
+        return names.error();
+    }
+    for (std::size_t t = 0; t < kReportTabs; ++t) {
+        for (const sim::ReportGroup& group : tabs[t]) {
+            ReportListGroup out;
+            if (auto heading = assets.language_message("BILLTEX2.LBX", group.heading)) {
+                out.heading = *heading;
+            } else {
+                keep(heading.error());
+            }
+            for (const std::uint8_t app : group.techs) {
+                ReportEntry entry;
+                entry.app = app;
+                entry.viewer_knows = viewer_knows[app];
+                if (kFirstAppName + app < (*names)->size()) {
+                    entry.name = (**names)[kFirstAppName + app];
+                } else {
+                    keep(std::format("TECHNAME.LBX has {} names, name {} is missing", (*names)->size(),
+                                     kFirstAppName + app));
+                }
+                if (auto help = assets.help_text(app)) {
+                    entry.help = *help;
+                }
+                if (auto picture = assets.picture("APP_PICS.LBX", app)) {
+                    entry.palette = (*picture)->palette;
+                }
+                if (auto sprite = assets.sprite("APP_PICS.LBX", app)) {
+                    entry.picture = *sprite;
+                }
+                out.entries.push_back(std::move(entry));
+            }
+            art.lists[t].push_back(std::move(out));
+        }
+    }
+    return error;
+}
+
 Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& assets, const sim::ReportView& view) {
     auto art = std::make_shared<ReportArt>();
     const auto fail = [](const std::string& what) {
@@ -320,47 +372,7 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
     };
     art->allies = message(kMsgAlliances) + "\r" + races(view.allies, message(kMsgNoAllies)) + "\r\r" +
                   message(kMsgWars) + "\r" + races(view.wars, message(kMsgNoWars));
-    if (auto grid = assets.sprite("APP_PICS.LBX", 0)) {
-        art->grid = *grid;
-    } else {
-        keep(grid.error());
-    }
-    auto names = assets.tech_names();
-    if (!names) {
-        return fail(names.error());
-    }
-    for (std::size_t t = 0; t < kReportTabs; ++t) {
-        for (const sim::ReportGroup& group : view.tabs[t]) {
-            ReportListGroup out;
-            if (auto heading = assets.language_message("BILLTEX2.LBX", group.heading)) {
-                out.heading = *heading;
-            } else {
-                keep(heading.error());
-            }
-            for (const std::uint8_t app : group.techs) {
-                ReportEntry entry;
-                entry.app = app;
-                entry.viewer_knows = view.viewer_knows[app];
-                if (kFirstAppName + app < (*names)->size()) {
-                    entry.name = (**names)[kFirstAppName + app];
-                } else {
-                    keep(std::format("TECHNAME.LBX has {} names, name {} is missing", (*names)->size(),
-                                     kFirstAppName + app));
-                }
-                if (auto help = assets.help_text(app)) {
-                    entry.help = *help;
-                }
-                if (auto picture = assets.picture("APP_PICS.LBX", app)) {
-                    entry.palette = (*picture)->palette;
-                }
-                if (auto sprite = assets.sprite("APP_PICS.LBX", app)) {
-                    entry.picture = *sprite;
-                }
-                out.entries.push_back(std::move(entry));
-            }
-            art->lists[t].push_back(std::move(out));
-        }
-    }
+    keep(load_technology_lists(assets, view.tabs, view.viewer_knows, *art));
     if (!error.empty()) {
         return fail(error);
     }
@@ -451,6 +463,53 @@ void draw_report_list(Surface& surface, const ReportArt& art, const ReportState&
 
 }  // namespace
 
+void draw_technology_lists(Surface& surface, const ReportArt& art, const ReportState& state) {
+    const auto draw = [&](const std::shared_ptr<const render::Sprite>& s, render::Point at) {
+        if (s) {
+            surface.draw(*s, at);
+        }
+    };
+    draw(art.arrow_up, {kArrowUp.x, kArrowUp.y});
+    draw(art.arrow_down, {kArrowDown.x, kArrowDown.y});
+    for (std::size_t t = 0; t < kReportTabs; ++t) {
+        draw(art.tabs[t][t == state.tab ? 1 : 0], {kTabX[t], kTabY});
+    }
+    draw_report_list(surface, art, state);
+}
+
+bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at) {
+    int& page = state.page[state.tab];
+    if (kArrowDown.contains(at) && page < page_report_groups(counts_of(art.lists[state.tab])).pages) {
+        ++page;
+    }
+    if (kArrowUp.contains(at) && page > 1) {
+        --page;
+    }
+    if (const int hit = entry_at(art, state, at); hit >= 0) {
+        state.chosen[state.tab] = hit;
+    }
+    for (std::size_t t = 0; t < kReportTabs; ++t) {
+        const auto size = art.tabs[t][0] ? art.tabs[t][0]->size : render::Size{0, 0};
+        if (render::Rect{kTabX[t], kTabY, size.w, size.h}.contains(at)) {
+            state.tab = t;
+            return true;
+        }
+    }
+    return false;
+}
+
+void apply_list_pulse(Surface& surface, int step, int period) {
+    // The chosen entry's colour (palette entry 191) pulses between the two ends seen in captures (a triangle wave; the
+    // original's period is not measured, hypothesis).
+    const int half = period / 2;
+    const int phase = step < half ? step : period - step;
+    const int r = 9 + 30 * phase / half;
+    formats::Vga6Palette pal = surface.palette();
+    pal[kSelectedColour] = {static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(r + 23),
+                            static_cast<std::uint8_t>((r - 9) * 7 / 30)};
+    surface.set_palette(pal);
+}
+
 void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& view, const ReportState& state) {
     surface.clear_clip();
     surface.fill(0);
@@ -466,11 +525,6 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
     draw(art.background, {0, 0});
     draw(art.portrait, {kPortraitX, kPortraitY});
     draw_frame(surface, kPortraitX, kPortraitY, std::min<std::size_t>(view.colour, 7));
-    draw(art.arrow_up, {410, 65});
-    draw(art.arrow_down, {410, 395});
-    for (std::size_t t = 0; t < kReportTabs; ++t) {
-        draw(art.tabs[t][t == state.tab ? 1 : 0], {kTabX[t], kTabY});
-    }
     if (!art.fonts) {
         return;
     }
@@ -484,7 +538,7 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
     print_block(surface, fonts, 4, 106, 188, 128, art.title);
     centred(3, 106, 222, art.spies);
     print_block(surface, fonts, 4, 107, 376, 150, art.allies);
-    draw_report_list(surface, art, state);
+    draw_technology_lists(surface, art, state);
 }
 
 ReportScreen::ReportScreen(sim::ReportView view, std::shared_ptr<const ReportArt> art,
@@ -508,24 +562,8 @@ Transition ReportScreen::handle(const InputEvent& event) {
         if (kReturnField.contains(event.pos)) {
             return Transition::pop();
         }
-        if (kArrowDown.contains(event.pos) &&
-            state_.page[state_.tab] < page_report_groups(counts_of(art_->lists[state_.tab])).pages) {
-            ++state_.page[state_.tab];
-        }
-        if (kArrowUp.contains(event.pos) && state_.page[state_.tab] > 1) {
-            --state_.page[state_.tab];
-        }
-        if (const int hit = entry_at(*art_, state_, event.pos); hit >= 0) {
-            state_.chosen[state_.tab] = hit;
-        }
-        for (std::size_t t = 0; t < kReportTabs; ++t) {
-            const auto size = art_->tabs[t][0] ? art_->tabs[t][0]->size : render::Size{0, 0};
-            if (render::Rect{kTabX[t], kTabY, size.w, size.h}.contains(event.pos)) {
-                state_.tab = t;
-                if (remembered_) {
-                    *remembered_ = t;
-                }
-            }
+        if (click_technology_lists(*art_, state_, event.pos) && remembered_) {
+            *remembered_ = state_.tab;
         }
     }
     return Transition::stay();
@@ -538,15 +576,7 @@ Transition ReportScreen::tick() {
 
 void ReportScreen::draw(Surface& surface) {
     draw_report(surface, *art_, view_, state_);
-    // The chosen entry's colour (palette entry 191) pulses between the two ends seen in captures (a triangle wave; the
-    // original's period is not measured, hypothesis).
-    const int half = kPulsePeriod / 2;
-    const int phase = pulse_ < half ? pulse_ : kPulsePeriod - pulse_;
-    const int r = 9 + 30 * phase / half;
-    formats::Vga6Palette pal = surface.palette();
-    pal[kSelectedColour] = {static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(r + 23),
-                            static_cast<std::uint8_t>((r - 9) * 7 / 30)};
-    surface.set_palette(pal);
+    apply_list_pulse(surface, pulse_, kPulsePeriod);
 }
 
 }  // namespace openmoo2::ui

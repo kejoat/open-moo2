@@ -90,6 +90,18 @@ struct ReportState {
 
 void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& view, const ReportState& state);
 
+// The right half (tabs, list and detail box) is the same on the technology page of the information screen
+// (ui/info_screen.hpp), which uses these parts with a ReportArt of its own pictures.
+// Fills `art.lists` and `art.grid`; returns the first error or an empty text.
+[[nodiscard]] std::string load_technology_lists(Assets& assets,
+                                                const std::array<std::vector<sim::ReportGroup>, kReportTabs>& tabs,
+                                                const std::array<bool, 256>& viewer_knows, ReportArt& art);
+void draw_technology_lists(Surface& surface, const ReportArt& art, const ReportState& state);
+// A left click on a tab, an arrow or an entry; true when a tab was clicked.
+bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at);
+// The pulsing colour of the chosen entry at `step` of `period` steps.
+void apply_list_pulse(Surface& surface, int step, int period);
+
 class ReportScreen final : public Screen {
 public:
     // `remembered` (optional) holds the tab the screen opens on and gets the chosen tab (the original keeps it between

@@ -39,6 +39,8 @@ openmoo2_add_module(ui
         src/ground_screen.cpp
         src/map_camera.cpp
         src/map_layout.cpp
+        src/info_pages.cpp
+        src/info_screen.cpp
         src/landing_screen.cpp
         src/native_look.cpp
         src/map_values.cpp

@@ -1,0 +1,403 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/info_screen.hpp"
+
+#include <algorithm>
+#include <format>
+
+#include "info_draw.hpp"
+#include "openmoo2/content/new_game_data.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::string_view kArchive = "INFO.LBX";
+constexpr std::string_view kTexts = "BILLTEXT.LBX";
+// Picture entries.
+constexpr std::size_t kPointerEntry = 1;  // its palette is the screen's
+constexpr std::size_t kPageButtonEntry = 3;
+constexpr std::size_t kGraphButtonEntry = 8;
+constexpr std::size_t kArrowUpEntry = 12;
+constexpr std::size_t kArrowDownEntry = 13;
+constexpr std::size_t kTabEntry = 16;
+constexpr std::size_t kMoreEntry = 20;
+constexpr std::size_t kBarEntry = 22;
+constexpr std::size_t kCapEntry = 23;
+constexpr std::size_t kLegendEntry = 24;
+constexpr std::size_t kBaseEntry = 25;
+// Messages.
+constexpr std::size_t kMsgTitle = 5;  // + page
+constexpr std::size_t kMsgEliminated = 14;
+constexpr std::size_t kMsgNoContact = 15;
+constexpr std::size_t kMsgIncome = 17;
+constexpr std::size_t kMsgMaintenance = 18;
+constexpr std::size_t kMsgValue = 19;  // + value of the chart
+constexpr std::size_t kMsgNetIncome = 27;
+constexpr std::size_t kEStringGovernment = 636;  // + government
+
+constexpr std::array<render::Point, sim::kInfoPages> kPageButtonAt{
+    {{21, 50}, {21, 77}, {21, 102}, {21, 128}, {21, 154}}};
+constexpr std::array<std::int32_t, sim::kHistoryGraphs> kGraphButtonX{233, 323, 404, 457};
+constexpr std::int32_t kGraphButtonY = 427;
+constexpr render::Point kMoreAt{385, 427};
+constexpr render::Rect kReturnField{535, 434, 91, 30};
+constexpr int kPulsePeriod = 120;
+
+// The chart: seven colours per bar and eight per legend text.
+constexpr std::array<std::array<std::uint8_t, 7>, sim::kInfoChartValues> kBarColours{{
+    {176, 152, 153, 154, 155, 156, 157},
+    {176, 13, 15, 17, 19, 20, 22},
+    {176, 164, 165, 166, 167, 168, 169},
+    {176, 170, 171, 172, 173, 174, 175},
+    {176, 158, 159, 160, 161, 162, 163},
+    {176, 146, 147, 148, 149, 150, 151},
+    {176, 181, 182, 183, 184, 185, 186},
+}};
+constexpr std::array<info::Colours, sim::kInfoChartValues> kLegendColours{{
+    {155, 2, 2, 2, 3, 3, 4, 4},
+    {13, 2, 2, 2, 3, 3, 4, 4},
+    {164, 2, 2, 2, 3, 3, 4, 4},
+    {170, 2, 2, 2, 3, 3, 4, 4},
+    {158, 2, 2, 2, 3, 3, 4, 4},
+    {146, 2, 3, 3, 3, 3, 4, 4},
+    {181, 2, 2, 2, 3, 3, 4, 4},
+}};
+constexpr std::array<std::uint8_t, sim::kInfoChartValues> kLegendNameGround{0, 20, 168, 174, 162, 151, 185};
+constexpr std::int32_t kBarY = 212;
+constexpr std::int32_t kBarHeight = 108;
+constexpr std::int32_t kCapTop = 99;  // rows of the bar's picture
+constexpr std::int32_t kBaseTop = 102;
+
+using BarColours = std::array<std::uint8_t, 7>;
+
+void recolour(std::vector<std::uint8_t>& bytes, const BarColours& colours) {
+    for (std::uint8_t& value : bytes) {
+        if (value >= 1 && value <= colours.size()) {
+            value = colours[value - 1U];
+        }
+    }
+}
+
+// The pixels of a sprite on a canvas of its own (0 = transparent).
+render::Framebuffer8 unpacked(const render::Sprite& sprite) {
+    render::Framebuffer8 out(sprite.size);
+    render::draw_sprite(out, sprite, {0, 0}, nullptr);
+    return out;
+}
+
+// One bar: the column sinks by the missing percent; the cap picture cuts its point (what lies under the picture's empty
+// pixels goes) and the base picture draws the edge.
+InfoSprite make_bar(const render::Framebuffer8& column, const render::Framebuffer8& cap,
+                    const render::Framebuffer8& base, std::int32_t percent, const BarColours& colours) {
+    render::Framebuffer8 bar({column.width(), kBarHeight});
+    const auto lay = [&](const render::Framebuffer8& picture, std::int32_t top, bool cut) {
+        for (std::int32_t y = 0; y < picture.height(); ++y) {
+            for (std::int32_t x = 0; x < picture.width(); ++x) {
+                const std::uint8_t value = picture.at({x, y});
+                if (cut ? value == 0 : value != 0) {
+                    bar.put({x, y + top}, cut ? std::uint8_t{0} : value);
+                }
+            }
+        }
+    };
+    lay(column, 100 - percent, false);
+    lay(cap, kCapTop, true);
+    lay(base, kBaseTop, false);
+    render::Sprite out;
+    out.size = {bar.width(), bar.height()};
+    out.coding = render::Sprite::Coding::raw;
+    for (std::int32_t y = 0; y < bar.height(); ++y) {
+        for (std::int32_t x = 0; x < bar.width(); ++x) {
+            out.bytes.push_back(bar.at({x, y}));
+        }
+    }
+    recolour(out.bytes, colours);
+    return std::make_shared<const render::Sprite>(std::move(out));
+}
+
+void draw_chart(Surface& surface, const InfoArt& art, const sim::InfoView& view) {
+    const render::FontSet& fonts = *art.fonts;
+    const sim::InfoChart chart = sim::info_chart(view.chart);
+    info::draw(surface, art.bars[0], {30, kBarY});
+    const std::int32_t others = chart.bars - 1;
+    if (others > 0) {
+        std::int32_t x = ((others - 1) * 18 - 24) / 2 + 120;
+        for (std::size_t k = sim::kInfoChartValues - 1; k > 0; --k) {
+            if (art.bars[k]) {
+                info::draw(surface, art.bars[k], {x, kBarY});
+                x -= 18;
+            }
+        }
+    }
+    for (std::size_t k = 0; k < sim::kInfoChartValues; ++k) {
+        const render::Point at{25, 344 + 16 * static_cast<std::int32_t>(k)};
+        info::draw(surface, art.legends[k], at);
+        surface.set_clip({at.x, at.y, at.x + 159, at.y + 19});
+        render::TextStyle text = info::style(2, kLegendColours[k]);
+        if (k == 0) {
+            const std::string income = std::format("{}{}", view.chart[0], art.value_names[0]);
+            if (render::text_width(fonts, text, income) > 126) {
+                text.hspace = 1;
+            }
+            info::print_centred(surface, fonts, text, at.x + 92, at.y + 3, income);
+        } else {
+            info::print(surface, fonts, text, {at.x + 27, at.y + 3}, std::format("{:3}%", chart.percent[k]));
+            text.colours = {kLegendNameGround[k], 1, 2, 2, 3, 3, 4, 4};
+            info::print_centred(surface, fonts, text, at.x + 108, at.y + 3, art.value_names[k]);
+        }
+        surface.clear_clip();
+    }
+    const render::TextStyle small = info::style(1, info::kNormal);
+    info::print_centred(surface, fonts, small, 42, 324, art.income_label);
+    info::print_centred(surface, fonts, small, 120, 324, art.maintenance_label);
+    info::print_centred(surface, fonts, info::style(2, view.net_income < 0 ? info::kRed : info::kNormal), 105, 196,
+                        art.net_income);
+}
+
+// The original makes a picture of its archive the mouse pointer of this screen.
+std::shared_ptr<const formats::PaletteEntry> pointer_from(const render::Sprite& sprite) {
+    auto out = std::make_shared<formats::PaletteEntry>();
+    constexpr auto kSide = static_cast<std::int32_t>(formats::kCursorSize);
+    const render::Framebuffer8 image = unpacked(sprite);
+    for (auto& cursor : out->cursors) {
+        for (std::int32_t y = 0; y < std::min(image.height(), kSide); ++y) {
+            for (std::int32_t x = 0; x < std::min(image.width(), kSide); ++x) {
+                cursor[static_cast<std::size_t>(y * kSide + x)] = image.at({x, y});
+            }
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& assets, const sim::InfoView& view) {
+    auto art = std::make_shared<InfoArt>();
+    std::string error;
+    const auto keep = [&](const std::string& what) {
+        if (error.empty()) {
+            error = what;
+        }
+    };
+    const auto sprite = [&](std::size_t entry, std::size_t frame = 0) -> InfoSprite {
+        auto s = assets.sprite(kArchive, entry, frame);
+        if (!s) {
+            keep(s.error());
+            return nullptr;
+        }
+        return *s;
+    };
+    const auto message = [&](std::size_t number) -> std::string {
+        auto m = assets.language_message(kTexts, number);
+        if (!m) {
+            keep(m.error());
+            return {};
+        }
+        return *m;
+    };
+    if (auto picture = assets.picture(kArchive, kPointerEntry)) {
+        art->palette = (*picture)->palette;
+    } else {
+        keep(picture.error());
+    }
+    art->background = sprite(0);
+    const InfoSprite pointer = sprite(kPointerEntry);
+    const InfoSprite bar = sprite(kBarEntry);
+    const InfoSprite cap = sprite(kCapEntry);
+    const InfoSprite legend = sprite(kLegendEntry);
+    const InfoSprite base = sprite(kBaseEntry);
+    for (std::size_t f = 0; f < 2; ++f) {
+        for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
+            art->page_buttons[p][f] = sprite(kPageButtonEntry + p, f);
+        }
+        for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
+            art->graph_buttons[g][f] = sprite(kGraphButtonEntry + g, f);
+        }
+        art->more_button[f] = sprite(kMoreEntry, f);
+        for (std::size_t t = 0; t < kReportTabs; ++t) {
+            art->technology.tabs[t][f] = sprite(kTabEntry + t, f);
+        }
+    }
+    art->technology.arrow_up = sprite(kArrowUpEntry);
+    art->technology.arrow_down = sprite(kArrowDownEntry);
+    if (auto fonts = assets.fonts()) {
+        art->fonts = *fonts;
+        art->technology.fonts = *fonts;
+    } else {
+        keep(fonts.error());
+    }
+    art->date_separator = assets.language() == 0 ? '.' : ',';
+    for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
+        art->titles[p] = message(kMsgTitle + p);
+    }
+    art->income_label = message(kMsgIncome);
+    art->maintenance_label = message(kMsgMaintenance);
+    for (std::size_t k = 0; k < sim::kInfoChartValues; ++k) {
+        art->value_names[k] = message(kMsgValue + k);
+    }
+    art->eliminated = message(kMsgEliminated);
+    art->no_contact = message(kMsgNoContact);
+    for (const char c : message(kMsgNetIncome)) {
+        if (static_cast<unsigned char>(c) == 0x82) {  // the code of a number in the game's messages
+            art->net_income += std::format("{}", view.net_income);
+        } else {
+            art->net_income += c;
+        }
+    }
+    info::TraitTexts traits;
+    if (auto texts = content::load_race_texts(assets.files(), assets.language())) {
+        traits.labels = std::move(texts->labels);
+    } else {
+        keep(texts.error());
+    }
+    if (auto strings = assets.e_strings()) {
+        for (std::size_t g = 0; g < traits.governments.size(); ++g) {
+            if (const auto name = (*strings)->at(kEStringGovernment + g)) {
+                traits.governments[g] = std::string{*name};
+            }
+        }
+    } else {
+        keep(strings.error());
+    }
+    for (const sim::InfoEmpire& empire : view.stat_empires) {
+        art->traits.push_back(info::trait_lines(empire, traits));
+    }
+    std::array<bool, 256> known{};
+    known.fill(true);  // the page lists only the viewer's own technologies
+    keep(load_technology_lists(assets, view.tabs, known, art->technology));
+    if (!error.empty()) {
+        return Unexpected<std::string>{std::format("information screen: {}", error)};
+    }
+    const sim::InfoChart chart = sim::info_chart(view.chart);
+    for (std::size_t k = 0; k < sim::kInfoChartValues; ++k) {
+        if (k == 0 || chart.percent[k] > 0) {
+            art->bars[k] = make_bar(unpacked(*bar), unpacked(*cap), unpacked(*base), chart.percent[k], kBarColours[k]);
+        }
+        render::Sprite strip = *legend;
+        recolour(strip.bytes, kBarColours[k]);
+        art->legends[k] = std::make_shared<const render::Sprite>(std::move(strip));
+    }
+    art->pointer_images = pointer_from(*pointer);
+    return std::shared_ptr<const InfoArt>{std::move(art)};
+}
+
+InfoState initial_info_state(const sim::InfoView& view) {
+    InfoState state;
+    state.page = static_cast<InfoPage>(std::min(view.page, sim::kInfoPages - 1));
+    if (std::ranges::any_of(view.graphs, [](bool on) { return on; })) {
+        state.graphs = view.graphs;
+    }
+    return state;
+}
+
+void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
+    surface.clear_clip();
+    surface.fill(0);
+    if (art.palette) {
+        surface.apply(*art.palette);
+    }
+    surface.set_pointer_images(art.pointer_images);
+    info::fill_rows(surface, {212, 23, 620, 457}, {178, 179, 179});
+    info::draw(surface, art.background, {0, 0});
+    const render::FontSet& fonts = *art.fonts;
+    info::print_centred(surface, fonts, info::style(4, info::kNormal), 151, 27,
+                        std::format("{}{}{}", view.stardate / 10, art.date_separator, view.stardate % 10));
+    draw_chart(surface, art, view);
+    const auto page = static_cast<std::size_t>(state.page);
+    for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
+        info::draw(surface, art.page_buttons[p][p == page ? 1 : 0], kPageButtonAt[p]);
+    }
+    info::print_centred(surface, fonts, info::style(5, info::kNormal), 416, 31, art.titles[page]);
+    switch (state.page) {
+        case InfoPage::history:
+            for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
+                info::draw(surface, art.graph_buttons[g][state.graphs[g] ? 1 : 0], {kGraphButtonX[g], kGraphButtonY});
+            }
+            info::draw_history_page(surface, art, view, state);
+            break;
+        case InfoPage::technology:
+            info::draw_technology_page(surface, art, state);
+            break;
+        case InfoPage::races:
+            if (view.stat_empires.size() > 4) {
+                info::draw(surface, art.more_button[0], kMoreAt);
+            }
+            info::draw_races_page(surface, art, view, state);
+            break;
+        case InfoPage::summary:
+        case InfoPage::reference:
+            break;
+    }
+}
+
+InfoScreen::InfoScreen(sim::InfoView view, std::shared_ptr<const InfoArt> art,
+                       std::shared_ptr<std::optional<InfoState>> remembered)
+    : view_(std::move(view)),
+      art_(std::move(art)),
+      state_(initial_info_state(view_)),
+      remembered_(std::move(remembered)) {
+    if (remembered_ && *remembered_) {
+        state_.page = (*remembered_)->page;
+        state_.graphs = (*remembered_)->graphs;
+    }
+}
+
+Transition InfoScreen::leave() {
+    if (remembered_) {
+        *remembered_ = state_;
+    }
+    return Transition::pop();
+}
+
+void InfoScreen::click(render::Point at) {
+    const auto hits = [&](const InfoSprite& sprite, render::Point corner) {
+        return sprite && render::Rect{corner.x, corner.y, sprite->size.w, sprite->size.h}.contains(at);
+    };
+    for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
+        if (hits(art_->page_buttons[p][0], kPageButtonAt[p])) {
+            state_.page = static_cast<InfoPage>(p);
+            return;
+        }
+    }
+    if (state_.page == InfoPage::history) {
+        for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
+            if (hits(art_->graph_buttons[g][0], {kGraphButtonX[g], kGraphButtonY})) {
+                state_.graphs[g] = !state_.graphs[g];
+            }
+        }
+    } else if (state_.page == InfoPage::technology) {
+        click_technology_lists(art_->technology, state_.technology, at);
+    } else if (state_.page == InfoPage::races && view_.stat_empires.size() > 4 && hits(art_->more_button[0], kMoreAt)) {
+        state_.race_page = 1 - state_.race_page;
+    }
+}
+
+Transition InfoScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+        return leave();
+    }
+    if (event.type == InputEvent::Type::mouse_move && state_.page == InfoPage::technology) {
+        if (const int hit = entry_at(art_->technology, state_.technology, event.pos); hit >= 0) {
+            state_.technology.chosen[state_.technology.tab] = hit;
+        }
+    }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
+        if (kReturnField.contains(event.pos)) {
+            return leave();
+        }
+        click(event.pos);
+    }
+    return Transition::stay();
+}
+
+Transition InfoScreen::tick() {
+    pulse_ = (pulse_ + 1) % kPulsePeriod;
+    return Transition::stay();
+}
+
+void InfoScreen::draw(Surface& surface) {
+    draw_info(surface, *art_, view_, state_);
+    apply_list_pulse(surface, pulse_, kPulsePeriod);
+}
+
+}  // namespace openmoo2::ui

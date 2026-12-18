@@ -31,6 +31,7 @@
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/sim/score_view.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/map_camera.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -102,6 +103,9 @@ struct Session {
     std::string save_name{};                          // the loaded file's name, for messages
     // The race report's last tab: the original keeps it between openings (also for another empire).
     std::shared_ptr<std::size_t> report_tab = std::make_shared<std::size_t>(0);
+    // The information screen's page and switched-on graphs (the original writes them into the player record).
+    std::shared_ptr<std::optional<ui::InfoState>> info_state = std::make_shared<std::optional<ui::InfoState>>();
+    std::string info_state_of{};      // the save the state belongs to: another one brings its own
     std::filesystem::path save_to{};  // --save-to: where every turn end writes the game (empty = no)
     // --auto-save-dir: the folder of the auto-save (SAVE10.GAM, written before the turn end when the stardate x 10 is a
     // multiple of 4, as the original does). Empty = the save folder, while the auto-save option is on
@@ -384,6 +388,9 @@ struct NewGameChoices {
 // click); read-only, without the technology lists yet.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_report_screen(Session& session,
                                                                                     std::size_t empire);
+// The information screen of the loaded save for its current player (the INFO button of the map); `page` 0..4 opens that
+// page, -1 the one of the last opening or of the save. Read-only.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& session, int page = -1);
 // The leaders screen of the loaded save for its current player (colony leaders and ship officers); read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& session);
 // The fleets screen of the loaded save for its current player; read-only.
