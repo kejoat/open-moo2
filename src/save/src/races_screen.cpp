@@ -12,12 +12,16 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/espionage.hpp"
+#include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
 namespace {
 
 constexpr std::size_t kMaxEmpires = 8;
-constexpr std::size_t kStarColonizedOffset = 0x38;  // star record: bit e = empire e has a colony here
+constexpr std::size_t kStarKindOffset = 0x16;  // star kind (spectral class)
+constexpr std::uint8_t kStarKindBrown = 5;
+constexpr std::uint8_t kStarKindBlackHole = 6;
+constexpr std::int8_t kDotBlackHole = 9;  // the cross picture of a kind 6 star (an index of the picker's table)
 
 std::int16_t s16_at(const Player& p, std::size_t offset) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(p.raw[offset]) |
@@ -219,6 +223,19 @@ Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::s
     return view;
 }
 
+std::int8_t picker_dot_colour(std::uint8_t star_kind, bool holder_shown, std::uint8_t holder_colour) noexcept {
+    // The cross takes the holder's colour of the star mark the game recomputes from the colonies: the same owner the
+    // galaxy map names in colour (an empire the viewer has not met leaves the star white); a star of kind 5 is always
+    // white and one of kind 6 has a picture of its own (docs/re/diplomacy-actions.md "The map picker").
+    if (star_kind == kStarKindBlackHole) {
+        return kDotBlackHole;
+    }
+    if (star_kind != kStarKindBrown && holder_shown) {
+        return static_cast<std::int8_t>(holder_colour & 7U);
+    }
+    return -1;
+}
+
 std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFile& save, const sim::TurnRules& rules,
                                            std::string_view name) {
     auto turn = to_turn_state(save, name);
@@ -231,18 +248,16 @@ std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFi
     }
     view.star_dots.clear();
     if (const auto state = to_game_state(save, name); state && state->galaxy.width > 0 && state->galaxy.height > 0) {
+        const sim::GalaxyView marks = sim::galaxy_view(*state, static_cast<sim::PlayerId>(view.viewer));
         // The picker's box: 180 x 110 pixels from (9, 170) for the whole galaxy (verified on one galaxy, 36 stars).
         for (std::size_t k = 0; k < save.stars.size() && k < save.star_count; ++k) {
             const Star& star = save.stars[k];
             sim::AudienceStarDot dot;
             dot.x = static_cast<std::int16_t>(9 + star.x * 180 / state->galaxy.width);
             dot.y = static_cast<std::int16_t>(170 + star.y * 110 / state->galaxy.height);
-            const std::uint8_t holders = star.raw[kStarColonizedOffset];
-            for (std::size_t e = 0; e < 8; ++e) {  // the highest empire that holds it shows (hypothesis)
-                if (((holders >> e) & 1U) != 0 && e < save.players.size()) {
-                    dot.colour = static_cast<std::int8_t>(save.players[e].raw[kPlayerColourOffset] & 7U);
-                }
-            }
+            const bool shown = k < marks.stars.size() && marks.stars[k].name_tone == sim::NameTone::owner;
+            dot.colour = picker_dot_colour(star.raw[kStarKindOffset], shown,
+                                           shown ? marks.stars[k].owner_colour : std::uint8_t{0});
             view.star_dots.push_back(dot);
         }
     }

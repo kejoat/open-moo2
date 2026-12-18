@@ -63,8 +63,17 @@ constexpr std::int32_t kLeadersShipIconBottom = 17 + 177 + 27;  // strip: bottom
 constexpr render::Point kLeadersGateShift{60, -70};
 constexpr render::Point kGateAt{221, 243};  // first gate icon; the second is 12 pixels further left, one lower
 // Hover texts (docs/re/star-system-popup.md "Hover texts").
-constexpr std::size_t kHFleetTitle = 355;       // "%s Fleet"
-constexpr std::size_t kHColonyShip = 356;       // + 1 plural; then outpost ships 358 / 359, transports 360 / 361
+constexpr std::size_t kHFleetTitle = 355;  // "%s Fleet"
+constexpr std::size_t kHColonyShip = 356;  // + 1 plural; then outpost ships 358 / 359, transports 360 / 361
+constexpr std::size_t kSpecialLineFont = 1;
+constexpr std::uint8_t kSpecialLineColour0 = 0x6E;  // the green of the line: colour slot 0, then 1..7
+constexpr std::uint8_t kSpecialLineColour = 0x73;
+constexpr std::int32_t kSpecialLineRight = 329;         // popup: right edge, relative to the box
+constexpr std::int32_t kSpecialLineBottom = 230;        // popup: the line's bottom, relative to the box
+constexpr std::int32_t kSpecialLineLeadersRight = 624;  // leaders screen: right edge and top, screen coordinates
+constexpr std::int32_t kSpecialLineLeadersY = 187;
+constexpr std::size_t kHWormholeKnown = 364;    // the star special line with the other end's name
+constexpr std::size_t kHWormholeUnknown = 365;  // ... and without
 constexpr std::size_t kHGateLabel = 377;        // + 2 first gate, + 3 second gate (labels that end in " (")
 constexpr std::size_t kHullNameSingular = 542;  // TECHNAME index of hull class 0; the plurals start at 551
 constexpr std::size_t kHullNamePlural = 551;
@@ -757,6 +766,15 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         art->description = *d;
         return std::shared_ptr<const StarSystemPopupArt>{std::move(art)};
     }
+    if (view.wormhole) {
+        // The line at the bottom right (docs/re/star-system-popup.md "Star special line"): a message with the other
+        // end's name when the viewer explored it, else a plain one.
+        auto line = h_string(**strings, view.wormhole_end_explored ? kHWormholeKnown : kHWormholeUnknown);
+        if (!line) {
+            return Unexpected<std::string>{line.error()};
+        }
+        art->special_line = view.wormhole_end_explored ? format_title(*line, view.wormhole_end_name) : *line;
+    }
     auto sun = assets.sprite(kArchive, kSunEntry + view.star_class);
     if (!sun) {
         return Unexpected<std::string>{sun.error()};
@@ -1161,6 +1179,21 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
                 surface.draw(*art.sun, {origin.x + art.sun_corner.x, origin.y + art.sun_corner.y});
             }
         };
+        if (art.fonts && !art.special_line.empty()) {
+            render::TextStyle style;
+            style.font = kSpecialLineFont;
+            style.colours.fill(kSpecialLineColour);
+            style.colours[0] = kSpecialLineColour0;
+            const std::int32_t width = render::text_width(*art.fonts, style, art.special_line);
+            render::Point at{};
+            if (art.layout == PopupLayout::leaders) {
+                at = {kSpecialLineLeadersRight + 1 - width, kSpecialLineLeadersY};
+            } else {
+                at = {origin.x + kSpecialLineRight + 1 - width,
+                      origin.y + kSpecialLineBottom - (art.fonts->faces[style.font].height + 1) - 2};
+            }
+            render::draw_text(fb, *art.fonts, style, at, art.special_line, &clip);
+        }
         if (!art.sun_after_planets) {
             draw_sun();
         }

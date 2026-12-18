@@ -8,7 +8,7 @@
 // (docs/re/colony-screen.md "Opening and leaving the screen"); the CLOSE button and Escape close the box.
 // The planet under the pointer gets corner brackets and a darkened info box (docs/re/star-system-popup.md "Hover").
 // The bottom bar shows one icon per fleet owner and the gate icons; hovering one shows its tooltip box (docs/re/
-// star-system-popup.md "Hover texts"). Not drawn yet: the star special line.
+// star-system-popup.md "Hover texts").
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -131,6 +131,7 @@ struct StarSystemPopupArt {
     std::shared_ptr<const render::FontSet> fonts{};
     std::string title{};
     std::string description{};       // the unexplored star's paragraph
+    std::string special_line{};      // the right-aligned line at the bottom right of the system display (a wormhole)
     std::vector<PopupIcon> ships{};  // the fleet strip, in owner order (the draw order)
     std::vector<PopupIcon> gates{};
 };

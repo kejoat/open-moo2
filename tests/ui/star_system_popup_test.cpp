@@ -154,6 +154,17 @@ TEST_CASE("star system popup: the title names the star when it is explored", "[u
     CHECK(load(test_view(true), "popup-title")->title == "AB Name");
 }
 
+TEST_CASE("star system popup: a wormhole adds the star special line, with the other end's name once explored",
+          "[ui][popup]") {
+    CHECK(load(test_view(true), "popup-no-wormhole")->special_line.empty());
+    sim::StarSystemView v = test_view(true);
+    v.wormhole = true;
+    v.wormhole_end_name = "Far";
+    CHECK(load(v, "popup-wormhole-unknown")->special_line == "WH");
+    v.wormhole_end_explored = true;
+    CHECK(load(v, "popup-wormhole-known")->special_line == "WH Far");
+}
+
 TEST_CASE("star system popup: a paragraph breaks at spaces", "[ui][popup]") {
     const auto art = load(test_view(false), "popup-wrap");
     render::TextStyle style;

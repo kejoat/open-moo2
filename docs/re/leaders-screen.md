@@ -140,9 +140,14 @@ free input).
 - **Gate icons:** the popup's position moved by (+60, -70) (static; no capture with a gate).
 - **Hover:** the pointer on a planet icon shows the corner brackets and the darkened info box exactly as in the popup (*verified*,
   one planet); the fleet icon's tooltip and the gate tooltip use the popup's code and fields (static).
+- **Star special line** (2026-12-19, #235): the draw routine of the system display prints one right-aligned line before the sun and
+  the planets, only for a star with a wormhole (star byte +0x29 below 128; the code's other branch, the star special's own text, is
+  unreachable). The text is H 364 with the other end's star name when the viewer explored that star (star byte +0x33 bit), else H 365.
+  Font 1, colour slot 0 = 0x6E and slots 1..7 = 0x73 (no outline), right edge x 624 (`left = x + 1 - width`), top y 187 on this screen
+  (the popup: x = box + 329, bottom = box + 230 - (font height + 1) - 2, static). *Verified*: every pixel of the line equal in the
+  capture of a wormhole star.
 - **Not drawn by the remake:** the monster-sighting variant (a star the viewer cannot view but with a monster it sighted shows the
-  special-system picture in the box: static) and the **star special line** (the popup's right-aligned line at the bottom right; the
-  captures show it for a star with a wormhole: *seen*, not drawn; it is the same line as the popup's open point).
+  special-system picture in the box: static).
 
 ## Star map
 
@@ -279,7 +284,7 @@ of `sim/leaders.*` already hold the state changes); the screen then only issues 
 
 - The planet rotation counter and the extra cases: one of six stars of the colony page differs in 175 pixels and one in 1 pixel
   (a planet whose frame phase is not the common counter's, hypothesis; to be measured).
-- The star special line of the system display, the monster-sighting variant, the gate icons (no capture).
+- The monster-sighting variant, the gate icons (no capture).
 - The small fleet icons' frames (see "Star map"); the movement lines of the ship page's map; the fleet icon of the ship page.
 - The ship grid beyond 15 ships (scrolling), the arrows' stack order, the selection of a ship.
 - The **initial star** of the colony page (the original: the star variable the opening screen left, the remake: the capital's);
