@@ -180,7 +180,7 @@ TEST_CASE("tactical orders: with the initiative option the turn order is fixed",
     const int own = first == 1 ? 3 : 1;
     CHECK(b.order({Kind::select, own, 0}) == TacticalRefusal::fixed_order);
     CHECK(b.order({Kind::end_turn, 0, 0}) == TacticalRefusal::none);
-    CHECK(s.end_flags.at(t.ships().u8(first, sf::owner)) == 1);
+    CHECK(s.end_flags.at(static_cast<std::size_t>(t.ships().u8(first, sf::owner))) == 1);
     CHECK(s.current != first);  // the round goes on with the next ship, not with the next side
     CHECK(b.waiting());
 }
