@@ -119,3 +119,21 @@ TEST_CASE("fleet panel: the status line", "[ui][fleet-panel]") {
     // Nothing marked: no trip is planned, the line names the place.
     CHECK(status(1, sim::MovePlan{.ok = true, .eta = 2}, false).text == "at Bb");
 }
+
+TEST_CASE("fleet panel: a fleet in transit names its destination when explored (own and foreign alike)",
+          "[ui][fleet-panel]") {
+    const auto art = test_art();
+    auto view = view_with(1);
+    view.star = sim::kNoStar;
+    view.first_mode = 1;
+    view.transit_eta = 2;
+    view.transit_star = 0;
+    CHECK(ui::fleet_panel_status(*art, view, kStars, false, std::nullopt, std::nullopt).text == "2 turns to Aa");
+    view.transit_eta = 1;
+    CHECK(ui::fleet_panel_status(*art, view, kStars, false, std::nullopt, std::nullopt).text == "1 turn to Aa");
+    view.transit_star = 1;  // not explored: the time only
+    CHECK(ui::fleet_panel_status(*art, view, kStars, false, std::nullopt, std::nullopt).text == "eta 1 turn");
+    view.transit_eta = 3;
+    view.transit_star = sim::kNoStar;
+    CHECK(ui::fleet_panel_status(*art, view, kStars, false, std::nullopt, std::nullopt).text == "eta 3 turns");
+}

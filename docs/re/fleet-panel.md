@@ -73,13 +73,18 @@ that stayed (re-marked) or closes when none remain. Refused: boxes with H 33 (bl
 range gives no box; H 34 (fuel) has a flag the port's planner never sets. The remake sends `MoveShips` and shows the
 refusals in the log for now (the box art is not ported).
 
-## Fleets in transit (*verified* 2026-12-17, #204)
+## Fleets in transit (*verified* 2026-12-17 and 2026-12-18, #204, #205)
 
-A click on the icon of an own fleet between stars opens the same panel with title and ships, but the ships start **unmarked**
-(no blue background), only CLOSE shows below (no extra buttons) and the status line (green) reads H 0x6B (one turn) or 0x6C
-(several) "ETA n turn(s)" with the turns left of the first ship (+0x6D). **Ships in transit cannot be marked and so cannot be ordered
+A click on the icon of a fleet between stars (own or foreign) opens the same panel with title and ships. The ships start **unmarked**
+for own fleets too (no blue background), only CLOSE shows below (no extra buttons). The status line (green) is the trip text with the
+turns left of the first ship (+0x6D) and the destination star (trip number 500 + star): the destination **explored** by the viewer
+gives H 105 (one turn) / 106 "n turn(s) to star"; an unexplored one H 107 / 108 "ETA n turn(s)". (*Verified* 2026-12-18 with a
+copy of a foreign ship and of an own ship placed between two stars, each with the destination explored and not, one and two turns
+left: all eight cases; the earlier note that own fleets always show the ETA text only held for an unexplored destination.)
+A foreign fleet in transit shows the same panel as an own one, titled with the owner's race (H 102), ships unmarked.
+**Ships in transit cannot be marked and so cannot be ordered
 from the panel** (*verified* 2026-12-17: a click on the ship cell and on ALL leaves the cells unmarked, a click on a map star with
-the panel open does nothing; the remake ignores both clicks when the first ship's mode is 1). Foreign fleets in transit: not checked.
+the panel open does nothing; the remake ignores both clicks when the first ship's mode is 1).
 
 ## Not done / open
 
