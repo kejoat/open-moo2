@@ -2644,18 +2644,16 @@ ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& s
 Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session& session, const ComfortSettings& values,
                                                                         ui::SettingsHandler handler) {
     if (!session.assets) {
-        return Unexpected<std::string>{"the settings screen needs the game's fonts: no data folder is open"};
+        return Unexpected<std::string>{"the settings screen needs the game's pictures: no data folder is open"};
     }
-    auto fonts = session.assets->fonts();
-    if (!fonts) {
-        return Unexpected<std::string>{fonts.error()};
+    auto art = ui::load_metal_art(*session.assets);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
     }
-    // The remake's own windows draw German umlauts with composed glyphs (render::with_composed_umlauts).
-    auto composed = std::make_shared<const render::FontSet>(render::with_composed_umlauts(**fonts));
     ComfortSettings shown = values;
     shown.language = session.language;  // --language over the file
     return std::unique_ptr<ui::Screen>{
-        std::make_unique<ui::SettingsScreen>(std::move(composed), shown, std::move(handler))};
+        std::make_unique<ui::SettingsScreen>(std::move(*art), shown, std::move(handler))};
 }
 
 std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content::DataFiles& files,
@@ -3025,11 +3023,21 @@ int run(const Options& cli_options) {
         session.pending_effects.clear();
         game_audio.tick();
     };
-    // Every click of the left button on a screen makes the original's field sound (a video has none).
+    // Clicks of the left button sound as in the original: one sound for fields, another one for the buttons of the
+    // screens that tell them apart (a video has none).
     const auto click_sound = [&](const ui::InputEvent& ev) {
         if (ev.type == ui::InputEvent::Type::mouse_down && ev.button == ui::MouseButton::left && !stack.empty() &&
             !stack.fading() && stack.top()->name() != "video") {
-            game_audio.effect(audio::Effect::click);
+            switch (stack.top()->click_sound(ev.pos)) {
+                case ui::ClickSound::none:
+                    break;
+                case ui::ClickSound::field:
+                    game_audio.effect(audio::Effect::click);
+                    break;
+                case ui::ClickSound::button:
+                    game_audio.effect(audio::Effect::button);
+                    break;
+            }
         }
     };
     // The settings screen (F10, Modern): live effects on the sink and the stack, the file is written when it closes.
@@ -3058,7 +3066,7 @@ int run(const Options& cli_options) {
     };
     const auto open_settings = [&]() {
         if (classic_mode || stack.fading() || stack.empty() || stack.top()->name() == "settings" ||
-            stack.top()->name() == "video") {
+            stack.top()->name() == "help-box" || stack.top()->name() == "video") {
             return false;
         }
         auto screen = open_settings_screen(session, stored, on_settings);

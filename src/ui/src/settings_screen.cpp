@@ -3,354 +3,312 @@
 #include "openmoo2/ui/settings_screen.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
-#include <format>
-#include <optional>
-
-#include "openmoo2/ui/comforts_screen.hpp"
+#include <utility>
 
 namespace openmoo2::ui {
 namespace {
 
-// Own palette (6-bit VGA values): index -> colour.
-enum Colour : std::uint8_t {
-    kBackdrop = 0,
-    kPanel = 1,
-    kBorder = 2,
-    kText = 3,
-    kTextDim = 4,
-    kFocus = 5,
-    kTrack = 6,
-    kFill = 7,
-    kButton = 8,
-    kAccent = 9,
-    kStarDim = 10,
-};
+constexpr int kVolumeStep = 10;
+constexpr std::int32_t kValueRight = 336;  // right edge of values and volume bars, from the panel's left
+constexpr std::int32_t kScrollLeft = 344;
+constexpr std::int32_t kTextDown = 4;  // from a line's top to its text
+constexpr std::int32_t kRuleDown =
+    kMetalFirstRow + static_cast<std::int32_t>(kSettingsLinesVisible) * kMetalRowPitch + 5;
+constexpr std::int32_t kHelpDown = kRuleDown + 6;
+constexpr std::int32_t kHelpLeft = 32;
+constexpr std::int32_t kHelpWidth = 318;
+constexpr std::int32_t kHelpPitch = 13;
+constexpr std::size_t kHelpLines = 3;
 
-constexpr std::size_t kFont = 3;
-constexpr int kRowTop = 60;
-constexpr int kRowPitch = 24;
-constexpr int kLabelX = 120;
-constexpr int kControlX = 290;
-constexpr int kTrackWidth = 160;
-constexpr int kChoiceWidth = 58;
-constexpr int kLanguageWidth = 84;
-constexpr int kButtonY = 424;
-constexpr int kButtonW = 130;
-constexpr int kButtonH = 28;
-constexpr int kMoreButtonW = 100;
+constexpr std::array<SettingChoice, 4> kFadeChoices{
+    {{0, {"Off", "Aus"}}, {50, {"Slow", "Langsam"}}, {100, {"Normal", "Normal"}}, {200, {"Fast", "Schnell"}}}};
+constexpr std::array<SettingChoice, 4> kAnimationChoices{{{50, {"Slow", "Langsam"}},
+                                                          {100, {"Normal", "Normal"}},
+                                                          {150, {"Fast", "Schnell"}},
+                                                          {200, {"Faster", "Sehr schnell"}}}};
+constexpr std::array<SettingChoice, kAutosaveSlotsMax> kSlotChoices{{{1, {"1", "1"}},
+                                                                     {2, {"2", "2"}},
+                                                                     {3, {"3", "3"}},
+                                                                     {4, {"4", "4"}},
+                                                                     {5, {"5", "5"}},
+                                                                     {6, {"6", "6"}},
+                                                                     {7, {"7", "7"}},
+                                                                     {8, {"8", "8"}},
+                                                                     {9, {"9", "9"}},
+                                                                     {10, {"10", "10"}}}};
+static_assert(kSlotChoices.front().value == kAutosaveSlotsMin && kSlotChoices.back().value == kAutosaveSlotsMax);
+constexpr std::array<SettingChoice, 2> kLanguageChoices{{{0, {"English", "English"}}, {1, {"Deutsch", "Deutsch"}}}};
 
-bool is_slider(SettingsRow r) {
-    return r <= SettingsRow::voice_volume;
-}
-bool is_choice(SettingsRow r) {
-    return r == SettingsRow::fade_speed || r == SettingsRow::animation_speed;
-}
-bool is_language(SettingsRow r) {
-    return r == SettingsRow::language;
-}
-bool is_box(SettingsRow r) {
-    return r >= SettingsRow::skip_intro && r <= SettingsRow::overlay_list_growth;
-}
+// The texts of the dialog in the original's colours: orange labels, grey headings, green explanations.
+constexpr TextLook kLabel{.font = 2,
+                          .shade = {15, 5, 0},
+                          .body = {63, 34, 0},
+                          .outline = 4,
+                          .shade_outline = formats::Vga6{15, 5, 0},
+                          .hspace = 1};
+constexpr TextLook kHeading{.font = 3, .shade = {22, 22, 25}, .body = {41, 41, 44}, .outline = 4};
+constexpr TextLook kHelp{.font = 2, .shade = {0, 14, 0}, .body = {18, 36, 14}};
 
-int& volume_of(ComfortSettings& v, SettingsRow r) {
-    return r == SettingsRow::music_volume     ? v.music_volume
-           : r == SettingsRow::effects_volume ? v.effects_volume
-                                              : v.voice_volume;
-}
+std::vector<SettingRow> make_rows() {
+    using G = SettingGroup;
+    constexpr auto kOverlays = &ComfortSettings::overlays;
+    std::vector<SettingRow> rows;
+    // clang-format off: a row is a label and its explanation
+    rows.push_back(volume_row({"Music", "Musik"},
+        {"How loud the music is. No segment lit = no music.",
+         "Lautstärke der Musik. Kein Feld leuchtet = keine Musik."}, &ComfortSettings::music_volume));
+    rows.push_back(volume_row({"Sound effects", "Effekte"},
+        {"How loud clicks, weapons and other effects are.",
+         "Lautstärke von Klicks, Waffen und anderen Effekten."}, &ComfortSettings::effects_volume));
+    rows.push_back(volume_row({"Voices", "Sprachausgabe"},
+        {"How loud the voices are in the videos and scenes that have them.",
+         "Lautstärke der Stimmen in Videos und Szenen, die welche haben."}, &ComfortSettings::voice_volume));
 
-template <std::size_t N>
-bool step_choice(int& value, const std::array<SettingsChoice, N>& choices, int direction) {
-    if (direction > 0) {
-        for (const SettingsChoice& c : choices) {
-            if (c.value > value) {
-                value = c.value;
-                return true;
-            }
-        }
-    } else {
-        for (std::size_t i = N; i-- > 0;) {
-            if (choices[i].value < value) {
-                value = choices[i].value;
-                return true;
-            }
-        }
+    rows.push_back(choice_row(G::display, {"Screen fades", "Überblendungen"},
+        {"How fast one screen fades out and the next one fades in. Normal = as in the original.",
+         "Wie schnell ein Bildschirm aus- und der nächste eingeblendet wird. Normal = wie im Original."},
+        kFadeChoices, &ComfortSettings::fade_speed));
+    rows.push_back(choice_row(G::display, {"Animations", "Animationen"},
+        {"The pace of everything that moves or blinks on the screens. Normal = as in the original. Videos keep their "
+         "own pace.",
+         "Das Tempo von allem, was sich bewegt oder blinkt. Normal = wie im Original. Videos behalten ihr eigenes "
+         "Tempo."},
+        kAnimationChoices, &ComfortSettings::animation_speed));
+    rows.push_back(switch_row(G::display, {"Enlarge videos", "Videos vergrößern"},
+        {"Videos fill the window as far as their shape allows. Off = the size of the original.",
+         "Videos füllen das Fenster, soweit ihre Form es zulässt. Aus = Größe wie im Original."},
+        &ComfortSettings::video_letterbox));
+    rows.push_back(switch_row(G::display, {"Skip the intro", "Intro überspringen"},
+        {"The game starts with the main menu, without the videos before it.",
+         "Das Spiel beginnt mit dem Hauptmenü, ohne die Videos davor."}, &ComfortSettings::skip_intro));
+
+    rows.push_back(switch_row(G::overlays, {"Scanner range", "Scanreichweite"},
+        {"Galaxy map: a ring shows how far your colonies can detect ships.",
+         "Sternenkarte: Ein Ring zeigt, wie weit deine Kolonien Schiffe entdecken."},
+        kOverlays, &OverlaySettings::scan_range));
+    rows.push_back(switch_row(G::overlays, {"Colonies per star", "Kolonien je Stern"},
+        {"Galaxy map: the number of your colonies and outposts beside every own star.",
+         "Sternenkarte: die Zahl deiner Kolonien und Außenposten neben jedem eigenen Stern."},
+        kOverlays, &OverlaySettings::colony_badges));
+    rows.push_back(switch_row(G::overlays, {"Ships per fleet", "Schiffe je Flotte"},
+        {"Galaxy map: the number of ships beside every own fleet.",
+         "Sternenkarte: die Zahl der Schiffe neben jeder eigenen Flotte."},
+        kOverlays, &OverlaySettings::fleet_ships));
+    rows.push_back(switch_row(G::overlays, {"Arrival of fleets", "Ankunft der Flotten"},
+        {"Galaxy map: the turns until your next fleet arrives, at the star it flies to.",
+         "Sternenkarte: die Runden bis zur Ankunft deiner nächsten Flotte, am Zielstern."},
+        kOverlays, &OverlaySettings::arrivals));
+    rows.push_back(switch_row(G::overlays, {"Growth in the colony list", "Wachstum in der Kolonieliste"},
+        {"Colony list: population, its limit and its growth below the name of every colony.",
+         "Kolonieliste: Bevölkerung, Grenze und Wachstum unter dem Namen jeder Kolonie."},
+        kOverlays, &OverlaySettings::list_growth));
+    for (const OverlayFlag& f : kMoreOverlayFlags) {
+        rows.push_back(switch_row(G::overlays, {f.english, f.german}, {f.help_english, f.help_german}, kOverlays,
+                                  f.member));
     }
-    return false;
-}
 
-// The listed choice that is closest to a value (what is shown as selected).
-template <std::size_t N>
-std::size_t nearest_choice(int value, const std::array<SettingsChoice, N>& choices) {
-    std::size_t best = 0;
-    for (std::size_t i = 1; i < N; ++i) {
-        if (std::abs(choices[i].value - value) < std::abs(choices[best].value - value)) {
-            best = i;
-        }
+    for (const ComfortFlag& f : kComfortFlags) {
+        rows.push_back(switch_row(G::controls, {f.english, f.german}, {f.help_english, f.help_german},
+                                  &ComfortSettings::comforts, f.member));
     }
-    return best;
-}
 
-bool* flag_of(ComfortSettings& v, SettingsRow r) {
-    switch (r) {
-        case SettingsRow::skip_intro:
-            return &v.skip_intro;
-        case SettingsRow::auto_save_every_turn:
-            return &v.auto_save_every_turn;
-        case SettingsRow::overlay_scan_range:
-            return &v.overlays.scan_range;
-        case SettingsRow::overlay_colony_badges:
-            return &v.overlays.colony_badges;
-        case SettingsRow::overlay_fleet_ships:
-            return &v.overlays.fleet_ships;
-        case SettingsRow::overlay_arrivals:
-            return &v.overlays.arrivals;
-        case SettingsRow::overlay_list_growth:
-            return &v.overlays.list_growth;
-        default:
-            return &v.video_letterbox;
-    }
-}
-
-bool inside(const render::Rect& r, render::Point p) {
-    return p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h;
-}
-
-std::string_view row_label(SettingsRow r, Language lang) {
-    if (lang == Language::german) {
-        switch (r) {
-            case SettingsRow::music_volume:
-                return "Musiklautstärke";
-            case SettingsRow::effects_volume:
-                return "Lautstärke der Effekte";
-            case SettingsRow::voice_volume:
-                return "Sprachlautstärke";
-            case SettingsRow::fade_speed:
-                return "Überblendungen";
-            case SettingsRow::animation_speed:
-                return "Animationstempo";
-            case SettingsRow::skip_intro:
-                return "Intro überspringen";
-            case SettingsRow::auto_save_every_turn:
-                return "Automatisch speichern";
-            case SettingsRow::video_letterbox:
-                return "Videos vergrößern";
-            case SettingsRow::overlay_scan_range:
-                return "Karte: Scanreichweite";
-            case SettingsRow::overlay_colony_badges:
-                return "Karte: Kolonieanzahl";
-            case SettingsRow::overlay_fleet_ships:
-                return "Karte: Schiffszahlen";
-            case SettingsRow::overlay_arrivals:
-                return "Karte: Ankunftsrunden";
-            case SettingsRow::overlay_list_growth:
-                return "Liste: Wachstum";
-            case SettingsRow::language:
-                return "Sprache";
-            case SettingsRow::defaults:
-                return "Standard";
-            case SettingsRow::more:
-                return "Mehr...";
-            case SettingsRow::close:
-                return "Schließen";
-        }
-        return {};
-    }
-    switch (r) {
-        case SettingsRow::music_volume:
-            return "Music volume";
-        case SettingsRow::effects_volume:
-            return "Sound effects volume";
-        case SettingsRow::voice_volume:
-            return "Voice volume";
-        case SettingsRow::fade_speed:
-            return "Screen fades";
-        case SettingsRow::animation_speed:
-            return "Animation speed";
-        case SettingsRow::skip_intro:
-            return "Skip the intro videos";
-        case SettingsRow::auto_save_every_turn:
-            return "Auto-save every turn";
-        case SettingsRow::video_letterbox:
-            return "Scale up videos";
-        case SettingsRow::overlay_scan_range:
-            return "Map: scanner range";
-        case SettingsRow::overlay_colony_badges:
-            return "Map: colony counts";
-        case SettingsRow::overlay_fleet_ships:
-            return "Map: fleet ship counts";
-        case SettingsRow::overlay_arrivals:
-            return "Map: arrival turns";
-        case SettingsRow::overlay_list_growth:
-            return "List: pop and growth";
-        case SettingsRow::language:
-            return "Language";
-        case SettingsRow::defaults:
-            return "Defaults";
-        case SettingsRow::more:
-            return "More...";
-        case SettingsRow::close:
-            return "Close";
-    }
-    return {};
+    rows.push_back(switch_row(G::game, {"Save every turn", "Jede Runde speichern"},
+        {"Before every end of turn the game is saved in a slot of its own, beside the original's automatic save.",
+         "Vor jedem Rundenende wird in einen eigenen Platz gespeichert, zusätzlich zum automatischen Spielstand des "
+         "Originals."},
+        &ComfortSettings::auto_save_every_turn));
+    rows.push_back({G::game, SettingKind::choice, {"Auto-save files to keep", "Anzahl automatischer Spielstände"},
+        {"How many turns \"Save every turn\" keeps; the oldest file is replaced.",
+         "So viele Runden hält \"Jede Runde speichern\" zurück; der älteste Stand wird ersetzt."},
+        [](const ComfortSettings& v) { return v.comforts.autosave_slots; },
+        [](ComfortSettings& v, int slots) {
+            v.comforts.autosave_slots = std::clamp(slots, kAutosaveSlotsMin, kAutosaveSlotsMax);
+        },
+        kSlotChoices});
+    rows.push_back({G::game, SettingKind::choice, {"Language", "Sprache"},
+        {"The language of the screens OpenMOO2 adds. The texts of the game come from your game data.",
+         "Die Sprache der Fenster, die OpenMOO2 hinzufügt. Die Texte des Spiels kommen aus deinen Spieldaten."},
+        [](const ComfortSettings& v) { return v.language == Language::german ? 1 : 0; },
+        [](ComfortSettings& v, int german) { v.language = german != 0 ? Language::german : Language::english; },
+        kLanguageChoices});
+    // clang-format on
+    return rows;
 }
 
 }  // namespace
 
-render::Rect settings_row_rect(SettingsRow row) noexcept {
-    const auto i = static_cast<int>(row);
-    if (row == SettingsRow::defaults) {
-        return {kSettingsPanel.x + 30, kButtonY, kButtonW, kButtonH};
+// ---- the table --------------------------------------------------------------------------------------------------
+
+Bilingual setting_group_title(SettingGroup group) noexcept {
+    switch (group) {
+        case SettingGroup::sound:
+            return {"Sound", "Ton"};
+        case SettingGroup::display:
+            return {"Display", "Anzeige"};
+        case SettingGroup::overlays:
+            return {"Map and lists", "Karte und Listen"};
+        case SettingGroup::controls:
+            return {"Controls", "Bedienung"};
+        case SettingGroup::game:
+            return {"Game", "Spiel"};
     }
-    if (row == SettingsRow::close) {
-        return {kSettingsPanel.x + kSettingsPanel.w - 30 - kButtonW, kButtonY, kButtonW, kButtonH};
-    }
-    if (row == SettingsRow::more) {
-        return {kSettingsPanel.x + (kSettingsPanel.w - kMoreButtonW) / 2, kButtonY, kMoreButtonW, kButtonH};
-    }
-    return {kSettingsPanel.x + 10, kRowTop + i * kRowPitch, kSettingsPanel.w - 20, kRowPitch};
+    return {};
 }
 
-render::Rect settings_volume_track() noexcept {
-    return {kControlX, 0, kTrackWidth, 0};
+SettingRow switch_row(SettingGroup group, Bilingual label, Bilingual help, bool ComfortSettings::* flag) {
+    return {group,
+            SettingKind::on_off,
+            label,
+            help,
+            [=](const ComfortSettings& v) { return v.*flag ? 1 : 0; },
+            [=](ComfortSettings& v, int on) { v.*flag = on != 0; }};
 }
 
-render::Rect settings_choice_rect(std::size_t index) noexcept {
-    return {kControlX + static_cast<int>(index) * kChoiceWidth, 0, kChoiceWidth - 2, 20};
+SettingRow volume_row(Bilingual label, Bilingual help, int ComfortSettings::* percent) {
+    return {SettingGroup::sound,
+            SettingKind::volume,
+            label,
+            help,
+            [=](const ComfortSettings& v) { return v.*percent; },
+            [=](ComfortSettings& v, int value) { v.*percent = std::clamp(value, kVolumeMin, kVolumeMax); }};
 }
 
-render::Rect settings_language_rect(std::size_t index) noexcept {
-    return {kControlX + static_cast<int>(index) * kLanguageWidth, 0, kLanguageWidth - 2, 20};
+SettingRow choice_row(SettingGroup group, Bilingual label, Bilingual help, std::span<const SettingChoice> choices,
+                      int ComfortSettings::* value) {
+    return {group,
+            SettingKind::choice,
+            label,
+            help,
+            [=](const ComfortSettings& v) { return v.*value; },
+            [=](ComfortSettings& v, int wanted) { v.*value = wanted; },
+            choices};
 }
 
-bool settings_step(ComfortSettings& values, SettingsRow row, int direction) noexcept {
-    if (is_language(row)) {
-        const Language want = direction > 0 ? Language::german : Language::english;
-        if (values.language == want) {
-            return false;
-        }
-        values.language = want;
-        return true;
-    }
-    if (is_slider(row)) {
-        int& v = volume_of(values, row);
-        const int next =
-            std::clamp(direction > 0 ? (v / kSettingsVolumeStep + 1) * kSettingsVolumeStep
-                                     : ((v + kSettingsVolumeStep - 1) / kSettingsVolumeStep - 1) * kSettingsVolumeStep,
-                       kVolumeMin, kVolumeMax);
-        if (next == v) {
-            return false;
-        }
-        v = next;
-        return true;
-    }
-    if (row == SettingsRow::fade_speed) {
-        return step_choice(values.fade_speed, kFadeChoices, direction);
-    }
-    if (row == SettingsRow::animation_speed) {
-        return step_choice(values.animation_speed, kAnimationChoices, direction);
-    }
-    if (is_box(row)) {
-        bool* f = flag_of(values, row);
-        const bool want = direction > 0;
-        if (*f == want) {
-            return false;
-        }
-        *f = want;
-        return true;
-    }
-    return false;
+const std::vector<SettingRow>& settings_rows() {
+    static const std::vector<SettingRow> rows = make_rows();
+    return rows;
 }
 
-std::optional<SettingsRow> settings_row_at(render::Point at) noexcept {
-    for (int i = 0; i < kSettingsRowCount; ++i) {
-        const auto row = static_cast<SettingsRow>(i);
-        if (inside(settings_row_rect(row), at)) {
-            return row;
-        }
-    }
-    return std::nullopt;
-}
-
-bool settings_click(ComfortSettings& values, render::Point at) noexcept {
-    const std::optional<SettingsRow> row = settings_row_at(at);
-    if (!row) {
-        return false;
-    }
-    const render::Rect band = settings_row_rect(*row);
-    if (is_slider(*row)) {
-        const render::Rect track = settings_volume_track();
-        if (at.x < track.x - 4 || at.x > track.x + track.w + 4) {
-            return false;
-        }
-        const int pos = std::clamp(at.x - track.x, 0, track.w);
-        const int next = (pos * 100 / track.w + kSettingsVolumeStep / 2) / kSettingsVolumeStep * kSettingsVolumeStep;
-        int& v = volume_of(values, *row);
-        if (v == next) {
-            return false;
-        }
-        v = next;
-        return true;
-    }
-    if (is_choice(*row)) {
-        const std::size_t n = kFadeChoices.size();
-        for (std::size_t i = 0; i < n; ++i) {
-            render::Rect r = settings_choice_rect(i);
-            r.y = band.y + 4;
-            if (inside(r, at)) {
-                int& v = *row == SettingsRow::fade_speed ? values.fade_speed : values.animation_speed;
-                const int next = *row == SettingsRow::fade_speed ? kFadeChoices[i].value : kAnimationChoices[i].value;
-                if (v == next) {
-                    return false;
-                }
-                v = next;
-                return true;
+bool step_setting(ComfortSettings& values, const SettingRow& row, int direction) {
+    const int now = row.get(values);
+    int next = now;
+    switch (row.kind) {
+        case SettingKind::on_off:
+            next = direction == 0 ? 1 - now : (direction > 0 ? 1 : 0);
+            break;
+        case SettingKind::volume:
+            if (direction > 0) {
+                next = (now / kVolumeStep + 1) * kVolumeStep;
+            } else if (direction < 0) {
+                next = ((now + kVolumeStep - 1) / kVolumeStep - 1) * kVolumeStep;
             }
-        }
-        return false;
-    }
-    if (is_language(*row)) {
-        for (std::size_t i = 0; i < 2; ++i) {
-            render::Rect r = settings_language_rect(i);
-            r.y = band.y + 4;
-            if (inside(r, at)) {
-                const Language next = i == 0 ? Language::english : Language::german;
-                if (values.language == next) {
-                    return false;
+            next = std::clamp(next, kVolumeMin, kVolumeMax);
+            break;
+        case SettingKind::choice: {
+            // The choices are listed in rising order.
+            const auto above = std::find_if(row.choices.begin(), row.choices.end(),
+                                            [&](const SettingChoice& c) { return c.value > now; });
+            if (direction >= 0) {
+                if (above != row.choices.end()) {
+                    next = above->value;
+                } else if (direction == 0 && !row.choices.empty()) {
+                    next = row.choices.front().value;
                 }
-                values.language = next;
-                return true;
+            } else {
+                for (const SettingChoice& c : row.choices) {
+                    if (c.value < now) {
+                        next = c.value;
+                    }
+                }
             }
+            break;
         }
+    }
+    if (next == now) {
         return false;
     }
-    if (is_box(*row)) {
-        if (at.x < kControlX - 4 || at.x > kControlX + 120) {
-            return false;
-        }
-        bool* f = flag_of(values, *row);
-        *f = !*f;
-        return true;
-    }
-    return false;
+    row.set(values, next);
+    return true;
 }
 
-SettingsScreen::SettingsScreen(std::shared_ptr<const render::FontSet> fonts, ComfortSettings initial,
-                               SettingsHandler handler)
-    : fonts_(std::move(fonts)), values_(initial), handler_(std::move(handler)) {}
+Bilingual setting_choice_label(const ComfortSettings& values, const SettingRow& row) {
+    const int now = row.get(values);
+    const auto best =
+        std::min_element(row.choices.begin(), row.choices.end(), [&](const SettingChoice& a, const SettingChoice& b) {
+            return std::abs(a.value - now) < std::abs(b.value - now);
+        });
+    return best == row.choices.end() ? Bilingual{} : best->label;
+}
 
-void SettingsScreen::reset_to_defaults() {
-    ComfortSettings fresh = default_comfort_settings();
-    fresh.language = values_.language;  // the language is not reset: the player would lose the way back
-    fresh.last_rules_classic = values_.last_rules_classic;
-    fresh.last_rules_remake = values_.last_rules_remake;
-    values_ = std::move(fresh);
+std::vector<SettingsLine> settings_lines(std::span<const SettingRow> rows) {
+    std::vector<SettingsLine> lines;
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        if (i == 0 || rows[i].group != rows[i - 1].group) {
+            lines.push_back({rows[i].group, i});
+        }
+        lines.push_back({std::nullopt, i});
+    }
+    return lines;
+}
+
+// ---- layout -----------------------------------------------------------------------------------------------------
+
+render::Rect settings_line_rect(std::size_t visible_line) noexcept {
+    const render::Rect list = kSettingsPanel.list();
+    return {list.x, kSettingsPanel.at.y + kMetalFirstRow + static_cast<std::int32_t>(visible_line) * kMetalRowPitch,
+            kSettingsPanel.at.x + kScrollLeft - 2 - list.x, kMetalRowPitch};
+}
+
+render::Rect settings_volume_rect(std::size_t visible_line) noexcept {
+    const render::Rect line = settings_line_rect(visible_line);
+    return {kSettingsPanel.at.x + kValueRight - kVolumeBarSize.w, line.y + 3, kVolumeBarSize.w, kVolumeBarSize.h};
+}
+
+render::Rect settings_button_rect(std::size_t index) noexcept {
+    return kSettingsPanel.button(index == 0 ? 118 : 267, 108);
+}
+
+render::Rect settings_scroll_rect() noexcept {
+    const render::Rect list = kSettingsPanel.list();
+    return {kSettingsPanel.at.x + kScrollLeft, list.y + 2, kScrollBarWidth,
+            kRuleDown - 2 - (list.y - kSettingsPanel.at.y)};
+}
+
+// ---- the screen -------------------------------------------------------------------------------------------------
+
+SettingsScreen::SettingsScreen(std::shared_ptr<const MetalArt> art, ComfortSettings initial, SettingsHandler handler,
+                               std::span<const SettingRow> rows)
+    : art_(std::move(art)),
+      values_(std::move(initial)),
+      handler_(std::move(handler)),
+      rows_(rows),
+      lines_(settings_lines(rows)),
+      scroller_(settings_scroll_rect(), kSettingsLinesVisible),
+      buttons_({settings_button_rect(0), settings_button_rect(1)}) {
+    scroller_.set_total(lines_.size());
+    buttons_.enable(0, !(defaults() == values_));
+}
+
+ComfortSettings SettingsScreen::defaults() const {
+    ComfortSettings d = default_comfort_settings();
+    d.language = values_.language;
+    d.last_rules_classic = values_.last_rules_classic;
+    d.last_rules_remake = values_.last_rules_remake;
+    return d;
 }
 
 void SettingsScreen::changed() {
+    buttons_.enable(0, !(defaults() == values_));
     if (handler_) {
         handler_(values_, false);
     }
+}
+
+void SettingsScreen::restore_defaults() {
+    values_ = defaults();
+    changed();
 }
 
 Transition SettingsScreen::close() {
@@ -360,234 +318,240 @@ Transition SettingsScreen::close() {
     return Transition::pop();
 }
 
-// The page of the comforts changes the same values; this screen stays below it and passes every change on.
-Transition SettingsScreen::open_more() {
-    return Transition::push(std::make_unique<ComfortsScreen>(fonts_, values_, [this](const ComfortSettings& v) {
-        values_ = v;
+const SettingsLine* SettingsScreen::line_at(std::size_t visible_line) const noexcept {
+    const std::size_t i = scroller_.first() + visible_line;
+    return visible_line < kSettingsLinesVisible && i < lines_.size() ? &lines_[i] : nullptr;
+}
+
+std::optional<std::size_t> SettingsScreen::visible_line(render::Point at) const noexcept {
+    for (std::size_t v = 0; v < kSettingsLinesVisible; ++v) {
+        if (settings_line_rect(v).contains(at)) {
+            return v;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<std::size_t> SettingsScreen::row_at(render::Point at) const noexcept {
+    const auto v = visible_line(at);
+    const SettingsLine* line = v ? line_at(*v) : nullptr;
+    return line != nullptr && !line->heading ? std::optional{line->row} : std::nullopt;
+}
+
+void SettingsScreen::set_volume(std::size_t row, std::int32_t pointer_x) {
+    const render::Rect bar = settings_volume_rect(0);
+    // Every segment stands for 10 %; left of the first one is silence.
+    const int value =
+        pointer_x < bar.x ? 0 : std::min(kVolumeMax, ((pointer_x - bar.x) * 10 / bar.w + 1) * kVolumeStep);
+    if (rows_[row].get(values_) != value) {
+        rows_[row].set(values_, value);
         changed();
-    }));
+    }
+}
+
+void SettingsScreen::move_focus(int direction) {
+    if (rows_.empty()) {
+        return;
+    }
+    const auto last = static_cast<int>(rows_.size()) - 1;
+    const int next = focus_ ? std::clamp(static_cast<int>(*focus_) + direction, 0, last) : (direction > 0 ? 0 : last);
+    focus_ = static_cast<std::size_t>(next);
+    for (std::size_t i = 0; i < lines_.size(); ++i) {
+        if (!lines_[i].heading && lines_[i].row == *focus_) {
+            if (i > 0 && lines_[i - 1].heading) {
+                scroller_.show(i - 1);  // with the heading above it
+            }
+            scroller_.show(i);
+        }
+    }
+}
+
+Transition SettingsScreen::key(const InputEvent& e) {
+    const auto step = [&](int direction) {
+        if (focus_ && step_setting(values_, rows_[*focus_], direction)) {
+            changed();
+        }
+    };
+    constexpr auto kPage = static_cast<std::int32_t>(kSettingsLinesVisible) - 1;
+    switch (e.key) {
+        case Key::escape:
+        case Key::enter:
+            return close();
+        case Key::function:
+            return e.number == 10 ? close() : Transition::stay();
+        case Key::up:
+            move_focus(-1);
+            break;
+        case Key::down:
+            move_focus(1);
+            break;
+        case Key::left:
+            step(-1);
+            break;
+        case Key::right:
+            step(1);
+            break;
+        case Key::space:
+            step(0);
+            break;
+        case Key::page_up:
+            scroller_.scroll_by(-kPage);
+            break;
+        case Key::page_down:
+            scroller_.scroll_by(kPage);
+            break;
+        case Key::home:
+            scroller_.scroll_to(0);
+            break;
+        case Key::end:
+            scroller_.scroll_to(lines_.size());
+            break;
+        default:
+            break;
+    }
+    return Transition::stay();
 }
 
 Transition SettingsScreen::handle(const InputEvent& e) {
-    const auto select_step = [&](int d) {
-        const int n = (static_cast<int>(selected_) + d + kSettingsRowCount) % kSettingsRowCount;
-        selected_ = static_cast<SettingsRow>(n);
-    };
     if (e.type == InputEvent::Type::key_down) {
-        switch (e.key) {
-            case Key::escape:
-                return close();
-            case Key::function:
-                if (e.number == 10) {
-                    return close();
-                }
-                break;
-            case Key::up:
-                select_step(-1);
-                break;
-            case Key::down:
-            case Key::tab:
-                select_step(1);
-                break;
-            case Key::left:
-            case Key::right:
-                if (settings_step(values_, selected_, e.key == Key::right ? 1 : -1)) {
-                    changed();
-                }
-                break;
-            case Key::enter:
-            case Key::space:
-                if (selected_ == SettingsRow::close) {
-                    return close();
-                }
-                if (selected_ == SettingsRow::more) {
-                    return open_more();
-                }
-                if (selected_ == SettingsRow::defaults) {
-                    reset_to_defaults();
-                    changed();
-                } else if (is_box(selected_)) {
-                    bool* f = flag_of(values_, selected_);
-                    *f = !*f;
-                    changed();
-                } else if (is_language(selected_)) {
-                    values_.language = values_.language == Language::german ? Language::english : Language::german;
-                    changed();
-                } else if (is_choice(selected_)) {
-                    // Space cycles; wraps from the last choice to the first.
-                    if (!settings_step(values_, selected_, 1)) {
-                        (selected_ == SettingsRow::fade_speed ? values_.fade_speed : values_.animation_speed) =
-                            selected_ == SettingsRow::fade_speed ? kFadeChoices.front().value
-                                                                 : kAnimationChoices.front().value;
-                    }
-                    changed();
-                }
-                break;
-            default:
-                break;
-        }
-        return Transition::stay();
+        return key(e);
     }
-    if (e.type == InputEvent::Type::mouse_move) {
-        if (const auto row = settings_row_at(e.pos)) {
-            selected_ = *row;
-        }
-        if (dragging_ && is_slider(selected_)) {
-            ComfortSettings before = values_;
-            render::Point p{e.pos.x, settings_row_rect(selected_).y + 4};
-            if (settings_click(values_, p) && !(before == values_)) {
-                changed();
-            }
-        }
-        return Transition::stay();
-    }
-    if (e.type == InputEvent::Type::mouse_up) {
-        dragging_ = false;
-        return Transition::stay();
-    }
-    if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
-        const auto row = settings_row_at(e.pos);
-        if (!row) {
+    if (volume_drag_) {
+        if (e.type == InputEvent::Type::mouse_move) {
+            set_volume(*volume_drag_, e.pos.x);
             return Transition::stay();
         }
-        selected_ = *row;
-        if (*row == SettingsRow::close) {
+        if (e.type == InputEvent::Type::mouse_up) {
+            volume_drag_.reset();
+            return Transition::stay();
+        }
+    }
+    const bool button_held = buttons_.active();
+    if (const auto clicked = buttons_.handle(e)) {
+        if (*clicked == 1) {
             return close();
         }
-        if (*row == SettingsRow::more) {
-            return open_more();
+        restore_defaults();
+        return Transition::stay();
+    }
+    if (button_held || buttons_.active()) {
+        return Transition::stay();
+    }
+    if (scroller_.handle(e)) {
+        if (e.type == InputEvent::Type::mouse_wheel) {
+            focus_ = row_at(e.pos);  // another row is under the pointer now
         }
-        if (*row == SettingsRow::defaults) {
-            reset_to_defaults();
-            changed();
-            return Transition::stay();
+        return Transition::stay();
+    }
+    const auto row = row_at(e.pos);
+    if (e.type == InputEvent::Type::mouse_move) {
+        if (row) {
+            focus_ = row;
         }
-        dragging_ = is_slider(*row);
-        if (settings_click(values_, e.pos)) {
+        return Transition::stay();
+    }
+    if (e.type != InputEvent::Type::mouse_down) {
+        return Transition::stay();
+    }
+    if (e.button == MouseButton::right) {
+        if (!row) {
+            return close();
+        }
+        if (art_ && art_->help) {
+            const SettingRow& r = rows_[*row];
+            return Transition::push(std::make_unique<HelpBoxScreen>(
+                art_->help, std::string{r.label.in(values_.language)}, std::string{r.help.in(values_.language)}));
+        }
+        return Transition::stay();
+    }
+    if (e.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    if (!kSettingsPanel.rect().contains(e.pos)) {
+        return close();  // a click beside the dialog leaves it, as in the original's menu
+    }
+    if (row) {
+        focus_ = row;
+        if (rows_[*row].kind == SettingKind::volume) {
+            if (e.pos.x >= settings_volume_rect(0).x - 8) {
+                volume_drag_ = row;
+                set_volume(*row, e.pos.x);
+            }
+        } else if (step_setting(values_, rows_[*row], 0)) {
             changed();
         }
     }
     return Transition::stay();
 }
 
-void SettingsScreen::draw(Surface& s) {
-    formats::Vga6Palette pal{};
-    const auto set = [&](std::uint8_t i, std::uint8_t r, std::uint8_t g, std::uint8_t b) { pal[i] = {r, g, b}; };
-    set(kBackdrop, 2, 3, 8);
-    set(kPanel, 6, 8, 16);
-    set(kBorder, 22, 30, 50);
-    set(kText, 56, 58, 63);
-    set(kTextDim, 34, 38, 48);
-    set(kFocus, 12, 18, 36);
-    set(kTrack, 10, 12, 22);
-    set(kFill, 24, 44, 63);
-    set(kButton, 14, 20, 38);
-    set(kAccent, 63, 52, 20);
-    set(kStarDim, 14, 16, 26);
-    s.set_palette(pal);
-    s.set_pointer_images(nullptr);
-    s.clear_clip();
-    render::Framebuffer8& fb = s.pixels();
-    fb.fill(kBackdrop);
-    // A few fixed "stars" behind the panel keep the backdrop from being a flat colour.
-    for (int i = 0; i < 70; ++i) {
-        const int x = (i * 97 + 31) % 640;
-        const int y = (i * 53 + 17) % 480;
-        fb.put({x, y}, i % 5 == 0 ? kText : kStarDim);
+ClickSound SettingsScreen::click_sound(render::Point at) const {
+    if (const auto b = buttons_.at(at)) {
+        return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;
     }
-    fb.fill_rect(kSettingsPanel, kPanel);
-    const auto frame = [&](render::Rect r, std::uint8_t c) {
-        fb.fill_rect({r.x, r.y, r.w, 1}, c);
-        fb.fill_rect({r.x, r.y + r.h - 1, r.w, 1}, c);
-        fb.fill_rect({r.x, r.y, 1, r.h}, c);
-        fb.fill_rect({r.x + r.w - 1, r.y, 1, r.h}, c);
-    };
-    frame(kSettingsPanel, kBorder);
+    const bool scrolls = scroller_.scrolls() && scroller_.bar().contains(at);
+    return scrolls || row_at(at) || !kSettingsPanel.rect().contains(at) ? ClickSound::field : ClickSound::none;
+}
 
-    const bool de = values_.language == Language::german;
-    // The remake's own texts are UTF-8; the fonts get Latin-1 codes with composed umlauts
-    // (render::with_composed_umlauts).
-    const auto text = [&](render::Point at, std::string_view str, std::uint8_t colour) {
-        render::TextStyle ts;
-        ts.font = kFont;
-        ts.colours.fill(colour);
-        render::draw_text(fb, *fonts_, ts, at, render::utf8_to_font_text(str), nullptr);
-    };
-    const auto width = [&](std::string_view str) {
-        render::TextStyle ts;
-        ts.font = kFont;
-        return render::text_width(*fonts_, ts, render::utf8_to_font_text(str));
-    };
-    const std::string_view title = de ? "Einstellungen" : "Settings";
-    text({kSettingsPanel.x + (kSettingsPanel.w - width(title)) / 2, kSettingsPanel.y + 14}, title, kAccent);
-    fb.fill_rect({kSettingsPanel.x + 20, kSettingsPanel.y + 38, kSettingsPanel.w - 40, 1}, kBorder);
+void SettingsScreen::draw(Surface& surface) {
+    if (!art_) {
+        return;
+    }
+    surface.clear_clip();
+    const MetalArt& art = *art_;
+    const Language lang = values_.language;
+    NativePainter painter(surface, art.palette, art.fonts.get());
+    const MetalPanel& panel = kSettingsPanel;
+    constexpr Bilingual kTitle{"OpenMOO2 settings", "OpenMOO2-Einstellungen"};
+    draw_metal_panel(painter, art, panel, kTitle.in(lang), kRuleDown - (panel.list().y - panel.at.y));
+    draw_metal_rule(painter, art, panel, panel.at.y + kRuleDown);
 
-    for (int i = 0; i < kSettingsRowCount; ++i) {
-        const auto row = static_cast<SettingsRow>(i);
-        const render::Rect band = settings_row_rect(row);
-        const bool focus = row == selected_;
-        if (row >= SettingsRow::defaults) {
-            fb.fill_rect(band, focus ? kFocus : kButton);
-            frame(band, focus ? kAccent : kBorder);
-            const std::string_view label = row_label(row, values_.language);
-            text({band.x + (band.w - width(label)) / 2, band.y + 7}, label, kText);
+    for (std::size_t v = 0; v < kSettingsLinesVisible; ++v) {
+        const SettingsLine* line = line_at(v);
+        if (line == nullptr) {
+            break;
+        }
+        const render::Rect r = settings_line_rect(v);
+        const render::Point text_at{panel.at.x + kMetalLabelX, r.y + kTextDown};
+        if (line->heading) {
+            painter.text(kHeading, {text_at.x, r.y + 4}, setting_group_title(*line->heading).in(lang));
             continue;
         }
-        if (focus) {
-            fb.fill_rect(band, kFocus);
-        }
-        const int ty = band.y + 6;
-        text({kLabelX, ty}, row_label(row, values_.language), focus ? kText : kTextDim);
-        if (is_slider(row)) {
-            const int v = volume_of(values_, row);
-            const render::Rect track = settings_volume_track();
-            const render::Rect bar{track.x, band.y + 10, track.w, 8};
-            fb.fill_rect(bar, kTrack);
-            fb.fill_rect({bar.x, bar.y, bar.w * v / 100, bar.h}, kFill);
-            fb.fill_rect({bar.x + bar.w * v / 100 - 1, bar.y - 3, 3, bar.h + 6}, kText);
-            text({track.x + track.w + 14, ty}, std::format("{}%", v), kText);
-        } else if (is_language(row)) {
-            static constexpr std::array<std::string_view, 2> kNames{"English", "Deutsch"};
-            for (std::size_t c = 0; c < kNames.size(); ++c) {
-                render::Rect r = settings_language_rect(c);
-                r.y = band.y + 4;
-                const bool sel = (c == 1) == (values_.language == Language::german);
-                fb.fill_rect(r, sel ? kFill : kTrack);
-                text({r.x + (r.w - width(kNames[c])) / 2, r.y + 3}, kNames[c], sel ? kBackdrop : kTextDim);
+        const SettingRow& row = rows_[line->row];
+        painter.text(kLabel, text_at, row.label.in(lang));
+        switch (row.kind) {
+            case SettingKind::on_off:
+                draw_switch(painter, art, panel, r.y, row.get(values_) != 0);
+                break;
+            case SettingKind::volume: {
+                const render::Rect bar = settings_volume_rect(v);
+                draw_volume_bar(painter, art, {bar.x, bar.y}, row.get(values_));
+                break;
             }
-        } else if (is_choice(row)) {
-            const bool fade = row == SettingsRow::fade_speed;
-            const std::size_t sel = fade ? nearest_choice(values_.fade_speed, kFadeChoices)
-                                         : nearest_choice(values_.animation_speed, kAnimationChoices);
-            for (std::size_t c = 0; c < kFadeChoices.size(); ++c) {
-                render::Rect r = settings_choice_rect(c);
-                r.y = band.y + 4;
-                static constexpr std::array<std::string_view, 4> kFadeDe{"Aus", "Ruhig", "Normal", "Flott"};
-                static constexpr std::array<std::string_view, 4> kAnimationDe{"Ruhig", "Normal", "Flott", "Rasant"};
-                const std::string_view label = de ? (fade ? kFadeDe[c] : kAnimationDe[c])
-                                                  : (fade ? kFadeChoices[c].label : kAnimationChoices[c].label);
-                fb.fill_rect(r, c == sel ? kFill : kTrack);
-                text({r.x + (r.w - width(label)) / 2, r.y + 3}, label, c == sel ? kBackdrop : kTextDim);
-            }
-        } else {
-            ComfortSettings copy = values_;
-            const bool on = *flag_of(copy, row);
-            const render::Rect box{kControlX, band.y + 6, 16, 16};
-            fb.fill_rect(box, kTrack);
-            frame(box, focus ? kAccent : kBorder);
-            if (on) {
-                fb.fill_rect({box.x + 4, box.y + 4, 8, 8}, kFill);
-            }
-            text({box.x + 26, ty}, on ? (de ? "An" : "On") : (de ? "Aus" : "Off"), on ? kText : kTextDim);
+            case SettingKind::choice:
+                painter.text(kLabel, {panel.at.x + kValueRight, text_at.y}, setting_choice_label(values_, row).in(lang),
+                             TextPlace::right);
+                break;
         }
     }
-    text({kLabelX, kButtonY - 24},
-         de ? "Überlagerungen zeigen mehr Informationen und ändern nie ein Ergebnis."
-            : "Overlays show more information and never change a result.",
-         kTextDim);
-    text({kLabelX, kButtonY - 12},
-         de ? "Intro und Videogröße gelten ab dem nächsten Start." : "Intro and video scaling apply at the next start.",
-         kTextDim);
+    draw_scroll_bar(surface, art.scroll, scroller_);
+
+    {
+        constexpr Bilingual kHint{"Point at a setting to read what it does.",
+                                  "Zeige auf eine Einstellung, um zu lesen, was sie bewirkt."};
+        const auto lines = painter.wrap(kHelp, (focus_ ? rows_[*focus_].help : kHint).in(lang), kHelpWidth);
+        for (std::size_t i = 0; i < lines.size() && i < kHelpLines; ++i) {
+            painter.line(kHelp,
+                         {panel.at.x + kHelpLeft, panel.at.y + kHelpDown + static_cast<std::int32_t>(i) * kHelpPitch},
+                         lines[i]);
+        }
+    }
+
+    constexpr std::array<Bilingual, 2> kButtons{{{"Defaults", "Standard"}, {"Accept", "Annehmen"}}};
+    for (std::size_t i = 0; i < kButtons.size(); ++i) {
+        draw_socket(painter, art, buttons_.rect(i));
+        draw_button(painter, art.button, buttons_.rect(i), kButtons[i].in(lang), buttons_.held() == i,
+                    buttons_.enabled(i));
+    }
 }
 
 }  // namespace openmoo2::ui

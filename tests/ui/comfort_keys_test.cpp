@@ -44,6 +44,10 @@ TEST_CASE("comfort keys: letters work on the map only, function keys on every ma
         CHECK_FALSE(ui::comfort_action("colonies-list", letter(c), on));
     }
     CHECK_FALSE(ui::comfort_action("leaders", letter('c'), on));
+    // No list of keys over the settings, a help box or the list itself.
+    for (const char* screen : {"settings", "help-box", "key-help"}) {
+        CHECK_FALSE(ui::comfort_action(screen, function(1), on));
+    }
     CHECK_FALSE(ui::comfort_action("galaxy-map", letter('d'), on));
     CHECK_FALSE(ui::comfort_action("galaxy-map", function(10), on));
     // Nothing leaves a screen with something unfinished.

@@ -1,96 +1,140 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The comfort settings screen (#161, docs/design/settings.md): a remake-only screen in the remake's own style (no
-// pictures of the original: a dark panel, the game's fonts, own palette). Modern presentation only. The pure parts
-// (rows, steps, hit tests) are free functions so tests need no window.
-#include <array>
+// The comfort settings screen (#161, docs/design/settings.md): a dialog over the running screen that looks like the
+// original's own settings dialog (#233, ui/native_look.hpp, docs/design/native-look.md). Modern presentation only.
+//
+// The list is a table: a new setting is one line in settings_rows() (settings_screen.cpp); the switches of the tables
+// kComfortFlags and kMoreOverlayFlags (core, #234) are rows by themselves. Groups, scrolling, help texts, clicks and
+// keys follow from the table.
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/render/geometry.hpp"
-#include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
 
-// The rows, top to bottom, then the two buttons. Keyboard focus walks this order.
-enum class SettingsRow : std::uint8_t {
-    music_volume,
-    effects_volume,
-    voice_volume,
-    fade_speed,
-    animation_speed,
-    skip_intro,
-    auto_save_every_turn,
-    video_letterbox,
-    overlay_scan_range,
-    overlay_colony_badges,
-    overlay_fleet_ships,
-    overlay_arrivals,
-    overlay_list_growth,
-    language,  // choice: English / German (#194)
-    defaults,  // button: back to the original's values
-    more,      // button: the page of the comforts and the further overlays (#234, ui/comforts_screen.hpp)
-    close,     // button: save and leave
+// ---- the table --------------------------------------------------------------------------------------------------
+
+enum class SettingGroup : std::uint8_t { sound, display, overlays, controls, game };
+inline constexpr std::size_t kSettingGroupCount = 5;
+[[nodiscard]] Bilingual setting_group_title(SettingGroup group) noexcept;
+
+enum class SettingKind : std::uint8_t {
+    volume,  // 0 .. 100 in steps of 10: ten segments
+    choice,  // one of a few named values: shown at the right, a click takes the next one
+    on_off,  // the switch in the left column
 };
-inline constexpr int kSettingsRowCount = 17;
-inline constexpr int kSettingsVolumeStep = 10;
 
-struct SettingsChoice {
-    int value;
-    std::string_view label;
+struct SettingChoice {
+    int value = 0;
+    Bilingual label{};
 };
-inline constexpr std::array<SettingsChoice, 4> kFadeChoices{{{0, "Off"}, {50, "Slow"}, {100, "Normal"}, {200, "Fast"}}};
-inline constexpr std::array<SettingsChoice, 4> kAnimationChoices{
-    {{50, "Slow"}, {100, "Normal"}, {150, "Fast"}, {200, "Faster"}}};
 
-// Layout in screen pixels.
-inline constexpr render::Rect kSettingsPanel{100, 14, 440, 452};
-[[nodiscard]] render::Rect settings_row_rect(SettingsRow row) noexcept;         // the band of the row (or the button)
-[[nodiscard]] render::Rect settings_volume_track() noexcept;                    // x range of the sliders (same for all)
-[[nodiscard]] render::Rect settings_choice_rect(std::size_t index) noexcept;    // the index-th choice segment
-[[nodiscard]] render::Rect settings_language_rect(std::size_t index) noexcept;  // 0 = English, 1 = German
+struct SettingRow {
+    SettingGroup group = SettingGroup::game;
+    SettingKind kind = SettingKind::on_off;
+    Bilingual label{};  // short: the heading above already names the group
+    Bilingual help{};   // at most three lines below the list
+    std::function<int(const ComfortSettings&)> get{};
+    std::function<void(ComfortSettings&, int)> set{};
+    std::span<const SettingChoice> choices{};  // choice rows only
+};
 
-// Steps the row's value one step down (-1) or up (+1): volumes by 10, choices to the next listed value (a hand-edited
-// value in between steps to the next listed one in that direction), booleans switch. False when nothing changed.
-bool settings_step(ComfortSettings& values, SettingsRow row, int direction) noexcept;
-// The row or button under a screen pixel, or none.
-[[nodiscard]] std::optional<SettingsRow> settings_row_at(render::Point at) noexcept;
-// A left click at `at`: sets a slider to the clicked position, picks a clicked choice, switches a clicked box. False
-// when nothing changed (buttons are handled by the screen).
-bool settings_click(ComfortSettings& values, render::Point at) noexcept;
+// Rows for members of ComfortSettings (or of a struct in it).
+[[nodiscard]] SettingRow switch_row(SettingGroup group, Bilingual label, Bilingual help, bool ComfortSettings::* flag);
+template <class Part>
+[[nodiscard]] SettingRow switch_row(SettingGroup group, Bilingual label, Bilingual help, Part ComfortSettings::* part,
+                                    bool Part::* flag) {
+    return {group,
+            SettingKind::on_off,
+            label,
+            help,
+            [=](const ComfortSettings& v) { return v.*part.*flag ? 1 : 0; },
+            [=](ComfortSettings& v, int on) { v.*part.*flag = on != 0; }};
+}
+[[nodiscard]] SettingRow volume_row(Bilingual label, Bilingual help, int ComfortSettings::* percent);
+[[nodiscard]] SettingRow choice_row(SettingGroup group, Bilingual label, Bilingual help,
+                                    std::span<const SettingChoice> choices, int ComfortSettings::* value);
+
+// All rows in the order of the list; rows of one group stand together.
+[[nodiscard]] const std::vector<SettingRow>& settings_rows();
+
+// The next value up (+1) or down (-1), or around (0: what a click does): volumes by 10, choices to the next listed
+// value (from a hand-edited value in between to the next listed one), switches on / off. False when nothing changed.
+bool step_setting(ComfortSettings& values, const SettingRow& row, int direction);
+// The label of the listed choice closest to the value.
+[[nodiscard]] Bilingual setting_choice_label(const ComfortSettings& values, const SettingRow& row);
+
+// ---- the screen -------------------------------------------------------------------------------------------------
+
+// A line of the list: a heading or a row of the table.
+struct SettingsLine {
+    std::optional<SettingGroup> heading{};
+    std::size_t row = 0;
+};
+[[nodiscard]] std::vector<SettingsLine> settings_lines(std::span<const SettingRow> rows);
+
+inline constexpr MetalPanel kSettingsPanel{{127, 22}, {106, 58}};
+inline constexpr std::size_t kSettingsLinesVisible = 17;
+[[nodiscard]] render::Rect settings_line_rect(std::size_t visible_line) noexcept;
+[[nodiscard]] render::Rect settings_volume_rect(std::size_t visible_line) noexcept;  // the segments of a volume row
+[[nodiscard]] render::Rect settings_button_rect(std::size_t index) noexcept;         // 0 defaults, 1 accept
+[[nodiscard]] render::Rect settings_scroll_rect() noexcept;
 
 // Called with the values after every change (final = false) and when the screen closes (final = true).
 using SettingsHandler = std::function<void(const ComfortSettings& values, bool final)>;
 
 class SettingsScreen final : public Screen {
 public:
-    SettingsScreen(std::shared_ptr<const render::FontSet> fonts, ComfortSettings initial, SettingsHandler handler);
+    // Without `art` (no game data) the screen works but draws nothing. `rows` must outlive it.
+    SettingsScreen(std::shared_ptr<const MetalArt> art, ComfortSettings initial, SettingsHandler handler,
+                   std::span<const SettingRow> rows = settings_rows());
 
     [[nodiscard]] std::string_view name() const noexcept override { return "settings"; }
+    // A popup: the screen it was opened from stays visible around it.
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
 
     [[nodiscard]] const ComfortSettings& values() const noexcept { return values_; }
-    [[nodiscard]] SettingsRow selected() const noexcept { return selected_; }
+    // The row the explanation belongs to: under the pointer or chosen with the keys.
+    [[nodiscard]] std::optional<std::size_t> focus() const noexcept { return focus_; }
+    [[nodiscard]] const ListScroller& scroller() const noexcept { return scroller_; }
+    // The line shown at `visible_line`, or null below the end of the list.
+    [[nodiscard]] const SettingsLine* line_at(std::size_t visible_line) const noexcept;
 
 private:
     Transition close();
-    Transition open_more();
     void changed();
     // The original's values for everything on the screen; the language and the remembered rule choice stay.
-    void reset_to_defaults();
+    [[nodiscard]] ComfortSettings defaults() const;
+    void restore_defaults();
+    [[nodiscard]] std::optional<std::size_t> visible_line(render::Point at) const noexcept;
+    [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
+    void set_volume(std::size_t row, std::int32_t pointer_x);
+    void move_focus(int direction);
+    Transition key(const InputEvent& event);
 
-    std::shared_ptr<const render::FontSet> fonts_;
+    std::shared_ptr<const MetalArt> art_;
     ComfortSettings values_;
     SettingsHandler handler_;
-    SettingsRow selected_ = SettingsRow::music_volume;
-    bool dragging_ = false;  // a volume slider is being dragged with the left button
+    std::span<const SettingRow> rows_;
+    std::vector<SettingsLine> lines_;
+    ListScroller scroller_;
+    ButtonRow buttons_;
+    std::optional<std::size_t> focus_{};
+    std::optional<std::size_t> volume_drag_{};  // the volume row that follows the pointer
 };
 
 }  // namespace openmoo2::ui

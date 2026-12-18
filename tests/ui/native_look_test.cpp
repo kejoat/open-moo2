@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The shared parts of the added screens (#233): cutting and stretching pictures, the scroll bar, buttons and the help
+// box, with made-up pictures. The last case checks with the player's own data that every text has room in both
+// languages (MOO2_LBX_DIR, owner's PC only).
+#include "openmoo2/ui/native_look.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <string>
+
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/ui/key_help_screen.hpp"
+#include "openmoo2/ui/rules_screen.hpp"
+#include "openmoo2/ui/settings_screen.hpp"
+
+using namespace openmoo2;
+using ui::PixelImage;
+
+namespace {
+
+ui::InputEvent mouse(ui::InputEvent::Type type, render::Point p, ui::MouseButton button = ui::MouseButton::left) {
+    ui::InputEvent e;
+    e.type = type;
+    e.pos = p;
+    e.button = button;
+    return e;
+}
+constexpr auto kDown = ui::InputEvent::Type::mouse_down;
+constexpr auto kUp = ui::InputEvent::Type::mouse_up;
+constexpr auto kMove = ui::InputEvent::Type::mouse_move;
+
+// Pixel value = 10 * row + column.
+PixelImage numbered(render::Size size) {
+    PixelImage img(size);
+    for (std::int32_t y = 0; y < size.h; ++y) {
+        for (std::int32_t x = 0; x < size.w; ++x) {
+            img.set(x, y, static_cast<std::int16_t>(10 * y + x));
+        }
+    }
+    return img;
+}
+
+std::string row_text(const PixelImage& img, std::int32_t y) {
+    std::string out;
+    for (std::int32_t x = 0; x < img.size.w; ++x) {
+        out += std::to_string(img.at(x, y)) + " ";
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("native look: a sprite becomes pixels with its gaps transparent", "[ui][native]") {
+    render::Sprite raw;
+    raw.size = {3, 1};
+    raw.coding = render::Sprite::Coding::raw;
+    raw.bytes = {5, 0, 7};
+    CHECK(row_text(ui::to_pixels(raw), 0) == "5 -1 7 ");
+    render::Sprite rle;
+    rle.size = {4, 2};
+    rle.runs = {{1, 0, 2, 0, 2}};
+    rle.bytes = {8, 9};
+    const PixelImage img = ui::to_pixels(rle);
+    CHECK(row_text(img, 0) == "-1 -1 -1 -1 ");
+    CHECK(row_text(img, 1) == "-1 -1 8 9 ");
+}
+
+TEST_CASE("native look: pictures grow by repeating the part before the cut", "[ui][native]") {
+    const PixelImage img = numbered({6, 3});
+    const PixelImage wide = ui::stretched(img, {5, 0}, {4, 0}, {2, 0});
+    CHECK(wide.size == render::Size{11, 3});
+    CHECK(row_text(wide, 0) == "0 1 2 3 2 3 2 3 2 4 5 ");
+    const PixelImage tall = ui::stretched(img, {0, 2}, {0, 2}, {0, 1});
+    CHECK(tall.size == render::Size{6, 5});
+    CHECK(tall.at(0, 1) == 10);
+    CHECK(tall.at(0, 2) == 10);
+    CHECK(tall.at(0, 3) == 10);
+    CHECK(tall.at(0, 4) == 20);
+    // Narrower: the middle columns go, both ends stay.
+    CHECK(row_text(ui::with_width(img, 4), 0) == "0 1 4 5 ");
+    CHECK(ui::with_width(img, 9).size.w == 9);
+    CHECK(ui::with_width(img, 9).at(8, 0) == 5);
+}
+
+TEST_CASE("native look: tiles and blank button faces wipe lettering", "[ui][native]") {
+    PixelImage img = numbered({6, 1});
+    ui::fill_with_tile(img, {2, 0, 4, 1}, {0, 0, 2, 1});
+    CHECK(row_text(img, 0) == "0 1 0 1 0 1 ");
+    PixelImage button = numbered({4, 6});
+    button.set(1, 2, 99);
+    button.set(1, 3, 99);
+    const PixelImage blank = ui::blank_face(button, {1, 1, 2, 4});
+    CHECK(blank.at(1, 2) == 1);   // upper half: the row above
+    CHECK(blank.at(1, 3) == 51);  // lower half: the row below
+    CHECK(blank.at(0, 2) == 20);  // outside the lettering nothing changes
+}
+
+TEST_CASE("native look: the scroll bar follows wheel, arrows, track and thumb", "[ui][native]") {
+    ui::ListScroller s({100, 50, ui::kScrollBarWidth, 200}, 10);
+    s.set_total(8);
+    CHECK_FALSE(s.scrolls());
+    CHECK(s.handle(mouse(kDown, {105, 60})));  // still the bar's click, but nothing moves
+    CHECK(s.first() == 0);
+    CHECK_FALSE(s.pressed_arrow());
+
+    s.set_total(30);
+    ui::InputEvent wheel;
+    wheel.type = ui::InputEvent::Type::mouse_wheel;
+    wheel.wheel = -2;
+    CHECK(s.handle(wheel));
+    CHECK(s.first() == 2 * ui::ListScroller::kWheelRows);
+    wheel.wheel = 9;
+    s.handle(wheel);
+    CHECK(s.first() == 0);
+
+    const render::Rect down = s.arrow(1);
+    s.handle(mouse(kDown, {down.x + 3, down.y + 3}));
+    CHECK(s.first() == 1);
+    CHECK(s.pressed_arrow() == 1);
+    s.handle(mouse(kUp, {down.x + 3, down.y + 3}));
+    CHECK_FALSE(s.pressed_arrow());
+    s.handle(mouse(kDown, {s.arrow(0).x + 3, s.arrow(0).y + 3}));
+    CHECK(s.first() == 0);
+    s.handle(mouse(kUp, {0, 0}));
+
+    // The thumb covers its share of the track, starts at its top and ends at its bottom.
+    const render::Rect track = s.track();
+    const render::Rect top = s.thumb();
+    CHECK(top.y >= track.y);
+    s.scroll_to(1000);
+    CHECK(s.first() == 20);
+    const render::Rect bottom = s.thumb();
+    CHECK(bottom.h == top.h);
+    CHECK(bottom.y + bottom.h <= track.y + track.h);
+    CHECK(bottom.y > top.y);
+    // A press on the thumb keeps its place; dragging to the top shows the first row; after the release it rests.
+    s.handle(mouse(kDown, {bottom.x + 2, bottom.y + 5}));
+    CHECK(s.dragging());
+    CHECK(s.first() == 20);
+    s.handle(mouse(kMove, {300, track.y - 50}));
+    CHECK(s.first() == 0);
+    s.handle(mouse(kUp, {300, track.y - 50}));
+    CHECK_FALSE(s.dragging());
+    CHECK_FALSE(s.handle(mouse(kMove, {bottom.x, bottom.y})));
+    CHECK(s.first() == 0);
+    // A press in the empty track brings the thumb there.
+    s.handle(mouse(kDown, {track.x + 5, track.y + track.h - 2}));
+    CHECK(s.first() == 20);
+    s.handle(mouse(kUp, {0, 0}));
+    CHECK_FALSE(s.handle(mouse(kDown, {90, 60})));  // beside the bar
+
+    s.scroll_to(5);
+    s.show(5);
+    CHECK(s.first() == 5);
+    s.show(15);
+    CHECK(s.first() == 6);
+    s.show(2);
+    CHECK(s.first() == 2);
+    s.set_total(4);
+    CHECK(s.first() == 0);
+}
+
+TEST_CASE("native look: buttons act on the release over the pressed button", "[ui][native]") {
+    ui::ButtonRow b({{0, 0, 10, 10}, {20, 0, 10, 10}});
+    CHECK_FALSE(b.handle(mouse(kDown, {5, 5})));
+    CHECK(b.held() == 0);
+    b.handle(mouse(kMove, {25, 5}));  // off the button: drawn up again, but still active
+    CHECK_FALSE(b.held());
+    CHECK(b.active());
+    b.handle(mouse(kMove, {5, 5}));
+    CHECK(b.held() == 0);
+    CHECK(b.handle(mouse(kUp, {5, 5})) == 0);
+    CHECK_FALSE(b.active());
+    // Released elsewhere, pressed with another mouse button, or disabled: no click.
+    b.handle(mouse(kDown, {5, 5}));
+    CHECK_FALSE(b.handle(mouse(kUp, {25, 5})));
+    b.handle(mouse(kDown, {5, 5}, ui::MouseButton::right));
+    CHECK_FALSE(b.handle(mouse(kUp, {5, 5}, ui::MouseButton::right)));
+    b.enable(1, false);
+    b.handle(mouse(kDown, {25, 5}));
+    CHECK_FALSE(b.held());
+    CHECK_FALSE(b.handle(mouse(kUp, {25, 5})));
+    // A release without a press before it (the press closed another screen) is nobody's click.
+    CHECK_FALSE(b.handle(mouse(kUp, {5, 5})));
+}
+
+TEST_CASE("native look: capitals with umlauts", "[ui][native]") {
+    CHECK(ui::upper_utf8("Accept") == "ACCEPT");
+    CHECK(ui::upper_utf8("Zurück, Öl, größer") == "ZURÜCK, ÖL, GRÖßER");
+}
+
+TEST_CASE("native look: the help box closes with the next click or key", "[ui][native]") {
+    ui::HelpBoxScreen box(nullptr, "Title", "Text");
+    CHECK_FALSE(box.opaque());
+    CHECK(box.handle(mouse(kMove, {5, 5})).kind == ui::Transition::Kind::stay);
+    CHECK(box.handle(mouse(kUp, {5, 5}, ui::MouseButton::right)).kind == ui::Transition::Kind::stay);
+    CHECK(box.handle(mouse(kDown, {5, 5})).kind == ui::Transition::Kind::pop);
+    ui::InputEvent key;
+    key.key = ui::Key::escape;
+    CHECK(box.handle(key).kind == ui::Transition::Kind::pop);
+    ui::Surface s;
+    box.draw(s);  // without pictures it draws nothing
+    CHECK(s.pixels().at({320, 240}) == 0);
+}
+
+TEST_CASE("native look: every text has room in English and German (needs MOO2_LBX_DIR)", "[ui][native][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto metal = ui::load_metal_art(assets);
+    REQUIRE(metal);
+    const auto console = ui::load_console_art(assets);
+    REQUIRE(console);
+    ui::Surface surface;
+    surface.set_palette((*metal)->palette);
+    const ui::NativePainter painter(surface, (*metal)->palette, (*metal)->fonts.get());
+    const ui::TextLook body{.font = 2};
+    for (const Language lang : {Language::english, Language::german}) {
+        const std::int32_t value_left = ui::settings_volume_rect(0).x;
+        const std::int32_t label_left = ui::kSettingsPanel.at.x + ui::kMetalLabelX;
+        for (const ui::SettingRow& row : ui::settings_rows()) {
+            INFO("setting: " << row.label.in(lang));
+            const std::int32_t label = painter.width(body, row.label.in(lang));
+            std::int32_t room = ui::settings_line_rect(0).x + ui::settings_line_rect(0).w - label_left - 8;
+            if (row.kind == ui::SettingKind::volume) {
+                room = value_left - label_left - 8;
+            }
+            for (const ui::SettingChoice& c : row.choices) {
+                CHECK(label + 10 + painter.width(body, c.label.in(lang)) <= room);
+            }
+            CHECK(label <= room);
+            CHECK(painter.wrap(body, row.help.in(lang), 318).size() <= 3);
+        }
+        for (const ui::KeyHelp& line : ui::key_help()) {
+            INFO("key: " << line.english);
+            const bool german = lang == Language::german;
+            CHECK(painter.width(ui::kHelpBoxText, german ? line.keys_german : line.keys_english) + 8 <=
+                  ui::kKeyHelpMeaningX);
+            CHECK(ui::kKeyHelpMeaningX + painter.width(ui::kHelpBoxText, german ? line.german : line.english) <=
+                  ui::kHelpBoxTextWidth);
+        }
+        for (const sim::RuleOptionDef& def : sim::rule_option_registry()) {
+            INFO("rule: " << def.id);
+            const bool german = lang == Language::german;
+            CHECK(22 + painter.width(body, german ? def.name_de : def.name_en) <= ui::rules_line_rect(0).w);
+            CHECK(painter.wrap(body, german ? def.help_de : def.help_en, 528).size() <= 6);
+        }
+    }
+}

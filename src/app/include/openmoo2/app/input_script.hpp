@@ -7,6 +7,8 @@
 //                                     home end f1..f12, a letter a-z or a digit 0-9; optional prefix shift+ ctrl+ alt+
 //   at <tick> click <x> <y> [button]  move, press and release; x 0..639, y 0..479 (screen pixels); button left
 //                                     (default), right or middle
+//   at <tick> press <x> <y> [button]  move and press / move and release: a held button, a drag
+//   at <tick> release <x> <y> [button]
 //   at <tick> move <x> <y>            move the mouse only
 // A tick is the index of the main loop frame (0 = the first); in a headless run it is also the screen clock. Events of
 // one tick run in file order, before that frame's tick and drawing.

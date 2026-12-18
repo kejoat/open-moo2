@@ -35,6 +35,7 @@ One command per line, `#` starts a comment, blank lines are ignored.
 |---|---|
 | `at <tick> key <name>` | key press; `<name>`: `escape enter backspace tab space left right up down page_up page_down home end`, `f1`..`f12`, a lower-case letter or a digit; prefix `shift+` `ctrl+` `alt+` allowed |
 | `at <tick> click <x> <y> [button]` | mouse move, press and release at the pixel; `x` 0..639, `y` 0..479; button `left` (default), `right`, `middle` |
+| `at <tick> press <x> <y> [button]`, `at <tick> release <x> <y> [button]` | mouse move and press / move and release: a button held for some ticks, a drag (with `move` in between) |
 | `at <tick> move <x> <y>` | move the mouse only (hover) |
 | `at <tick> wheel <x> <y> <rows>` | mouse wheel at the pixel (#197): positive rows scroll up, negative down, 1..100 rows |
 

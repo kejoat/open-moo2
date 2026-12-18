@@ -48,6 +48,10 @@ struct Transition {
     [[nodiscard]] static Transition quit() { return {Kind::quit, nullptr}; }
 };
 
+// The sound of a left click (docs/re/game-audio.md): the original plays one sound for a plain field and another one for
+// a button, and none where nothing can be clicked.
+enum class ClickSound : std::uint8_t { none, field, button };
+
 class Screen {
 public:
     Screen() = default;
@@ -74,6 +78,8 @@ public:
     // The pointer cursor number (ui/pointer.hpp: 1..20, kPointerNone = none) at a screen pixel. The original's screens
     // register regions with a cursor number each (the last matching region wins); the default is the normal pointer.
     [[nodiscard]] virtual int pointer_cursor(render::Point /*at*/) const noexcept { return kPointerNormal; }
+    // The sound of a left click at a screen pixel; the app plays it when the mouse button goes down.
+    [[nodiscard]] virtual ClickSound click_sound(render::Point /*at*/) const { return ClickSound::field; }
     // Draws the screen at the original's coordinates. Must not fail: everything it needs is loaded before the screen
     // is created (a factory returns Expected).
     virtual void draw(Surface& surface) = 0;

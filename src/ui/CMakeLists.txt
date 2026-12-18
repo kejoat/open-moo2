@@ -29,13 +29,13 @@ openmoo2_add_module(ui
         src/colony_layout.cpp
         src/comfort_keys.cpp
         src/comfort_layer.cpp
-        src/comforts_screen.cpp
         src/key_help_screen.cpp
         src/more_overlays.cpp
         src/colony_screen.cpp
         src/galaxy_map.cpp
         src/ground_screen.cpp
         src/landing_screen.cpp
+        src/native_look.cpp
         src/new_game_screens.cpp
         src/pointer.cpp
         src/research_screen.cpp

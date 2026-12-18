@@ -153,10 +153,11 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
                 return fail("'key' takes one key name");
             }
             err = parse_key(w[3], se.event);
-        } else if (cmd == "click" || cmd == "move") {
-            const bool click = cmd == "click";
-            if (w.size() != 5 && !(click && w.size() == 6)) {
-                return fail(click ? "'click' takes x y and an optional button" : "'move' takes x y");
+        } else if (cmd == "click" || cmd == "press" || cmd == "release" || cmd == "move") {
+            const bool with_button = cmd != "move";
+            if (w.size() != 5 && !(with_button && w.size() == 6)) {
+                return fail(with_button ? std::format("'{}' takes x y and an optional button", cmd)
+                                        : std::string{"'move' takes x y"});
             }
             err = parse_point(w[3], w[4], se.event.pos);
             if (err.empty() && w.size() == 6) {
@@ -186,16 +187,18 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             se.event.button = ui::MouseButton::middle;
             se.event.wheel = rows;
         } else {
-            return fail(std::format("unknown command '{}' (key, click, move, wheel)", cmd));
+            return fail(std::format("unknown command '{}' (key, click, press, release, move, wheel)", cmd));
         }
         if (!err.empty()) {
             return fail(err);
         }
         script.events.push_back(se);
-        if (cmd == "click") {
-            // Move, press, release in the order a real click produces.
+        // Move, press, release in the order a real click produces.
+        if (cmd == "click" || cmd == "press") {
             se.event.type = ui::InputEvent::Type::mouse_down;
             script.events.push_back(se);
+        }
+        if (cmd == "click" || cmd == "release") {
             se.event.type = ui::InputEvent::Type::mouse_up;
             script.events.push_back(se);
         }

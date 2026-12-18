@@ -3,179 +3,288 @@
 #include "openmoo2/ui/rules_screen.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
-
-#include "openmoo2/ui/colour_finder.hpp"
-#include "openmoo2/ui/new_game_screens.hpp"
+#include <utility>
 
 namespace openmoo2::ui {
 namespace {
 
-constexpr std::size_t kPalette = 9;
-constexpr std::size_t kBodyFont = 2;
-constexpr std::size_t kTitleFont = 4;
-constexpr std::int32_t kLeft = 40;
-constexpr std::int32_t kWidth = 560;
-constexpr std::int32_t kListHeight = 11 * kRulesRowHeight + 8;
-static_assert(kRulesRowsVisible == 11);
-// The wanted colours in 6-bit VGA values, same order as RulesColour.
-constexpr std::array<formats::Vga6, rc_count> kWanted{
-    {{3, 4, 10}, {8, 10, 20}, {16, 20, 36}, {58, 60, 63}, {30, 34, 46}, {20, 46, 63}, {10, 24, 46}, {46, 36, 16}}};
+// The columns and rows follow the custom race screen: headings at the left of their boxes, labels 20 pixels right of
+// the boxes, values right-aligned behind a dotted leader.
+constexpr std::int32_t kLeftBoxX = 60;
+constexpr std::int32_t kLeftRight = 207;  // right edge of the values in the left column
+constexpr std::int32_t kListBoxX = 224;
+constexpr std::int32_t kListRight = 568;
+constexpr std::int32_t kLabelOffset = 20;
+constexpr std::int32_t kHeadingOffset = -2;
+constexpr std::int32_t kTop = 49;
+constexpr std::int32_t kChoicePitch = 17;
+constexpr std::int32_t kPageTop = 160;
+constexpr std::int32_t kScrollX = 577;
+constexpr std::int32_t kHelpTop = 343;
+constexpr std::int32_t kHelpPitch = 13;
+constexpr std::int32_t kHelpWidth = 528;
+constexpr std::size_t kHelpLines = 6;
+constexpr std::int32_t kLeaderStep = 4;
+constexpr std::int32_t kLeaderGap = 2;
+constexpr render::Point kNameBarAt{131, 0};
+constexpr render::Point kTitleAt{321, 15};
+constexpr std::int32_t kButtonWidth = 92;
+constexpr std::int32_t kButtonHeight = 21;
+constexpr std::int32_t kButtonY = 448;
 
-constexpr std::int32_t kScrollBarWidth = 12;
-constexpr std::int32_t kRowWidth = kWidth - kScrollBarWidth - 6;  // the rows leave room for the scroll bar
-
-// The window's texts in both languages (UTF-8; drawn through render::utf8_to_font_text).
 struct Texts {
-    std::string_view title, preset, none, all, recommended, custom, fixes, changes, not_implemented, changes_gameplay,
-        point_at, not_selectable, original_rules, modified_rules, back, accept;
+    std::string_view title_classic, title_remake, preset, rules, fixes, changes, planned, changes_gameplay, point_at,
+        not_selectable, back, accept, fixes_help, changes_help;
 };
-constexpr Texts kEnglish{"Game rules",
+constexpr Texts kEnglish{"Rules: Classic",
+                         "Rules: Remake",
                          "Preset",
-                         "None",
-                         "All",
-                         "Recommended",
-                         "Custom",
+                         "Rules",
                          "Bug fixes",
                          "Rule changes",
-                         "not yet implemented",
-                         "changes gameplay",
-                         "Point at an option to read what it changes.",
-                         "Not yet implemented: this option cannot be switched on yet.",
-                         "Original 1.31 rules",
-                         "Modified rules: {} option(s) on",
+                         "planned",
+                         "changes the game",
+                         "Point at an option to read what it changes. A game keeps the rules it was started with.",
+                         "Not yet implemented: cannot be switched on yet.",
                          "Back",
-                         "Accept"};
-constexpr Texts kGerman{"Spielregeln",
-                        "Voreinstellung",
-                        "Keine",
-                        "Alle",
-                        "Empfohlen",
-                        "Eigene",
-                        "Fehlerbehebungen",
-                        "Regeländerungen",
-                        "noch nicht umgesetzt",
+                         "Accept",
+                         "Corrections of mistakes in the original's rules. The numbers: switched on / available.",
+                         "Changes and additions that were never part of the original. The numbers: switched on / "
+                         "available."};
+constexpr Texts kGerman{"Regeln: Classic",
+                        "Regeln: Remake",
+                        "Auswahl",
+                        "Regeln",
+                        "Korrekturen",
+                        "Änderungen",
+                        "geplant",
                         "ändert das Spiel",
-                        "Zeige auf eine Option, um zu lesen, was sie ändert.",
-                        "Noch nicht umgesetzt: Diese Option lässt sich noch nicht einschalten.",
-                        "Originalregeln 1.31",
-                        "Geänderte Regeln: {} Option(en) an",
+                        "Zeige auf eine Option, um zu lesen, was sie ändert. Ein Spiel behält die Regeln, mit denen "
+                        "es begonnen wurde.",
+                        "Noch nicht umgesetzt: lässt sich noch nicht einschalten.",
                         "Zurück",
-                        "Übernehmen"};
+                        "Weiter",
+                        "Korrekturen von Fehlern in den Regeln des Originals. Die Zahlen: eingeschaltet / verfügbar.",
+                        "Änderungen und Zusätze, die es im Original nie gab. Die Zahlen: eingeschaltet / verfügbar."};
 const Texts& texts_of(Language l) {
     return l == Language::german ? kGerman : kEnglish;
 }
 
-void text(Surface& s, const RulesArt& art, std::size_t font, std::uint8_t colour, render::Point at,
-          std::string_view str) {
-    if (!art.fonts) {
-        return;
-    }
-    render::TextStyle style;
-    style.font = font;
-    style.colours.fill(colour);
-    render::draw_text(s.pixels(), *art.fonts, style, at, render::utf8_to_font_text(str), nullptr);
-}
+struct PresetTexts {
+    sim::RulePreset preset;
+    Bilingual label;
+    Bilingual classic_help;
+    Bilingual remake_help;
+};
+constexpr std::array<PresetTexts, 4> kPresets{{
+    {sim::RulePreset::none,
+     {"None", "Keine"},
+     {"The rules of the original, its mistakes included.", "Die Regeln des Originals mit allen Fehlern."},
+     {"The rules of the original, its mistakes included.", "Die Regeln des Originals mit allen Fehlern."}},
+    {sim::RulePreset::all,
+     {"All", "Alle"},
+     {"Every correction that exists, also those that make the game play differently.",
+      "Alle vorhandenen Korrekturen, auch solche, die den Spielverlauf ändern."},
+     {}},
+    {sim::RulePreset::recommended,
+     {"Recommended", "Empfohlen"},
+     {"Every correction that does not change how the game plays.",
+      "Alle Korrekturen, die den Spielverlauf nicht ändern."},
+     {"Every correction and the rule changes we suggest.", "Alle Korrekturen und die vorgeschlagenen Änderungen."}},
+    {sim::RulePreset::custom,
+     {"Custom", "Eigene"},
+     {"Your own choice: switch single options in the list.",
+      "Deine eigene Auswahl: Schalte einzelne Optionen in der Liste."},
+     {"Your own choice: switch single options in the list.",
+      "Deine eigene Auswahl: Schalte einzelne Optionen in der Liste."}},
+}};
 
-std::int32_t width_of(const RulesArt& art, std::size_t font, std::string_view str) {
-    if (!art.fonts) {
-        return 0;
-    }
-    render::TextStyle style;
-    style.font = font;
-    return render::text_width(*art.fonts, style, render::utf8_to_font_text(str));
-}
+struct Group {
+    Bilingual title;
+    std::array<std::string_view, 4> areas;  // the middle part of the option ids
+};
+constexpr std::array<Group, 9> kGroups{{
+    {{"Galaxy", "Galaxie"}, {"galaxy", "newgame", "specials"}},
+    {{"Computer players", "Computergegner"}, {"ai"}},
+    {{"Colonies", "Kolonien"}, {"colony", "economy"}},
+    {{"Research", "Forschung"}, {"research", "tech"}},
+    {{"Fleets", "Flotten"}, {"fleets", "movement"}},
+    {{"Ships and combat", "Schiffe und Kampf"}, {"combat", "design", "invaders"}},
+    {{"Events", "Ereignisse"}, {"council", "events", "turn"}},
+    {{"Screens", "Bildschirme"}, {"ui", "popup", "view"}},
+    {{"Other", "Weiteres"}, {}},
+}};
 
-// A flat box: border colour, then the panel colour inside.
-void box(Surface& s, render::Rect r, std::uint8_t fill, std::uint8_t border) {
-    s.pixels().fill_rect(r, border);
-    s.pixels().fill_rect({r.x + 1, r.y + 1, r.w - 2, r.h - 2}, fill);
+// The greens of the custom race screen, by palette index.
+enum class Look : std::uint8_t { free, taken, unavailable };
+TextLook option_look(const formats::Vga6Palette& p, Look look, bool pointed) {
+    constexpr std::array<std::array<std::size_t, 2>, 3> kColours{{{145, 149}, {122, 157}, {137, 145}}};
+    const auto& c = kColours[static_cast<std::size_t>(look)];
+    // The option that is explained below is written as bright as a taken one; its box still tells the state.
+    const auto& used = pointed && look != Look::unavailable ? kColours[1] : c;
+    return {.font = 2,
+            .shade = p[used[0]],
+            .body = p[used[1]],
+            .outline = 1,
+            .outline_colour = p[119],
+            .shade_outline = formats::Vga6{}};
+}
+TextLook heading_look(const formats::Vga6Palette& p) {
+    return {.font = 4,
+            .shade = p[122],
+            .body = p[150],
+            .outline = 1,
+            .outline_colour = p[119],
+            .shade_outline = formats::Vga6{}};
 }
 
 bool has(const std::vector<std::string>& v, std::string_view id) {
     return std::find(v.begin(), v.end(), id) != v.end();
 }
 
+// Label, dotted leader and right-aligned value, as the costs on the custom race screen.
+void draw_option(NativePainter& painter, const ConsoleArt& art, render::Point box, std::int32_t right, Look look,
+                 bool pointed, std::string_view label, std::string_view value) {
+    painter.image(art.boxes[static_cast<std::size_t>(look)], box);
+    const TextLook text = option_look(art.palette, look, pointed);
+    const std::int32_t x = box.x + kLabelOffset;
+    const std::int32_t end = x + painter.text(text, {x, box.y}, label);
+    const std::int32_t value_x = right - painter.width(text, value);
+    if (value.empty() || value_x < end + kLeaderGap) {
+        return;  // a name that needs the whole line: the explanation tells the rest
+    }
+    for (std::int32_t dot = end - 1; dot + kLeaderGap + 2 <= value_x; dot += kLeaderStep) {
+        painter.text(text, {dot, box.y}, ".");
+    }
+    painter.text(text, {value_x, box.y}, value);
+}
+
+render::Rect choice_rect(std::int32_t top, std::size_t index) noexcept {
+    return {kLeftBoxX - 2, top + 19 + static_cast<std::int32_t>(index) * kChoicePitch, kLeftRight - kLeftBoxX + 4,
+            kChoicePitch};
+}
+
 }  // namespace
 
-render::Rect rules_preset_rect(std::size_t index) {
-    return {kLeft + 100 + static_cast<std::int32_t>(index) * 112, 50, 104, 24};
-}
-render::Rect rules_tab_rect(std::size_t index) {
-    return {kLeft + static_cast<std::int32_t>(index) * 132, 82, 128, 22};
-}
-render::Rect rules_row_rect(std::size_t visible_row) {
-    return {kLeft, kRulesRowTop + 4 + static_cast<std::int32_t>(visible_row) * kRulesRowHeight, kRowWidth,
-            kRulesRowHeight - 2};
-}
-render::Rect rules_scroll_track_rect() {
-    return {kLeft + kWidth - kScrollBarWidth - 2, kRulesRowTop + 2, kScrollBarWidth, kListHeight - 4};
-}
-render::Rect rules_scroll_thumb_rect(std::size_t first, std::size_t total) {
-    const render::Rect track = rules_scroll_track_rect();
-    if (total <= kRulesRowsVisible) {
-        return track;
+std::size_t rules_group(std::string_view id) noexcept {
+    const std::size_t first = id.find('.');
+    const std::size_t second = first == std::string_view::npos ? first : id.find('.', first + 1);
+    if (second != std::string_view::npos) {
+        const std::string_view area = id.substr(first + 1, second - first - 1);
+        for (std::size_t g = 0; g < kGroups.size(); ++g) {
+            if (std::find(kGroups[g].areas.begin(), kGroups[g].areas.end(), area) != kGroups[g].areas.end()) {
+                return g;
+            }
+        }
     }
-    const auto t = static_cast<std::int32_t>(total);
-    const std::int32_t h = std::max<std::int32_t>(16, track.h * static_cast<std::int32_t>(kRulesRowsVisible) / t);
-    const std::int32_t span = track.h - h;
-    const auto max_first = static_cast<std::int32_t>(total - kRulesRowsVisible);
-    const std::int32_t top = track.y + span * std::min(static_cast<std::int32_t>(first), max_first) / max_first;
-    return {track.x, top, track.w, h};
-}
-std::size_t rules_first_for_thumb_top(std::int32_t thumb_top, std::size_t total) {
-    if (total <= kRulesRowsVisible) {
-        return 0;
-    }
-    const render::Rect track = rules_scroll_track_rect();
-    const render::Rect thumb = rules_scroll_thumb_rect(0, total);
-    const std::int32_t span = track.h - thumb.h;
-    const auto max_first = static_cast<std::int32_t>(total - kRulesRowsVisible);
-    const std::int32_t rel = std::clamp(thumb_top - track.y, 0, span);
-    return static_cast<std::size_t>((rel * max_first + span / 2) / span);
-}
-render::Rect rules_button_rect(std::size_t index) {
-    return {index == 0 ? kLeft : kLeft + kWidth - 140, 440, 140, 26};
+    return kGroups.size() - 1;
 }
 
-Expected<std::shared_ptr<const RulesArt>, std::string> load_rules_art(Assets& assets) {
-    auto art = std::make_shared<RulesArt>();
-    auto pal = assets.font_palette(kPalette);
-    if (!pal) {
-        return Unexpected<std::string>{std::format("rules window: {}", pal.error())};
-    }
-    art->base_palette = (*pal)->colours;
-    art->pointer_images = *pal;
-    const ColourFinder finder(art->base_palette);
-    for (std::size_t i = 0; i < rc_count; ++i) {
-        art->colours[i] = finder.closest(kWanted[i]);
-    }
-    auto fonts = assets.fonts();
-    if (!fonts) {
-        return Unexpected<std::string>{std::format("rules window: {}", fonts.error())};
-    }
-    art->fonts = std::make_shared<const render::FontSet>(render::with_composed_umlauts(**fonts));
-    return std::shared_ptr<const RulesArt>{std::move(art)};
+Bilingual rules_group_title(std::size_t group) noexcept {
+    return group < kGroups.size() ? kGroups[group].title : Bilingual{};
 }
 
-RulesScreen::RulesScreen(std::shared_ptr<const RulesArt> art, std::span<const sim::RuleOptionDef> registry,
+// ---- layout -----------------------------------------------------------------------------------------------------
+
+render::Rect rules_preset_rect(std::size_t index, sim::RuleMode mode) noexcept {
+    if (mode != sim::RuleMode::classic && index > 0) {
+        return index == 1 ? render::Rect{} : choice_rect(kTop, index - 1);
+    }
+    return choice_rect(kTop, index);
+}
+render::Rect rules_page_rect(std::size_t index) noexcept {
+    return choice_rect(kPageTop, index);
+}
+render::Rect rules_line_rect(std::size_t visible_line) noexcept {
+    return {kListBoxX - 2, kTop + static_cast<std::int32_t>(visible_line) * kRulesLinePitch, kListRight - kListBoxX + 6,
+            kRulesLinePitch};
+}
+render::Rect rules_button_rect(std::size_t index) noexcept {
+    return {index == 0 ? 64 : 484, kButtonY, kButtonWidth, kButtonHeight};
+}
+render::Rect rules_scroll_rect() noexcept {
+    return {kScrollX, kTop + 2, kScrollBarWidth, static_cast<std::int32_t>(kRulesLinesVisible) * kRulesLinePitch - 4};
+}
+
+// ---- the screen -------------------------------------------------------------------------------------------------
+
+RulesScreen::RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const sim::RuleOptionDef> registry,
                          sim::RuleMode mode, std::vector<std::string> initial, Accept accept, Language language)
-    : art_(std::move(art)), registry_(registry), accept_(std::move(accept)), language_(language) {
+    : art_(std::move(art)),
+      registry_(registry),
+      accept_(std::move(accept)),
+      language_(language),
+      scroller_(rules_scroll_rect(), kRulesLinesVisible),
+      buttons_({rules_button_rect(0), rules_button_rect(1)}) {
     state_.mode = mode;
     std::sort(initial.begin(), initial.end());
     state_.enabled = std::move(initial);
+    show_page(RulesPage::fixes);
 }
 
-std::vector<const sim::RuleOptionDef*> RulesScreen::page_rows() const {
-    std::vector<const sim::RuleOptionDef*> rows;
-    const sim::RuleOptionKind want =
-        state_.page == RulesPage::fixes ? sim::RuleOptionKind::fix : sim::RuleOptionKind::opt;
+void RulesScreen::show_page(RulesPage page) {
+    if (page == RulesPage::changes && state_.mode != sim::RuleMode::remake) {
+        return;  // Classic has corrections only
+    }
+    state_.page = page;
+    state_.cursor.reset();
+    state_.note.clear();
+    rows_.clear();
+    const sim::RuleOptionKind want = page == RulesPage::fixes ? sim::RuleOptionKind::fix : sim::RuleOptionKind::opt;
     for (const sim::RuleOptionDef& d : registry_) {
         if (d.kind == want && sim::available_in(d, state_.mode)) {
-            rows.push_back(&d);
+            rows_.push_back(&d);
         }
     }
-    return rows;
+    std::stable_sort(rows_.begin(), rows_.end(), [](const sim::RuleOptionDef* a, const sim::RuleOptionDef* b) {
+        return rules_group(a->id) < rules_group(b->id);
+    });
+    lines_.clear();
+    for (std::size_t i = 0; i < rows_.size(); ++i) {
+        const std::size_t group = rules_group(rows_[i]->id);
+        if (i == 0 || group != rules_group(rows_[i - 1]->id)) {
+            lines_.push_back({group, i});
+        }
+        lines_.push_back({std::nullopt, i});
+    }
+    scroller_.set_total(lines_.size());
+    scroller_.scroll_to(0);
+}
+
+const RulesLine* RulesScreen::line_at(std::size_t visible_line) const noexcept {
+    const std::size_t i = scroller_.first() + visible_line;
+    return visible_line < kRulesLinesVisible && i < lines_.size() ? &lines_[i] : nullptr;
+}
+
+std::optional<std::size_t> RulesScreen::row_at(render::Point p) const noexcept {
+    for (std::size_t v = 0; v < kRulesLinesVisible; ++v) {
+        const RulesLine* line = line_at(v);
+        if (line != nullptr && !line->heading && rules_line_rect(v).contains(p)) {
+            return line->row;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<sim::RulePreset> RulesScreen::preset_at(render::Point p) const noexcept {
+    for (std::size_t i = 0; i < kPresets.size(); ++i) {
+        if (rules_preset_rect(i, state_.mode).contains(p)) {
+            return kPresets[i].preset;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<RulesPage> RulesScreen::page_at(render::Point p) const noexcept {
+    const std::size_t pages = state_.mode == sim::RuleMode::remake ? 2 : 1;
+    for (std::size_t i = 0; i < pages; ++i) {
+        if (rules_page_rect(i).contains(p)) {
+            return i == 0 ? RulesPage::fixes : RulesPage::changes;
+        }
+    }
+    return std::nullopt;
 }
 
 void RulesScreen::set_preset(sim::RulePreset preset) {
@@ -204,129 +313,84 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
     }
 }
 
-void RulesScreen::scroll_by(std::int32_t rows) {
-    const std::size_t total = page_rows().size();
-    const std::size_t max_first = total > kRulesRowsVisible ? total - kRulesRowsVisible : 0;
-    const auto next =
-        std::clamp(static_cast<std::int32_t>(state_.first) + rows, 0, static_cast<std::int32_t>(max_first));
-    state_.first = static_cast<std::size_t>(next);
+Transition RulesScreen::accept() const {
+    return accept_ ? accept_(state_.enabled) : Transition::stay();
 }
 
 Transition RulesScreen::click(render::Point p) {
-    // The scroll bar: a press on the thumb starts dragging it, a press on the track elsewhere centres it there.
-    const std::size_t total_rows = page_rows().size();
-    if (total_rows > kRulesRowsVisible && rules_scroll_track_rect().contains(p)) {
-        const render::Rect thumb = rules_scroll_thumb_rect(state_.first, total_rows);
-        state_.drag_offset = thumb.contains(p) ? p.y - thumb.y : thumb.h / 2;
-        state_.dragging_thumb = true;
-        state_.first = rules_first_for_thumb_top(p.y - state_.drag_offset, total_rows);
-        return Transition::stay();
-    }
-    constexpr std::size_t presets = 4;
-    const std::array<sim::RulePreset, 4> order{sim::RulePreset::none, sim::RulePreset::all,
-                                               sim::RulePreset::recommended, sim::RulePreset::custom};
-    for (std::size_t i = 0; i < presets; ++i) {
-        // Remake has no "All" preset (ADR 0006): its place in the row stays empty.
-        const bool absent = order[i] == sim::RulePreset::all && state_.mode != sim::RuleMode::classic;
-        if (!absent && rules_preset_rect(i).contains(p)) {
-            set_preset(order[i]);
-            return Transition::stay();
-        }
-    }
-    const std::size_t tabs = state_.mode == sim::RuleMode::remake ? 2 : 1;
-    for (std::size_t i = 0; i < tabs; ++i) {
-        if (rules_tab_rect(i).contains(p)) {
-            state_.page = i == 0 ? RulesPage::fixes : RulesPage::changes;
-            state_.first = 0;
-            state_.cursor.reset();
-            state_.note.clear();
-            return Transition::stay();
-        }
-    }
-    const auto rows = page_rows();
-    for (std::size_t v = 0; v < kRulesRowsVisible; ++v) {
-        const std::size_t idx = state_.first + v;
-        if (idx < rows.size() && rules_row_rect(v).contains(p)) {
-            state_.cursor = idx;
-            toggle(*rows[idx]);
-            return Transition::stay();
-        }
-    }
-    if (rules_button_rect(0).contains(p)) {
-        return Transition::pop();
-    }
-    if (rules_button_rect(1).contains(p)) {
-        return accept_ ? accept_(state_.enabled) : Transition::stay();
+    if (const auto preset = preset_at(p)) {
+        set_preset(*preset);
+    } else if (const auto page = page_at(p)) {
+        show_page(*page);
+    } else if (const auto row = row_at(p)) {
+        state_.cursor = row;
+        toggle(*rows_[*row]);
     }
     return Transition::stay();
 }
 
-Transition RulesScreen::handle(const InputEvent& e) {
-    if (e.type == InputEvent::Type::mouse_move) {
-        state_.pressed_button.reset();
-        const auto rows = page_rows();
-        if (state_.dragging_thumb) {
-            state_.first = rules_first_for_thumb_top(e.pos.y - state_.drag_offset, rows.size());
-            return Transition::stay();
-        }
-        for (std::size_t v = 0; v < kRulesRowsVisible; ++v) {
-            if (state_.first + v < rows.size() && rules_row_rect(v).contains(e.pos)) {
-                state_.cursor = state_.first + v;
+void RulesScreen::point_at(render::Point p) {
+    state_.at_preset = preset_at(p);
+    state_.at_page = page_at(p);
+    if (const auto row = row_at(p); row && row != state_.cursor) {
+        state_.cursor = row;
+        state_.note.clear();
+    }
+}
+
+void RulesScreen::move_cursor(std::int32_t step) {
+    if (rows_.empty()) {
+        return;
+    }
+    const auto last = static_cast<std::int32_t>(rows_.size()) - 1;
+    const std::int32_t next =
+        state_.cursor ? std::clamp(static_cast<std::int32_t>(*state_.cursor) + step, 0, last) : (step > 0 ? 0 : last);
+    state_.cursor = static_cast<std::size_t>(next);
+    state_.at_preset.reset();
+    state_.at_page.reset();
+    state_.note.clear();
+    for (std::size_t i = 0; i < lines_.size(); ++i) {
+        if (!lines_[i].heading && lines_[i].row == *state_.cursor) {
+            if (i > 0 && lines_[i - 1].heading) {
+                scroller_.show(i - 1);  // with the heading above it
             }
+            scroller_.show(i);
         }
-        return Transition::stay();
     }
-    if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
-        return click(e.pos);
-    }
-    if (e.type == InputEvent::Type::mouse_up) {
-        state_.dragging_thumb = false;
-        return Transition::stay();
-    }
-    if (e.type == InputEvent::Type::mouse_wheel) {
-        scroll_by(-e.wheel * kRulesWheelRows);  // wheel up shows earlier rows
-        return Transition::stay();
-    }
-    if (e.type != InputEvent::Type::key_down) {
-        return Transition::stay();
-    }
-    const auto rows = page_rows();
-    const auto move = [&](std::int32_t d) {
-        if (rows.empty()) {
-            return;
-        }
-        const auto cur = static_cast<std::int32_t>(state_.cursor.value_or(0));
-        const auto next = std::clamp(cur + (state_.cursor ? d : 0), 0, static_cast<std::int32_t>(rows.size()) - 1);
-        state_.cursor = static_cast<std::size_t>(next);
-        if (state_.cursor < state_.first) {
-            state_.first = *state_.cursor;
-        } else if (*state_.cursor >= state_.first + kRulesRowsVisible) {
-            state_.first = *state_.cursor + 1 - kRulesRowsVisible;
-        }
-    };
+}
+
+Transition RulesScreen::key(const InputEvent& e) {
+    constexpr auto kPage = static_cast<std::int32_t>(kRulesLinesVisible) - 1;
     switch (e.key) {
         case Key::escape:
             return Transition::pop();
         case Key::enter:
-            return accept_ ? accept_(state_.enabled) : Transition::stay();
+            return accept();
         case Key::up:
-            move(-1);
+            move_cursor(-1);
             break;
         case Key::down:
-            move(1);
+            move_cursor(1);
             break;
         case Key::space:
-            if (state_.cursor && *state_.cursor < rows.size()) {
-                toggle(*rows[*state_.cursor]);
+            if (state_.cursor && *state_.cursor < rows_.size()) {
+                toggle(*rows_[*state_.cursor]);
             }
             break;
         case Key::tab:
-            if (state_.mode == sim::RuleMode::remake) {
-                state_.page = state_.page == RulesPage::fixes ? RulesPage::changes : RulesPage::fixes;
-                state_.first = 0;
-                state_.cursor.reset();
-                state_.note.clear();
-            }
+            show_page(state_.page == RulesPage::fixes ? RulesPage::changes : RulesPage::fixes);
+            break;
+        case Key::page_up:
+            scroller_.scroll_by(-kPage);
+            break;
+        case Key::page_down:
+            scroller_.scroll_by(kPage);
+            break;
+        case Key::home:
+            scroller_.scroll_to(0);
+            break;
+        case Key::end:
+            scroller_.scroll_to(lines_.size());
             break;
         default:
             break;
@@ -334,117 +398,192 @@ Transition RulesScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
-void RulesScreen::draw(Surface& s) {
-    const RulesArt& art = *art_;
-    s.set_palette(art.base_palette);
-    s.set_pointer_images(art.pointer_images);
-    s.clear_clip();
-    const auto& c = art.colours;
-    s.pixels().fill(c[rc_back]);
-
+RulesScreen::Explained RulesScreen::explained() const {
     const Texts& tx = texts_of(language_);
-    text(s, art, kTitleFont, c[rc_text], {kLeft, 16}, tx.title);
-    const std::string_view mode = state_.mode == sim::RuleMode::classic ? "Classic" : "Remake";
-    text(s, art, kBodyFont, c[rc_accent], {kLeft + kWidth - width_of(art, kBodyFont, mode), 20}, mode);
+    if (state_.at_preset) {
+        const auto it = std::find_if(kPresets.begin(), kPresets.end(),
+                                     [&](const PresetTexts& t) { return t.preset == *state_.at_preset; });
+        if (it != kPresets.end()) {
+            return {it->label.in(language_),
+                    (state_.mode == sim::RuleMode::classic ? it->classic_help : it->remake_help).in(language_)};
+        }
+    }
+    if (state_.at_page) {
+        return *state_.at_page == RulesPage::fixes ? Explained{tx.fixes, tx.fixes_help}
+                                                   : Explained{tx.changes, tx.changes_help};
+    }
+    if (state_.cursor && *state_.cursor < rows_.size()) {
+        const sim::RuleOptionDef& d = *rows_[*state_.cursor];
+        return language_ == Language::german ? Explained{d.name_de, d.help_de} : Explained{d.name_en, d.help_en};
+    }
+    return {{}, tx.point_at};
+}
 
-    // Preset row.
-    text(s, art, kBodyFont, c[rc_dim], {kLeft, 56}, tx.preset);
+Transition RulesScreen::help_at(render::Point p) const {
+    if (!art_ || !art_->help) {
+        return Transition::stay();
+    }
+    if (!preset_at(p) && !page_at(p) && !row_at(p)) {
+        return Transition::stay();
+    }
+    const Explained e = explained();
+    return Transition::push(std::make_unique<HelpBoxScreen>(art_->help, std::string{e.title}, std::string{e.text}));
+}
+
+Transition RulesScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down) {
+        return key(e);
+    }
+    const bool button_held = buttons_.active();
+    if (const auto clicked = buttons_.handle(e)) {
+        return *clicked == 0 ? Transition::pop() : accept();
+    }
+    if (button_held || buttons_.active()) {
+        return Transition::stay();
+    }
+    if (scroller_.handle(e)) {
+        if (e.type == InputEvent::Type::mouse_wheel) {
+            point_at(e.pos);  // another option is under the pointer now
+        }
+        return Transition::stay();
+    }
+    if (e.type == InputEvent::Type::mouse_move) {
+        point_at(e.pos);
+    } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
+        point_at(e.pos);
+        return click(e.pos);
+    } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right) {
+        // On an option: its help box. Anywhere else: back, as in the original's screens.
+        if (preset_at(e.pos) || page_at(e.pos) || row_at(e.pos)) {
+            point_at(e.pos);
+            return help_at(e.pos);
+        }
+        return Transition::pop();
+    }
+    return Transition::stay();
+}
+
+ClickSound RulesScreen::click_sound(render::Point at) const {
+    if (buttons_.at(at)) {
+        return ClickSound::button;
+    }
+    const bool scrolls = scroller_.scrolls() && scroller_.bar().contains(at);
+    return scrolls || preset_at(at) || page_at(at) || row_at(at) ? ClickSound::field : ClickSound::none;
+}
+
+void RulesScreen::draw_choices(NativePainter& painter) const {
+    const ConsoleArt& art = *art_;
+    const Texts& tx = texts_of(language_);
+    const TextLook heading = heading_look(art.palette);
+    painter.text(heading, {kLeftBoxX + kHeadingOffset, kTop}, tx.preset);
     const sim::RulePreset current = sim::detect_preset(registry_, state_.mode, state_.enabled);
-    const std::array<std::pair<sim::RulePreset, std::string_view>, 4> presets{
-        {{sim::RulePreset::none, tx.none},
-         {sim::RulePreset::all, tx.all},
-         {sim::RulePreset::recommended, tx.recommended},
-         {sim::RulePreset::custom, tx.custom}}};
-    for (std::size_t i = 0; i < presets.size(); ++i) {
-        if (presets[i].first == sim::RulePreset::all && state_.mode != sim::RuleMode::classic) {
-            continue;  // Remake has no "All" preset
+    for (std::size_t i = 0; i < kPresets.size(); ++i) {
+        const sim::RulePreset preset = kPresets[i].preset;
+        if (preset == sim::RulePreset::all && state_.mode != sim::RuleMode::classic) {
+            continue;
         }
-        const render::Rect r = rules_preset_rect(i);
-        const bool on = presets[i].first == current;
-        box(s, r, on ? c[rc_select] : c[rc_panel], on ? c[rc_accent] : c[rc_border]);
-        text(s, art, kBodyFont, on ? c[rc_text] : c[rc_dim],
-             {r.x + (r.w - width_of(art, kBodyFont, presets[i].second)) / 2, r.y + 6}, presets[i].second);
+        // "Custom" cannot be picked: it lights up when single options are switched.
+        const Look look =
+            preset == current ? Look::taken : (preset == sim::RulePreset::custom ? Look::unavailable : Look::free);
+        const render::Rect r = rules_preset_rect(i, state_.mode);
+        draw_option(painter, art, {kLeftBoxX, r.y + 2}, kLeftRight, look, state_.at_preset == preset,
+                    kPresets[i].label.in(language_), {});
     }
-
-    // Pages.
-    const std::array<std::string_view, 2> tabs{tx.fixes, tx.changes};
-    const std::size_t tab_count = state_.mode == sim::RuleMode::remake ? 2 : 1;
-    for (std::size_t i = 0; i < tab_count; ++i) {
-        const bool on = (i == 0) == (state_.page == RulesPage::fixes);
-        const render::Rect r = rules_tab_rect(i);
-        box(s, r, on ? c[rc_select] : c[rc_panel], on ? c[rc_accent] : c[rc_border]);
-        text(s, art, kBodyFont, on ? c[rc_text] : c[rc_dim],
-             {r.x + (r.w - width_of(art, kBodyFont, tabs[i])) / 2, r.y + 4}, tabs[i]);
-    }
-
-    // List.
-    box(s, {kLeft, kRulesRowTop, kWidth, kListHeight}, c[rc_panel], c[rc_border]);
-    const auto rows = page_rows();
-    if (rows.size() > kRulesRowsVisible) {
-        const render::Rect track = rules_scroll_track_rect();
-        const render::Rect thumb = rules_scroll_thumb_rect(state_.first, rows.size());
-        s.pixels().fill_rect(track, c[rc_back]);
-        box(s, thumb, state_.dragging_thumb ? c[rc_accent] : c[rc_select], c[rc_dim]);
-    }
-    for (std::size_t v = 0; v < kRulesRowsVisible && state_.first + v < rows.size(); ++v) {
-        const std::size_t idx = state_.first + v;
-        const sim::RuleOptionDef& d = *rows[idx];
-        const render::Rect r = rules_row_rect(v);
-        const bool selectable = sim::selectable_in(d, state_.mode);
-        if (state_.cursor == idx) {
-            s.pixels().fill_rect(r, c[rc_select]);
-        }
-        const bool on = has(state_.enabled, d.id);
-        const render::Rect cb{r.x + 8, r.y + 4, 12, 12};
-        box(s, cb, on ? c[rc_accent] : c[rc_panel], selectable ? c[rc_dim] : c[rc_border]);
-        text(s, art, kBodyFont, selectable ? c[rc_text] : c[rc_dim], {r.x + 30, r.y + 4},
-             language_ == Language::german ? d.name_de : d.name_en);
-        if (!selectable) {
-            const std::string_view tag = tx.not_implemented;
-            text(s, art, kBodyFont, c[rc_stub], {r.x + r.w - width_of(art, kBodyFont, tag) - 8, r.y + 4}, tag);
-        } else if (state_.mode == sim::RuleMode::classic && !d.recommended) {
-            const std::string_view tag = tx.changes_gameplay;
-            text(s, art, kBodyFont, c[rc_stub], {r.x + r.w - width_of(art, kBodyFont, tag) - 8, r.y + 4}, tag);
-        }
-    }
-
-    // Help line.
-    const std::int32_t help_top = kRulesRowTop + kListHeight + 8;
-    box(s, {kLeft, help_top, kWidth, 62}, c[rc_panel], c[rc_border]);
-    if (art.fonts && state_.cursor && *state_.cursor < rows.size()) {
-        const auto lines =
-            wrap_text(*art.fonts, kBodyFont,
-                      render::utf8_to_font_text(language_ == Language::german ? rows[*state_.cursor]->help_de
-                                                                              : rows[*state_.cursor]->help_en),
-                      kWidth - 20);
-        for (std::size_t i = 0; i < lines.size() && i < 4; ++i) {
-            if (art.fonts) {
-                render::TextStyle style;
-                style.font = kBodyFont;
-                style.colours.fill(c[rc_text]);
-                render::draw_text(s.pixels(), *art.fonts, style,
-                                  {kLeft + 10, help_top + 6 + static_cast<std::int32_t>(i) * 13}, lines[i], nullptr);
+    painter.text(heading, {kLeftBoxX + kHeadingOffset, kPageTop}, tx.rules);
+    const std::size_t pages = state_.mode == sim::RuleMode::remake ? 2 : 1;
+    for (std::size_t i = 0; i < pages; ++i) {
+        const RulesPage page = i == 0 ? RulesPage::fixes : RulesPage::changes;
+        const sim::RuleOptionKind kind = i == 0 ? sim::RuleOptionKind::fix : sim::RuleOptionKind::opt;
+        std::size_t on = 0;
+        std::size_t offered = 0;
+        for (const sim::RuleOptionDef& d : registry_) {
+            if (d.kind == kind && sim::selectable_in(d, state_.mode)) {
+                ++offered;
+                on += has(state_.enabled, d.id) ? 1U : 0U;
             }
         }
-    } else {
-        text(s, art, kBodyFont, c[rc_dim], {kLeft + 10, help_top + 6}, tx.point_at);
+        const render::Rect r = rules_page_rect(i);
+        draw_option(painter, art, {kLeftBoxX, r.y + 2}, kLeftRight, state_.page == page ? Look::taken : Look::free,
+                    state_.at_page == page, i == 0 ? tx.fixes : tx.changes, std::format("{}/{}", on, offered));
     }
-    if (!state_.note.empty()) {
-        text(s, art, kBodyFont, c[rc_stub], {kLeft + 10, help_top + 46}, state_.note);
-    }
+}
 
-    // Status and buttons.
-    const std::size_t on_count = state_.enabled.size();
-    const std::string status = sim::rules_modified(state_.enabled)
-                                   ? std::vformat(tx.modified_rules, std::make_format_args(on_count))
-                                   : std::string{tx.original_rules};
-    text(s, art, kBodyFont, sim::rules_modified(state_.enabled) ? c[rc_accent] : c[rc_dim], {kLeft + 160, 446}, status);
-    const std::array<std::string_view, 2> labels{tx.back, tx.accept};
-    for (std::size_t i = 0; i < 2; ++i) {
-        const render::Rect r = rules_button_rect(i);
-        box(s, r, i == 1 ? c[rc_select] : c[rc_panel], i == 1 ? c[rc_accent] : c[rc_border]);
-        text(s, art, kBodyFont, c[rc_text], {r.x + (r.w - width_of(art, kBodyFont, labels[i])) / 2, r.y + 6},
-             labels[i]);
+std::string_view RulesScreen::tag_of(const sim::RuleOptionDef& d) const {
+    const Texts& tx = texts_of(language_);
+    if (!sim::selectable_in(d, state_.mode)) {
+        return tx.planned;
+    }
+    return state_.mode == sim::RuleMode::classic && !d.recommended ? tx.changes_gameplay : std::string_view{};
+}
+
+void RulesScreen::draw_list(NativePainter& painter) const {
+    const ConsoleArt& art = *art_;
+    for (std::size_t v = 0; v < kRulesLinesVisible; ++v) {
+        const RulesLine* line = line_at(v);
+        if (line == nullptr) {
+            break;
+        }
+        const render::Rect r = rules_line_rect(v);
+        if (line->heading) {
+            painter.text(heading_look(art.palette), {kListBoxX + kHeadingOffset, r.y},
+                         rules_group_title(*line->heading).in(language_));
+            continue;
+        }
+        const sim::RuleOptionDef& d = *rows_[line->row];
+        const bool selectable = sim::selectable_in(d, state_.mode);
+        const Look look = !selectable ? Look::unavailable : (has(state_.enabled, d.id) ? Look::taken : Look::free);
+        const bool pointed = state_.cursor == line->row && !state_.at_preset && !state_.at_page;
+        draw_option(painter, art, {kListBoxX, r.y + 2}, kListRight, look, pointed,
+                    language_ == Language::german ? d.name_de : d.name_en, tag_of(d));
+    }
+}
+
+void RulesScreen::draw_explanation(NativePainter& painter) const {
+    const ConsoleArt& art = *art_;
+    const TextLook text = option_look(art.palette, Look::free, false);
+    TextLook title = option_look(art.palette, Look::taken, false);
+    title.font = 3;
+    const Explained e = explained();
+    const std::int32_t x = kLeftBoxX + kHeadingOffset;
+    std::int32_t y = kHelpTop;
+    const std::int32_t w = painter.text(title, {x, y}, e.title);
+    // Behind the name: why a click did nothing, else the same remark as in the list.
+    std::string remark = state_.note;
+    if (remark.empty() && state_.cursor && !state_.at_preset && !state_.at_page) {
+        const std::string_view tag = tag_of(*rows_[*state_.cursor]);
+        remark = tag.empty() ? std::string{} : std::format("({})", tag);
+    }
+    painter.text(text, {x + w + 12, y + 2}, remark);
+    y += e.title.empty() ? 0 : kHelpPitch + 3;
+    const auto lines = painter.wrap(text, e.text, kHelpWidth);
+    for (std::size_t i = 0; i < lines.size() && i < kHelpLines; ++i) {
+        painter.line(text, {x, y + static_cast<std::int32_t>(i) * kHelpPitch}, lines[i]);
+    }
+}
+
+void RulesScreen::draw(Surface& s) {
+    if (!art_) {
+        return;
+    }
+    const ConsoleArt& art = *art_;
+    s.set_palette(art.palette);
+    s.set_pointer_images(art.pointer_images);
+    s.clear_clip();
+    s.fill(0);
+    NativePainter painter(s, art.palette, art.fonts.get());
+    painter.image(art.backdrop, {0, 0});
+    painter.image(art.name_bar, kNameBarAt);
+    const Texts& tx = texts_of(language_);
+    TextLook title = heading_look(art.palette);
+    title.outline = 0;
+    painter.text(title, kTitleAt, state_.mode == sim::RuleMode::classic ? tx.title_classic : tx.title_remake,
+                 TextPlace::centre);
+    draw_choices(painter);
+    draw_list(painter);
+    draw_explanation(painter);
+    draw_scroll_bar(s, art.scroll, scroller_);
+    for (std::size_t i = 0; i < buttons_.count(); ++i) {
+        draw_button(painter, art.button, buttons_.rect(i), i == 0 ? tx.back : tx.accept, buttons_.held() == i, true);
     }
 }
 
