@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -55,6 +56,21 @@ struct Effect {
     friend bool operator==(const Effect&, const Effect&) = default;
 };
 
+// The original remembers the job values per race of the last colony it calculated, one set per job (0x17B568, 0x17B56D,
+// 0x17B572: colony and empire, 0x1A2358.. the values), and only drops a set when another colony or empire comes. So a
+// colony that is calculated again right after one of its job values changed (a research building sold in the deficit
+// sale, richer minerals by an event) still works with the old values, while its per-job bytes already show the new
+// ones. The turn loop keeps that memory during a turn; everything else calculates without it.
+struct JobMemory {
+    struct Set {
+        int colony = -1;
+        int empire = 0;
+        std::array<std::optional<std::int8_t>, 10> value{};
+    };
+    bool on = false;
+    std::array<Set, 3> sets{};
+};
+
 // The tables the economy reads and writes, as found in a 1.31 save after the original's load fix-ups.
 struct EconomyState {
     RecordTable colonies{kColonyRecord, kColonySlotCount};
@@ -71,6 +87,7 @@ struct EconomyState {
     Rng rng{};                         // the game's generator (turn step)
     std::vector<Effect> effects{};     // see Effect
     std::vector<std::string> notes{};  // unmodelled situations met (ship completion, repeated buildings, ...)
+    JobMemory job_memory{};
 
     // What the original's load routine changes after reading the tables (economy-relevant part): a non-zero u16 at
     // player +0x2E moves into the u32 research store, and the player bytes +0x897.. become 0xFF.
@@ -156,6 +173,7 @@ public:
     // Production factor in quarters (4 = no penalty) of a pop of `race` on the colony's planet.
     [[nodiscard]] int gravity_factor(int c, int race, int fallback) const;
     // A pop's job base before the floor (job 0 food in half units, 1 industry, 2 research), as a signed 16-bit value.
+    // With the job memory of the turn on, the remembered value.
     [[nodiscard]] int race_base(int c, int job, int race) const;
     // Per-job bases as `player` sees the colony (food in half units, industry per worker, research per scientist).
     [[nodiscard]] int food_per_farmer_x2(int c, int player) const;
@@ -197,6 +215,7 @@ private:
     [[nodiscard]] bool event_active(int rec) const;
     [[nodiscard]] int event_target(int rec) const { return s_.events.u16(rec, 3); }
     [[nodiscard]] bool colony_event(int rec, int c) const { return event_active(rec) && event_target(rec) == c; }
+    [[nodiscard]] int fresh_race_base(int c, int job, int race) const;
     [[nodiscard]] int pop_base(int c, int job, int race) const;
     [[nodiscard]] int job_output(int c, int job) const;
     [[nodiscard]] int mixed_race_penalty(int c) const;

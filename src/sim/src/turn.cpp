@@ -1618,6 +1618,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
     Ctx c{ts, rules, hooks, rep};
     ts.draws.clear();
     ts.rng.set_log(&ts.draws);
+    ts.economy_shell.job_memory = JobMemory{true, {}};
     // The AI data pass (step 5, not ported) stores per empire the number of empires it is in contact with (empire info
     // +10, labels.csv empire_stat_ptr); the AI spy plan only starts when it is positive. Computed here from the contact
     // table, which is what the pass reads (hypothesis, checked against the recorded spy draws).
@@ -1892,6 +1893,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
         }
     }
     ts.rng.set_log(nullptr);
+    ts.economy_shell.job_memory = JobMemory{};
     if (rep.ok) {
         ++ts.stardate;
         update_reports_done(ts);

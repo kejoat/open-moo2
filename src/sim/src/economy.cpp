@@ -144,6 +144,22 @@ namespace {
 }  // namespace
 
 int Economy::race_base(int c, int job, int race) const {
+    JobMemory& memory = s_.job_memory;
+    if (!memory.on || race < 0 || race >= 10 || (job == jobFood && s_.colonies.u8(c, cFoodPerFarmer) == 0)) {
+        return fresh_race_base(c, job, race);  // a colony without farming does not touch the food set
+    }
+    JobMemory::Set& set = memory.sets[static_cast<std::size_t>(job)];
+    if (set.colony != c || set.empire != owner(c)) {
+        set = JobMemory::Set{c, owner(c), {}};
+    }
+    auto& value = set.value[static_cast<std::size_t>(race)];
+    if (!value) {
+        value = static_cast<std::int8_t>(fresh_race_base(c, job, race));
+    }
+    return *value;
+}
+
+int Economy::fresh_race_base(int c, int job, int race) const {
     int v = 0;
     const auto& col = s_.colonies;
     const auto& pl = s_.players;
