@@ -133,6 +133,19 @@ c::SourceCheck made_check(c::Match match, const std::string& label) {
     return s;
 }
 
+TEST_CASE("import screen: every button keeps the margin and stands clear of the list", "[app][first-start]") {
+    namespace layout = app::import_layout;
+    using enum app::ImportButton;
+    for (const app::ImportButton id : {folder, image, drive, remove, import_now, quit, start, back, cancel}) {
+        const render::Rect r = layout::button_rect(id);
+        CAPTURE(static_cast<int>(id));
+        CHECK(r.x >= layout::kList.x);
+        CHECK(r.x + r.w <= layout::kRight);
+        CHECK((r.x >= layout::kList.x + layout::kList.w || r.y >= layout::kDetail.y + layout::kDetail.h));
+    }
+    CHECK(layout::kDetail.x + layout::kDetail.w == layout::kRight);
+}
+
 }  // namespace
 
 TEST_CASE("import screen: a ready copy, selected, imports with Enter and ends on the start page",

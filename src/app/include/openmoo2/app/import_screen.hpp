@@ -31,7 +31,8 @@ enum class ImportButton : std::uint8_t { folder, image, drive, remove, import_no
 
 // Where things stand on the 640x480 picture; the tests check that the German texts fit these boxes.
 namespace import_layout {
-inline constexpr render::Rect kList{16, 114, 432, 132};
+inline constexpr std::int32_t kRight = 624;  // everything ends here, 16 pixels from the edge as at the left
+inline constexpr render::Rect kList{16, 114, 416, 132};
 inline constexpr std::int32_t kRowHeight = 26;
 inline constexpr std::int32_t kRows = 5;  // rows that fit into kList
 inline constexpr render::Rect kDetail{16, 258, 608, 130};

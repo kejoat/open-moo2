@@ -106,7 +106,7 @@ jobs:
           if (-not (Test-Path (Join-Path $dir 'portable.txt'))) { throw 'portable.txt missing' }
           if (Test-Path (Join-Path $dir 'unins000.exe')) { throw 'a portable install must have no uninstaller' }
       - name: Upload the setup (artifact of this run)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: openmoo2-windows-setup
           path: local/package/windows/OpenMOO2-*-setup-x64.exe
@@ -160,7 +160,7 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN=1 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy "$app" --headless --mute --frames 3 --window 640x480
           APPIMAGE_EXTRACT_AND_RUN=1 "$app" --tool --help
       - name: Upload the AppImage (artifact of this run)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: openmoo2-linux-appimage
           path: local/package/linux/OpenMOO2-*-x86_64.AppImage

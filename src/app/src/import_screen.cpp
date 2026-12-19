@@ -79,7 +79,7 @@ char lower_key(char c) noexcept {
 namespace import_layout {
 
 Rect button_rect(ImportButton button) noexcept {
-    constexpr std::int32_t kSideX = 464;
+    constexpr std::int32_t kSideX = kRight - kSideButton.w;
     switch (button) {
         case ImportButton::folder:
             return {kSideX, 114, kSideButton.w, kSideButton.h};
@@ -95,7 +95,7 @@ Rect button_rect(ImportButton button) noexcept {
         case ImportButton::cancel:
         case ImportButton::import_now:
         case ImportButton::start:
-            return {624 - kMainButton.w, 428, kMainButton.w, kMainButton.h};
+            return {kRight - kMainButton.w, 428, kMainButton.w, kMainButton.h};
     }
     return {};
 }
