@@ -1192,7 +1192,7 @@ address,name,comment
 0x0010e4b2,research_dialog_on_hover,"code: hover callback of the research dialog: finds the slot and line under the pointer, redraws the hover look and moves the highlight colour one step. Verified by captures (#126, #253)."
 0x0010f409,research_dialog_register_slots,"code: registers the mouse regions of the 8 slots (only slots with a field). Static (#126)."
 0x0010e6c7,research_dialog_field_list,"code: the list of all fields of a column over the other half of the dialog (click on a slot header), with pages, hover and RETURN. Verified by captures, English and German (#253)."
-0x0010f62f,research_dialog_help_box,"code: the help box of an app (right click on a line). Static (#126)."
+0x0010f62f,research_dialog_help_box,"code: the help box of a technology with the cost of its whole project (right click on a line). Verified by captures 2026-12-19 (#126, #274)."
 0x0010f772,research_field_name,"code: (field=EAX) -> text; the tech name table string of the field, one fixed text for repeatable fields. Verified (#126)."
 0x0010f7a1,research_app_name,"code: (app=EAX, player=EDX) -> text; the tech name table string 83 + app; repeatable apps get a space and the Roman numeral of the completion counter. Verified (#126)."
 0x0017c1d5,tbl_research_slot_pos_box,"data: 8 x (u16 x, u16 y) slot origins of the box (95,30)(322,31)(95,135)(322,135)(95,240)(322,240)(95,347)(322,347). Verified (#126)."

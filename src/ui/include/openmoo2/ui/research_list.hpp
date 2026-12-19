@@ -44,6 +44,12 @@ struct ResearchColourSets {
     return 80 + (mode == ResearchMode::box ? 0 : kResearchAdvisorDx);
 }
 
+// Palette index of the hover outline and brackets over the map; the advisor dialog uses 0xFF.
+inline constexpr std::uint8_t kResearchHighlightColour = 0xEF;
+[[nodiscard]] constexpr std::uint8_t research_highlight_colour(ResearchMode mode) noexcept {
+    return mode == ResearchMode::box ? kResearchHighlightColour : std::uint8_t{0xFF};
+}
+
 struct ResearchListPictures {
     std::shared_ptr<const render::Sprite> box{};
     std::shared_ptr<const render::Sprite> back_pressed{};
@@ -55,11 +61,13 @@ struct ResearchListPictures {
 
 struct ResearchListEntryArt {
     std::string text{};  // with the bullet character of the original's font in front
+    std::uint16_t app = 0;
     sim::ResearchListState state = sim::ResearchListState::closed;
 };
 struct ResearchListGroupArt {
     std::string title{};
     sim::ResearchListState state = sim::ResearchListState::closed;
+    std::int32_t cost = 0;  // of the project
     std::vector<ResearchListEntryArt> entries{};
     std::size_t page = 0;
     std::int32_t y = 0;  // of the title
@@ -78,6 +86,7 @@ struct ResearchListState {
     std::size_t page = 0;
     std::optional<std::pair<std::size_t, std::size_t>> hover{};  // group and entry under the pointer
     Part pressed = Part::none;
+    bool marked = false;  // the bent mark in front of `hover`, while its help is open
 };
 
 // Places, for the list of screen position `slot`: it covers the other half of the dialog.
@@ -90,6 +99,9 @@ struct ResearchListState {
                                                                                         const ResearchListState& state,
                                                                                         render::Point at) noexcept;
 
+// The bent mark in front of a line: from row `top` down to the middle row of the line, its foot `length` pixels long.
+void draw_research_mark(render::Framebuffer8& fb, std::int32_t x, std::int32_t top, std::int32_t row,
+                        std::int32_t length, std::uint8_t colour);
 void draw_research_list(Surface& surface, const render::FontSet& fonts, const ResearchListPictures& pictures,
                         const ResearchListArt& list, ResearchMode mode, const ResearchListState& state);
 

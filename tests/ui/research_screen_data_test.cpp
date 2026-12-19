@@ -5,10 +5,11 @@
 // OPENMOO2_RESEARCH_CASES a local text file with one case per line:
 //
 //   <save.GAM> <capture.png> [advisor] [hover=<slot>,<line>] [cancel] [header=<slot>]
-//       [list=<slot>,<page>] [entry=<group>,<entry>] [pressed=<1 up, 2 down, 3 return>] [ignore=x,y,w,h]...
+//       [list=<slot>,<page>] [entry=<group>,<entry>] [pressed=<1 up, 2 down, 3 return>] [help=x,y] [ignore=x,y,w,h]...
 //
 // `advisor` = the dialog of the start of a turn, `cancel` / `header` = held buttons, `list` = the open field list of a
 // header with the entry under the pointer and its held button.
+// `help` = the help box a right click at that place opens, over the box or its list (page 0).
 // The box is drawn over a blank screen with the map's base palette and every pixel it writes inside the box rectangle
 // is compared with the capture: texts, pictures, hover highlight. Not compared: the palette index 0xEF (the original
 // pulses that colour) and the `ignore` rectangles (the mouse pointer, which is part of the capture).
@@ -66,6 +67,7 @@ TEST_CASE("research box: the screen equals DOSBox captures of the original (need
         std::optional<std::pair<std::size_t, std::size_t>> hover;
         ui::ResearchBoxState box_state;
         ui::ResearchMode mode = ui::ResearchMode::box;
+        std::optional<render::Point> help;
         std::string word;
         while (words >> word) {
             std::vector<int> v;
@@ -81,6 +83,10 @@ TEST_CASE("research box: the screen equals DOSBox captures of the original (need
                 numbers(7);
                 REQUIRE(v.size() == 4);
                 ignore.push_back({v[0], v[1], v[2], v[3]});
+            } else if (word.rfind("help=", 0) == 0) {
+                numbers(5);
+                REQUIRE(v.size() == 2);
+                help = {v[0], v[1]};
             } else if (word == "advisor") {
                 mode = ui::ResearchMode::advisor;
             } else if (word == "cancel") {
@@ -131,7 +137,28 @@ TEST_CASE("research box: the screen equals DOSBox captures of the original (need
             box_state.slot = hover->first;
             box_state.line[hover->first] = hover->second;
         }
-        ui::draw_research_box(surface, **art, box_state);
+        if (help) {
+            ui::ResearchBoxScreen screen(*art, *view);
+            const auto mouse = [&](ui::InputEvent::Type type, ui::MouseButton button, render::Point at) {
+                ui::InputEvent e;
+                e.type = type;
+                e.button = button;
+                e.pos = at;
+                return screen.handle(e);
+            };
+            if (box_state.list) {
+                const render::Point header = ui::research_slot_origin(mode, box_state.list->slot);
+                for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                    static_cast<void>(mouse(type, ui::MouseButton::left, {header.x + 20, header.y + 5}));
+                }
+            }
+            const ui::Transition opened = mouse(ui::InputEvent::Type::mouse_down, ui::MouseButton::right, *help);
+            REQUIRE(opened.next);
+            screen.draw(surface);
+            opened.next->draw(surface);
+        } else {
+            ui::draw_research_box(surface, **art, box_state);
+        }
         const formats::Palette pal = surface.rgb_palette();
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
@@ -145,7 +172,7 @@ TEST_CASE("research box: the screen equals DOSBox captures of the original (need
         for (std::int32_t y = 0; y < 480; ++y) {
             for (std::int32_t x = 0; x < 640; ++x) {
                 const std::uint8_t index = surface.pixels().at({x, y});
-                bool skip = index == kSentinel || (hover && index == ui::research_highlight_colour(mode));
+                bool skip = index == kSentinel || ((hover || help) && index == ui::research_highlight_colour(mode));
                 for (const render::Rect& r : ignore) {
                     skip = skip || r.contains({x, y});
                 }
