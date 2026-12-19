@@ -1054,6 +1054,14 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
                 return Unexpected<std::string>{sprite.error()};
             }
             p.frames.push_back(*sprite);
+            // The field adds the colours of the planet picture its stored climate and size stand for, although that
+            // picture is never drawn (#263): they shift the reduced colours of the other planets.
+            auto colours =
+                assets.picture(kArchive, kPlanetEntry + 5U * std::min<std::size_t>(slot.planet_type, 9) + size);
+            if (!colours) {
+                return Unexpected<std::string>{colours.error()};
+            }
+            p.picture = *colours;
         } else {
             for (std::size_t f = 0; f < (*pic)->frame_count; ++f) {
                 auto sprite = assets.sprite(kArchive, entry, f);

@@ -119,6 +119,22 @@ TEST_CASE("star system popup: layers, ring piercing, palette and shading", "[ui]
     CHECK(at(s, 126, 140) >= 32);
 }
 
+TEST_CASE("star system popup: an asteroid field adds the colours of its stored climate and size (#263)",
+          "[ui][popup]") {
+    // One planet (entry 94) and a field (climate 9, size 1 = entry 138, whose colour 1 has red 10): 44 colours, none
+    // reduced.
+    sim::StarSystemView view = test_view(true);
+    view.slots = {};
+    view.slots[0] = {.present = true, .planet_type = 0, .kind = 3, .size = 2};
+    view.slots[2] = {.present = true, .planet_type = 9, .kind = 1, .size = 1};
+    ui::Surface s;
+    s.fill(3);
+    s.set_palette(test_palette());
+    ui::draw_star_system_popup(s, *load(view, "popup-asteroids"), kOrigin, 0);
+    CHECK(s.palette()[192 + 1] == formats::Vga6{94 % 64, 3, 3});
+    CHECK(s.palette()[192 + 22 + 1] == formats::Vga6{138 % 64, 3, 3});
+}
+
 TEST_CASE("star system popup: the frame counter picks the rotation frame", "[ui][popup]") {
     const auto art = load(test_view(true), "popup-frames");
     ui::Surface a;
