@@ -261,6 +261,13 @@ struct Replay {
                 past->last = ended + length;
                 ended += length + 1;
             }
+            // The first message came with the entrance.
+            const std::int32_t opened = state.frame - kEntrance + 1;
+            if (!state.past.empty()) {
+                state.past.front().last = std::max(state.past.front().last, opened);
+            } else if (n == 0) {
+                state.message_frames = opened;
+            }
             if (state.past.empty() && n % kLoop != 0) {
                 continue;
             }
