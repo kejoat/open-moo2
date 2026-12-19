@@ -40,6 +40,9 @@ struct PictureBand {
 // `bands` cover the rows 0..479; `width` is the width they all give.
 [[nodiscard]] render::Framebuffer8 make_wide_picture(const render::Sprite& picture, std::span<const PictureBand> bands,
                                                      std::int32_t width);
+// The same from a 640x480 picture that is already put together.
+[[nodiscard]] render::Framebuffer8 make_wide_picture(const render::Framebuffer8& original,
+                                                     std::span<const PictureBand> bands, std::int32_t width);
 
 // ---- the colonies list ------------------------------------------------------------------------------------------
 

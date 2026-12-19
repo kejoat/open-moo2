@@ -96,5 +96,6 @@ openmoo2_add_module(ui
         src/video.cpp
         src/wide_columns.cpp
         src/wide_fleets.cpp
+        src/wide_leaders.cpp
         src/wide_lists.cpp
     DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::render openmoo2::audio)

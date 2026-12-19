@@ -42,23 +42,24 @@ std::string text_of(const LeadersTexts& texts, std::size_t number, std::initiali
 }
 
 // The fields of panel `s`: the name and skills, and the portrait.
-bool on_panel(std::size_t s, render::Point at) {
+bool on_panel(std::size_t s, render::Point at, std::int32_t growth) {
     const std::int32_t y = kLeaderPanelTop + kLeaderPanelPitch * static_cast<std::int32_t>(s);
-    return render::Rect{92, y, 205, 109}.contains(at) || render::Rect{8, y, 84, 97}.contains(at);
+    return render::Rect{92, y, 205 + growth, 109}.contains(at) || render::Rect{8, y, 84, 97}.contains(at);
 }
 bool on_portrait(std::size_t s, render::Point at) {
     return render::Rect{8, kLeaderPanelTop + kLeaderPanelPitch * static_cast<std::int32_t>(s), 84, 97}.contains(at);
 }
 
 // The fleet icon of the small map under the pointer (the first of the list lies on top), -1 none.
-std::int32_t fleet_icon_at(const sim::LeadersView& view, const LeadersArt& art, render::Point at) {
+std::int32_t fleet_icon_at(const sim::LeadersView& view, const LeadersArt& art, const FleetsMapLayout& map,
+                           render::Point at) {
     if (!art.fleets) {
         return -1;
     }
     for (std::size_t i = 0; i < view.fleets.icons.size(); ++i) {
         const auto& pictures =
             art.fleets->small_icons[std::min<std::size_t>(view.fleets.icons[i].picture, kFleetsSmallPictures - 1)];
-        if (rect_of(pictures[0], fleets_icon_at(view.fleets, *art.fleets, i, kLeaderFleetMap)).contains(at)) {
+        if (rect_of(pictures[0], fleets_icon_at(view.fleets, *art.fleets, i, map)).contains(at)) {
             return static_cast<std::int32_t>(i);
         }
     }
@@ -382,16 +383,22 @@ void LeadersScreen::cycle(std::int32_t direction) {
 
 void LeadersScreen::scroll(std::int32_t rows) noexcept {
     const auto* ships = shown_ships();
-    const std::int32_t count = ships ? static_cast<std::int32_t>(ships->size()) : 0;
-    const std::int32_t last = std::max(0, (count + kLeaderGridColumns - 1) / kLeaderGridColumns - kLeaderGridRows);
+    const std::int32_t last = std::max(0, layout_.rows_of(ships ? ships->size() : 0) - kLeaderGridRows);
     state_.first_row = std::clamp(state_.first_row + rows, 0, last);
+}
+
+void LeadersScreen::canvas_changed() {
+    const std::int32_t top_ship = state_.first_row * layout_.columns;
+    layout_ = LeadersLayout::for_width(canvas_width());
+    state_.first_row = top_ship / layout_.columns;
+    scroll(0);
 }
 
 void LeadersScreen::track_pointer(render::Point at) {
     // The panel fields exist for the listed leaders only; the pointer on one scans it.
     state_.hover = -1;
     for (std::size_t s = 0; s < view_.rows[page()].size(); ++s) {
-        if (on_panel(s, at)) {
+        if (on_panel(s, at, layout_.rows_growth)) {
             state_.hover = static_cast<std::int32_t>(s);
         }
     }
@@ -401,16 +408,15 @@ void LeadersScreen::track_pointer(render::Point at) {
     if (state_.page == 1) {
         if (const auto found = art_->systems.find(static_cast<std::uint16_t>(state_.star));
             found != art_->systems.end()) {
-            state_.system_hover = popup_hover_at(*found->second, kLeadersSystemOrigin, at, state_.system_hover);
+            state_.system_hover = popup_hover_at(*found->second, kLeadersSystemOrigin, {at.x - layout_.middle(), at.y},
+                                                 state_.system_hover);
         }
     } else if (const auto* ships = shown_ships()) {
         state_.hover_ship = -1;
-        for (std::size_t cell = 0; cell < kLeaderGridColumns * kLeaderGridRows; ++cell) {
-            const std::size_t k = cell + static_cast<std::size_t>(state_.first_row * kLeaderGridColumns);
-            const auto c = static_cast<std::int32_t>(cell);
-            const render::Rect field{kLeaderGridAt.x + (c % kLeaderGridColumns) * kFleetsCellStepX,
-                                     kLeaderGridAt.y + (c / kLeaderGridColumns) * kFleetsCellStepY, kFleetsCellSize,
-                                     kFleetsCellSize};
+        for (std::int32_t cell = 0; cell < layout_.ships(); ++cell) {
+            const auto k = static_cast<std::size_t>(state_.first_row * layout_.columns + cell);
+            const render::Point corner = layout_.cell_at(cell);
+            const render::Rect field{corner.x, corner.y, kFleetsCellSize, kFleetsCellSize};
             if (k < ships->size() && field.contains(at)) {
                 state_.hover_ship = static_cast<std::int32_t>(k);
             }
@@ -418,8 +424,8 @@ void LeadersScreen::track_pointer(render::Point at) {
     }
     // A star marker's field (5 x 5 pixels, hypothesis): the pointer on it scans the star; the scan stays.
     for (std::size_t i = 0; i < view_.stars.size(); ++i) {
-        const render::Point star = leaders_star_at(view_, i);
-        if (render::Rect{star.x - 2, star.y - 2, 5, 5}.contains(at) && kLeaderMapBox.contains(at)) {
+        const render::Point star = leaders_star_at(view_, i, layout_);
+        if (render::Rect{star.x - 2, star.y - 2, 5, 5}.contains(at) && layout_.map().box.contains(at)) {
             state_.scanned = static_cast<std::int32_t>(i);
             state_.hover_ship = -1;
         }
@@ -429,47 +435,50 @@ void LeadersScreen::track_pointer(render::Point at) {
 // ---- events
 
 Transition LeadersScreen::click(render::Point at) {
-    if (rect_of(art_->return_button, kLeaderReturnAt).contains(at)) {
+    const std::int32_t left = layout_.rows_growth;
+    const std::int32_t right = layout_.extra();
+    const auto moved = [](render::Point p, std::int32_t dx) { return render::Point{p.x + dx, p.y}; };
+    if (rect_of(art_->return_button, moved(kLeaderReturnAt, right)).contains(at)) {
         return leave();
     }
     const auto& rows = view_.rows[page()];
     const bool acts = host_.assets != nullptr && host_.preview;
-    if (acts && state_.mode == LeadersMode::hire && rect_of(art_->cancel, kLeaderCancelAt).contains(at)) {
+    if (acts && state_.mode == LeadersMode::hire && rect_of(art_->cancel, moved(kLeaderCancelAt, left)).contains(at)) {
         state_.mode = LeadersMode::none;
         state_.selected = -1;
         state_.selected_ship = -1;
         return Transition::stay();
     }
     if (acts && state_.mode != LeadersMode::hire && !rows.empty()) {
-        if (rect_of(art_->dull_pool, kLeaderPoolAt).contains(at)) {
+        if (rect_of(art_->dull_pool, moved(kLeaderPoolAt, left)).contains(at)) {
             return press_pool();
         }
-        if (rect_of(art_->dull_dismiss, kLeaderDismissAt).contains(at)) {
+        if (rect_of(art_->dull_dismiss, moved(kLeaderDismissAt, left)).contains(at)) {
             toggle(LeadersMode::dismiss);
             return Transition::stay();
         }
-        if (view_.offer_waiting[page()] && rect_of(art_->dull_hire, kLeaderHireAt).contains(at)) {
+        if (view_.offer_waiting[page()] && rect_of(art_->dull_hire, moved(kLeaderHireAt, left)).contains(at)) {
             return press_hire();
         }
     }
     for (std::size_t s = 0; acts && s < rows.size(); ++s) {
-        if (on_panel(s, at)) {
+        if (on_panel(s, at, layout_.rows_growth)) {
             return click_panel(rows[s].record);
         }
     }
     if (state_.mode != LeadersMode::none) {
         return Transition::stay();  // everything else waits until the mode is left
     }
-    if (rect_of(art_->ship_tab[0], kLeaderShipTabAt).contains(at)) {
+    if (rect_of(art_->ship_tab[0], moved(kLeaderShipTabAt, left)).contains(at)) {
         show_page(0);
     } else if (rect_of(art_->colony_tab[0], kLeaderColonyTabAt).contains(at)) {
         show_page(1);
-    } else if (rect_of(art_->prev, kLeaderPrevAt).contains(at)) {
+    } else if (rect_of(art_->prev, moved(kLeaderPrevAt, left)).contains(at)) {
         cycle(-1);
-    } else if (rect_of(art_->next, kLeaderNextAt).contains(at)) {
+    } else if (rect_of(art_->next, moved(kLeaderNextAt, right)).contains(at)) {
         cycle(1);
-    } else if (kLeaderMapBox.contains(at)) {
-        if (const std::int32_t icon = fleet_icon_at(view_, *art_, at); icon >= 0 && state_.page == 0) {
+    } else if (layout_.map().box.contains(at)) {
+        if (const std::int32_t icon = fleet_icon_at(view_, *art_, layout_.map(), at); icon >= 0 && state_.page == 0) {
             state_.fleet_icon = icon;
             state_.first_row = 0;
             state_.hover_ship = -1;
@@ -478,7 +487,7 @@ Transition LeadersScreen::click(render::Point at) {
             // A star with a colony of the viewer: its system is shown; a click on the chosen star un-chooses it, any
             // other star is chosen (the choice is where an assigned leader would go).
             const auto i = static_cast<std::size_t>(state_.scanned);
-            const render::Point star = leaders_star_at(view_, i);
+            const render::Point star = leaders_star_at(view_, i, layout_);
             if (render::Rect{star.x - 2, star.y - 2, 5, 5}.contains(at) && i < view_.has_colony.size() &&
                 view_.has_colony[i]) {
                 state_.star = static_cast<std::int16_t>(i);
@@ -491,15 +500,14 @@ Transition LeadersScreen::click(render::Point at) {
             }
         }
     } else if (state_.page == 0) {
-        if (rect_of(art_->scroll_up, kLeaderScrollUpAt).contains(at)) {
+        if (rect_of(art_->scroll_up, moved(kLeaderScrollUpAt, right)).contains(at)) {
             scroll(-1);
-        } else if (rect_of(art_->scroll_down, kLeaderScrollDownAt).contains(at)) {
+        } else if (rect_of(art_->scroll_down, moved(kLeaderScrollDownAt, right)).contains(at)) {
             scroll(1);
         } else if (const auto* ships = shown_ships(); acts && ships && state_.hover_ship >= 0) {
-            const std::int32_t cell = state_.hover_ship - state_.first_row * kLeaderGridColumns;
-            const render::Rect field{kLeaderGridAt.x + (cell % kLeaderGridColumns) * kFleetsCellStepX,
-                                     kLeaderGridAt.y + (cell / kLeaderGridColumns) * kFleetsCellStepY, kFleetsCellSize,
-                                     kFleetsCellSize};
+            const std::int32_t cell = state_.hover_ship - state_.first_row * layout_.columns;
+            const render::Point corner = layout_.cell_at(cell);
+            const render::Rect field{corner.x, corner.y, kFleetsCellSize, kFleetsCellSize};
             if (cell >= 0 && field.contains(at)) {
                 return click_ship((*ships)[static_cast<std::size_t>(state_.hover_ship)].slot);
             }
@@ -532,7 +540,7 @@ Transition LeadersScreen::locate(const sim::LeaderRow& row) {
                 return Transition::stay();
             }
             state_.first_row = 0;
-            scroll(static_cast<std::int32_t>(k) / kLeaderGridColumns);
+            scroll(static_cast<std::int32_t>(k) / layout_.columns);
             return notice(text_of(art_->texts, kHShowFleet, {std::string_view{row.place}}));
         }
     }

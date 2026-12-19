@@ -9,7 +9,7 @@ out of scope (open-decisions D1). Remake only; Classic keeps 640x480 and its pix
 
 | Word | Meaning |
 |---|---|
-| surface | what the screens draw into (`ui::Surface`): 480 rows; 640 columns, or the canvas width while the map, the colonies list, the planets list or the fleets screen is shown |
+| surface | what the screens draw into (`ui::Surface`): 480 rows; 640 columns, or the canvas width while the map, the colonies list, the planets list, the fleets screen or the leaders screen is shown |
 | canvas width | how many columns the window has room for, 640..1280, always even (`render::widescreen_canvas_width`) |
 | stage | everything the window shows, in canvas pixels: the surface in the middle, the backdrop around it |
 | backdrop | the picture around a surface that does not fill the stage |
@@ -53,7 +53,7 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 ## Screens
 
 - A screen says with `Screen::wide()` that it can use the extra width: the galaxy map, the colonies list, the
-  planets list and the fleets screen do. The screen stack sets
+  planets list, the fleets screen and the leaders screen do. The screen stack sets
   `Screen::canvas_width()` before any input or drawing and calls `canvas_changed()` when it changes.
 - The **bottom visible screen** decides: if it is wide, the surface has the canvas width; if not, the surface is the
   640x480 one, drawn by exactly the code of before.
@@ -157,7 +157,51 @@ moved help areas. The extra width goes to the grid of ships:
 
 ## The leaders screen
 
-Not widened yet.
+`ui::LeadersLayout` (`ui/wide_leaders.hpp`). The extra width is shared: the rows of the leaders get at least 60 columns,
+the grid of the ship page as many whole cells as fit into the rest, and what is left over goes to the rows too.
+
+| Canvas | Width of a leader's text | Ships in a row | Ships seen at once |
+|---|---|---|---|
+| 640 | 204 | 5 | 15 |
+| 854 (16:9 at 1440p) | 294 | 7 | 21 |
+| 960 (1080p) | 276 | 9 | 27 |
+| 1120 | 312 | 11 | 33 |
+| 1280 | 286 | 14 | 42 |
+
+- The wider rows give air, not more text: at 640 columns no skill is cut either. Measured for all 54 skills at all six
+  levels in five languages: at least 4 pixels stay free between name and value (German), 22 or more in the others. The
+  portraits keep their place, the tab of the ship officers moves to the new end of the rows.
+- The system display, the star map and the two lines of text keep their size and stand in the middle of wider boxes. The
+  star field of the display is continued with its own stars; the display is drawn in a 640x480 frame as a popup is.
+- HIRE, POOL and DISMISS stay together, because the original covers them with one picture while a leader is hired.
+  RETURN stands at the right; the same picture's empty line fills the gap between them.
+
+## The colony screen and the build screen
+
+Not widened: both stay centred. What each would need:
+
+- **Colony screen.** Its landscape is one 640 x 480 picture for each kind of planet, the roads are such pictures too, and
+  both are irregular. There is nothing in them that could be repeated, so a wider landscape would mean new graphics,
+  which are ruled out. What can be done with the game's own pictures:
+  1. The stars behind the landscape and the panel at the top go over the whole canvas, the landscape stays in the middle
+     and ends in a shadow at both sides, like the backdrop.
+  2. The panel has four groups (system, production, colonists, building). With 214 more columns the rows of production
+     and of colonists could use their full step of 20 and 30 pixels for more units before they are squeezed. The cuts
+     would lie between the groups; the two frames of the panel (with and without idle colonists) need the same ones.
+  3. The garrison goes to the left edge, the officer and the two buttons to the right edge, beside the landscape.
+
+  The work is larger than for a list: about 25 positions in `colony_screen.cpp`, `colony_panel.cpp`, `colony_layout.cpp`
+  and `colony_send_box.cpp`, the boxes over the panel and the fields for carrying colonists. The gain is small: only
+  colonies with many colonists have squeezed rows.
+- **Build screen.** The frame is one 640 x 480 picture with the building list at the left, the queue and the preview in the
+  middle and the ship list at the right, over the colony's landscape in gray lines. The panels are plain, so each could
+  be continued like the rows of the leaders screen. The gain would be names in full size (the original narrows a whole list
+  when its longest name does not fit, which happens with German texts) and a description with fewer line breaks. Needed:
+  - a layout for the three panels, about 15 positions and the mouse fields in `build_screen.cpp`, and the help areas;
+  - an answer for the landscape, which shines through the panels: its columns would be repeated with the frame's, or the
+    new columns show the darkened plate only.
+
+  About the work of the leaders screen. Of the two this one gives more.
 
 ## Tools
 
@@ -171,7 +215,7 @@ Runs with `--headless`, `--snap`, `--snap-at` or `--input-script` ignore the set
 
 ## Limits
 
-- The leaders screen, the colony screen, combat and all others do not use the extra width. Each would need a layout of its own.
+- The colony screen, the build screen, combat and all others do not use the extra width. Each would need a layout of its own.
 - The original's panel readouts are not drawn on the map yet; they will use `MapLayout` positions.
 - Nothing that is a rule depends on the visible area: the map is a view only.
 
@@ -184,7 +228,9 @@ list names the wheel and the arrow keys.
 1. Is `crisp` the right default, or should the program start with `off`?
 2. 1920x1080: strips above and below with square pixels (`crisp`, chosen) or a filled height (`fill`)?
 3. Scrolling when the pointer touches the window's edge: wanted? (Not built: it disturbs in a window.)
-4. Which screen next? Proposal: none of the others before 1.0 (see "Limits").
+4. Which screen next? Proposal: the build screen, for full names and descriptions; the colony screen stays centred.
 5. The added columns of the two lists follow the widescreen setting and have no switch of their own. Proposal: keep it so.
 6. Sorting by morale, growth, distance or owner: wanted? (Not built: the sort buttons are pictures of the game, new ones
    would have to be put together from them.)
+7. The leaders screen gives its rows 60 to 121 columns, although no text needs them. Proposal: keep it, because the two
+   halves stay in balance. The alternative is one more ship in a row and rows of the original's width.
