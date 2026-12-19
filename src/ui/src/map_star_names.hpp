@@ -29,6 +29,10 @@ inline constexpr render::LinePattern kOwnLinePattern = {110, 111, 114, 116, 116,
 void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, const MapViewport& viewport,
                     std::size_t star, const std::optional<MapMarks::Shine>& shine = std::nullopt);
 
+// The words in the upper right corner of the map window during a hyperspace flux, between red lines. `pulse` = the glow
+// of the panel's negative values.
+void draw_flux_label(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, std::uint8_t pulse);
+
 // The viewer's gate buildings at a star: small pictures left and right below it.
 void draw_gate_marks(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
                      const MapViewport& viewport);

@@ -28,6 +28,7 @@ constexpr std::size_t kStarSpriteSizes = 6;
 constexpr std::size_t kFirstFleetAnchorEntry = 205;
 constexpr std::size_t kGateMarkEntries[2] = {21, 33};  // the second and the first kind of gate, each with a small one
 constexpr std::array<std::int32_t, 3> kStarPickRadius{12, 10, 8};  // by star size, large to small
+constexpr std::size_t kFluxText = 224;                             // H string shown during a hyperspace flux
 constexpr std::size_t kEtaText = 307;                              // H string with the "eta" text of a fleet in transit
 constexpr std::size_t kGalaxyPalette = 0;                          // FONTS.LBX palette of the galaxy map
 
@@ -553,6 +554,17 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
             }
         }
     }
+    if (view.hyperspace_flux) {
+        auto strings = assets.h_strings();
+        if (!strings) {
+            return Unexpected<std::string>{std::format("galaxy map: {}", strings.error())};
+        }
+        auto flux = (*strings)->at(kFluxText);
+        if (!flux) {
+            return Unexpected<std::string>{std::format("galaxy map: {}", flux.error().message)};
+        }
+        art->flux_text = std::string{*flux};
+    }
     const bool any_line = std::any_of(view.fleets.begin(), view.fleets.end(), [](const sim::FleetSight& f) {
         return f.line_to != sim::kNoStar || f.route_to != sim::kNoStar;
     });
@@ -624,14 +636,22 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
     // Nebulae: top-left corner at their galaxy coordinates.
     const std::size_t step = viewport.sprite_step();
     surface.set_clip(area);
+    const auto draw_lines = [&] {
+        draw_wormhole_lines(surface, view, viewport);
+        if (viewport.relocation_lines) {
+            draw_relocation_lines(surface, view, viewport);
+        }
+    };
+    if (viewport.lines_below_nebulae) {
+        draw_lines();
+    }
     for (const sim::Nebula& n : view.nebulae) {
         if (n.kind < sim::kNebulaKinds && art.nebulae[n.kind][step]) {
             surface.draw(*art.nebulae[n.kind][step], viewport.to_screen(n.x, n.y));
         }
     }
-    draw_wormhole_lines(surface, view, viewport);
-    if (viewport.relocation_lines) {
-        draw_relocation_lines(surface, view, viewport);
+    if (!viewport.lines_below_nebulae) {
+        draw_lines();
     }
 
     MapMarks marks = viewport.marks;
@@ -640,6 +660,28 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
             draw_star_name(surface, art, view, viewport, *star, marks.take_name(view.stars[*star].shares.size() > 1));
         }
     };
+    const auto draw_stars = [&] {
+        // Stars whose centre lies strictly inside the map window border (21 < x < 527, 21 < y < 421), sprite by class
+        // and size + step, frame 0.
+        for (const sim::StarSight& s : view.stars) {
+            const auto cls = static_cast<std::size_t>(s.spectral);
+            const std::size_t size_step = static_cast<std::size_t>(s.size) + step;
+            if (s.spectral == sim::StarClass::black_hole || cls >= art.stars.size() || size_step >= kStarSpriteSizes ||
+                !art.stars[cls][size_step]) {
+                continue;
+            }
+            const render::Point c = viewport.to_screen(s.x, s.y);
+            if (c.x <= area.x1 - 1 || c.x >= area.x2 || c.y <= area.y1 - 1 || c.y >= area.y2) {
+                continue;
+            }
+            const render::Sprite& sprite = *art.stars[cls][size_step];
+            surface.draw(sprite, centred(sprite, c));
+        }
+    };
+    if (viewport.measuring) {  // the original's other drawing order: the names cover the stars and their marks
+        draw_stars();
+        draw_gate_marks(surface, art, view, viewport);
+    }
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
         draw_star_name(surface, art, view, viewport, i);
     }
@@ -657,28 +699,17 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
             surface.draw(sprite, centred(sprite, viewport.to_screen(s.x, s.y)));
         }
     }
-    draw_gate_marks(surface, art, view, viewport);
-    draw_fleet_lines(surface, art, view, viewport);
+    if (!viewport.measuring) {
+        draw_gate_marks(surface, art, view, viewport);
+        draw_fleet_lines(surface, art, view, viewport);
+    }
     if (trip != nullptr) {
         draw_trip_line(surface, art, view, viewport, *trip);
         marked_name(trip->star);
     }
     marked_name(marks.hover_star);
-    // Stars whose centre lies strictly inside the map window border (21 < x < 527, 21 < y < 421), sprite by class
-    // and size + step, frame 0.
-    for (const sim::StarSight& s : view.stars) {
-        const auto cls = static_cast<std::size_t>(s.spectral);
-        const std::size_t size_step = static_cast<std::size_t>(s.size) + step;
-        if (s.spectral == sim::StarClass::black_hole || cls >= art.stars.size() || size_step >= kStarSpriteSizes ||
-            !art.stars[cls][size_step]) {
-            continue;
-        }
-        const render::Point c = viewport.to_screen(s.x, s.y);
-        if (c.x <= area.x1 - 1 || c.x >= area.x2 || c.y <= area.y1 - 1 || c.y >= area.y2) {
-            continue;
-        }
-        const render::Sprite& sprite = *art.stars[cls][size_step];
-        surface.draw(sprite, centred(sprite, c));
+    if (!viewport.measuring) {
+        draw_stars();
     }
     draw_fleets(surface, art, view, viewport, marks, false);
     marked_name(marks.box_star);
@@ -691,6 +722,7 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
     }
     surface.clear_clip();
     draw_stardate(surface, art, view);
+    draw_flux_label(surface, art, view, viewport.value_pulse);
     if (view.values && art.fonts) {
         return draw_map_values(surface, *art.fonts, art.value_texts, *view.values, viewport.value_pulse,
                                layout.shift({kValueBoxes[0].x, kValueBoxes[0].y}));
@@ -865,6 +897,14 @@ Transition GalaxyMapScreen::open_star(std::size_t star) {
     return star_handler_(star, viewport_.to_screen(view_.stars[star].x, view_.stars[star].y));
 }
 
+bool GalaxyMapScreen::ends_turn(const InputEvent& event) const {
+    if (event.type == InputEvent::Type::key_down) {
+        return original_keys_ && event.key == Key::character && event.character == 't';
+    }
+    return event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left &&
+           map_layout_.place(kTurnButton).contains(event.pos);
+}
+
 BoxPass GalaxyMapScreen::pass_for(const InputEvent& event) const {
     if (zoom_request(event) != 0) {
         return BoxPass::aside;
@@ -902,16 +942,30 @@ BoxPass GalaxyMapScreen::pass_for(const InputEvent& event) const {
     return icon_at(event.pos) || star_at(event.pos) ? BoxPass::close : BoxPass::none;
 }
 
-Transition GalaxyMapScreen::next_own_fleet(bool forward) {
-    const std::size_t count = view_.fleets.size();
-    std::size_t at = forward ? count - 1 : 0;
-    if (last_fleet_ship_) {
-        at = sim::fleet_of_ship(view_, *last_fleet_ship_).value_or(at);
+Transition GalaxyMapScreen::next_fleet(bool forward) {
+    // The original walks its list of fleets, which is in the order of their first ships, not the list of icons. With
+    // the panel of another empire's fleet open it stays with that empire.
+    std::vector<std::size_t> order;
+    sim::PlayerId owner = view_.viewer;
+    for (std::size_t i = 0; i < view_.fleets.size(); ++i) {
+        if (!view_.fleets[i].members.empty()) {
+            order.push_back(i);
+        }
+        if (view_.fleets[i].selected) {
+            owner = view_.fleets[i].owner;
+        }
+    }
+    const auto lowest = [this](std::size_t i) { return view_.fleets[i].members.front(); };
+    std::ranges::sort(order, {}, lowest);
+    const std::size_t count = order.size();
+    std::size_t at = 0;
+    if (const auto last = last_fleet_ship_ ? sim::fleet_of_ship(view_, *last_fleet_ship_) : std::nullopt) {
+        at = static_cast<std::size_t>(std::ranges::find(order, *last) - order.begin());
     }
     for (std::size_t n = 0; n < count; ++n) {
         at = forward ? (at + 1) % count : (at + count - 1) % count;
-        if (view_.fleets[at].owner == view_.viewer) {
-            return open_fleet(at);
+        if (view_.fleets[order[at]].owner == owner) {
+            return open_fleet(order[at]);
         }
     }
     return Transition::stay();
@@ -919,7 +973,7 @@ Transition GalaxyMapScreen::next_own_fleet(bool forward) {
 
 Transition GalaxyMapScreen::next_own_star(bool forward) {
     const std::size_t count = view_.stars.size();
-    std::size_t at = last_star_ && *last_star_ < count ? *last_star_ : (forward ? count - 1 : 0);
+    std::size_t at = last_star_ && *last_star_ < count ? *last_star_ : 0;
     for (std::size_t n = 0; n < count; ++n) {
         at = forward ? (at + 1) % count : (at + count - 1) % count;
         if (original_keys_->own_star && original_keys_->own_star(at)) {
@@ -934,17 +988,26 @@ Transition GalaxyMapScreen::original_key(const InputEvent& event) {
         return handler ? handler() : Transition::stay();
     };
     if (event.key == Key::function) {
+        relocating_ = false;  // as in the original every function key ends it, only the pointer stays
+        if (event.alt) {
+            return original_keys_->toggle ? original_keys_->toggle(event.number) : Transition::stay();
+        }
         switch (event.number) {
             case 1:
-                return next_own_fleet(true);
+                return next_fleet(false);  // F1 goes down the list, F2 up
             case 2:
-                return next_own_fleet(false);
+                return next_fleet(true);
             case 4:
+                if (original_keys_->relocation_count && original_keys_->relocation_count() > 1) {
+                    relocating_ = true;
+                    relocate_pointer_ = true;
+                    return Transition::stay();
+                }
                 return open(original_keys_->relocations);
             case 5:
-                return next_own_star(true);
+                return next_own_star(false);  // the original's F5 goes down the star table, F6 up
             case 6:
-                return next_own_star(false);
+                return next_own_star(true);
             case 9:
                 return original_keys_->distance
                            ? Transition::push(std::make_unique<MapDistanceScreen>(*this, original_keys_->distance))
@@ -984,6 +1047,9 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
         return zoom(zoom_direction);
     }
     Transition t = respond(event);
+    if (t.next && t.next->opaque()) {
+        relocate_pointer_ = false;
+    }
     if (t.next) {
         zoom_step_ = static_cast<std::int32_t>(viewport_.sprite_step());  // forgotten when another screen opens
     }
@@ -1010,6 +1076,9 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
         return original_key(event);
     }
     const bool left_click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right) {
+        relocating_ = false;
+    }
     if (value_box_handler_ && left_click) {
         for (std::size_t k = 0; k < kValueBoxes.size(); ++k) {
             const auto box = static_cast<ValueBox>(k);
@@ -1081,6 +1150,15 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
                 return Transition::stay();  // the icon wins over the star below it
             }
             if (const auto star = star_at(p); star && star_handler_) {
+                if (relocating_ && view_.stars[*star].spectral != sim::StarClass::black_hole) {
+                    relocating_ = false;
+                    relocate_pointer_ = false;
+                    Transition said = original_keys_->relocate_all(*star);
+                    if (refresh_) {  // the lines already go there under the message
+                        refresh_(*this);
+                    }
+                    return said;
+                }
                 return open_star(*star);
             }
             navigate(event);
@@ -1104,6 +1182,12 @@ Transition GalaxyMapScreen::open_fleet(std::size_t icon) {
     return fleet_handler_(
         *this, icon,
         at_star ? viewport_.to_screen(view_.stars[f.star].x, view_.stars[f.star].y) : viewport_.to_screen(f.x, f.y));
+}
+
+int GalaxyMapScreen::pointer_cursor(render::Point at) const noexcept {
+    const render::ClipRect area = map_layout_.area();
+    const bool in_map = at.x >= area.x1 && at.x <= area.x2 && at.y >= area.y1 && at.y <= area.y2;
+    return !relocate_pointer_ ? kPointerNormal : in_map ? kPointerTo : kPointerNo;
 }
 
 void GalaxyMapScreen::rename_own_star(const std::string& name) {
@@ -1177,6 +1261,8 @@ void GalaxyMapScreen::draw(Surface& surface) {
     }
     viewport_.marks.box_star = box_above() ? box_above()->star : std::nullopt;
     viewport_.turn_button = !disabled_by_box();
+    viewport_.lines_below_nebulae = renewed_by_box();
+    viewport_.measuring = disabled_by_box() && box_above();  // only F9 does both
     if (art_) {
         if (art_->frame && map_layout_.extra() != 0 && !wide_frame_) {
             wide_frame_ = make_wide_frame(*art_->frame, map_layout_);

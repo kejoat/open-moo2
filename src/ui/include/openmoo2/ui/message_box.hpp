@@ -126,6 +126,7 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help_; }
     [[nodiscard]] std::string_view name() const noexcept override { return "confirm-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
+    [[nodiscard]] bool renews_map() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
 
@@ -149,6 +150,7 @@ public:
     void set_on_close(std::function<void()> on_close) { on_close_ = std::move(on_close); }
     [[nodiscard]] std::string_view name() const noexcept override { return "notice-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
+    [[nodiscard]] bool renews_map() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
 

@@ -122,10 +122,14 @@ public:
     // A box that puts its own fields in the place of the map's: the map below then shows no picture of its TURN button,
     // only the frame's (docs/re/galaxy-map.md "With a box open").
     [[nodiscard]] virtual bool disables_map() const noexcept { return false; }
+    // A message box: the map below stands still in the one pass that draws its background anew, with its lines under
+    // the nebulae (docs/re/galaxy-map.md "Wormhole lines").
+    [[nodiscard]] virtual bool renews_map() const noexcept { return false; }
     // By the screen stack: what is right above this screen.
-    void set_box_above(std::optional<LiveBox> box, bool disabled) noexcept {
-        box_above_ = box;
-        disabled_ = disabled;
+    void set_box_above(const Screen* above) {
+        box_above_ = above != nullptr ? above->live_box() : std::nullopt;
+        disabled_ = above != nullptr && above->disables_map();
+        renewed_ = above != nullptr && above->renews_map();
     }
     // What a box does when the screen that hid it (Transition::below) has closed and it is on top again.
     virtual Transition uncovered() { return Transition::stay(); }
@@ -161,10 +165,12 @@ protected:
     [[nodiscard]] const std::optional<LiveBox>& box_above() const noexcept { return box_above_; }
 
     [[nodiscard]] bool disabled_by_box() const noexcept { return disabled_; }
+    [[nodiscard]] bool renewed_by_box() const noexcept { return renewed_; }
 
 private:
     std::optional<LiveBox> box_above_{};
     bool disabled_ = false;
+    bool renewed_ = false;
     std::int32_t canvas_width_ = kScreenSize.w;
     std::int32_t frame_shift_ = 0;
 };

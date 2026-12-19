@@ -88,6 +88,8 @@ struct MapViewport {
     bool relocation_lines = true;       // the settings' switch (GameOptions::relocation_lines)
     MapMarks marks{};                   // names and icons the pointer and the open boxes mark
     bool turn_button = true;            // false: only the frame's picture of it (Screen::disables_map)
+    bool lines_below_nebulae = false;   // the map's first pass, frozen by a message box
+    bool measuring = false;             // F9: names over the stars and marks, no movement lines
 
     // The part of the galaxy `camera` shows on the map window of `layout` (the rest as in `*this`).
     [[nodiscard]] MapViewport seen_by(const MapCamera& camera, const MapExtent& extent,
@@ -139,6 +141,7 @@ struct GalaxyMapArt {
     char stardate_separator = '.';  // between the stardate's whole part and tenth: ',' in the German and French texts
     MapValueTexts value_texts{};    // the words of the right panel's values
     std::string eta_format{};  // the game's text with one "%d" for the turns left (H string 307), "" when not loaded
+    std::string flux_text{};   // what the corner says during a hyperspace flux (H string 224), "" without one
 };
 
 // Loads the art for `view`. Errors name the archive, the entry and the problem.
@@ -222,14 +225,21 @@ public:
     [[nodiscard]] const GalaxyMapArt* art() const noexcept { return art_.get(); }
     // What a box over the map does with a click or key that is not its own (docs/re/galaxy-map.md "With a box open").
     [[nodiscard]] BoxPass pass_for(const InputEvent& event) const;
+    // The click on TURN or the original's key for it.
+    [[nodiscard]] bool ends_turn(const InputEvent& event) const;
     // Opens the star's box as a click on it does.
     [[nodiscard]] Transition open_star(std::size_t star);
 
     // The original's keys (Classic; the Remake has its own, comfort_keys.hpp): C P F L R I T for the buttons, F1 / F2
-    // for the next and previous own fleet, F5 / F6 for the stars with an own colony, F4 for the relocations.
+    // for the next and previous own fleet, F5 / F6 for the stars with an own colony, F4 for the relocations (with two
+    // or more the next star clicked becomes the goal of all; a right click or another function key ends that, the
+    // pointer of the choice stays until a screen opens), Alt+F1 .. F8 for settings.
     struct OriginalKeys {
         std::function<bool(std::size_t star)> own_star{};  // the player has a colony there
-        std::function<Transition()> relocations{};
+        std::function<Transition()> relocations{};         // what F4 says with fewer than two
+        std::function<std::size_t()> relocation_count{};
+        std::function<Transition(std::size_t star)> relocate_all{};
+        std::function<Transition(int key)> toggle{};                               // Alt and a function key
         std::function<StarDistance(std::size_t from, std::size_t to)> distance{};  // F9 measures it
         std::function<Transition()> save{};                                        // F10
     };
@@ -343,6 +353,7 @@ public:
         apply_selection();
     }
     void set_trip_line(std::optional<TripLine> line) { trip_ = line; }
+    [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
 
 protected:
     void canvas_changed() override;
@@ -352,9 +363,11 @@ private:
     Transition respond(const InputEvent& event);
     Transition original_key(const InputEvent& event);
     Transition zoom(int direction);
-    Transition next_own_fleet(bool forward);
+    Transition next_fleet(bool forward);
     Transition next_own_star(bool forward);
     std::optional<OriginalKeys> original_keys_{};
+    bool relocating_ = false;  // the next star clicked is the goal of every relocation
+    bool relocate_pointer_ = false;
     std::optional<std::uint16_t> last_fleet_ship_{};  // where F1 / F2 and F5 / F6 go on
     std::optional<std::size_t> last_star_{};
     MapZoomView* zoom_ = nullptr;

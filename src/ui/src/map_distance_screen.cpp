@@ -8,9 +8,8 @@
 namespace openmoo2::ui {
 namespace {
 
-constexpr int kPointerFrom = 17;
-constexpr int kPointerTo = 18;
 constexpr std::size_t kTextFont = 2;
+constexpr std::size_t kBlockedFont = 1;
 constexpr std::int32_t kTextGap = 10;         // from the second star's centre to the text
 constexpr std::int32_t kTextRightMargin = 5;  // the text ends this far left of the map window's right edge at most
 // Colour slots 0, 1, 2 and the others.
@@ -71,11 +70,12 @@ void MapDistanceScreen::draw(Surface& surface) {
     };
     const render::Point to = at(*to_);
     render::TextStyle style;
-    style.font = kTextFont;
+    style.font = distance_.blocked ? kBlockedFont : kTextFont;
     const std::uint8_t* colours = distance_.blocked ? kBlockedText : kDistanceText;
     style.colours.fill(colours[1]);
     style.colours[0] = colours[0];
     style.colours[2] = colours[2];
+    style.outline_style = 4;  // black around every letter
     const std::int32_t width = render::text_width(*art->fonts, style, distance_.text);
     const std::int32_t last = area.x2 - kTextRightMargin;
     const std::int32_t left = to.x + kTextGap + width <= last ? to.x + kTextGap : last + 1 - width;

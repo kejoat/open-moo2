@@ -19,8 +19,6 @@ using TurnRulesSource = std::function<std::unique_ptr<sim::TurnRules>()>;
 
 void install_map_boxes(Session& session, ui::GalaxyMapScreen& map, TurnRulesSource rules);
 
-// F4 of the original without a relocation between two stars: the notice that says so.
-[[nodiscard]] ui::Transition relocation_notice(Session& session);
 // The player whose game is shown has a colony at the star.
 [[nodiscard]] bool has_own_colony(const Session& session, std::size_t star);
 
