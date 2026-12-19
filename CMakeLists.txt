@@ -21,6 +21,9 @@ option(OPENMOO2_BUILD_TESTS "Build the test suites" ON)
 
 add_subdirectory(src)
 
+# The release layout (`cmake --install`): input of the Windows setup and the AppImage.
+include(OpenMOO2Install)
+
 if(OPENMOO2_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)

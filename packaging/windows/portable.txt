@@ -1,0 +1,3 @@
+OpenMOO2 portable mode (ADR 0010): because this file lies next to openmoo2.exe, the program keeps the imported game,
+saves and settings in the "userdata" folder here instead of %APPDATA%\OpenMOO2. Delete this file to use
+%APPDATA%\OpenMOO2 again.

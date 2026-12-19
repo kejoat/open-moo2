@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=OpenMOO2
+GenericName=Space strategy game
+GenericName[de]=Weltraum-Strategiespiel
+Comment=Open-source remake of Master of Orion II; needs your own copy of the original game
+Comment[de]=Open-Source-Neuumsetzung von Master of Orion II; braucht die eigene Kopie des Originalspiels
+Exec=openmoo2
+Icon=openmoo2
+Terminal=false
+Categories=Game;StrategyGame;
+Actions=classic;
+
+[Desktop Action classic]
+Name=OpenMOO2 Classic
+Name[de]=OpenMOO2 Classic
+Exec=openmoo2 --classic

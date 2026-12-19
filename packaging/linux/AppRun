@@ -1,0 +1,9 @@
+#!/bin/sh
+# Entry point of the OpenMOO2 AppImage (ADR 0010): starts the game; "--tool <area> <action> ..." runs openmoo2-tool
+# instead, e.g.  ./OpenMOO2-x86_64.AppImage --tool import detect
+here="$(dirname "$(readlink -f "$0")")"
+if [ "$1" = "--tool" ]; then
+    shift
+    exec "$here/usr/bin/openmoo2-tool" "$@"
+fi
+exec "$here/usr/bin/openmoo2" "$@"
