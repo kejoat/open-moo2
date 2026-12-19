@@ -178,6 +178,9 @@ private:
                        .colony = summary.colony,
                        .summary = summary});
         };
+        hooks.battle_film = [this](sim::TurnState& ts, sim::EconomyState& st, const sim::BattleFilm& film) {
+            (void)ask({.kind = Kind::film, .turn = &ts, .tables = &st, .film = film});
+        };
         std::string err;
         try {
             err = end_turn(session_, hooks);

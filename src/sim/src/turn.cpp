@@ -1445,6 +1445,60 @@ void battle_gain_tech(Ctx& c, Ai& ai, ColonyLoss& loss, int player, int app) {
     ts.research_shell.effects.clear();
 }
 
+// The reward of the empire that beats the guardian, on the battle step's tables.
+BattleFilm beaten_guardian(Ctx& c, Ai& ai, ColonyLoss& loss, int empire) {
+    TurnState& ts = c.ts;
+    EconomyState& st = ai.state();
+    const auto may_get = [&c, &st](int player, int app) {
+        bool may = false;
+        with_research_tables(c, st, [player, app, &may](Research& r) { may = r.may_get(player, app); });
+        return may;
+    };
+    const auto gain = [&c, &ai, &loss](int player, int app) { battle_gain_tech(c, ai, loss, player, app); };
+    const auto with_leader_tables = [&c, &ts, &st, &may_get, &gain](const auto& body) {
+        LeaderState& ls = ts.leader_state;
+        const auto swap = [&ls, &st] {
+            std::swap(ls.players, st.players);
+            std::swap(ls.leaders, st.leaders);
+            std::swap(ls.ships, st.ships);
+            std::swap(ls.stars, st.stars);
+            std::swap(ls.rng, st.rng);
+        };
+        swap();
+        ls.tech_gate = [&swap, &may_get](int player, int app) {
+            swap();
+            const bool may = may_get(player, app);
+            swap();
+            return may;
+        };
+        ls.on_effect = [&swap, &gain](const LeaderEffect& e) {
+            if (e.kind == LeaderEffectKind::gain_tech) {
+                swap();
+                gain(e.a, e.b);
+                swap();
+            }
+        };
+        Leaders l(ls, c.r.leaders);
+        body(l);
+        ls.tech_gate = nullptr;
+        ls.on_effect = nullptr;
+        ls.effects.clear();
+        swap();
+    };
+    GuardianRewardCalls calls;
+    calls.officers = [&with_leader_tables](int player) {
+        int n = 0;
+        with_leader_tables([player, &n](Leaders& l) { n = l.count_kind(player, 0); });
+        return n;
+    };
+    calls.gifts = [&with_leader_tables](int leader, int player) {
+        with_leader_tables([leader, player](Leaders& l) { l.gift_techs(player, leader); });
+    };
+    calls.may_get_tech = may_get;
+    calls.gain_tech = gain;
+    return guardian_reward(st, empire, ts.prize_ship_name, c.r.leaders.max_per_kind, c.r.research, c.r.design, calls);
+}
+
 ColonyAttackRules colony_rules(const Ctx& c) {
     return ColonyAttackRules{&c.r.economy, &c.r.combat, &c.r.design, &c.r.ai, &c.r.leaders};
 }
@@ -1601,6 +1655,13 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
         const std::string w = what;
         if (w == "ground" && c.hooks.invasion_shown) {
             c.hooks.invasion_shown(ts, st, a, b, st.colonies.i8(a, 0) == b, *replay);
+        }
+        if (c.hooks.battle_film && (w == "monster_clip" || w == "planet_destroyed_clip")) {
+            const bool monster = w == "monster_clip";
+            c.hooks.battle_film(
+                ts, st,
+                BattleFilm{.kind = monster ? BattleFilm::Kind::colony_devoured : BattleFilm::Kind::planet_destroyed,
+                           .empire = monster ? st.colonies.i8(a, 0) : b});
         }
         const int code = w == "bombing"         ? 1
                          : w == "ground"        ? 2
@@ -1882,7 +1943,17 @@ void battle_step(Ctx& c) {
             ColonyAttack attack(st, rules, cae, ce, ts.num_stars, ts.options.tactical_combat_off);
             attack.run(fleet, static_cast<int>(fleet.size()), colony, step_tables, star);
         };
-        be.orion_leader = [&c](int empire) { c.effect("battles", {8, empire}); };
+        be.orion_leader = [&c, &ts, &st, &ai, &loss](int empire) {
+            c.effect("battles", {8, empire});
+            if (c.hooks.battles_alone) {
+                return;
+            }
+            const BattleFilm film = beaten_guardian(c, ai, loss, empire);
+            constexpr int kPlayerControl = 0x28, kHuman = 100;
+            if (c.hooks.battle_film && st.players.u8(empire, kPlayerControl) == kHuman) {
+                c.hooks.battle_film(ts, st, film);
+            }
+        };
         BattleSearch bs(st, ts.num_stars, ts.options.tactical_combat_off, ts.game_mode, be);
         bs.interesting = &ts.interesting;
         bs.current_player = &ts.current_player;

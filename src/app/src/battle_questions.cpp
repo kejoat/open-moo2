@@ -9,6 +9,7 @@
 #include <format>
 #include <string_view>
 
+#include "event_films.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -560,6 +561,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
     OPENMOO2_LOG_DEBUG("app", "battle step: question {} (star {}, colony {}), generator {:08x}",
                        static_cast<int>(q.kind), q.star,
                        q.kind == BattleQuestion::Kind::invasion ? q.colony : q.choice.colony, q.tables->rng.seed());
+    const sim::BattleFilm film = q.film;
     switch (q.kind) {
         case BattleQuestion::Kind::target:
             return target_screen(session, q, *snapshot, std::move(confirmed), std::move(reply));
@@ -574,6 +576,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
             return report_screen(session, q, *snapshot, std::move(reply));
         case BattleQuestion::Kind::monster:
             return monster_demand_screen(session, q, *snapshot, std::move(reply));
+        case BattleQuestion::Kind::film:
+            reply(kNoBattleAnswer);  // the turn goes on when the film is over
+            return battle_film_screen(session, film);
     }
     return Unexpected<std::string>{"battle question: unknown kind"};
 }
