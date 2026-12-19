@@ -27,6 +27,7 @@
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/wide_build.hpp"
 
 namespace openmoo2::ui {
 
@@ -164,8 +165,10 @@ struct BuildScreenState {
                                                                const BuildQueueEditor& editor);
 
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
+// `wide_frame`: the frame in the layout's width; null = the original's.
 void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
-                       const BuildQueueEditor& editor, const BuildScreenState& state);
+                       const BuildQueueEditor& editor, const BuildScreenState& state, const BuildLayout& layout = {},
+                       const render::Sprite* wide_frame = nullptr);
 
 class BuildScreen final : public Screen {
 public:
@@ -191,7 +194,9 @@ public:
     void set_drop_endless(bool drop) noexcept { drop_endless_ = drop; }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "build"; }
-    [[nodiscard]] ScreenHelp help() const override { return help::build(); }
+    [[nodiscard]] ScreenHelp help() const override { return layout_.help(); }
+    [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] const BuildLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
@@ -207,6 +212,7 @@ public:
     [[nodiscard]] bool design_mode() const noexcept { return state_.design_mode; }
 
 private:
+    void canvas_changed() override;
     Transition on_ok();
     Transition release_button(BuildButton button);
     Transition click_ship_list(const sim::BuildListEntry& entry);
@@ -216,6 +222,7 @@ private:
     [[nodiscard]] bool refit_item(std::int16_t code) const noexcept;
     [[nodiscard]] std::size_t unbuildable_notice(std::int16_t code) const noexcept;
     Transition open_over(std::unique_ptr<Screen> window);
+    [[nodiscard]] Transition placed(Transition t) const;
     void uncover() noexcept;
     Transition ask(std::size_t e_string, std::function<void(bool)> answer);
     Transition open_refit();
@@ -245,6 +252,8 @@ private:
     BuildButton held_ = BuildButton::none;  // the button the mouse went down on
     bool leaving_ = false;
     std::optional<std::size_t> pending_notice_{};
+    BuildLayout layout_{};
+    render::Sprite wide_frame_{};
 };
 
 }  // namespace openmoo2::ui

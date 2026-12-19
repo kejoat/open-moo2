@@ -97,6 +97,11 @@ constexpr std::size_t kPrimeWord = 0xA0;  // H string: shown instead of the nume
 constexpr int kMainTextTradeGoods = 12;
 constexpr int kMainTextHousing = 13;
 
+// A position of the original moved to the right.
+constexpr render::Point moved(render::Point at, std::int32_t dx) {
+    return {at.x + dx, at.y};
+}
+
 constexpr std::int32_t kPanelLinePitch = 13;
 constexpr std::int32_t kBuildTimeNever = 10000;
 
@@ -107,18 +112,6 @@ render::TextStyle make_style(const render::FontSet& fonts, std::size_t font, con
     ts.outline_style = 1;
     ts.outline_colour = kShadow;
     static_cast<void>(fonts);  // the font's own horizontal spacing is what the captures show
-    return ts;
-}
-
-// The style a whole list is drawn with: from `ts.font` (4, less for a long list) the next smaller font is taken while a
-// name is wider than `width` in the font's own spacing, down to font 1. A name that is still too wide is then squeezed
-// on its own.
-render::TextStyle fit_list_style(const render::FontSet& fonts, render::TextStyle ts,
-                                 const std::vector<std::string>& names, std::int32_t width) {
-    const auto too_wide = [&](const std::string& name) { return render::text_width(fonts, ts, name) > width; };
-    while (ts.font > 1 && std::ranges::any_of(names, too_wide)) {
-        --ts.font;
-    }
     return ts;
 }
 
@@ -183,20 +176,6 @@ void draw_landscape(Surface& surface, const ColonyScreenArt& colony) {
     if (colony.backdrop) {
         surface.draw(*colony.backdrop, {0, 0});
     }
-}
-
-std::int32_t list_pitch(std::size_t count, std::int32_t bottom) {
-    // The original's list fit: the space between the first row and the bottom edge over the number of rows, at most
-    // the normal pitch.
-    const std::int32_t space = bottom - 13 - kBuildListPitch / 3;
-    const std::int32_t rows = std::max<std::int32_t>(static_cast<std::int32_t>(count), 1);
-    const std::int32_t fit = space / rows;
-    return fit > 1 ? std::min(fit, kBuildListPitch) : 1;
-}
-
-std::size_t list_font(std::int32_t pitch) {
-    const std::int32_t shrink = kBuildListPitch - pitch;
-    return 4 - (shrink == 0 ? 0 : (shrink < 5 ? 2 : 3));
 }
 
 }  // namespace
@@ -567,38 +546,34 @@ bool design_blink(std::uint32_t frame) {
 }
 
 void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
-                const BuildScreenState& state, const BuildQueueEditor& editor) {
+                const BuildScreenState& state, const BuildQueueEditor& editor, const BuildLayout& layout) {
+    const bool wide = layout.extra() > 0;
     const render::FontSet& fonts = *art.fonts;
     const auto buildings = build_building_list(art.texts, view);
     {
-        const std::int32_t pitch = list_pitch(buildings.size(), kBuildListBottom);
-        const std::size_t font = list_font(pitch);
+        const BuildListPlace place = layout.buildings(buildings.size());
         std::vector<std::string> names;
         for (const std::int16_t code : buildings) {
             names.push_back(art.texts.item_name(view, code));
         }
-        const render::TextStyle fitted =
-            fit_list_style(fonts, make_style(fonts, font, kBright), names, kBuildLeftWidth);
+        const render::TextStyle fitted = build_list_style(fonts, make_style(fonts, 4, kBright), place, names, wide);
         for (std::size_t i = 0; i < buildings.size(); ++i) {
             const std::int16_t code = buildings[i];
             // Items in the queue use the bright set, the others the dim one.
             render::TextStyle ts = fitted;
             ts.colours = editor.in_queue(code) ? kBright : kDim;
-            draw_left(surface, fonts, ts, {kBuildLeftX, kBuildListTop + pitch * static_cast<std::int32_t>(i)},
-                      art.texts.item_name(view, code), kBuildLeftWidth);
+            draw_left(surface, fonts, ts, place.at(i), art.texts.item_name(view, code), place.width);
         }
     }
     const auto ships = build_ship_list(view, editor);
-    const std::int32_t pitch = list_pitch(ships.size(), kBuildShipListBottom);
-    const std::size_t font = list_font(pitch);
+    const BuildListPlace place = layout.ships(ships.size());
     std::vector<std::string> ship_names;
     for (const auto& entry : ships) {
         if (entry.code != sim::kQueueGap) {
             ship_names.push_back(art.texts.item_name(view, entry.code));
         }
     }
-    const render::TextStyle fitted =
-        fit_list_style(fonts, make_style(fonts, font, kBright), ship_names, kBuildRightWidth);
+    const render::TextStyle fitted = build_list_style(fonts, make_style(fonts, 4, kBright), place, ship_names, wide);
     for (std::size_t i = 0; i < ships.size(); ++i) {
         if (ships[i].code == sim::kQueueGap) {
             continue;
@@ -611,8 +586,7 @@ void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
             dim = design_blink(state.frame);
         }
         ts.colours = dim ? kDim : kBright;
-        draw_left(surface, fonts, ts, {kBuildRightX, kBuildListTop + pitch * static_cast<std::int32_t>(i)},
-                  art.texts.item_name(view, ships[i].code), kBuildRightWidth);
+        draw_left(surface, fonts, ts, place.at(i), art.texts.item_name(view, ships[i].code), place.width);
     }
 }
 
@@ -643,7 +617,7 @@ bool delete_shown(const BuildQueueEditor& editor, const BuildScreenState& state)
 }
 
 void draw_queue(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
-                const BuildQueueEditor& editor, const BuildScreenState& state) {
+                const BuildQueueEditor& editor, const BuildScreenState& state, const BuildLayout& layout) {
     const render::TextStyle ts = make_style(*art.fonts, 3, kBright);
     const bool deletes = delete_shown(editor, state);
     for (std::size_t i = 0; i < sim::kQueueSlots; ++i) {
@@ -658,9 +632,12 @@ void draw_queue(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
             name =
                 format_game_text(art.texts.e_string(kDeleteFormat), std::array<FormatArg, 1>{std::string_view{name}});
         }
-        draw_centred(surface, *art.fonts, ts, kBuildQueueCentreX, kBuildQueueTextTop + dy, name, kBuildQueueTextWidth);
+        draw_centred(surface, *art.fonts, ts, kBuildQueueCentreX + layout.landscape_x(), kBuildQueueTextTop + dy, name,
+                     kBuildQueueTextWidth + layout.middle);
         if (picked) {  // over the name
-            const render::Rect& r = kPickedOutlineBox;
+            render::Rect r = kPickedOutlineBox;
+            r.x += layout.panel_x();
+            r.w += layout.middle;
             render::Framebuffer8& fb = surface.pixels();
             const std::uint8_t c = deletes ? kDeleteOutline : kPickedOutline;
             fb.fill_rect({r.x, r.y + dy, r.w, 1}, c);
@@ -672,7 +649,7 @@ void draw_queue(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
 }
 
 void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
-                    const BuildQueueEditor& editor, const BuildScreenState& state) {
+                    const BuildQueueEditor& editor, const BuildScreenState& state, const BuildLayout& layout) {
     const std::int16_t code = state.hover_code != BuildScreenState::kNoHover
                                   ? static_cast<std::int16_t>(state.hover_code)
                                   : editor.queue()[0];
@@ -684,11 +661,15 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
     const std::size_t slot = state.queue_slot >= 0 ? static_cast<std::size_t>(state.queue_slot) : 0;
     const sim::QueueShip* fresh = in_queue ? find_ship(view.new_ships, code) : nullptr;
     const render::FontSet& fonts = *art.fonts;
+    const std::int32_t dx = layout.panel_x();
+    const std::int32_t panel_x = kBuildPanelX + dx;
+    const std::int32_t title_width = kBuildPanelTitleWidth + layout.middle;
+    const render::Point picture_centre = moved(kBuildSpyCentre, dx);
     std::int32_t line = 0;
     const auto line_y = [&]() { return kBuildPanelTop + kPanelLinePitch * line; };
-    draw_left(surface, fonts, make_style(fonts, 4, kBright), {kBuildPanelX, line_y()},
+    draw_left(surface, fonts, make_style(fonts, 4, kBright), {panel_x, line_y()},
               fresh != nullptr ? art.texts.queue_name(view, editor.queue(), slot) : art.texts.item_name(view, code),
-              kBuildPanelTitleWidth);
+              title_width);
     line += 2;
     // The cost lines: trade goods, housing and the spy use the large font; design slots and ships in the queue the
     // small one with a one-pixel gap and the wrapped-text printer; every other item the small one with its normal gap
@@ -705,10 +686,9 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
     const auto put = [&](std::size_t format, std::int32_t value) {
         const std::string text = format_game_text(art.texts.e_string(format), std::array<FormatArg, 1>{value});
         if (ship_item) {  // the wrapped-text printer: a space advances by its glyph only
-            draw_wrapped_text(surface, fonts, ts, {kBuildPanelX, line_y()}, kBuildPanelTitleWidth, 13, text,
-                              TextAlign::justified);
+            draw_wrapped_text(surface, fonts, ts, {panel_x, line_y()}, title_width, 13, text, TextAlign::justified);
         } else {
-            draw_left(surface, fonts, ts, {kBuildPanelX, line_y()}, text, kBuildPanelTitleWidth);
+            draw_left(surface, fonts, ts, {panel_x, line_y()}, text, title_width);
         }
         ++line;
     };
@@ -730,19 +710,19 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
         const std::string word = art.texts.e_string(
             kPlanetGravityWords[std::min<std::size_t>(view.gravity, kPlanetGravityWords.size() - 1)]);
         draw_left(
-            surface, fonts, ts, {kBuildPanelX, line_y()},
+            surface, fonts, ts, {panel_x, line_y()},
             format_game_text(art.texts.e_string(kGravityFormat), std::array<FormatArg, 1>{std::string_view{word}}),
-            kBuildPanelTitleWidth);
+            title_width);
     }
     if (code == sim::kQueueTradeGoods && art.trade_goods_picture) {
         surface.set_clip(kWholeScreen);
-        surface.draw(*art.trade_goods_picture, kBuildItemPictureAt);
+        surface.draw(*art.trade_goods_picture, moved(kBuildItemPictureAt, dx));
     }
     if (code == sim::kQueueSpy && art.spy_picture) {
         // Centred at (244, 56) (the original's centred draw: half the width and height off the point).
         surface.set_clip(kWholeScreen);
-        surface.draw(*art.spy_picture, {kBuildSpyCentre.x - art.spy_picture->size.w / 2,
-                                        kBuildSpyCentre.y - art.spy_picture->size.h / 2});
+        surface.draw(*art.spy_picture,
+                     {picture_centre.x - art.spy_picture->size.w / 2, picture_centre.y - art.spy_picture->size.h / 2});
     }
     // The automatic designs and the freighters: the ship picture of their number.
     {
@@ -755,19 +735,22 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
             if (const auto icon = art.ship_icons.find(refit_ship_entry(view.viewer_colour, n));
                 icon != art.ship_icons.end()) {
                 surface.set_clip(kWholeScreen);
-                surface.draw(*icon->second, {kBuildSpyCentre.x - icon->second->size.w / 2,
-                                             kBuildSpyCentre.y - icon->second->size.h / 2});
+                surface.draw(*icon->second, {picture_centre.x - icon->second->size.w / 2,
+                                             picture_centre.y - icon->second->size.h / 2});
             }
         }
     }
     // A building or the housing item: the building's picture, bottom centred in the box.
     if (const auto it = art.item_buildings.find(code); it != art.item_buildings.end()) {
-        draw_product_building(surface, *it->second, kItemBuildingBottom, kItemWindow);
+        render::ClipRect window = kItemWindow;
+        window.x1 += dx;
+        window.x2 += dx;
+        draw_product_building(surface, *it->second, moved(kItemBuildingBottom, dx), window);
     }
     if (const auto it = art.item_pictures.find(code); it != art.item_pictures.end() && it->second) {
         surface.set_clip(kWholeScreen);
         surface.draw(*it->second,
-                     {kBuildSpyCentre.x - it->second->size.w / 2, kBuildSpyCentre.y - it->second->size.h / 2});
+                     {picture_centre.x - it->second->size.w / 2, picture_centre.y - it->second->size.h / 2});
     }
     // A design slot or a ship in the queue: its small picture and the design data (cost = the item's cost here).
     {
@@ -790,31 +773,32 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
             if (const auto icon = art.ship_icons.find(refit_ship_entry(colour, (*record)[0x5C]));
                 icon != art.ship_icons.end()) {
                 surface.set_clip(kWholeScreen);
-                surface.draw(*icon->second, {kBuildSpyCentre.x - icon->second->size.w / 2,
-                                             kBuildSpyCentre.y - icon->second->size.h / 2});
+                surface.draw(*icon->second, {picture_centre.x - icon->second->size.w / 2,
+                                             picture_centre.y - icon->second->size.h / 2});
             }
             std::array<std::uint8_t, 99> shown = *record;
             shown[0x5E] = static_cast<std::uint8_t>(cost & 0xFF);
             shown[0x5F] = static_cast<std::uint8_t>((cost >> 8) & 0xFF);
             surface.set_clip(kWholeScreen);
-            draw_design_info(surface, fonts, art.texts, shown, kBuildInfoAt, nullptr, kBright);
+            draw_design_info(surface, fonts, art.texts, shown, moved(kBuildInfoAt, dx), nullptr, kBright);
         }
     }
     if (const auto it = art.descriptions.find(code); it != art.descriptions.end() && fresh == nullptr) {
         // Font 3 with one pixel between glyphs, lines 15 apart, justified (checked against captures).
         render::TextStyle text_style = make_style(fonts, 3, kBright);
         text_style.hspace = 1;
-        draw_wrapped_text(surface, fonts, text_style, kBuildDescriptionAt, kBuildDescriptionWidth,
-                          fonts.faces[3].height + fonts.faces[3].vspace, it->second, TextAlign::justified);
+        draw_wrapped_text(surface, fonts, text_style, moved(kBuildDescriptionAt, dx),
+                          kBuildDescriptionWidth + layout.middle, fonts.faces[3].height + fonts.faces[3].vspace,
+                          it->second, TextAlign::justified);
     }
 }
 
 void draw_buttons(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
-                  const BuildQueueEditor& editor, const BuildScreenState& state) {
+                  const BuildQueueEditor& editor, const BuildScreenState& state, const BuildLayout& layout) {
     surface.clear_clip();
     const auto put = [&](const std::shared_ptr<const render::Sprite>& s, render::Point at) {
         if (s) {
-            surface.draw(*s, at);
+            surface.draw(*s, moved(at, layout.buttons_x()));
         }
     };
     // A held button: its pressed picture has holes, so it is drawn over the normal one. The REPEAT BUILD and DESIGN
@@ -839,16 +823,27 @@ void draw_buttons(Surface& surface, const BuildScreenArt& art, const sim::BuildS
 }  // namespace
 
 void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
-                       const BuildQueueEditor& editor, const BuildScreenState& state) {
+                       const BuildQueueEditor& editor, const BuildScreenState& state, const BuildLayout& layout,
+                       const render::Sprite* wide_frame) {
+    const bool wide = layout.extra() > 0;
+    Surface landscape;  // of the original's size, for a wide canvas
+    Surface& ground = wide ? landscape : surface;
     // The colony screen's landscape layers first (backdrop and buildings; no stars, no satellites) in the colony's
     // palette ...
-    draw_landscape(surface, *art.colony);
-    surface.set_pointer_images(art.colony->pointer_images);
+    draw_landscape(ground, *art.colony);
+    ground.set_pointer_images(art.colony->pointer_images);
     if (const auto& blends = state.redrawn ? art.frame_palette : art.opener_palette; blends) {
-        surface.blend_with(*blends);
+        ground.blend_with(*blends);
     }
-    draw_colony_roads(surface, *art.colony);
-    draw_colony_buildings(surface, *art.colony);
+    draw_colony_roads(ground, *art.colony);
+    if (wide) {
+        const render::Framebuffer8 bare = ground.pixels();
+        draw_colony_buildings(ground, *art.colony);
+        surface.clear_clip();
+        place_wide_landscape(surface, ground, bare, layout);
+    } else {
+        draw_colony_buildings(surface, *art.colony);
+    }
     // ... turned into an interlaced gray ramp, then the frame's own 256 colours replace the palette (they colour the
     // ramp), the queue box is darkened and the frame laid over it.
     interlaced_gray(surface);
@@ -856,18 +851,23 @@ void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::B
         surface.apply(*art.frame_palette);
     }
     surface.clear_clip();
-    darken(surface, kBuildDarkRect);
-    if (art.frame) {
+    render::Rect dark = kBuildDarkRect;
+    dark.x += layout.panel_x();
+    dark.w += layout.middle;
+    darken(surface, dark);
+    if (wide_frame != nullptr) {
+        surface.draw(*wide_frame, {0, 0});
+    } else if (art.frame) {
         surface.draw(*art.frame, {0, 0});
     }
     const std::string title = format_game_text(art.texts.e_string(kTitleFormat),
                                                std::array<FormatArg, 1>{std::string_view{art.texts.planet_name(view)}});
-    draw_centred(surface, *art.fonts, make_style(*art.fonts, 3, kBright), kBuildTitleCentreX, kBuildTitleTop, title,
-                 kBuildTitleWidth);
-    draw_lists(surface, art, view, state, editor);
-    draw_queue(surface, art, view, editor, state);
-    draw_selection(surface, art, view, editor, state);
-    draw_buttons(surface, art, view, editor, state);
+    draw_centred(surface, *art.fonts, make_style(*art.fonts, 3, kBright), kBuildTitleCentreX + layout.landscape_x(),
+                 kBuildTitleTop, title, kBuildTitleWidth + layout.middle);
+    draw_lists(surface, art, view, state, editor, layout);
+    draw_queue(surface, art, view, editor, state, layout);
+    draw_selection(surface, art, view, editor, state, layout);
+    draw_buttons(surface, art, view, editor, state, layout);
 }
 
 BuildScreen::BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art, Commit commit, Buy buy,
@@ -879,6 +879,12 @@ BuildScreen::BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildS
       other_colony_(std::move(other_colony)),
       open_design_(std::move(open_design)),
       editor_(view_) {}
+
+void BuildScreen::canvas_changed() {
+    layout_ = BuildLayout::for_width(canvas_width());
+    wide_frame_ =
+        layout_.extra() > 0 && art_ && art_->frame ? make_wide_build_frame(*art_->frame, layout_) : render::Sprite{};
+}
 
 Transition BuildScreen::cancel() {
     if (state_.design_mode || editor_.repeat_mode() || editor_.picked() >= 0) {
@@ -900,7 +906,15 @@ Transition BuildScreen::cancel() {
 
 Transition BuildScreen::open_over(std::unique_ptr<Screen> window) {
     covered_ = true;
-    return Transition::push(std::move(window));
+    return placed(Transition::push(std::move(window)));
+}
+
+// A box over the wide screen stands over the middle panel, as it does over the original's.
+Transition BuildScreen::placed(Transition t) const {
+    if (t.next && !t.next->opaque()) {
+        t.next->set_frame_shift(layout_.box_shift());
+    }
+    return t;
 }
 
 // The first event or tick after a window over this screen closed.
@@ -994,10 +1008,10 @@ Transition BuildScreen::refit_chosen(std::size_t ship, bool officer_to_pool) {
     if (!any) {
         return own_design(ship, officer_to_pool);
     }
-    return Transition::replace(std::make_unique<RefitDesignScreen>(
+    return placed(Transition::replace(std::make_unique<RefitDesignScreen>(
         popup_view_, art_->refit_popups, ship,
         [this, ship, officer_to_pool](int slot) { return design_chosen(ship, officer_to_pool, slot); },
-        [this, ship, officer_to_pool]() { return own_design(ship, officer_to_pool); }));
+        [this, ship, officer_to_pool]() { return own_design(ship, officer_to_pool); })));
 }
 
 // The second popup chose a design: the refit item goes into the queue (the sim applies it at OK).
@@ -1093,7 +1107,7 @@ Transition BuildScreen::on_ok() {
 
 BuildButton BuildScreen::button_at(render::Point at) const noexcept {
     const auto inside = [&](const std::shared_ptr<const render::Sprite>& s, render::Point origin) {
-        return s && render::Rect{origin.x, origin.y, s->size.w, s->size.h}.contains(at);
+        return s && render::Rect{origin.x + layout_.buttons_x(), origin.y, s->size.w, s->size.h}.contains(at);
     };
     if (inside(art_->ok, kBuildOkAt)) {
         return BuildButton::ok;
@@ -1148,17 +1162,15 @@ struct BuildSpot {
 };
 
 // The list or queue row at a screen point (it may lie behind the last entry).
-BuildSpot spot_at(render::Point p, std::size_t buildings, std::size_t ships) {
-    const auto row = [&](std::size_t count, std::int32_t bottom) {
-        return static_cast<std::size_t>((p.y - kBuildListTop) / list_pitch(count, bottom));
-    };
-    if (p.x >= kBuildLeftX && p.x < kBuildLeftX + kBuildLeftWidth && p.y >= kBuildListTop) {
-        return {BuildField::buildings, row(buildings, kBuildListBottom)};
+BuildSpot spot_at(render::Point p, const BuildLayout& layout, std::size_t buildings, std::size_t ships) {
+    if (const auto row = layout.buildings(buildings).entry_at(p)) {
+        return {BuildField::buildings, *row};
     }
-    if (p.x >= kBuildRightX && p.x < kBuildRightX + kBuildRightWidth && p.y >= kBuildListTop) {
-        return {BuildField::ships, row(ships, kBuildShipListBottom)};
+    if (const auto row = layout.ships(ships).entry_at(p)) {
+        return {BuildField::ships, *row};
     }
-    if (p.x >= kBuildQueueSlotX && p.x < kBuildQueueSlotX + kBuildQueueSlotWidth && p.y >= kBuildQueueSlotTop &&
+    const std::int32_t slots = kBuildQueueSlotX + layout.panel_x();
+    if (p.x >= slots && p.x < slots + kBuildQueueSlotWidth + layout.middle && p.y >= kBuildQueueSlotTop &&
         (p.y - kBuildQueueSlotTop) % kBuildQueueSlotPitch < 22) {
         return {BuildField::queue, static_cast<std::size_t>((p.y - kBuildQueueSlotTop) / kBuildQueueSlotPitch)};
     }
@@ -1172,7 +1184,7 @@ void BuildScreen::hover(render::Point at) {
     state_.queue_slot = -1;
     const auto buildings = build_building_list(art_->texts, view_);
     const auto ships = build_ship_list(view_, editor_);
-    const BuildSpot spot = spot_at(at, buildings.size(), ships.size());
+    const BuildSpot spot = spot_at(at, layout_, buildings.size(), ships.size());
     if (spot.field == BuildField::buildings && spot.row < buildings.size()) {
         state_.hover_code = buildings[spot.row];
     } else if (spot.field == BuildField::ships && spot.row < ships.size() && ships[spot.row].code != sim::kQueueGap) {
@@ -1287,7 +1299,7 @@ Transition BuildScreen::handle(const InputEvent& event) {
             if (!finish(true)) {
                 return Transition::stay();
             }
-            return buy_(view_.colony);
+            return placed(buy_(view_.colony));
         }
         return Transition::stay();
     }
@@ -1312,7 +1324,7 @@ Transition BuildScreen::handle(const InputEvent& event) {
     }
     const auto buildings = build_building_list(art_->texts, view_);
     const auto ships = build_ship_list(view_, editor_);
-    const BuildSpot spot = spot_at(event.pos, buildings.size(), ships.size());
+    const BuildSpot spot = spot_at(event.pos, layout_, buildings.size(), ships.size());
     if (spot.field == BuildField::buildings && spot.row < buildings.size() && !state_.design_mode) {
         return notice(editor_.click_building(buildings[spot.row]));
     }
@@ -1330,7 +1342,8 @@ void BuildScreen::draw(Surface& surface) {
         // The popups hold a copy of the view they read (`popup_view_`) while they are open.
         state_.popup_open = popup_view_ && popup_view_.use_count() > 1;
         state_.redrawn = state_.redrawn || state_.popup_open;
-        draw_build_screen(surface, *art_, view_, editor_, state_);
+        draw_build_screen(surface, *art_, view_, editor_, state_, layout_,
+                          wide_frame_.size.w > 0 ? &wide_frame_ : nullptr);
     }
 }
 

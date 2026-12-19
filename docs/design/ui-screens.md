@@ -40,8 +40,8 @@ formats  picture/palette/font/LBX decoders, RLE runs, PNG
 
 ## Presentation
 
-The stack draws one 640x480 screen; only a wide screen (`Screen::wide()`: the galaxy map, the lists, the fleets and the
-leaders screen) gets more columns, and only in a widescreen window of Modern ([`widescreen.md`](widescreen.md)). The app
+The stack draws one 640x480 screen; only a wide screen (`Screen::wide()`: the galaxy map, the lists, the fleets, the
+leaders and the build screen) gets more columns, and only in a widescreen window of Modern ([`widescreen.md`](widescreen.md)). The app
 puts the picture into the presentation canvas:
 
 - **Classic** (`--classic`): the canvas is the 640x480 screen; the window shows it at the largest whole-number factor.
