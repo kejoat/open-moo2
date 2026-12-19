@@ -282,13 +282,13 @@ of the fleet whose panel is open plays its 8 frames. These are counters of the d
 
 The map goes on under the star box and the fleet panel (pointer marks, lines, black holes); under message boxes it stands still.
 
-Lines and black holes have counters of their own. The remake moves the lines 10 times in a second and the original about 18 times, so some pairs of line step and black hole frame
-that the original shows never come together in the remake (tried over the whole common period of 1680 ticks). Picture cases with both leave out the 42 x 42 pixels of the black hole.
+Lines and black holes have counters of their own. The remake moves the lines like the original, once a timer tick (18.2 a second, #277); before that it did 10 steps a second, and
+some pairs of line step and black hole frame that the original shows never came together (tried over the whole common period of 1680 ticks). Picture cases with both leave out the 42 x 42 pixels of the black hole.
 
 **A message box stops the map in another layer order.** The picture under it is the one the background routine makes: there the wormhole and relocation lines lie *under*
 the nebulae, while in every live pass they lie over them. Seen in the captures of F10, of all Alt keys and of F4; the remake does the same.
 
-**How fast.** The original's map makes about 18.2 passes in a second and each moves the lines, names and icons one step; the remake moves them 10 times in a second.
+**How fast.** The original's map makes about 18.2 passes in a second and each moves the lines, names and icons one step; the remake does the same since #277 (its screen clock of 60 ticks a second makes the passes, `ui::PassClock`; the display's refresh rate does not matter).
 
 ## Relocation lines
 

@@ -113,6 +113,7 @@
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "openmoo2/ui/tick_pacer.hpp"
 #include "original_map_keys.hpp"
 #include "planet_facts.hpp"
 #include "planets_undo.hpp"
@@ -3914,7 +3915,7 @@ int run(const Options& cli_options) {
     };
     using Clock = std::chrono::steady_clock;
     const auto tick_length = std::chrono::nanoseconds{1'000'000'000 / ui::ScreenStack::kTicksPerSecond};
-    auto next_tick = Clock::now();
+    ui::TickPacer pacer{tick_length};
     std::int64_t frame = 0;
     bool running = true;
     while (running && (frame_limit == 0 || frame < frame_limit)) {
@@ -3999,13 +4000,9 @@ int run(const Options& cli_options) {
             stack.tick();
             comforts.tick();
         } else {
-            for (int n = 0; Clock::now() >= next_tick && n < 10; ++n) {
+            for (int n = pacer.due(Clock::now(), stack.top()); n > 0; --n) {
                 stack.tick();
                 comforts.tick();
-                next_tick += tick_length;
-            }
-            if (Clock::now() >= next_tick) {
-                next_tick = Clock::now();  // far behind (debugger, sleep): drop the missed ticks
             }
         }
         sync_game_audio();
