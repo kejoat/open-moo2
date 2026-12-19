@@ -150,7 +150,8 @@ struct AudiencePastMessage {
 struct AudienceState {
     std::int32_t frame = 0;  // 0 .. 37: the entrance; then 38 + n: n hologram frames since its start
     std::int32_t room = kAudienceEntranceFrames - 1;  // the last frame the entrance drew: a click ends it early
-    bool still = false;                               // no entrance and no movement: AudienceArt::still
+    bool cut = false;                         // a click ended the entrance (it may have been with its last frame)
+    bool still = false;                       // no entrance and no movement: AudienceArt::still
     bool empty_room = false;                  // the empire refuses to talk: the room as it starts, without a hologram
     std::int32_t message_frames = 0;          // how many loop frames came after the one the message appeared with
     std::vector<AudiencePastMessage> past{};  // the newest one last
@@ -212,6 +213,7 @@ public:
 
 private:
     void skip_entrance();
+    [[nodiscard]] bool entrance_runs() const noexcept;
     void choose(std::size_t entry);
     void propose(std::uint8_t kind);
     void open_pick(bool demand, std::uint8_t kind);

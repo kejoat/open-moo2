@@ -178,7 +178,7 @@ struct ReadReport {
 };
 
 // The answer to an empire that came by itself after a turn and asked something (`is_proposal_message`,
-// docs/re/diplomacy-actions.md "Questions of other empires", #249). `take`: the technology the player chooses when the
+// docs/re/diplomacy-actions.md "Requests of other empires", #270). `take`: the technology the player chooses when the
 // empire wants to exchange (message 0x65). The empire's reply is in the result.
 struct AnswerEmpire {
     std::uint8_t empire = 0;
@@ -314,8 +314,7 @@ struct Command {
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
                  SendColonists, SellBuilding, StoreDesign, ReadReport, ScrapShips, RelocateShips, EngageStar,
-                 UnloadTransports, PortalAttack, TreatConquered, ChoosePicksAgain, RenameShip,
-                 AnswerEmpire>
+                 UnloadTransports, PortalAttack, TreatConquered, ChoosePicksAgain, RenameShip, AnswerEmpire>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };

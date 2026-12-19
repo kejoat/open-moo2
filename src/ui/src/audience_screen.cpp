@@ -478,18 +478,19 @@ using Columns = std::array<bool, kScreenSize.w>;
 // The columns of the row the loop frames `first` .. `last` before the shown one changed (0 = the shown one): exactly,
 // or in the groups of four pixels that are copied to the screen.
 enum class Width : std::uint8_t { exact, groups };
-Columns changed_columns(const AudienceArt& art, std::int32_t room, std::int32_t shown, std::int32_t first,
-                        std::int32_t last, std::int32_t row, Width width) {
+Columns changed_columns(const AudienceArt& art, const AudienceState& state, std::int32_t first, std::int32_t last,
+                        std::int32_t row, Width width) {
     Columns out{};
     if (art.loop_changes.empty()) {
         return out;
     }
     // After a complete entrance the hologram starts with its second frame (0x17BB2); its first one, which looks like
     // the finished room but marks more as changed, is drawn only when a click ended the entrance.
-    const bool cut = room + 1 < static_cast<std::int32_t>(kAudienceEntranceFrames);
+    const std::int32_t shown = state.frame - static_cast<std::int32_t>(kAudienceEntranceFrames);
     const auto add = [&](std::int32_t n) {
-        const auto& rows = n > shown || (n == shown && !cut) ? art.entrance_changes.at(static_cast<std::size_t>(room))
-                                                             : art.loop_changes.at(audience_loop_picture(shown - n));
+        const auto& rows = n > shown || (n == shown && !state.cut)
+                               ? art.entrance_changes.at(static_cast<std::size_t>(state.room))
+                               : art.loop_changes.at(audience_loop_picture(shown - n));
         const AudienceRowChange& part = rows.at(static_cast<std::size_t>(row));
         const bool groups = width == Width::groups && part.last >= 0;
         const std::int32_t end = groups ? part.last / 4 * 4 + 3 : part.last;
@@ -564,15 +565,14 @@ void draw_message(Surface& surface, const AudienceArt& art, const AudienceState&
     const render::FontSet& fonts = *art.fonts;
     const auto layout = message_layout(fonts, state.message.empty() ? art.message : state.message);
     const std::int32_t top = message_top(layout);
-    const std::int32_t shown = state.frame - static_cast<std::int32_t>(kAudienceEntranceFrames);
     for (const AudiencePastMessage& past : state.past) {
         const auto old = message_layout(fonts, past.message.empty() ? art.message : past.message);
         const std::int32_t row = message_top(old) - 1;
         if (old.lines.empty() || (!layout.lines.empty() && top <= row)) {
             continue;  // the new text covers the row
         }
-        Columns left = changed_columns(art, state.room, shown, 0, past.last, row, Width::groups);
-        const Columns since = changed_columns(art, state.room, shown, 0, past.first - 1, row, Width::exact);
+        Columns left = changed_columns(art, state, 0, past.last, row, Width::groups);
+        const Columns since = changed_columns(art, state, 0, past.first - 1, row, Width::exact);
         for (std::size_t x = 0; x < left.size(); ++x) {
             left[x] = left[x] && !since[x];
         }
@@ -617,8 +617,7 @@ void draw_cut_room(render::Framebuffer8& out, const AudienceArt& art, std::size_
 }  // namespace
 
 std::vector<render::ClipRect> audience_changes(const AudienceArt& art, const AudienceState& state, std::int32_t row) {
-    const std::int32_t shown = state.frame - static_cast<std::int32_t>(kAudienceEntranceFrames);
-    return parts_of(changed_columns(art, state.room, shown, 0, state.message_frames, row, Width::groups), row);
+    return parts_of(changed_columns(art, state, 0, state.message_frames, row, Width::groups), row);
 }
 
 void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view,
@@ -1285,12 +1284,18 @@ Transition AudienceScreen::handle(const InputEvent& event) {
     return result;
 }
 
+// True until the hologram comes. The original's loop (0x17C07) looks for a click before each of its 38 steps, the first
+// of which draws the second picture: a click during the last picture still ends the entrance and does nothing else.
+bool AudienceScreen::entrance_runs() const noexcept {
+    return !state_.cut && state_.frame < static_cast<std::int32_t>(kAudienceEntranceFrames);
+}
+
 // The room stays as far as it has been drawn; the hologram comes at once.
 void AudienceScreen::skip_entrance() {
-    const auto last = static_cast<std::int32_t>(kAudienceEntranceFrames) - 1;
-    if (state_.frame < last) {
+    if (entrance_runs()) {
         state_.room = state_.frame;
-        state_.frame = last;
+        state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames) - 1;
+        state_.cut = true;
     }
 }
 
@@ -1303,7 +1308,7 @@ Transition AudienceScreen::react(const InputEvent& event) {
         if (event.type != InputEvent::Type::key_down && event.type != InputEvent::Type::mouse_down) {
             return Transition::stay();
         }
-        if (state_.frame >= entrance - 1) {
+        if (!entrance_runs()) {
             return Transition::pop();
         }
         skip_entrance();  // a click or key skips the entrance
@@ -1319,7 +1324,7 @@ Transition AudienceScreen::react(const InputEvent& event) {
         return Transition::pop();  // the audience was announced to be over
     }
     if (event.type == InputEvent::Type::key_down) {
-        if (state_.frame < entrance - 1) {
+        if (entrance_runs()) {
             skip_entrance();  // a key skips the entrance
             return Transition::stay();
         }
@@ -1360,7 +1365,7 @@ Transition AudienceScreen::react(const InputEvent& event) {
             map_clicked(event.pos);
             return Transition::stay();
         }
-        if (event.type == InputEvent::Type::mouse_down && state_.frame < entrance - 1) {
+        if (event.type == InputEvent::Type::mouse_down && entrance_runs()) {
             skip_entrance();  // a click skips the entrance
         }
     }

@@ -144,7 +144,7 @@ struct Replay {
     std::unique_ptr<ui::Screen> screen;
     std::uint32_t start_seed = 0;
     bool closed = false;
-    std::int32_t cut = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) - 1;
+    std::optional<std::int32_t> cut{};
     int pictures = 0;
     int saves = 0;
 
@@ -168,14 +168,17 @@ struct Replay {
         closed = false;
         const auto* audience = dynamic_cast<const ui::AudienceScreen*>(screen.get());
         REQUIRE(audience != nullptr);
-        while (!audience->state().empty_room && audience->state().frame < cut) {
+        constexpr auto kLast = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) - 1;
+        while (!audience->state().empty_room && audience->state().frame < cut.value_or(kLast)) {
             (void)screen->tick();
         }
-        cut = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) - 1;
-        ui::InputEvent key;
-        key.type = ui::InputEvent::Type::key_down;
-        key.key = ui::Key::space;
-        (void)screen->handle(key);
+        if (cut) {
+            ui::InputEvent key;
+            key.type = ui::InputEvent::Type::key_down;
+            key.key = ui::Key::space;
+            (void)screen->handle(key);
+        }
+        cut.reset();
         for (int t = 0; t < ui::AudienceScreen::kTicksPerFrame; ++t) {
             (void)screen->tick();
         }
