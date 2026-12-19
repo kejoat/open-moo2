@@ -22,6 +22,8 @@ save::SaveFile small_save() {
     for (std::size_t k = 0; k < save::kPlayerSize; ++k) {
         b[p + k] = 0;
     }
+    b[0x102] = 1;  // the difficulty and the colony count of the header
+    put16(0x25B, 0);
     put16(p + 0x32, 0xFB2E);
     put16(p + 0x34, 0xFFFF);  // treasury -1234
     put16(p + 0x36, 12);

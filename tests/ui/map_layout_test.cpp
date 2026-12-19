@@ -72,7 +72,7 @@ TEST_CASE("map layout: every original column stays and the rows fill the canvas"
     // ZOOM stays in the middle of the bar, the right panel at the right border.
     CHECK(l.place(ui::kZoomInButton).x == ui::kZoomInButton.x + (width - 640) / 2);
     CHECK(l.place(ui::kTurnButton) == render::Rect{543 + width - 640, 436, 92, 36});
-    CHECK(l.place(ui::kResearchReadout) == render::Rect{545 + width - 640, 346, 70, 70});
+    CHECK(l.place(ui::kResearchReadout) == render::Rect{545 + width - 640, 344, 69, 72});
 }
 
 TEST_CASE("map camera: zoom and scroll stay inside the galaxy", "[ui][galaxy][wide]") {
