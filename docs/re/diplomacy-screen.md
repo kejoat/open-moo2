@@ -228,8 +228,7 @@ language's text sizes, the mood word for each of the 17 bands (one band seen), t
 
 ## Open
 
-- The audience scene's menu actions are commands since #190 ([`diplomacy-actions.md`](diplomacy-actions.md)), except demand, gift and
-  exchange of technology; the race report screen's lists are built since #189 (see `diplomacy-report.md`).
+- The audience scene's menu actions are commands ([`diplomacy-actions.md`](diplomacy-actions.md), #190, #249); the race report screen's lists are built since #189 (see `diplomacy-report.md`).
 - The 24 x 24 icons 4, 5 and 61..63 and the 28 x 28 icon of the viewer's race for the bonus box (field rectangle x 332..613, y 392..415
   in the data) are loaded by the original but nothing of them showed in the captures (*hypothesis*: tooltips or an unused box).
 - The exact hot rectangles of the mood slider fields (x 101..115 seen) and of the portraits; the screen's tab order for the keys.

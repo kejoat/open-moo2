@@ -309,10 +309,11 @@ Window message_window(Session& session) {
     sim::Rng ahead = state->rng;
     const std::uint32_t pick = sim::draw_message_scene(ahead, wordings).wording;
     auto view = save::to_audience_view(*session.save, session.viewer, message->empire, session.rules->diplomacy,
-                                       session.rules->research, pick);
+                                       session.rules->research);
     Expected<std::shared_ptr<const ui::AudienceArt>, std::string> art = Unexpected<std::string>{"no view"};
     if (view) {
         view->statement = true;
+        view->pick = pick;
         view->talks = false;
         view->refusal_message = message->message;
         add_facts(session, *state, *view);
