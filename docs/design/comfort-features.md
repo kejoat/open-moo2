@@ -37,12 +37,31 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K6 | **Mouse wheel in every list** | medium | S | on | **built** (`wheel_lists`) |
 | K7 | **Zoom and scroll the map** with the wheel and the keys | medium, high in large galaxies | M | on | built with the wide map (#164, [`widescreen.md`](widescreen.md)), not here |
 | K8 | **Tooltips** where the original shows only a picture | high for new players | S | off | **built** (`tooltips`): the map's panel, the colony screen, the lists |
-| K9 | Faster repeated turns: run on until something happens | medium | M | off | later: it needs the list of events that stop it, which the turn reports (#225, #226) define |
-| K10 | Default build list for new colonies | high | L | off | later: it gives orders, so it belongs to the commands (and to network play), not to the view |
+| K9 | Faster repeated turns: run on until something happens | medium | M | off | planned: #294 |
+| K10 | Default build list for new colonies | high | L | off | planned: #295; it gives orders, so it belongs to the commands (and to network play), not to the view |
 | K14 | **Colonies list**: a right click on a name shows the planet (picture and description), the stars of the small map can be hovered and clicked | medium | S | on | **built** (#251). Both exist in the original's code but never appear there ([`colonies-list.md`](../re/colonies-list.md)); Classic leaves them out |
-| K11 | Own keys (change the key of an action) | medium | M | - | later |
+| K11 | Own keys (change the key of an action) | medium | M | - | planned: #299 |
 | K12 | Load and save screen of the Remake with all files and their turn | high | M | - | the game menu (#236): a missing screen, not a switch |
-| K13 | "Select all" and "repeat the last order" for fleets | medium | M | off | later |
+| K13 | "Select all" and "repeat the last order" for fleets | medium | M | off | planned: #296 |
+
+**Second list (owner, 2026-12-19),** from a comparison with the sister project and other remakes; each one has its issue:
+
+| Comfort | Issue | Milestone |
+|---|---|---|
+| Message log: read all reports again, jump to the place | #293 | 1.0 |
+| Accessibility: colours for the colour-blind, larger text | #297 | 1.0 |
+| Find a star, planet or leader by name | #298 | 1.0 |
+| Watch replays of own games | #300 | 1.0 |
+| Scouts explore by themselves | #301 | 1.0 |
+| Undo the last order | #302 | 1.0 |
+| Battle forecast before an attack | #303 | 1.0 |
+| Own notes on the map | #304 | 1.0 |
+| Encyclopedia with a technology tree | #305 | 1.0 |
+| Tutorial for new players | #306 | 1.0 |
+| Look of an old monitor (scanlines, glow, curve) | #307 | 1.0 |
+| Gamepad, Steam Deck and touch | #308 | X.X |
+| Achievements and challenges | #309 | X.X |
+| More languages | #310 | X.X |
 
 **Defaults, open for the owner.** The rule used here: what waits for a key or the wheel is **on**, because nothing
 looks or happens differently until the player uses it; what shows something unasked (K5, K8, the overlays) is
