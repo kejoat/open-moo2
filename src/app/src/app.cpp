@@ -710,7 +710,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         session.start_edition_check(dir);
     }
     if (!session.assets) {
-        session.assets = std::make_unique<ui::Assets>(*session.files);
+        open_assets(session);
     }
     // As the original does it, in both modes: every place that shows a leader reads the title from the game.
     if (const auto pool = content::load_leader_pool(*session.files, session.assets->language()); !pool) {
@@ -2065,6 +2065,14 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     }
 }
 
+void open_assets(Session& session) {
+    constexpr unsigned kGermanData = 1;
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    if (!session.language_chosen) {
+        session.language = session.assets->language() == kGermanData ? Language::german : Language::english;
+    }
+}
+
 void arm_loaded_reports(Session& session, ui::Screen& map) {
     constexpr std::size_t kReportsAt = save::kReportsDoneOffset - save::kTailOffset;
     if (!session.save || session.viewer >= 8 || session.save->tail.size() <= kReportsAt) {
@@ -2684,7 +2692,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_screen(const Op
         }
     }
     if (!session.assets) {
-        session.assets = std::make_unique<ui::Assets>(*session.files);
+        open_assets(session);
     }
     std::ifstream in(content::from_utf8(options.tactical), std::ios::binary);
     if (!in) {
@@ -3457,6 +3465,7 @@ int run(const Options& cli_options) {
     session.overlays = comfort.overlays;
     session.comforts = comfort.comforts;
     session.language = options.language.value_or(comfort.language);
+    session.language_chosen = options.language.has_value() || comfort.language_chosen;
     session.last_rules_classic = comfort.last_rules_classic;
     session.last_rules_remake = comfort.last_rules_remake;
     session.remember_rules = [&](bool classic, const std::vector<std::string>& ids) {
@@ -3767,9 +3776,13 @@ int run(const Options& cli_options) {
     // The settings screen (F10, Modern): live effects on the sink and the stack, the file is written when it closes.
     const ui::SettingsHandler on_settings = [&](const ComfortSettings& values, bool final) {
         // --language is never written back, unless the player picks a language on the screen itself (#194).
-        const Language file_language = values.language != session.language ? values.language : stored.language;
+        const bool picked = values.language != session.language;
+        const Language file_language = picked ? values.language : stored.language;
+        const bool file_chosen = picked || stored.language_chosen;
         stored = values;
         stored.language = file_language;
+        stored.language_chosen = file_chosen;
+        session.language_chosen = session.language_chosen || picked;
         session.language = values.language;
         comfort = effective_comfort_settings(stored, classic_mode);
         volume_sink.set_volume(comfort.effects_volume);

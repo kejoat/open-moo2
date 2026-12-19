@@ -121,7 +121,11 @@ TEST_CASE("comfort settings: the language and the remembered rule choice round-t
     CHECK_FALSE(s.last_rules_remake);
     // Unset values write no rule lines at all.
     CHECK(format_comfort_settings(s).find("last_rules") == std::string::npos);
+    // Nobody chose a language: the file says so, and the program takes the data's (#235).
+    CHECK(format_comfort_settings(s).find("\nlanguage = auto\n") != std::string::npos);
+    CHECK_FALSE(parse_comfort_settings(format_comfort_settings(s)).settings.language_chosen);
     s.language = Language::german;
+    s.language_chosen = true;
     s.last_rules_classic = std::vector<std::string>{"fix.a.b", "fix.c.d"};
     s.last_rules_remake = std::vector<std::string>{};  // chosen "None": an empty list is a choice too
     const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
@@ -141,16 +145,20 @@ TEST_CASE("comfort settings: rule ids are trimmed, lower-cased, sorted and liste
     REQUIRE(p.warnings.size() == 1);
     CHECK(p.warnings[0].find("language") != std::string::npos);
     CHECK(p.warnings[0].find("klingon") != std::string::npos);
+    CHECK_FALSE(p.settings.language_chosen);
+    CHECK(parse_comfort_settings("language = en\n").settings.language_chosen);
     CHECK(parse_comfort_settings("language = de\n").settings.language == Language::german);
 }
 
 TEST_CASE("comfort settings: Classic keeps the language and the remembered choice", "[core][settings]") {
     ComfortSettings s;
     s.language = Language::german;
+    s.language_chosen = true;
     s.last_rules_classic = std::vector<std::string>{"fix.a.b"};
     s.last_rules_remake = std::vector<std::string>{"opt.x.y"};
     const ComfortSettings c = effective_comfort_settings(s, true);
     CHECK(c.language == Language::german);
+    CHECK(c.language_chosen);
     CHECK(c.last_rules_classic == s.last_rules_classic);
     CHECK(c.last_rules_remake == s.last_rules_remake);
 }

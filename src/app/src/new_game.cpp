@@ -298,7 +298,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
         session.start_edition_check(dir);
     }
     if (!session.assets) {
-        session.assets = std::make_unique<ui::Assets>(*session.files);
+        open_assets(session);
     }
     session.game_mode = session.program_mode.value_or(session.game_mode);  // a new game starts in the program's mode
     auto art = ui::load_main_menu_art(*session.assets);
