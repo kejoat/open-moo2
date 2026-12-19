@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <string>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -175,6 +176,27 @@ TEST_CASE("colonies list: the sort keys, queue items and their names", "[save][c
     CHECK(view->rows[1].item_sort_type == -2);
     CHECK(view->rows[2].item == -51);
     CHECK(view->rows[2].item_label == "Boat");
+}
+
+TEST_CASE("colonies list: a ship in refit at the head of the queue (#273)", "[save][colonies]") {
+    save::Bytes bytes = crafted_save();
+    put16(bytes, colony_at(4) + 0x115, static_cast<std::uint16_t>(-100));  // ship record 0
+    const std::size_t ship = save::kShipOffset;
+    const std::string name = "Hull";
+    for (std::size_t i = 0; i <= name.size(); ++i) {
+        bytes[ship + i] = i < name.size() ? static_cast<std::uint8_t>(name[i]) : 0;
+    }
+    for (const std::uint8_t mode : {std::uint8_t{4}, std::uint8_t{0}}) {
+        CAPTURE(mode);
+        bytes[ship + 0x64] = mode;
+        const auto file = save::parse_save(bytes, "crafted");
+        REQUIRE(file);
+        const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted");
+        REQUIRE(view);
+        CHECK(view->rows[2].item_label == "Hull");
+        CHECK(view->rows[2].refit == (mode == 4));
+        CHECK_FALSE(view->rows[0].refit);
+    }
 }
 
 TEST_CASE("colonies list: turns to completion and the BUY state follow the original's rules", "[save][colonies]") {

@@ -48,6 +48,7 @@ ui::ColoniesListTexts texts() {
     table->strings[0x75] = "%sRsr: %s%d";
     table->strings[0x21D] = "Trade";
     table->strings[0x142] = "Housing";
+    table->strings[0x1BD] = "Refit";
     table->strings[683] = "Tiny";
     table->strings[719] = "Radiated";
     table->strings[687] = "Light G";
@@ -86,6 +87,13 @@ TEST_CASE("colonies list texts: queue item names come from the tech names, the E
     sim::ColoniesListRow design = row(0, "A", -51);
     design.item_label = "Boat";
     CHECK(t.item_name(design) == "Boat");
+    // A ship that is being refitted is named with the word for it (#273).
+    design.item = -120;
+    CHECK(t.item_name(design) == "Boat");
+    design.refit = true;
+    CHECK(t.item_name(design) == "Refit Boat");
+    design.turns = 1;
+    CHECK(ui::colonies_list_queue_text(t, design) == "Refit Boat - 1t");
 }
 
 TEST_CASE("colonies list texts: the queue text of a row", "[ui][colonies]") {
