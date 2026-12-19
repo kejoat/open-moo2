@@ -1114,8 +1114,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() < 5) {
             return bad_count(4);
         }
-    } else if (kind == "colonise" || kind == "design" || kind == "settle" || kind == "found" ||
-               kind == "read") {
+    } else if (kind == "colonise" || kind == "design" || kind == "settle" || kind == "found" || kind == "read") {
         if (words.size() != 4) {
             return bad_count(3);
         }

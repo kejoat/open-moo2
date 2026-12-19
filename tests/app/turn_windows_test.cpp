@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// When the map asks for the windows after a turn (docs/re/turn-reports.md section 1): after a turn and after loading,
+// also when only one of them waits. Synthetic save; what each window shows: turn_windows_data_test.cpp.
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <functional>
+#include <memory>
+
+#include "../save/synthetic_save.hpp"
+#include "../ui/galaxy_fixture.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/turn.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+constexpr std::size_t kTargetField = 0x321, kOffer = 0x5A1, kBreakthrough = 0x30, kMessageToMe = 0x657;
+
+// A quiet game in the middle of a campaign, changed by `what`; the turn's own rule decides about the reports bit.
+bool asks(app::Session& session, app::Options& options, bool loaded, const std::function<void(sim::TurnState&)>& what) {
+    auto map = app::open_galaxy_map(options, session);
+    REQUIRE(map);
+    save::SaveFile quiet = *session.save;
+    quiet.header.stardate_x10 = 35014;
+    // The synthetic bytes are random: no colony may keep a random owner (the turn code indexes tables by it).
+    for (save::Colony& c : quiet.colonies) {
+        c.owner = save::kColonyFreeOwner;
+        c.raw[0] = save::kColonyFreeOwner;
+    }
+    quiet.header.colony_slot_high_water = 10;
+    quiet.header.raw[save::kDifficultyOffset] = 2;
+    auto state = save::to_turn_state(quiet, "quiet");
+    INFO((state ? std::string{} : state.error().message));
+    REQUIRE(state);
+    const int me = session.viewer;
+    for (int c = 0; c < sim::kColonySlotCount; ++c) {
+        state->colonies.w8(c, 0, 0xFF);
+    }
+    for (int s = 0; s < sim::kStarSlotCount; ++s) {
+        state->stars.w8(s, 0x28, 0);
+        state->stars.w8(s, 0x34, 0);
+    }
+    for (int p = 0; p < sim::kPlayerSlotCount; ++p) {
+        state->players.w8(p, kOffer, 0xFF);
+        state->players.w8(p, kMessageToMe + me, 0);
+    }
+    state->players.w8(me, 0x28, 100);
+    state->players.w8(me, 0x24, 0);
+    state->players.w8(me, kBreakthrough, 0);
+    state->players.w8(me, kTargetField, 29);
+    state->players.w8(me, 0x155, 0);
+    state->players.w8(me, 0x8BA, 0);
+    state->players.w16(me, 0xE60, 0);
+    what(*state);
+    state->reports_done = 0;
+    sim::update_reports_done(*state);
+    REQUIRE_FALSE(save::apply_turn_state(quiet, *state));
+    session.save = std::make_shared<const save::SaveFile>(std::move(quiet));
+    auto fresh = app::build_galaxy_map(session, "quiet");
+    REQUIRE(fresh);
+    if (loaded) {
+        app::arm_loaded_reports(session, **fresh);
+    } else {
+        app::arm_research_prompt(session, **fresh);
+    }
+    return dynamic_cast<const ui::GalaxyMapScreen&>(**fresh).has_start_prompt();
+}
+
+}  // namespace
+
+TEST_CASE("app: a window that waits alone is asked for after a turn and after loading", "[app][reports]") {
+    app::Options options;
+    const auto data = test::make_galaxy_data("openmoo2-turn-windows");
+    const auto file = data / "SAVE1.GAM";
+    test::write_galaxy_file(file, test::synthetic_galaxy_save_bytes());
+    options.load = file.string();
+    options.data_dir = data.string();
+    app::Session session;
+    auto rules = content::load_game_rules(std::filesystem::path{OPENMOO2_SOURCE_DIR} / "data" / "rules");
+    REQUIRE(rules);
+    session.rules = std::make_shared<const content::GameRules>(std::move(*rules));
+    for (const bool loaded : {false, true}) {
+        INFO((loaded ? "after loading" : "after a turn"));
+        const auto waits = [&](const std::function<void(sim::TurnState&)>& what) {
+            return asks(session, options, loaded, what);
+        };
+        CHECK_FALSE(waits([](sim::TurnState&) {}));
+        CHECK(waits([&](sim::TurnState& t) { t.players.w8(session.viewer, kOffer, 6); }));
+        CHECK(waits([&](sim::TurnState& t) { t.players.w8(session.viewer, kBreakthrough, 1); }));
+        CHECK(waits([&](sim::TurnState& t) { t.players.w8(session.viewer, kTargetField, 0); }));
+        CHECK(waits([&](sim::TurnState& t) { t.stars.w8(0, 0x34, std::int64_t{1} << session.viewer); }));
+        CHECK(waits([&](sim::TurnState& t) { t.stars.w8(0, 0x28, 60 + session.viewer); }));
+        CHECK(waits([&](sim::TurnState& t) {
+            const int other = session.viewer == 0 ? 1 : 0;
+            t.players.w8(other, 0x24, 0);
+            t.players.w8(other, kMessageToMe + session.viewer, 1);
+        }));
+        CHECK(waits([&](sim::TurnState& t) {
+            t.colonies.w8(0, 0, session.viewer);
+            t.colonies.w8(0, 6, 0);
+            t.colonies.w16(0, 0x115, 0xFFFF);
+        }));
+    }
+}
