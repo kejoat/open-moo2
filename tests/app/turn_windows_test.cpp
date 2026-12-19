@@ -48,7 +48,7 @@ bool asks(app::Session& session, app::Options& options, bool loaded, const std::
     }
     for (int p = 0; p < sim::kPlayerSlotCount; ++p) {
         state->players.w8(p, kOffer, 0xFF);
-        state->players.w8(p, kMessageToMe + me, 0);
+        state->players.w8(p, static_cast<int>(kMessageToMe) + me, 0);
     }
     state->players.w8(me, 0x28, 100);
     state->players.w8(me, 0x24, 0);
