@@ -615,12 +615,30 @@ std::string PlanetsListTexts::h_string(std::size_t number) const {
 }
 
 std::int32_t planets_thumb_height(std::size_t count) noexcept {
-    const auto n = static_cast<std::int32_t>(count);
-    if (n < kPlanetVisible) {
-        return kPlanetTrackLength;
-    }
-    return (kPlanetVisible * kPlanetTrackLength + kPlanetVisible - 1) / n;
+    return ScrollBar{.visible = kPlanetVisible, .track = kPlanetTrackLength, .total = static_cast<std::int32_t>(count)}
+        .height();
 }
+
+namespace {
+
+// Lets the shared scroll bar work on the list's state.
+template <typename Work>
+void with_bar(PlanetsListState& state, Work work) {
+    ScrollBar bar{.visible = kPlanetVisible,
+                  .track = kPlanetTrackLength,
+                  .total = static_cast<std::int32_t>(state.list.order.size()),
+                  .first = static_cast<std::int32_t>(state.first),
+                  .position = state.thumb,
+                  .previous = state.bar_prev,
+                  .committed = state.bar_commit};
+    work(bar);
+    state.first = static_cast<std::size_t>(bar.first);
+    state.thumb = bar.position;
+    state.bar_prev = bar.previous;
+    state.bar_commit = bar.committed;
+}
+
+}  // namespace
 
 void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListView& view) {
     // The original's button check (docs/re/planets-list.md "Buttons"): a free colony ship lights and chooses its
@@ -642,52 +660,7 @@ void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListV
 }
 
 void planets_list_bar_frame(PlanetsListState& state) {
-    const auto total = static_cast<std::int32_t>(state.list.order.size());
-    const std::int32_t h = planets_thumb_height(state.list.order.size());
-    const std::int32_t half = h / 2;
-    // The row that belongs to a position value: the track length less the thumb's centre, in tenths of the per-row
-    // step.
-    const auto first_item = [&]() {
-        if (total <= 0) {
-            return std::int32_t{0};
-        }
-        std::int32_t f = (kPlanetTrackLength - (half + state.thumb)) * 10 /
-                         static_cast<std::int16_t>(kPlanetTrackLength * 10 / total);
-        if (total < kPlanetVisible + f ||
-            (kPlanetVisible < total && kPlanetTrackLength <= h + (kPlanetTrackLength - (state.thumb + half)))) {
-            f = total - kPlanetVisible;
-        }
-        return std::max<std::int32_t>(f, 0);
-    };
-    const auto clamp_thumb = [&]() {
-        if (kPlanetTrackLength < state.thumb + half) {
-            state.thumb = kPlanetTrackLength - half;
-            return true;
-        }
-        if (state.thumb - half < 0) {
-            state.thumb = half;
-            return true;
-        }
-        return false;
-    };
-    bool commit = true;
-    if (state.bar_prev != -1) {
-        if (state.bar_prev == state.thumb || std::abs(state.thumb - state.bar_commit) <= half) {
-            commit = false;
-        } else {
-            clamp_thumb();
-            state.first = static_cast<std::size_t>(first_item());
-        }
-    }
-    if (commit) {
-        state.bar_prev = state.thumb;
-        state.bar_commit = state.thumb;
-    }
-    if (clamp_thumb()) {
-        state.first = static_cast<std::size_t>(first_item());
-        state.bar_prev = state.thumb;
-        state.bar_commit = state.thumb;
-    }
+    with_bar(state, [](ScrollBar& bar) { bar.pass(); });
 }
 
 PlanetsListState planets_list_initial_state(const sim::PlanetsListView& view) {
@@ -700,39 +673,10 @@ PlanetsListState planets_list_initial_state(const sim::PlanetsListView& view) {
 }
 
 void planets_list_scroll(PlanetsListState& state, std::int32_t rows) {
-    const auto total = static_cast<std::int32_t>(state.list.order.size());
-    if (total <= kPlanetVisible) {
-        return;
+    if (state.list.order.size() > static_cast<std::size_t>(kPlanetVisible)) {
+        state.last_row = -1;  // another planet stands in the row now
     }
-    state.last_row = -1;
-    const std::int32_t h = planets_thumb_height(state.list.order.size());
-    const std::int32_t half = h / 2;
-    state.thumb = std::clamp(state.thumb, half, kPlanetTrackLength - half);
-    const std::int32_t step = kPlanetTrackLength / total;
-    auto first = static_cast<std::int32_t>(state.first);
-    for (std::int32_t i = 0; i < std::abs(rows); ++i) {
-        if (rows > 0) {
-            ++first;
-            if (first > total - kPlanetVisible) {
-                first = total - kPlanetVisible;
-                state.thumb = half;
-            } else {
-                state.thumb -= step;
-            }
-        } else {
-            --first;
-            if (first <= 0) {
-                first = 0;
-                state.thumb = std::clamp(kPlanetTrackLength + half, half, kPlanetTrackLength - half);
-            } else {
-                state.thumb += step;
-            }
-        }
-    }
-    state.first = static_cast<std::size_t>(first);
-    // The original's one-row scroll routines also store the new position as the bar's previous and committed one.
-    state.bar_prev = state.thumb;
-    state.bar_commit = state.thumb;
+    with_bar(state, [&](ScrollBar& bar) { bar.scroll(rows); });
 }
 
 namespace {
@@ -1051,6 +995,17 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                                        static_cast<PlanetsFilter>(static_cast<std::size_t>(event.character - '1')));
         }
         return Transition::stay();
+    }
+    if (bar_hold_.takes(event, kPlanetBarField, dx)) {
+        const std::size_t first = state_.first;
+        with_bar(state_, [&](ScrollBar& bar) { bar.hold(event.pos.y - kPlanetBarField.y); });
+        if (state_.first != first) {
+            state_.last_row = -1;
+        }
+    }
+    if (bar_hold_.held()) {
+        state_.hover_row = -1;
+        return Transition::stay();  // no row reacts to a pointer that holds the bar
     }
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
         state_.hover_row = -1;

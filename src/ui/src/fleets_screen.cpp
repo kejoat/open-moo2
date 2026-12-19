@@ -28,7 +28,6 @@ constexpr std::size_t kEntryStars = 34;       // 34 + marker class
 constexpr std::size_t kShipsPerColour = 50;
 constexpr std::size_t kShipPaletteEntry = 49;  // inside a colour block: the picture that carries its palette part
 constexpr std::size_t kFontPalette = 0;
-constexpr std::int32_t kFleetsTrack = 234;           // the scroll track's length
 constexpr std::int32_t kMapDivisorX = 506000 / 305;  // the original's scale of the small map: 506000 / width
 constexpr std::int32_t kMapDivisorY = 400000 / 182;
 constexpr std::size_t kEntryPortrait = 45;  // + picture number of the leader; not the ones of the leaders screen
@@ -62,12 +61,9 @@ render::Point star_anchor(const sim::FleetsView& view, std::size_t index, std::i
 
 // The thumb of the scroll bar: twelve vertical lines (x 606..617) whose colour steps 166, 165, 165, 164 ... down to
 // 160, over the track picture's frame (docs/re/fleets-screen.md "Scroll bar").
-void draw_thumb(Surface& surface, const FleetsArt& art, std::int32_t rows, std::int32_t first_row, std::int32_t dx) {
-    const std::int32_t h =
-        rows <= kFleetsGridRows ? kFleetsTrack : (kFleetsGridRows - 1 + kFleetsTrack * kFleetsGridRows) / rows;
-    // The top of the thumb below the track's top; scrolled by the first row's share of the free track (hypothesis).
-    const std::int32_t offset = rows > kFleetsGridRows ? first_row * (kFleetsTrack - h) / (rows - kFleetsGridRows) : 0;
-    const std::int32_t top = kFleetsThumbAt.y + offset;
+void draw_thumb(Surface& surface, const FleetsArt& art, const ScrollBar& bar, std::int32_t dx) {
+    const std::int32_t h = bar.height();
+    const std::int32_t top = kFleetsThumbAt.y + bar.top();
     surface.set_clip({606 + dx, kFleetsThumbAt.y, 618 + dx, kFleetsThumbAt.y + kFleetsTrack});
     std::int32_t colour = 166;
     for (std::int32_t k = 0; k < 12; ++k) {
@@ -430,7 +426,9 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
 
     // The grid of the shown fleet's ships.
     if (count > 0) {
-        draw_thumb(surface, art, layout.rows_of(count), state.first_row, layout.extra());
+        ScrollBar bar = state.bar;
+        bar.follow(layout.rows_of(count), state.first_row);
+        draw_thumb(surface, art, bar, layout.extra());
     }
     const auto first = static_cast<std::size_t>(state.first_row * layout.columns);
     for (std::size_t at = first; at < count && at < first + static_cast<std::size_t>(layout.ships()); ++at) {

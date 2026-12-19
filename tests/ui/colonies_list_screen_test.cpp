@@ -423,6 +423,24 @@ TEST_CASE("colonies list screen: the scroll thumb follows the first row", "[ui][
     CHECK(other.pixels().at({623, 100}) == 0);
 }
 
+TEST_CASE("colonies list screen: the scroll bar is clicked and dragged (#275)", "[ui][colonies]") {
+    ui::ColoniesListScreen screen(twelve_colonies(), test_art(), nullptr);
+    CHECK(screen.state().first == 2);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 623, 100));
+    CHECK(screen.state().first == 0);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, 623, 280));  // (311 - 280) * 12 / 271 = 1 row below
+    CHECK(screen.state().first == 1);
+    const std::int32_t selected = screen.state().selected;
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, 60, 45));
+    CHECK(screen.state().first == 1);
+    CHECK(screen.state().selected == selected);  // the rows do not react to a held bar
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, 623, 311));
+    CHECK(screen.state().first == 2);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_up, 623, 311));
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, 623, 100));
+    CHECK(screen.state().first == 2);
+}
+
 TEST_CASE("colonies list overlay: the growth line joins population, maximum and growth (#170)",
           "[ui][colonies][overlay]") {
     sim::ColoniesListRow r = row(0, "A");

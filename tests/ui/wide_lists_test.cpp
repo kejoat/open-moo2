@@ -296,6 +296,11 @@ TEST_CASE("wide colonies list: every part is clicked where it is drawn", "[ui][c
         REQUIRE(down);
         stack.handle(press({(*down)[0] + 3, 330}));
         CHECK(list.state().first == first);
+        stack.handle(press({ui::kListBarField.x + width - 640 + 2, ui::kListBarField.y}));
+        CHECK(list.state().first == 0);
+        stack.handle(mouse(ui::InputEvent::Type::mouse_move, {ui::kListBarField.x + width - 640 + 2, 311}));
+        CHECK(list.state().first == first);
+        stack.handle(mouse(ui::InputEvent::Type::mouse_up, {100, 311}));
         for (std::size_t b = 0; b < ui::kSortCount; ++b) {
             const std::int32_t x = layout.sort_x(b);
             CHECK(s.pixels().at({x + 10, 455}) >= 209);

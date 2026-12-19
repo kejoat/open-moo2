@@ -216,11 +216,35 @@ void FleetsScreen::canvas_changed() {
 }
 
 void FleetsScreen::scroll(std::int32_t rows) {
-    const std::int32_t last = std::max(layout_.rows_of(fleets_listed(view_, state_).size()) - kFleetsGridRows, 0);
-    const std::int32_t row = std::exchange(state_.first_row, std::clamp(state_.first_row + rows, 0, last));
+    const std::int32_t count = layout_.rows_of(fleets_listed(view_, state_).size());
+    const std::int32_t row = state_.first_row;
+    state_.bar.follow(count, std::clamp(row, 0, std::max(count - kFleetsGridRows, 0)));
+    state_.bar.scroll(rows);
+    bar_moved(row);
+}
+
+void FleetsScreen::bar_moved(std::int32_t row) {
+    state_.first_row = state_.bar.first;
     if (row != state_.first_row) {
         state_.hover_ship = -1;
     }
+}
+
+bool FleetsScreen::hold_bar(const InputEvent& event) {
+    const std::int32_t count = layout_.rows_of(fleets_listed(view_, state_).size());
+    const bool on_bar = bar_hold_.takes(event, kFleetsBarField, layout_.extra());
+    if (count <= kFleetsGridRows) {
+        return false;
+    }
+    if (!on_bar) {
+        // Nothing else reacts to a pointer that holds the bar.
+        return bar_hold_.held() && event.type == InputEvent::Type::mouse_move;
+    }
+    const std::int32_t row = state_.first_row;
+    state_.bar.follow(count, row);
+    state_.bar.hold(event.pos.y - kFleetsBarField.y);
+    bar_moved(row);
+    return true;
 }
 
 std::int32_t FleetsScreen::cell_at(render::Point at) const {
@@ -310,8 +334,12 @@ Transition FleetsScreen::handle(const InputEvent& event) {
             return Transition::stay();
         case InputEvent::Type::mouse_up:
             drag_.reset();
+            static_cast<void>(hold_bar(event));
             return Transition::stay();
         case InputEvent::Type::mouse_move: {
+            if (hold_bar(event)) {
+                return Transition::stay();
+            }
             scan(event.pos);
             const std::int32_t k = drag_ && own_fleet() ? cell_at(event.pos) : -1;
             if (k >= 0) {
@@ -320,6 +348,9 @@ Transition FleetsScreen::handle(const InputEvent& event) {
             return Transition::stay();
         }
         case InputEvent::Type::mouse_down:
+            if (hold_bar(event)) {
+                return Transition::stay();
+            }
             scan(event.pos);
             if (event.button == MouseButton::left) {
                 return click(event.pos);

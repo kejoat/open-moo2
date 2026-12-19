@@ -48,7 +48,9 @@ at the bottom, the dividing lines themselves count as top left). The 21 is the m
 fleet whose star and icon lie on different sides of the line, and with a fleet in flight at y 217 (#254). Order of the ships: the fleets screen's grid order
 (hull class and picture, colony ships last; `sim::sort_fleet_ships`), *verified* with mixed fleets.
 Thumb of the large box (*verified* for 10 ships): height = ceil(102 x 3 / rows), eight columns of palette colours
-115, 115, 114, 114, 113, 113, 112, 112, from row 102 x first row / rows - 1 (*verified* for 4 rows, first row 0 and 1). The track is black
+115, 115, 114, 114, 113, 113, 112, 112. An arrow click moves it by 102 / rows (whole pixels; 3 for 28 rows), clicks and dragging over the
+field at box + (192, 66), 11 x 103, follow the rule in [`planets-list.md`](planets-list.md) "Scroll bar" (#275, *verified* with 28 rows;
+the picture stands one row higher than that rule's place). The track is black
 and has round ends: its first row takes the columns 1..6 of the thumb, its last row 1..5.
 
 A right click on an own ship's cell opens the window with all its data ([`ship-window.md`](ship-window.md)); the name line is empty then.

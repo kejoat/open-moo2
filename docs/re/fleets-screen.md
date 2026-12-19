@@ -169,8 +169,9 @@ picture 2.
 ## Scroll bar
 
 Track 234 pixels (y 86..320). With at most five grid rows the thumb is the whole track. Otherwise its height is
-`(4 + 234 * 5) / rows` and its top moves down with the first row (*hypothesis* for the step; the top position is *verified* at the first
-row for 21 rows). The thumb is twelve vertical lines at x 606..617 from y top + 1 to top + height, colours 166, 165, 165, 164, 164 ... 161, 161,
+`(4 + 234 * 5) / rows` and each row of an arrow click moves it by `234 / rows` (11 pixels for 21 rows), at the last row to the end of the
+track (*verified*). It takes clicks and dragging over the field (605, 86), 15 x 235, by the rule in
+[`planets-list.md`](planets-list.md) "Scroll bar" (#275, *verified*); the cells do not react meanwhile. The thumb is twelve vertical lines at x 606..617 from y top + 1 to top + height, colours 166, 165, 165, 164, 164 ... 161, 161,
 160 (the first and last columns are covered by the frame of the track picture), drawn before the track picture. *Verified* (thumb
 pixel-equal for 1 and 21 rows).
 
@@ -205,6 +206,5 @@ A right click on an own ship's cell opens the window with all data of the ship (
 
 ## Open points
 
-- The scroll bar cannot be dragged; the step of its thumb is a *hypothesis*.
 - The message for a black hole in the way joins its text and the star with an English word that is part of the program, not of the text
   files; the remake does the same in every language.

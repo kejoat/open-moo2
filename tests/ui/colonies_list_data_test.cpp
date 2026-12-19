@@ -4,12 +4,14 @@
 // saves, owner's PC only; docs/re/colonies-list.md "Verification"). Runs when MOO2_LBX_DIR names the data folder and
 // OPENMOO2_COLONIES_CASES a local text file with one case per line:
 //
-//   <save.GAM> <capture.png> [keys=<chars>] [hover=x,y] [right=x,y] [ticks=n] [ignore=x,y,w,h]...
+//   <save.GAM> <capture.png> [keys=<chars>] [click=x,y] [hover=x,y] [right=x,y] [ticks=n]
+//       [ignore=x,y,w,h]...
 //
 // `keys` are replayed on a fresh list: n p f i s r b choose the sort order, '<' scrolls up one row, '>' down one;
-// `hover` moves the pointer there last, `right` clicks there with the right button (the planet summary), `ticks` lets
-// the time run (the moving star of the small map). Every pixel of the 640x480 screen is compared with the capture
-// except the `ignore` rectangles (the mouse pointer of the capture, for instance).
+// `click` presses the left button there without a release (a `hover` after it drags the scroll bar), `hover` moves the
+// pointer, both replayed in their order after the keys; `right` clicks there with the right button (the planet
+// summary), `ticks` lets the time run (the moving star of the small map). Every pixel of the 640x480 screen is compared
+// with the capture except the `ignore` rectangles (the mouse pointer of the capture, for instance).
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -78,7 +80,7 @@ TEST_CASE("colonies list: the screen equals DOSBox captures of the original (nee
         words >> save_path >> capture_path;
         std::vector<render::Rect> ignore;
         std::string keys;
-        std::optional<render::Point> hover;
+        std::vector<ui::InputEvent> steps;
         std::optional<render::Point> right;
         int ticks = 0;
         std::string word;
@@ -86,7 +88,10 @@ TEST_CASE("colonies list: the screen equals DOSBox captures of the original (nee
             if (word.rfind("keys=", 0) == 0) {
                 keys = word.substr(5);
             } else if (word.rfind("hover=", 0) == 0) {
-                hover = point_of(word.substr(6));
+                steps.push_back({.type = ui::InputEvent::Type::mouse_move, .pos = point_of(word.substr(6))});
+            } else if (word.rfind("click=", 0) == 0) {
+                steps.push_back({.type = ui::InputEvent::Type::mouse_move, .pos = point_of(word.substr(6))});
+                steps.push_back({.type = ui::InputEvent::Type::mouse_down, .pos = point_of(word.substr(6))});
             } else if (word.rfind("right=", 0) == 0) {
                 right = point_of(word.substr(6));
             } else if (word.rfind("ticks=", 0) == 0) {
@@ -124,11 +129,8 @@ TEST_CASE("colonies list: the screen equals DOSBox captures of the original (nee
             }
             screen.handle(e);
         }
-        if (hover) {
-            ui::InputEvent e;
-            e.type = ui::InputEvent::Type::mouse_move;
-            e.pos = *hover;
-            screen.handle(e);
+        for (const ui::InputEvent& step : steps) {
+            screen.handle(step);
         }
         if (right) {
             ui::InputEvent e;

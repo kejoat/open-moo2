@@ -205,7 +205,8 @@ The box picture 1 at (300, 12) holds the 5 x 3 cells and the scroll bar; its **t
 - **Cells:** cell `i` at x 302 + 62 (i mod 5), y 19 + 60 (i / 5); the ship picture centred in the 57 x 57 cell as in the fleets
   screen (`+ ((57 - w) / 2 + 1, (57 - h) / 2 + 2)`). Fifteen cells; with more ships a scroll bar (3 visible rows, the first row is set
   by the bar). *Verified* (3 ships of three sizes, and 20 ships, every pixel equal). With more ships the arrows (pictures 5 and 6,
-  keys `-` and `+`) scroll by one row (*verified*).
+  keys `-` and `+`) scroll by one row (*verified*). The bar takes clicks and dragging over the field (612, 45), 11 x 122, by the rule in
+  [`planets-list.md`](planets-list.md) "Scroll bar" (#275, *verified*); its thumb is hard to see, the colours are nearly the track's.
 - **Damage bars** (#268): below each ship picture at cell + (3, 52), 55 wide, the rule of the fleets screen. **Right click** on a ship
   opens the window with all its data ([`ship-window.md`](ship-window.md)). *Verified* 2026-12-19.
 - **Selection:** a chosen ship has the brighter cell picture 14 at the cell's corner (-1, -1); a click chooses the ship for the selected

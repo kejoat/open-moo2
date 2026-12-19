@@ -30,6 +30,7 @@
 #include "openmoo2/ui/list_map_box.hpp"
 #include "openmoo2/ui/planet_note.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/scroll_bar.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
 
 namespace openmoo2::ui {
@@ -45,6 +46,8 @@ inline constexpr render::Rect kListQueueField{512, 35, 86, 31};  // x 512..597
 inline constexpr render::Point kListReturnAt{531, 445};
 inline constexpr render::Point kListScrollUpAt{619, 15};
 inline constexpr render::Point kListScrollDownAt{619, 316};
+inline constexpr std::int32_t kListBarHeight = 271;                           // the scroll thumb's track
+inline constexpr render::Rect kListBarField{621, 40, 6, kListBarHeight + 1};  // its mouse field
 inline constexpr std::array<std::int32_t, kListRows> kListBuyY{35, 65, 96, 128, 159, 190, 221, 251, 283, 314};
 inline constexpr std::int32_t kListBuyX = 599;
 inline constexpr std::array<std::int32_t, 7> kListSortX{89, 140, 219, 262, 326, 393, 480};
@@ -227,6 +230,7 @@ private:
     ColonistHandlers colonists_{};
     bool hidden_features_ = false;
     std::shared_ptr<ColonyScroll> scroll_ = std::make_shared<ColonyScroll>();
+    BarHold bar_hold_{};
     ColoniesListState state_{};
     std::uint32_t ticks_ = 0;
     const OverlaySettings* overlays_ = nullptr;

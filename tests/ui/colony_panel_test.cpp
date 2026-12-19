@@ -593,6 +593,16 @@ TEST_CASE("colony send box: opens at the end, scrolls and gives the chosen colon
     CHECK(send.first() == 3);
     (void)send.handle(press({ui::kSendTrack.x, ui::kSendTrack.y}));
     CHECK(send.first() == 0);
+    ui::InputEvent drag = press({ui::kSendTrack.x, 239});
+    drag.type = ui::InputEvent::Type::mouse_move;
+    (void)send.handle(drag);
+    CHECK(send.first() == 3);
+    drag.pos.y = 215;  // (239 - 215) * 9 / 164 = 1 row below the window
+    (void)send.handle(drag);
+    CHECK(send.first() == 2);
+    drag.pos = {ui::kSendTrack.x, ui::kSendTrack.y};
+    (void)send.handle(drag);
+    CHECK(send.first() == 0);
     const render::Point third{ui::kSendRowField.x, ui::kSendRowField.y + 2 * ui::kSendRowPitch};
     CHECK(send.handle(press(third)).kind == ui::Transition::Kind::pop);  // nothing to say: the box just closes
     CHECK(chosen == 2);
