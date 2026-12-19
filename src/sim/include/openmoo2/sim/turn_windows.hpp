@@ -38,8 +38,8 @@ struct ArrivalReport {
 [[nodiscard]] std::optional<ArrivalReport> next_arrival_report(const TurnState& state, PlayerId player);
 
 // The ambassador of another empire has something to say (player byte +0x657 + viewer of that empire): the number of
-// the message in the diplomacy texts. Only statements: proposals that want an answer (`is_proposal_message`) are not
-// shown.
+// the message in the diplomacy texts. A statement is marked as read (`ReadReport`), a message that asks something
+// (`is_proposal_message`) is answered (`AnswerEmpire`).
 struct EmpireMessage {
     std::uint8_t empire = 0;
     std::uint8_t message = 0;

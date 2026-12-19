@@ -38,8 +38,10 @@ For the race `r` of the other empire (0..12, the player record's race byte +0x25
   the first and 31 of the later rounds (`audience_loop_picture`). The hologram's stripes are part of the pictures, no blending.
 
 The text never covers the entrance: the header, menu and message appear when the room is finished (*verified (run)*: no text in
-the early captures). The loop starts with frame 0 or 1 (*static*: an argument of the loader, no random number); the remake
-starts with frame 0. The entrance's pace is **static** (2026-12-18): every picture is drawn after waiting until two ticks of the 18.2 Hz BIOS clock have passed since the start of its pass (start-of-pass routine and wait routine around the pass), so about 9.1 pictures a second; the remake counts the 60 Hz screen ticks against that clock (`AudienceScreen::tick`). The hologram has the same pace (*static* 2026-12-19): the loop's draw routine is registered with an interval of two ticks (0x1191CA), as the council's scene, whose pace was measured.
+the early captures). **After a complete entrance the hologram starts with frame 1, after a click that ended the entrance with
+frame 0** (0x17BB2, *verified* 2026-12-19 with captures). Frame 0 has the same pixels as the finished room, so the difference is only seen in the message's outline
+("Layout notes"). A click ends the entrance where it stands: **around the hologram the room stays as far as it was drawn** (*verified*: captures of
+a cut entrance equal the room pictures 5, 7, 8 and 9 there); the remake keeps the last picture in `AudienceState::room`. The entrance's pace is **static** (2026-12-18): every picture is drawn after waiting until two ticks of the 18.2 Hz BIOS clock have passed since the start of its pass (start-of-pass routine and wait routine around the pass), so about 9.1 pictures a second; the remake counts the 60 Hz screen ticks against that clock (`AudienceScreen::tick`). The hologram has the same pace (*static* 2026-12-19): the loop's draw routine is registered with an interval of two ticks (0x1191CA), as the council's scene, whose pace was measured.
 
 ## Texts (verified)
 
@@ -101,6 +103,27 @@ mode is 2 or 3) the empire does not talk: the message is DIPLOMS entry `0x7E + (
 stays as its entrance starts (the entrance's first picture, no hologram, no movement) with the header and the message, whose outline is
 complete; the remake's picture equals the capture. The remake draws it from `AudienceView::talks` (`AudienceState::empty_room`); the mode global is not read from the save yet. An attitude
 of -100 alone did not trigger it (a capture with a war and attitude -100 shows the normal menu).
+
+## An empire asks (#270, *verified* 2026-12-19 unless marked)
+
+After a turn every empire with a message for the player (byte +0x657 + player) opens the same scene by itself, lowest empire number
+first (0xFE408, [`turn-reports.md`](turn-reports.md) section 1). A **statement** is one text and a click. A **request** (messages 0x1C..0x24,
+0x53..0x56, 0x61..0x6A, 0x7D; list and effects in [`diplomacy-actions.md`](diplomacy-actions.md) "Requests of other empires") has three steps:
+
+1. the greeting of an ordinary audience (DIPLOMS entry 0x80, or 0x81 below attitude -12), no menu, until a click;
+2. the request at the bottom and at the left the question JIMTEXT 0x4A with two lines: 0x4F (yes) at row 0 and 0x50 (no) at row 1. **No is
+   highlighted first.** The exchange (0x65) shows the heading 0x51 and the technologies the player may choose, then the refusal line of
+   the counter-offers. 0x7D shows only the text, a click ends it and counts as no;
+3. for demands and calls for help the empire's reply, until a click. All other requests end with the answer.
+
+**Draws** (*verified* 2026-12-19, every draw of the running original recorded with its caller): `rnd(3)` (the music of the room, 0x1B92E), the
+wording of the empire's own message (prepared, but a request does not show it yet), the wording of the greeting, the wording of the request, and one for
+the reply if there is one. A statement draws `rnd(3)` and twice a wording of its message; the second one is shown. The remake keeps
+this in the command (`open_message_scene`), so the generator does not depend on the program's screens.
+
+**Text entries** (0x1D565, *static*; 0x6A *verified*): messages 0x14, 0x16, 0x1D, 0x1F, 0x28, 0x2A, 0x31, 0x33, 0x3A, 0x3C, 0x48, 0x4A, 0x8F and 0x91
+(a spy or saboteur someone else was framed for) use the entry **before** them and append JIMTEXT2 message 69; the threat 0x6A uses the entry of
+0x69 as it is. Their own entries hold only a note of the developers. Remake: `ui::load_diplomacy_message`.
 
 ## Layout notes
 

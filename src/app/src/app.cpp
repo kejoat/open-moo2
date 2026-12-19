@@ -1154,7 +1154,9 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
         }
     }
     fill_ship_texts(session, *state);
-    if (sim::is_diplomacy_order(command) && session.files) {
+    if ((sim::is_diplomacy_order(command) || std::holds_alternative<sim::AnswerEmpire>(command.order) ||
+         std::holds_alternative<sim::ReadReport>(command.order)) &&
+        session.files) {
         // An empire that gains a technology designs ships (AI: draws), named from the player's own data.
         if (auto names = content::load_ship_names(*session.files)) {
             state->ship_names = std::move(*names);

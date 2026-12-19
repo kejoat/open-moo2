@@ -25,7 +25,7 @@ shows something ends the probe pass (the map refreshes and the probe runs again 
 | 8 | arrival report (0xFD95A) | the star popup of an arrival | in the remake |
 | 9 | leader marks (0x949A7) | a leader that lost its ship or got a new post: a notice for the officer | static, not examined |
 | 10 | spy report queue (0xFE359) | the spy results of [`espionage.md`](espionage.md) (50 x 19 byte records at save 0x31C12) | static |
-| 11 | diplomacy messages (0xFE408) | the audience of an AI that wants to talk | static |
+| 11 | diplomacy messages (0xFE408) | the audience of an AI that wants to talk: statements and requests ([`diplomacy-audience.md`](diplomacy-audience.md) "An empire asks") | in the remake (#257, #270) |
 | 12 | **turn summary** (0xFE0EA) | the message list of section 4 when a record qualifies | static |
 | 13 | empty build queues (0xFDF93), finished outposts (0xFE02C) | the colony screen | static |
 

@@ -60,17 +60,38 @@ public:
         saved_hooks_ = d.hooks;
         if (rules != nullptr) {
             set_galaxy_lookups(d.hooks, ts, *rules);
+            // The empire's ship designs are renewed inside the gain: an AI's design rolls come before the draws that
+            // the rest of the gain makes (0xE4204, #192, #270).
+            d.core.on_design_lists = [this, rules](int player) {
+                apply_gain(*rules, {{ResearchEffectKind::recalc_design_lists, player, 0}});
+            };
         }
     }
     DiplomacyLoan(const DiplomacyLoan&) = delete;
     DiplomacyLoan& operator=(const DiplomacyLoan&) = delete;
-    // The technologies `dip` gave an empire since the last call take effect now: the design lists, the star marks and
-    // the empire's colonies and sums (0xE4204). The table and the generator go back to the turn state for it.
+    // What else the technologies change that `dip` gave an empire since the last call: the star marks and the empire's
+    // colonies and sums (0xE4204).
     void gained(const TurnRules& rules, Diplomacy& dip) {
-        const std::vector<ResearchEffect> effects = dip.take_tech_effects();
-        if (effects.empty()) {
-            return;
+        std::vector<ResearchEffect> effects = dip.take_tech_effects();
+        std::erase_if(effects,
+                      [](const ResearchEffect& e) { return e.kind == ResearchEffectKind::recalc_design_lists; });
+        if (!effects.empty()) {
+            apply_gain(rules, effects);
         }
+    }
+    ~DiplomacyLoan() {
+        DiplomacyState& d = ts_.diplomacy;
+        ts_.rng = d.core.rng;
+        d.core.rng.set_log(nullptr);
+        d.core.on_design_lists = nullptr;
+        std::swap(d.core.players, ts_.players);
+        d.hooks = std::move(saved_hooks_);
+        d.effects.clear();
+    }
+
+private:
+    // The table and the generator go back to the turn state for it.
+    void apply_gain(const TurnRules& rules, const std::vector<ResearchEffect>& effects) {
         DiplomacyState& d = ts_.diplomacy;
         ts_.rng = d.core.rng;
         std::swap(d.core.players, ts_.players);
@@ -78,16 +99,7 @@ public:
         std::swap(d.core.players, ts_.players);
         d.core.rng = ts_.rng;
     }
-    ~DiplomacyLoan() {
-        DiplomacyState& d = ts_.diplomacy;
-        ts_.rng = d.core.rng;
-        d.core.rng.set_log(nullptr);
-        std::swap(d.core.players, ts_.players);
-        d.hooks = std::move(saved_hooks_);
-        d.effects.clear();
-    }
 
-private:
     TurnState& ts_;
     DiplomacyHooks saved_hooks_;
 };
@@ -1132,6 +1144,7 @@ CommandResult apply_empire_answer(TurnState& ts, const TurnRules& rules, PlayerI
                        : refuse_empire(ts, rules, h, empire, message, out.reply_wording);
     out.answer = agreed || exchange ? 1 : 0;
     ts.players.w8(empire, kMessage + h, 0);
+    finish_turn_reports(ts, rules);
     out.message = std::format("empire {} {} empire {} (message {:#x}, answer {:#x})", h,
                               out.answer == 1 ? "agreed with" : "refused", empire, message, out.reply);
     return out;

@@ -63,8 +63,10 @@ struct AudienceArt {
     // With the settings' animations off (docs/re/game-menu.md "Animations"): the room as it starts to build up and the
     // hologram's first frame over it.
     render::Framebuffer8 still{};
-    std::vector<std::array<AudienceRowChange, kScreenSize.h>> loop_changes{};  // what each loop frame draws
-    std::array<AudienceRowChange, kScreenSize.h> entrance_change{};            // what the entrance's last frame draws
+    std::vector<std::array<AudienceRowChange, kScreenSize.h>> loop_changes{};      // what each loop frame draws
+    std::vector<std::array<AudienceRowChange, kScreenSize.h>> entrance_changes{};  // what each entrance frame draws
+    // For every pixel the first loop picture whose hologram covers it (255: none, the room stays visible).
+    std::vector<std::uint8_t> hologram_since{};
     std::shared_ptr<const render::FontSet> fonts{};
     std::optional<std::array<formats::BlendColour, formats::kFontBlendCount>>
         blend_colours{};    // the map picker's dimming
@@ -93,6 +95,9 @@ struct AudienceArt {
     // star).
     std::string offer_tribute_text{}, offer_system_text{};
     std::string exchange_heading{}, exchange_question{}, exchange_offer{}, exchange_agreed{};
+    // The request of an empire that came by itself (AudienceView::request): its text and the answers.
+    std::string request_text{};
+    AudienceMenuText request_menu{};
     std::string previous_page{}, next_page{}, cancel{};
     std::vector<std::string> tech_names{};              // the technology names, application a is entry 83 + a
     std::map<int, std::vector<std::string>> replies{};  // message number -> its wordings
@@ -106,10 +111,11 @@ enum class AudienceLevel : std::uint8_t {
     confirm_war,
     confirm_surrender,
     counter,
-    demand,       // the demand's entries
-    gift,         // the gift's entries
-    pick,         // a list to pick from: an empire, a technology, an amount (state.pick)
-    exchange_ask  // "is it a trade": agree or forget it (state.pick)
+    demand,        // the demand's entries
+    gift,          // the gift's entries
+    pick,          // a list to pick from: an empire, a technology, an amount (state.pick)
+    exchange_ask,  // "is it a trade": agree or forget it (state.pick)
+    request        // the answers to an empire that came by itself (state.pick)
 };
 
 // Loads the pictures, texts and names for the audience described by `view`.
@@ -124,10 +130,24 @@ struct AudiencePastMessage {
     std::int32_t last = 0;
 };
 
+// The wordings of diplomacy message `number` as the original builds them (0x1D565): the messages about spies that an
+// empire was framed for and the threatening demand have no text of their own, they use the message before them; the
+// former add an accusation (audience_request.cpp).
+[[nodiscard]] Expected<formats::DiplomacyEntry, std::string> load_diplomacy_message(Assets& assets, int number);
+// The letter of the data language in the names of the text archives.
+[[nodiscard]] std::string_view letter_of_language(unsigned language);
+
+// Adds the texts of `view.request` and of the empire's possible replies to the answer (audience_request.cpp).
+// Returns an error text or nothing.
+[[nodiscard]] std::optional<std::string> add_audience_request(Assets& assets, const sim::AudienceView& view,
+                                                              std::string_view viewer_race, std::string_view other_race,
+                                                              AudienceArt& art);
+
 // What changes while the scene is open (presentation state).
 struct AudienceState {
-    std::int32_t frame = 0;                   // 0 .. 37: the entrance; then 38 + n: n hologram frames since its start
-    bool still = false;                       // no entrance and no movement: AudienceArt::still
+    std::int32_t frame = 0;  // 0 .. 37: the entrance; then 38 + n: n hologram frames since its start
+    std::int32_t room = kAudienceEntranceFrames - 1;  // the last frame the entrance drew: a click ends it early
+    bool still = false;                               // no entrance and no movement: AudienceArt::still
     bool empty_room = false;                  // the empire refuses to talk: the room as it starts, without a hologram
     std::int32_t message_frames = 0;          // how many loop frames came after the one the message appeared with
     std::vector<AudiencePastMessage> past{};  // the newest one last
@@ -186,6 +206,7 @@ public:
     [[nodiscard]] bool closing() const noexcept { return state_.closing; }
 
 private:
+    void skip_entrance();
     void choose(std::size_t entry);
     void propose(std::uint8_t kind);
     void open_pick(bool demand, std::uint8_t kind);
@@ -200,6 +221,10 @@ private:
     void show_reply(const sim::CommandResult& result);
     void show_message(int number, std::uint32_t wording, const sim::CommandResult* offer = nullptr);
     Transition react(const InputEvent& event);
+    // The scene of an empire that asks something (audience_request.cpp).
+    Transition request_event(const InputEvent& event);
+    void open_request();
+    Transition answer_request(bool accept, std::uint16_t take);
     void reset_menu();
     void select_under_pointer();
     void track_message();
@@ -229,6 +254,7 @@ private:
     std::vector<std::string> pick_labels_{};
     std::string pick_heading_{};
     std::size_t pick_page_ = 0;
+    enum class Request : std::uint8_t { greeting, asked, answered } request_ = Request::greeting;
     std::vector<std::int32_t> page_values_{};  // per shown entry: the value, or -1 / -2 previous / next page, -3 cancel
 };
 

@@ -608,7 +608,9 @@ TEST_CASE("audience scene: a row shows what the hologram changed since the messa
     art.loop_changes[0][100] = {.first = 40, .last = 41};
     art.loop_changes[1][100] = {.first = 42, .last = 43};
     art.loop_changes[2][100] = {.first = 60, .last = 60};
+    art.entrance_changes.resize(ui::kAudienceEntranceFrames);
     ui::AudienceState state;
+    state.room = 20;   // a click ended the entrance
     state.frame = 10;  // the entrance: no text yet
     CHECK(ui::audience_changes(art, state, 100).empty());
     state.frame = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) + 1;
@@ -620,8 +622,47 @@ TEST_CASE("audience scene: a row shows what the hologram changed since the messa
     ++state.message_frames;
     CHECK(ui::audience_changes(art, state, 100) ==
           std::vector<render::ClipRect>{{160, 100, 175, 100}, {240, 100, 243, 100}});
-    art.entrance_change[100] = {.first = 39, .last = 39};  // the greeting comes with the entrance's last picture
+    art.entrance_changes[20][100] = {.first = 39, .last = 39};  // the greeting comes with the entrance's last picture
     CHECK(ui::audience_changes(art, state, 100).front() == render::ClipRect{160, 100, 175, 100});
     ++state.message_frames;
     CHECK(ui::audience_changes(art, state, 100).front() == render::ClipRect{156, 100, 175, 100});
+    // After a complete entrance the hologram starts with its second frame.
+    state.room = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) - 1;
+    art.entrance_changes.back()[100] = {.first = 30, .last = 30};
+    CHECK(ui::audience_changes(art, state, 100) ==
+          std::vector<render::ClipRect>{{120, 100, 123, 100}, {168, 100, 175, 100}, {240, 100, 243, 100}});
+}
+
+TEST_CASE("audience scene: a click during the entrance leaves the room as far as it was drawn", "[ui][audience]") {
+    auto a = std::make_shared<ui::AudienceArt>();
+    render::Framebuffer8 room(ui::kScreenSize);
+    for (std::size_t n = 0; n < ui::kAudienceEntranceFrames; ++n) {
+        room.fill(static_cast<std::uint8_t>(100 + n));
+        a->entrance.push_back(room);
+    }
+    room.put({1, 0}, 7);  // the hologram's first picture covers one pixel, the second one two
+    a->loop.push_back(room);
+    room.put({2, 0}, 8);
+    a->loop.push_back(room);
+    a->hologram_since.assign(static_cast<std::size_t>(ui::kScreenSize.w * ui::kScreenSize.h), 255);
+    a->hologram_since[1] = 0;
+    a->hologram_since[2] = 1;
+    ui::AudienceScreen screen(view(), a);
+    while (screen.state().frame < 5) {
+        (void)screen.tick();
+    }
+    (void)screen.handle(click_at(400, 300));
+    CHECK(screen.state().room == 5);
+    while (screen.state().frame < static_cast<std::int32_t>(ui::kAudienceEntranceFrames)) {
+        (void)screen.tick();
+    }
+    ui::Surface surface;
+    screen.draw(surface);
+    CHECK(surface.pixels().at({0, 0}) == 105);
+    CHECK(surface.pixels().at({1, 0}) == 7);
+    CHECK(surface.pixels().at({2, 0}) == 105);
+    ui::AudienceState state = screen.state();
+    state.room = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) - 1;  // not cut
+    ui::draw_audience(surface, *a, view(), state);
+    CHECK(surface.pixels().at({0, 0}) == 137);
 }

@@ -97,13 +97,12 @@ void print_at(Surface& surface, const render::FontSet& fonts, const render::Text
     render::draw_text(surface.pixels(), fonts, style, {x, y}, text, clip ? &*clip : nullptr);
 }
 
-// Text of an entry, trailing NUL padding cut.
+}  // namespace
+
 std::string_view letter_of_language(unsigned language) {
     static constexpr std::array<std::string_view, 5> kLetters{"E", "G", "F", "S", "I"};
     return kLetters[std::min<std::size_t>(language, kLetters.size() - 1)];
 }
-
-}  // namespace
 
 std::string fill_audience_text(std::string_view text, const sim::AudienceView& view, std::string_view viewer_race,
                                std::string_view other_race) {
@@ -154,6 +153,7 @@ const AudienceMenuText* menu_text(const AudienceArt& art, const AudienceState& s
             return &art.gift_menu;
         case AudienceLevel::pick:
         case AudienceLevel::exchange_ask:
+        case AudienceLevel::request:
             return &state.pick;
         case AudienceLevel::treaty:
             return &art.treaty_menu;
@@ -271,8 +271,17 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
         }
         render::draw_sprite(canvas, **sprite, {0, 0}, nullptr);
         art->entrance.push_back(canvas);
-        art->entrance_change = changed_rows(**sprite);
+        art->entrance_changes.push_back(changed_rows(**sprite));
     }
+    // The hologram over a second room without one equal pixel: where both pictures agree the hologram has drawn.
+    render::Framebuffer8 other_room(kScreenSize);
+    for (std::int32_t y = 0; y < kScreenSize.h; ++y) {
+        for (std::int32_t x = 0; x < kScreenSize.w; ++x) {
+            other_room.put({x, y}, static_cast<std::uint8_t>(255 - canvas.at({x, y})));
+        }
+    }
+    constexpr std::uint8_t kNever = 255;
+    art->hologram_since.assign(static_cast<std::size_t>(kScreenSize.w * kScreenSize.h), kNever);
     for (std::size_t n = 0; n < kAudienceLoopPictures; ++n) {
         const std::size_t f = n < kAudienceLoopFrames ? n : n - kAudienceLoopFrames + 1;
         auto sprite = assets.sprite(kDiplomat, kEntryHologram + 2 * race, f);
@@ -284,6 +293,15 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
             render::draw_sprite(art->still, **sprite, {0, 0}, nullptr);
         }
         render::draw_sprite(canvas, **sprite, {0, 0}, nullptr);
+        render::draw_sprite(other_room, **sprite, {0, 0}, nullptr);
+        for (std::int32_t y = 0; y < kScreenSize.h; ++y) {
+            for (std::int32_t x = 0; x < kScreenSize.w; ++x) {
+                std::uint8_t& since = art->hologram_since[static_cast<std::size_t>(y * kScreenSize.w + x)];
+                if (since == kNever && canvas.at({x, y}) == other_room.at({x, y})) {
+                    since = static_cast<std::uint8_t>(n);
+                }
+            }
+        }
         art->loop.push_back(canvas);
         art->loop_changes.push_back(changed_rows(**sprite));
     }
@@ -417,20 +435,16 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
 
     // The greeting (or the refusal): one of the alternative wordings of a diplomacy message entry.
     const std::size_t number = view.talks ? kGreeting + (view.dislikes ? 1 : 0) : view.refusal_message;
-    const std::string archive = std::format("DIPLOMS{}.LBX", letter_of_language(assets.language()));
-    auto bytes = assets.files().entry(archive, number);
-    if (!bytes) {
-        return fail(bytes.error());
-    }
-    auto entry = formats::parse_diplomacy(*bytes, std::format("{}:{}", archive, number));
+    const auto entry = load_diplomacy_message(assets, static_cast<int>(number));
     if (!entry) {
-        return fail(entry.error().message);
+        return fail(entry.error());
     }
     if (entry->used_slots > 0) {
         sim::Rng rng(view.greeting_wording);
-        const std::size_t slot =
-            view.statement ? view.pick % entry->used_slots : rng.rnd(static_cast<std::uint32_t>(entry->used_slots)) - 1;
-        art->message = fill_audience_text(entry->slots[slot], view, viewer_race, other_race) + view.afterword;
+        const std::size_t slot = view.statement && view.pick
+                                     ? *view.pick % entry->used_slots
+                                     : rng.rnd(static_cast<std::uint32_t>(entry->used_slots)) - 1;
+        art->message = fill_audience_text(entry->slots[slot], view, viewer_race, other_race);
     }
     // The replies the proposals and answers can have: the messages 0x42 and 0x82..0xAF with their wordings; the two
     // greetings before them come back after a demand that leaves the message as it is.
@@ -438,14 +452,15 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
         if (n > 0x42 && n < kGreeting) {
             continue;
         }
-        auto bytes_n = assets.files().entry(archive, n);
-        if (!bytes_n) {
-            continue;
-        }
-        auto parsed = formats::parse_diplomacy(*bytes_n, std::format("{}:{}", archive, n));
+        const auto parsed = load_diplomacy_message(assets, static_cast<int>(n));
         for (std::size_t k = 0; parsed && k < parsed->used_slots; ++k) {
             art->replies[static_cast<int>(n)].push_back(
                 fill_audience_text(parsed->slots[k], view, viewer_race, other_race));
+        }
+    }
+    if (view.request.message != 0) {
+        if (auto error = add_audience_request(assets, view, viewer_race, other_race, *art)) {
+            return fail(std::move(*error));
         }
     }
     return std::shared_ptr<const AudienceArt>{std::move(art)};
@@ -456,14 +471,18 @@ namespace {
 using Groups = std::array<bool, kScreenSize.w / 4>;  // groups of four pixels of a row
 
 // The groups of the row the loop frames `first` .. `last` before the shown one changed (0 = the shown one).
-Groups changed_groups(const AudienceArt& art, std::int32_t shown, std::int32_t first, std::int32_t last,
-                      std::int32_t row) {
+Groups changed_groups(const AudienceArt& art, std::int32_t room, std::int32_t shown, std::int32_t first,
+                      std::int32_t last, std::int32_t row) {
     Groups out{};
     if (art.loop_changes.empty()) {
         return out;
     }
+    // After a complete entrance the hologram starts with its second frame (0x17BB2); its first one, which looks like
+    // the finished room but marks more as changed, is drawn only when a click ended the entrance.
+    const bool cut = room + 1 < static_cast<std::int32_t>(kAudienceEntranceFrames);
     const auto add = [&](std::int32_t n) {
-        const auto& rows = n > shown ? art.entrance_change : art.loop_changes.at(audience_loop_picture(shown - n));
+        const auto& rows = n > shown || (n == shown && !cut) ? art.entrance_changes.at(static_cast<std::size_t>(room))
+                                                             : art.loop_changes.at(audience_loop_picture(shown - n));
         const AudienceRowChange& part = rows.at(static_cast<std::size_t>(row));
         for (std::int32_t k = part.first; k <= part.last; ++k) {
             out.at(static_cast<std::size_t>(k)) = true;
@@ -543,8 +562,8 @@ void draw_message(Surface& surface, const AudienceArt& art, const AudienceState&
         if (old.lines.empty() || (!layout.lines.empty() && top <= row)) {
             continue;  // the new text covers the row
         }
-        Groups left = changed_groups(art, shown, past.first, past.last, row);
-        const Groups since = changed_groups(art, shown, 0, past.first - 1, row);
+        Groups left = changed_groups(art, state.room, shown, past.first, past.last, row);
+        const Groups since = changed_groups(art, state.room, shown, 0, past.first - 1, row);
         for (std::size_t k = 0; k < left.size(); ++k) {
             left[k] = left[k] && !since[k];
         }
@@ -570,9 +589,27 @@ void draw_message(Surface& surface, const AudienceArt& art, const AudienceState&
 
 }  // namespace
 
+namespace {
+
+// A click ended the entrance early: around the hologram the room is still the one of entrance frame `room`.
+void draw_cut_room(render::Framebuffer8& out, const AudienceArt& art, std::size_t room, std::size_t loop) {
+    if (room >= art.entrance.size() || art.hologram_since.empty()) {
+        return;
+    }
+    for (std::int32_t y = 0; y < kScreenSize.h; ++y) {
+        for (std::int32_t x = 0; x < kScreenSize.w; ++x) {
+            if (art.hologram_since[static_cast<std::size_t>(y * kScreenSize.w + x)] > loop) {
+                out.put({x, y}, art.entrance[room].at({x, y}));
+            }
+        }
+    }
+}
+
+}  // namespace
+
 std::vector<render::ClipRect> audience_changes(const AudienceArt& art, const AudienceState& state, std::int32_t row) {
     const std::int32_t shown = state.frame - static_cast<std::int32_t>(kAudienceEntranceFrames);
-    return parts_of(changed_groups(art, shown, 0, state.message_frames, row), row);
+    return parts_of(changed_groups(art, state.room, shown, 0, state.message_frames, row), row);
 }
 
 void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view,
@@ -587,6 +624,7 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
     const std::int32_t frame = std::max<std::int32_t>(0, state.frame);
     const render::Framebuffer8* picture = nullptr;
+    std::size_t loop = 0;
     if (state.empty_room) {
         picture = art.entrance.empty() ? nullptr : &art.entrance.front();
     } else if (state.still && frame >= entrance) {
@@ -596,10 +634,14 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
             picture = &art.entrance[static_cast<std::size_t>(frame)];
         }
     } else if (!art.loop.empty()) {
-        picture = &art.loop[audience_loop_picture(frame - entrance) % art.loop.size()];
+        loop = audience_loop_picture(frame - entrance) % art.loop.size();
+        picture = &art.loop[loop];
     }
     if (picture) {
         surface.pixels().blit(*picture, {0, 0});
+        if (picture != &art.still && frame >= entrance && state.room < entrance - 1) {
+            draw_cut_room(surface.pixels(), art, static_cast<std::size_t>(state.room), loop);
+        }
     } else {
         surface.fill(0);
     }
@@ -655,6 +697,7 @@ AudienceScreen::AudienceScreen(sim::AudienceView view, std::shared_ptr<const Aud
         state_.empty_room = true;
         state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames);
     }
+    state_.closing = view_.request.message != 0;  // (no menu before the request)
     reset_menu();
 }
 
@@ -710,6 +753,7 @@ ScreenHelp AudienceScreen::help() const {
             break;
         case AudienceLevel::counter:
         case AudienceLevel::exchange_ask:
+        case AudienceLevel::request:
             break;
     }
     return help::whole_screen(help::kAudience);
@@ -1053,7 +1097,9 @@ void AudienceScreen::fill_pick_page() {
         menu.entries.push_back(art_->next_page);
         page_values_.push_back(-2);
     }
-    menu.entries.push_back(art_->cancel);
+    // (the request of an empire ends with the words of the counter-offer's refusal)
+    const bool request = state_.level == AudienceLevel::request && !art_->counter_menu.entries.empty();
+    menu.entries.push_back(request ? art_->counter_menu.entries.back() : art_->cancel);
     page_values_.push_back(-3);
     reset_menu();
 }
@@ -1230,8 +1276,20 @@ Transition AudienceScreen::handle(const InputEvent& event) {
     return result;
 }
 
+// The room stays as far as it has been drawn; the hologram comes at once.
+void AudienceScreen::skip_entrance() {
+    const auto last = static_cast<std::int32_t>(kAudienceEntranceFrames) - 1;
+    if (state_.frame < last) {
+        state_.room = state_.frame;
+        state_.frame = last;
+    }
+}
+
 Transition AudienceScreen::react(const InputEvent& event) {
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
+    if (view_.request.message != 0) {
+        return request_event(event);
+    }
     if (view_.statement || state_.empty_room) {
         if (event.type != InputEvent::Type::key_down && event.type != InputEvent::Type::mouse_down) {
             return Transition::stay();
@@ -1239,7 +1297,7 @@ Transition AudienceScreen::react(const InputEvent& event) {
         if (state_.frame >= entrance - 1) {
             return Transition::pop();
         }
-        state_.frame = entrance - 1;  // a click or key skips the entrance
+        skip_entrance();  // a click or key skips the entrance
         return Transition::stay();
     }
     if (state_.closing && (event.type == InputEvent::Type::key_down ||
@@ -1253,7 +1311,7 @@ Transition AudienceScreen::react(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::key_down) {
         if (state_.frame < entrance - 1) {
-            state_.frame = entrance - 1;  // a key skips the entrance
+            skip_entrance();  // a key skips the entrance
             return Transition::stay();
         }
         if (event.key == Key::escape) {
@@ -1294,7 +1352,7 @@ Transition AudienceScreen::react(const InputEvent& event) {
             return Transition::stay();
         }
         if (event.type == InputEvent::Type::mouse_down && state_.frame < entrance - 1) {
-            state_.frame = entrance - 1;  // a click skips the entrance
+            skip_entrance();  // a click skips the entrance
         }
     }
     return Transition::stay();

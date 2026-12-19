@@ -287,8 +287,9 @@ slots of the entry at random, replaces the codes and writes the result into a ca
 | 0x94 | race name of the player in slot 0x7f6 |
 
 The header **flag byte** of a `DIPLOMS?` entry selects which of two values is copied into the speaker's mood/animation
-state after the message (the selection is static; the purpose is hypothesis). After 14 of the message numbers a
-global string is appended (hypothesis: a question or hint); the other numbers are plain. `lbxtext.DIPLOMACY_PLACEHOLDERS`
+state after the message (the selection is static; the purpose is hypothesis). 14 message numbers show the
+text of the entry **before** theirs and append JIMTEXT2 message 69 (*static*, 0x1D565; list in
+[`../diplomacy-audience.md`](../diplomacy-audience.md) "An empire asks"), and 0x6A shows entry 0x69; the other numbers are plain. `lbxtext.DIPLOMACY_PLACEHOLDERS`
 holds the table.
 
 *Verified live (2026-12-13, headless, English install):* with a contact forced in memory, the greeting of the race 2
