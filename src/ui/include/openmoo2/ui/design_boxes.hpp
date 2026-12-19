@@ -15,6 +15,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/sim/design_editor.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/help_areas.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
@@ -103,6 +104,7 @@ struct DesignPartBox {
     std::vector<sim::DesignPartOption> options{};
 
     [[nodiscard]] DesignBoxHit hit(render::Point at) const;
+    [[nodiscard]] ScreenHelp help() const;
     void draw(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts, const ShipDesignTexts& texts,
               const DesignBoxLook& look) const;
 };
@@ -113,6 +115,7 @@ struct DesignSpecialBox {
     DesignListScroll scroll{};
 
     [[nodiscard]] DesignBoxHit hit(render::Point at) const;
+    [[nodiscard]] ScreenHelp help() const;
     void draw(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts, const ShipDesignTexts& texts,
               const DesignBoxLook& look) const;
 };
@@ -137,6 +140,7 @@ struct DesignWeaponBox {
 
     [[nodiscard]] bool racks() const noexcept { return choice.weapon > 0 && kind == 1; }
     [[nodiscard]] DesignBoxHit hit(render::Point at) const;
+    [[nodiscard]] ScreenHelp help() const;
     void draw(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts, const ShipDesignTexts& texts,
               const DesignBoxLook& look) const;
 };

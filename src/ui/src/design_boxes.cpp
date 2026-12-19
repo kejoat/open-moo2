@@ -45,6 +45,12 @@ int box_top(int height) {
     return (440 - height) / 2;
 }
 
+// CANCEL of the shield, computer and special boxes.
+Rect system_cancel_at(int top, int height) {
+    return {kSystemX + kSystemWidth - kSystemCancel.w - 35, top + height - kSystemCancel.h - 16, kSystemCancel.w,
+            kSystemCancel.h};
+}
+
 struct WeaponLayout {
     int top = 0;   // of the whole box
     int list = 0;  // of the list picture
@@ -329,9 +335,7 @@ DesignBoxHit DesignPartBox::hit(Point at) const {
     if (!from_corners(kSystemX, top, kSystemX + kSystemWidth, top + height).contains(at)) {
         return {.kind = Kind::outside};
     }
-    if (Rect{kSystemX + kSystemWidth - kSystemCancel.w - 35, top + height - kSystemCancel.h - 16, kSystemCancel.w,
-             kSystemCancel.h}
-            .contains(at)) {
+    if (system_cancel_at(top, height).contains(at)) {
         return {.kind = Kind::cancel};
     }
     for (int k = 0; k < static_cast<int>(options.size()); ++k) {
@@ -341,6 +345,15 @@ DesignBoxHit DesignPartBox::hit(Point at) const {
         }
     }
     return {};
+}
+
+ScreenHelp DesignPartBox::help() const {
+    const int height = kSystemTop + kPartMiddle + kSystemBottom;
+    const int top = box_top(height);
+    const Rect none{kSystemX + 10, top + kPartFirstRow, 591, kPartPitch};
+    const int components = std::max(static_cast<int>(options.size()) - 1, 0);
+    return help::design_part_box(computer, {kSystemX, top, kSystemWidth + 1, height + 1}, system_cancel_at(top, height),
+                                 none, {none.x, none.y + kPartPitch, none.w, kPartPitch * components});
 }
 
 void DesignPartBox::draw(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts,
@@ -403,9 +416,7 @@ DesignBoxHit DesignSpecialBox::hit(Point at) const {
     if (!from_corners(kSystemX, top, kSystemX + kSystemWidth, top + height).contains(at)) {
         return {.kind = Kind::outside};
     }
-    if (Rect{kSystemX + kSystemWidth - kSystemCancel.w - 35, top + height - kSystemCancel.h - 16, kSystemCancel.w,
-             kSystemCancel.h}
-            .contains(at)) {
+    if (system_cancel_at(top, height).contains(at)) {
         return {.kind = Kind::cancel};
     }
     if (scroll.scrolls()) {
@@ -426,6 +437,16 @@ DesignBoxHit DesignSpecialBox::hit(Point at) const {
         }
     }
     return {};
+}
+
+ScreenHelp DesignSpecialBox::help() const {
+    const int height = kSystemTop + special_middle(options.size()) + kSystemBottom;
+    const int top = box_top(height);
+    std::optional<Rect> none;  // the first row, while it is in sight
+    if (scroll.first() == 0) {
+        none = Rect{kSystemX + 25, top + kSpecialFirstRow, 560, kSpecialPitch};
+    }
+    return help::design_special_box({kSystemX, top, kSystemWidth + 1, height + 1}, system_cancel_at(top, height), none);
 }
 
 void DesignSpecialBox::draw(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts,
@@ -536,6 +557,16 @@ DesignBoxHit DesignWeaponBox::hit(Point at) const {
         return {.kind = Kind::panel, .index = 1};
     }
     return {};
+}
+
+ScreenHelp DesignWeaponBox::help() const {
+    const WeaponLayout l = weapon_layout(static_cast<int>(rows.size()));
+    const Rect box = from_corners(kWeaponX, l.top, kWeaponX + kWeaponWidth, l.low + kWeaponBottom);
+    std::optional<Rect> none;
+    if (scroll.first() == 0) {
+        none = Rect{kWeaponX + 28, l.list + kWeaponFirstRow, 571, 13};
+    }
+    return help::design_weapon_box(box, l.low, racks(), none);
 }
 
 void DesignWeaponBox::draw(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts,

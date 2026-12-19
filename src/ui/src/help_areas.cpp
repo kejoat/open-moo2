@@ -354,6 +354,58 @@ ScreenHelp ship_design(std::size_t weapons, std::size_t specials) {
     return help;
 }
 
+namespace {
+HelpArea area_of(std::int16_t record, render::Rect r) {
+    return area(record, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1);
+}
+// Everything beside the box.
+void add_outside(ScreenHelp& help, std::int16_t record, render::Rect box) {
+    help.areas.push_back(area(record, 0, 0, 639, box.y - 1));
+    help.areas.push_back(area(record, 0, box.y + box.h, 639, 479));
+    help.areas.push_back(area(record, 0, box.y, box.x - 1, box.y + box.h - 1));
+    help.areas.push_back(area(record, box.x + box.w, box.y, 639, box.y + box.h - 1));
+}
+}  // namespace
+
+ScreenHelp design_part_box(bool computer, render::Rect box, render::Rect cancel, render::Rect none,
+                           render::Rect components) {
+    const std::int16_t first = computer ? 684 : 681;  // the box, outside, CANCEL
+    ScreenHelp help;
+    help.areas.push_back(area_of(static_cast<std::int16_t>(first + 2), cancel));
+    help.areas.push_back(area_of(computer ? 693 : 692, none));
+    help.areas.push_back(area_of(first, box));
+    add_outside(help, static_cast<std::int16_t>(first + 1), box);
+    help.own.push_back(components);
+    return help;
+}
+
+ScreenHelp design_special_box(render::Rect box, render::Rect cancel, std::optional<render::Rect> none) {
+    ScreenHelp help;
+    help.areas.push_back(area_of(687, cancel));
+    if (none) {
+        help.areas.push_back(area_of(691, *none));
+    }
+    add_outside(help, 689, box);
+    return help;
+}
+
+ScreenHelp design_weapon_box(render::Rect box, std::int32_t low, bool racks, std::optional<render::Rect> none) {
+    ScreenHelp help;
+    const std::int32_t x = box.x;
+    help.areas = {area(392, x + 101, low + 10, x + 197, low + 34),
+                  area(393, x + 203, low + 10, x + 319, low + 34),
+                  area(394, x + 326, low + 10, x + 422, low + 34),
+                  area(395, x + 429, low + 10, x + 527, low + 34),
+                  area(396, x + 538, low + 82, x + 611, low + 105),
+                  area(397, x + 538, low + 130, x + 610, low + 153),
+                  area(racks ? 399 : 398, x + 24, low + 69, x + 210, low + 170)};
+    if (none) {
+        help.areas.push_back(area_of(690, *none));
+    }
+    add_outside(help, 688, box);
+    return help;
+}
+
 ScreenHelp research() {
     return table(kResearch);
 }

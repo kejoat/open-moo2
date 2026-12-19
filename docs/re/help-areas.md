@@ -229,7 +229,9 @@ of the list. The remake has them in `src/ui/src/help_areas.cpp`.
 | race choice | 0x5c25b | race k (0 to 13): record 630 + k, 123 x 45 at (351 or 477, 90 + 48 x (k mod 7)), the second column from k = 7; then 644 for the whole screen. The custom race's picture choice has the same screen |
 | custom race | 0x59fa1 | the nine blocks 443 to 451, the abilities 452 + k at (422, 72 + 16 k) to (594, 81 + 16 k), k 0 to 21, then the buttons 478 to 481 and the governments 474 to 477 |
 | banner choice | 0x5cfff | 676, whole screen |
-| weapon replacement in the ship design | 0x6f5c1 | the four weapon lists 392 to 395, CANCEL 396, ACCEPT 397, the arcs 398 or racks 399; places from the opened panel. Not in the remake (its screen only shows designs) |
+| ship design, weapon box | 0x6f5c1 (areas), 0x697c6 (the rest) | box x 2, t = top of its lower picture: the four lists 392 103,t+10 to 199,t+34; 393 205 to 321; 394 328 to 424; 395 431 to 529; CANCEL 396 540,t+82 to 613,t+105; ACCEPT 397 540,t+130 to 612,t+153; arcs 398 or racks 399 26,t+69 to 212,t+170. The row without a weapon 690, beside the box 688 |
+| ship design, special systems box | 0x68bee, 0x68c65 | CANCEL 687, the row without a system 691, beside the box 689, the box itself nothing |
+| ship design, shield box and computer box | 0x6558c | CANCEL 683 / 686, the row without one 692 / 693, the box 681 / 684, beside it 682 / 685 |
 | fleets | 0x6f88f | empty places of the ship grid: 360, 65 x 63 at (342 + 64 (i mod 4), 52 + 64 (i / 4)); no ship at all: 360 344,53-591,353 |
 | leaders, ship page | 0x6f9bd | empty places of the ship grid: 333, 64 x 63 at (301 + 63 (i mod 5), 16 + 62 (i / 5)) |
 | race statistics | 0x1088a0 | the lines of every race card: from (card x, card y + 22), 176 x 10, 13 apart; government g: 474 + g / 2; the next fourteen traits 442 + k; home world 457 (rich) or 458 (poor); later traits 443 + k |
@@ -238,8 +240,10 @@ of the list. The remake has them in `src/ui/src/help_areas.cpp`.
 | audience questions | 0x1fd06 | whole screen: war 614, surrender 612, system demanded 609, system given 616, money 615, else 694 |
 | battle | 0x4602a | the panel's buttons 617, 623 to 628, the ship 618, the target, the map 620 (621 while a missile warning stops the battle); the ship's weapon and special lines: the help record of the weapon's or special's technology, 11 rows apart from y 379 |
 
-Not built in the remake yet: the skill lines of the leaders (a composed text), the lines of the research box and the
-components of the ship design (their right click already opens the technology's own box).
+The three replacement boxes do not use the list for everything: their loop takes the field under the pointer and opens the record.
+
+Not built in the remake yet: the skill lines of the leaders (a composed text) and the rows of the components in the design boxes (the text box of
+the technology; the research box has it already).
 
 ## Player view
 
@@ -251,5 +255,5 @@ the box. Because the help comes first, a right click only means "back" or "desel
 `tests/app/help_box_data_test.cpp` drives the real screens with the player's data to the box and compares every pixel of it with a DOSBox
 capture (local case files, `OPENMOO2_HELP_CASES`); `tests/ui/help_areas_test.cpp` checks that every area lies on its screen, that the map's
 areas follow canvases of 640 to 1280 pixels, and (with the player's data) that every record exists, has a title and a text, and
-that its box fits. Equal on 2026-12-19: 76 English and 61 German boxes of 20 screens and boxes. Left out of the comparison: the outermost
+that its box fits. Equal on 2026-12-19: 93 English and 61 German boxes of 23 screens and boxes. Left out of the comparison: the outermost
 transparent pixels of the frame where something moves behind it. Not seen in the running game: ground combat, refit list, race report, battle.
