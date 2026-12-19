@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
+# Release packages (ADR 0010, issue #292): the Windows setup (Inno Setup) and the Linux AppImage, built from a release
+# build, smoke-tested and stored as artifacts of THIS run. It runs only when started by hand (Actions > Packages > Run
+# workflow) and only does something when the input `build_packages` is ticked: it is off by default. Nothing is
+# published: no tag, no release, no upload anywhere but the artifacts of the run (kept for `retention_days`). Releases
+# happen only on the owner's word (CLAUDE.md). Local equivalents: docs/building.md "Release packages".
+name: Packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_packages:
+        description: "Really build the packages (off by default; the run does nothing unless this is ticked)"
+        type: boolean
+        required: true
+        default: false
+      windows:
+        description: "Build the Windows setup"
+        type: boolean
+        required: false
+        default: true
+      linux:
+        description: "Build the Linux AppImage"
+        type: boolean
+        required: false
+        default: true
+      retention_days:
+        description: "How long the package artifacts are kept (days)"
+        type: number
+        required: false
+        default: 7
+
+permissions:
+  contents: read
+
+env:
+  VCPKG_DISABLE_METRICS: "1"
+
+jobs:
+  package-windows:
+    name: Windows setup
+    if: inputs.build_packages && inputs.windows
+    runs-on: windows-latest
+    env:
+      # Pinned and hash-checked, installed on the runner only (never on the owner's machines).
+      INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe
+      INNO_SHA256: 8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Restore vcpkg caches
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            local/cache/vcpkg-binary
+            local/cache/vcpkg-downloads
+          key: vcpkg-${{ runner.os }}-windows-release-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            vcpkg-${{ runner.os }}-windows-release-
+            vcpkg-${{ runner.os }}-windows-debug-
+      - name: Install Inno Setup (pinned, hash-checked)
+        shell: pwsh
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+          Invoke-WebRequest -UseBasicParsing $env:INNO_URL -OutFile $setup
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
+          if ($hash -ne $env:INNO_SHA256) { throw "Inno Setup hash mismatch: $hash" }
+          $dir = Join-Path $env:RUNNER_TEMP 'innosetup'
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/PORTABLE=1',"/DIR=`"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Inno Setup install failed: $($p.ExitCode)" }
+          "OPENMOO2_ISCC=$(Join-Path $dir 'ISCC.exe')" >> $env:GITHUB_ENV
+      - name: Build (windows-release)
+        shell: pwsh
+        run: |
+          ./build.ps1 configure -Preset windows-release
+          ./build.ps1 build -Preset windows-release
+      - name: Build the setup
+        shell: pwsh
+        run: ./packaging/windows/build-installer.ps1 -BuildDir local/build/windows-release -OutDir local/package/windows -Verbose
+      - name: Smoke test (silent per-user install, version, notices, no import screen when scripted, uninstall)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem local/package/windows -Filter 'OpenMOO2-*-setup-x64.exe' | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'OpenMOO2'
+          $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER',"/DIR=`"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "setup failed: $($p.ExitCode)" }
+          $v = (& (Join-Path $dir 'openmoo2.exe') --version | Out-String).Trim()
+          Write-Host "installed: $v"
+          foreach ($f in 'docs/THIRD_PARTY_NOTICES.md', 'docs/LICENSE', 'data/rules') {
+            if (-not (Test-Path (Join-Path $dir $f))) { throw "missing in the install: $f" }
+          }
+          if (-not (Get-ChildItem (Join-Path $dir 'docs/licenses') -Filter '*.txt')) { throw 'no third-party licence texts' }
+          # A headless run without game data must not open the import screen and must end with 0.
+          & (Join-Path $dir 'openmoo2.exe') --headless --mute --frames 3 --window 640x480
+          if ($LASTEXITCODE -ne 0) { throw "headless start failed: $LASTEXITCODE" }
+          $u = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait -PassThru
+          if ($u.ExitCode -ne 0) { throw "uninstall failed: $($u.ExitCode)" }
+      - name: Smoke test (portable install keeps everything in the folder)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem local/package/windows -Filter 'OpenMOO2-*-setup-x64.exe' | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'OpenMOO2-portable'
+          $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER','/TASKS=portable',"/DIR=`"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "portable setup failed: $($p.ExitCode)" }
+          if (-not (Test-Path (Join-Path $dir 'portable.txt'))) { throw 'portable.txt missing' }
+          if (Test-Path (Join-Path $dir 'unins000.exe')) { throw 'a portable install must have no uninstaller' }
+      - name: Upload the setup (artifact of this run)
+        uses: actions/upload-artifact@v7
+        with:
+          name: openmoo2-windows-setup
+          path: local/package/windows/OpenMOO2-*-setup-x64.exe
+          retention-days: ${{ inputs.retention_days }}
+          if-no-files-found: error
+      - name: Save vcpkg caches
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            local/cache/vcpkg-binary
+            local/cache/vcpkg-downloads
+          key: vcpkg-${{ runner.os }}-windows-release-${{ hashFiles('vcpkg.json') }}
+
+  package-linux:
+    name: Linux AppImage
+    if: inputs.build_packages && inputs.linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build cmake pkg-config autoconf automake libtool autoconf-archive curl zip unzip tar file desktop-file-utils
+          sudo apt-get install -y --no-install-recommends libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxtst-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev libudev-dev
+          sudo apt-get install -y --no-install-recommends libltdl-dev libtool-bin gettext autopoint gperf bison flex python3-venv
+      - name: Restore vcpkg caches
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            local/cache/vcpkg-binary-linux
+            local/cache/vcpkg-downloads
+          key: vcpkg-${{ runner.os }}-linux-gcc-release-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            vcpkg-${{ runner.os }}-linux-gcc-release-
+            vcpkg-${{ runner.os }}-linux-gcc-debug-
+      - name: Build (linux-gcc-release)
+        run: |
+          ./build.sh configure linux-gcc-release
+          ./build.sh build linux-gcc-release
+      - name: Check the desktop entry
+        run: desktop-file-validate packaging/linux/openmoo2.desktop
+      - name: Build the AppImage
+        run: bash packaging/linux/build-appimage.sh local/build/linux-gcc-release local/package/linux
+      - name: Smoke test (version, tool, no import screen when scripted)
+        run: |
+          app="$(ls local/package/linux/OpenMOO2-*-x86_64.AppImage)"
+          chmod +x "$app"
+          APPIMAGE_EXTRACT_AND_RUN=1 "$app" --version
+          APPIMAGE_EXTRACT_AND_RUN=1 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy "$app" --headless --mute --frames 3 --window 640x480
+          APPIMAGE_EXTRACT_AND_RUN=1 "$app" --tool --help
+      - name: Upload the AppImage (artifact of this run)
+        uses: actions/upload-artifact@v7
+        with:
+          name: openmoo2-linux-appimage
+          path: local/package/linux/OpenMOO2-*-x86_64.AppImage
+          retention-days: ${{ inputs.retention_days }}
+          if-no-files-found: error
+      - name: Save vcpkg caches
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            local/cache/vcpkg-binary-linux
+            local/cache/vcpkg-downloads
+          key: vcpkg-${{ runner.os }}-linux-gcc-release-${{ hashFiles('vcpkg.json') }}
