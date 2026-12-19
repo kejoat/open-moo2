@@ -63,7 +63,7 @@ the remake equals the original; closing one needs a recording or an oracle run p
 | G1 | map controls | Galaxy map: done 2026-12-19: zoom with its frame, the original's keys in Classic, clicks while a box is open, re-routing in flight. Left: F4 with two or more relocations, the distance mode of F9, the quick save of F10, the setting keys Alt + F1 and following; the star box closes when the turn ends | Should | open | #242, [galaxy-map](../re/galaxy-map.md) |
 | G2 | map controls | Right panel boxes: a click on the money box (tax rate box with 0 to 50 percent and ACCEPT), the command box (command summary) and the freighter box (scrap question or notice) did nothing; there was no tax rate order. Built with the orders and the help windows of the five pictures | Blocker | fixed | findings.md G2, #243, galaxy-map.md "The boxes behind the panel values" |
 | G3 | screens | Colony screen: title, population line, production panel, system panel, military icons, officer, morale faces and the names under the pointer are drawn; 23 captures of 13 kinds of colonies equal in every pixel compared | Blocker | verified | [colony-screen](../re/colony-screen.md), [#244](https://github.com/kejoat/open-moo2/issues/244) |
-| G4 | screens | Colony screen: a click on a building (destroy question with refund), on the system panel's planets and on the next and previous colony arrows does nothing | Should | open | findings.md G4, #245 |
+| G4 | screens | Colony screen: selling a building, the system panel's planets, next and previous colony, colonists in hand, the box that sends them to another colony, LEADERS; captures of 30 steps compared, 8 orders equal in the save | Should | fixed | [colony-screen](../re/colony-screen.md) "Orders on the screen", [#245](https://github.com/kejoat/open-moo2/issues/245) |
 | G5 | orders | Ship design cannot be edited (size list, count buttons, replacement boxes, name field, CLEAR, BUILD); the build screen's REFIT through the design screen is missing | Blocker | open | findings.md G5, #246, [ship-design-screen](../re/ship-design-screen.md) |
 | G6 | orders | Leaders: HIRE, POOL, DISMISS, the assignment to a colony or ship and the offer after a turn are commands; 10 recorded games byte-equal, 55 pictures equal. The original has no spy orders beyond the mode strip of the race relations screen | Blocker | fixed | [leaders-screen](../re/leaders-screen.md) "Actions", #247 |
 | G7 | orders | Fleet panel: COLONIZE PLANET, OUTPOST, ENGAGE, TRANSPORT and ATTACK buttons do nothing (the colonise order only exists through the planets list SEND button); the fleets screen has no RELOCATE, SCRAP, LEADERS, fleet arrows, support/combat filters, no name line and no ship data panel | Should | open | findings.md G7, #248, [fleet-panel](../re/fleet-panel.md), [fleets-screen](../re/fleets-screen.md) |
@@ -111,7 +111,7 @@ remake and, where the remake does nothing, in the original; the findings are row
 | research box (readout click) | built, pick sends the command, equal | G12 |
 | star system popup | built, equal | G9 |
 | fleet panel (fleet icon click) | built: marking, ALL, star click sends the move | G7 |
-| colony screen | built, equal; jobs, CHANGE and BUY work | G4 |
+| colony screen | built, equal; every click but the garrison's and the descriptions on a right click | G4 |
 | build screen and its boxes, REFIT popups | built, equal | G12 |
 | colonies list | built, equal | G10 |
 | planets list | built; sort, restrictions, SEND with questions and boxes | none found |

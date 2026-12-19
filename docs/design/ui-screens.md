@@ -86,7 +86,8 @@ vectors from a Python model in `tests/ui/colony_screen_test.cpp`); the numeric b
 `sim/building_rules.hpp`. Opening: the galaxy map's `set_star_handler` (a click on a star, nearest within 8 pixels)
 -> `ui::StarSystemPopup` (non-opaque; the real popup since #88: [`../re/star-system-popup.md`](../re/star-system-popup.md),
 loader `load_star_system_popup_art`, free draw function `draw_star_system_popup`, placed by `popup_origin` from the
-star's screen position, which the map passes to its star handler) -> an own colony's planet icon -> the colony screen; RETURN, Enter and Escape pop. `openmoo2 --load SAVE --colony N` opens colony slot N directly.
+star's screen position, which the map passes to its star handler) -> an own colony's planet icon -> the colony screen; RETURN, Enter and Escape pop. The clicks are handlers (`ColonyScreen::Actions`, filled by `app/src/colony_actions.cpp`): pick up, put down, send, the box
+`ui::ColonySendBox`, sell, LEADERS, another colony, auto build (#245). `openmoo2 --load SAVE --colony N` opens colony slot N directly.
 The data-gated test reads `OPENMOO2_COLONY_CASES` (lines `<save> <colony slot> <capture.png> [pointer=x,y] [carrying] [ignore=x,y,w,h]...`).
 Since #244 the test compares the whole picture (only the pointer's 24 x 24 pixels and the landscape's translucent values are left out; a word `pointer=x,y`
 puts the pointer there, `carrying` means a colonist was picked up). The texts and readouts are `ui/colony_panel.hpp`: the view `sim::ColonyPanelView`
