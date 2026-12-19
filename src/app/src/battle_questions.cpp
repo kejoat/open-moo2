@@ -9,12 +9,14 @@
 #include <format>
 #include <string_view>
 
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/sim/colony_popup.hpp"
+#include "openmoo2/sim/economy.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/battle_dialogs.hpp"
 #include "openmoo2/ui/ground_screen.hpp"
@@ -237,6 +239,7 @@ constexpr std::size_t kPlayerRacePicture = 0x25;   // player byte: the race whos
 constexpr std::size_t kPlayerAltArmour = 0x12F;    // player byte: 3 = the race's other armour pictures and name
 constexpr std::size_t kPlayerAltInfantry = 0x1A7;  // the same for the infantry name
 
+constexpr int kLeaderKind = 0x23;            // leader byte: 0 = ship officer, 1 = colony leader
 constexpr std::size_t kBlockOfficer = 0x36;  // side block: the officer whose skill helps the side
 
 // The ground combat screen of the invasion (#229): the fight replayed from the sim's own blocks and generator state.
@@ -278,7 +281,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
         return Unexpected<std::string>{art.error()};
     }
     const auto lines_of = [&](const sim::ground::Block& block) {
-        return ui::ground_item_lines(block, **names, **e, leader_name(st.leaders, block[kBlockOfficer]));
+        const int record = static_cast<std::int8_t>(block[kBlockOfficer]);
+        std::string officer;
+        if (record > 0 && record < st.leaders.count()) {
+            const int level = session.rules ? sim::Economy(*q.tables, session.rules->economy).officer_level(record) : 0;
+            officer = ui::ground_officer_name(**e, st.leaders.u8(record, kLeaderKind) == 0, level,
+                                              leader_name(st.leaders, record));
+        }
+        return ui::ground_item_lines(block, **names, **e, officer);
     };
     std::array<std::vector<ui::GroundLine>, 2> lines{lines_of(q.replay.attacker), lines_of(q.replay.defender)};
     OPENMOO2_LOG_DEBUG("app",
