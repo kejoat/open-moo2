@@ -100,11 +100,13 @@ All *static*; each runs only for a human player.
 
 | Clip | When | Context |
 |---|---|---|
-| `ORIONFIN` | the human captures the Orion homeworld: the planet's defender is player 9 and loses; the game sets the player's "captured Orion" flag (+0x1ef) and plays the clip (also from the combat-result switch when a result flag of the battle record is set) | counts in the score screen ("captured Orion") |
+| `ORIONFIN` | after the battle report of a won battle against side 9 (the guardian of the special star) a human gets the clip, then a message box that names the technologies gained (box text 0x26 with the officer, 0x25 without, only when at least one technology came). The flag +0x1ef is set. *Verified* 2026-12-19 (1.31 EN, headless, prepared saves, Tactical Combat off): the battle may start as an attack of the guardian on the fleet; the guardian's ship record becomes a battleship of the winner with officer record 65 (with four ship officers it comes without him, leader status 6), then technology #47 and up to three random ones of field 0x4A. A computer empire gets the same and its flag, without clip and box (*verified*). Routine 0x980db | counts in the score screen ("captured Orion"); #260 |
 | `DIMTVFIN` | at the start of the tactical combat routine (0x47939, the compare at 0x47977) when the star number equals the star count (the extra star), through the event routine 0xC657B and before the battle screen; there is no test for the attacker in the routine itself, but tactical battles only run with a human side (static, #229). The remake plays it before the battle screen of a battle there (`TacticalSetup::extra_star`), skippable like the other films | hypothesis for the name: the tech #135 at the race 13 homeworld |
 | `ANATKFIN` | the turn after a wave of race 13 was launched, once per human player (bit mask 0x1911b5): always when the wave does not head for a star with a colony of the player, otherwise in six of ten cases; in the other four their room with a line of text appears instead (`turn-reports.md` section 3, *verified* 2026-12-19) | shown in a window over the galaxy map, as all films of this table (*static*: the same set-up routine 0xC6313, frame `MAINPUPS.LBX` 0x53); the remake does that for this clip |
-| `AMEBAFIN` | a monster of ship-owner number 10 destroys a human colony (the planet is then set to type 0 with no food) | hypothesis: owner 10 is the Space Amoeba (clip name) |
-| `PLNTDFIN` | a planet of a human is destroyed (battle record flag +0x276, or the destroy choice of the bombardment menu) | hypothesis: hull class 5 planet destruction |
+| `AMEBAFIN` | side 10 beats a human colony and bombs it: the battle report, the clip, then the bombing report box (0xB4D02: colony, people, infantry, buildings, destroyed). Not for a computer empire's colony. The monsters are gone after the turn (ship mode 5). *Verified* 2026-12-19 (same set-up as above). The clip also plays with the animations switch off (no film code reads the switch, *static*) | the planet is then set to type 0 with no food when the bombing leaves nothing (*static*; not seen live); #260 |
+| `PLNTDFIN` | right after the choice "destroy" in the colony popup of a human attacker. Not when a computer empire destroys the human's planet: the turn summary reports it. *Verified* 2026-12-19 | #260 |
+
+All three: Escape ends a film and so does the left button, but the film loop polls the button (a 0.1 s click was missed in the slow emulation, 0.6 s worked). A film draws no random number (*verified*). The map under the film is drawn anew with the state of the battle step (command points, star names after the officer joined). With Tactical Combat off the battle only counts hull class, number of ships and the empire's technology count, not the weapons (*verified*).
 
 ## How to read the table in a remake
 
@@ -119,8 +121,9 @@ All *static*; each runs only for a human player.
 
 ## Open points
 
-- Council victory (WININFIN) and the five event clips not run live (need the UI paths: a council vote, Orion, Antares,
-  a monster hit, a planet destruction); each would need a prepared save.
+- Council victory (WININFIN) and the Antares ending not run live (need a council vote and a battle at Antares). The three
+  battle events (#260) were run live in 1.31 EN only; German data: remake side only, the original's German side is open.
+- The planet that survives a side 10 bombing turns barren: not seen live (every colony prepared for it was destroyed).
 - 1.40b23 start-up sequence and its `SIMTEX` handling not compared; edition differences for the clips themselves:
   none found, the string tables are identical in all examined installs.
 - Which of the two logo pictures of `LOGO.LBX` is the Simtex one is read from the order seen live (lines logo first).
