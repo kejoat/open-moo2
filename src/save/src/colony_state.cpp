@@ -104,6 +104,10 @@ Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::u
         p.job = static_cast<std::uint8_t>(std::min<std::uint32_t>((pop >> kPopJobShift) & 3U, sim::kJobCount - 1));
         p.employed = (pop & kPopEmployed) != 0;
         p.conquered = (pop & kPopConquered) != 0;
+        p.empire = static_cast<std::uint8_t>(pop & kPopBits);
+        p.kind = p.empire == sim::kNativeEmpire    ? sim::PopKind::native
+                 : p.empire == sim::kAndroidEmpire ? sim::PopKind::android
+                                                   : sim::PopKind::ordinary;
         v.pops.push_back(p);
     }
     for (std::size_t k = 0; k < sim::kProductionKinds; ++k) {

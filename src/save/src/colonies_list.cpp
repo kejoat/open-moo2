@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/save/colony_panel.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/sim/building_rules.hpp"
@@ -15,19 +16,14 @@ namespace {
 constexpr std::size_t kColonyOutpostByte = 6;
 constexpr std::size_t kColonyGrowthOffset = 0xC8;  // s16 x 10
 constexpr std::size_t kColonyQueueOffset = 0x115;
-constexpr std::size_t kColonyProgressOffset = 0x125;  // s16
 constexpr std::size_t kColonyAutobuildOffset = 0x129;
-constexpr std::size_t kColonyBoughtOffset = 0x12C;  // u16: BC already paid this turn
 constexpr std::size_t kColonyIndustryOffset = 0xE9;
-constexpr std::size_t kColonyIndustryUpkeepOffset = 0xF0;
 constexpr std::size_t kColonyFoodOffset = 0xE7;
 constexpr std::size_t kColonyScienceOffset = 0xEB;
 constexpr std::size_t kColonyBcOffset = 0xED;
 constexpr std::size_t kStarBlockadeOffset = 0x2A;
 constexpr std::size_t kShipSortByteOffset = 0x10;
-constexpr std::size_t kDesignRecordSize = 99;
-constexpr int kFirstDesignCode = -50;  // queue codes -50 .. -99 are the player's designs
-constexpr int kFirstShipCode = -100;   // codes <= -100 are ship records
+constexpr int kFirstShipCode = -100;  // codes <= -100 are ship records
 
 std::int16_t s16_at(const std::array<std::uint8_t, kColonySize>& raw, std::size_t at) {
     return static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8));
@@ -116,17 +112,7 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
         sim::ColoniesListRow row;
         row.colony = static_cast<std::uint16_t>(slot);
         row.star = planet.star;
-        // The planet's place among the star's planets: the occupied orbit slots up to and including its own.
-        std::size_t place = 0;
-        for (const std::uint16_t number : star.orbit) {
-            if (number != 0xFFFFU) {
-                ++place;
-            }
-            if (number == colony.planet) {
-                break;
-            }
-        }
-        row.planet_name = std::format("{} {}", star.name, roman_planet_number(place));
+        row.planet_name = std::format("{} {}", star.name, roman_planet_number(planet_place(star, colony.planet)));
         row.view = std::move(*view);
         row.planet = {.size = planet.size,
                       .climate = colony.raw[kColonyPlanetTypeOffset],
@@ -146,45 +132,12 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
         row.bc = s16_at(colony.raw, kColonyBcOffset);
         row.item_sort_type = item_sort_type(row.item, save);
 
-        const int q = row.item;
-        if (q <= kFirstShipCode) {
-            const std::size_t ship = static_cast<std::size_t>(-(q - kFirstShipCode));
-            if (ship < save.ships.size()) {
-                row.item_label = save.ships[ship].name;
-            }
-        } else if (q <= kFirstDesignCode && q > kFirstShipCode) {
-            const std::size_t at =
-                kPlayerDesignNamesOffset + static_cast<std::size_t>(kFirstDesignCode - q) * kDesignRecordSize;
-            if (at + kDesignRecordSize <= kPlayerSize) {
-                const auto* begin = player.raw.data() + at;
-                const auto length =
-                    static_cast<std::size_t>(std::find(begin, begin + kDesignRecordSize, std::uint8_t{0}) - begin);
-                row.item_label.assign(
-                    reinterpret_cast<const char*>(begin),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-                    length);
-            }
-        }
-        // Turns until the item is done (the original's turn count: 1 once bought, "never" without industry).
-        const int cost = static_cast<std::int16_t>(economy.item_cost(static_cast<int>(slot), q));
-        const int progress = s16_at(colony.raw, kColonyProgressOffset);
-        const int net_industry = static_cast<std::int16_t>(row.industry - colony.raw[kColonyIndustryUpkeepOffset]);
-        const bool bought = (colony.raw[kColonyBoughtOffset] | colony.raw[kColonyBoughtOffset + 1]) != 0;
-        int turns = 1;
-        if (progress < cost) {
-            turns = net_industry < 1 ? -1 : (cost - progress + net_industry - 1) / net_industry;
-            if (net_industry >= 1 && turns < 1) {
-                turns = 1;
-            }
-        }
-        if (bought) {
-            turns = 1;
-        } else if (turns == -1) {
-            turns = sim::kNoTurns;
-        }
-        row.turns = static_cast<std::int16_t>(turns);
-        const int to_buy = economy.cost_to_buy(static_cast<int>(slot), q, progress);
-        row.bought = bought;
-        row.buyable = !bought && to_buy > 0 && to_buy <= out.empire.reserve && !row.blockaded;
+        const sim::QueueHead head = queue_head(save, economy, static_cast<std::uint16_t>(slot));
+        row.item_label = head.label;
+        row.turns = head.turns;
+        row.bought = head.bought;
+        const int to_buy = economy.cost_to_buy(static_cast<int>(slot), head.item, head.progress);
+        row.buyable = !row.bought && to_buy > 0 && to_buy <= out.empire.reserve && !row.blockaded;
         out.rows.push_back(std::move(row));
     }
     return out;

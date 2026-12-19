@@ -4,7 +4,10 @@
 #include "openmoo2/save/colony_state.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
 
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/colony_panel.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -193,4 +196,68 @@ TEST_CASE("star system view: the wormhole's other end, and whether the viewer ex
         REQUIRE(other);
         CHECK_FALSE(other->wormhole_end_explored);
     }
+}
+
+TEST_CASE("colony panel view: the readouts of the colony screen", "[save][colony]") {
+    const auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules);
+    save::Bytes b = colony_save();
+    const std::size_t c = save::kColonyOffset + kColony * save::kColonySize;
+    const std::size_t star = save::kStarOffset + kStar * save::kStarSize;
+    b[0x102] = 2;        // difficulty
+    put16(b, 0x25B, 4);  // colony slots in use
+    b[c + 0x0B] = 1;
+    b[c + 7] = static_cast<std::uint8_t>(-3);
+    put16(b, c + 0xB4, 500);
+    put16(b, c + 0xB4 + 2, 75);
+    put16(b, c + 0xC8, 61);
+    b[c + 0xE0] = 0xFF;
+    b[c + 0x12F] = 2;
+    put16(b, c + 0x130, 4);
+    put16(b, c + 0x132, 2);
+    put16(b, c + 0x115, static_cast<std::uint16_t>(-3));
+    b[star + 0x2A] = 1;  // empire 0 is blockaded here
+    auto v = save::to_colony_panel_view(parsed(b), rules->economy, kColony, 0, "test");
+    INFO((v ? std::string{} : v.error().message));
+    REQUIRE(v);
+    CHECK(v->star_name == parsed(b).stars[kStar].name);
+    CHECK(v->planet_numeral == "I");  // the only occupied orbit
+    CHECK(v->own_slot == 1);
+    CHECK(v->focus == 1);
+    CHECK(v->settled);
+    CHECK(v->blockaded);
+    CHECK_FALSE(v->plague);
+    CHECK(v->growth_store == 575);
+    CHECK(v->growth == 61);
+    CHECK(v->employed == 3);
+    CHECK(v->morale == -3);
+    CHECK(v->grows_food);
+    CHECK(v->marines == 4);
+    CHECK(v->armour == 2);
+    CHECK(v->officer == -1);
+    CHECK(v->head.item == -3);
+    REQUIRE(v->planets[1].present);
+    CHECK_FALSE(v->planets[0].present);
+    CHECK(v->planets[1].colony == kColony);
+    CHECK(v->planets[1].planet_type == 4);
+    CHECK(v->planets[1].own);
+    CHECK(v->planets[1].population == 4);
+
+    b[star + 0x2A] = 0;
+    b[star + save::kStarOfficerOffset] = 2;  // leader record 2, three turns away
+    const std::size_t leader = 0x19A9B + 2 * 59;
+    b[leader] = 'Q';
+    b[leader + 1] = 0;
+    b[leader + 0x31] = 9;
+    b[leader + 0x37] = 3;
+    v = save::to_colony_panel_view(parsed(b), rules->economy, kColony, 0, "test");
+    REQUIRE(v);
+    CHECK_FALSE(v->blockaded);
+    CHECK(v->officer == 2);
+    CHECK(v->officer_name == "Q");
+    CHECK(v->officer_portrait == 9);
+    CHECK(v->officer_turns == 3);
+
+    CHECK_FALSE(save::to_colony_panel_view(parsed(b), rules->economy, 4, 0, "test"));
+    CHECK_FALSE(save::to_colony_panel_view(parsed(b), rules->economy, kColony, 200, "test"));
 }

@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -46,6 +47,12 @@ struct ColonyLayout {
 // houses, one after the other from the farthest cell forwards instead of at random. Only `cell` is filled.
 inline constexpr int kBattlefieldBuildings = 18;
 [[nodiscard]] ColonyLayout build_battlefield_layout(const sim::ColonyView& view);
+
+// The cell (a, b) with a building under the pointer: the mouse fields are boxes round the middle of each cell (from 20
+// left and 30 above to 20 right and 10 below), front cells first; a pointer in no box takes the cell whose ground it is
+// over. nullopt over empty ground.
+[[nodiscard]] std::optional<std::pair<std::uint8_t, std::uint8_t>> building_cell_at(const ColonyLayout& layout, int x,
+                                                                                    int y) noexcept;
 
 // The fixed back-to-front order in which the cells are drawn (36 pairs (a, b)).
 [[nodiscard]] const std::array<std::array<std::uint8_t, 2>, 36>& cell_draw_order() noexcept;

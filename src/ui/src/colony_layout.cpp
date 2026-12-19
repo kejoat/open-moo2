@@ -416,4 +416,43 @@ const std::array<std::array<std::uint8_t, 2>, 36>& cell_draw_order() noexcept {
     return order;
 }
 
+std::optional<std::pair<std::uint8_t, std::uint8_t>> building_cell_at(const ColonyLayout& layout, int x,
+                                                                      int y) noexcept {
+    const auto& order = cell_draw_order();
+    const auto front_first = [&](const auto& hit) -> std::optional<std::pair<std::uint8_t, std::uint8_t>> {
+        for (std::size_t k = order.size(); k-- > 0;) {
+            const auto [a, b] = order[k];
+            if (layout.cell[a][b] != 0 && hit(a, b)) {
+                return std::pair{a, b};
+            }
+        }
+        return std::nullopt;
+    };
+    const auto box = front_first([&](int a, int b) {
+        const int cx = (corner(a, b, 0) + corner(a + 1, b + 1, 0)) / 2;
+        const int cy = (corner(a, b, 1) + corner(a + 1, b + 1, 1)) / 2;
+        return x >= cx - 20 && x <= cx + 20 && y >= cy - 30 && y <= cy + 10;
+    });
+    if (box) {
+        return box;
+    }
+    return front_first([&](int a, int b) {
+        // Inside the convex quadrilateral of the cell's corners: on one side of all four edges.
+        const std::array<std::array<int, 2>, 4> q{{{corner(a, b, 0), corner(a, b, 1)},
+                                                   {corner(a + 1, b, 0), corner(a + 1, b, 1)},
+                                                   {corner(a + 1, b + 1, 0), corner(a + 1, b + 1, 1)},
+                                                   {corner(a, b + 1, 0), corner(a, b + 1, 1)}}};
+        int left = 0;
+        int right = 0;
+        for (std::size_t k = 0; k < q.size(); ++k) {
+            const auto& p = q[k];
+            const auto& n = q[(k + 1) % q.size()];
+            const int side = (n[0] - p[0]) * (y - p[1]) - (n[1] - p[1]) * (x - p[0]);
+            left += side > 0 ? 1 : 0;
+            right += side < 0 ? 1 : 0;
+        }
+        return left == 0 || right == 0;
+    });
+}
+
 }  // namespace openmoo2::ui

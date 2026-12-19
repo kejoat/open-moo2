@@ -22,13 +22,20 @@ inline constexpr std::size_t kProductionKinds = 4;
 inline constexpr std::uint8_t kJobCount = 3;    // farmer, worker, scientist
 inline constexpr std::uint8_t kRaceCount = 13;  // pictures per race are indexed race * 13 + n
 
+// The special inhabitants: natives farm only, androids keep the job they were built for.
+enum class PopKind : std::uint8_t { ordinary, native, android };
+inline constexpr std::uint8_t kAndroidEmpire = 8;  // the empire number of the special inhabitants
+inline constexpr std::uint8_t kNativeEmpire = 9;
+
 // One inhabitant. `race` is the race of the owning empire of that pop (picture choice), `job` 0 farmer, 1 worker, 2
 // scientist.
 struct PopSight {
     std::uint8_t race = 0;
     std::uint8_t job = 0;
-    bool employed = true;    // an unemployed pop is not shown in a row and changes the panel frame
-    bool conquered = false;  // shown with the conquered-pop picture
+    bool employed = true;     // an unemployed pop is not shown in a row and changes the panel frame
+    bool conquered = false;   // shown with the conquered-pop picture
+    std::uint8_t empire = 0;  // the pop's empire number (0 .. 9)
+    PopKind kind = PopKind::ordinary;
 };
 
 // One production readout as the colony record keeps it (the icon row is worked out from these,

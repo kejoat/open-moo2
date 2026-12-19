@@ -6,11 +6,13 @@
 //   FONTS.LBX palette 1: colour 7 = (1, 2, 3)
 //   COLONY2.LBX 49 stars: pixel (10, 10) colour 20, palette part colour 0 = black; 0..7 icons (4x4, colour 40 + n);
 //     19..26 government icons (6x6, colour 60 + n - 19)
+//     16 / 17 morale faces (4x4, colours 48 / 49), 0x34 mark of carried colonists (3x3, 50)
 //   PLANETS.LBX n backdrops: pixel (5, 200) colour 150 + n, palette part colour 1 = (63, 0, 0)
 //   COLPUPS.LBX 5 / 6 panel frames: 640x4 bar of colour 80 / 81; 1 CHANGE (6x6, 82), 4 RETURN (20x10, 83),
-//     0x15 LEADERS (6x6, 84)
+//     0x15 LEADERS (6x6, 84), 9 send button (6x6, 85), 0x16 officer frame (6x6, 86)
 //   RACEICON.LBX n: 5x5 of colour 100 + n % 150
-//   COLONY.LBX 9 + n satellites: 8x8 of colour 200 + n
+//   COLONY.LBX 9 + n satellites: 8x8 of colour 200 + n; 17 / 18 progress bar: 50 frames of 2x2, colour 100 / 160 +
+//     frame
 //   COLROADS.LBX n (156): pixel (n, 460) of colour 170 + n % 60
 //   COLVEGGI.LBX n (104): 8 x 10 picture of colour 30 + n
 //   BLDG<k>.LBX entry e: pixel (10 * (e % 36) + k, 200 + 3 * ((e / 36) % 10)) of colour 120 + id, id = 10 k + e / 36 +
@@ -60,6 +62,9 @@ inline std::filesystem::path make_colony_data(const std::string& name) {
     for (std::size_t n = 19; n < 27; ++n) {
         colony2[n] = square_picture(6, static_cast<std::uint8_t>(60 + n - 19));
     }
+    colony2[16] = square_picture(4, 48);
+    colony2[17] = square_picture(4, 49);
+    colony2[0x34] = square_picture(3, 50);
     colony2[49] = make_picture(640, 480, {RleFrame(10).run(10, {20}).done()}, 0, 0, 0, PartSpec{0, {{0, 0, 0}}});
     write_galaxy_file(dir / "COLONY2.LBX", make_lbx(colony2));
 
@@ -70,7 +75,9 @@ inline std::filesystem::path make_colony_data(const std::string& name) {
     }
     write_galaxy_file(dir / "PLANETS.LBX", make_lbx(planets));
 
-    std::vector<Bytes> panels(0x16, square_picture(1, 3));
+    std::vector<Bytes> panels(0x17, square_picture(1, 3));
+    panels[9] = square_picture(6, 85);
+    panels[0x16] = square_picture(6, 86);
     panels[5] = bar_picture(4, 80);
     panels[6] = bar_picture(4, 81);
     panels[1] = square_picture(6, 82);
@@ -79,12 +86,20 @@ inline std::filesystem::path make_colony_data(const std::string& name) {
     write_galaxy_file(dir / "COLPUPS.LBX", make_lbx(panels));
 
     std::vector<Bytes> race;
-    for (std::size_t n = 0; n < 13 * 13; ++n) {
+    for (std::size_t n = 0; n < 13 * 13 + 2; ++n) {
         race.push_back(square_picture(5, static_cast<std::uint8_t>(100 + n % 150)));
     }
     write_galaxy_file(dir / "RACEICON.LBX", make_lbx(race));
 
-    std::vector<Bytes> colony(17, square_picture(1, 3));
+    std::vector<Bytes> colony(19, square_picture(1, 3));
+    for (std::size_t n = 17; n < 19; ++n) {
+        std::vector<Bytes> frames;
+        for (std::size_t f = 0; f < 50; ++f) {
+            const auto colour = static_cast<std::uint8_t>((n == 17 ? 100 : 160) + f);
+            frames.push_back(RleFrame(0).run(0, {colour, colour}).down(1).run(0, {colour, colour}).done());
+        }
+        colony[n] = make_picture(2, 2, frames, 4);
+    }
     for (std::size_t n = 0; n < 8; ++n) {
         colony[9 + n] = square_picture(8, static_cast<std::uint8_t>(200 + n));
     }

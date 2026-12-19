@@ -87,9 +87,12 @@ vectors from a Python model in `tests/ui/colony_screen_test.cpp`); the numeric b
 -> `ui::StarSystemPopup` (non-opaque; the real popup since #88: [`../re/star-system-popup.md`](../re/star-system-popup.md),
 loader `load_star_system_popup_art`, free draw function `draw_star_system_popup`, placed by `popup_origin` from the
 star's screen position, which the map passes to its star handler) -> an own colony's planet icon -> the colony screen; RETURN, Enter and Escape pop. `openmoo2 --load SAVE --colony N` opens colony slot N directly.
-The data-gated test reads `OPENMOO2_COLONY_CASES` (lines `<save> <colony slot> <capture.png> [ignore=x,y,w,h]...`).
-**Hooks for text drawing (#74):** `draw_colony_readouts` (title at x 320 y 0, population text right-aligned at x 638
-y 3, the production panel's texts) and the system panel's left box; the comments there say where. The panel background, roads and vegetation are drawn (#196) and the BUY and CHANGE fields send commands since #184 ([`commands.md`](commands.md)). **Not drawn (checked 2026-12-19, parity row G3):** every text of the screen, the system panel, military icons, officer portrait and morale faces; a click on a building or the LEADERS button does nothing (row G4).
+The data-gated test reads `OPENMOO2_COLONY_CASES` (lines `<save> <colony slot> <capture.png> [pointer=x,y] [carrying] [ignore=x,y,w,h]...`).
+Since #244 the test compares the whole picture (only the pointer's 24 x 24 pixels and the landscape's translucent values are left out; a word `pointer=x,y`
+puts the pointer there, `carrying` means a colonist was picked up). The texts and readouts are `ui/colony_panel.hpp`: the view `sim::ColonyPanelView`
+(`save::to_colony_panel_view`), the loader `load_colony_panel_art` (texts are made once, `ColonyPanelTexts`), one draw function per
+readout, and `ColonyFrameState` (clock, pointer, carrying) for what changes from frame to frame: flashing texts, the own planet's mark, the
+thing under the pointer. Panel background, roads and vegetation: #196; BUY and CHANGE: #184 ([`commands.md`](commands.md)).
 
 ## The colonies list (#114)
 

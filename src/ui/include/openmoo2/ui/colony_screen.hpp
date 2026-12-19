@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The colony screen, read-only (issue #86, milestone M3), Classic presentation: the layers the original draws, in its
-// order (docs/re/colony-screen.md, verified pixel for pixel against DOSBox captures 2026-12-15): stars, backdrop
-// landscape, panel frame, building grid, satellites, population and production icons, government icon and the
-// RETURN / CHANGE / LEADERS buttons. Not drawn yet (hooks marked in colony_screen.cpp): every text (title, population
-// line, the production panel's texts, hover names; text drawing exists since #74, the colony screen does not use it
-// yet), the system panel, military icons, officer portrait and morale faces. The panel background, roads and vegetation
-// are drawn (#196). The screen sends MoveColonists, CHANGE and BUY through its handlers; clicks on buildings and the
-// LEADERS button do nothing.
+// The colony screen (issues #86, #184, #196, #244), Classic presentation: the layers the original draws, in its order
+// (docs/re/colony-screen.md, verified pixel for pixel against DOSBox captures): stars, backdrop landscape, roads,
+// panel, system panel, building grid, satellites, garrison, officer, population and production icons, texts and the
+// buttons. The texts and the readouts beside the icon rows are in ui/colony_panel.hpp. The screen sends MoveColonists,
+// CHANGE and BUY through its handlers.
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -24,16 +21,17 @@
 #include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colony_layout.hpp"
+#include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
 
 // Positions of the Classic colony screen (640x480), the original's coordinates.
-inline constexpr render::Rect kColonyPanel{0, 0, 640, 150};
+inline constexpr render::Rect kColonyPanel{0, 0, 640, 151};
 inline constexpr render::Point kReturnButtonAt{556, 459};
 inline constexpr render::Point kLeadersButtonAt{556, 427};
 inline constexpr render::Point kChangeButtonAt{519, 123};
-// BUY (COLPUPS.LBX 2, 38 x 22; part of the frame picture here): the original's mouse field.
+// BUY (COLPUPS.LBX 2, 38 x 22, drawn while the item can be bought; the frame picture holds the dim one).
 inline constexpr render::Rect kColonyBuyField{590, 123, 38, 22};
 inline constexpr render::Point kGovernmentIconAt{310, 32};
 inline constexpr std::int32_t kSatelliteY = 162;
@@ -42,11 +40,15 @@ inline constexpr std::int32_t kSatellitePitch = 50;
 inline constexpr std::int32_t kPopRowX = 310;
 inline constexpr std::int32_t kPopRowWidth =
     190;  // 510 - 310 - 30 / 3: a longer row is squeezed (8 icons give pitch 23, verified)
+inline constexpr std::int32_t kPopFieldWidth = 200;  // the mouse field of a row
 inline constexpr std::int32_t kProductionRowX = 128;
 inline constexpr std::int32_t kProductionRowWidth = 167;  // a row of more than 8 icons is squeezed (301 - 128 - 20 / 3)
 // Production rows top to bottom: BC, food, industry, research (kinds 3, 0, 1, 2 of sim::ColonyView::production).
 inline constexpr std::array<std::size_t, sim::kProductionKinds> kProductionRowKind{3, 0, 1, 2};
 inline constexpr std::array<std::int32_t, sim::kProductionKinds> kProductionRowY{32, 64, 94, 124};
+
+// Picture of a satellite building (COLONY.LBX 9 + n), nullopt for every other building id.
+[[nodiscard]] std::optional<std::size_t> colony_satellite_picture(std::uint8_t building) noexcept;
 
 struct PlacedSprite {
     std::shared_ptr<const render::Sprite> sprite{};
@@ -75,7 +77,11 @@ struct ColonyScreenArt {
     PlacedSprite government{};
     PlacedSprite change_button{};
     PlacedSprite return_button{};
-    PlacedSprite leaders_button{};  // empty sprite while an officer is assigned
+    PlacedSprite leaders_button{};               // empty sprite while an officer is assigned
+    std::vector<std::uint8_t> pop_index{};       // the colonist behind each entry of `pops`
+    std::vector<std::uint8_t> satellite_slot{};  // the satellite slot behind each entry of `satellites`
+    // The texts and readouts (ui/colony_panel.hpp); null where only the landscape is wanted.
+    std::shared_ptr<const ColonyPanelArt> panel{};
 };
 
 // One slot of a production icon row. `produced` = the kind's own unit / ten picture (COLONY2.LBX), `imported` = the
@@ -104,7 +110,7 @@ struct ProductionIcons {
 
 // Loads the art for `view`. Errors name the archive, the entry and the problem.
 [[nodiscard]] Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen_art(
-    Assets& assets, const sim::ColonyView& view);
+    Assets& assets, const sim::ColonyView& view, const sim::ColonyPanelView* panel = nullptr);
 
 // The BLDG<n>.LBX sprites of a grid's buildings. Errors name the archive, the entry and the problem.
 using BuildingSprites = std::array<std::array<std::shared_ptr<const render::Sprite>, kGridSide>, kGridSide>;
@@ -114,12 +120,16 @@ using BuildingSprites = std::array<std::array<std::shared_ptr<const render::Spri
 // frame (black, palette, stars, backdrop); the rest draw on top, in the original's order.
 void draw_colony_backdrop(Surface& surface, const ColonyScreenArt& art);
 void draw_colony_panel(Surface& surface, const ColonyScreenArt& art);
-void draw_colony_roads(Surface& surface, const ColonyScreenArt& art);      // after the backdrop, before the panel
-void draw_colony_buildings(Surface& surface, const ColonyScreenArt& art);  // each cell's plants, then its building
-void draw_colony_satellites(Surface& surface, const ColonyScreenArt& art);
-void draw_colony_readouts(Surface& surface, const ColonyScreenArt& art);
+void draw_colony_roads(Surface& surface, const ColonyScreenArt& art);  // after the backdrop, before the panel
+// Each cell's plants, then its building; `darkened` = the building or satellite under the pointer.
+void draw_colony_buildings(Surface& surface, const ColonyScreenArt& art, const ColonyHover& darkened = {});
+void draw_colony_satellites(Surface& surface, const ColonyScreenArt& art, const ColonyHover& darkened = {});
+void draw_colony_readouts(Surface& surface, const ColonyScreenArt& art, const ColonyFrameState& state = {});
 void draw_colony_buttons(Surface& surface, const ColonyScreenArt& art);
-void draw_colony_screen(Surface& surface, const ColonyScreenArt& art);
+// What the pointer is over and the text that names it (empty for nothing).
+[[nodiscard]] ColonyHover colony_hover_at(const ColonyScreenArt& art, render::Point at);
+[[nodiscard]] std::string colony_hover_text(const ColonyScreenArt& art, const ColonyHover& hover);
+void draw_colony_screen(Surface& surface, const ColonyScreenArt& art, const ColonyFrameState& state = {});
 
 class ColonyScreen final : public Screen {
 public:
@@ -174,6 +184,8 @@ private:
     Opening opening_{};
     std::optional<std::uint8_t> carried_{};
     Change change_;
+    ColonyFrameState frame_{};
+    std::uint64_t ticks_ = 0;
 };
 
 }  // namespace openmoo2::ui

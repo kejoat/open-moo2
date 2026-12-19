@@ -57,6 +57,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/build_screen.hpp"
 #include "openmoo2/save/colonies_list.hpp"
+#include "openmoo2/save/colony_panel.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fleet_panel.hpp"
@@ -2864,18 +2865,32 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
         std::move(*view), std::move(*art), std::move(commit), std::move(buy), std::move(other), std::move(design))};
 }
 
-Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& session, std::uint16_t colony) {
-    OPENMOO2_LOG_SCOPE("app::open_colony_screen", "colony={}", colony);
-    if (!session.save || !session.assets) {
-        return Unexpected<std::string>{"colony screen: no save or data is loaded"};
-    }
+// The view and the pictures of the colony screen from the current game.
+Expected<ui::ColonyScreen::Update, std::string> colony_screen_state(Session& session, std::uint16_t colony) {
     auto view = save::to_colony_view(*session.save, colony, session.viewer);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
-    auto art = ui::load_colony_screen_art(*session.assets, *view);
+    const auto economy = make_turn_rules(*session.rules, active_rule_options(session))->economy;
+    auto panel = save::to_colony_panel_view(*session.save, economy, colony, session.viewer);
+    if (!panel) {
+        return Unexpected<std::string>{panel.error().message};
+    }
+    auto art = ui::load_colony_screen_art(*session.assets, *view, &*panel);
     if (!art) {
         return Unexpected<std::string>{art.error()};
+    }
+    return ui::ColonyScreen::Update{.view = std::move(*view), .art = std::move(*art)};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& session, std::uint16_t colony) {
+    OPENMOO2_LOG_SCOPE("app::open_colony_screen", "colony={}", colony);
+    if (!session.save || !session.assets || !session.rules) {
+        return Unexpected<std::string>{"colony screen: no save, data or rules are loaded"};
+    }
+    auto state = colony_screen_state(session, colony);
+    if (!state) {
+        return Unexpected<std::string>{state.error()};
     }
     auto buy = [&session](std::uint16_t c) { return buy_flow(session, c); };
     auto change = [&session](std::uint16_t c) -> ui::Transition {
@@ -2886,8 +2901,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
         }
         return ui::Transition::push(std::move(*screen));
     };
-    auto screen =
-        std::make_unique<ui::ColonyScreen>(std::move(*view), std::move(*art), std::move(buy), std::move(change));
+    auto screen = std::make_unique<ui::ColonyScreen>(std::move(state->view), std::move(state->art), std::move(buy),
+                                                     std::move(change));
     // Colonist moves (docs/re/colony-jobs.md); the screen is rebuilt from the game after every command.
     screen->set_jobs_handler([&session](std::uint16_t c, std::uint8_t pop, std::uint8_t job) {
         (void)issue_command(session, sim::Command{.player = session.viewer,
@@ -2933,17 +2948,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
                 return std::nullopt;
             }
             seen = session.revision;
-            auto fresh = save::to_colony_view(*session.save, colony, session.viewer);
+            auto fresh = colony_screen_state(session, colony);
             if (!fresh) {
-                OPENMOO2_LOG_WARN("app", "colony screen: {}", fresh.error().message);
+                OPENMOO2_LOG_WARN("app", "colony screen: {}", fresh.error());
                 return std::nullopt;
             }
-            auto fresh_art = ui::load_colony_screen_art(*session.assets, *fresh);
-            if (!fresh_art) {
-                OPENMOO2_LOG_WARN("app", "colony screen: {}", fresh_art.error());
-                return std::nullopt;
-            }
-            return ui::ColonyScreen::Update{.view = std::move(*fresh), .art = std::move(*fresh_art)};
+            return std::move(*fresh);
         });
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }

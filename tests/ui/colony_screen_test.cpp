@@ -252,6 +252,9 @@ sim::ColonyView drawn_colony() {
     return v;
 }
 
+// The panel is the darkened background: in the synthetic palette colour n + 64 equals n, the mix finds 64 for black.
+constexpr std::uint8_t kDarkBlack = 64;
+
 }  // namespace
 
 TEST_CASE("colony screen: layers, places and palette", "[ui][colony]") {
@@ -264,8 +267,8 @@ TEST_CASE("colony screen: layers, places and palette", "[ui][colony]") {
     s.fill(9);  // another screen's leftovers: the colony screen is opaque
     ui::draw_colony_screen(s, **art);
     const auto& px = s.pixels();
-    // stars, then the backdrop of planet type 5 scenery 1 = entry 16
-    CHECK(px.at({10, 10}) == 20);
+    // stars (under the panel at half their brightness), then the backdrop of planet type 5 scenery 1 = entry 16
+    CHECK(px.at({10, 10}) == 10);
     CHECK(px.at({5, 200}) == 150 + 16);
     CHECK(px.at({300, 300}) == 0);
     // palette: base palette 1, stars colour 0, backdrop colour 1
@@ -288,16 +291,16 @@ TEST_CASE("colony screen: layers, places and palette", "[ui][colony]") {
     CHECK(px.at({310, 62}) == 114);
     CHECK(px.at({310, 92}) == 116);
     CHECK(px.at({340, 92}) == 125);
-    CHECK(px.at({310, 122}) == 0);  // the unemployed scientist is not shown
+    CHECK(px.at({310, 122}) == kDarkBlack);  // the unemployed scientist is not shown
     // production: BC row (y 32): 3 units, gap, ten, 2 units from x 128, pitch 20; food row (y 64): two units
     CHECK(px.at({128, 32}) == 43);
     CHECK(px.at({168, 32}) == 43);
-    CHECK(px.at({188, 32}) == 0);
+    CHECK(px.at({188, 32}) == kDarkBlack);
     CHECK(px.at({208, 32}) == 47);
     CHECK(px.at({248, 32}) == 43);
     CHECK(px.at({128, 64}) == 40);
     CHECK(px.at({148, 64}) == 40);
-    CHECK(px.at({168, 64}) == 0);
+    CHECK(px.at({168, 64}) == kDarkBlack);
     // government icon 19 + 2, buttons
     CHECK(px.at({310, 32}) == 62);
     CHECK(px.at({519, 123}) == 82);
@@ -388,7 +391,7 @@ TEST_CASE("colony screen: a production row of more than 8 icons is squeezed", "[
     ui::Surface s;
     ui::draw_colony_screen(s, **art);
     CHECK(s.pixels().at({128 + 18 * 8, 124}) == 42);
-    CHECK(s.pixels().at({128 + 20 * 8, 124}) == 0);  // not where an unsqueezed ninth icon would be
+    CHECK(s.pixels().at({128 + 20 * 8, 124}) == kDarkBlack);  // not where an unsqueezed ninth icon would be
     CHECK(s.pixels().at({128 + 20 * 7, 94}) == 41);
 }
 
@@ -402,5 +405,5 @@ TEST_CASE("colony screen: a population row of 8 icons is squeezed to pitch 23 (v
     ui::Surface s;
     ui::draw_colony_screen(s, **art);
     CHECK(s.pixels().at({310 + 23 * 7, 62}) == 114);  // the eighth farmer, pitch 190 / 8 = 23
-    CHECK(s.pixels().at({310 + 30 * 7, 62}) == 0);
+    CHECK(s.pixels().at({310 + 30 * 7, 62}) == kDarkBlack);
 }

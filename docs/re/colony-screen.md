@@ -70,8 +70,8 @@ page is copied to the screen after a full pass. All coordinates are screen pixel
 | 2 | **stars** | `COLONY2.LBX` 49, 640x480 | (0,0), no clip | verified |
 | 3 | **backdrop landscape** (sky transparent above y 180) | `PLANETS.LBX` `type*3 + scenery`: planet type 0..9 = byte +8 of the planet = colony byte +0xE2; scenery 0..2 = planet byte +9; 30 entries, 640x480, palette part 0..79 | (0,0), no clip | verified (types 8/scenery 2 and 5/0) |
 | 4 | **roads** | `COLROADS.LBX` (156 entries, 640x480, partly blend pixels) | (0,0), whole screen clip | numbering verified, placement static |
-| 5 | **top panel background** (only for a real colony): darken the rectangle (0,0)-(639,149) to 50 % (blend class 0), then draw the panel frame at (0,0) | `COLPUPS.LBX` 5 normally, **6 when a colonist is unemployed** (job flag bit missing, see pop fields) | (0,0) | verified (both) |
-| 6 | **system panel** (mode 0/2): the star's five orbit slots as a list at the left of the top panel: planet icons (`COLSYSDI.LBX`), texts | see "System panel" | left of the panel | static |
+| 5 | **top panel background** (only for a real colony): darken the rectangle (0,0)-(639,150) to 50 % (blend class 0; the area routine leaves out the right column but not the last row), then draw the panel frame at (0,0) | `COLPUPS.LBX` 5 normally, **6 when a colonist is unemployed** (job flag bit missing, see pop fields) | (0,0) | verified (both) |
+| 6 | **system panel** (mode 0/2): the star's five orbit slots as a list at the left of the top panel: planet icons (`COLSYSDI.LBX`), texts | see "System panel" | left of the panel | verified |
 | 7 | **building grid** back to front, then satellites (below) | `BLDG0..4.LBX`, `COLONY.LBX` | see below | verified |
 | 8 | **buildings** again every pass (animated buildings) | same | same | static |
 | 9 | page copy, refresh stencil | | | |
@@ -183,20 +183,55 @@ left, three **population rows** and a morale row at the centre and the productio
 
 | Readout | Position | Pictures | Save fields (colony record, unless noted) |
 |---|---|---|---|
-| **Title**, centred | x 320, y 0 | font text (text-table entry 0x61 with the planet name and a colony-kind word; entry 0xB5 for colony byte +0x12F = 0; the colour cycles red in some states) | planet name (planet table), colony +0x12F, a per-player bit of star byte +0x2A, two colony event checks that print a second line (text entries 0xCA, 0x19F, 0x1AA); meaning of the flags not examined |
-| **Population text**, right-aligned | x 638, y 3 | text 0x1A8 with three numbers | `whole = sum(growth_acc_race[0..9]) / 1000 + population`, `part = sum(...) mod 1000`, `growth = sum(growth_race[0..9])` (u16 x 10 at +0xB4, s16 x 10 at +0xC8; the doc of part 1 says 8 entries, the code sums 10): shown as `whole,part` and `(+growth k)`; verified: 8,073 and +73k with acc 73, growth +73 |
+| **Title**, **population line**, the second line at the left | x 320 / right edge 638 / x 0 | see "Texts and readouts" | |
+| **Population numbers** | | | `whole = sum(growth store[0..9]) / 1000 + working colonists`, `part = sum mod 1000`, `growth = sum(growth[0..9])` (s16 x 10 at +0xB4 and +0xC8; the working ones are counted, so colonists in the player's hand are missing from the number) |
 | **Production rows**: BC, food, industry, research | rows at y = **32, 64, 94, 124**, icons from x = **128**, pitch **20**, squeezed (see below) | `COLONY2.LBX`: unit icons 0 (food), 1 (industry), 2 (research), 3 (BC); tens icons 4 + kind (BC ten = 7); the dim "shipped in" pictures 8 + kind (units) and 12 + kind (tens); 16 x 23 | per kind `k`: gross output `g` = s16 at +0xE7 + 2k, upkeep byte `u` = +0xEF + k, net value `n` = s16 at +0xF3 + 2k; colony +0x08 = pollution `P` (s16) |
 | (layout of a row) | | | see "Production rows" below |
 | **Government icon** | (310,32) | `COLONY2.LBX` 19 + government (player +0x89F), 24 x 24 | player +0x89F (4 in the test save -> entry 23, verified 473 / 473 pixels) |
-| **Morale faces** | row y 33, from x 340, step 30 (squeezed), up to 20 | `COLONY2.LBX` 16 / 17 / 18 (16 x 23), wee set 43..45 | colony +0x07 (s8, halved; faces = abs(value / 2), at most 20; positive = one picture, negative = the other; for player +0x89F >= 6 the code draws no faces; hypothesis) (static) |
+| **Morale faces** | row y 35, from x 340, step min(30, 160 / faces), up to 20 | `COLONY2.LBX` 16 good / 17 bad | colony +0x07 (s8): faces = abs(value / 2); none for government >= 6 (verified for +7, +30, -8) |
 | **Population rows**: farmers, workers, scientists | row y = **62 + 30 job**, x = **310 + 30 i** (step shrinks when the row would pass x 510) | `RACEICON.LBX` entry **`race * 13 + 2 * job + 1`**, 28 x 28; `race` = player byte +0x25 of the pop's owner; a conquered pop uses `race * 13 + 12` | colony pop records `pop[k]` = dword at +0x0C + 4k, k < population (+0x0A): bits 0..3 race nibble, **bits 7..8 job** (0 farmer, 1 worker, 2 scientist), **bit 9 "employed"** (0x200), bit 10 conquered; an unemployed pop (bit 9 clear) is not drawn in a row and switches the panel frame to `COLPUPS.LBX` 6. **Verified:** the 8 pops of the test colony (`0x200` x4, `0x280` x2, `0x300` x2) at (310 + 30 i, 62 / 92 / 122), 336 / 336, 296 / 296, 261 / 261 pixels |
-| **Military icons**, bottom left | y = 479 - picture height, x = 30 * i, step squeezed so that all fit into 260 px | `RACEICON.LBX` `race * 13 + 7..10` | two groups of u16 counts at colony +0x130 and +0x132 (3 and 0 in the test colony); player +0x1A7 / +0x12F = 3 picks the second picture of each group (static); a count text is printed when more than one fits |
-| **Officer panel**, right | (544,351) frame, (550,357) portrait | `COLPUPS.LBX` 0x16 (87 x 101) and the officer's portrait; a text line below (static) | star byte +0x42 + player = officer (leader index, 0xFF none); leader byte +0x37 |
-| **Current production panel**, right | clip (517,17)-(639,158); item picture centred at x 578 (static) | building ids 1..48: the building picture; -3 (housing) and special values: stock pictures (`RACEICON.LBX` `race * 13 + 11`, ship segment pictures); ship designs (item <= -100): the design's ship picture | `queue[0]` = s16 at colony +0x115; text name at (522,38) 112 px wide; turn count right-aligned at x 624; **production bar** at (606,43) from progress (+0x125; the total cost when the item was bought, +0x12C != 0) against the item cost; "bought" marker +0x129 |
-| **Buttons** | CHANGE (519,123) `COLPUPS.LBX` 1 (62 x 22); BUY (590,123) `COLPUPS.LBX` 2 (38 x 22, drawn dimmed when the item cannot be bought); **RETURN (556,459)** `COLPUPS.LBX` 4 (73 x 20); **LEADERS (556,427)** `COLPUPS.LBX` 0x15 (73 x 20, only when no officer is assigned: otherwise the officer panel box (550,357)-(623,445) is the field) | frame 0 normal, frame 1 pressed | CHANGE and BUY exist only for a real colony; verified frame 0 of CHANGE (1353 / 1353), RETURN (1452 / 1452) and LEADERS (1440 / 1440) |
+| **Military icons**, bottom left | x = 30 * slot, y = 479 - picture height; see "Texts and readouts" | `RACEICON.LBX` `race * 13 + 7 / 8` infantry, `+ 9 / 10` vehicles | counts s16 at colony +0x130 and +0x132; player +0x1A7 / +0x12F = 3 picks the second picture |
+| **Officer panel**, right | (544,351) frame, (550,357) portrait | `COLPUPS.LBX` 0x16 (87 x 101), `OFFICER.LBX` 0xD2 + leader byte +0x31 | star byte +0x42 + player = officer (leader index, 0xFF none); leader byte +0x37 = turns until he arrives |
+| **Current production panel**, right | see "Texts and readouts" | | `queue[0]` = s16 at colony +0x115, progress +0x125, automatic building +0x129, bought +0x12C |
+| **Buttons** | CHANGE (519,123) `COLPUPS.LBX` 1 (62 x 22); BUY (590,123) `COLPUPS.LBX` 2 (38 x 22, drawn only while the item can be bought and paid for: the rule of the colonies list; the frame picture holds the dim one, *verified*); **RETURN (556,459)** `COLPUPS.LBX` 4 (73 x 20); **LEADERS (556,427)** `COLPUPS.LBX` 0x15 (73 x 20, only when no officer is assigned: otherwise the officer panel box (550,357)-(623,445) is the field) | frame 0 normal, frame 1 pressed | CHANGE and BUY exist only for a real colony; verified |
 | **Mouse fields** | pop and production rows: (310,32)-(510,61) morale, (128,32)-(301,61) BC, (128,62)-(301,91) food, (128,92)-(301,121) industry, (128,122)-(301,151) research; a click on a pop icon picks that colonist up and a click on a job row drops it there ([`colony-jobs.md`](colony-jobs.md), the command `MoveColonists`); building and satellite hit boxes from the 7 x 7 corner table | | |
 
-The text drawing uses the colony font set (font 3 with outline colour 0x50), the shared text colour arrays; texts are not described further here (the game text drawing is a separate issue).
+## Texts and readouts (verified 2026-12-19, #244)
+
+Every text has outline style 1 in colour 0x50. Colour sets (slots 0, 1, 2): regular F5 FD FC; highlight E4 E5 E5; flashing red
+EC EE ED / EC EF EE; by empire colour 0..7: EC EE ED, B7 BB B9, E8 EA E9, 53 66 64, F5 FB F9, 9A 9C 9B, F0 F2 F1, 9A 9C 9B.
+The screen's clock counts 1/100 s: "flashing" = the two reds change every 30 ticks. E = number in the E strings.
+
+| Text or picture | Place, font | Rule |
+|---|---|---|
+| title | font 4, letter spacing 2, centred at x 320, y 0 | E 0x61 (kind word, planet name); kind word by colony +0x0B: 0 -> E 0x258, 1 -> 0x259, 0xFF none, others 0x25A. Colony +0x12F = 0: E 0xB5 (planet name), flashing |
+| second line | font 4, spacing 2, (0,0) | blockaded (star +0x2A bit of the viewer) E 0xCA flashing, else plague (event 16 here) E 0x19F flashing, else population boom (event 17) E 0x1AA regular |
+| population line | font 2, last pixel at x 638, y 3 | E 0x1A8 with the three numbers below |
+| planet name | | star name + numeral of the planet's place among the occupied orbits; the numeral "I" is replaced by H string 0xA0 |
+| garrison | icons at 30 px steps from x 0, standing on line 478 | `step = max(1, 260 / (infantry + vehicles))`; step < 30: one icon per kind, the number (E 0x7C, font 3) one slot further, three slots per kind; else one icon each. A kind without units takes no slot |
+| officer | portrait (550,357); line centred at x 586, y 433, font 2 | still on his way: E 0x11D (turns); else the name on a darkened box (550,433)-(622,442). No officer: LEADERS button |
+| no farming | font 3 centred in (310,67), 200 x 28, squeezed | E 0x183 over the farmer row when colony +0xE0 = 0 |
+| item name | font 1 centred in x 522..633 from y 38, squeezed into 112 x 141 | building: its name; ship: its name, "E 0x1BD name" for a refit; design slots: the design's name; other codes: the build screen's words |
+| automatic building | font 1 highlight, centred at x 578, y 28 | E 0xBD when +0x129 is set |
+| turns | font 0, last pixel at x 624, y 103 | E 0x20 (turns, as in the colonies list, 10000 = never) |
+| item picture | clipped to (517,17)-(639,158) | building: the sprite of grid cell (5,5) without its translucent values, centred at x 579, last row 105 (-3 housing: id 14); satellite: `COLONY.LBX` 9 + anim centred at (578,78); androids (-4..-6): `RACEICON.LBX` 0xA9, spy `race * 13 + 11`, both centred at (578,77); transports and colony ships: stock ship pictures 47 / 45 centred at (578,57), freighters 48 at (578,77); ships: the design's picture at (578,77). Trade goods and an empty slot: nothing |
+| progress bar | `COLONY.LBX` 18 at (606,43) frame `50 done / s`, then 17 frame `50 - 50 left / s` (last frame 49) at y `43 + 64 left / s - 64 cost / s + 10 - 10 (s - done) / s` | `s = max(cost, 1000)`, `left = cost - done`, done = cost once bought |
+
+**Colonists** (`RACEICON.LBX`): conquered ones `race * 13 + 12` (before everything else), natives (empire nibble 9) 0xAA, androids (nibble
+8) 0xA9, others `race * 13 + 2 job` + 1 when working. A row is ordered by: ordinary people, natives, androids; not conquered before conquered; empire number;
+then the order of the population list (*verified* with five kinds in one colony).
+
+**What is under the pointer.** Font 3 centred at x 319, y 467, on a darkened box 10 px wider at both sides, y 463..478. Colonist: E 0x4C
+(conquered E 0x256, race name or E 0xB3 android / 0x255 native, nothing, job E 0x123 / 0x22D / 0x1C7; the Italian data: job, race,
+conquered). Garrison: E 0x0E (count, unit name = entry 457 / 458 of the technology name list). Buildings and satellites: their name;
+the four house ids E 0x142, the ruin (id 8 in the grid) E 0x1C4. Hit test: the colonist fields (30 px high, the picture whose left edge is
+left of the pointer, up to x 509), the garrison, the satellites' 57 x 70 boxes, then the grid cells from the front: the box x +-20,
+y -30..+10 around the cell's middle or the cell's ground. The thing itself is drawn darkened (its pixels through blend class 2) in every
+other 30 ticks. *Verified:* buildings, houses and both garrison kinds; *static:* satellites and colonists.
+
+**Carried colonists** (static frame, the cluster *seen* live): once a colonist is picked up the send button `COLPUPS.LBX` 9 (209 x 32) appears
+at (307,159); at the pointer hang `COLONY2.LBX` 0x34 and, at (x + 5 + 20 k, y - 10), the idle colonists in the order of the population list. Idle
+colonists in a loaded save show the panel frame 6 and the button, but nothing at the pointer (*verified*, variant B).
 
 ## Production rows (verified 2026-12-15, #94)
 
@@ -226,15 +261,17 @@ icons, gap, one dim icon) and the BC row (3, gap, ten + 2); all pixels of the ro
 (`n` = 0) is only the output as bright icons. The industry-icons-in-the-food-row rule comes from the code and from the
 save values of a colony with industry upkeep, not from a capture.
 
-## System panel (static)
+## System panel (verified 2026-12-19, #244)
 
-The left part of the top panel shows the five orbit slots of the star (star bytes +0x4A + 2s, 0xFFFF = empty). For each
-slot a row 24 px lower: a planet icon centred in the row (`COLSYSDI.LBX`: a size-dependent planet picture per planet
-type, the asteroid/gas-giant pictures 62/63; the type of a colonised planet is colony byte +0xE2, otherwise the
-planet's byte +8), a summary text of the planet (type, gravity, minerals, population max from the owner's maximum
-population function, growth) and a small 7 x 11 marker picture (`COLSYSDI.LBX` 65) at the row edge. Rows start at about y 14 + 24 s (the code adds
-0xE to the first argument, 0xF to the second); **not compared with a capture**, positions need a second look before
-the remake draws this panel.
+The left part of the top panel shows the five orbit slots of the star (star bytes +0x4A + 2s, 0xFFFF = empty), one line per slot,
+24 px apart from y 24. In every line: the mark `COLSYSDI.LBX` 65 centred at (9, line + 12), also for an empty orbit; the body centred at
+(22, line + 14): planets 11 + 5 x climate + size (climate of a colony: its byte +0xE2, else the planet's byte +8), gas giant 62, asteroids 63;
+the text from (35, line + 7), font 1, wrapped at 82 px. The colony's own line has the 6-frame mark 64 (a frame per 50 ticks of 1/100 s) on top.
+
+Text: free planet E 0x2C (size, climate, gravity, minerals, nothing); colony E 0x29 (owner's race, gravity, minerals, E 0x08 with population and
+maximum) in the owner's empire colour; gas giant / asteroids E 0x46 with E 0x132 / 0xBA. Size words E 0x1F6, 0x25C..0x25F; gravity E 0x169, none, 0x25B;
+minerals E 0x222, 0x1A7, none, 0x1C2, 0x223; the climate words are those of the planets list (the routine also fetches ten
+abbreviations and never uses them).
 
 ## Verification (2026-12-15)
 
@@ -253,16 +290,20 @@ the colony's planet turned into type 5 / scenery 0, 3 buildings and one pop made
 | panel frame choice (5 vs 6) | 5: 89.9 % vs 84.6 % without an unemployed pop; 6: 91.0 % vs 90.4 % with one |
 | opening path | star click -> star system popup -> click the own planet -> colony screen; RETURN -> list or map |
 
-## Remake (issue #86)
+## Verification of the texts (2026-12-19, #244)
 
-The remake's read-only colony screen (`ui::ColonyScreen`, `docs/design/ui-screens.md`) draws the verified layers: stars,
-backdrop, panel frame (5 or 6), building grid, satellites, pop icons, the four production rows, government icon and
-the CHANGE / RETURN / LEADERS buttons. Its data-gated test compares every colour pixel (index below 0xF0) of these layers
-with the captures above: 65,129 / 118,342 / 73,155 pixels equal, none different (base colony, variants A and B,
-2026-12-15, before the fixes below). The grid uses `sim::Rng` seeded with the colony index, a generator of its own: opening the screen never
+Whole pictures, 640 x 480, without the pixels below the landscape's own translucent values and the 24 x 24 pointer picture (0.6 to 3 % of
+a picture): **23 of 23 captures equal, no pixel different.** The start colony, the variants A and B, twelve colonies of an edited save
+(mixed inhabitants, natives, androids, morale +30 / +7 / -8, officer at work and on his way, blockade, plague, boom, no farming, outpost neighbour, garrisons
+0/2, 3/2, 14/7, nine kinds of items) and seven positions of the pointer. Test: `tests/ui/colony_screen_data_test.cpp`.
+
+## Remake (issues #86, #244)
+
+The remake's colony screen (`ui::ColonyScreen`, `docs/design/ui-screens.md`) draws all layers and texts: `colony_screen.cpp` the landscape,
+panel and icon rows, `colony_panel.cpp` the texts and readouts; the numbers come from `save::to_colony_view` and
+`save::to_colony_panel_view`. The grid uses `sim::Rng` seeded with the colony index, a generator of its own: opening the screen never
 touches the simulation's generator, and nothing writes the save (the queue compaction on leaving is not done). BUY
-sends the buy command (#184, [`build-queue.md`](build-queue.md)); CHANGE (the build screen) is not wired yet. The
-star system popup of the remake is a placeholder (plain boxes) until its pictures are examined.
+sends the buy command (#184, [`build-queue.md`](build-queue.md)); CHANGE opens the build screen.
 
 **Blend pixels (#93, 2026-12-15):** buildings and satellites are translucent pictures: their ground pads are blend
 classes that darken what lies under them (the blend tables of `formats/lbx-images.md`), they are not colours. The
@@ -274,13 +315,12 @@ are exact (all pixels of rows and pops equal in six captures).
 
 ## Not yet covered
 
-- Vegetation and road placement as a procedure (the `rnd` call order of `colony_roads_build` / `colony_veggies_build`
-  is described above but not reproduced; their sprites are blend-heavy, the blend tables exist now).
 - The shortage icon of the production rows (outlined shipped-in picture) and the industry icons of the food row: from the
-  code, no capture yet. The roads and plants under the pads decide the last 3-18 % of the pad pixels.
-- Text drawing, the system panel positions, the mini galaxy-map box mode, scan/hover popups, colonist-move mode.
-- Several states with the same colony but other game data: other planet types besides 8 and 5, outposts (a planet with
-  `display_mode` 2), AI colonies viewed through a scan, more than 36 buildings (replacement slots).
+  code, no capture yet.
+- The production breakdown boxes, the troop box (a click on the garrison), the choice for the people of a conquered colony and the notices about
+  what was just finished (E 0x39, 0x40..0x42 from colony +0x123) when the screen opens.
+- Planets without a colony (`display_mode` 2) and AI colonies viewed through a scan. The galaxy-map box (`display_mode` 1) is never reached in 1.31:
+  its field is not registered.
 
 ## Code labels (own names, `labels.csv`)
 
