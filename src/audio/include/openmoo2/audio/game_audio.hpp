@@ -75,12 +75,28 @@ enum class Effect : std::uint8_t {
     beam_21,
     beam_22,
     beam_23,
+    // tactical battle: launches of torpedoes, the field that catches missiles, explosions and monsters, by their entry
+    launch_59,
+    launch_60,
+    launch_61,
+    field_4,
+    explosion_long,  // entry 43, together with explosion_large
+    blast_8,
+    blast_20,
+    blast_25,
+    blast_47,
+    monster_62,
+    monster_63,
+    monster_64,
+    monster_65,
+    monster_66,
 };
 // What a screen asks for: an effect starts, the one started before fades, or every effect stops.
 struct EffectOrder {
     enum class Kind : std::uint8_t { play, fade, stop_all };
     Effect effect = Effect::click;
     Kind kind = Kind::play;
+    int pitch = 0;  // played so many samples a second faster or slower
     friend bool operator==(const EffectOrder&, const EffectOrder&) = default;
 };
 [[nodiscard]] std::uint8_t effect_entry(Effect e) noexcept;
@@ -115,7 +131,8 @@ public:
     virtual void stop_music() = 0;
     // True while a started track is still sounding (a looping track keeps sounding).
     [[nodiscard]] virtual bool music_playing() const = 0;
-    virtual bool play_effect(std::uint8_t entry) = 0;
+    // `pitch` is added to the sound's rate.
+    virtual bool play_effect(std::uint8_t entry, int pitch) = 0;
     // The newest sound of the entry that still plays fades out within about half a second.
     virtual void fade_effect(std::uint8_t /*entry*/) {}
     virtual void stop_effects() {}
@@ -137,7 +154,7 @@ public:
     // Asks for the music of a cue; `theme` as in plan_music. The same cue again changes nothing, and a running
     // background track is never restarted by `background`.
     void request_music(MusicCue cue, int theme = 0);
-    void effect(Effect e);
+    void effect(Effect e, int pitch = 0);
     void order(const EffectOrder& o);
     // Screen clock: starts the follow-up of a one-shot track and keeps the backend fed.
     void tick();

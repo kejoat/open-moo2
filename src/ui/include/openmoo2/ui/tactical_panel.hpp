@@ -66,6 +66,7 @@ inline constexpr std::array<TacticalButtonPlace, kTacticalButtonCount> kTactical
     {{298, 448}, {292, 446, 374, 472}},
 }};
 inline constexpr std::array<render::Point, 2> kTacticalTabs{{{114, 361}, {187, 361}}};  // weapons, specials
+inline constexpr render::ClipRect kTacticalList{114, 378, 263, 466};                    // the list below them
 inline constexpr std::int32_t kTacticalRowX1 = 114, kTacticalRowX2 = 264, kTacticalRowY = 379, kTacticalRowH = 11;
 inline constexpr render::Point kTacticalRadarAt{500, 364};  // the radar's cell (0, 0); a cell is 1.5 pixels
 inline constexpr render::ClipRect kTacticalRadar{502, 360, 626, 471};
@@ -86,9 +87,10 @@ struct TacticalPanelArt {
     std::vector<std::shared_ptr<const render::Sprite>> radar_planets{};  // [colour * 4 + size - 1], sizes 1..4
     std::shared_ptr<const render::Sprite> board_box{};
     std::array<Pair, 4> board_buttons{};  // raid, capture, less, more
-    // Stack pictures: [defender][type * 16 + facing]; fighters have the sides' colours.
-    std::array<std::vector<std::shared_ptr<const render::Sprite>>, 2> missiles{};
-    std::array<std::vector<std::shared_ptr<const render::Sprite>>, 2> fighters{};
+    // Stack pictures: [defender][type * 16 + facing][frame]; fighters have the sides' colours.
+    using Burning = std::vector<std::shared_ptr<const render::Sprite>>;
+    std::array<std::vector<Burning>, 2> missiles{};
+    std::array<std::vector<Burning>, 2> fighters{};
     std::shared_ptr<const NoticeBoxArt> notice{};
     std::shared_ptr<const ConfirmBoxArt> confirm{};
 };
@@ -101,6 +103,7 @@ struct TacticalPanelLine {
     std::string count{};
     std::string text{};
     Look look = Look::normal;
+    Look count_look = Look::normal;  // a weapon's number: "used" when nothing is left to fire
     friend bool operator==(const TacticalPanelLine&, const TacticalPanelLine&) = default;
 };
 // One ship as the panel shows it: name, portrait and damage bars (left: the current ship; right: the ship under the

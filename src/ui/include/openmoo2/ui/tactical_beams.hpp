@@ -95,6 +95,9 @@ struct TacticalVolley {
 };
 // `art` may be null (tests without the player's data): the frames are counted as if it were there.
 [[nodiscard]] std::vector<TacticalBeamFrame> plan_beams(const TacticalVolley& volley, const TacticalBeamArt* art);
+// What a stack of missiles does to ship `volley.to` with its middle at (event.x, event.y): the shield lights up once
+// where they came from, and the damage rises.
+[[nodiscard]] std::vector<TacticalBeamFrame> plan_stack_hit(const TacticalVolley& volley, const TacticalBeamArt* art);
 
 void draw_beam_frame(Surface& surface, const TacticalArt& map, const TacticalPanelArt* panel,
                      const TacticalSetup& setup, const TacticalBeamFrame& frame);

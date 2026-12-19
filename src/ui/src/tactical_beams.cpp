@@ -218,6 +218,7 @@ public:
     }
 
     std::vector<TacticalBeamFrame> run();
+    std::vector<TacticalBeamFrame> run_stack_hit();
 
 private:
     struct Slot {
@@ -246,10 +247,10 @@ private:
         return kShieldDiameter.at(static_cast<std::size_t>(std::clamp(v_.to.size, 0, 7)));
     }
     // Where the shots come from as the target sees it, 0..15.
-    [[nodiscard]] int way() const { return angle_of(from_, to_) / 22 % 16; }
+    [[nodiscard]] int way() const { return way_ ? *way_ : angle_of(from_, to_) / 22 % 16; }
 
-    void play(audio::Effect effect, Order::Kind kind = Order::Kind::play) {
-        now_.effects.push_back({.effect = effect, .kind = kind});
+    void play(audio::Effect effect, Order::Kind kind = Order::Kind::play, int pitch = 0) {
+        now_.effects.push_back({.effect = effect, .kind = kind, .pitch = pitch});
     }
     void picture(Op::Kind kind, int entry, int frame, Point at) {
         Op op;
@@ -277,6 +278,7 @@ private:
     sim::Rng rng_;
     Point from_{};
     Point to_{};
+    std::optional<int> way_{};  // given, not from the two places
     int spread_range_ = 0;
     std::vector<sim::TacticalShot> shots_{};
     std::array<Slot, kSlots> slots_{};
@@ -546,7 +548,8 @@ void Plan::shield() {
     }
     const int count = art_ != nullptr ? std::max(1, art_->frames(op.entry)) : kUsual;
     if (shield_frame_ == 0 && !shield_sounds_) {
-        play(audio::Effect::beam_hit_shield);
+        constexpr int kDeeper = -2500;  // for every hull class; a planet sounds like the largest
+        play(audio::Effect::beam_hit_shield, Order::Kind::play, kDeeper * (e_.target == 0 ? 6 : v_.to.hull));
         shield_sounds_ = true;
     } else if (shield_frame_ >= count - 1 && shield_sounds_) {
         play(audio::Effect::beam_hit_shield, Order::Kind::fade);
@@ -635,6 +638,29 @@ std::vector<TacticalBeamFrame> Plan::run() {
     return out;
 }
 
+std::vector<TacticalBeamFrame> Plan::run_stack_hit() {
+    std::vector<TacticalBeamFrame> out;
+    to_ = {e_.x - v_.view_x, e_.y - v_.view_y};
+    way_ = e_.facing;
+    const int aside = v_.to.hull * 8;
+    numbers_.push_back(
+        {.at = {to_.x + aside, to_.y - aside}, .damage = e_.damage, .absorbed = e_.absorbed, .right = true});
+    now_.colours = v_.colours;
+    now_.balls = balls_;
+    shield_hit_ = e_.absorbed > 0;
+    do {
+        now_.ops.clear();
+        now_.effects.clear();
+        if (e_.absorbed > 0) {
+            shield();
+        }
+        shield_hit_ = false;
+        numbers();
+        out.push_back(now_);
+    } while ((shield_state_ != 0 || !numbers_.empty()) && out.size() < kMostFrames);
+    return out;
+}
+
 }  // namespace
 
 int TacticalBeamArt::frames(int entry) const {
@@ -644,6 +670,10 @@ int TacticalBeamArt::frames(int entry) const {
 
 std::vector<TacticalBeamFrame> plan_beams(const TacticalVolley& volley, const TacticalBeamArt* art) {
     return Plan(volley, art).run();
+}
+
+std::vector<TacticalBeamFrame> plan_stack_hit(const TacticalVolley& volley, const TacticalBeamArt* art) {
+    return Plan(volley, art).run_stack_hit();
 }
 
 }  // namespace openmoo2::ui

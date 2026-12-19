@@ -17,6 +17,7 @@
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/tactical_events.hpp"
 #include "openmoo2/ui/tactical_beams.hpp"
+#include "openmoo2/ui/tactical_effects.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 
 namespace openmoo2::ui {
@@ -33,11 +34,14 @@ struct TacticalFrame {
     // Drawn first: a turn in a flight keeps the still picture of the flight's start below (null: a clean background).
     std::shared_ptr<const TacticalScene> under{};
     std::int32_t under_tick = 0;
+    bool list_empty = false;  // the list of weapons is a black box (the first picture of a ship that breaks up)
     // The panel still shows the ship as it was before the order (null: as in `scene`).
     std::shared_ptr<const TacticalScene> panel{};
     TacticalMover mover{};  // slot -1: no ship is drawn apart
     // Where the stacks aimed at the moving ship are; null: nothing is aimed at it.
     std::shared_ptr<const sim::RecordTable> attackers{};
+    std::vector<TacticalEffectOp> ops{};       // explosions, over the ship that is drawn apart
+    std::int32_t ops_tick = 0;                 // of the engines of the ships among them
     std::optional<TacticalBeamFrame> beams{};  // drawn over everything on the map
     int wait = 0;  // timer ticks (18.2 a second) the frame stays; 0 = until the next picture of the display
     std::vector<audio::EffectOrder> effects{};  // sounds that start with the frame
@@ -59,6 +63,9 @@ public:
             beam_colours_ = beam_art_->first_colours;
         }
     }
+
+    // The pictures of the explosions, for the number of their frames.
+    void set_effect_art(std::shared_ptr<const TacticalEffectArt> art) { effect_art_ = std::move(art); }
 
     // Off: nothing is recorded, the screen shows the result at once.
     void enable(bool on) { on_ = on; }
@@ -84,10 +91,30 @@ private:
                                                              int panel_facing);
     [[nodiscard]] static std::shared_ptr<const sim::RecordTable> attackers(const sim::TacticalState& state, int ship);
 
+    // The state as it is, with everything in its place.
+    [[nodiscard]] std::shared_ptr<const TacticalScene> whole(const sim::TacticalState& state);
+    // The same without a ship that is drawn apart; the stacks aimed at it are drawn with the others.
+    [[nodiscard]] std::shared_ptr<const TacticalScene> without(const sim::TacticalState& state, int ship);
+    // What drawing the picture does to the palette.
+    void use_colours(int entry);
+    [[nodiscard]] TacticalFrame frame_of(const sim::TacticalState& state, int wait);
+    [[nodiscard]] TacticalVolley volley_of(const sim::TacticalEvent& event, const sim::TacticalState& state) const;
+    [[nodiscard]] static TacticalBeamShip beam_ship(const TacticalScene& scene, int slot);
+    // The frames of an explosion's picture.
+    [[nodiscard]] int pictures(int entry) const;
+    // Every second picture is left out with the faster flight and in network games.
+    [[nodiscard]] static bool fast(const sim::TacticalState& state) {
+        return state.super_fast == 1 || state.network != 0;
+    }
+
     void record_volley(const sim::TacticalEvent& event, const sim::TacticalState& state);
+    void record_stacks(const sim::TacticalEvent& event, const sim::TacticalState& state);
+    void record_break_up(const sim::TacticalEvent& event, const sim::TacticalState& state);
+    void record_blast(const sim::TacticalEvent& event, const sim::TacticalState& state);
 
     MakeSetup make_setup_;
     std::shared_ptr<const TacticalBeamArt> beam_art_{};
+    std::shared_ptr<const TacticalEffectArt> effect_art_{};
     std::array<formats::Vga6, 32> beam_colours_{};  // what the last volley left
     int beam_balls_ = 0;
     bool on_ = true;
@@ -104,7 +131,10 @@ private:
     int turning_ = -1;  // a ship that turns where it is, and what the panel showed before
     std::shared_ptr<const TacticalScene> before_turn_{};
     std::shared_ptr<const TacticalScene> before_fire_{};  // what the panel shows during a volley
-    std::vector<audio::EffectOrder> pending_{};           // sounds for the next frame
+    sim::TacticalEvent blast_{};                          // the blast that is being recorded
+    std::shared_ptr<const TacticalScene> blast_scene_{};
+    std::int32_t blast_tick_ = 0;
+    std::vector<audio::EffectOrder> pending_{};  // sounds for the next frame
 };
 
 // What is drawn besides the art of the map.

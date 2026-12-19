@@ -5,17 +5,19 @@
 // way with the animations on, off and skipped.
 //
 // The case file OPENMOO2_TACTICAL_CASES (the one of tactical_data_test.cpp) may hold lines of the form
-//   anim <state.txt> move SHIP X Y | turn SHIP X Y | fire SHIP TARGET   tick=T viewer=V pointer=X,Y
+//   anim <state.txt> move SHIP X Y | turn SHIP X Y | fire SHIP TARGET | stacks SIDE   tick=T viewer=V pointer=X,Y
 //        frame=N:<picture.png> ... frames=COUNT [ignore=x,y,w,h]...
 // which original/tools/oracle/tactical_frames.py prints: the state before the action and frame N (from 0) of it.
 #include "openmoo2/ui/tactical_anim.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -149,6 +151,7 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
         ui::TacticalPlayer player(
             [&](const sim::TacticalState& s) { return ui::tactical_setup_at(s, c.viewer, c.pointer); });
         player.set_beam_art((*art)->beams);
+        player.set_effect_art((*art)->effects);
         player.set_tick(c.tick);
         battle.on_event([&](const sim::TacticalEvent& e, const sim::TacticalState& s) { player.record(e, s); });
         using Access = sim::TacticalTestAccess;
@@ -156,6 +159,8 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
             Access::move_ship(battle, c.args.at(0), c.args.at(1), c.args.at(2));
         } else if (c.action == "turn") {
             Access::turn_to_face(battle, c.args.at(0), c.args.at(1), c.args.at(2));
+        } else if (c.action == "stacks") {
+            Access::move_stacks(battle, c.args.at(0));
         } else {
             REQUIRE(c.action == "fire");
             Access::fire_ship(battle, c.args.at(0), c.args.at(1));
@@ -417,4 +422,86 @@ TEST_CASE("tactical screen: released energy is shown as a beam", "[ui][tactical]
     CHECK(shot.damage + shot.absorbed > 0);
     CHECK(ships.i16(kShip, sf::absorbed_energy) == 0);
     CHECK(player.size() > 3);
+}
+
+// Missiles that fly, hit and are caught, ships that break up and explode: told and planned without a change to the
+// battle. The shaken ships and the sound of a ship that breaks up draw random numbers in the original (Q8), shown or
+// not.
+TEST_CASE("tactical screen: shown missiles and explosions do the same as others", "[ui][tactical]") {
+    namespace sf = sim::sf;
+    using Kind = sim::TacticalEvent::Kind;
+    std::map<Kind, int> seen;
+    std::size_t frames = 0;
+    for (const auto& battle : sim::tactical_cases::kBattles) {
+        const auto file = sim::parse_tactical_state(battle.state);
+        REQUIRE(file.has_value());
+        for (int kase = 0; kase < 24; ++kase) {
+            sim::TacticalState plain = file->state;
+            plain.effects = 1;
+            plain.fast_forward = 0;
+            plain.super_fast = kase % 2;
+            sim::RecordTable& ships = plain.combat.ships;
+            const int ship = 1 + kase % (plain.combat.count - 1);
+            int target = 1;
+            while (target < plain.combat.count && ships.u8(target, sf::owner) == ships.u8(ship, sf::owner)) {
+                ++target;
+            }
+            if (target == plain.combat.count) {
+                continue;
+            }
+            const int x = ships.u8(ship, sf::grid_x);
+            ships.w8(target, sf::grid_x, x + (x < 30 ? 6 : -6));
+            ships.w8(target, sf::grid_y, ships.u8(ship, sf::grid_y));
+            ships.w8(target, sf::hull_class, kase % 6);
+            ships.w16(target, sf::armour, 0);
+            ships.w8(target, sf::shield_type, 0);
+            ships.w16(target, sf::shield_hp, 0);
+            if (kase % 3 != 2) {  // nearly destroyed, some of them with a drive that goes first
+                ships.w16(target, sf::structure_damage, ships.i16(target, sf::structure_max) - 1);
+                ships.w16(target, sf::drive_hp, kase % 4 < 2 ? 1 : 5000);
+            }
+            if (kase % 3 == 1) {
+                ships.w8(target, sf::original_owner, 10 + kase % 5);
+            }
+            constexpr std::array<int, 12> kWeapons{14, 15, 18, 19, 20, 16, 17, 14, 2, 5, 12, 40};
+            for (int slot = 0; slot < 8; ++slot) {
+                const bool first = slot == 0;
+                ships.w16(ship, sf::weapon(slot, sf::w_id),
+                          first ? kWeapons.at(static_cast<std::size_t>(kase) % kWeapons.size()) : 0);
+                ships.w8(ship, sf::weapon(slot, sf::w_count), first ? 60 : 0);
+                ships.w8(ship, sf::weapon(slot, sf::w_arc), 0x0F);
+                ships.w16(ship, sf::weapon(slot, sf::w_mods), 0);
+                const int weapon = ships.i16(ship, sf::weapon(slot, sf::w_id));
+                ships.w16(ship, sf::weapon(slot, sf::w_ammo), weapon >= 18 && weapon <= 20 ? 0 : 5);
+                ships.w8(ship, sf::weapon(slot, sf::w_state), 1);
+                ships.w8(ship, sf::weapon(slot, sf::w_shots), 60);
+            }
+            const int side = ships.u8(target, sf::owner);  // stacks fly in the turn of the side they are aimed at
+            for (const bool draws : {false, true}) {
+                sim::TacticalState a_state = plain;
+                sim::TacticalState b_state = plain;
+                const sim::TacticalOptions options{.explosion_draws = draws};
+                sim::TacticalBattle a(a_state, classic().combat, classic().tactical, file->pictures, options);
+                sim::TacticalBattle b(b_state, classic().combat, classic().tactical, file->pictures, options);
+                ui::TacticalPlayer player([](const sim::TacticalState& s) { return ui::tactical_setup_at(s, 0, {}); });
+                b.on_event([&](const sim::TacticalEvent& e, const sim::TacticalState& s) {
+                    ++seen[e.kind];
+                    player.record(e, s);
+                });
+                sim::TacticalTestAccess::fire_ship(a, ship, target);
+                sim::TacticalTestAccess::fire_ship(b, ship, target);
+                sim::TacticalTestAccess::move_stacks(a, side);
+                sim::TacticalTestAccess::move_stacks(b, side);
+                INFO("case " << kase << " draws " << draws);
+                CHECK(sim::compare_tactical_states(a_state, b_state).empty());
+                CHECK(a_state.combat.rng.seed() == b_state.combat.rng.seed());
+                frames += player.size();
+            }
+        }
+    }
+    CHECK(frames > 100);
+    for (const Kind k : {Kind::launch, Kind::stacks_step, Kind::stack_hit, Kind::break_up}) {
+        INFO("kind " << static_cast<int>(k));
+        CHECK(seen[k] > 0);
+    }
 }

@@ -49,7 +49,7 @@ Drawn into the clipped map in this order, each picture at its offset (x, y) **an
 2. entry 47 (stars, an RLE picture, 1,796 pixels);
 3. entry 48 (small stars).
 
-The screen is cleared to **palette index 1 (black)** first: index 0 of the combat palette is a dark red, not black. The offsets
+The screen is cleared to **palette index 1 (black)** first. The offsets
 (words 0x191880/82, 0x191886/84, 0x19188c/8a = layer 1, 2, 3, x then y) are state: **right after the combat routine has
 centred the view they are the view cell times 20 (layer 1), 80 (layer 2) and 160 (layer 3), taken modulo 640 / 480**
 (*verified* in two battles: view (9, 25) gives 180, 20, 80, 80, 160, 160). When the player scrolls they change with the
@@ -60,10 +60,10 @@ by 40 and layer 3 by 80 per step with `sign * 0x14 / 2` and friends, then wrap) 
 
 ## Palette (verified)
 
-The screen palette is FONTS palette 3 (its pointer pictures too; colour 0 is black) with, on top: the combat palette (the palette part of the 1 x 1 picture `COMBAT.LBX` 11,
-all 256 colours), the **attacker's ship colour block** (palette part of `CMBTSHP.LBX` colour block entry 44: colours 32..63), the
+The screen palette is FONTS palette 3 (its pointer pictures too) with, on top: the **attacker's ship colour block** (palette part of `CMBTSHP.LBX` colour block entry 44: colours 32..63), the
 **defender's ship colour block** copied to colours 96..127, and the planet's palette part (`CMBTPLNT.LBX` type block entry 5:
-colours 224..255). Colour 177 is the pointer cell's box, 199 the scan lines of the panel.
+colours 224..255). The palette part of the 1 x 1 picture `COMBAT.LBX` 11 is **not** on the screen: it differs from FONTS palette 3 only in the
+colours 0, 76 (the tip of a missile) and 223 (the shadow of the yellow lines), and all three are those of FONTS palette 3 (*verified* 2026-12-19). Colour 177 is the pointer cell's box, 199 the scan lines of the panel.
 
 ## Ships (verified for facings 0..4, *static* for the mirrored ones)
 
