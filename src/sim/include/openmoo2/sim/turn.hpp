@@ -234,6 +234,10 @@ struct TurnState {
     std::string colony_ship_name{};
     std::string transport_name{};
     std::string outpost_ship_name{};
+    // The texts of the tactical screen from the player's own data (the program fills them; empty is fine): the planet
+    // names by planet slot as the game prints them, and the names of the orbital bases of kinds 6..8 (index kind - 6).
+    std::vector<std::string> planet_names{};
+    std::vector<std::string> base_names{};
     std::string ship_name_format{};  // the ship name option's formats: "%s %d" and "%s%d" of the player's own texts
     std::string ship_name_format_short{};
     std::vector<std::string> ship_names{};  // the ship name list (SHIPNAME entry 0) the AI's designs are named from

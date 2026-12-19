@@ -47,6 +47,11 @@ struct TacticalCampaignEnv {
     std::function<std::string(int kind)> base_name = [](int) { return std::string{}; };
 };
 
+// Sets the two text hooks from lists of the player's own texts: `planets` by planet slot, `bases` by kind - 6. A slot
+// or kind outside the lists gives an empty text. The lists must outlive the hooks' env.
+void set_screen_texts(TacticalCampaignEnv& hooks, const std::vector<std::string>& planets,
+                      const std::vector<std::string>& bases);
+
 // What the rules read besides the tables.
 struct TacticalCampaign {
     const CombatRules* combat = nullptr;

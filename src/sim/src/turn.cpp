@@ -1655,6 +1655,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
     TurnState& ts = c.ts;
     const TacticalCampaign tc = tactical_campaign(c);
     TacticalCampaignEnv env;
+    set_screen_texts(env, ts.planet_names, ts.base_names);
     const Movement mv(ts.movement_shell, c.r.movement, c.r.leaders);
     env.in_nebula = [&mv](int x, int y) { return mv.in_nebula(x, y); };
     env.remove_ship = [&fl](int ship) { fl.remove_campaign_ship(ship); };

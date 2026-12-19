@@ -1211,6 +1211,18 @@ void Setup::run() {
 
 }  // namespace
 
+void set_screen_texts(TacticalCampaignEnv& hooks, const std::vector<std::string>& planets,
+                      const std::vector<std::string>& bases) {
+    hooks.planet_name = [&planets](int planet) {
+        const auto k = static_cast<std::size_t>(planet);
+        return planet >= 0 && k < planets.size() ? planets[k] : std::string{};
+    };
+    hooks.base_name = [&bases](int kind) {
+        const auto k = static_cast<std::size_t>(kind - 6);
+        return kind >= 6 && k < bases.size() ? bases[k] : std::string{};
+    };
+}
+
 TacticalSetup tactical_setup(const EconomyState& tables, const BattleFight& fight, const TacticalCampaign& campaign,
                              const TacticalCampaignEnv& env) {
     TacticalSetup out;
