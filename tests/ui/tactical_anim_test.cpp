@@ -219,7 +219,8 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
             constexpr std::array<std::int32_t, 4> kWidths{704, 854, 1066, 1280};
             const std::int32_t width = kWidths.at(n % kWidths.size());
             const std::int32_t free = width / ui::kTacticalCell - ui::kTacticalViewCells;
-            const std::int32_t cells = static_cast<std::int32_t>(n % 3) * free / 2;
+            const std::int32_t cells =  // never past the left end of the map
+                std::min(static_cast<std::int32_t>(n % 3) * free / 2, player.front().scene->setup.view_x);
             CAPTURE(n, width, cells);
             CHECK(differ_on_wide_canvas(player.front(), frame_art, width, cells) == "");
             for (const auto& [number, picture] : c.frames) {
