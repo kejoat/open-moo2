@@ -164,10 +164,10 @@ TEST_CASE("audience view: the menu flags follow the treaties, the greeting kind 
     save::Bytes b = crafted_save();
     meet(b, 2);
     const Rules rules = classic_rules();
-    const auto audience = [&](std::uint32_t pick = 0) {
+    const auto audience = [&] {
         const auto file = save::parse_save(b, "crafted");
         REQUIRE(file);
-        auto v = save::to_audience_view(*file, 0, 2, rules.diplomacy, rules.research, pick, "crafted");
+        auto v = save::to_audience_view(*file, 0, 2, rules.diplomacy, rules.research, "crafted");
         if (!v) {
             FAIL(v.error().message);
         }
@@ -176,13 +176,18 @@ TEST_CASE("audience view: the menu flags follow the treaties, the greeting kind 
     const auto flag = [](const sim::AudienceView& v, sim::AudienceEntry e) {
         return v.enabled[static_cast<std::size_t>(e)];
     };
-    sim::AudienceView v = audience(7);
+    sim::AudienceView v = audience();
     CHECK(v.empire == 2);
     CHECK(v.race == 3);
     CHECK(v.colour == 2);
     CHECK(v.leader == "C");
     CHECK(v.viewer_leader == "A");
-    CHECK(v.pick == 7);
+    // The greeting's wording: the generator three draws after the save's state.
+    sim::Rng rng(save::parse_save(b, "crafted")->header.rng_seed);
+    for (int k = 0; k < 3; ++k) {
+        (void)rng.next_raw();
+    }
+    CHECK(v.greeting_wording == rng.seed());
     CHECK(v.talks);
     CHECK_FALSE(v.dislikes);
     // no treaty at all: proposals, demand, gift, declare war and good bye are usable, breaking is not

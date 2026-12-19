@@ -107,15 +107,23 @@ Expected<sim::RacesView, SaveError> to_races_view(const SaveFile& save, sim::Pla
 
 Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, sim::PlayerId viewer, std::size_t other,
                                                         const sim::DiplomacyRules& diplomacy,
-                                                        const sim::ResearchRules& research, std::uint32_t pick,
-                                                        std::string_view name) {
+                                                        const sim::ResearchRules& research, std::string_view name) {
     auto turn = to_turn_state(save, name);
     if (!turn) {
         return Unexpected<SaveError>{turn.error()};
     }
     const std::size_t count = std::min<std::size_t>(save.player_count, std::min(save.players.size(), kMaxEmpires));
     sim::AudienceView view;
-    view.pick = pick;
+    {
+        // The scene picks the greeting's wording twice, builds the exchange lists (one draw) and picks once more: the
+        // last pick stays on screen (captured). The scene only looks at the generator: opening it changes no game.
+        sim::Rng opening = turn->rng;
+        opening.set_log(nullptr);
+        for (int k = 0; k < 3; ++k) {
+            (void)opening.next_raw();
+        }
+        view.greeting_wording = opening.seed();
+    }
     if (viewer >= count || other >= count || other == viewer) {
         return view;
     }
@@ -169,8 +177,9 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     e[static_cast<std::size_t>(sim::AudienceEntry::surrender)] = vote_me == -1 && vote_them != static_cast<int>(viewer);
     e[static_cast<std::size_t>(sim::AudienceEntry::good_bye)] = true;
     view.offers = sim::audience_offers(*turn, diplomacy, research, viewer, static_cast<int>(other));
-    // The tech exchange is usable while the exchange lists built when the audience opened are not empty (0x17847).
-    e[static_cast<std::size_t>(sim::AudienceEntry::exchange_tech)] = !view.offers.exchange.empty();
+    // The tech exchange is usable without a war while the exchange lists built when the audience opened are not empty
+    // (0x17847).
+    e[static_cast<std::size_t>(sim::AudienceEntry::exchange_tech)] = !war_running && !view.offers.exchange.empty();
     for (std::size_t k = 0; k < count; ++k) {
         view.empire_names.push_back(save.players[k].leader);
     }

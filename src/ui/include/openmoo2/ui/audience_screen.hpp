@@ -39,6 +39,12 @@ struct AudienceMenuText {
     std::vector<std::string> entries{};
 };
 
+// What a hologram frame changes in a screen row: the first and the last group of four pixels (last < 0: nothing).
+struct AudienceRowChange {
+    std::int32_t first = 0;
+    std::int32_t last = -1;
+};
+
 struct AudienceArt {
     std::optional<formats::PalettePart>
         palette{};  // the scene's palette: the palette part of picture `race` of DIPLOMAT.LBX
@@ -48,6 +54,7 @@ struct AudienceArt {
     // With the settings' animations off (docs/re/game-menu.md "Animations"): the room as it starts to build up and the
     // hologram's first frame over it.
     render::Framebuffer8 still{};
+    std::vector<std::array<AudienceRowChange, kScreenSize.h>> loop_changes{};  // what each loop frame draws
     std::shared_ptr<const render::FontSet> fonts{};
     std::optional<std::array<formats::BlendColour, formats::kFontBlendCount>>
         blend_colours{};    // the map picker's dimming
@@ -61,7 +68,8 @@ struct AudienceArt {
     AudienceMenuText war_confirm{};
     AudienceMenuText surrender_confirm{};
     AudienceMenuText counter_menu{};
-    AudienceMenuText demand_menu{};  // the demand and gift menus: heading, entries, cancel
+    std::string counter_heading_2{};  // the other wording of its question
+    AudienceMenuText demand_menu{};   // the demand and gift menus: heading, entries, cancel
     AudienceMenuText gift_menu{};
     std::array<std::string, 3> demand_pick_headings{};  // "who should ..." of the demands 0, 1, 2
     std::string money_heading{};
@@ -76,8 +84,8 @@ struct AudienceArt {
     std::string offer_tribute_text{}, offer_system_text{};
     std::string exchange_heading{}, exchange_question{}, exchange_offer{}, exchange_agreed{};
     std::string previous_page{}, next_page{}, cancel{};
-    std::vector<std::string> tech_names{};  // the technology names, application a is entry 83 + a
-    std::map<int, std::string> replies{};
+    std::vector<std::string> tech_names{};              // the technology names, application a is entry 83 + a
+    std::map<int, std::vector<std::string>> replies{};  // message number -> its wordings
 };
 
 // Which menu is shown.
@@ -100,14 +108,17 @@ enum class AudienceLevel : std::uint8_t {
 
 // What changes while the scene is open (presentation state).
 struct AudienceState {
-    std::int32_t frame = 0;     // 0 .. 37: the entrance; then 38 + n: loop frame n (the loop repeats)
-    bool still = false;         // no entrance and no movement: AudienceArt::still
-    std::int32_t selected = 0;  // the highlighted menu entry
+    std::int32_t frame = 0;           // 0 .. 37: the entrance; then 38 + n: loop frame n (the loop repeats)
+    bool still = false;               // no entrance and no movement: AudienceArt::still
+    std::int32_t message_frames = 0;  // how many loop frames came after the one the message appeared with
+    std::int32_t selected = 0;        // the highlighted menu entry
     AudienceLevel level = AudienceLevel::main;
-    std::string message{};    // replaces the greeting once the empire answered something
-    AudienceMenuText pick{};  // the list of the pick level (one page)
-    bool money_pick = false;  // the pick level shows the money amounts (a tighter line pitch)
-    bool map_pick = false;    // the pick level is the map of the stars (system pickers): draw the box with the dots
+    std::string message{};        // replaces the greeting once the empire answered something
+    AudienceMenuText pick{};      // the list of the pick level (one page)
+    bool money_pick = false;      // the pick level shows the money amounts (a tighter line pitch)
+    bool second_heading = false;  // the counter-offer's question has its other wording
+    bool closing = false;         // the empire's last words: no menu any more
+    bool map_pick = false;        // the pick level is the map of the stars (system pickers): draw the box with the dots
 };
 
 // What the app gives the scene: `send` applies a command (or, with `preview`, only says what it would do), `refresh`
@@ -121,6 +132,11 @@ struct AudienceHandlers {
 // and 0x83 (the other leader) replaced; other codes are dropped.
 [[nodiscard]] std::string fill_audience_text(std::string_view text, const sim::AudienceView& view,
                                              std::string_view viewer_race, std::string_view other_race);
+
+// The parts of a screen row the hologram changed since the message appeared: the original marks per row the first and
+// the last changed group of four pixels of every drawn frame and copies that to the screen.
+[[nodiscard]] std::vector<render::ClipRect> audience_changes(const AudienceArt& art, const AudienceState& state,
+                                                             std::int32_t row);
 
 void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view, const AudienceState& state);
 
@@ -141,11 +157,13 @@ public:
     [[nodiscard]] int music_theme() const noexcept override { return view_.race < 13 ? view_.race + 1 : 0; }
 
     [[nodiscard]] const AudienceState& state() const noexcept { return state_; }
+    [[nodiscard]] const AudienceArt& art() const noexcept { return *art_; }
+    [[nodiscard]] const sim::AudienceView& view() const noexcept { return view_; }
     void set_handlers(AudienceHandlers handlers) { handlers_ = std::move(handlers); }
     // The settings' animations are off: the menu is there at once and nothing moves.
     void stand_still();
     // True after the audience's end was announced (war, surrender or a lost relation): the next click or key leaves.
-    [[nodiscard]] bool closing() const noexcept { return closing_; }
+    [[nodiscard]] bool closing() const noexcept { return state_.closing; }
 
 private:
     void choose(std::size_t entry);
@@ -160,19 +178,27 @@ private:
     [[nodiscard]] std::string with_offer(const std::string& text, const sim::CommandResult& offer) const;
     void send_and_show(const sim::Command& command, bool ends);
     void show_reply(const sim::CommandResult& result);
+    void show_message(int number, std::uint32_t wording, const sim::CommandResult* offer = nullptr);
     void reset_menu();
+    void select_under_pointer();
+    void track_message();
+    [[nodiscard]] render::Rect entry_field(std::size_t i) const;
     [[nodiscard]] std::size_t entry_count() const;
     [[nodiscard]] bool entry_enabled(std::size_t i) const;
 
     sim::AudienceView view_;
     std::shared_ptr<const AudienceArt> art_;
     AudienceState state_{};
-    std::int32_t ticks_ = 0;  // the clock fraction since the last picture, in thousandths of an 18.2 Hz tick
+    render::Point pointer_{-1, -1};  // where the mouse was last
+    std::string tracked_message_{};  // the message `state_.message_frames` counts for
+    std::int32_t ticks_ = 0;         // the clock fraction since the last picture, in thousandths of an 18.2 Hz tick
     AudienceHandlers handlers_{};
     decltype(sim::Command::order) last_order_{};  // the order whose reply is shown (demands and gifts write directly)
     std::optional<sim::Command> pending_{};       // the proposal a counter-offer is about
-    int shown_message_ = 0;  // the number of the message on screen (a repeat becomes the plain refusal)
-    bool closing_ = false;
+    int shown_message_ = 0;      // the number of the message on screen (a repeat becomes the plain refusal)
+    bool last_words_ = false;    // one more message (the empire ends the talks) follows the reply on screen
+    bool leave_ = false;         // the audience ends without another message (surrender)
+    std::uint32_t wording_ = 0;  // the generator for the wording of that message
     // The list being picked from: its source menu, the kind of the demand / gift, the values and the shown page.
     bool pick_is_demand_ = true;
     bool pick_is_exchange_ = false;  // the list is the exchange's: the values are line numbers of view_.offers.exchange

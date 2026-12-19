@@ -16,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -374,6 +375,14 @@ struct CommandResult {
         friend bool operator==(const Learned&, const Learned&) = default;
     };
     std::vector<Learned> technologies{};
+    std::int32_t offer_heading = 0;  // which of the two wordings the question of the counter-offer has (0 or 1)
+    // The generator right before the draw that picks the wording of the reply (and of the counter-offer's message): the
+    // number of wordings is in the player's own data, so the scene makes the pick (`rnd(wordings)`).
+    std::uint32_t reply_wording = 0;
+    std::uint32_t offer_wording = 0;
+    // The audience's exchange lines (technology the player gets, technology the empire wants), set only by the commands
+    // after which the original builds the list again; every other command leaves the list as the audience has it.
+    std::optional<std::vector<std::pair<std::uint16_t, std::uint16_t>>> exchange_lines{};
     [[nodiscard]] bool ok() const noexcept { return refusal == CommandRefusal::none; }
 };
 
@@ -388,7 +397,8 @@ struct CommandResult {
 [[nodiscard]] std::vector<int> systems_to_hand_over(TurnState& state, const TurnRules& rules, int giver, int taker);
 
 // Validates `command` against `state` and, when it is valid, applies it (then recalculates the colony and its empire's
-// sums as the original's screens do). A refused command leaves `state` unchanged. Never draws random numbers.
+// sums as the original's screens do). A refused command leaves `state` unchanged. Only the audience's commands draw
+// random numbers (the answers and the wording of the replies).
 [[nodiscard]] CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command);
 
 // What the original asks the player after a turn at one star (docs/re/colonise-question.md): found the colony (or the

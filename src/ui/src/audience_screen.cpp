@@ -24,7 +24,8 @@ constexpr std::size_t kEStringRaceName = 645;  // E string of the first race's n
 constexpr std::size_t kGreeting = 0x80;        // DIPLOMS entries: greeting (+1 when the empire dislikes the viewer)
 constexpr std::size_t kHeaderFont = 4;
 // JIMTEXT messages of the submenus; JIMTEXT2 messages of the confirmations (docs/re/diplomacy-actions.md).
-constexpr std::size_t kMsgTreatyHeading = 40, kMsgBreakHeading = 47, kMsgCancel = 46, kMsgCounterHeading = 74;
+constexpr std::size_t kMsgTreatyHeading = 40, kMsgBreakHeading = 47, kMsgCancel = 46;
+constexpr std::size_t kMsgCounterHeading = 74;  // and 75: the question of a counter-offer has two wordings
 constexpr std::size_t kMsgAgree = 69, kMsgForgetIt = 70;
 constexpr std::size_t kMsgDemandHeading = 53, kMsgGiftHeading = 63;
 constexpr std::size_t kMsgExchangeHeading = 3, kMsgExchangeQuestion = 5, kMsgExchangeOffer = 47,
@@ -64,6 +65,20 @@ Colours colours_of(std::uint8_t slot0, std::uint8_t others) {
     c.fill(others);
     c[0] = slot0;
     return c;
+}
+
+std::array<AudienceRowChange, kScreenSize.h> changed_rows(const render::Sprite& sprite) {
+    std::array<AudienceRowChange, kScreenSize.h> rows{};
+    for (const render::SpriteRun& run : sprite.runs) {
+        if (run.count == 0 || run.row < 0 || run.row >= kScreenSize.h) {
+            continue;
+        }
+        AudienceRowChange& row = rows[static_cast<std::size_t>(run.row)];
+        const std::int32_t last = std::min(run.column + static_cast<std::int32_t>(run.count), kScreenSize.w) - 1;
+        row.first = row.last < 0 ? run.column / 4 : std::min(row.first, run.column / 4);
+        row.last = std::max(row.last, last / 4);
+    }
+    return rows;
 }
 
 render::TextStyle style_of(const Colours& colours, unsigned outline = 0) {
@@ -189,7 +204,7 @@ constexpr std::int32_t kMapHitRadius =
 
 // Palette indices of the picker's star crosses (centre, arms) by the empire colour number (0..7), then the white
 // pair of a star nobody shows as held (8) and the pair of a kind 6 star (9). Colours 0, 1, 2, 3, 4, 6 and both white
-// pairs were matched against captures (the scene palette part); 5 and 7 are hypotheses (the next entries of the
+// pairs were matched against captures (the scene palette part), 7 too; 5 is a hypothesis (the next entries of the
 // table's colour ramps).
 constexpr std::array<std::array<std::uint8_t, 2>, 10> kMapStarColours{{{242, 243},
                                                                        {239, 240},
@@ -198,7 +213,7 @@ constexpr std::array<std::array<std::uint8_t, 2>, 10> kMapStarColours{{{242, 243
                                                                        {233, 245},
                                                                        {236, 235},
                                                                        {231, 244},
-                                                                       {241, 246},
+                                                                       {241, 235},
                                                                        {227, 225},
                                                                        {234, 233}}};
 
@@ -267,6 +282,7 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
         }
         render::draw_sprite(canvas, **sprite, {0, 0}, nullptr);
         art->loop.push_back(canvas);
+        art->loop_changes.push_back(changed_rows(**sprite));
     }
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
@@ -332,6 +348,9 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     art->war_confirm = menu_of(jim2, kMsgWarAsk, {{jim2, kMsgWarYes}, {jim, kMsgCancel}});
     art->surrender_confirm = menu_of(jim2, kMsgSurrenderAsk, {{jim2, kMsgSurrenderYes}, {jim, kMsgCancel}});
     art->counter_menu = menu_of(jim, kMsgCounterHeading, {{jim, kMsgAgree}, {jim, kMsgForgetIt}});
+    if (auto t = message(jim, kMsgCounterHeading + 1)) {
+        art->counter_heading_2 = *t;
+    }
     art->demand_menu = menu_of(jim, kMsgDemandHeading,
                                {{jim, 54},
                                 {jim, 55},
@@ -405,11 +424,14 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
         return fail(entry.error().message);
     }
     if (entry->used_slots > 0) {
-        art->message = fill_audience_text(entry->slots[view.pick % entry->used_slots], view, viewer_race, other_race) +
+        sim::Rng rng(view.greeting_wording);
+        const std::size_t slot = view.statement ? view.pick % entry->used_slots
+                                                : rng.rnd(static_cast<std::uint32_t>(entry->used_slots)) - 1;
+        art->message = fill_audience_text(entry->slots[slot], view, viewer_race, other_race) +
                        view.afterword;
     }
-    // The replies the proposals and answers can have: the messages 0x42 and 0x82..0xAB, one wording each.
-    for (std::size_t n = 0x42; n <= 0xAB; ++n) {
+    // The replies the proposals and answers can have: the messages 0x42 and 0x82..0xAF with their wordings.
+    for (std::size_t n = 0x42; n <= 0xAF; ++n) {
         if (n > 0x42 && n < 0x82) {
             continue;
         }
@@ -418,12 +440,37 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
             continue;
         }
         auto parsed = formats::parse_diplomacy(*bytes_n, std::format("{}:{}", archive, n));
-        if (parsed && parsed->used_slots > 0) {
-            art->replies[static_cast<int>(n)] =
-                fill_audience_text(parsed->slots[view.pick % parsed->used_slots], view, viewer_race, other_race);
+        for (std::size_t k = 0; parsed && k < parsed->used_slots; ++k) {
+            art->replies[static_cast<int>(n)].push_back(
+                fill_audience_text(parsed->slots[k], view, viewer_race, other_race));
         }
     }
     return std::shared_ptr<const AudienceArt>{std::move(art)};
+}
+
+std::vector<render::ClipRect> audience_changes(const AudienceArt& art, const AudienceState& state, std::int32_t row) {
+    std::array<bool, kScreenSize.w / 4> changed{};
+    const auto count = static_cast<std::int32_t>(art.loop_changes.size());
+    const std::int32_t shown = state.frame - static_cast<std::int32_t>(kAudienceEntranceFrames);
+    for (std::int32_t n = 0; n <= std::min(state.message_frames, count - 1) && shown >= 0; ++n) {
+        const AudienceRowChange& part =
+            art.loop_changes[static_cast<std::size_t>((shown - n + count) % count)].at(static_cast<std::size_t>(row));
+        for (std::int32_t k = part.first; k <= part.last; ++k) {
+            changed.at(static_cast<std::size_t>(k)) = true;
+        }
+    }
+    std::vector<render::ClipRect> out;
+    for (std::int32_t k = 0; k < kScreenSize.w / 4; ++k) {
+        if (!changed[static_cast<std::size_t>(k)]) {
+            continue;
+        }
+        if (!out.empty() && out.back().x2 == 4 * k - 1) {
+            out.back().x2 += 4;
+        } else {
+            out.push_back({4 * k, row, 4 * k + 3, row});
+        }
+    }
+    return out;
 }
 
 void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view,
@@ -461,7 +508,7 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
     const render::TextStyle header = style_of(colours_of(0, kHeaderColour[std::min<std::size_t>(view.colour, 7)]), 1);
     print_at(surface, fonts, header, 320 - render::text_width(fonts, header, art.header) / 2, kHeaderY, art.header);
 
-    if (view.talks || state.level != AudienceLevel::main) {
+    if (!state.closing && (view.talks || state.level != AudienceLevel::main)) {
         const render::TextStyle normal = style_of(colours_of(0xF8, 0xFD));
         const render::TextStyle chosen = style_of(colours_of(0xFA, 0xFF));
         const render::TextStyle dim = style_of(colours_of(0xF8, 0xFA));
@@ -474,8 +521,11 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
             }
             return style;
         };
-        print_at(surface, fonts, shadowed(normal), kHeadingX, state.map_pick ? kMapHeadingY : kHeadingY,
-                 sub != nullptr ? sub->heading : art.heading);
+        const std::string& heading = sub == nullptr ? art.heading
+                                     : state.level == AudienceLevel::counter && state.second_heading
+                                         ? art.counter_heading_2
+                                         : sub->heading;
+        print_at(surface, fonts, shadowed(normal), kHeadingX, state.map_pick ? kMapHeadingY : kHeadingY, heading);
         const std::size_t count =
             sub != nullptr ? sub->entries.size() : std::min(view.entry_count, sim::kAudienceEntries);
         for (std::size_t i = 0; i < count; ++i) {
@@ -500,6 +550,10 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
     const std::string& message = state.message.empty() ? art.message : state.message;
     const auto layout = render::layout_paragraph(fonts, ps, message, kMessageWidth);
     const std::int32_t top = kMessageCentreY - (layout.height() + 1) / 2;
+    // The original copies to the screen only what it marked as changed. A text marks its own rows, so the outline's row
+    // above the first line shows only where the hologram changed since the message appeared (audience_changes).
+    std::vector<render::ClipRect> parts = audience_changes(art, state, top - 1);
+    parts.push_back({0, top, kScreenSize.w - 1, kScreenSize.h - 1});
     for (std::size_t i = 0; i < layout.lines.size(); ++i) {
         render::ParagraphLayout one = layout;
         one.lines = {layout.lines[i]};
@@ -509,8 +563,10 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
             ts.hspace = layout.style.hspace;
             w += render::text_width(fonts, ts, run.text);
         }
-        render::draw_paragraph(surface.pixels(), fonts, one,
-                               {kMessageCentreX - w / 2, top + static_cast<std::int32_t>(i) * layout.pitch}, nullptr);
+        for (const render::ClipRect& part : parts) {
+            render::draw_paragraph(surface.pixels(), fonts, one,
+                                   {kMessageCentreX - w / 2, top + static_cast<std::int32_t>(i) * layout.pitch}, &part);
+        }
     }
 }
 
@@ -577,13 +633,26 @@ ScreenHelp AudienceScreen::help() const {
     return help::whole_screen(help::kAudience);
 }
 
-// The first usable entry of the shown menu is highlighted.
+render::Rect AudienceScreen::entry_field(std::size_t i) const {
+    return {kHeadingX, entry_top(state_, i) - 2, 180, 19};
+}
+
+// The entry under the pointer is highlighted, else the first usable one of the shown menu.
 void AudienceScreen::reset_menu() {
     state_.selected = 0;
     for (std::size_t i = 0; i < entry_count(); ++i) {
         if (entry_enabled(i)) {
             state_.selected = static_cast<std::int32_t>(i);
             break;
+        }
+    }
+    select_under_pointer();
+}
+
+void AudienceScreen::select_under_pointer() {
+    for (std::size_t i = 0; i < entry_count(); ++i) {
+        if (entry_enabled(i) && entry_field(i).contains(pointer_)) {
+            state_.selected = static_cast<std::int32_t>(i);
         }
     }
 }
@@ -604,11 +673,19 @@ void AudienceScreen::show_reply(const sim::CommandResult& result) {
     } else if (number == 0 || number == shown_message_) {
         number = kReplyRefusal;  // no new message, or the one on screen again
     }
+    show_message(number, result.reply_wording);
+}
+
+// Shows a message of the empire in the wording the generator picks; `offer` fills the item of a counter-offer.
+void AudienceScreen::show_message(int number, std::uint32_t wording, const sim::CommandResult* offer) {
     const auto it = art_->replies.find(number);
-    if (it != art_->replies.end()) {
-        state_.message = it->second;
-        shown_message_ = number;
+    if (it == art_->replies.end() || it->second.empty()) {
+        return;
     }
+    sim::Rng rng(wording);
+    const std::string& text = it->second[rng.rnd(static_cast<std::uint32_t>(it->second.size())) - 1];
+    state_.message = offer != nullptr ? with_offer(text, *offer) : text;
+    shown_message_ = number;
 }
 
 // Sends a command and shows what came of it. `ends`: the audience is over afterwards (war, surrender).
@@ -625,18 +702,25 @@ void AudienceScreen::send_and_show(const sim::Command& command, bool ends) {
     show_reply(result);
     if (handlers_.refresh) {
         if (auto view = handlers_.refresh()) {
+            // The exchange lines stay as the audience has them until a command builds them again.
+            view->offers.exchange = result.exchange_lines ? *result.exchange_lines : view_.offers.exchange;
+            if (view->entry_count == sim::kAudienceEntries) {  // (the restricted menu has no exchange)
+                constexpr auto kExchange = static_cast<std::size_t>(sim::AudienceEntry::exchange_tech);
+                constexpr auto kDemand = static_cast<std::size_t>(sim::AudienceEntry::demand);  // off only in a war
+                view->enabled[kExchange] = view->enabled[kDemand] && !view->offers.exchange.empty();
+            }
             view_ = std::move(*view);
         }
     }
-    if (!view_.talks && !ends) {  // the relations fell to the bottom: the empire leaves
-        const auto it = art_->replies.find(kReplyEnds);
-        if (it != art_->replies.end()) {
-            state_.message = it->second;
-            shown_message_ = kReplyEnds;
-        }
+    if (!view_.talks && !ends) {  // the relations fell to the bottom: after this reply the empire ends the talks
+        last_words_ = true;
+        sim::Rng rng(result.reply_wording);
+        (void)rng.next_raw();  // the pick of this reply, then the first of the two picks of the next message
+        (void)rng.next_raw();
+        wording_ = rng.seed();
         ends = true;
     }
-    closing_ = ends;
+    state_.closing = ends;
     reset_menu();
 }
 
@@ -692,12 +776,9 @@ void AudienceScreen::propose(std::uint8_t kind) {
     const sim::CommandResult preview = handlers_.send(command, true);
     if (preview.ok() && preview.offer_kind != 0 && !art_->counter_menu.entries.empty()) {
         pending_ = command;
-        const auto it = art_->replies.find(0xAA);  // "we will agree if you ..."
-        if (it != art_->replies.end()) {
-            state_.message = with_offer(it->second, preview);
-            shown_message_ = 0xAA;
-        }
+        show_message(0xAA, preview.offer_wording, &preview);  // "we will agree if you ..."
         state_.level = AudienceLevel::counter;
+        state_.second_heading = preview.offer_heading == 1;
         reset_menu();
         return;
     }
@@ -782,6 +863,7 @@ void AudienceScreen::open_pick(bool demand, std::uint8_t kind) {
         page_values_ = {-3};
         reset_menu();
         state_.selected = -1;  // the map picker's "cancel" is not highlighted until the pointer is over it (captured)
+        select_under_pointer();
         return;
     }
     fill_pick_page();
@@ -910,8 +992,7 @@ void AudienceScreen::pick_chosen(std::size_t entry) {
     if (value == -3) {
         state_.money_pick = false;
         state_.map_pick = false;
-        state_.level =
-            pick_is_exchange_ ? AudienceLevel::main : (pick_is_demand_ ? AudienceLevel::demand : AudienceLevel::gift);
+        state_.level = AudienceLevel::main;  // not the menu the list came from
         reset_menu();
         return;
     }
@@ -934,7 +1015,11 @@ void AudienceScreen::pick_chosen(std::size_t entry) {
 }
 
 void AudienceScreen::choose(std::size_t entry) {
-    state_.message = " ";  // any click on a menu entry clears the message line (captured: submenus show none)
+    const bool asks_first = state_.level == AudienceLevel::main &&
+                            (view_.messages[entry] == 36 || view_.messages[entry] == 37);  // war, surrender
+    if (!asks_first) {
+        state_.message = " ";  // a click on any other menu entry clears the message line (captured)
+    }
     const std::uint8_t other = view_.empire;
     const auto player = view_.viewer;
     switch (state_.level) {
@@ -1003,7 +1088,10 @@ void AudienceScreen::choose(std::size_t entry) {
             break;
         case AudienceLevel::confirm_surrender:
             if (entry == 0) {
-                send_and_show({.player = player, .order = sim::Surrender{.other = other}}, true);
+                // The original says nothing more: the scene closes at once.
+                leave_ = handlers_.send({.player = player, .order = sim::Surrender{.other = other}}, false).ok();
+                state_.level = AudienceLevel::main;
+                reset_menu();
             } else {
                 state_.level = AudienceLevel::main;
                 reset_menu();
@@ -1069,8 +1157,13 @@ Transition AudienceScreen::handle(const InputEvent& event) {
         state_.frame = entrance - 1;  // a click or key skips the entrance
         return Transition::stay();
     }
-    if (closing_ && (event.type == InputEvent::Type::key_down ||
-                     (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left))) {
+    if (state_.closing && (event.type == InputEvent::Type::key_down ||
+                           (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left))) {
+        if (last_words_) {
+            last_words_ = false;
+            show_message(kReplyEnds, wording_);
+            return Transition::stay();
+        }
         return Transition::pop();  // the audience was announced to be over
     }
     if (event.type == InputEvent::Type::key_down) {
@@ -1090,11 +1183,12 @@ Transition AudienceScreen::handle(const InputEvent& event) {
         }
     }
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
-        const bool menu = (view_.talks || state_.level != AudienceLevel::main) && state_.frame >= entrance;
+        pointer_ = event.pos;
+        const bool menu =
+            !state_.closing && (view_.talks || state_.level != AudienceLevel::main) && state_.frame >= entrance;
         const std::size_t count = entry_count();
         for (std::size_t i = 0; menu && i < count; ++i) {
-            const render::Rect field{kHeadingX, entry_top(state_, i) - 2, 180, 19};
-            if (!field.contains(event.pos) || !entry_enabled(i)) {
+            if (!entry_field(i).contains(event.pos) || !entry_enabled(i)) {
                 continue;
             }
             state_.selected = static_cast<std::int32_t>(i);
@@ -1106,7 +1200,7 @@ Transition AudienceScreen::handle(const InputEvent& event) {
                 if (handlers_.send) {
                     choose(i);
                 }
-                return Transition::stay();
+                return leave_ ? Transition::pop() : Transition::stay();
             }
         }
         if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && state_.map_pick &&
@@ -1137,6 +1231,8 @@ Transition AudienceScreen::tick() {
         return Transition::stay();
     }
     ticks_ -= kClockPerFrame;
+    track_message();
+    ++state_.message_frames;
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
     if (state_.frame < entrance - 1) {
         ++state_.frame;
@@ -1147,7 +1243,15 @@ Transition AudienceScreen::tick() {
     return Transition::stay();
 }
 
+void AudienceScreen::track_message() {
+    if (state_.message != tracked_message_) {
+        tracked_message_ = state_.message;
+        state_.message_frames = 0;
+    }
+}
+
 void AudienceScreen::draw(Surface& surface) {
+    track_message();
     draw_audience(surface, *art_, view_, state_);
 }
 
