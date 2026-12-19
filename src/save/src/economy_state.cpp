@@ -69,7 +69,6 @@ Expected<sim::EconomyState, SaveError> to_economy_state(const SaveFile& save, st
     s.num_ships = save.ship_count;
     s.difficulty = difficulty;
     s.rng.set_seed(save.header.rng_seed);
-    s.apply_load_fixups();
     return s;
 }
 
@@ -146,6 +145,15 @@ std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyS
     }
     save = std::move(*parsed);
     return std::nullopt;
+}
+
+void apply_load_fixups(SaveFile& save) {
+    auto state = to_economy_state(save);
+    if (!state) {
+        return;
+    }
+    state->apply_load_fixups();
+    (void)apply_economy_state(save, *state);  // cannot fail: the state comes from this save
 }
 
 }  // namespace openmoo2::save

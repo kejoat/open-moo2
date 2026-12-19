@@ -109,3 +109,22 @@ TEST_CASE("fleets: a ship slot of the save finds its fleet in the map view past 
     CHECK_FALSE(save::fleet_of_slot(s, view, 0));
     CHECK_FALSE(save::fleet_of_slot(s, view, 4));
 }
+
+TEST_CASE("turn state: an agreed war survives until the turn, only loading the original's file forgets it",
+          "[save][turn]") {
+    constexpr int kPendingWar = 0x897;
+    save::SaveFile s = valid_save();
+    auto state = save::to_turn_state(s);
+    REQUIRE(state.has_value());
+    REQUIRE(state->num_players >= 2);
+    state->players.w8(1, kPendingWar, 0);
+    REQUIRE_FALSE(save::apply_turn_state(s, *state).has_value());
+    const auto in_game = save::to_turn_state(s);
+    REQUIRE(in_game.has_value());
+    CHECK(in_game->players.u8(1, kPendingWar) == 0);
+
+    save::apply_load_fixups(s);
+    const auto loaded = save::to_turn_state(s);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->players.u8(1, kPendingWar) == 0xFF);
+}

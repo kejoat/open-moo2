@@ -49,7 +49,8 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
 `apply_economy_state(SaveFile&, EconomyState)` is the reverse of `to_economy_state`: it writes the colony, planet, star,
 leader, player, event and ship tables, the colony high-water mark, player and ship counts and the generator state
 into the save. Only bytes that differ from the state read from the same save are written, so applying an unchanged
-state changes nothing (including the load fix-ups, which the original repeats harmlessly). Not applied (the economy
+state changes nothing. The original's load fix-ups are a step of their own (`apply_load_fixups`, run once when the
+program opens an original save), because they forget the wars and peaces agreed for the next turn. Not applied (the economy
 does not model them): effects such as ship completion, messages, the stardate. A turn computed by the remake and
 written this way loads in the remake and in the original.
 
