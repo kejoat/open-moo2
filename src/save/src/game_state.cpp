@@ -13,6 +13,7 @@
 namespace openmoo2::save {
 namespace {
 
+constexpr std::size_t kStarRelocationOffset = 0x54;       // star: u16 per empire, where its new ships go
 constexpr std::size_t kStarWormholePartnerOffset = 0x29;  // star: the wormhole partner, 0xFF none
 
 SaveError error(SaveErrorCode code, std::string_view file, std::uint64_t offset, const std::string& detail) {
@@ -161,6 +162,11 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                 ++colonies[colony.owner];
             }
         }
+        std::array<std::uint16_t, sim::kMaxPlayers> relocation{};
+        for (std::size_t e = 0; e < relocation.size(); ++e) {
+            const std::size_t r = kStarRelocationOffset + 2 * e;
+            relocation[e] = static_cast<std::uint16_t>(s.raw[r] | (s.raw[r + 1] << 8));
+        }
         g.galaxy.stars.push_back({.name = s.name,
                                   .x = s.x,
                                   .y = s.y,
@@ -169,7 +175,8 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                                   .owner = s.unk20,
                                   .explored_by = s.raw[kStarExploredOffset],
                                   .wormhole = s.raw[kStarWormholePartnerOffset],
-                                  .colonies = colonies});
+                                  .colonies = colonies,
+                                  .relocation = relocation});
     }
     const std::size_t empires = std::min<std::size_t>(save.players.size(), sim::kMaxPlayers);
     for (std::size_t i = 0; i < empires; ++i) {

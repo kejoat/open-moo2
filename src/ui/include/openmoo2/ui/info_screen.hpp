@@ -114,17 +114,23 @@ struct InfoState {
     std::size_t category_page = 0;
     std::size_t chosen_entry = 0;  // of the open category
 };
-// What the screen opens with: the page and the graphs of the save (all four when none is switched on).
+// What the screen opens with: the page and the graphs of the save. The history page never opens without a graph: with
+// none switched on all four go on (verified 2026-12-19, also when the player turns to the page).
 [[nodiscard]] InfoState initial_info_state(const sim::InfoView& view);
 
 void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state);
 
 class InfoScreen final : public Screen {
 public:
-    // `remembered` (optional) holds the state of the last opening: the original writes the page and the graphs into the
-    // player record; the read-only screen keeps them with the session.
-    InfoScreen(sim::InfoView view, std::shared_ptr<const InfoArt> art,
-               std::shared_ptr<std::optional<InfoState>> remembered = nullptr);
+    InfoScreen(sim::InfoView view, std::shared_ptr<const InfoArt> art);
+
+    // The player record keeps the graphs (told after every click on a graph button) and the page (told when the screen
+    // closes), as in the original.
+    struct Keep {
+        std::function<void(const std::array<bool, sim::kHistoryGraphs>& graphs)> graphs{};
+        std::function<void(InfoPage page)> page{};
+    };
+    void set_keep(Keep keep);
 
     // A click on a message about one of the viewer's colonies (the app pushes the colony screen).
     using ColonyHandler = std::function<Transition(int colony)>;
@@ -143,12 +149,13 @@ private:
     void hover(render::Point at);
     void scroll(bool up);
     Transition leave();
+    void turn_to(InfoPage page);
 
     sim::InfoView view_;
     std::shared_ptr<const InfoArt> art_;
     InfoState state_{};
     ColonyHandler colony_handler_{};
-    std::shared_ptr<std::optional<InfoState>> remembered_{};
+    Keep keep_{};
     int pulse_ = 0;
 };
 

@@ -160,6 +160,10 @@ public:
     BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art, Commit commit, Buy buy = {},
                 Switch other_colony = {}, OpenDesign open_design = {});
 
+    // The settings' switch (GameOptions::drop_endless_items): OK deletes endless orders that stand before another item
+    // without asking.
+    void set_drop_endless(bool drop) noexcept { drop_endless_ = drop; }
+
     [[nodiscard]] std::string_view name() const noexcept override { return "build"; }
     [[nodiscard]] ScreenHelp help() const override { return help::build(); }
     Transition handle(const InputEvent& event) override;
@@ -197,6 +201,7 @@ private:
     Switch other_colony_;
     OpenDesign open_design_;
     OpenRefitDesign open_refit_design_{};
+    bool drop_endless_ = false;
     BuildQueueEditor editor_;
 
     BuildScreenState state_{};

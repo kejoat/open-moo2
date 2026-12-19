@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "settings_effects.hpp"
+
+#include <array>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+
+#include "battle_questions.hpp"
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/save/player_marks.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/message_box.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::size_t kHOutpostNotice = 0xD9;  // "<planet> is an outpost": there is no colony screen
+
+// Changes the running game outside a command: a mark of the screens, nothing a rule reads.
+template <typename Change>
+auto mark(Session& session, Change change) {
+    auto next = std::make_shared<save::SaveFile>(*session.save);
+    if constexpr (std::is_void_v<decltype(change(*next))>) {
+        change(*next);
+        session.save = std::move(next);
+    } else {
+        auto result = change(*next);
+        session.save = std::move(next);
+        return result;
+    }
+}
+
+}  // namespace
+
+std::optional<ui::Transition> open_colony_at_once(Session& session, std::size_t star) {
+    constexpr std::uint8_t kBlackHole = 6;
+    if (!session.options.auto_select_colony || !session.save || !session.assets || star >= session.save->stars.size() ||
+        session.save->stars[star].color == kBlackHole) {
+        return std::nullopt;
+    }
+    const auto colony =
+        mark(session, [&](save::SaveFile& game) { return save::colony_to_open(game, star, session.viewer); });
+    if (!colony) {
+        return std::nullopt;
+    }
+    const save::Colony& record = session.save->colonies[*colony];
+    if (record.raw[save::kColonyOutpostOffset] != 0) {
+        auto art = ui::load_notice_box_art(*session.assets);
+        auto fonts = session.assets->fonts();
+        auto h = session.assets->h_strings();
+        if (!art || !fonts || !h) {
+            OPENMOO2_LOG_WARN("app", "outpost notice: {}", !art ? art.error() : !fonts ? fonts.error() : h.error());
+            return std::nullopt;
+        }
+        const std::string planet = printed_planet_name(session, static_cast<std::uint16_t>(star), record.planet);
+        const auto format = (*h)->at(kHOutpostNotice);
+        return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(
+            *art, *fonts,
+            format_game_text(format ? std::string_view{*format} : std::string_view{},
+                             std::array<FormatArg, 1>{std::string_view{planet}}),
+            ui::kNoticeTextBase));
+    }
+    auto screen = open_colony_screen(session, *colony);
+    if (!screen) {
+        OPENMOO2_LOG_WARN("app", "{}", screen.error());
+        return std::nullopt;
+    }
+    return ui::Transition::push(std::move(*screen));
+}
+
+void note_colony_opened(Session& session, std::uint16_t colony) {
+    mark(session, [&](save::SaveFile& game) { save::note_colony_opened(game, colony, session.viewer); });
+}
+
+ui::InfoScreen::Keep keep_info_screen(Session& session) {
+    return {.graphs =
+                [&session](const std::array<bool, sim::kHistoryGraphs>& graphs) {
+                    mark(session, [&](save::SaveFile& game) { save::set_info_graphs(game, session.viewer, graphs); });
+                },
+            .page =
+                [&session](ui::InfoPage page) {
+                    mark(session, [&](save::SaveFile& game) {
+                        save::set_info_page(game, session.viewer, static_cast<std::size_t>(page));
+                    });
+                }};
+}
+
+}  // namespace openmoo2::app

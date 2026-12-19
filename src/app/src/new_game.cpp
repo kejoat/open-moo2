@@ -20,6 +20,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/player_marks.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -228,6 +229,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     auto built = save::build_new_game_save(*state, "new game");
     if (!built) {
         return Unexpected<std::string>{built.error().message};
+    }
+    if (session.options.auto_select_colony) {
+        save::note_first_colonies(*built, 0);
     }
     session.in_game = true;
     session.save = std::make_shared<const save::SaveFile>(std::move(*built));

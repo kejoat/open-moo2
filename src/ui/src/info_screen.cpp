@@ -291,12 +291,17 @@ Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& asse
     return std::shared_ptr<const InfoArt>{std::move(art)};
 }
 
+static void switch_graphs_on(InfoState& state) {
+    if (state.page == InfoPage::history && std::ranges::none_of(state.graphs, [](bool on) { return on; })) {
+        state.graphs.fill(true);
+    }
+}
+
 InfoState initial_info_state(const sim::InfoView& view) {
     InfoState state;
     state.page = static_cast<InfoPage>(std::min(view.page, sim::kInfoPages - 1));
-    if (std::ranges::any_of(view.graphs, [](bool on) { return on; })) {
-        state.graphs = view.graphs;
-    }
+    state.graphs = view.graphs;
+    switch_graphs_on(state);
     return state;
 }
 
@@ -343,21 +348,28 @@ void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
     }
 }
 
-InfoScreen::InfoScreen(sim::InfoView view, std::shared_ptr<const InfoArt> art,
-                       std::shared_ptr<std::optional<InfoState>> remembered)
-    : view_(std::move(view)),
-      art_(std::move(art)),
-      state_(initial_info_state(view_)),
-      remembered_(std::move(remembered)) {
-    if (remembered_ && *remembered_) {
-        state_.page = (*remembered_)->page;
-        state_.graphs = (*remembered_)->graphs;
+InfoScreen::InfoScreen(sim::InfoView view, std::shared_ptr<const InfoArt> art)
+    : view_(std::move(view)), art_(std::move(art)), state_(initial_info_state(view_)) {}
+
+void InfoScreen::set_keep(Keep keep) {
+    keep_ = std::move(keep);
+    if (keep_.graphs && state_.graphs != view_.graphs) {
+        keep_.graphs(state_.graphs);
+    }
+}
+
+void InfoScreen::turn_to(InfoPage page) {
+    state_.page = page;
+    const auto before = state_.graphs;
+    switch_graphs_on(state_);
+    if (keep_.graphs && state_.graphs != before) {
+        keep_.graphs(state_.graphs);
     }
 }
 
 Transition InfoScreen::leave() {
-    if (remembered_) {
-        *remembered_ = state_;
+    if (keep_.page) {
+        keep_.page(state_.page);
     }
     return Transition::pop();
 }
@@ -368,7 +380,7 @@ Transition InfoScreen::click(render::Point at) {
     };
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
         if (hits(art_->page_buttons[p][0], kPageButtonAt[p])) {
-            state_.page = static_cast<InfoPage>(p);
+            turn_to(static_cast<InfoPage>(p));
             state_.category = -1;  // the reference starts with its lists again
             state_.topic = -1;
             return Transition::stay();
@@ -378,6 +390,9 @@ Transition InfoScreen::click(render::Point at) {
         for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
             if (hits(art_->graph_buttons[g][0], {kGraphButtonX[g], kGraphButtonY})) {
                 state_.graphs[g] = !state_.graphs[g];
+                if (keep_.graphs) {
+                    keep_.graphs(state_.graphs);
+                }
             }
         }
     } else if (state_.page == InfoPage::technology) {

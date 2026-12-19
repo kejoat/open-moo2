@@ -923,6 +923,11 @@ Transition BuildScreen::on_ok() {
         finish(true);
         return Transition::stay();
     }
+    if (drop_endless_) {
+        editor_.delete_markers_before_items();
+        finish(true);
+        return Transition::stay();
+    }
     const std::int16_t code = editor_.queue()[static_cast<std::size_t>(marker)];
     const std::string name = art_->texts.item_name(view_, code);
     const std::string text = format_game_text(art_->texts.e_string(0x3B),

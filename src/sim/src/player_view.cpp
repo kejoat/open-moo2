@@ -497,6 +497,9 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOption
         if (s.wormhole < state.galaxy.stars.size() && (sight.explored || me.all_seeing || me.galactic_lore)) {
             sight.wormhole_to = s.wormhole;
         }
+        if (viewer < kMaxPlayers && s.relocation[viewer] < state.galaxy.stars.size()) {
+            sight.relocation_to = s.relocation[viewer];
+        }
         const std::uint8_t owner = visible_owner(s, me, viewer);
         if (owner < state.empires.size()) {
             sight.name_tone = NameTone::owner;

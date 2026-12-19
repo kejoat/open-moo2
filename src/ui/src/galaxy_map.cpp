@@ -84,6 +84,7 @@ constexpr render::LinePattern kOwnLinePattern = {110, 111, 114, 116, 116, 114, 1
 constexpr render::LinePattern kForeignLinePattern = {73, 74, 77, 79, 79, 77, 74, 73};
 // Wormhole lines are solid, in palette index 4 (docs/re/galaxy-map.md "Wormhole lines").
 constexpr render::LinePattern kWormholePattern = {4, 4, 4, 4, 4, 4, 4, 4};
+constexpr render::LinePattern kRelocationPattern = {110, 111, 112, 112, 110, 111, 112, 112};
 
 // The text format has one "%d" for the turns left.
 std::string format_eta(const std::string& format, std::int32_t turns) {
@@ -209,6 +210,19 @@ void draw_wormhole_lines(Surface& surface, const sim::GalaxyView& view, const Ma
         const sim::StarSight& partner = view.stars[s.wormhole_to];
         render::draw_pattern_line(surface.pixels(), viewport.to_screen(s.x, s.y),
                                   viewport.to_screen(partner.x, partner.y), kWormholePattern, 0, &*surface.clip());
+    }
+}
+
+// Relocation lines (docs/re/galaxy-map.md "Relocation lines"): from every star to the star its new ships go to, moving
+// like the lines of the fleets.
+void draw_relocation_lines(Surface& surface, const sim::GalaxyView& view, const MapViewport& viewport) {
+    for (const sim::StarSight& s : view.stars) {
+        if (s.relocation_to >= view.stars.size()) {
+            continue;
+        }
+        const sim::StarSight& target = view.stars[s.relocation_to];
+        render::movement_line(surface.pixels(), viewport.to_screen(s.x, s.y), viewport.to_screen(target.x, target.y),
+                              kRelocationPattern, viewport.animation, &*surface.clip());
     }
 }
 
@@ -612,6 +626,9 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
         }
     }
     draw_wormhole_lines(surface, view, viewport);
+    if (viewport.relocation_lines) {
+        draw_relocation_lines(surface, view, viewport);
+    }
     draw_star_names(surface, art, view, viewport);
     // Black holes before the stars, centred on their position. Each hole runs one frame ahead of the one before it in
     // the star table (verified with three holes, docs/re/new-game.md); the first shows the animation counter's frame.
@@ -1091,6 +1108,7 @@ void GalaxyMapScreen::draw(Surface& surface) {
         if (art_->frame && map_layout_.extra() != 0 && !wide_frame_) {
             wide_frame_ = make_wide_frame(*art_->frame, map_layout_);
         }
+        viewport_.relocation_lines = relocation_lines_ == nullptr || *relocation_lines_;
         overlays_.settings = overlay_settings_ != nullptr ? *overlay_settings_ : OverlaySettings{};
         panel_text_style_ = draw_galaxy_map(surface, *art_, view_, viewport_, parallax_,
                                             overlays_.settings.any() ? &overlays_ : nullptr, trip_ ? &*trip_ : nullptr,

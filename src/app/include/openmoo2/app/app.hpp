@@ -34,7 +34,6 @@
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/ui/build_screen.hpp"
-#include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/map_camera.hpp"
 #include "openmoo2/ui/map_zoom.hpp"
@@ -108,9 +107,6 @@ struct Session {
     std::string save_name{};                          // the loaded file's name, for messages
     // The race report's last tab: the original keeps it between openings (also for another empire).
     std::shared_ptr<std::size_t> report_tab = std::make_shared<std::size_t>(0);
-    // The information screen's page and switched-on graphs (the original writes them into the player record).
-    std::shared_ptr<std::optional<ui::InfoState>> info_state = std::make_shared<std::optional<ui::InfoState>>();
-    std::string info_state_of{};      // the save the state belongs to: another one brings its own
     std::filesystem::path save_to{};  // --save-to: where every turn end writes the game (empty = no)
     // --auto-save-dir: the folder of the auto-save (SAVE10.GAM, written before the turn end when the stardate x 10 is a
     // multiple of 4, as the original does). Empty = the save folder, while the auto-save option is on
@@ -195,7 +191,6 @@ struct Session {
         pending_summary = false;
         pending_invaders.reset();
         council_winner = -1;
-        info_state_of.clear();
         pending_effects.clear();
         game_end.reset();
         end_scores.clear();

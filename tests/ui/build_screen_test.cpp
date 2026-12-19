@@ -336,3 +336,31 @@ TEST_CASE("build screen: REFIT without a design of the hull class goes to the de
     CHECK(sent[0].design->name == "Anew");
     CHECK(sent[0].design->hull == 1);
 }
+
+TEST_CASE("build screen: OK asks about an endless order before another item, with the switch on it just goes (#259)",
+          "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.queue[0] = sim::kQueueTradeGoods;
+    v.queue[1] = 5;
+    auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+    art->confirm = std::make_shared<ui::ConfirmBoxArt>();
+    for (const bool drop : {false, true}) {
+        std::optional<sim::SetBuildQueue> sent;
+        ui::BuildScreen screen(v, art, [&](const sim::SetBuildQueue& c) -> std::optional<std::size_t> {
+            sent = c;
+            return std::nullopt;
+        });
+        screen.set_drop_endless(drop);
+        const ui::Transition t = screen.handle(click(592, 457));
+        if (!drop) {
+            CHECK(t.kind == ui::Transition::Kind::push);
+            CHECK_FALSE(sent);
+            continue;
+        }
+        CHECK(t.kind == ui::Transition::Kind::stay);
+        REQUIRE(sent);
+        CHECK(sent->items[0] == 5);
+        CHECK(sent->items[1] == sim::kQueueEmpty);
+        CHECK(screen.tick().kind == ui::Transition::Kind::pop);
+    }
+}
