@@ -99,6 +99,13 @@ struct MapViewport {
     [[nodiscard]] render::Point to_screen(std::int32_t gx, std::int32_t gy) const noexcept;
 };
 
+// The colours of a text in an empire's colour (the names of its stars): colour slot 0 and all others.
+struct EmpireTextColours {
+    std::uint8_t shade = 0;
+    std::uint8_t body = 0;
+};
+[[nodiscard]] EmpireTextColours empire_text_colours(std::uint8_t colour) noexcept;
+
 // Everything the galaxy map draws, loaded once (Assets). Picture numbers: docs/re/galaxy-map.md.
 struct GalaxyMapArt {
     formats::Vga6Palette base_palette{};                            // FONTS.LBX palette 0

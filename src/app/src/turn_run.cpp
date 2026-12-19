@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "auto_turn.hpp"
 #include "battle_questions.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -249,6 +250,7 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
     }
     if (err.empty()) {
         arm_research_prompt(session, **next);
+        arm_next_turn(session, **next);
     }
     if (session.game_end) {
         // The game is over: clips, score screens and the hall of fame take the map's place (#207).

@@ -5,6 +5,7 @@
 openmoo2_add_module(app
     SOURCES
         src/app.cpp
+        src/auto_turn.cpp
         src/battle_questions.cpp
         src/colonist_orders.cpp
         src/colony_actions.cpp

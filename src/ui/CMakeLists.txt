@@ -23,6 +23,7 @@ openmoo2_add_module(ui
         src/build_screen.cpp
         src/design_info.cpp
         src/refit_popup.cpp
+        src/turn_note.cpp
         src/turn_summary_screen.cpp
         src/wrapped_text.cpp
         src/leader_offer_screen.cpp
