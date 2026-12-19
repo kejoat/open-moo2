@@ -23,6 +23,7 @@ namespace openmoo2::ui {
 enum class LeaderOfferMode : std::uint8_t {
     leaders_screen,  // a question; the answer closes the popup
     after_turn,      // the answer shows a closing line first; without the money only that line
+    notice,          // no buttons: the notice of a new level, a leader who joins or goes (`LeaderNoticeScreen`)
 };
 
 inline constexpr render::Rect kLeaderOfferRejectField{212, 334, 80, 24};
@@ -30,7 +31,7 @@ inline constexpr render::Rect kLeaderOfferHireField{343, 334, 80, 24};
 
 struct LeaderOfferArt {
     std::optional<formats::PalettePart> palette{};
-    std::shared_ptr<const render::Sprite> box{};  // MAINPUPS.LBX 0x30
+    std::shared_ptr<const render::Sprite> box{};  // MAINPUPS.LBX 0x30 (0x33 for a notice)
     std::array<std::shared_ptr<const render::Sprite>, 2> reject{};
     std::array<std::shared_ptr<const render::Sprite>, 2> hire{};
     std::shared_ptr<const render::Sprite> portrait{};
@@ -50,6 +51,12 @@ enum class LeaderOfferState : std::uint8_t { question, rejected, too_expensive, 
 // `kind` 0 ship officer, 1 colony leader; `gifts` the sentence about the technologies the leader brings ("" = none).
 void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::size_t kind,
                        LeaderOfferMode mode, LeaderOfferState state, std::string_view gifts);
+
+// The popup of a notice about a leader (box without buttons; texts as the hire popup after a turn prints them): the
+// portrait, the skills, `title` in the top row and `text` in the lower one. The art comes from `load_leader_offer_art`
+// with a box of its own.
+void draw_leader_card(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::string_view title,
+                      std::string_view text);
 
 class LeaderOfferScreen final : public Screen {
 public:

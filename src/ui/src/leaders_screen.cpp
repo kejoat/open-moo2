@@ -314,14 +314,18 @@ void draw_leader_skill_lines(Surface& surface, const render::FontSet& fonts, con
                              const sim::LeaderRules& rules,
                              const std::array<std::shared_ptr<const render::Sprite>, 27>& icons,
                              const std::vector<sim::LeaderSkillLine>& skills, render::Point at, std::int32_t width,
-                             const std::array<std::uint8_t, formats::kFontColourSlots>& colours) {
+                             const std::array<std::uint8_t, formats::kFontColourSlots>& colours, bool without_percent) {
     const render::TextStyle style = make_style(3, colours, 1, 4);
     std::int32_t line = at.y;
     for (const sim::LeaderSkillLine& skill : skills) {
         const auto& entry = rules.skills[skill.skill];
         draw_sprite(surface, icons[std::min<std::size_t>(skill.skill / 2, 26)], {at.x + 2, line - 4});
         print(surface, fonts, style, at.x + 2 + 22, line, texts.e_string(static_cast<std::size_t>(entry[4])) + " ");
-        print_right(surface, fonts, style, at.x + width - 3, line, skill_value_text(entry[5], skill.value));
+        std::string value = skill_value_text(entry[5], skill.value);
+        if (without_percent && !value.empty() && value.back() == '%') {
+            value.pop_back();
+        }
+        print_right(surface, fonts, style, at.x + width - 3, line, value);
         line += 17;
     }
 }

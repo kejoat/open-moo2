@@ -30,6 +30,7 @@ openmoo2_add_module(ui
         src/turn_summary_screen.cpp
         src/wrapped_text.cpp
         src/leader_offer_screen.cpp
+        src/leader_notice_screen.cpp
         src/leaders_input.cpp
         src/leaders_screen.cpp
         src/audience_outline.cpp

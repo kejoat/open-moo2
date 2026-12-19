@@ -64,6 +64,27 @@ MessageDraws draw_message_scene(Rng& rng, std::uint8_t wordings) noexcept;
                                                               const ResearchRules& research, PlayerId player,
                                                               int empire);
 
+// The leader of the empire who reached a new level (leader byte +0x38), lowest number first.
+[[nodiscard]] std::optional<std::uint8_t> next_leader_level(const TurnState& state, PlayerId player);
+
+// What a spy did: a technology stolen or a building destroyed, told to the empire he works for (`own`) and to the
+// victim. The first record of `TurnState::spy_reports` that the empire has not seen.
+struct SpyDeed {
+    std::uint8_t record = 0;
+    bool own = false;
+    bool sabotage = false;
+    std::uint8_t other = 0;   // own: the victim; else the empire that is told to have done it (it may be framed)
+    std::int8_t framed = -1;  // own only: the empire that is blamed
+    std::uint16_t tech = 0;   // theft
+    std::uint8_t planet = 0;  // sabotage
+    std::uint8_t building = 0;
+    friend bool operator==(const SpyDeed&, const SpyDeed&) = default;
+};
+[[nodiscard]] std::optional<SpyDeed> next_spy_deed(const TurnState& state, PlayerId player);
+
+// The colony with conquered people nobody has decided about (colony +0x12F = 4); its screen opens and asks.
+[[nodiscard]] std::optional<std::uint16_t> next_conquered_colony(const TurnState& state, PlayerId player);
+
 // The colony with an empty build queue whose screen opens next (highest number first).
 [[nodiscard]] std::optional<std::uint16_t> next_idle_colony(const TurnState& state, PlayerId player);
 

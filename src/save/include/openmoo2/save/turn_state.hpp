@@ -31,6 +31,8 @@ inline constexpr std::size_t kHistoryIndexOffset =
     0x31C06;  // u16: next history write position = turn number (wraps at 350)
 inline constexpr std::size_t kHistoryScaleOffset =
     0x31C08;  // u16 x 4: graph scales (population, buildings, ships, tech)
+inline constexpr std::size_t kSpyReportCountOffset = 0x31C10;  // u16, then 50 records of 19 bytes
+inline constexpr std::size_t kSpyReportsOffset = 0x31C12;
 inline constexpr std::size_t kReportsDoneOffset = 0x31FC8;   // u8 bit mask per empire: the report probe found nothing
 inline constexpr std::size_t kColoniseDoneOffset = 0x31FD1;  // u8 x 9: one bit per star, no colonise question left
 inline constexpr std::size_t kColoniseDoneBytes = 9;

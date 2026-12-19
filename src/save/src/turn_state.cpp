@@ -101,6 +101,12 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     t.invaders.stopped = tail_u8(save, kInvaderStoppedOffset);
     t.invaders.last_attack = tail_u32(save, kInvaderLastAttackOffset);
     t.reports_done = tail_u8(save, kReportsDoneOffset);
+    t.spy_reports.resize(std::min<std::size_t>(tail_u16(save, kSpyReportCountOffset), sim::kSpyReportSlots));
+    for (std::size_t k = 0; k < t.spy_reports.size(); ++k) {
+        for (std::size_t b = 0; b < sim::kSpyReportBytes; ++b) {
+            t.spy_reports[k][b] = tail_u8(save, kSpyReportsOffset + k * sim::kSpyReportBytes + b);
+        }
+    }
     for (std::size_t k = 0; k < t.interesting.size(); ++k) {
         t.interesting[k] = tail_u8(save, kInterestingOffset + k);
     }
@@ -206,6 +212,14 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
     }
     if (after.reports_done != before->reports_done) {
         put(kReportsDoneOffset, after.reports_done, 1);
+    }
+    if (after.spy_reports != before->spy_reports) {
+        put(kSpyReportCountOffset, static_cast<std::uint32_t>(after.spy_reports.size()), 2);
+        for (std::size_t k = 0; k < after.spy_reports.size(); ++k) {
+            for (std::size_t b = 0; b < sim::kSpyReportBytes; ++b) {
+                put(kSpyReportsOffset + k * sim::kSpyReportBytes + b, after.spy_reports[k][b], 1);
+            }
+        }
     }
     for (std::size_t k = 0; k < after.interesting.size(); ++k) {
         if (after.interesting[k] != before->interesting[k]) {

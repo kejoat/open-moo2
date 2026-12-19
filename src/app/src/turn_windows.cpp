@@ -2,19 +2,24 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "turn_windows.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <functional>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "battle_questions.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
+#include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -22,6 +27,7 @@
 #include "openmoo2/sim/turn_windows.hpp"
 #include "openmoo2/ui/arrival_report_screen.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
+#include "openmoo2/ui/leader_notice_screen.hpp"
 #include "openmoo2/ui/map_boxes.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/research_screen.hpp"
@@ -39,8 +45,13 @@ constexpr std::int64_t kFirstStardate = 35000;  // the original shows nothing at
 constexpr std::size_t kRaceByte = 0x25, kTargetFieldByte = 0x321;
 constexpr std::size_t kFirstApplicationName = 83, kFirstBuildingName = 295;
 constexpr std::size_t kEStringArrival = 456;  // "<ships> arrive at the <star> system"
-constexpr std::size_t kEStringLeaderJoins = 0x248, kEStringLeaderLeaves = 0x249;
-constexpr std::size_t kEStringTreaty = 0x275;  // + treaty number
+constexpr std::size_t kEStringLeaderLevel = 1, kEStringLeaderJoins = 0x248, kEStringLeaderLeaves = 0x249;
+// R strings of the spies' reports: own theft (as a box only when the scene cannot be shown), own sabotage, the empire
+// that is blamed (appended), a theft from the viewer, a sabotage of the viewer.
+constexpr std::size_t kRStringOwnTheft = 169, kRStringOwnSabotage = 170, kRStringFramed = 171, kRStringTheft = 172,
+                      kRStringSabotage = 173;
+constexpr std::size_t kScienceCaptionTheft = 2;  // BILLTEXT.LBX: "<technology> was stolen from <race> by your spy"
+constexpr std::size_t kEStringTreaty = 0x275;    // + treaty number
 // JIMTEXT2: the words for a trade and a research treaty, a system and a tribute as goods.
 constexpr std::size_t kWordTrade = 73, kWordResearch = 74, kGoodsSystem = 58, kGoodsTribute = 72;
 constexpr int kExchangeRequest = 0x65;  // the empire wants a technology and offers a choice of others
@@ -209,6 +220,26 @@ void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView&
     view.facts[0x90] = view.facts[0x95] = goods_text(session, state, empire);
 }
 
+// The popup about a leader: his portrait and skills, the full name above and `sentence(rank name)` below.
+std::unique_ptr<ui::Screen> leader_notice(Session& session, std::uint8_t leader,
+                                          const std::function<std::string(const std::string&)>& sentence) {
+    auto view = save::to_leader_notice_view(*session.save, session.viewer, leader, session.rules->economy,
+                                            session.rules->leaders, session.save_name);
+    if (!view) {
+        OPENMOO2_LOG_WARN("app", "notice about a leader not shown: {}", view.error().message);
+        return nullptr;
+    }
+    auto art =
+        ui::load_leader_offer_art(*session.assets, view->row, session.rules->leaders, ui::LeaderOfferMode::notice);
+    if (!art) {
+        OPENMOO2_LOG_WARN("app", "notice about a leader not shown: {}", art.error());
+        return nullptr;
+    }
+    const std::string rank = ui::leader_rank_name((*art)->texts, view->row, view->kind);
+    return std::make_unique<ui::LeaderNoticeScreen>(
+        *art, view->row, ui::leader_full_name((*art)->texts, view->row, view->kind), sentence(rank));
+}
+
 }  // namespace
 
 Window research_window(Session& session) {
@@ -281,16 +312,13 @@ Window arrival_window(Session& session) {
         });
     if (report->leader >= 0) {
         // The leader who waited there joined, or left because the empire has enough of his kind.
-        constexpr int kEmployer = 0x3A;
-        auto now = save::to_turn_state(*session.save, session.save_name);
-        auto art = ui::load_notice_box_art(*session.assets);
-        auto fonts = session.assets->fonts();
-        if (now && art && fonts) {
-            const bool joined = now->leaders.u8(report->leader, kEmployer) == session.viewer;
-            screen->set_first(std::make_unique<ui::NoticeBoxScreen>(
-                *art, *fonts,
-                text(joined ? kEStringLeaderJoins : kEStringLeaderLeaves, leader_name(now->leaders, report->leader)),
-                ui::kNoticeTextBaseMap));
+        if (auto notice =
+                leader_notice(session, static_cast<std::uint8_t>(report->leader), [&](const std::string& name) {
+                    auto now = save::to_turn_state(*session.save, session.save_name);
+                    const bool joined = now && now->leaders.u8(report->leader, 0x3A) == session.viewer;
+                    return text(joined ? kEStringLeaderJoins : kEStringLeaderLeaves, name);
+                })) {
+            screen->set_first(std::move(notice));
         }
     }
     return ui::Transition::push(std::move(screen));
@@ -354,6 +382,87 @@ Window message_window(Session& session) {
     return ui::Transition::push(std::move(screen)).fading(true, false);
 }
 
+Window leader_window(Session& session) {
+    const auto state = open_reports(session);
+    const auto leader = state ? sim::next_leader_level(*state, session.viewer) : std::nullopt;
+    if (!leader) {
+        return std::nullopt;
+    }
+    constexpr const char* kWhat = "new level of a leader";
+    auto e = session.assets->e_strings();
+    auto screen = leader_notice(session, *leader, [&](const std::string& name) {
+        auto format = e ? (*e)->at(kEStringLeaderLevel) : decltype((*e)->at(0)){Unexpected{formats::TextError{}}};
+        return format_game_text(format ? std::string{*format} : std::string{},
+                                std::array<FormatArg, 1>{std::string_view{name}});
+    });
+    OPENMOO2_LOG_INFO("app", "leader {} of empire {} has reached a new level", *leader, session.viewer);
+    if (!read(session, Read::leader, *leader)) {
+        return skip(kWhat, std::format("leader {}", *leader));
+    }
+    return screen ? Window{ui::Transition::push(std::move(screen))} : std::nullopt;
+}
+
+Window spy_window(Session& session) {
+    const auto state = open_reports(session);
+    const auto deed = state ? sim::next_spy_deed(*state, session.viewer) : std::nullopt;
+    if (!deed) {
+        return std::nullopt;
+    }
+    constexpr const char* kWhat = "report of the spies";
+    const auto race = [&](std::size_t n) {
+        return n < session.save->players.size() ? session.save->players[n].race : std::string{};
+    };
+    auto names = session.assets->tech_names();
+    const auto name_at = [&](std::size_t first, std::size_t n) {
+        return names && first + n < (*names)->size() ? (**names)[first + n] : std::string{};
+    };
+    const std::string tech = name_at(kFirstApplicationName, deed->tech);
+    OPENMOO2_LOG_INFO("app", "spy report {} for empire {}: {} {}", deed->record, session.viewer,
+                      deed->own ? "own" : "foreign", deed->sabotage ? "sabotage" : "theft");
+    if (!read(session, Read::spies, deed->record)) {
+        return skip(kWhat, std::format("record {}", deed->record));
+    }
+    const std::string culprit = race(deed->other);
+    if (deed->own && !deed->sabotage) {
+        // A theft of the viewer's own spy is told in the laboratory scene, with the race of the victim.
+        auto art =
+            ui::load_science_art(*session.assets, player_byte(session, session.viewer, kRaceByte), 0, {deed->tech},
+                                 {.message = kScienceCaptionTheft, .technology = tech, .race = culprit, .spy = true});
+        if (art) {
+            return ui::Transition::push(std::make_unique<ui::ScienceScreen>(*art, session.options.animations));
+        }
+        OPENMOO2_LOG_WARN("app", "{}: scene not shown: {}", kWhat, art.error());
+    }
+    auto r = session.assets->r_strings();
+    auto notice = ui::load_notice_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    if (!r || !notice || !fonts) {
+        return skip(kWhat, !r ? r.error() : !notice ? notice.error() : fonts.error());
+    }
+    const auto text = [&](std::size_t n, std::initializer_list<std::string_view> words) {
+        auto format = (*r)->at(n);
+        const std::vector<FormatArg> args(words.begin(), words.end());
+        return format_game_text(format ? std::string{*format} : std::string{}, args);
+    };
+    const std::string building = name_at(kFirstBuildingName, deed->building);
+    const std::uint16_t planet_star =
+        deed->planet < session.save->planets.size() ? session.save->planets[deed->planet].star : 0;
+    const std::string planet = printed_planet_name(session, planet_star, deed->planet);
+    std::string line;
+    if (deed->own) {
+        line = deed->sabotage ? text(kRStringOwnSabotage, {culprit, building, planet})
+                              : text(kRStringOwnTheft, {tech, culprit});
+        if (deed->framed >= 0) {
+            line += text(kRStringFramed, {race(static_cast<std::size_t>(deed->framed))});
+        }
+    } else {
+        line =
+            deed->sabotage ? text(kRStringSabotage, {culprit, building, planet}) : text(kRStringTheft, {culprit, tech});
+    }
+    return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*notice, *fonts, std::move(line),
+                                                                      ui::kNoticeTextBaseMap, ui::kNoticeMapShift));
+}
+
 Window idle_colony_window(Session& session) {
     const auto state = open_reports(session);
     const auto colony = state ? sim::next_idle_colony(*state, session.viewer) : std::nullopt;
@@ -368,6 +477,25 @@ Window idle_colony_window(Session& session) {
     auto screen = open_colony_screen(session, *colony);
     if (!screen) {
         return skip("colony without a project", screen.error());
+    }
+    return ui::Transition::push(std::move(*screen));
+}
+
+// Check 14: the colony screen asks what to do with the conquered people (it opens with the question, #264). A colony
+// whose question stays open when its screen was left is not shown again (as with an empty queue above).
+Window conquered_window(Session& session) {
+    const auto state = open_reports(session);
+    const auto colony = state ? sim::next_conquered_colony(*state, session.viewer) : std::nullopt;
+    if (!colony) {
+        return std::nullopt;
+    }
+    if (session.idle_colony_shown == *colony) {
+        return skip("colony with conquered people", std::format("colony {} was shown", *colony));
+    }
+    session.idle_colony_shown = *colony;
+    auto screen = open_colony_screen(session, *colony);
+    if (!screen) {
+        return skip("colony with conquered people", screen.error());
     }
     return ui::Transition::push(std::move(*screen));
 }

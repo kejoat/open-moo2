@@ -1328,7 +1328,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         return out;
     }
     if (kind == "read") {
-        auto what = number(words[2], "report kind", 0, 3);
+        auto what = number(words[2], "report kind", 0, 5);
         auto which = number(words[3], "report number", 0, 254);
         auto wordings = number(words.size() > 4 ? words[4] : "0", "number of wordings", 0, 26);
         if (!what || !which || !wordings) {

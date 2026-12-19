@@ -59,6 +59,9 @@ TEST_CASE("turn state: changed tables, stardate, generator and globals reach the
     state->invaders.last_attack = 35041;
     state->colonise_done[0] = 0x21;
     state->colonise_done[8] = 0x80;
+    state->spy_reports.clear();  // the synthetic save's bytes are random
+    state->spy_reports.push_back({1, 2, 0, 1, 0xFF, 3, 9, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7});
+    state->spy_reports.push_back({2, 0xFF, 0xFF, 0, 1, 0, 109, 1});
     REQUIRE_FALSE(save::apply_turn_state(s, *state).has_value());
 
     const auto again = save::to_turn_state(s);
@@ -73,6 +76,21 @@ TEST_CASE("turn state: changed tables, stardate, generator and globals reach the
     CHECK(again->invaders == state->invaders);
     CHECK(again->colonise_done[0] == 0x21);
     CHECK(again->colonise_done[8] == 0x80);
+    CHECK(again->spy_reports == state->spy_reports);
+    // The count and the records stand where the original keeps them (docs/re/formats/save.md).
+    const auto bytes = save::serialize_save(s);
+    REQUIRE(bytes.has_value());
+    CHECK((*bytes)[save::kSpyReportCountOffset] == 2);
+    CHECK((*bytes)[save::kSpyReportsOffset] == 1);
+    CHECK((*bytes)[save::kSpyReportsOffset + 18] == 7);
+    CHECK((*bytes)[save::kSpyReportsOffset + 19 + 6] == 109);
+
+    // More records than the list holds are cut off; a shorter list writes the count back.
+    state->spy_reports.resize(1);
+    REQUIRE_FALSE(save::apply_turn_state(s, *state).has_value());
+    const auto one = save::to_turn_state(s);
+    REQUIRE(one.has_value());
+    CHECK(one->spy_reports.size() == 1);
 }
 
 TEST_CASE("turn state: a bad count or stardate leaves the save unchanged", "[save][turn]") {

@@ -49,4 +49,12 @@ std::size_t set_leader_titles(SaveFile& save, std::span<const std::array<std::ui
     const SaveFile& save, sim::PlayerId viewer, const sim::EconomyRules& economy, const sim::LeaderRules& leaders,
     std::string_view name = "<save>");
 
+// The panel of one leader of the viewer for the notice of a new level, a leader who joins or one who goes (the offer's
+// fields: row, kind, gifts; the treasury is the viewer's).
+[[nodiscard]] Expected<sim::LeaderOfferView, SaveError> to_leader_notice_view(const SaveFile& save,
+                                                                              sim::PlayerId viewer, int leader,
+                                                                              const sim::EconomyRules& economy,
+                                                                              const sim::LeaderRules& leaders,
+                                                                              std::string_view name = "<save>");
+
 }  // namespace openmoo2::save
