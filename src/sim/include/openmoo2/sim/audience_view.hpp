@@ -92,6 +92,7 @@ struct AudienceView {
     std::map<std::uint8_t, std::string> facts{};
     std::string afterword{};  // a text the original puts behind some messages
     std::uint32_t pick = 0;   // chooses the wording of the greeting among the alternatives
+    std::uint32_t greeting_wording = 0;        // the generator right before the pick of the greeting's wording
     friend bool operator==(const AudienceView&, const AudienceView&) = default;
 };
 

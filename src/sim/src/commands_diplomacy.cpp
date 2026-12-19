@@ -186,6 +186,23 @@ void recalc_empires(TurnState& ts, const TurnRules& rules, int a, int b) {
     economy.player_stats(b);
 }
 
+// The audience scene picks the wording of a message when it shows it (verified live: one draw per message). Returns the
+// generator before the pick.
+std::uint32_t draw_wording(Rng& rng) {
+    const std::uint32_t state = rng.seed();
+    (void)rng.next_raw();
+    return state;
+}
+
+// The audience builds the exchange lines again (0x26D19, one draw): after an accepted treaty, a technology gift and an
+// exchange, and only then.
+void rebuild_exchange_lines(Diplomacy& dip, int player, int other, CommandResult& out) {
+    auto& lines = out.exchange_lines.emplace();
+    for (const auto& e : dip.swap_lists(player, other)) {
+        lines.emplace_back(static_cast<std::uint16_t>(e.take), static_cast<std::uint16_t>(e.give));
+    }
+}
+
 void hand_over(TurnState& ts, int star, int giver, int taker);
 constexpr std::array<int, 5> kProposals{1, 2, 3, 7, 8};
 
@@ -229,6 +246,9 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
             out.offer_tech = static_cast<std::int32_t>(reply.out_tech);
             out.offer_star = static_cast<std::int32_t>(reply.out_star);
             out.offer_tribute = static_cast<std::int32_t>(dipmath::s16(reply.out_treaty));
+            // The question of the counter-offer draws its heading, then its message is shown (0x19B78).
+            out.offer_heading = ts.diplomacy.core.rng.rnd(2) == 1 ? 0 : 1;
+            out.offer_wording = draw_wording(ts.diplomacy.core.rng);
             if (o.accept_counter) {
                 if (!dip.apply_counter_offer(a, other, reply)) {
                     // Nothing may change on a refusal: the loan hands the restored table and generator back.
@@ -263,6 +283,7 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
             } else {
                 dip.set_treaty(a, other, o.kind);
             }
+            rebuild_exchange_lines(dip, a, other, out);
         }
         if (dip.failed()) {
             out.message = "a research call the original would not leave";
@@ -720,7 +741,7 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
                 loan.gained(rules, dip);
                 out.reply = dip.gift_thanks(h, other, 3, o.amount);
                 dip.remember_gift(other, h, true);
-                dip.swap_list_draw();  // the swap list rebuilt after a gift draws once
+                rebuild_exchange_lines(dip, h, other, out);
                 break;
             }
             case 3:
@@ -787,7 +808,7 @@ CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId play
             loan.gained(rules, dip);
             dip.gain_tech(other, o.give);
             loan.gained(rules, dip);
-            dip.swap_list_draw();  // the exchange lists are rebuilt
+            rebuild_exchange_lines(dip, h, other, out);
             dip.refusal_penalty(h, other);
             constexpr int kComponent = dip::kRel0 + dip::kRelStep * 2;
             ts.diplomacy.core.players.w16(h, kComponent + 2 * other,
@@ -898,7 +919,26 @@ bool is_diplomacy_order(const Command& command) {
            std::holds_alternative<ExchangeTech>(command.order);
 }
 
-CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, const Command& command) {
+namespace {
+
+// Whether the audience shows a message of the empire after the command (and draws its wording).
+bool shows_reply(const Command& command, const CommandResult& out) {
+    if (!out.ok()) {
+        return false;
+    }
+    if (const auto* war = std::get_if<DeclareWar>(&command.order)) {
+        return war->at_once;
+    }
+    if (std::holds_alternative<ExchangeTech>(command.order)) {
+        return out.answer == 0;  // an agreed exchange has a fixed text
+    }
+    if (std::holds_alternative<Demand>(command.order) || std::holds_alternative<OfferGift>(command.order)) {
+        return out.reply != 0;
+    }
+    return std::holds_alternative<ProposeTreaty>(command.order) || std::holds_alternative<BreakTreaty>(command.order);
+}
+
+CommandResult apply_order(TurnState& ts, const TurnRules& rules, const Command& command) {
     return std::visit(
         [&](const auto& order) -> CommandResult {
             using T = std::decay_t<decltype(order)>;
@@ -925,6 +965,16 @@ CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, con
             }
         },
         command.order);
+}
+
+}  // namespace
+
+CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, const Command& command) {
+    CommandResult out = apply_order(ts, rules, command);
+    if (shows_reply(command, out)) {
+        out.reply_wording = draw_wording(ts.rng);
+    }
+    return out;
 }
 
 std::vector<int> systems_to_hand_over(TurnState& ts, const TurnRules& rules, int giver, int taker) {

@@ -132,7 +132,9 @@ std::shared_ptr<const ui::AudienceArt> art_with_menus() {
     a->war_confirm = {"sure?", {"yes", "cancel"}};
     a->surrender_confirm = {"sure?", {"yes", "cancel"}};
     a->counter_menu = {"think", {"agree", "forget"}};
-    a->replies = {{0x82, "leave"}, {0x83, "pact signed"}, {0x85, "trade signed"}, {0x8A, "no"}, {0xAA, "pay \x90 now"}};
+    a->counter_heading_2 = "consider";
+    a->replies = {
+        {0x82, {"leave"}}, {0x83, {"pact signed"}}, {0x85, {"trade signed"}}, {0x8A, {"no"}}, {0xAA, {"pay \x90 now"}}};
     a->offer_tribute_text = "\x82% tribute";
     a->offer_system_text = "\x81 system";
     a->tech_names.assign(90, "tech");
@@ -207,6 +209,7 @@ TEST_CASE("audience scene: a counter-offer is asked before it is sent", "[ui][au
         if (preview) {
             r.offer_kind = 1;
             r.offer_bc = 400;
+            r.offer_heading = static_cast<int>(sent.size());  // the second question has the other wording
         } else {
             sent.push_back(sim::to_text(c));
             r.answer = std::get<sim::ProposeTreaty>(c.order).accept_counter ? 1 : 0;
@@ -222,12 +225,14 @@ TEST_CASE("audience scene: a counter-offer is asked before it is sent", "[ui][au
     CHECK(sent.empty());
     CHECK(screen.state().level == ui::AudienceLevel::counter);
     CHECK(screen.state().message == "pay 400 BC now");
+    CHECK_FALSE(screen.state().second_heading);
     screen.handle(click_at(60, entry_y(1)));  // forget it
     REQUIRE(sent.size() == 1);
     CHECK(sent[0] == "propose 0 2 1 0");
     CHECK(screen.state().message == "no");
     screen.handle(click_at(60, entry_y(0)));
     screen.handle(click_at(60, entry_y(3)));
+    CHECK(screen.state().second_heading);
     screen.handle(click_at(60, entry_y(0)));  // agree
     REQUIRE(sent.size() == 2);
     CHECK(sent[1] == "propose 0 2 1 1");
@@ -256,11 +261,21 @@ TEST_CASE("audience scene: war and surrender end the audience after a click", "[
     CHECK(sent[0] == "war 0 2 1");
     CHECK(screen.closing());
     CHECK(screen.handle(click_at(300, 300)).kind == ui::Transition::Kind::pop);
+
+    // Surrender: its question keeps the message on screen, the scene closes without another word.
+    ui::AudienceScreen second(talking_view(), art_with_menus());
+    second.set_handlers(h);
+    skip_entrance(second);
+    second.handle(click_at(60, entry_y(6)));
+    CHECK(second.state().level == ui::AudienceLevel::confirm_surrender);
+    CHECK(second.state().message.empty());
+    CHECK(second.handle(click_at(60, entry_y(0))).kind == ui::Transition::Kind::pop);
+    CHECK(sent.back() == "surrender 0 2");
 }
 
 TEST_CASE("audience scene: the empire leaves when its relations are at the bottom", "[ui][audience][diplomacy]") {
     ui::AudienceHandlers h;
-    h.send = [&](const sim::Command&, bool) { return sim::CommandResult{}; };
+    h.send = [&](const sim::Command&, bool) { return sim::CommandResult{.reply = 0x85}; };
     h.refresh = [] {
         sim::AudienceView v = talking_view();
         v.talks = false;
@@ -271,10 +286,13 @@ TEST_CASE("audience scene: the empire leaves when its relations are at the botto
     ui::AudienceScreen screen2(with_break, art_with_menus());
     screen2.set_handlers(h);
     skip_entrance(screen2);
-    screen2.handle(click_at(60, entry_y(1)));  // break
-    screen2.handle(click_at(60, entry_y(0)));  // the trade treaty
-    CHECK(screen2.state().message == "leave");
+    screen2.handle(click_at(60, entry_y(1)));          // break
+    screen2.handle(click_at(60, entry_y(0)));          // the trade treaty
+    CHECK(screen2.state().message == "trade signed");  // the reply first, then the last words, each with a click
     CHECK(screen2.closing());
+    CHECK(screen2.handle(click_at(300, 300)).kind == ui::Transition::Kind::stay);
+    CHECK(screen2.state().message == "leave");
+    CHECK(screen2.handle(click_at(300, 300)).kind == ui::Transition::Kind::pop);
 }
 
 TEST_CASE("audience scene: demands and gifts pick their target from a list and send it", "[ui][audience][diplomacy]") {
@@ -288,8 +306,8 @@ TEST_CASE("audience scene: demands and gifts pick their target from a list and s
     a->next_page = "next";
     a->cancel = "cancel";
     a->tech_names.assign(83 + 20, "t");
-    a->replies[0xA9] = "agreed";
-    a->replies[0xA3] = "thanks";
+    a->replies[0xA9] = {"agreed"};
+    a->replies[0xA3] = {"thanks"};
     sim::AudienceView v = talking_view();
     v.offers.demand = {true, false, false, true, false, true, true, false, false};
     v.offers.demand_empires[0] = {1, 4};
@@ -519,4 +537,70 @@ TEST_CASE("audience scene: the statement of an empire that comes by itself", "[u
     CHECK(screen.handle(move_to(320, 300)).kind == ui::Transition::Kind::stay);
     CHECK(screen.handle(click_at(320, 300)).kind == ui::Transition::Kind::stay);
     CHECK(screen.handle(click_at(320, 300)).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("audience scene: the exchange lines stay as they are until a command builds them again",
+          "[ui][audience][diplomacy]") {
+    auto a = std::make_shared<ui::AudienceArt>(*art_with_menus());
+    a->cancel = "cancel";
+    a->tech_names.assign(83 + 20, "t");
+    for (std::size_t k = 0; k < 20; ++k) {
+        a->tech_names[83 + k] = std::to_string(k);
+    }
+    sim::AudienceView v = talking_view();
+    v.offers.exchange = {{5, 7}};
+    ui::AudienceScreen screen(v, a);
+    std::optional<std::vector<std::pair<std::uint16_t, std::uint16_t>>> lines;
+    bool war = false;
+    ui::AudienceHandlers h;
+    h.send = [&](const sim::Command&, bool) { return sim::CommandResult{.reply = 0x85, .exchange_lines = lines}; };
+    h.refresh = [&] {  // the game would find other lines now
+        sim::AudienceView fresh = talking_view();
+        fresh.offers.exchange = {{9, 1}};
+        fresh.enabled[static_cast<std::size_t>(sim::AudienceEntry::demand)] = !war;
+        return std::optional<sim::AudienceView>{fresh};
+    };
+    screen.set_handlers(h);
+    skip_entrance(screen);
+    const auto first_line = [&] {
+        screen.handle(click_at(60, entry_y(4)));
+        return screen.state().level == ui::AudienceLevel::pick ? screen.state().pick.entries.at(0) : std::string{"dim"};
+    };
+    const auto propose = [&] {
+        screen.handle(click_at(60, entry_y(0)));
+        screen.handle(click_at(60, entry_y(0)));
+    };
+    propose();
+    CHECK(first_line() == "  5");
+    screen.handle(click_at(60, entry_y(1)));  // cancel
+    lines = {{8, 2}, {3, 4}};
+    propose();
+    CHECK(first_line() == "  8");
+    screen.handle(click_at(60, entry_y(2)));
+    lines.emplace();
+    propose();
+    CHECK(first_line() == "dim");  // nothing to exchange any more
+    lines = {{8, 2}};
+    war = true;
+    propose();
+    CHECK(first_line() == "dim");  // nor in a war
+}
+
+TEST_CASE("audience scene: a row shows what the hologram changed since the message appeared", "[ui][audience]") {
+    ui::AudienceArt art;
+    art.loop_changes.resize(3);
+    art.loop_changes[0][100] = {.first = 40, .last = 41};
+    art.loop_changes[1][100] = {.first = 42, .last = 43};
+    art.loop_changes[2][100] = {.first = 60, .last = 60};
+    ui::AudienceState state;
+    state.frame = 10;  // the entrance: no text yet
+    CHECK(ui::audience_changes(art, state, 100).empty());
+    state.frame = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) + 1;
+    CHECK(ui::audience_changes(art, state, 100) == std::vector<render::ClipRect>{{168, 100, 175, 100}});
+    CHECK(ui::audience_changes(art, state, 99).empty());
+    state.message_frames = 1;  // together with the picture before: neighbouring groups are one part
+    CHECK(ui::audience_changes(art, state, 100) == std::vector<render::ClipRect>{{160, 100, 175, 100}});
+    state.message_frames = 50;
+    CHECK(ui::audience_changes(art, state, 100) ==
+          std::vector<render::ClipRect>{{160, 100, 175, 100}, {240, 100, 243, 100}});
 }
