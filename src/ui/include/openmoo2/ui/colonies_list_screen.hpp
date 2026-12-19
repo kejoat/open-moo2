@@ -28,6 +28,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colony_scroll.hpp"
 #include "openmoo2/ui/list_map_box.hpp"
+#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/planet_note.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
@@ -229,6 +230,8 @@ private:
     std::shared_ptr<ColonyScroll> scroll_ = std::make_shared<ColonyScroll>();
     ColoniesListState state_{};
     std::uint32_t ticks_ = 0;
+    PassClock passes_{};  // the loop of the original runs one pass a timer tick (measured, #277)
+    std::uint32_t pass_count_ = 0;
     const OverlaySettings* overlays_ = nullptr;
     ColoniesListLayout layout_{};
     render::Framebuffer8 wide_background_{};  // made when first needed; only on a wide canvas

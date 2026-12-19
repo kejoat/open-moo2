@@ -127,7 +127,6 @@ std::int32_t pop_pitch(const ColoniesListLayout& layout, std::uint8_t job, std::
     return squeezed_pitch(30, layout.pop_limit[job] - 10 - layout.pop_x[job] - 10, static_cast<std::int32_t>(count));
 }
 
-constexpr std::uint32_t kTicksPerPass = 4;
 constexpr std::uint32_t kTicksPerBlink = 18;  // 0.3 s
 constexpr render::Point kMoraleAt{106, 422};
 constexpr std::int32_t kMoraleLimit = 366;
@@ -993,7 +992,10 @@ ScreenHelp ColoniesListScreen::help() const {
 
 Transition ColoniesListScreen::tick() {
     ++ticks_;
-    state_.pass = ticks_ / kTicksPerPass;
+    if (passes_.tick()) {
+        ++pass_count_;
+    }
+    state_.pass = pass_count_;
     state_.pop_lit = (ticks_ / kTicksPerBlink) % 2 == 1;
     return Transition::stay();
 }
