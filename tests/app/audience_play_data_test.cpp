@@ -136,6 +136,8 @@ struct Replay {
         e.pos = {p[0], p[1]};
         const bool popped = screen->handle(e).kind == ui::Transition::Kind::pop;
         closed = closed || popped;
+        ui::Surface surface;
+        screen->draw(surface);  // as in the program: every state is seen once
     }
 
     void picture(const std::string& name, const std::vector<render::Rect>& ignore) {
@@ -186,6 +188,16 @@ struct Replay {
         for (std::int32_t n = 0; n < kLoop && best > 0; ++n) {
             ui::AudienceState state = best_state;
             state.message_frames = n;
+            compare(state);
+        }
+        for (std::int32_t n = 0; n < kLoop * kLoop && best > 0 && !best_state.past.empty(); ++n) {
+            ui::AudienceState state = best_state;  // the messages before: each of them shown for the same time
+            state.message_frames = n / kLoop;
+            std::int32_t ended = state.message_frames + 1;
+            for (auto past = state.past.rbegin(); past != state.past.rend(); ++past, ended += n % kLoop + 1) {
+                past->first = ended;
+                past->last = ended + n % kLoop;
+            }
             compare(state);
         }
         if (best > 0) {
