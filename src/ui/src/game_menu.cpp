@@ -122,7 +122,7 @@ void draw_pager(const Painter& p, const GameMenuState& s) {
 
 void draw_name_edit(const Painter& p, const SaveNameEdit& e, const render::TextStyle& style, std::int32_t y) {
     p.text(style, {kSaveNameX, y}, e.text);
-    if (e.cursor_on) {
+    if (e.cursor_lit) {
         const std::string before = e.text.substr(0, e.cursor);
         p.text(style, {kSaveNameX + render::text_width(*p.art.fonts, style, before), y}, "_");
     }

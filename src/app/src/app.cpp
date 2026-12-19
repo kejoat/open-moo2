@@ -774,7 +774,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         return open_fleet_panel(session, name, galaxy, icon, anchor);
     });
     if (session.game_menu) {
-        map->set_game_handler([&session] { return session.game_menu(); });
+        map->set_game_handler([&session] { return session.game_menu(); },
+                              session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);
     }
     map->set_colonies_handler([&session]() -> ui::Transition {
         auto list = open_colonies_list(session);

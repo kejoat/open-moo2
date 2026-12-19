@@ -95,8 +95,8 @@ struct SaveNameEdit {
     std::size_t row = 0;
     std::string text{};
     std::size_t cursor = 0;
-    bool touched = false;    // a key was pressed: the first one, backspace, clears the old name
-    bool cursor_on = false;  // the blinking line under the cursor's place
+    bool touched = false;     // a key was pressed: the first one, backspace, clears the old name
+    bool cursor_lit = false;  // the blinking line under the cursor's place
 };
 
 struct GameMenuState {
