@@ -322,4 +322,7 @@ portrait of the leader that stands in its place, opens the screen on the colony'
 - The small fleet icons' frames (see "Star map"); the movement lines of the ship page's map; the fleet icon of the ship page.
 - The arrows' stack order on the ship page.
 - The **initial star** of the colony page (the original: the star variable the opening screen left, the remake: the capital's).
+- One of the two recorded German question boxes: the first of three lines stands 1 px further left in the original; the other lines, the
+  second box and the English boxes are equal. Cause not found.
+- Only read from the code, not seen live: the limit of four leaders per kind, the gift sentence, the message H 0x114.
 - Help texts of a skill (a right click on a skill line). The government name in the gift sentence of record 0x2F is not shown by the remake.
