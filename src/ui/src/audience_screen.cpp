@@ -1255,6 +1255,8 @@ void AudienceScreen::choose(std::size_t entry) {
                 send_and_show(command, false);
             }
             break;
+        case AudienceLevel::request:  // (answered in request_event)
+            break;
     }
 }
 
