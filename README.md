@@ -33,10 +33,16 @@ rules in our own words: no extracted assets, texts or code listings.
 In development, no release yet. The remake already plays from an original save or a new game: turns with the
 original's rules (computer empires byte-equal with the original over long test runs), colony, build and research
 orders, colonising, diplomacy, battles in the turn (AUTO), the galactic council and the end of the game, music and
-sound, and a Rules window with Classic and Remake modes and optional bug fixes. Still missing for 1.0 among others:
-giving orders in tactical battles by hand, some animations and screens, packaging. Details on the
-[website](https://kejoat.github.io/open-moo2/); planning and decisions in
-[`docs/design/remake-planning.md`](docs/design/remake-planning.md) and [`docs/decisions/`](docs/decisions/).
+sound, and a Rules window with Classic and Remake modes and optional bug fixes. **The first start needs no command
+line:** without game data the program opens an import screen (English and German) that finds an installed copy of
+the game by itself, or lets you choose its folder, a disc image or the disc, says in plain words what it found,
+imports it once and starts the game; your copy is only read. It supports the English and German retail CDs, the
+current GOG and Steam versions and installs updated with the community 1.50 patch. The Windows setup (per user, no
+administrator rights, with a portable option) and the Linux AppImage are built on request from the sources and not
+yet published: see [`docs/installation.md`](docs/installation.md). Still missing for 1.0 among others: giving orders
+in tactical battles by hand and some animations and screens. Details on the [website](https://kejoat.github.io/open-moo2/);
+planning and decisions in [`docs/design/remake-planning.md`](docs/design/remake-planning.md) and
+[`docs/decisions/`](docs/decisions/).
 
 | Where | What |
 |---|---|
@@ -59,9 +65,10 @@ C++20 with CMake presets and vcpkg; one command per platform (details, prerequis
 ./build.sh             # Linux / WSL (GCC): configure, build, test
 ```
 
-`openmoo2 --load SAVE1.GAM` shows the galaxy map of your own 1.31 save, read-only (the first game screen; it needs the
-data imported from your own copy with `openmoo2-tool import run`, or `--data <folder>`); `--classic` shows it at
-exactly 640x480, the default Modern mode scales it to the window. Without `--load` the program shows a test picture.
+`openmoo2` starts the game (Remake); `openmoo2 --classic` starts Classic, the original's 640x480 picture. The first
+start imports your own copy of the game through the import screen ([`docs/installation.md`](docs/installation.md));
+`openmoo2 --load SAVE1.GAM` shows the galaxy map of your own 1.31 save, read-only, `--data <folder>` names the imported
+data. The same import runs without a window as `openmoo2-tool import run`.
 `openmoo2-tool --help` lists the fan and modding tool ([`docs/tools/README.md`](docs/tools/README.md)).
 
 Open work is tracked in [GitHub issues](https://github.com/kejoat/open-moo2/issues).

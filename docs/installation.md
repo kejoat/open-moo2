@@ -1,0 +1,73 @@
+# Installing OpenMOO2 and importing the game
+
+OpenMOO2 contains no game data. Every player brings an own copy of the original game; the program reads it once on
+the first start and afterwards runs from its own verified copy of the data files (no disc, no image needed). Decisions:
+[ADR 0010](decisions/0010-platforms-and-packaging.md) (packages), [ADR 0001](decisions/0001-reference-edition-and-import-sources.md)
+(which copies work), design of the screen: [`design/first-start.md`](design/first-start.md).
+
+## Which copies work
+
+The English and German retail CDs, the current GOG and Steam versions, and installs updated with the community
+1.50 patch. Older versions than 1.31 (the retail CDs carry 1.30) import too; the Remake mode runs with them, the Classic
+mode is built for 1.31 and says so after the import (the official 1.31 patch can be added as a further source). The
+screen tells you what it found, what is missing and what that means; a copy it does not recognise is refused with the
+reason instead of being imported half.
+
+## Installing
+
+Packages are built on request from the sources (an action of the project's CI, [`building.md`](building.md#release-packages));
+nothing is published yet.
+
+- **Windows 10/11 (x64):** run `OpenMOO2-<version>-setup-x64.exe`. It installs for the current user without
+  administrator rights (the setup offers "all users" if you want it) and adds start menu entries **OpenMOO2** (Remake)
+  and **OpenMOO2 Classic** (the original's 640x480 picture); the task *desktop shortcuts* adds both to the desktop.
+  The task **portable mode** puts `portable.txt` next to the program: saves, settings and the imported game then stay in
+  the folder `userdata` beside it (choose a folder you can write to, e.g. on a USB stick); a portable install has no
+  uninstaller and no start menu entries. The setup is not code-signed yet, so Windows SmartScreen may warn about an
+  unknown publisher. Unattended:
+  `OpenMOO2-<version>-setup-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER [/DIR="..."] [/TASKS="portable,desktopicon"] [/LOG="setup.log"]`.
+  Uninstalling keeps saves, settings and the imported game (`%APPDATA%\OpenMOO2`, or `userdata` of a portable folder);
+  delete that folder by hand to remove them.
+- **Linux (x64, also Steam Deck):** make `OpenMOO2-<version>-x86_64.AppImage` executable and run it. Its menu entry has
+  the action *OpenMOO2 Classic*; `./OpenMOO2-<version>-x86_64.AppImage --classic` starts Classic, and
+  `./OpenMOO2-<version>-x86_64.AppImage --tool import detect` runs the command line tool.
+- **macOS:** only built in CI to see that it compiles; no package, not tested.
+
+## The first start
+
+Start OpenMOO2. Without imported game data it opens the **import screen** (also the first thing you see in Classic):
+
+1. It looks for installed copies by itself (GOG, Steam, Heroic, Lutris, Wine prefixes, discs in drives) and lists them
+   with a colour mark and one word each: *ready*, *ready, with differences*, *incomplete*, *not recognised*, *cannot be
+   read*. The text box below says in plain words what was found in the selected copy, what is missing and what it means.
+2. Not found, or you have another one? **Folder...** (the folder of an installed game), **Disc image...** (ISO, BIN/CUE,
+   IMG/CCD, MDS/MDF, or an official patch archive) and **Disc drive** add it to the list; the system's file dialogs open.
+   The program only reads what you give it. A disc image is read through a temporary folder (about 330 MB for the retail
+   CD) that is removed again.
+3. **Import** (Enter) copies and verifies the files of the selected copy into the program's own data folder; the other
+   ready copies in the list supply the exact English 1.31 texts where the selected one has older ones. A bar shows the
+   progress; **Stop** (Esc) ends it, what is copied stays and a new import carries on from there.
+4. When it is done, **Start the game** (Enter) goes to the main menu. A failed import names the file and the reason;
+   **Back** returns to the list.
+
+Keys: Up/Down/Home/End choose a copy, Delete removes it from the list, `F`, `I` and `D` (German: `O`, `A`, `L`) add a
+folder, an image or a drive, Enter imports or continues, Esc leaves; the mouse does the same; F11 switches full screen.
+The screen speaks English or German like the rest of the program (`--language en|de`, the settings, else the system's
+language).
+
+The screen opens by itself only when a person starts the program without usable data. It never opens in headless,
+scripted or direct-entry runs (`--headless`, `--frames`, `--input-script`, `--snap`, `--load`, `--tactical`) or when a
+data folder is named (`--data`, `OPENMOO2_DATA_DIR`); `--import-screen` opens it on request (add `--import-source PATH`
+to list given sources instead of searching).
+
+## Where things are kept
+
+| What | Windows | Linux |
+|---|---|---|
+| imported game data | `%APPDATA%\OpenMOO2\data` | `~/.local/share/OpenMOO2/data` |
+| saves | `%APPDATA%\OpenMOO2\saves` | `~/.local/share/OpenMOO2/saves` |
+| settings | `%APPDATA%\OpenMOO2\settings.ini` | `~/.config/OpenMOO2/settings.ini` |
+
+Portable mode (a `portable.txt` next to the program) keeps all three in `userdata` beside it. `OPENMOO2_DATA_DIR` and
+`OPENMOO2_CONFIG_DIR` override the folders. The same import without a window: `openmoo2-tool import run` (see
+[`tools/`](tools/README.md)).

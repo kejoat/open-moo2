@@ -55,7 +55,7 @@ written when the settings screen closes.
 | Linux | `$XDG_CONFIG_HOME/OpenMOO2/`, else `~/.config/OpenMOO2/` |
 | macOS | `~/Library/Application Support/OpenMOO2/` |
 
-`OPENMOO2_CONFIG_DIR` replaces the folder; `--settings FILE` names the file itself. **Headless runs (`--headless`)
+`OPENMOO2_CONFIG_DIR` replaces the folder; in portable mode (a `portable.txt` next to the program, ADR 0010, [`first-start.md`](first-start.md)) the file is `userdata/settings.ini` beside the program; `--settings FILE` names the file itself. **Headless runs (`--headless`)
 read no file unless `--settings` is given**, so tests never depend on or change the user's settings. Command line flags
 (`--skip-intro`, `--video-letterbox`, `--mute`) are applied on top of the file and are never written back.
 
