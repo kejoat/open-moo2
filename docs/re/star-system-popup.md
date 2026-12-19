@@ -194,6 +194,8 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
   bytes would give (`92 + 5 * climate + size`), although that picture is never drawn. Without them a few dark colours of the other planets
   and of a box over the star box differ (152 pixels in one system).
 
+**Speed (*verified* 2026-12-19, #276, 1.31 English, counted against the BIOS timer for 12 seconds each):** one pass per timer tick, 18.2 a second, with the pointer still or on a planet, also for the system display of the leaders screen; the planet frame counter goes up by one in each, so a planet with 40 frames turns once in 2.2 seconds. The lights of a warning box take one step in two ticks (9.1 a second, measured on the map's box). The remake takes both from `ui::PassClock`, never from the number of drawn pictures.
+
 ## Hover texts and the pulse (issue #138, 2026-12-15, headless DOSBox 0.83.1, English 1.31, edited saves)
 
 *Verified* = pixel-equal with raw captures by the data test (cases `ship=` / `gate=`, 10 captures).
