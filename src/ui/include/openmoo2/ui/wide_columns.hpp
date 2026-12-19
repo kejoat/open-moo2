@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What stands in the columns the colonies list and the planets list get on a wide canvas (ui/wide_lists.hpp,
+// docs/design/widescreen.md): only figures the player sees elsewhere in the game too.
+#include <cstdint>
+
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/colonies_list_view.hpp"
+#include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/wide_lists.hpp"
+
+namespace openmoo2::ui {
+
+struct ColoniesListArt;
+struct ColoniesListState;
+
+[[nodiscard]] constexpr render::Point moved(render::Point p, std::int32_t dx) noexcept {
+    return {p.x + dx, p.y};
+}
+
+// Draws a box that knows the original's 640 columns only into the middle of the surface.
+template <typename Draw>
+void in_middle(Surface& surface, const Draw& draw) {
+    if (surface.width() == kScreenSize.w) {
+        draw(surface);
+        return;
+    }
+    const std::int32_t left = frame_left(surface.width(), 0);
+    Surface frame;
+    frame.take_frame(surface, left);
+    draw(frame);
+    frame.give_frame(surface, left);
+}
+
+// The heading of an added column: the long word where it fits, else the short one.
+struct ColumnHeading {
+    Bilingual words{};
+    Bilingual brief{};
+};
+struct HeadingColours {
+    formats::Vga6 shade{};  // 6 bit VGA values, as TextLook has them
+    formats::Vga6 body{};
+};
+// In capitals of the size the picture's own headings have, around `middle`.
+void draw_column_heading(Surface& surface, const render::FontSet& fonts, const ColumnHeading& heading,
+                         Language language, const HeadingColours& colours, render::Point middle, std::int32_t width);
+
+// Headings and figures of the added columns. Four kinds of output, the pollution and the morale have the game's own
+// pictures as headings.
+void draw_colony_columns(Surface& surface, const ColoniesListArt& art, const sim::ColoniesListView& view,
+                         const ColoniesListState& state, const ColoniesListLayout& layout);
+
+inline constexpr ColumnHeading kPopulationHeading{{"Population", "Bevölkerung"}, {"Pop.", "Bev."}};
+inline constexpr ColumnHeading kDistanceHeading{{"Distance", "Entfernung"}, {"Dist.", "Entf."}};
+inline constexpr ColumnHeading kSpecialHeading{{"Special", "Besonderes"}, {"Special", "Besond."}};
+inline constexpr ColumnHeading kOwnerHeading{{"Owner", "Besitzer"}, {"Owner", "Besitzer"}};
+
+}  // namespace openmoo2::ui

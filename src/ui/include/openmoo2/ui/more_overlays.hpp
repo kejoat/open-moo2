@@ -25,11 +25,12 @@ void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::Galax
 
 // Food, industry and research left after the upkeep, at the right end of each job column of the visible rows.
 void draw_net_output(Surface& surface, const render::FontSet& fonts, const sim::ColoniesListView& view,
-                     const ColoniesListState& state);
+                     const ColoniesListState& state, const ColoniesListLayout& layout = {});
 
 // The parsecs to the nearest own colony (per star), under the size column of the visible rows.
 void draw_distances(Surface& surface, const render::FontSet& fonts, const sim::PlanetsListView& view,
-                    const PlanetsListState& state, const std::vector<std::int16_t>& parsecs);
+                    const PlanetsListState& state, const std::vector<std::int16_t>& parsecs,
+                    const PlanetsListLayout& layout = {});
 
 // "about N turns" in every slot of the research box that has a figure; `dx` = ResearchBoxArt::dx, not 0 in the advisor
 // dialog, which has its own colours.

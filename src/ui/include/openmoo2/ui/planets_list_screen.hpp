@@ -25,6 +25,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/wide_lists.hpp"
 
 namespace openmoo2::ui {
 
@@ -88,6 +89,7 @@ struct PlanetsListArt {
     std::shared_ptr<const render::FontSet> fonts{};
     std::shared_ptr<const WarningBoxArt> warning_box{};  // the box of a map star without listed planets
     PlanetsListTexts texts{};
+    bool german = false;  // for the headings of the columns the remake adds
 };
 
 // Loads the art for `view`. Errors name the archive, the entry and the problem.
@@ -148,16 +150,26 @@ void planets_list_toggle_filter(PlanetsListState& state, const sim::PlanetsListV
 bool planets_list_show_star(PlanetsListState& state, const sim::PlanetsListView& view, std::size_t star);
 void planets_list_set_sort(PlanetsListState& state, const sim::PlanetsListView& view, sim::PlanetsSort sort);
 
+// What a canvas wider than the original's adds: the layout, the background picture at its width and the parsecs to the
+// nearest own colony by star (sim::kNoDistance = none).
+struct PlanetsListWide {
+    PlanetsListLayout layout{};
+    const render::Framebuffer8* background = nullptr;
+    const std::vector<std::int16_t>* parsecs = nullptr;
+};
+
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
 void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::PlanetsListView& view,
-                       const PlanetsListState& state);
+                       const PlanetsListState& state, const PlanetsListWide& wide = {});
 
 class PlanetsListScreen final : public Screen {
 public:
     PlanetsListScreen(sim::PlanetsListView view, std::shared_ptr<const PlanetsListArt> art);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "planets-list"; }
-    [[nodiscard]] ScreenHelp help() const override { return help::planets(); }
+    [[nodiscard]] ScreenHelp help() const override { return layout_.help(); }
+    [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] const PlanetsListLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
@@ -183,6 +195,9 @@ public:
         parsecs_ = std::move(parsecs);
     }
 
+protected:
+    void canvas_changed() override { layout_ = PlanetsListLayout::for_width(canvas_width()); }
+
 private:
     Transition handle_input(const InputEvent& event);
     Transition handle_event(const InputEvent& event);
@@ -195,6 +210,8 @@ private:
     bool check_buttons_ = false;  // a row was clicked: the SEND buttons are set again once the list is on top
     const OverlaySettings* overlays_ = nullptr;
     std::vector<std::int16_t> parsecs_{};
+    PlanetsListLayout layout_{};
+    render::Framebuffer8 wide_background_{};  // made when first needed; only on a wide canvas
 };
 
 }  // namespace openmoo2::ui

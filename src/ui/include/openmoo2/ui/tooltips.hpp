@@ -13,6 +13,7 @@
 #include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/sim/map_values.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/ui/wide_lists.hpp"
 
 namespace openmoo2::ui {
 
@@ -26,9 +27,11 @@ struct ColoniesListState;
 [[nodiscard]] std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, Language language);
 // The icon rows of the colony screen: money, food, industry and research at the left, the three jobs in the middle.
 [[nodiscard]] std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Language language);
-// The colonies list: the colonists of a row by job with what they make, and the icon rows of the selected colony.
+// The colonies list: the colonists of a row by job with what they make, the columns of a wide canvas and the icon rows
+// of the selected colony.
 [[nodiscard]] std::string colonies_list_tooltip(render::Point at, const ColoniesListState& state,
-                                                const sim::ColoniesListView& view, Language language);
+                                                const sim::ColoniesListView& view, Language language,
+                                                const ColoniesListLayout& layout = {});
 
 // One line about production kind `kind` (0 food, 1 industry, 2 research, 3 money), e.g. "Food: 16 made, 15 eaten".
 [[nodiscard]] std::string production_line(const sim::ColonyView& view, std::size_t kind, Language language);

@@ -1,4 +1,4 @@
-# Widescreen (issue #164, first step)
+# Widescreen (issue #164)
 
 Status 2026-12-19. Presentation level 2 of [ADR 0004](../decisions/0004-engine-and-presentation.md): screens with a
 scrollable view use the extra width, every other screen stays as it is and is centred on a filled background. **No new
@@ -9,7 +9,7 @@ out of scope (open-decisions D1). Remake only; Classic keeps 640x480 and its pix
 
 | Word | Meaning |
 |---|---|
-| surface | what the screens draw into (`ui::Surface`): 480 rows; 640 columns, or the canvas width while the map is shown |
+| surface | what the screens draw into (`ui::Surface`): 480 rows; 640 columns, or the canvas width while the map, the colonies list or the planets list is shown |
 | canvas width | how many columns the window has room for, 640..1280, always even (`render::widescreen_canvas_width`) |
 | stage | everything the window shows, in canvas pixels: the surface in the middle, the backdrop around it |
 | backdrop | the picture around a surface that does not fill the stage |
@@ -52,11 +52,12 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 
 ## Screens
 
-- A screen says with `Screen::wide()` that it can use the extra width; only the galaxy map does. The screen stack sets
+- A screen says with `Screen::wide()` that it can use the extra width: the galaxy map, the colonies list and
+  the planets list do. The screen stack sets
   `Screen::canvas_width()` before any input or drawing and calls `canvas_changed()` when it changes.
 - The **bottom visible screen** decides: if it is wide, the surface has the canvas width; if not, the surface is the
   640x480 one, drawn by exactly the code of before.
-- A **popup over the wide map** is not changed: the screen stack gives it a 640x480 frame of the surface (copied out, drawn
+- A **popup over a wide screen** is not changed: the screen stack gives it a 640x480 frame of the surface (copied out, drawn
   by the popup, copied back), so its coordinates, clip rectangles and blending stay the original's. The stack
   subtracts the frame's position from the mouse position. Frames are centred, unless the popup belongs to a point of
   the map: then the frame is moved so that the box comes to lie beside the star (`map_frame_shift`,
@@ -92,6 +93,57 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 At width 640 in the whole-galaxy view every pixel is the one of before (tested against the old drawing path and by the
 comparison with the original's captures).
 
+## The colonies list and the planets list
+
+`ui::ColoniesListLayout` and `ui::PlanetsListLayout` (`ui/wide_lists.hpp`) hold every position that depends on the width,
+the bands and cuts of the two background pictures and the moved help areas; `make_wide_picture` continues a picture.
+The figures of the added columns are drawn by `ui/wide_columns.*` and `planets_list_screen.cpp`. More rows do not fit: the
+height stays 480.
+
+How `extra` = width - 640 is used:
+
+1. **Added columns first**, as many as fit. They show only what the player sees elsewhere in the game (the colony
+   screen, the planet window, the same list's own texts).
+2. The **rest is air** for the original's columns: longer names and building texts stay on one line, colonists stand less
+   close.
+
+| Colonies list, `extra` from | Added columns, between scientists and building |
+|---|---|
+| 54 | population / maximum, growth below it |
+| 100 | + morale |
+| 214 (854 columns, 16:9 at 1440p) | population, and what is left of food, industry, research and BC |
+| 260 | + morale |
+| 304 (960 columns, 1080p) | + industry lost to pollution |
+
+| Planets list, `extra` from | Added columns, right of the size |
+|---|---|
+| 58 | distance to the nearest own colony, in parsecs |
+| 138 | + special |
+| 214 | + owner, or the guard |
+
+- A new column is put together from an original one: its left end, plain columns, its right end. The lettering of the
+  original headings is never cut or stretched. Headings of new columns are the game's small pictures (the four outputs,
+  industry lost, the mask for morale) or a word of our own in the game's font, English or German.
+- In the colonies list the box with the output pictures grows with the canvas, so many pictures stand less close; the
+  map, the empire's figures and RETURN keep their size at the right. The seven sort buttons keep their size and spread
+  over the bar. In the planets list the scroll bar and the whole right panel move.
+- With a column for the special and the owner, these no longer stand under the planet's name. The overlays L1, L2 and L3
+  are not drawn while the same figure has a column.
+- Clicks, carrying colonists, the wheel, keys, help, tooltips and the stars of the small maps use the same layout.
+  The warning box and the planet window stand in the middle.
+- Months left are not a column: the building column already says them.
+
+## Fleets screen and leaders screen
+
+Not widened. What they would need:
+
+- **Fleets**: the left half is the map with its data panel, the right half the grid of four ships a row. A wider grid is the
+  gain (six to eight ships a row). The grid's cells are part of the background picture, so cells would be repeated from it;
+  `fleets_cell_at`, `cell_at`, the scroll steps and the thumb count four columns in `fleets_screen.cpp` and
+  `fleets_actions.cpp`; the bar with ALL, RELOCATE and SCRAP below the grid has to grow with it. About the work of one list.
+- **Leaders**: four fixed portrait panels at the left, the system display or a ship grid over the star map at the right.
+  There are never more than four leaders a page, so more columns would give air and a wider map only. Not recommended.
+
 ## Tools
 
 `--snap`, `--snap-at` and `--input-script` work at 640x480 unless `--canvas-width` is given ([`../tools/input-script.md`](../tools/input-script.md)):
@@ -104,7 +156,7 @@ Runs with `--headless`, `--snap`, `--snap-at` or `--input-script` ignore the set
 
 ## Limits
 
-- Lists, the colony screen, combat and all others do not use the extra width. Each would need a layout of its own.
+- The fleets and leaders screens, the colony screen, combat and all others do not use the extra width. Each would need a layout of its own.
 - The original's panel readouts are not drawn on the map yet; they will use `MapLayout` positions.
 - Nothing that is a rule depends on the visible area: the map is a view only.
 
@@ -117,4 +169,7 @@ list names the wheel and the arrow keys.
 1. Is `crisp` the right default, or should the program start with `off`?
 2. 1920x1080: strips above and below with square pixels (`crisp`, chosen) or a filled height (`fill`)?
 3. Scrolling when the pointer touches the window's edge: wanted? (Not built: it disturbs in a window.)
-4. Which screen next: the colonies and planets lists (more columns) are the candidates with the most gain.
+4. Which screen next? Proposal: the fleets screen with a wider grid; the leaders screen stays.
+5. The added columns of the two lists follow the widescreen setting and have no switch of their own. Proposal: keep it so.
+6. Sorting by morale, growth, distance or owner: wanted? (Not built: the sort buttons are pictures of the game, new ones
+   would have to be put together from them.)
