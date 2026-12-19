@@ -1138,6 +1138,7 @@
   }
  ],
  "excluded": {
+  "OPENMOO2_PICTURES_DIR": "writes pictures of the import screen states (synthetic copies, no game data) for looking at them",
   "OPENMOO2_STACK_REPORT": "prints the stack depth after test cases that pushed it deeper (Windows); for looking at a stack overflow",
   "OPENMOO2_SCREEN_DUMP": "writes our picture and a difference map of a screen case; for looking at one failure",
   "OPENMOO2_BATTLE_DUMP": "writes a dump of a differing case; for looking at one failure",
