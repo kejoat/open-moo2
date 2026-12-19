@@ -198,7 +198,7 @@ every byte can be compared with the model:
 |---|---|
 | `sim/research_rules.hpp`, `src/research_rules.cpp` | `ResearchRules`: the numeric tables read from `data/rules/classic-1.31/research.rules` (fields, apps, kinds, tier weights, dialog columns, repeatable step) and validated; the app lists of the fields are derived like the original's start-up code |
 | `sim/research.hpp`, `src/research.cpp` | `Research`: cost, chance, turns estimate, known cost, availability (3.1, 5, 6), `advance_chain`, `reveal_app`, `gain_app`, `complete_field`, `check_breakthrough` (3.2, 3.3), `selectable_apps`, `rival_tiers`, `tech_value`, `ai_choose_target_app`, `ai_select_target`, `hyper_app`, `human_choices` (4) |
-| `save/research_state.hpp` | `to_research_state(SaveFile)`: player records with the load fix-ups, player count, options of the header (tactical combat, race 13 option, civilization level, difficulty, stardate) and generator state |
+| `save/research_state.hpp` | `to_research_state(SaveFile)`: player records, player count, options of the header (tactical combat, race 13 option, civilization level, difficulty, stardate) and generator state |
 
 Situations where the original would not terminate (a chain that never ends, an AI choice without any finishable tech) are
 returned as `false` / `std::nullopt`, never as a hang. The rule file is written by `original/tools/research_rules.py write`
