@@ -19,12 +19,12 @@ fleet's course, see `galaxy-map.md` "Movement lines" (selected fleet).
 A left click on a fleet icon of the map opens the panel (the original's fleet box), and so do F1 / F2 and the ship icon in the strip of the star box. The viewer's own ships start **marked**
 (blue background); foreign fleets show the ships without marks, ALL and orders. CLOSE or Escape closes it. *Verified.*
 With no ship marked, or with a foreign fleet, a click on a star opens that star's box instead (*verified* 2026-12-19, #242). What other clicks do while the panel is open: `galaxy-map.md` "With a box open".
-Quirk, not in the remake: opened by a function key or from the star box the original's panel stands 2 pixels further to the right with every opening.
+A difference, not in the remake yet: on the right side the panel's left edge is 527 less the width the **last** panel left behind: 200 at first, then 198 (small) or 217 (large). So the first
+small panel of a session stands at x 327 and the later ones at 329; the remake always takes 327 (*verified* 2026-12-19 in the running game's memory and with captures).
 ALL marks every ship and unmarks every ship in turn (*verified*: with every ship marked the first click unmarks them).
 
 **Place** (*verified*): the box keeps its top-left corner as long as it is open, also when it gets shorter after an order and when it comes back
-after the planet choice. What would lie above row 22 of the map window is cut off. Not reproduced: a small box opened after a large one
-was shown in the same session is placed with the width of the large one; the original's box can also be dragged with the mouse (*static*).
+after the planet choice. What would lie above row 22 of the map window is cut off. The left edge depends on the panel shown before (above). The original's box can also be dragged with the mouse (*static*).
 
 ## Layout (all coordinates 640x480, *verified*)
 
@@ -43,8 +43,9 @@ under the pictures: the map shows through their transparent corners.
 | Buttons | at x + 2 below the bottom piece, 32 apart | |
 | Scroll bar | - | picture at (x + 189, y + 66), arrows at x + 191, y + 42 and y + 174; thumb in the track (x + 193.., y + 68, 102 high) |
 
-The quadrant is the star popup's rule on the fleet's star position (x < 253 puts the box on the right, y < 200 at the
-bottom; other fleets: the icon's position, *hypothesis*). Order of the ships: the fleets screen's grid order
+The quadrant is the star popup's rule on the top left corner of the fleet's **icon** less 21 in both directions, not on its star (x < 253 puts the box on the right, y < 200
+at the bottom, the dividing lines themselves count as top left). The 21 is the margin of the map window, taken off a position that does not need it. *Verified* 2026-12-19 with a
+fleet whose star and icon lie on different sides of the line, and with a fleet in flight at y 217 (#254). Order of the ships: the fleets screen's grid order
 (hull class and picture, colony ships last; `sim::sort_fleet_ships`), *verified* with mixed fleets.
 Thumb of the large box (*verified* for 10 ships): height = ceil(102 x 3 / rows), eight columns of palette colours
 115, 115, 114, 114, 113, 113, 112, 112, from row 102 x first row / rows - 1 (*verified* for 4 rows, first row 0 and 1). The track is black

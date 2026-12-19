@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
-#include <limits>
 #include <optional>
 #include <span>
 #include <utility>
@@ -123,7 +122,6 @@ constexpr std::int32_t kDescriptionAreaTop = 49;
 constexpr std::int32_t kDescriptionAreaHeight = 182;
 constexpr std::int32_t kMaskSide = 31;
 constexpr std::int32_t kPierceRadius = 2;  // a diamond: |dx| + |dy| <= 2
-constexpr std::int32_t kSearchFirst = 32;  // shading searches colours 32..255
 
 constexpr std::array<std::pair<std::int32_t, std::int32_t>, 5> kOrbitRadii{
     {{464, 242}, {704, 372}, {949, 502}, {1199, 632}, {1423, 751}}};
@@ -460,13 +458,14 @@ std::string roman(std::size_t n) {
     return n < kRoman.size() ? std::string{kRoman[n]} : std::to_string(n);
 }
 
-// A rectangle with its colours scaled to 50 % (nearest colour in 32..255) and a bevelled frame.
+// A rectangle with its colours scaled to 50 % (the original's colour search, as for the planets) and a bevelled frame.
 void draw_darkened_box(Surface& surface, std::int32_t x0, std::int32_t y0, std::int32_t w, std::int32_t h,
                        const render::ClipRect& clip) {
     auto& fb = surface.pixels();
     const std::int32_t x1 = x0 + w - 1;
     const std::int32_t y1 = y0 + h - 1;
     const formats::Vga6Palette& palette = surface.palette();
+    const ColourFinder finder(palette);  // its order decides between colours equally near
     std::array<std::int16_t, 256> table;
     table.fill(-1);
     for (std::int32_t y = y0; y <= y1; ++y) {
@@ -480,16 +479,7 @@ void draw_darkened_box(Surface& surface, std::int32_t x0, std::int32_t y0, std::
                 const formats::Vga6 target{static_cast<std::uint8_t>(c.r * (100 - kDarkenPercent) / 100),
                                            static_cast<std::uint8_t>(c.g * (100 - kDarkenPercent) / 100),
                                            static_cast<std::uint8_t>(c.b * (100 - kDarkenPercent) / 100)};
-                std::int32_t best = std::numeric_limits<std::int32_t>::max();
-                std::size_t at = kSearchFirst;
-                for (std::size_t i = kSearchFirst; i < palette.size(); ++i) {
-                    const std::int32_t d = colour_distance(palette[i], target);
-                    if (d < best) {
-                        best = d;
-                        at = i;
-                    }
-                }
-                table[v] = static_cast<std::int16_t>(at);
+                table[v] = finder.closest(target);
             }
             fb.put({x, y}, static_cast<std::uint8_t>(table[v]));
         }

@@ -143,9 +143,10 @@ FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Poi
                            static_cast<std::int32_t>(l.buttons.size()) * kPanelButtonHeight;
     const std::int32_t right = kMapRight - w - (l.large ? 0 : 2);
     const std::int32_t bottom = kMapBottom - h;
-    const bool star_left = anchor.x < 253;
-    const bool star_top = anchor.y < 200;
-    l.box = {star_left ? right : kMapLeft, star_top ? bottom : kMapTop, w, h};
+    // On the dividing lines themselves the original takes the top left corner.
+    const bool to_right = anchor.x < 253 && anchor.y != 200;
+    const bool to_bottom = anchor.y < 200 && anchor.x != 253;
+    l.box = {to_right ? right : kMapLeft, to_bottom ? bottom : kMapTop, w, h};
     return l;
 }
 
