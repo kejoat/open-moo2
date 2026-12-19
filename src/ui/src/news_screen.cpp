@@ -117,7 +117,7 @@ Transition NewsScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down ||
         (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
         if (!art_ || state_.page + 1 >= 2 * art_->stories.size()) {
-            return Transition::pop();
+            return Transition::pop().fading(true, true);
         }
         ++state_.page;
         state_.bare = true;

@@ -7,6 +7,7 @@
 #include <format>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/wide_columns.hpp"
@@ -43,6 +44,7 @@ constexpr std::size_t kHTurnToName = 0x69;        // %d turn to %s (0x6a: turns)
 constexpr std::size_t kHNoPlanetsInStar = 0x14f;  // H string of the warning box for a map star without listed planets
 constexpr std::size_t kHEtaOnly = 0x14b;          // eta, %d turn, (0x14c: turns)
 
+constexpr std::size_t kShipLetterFont = 0;  // the letters of the waiting ships on the small map
 constexpr std::int32_t kNameWidth = 86;     // the planet name is fitted to this width
 constexpr std::int32_t kClimateWidth = 65;  // and the climate word to this one
 
@@ -275,6 +277,24 @@ void draw_row(Surface& surface, const PlanetsListArt& art, const sim::PlanetsLis
 
 // The small ship icon in the bottom corner of a row whose planet a ship of the viewer is on its way to colonise
 // (docs/re/planets-list.md "Ship icons"): the colony ship's at the right corner, the outpost ship's at the left one.
+// The first ship of the kind with a colonise order for the row's planet that its trip planner can bring there, else -1.
+std::int32_t ship_for_planet(const sim::PlanetsListView& view, const sim::PlanetsListPlanet& p, std::uint8_t kind) {
+    for (std::size_t i = 0; i < view.ships.size(); ++i) {
+        const sim::PlanetsListShip& ship = view.ships[i];
+        if (ship.kind == kind && ship.colonise_planet == static_cast<std::int16_t>(p.planet) &&
+            p.star < ship.eta.size() && ship.eta[p.star] < 128) {
+            return static_cast<std::int32_t>(i);
+        }
+    }
+    return -1;
+}
+
+// The place of a row's ship icon of `size`.
+render::Rect ship_icon_rect(render::Size size, std::uint8_t kind, std::size_t r, std::int32_t name_growth) {
+    const std::int32_t x = kind == 1 ? 102 + name_growth - size.w : 18;
+    return {x, kPlanetRowDelta[r] + 84 - size.h, size.w, size.h};
+}
+
 void draw_ship_icons(Surface& surface, const PlanetsListArt& art, const sim::PlanetsListView& view,
                      const sim::PlanetsListPlanet& p, std::size_t r, std::int32_t name_growth) {
     const auto& icon = art.ship_icons[std::min<std::size_t>(view.viewer_colour, art.ship_icons.size() - 1)];
@@ -282,13 +302,9 @@ void draw_ship_icons(Surface& surface, const PlanetsListArt& art, const sim::Pla
         return;
     }
     for (const std::uint8_t kind : {std::uint8_t{1}, std::uint8_t{4}}) {
-        const bool ordered = std::any_of(view.ships.begin(), view.ships.end(), [&](const sim::PlanetsListShip& ship) {
-            return ship.kind == kind && ship.colonise_planet == static_cast<std::int16_t>(p.planet) &&
-                   p.star < ship.eta.size() && ship.eta[p.star] < 128;
-        });
-        if (ordered) {
-            const std::int32_t x = kind == 1 ? 102 + name_growth - icon->size.w : 18;
-            draw_sprite(surface, icon, {x, kPlanetRowDelta[r] + 84 - icon->size.h});
+        if (ship_for_planet(view, p, kind) >= 0) {
+            const render::Rect at = ship_icon_rect(icon->size, kind, r, name_growth);
+            draw_sprite(surface, icon, {at.x, at.y});
         }
     }
 }
@@ -331,15 +347,15 @@ render::Point map_star_at(const sim::PlanetsListView& view, std::size_t index) {
 
 namespace {
 
-void draw_map(Surface& surface, const PlanetsListArt& art, const sim::PlanetsListView& view, std::int32_t dx) {
-    surface.set_clip({kPlanetMapBox.x + dx, kPlanetMapBox.y, kPlanetMapBox.x + dx + kPlanetMapBox.w - 1,
-                      kPlanetMapBox.y + kPlanetMapBox.h - 1});
+// The markers of the stars, each in its first picture but the scanned star's, which twinkles.
+void draw_stars(Surface& surface, const PlanetsListArt& art, const sim::PlanetsListView& view,
+                const PlanetsListState& state, std::int32_t dx) {
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
         const render::Point c = moved(map_star_at(view, i), dx);
-        draw_sprite(surface, art.map_stars[std::min<std::size_t>(view.stars[i].marker, art.map_stars.size() - 1)],
-                    {c.x - 2, c.y - 2});
+        const auto& frames = art.map_stars[std::min<std::size_t>(view.stars[i].marker, art.map_stars.size() - 1)];
+        const bool scanned = static_cast<std::int32_t>(i) == state.scanned_star;
+        draw_sprite(surface, frames[scanned ? state.star_frame % kMapStarFrames : 0], {c.x - 2, c.y - 2});
     }
-    surface.clear_clip();
 }
 
 std::uint8_t send_kind(std::int8_t choice) {
@@ -442,9 +458,9 @@ Colours scan_colours(int colour) {
     }
 }
 
-// The frame around the scanned star and the line under the map (docs/re/planets-list.md "Scanned star").
-void draw_scanned(Surface& surface, const PlanetsListArt& art, const sim::PlanetsListView& view,
-                  const PlanetsListState& state, std::int32_t dx) {
+// The frame around the scanned star (docs/re/planets-list.md "Scanned star").
+void draw_scan_frame(Surface& surface, const sim::PlanetsListView& view, const PlanetsListState& state,
+                     std::int32_t dx) {
     const std::int32_t index = state.scanned_star;
     if (index < 0 || static_cast<std::size_t>(index) >= view.stars.size()) {
         return;
@@ -460,6 +476,16 @@ void draw_scanned(Surface& surface, const PlanetsListArt& art, const sim::Planet
         fb.put({cx - 4, cy + d}, colour);
         fb.put({cx + 4, cy + d}, colour);
     }
+}
+
+// The line under the map about the scanned star.
+void draw_scan_line(Surface& surface, const PlanetsListArt& art, const sim::PlanetsListView& view,
+                    const PlanetsListState& state, std::int32_t dx) {
+    const std::int32_t index = state.scanned_star;
+    if (index < 0 || static_cast<std::size_t>(index) >= view.stars.size()) {
+        return;
+    }
+    const auto star_index = static_cast<std::size_t>(index);
     if (!art.fonts) {
         return;
     }
@@ -470,78 +496,103 @@ void draw_scanned(Surface& surface, const PlanetsListArt& art, const sim::Planet
                         top, line.text);
 }
 
-// A line of the star map from `a` to `b` in the colours of the original's marching line (its animation phase is not
-// modelled: the line stays in one phase).
-void draw_route_line(Surface& surface, render::Point a, render::Point b) {
-    constexpr std::array<std::uint8_t, 8> kPattern{148, 148, 150, 150, 228, 154, 150, 148};
-    auto& fb = surface.pixels();
-    const std::int32_t dx = std::abs(b.x - a.x);
-    const std::int32_t dy = -std::abs(b.y - a.y);
-    const std::int32_t sx = a.x < b.x ? 1 : -1;
-    const std::int32_t sy = a.y < b.y ? 1 : -1;
-    std::int32_t err = dx + dy;
-    std::int32_t x = a.x;
-    std::int32_t y = a.y;
-    for (std::size_t i = 0;; ++i) {
-        fb.put({x, y}, kPattern[i % kPattern.size()]);
-        if (x == b.x && y == b.y) {
-            break;
-        }
-        const std::int32_t e2 = 2 * err;
-        if (e2 >= dy) {
-            err += dy;
-            x += sx;
-        }
-        if (e2 <= dx) {
-            err += dx;
-            y += sy;
-        }
+// The approximated distance of the original: the longer of both ways plus half of the shorter.
+std::int32_t rough_distance(render::Point a, render::Point b) {
+    const std::int32_t across = std::abs(b.x - a.x);
+    const std::int32_t down = std::abs(b.y - a.y);
+    return std::max(across, down) + std::min(across, down) / 2;
+}
+
+// The route line of the nearest ship to the scanned star: below the frame, the letters and the stars.
+void draw_route(Surface& surface, const sim::PlanetsListView& view, const PlanetsListState& state, std::int32_t dx) {
+    constexpr render::LinePattern kPattern{0xE2, 0xE3, 0xE4, 0xE5, 0xE4, 0xE3, 0xE3, 0xE2};
+    const bool send = state.ship_button == 0 || state.ship_button == 1;
+    if (!send || state.scanned_star < 0 || static_cast<std::size_t>(state.scanned_star) >= view.stars.size()) {
+        return;
+    }
+    const auto star = static_cast<std::size_t>(state.scanned_star);
+    const std::int32_t ship_at = sim::nearest_ship(view, send_kind(state.ship_button), star);
+    if (ship_at < 0 || !star_listed(state, view, star)) {
+        return;
+    }
+    const sim::PlanetsListShip& ship = view.ships[static_cast<std::size_t>(ship_at)];
+    const render::Point from = moved(map_point_at(view, ship.x, ship.y), dx);
+    const render::Point to = moved(map_star_at(view, star), dx);
+    // Not for a ship with a colony to found; only for more than 10 pixels. The line starts under the ship's letter.
+    if (ship.free && rough_distance({from.x - 1, from.y - 3}, {to.x + 2, to.y + 1}) > 10) {
+        render::movement_line(surface.pixels(), {from.x + (state.ship_button == 1 ? 7 : 6), from.y - 1}, to, kPattern,
+                              state.route_phase, &*surface.clip());
     }
 }
 
-// The scanned star's route line from the nearest ship, and the letter markers (C colony, O outpost) next to the stars
-// where a ship of the viewer waits (the original animates both; one fixed phase is drawn).
-void draw_ship_overlay(Surface& surface, const PlanetsListArt& art, const sim::PlanetsListView& view,
+// The letters next to the places where free ships of the viewer wait: c for colony ships, o for outpost ships. While
+// the pointer scans a row a ship can reach, they stand in a box and the letter of the chosen kind glows.
+void draw_ship_letters(Surface& surface, const PlanetsListArt& art, const sim::PlanetsListView& view,
                        const PlanetsListState& state, std::int32_t dx) {
+    if (!art.fonts) {
+        return;
+    }
+    constexpr Colours kSteady{0x00, 0x3A, 0x3A, 0x43, 0x42, 0x41, 0x3F, 0x3F};
+    Colours glowing = kSteady;
+    for (std::int32_t i = 1; i < 8; ++i) {
+        glowing[static_cast<std::size_t>(i)] =
+            kSteady[static_cast<std::size_t>(std::clamp(state.letter_phase + i, 1, 7))];
+    }
+    const std::int32_t height = face_height(*art.fonts, kShipLetterFont);
+    for (std::size_t i = 0; i < view.ships.size(); ++i) {
+        const sim::PlanetsListShip& ship = view.ships[i];
+        const auto same_place = [&](const sim::PlanetsListShip& other) {
+            return other.free && other.x == ship.x && other.y == ship.y;
+        };
+        if (!ship.free ||
+            std::any_of(view.ships.begin(), view.ships.begin() + static_cast<std::ptrdiff_t>(i), same_place)) {
+            continue;  // one mark per place
+        }
+        const auto waits = [&](std::uint8_t kind) {
+            return std::any_of(view.ships.begin(), view.ships.end(), [&](const sim::PlanetsListShip& other) {
+                return same_place(other) && other.kind == kind;
+            });
+        };
+        const bool colony = waits(1);
+        const bool outpost = waits(4);
+        if (!colony && !outpost) {
+            continue;
+        }
+        const render::Point at = moved(map_point_at(view, ship.x, ship.y), dx);
+        const render::Point pen{at.x + (colony && outpost ? 2 : 5), at.y - 4};
+        const render::TextStyle steady = make_style(kShipLetterFont, kSteady);
+        const std::string_view both = colony && outpost ? "oc" : colony ? "c" : "o";
+        if (!state.scan_by_ship) {
+            render::draw_text(surface.pixels(), *art.fonts, steady, pen, both, &*surface.clip());
+            continue;
+        }
+        const std::int32_t width = render::text_width(*art.fonts, steady, both);
+        for (std::int32_t y = pen.y; y <= pen.y + height; ++y) {
+            for (std::int32_t x = pen.x; x <= pen.x + width; ++x) {
+                surface.pixels().put({x, y}, 1);
+            }
+        }
+        const render::TextStyle glow = make_style(kShipLetterFont, glowing);
+        if (both.size() == 1) {
+            render::draw_text(surface.pixels(), *art.fonts, glow, pen, both, &*surface.clip());
+            continue;
+        }
+        render::draw_text(surface.pixels(), *art.fonts, state.ship_button == 1 ? glow : steady, pen, "o",
+                          &*surface.clip());
+        render::draw_text(surface.pixels(), *art.fonts, state.ship_button == 1 ? steady : glow,
+                          {pen.x + render::text_width(*art.fonts, steady, "o"), pen.y}, "c", &*surface.clip());
+    }
+}
+
+// The small map: the route line, the scanned star's frame, the ships' letters and the stars over them all.
+void draw_small_map(Surface& surface, const PlanetsListArt& art, const sim::PlanetsListView& view,
+                    const PlanetsListState& state, std::int32_t dx) {
     surface.set_clip({kPlanetMapBox.x + dx, kPlanetMapBox.y, kPlanetMapBox.x + dx + kPlanetMapBox.w - 1,
                       kPlanetMapBox.y + kPlanetMapBox.h - 1});
-    const bool send = state.ship_button == 0 || state.ship_button == 1;
-    if (send && state.scanned_star >= 0 && static_cast<std::size_t>(state.scanned_star) < view.stars.size()) {
-        const auto star = static_cast<std::size_t>(state.scanned_star);
-        const std::int32_t ship_at = sim::nearest_ship(view, send_kind(state.ship_button), star);
-        if (ship_at >= 0 && star_listed(state, view, star)) {
-            const sim::PlanetsListShip& ship = view.ships[static_cast<std::size_t>(ship_at)];
-            const render::Point from = moved(map_point_at(view, ship.x, ship.y), dx);
-            const render::Point to = moved(map_star_at(view, star), dx);
-            const render::Point start{from.x + 10, from.y + 2};
-            const render::Point end{to.x + (start.x < to.x ? -4 : 4), to.y + (start.y < to.y ? -4 : 4)};
-            const std::int32_t across = end.x - start.x;
-            const std::int32_t down = end.y - start.y;
-            if (ship.free &&
-                across * across + down * down > 100) {  // not for a ship with a colony to found; only beyond 10 pixels
-                draw_route_line(surface, start, end);
-            }
-        }
-    }
-    if (art.fonts) {
-        const render::TextStyle style = make_style(1, Colours{0, 66, 66, 66, 66, 66, 66, 66});
-        const std::int32_t width = 5;
-        const std::int32_t height = 7;
-        for (const sim::PlanetsListShip& ship : view.ships) {
-            if (!ship.free) {
-                continue;
-            }
-            const render::Point at = moved(map_point_at(view, ship.x, ship.y), dx);
-            const std::int32_t left = at.x + 5 + (ship.kind == 4 ? 6 : 0);
-            const std::int32_t top = at.y - 4;
-            for (std::int32_t y = top; y < top + height; ++y) {
-                for (std::int32_t x = left; x < left + width; ++x) {
-                    surface.pixels().put({x, y}, 1);
-                }
-            }
-            text_centered_print(surface, *art.fonts, style, left + width / 2, top, ship.kind == 4 ? "O" : "C");
-        }
-    }
+    draw_route(surface, view, state, dx);
+    draw_scan_frame(surface, view, state, dx);
+    draw_ship_letters(surface, art, view, state, dx);
+    draw_stars(surface, art, view, state, dx);
     surface.clear_clip();
 }
 
@@ -653,6 +704,7 @@ void planets_list_scroll(PlanetsListState& state, std::int32_t rows) {
     if (total <= kPlanetVisible) {
         return;
     }
+    state.last_row = -1;
     const std::int32_t h = planets_thumb_height(state.list.order.size());
     const std::int32_t half = h / 2;
     state.thumb = std::clamp(state.thumb, half, kPlanetTrackLength - half);
@@ -736,6 +788,7 @@ void planets_list_toggle_filter(PlanetsListState& state, const sim::PlanetsListV
             break;
     }
     *flag = !*flag;
+    state.last_row = -1;
     const bool was_empty = state.list.order.empty();
     if (state.list.refilter(view, state.filters, state.sort)) {
         state.scanned_star = -1;  // the original forgets the scanned star when the list is replaced
@@ -754,6 +807,7 @@ void planets_list_set_sort(PlanetsListState& state, const sim::PlanetsListView& 
     }
     state.sort = sort;
     state.list.resort(view, sort);
+    state.last_row = -1;
     state.scanned_star = -1;
     state.scan_by_ship = false;
 }
@@ -803,7 +857,9 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
     art->track = load(kEntryTrack);
     art->return_button = load(kEntryReturn);
     for (std::size_t i = 0; i < art->map_stars.size(); ++i) {
-        art->map_stars[i] = load(kEntryStars + i);
+        for (std::size_t f = 0; f < kMapStarFrames; ++f) {
+            art->map_stars[i][f] = load(kEntryStars + i, f);
+        }
     }
     for (std::size_t i = 0; i < art->ship_icons.size(); ++i) {
         art->ship_icons[i] = load(kEntryShipIcons + i);
@@ -878,9 +934,8 @@ void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::P
     draw_sprite(surface, art.down, moved(kPlanetDownAt, dx));
     draw_sprite(surface, art.return_button, moved(kPlanetReturnAt, dx));
 
-    draw_map(surface, art, view, dx);
-    draw_scanned(surface, art, view, state, dx);
-    draw_ship_overlay(surface, art, view, state, dx);
+    draw_small_map(surface, art, view, state, dx);
+    draw_scan_line(surface, art, view, state, dx);
     draw_thumb(surface, art, state.list.order.size(), state.thumb, dx);
 
     if (art.fonts) {
@@ -917,6 +972,9 @@ PlanetsListScreen::PlanetsListScreen(sim::PlanetsListView view, std::shared_ptr<
 
 Transition PlanetsListScreen::handle(const InputEvent& event) {
     Transition next = handle_input(event);
+    if (!state_.warning_open) {
+        scan_hovered_row();  // another planet may be under the resting pointer now
+    }
     if (state_.refiltered) {
         // The original looks for the nearest ships again and leaves out the ships that have a course with an order.
         for (sim::PlanetsListShip& ship : view_.ships) {
@@ -925,6 +983,24 @@ Transition PlanetsListScreen::handle(const InputEvent& event) {
         state_.refiltered = false;
     }
     return next;
+}
+
+// The row under the pointer is scanned once: the original remembers the row it scanned last, also while the pointer is
+// elsewhere, and forgets it when the list is scrolled or a restriction is switched; here a sort button forgets it too.
+void PlanetsListScreen::scan_hovered_row() {
+    if (state_.hover_row < 0 || state_.hover_row == state_.last_row) {
+        return;
+    }
+    const std::size_t at = state_.first + static_cast<std::size_t>(state_.hover_row);
+    if (at >= state_.list.order.size()) {
+        return;
+    }
+    const sim::PlanetsListPlanet& row = view_.planets[state_.list.order[at]];
+    state_.last_row = state_.hover_row;
+    state_.scanned_star = row.star;
+    // With a SEND button chosen and a ship that can go, the line shows that ship's trip time.
+    state_.scan_by_ship = (state_.ship_button == 0 || state_.ship_button == 1) &&
+                          sim::nearest_ship(view_, send_kind(state_.ship_button), row.star) >= 0;
 }
 
 Transition PlanetsListScreen::handle_input(const InputEvent& event) {
@@ -977,7 +1053,6 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
-        const std::int32_t previous_row = state_.hover_row;
         state_.hover_row = -1;
         if (event.pos.x >= kPlanetFieldLeft && event.pos.x <= kPlanetFieldRight + dx) {
             for (std::size_t r = 0; r < kPlanetRows; ++r) {
@@ -988,14 +1063,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                 }
             }
         }
-        if (state_.hover_row >= 0 && state_.hover_row != previous_row) {
-            const auto& row =
-                view_.planets[state_.list.order[state_.first + static_cast<std::size_t>(state_.hover_row)]];
-            state_.scanned_star = row.star;
-            // With a SEND button chosen and a ship that can go, the line shows that ship's trip time.
-            state_.scan_by_ship = (state_.ship_button == 0 || state_.ship_button == 1) &&
-                                  sim::nearest_ship(view_, send_kind(state_.ship_button), row.star) >= 0;
-        }
+        scan_hovered_row();
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         const auto rect_of = [](const std::shared_ptr<const render::Sprite>& s, render::Point at) {
@@ -1047,6 +1115,11 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                 state_.ship_button = -1;
             }
         }
+        if (undo_) {
+            if (auto next = icon_clicked(event.pos)) {
+                return std::move(*next);
+            }
+        }
         if (send_ && (state_.ship_button == 0 || state_.ship_button == 1) && state_.hover_row >= 0) {
             // A row click with a SEND button chosen orders the nearest ship of that kind to the row's planet.
             const sim::PlanetsListPlanet& row =
@@ -1074,7 +1147,74 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
     return Transition::stay();
 }
 
+// The original makes the mouse fields of the icons only together with the others after a question of the list, for the
+// rows that show an icon then; they stay at their place when the list scrolls.
+void PlanetsListScreen::register_icon_fields() {
+    for (std::size_t r = 0; r < kPlanetRows; ++r) {
+        const std::size_t at = state_.first + r;
+        for (std::size_t k = 0; k < 2; ++k) {
+            icon_fields_[r][k] = at < state_.list.order.size() &&
+                                 ship_for_planet(view_, view_.planets[state_.list.order[at]], k == 0 ? 1 : 4) >= 0;
+        }
+    }
+}
+
+std::optional<Transition> PlanetsListScreen::icon_clicked(render::Point at) {
+    const auto& icon = art_->ship_icons[std::min<std::size_t>(view_.viewer_colour, art_->ship_icons.size() - 1)];
+    if (!icon) {
+        return std::nullopt;
+    }
+    for (std::size_t r = 0; r < kPlanetRows && state_.first + r < state_.list.order.size(); ++r) {
+        const sim::PlanetsListPlanet& planet = view_.planets[state_.list.order[state_.first + r]];
+        for (std::size_t k = 0; k < 2; ++k) {
+            const std::uint8_t kind = k == 0 ? 1 : 4;
+            std::int32_t ship = -1;
+            if (original_icon_fields_) {
+                const std::int32_t left = k == 0 ? 100 - icon->size.w : 102;
+                const std::int32_t bottom = kPlanetRowDelta[r] + (k == 0 ? 82 : 84);
+                const render::Rect field{left, bottom - icon->size.h, icon->size.w + 1, icon->size.h + 1};
+                if (!icon_fields_[r][k] || !field.contains(at)) {
+                    continue;
+                }
+                ship = sim::nearest_ship(view_, kind, planet.star, planet.planet);
+            } else if (ship_icon_rect(icon->size, kind, r, layout_.growth[0]).contains(at)) {
+                ship = ship_for_planet(view_, planet, kind);
+                if (ship < 0) {
+                    continue;
+                }
+            } else {
+                continue;
+            }
+            if (ship < 0) {
+                return Transition::stay();  // the original's field takes the click and finds no ship
+            }
+            check_buttons_ = true;
+            return undo_(view_.ships[static_cast<std::size_t>(ship)], planet);
+        }
+    }
+    return std::nullopt;
+}
+
 Transition PlanetsListScreen::tick() {
+    if (++ticks_ % kTicksPerPass == 0) {
+        // One pass of the original: the route line moves on, the letters of the ships glow up and down
+        // and the scanned star twinkles.
+        state_.route_phase = (state_.route_phase + 1) % 8;
+        state_.star_frame = (state_.star_frame + 1) % kMapStarFrames;
+        state_.letter_phase += 2 * state_.letter_step;
+        if (state_.letter_phase > 2 || state_.letter_phase < 1) {
+            state_.letter_step = -state_.letter_step;
+        }
+        if (state_.warning_open) {
+            // The lights of the warning box run to and fro between 0 and 6.
+            if (state_.warning_frame == 0) {
+                state_.warning_step = 1;
+            } else if (state_.warning_frame == static_cast<std::int32_t>(kWarningBoxFrames) - 1) {
+                state_.warning_step = -1;
+            }
+            state_.warning_frame += state_.warning_step;
+        }
+    }
     // Only the screen on top ticks: while a question or a message is open the list stays as it was, as in the original.
     if (refresh_) {
         if (auto fresh = refresh_()) {
@@ -1086,6 +1226,7 @@ Transition PlanetsListScreen::tick() {
     }
     if (check_buttons_) {
         planets_list_reset_buttons(state_, view_);
+        register_icon_fields();
         check_buttons_ = false;
     }
     return Transition::stay();
@@ -1101,15 +1242,6 @@ void PlanetsListScreen::draw(Surface& surface) {
     if (overlays_ != nullptr && overlays_->distances && art_->fonts && !state_.warning_open &&
         layout_.column(PlanetColumn::distance) == nullptr) {
         draw_distances(surface, *art_->fonts, view_, state_, parsecs_, layout_);
-    }
-    if (state_.warning_open) {
-        // The original's box draws its lights once per pass and steps the frame to and fro between 0 and 6.
-        if (state_.warning_frame == 0) {
-            state_.warning_step = 1;
-        } else if (state_.warning_frame == static_cast<std::int32_t>(kWarningBoxFrames) - 1) {
-            state_.warning_step = -1;
-        }
-        state_.warning_frame += state_.warning_step;
     }
 }
 

@@ -199,7 +199,10 @@ click on a star's 6 x 6 field of the map (at the marker's top-left) sets it to t
 listed, scrolls the list to the star's first listed planet, with the bar pass above (*verified*; a star with no listed planet
 opens the warning box, "Warning box", *verified*; with 8 or fewer planets listed a click on a star only scans it; *verified*
 that the pointer resting on a map star does not scan it). It stays when the pointer leaves, and is cleared when a sort button is pressed or a restriction replaces the
-list. On opening none is set (the remake); the opening captures of the original show the star of the row the pointer last
+list. **The row scanned last is remembered** also while the pointer is elsewhere: coming back to that same row scans nothing, so a star picked
+on the map stays scanned until another row is touched (*verified* 2026-12-19, #235: first row, click on a star, first row again: still the clicked star;
+second row: its star). The arrows, the bar and a restriction forget the row, a sort button does not (*static*, the loop of `planets_list_run`); the
+remake lets a sort button forget it too, so that the first row touched after it is always scanned. On opening none is set (the remake); the opening captures of the original show the star of the row the pointer last
 hovered on its way (hypothesis: the pointer moves through the screen), which is why the comparison cases move the
 pointer explicitly. While one is set the map draws a hollow box 9 x 9 around the
 marker (x and y from -4 to +4 around the centre) in colour `0xE2`, or in `0xD4 + 6 * k` when the star is the home star of
@@ -297,9 +300,13 @@ star (no arrival, no colony after three turns). A ship that flies to the star ar
 whether to colonise the preselected planet; YES founds the colony (details: [`fleet-movement.md`](fleet-movement.md) "Colony ship
 landing"). The remake asks and sends `ColoniseShip` ([`colonise-question.md`](colonise-question.md)).
 
-A click on a row's ship icon (`planets_list_undo_send`) cancels the order: the ship is re-routed to where it was heading
-before (its own star, or the nearest star) after a confirmation (H 0x14d / 0x14e); a ship that cannot be selected gets a
-message (H 0x149 / 0x14a). The remake orders since #146 and #204: a row click with a SEND button chosen sends the move command with the colonise order.
+**Undoing an order** (`planets_list_undo_send`, *verified live* 2026-12-19, #235, unless noted). A click on a row's ship icon asks whether to take
+the order back (H 0x14d / 0x14e); YES sends the ship, without a planet to found a colony on, to the star it stands at, else to the nearest star with an
+own colony that is not blockaded, else to the capital (*static* for the last two); NO changes nothing. A ship out of command gets a message first
+(H 0x149 / 0x14a, *static*). The ship meant is the row's nearest one of the icon's kind. **The icon has no mouse field when the list opens:** a click on it
+is then a click on the row. The fields are made only after a send or undo question of the list was closed, for the rows that show an icon at that moment
+(colony icon x 100 - w .. 100, outpost icon x 102 .. 102 + w, *static*). The remake (`app::undo_send_flow`, `ui::PlanetsListScreen::set_undo_handler`):
+Classic has the original's fields, the Remake takes a click on every icon that is drawn. The remake orders since #146 and #204: a row click with a SEND button chosen sends the move command with the colonise order.
 
 ## Ship icons and map markers (*verified* for the colony ship icon; the rest *static* or approximated)
 
@@ -310,11 +317,16 @@ message (H 0x149 / 0x14a). The remake orders since #146 and #204: a row click wi
   only the colony one was seen). The picture is `PLNTSUM.LBX` entry 76 for the first empire colour (12 x 10, an opaque 8 x 6 ship
   symbol in its middle; entries 76 to 83 by empire colour: *hypothesis* for colours above 0). *Verified* pixel for pixel on a save
   with an ordered colony ship (the row of the ordered planet).
-- **Map markers.** For every free ship the map shows a 5 x 7 box with the letter C (colony) or O (outpost) next to the ship's
-  star (box top-left about `(cx + 5, cy - 4)`, filled with colour 1; the letter colours step with a pass counter) and, when the
-  scanned star is reachable and more than 10 pixels away, a marching multi-colour line (palette values around 148, 150, 154,
-  228) from the box to the corner of the scanned star's frame. Both are animated; the remake draws one phase (`draw_ship_overlay`)
-  and the data test ignores the map rectangle for these cases.
+- **Map markers** (*verified* pixel for pixel 2026-12-19, #235, for one colony ship; outposts and both together *static*). Drawn in this order: route
+  line, frame of the scanned star, letters, and the stars over them all. Every place with a free ship shows the small letter c (colony ship), o (outpost
+  ship) or "oc", font 0, at `(cx + 5, cy - 4)`, "oc" at `(cx + 2, cy - 4)`, `cx, cy` = centre of the ship's star; colour slots 00 3A 3A 43 42 41 3F 3F.
+  While the pointer scans a row a ship of the chosen kind can reach, a box of colour 1 (text width + 1, font height + 1; one letter: 5 x 7) stands behind
+  it and the letter of the chosen kind glows: slot i shows colour slot `i + p`, kept in 1 .. 7, p = -1, 1, 3, 1, -1 ... one step a pass (p read from memory).
+- **Route line.** With a SEND button chosen, from `(cx + 6, cy - 1)` (outpost ships `cx + 7`), so it begins under the letter's box, to the centre of the
+  scanned star: the original's patterned line (galaxy-map.md "Movement lines") with the colours E2 E3 E4 E5 E4 E3 E3 E2, one step a pass; only when the
+  rough distance (longer way + half of the shorter) is above 10. A pass takes about 110 ms (45 pictures of the warning box's lights in 4 s).
+  In the remake both move with the screen clock (`draw_small_map`); the data test's `look=any` accepts one of the looks.
+- **The scanned star twinkles** (*verified*, same captures): its marker steps through its five pictures, one a pass; all other stars show the first.
 
 ## Warning box (*verified* pixel for pixel)
 
@@ -328,8 +340,7 @@ group), wrapped to 226 pixels, each line centred as `210 + (226 - w - 1) / 2` an
 18). The centre uses a floor division (a line as wide as the text area, numerator -1, starts one pixel left: *verified* with a
 capture of such a line, #231). The box is modal: any key closes it; a mouse click closes it and then acts on the list as any
 click does, but opens no new box (*verified*: a click on another map star of a system without listed planets while the box was
-open left that star scanned and no box; what the pointer's later move onto a list row does after that is open, see the case list of
-#231).
+open left that star scanned and no box; the pointer's later move onto the list row it had scanned before keeps that star, see "Scanned star").
 
 ## Verification (2026-12-15)
 
@@ -353,7 +364,7 @@ With exact clicks: the arrows scroll one row per click (3, 21 and 21 + 2 clicks 
 scrolls or clamps as described and a click on a star without listed planets opens the warning box (equal to the captures; three of
 the seven light frames were also compared one by one). Also equal: the eight rows of a save with a colony ship hovered one by one
 (trip lines, colony button chosen), a star click with its trip line, and a save with an ordered colony ship (row icon, hovers).
-The map rectangle (route line, letter markers, animated stars) is ignored for the ship cases.
+Since #235 the map rectangle (route line, letters) is compared in the ship cases too.
 
 ## Open points
 
@@ -366,8 +377,7 @@ gives exactly 0xDC / 0x34. The remake's SEND notice now passes `ui::kNoticeTextB
 ramp 0xE0 (group 0; *static*, those boxes were not seen). Found with the same palette (memory dump of the running original):
 the light shade of 0xA6..0xA8 is 0xE0, of 0xA0..0xA2 0x34.
 
-Not examined or not drawn: the undo of an order and the second-ship confirmation (the choice, trip times, questions and message boxes are built, #146, #204), the animation phases
-of the map markers and of the route line, the exact marker box position and glyph colours, the outpost ship's row icon, the
+Not examined or not drawn: the second-ship confirmation (the choice, trip times, questions and message boxes are built, #146, #204), the outpost ship's row icon, the
 icons of other empire colours, dragging the scroll thumb, the event that blocks the SEND buttons (hyperspace flux), the
 officer's navigation bonus and nebulae in the trip times, the original's mouse field of the PLANETS button, the
 space-width reduction of the fitted font.

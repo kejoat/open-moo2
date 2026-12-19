@@ -257,14 +257,16 @@ struct RulerNameArt {
     std::optional<formats::PalettePart> portrait_palette{};  // RACESEL.LBX 15 + race: colours 128..255 stay loaded
     std::optional<formats::PalettePart> dialog_palette{};    // INBOX.LBX 0: the 32 colours the dialog is drawn with
     std::shared_ptr<const render::Sprite> frame{};           // RACEOPT.LBX 0
+    std::shared_ptr<const render::Sprite> frame_cover{};     // after a custom race: over the frame's lower end
     std::shared_ptr<const render::Sprite> dialog{};          // INBOX.LBX 0, frame 0
     std::shared_ptr<const render::Sprite> accept{};          // INBOX.LBX 1, frame 0
     std::shared_ptr<const render::FontSet> fonts{};
     std::string title{};  // message 26 of KENTEXT1.LBX in the data's language
 };
 
-[[nodiscard]] Expected<std::shared_ptr<const RulerNameArt>, std::string> load_ruler_name_art(Assets& assets,
-                                                                                             std::uint8_t race);
+// `after_custom_race`: the picture and colours of the custom race screen stay behind the dialog, as in the original.
+[[nodiscard]] Expected<std::shared_ptr<const RulerNameArt>, std::string> load_ruler_name_art(
+    Assets& assets, std::uint8_t race, bool after_custom_race = false);
 
 struct RulerNameState {
     std::string name{};
@@ -372,12 +374,14 @@ struct BannerArt {
     std::optional<formats::PalettePart> frame_palette{};  // RACEOPT.LBX 0
     std::optional<formats::PalettePart> panel_palette{};  // RACESEL.LBX 32: colours 128..255
     std::shared_ptr<const render::Sprite> frame{};
-    std::shared_ptr<const render::Sprite> panel{};                                   // RACESEL.LBX 32
+    std::shared_ptr<const render::Sprite> frame_cover{};  // after a custom race: over the frame's lower end
+    std::shared_ptr<const render::Sprite> panel{};        // RACESEL.LBX 32
     std::array<std::shared_ptr<const render::Sprite>, sim::kBannerCount> banners{};  // the race's emblem in 8 colours
 };
 
-[[nodiscard]] Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(Assets& assets,
-                                                                                      std::uint8_t race);
+// `after_custom_race`: as for the ruler name.
+[[nodiscard]] Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(Assets& assets, std::uint8_t race,
+                                                                                      bool after_custom_race = false);
 
 void draw_banner_select(Surface& surface, const BannerArt& art);
 

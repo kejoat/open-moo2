@@ -430,8 +430,10 @@ ui::Transition next_turn_report(Session& session) {
             auto studio = ui::load_news_art(*session.assets, session.pending_news);
             if (studio) {
                 session.pending_news.clear();
+                // The map fades out, the studio shows at once; its end fades out and the map in.
                 return ui::Transition::push(
-                    std::make_unique<ui::NewsScreen>(std::move(*studio), session.options.animations));
+                           std::make_unique<ui::NewsScreen>(std::move(*studio), session.options.animations))
+                    .fading(true, false);
             }
             OPENMOO2_LOG_WARN("app", "{}", studio.error());  // the stories are still told, in boxes
         }

@@ -283,6 +283,9 @@ instance 13, 1.31 English): the remake's screens are pixel equal with 10 capture
   purple, orange); the pictures differ by one pixel in size (84, 83, 84, 85 wide / 85, 84, 85, 86). Nothing changes under the pointer
   and nothing when the button is pressed; a click (press and release on one banner) picks the colour and starts the galaxy. The
   chosen banner is the colour of the player's home star name on the start map (verified for green and brown).
+- **After a custom race** (*verified* 2026-12-19, #235, both screens pixel equal) the picture and the 160 colours of the custom race screen (`RACEOPT.LBX` 4)
+  stay, with `RACEOPT.LBX` 6 (640 x 50) at (0, 430) over its buttons and numbers: the ruler name dialog and the banner panel stand over that, not over
+  `RACEOPT.LBX` 0 as for a premade race.
 - The galaxy map then opens with the home star name prompt, see "Home star name prompt" below.
 
 ## Fades between screens (issue #171, verified 2026-12-16)

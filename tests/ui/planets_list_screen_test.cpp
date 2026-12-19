@@ -5,6 +5,7 @@
 #include "openmoo2/ui/planets_list_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <vector>
 
 using namespace openmoo2;
 
@@ -166,6 +167,58 @@ TEST_CASE("planets list: a click on a map star scans it, hovering it does not", 
     CHECK(screen.state().scanned_star == 1);
 }
 
+TEST_CASE("planets list: the small map moves one step a pass of the original (#235)", "[ui][planets]") {
+    ui::PlanetsListScreen screen(crowd(12), std::make_shared<ui::PlanetsListArt>());
+    std::vector<std::int32_t> letters;
+    for (int pass = 0; pass < 10; ++pass) {
+        for (int t = 0; t < 7; ++t) {
+            (void)screen.tick();
+        }
+        letters.push_back(screen.state().letter_phase);
+    }
+    CHECK(letters == std::vector<std::int32_t>{3, 1, -1, 1, 3, 1, -1, 1, 3, 1});
+    CHECK(screen.state().route_phase == 2);
+    CHECK(screen.state().star_frame == 0);
+}
+
+TEST_CASE("planets list: a star picked on the map stays scanned until another row is touched (#235)", "[ui][planets]") {
+    sim::PlanetsListView view = crowd(12);
+    view.map_scale = 15;
+    for (std::uint16_t i = 0; i < 8; ++i) {
+        sim::PlanetsMapStar star;
+        star.x = static_cast<std::uint16_t>(100 + i * 700);
+        star.y = static_cast<std::uint16_t>(100 + i * 300);
+        view.stars.push_back(star);
+    }
+    ui::PlanetsListScreen screen(view, std::make_shared<ui::PlanetsListArt>());
+    const auto move_to = [&](render::Point at) {
+        ui::InputEvent move;
+        move.type = ui::InputEvent::Type::mouse_move;
+        move.pos = at;
+        screen.handle(move);
+    };
+    const auto star_of_row = [&](std::size_t r) {
+        return static_cast<std::int32_t>(view.planets[screen.state().list.order[screen.state().first + r]].star);
+    };
+    move_to({200, 60});
+    CHECK(screen.state().scanned_star == star_of_row(0));
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = ui::map_star_at(view, 7);  // a star without listed planets: the warning box
+    screen.handle(click);
+    CHECK(screen.state().warning_open);
+    click.pos = {330, 5};  // nothing is there: it only closes the box
+    screen.handle(click);
+    CHECK_FALSE(screen.state().warning_open);
+    move_to({200, 60});
+    CHECK(screen.state().hover_row == 0);
+    CHECK(screen.state().scanned_star == 7);
+    // A restriction forgets the row: the row under the resting pointer is scanned at once.
+    screen.handle(key(ui::Key::character, '5'));
+    CHECK(screen.state().scanned_star == star_of_row(0));
+}
+
 TEST_CASE("planets list: the SEND buttons start as the original's ship check leaves them", "[ui][planets]") {
     sim::PlanetsListView view = crowd(10);
     ui::PlanetsListState s = ui::planets_list_initial_state(view);
@@ -243,6 +296,86 @@ TEST_CASE("planets list: a ship with a course is re-routed until a restriction r
     CHECK(sent == 1);
     screen.handle(key(ui::Key::character, '3'));
     screen.handle(click);
+    CHECK(sent == 1);
+}
+
+TEST_CASE("planets list: a click on a row's ship icon asks to undo the order", "[ui][planets]") {
+    sim::PlanetsListView view = crowd(6);
+    sim::PlanetsListShip flying;
+    flying.slot = 8;
+    flying.weight = 2000;
+    flying.colonise_planet = static_cast<std::int16_t>(view.planets[0].planet);
+    flying.eta.assign(10, 3);
+    flying.blocked.assign(10, 0);
+    sim::PlanetsListShip idle = flying;
+    idle.slot = 9;
+    idle.weight = 0;
+    idle.star = 1;
+    idle.free = true;
+    idle.colonise_planet = -1;
+    view.ships = {flying, idle};
+    view.colony_ship = true;
+    auto art = std::make_shared<ui::PlanetsListArt>();
+    auto icon = std::make_shared<render::Sprite>();
+    icon->size = {12, 10};
+    art->ship_icons[0] = icon;
+    ui::PlanetsListScreen screen(view, art);
+    std::vector<std::uint16_t> undone;
+    std::uint16_t asked_planet = 999;
+    screen.set_undo_handler([&](const sim::PlanetsListShip& ship, const sim::PlanetsListPlanet& planet) {
+        undone.push_back(ship.slot);
+        asked_planet = planet.planet;
+        return ui::Transition::stay();
+    });
+    int sent = 0;
+    screen.set_send_handler([&](std::uint16_t, std::uint16_t, std::uint16_t) {
+        ++sent;
+        return ui::Transition::stay();
+    });
+    std::size_t row = 0;
+    while (view.planets[screen.state().list.order[row]].planet != view.planets[0].planet) {
+        ++row;
+    }
+    const auto click = [&](std::int32_t x, std::int32_t y) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_down;
+        e.button = ui::MouseButton::left;
+        e.pos = {x, y + ui::kPlanetRowDelta[row]};
+        screen.handle(e);
+    };
+    click(95, 78);  // Remake: the icon stands for the ship that flies to the planet
+    CHECK(undone == std::vector<std::uint16_t>{8});
+    CHECK(asked_planet == view.planets[0].planet);
+    click(20, 78);  // no outpost ship has an order
+    CHECK(undone.size() == 1);
+
+    // Classic: no mouse field before the list asked or sent something, then the row's nearest ship is meant.
+    ui::PlanetsListScreen classic(view, art);
+    classic.set_original_icon_fields(true);
+    undone.clear();
+    classic.set_undo_handler([&](const sim::PlanetsListShip& ship, const sim::PlanetsListPlanet&) {
+        undone.push_back(ship.slot);
+        return ui::Transition::stay();
+    });
+    classic.set_send_handler([&](std::uint16_t, std::uint16_t, std::uint16_t) {
+        ++sent;
+        return ui::Transition::stay();
+    });
+    const auto click_classic = [&](std::int32_t x, std::int32_t y) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_down;
+        e.button = ui::MouseButton::left;
+        e.pos = {x, y + ui::kPlanetRowDelta[row]};
+        classic.handle(e);
+        classic.tick();
+    };
+    REQUIRE(classic.state().ship_button == 0);
+    sent = 0;
+    click_classic(95, 78);
+    CHECK(undone.empty());
+    CHECK(sent == 1);  // the row took the click
+    click_classic(95, 78);
+    CHECK(undone == std::vector<std::uint16_t>{9});
     CHECK(sent == 1);
 }
 

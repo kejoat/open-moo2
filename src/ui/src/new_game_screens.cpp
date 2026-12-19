@@ -15,6 +15,9 @@ namespace {
 constexpr std::string_view kMainMenu = "MAINMENU.LBX";
 constexpr std::string_view kNewGame = "NEWGAME.LBX";
 constexpr std::string_view kRaceOpt = "RACEOPT.LBX";
+constexpr std::size_t kRaceOptBackground = 4;  // the custom race screen
+constexpr std::size_t kRaceOptCover = 6;       // covers its buttons and numbers for the screens after it
+constexpr render::Point kCoverAt{0, 430};
 constexpr std::string_view kRaceSel = "RACESEL.LBX";
 constexpr std::size_t kMenuPalette = 5;
 constexpr std::size_t kNewGamePalette = 9;
@@ -665,17 +668,21 @@ render::Sprite remapped(const render::Sprite& sprite, const ColourFinder& finder
 
 }  // namespace
 
-Expected<std::shared_ptr<const RulerNameArt>, std::string> load_ruler_name_art(Assets& assets, std::uint8_t race) {
+Expected<std::shared_ptr<const RulerNameArt>, std::string> load_ruler_name_art(Assets& assets, std::uint8_t race,
+                                                                               bool after_custom_race) {
     auto art = std::make_shared<RulerNameArt>();
     Loader l(assets, "ruler name");
     if (auto pal = palette_entry(l, assets, kNewGamePalette)) {
         art->base_palette = pal->colours;
         art->pointer_images = pal;
     }
-    art->frame_palette = l.palette_part(kRaceOpt, 0);
+    art->frame_palette = l.palette_part(kRaceOpt, after_custom_race ? kRaceOptBackground : 0);
     art->portrait_palette = l.palette_part(kRaceSel, kRaceSelPortrait + race % kRaceButtons);
     art->dialog_palette = l.palette_part("INBOX.LBX", kInboxEntryDialog);
-    art->frame = l.sprite(kRaceOpt, 0);
+    art->frame = l.sprite(kRaceOpt, after_custom_race ? kRaceOptBackground : 0);
+    if (after_custom_race) {
+        art->frame_cover = l.sprite(kRaceOpt, kRaceOptCover);
+    }
     art->dialog = l.sprite("INBOX.LBX", kInboxEntryDialog);
     art->accept = l.sprite("INBOX.LBX", kInboxEntryAccept);
     auto fonts = assets.fonts();
@@ -704,7 +711,13 @@ void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameS
     if (art.portrait_palette) {
         surface.apply(*art.portrait_palette);
     }
+    if (art.frame_cover && art.frame_palette) {
+        surface.apply(*art.frame_palette);  // the custom race screen came after the portrait: its 160 colours stay
+    }
     surface.draw(*art.frame, {0, 0});
+    if (art.frame_cover) {
+        surface.draw(*art.frame_cover, kCoverAt);
+    }
     const formats::PalettePart empty{};
     const formats::PalettePart& part = art.dialog_palette ? *art.dialog_palette : empty;
     surface.draw(remapped(*art.dialog, surface.palette(), part), kRulerDialogAt);
@@ -942,16 +955,20 @@ void HomeStarPromptScreen::draw(Surface& surface) {
 
 // ---- banner colour ---------------------------------------------------------------------------------------------
 
-Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(Assets& assets, std::uint8_t race) {
+Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(Assets& assets, std::uint8_t race,
+                                                                        bool after_custom_race) {
     auto art = std::make_shared<BannerArt>();
     Loader l(assets, "banner colour");
     if (auto pal = palette_entry(l, assets, kNewGamePalette)) {
         art->base_palette = pal->colours;
         art->pointer_images = pal;
     }
-    art->frame_palette = l.palette_part(kRaceOpt, 0);
+    art->frame_palette = l.palette_part(kRaceOpt, after_custom_race ? kRaceOptBackground : 0);
     art->panel_palette = l.palette_part(kRaceSel, kRaceSelPanel);
-    art->frame = l.sprite(kRaceOpt, 0);
+    art->frame = l.sprite(kRaceOpt, after_custom_race ? kRaceOptBackground : 0);
+    if (after_custom_race) {
+        art->frame_cover = l.sprite(kRaceOpt, kRaceOptCover);
+    }
     art->panel = l.sprite(kRaceSel, kRaceSelPanel);
     for (std::size_t c = 0; c < sim::kBannerCount; ++c) {
         art->banners[c] = l.sprite(kRaceSel, kBannerFirstEntry + sim::kBannerCount * (race % sim::kRaceCount) + c);
@@ -971,6 +988,9 @@ void draw_banner_select(Surface& surface, const BannerArt& art) {
         surface.apply(*art.panel_palette);
     }
     surface.draw(*art.frame, {0, 0});
+    if (art.frame_cover) {
+        surface.draw(*art.frame_cover, kCoverAt);
+    }
     surface.draw(*art.panel, kBannerPanelAt);
     for (std::size_t c = 0; c < sim::kBannerCount; ++c) {
         surface.draw(*art.banners[c], kBannerAt[c]);
@@ -1014,7 +1034,6 @@ void BannerScreen::draw(Surface& surface) {
 
 namespace {
 
-constexpr std::size_t kRaceOptBackground = 4;
 constexpr std::size_t kRaceNameString = 645;  // E string of the first race's name (one race per string)
 constexpr std::size_t kCustomNameFont = 4;
 constexpr std::size_t kCustomRefusalMessage = 73;  // KENTEXT.LBX messages 73..75

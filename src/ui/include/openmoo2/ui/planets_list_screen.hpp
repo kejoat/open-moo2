@@ -69,6 +69,8 @@ struct PlanetsListTexts {
     [[nodiscard]] std::string h_string(std::size_t number) const;
 };
 
+inline constexpr std::size_t kMapStarFrames = 5;  // the twinkle of a star on the small map
+
 struct PlanetsListArt {
     std::optional<formats::PalettePart> palette{};  // part of the background picture: all 256 colours
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
@@ -83,7 +85,8 @@ struct PlanetsListArt {
     std::shared_ptr<const render::Sprite> down{};
     std::shared_ptr<const render::Sprite> track{};
     std::shared_ptr<const render::Sprite> return_button{};
-    std::array<std::shared_ptr<const render::Sprite>, 11> map_stars{};       // 5 x 5 markers by class
+    std::array<std::array<std::shared_ptr<const render::Sprite>, kMapStarFrames>, 11>
+        map_stars{};                                                         // 5 x 5 markers by class
     std::array<std::shared_ptr<const render::Sprite>, 8> ship_icons{};       // PLNTSUM 76..83: the row's ship icons
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> planets{};  // by climate * 5 + size
     std::shared_ptr<const render::FontSet> fonts{};
@@ -108,6 +111,7 @@ struct PlanetsListState {
     std::int32_t bar_commit =
         0;  // of the last pass that recomputed the first row (docs/re/planets-list.md "Scroll bar")
     std::int32_t hover_row = -1;     // visible row under the pointer, -1 none
+    std::int32_t last_row = -1;      // the row scanned last (kept while the pointer is elsewhere), -1 none
     std::int32_t scanned_star = -1;  // the star the map frames and names: that of the row or map star the pointer was
                                      // on last, -1 none (cleared when a sort or a restriction changes the list)
     bool refiltered = false;         // a restriction replaced the list since the ships were last looked at
@@ -115,7 +119,11 @@ struct PlanetsListState {
     std::int8_t ship_button = -1;    // -1 no SEND button chosen, 0 colony ships, 1 outpost ships
     std::uint8_t colony_button = 0;  // the SEND buttons' frames: 0 unavailable, 1 available, 2 chosen
     std::uint8_t outpost_button = 0;
-    std::int32_t warning_frame = 0;  // light frame of the open box: steps 0..6 and back, one step per drawn pass
+    std::int32_t route_phase = 0;   // the marching colours of the route line: 0..7
+    std::int32_t letter_phase = 1;  // the glow of the ships' letters: 1, 3, 1, -1, 1 ...
+    std::int32_t letter_step = 1;
+    std::size_t star_frame = 0;      // the scanned star twinkles: its frame
+    std::int32_t warning_frame = 0;  // light frame of the open box: steps 0..6 and back, one step per pass
     std::int32_t warning_step = 1;
     bool warning_open = false;  // the warning box is up (modal: any click or key closes it)
     std::string warning{};      // its text
@@ -181,6 +189,14 @@ public:
     // The handler returns what opens over the list (the original's confirmation and message boxes, issue #204).
     using Send = std::function<Transition(std::uint16_t ship, std::uint16_t star, std::uint16_t planet)>;
     void set_send_handler(Send send) { send_ = std::move(send); }
+    // A click on a row's ship icon (a ship with a colonise order for that planet) asks whether to undo the order: the
+    // handler gets the ship as the list knows it and the planet.
+    using Undo = std::function<Transition(const sim::PlanetsListShip& ship, const sim::PlanetsListPlanet& planet)>;
+    void set_undo_handler(Undo undo) { undo_ = std::move(undo); }
+    // Classic: the icons take clicks only after the list has sent a ship (or asked about one) during this visit, the
+    // outpost icon's mouse field lies beside its picture, and the row's nearest ship is meant. Remake (default): every
+    // icon takes a click where it is drawn and means the ship it stands for.
+    void set_original_icon_fields(bool on) noexcept { original_icon_fields_ = on; }
     // After an order the app hands over the rebuilt view and pictures (nullopt = nothing changed since).
     struct Update {
         sim::PlanetsListView view;
@@ -199,13 +215,21 @@ protected:
     void canvas_changed() override { layout_ = PlanetsListLayout::for_width(canvas_width()); }
 
 private:
+    static constexpr std::uint32_t kTicksPerPass = 7;  // a pass of the original: about 110 ms (measured)
+    std::uint32_t ticks_ = 0;
     Transition handle_input(const InputEvent& event);
     Transition handle_event(const InputEvent& event);
+    void scan_hovered_row();
+    [[nodiscard]] std::optional<Transition> icon_clicked(render::Point at);
+    void register_icon_fields();
 
     sim::PlanetsListView view_;
     std::shared_ptr<const PlanetsListArt> art_;
     PlanetsListState state_{};
     Send send_{};
+    Undo undo_{};
+    bool original_icon_fields_ = false;
+    std::array<std::array<bool, 2>, kPlanetRows> icon_fields_{};  // Classic: [visible row][colony, outpost]
     Refresh refresh_{};
     bool check_buttons_ = false;  // a row was clicked: the SEND buttons are set again once the list is on top
     const OverlaySettings* overlays_ = nullptr;

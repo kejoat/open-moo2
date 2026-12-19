@@ -11,9 +11,9 @@
 // 640x480 screen is compared with the capture except the `ignore` rectangles (the mouse pointer of the capture, for
 // instance). Part 2 (#146) cases: clicks on the scroll arrows (427,457 down, 427,25 up) and on map stars; the warning
 // box of a star without listed planets (ignore the two light strips 160,180,25,125 and 455,180,25,125); saves with a
-// colony ship (trip lines per hovered row, the colony button chosen) and with an ordered colony ship (row icon); for
-// the ship cases ignore the map rectangle 443,17,180,116 (route line and letter markers are drawn in one animation
-// phase only).
+// colony ship (trip lines per hovered row, the colony button chosen) and with an ordered colony ship (row icon).
+// `look=any` (#235): the route line, the letters of the ships and the scanned star move, one of their 120 looks must
+// equal the capture (older cases ignore the map rectangle 443,17,180,116 instead).
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -88,6 +88,7 @@ TEST_CASE("planets list: the screen equals DOSBox captures of the original (need
         words >> save_path >> capture_path;
         std::vector<render::Rect> ignore;
         std::vector<ui::InputEvent> steps;
+        bool any_look = false;
         std::string word;
         while (words >> word) {
             ui::InputEvent e;
@@ -113,6 +114,8 @@ TEST_CASE("planets list: the screen equals DOSBox captures of the original (need
                 e.type = ui::InputEvent::Type::mouse_move;
                 e.pos = parse_point(word.substr(6));
                 steps.push_back(e);
+            } else if (word == "look=any") {
+                any_look = true;
             } else {
                 REQUIRE(word.rfind("ignore=", 0) == 0);
                 std::stringstream numbers(word.substr(7));
@@ -149,22 +152,49 @@ TEST_CASE("planets list: the screen equals DOSBox captures of the original (need
         int equal = 0;
         int differ = 0;
         render::Point first{-1, -1};
-        for (std::int32_t y = 0; y < 480; ++y) {
-            for (std::int32_t x = 0; x < 640; ++x) {
-                if (inside(ignore, {x, y})) {
-                    continue;
-                }
-                const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
-                const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
-                if (png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b) {
-                    ++equal;
-                } else {
-                    if (differ == 0) {
-                        first = {x, y};
+        const auto compare = [&]() {
+            equal = 0;
+            differ = 0;
+            first = {-1, -1};
+            for (std::int32_t y = 0; y < 480; ++y) {
+                for (std::int32_t x = 0; x < 640; ++x) {
+                    if (inside(ignore, {x, y})) {
+                        continue;
                     }
-                    ++differ;
+                    const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
+                    const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                    if (png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b) {
+                        ++equal;
+                    } else {
+                        if (differ == 0) {
+                            first = {x, y};
+                        }
+                        ++differ;
+                    }
                 }
             }
+        };
+        compare();
+        // The route line, the letters of the ships and the scanned star move: the capture shows one of 8 x 3 x 5 looks.
+        const auto draw_look = [&](int look) {
+            ui::PlanetsListState state = screen.state();
+            state.route_phase = look % 8;
+            state.letter_phase = 2 * (look / 8 % 3) - 1;
+            state.star_frame = static_cast<std::size_t>(look / 24);
+            ui::draw_planets_list(surface, **art, *view, state);
+            compare();
+        };
+        int best = 0;
+        int least = differ;
+        for (int look = 1; differ > 0 && any_look && look < 8 * 3 * 5; ++look) {
+            draw_look(look);
+            if (differ < least) {
+                least = differ;
+                best = look;
+            }
+        }
+        if (differ > 0 && any_look) {
+            draw_look(best);  // the nearest one for the messages and the dump
         }
         test::dump_screen_case(capture_path, surface, pal, *png);
         INFO(save_path << " vs " << capture_path << ": " << equal << " equal, " << differ << " differ (first at "
