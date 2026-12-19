@@ -34,6 +34,12 @@ ColonyPlaces ColonyPlaces::for_width(std::int32_t canvas_width) {
     return p;
 }
 
+ColonyPlaces ColonyPlaces::landscape_at(std::int32_t left) noexcept {
+    ColonyPlaces p;
+    p.width = kScreenSize.w + 2 * std::max(left, 0);
+    return p;
+}
+
 std::int32_t ColonyPlaces::send_box_x() const noexcept {
     return extra() == 0 ? 0 : (width - kSendBoxWidth) / 2;
 }

@@ -143,6 +143,16 @@ struct ProductionIcons {
 // Moves everything but the two wide pictures to its place on a canvas of another width.
 void place_colony_art(ColonyScreenArt& art, const ColonyPlaces& places);
 
+// The colony's landscape continued at both sides (ui/wide_landscape.hpp), made from the player's picture at run time.
+// The colony and the build screen show the same place and take it from here, so they look the same; the last few are
+// kept (made again only for another picture or palette). Null without a backdrop.
+[[nodiscard]] std::shared_ptr<const render::Sprite> wide_colony_backdrop(const ColonyScreenArt& art);
+
+// The landscape layers of `art` (backdrop, roads, buildings) for a screen that shows only them, with the landscape's
+// left edge `left` columns from the canvas's, on the continued landscape. Drawn with draw_colony_backdrop-like layers.
+[[nodiscard]] std::shared_ptr<const ColonyScreenArt> colony_landscape_art(const ColonyScreenArt& art,
+                                                                          std::int32_t left);
+
 // The BLDG<n>.LBX sprites of a grid's buildings. Errors name the archive, the entry and the problem.
 using BuildingSprites = std::array<std::array<std::shared_ptr<const render::Sprite>, kGridSide>, kGridSide>;
 [[nodiscard]] Expected<BuildingSprites, std::string> load_building_sprites(Assets& assets, const ColonyLayout& layout);

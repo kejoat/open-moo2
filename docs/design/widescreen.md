@@ -203,11 +203,10 @@ frame and the moved help areas. The extra width is shared by the three panels:
   with plain parts of the same plate. The metal between the border and the outer buttons is continued with its own columns.
 - **Frame**: the panels are holes in the picture, so only the rails above and below them and the lines of the queue are
   continued (`make_wide_build_frame`). The holes stay holes.
-- **Landscape**: it keeps its size, and its middle stays behind the middle panel as in the original. At both sides it goes
-  on with its own **mirror image, without the buildings** (`place_wide_landscape`). Why: the mirror has no seam and
-  nothing is stretched, and seen through the gray lines it reads as more hills and ground. Repeating columns would give
-  stripes, a stretched picture bent buildings, and bare plates would look like another screen beside the original. The
-  buildings are drawn once, so the colony does not seem to have more of them.
+- **Landscape**: the colony screen's own, the same picture continued sideways (see "The landscape" below; one shared
+  function, `wide_colony_backdrop`, whose last pictures are kept), with the roads and buildings as there (the cut-off ends
+  of the outermost ones included). Its middle stays behind the middle panel as in the original, so the colony stands where it
+  did. The two screens show the same place and look the same.
 - **Popups** (both refit boxes, questions, notices) stand over the middle panel as in the original (`box_shift`), so the
   lists beside them stay readable; a box over a refit box stands where that one stands. Their 640x480 frame is moved like
   that of the star box. The ship design screen is not wide: it is shown centred with the backdrop.
@@ -242,7 +241,9 @@ they are squeezed:
 ### The landscape
 
 Each kind of planet has three pictures of 640 columns, seen here in full colours. `continue_landscape`
-(`ui/wide_landscape.hpp`) makes one picture of 1280 columns from them at run time, and every canvas shows its middle:
+(`ui/wide_landscape.hpp`) makes one picture of 1520 columns from them at run time, and every canvas shows its middle. The
+colony screen and the build screen take it from `wide_colony_backdrop`, which keeps the last four. It is made in 22 to 36 ms on
+a release build:
 
 1. At both sides the **same picture goes on, moved sideways** by 440 to 584 columns. A place keeps its row, so distance, size
    and light stay right.

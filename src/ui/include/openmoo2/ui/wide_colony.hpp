@@ -24,6 +24,9 @@ struct ColonyPlaces {
 
     // Odd or too small widths are corrected.
     [[nodiscard]] static ColonyPlaces for_width(std::int32_t canvas_width);
+    // The places of a screen that shows only the landscape (the build screen), its left edge `left` columns from the
+    // canvas's.
+    [[nodiscard]] static ColonyPlaces landscape_at(std::int32_t left) noexcept;
     [[nodiscard]] std::int32_t extra() const noexcept { return width - 640; }
 
     // By how much the original's positions move: the landscape with everything that stands on it or above it ...

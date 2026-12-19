@@ -3,8 +3,8 @@
 #pragma once
 // The build screen on a canvas wider than 640 columns (issue #164, docs/design/widescreen.md): a wider building list,
 // which shows a long list in two columns, a wider panel in the middle (description, queue) and a wider ship list. The
-// buttons keep their size. The frame is continued with its own rails, the landscape behind it with its mirror image.
-// At 640 columns everything is the original's.
+// buttons keep their size. The frame is continued with its own rails, the landscape behind it is the colony screen's
+// (ui/wide_landscape.hpp). At 640 columns everything is the original's.
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -74,10 +74,5 @@ struct BuildLayout {
 
 // The frame in the layout's width. Its holes stay holes.
 [[nodiscard]] render::Sprite make_wide_build_frame(const render::Sprite& frame, const BuildLayout& layout);
-
-// Puts the 640 column landscape into the wide `surface` and continues it at both sides with the mirror image of
-// `bare`, the landscape without buildings, so that no building is seen twice. The colours are taken over too.
-void place_wide_landscape(Surface& surface, const Surface& landscape, const render::Framebuffer8& bare,
-                          const BuildLayout& layout);
 
 }  // namespace openmoo2::ui
