@@ -24,6 +24,7 @@ constexpr render::Point kStarNameAt{376, 254};  // its middle, its top
 
 Expected<std::shared_ptr<const MonsterDemandArt>, std::string> load_monster_demand_art(Assets& assets) {
     auto art = std::make_shared<MonsterDemandArt>();
+    art->running = assets.running_frames();
     auto frame = assets.sprite(kPopups, kFrameEntry);
     auto stars = load_list_map_art(assets, ListMapLook::galaxy_map);
     auto notice = load_notice_box_art(assets);
@@ -59,8 +60,11 @@ MonsterDemandScreen::MonsterDemandScreen(std::shared_ptr<const MonsterDemandArt>
 
 void MonsterDemandScreen::redraw() {
     star_frames_.clear();
+    if (!art_) {
+        return;
+    }
     for (const sim::ListMapStar& star : model_.map.stars) {
-        std::uint8_t& next = next_frame_.at(std::min<std::size_t>(star.picture, kListMapPictures - 1));
+        std::uint8_t& next = art_->running->map_stars.at(std::min<std::size_t>(star.picture, kListMapPictures - 1));
         star_frames_.push_back(next);
         next = static_cast<std::uint8_t>(std::min<std::size_t>(next + 1U, kMapStarFrames - 1));
     }

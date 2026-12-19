@@ -769,6 +769,7 @@ std::int32_t stack_leftover_count(std::string_view previous_text) noexcept {
 Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_system_popup_art(
     Assets& assets, const sim::StarSystemView& view, PopupLayout layout, const PopupOptions& options) {
     auto art = std::make_shared<StarSystemPopupArt>();
+    art->running = assets.running_frames();
     art->layout = layout;
     const bool embedded = layout == PopupLayout::leaders;
     art->explored = view.explored;
@@ -1466,14 +1467,14 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
 
 Transition StarSystemPopup::tick() {
     if (passes_.tick()) {
-        frame_counter_ = (frame_counter_ + 1) % 32000;
+        art_->running->next_system();
         popup_advance_animation(*art_, hover_);
     }
     return Transition::stay();
 }
 
 void StarSystemPopup::draw(Surface& surface) {
-    draw_star_system_popup(surface, *art_, origin_, frame_counter_, hover_);
+    draw_star_system_popup(surface, *art_, origin_, art_->running->system, hover_);
     if (close_lit_ && art_->close_pressed) {
         const std::optional<render::ClipRect> saved_clip = surface.clip();
         surface.set_clip(kPopupClip);
@@ -1514,14 +1515,14 @@ Transition PlanetChoiceScreen::handle(const InputEvent& event) {
 
 Transition PlanetChoiceScreen::tick() {
     if (passes_.tick()) {
-        frame_counter_ = (frame_counter_ + 1) % 32000;
+        art_->running->next_system();
         popup_advance_animation(*art_, hover_);
     }
     return std::exchange(next_, Transition::stay());
 }
 
 void PlanetChoiceScreen::draw(Surface& surface) {
-    draw_star_system_popup(surface, *art_, origin_, frame_counter_, hover_);
+    draw_star_system_popup(surface, *art_, origin_, art_->running->system, hover_);
 }
 
 }  // namespace openmoo2::ui

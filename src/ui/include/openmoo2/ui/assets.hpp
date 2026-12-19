@@ -19,6 +19,7 @@
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/running_frames.hpp"
 
 namespace openmoo2::ui {
 
@@ -34,6 +35,9 @@ public:
 
     // The data files the assets are read from (for loaders that need entries of their own, e.g. race tables).
     [[nodiscard]] content::DataFiles& files() const noexcept { return *files_; }
+
+    // Animations that go on over windows and screens as long as this game data is in use.
+    [[nodiscard]] const std::shared_ptr<RunningFrames>& running_frames() const noexcept { return running_; }
 
     // Header (size, frame count, palette part) of a picture entry. Errors name the archive, entry and problem.
     [[nodiscard]] Expected<std::shared_ptr<const formats::Picture>, std::string> picture(std::string_view archive,
@@ -106,6 +110,7 @@ private:
     Expected<std::shared_ptr<const formats::StringTable>, std::string> load_strings(bool h);
     using Key = std::tuple<std::string, std::size_t, std::size_t>;
     content::DataFiles* files_;
+    std::shared_ptr<RunningFrames> running_ = std::make_shared<RunningFrames>();
     std::map<std::tuple<std::string, std::size_t>, std::shared_ptr<const formats::Picture>> pictures_;
     std::map<Key, std::shared_ptr<const render::Sprite>> sprites_;
     std::map<std::size_t, std::shared_ptr<const formats::PaletteEntry>> palettes_;

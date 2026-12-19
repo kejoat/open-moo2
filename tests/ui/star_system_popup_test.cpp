@@ -216,6 +216,21 @@ TEST_CASE("star system popup: the planets turn with the clock, not with every dr
     CHECK_FALSE(std::ranges::equal(picture().pixels(), first.pixels()));
 }
 
+TEST_CASE("star system popup: a box that opens again goes on with the planets of the last one (#277)", "[ui][popup]") {
+    const auto art = load(test_view(true), "popup-running");
+    ui::StarSystemPopup first(art, kOrigin, {});
+    for (int t = 0; t < 60; ++t) {
+        static_cast<void>(first.tick());
+    }
+    CHECK(art->running->system == 18);
+    ui::StarSystemPopup second(art, kOrigin, {});
+    CHECK(art->running->system == 18);
+    for (int t = 0; t < 60; ++t) {
+        static_cast<void>(second.tick());
+    }
+    CHECK(art->running->system == 36);
+}
+
 TEST_CASE("star system popup: own colony opens its screen, CLOSE and Escape close, the rest stays", "[ui][popup]") {
     const auto art = load(test_view(true), "popup-input");
     std::uint16_t opened = 0xFFFF;

@@ -118,7 +118,6 @@ private:
     std::shared_ptr<const StarSystemPopupArt> art_;
     Pick pick_;
     PassClock passes_{};
-    std::uint32_t frame_counter_ = 0;
     PopupHover hover_{};
 };
 

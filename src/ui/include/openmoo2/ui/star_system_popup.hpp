@@ -26,6 +26,7 @@
 #include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
+#include "openmoo2/ui/running_frames.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -121,6 +122,7 @@ struct PopupHover {
 };
 
 struct StarSystemPopupArt {
+    std::shared_ptr<RunningFrames> running = std::make_shared<RunningFrames>();  // shared by every window
     PopupLayout layout = PopupLayout::popup;
     bool explored = false;
     std::shared_ptr<const render::Sprite> frame{};
@@ -230,7 +232,6 @@ private:
     bool close_lit_ = false;   // ... and the pointer is on it
     MapHooks map_{};
     PassClock passes_{};
-    std::uint32_t frame_counter_ = 0;
     PopupHover hover_{};
 };
 
@@ -257,7 +258,6 @@ private:
     Pick pick_;
     Close close_;
     PassClock passes_{};
-    std::uint32_t frame_counter_ = 0;
     PopupHover hover_{};
     Transition next_{};
 };

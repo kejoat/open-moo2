@@ -27,6 +27,7 @@
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
+#include "openmoo2/ui/running_frames.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/scroll_bar.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
@@ -74,6 +75,7 @@ struct LeadersTexts {
 };
 
 struct LeadersArt {
+    std::shared_ptr<RunningFrames> running = std::make_shared<RunningFrames>();  // shared by every window
     formats::Vga6Palette base_palette{};
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
@@ -205,6 +207,7 @@ public:
     // For the pixel tests: the rotation counter of the system display (a capture shows any value).
     void set_system_frame(std::uint32_t frame) noexcept {
         state_.system_frame = frame;
+        art_->running->system = frame;
         state_.fleet_flash = frame;
     }
     // Shows the system of a star of the viewer (as a click on its marker does; for the pixel tests).
