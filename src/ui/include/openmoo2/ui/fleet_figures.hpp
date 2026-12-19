@@ -16,6 +16,6 @@ namespace openmoo2::ui {
 // is selected.
 [[nodiscard]] std::string fleet_figures_text(const sim::FleetFigures& figures, Language language);
 void draw_fleet_figures(Surface& surface, const render::FontSet& fonts, const sim::FleetsView& view,
-                        const FleetsState& state, Language language);
+                        const FleetsState& state, Language language, const FleetsLayout& layout = {});
 
 }  // namespace openmoo2::ui

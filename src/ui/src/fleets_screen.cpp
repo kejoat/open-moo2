@@ -62,18 +62,18 @@ render::Point star_anchor(const sim::FleetsView& view, std::size_t index, std::i
 
 // The thumb of the scroll bar: twelve vertical lines (x 606..617) whose colour steps 166, 165, 165, 164 ... down to
 // 160, over the track picture's frame (docs/re/fleets-screen.md "Scroll bar").
-void draw_thumb(Surface& surface, const FleetsArt& art, std::int32_t rows, std::int32_t first_row) {
+void draw_thumb(Surface& surface, const FleetsArt& art, std::int32_t rows, std::int32_t first_row, std::int32_t dx) {
     const std::int32_t h =
         rows <= kFleetsGridRows ? kFleetsTrack : (kFleetsGridRows - 1 + kFleetsTrack * kFleetsGridRows) / rows;
     // The top of the thumb below the track's top; scrolled by the first row's share of the free track (hypothesis).
     const std::int32_t offset = rows > kFleetsGridRows ? first_row * (kFleetsTrack - h) / (rows - kFleetsGridRows) : 0;
     const std::int32_t top = kFleetsThumbAt.y + offset;
-    surface.set_clip({606, kFleetsThumbAt.y, 618, kFleetsThumbAt.y + kFleetsTrack});
+    surface.set_clip({606 + dx, kFleetsThumbAt.y, 618 + dx, kFleetsThumbAt.y + kFleetsTrack});
     std::int32_t colour = 166;
     for (std::int32_t k = 0; k < 12; ++k) {
         for (std::int32_t y = top + 1; y <= top + h; ++y) {
             if (y <= kFleetsThumbAt.y + kFleetsTrack) {
-                surface.pixels().put({606 + k, y}, static_cast<std::uint8_t>(colour));
+                surface.pixels().put({606 + dx + k, y}, static_cast<std::uint8_t>(colour));
             }
         }
         if (k % 2 == 0) {
@@ -81,7 +81,7 @@ void draw_thumb(Surface& surface, const FleetsArt& art, std::int32_t rows, std::
         }
     }
     surface.clear_clip();
-    draw_sprite(surface, art.thumb, kFleetsThumbAt);
+    draw_sprite(surface, art.thumb, {kFleetsThumbAt.x + dx, kFleetsThumbAt.y});
 }
 
 std::size_t ships_in(const sim::FleetsView& view, const FleetsState& state) {
@@ -163,8 +163,7 @@ bool fleets_shows_own(const sim::FleetsView& view, const FleetsState& state) {
 }
 
 render::Point fleets_cell_at(std::int32_t cell) {
-    return {kFleetsCellLeft + (cell % kFleetsGridColumns) * kFleetsCellStepX,
-            kFleetsCellTop + (cell / kFleetsGridColumns) * kFleetsCellStepY};
+    return FleetsLayout{}.cell_at(cell);
 }
 
 render::Point fleets_star_field(const sim::FleetsView& view, std::size_t index) {
@@ -359,7 +358,8 @@ Expected<std::shared_ptr<const FleetsArt>, std::string> load_fleets_art(Assets& 
     return std::shared_ptr<const FleetsArt>{std::move(art)};
 }
 
-void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, const FleetsState& state) {
+void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, const FleetsState& state,
+                 const FleetsLayout& layout, const render::Framebuffer8* wide_background) {
     surface.clear_clip();
     surface.fill(0);
     surface.set_blend_colours(art.blend_colours);
@@ -374,7 +374,11 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
             surface.apply(*art.ship_palettes[colour]);
         }
     }
-    draw_sprite(surface, art.background, {0, 0});
+    if (wide_background != nullptr) {
+        surface.pixels().blit(*wide_background, {0, 0});
+    } else {
+        draw_sprite(surface, art.background, {0, 0});
+    }
 
     // The small map: the fleet icons (last of the list first), then the stars over them, then the blinking icon of the
     // fleet the grid shows.
@@ -426,13 +430,12 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
 
     // The grid of the shown fleet's ships.
     if (count > 0) {
-        draw_thumb(surface, art, static_cast<std::int32_t>((count + kFleetsGridColumns - 1) / kFleetsGridColumns),
-                   state.first_row);
+        draw_thumb(surface, art, layout.rows_of(count), state.first_row, layout.extra());
     }
-    const auto first = static_cast<std::size_t>(state.first_row * kFleetsGridColumns);
-    for (std::size_t at = first; at < count && at < first + static_cast<std::size_t>(kFleetsGridShips); ++at) {
+    const auto first = static_cast<std::size_t>(state.first_row * layout.columns);
+    for (std::size_t at = first; at < count && at < first + static_cast<std::size_t>(layout.ships()); ++at) {
         const std::size_t k = listed[at];
-        const render::Point o = fleets_cell_at(static_cast<std::int32_t>(at - first));
+        const render::Point o = layout.cell_at(static_cast<std::int32_t>(at - first));
         const sim::FleetsShip& ship = view.ships[static_cast<std::size_t>(state.icon)][k];
         if (static_cast<std::int32_t>(k) == state.hover_ship) {
             draw_sprite(surface, art.scanned_box, {o.x - 3, o.y - 1});
@@ -446,14 +449,15 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
 
     // The buttons that are dimmed: ALL without ships to take, SCRAP without a selected ship, LEADERS without officers,
     // and what a relocation mode switches off.
+    const auto moved = [](render::Point at, std::int32_t dx) { return render::Point{at.x + dx, at.y}; };
     const bool any_selected = std::ranges::find(state.selected, true) != state.selected.end();
     if (state.mode == FleetsMode::relocate) {
-        draw_sprite(surface, art.relocate_on, kFleetsRelocateAt);
+        draw_sprite(surface, art.relocate_on, moved(kFleetsRelocateAt, layout.middle()));
     } else if (state.mode == FleetsMode::relocate_all) {
-        draw_sprite(surface, art.dim_relocate, kFleetsRelocateAt);
+        draw_sprite(surface, art.dim_relocate, moved(kFleetsRelocateAt, layout.middle()));
     }
     if (!(own && count > 0 && any_selected && state.mode != FleetsMode::relocate)) {
-        draw_sprite(surface, art.dim_scrap, kFleetsScrapAt);
+        draw_sprite(surface, art.dim_scrap, moved(kFleetsScrapAt, layout.extra()));
     }
     if (!(own && count > 0 && state.mode == FleetsMode::orders)) {
         draw_sprite(surface, art.dim_all, kFleetsAllAt);
@@ -462,8 +466,8 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
         draw_sprite(surface, art.dim_leaders, kFleetsLeadersAt);
     }
     if (view.own_ships > 0) {
-        draw_sprite(surface, art.support[state.support ? 1 : 0], kFleetsSupportAt);
-        draw_sprite(surface, art.combat[state.combat ? 1 : 0], kFleetsCombatAt);
+        draw_sprite(surface, art.support[state.support ? 1 : 0], moved(kFleetsSupportAt, layout.middle()));
+        draw_sprite(surface, art.combat[state.combat ? 1 : 0], moved(kFleetsCombatAt, layout.middle()));
     }
 }
 

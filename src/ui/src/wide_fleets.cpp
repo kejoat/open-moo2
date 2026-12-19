@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/wide_fleets.hpp"
+
+#include <algorithm>
+#include <array>
+
+#include "openmoo2/ui/fleets_screen.hpp"
+#include "openmoo2/ui/surface.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+// Where the picture is cut. Between the two cuts of a button row lies the part that stays in the middle.
+constexpr std::int32_t kGridCut = 341;           // left of the grid's frame
+constexpr std::int32_t kCellCut = 530;           // the line before the fourth column of cells
+constexpr std::int32_t kGridEnd = 596;           // right of the grid's frame
+constexpr std::int32_t kOrderCuts[2]{431, 540};  // beside RELOCATE
+constexpr std::int32_t kLowCuts[2]{416, 556};    // beside the switches
+// Rows.
+constexpr std::int32_t kGridTop = 52, kGridBottom = 358;
+constexpr std::int32_t kOrdersTop = 376, kOrdersBottom = 413;
+constexpr std::int32_t kLowTop = 428, kLowBottom = 461;
+// The metal plate below the grid where no button lies on it.
+constexpr std::array<render::Rect, 2> kPlate{{{345, 361, 275, 15}, {345, 413, 275, 14}}};
+
+void move_area(HelpArea& a, std::int32_t by) {
+    a.x1 = static_cast<std::int16_t>(a.x1 + by);
+    a.x2 = static_cast<std::int16_t>(a.x2 + by);
+}
+
+}  // namespace
+
+void fill_with_plate(render::Framebuffer8& out, const render::Framebuffer8& original, render::Rect to,
+                     std::span<const render::Rect> strips, std::int32_t first) {
+    constexpr std::int32_t kShift = 97;  // columns between the starts of two strips
+    std::int32_t strip = first;
+    for (std::int32_t y = 0; y < to.h; ++strip) {
+        const render::Rect& from = strips[static_cast<std::size_t>(strip) % strips.size()];
+        for (std::int32_t k = 0; k < from.h && y < to.h; ++k, ++y) {
+            for (std::int32_t x = 0; x < to.w; ++x) {
+                out.put({to.x + x, to.y + y}, original.at({from.x + (strip * kShift + x) % from.w, from.y + k}));
+            }
+        }
+    }
+}
+
+FleetsLayout FleetsLayout::for_width(std::int32_t canvas_width) {
+    FleetsLayout l;
+    l.width = std::max(canvas_width / 2 * 2, kScreenSize.w);
+    const std::int32_t more = l.extra() / kFleetsCellStepX;
+    l.columns += more;
+    l.grid_x = (l.extra() - more * kFleetsCellStepX) / 2;
+    return l;
+}
+
+std::int32_t FleetsLayout::ships() const noexcept {
+    return columns * kFleetsGridRows;
+}
+
+std::int32_t FleetsLayout::rows_of(std::size_t ships) const noexcept {
+    return (static_cast<std::int32_t>(ships) + columns - 1) / columns;
+}
+
+render::Point FleetsLayout::cell_at(std::int32_t cell) const noexcept {
+    return {kFleetsCellLeft + grid_x + (cell % columns) * kFleetsCellStepX,
+            kFleetsCellTop + (cell / columns) * kFleetsCellStepY};
+}
+
+std::int32_t FleetsLayout::grid_middle() const noexcept {
+    return kFleetsCellLeft + grid_x + columns * kFleetsCellStepX / 2;
+}
+
+std::vector<PictureBand> FleetsLayout::bands() const {
+    const std::int32_t all = extra();
+    const std::int32_t half = middle();
+    const std::int32_t cells = (columns - kFleetsGridColumns) * kFleetsCellStepX;
+    const auto beside = [&](const std::int32_t (&cuts)[2]) {
+        return std::vector<ColumnInsert>{{.at = cuts[0], .count = half, .from = cuts[0], .length = 189},
+                                         {.at = cuts[1], .count = all - half, .from = 345, .length = 195}};
+    };
+    // The gaps of these rows get their plate afterwards: the rows beside the buttons are too short to be continued.
+    const auto buttons = [&](const std::int32_t (&cuts)[2]) {
+        return std::vector<ColumnInsert>{{.at = cuts[0], .count = half, .from = cuts[0]},
+                                         {.at = cuts[1], .count = all - half, .from = cuts[1]}};
+    };
+    return {{0,
+             9,
+             {{.at = 129, .count = half, .from = 125, .length = 7},
+              {.at = 523, .count = all - half, .from = 511, .length = 24}}},
+            // The title's plate, left and right of the lettering.
+            {9,
+             46,
+             {{.at = 164, .count = half, .from = 162, .length = 4},
+              {.at = 456, .count = all - half, .from = 453, .length = 6}}},
+            {46, kGridTop, {{.at = 440, .count = all, .from = 430, .length = 11}}},
+            {kGridTop,
+             kGridBottom,
+             {{.at = kGridCut, .count = grid_x, .from = kGridCut},
+              {.at = kCellCut, .count = cells, .from = kCellCut - kFleetsCellStepX, .length = kFleetsCellStepX},
+              {.at = kGridEnd, .count = all - cells - grid_x, .from = kGridEnd}}},
+            {kGridBottom, kOrdersTop, beside(kOrderCuts)},
+            {kOrdersTop, kOrdersBottom, buttons(kOrderCuts)},
+            {kOrdersBottom, kLowTop, beside(kOrderCuts)},
+            {kLowTop, kLowBottom, buttons(kLowCuts)},
+            {kLowBottom, 470, beside(kOrderCuts)},
+            {470, 480, {{.at = 580, .count = all, .from = 405, .length = 175}}}};
+}
+
+render::Framebuffer8 make_wide_fleets_picture(const render::Sprite& picture, const FleetsLayout& layout) {
+    const std::vector<PictureBand> bands = layout.bands();
+    render::Framebuffer8 out = make_wide_picture(picture, bands, layout.width);
+    render::Framebuffer8 original(kScreenSize, 0);
+    render::draw_sprite(original, picture, {0, 0}, &kWholeScreen);
+    const std::int32_t all = layout.extra();
+    const std::int32_t half = layout.middle();
+    const std::int32_t cells = (layout.columns - kFleetsGridColumns) * kFleetsCellStepX;
+    constexpr std::int32_t kGridHeight = kGridBottom - kGridTop;
+    constexpr std::int32_t kOrdersHeight = kOrdersBottom - kOrdersTop;
+    constexpr std::int32_t kLowHeight = kLowBottom - kLowTop;
+    const std::array<render::Rect, 6> gaps{
+        {{kGridCut, kGridTop, layout.grid_x, kGridHeight},
+         {kOrderCuts[0], kOrdersTop, half, kOrdersHeight},
+         {kLowCuts[0], kLowTop, half, kLowHeight},
+         {kGridEnd + layout.grid_x + cells, kGridTop, all - cells - layout.grid_x, kGridHeight},
+         {kOrderCuts[1] + half, kOrdersTop, all - half, kOrdersHeight},
+         {kLowCuts[1] + half, kLowTop, all - half, kLowHeight}}};
+    for (std::size_t k = 0; k < gaps.size(); ++k) {
+        fill_with_plate(out, original, gaps[k], kPlate, static_cast<std::int32_t>(k));
+    }
+    return out;
+}
+
+ScreenHelp FleetsLayout::help(std::size_t shown) const {
+    ScreenHelp out = help::fleets(shown);
+    if (extra() == 0) {
+        return out;
+    }
+    constexpr std::int16_t kEmptyPlace = 360;
+    std::erase_if(out.areas, [](const HelpArea& a) { return a.record == kEmptyPlace; });
+    for (HelpArea& a : out.areas) {
+        if (a.x1 == kFleetsRelocateAt.x || a.x1 == kFleetsSupportAt.x || a.x1 == kFleetsCombatAt.x) {
+            move_area(a, middle());
+        } else if (a.x1 == 456) {  // RETURN: the original's area reaches under the switches, whose own come first
+            a.x1 = static_cast<std::int16_t>(kFleetsReturnAt.x + extra());
+            a.x2 = static_cast<std::int16_t>(a.x2 + extra());
+        } else if (a.x1 >= kFleetsScrapAt.x) {
+            move_area(a, extra());
+        }
+    }
+    for (auto cell = static_cast<std::int32_t>(shown); cell < ships(); ++cell) {
+        const render::Point at = cell_at(cell);
+        out.areas.push_back({.record = kEmptyPlace,
+                             .x1 = static_cast<std::int16_t>(at.x - 3),
+                             .y1 = static_cast<std::int16_t>(at.y - 1),
+                             .x2 = static_cast<std::int16_t>(at.x + kFleetsCellStepX - 4),
+                             .y2 = static_cast<std::int16_t>(at.y + kFleetsCellStepY - 2)});
+    }
+    return out;
+}
+
+}  // namespace openmoo2::ui
