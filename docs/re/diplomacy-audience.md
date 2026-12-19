@@ -147,11 +147,13 @@ wording that fit best and requires every pixel to be equal except the pointer re
 | d3 | 3 loop frames | race 6 (exchange technology usable, "propose" dim) and race 10 (restricted menu) | 20..31 differ |
 
 **Solved 2026-12-19 (#249):** the pixels above were missing parts of the message's black outline. The original copies to the screen
-only what it marked as changed: per row the first and the last changed group of four pixels (0x138CEE marks a rectangle). A text marks
+only what it marked as changed: per row from the first to the last changed group of four pixels (0x138CEE marks a rectangle). The
+background is put back exactly from the first to the last pixel the hologram draws in the row: of an old outline the pixels after that last pixel stay, also
+inside a copied group (*verified* with captures: hologram's last pixel 468, old outline left from 469). A text marks
 the rectangle from the left edge of its box (x 80) and from its first row on, so
 
 - the outline left of x 80 never appears;
-- the outline's row above the first text line appears only in the groups the hologram changed while the message was shown;
+- the outline's row above the first text line appears only where the hologram changed something while the message was shown;
 - when a message replaces one that began higher, its whole outline row appears, because the old text's rows are restored and copied;
 - the outline row of an earlier, lower message stays until the hologram covers it.
 

@@ -445,6 +445,7 @@ TEST_CASE("audience play: the same clicks give the original's pictures and saves
             const std::string error = app::end_turn(play->session);
             INFO(error);
             REQUIRE(error.empty());
+            app::finish_turn_windows(play->session);  // as the original's player closed them before saving
             (void)play->compare_save(value);
         }
     }
