@@ -135,7 +135,7 @@ detail box (`tests/ui/report_screen_data_test.cpp`, cases with `select=` and `pa
 - **Detail box** (the chosen application): a black 180 x 139 field with the grid picture (`APP_PICS.LBX` 0) at (433, 115) and the application's picture
   (`APP_PICS.LBX` entry = application number, its palette part 192..255 applied) over it; a fourth fill box (434..611, y 115..254, like the other three);
   the name (font 4, centred in 176 pixels from x 434, text top y 72, glyph slots as above); the description (`HELP.LBX` record = application number, text from
-  offset 103, font 2, left-aligned from (436, 268), lines 13 apart, wrapped at about 176 pixels, a blank advances by the font's space, a double blank is
+  offset 103, font 2, left-aligned from (436, 268), lines 13 apart, a box of 173 pixels: a line of 173 fits, one of 174 does not (captures of 2026-12-19), a blank advances by the font's space, a double blank is
   two spaces). The name is TECHNAME 83 + application, the category headings BILLTEX2 messages.
 - Not drawn / not understood: the arrows' enabled look, a tab without any entry (the box would stay empty).
 

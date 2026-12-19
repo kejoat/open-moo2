@@ -134,19 +134,6 @@ struct Message {
     friend bool operator==(const Message&, const Message&) = default;
 };
 
-enum class ArgKind : std::uint8_t { number, planet, race_of_empire, ship, ship_owner_race, star, leader };
-struct MessageArg {
-    ArgKind kind{};
-    int value = 0;
-    friend bool operator==(const MessageArg&, const MessageArg&) = default;
-};
-struct MessageLine {
-    int r_string = 0;  // R string number of the format
-    std::vector<MessageArg> args{};
-    bool append = false;  // joined to the previous line's text (the original appends it)
-    friend bool operator==(const MessageLine&, const MessageLine&) = default;
-};
-
 // Message kinds of this issue. `viewer` is the empire that reads the list.
 // Both empires get the same record of a rising; the text depends on who reads it. Byte layouts: f[0..5] = bytes 2..7.
 [[nodiscard]] Message rising_message(int colony_planet, int rebel_empire, int rebels, int rebels_lost);
@@ -156,9 +143,6 @@ struct MessageLine {
 // A ship lost in flight to the warp beast (kind 9): ship index or 0xFFFF (none), star, officer record or 0xFF, the
 // officer's fate (0 killed, 1 pool, 2 other ship) and whether the viewer is the victim.
 [[nodiscard]] Message beast_message(int ship, int star, int leader, int fate, bool victim);
-
-// The text lines of a message for `viewer` (empire number).
-[[nodiscard]] std::vector<MessageLine> message_lines(const Message& m, int viewer);
 
 // Whether the turn summary opens by itself for the message (docs/re/turn-reports.md section 4); `quiet_switch` is the
 // settings byte that hides the minor ones.

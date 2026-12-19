@@ -56,10 +56,11 @@ struct ReportPaging {
 
 struct ReportArt {
     std::optional<formats::PalettePart> palette{};
-    std::shared_ptr<const render::Sprite> background{};                                    // RACERPRT.LBX 0
-    std::shared_ptr<const render::Sprite> portrait{};                                      // RACES.LBX 32 + race
-    std::shared_ptr<const render::Sprite> arrow_up{};                                      // RACERPRT.LBX 2
-    std::shared_ptr<const render::Sprite> arrow_down{};                                    // 3
+    std::shared_ptr<const render::Sprite> background{};                    // RACERPRT.LBX 0
+    std::shared_ptr<const render::Sprite> portrait{};                      // RACES.LBX 32 + race
+    std::shared_ptr<const render::Sprite> arrow_up{};                      // RACERPRT.LBX 2
+    std::shared_ptr<const render::Sprite> arrow_down{};                    // 3
+    std::array<std::shared_ptr<const render::Sprite>, 2> arrow_buttons{};  // over them while the list has a page there
     std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, kReportTabs> tabs{};  // 6..9: normal, chosen
     std::shared_ptr<const render::FontSet> fonts{};
     std::string header{};  // the screen's title

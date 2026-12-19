@@ -55,10 +55,41 @@ void print_centred(Surface& surface, const render::FontSet& fonts, const render:
 void line(Surface& surface, render::Point a, render::Point b, std::uint8_t colour);
 void draw(Surface& surface, const InfoSprite& sprite, render::Point at);
 
+// Places the entries of a list: each takes its height and a gap; one that would end below `bottom` starts a page.
+void place_entries(std::vector<InfoListEntry>& entries, std::int32_t top, std::int32_t bottom, std::int32_t gap);
+// The entry at a point of the page of a list whose entries are `width` pixels wide from `x`, or -1.
+[[nodiscard]] int list_entry_at(const std::vector<InfoListEntry>& entries, std::size_t page, std::int32_t x,
+                                std::int32_t width, render::Point at);
+[[nodiscard]] std::size_t page_count(const std::vector<InfoListEntry>& entries);
+// The two arrows of a paged list: the filled one in a direction that has more pages.
+void draw_arrows(Surface& surface, const InfoArt& art, render::Point up, render::Point down, std::size_t page,
+                 std::size_t pages);
+// Centred lines in a box `width` wide from `at.x`, the block centred on row `at.y`.
+void print_block(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, render::Point at,
+                 std::int32_t width, std::string_view text);
+// Lines of `width` pixels with the words spread over it, the last line of a paragraph left aligned.
+void print_justified(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, render::Point at,
+                     std::int32_t width, std::string_view text);
+
 // The pages (the frame with the chart is drawn before).
 void draw_history_page(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state);
 void draw_technology_page(Surface& surface, const InfoArt& art, const InfoState& state);
 void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state);
+
+void draw_summary_page(Surface& surface, const InfoArt& art, const InfoState& state);
+void draw_reference_page(Surface& surface, const InfoArt& art, const InfoState& state);
+
+// The texts of the two last pages; the result is the first error (empty = none).
+[[nodiscard]] std::string load_summary(Assets& assets, const sim::InfoView& view, InfoArt& art);
+[[nodiscard]] std::string load_reference(Assets& assets, InfoArt& art);
+// Input of the two last pages: the pointer chooses, a click turns pages and opens texts.
+inline constexpr std::int32_t kListX = 223;
+void hover_summary(const InfoArt& art, InfoState& state, render::Point at);
+void click_summary(const InfoArt& art, InfoState& state, render::Point at);
+void hover_reference(const InfoArt& art, InfoState& state, render::Point at);
+void click_reference(const InfoArt& art, InfoState& state, render::Point at);
+// The message under the pointer, or -1.
+[[nodiscard]] int message_at(const InfoArt& art, const InfoState& state, render::Point at);
 
 // The lines of one empire on the statistics page.
 struct TraitTexts {

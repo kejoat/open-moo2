@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The input of the information screen (docs/re/info-screen.md, #237) with pictures of the original's sizes and lists
+// made by hand; what it draws is compared in info_screen_data_test.cpp.
+#include "openmoo2/ui/info_screen.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <optional>
+
+using namespace openmoo2;
+
+namespace {
+
+ui::InfoSprite picture(std::int32_t w, std::int32_t h) {
+    auto s = std::make_shared<render::Sprite>();
+    s->size = {w, h};
+    return s;
+}
+
+ui::InfoListEntry entry(std::size_t page, std::int32_t y, int colony = -1) {
+    return {.text = "x", .page = page, .y = y, .height = 17, .record = 0, .colony = colony};
+}
+
+std::shared_ptr<ui::InfoArt> hand_made_art() {
+    auto art = std::make_shared<ui::InfoArt>();
+    for (auto& button : art->page_buttons) {
+        button = {picture(160, 24), picture(160, 24)};
+    }
+    for (auto& button : art->graph_buttons) {
+        button = {picture(50, 18), picture(50, 18)};
+    }
+    art->more_button = {picture(56, 18), picture(56, 18)};
+    art->back_button = art->more_button;
+    art->arrows = {picture(13, 15), picture(13, 15)};
+    art->arrow_buttons = art->arrows;
+    art->summary.messages = {entry(0, 96), entry(0, 121, 7), entry(1, 96)};
+    art->reference.records = {{"t", "x"}};
+    art->reference.categories = {{"a", {entry(0, 96), entry(0, 113), entry(1, 96)}}, {"b", {entry(0, 96)}}};
+    art->reference.topics = {entry(0, 0), entry(0, 0)};
+    return art;
+}
+
+sim::InfoView view_on(ui::InfoPage page, std::size_t empires = 2) {
+    sim::InfoView view;
+    view.page = static_cast<std::size_t>(page);
+    view.graphs = {true, false, false, false};
+    view.stat_empires.resize(empires);
+    return view;
+}
+
+ui::InputEvent at(ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
+    ui::InputEvent e;
+    e.type = type;
+    e.button = ui::MouseButton::left;
+    e.pos = {x, y};
+    return e;
+}
+ui::InputEvent click(std::int32_t x, std::int32_t y) {
+    return at(ui::InputEvent::Type::mouse_down, x, y);
+}
+ui::InputEvent move(std::int32_t x, std::int32_t y) {
+    return at(ui::InputEvent::Type::mouse_move, x, y);
+}
+
+}  // namespace
+
+TEST_CASE("information screen: it opens on the kept page, all graphs on when none is kept", "[ui][info]") {
+    CHECK(ui::initial_info_state(view_on(ui::InfoPage::races)).page == ui::InfoPage::races);
+    sim::InfoView view = view_on(ui::InfoPage::history);
+    CHECK(ui::initial_info_state(view).graphs == std::array<bool, 4>{true, false, false, false});
+    const auto all = ui::InfoState{}.graphs;
+    view.graphs = {};
+    CHECK(ui::initial_info_state(view).graphs == all);
+}
+
+TEST_CASE("information screen: the page buttons, RETURN and Escape", "[ui][info]") {
+    auto kept = std::make_shared<std::optional<ui::InfoState>>();
+    ui::InfoScreen screen(view_on(ui::InfoPage::history), hand_made_art(), kept);
+    for (const auto& [y, page] : {std::pair{90, ui::InfoPage::technology}, std::pair{115, ui::InfoPage::races},
+                                  std::pair{141, ui::InfoPage::summary}, std::pair{167, ui::InfoPage::reference},
+                                  std::pair{63, ui::InfoPage::history}}) {
+        CHECK(screen.handle(click(100, y)).kind == ui::Transition::Kind::stay);
+        CHECK(screen.state().page == page);
+    }
+    // The graphs switch on and off; another opening finds the screen as it was left.
+    screen.handle(click(340, 438));
+    CHECK(screen.state().graphs[1]);
+    CHECK(screen.handle(click(580, 448)).kind == ui::Transition::Kind::pop);
+    REQUIRE(*kept);
+    const ui::InfoScreen again(view_on(ui::InfoPage::races), hand_made_art(), kept);
+    CHECK(again.state().page == ui::InfoPage::history);
+    CHECK(again.state().graphs[1]);
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    CHECK(screen.handle(escape).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("information screen: the second page of the statistics needs more than four empires", "[ui][info]") {
+    ui::InfoScreen few(view_on(ui::InfoPage::races, 4), hand_made_art());
+    few.handle(click(410, 438));
+    CHECK(few.state().race_page == 0);
+    ui::InfoScreen many(view_on(ui::InfoPage::races, 5), hand_made_art());
+    many.handle(click(410, 438));
+    CHECK(many.state().race_page == 1);
+    many.handle(click(410, 438));
+    CHECK(many.state().race_page == 0);
+}
+
+TEST_CASE("information screen: the turn summary follows the pointer, pages and opens a colony", "[ui][info]") {
+    ui::InfoScreen screen(view_on(ui::InfoPage::summary), hand_made_art());
+    int opened = -1;
+    screen.set_colony_handler([&](int colony) {
+        opened = colony;
+        return ui::Transition::stay();
+    });
+    CHECK(screen.state().chosen_messages == std::vector<int>{0});
+    screen.handle(move(300, 125));
+    CHECK(screen.state().chosen_messages == std::vector<int>{1});
+    screen.handle(move(300, 300));  // nothing there: the last one stays chosen
+    CHECK(screen.state().chosen_messages == std::vector<int>{1});
+    screen.handle(click(300, 100));
+    CHECK(opened == -1);
+    screen.handle(click(300, 125));
+    CHECK(opened == 7);
+    screen.handle(click(596, 90));  // the first page: nothing above
+    CHECK(screen.state().summary_page == 0);
+    screen.handle(click(596, 401));
+    CHECK(screen.state().summary_page == 1);
+    screen.handle(click(596, 401));
+    CHECK(screen.state().summary_page == 1);
+    screen.handle(move(300, 100));
+    CHECK(screen.state().chosen_messages == std::vector<int>{1, 2});
+    screen.handle(click(596, 90));
+    CHECK(screen.state().summary_page == 0);
+}
+
+TEST_CASE("information screen: the reference opens categories and topics", "[ui][info]") {
+    ui::InfoScreen screen(view_on(ui::InfoPage::reference), hand_made_art());
+    screen.handle(move(300, 107));
+    CHECK(screen.state().hovered == 0);
+    screen.handle(move(500, 127));
+    CHECK(screen.state().hovered == ui::kInfoTopicHover + 1);
+    screen.handle(move(300, 160));  // below the last category
+    CHECK(screen.state().hovered == -1);
+    screen.handle(move(300, 20));
+    CHECK(screen.state().hovered == -1);
+
+    screen.handle(click(300, 107));
+    CHECK(screen.state().category == 0);
+    screen.handle(move(300, 115));
+    CHECK(screen.state().chosen_entry == 1);
+    screen.handle(click(404, 402));
+    CHECK(screen.state().category_page == 1);
+    CHECK(screen.state().chosen_entry == 2);
+    screen.handle(click(404, 402));
+    CHECK(screen.state().category_page == 1);
+    screen.handle(click(404, 100));
+    CHECK(screen.state().category_page == 0);
+    CHECK(screen.state().chosen_entry == 0);
+    screen.handle(click(410, 438));  // BACK
+    CHECK(screen.state().category == -1);
+
+    screen.handle(click(500, 107));
+    CHECK(screen.state().topic == 0);
+    screen.handle(click(300, 107));  // the text has nothing to click
+    CHECK(screen.state().topic == 0);
+    CHECK(screen.state().category == -1);
+    screen.handle(click(100, 167));  // the page's button starts with the lists again
+    CHECK(screen.state().topic == -1);
+}
+
+TEST_CASE("technology list: turning a page chooses its first entry", "[ui][info]") {
+    ui::ReportArt art;
+    ui::ReportState state;
+    for (std::size_t g = 0; g < 4; ++g) {
+        art.lists[0].push_back({"h", std::vector<ui::ReportEntry>(10)});
+    }
+    const int pages = ui::page_report_groups({10, 10, 10, 10}).pages;
+    REQUIRE(pages == 2);
+    state.chosen[0] = 3;
+    ui::click_technology_lists(art, state, {415, 400});
+    CHECK(state.page[0] == 2);
+    CHECK(state.chosen[0] == 20);
+    ui::click_technology_lists(art, state, {415, 400});
+    CHECK(state.page[0] == 2);
+    ui::click_technology_lists(art, state, {415, 70});
+    CHECK(state.page[0] == 1);
+    CHECK(state.chosen[0] == 0);
+}

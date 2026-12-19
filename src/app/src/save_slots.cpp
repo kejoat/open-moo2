@@ -116,6 +116,8 @@ struct RunningGame {
           star_report(s.pending_star_report),
           landing(s.pending_landing),
           reports(s.pending_reports),
+          turn_messages(s.turn_messages),
+          info_state_of(s.info_state_of),
           effects(s.pending_effects),
           game_end(s.game_end),
           end_scores(s.end_scores),
@@ -137,6 +139,8 @@ struct RunningGame {
         s.pending_star_report = star_report;
         s.pending_landing = landing;
         s.pending_reports = std::move(reports);
+        s.turn_messages = std::move(turn_messages);
+        s.info_state_of = std::move(info_state_of);
         s.pending_effects = std::move(effects);
         s.game_end = std::move(game_end);
         s.end_scores = std::move(end_scores);
@@ -159,6 +163,8 @@ struct RunningGame {
     decltype(Session::pending_star_report) star_report;
     decltype(Session::pending_landing) landing;
     decltype(Session::pending_reports) reports;
+    decltype(Session::turn_messages) turn_messages;
+    decltype(Session::info_state_of) info_state_of;
     decltype(Session::pending_effects) effects;
     decltype(Session::game_end) game_end;
     decltype(Session::end_scores) end_scores;

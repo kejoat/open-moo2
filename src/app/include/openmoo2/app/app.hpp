@@ -169,6 +169,9 @@ struct Session {
     // The texts of the turn's reports (random event news, messages of the turn summary) not shown yet, in the
     // original's order (app/src/turn_reports.cpp, docs/re/turn-reports.md, #225).
     std::vector<std::string> pending_reports{};
+    // The viewer's messages of the last turn end for the information screen's turn summary; without one the save's own
+    // queue counts (the remake's turn does not write that queue).
+    std::optional<std::vector<sim::MessageRecord>> turn_messages{};
     // Another game starts (loaded or new): nothing of the last one goes on. Its notices still to show, its orders for
     // the council, its end, its journal and settings are gone; only the invaders' tables stay, as in the original
     // (`invader_prices`).
@@ -178,6 +181,8 @@ struct Session {
         pending_star_report.reset();
         pending_landing.reset();
         pending_reports.clear();
+        turn_messages.reset();
+        info_state_of.clear();
         pending_effects.clear();
         game_end.reset();
         end_scores.clear();

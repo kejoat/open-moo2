@@ -10,6 +10,7 @@
 // `graphs` = the switched-on graphs (bit 0 population; default: what the save says), `cards` = the shown half of the
 // race statistics, `tab` / `select` / `list` = tab, chosen entry and page of the technology lists, `pal191` = the
 // colour the pulsing palette entry 191 had in the capture.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -25,6 +26,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/info_screen.hpp"
 
@@ -69,7 +71,8 @@ TEST_CASE("information screen: every page equals DOSBox captures of the original
         REQUIRE(save);
         auto turn = save::to_turn_state(*save, save_path);
         REQUIRE(turn);
-        const sim::InfoView view = sim::make_info_view(*turn, turn->current_player);
+        const sim::InfoView view = sim::make_info_view(
+            *turn, turn->current_player, save::queued_messages(*save, turn->current_player), assets.language() == 4);
         auto art = ui::load_info_art(assets, view);
         if (!art) {
             FAIL(art.error());
@@ -78,6 +81,7 @@ TEST_CASE("information screen: every page equals DOSBox captures of the original
         std::vector<render::Rect> ignore;
         std::optional<formats::Rgb> pulse;
         int select = -1;
+        int row = 0;  // the chosen entry of the page of a category
         int list = 1;
         for (std::string word; words >> word;) {
             const std::size_t equals = word.find('=');
@@ -98,6 +102,16 @@ TEST_CASE("information screen: every page equals DOSBox captures of the original
                 select = std::stoi(value);
             } else if (key == "list") {
                 list = std::stoi(value);
+            } else if (key == "message") {
+                state.chosen_messages = std::vector<int>(8, std::stoi(value));
+            } else if (key == "category") {
+                state.category = std::stoi(value);
+            } else if (key == "row") {
+                row = std::stoi(value);
+            } else if (key == "topic") {
+                state.topic = std::stoi(value);
+            } else if (key == "hover") {
+                state.hovered = std::stoi(value);
             } else if (key == "pal191") {
                 const auto v = numbers_of(value, 3);
                 pulse = formats::Rgb{static_cast<std::uint8_t>(v[0]), static_cast<std::uint8_t>(v[1]),
@@ -107,6 +121,13 @@ TEST_CASE("information screen: every page equals DOSBox captures of the original
                 const auto v = numbers_of(value, 4);
                 ignore.push_back({v[0], v[1], v[2], v[3]});
             }
+        }
+        state.summary_page = static_cast<std::size_t>(list - 1);
+        state.category_page = state.summary_page;
+        if (state.category >= 0) {
+            const auto& entries = (*art)->reference.categories.at(static_cast<std::size_t>(state.category)).entries;
+            const auto first = std::ranges::find(entries, state.category_page, &ui::InfoListEntry::page);
+            state.chosen_entry = static_cast<std::size_t>(first - entries.begin() + row);
         }
         state.technology.chosen[state.technology.tab] = select;
         state.technology.page[state.technology.tab] = list;
