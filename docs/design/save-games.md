@@ -62,6 +62,6 @@ The screens are `ui/game_menu.hpp` (no knowledge of files) and `app/game_menu.hp
 
 ## The switches of the settings page
 
-Stored in `settings.ini` as `game_*`. Working now: ship initiative (file key `ship_initiative`, #228), automatic saving, animations (the menu's slide, the landing scene), turn summary, serious
-reports only. The others are stored and shown but have no effect yet: waiting after the turn, enemy moves, help animation, chosen ships, opening a
-colony at once, relocation lines, news broadcast, endless build orders.
+Stored in `settings.ini` as `game_*` (ship initiative: `ship_initiative`, #228). All of them do what they do in the original
+([`../re/game-menu.md`](../re/game-menu.md) "The switches", #259), in Classic and in Remake. "Show the moves of other empires" is stored and shown
+but has no effect, because it has none in the original. The code is in `app/settings_effects.hpp`, `app/auto_turn.hpp` and the screens.

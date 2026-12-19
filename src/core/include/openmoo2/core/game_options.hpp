@@ -12,11 +12,11 @@ namespace openmoo2 {
 
 struct GameOptions {
     bool turn_summary = true;         // the reports after a turn end
-    bool turn_wait = true;            // wait for a click at the end of the turn's movements
-    bool enemy_moves = false;         // show the moves of other empires
+    bool turn_wait = true;            // off = turns in which nothing happens follow each other
+    bool enemy_moves = false;         // without effect, as in the original (nothing reads it)
     bool expanding_help = false;      // the star system box and the fleet box grow when they open
     bool auto_select_ships = true;    // a fleet panel opens with its ships chosen
-    bool animations = true;           // opening animations, the landing scene
+    bool animations = true;           // menu slide, landing scene, audience, council, news studio
     bool auto_select_colony = false;  // a star with an own colony opens the colony at once
     bool relocation_lines = true;     // lines from stars that send their new ships elsewhere
     bool event_news = true;           // random events as news; off = only a text box

@@ -46,8 +46,17 @@ order was 6, 9, 12):
    and the story text at the bottom, centred. A click goes on (to the next intro page or back to the map).
 
 Text archive: entry = `4 x (kind + 2) + variant` (152 entries, a placeholder text for variants that do not exist);
-the archive letter follows the language of the data (E, F, G, I, S, P). With the option byte at settings +9 (0x191BE5) not
-equal to 1 the story is shown in a plain text box instead (hypothesis: that switch is the news animation switch).
+the archive letter follows the language of the data (E, F, G, I, S, P). 
+
+**Look of the pages** (*verified* 2026-12-19, #259: eight captures equal but for the row named below): palette `EVENTS.LBX` 0; the studio runs at 9.1
+pictures a second, its first picture is shown once; the story's picture stands at (320, 14) and brings its own colours; text in font 4, colour slots
+0xF8, 0xFE, 0xFD with a black outline, centred on x 331 in 550 pixels; top row = 445 - h / 2 with h = 17 x rows, less 4 above 18, plus 14 above 60. The
+first picture of every page but the first one shows the studio alone (*static*). From the second page on the original does not redraw the pixel row above the text: the top
+outline is missing there and the row of the first page stays. The remake draws the outline. Music: track 0x76.
+
+**The settings' news switch** (byte +9, 0x191BE5; *verified* 2026-12-19): off = no studio, every story in the titled box over the map (title `JIMTEXT.LBX`
+message 0x1D), and the `rnd(4)` of the opening line is **not drawn**: from the same save the generator is exactly one step behind (seed compared). With the animations
+off the studio stands on its first picture.
 
 Placeholders in the stories (codes 0x80 .. 0x92, [`formats/lbx-text.md`](formats/lbx-text.md)). The story builder hands the
 placeholder decoder these values (*static*, read from both routines 2026-12-18; the checks against the running original are in
@@ -207,7 +216,7 @@ afterwards; on the other kinds nothing happens. CLOSE, ESC and a click outside t
 |---|---|---|
 | order after the turn | landing and star reports, the probe chain of section 1, the research box, the list | landing, star report, wave, news, leader offer (#247), colonise questions, research box, list |
 | offer of a leader to join | probe chain 6 | shown after the news, before the colonise questions and the research box (#247) |
-| event announcements | GNN screens, 2 pages per event, draws `rnd(4)` | **the story of every announced slot as a notice box** over the map, slot order, text entry and draws as in section 2 (`sim::collect_news`, `app/turn_reports.cpp`); no studio, no intro page (its line is chosen and drawn, not shown), no picture, no music; placeholders filled: colony, star, two numbers with plural endings, race of the subject and the second empire with "the" / "your"; the other codes (research field, leaders, technologies, richness) are dropped |
+| event announcements | GNN screens, 2 pages per event, draws `rnd(4)`; with the switch off a titled box per story | the same (`sim::collect_news`, `ui::NewsScreen`, `ui::TitledBoxScreen`, #259), without the fades; a story with a placeholder whose value is unknown is left out with a warning |
 | invader wave | room or film, `rnd(10)` and `rnd(4)` | the same (`sim::invader_notice`, `ui::InvaderRoomScreen`, `ui::EventClipScreen`); without a sound output (`--mute`) no film, like all films |
 | all records of section 4 | queue and list | the same records; the queue is written into the saved game like the original's (`save/message_queue.hpp`), the list is `ui::TurnSummaryScreen` |
 | switches of section 4 (settings +0: the list never opens by itself, +0xC: fewer records open it) | yes | the same, on the settings page of the GAME menu (#236); the information screen lists every record (#237) |

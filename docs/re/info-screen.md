@@ -25,7 +25,8 @@ technology lists, 20 the button for more race cards, 21 the back button, 22 .. 2
 Page titles are `BILLTEXT` messages 5 + page.
 
 **The page and the graphs are kept:** player byte +0xE5F holds the four graph switches (bits 0 .. 3) and the page (bits 4 .. 6). A new game
-starts with 0x4F: all graphs on, page 4 (reference). The original writes the byte (*static*), so it is saved with the game.
+starts with 0x4F: all graphs on, page 4 (reference). A click on a graph button writes the graph bits at once, leaving the screen writes the page; bit 7
+stays. *Verified* 2026-12-19 (memory and save, #259); the remake writes the same byte into the running game.
 
 **Input:** the pointer alone chooses a list entry (no click needed); buttons, tabs and arrows take a click; RETURN leaves.
 
@@ -148,7 +149,6 @@ turns the pages of the lists.
 
 | Differs from the original | Why |
 |---|---|
-| The page and the graph switches are kept while the program runs, not written to the save | the screen is read-only |
 | No right-click help (the original explains pages, buttons and picks) | not built on any screen of this kind yet |
 | No smaller font for lines that do not fit after squeezing | no known text needs it |
 
