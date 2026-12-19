@@ -5,7 +5,10 @@
 #include "openmoo2/ui/build_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
 
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
 
 using namespace openmoo2;
@@ -285,4 +288,51 @@ TEST_CASE("refit popup 2: the design screen line is hovered and clicked where it
     CHECK_FALSE(design_screen_opened);
     CHECK(popup.handle(click(333, 219)).kind == ui::Transition::Kind::pop);
     CHECK(design_screen_opened);
+}
+
+TEST_CASE("build screen: REFIT without a design of the hull class goes to the design screen, its design is ordered",
+          "[ui][build][refit]") {
+    const auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    sim::BuildScreenView v = view();
+    v.design_buttons = true;
+    v.refit_known = true;
+    v.refit_ships.push_back({.ship = 7, .name = "Old", .hull = 1});
+    auto art = std::const_pointer_cast<ui::BuildScreenArt>(synthetic_art());
+    art->refit = block(62, 19);
+    art->refit_popups = std::make_shared<ui::RefitPopupArt>();
+    std::vector<sim::RefitOrder> sent;
+    ui::BuildScreen screen(v, art, [&](const sim::SetBuildQueue& order) -> std::optional<std::size_t> {
+        sent = order.refits;
+        return std::nullopt;
+    });
+    int asked = -1;
+    ui::BuildScreen::DesignChosen build;
+    screen.set_refit_design([&](std::uint16_t ship, ui::BuildScreen::DesignChosen chosen) {
+        asked = ship;
+        build = std::move(chosen);
+        return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(nullptr, nullptr, ""));
+    });
+    ui::Transition popup = screen.handle(click(500, 385));
+    REQUIRE(popup.kind == ui::Transition::Kind::push);
+    const ui::Transition next = popup.next->handle(click(ui::kRefitShipCentre.x, ui::kRefitShipCentre.y));
+    CHECK(next.kind == ui::Transition::Kind::replace);
+    REQUIRE(asked == 7);
+
+    sim::DesignState state;
+    state.num_players = 1;
+    state.num_ships = 8;
+    state.players = sim::RecordTable(sim::kDesignPlayerRecord, 8);
+    state.ships = sim::RecordTable(sim::kDesignShipRecord, 8);
+    state.ships.w8(7, 0x10, 1);
+    sim::DesignEditor design = sim::DesignEditor::refit(rules->design, rules->combat, std::move(state), 0, 7);
+    design.set_name("Anew");
+    build(design);
+    CHECK(screen.editor().in_queue(-107));
+    (void)screen.handle(click(590, 455));  // OK
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0].ship == 7);
+    REQUIRE(sent[0].design.has_value());
+    CHECK(sent[0].design->name == "Anew");
+    CHECK(sent[0].design->hull == 1);
 }

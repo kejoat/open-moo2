@@ -752,6 +752,17 @@
    }
   },
   {
+   "id": "ui-ship-design-screen-de",
+   "why": "screens against DOSBox captures, German data (#246)",
+   "tests": [
+    "ship design screen: the screen equals*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_DESIGN_CASES": "refs:ui-design/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-popup-1",
    "why": "screens against DOSBox captures (slow: the cases are split over runs that go side by side)",
    "tests": [
@@ -846,6 +857,7 @@
   "OPENMOO2_AUDIENCE_RGB": "prints colours at one point",
   "OPENMOO2_BUILD_DUMP": "writes pictures of a case",
   "OPENMOO2_COUNCIL_DUMP": "writes pictures of a case",
+  "OPENMOO2_DESIGN_DUMP": "writes pictures of a case",
   "OPENMOO2_GALAXY_DUMP": "writes pictures of a case",
   "OPENMOO2_GAME_MENU_DUMP": "writes pictures of a case",
   "OPENMOO2_GROUND_DUMP": "writes pictures of a case",

@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The ship design screen in the program (issue #246): it edits a copy of a design slot, BUILD sends the StoreDesign
+// command; for a ship to refit BUILD hands the design back to the build screen, whose queue orders the refit.
+#include <algorithm>
+#include <format>
+#include <utility>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/content/new_game_data.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/save/ship_design_screen.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/ship_design_screen.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+// What the working copies point into.
+struct DesignSource {
+    std::shared_ptr<const sim::TurnRules> rules{};
+    std::vector<std::string> ship_names{};
+};
+
+Expected<std::shared_ptr<const DesignSource>, std::string> design_source(Session& session) {
+    if (!session.save || !session.assets || !session.rules) {
+        return Unexpected<std::string>{"ship design screen: no save, data or rule tables are loaded"};
+    }
+    auto source = std::make_shared<DesignSource>();
+    source->rules = session_turn_rules(session);
+    if (session.files) {
+        if (auto names = content::load_ship_names(*session.files)) {
+            source->ship_names = std::move(*names);
+        } else {
+            OPENMOO2_LOG_WARN("app", "ship design: no default names: {}", names.error());
+        }
+    }
+    return std::shared_ptr<const DesignSource>{std::move(source)};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> make_screen(Session& session,
+                                                               std::shared_ptr<const DesignSource> source,
+                                                               sim::DesignEditor design,
+                                                               ui::ShipDesignScreen::Open open,
+                                                               ui::ShipDesignScreen::Store store) {
+    auto art = ui::load_ship_design_art(*session.assets, {design.view()});
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    auto screen =
+        std::make_unique<ui::ShipDesignScreen>(std::move(design), std::move(*art), std::move(open), std::move(store));
+    screen->keep_alive(std::move(source));
+    screen->set_memory(session.design_memory);
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
+}
+
+}  // namespace
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Session& session, int slot,
+                                                                           std::function<void()> stored) {
+    OPENMOO2_LOG_SCOPE("app::open_ship_design_screen", "viewer={} slot={}", session.viewer, slot);
+    auto source = design_source(session);
+    if (!source) {
+        return Unexpected<std::string>{source.error()};
+    }
+    auto state = save::to_turn_state(*session.save, session.save_name);
+    if (!state) {
+        return Unexpected<std::string>{state.error().message};
+    }
+    const auto load = [&session, source = *source](int k) {
+        return save::to_design_editor(*session.save, session.viewer, k, source->rules->design, source->rules->combat,
+                                      source->ship_names, session.save_name);
+    };
+    auto design = load(std::clamp(slot, 0, sim::kDesignScreenSlots - 1));
+    if (!design) {
+        return Unexpected<std::string>{design.error().message};
+    }
+    auto open = [load](int k) -> std::optional<sim::DesignEditor> {
+        auto other = load(k);
+        if (!other) {
+            OPENMOO2_LOG_WARN("app", "{}", other.error().message);
+            return std::nullopt;
+        }
+        return std::move(*other);
+    };
+    ui::ShipDesignScreen::Store store;
+    // With Tactical Combat off the game designs the ships itself: the screen only shows them.
+    if (state->options.tactical_combat_off == 0) {
+        store = [&session, stored = std::move(stored)](const sim::DesignEditor& d) {
+            const sim::CommandResult r = issue_command(
+                session, sim::Command{.player = session.viewer,
+                                      .order = sim::StoreDesign{.slot = static_cast<std::uint8_t>(d.slot()),
+                                                                .design = d.spec()}});
+            if (!r.ok()) {
+                // The screen only builds what the rules allow, so this is a fault; the log has the reason.
+                return ui::Transition::stay();
+            }
+            if (stored) {
+                stored();
+            }
+            return ui::Transition::pop();
+        };
+    }
+    return make_screen(session, *source, std::move(*design), std::move(open), std::move(store));
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_refit_design_screen(Session& session, std::uint16_t ship,
+                                                                            ui::BuildScreen::DesignChosen chosen) {
+    OPENMOO2_LOG_SCOPE("app::open_refit_design_screen", "viewer={} ship={}", session.viewer, ship);
+    auto source = design_source(session);
+    if (!source) {
+        return Unexpected<std::string>{source.error()};
+    }
+    auto design = save::to_refit_editor(*session.save, session.viewer, ship, (*source)->rules->design,
+                                        (*source)->rules->combat, (*source)->ship_names, session.save_name);
+    if (!design) {
+        return Unexpected<std::string>{design.error().message};
+    }
+    return make_screen(session, *source, std::move(*design), {},
+                       [chosen = std::move(chosen)](const sim::DesignEditor& d) {
+                           chosen(d);
+                           return ui::Transition::pop();
+                       });
+}
+
+}  // namespace openmoo2::app

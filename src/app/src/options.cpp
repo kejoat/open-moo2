@@ -325,7 +325,7 @@ std::string_view usage_text() noexcept {
            "                   a whole battle state (docs/tools/tactical-state.md): then the AUTO button plays it\n"
            "  --tactical-dump PATH  write the battle state when an AUTO battle of --tactical ends (tests)\n"
            "  --ship-design    open the ship design screen of the current player over the map (needs --load; in the\n"
-           "                   game: the D key on the map; read-only, the keys 1..5 switch the design slot)\n"
+           "                   game: the D key on the map; the keys 1..5 switch the design slot)\n"
            "  --design-slot N  the design slot 0..4 --ship-design opens on (default 0)\n"
            "  --snap PATH      write the 640x480 screen as PNG when the program ends\n"
            "  --input-script F headless tests: scripted keys and clicks at ticks (docs/tools/input-script.md)\n"

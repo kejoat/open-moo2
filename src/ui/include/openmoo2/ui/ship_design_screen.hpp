@@ -1,28 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The ship design screen, read-only (issue #175, milestone M3), Classic presentation: what the original draws when the
-// DESIGN button of the build list opens a design slot (docs/re/ship-design-screen.md): the background picture, the hull
-// size list with the slot's hull highlighted, the ship picture and the hull space, the three text panels (drive and
-// armour, shield and computer, the combat bonuses), the weapon table with its counts, costs and modifications, the
-// special systems with their descriptions and the cost and free space read-outs. The screen changes nothing: editing
-// (the size list, the count buttons, the replacement boxes, the name field, CLEAR and BUILD) is not offered; the
-// buttons are drawn in the state the original shows.
+// The ship design screen (docs/re/ship-design-screen.md, issues #175 and #246), Classic presentation: the background
+// picture, the hull size list, the ship picture and the hull space, the three text panels (drive and armour, shield and
+// computer, the combat bonuses), the weapon table with its counts, costs and modifications, the special systems with
+// their descriptions and the cost and free space read-outs. The player edits a working copy (sim::DesignEditor) with
+// the size list, the picture arrows, the count buttons, the name field, CLEAR and the replacement boxes
+// (design_boxes.hpp); BUILD hands the finished design over, CANCEL drops it.
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/design_editor.hpp"
 #include "openmoo2/sim/ship_design_screen_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/design_boxes.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -50,7 +54,14 @@ struct ShipDesignTexts {
     std::shared_ptr<const formats::StringTable> h{};
     std::shared_ptr<const std::vector<std::string>> names{};         // the technology name list
     std::shared_ptr<const std::vector<std::string>> descriptions{};  // special system descriptions by special id
-    std::array<std::string, 4> arcs{};  // arc texts of arc bits 1, 2, 8 and 4 (messages 3..6)
+    std::array<std::string, 4> arcs{};            // arc texts of arc bits 1, 2, 8 and 4 (messages 3..6)
+    std::array<std::string, 3> computer_heads{};  // headings of the computer box (messages 41..43)
+    std::array<std::string, 2> shield_heads{};    // second and third heading of the shield box (messages 52, 53)
+    std::string refit_size{};                     // a refit keeps its hull (message 13)
+    std::string special_taken{};                  // format with the system's name (message 65)
+    std::string special_taken_short{};            // the same for two systems of one name (message 66)
+    std::string special_excluded{};               // format: article, name, article, name (message 67)
+    std::string no_arc{};                         // format: weapons of this kind have no arc (message 79)
 
     [[nodiscard]] std::string h_string(std::size_t number) const;
     [[nodiscard]] std::string name(std::size_t index) const;
@@ -65,41 +76,157 @@ struct ShipDesignArt {
     std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 6> size_buttons{};  // 6..11, frames normal, chosen
     std::shared_ptr<const render::Sprite> plus{}, minus{}, dull_plus{}, dull_minus{};
     std::shared_ptr<const render::Sprite> dark_build{};
+    // frames: pressed (the background shows the buttons at rest)
+    std::shared_ptr<const render::Sprite> arrow_left{}, arrow_right{}, clear{}, cancel{}, build{}, plus_down{},
+        minus_down{};
+    DesignBoxArt boxes{};
+    std::shared_ptr<const WarningBoxArt> warning{};
+    std::shared_ptr<const NoticeBoxArt> notice{};
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> ships{};  // by SHIPS.LBX entry
     std::array<std::optional<formats::PalettePart>, 8> ship_palettes{};
     std::shared_ptr<const render::FontSet> fonts{};
     ShipDesignTexts texts{};
 };
 
-// Loads the art for the slots of `views` (every view's ship picture). Errors name the archive, entry and problem.
+// Loads the art for a player's colour; every ship picture of the six hull classes comes with it. Errors name the
+// archive, entry and problem.
 [[nodiscard]] Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art(
     Assets& assets, const std::vector<sim::ShipDesignView>& views);
 
-// What changes while the screen is open (presentation state, not simulation).
-struct ShipDesignState {
-    std::size_t shown = 0;  // index into the views
+// How the screen is drawn besides the numbers of the design.
+struct ShipDesignLook {
+    bool behind_box = false;              // under a box: no chosen size, an empty name field
+    std::optional<std::string> typing{};  // the text in the name field while it has the keyboard
+    bool cursor = true;
+    int hover_weapon = -1;  // row under the pointer: a filled one pulses, an empty one shows the "add" line
+    int hover_special = -1;
+    bool hover_shield = false;  // the names of shield and computer pulse, too
+    bool hover_computer = false;
+    bool weapon_fits = true;  // something fits: the "add" line in the bright colours
+    bool special_fits = true;
+    int pulse = 0;  // added to the pulsing colours (-2..3)
+    // What the screen showed before: the original never clears the few pixels its background leaves open, so they keep
+    // the darkened screen after a box was open.
+    const render::Framebuffer8* under = nullptr;
+    std::shared_ptr<const render::Sprite> pressed{};  // a button held down
+    render::Point pressed_at{};
 };
 
 // Draws the whole screen for one view (separate from the screen class so tests and the comparison with captures can
 // call it).
-void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::ShipDesignView& view);
+void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::ShipDesignView& view,
+                      const ShipDesignLook& look = {});
+
+// What the original keeps between two openings of the screen.
+struct DesignScreenMemory {
+    sim::DesignWeaponFilter filter{};  // the switches of the weapon box
+    // The name differed from the stored one when the screen was left: the picture arrows leave the name alone until a
+    // box or a click on a size resets it (a forgotten reset of the original).
+    bool name_changed = false;
+};
 
 class ShipDesignScreen final : public Screen {
 public:
-    // `views` holds the slots to show (the viewer's design slots 0..5 in order, or one); the screen opens on `first`.
-    ShipDesignScreen(std::vector<sim::ShipDesignView> views, std::shared_ptr<const ShipDesignArt> art,
-                     std::size_t first = 0);
+    // The working copy of a design slot (0..4); nothing when the slot does not exist.
+    using Open = std::function<std::optional<sim::DesignEditor>(int slot)>;
+    // BUILD: takes the design and answers with what follows (normally Transition::pop()).
+    using Store = std::function<Transition(const sim::DesignEditor& design)>;
+
+    // Without `open` the number keys do not change the slot, without `store` there is no BUILD button (the game designs
+    // the ships itself).
+    ShipDesignScreen(sim::DesignEditor design, std::shared_ptr<const ShipDesignArt> art, Open open = {},
+                     Store store = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "ship-design"; }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
 
-    [[nodiscard]] const ShipDesignState& state() const noexcept { return state_; }
+    [[nodiscard]] const sim::DesignEditor& design() const noexcept { return design_; }
+    [[nodiscard]] const std::string& warning() const noexcept { return warning_; }
+    [[nodiscard]] const std::string& notice() const noexcept { return notice_; }
+    [[nodiscard]] const std::optional<std::string>& typing() const noexcept { return typing_; }
+    [[nodiscard]] const DesignPartBox* part_box() const noexcept { return part_ ? &*part_ : nullptr; }
+    [[nodiscard]] const DesignSpecialBox* special_box() const noexcept { return special_ ? &*special_ : nullptr; }
+    [[nodiscard]] const DesignWeaponBox* weapon_box() const noexcept { return weapon_ ? &*weapon_ : nullptr; }
+    // What the working copy points into (the rules, the name list): held as long as the screen lives.
+    void keep_alive(std::shared_ptr<const void> source) { source_ = std::move(source); }
+    // Shared with the program, which keeps it for the next opening; call it before the first input.
+    void set_memory(std::shared_ptr<DesignScreenMemory> memory);
 
 private:
-    std::vector<sim::ShipDesignView> views_;
+    // The things on the main screen a click can hit.
+    enum class Part : std::uint8_t {
+        none,
+        left,
+        right,
+        size,
+        plus,
+        minus,
+        weapon,
+        special,
+        shield,
+        computer,
+        name,
+        clear,
+        cancel,
+        build
+    };
+    struct Hit {
+        Part part = Part::none;
+        int index = 0;
+        friend bool operator==(const Hit&, const Hit&) = default;
+    };
+    [[nodiscard]] Hit hit(render::Point at) const;
+    [[nodiscard]] bool can_build() const;
+    [[nodiscard]] bool box_open() const { return part_ || special_ || weapon_; }
+    void close_box();
+    void warn(std::string text);
+    void stop_typing(bool keep);
+    Transition key(const InputEvent& event);
+    Transition click(render::Point at);
+    Transition act(const Hit& hit);
+    Transition build();
+    void box_click(const DesignBoxHit& hit);
+    void box_release(const DesignBoxHit& hit);
+    [[nodiscard]] DesignBoxHit box_hit(render::Point at) const;
+    void open_part(bool computer);
+    void open_special(int slot);
+    void open_weapon(int slot);
+    void fill_weapon_rows(bool first_time);
+    void refresh_weapon_rows();
+    void choose_weapon(int row);
+    void accept_weapon();
+    void leave_out(int cost, int space);
+    [[nodiscard]] std::string article(const std::string& word) const;
+
+    std::shared_ptr<const void> source_{};
+    sim::DesignEditor design_;
     std::shared_ptr<const ShipDesignArt> art_;
-    ShipDesignState state_{};
+    Open open_;
+    Store store_;
+    sim::DesignSpec start_{};  // what the slot held: the number keys only leave an unchanged design
+
+    std::optional<DesignPartBox> part_{};
+    std::optional<DesignSpecialBox> special_{};
+    std::optional<DesignWeaponBox> weapon_{};
+    ShipDesignLook behind_{};            // the dark screen behind an open box
+    sim::ShipDesignView behind_view_{};  // with the replaced part taken out of the read-outs
+    std::shared_ptr<DesignScreenMemory> memory_ = std::make_shared<DesignScreenMemory>();
+
+    std::optional<std::string> typing_{};
+    bool typing_fresh_ = false;  // nothing typed yet: the first Backspace empties the field
+    std::string notice_{};       // the message box with CLOSE
+    std::string warning_{};
+    int warning_tick_ = 0;
+    Hit pressed_{};
+    DesignBoxHit box_pressed_{};
+    int held_ = 0;  // ticks a count button is down
+    render::Point pointer_{-1, -1};
+    int ticks_ = 0;
+    render::Framebuffer8 under_{};     // the screen before the next picture
+    render::Framebuffer8 darkened_{};  // the dark screen under the open box
 };
 
 }  // namespace openmoo2::ui

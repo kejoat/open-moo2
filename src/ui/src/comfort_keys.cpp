@@ -17,8 +17,8 @@ constexpr std::array<std::string_view, 11> kMainScreens{
 // Screens where F1 has no effect: the list itself, the settings, their help boxes and what plays by itself.
 constexpr std::array<std::string_view, 5> kNoHelp{"video", "settings", "help-box", "key-help", "turn-battles"};
 
-constexpr std::array<std::string_view, 6> kWheelLists{"colonies-list", "planets-list", "fleets",
-                                                      "fleet-panel",   "refit-ships",  "info"};
+constexpr std::array<std::string_view, 7> kWheelLists{"colonies-list", "planets-list", "fleets",     "fleet-panel",
+                                                      "refit-ships",   "info",         "ship-design"};
 
 struct LetterKey {
     char letter;

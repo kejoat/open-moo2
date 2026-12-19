@@ -158,26 +158,51 @@ Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::t
     return tech_names_;
 }
 
+namespace {
+// The descriptions of the design screen: entry 1 the special systems, entry 3 the weapons (0 and 2 are their names).
+// Every language has its own archive, in the order of language(); one without the archive gets the English texts.
+Expected<std::shared_ptr<const std::vector<std::string>>, std::string> description_records(content::DataFiles& files,
+                                                                                           unsigned language,
+                                                                                           std::size_t entry) {
+    constexpr std::string_view kArchives[] = {"TECHDESC.LBX", "GERTECD.LBX", "FRETECD.LBX", "SPATECD.LBX",
+                                              "ITATECD.LBX"};
+    std::string_view archive = kArchives[language < std::size(kArchives) ? language : 0];
+    auto bytes = files.entry(archive, entry);
+    if (!bytes && archive != kArchives[0]) {
+        archive = kArchives[0];
+        bytes = files.entry(archive, entry);
+    }
+    if (!bytes) {
+        return Unexpected<std::string>{bytes.error()};
+    }
+    auto table = formats::parse_text_table(*bytes, std::format("{}:{}", archive, entry));
+    if (!table) {
+        return Unexpected<std::string>{table.error().message};
+    }
+    return std::make_shared<const std::vector<std::string>>(formats::record_strings(*table));
+}
+}  // namespace
+
 Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::special_descriptions() {
     if (!special_descriptions_) {
-        // The archive holds a names set and a descriptions set per language: the description set is entry 2 n + 1.
-        std::size_t entry = 2 * static_cast<std::size_t>(language()) + 1;
-        auto bytes = files_->entry("TECHDESC.LBX", entry);
-        if (!bytes) {
-            entry = 1;  // a language the archive has no set for falls back to the first (English) one
-            bytes = files_->entry("TECHDESC.LBX", entry);
+        auto records = description_records(*files_, language(), 1);
+        if (!records) {
+            return records;
         }
-        if (!bytes) {
-            return Unexpected<std::string>{bytes.error()};
-        }
-        const std::string name = std::format("TECHDESC.LBX:{}", entry);
-        auto table = formats::parse_text_table(*bytes, name);
-        if (!table) {
-            return Unexpected<std::string>{table.error().message};
-        }
-        special_descriptions_ = std::make_shared<const std::vector<std::string>>(formats::record_strings(*table));
+        special_descriptions_ = *records;
     }
     return special_descriptions_;
+}
+
+Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::weapon_notes() {
+    if (!weapon_notes_) {
+        auto records = description_records(*files_, language(), 3);
+        if (!records) {
+            return records;
+        }
+        weapon_notes_ = *records;
+    }
+    return weapon_notes_;
 }
 
 unsigned Assets::language() const {
