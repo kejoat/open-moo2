@@ -890,6 +890,7 @@
   "OPENMOO2_AUDIENCE_RGB": "prints colours at one point",
   "OPENMOO2_BUILD_DUMP": "writes pictures of a case",
   "OPENMOO2_COUNCIL_DUMP": "writes pictures of a case",
+  "OPENMOO2_NEWS_DUMP": "writes pictures of a case",
   "OPENMOO2_DESIGN_DUMP": "writes pictures of a case",
   "OPENMOO2_GALAXY_DUMP": "writes pictures of a case",
   "OPENMOO2_GAME_MENU_DUMP": "writes pictures of a case",
