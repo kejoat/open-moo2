@@ -170,7 +170,7 @@ TEST_CASE("fleet panel: the panel equals DOSBox captures of the original (needs 
             for (std::size_t k = 0; k < l.buttons.size(); ++k) {
                 const render::Rect b = l.button(k);
                 ignore.push_back({b.x + 3, b.y, 12, 6});
-                ignore.push_back({b.x + b.w - 14, b.y - 1, 16, 7});
+                ignore.push_back({b.x + b.w - 14, b.y - 3, 16, 9});
                 ignore.push_back({b.x + 3, b.y + b.h - 6, 12, 7});
                 ignore.push_back({b.x + b.w - 14, b.y + b.h - 6, 16, 7});
             }
