@@ -689,6 +689,7 @@
   "OPENMOO2_BUILD_DUMP": "writes pictures of a case",
   "OPENMOO2_COUNCIL_DUMP": "writes pictures of a case",
   "OPENMOO2_GALAXY_DUMP": "writes pictures of a case",
+  "OPENMOO2_GAME_MENU_DUMP": "writes pictures of a case",
   "OPENMOO2_GROUND_DUMP": "writes pictures of a case",
   "OPENMOO2_LANDING_DUMP": "writes pictures of a case",
   "OPENMOO2_LEADERS_SCREEN_DUMP": "writes pictures of a case",
