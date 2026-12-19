@@ -8,10 +8,14 @@
 
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/commands.hpp"
 
 namespace openmoo2::save {
 namespace {
 
+constexpr std::uint8_t kInTransit = 1;  // ship modes
+constexpr std::uint8_t kOrdered = 2;
 constexpr std::uint8_t kColonyShip = 1;
 constexpr std::uint8_t kOutpostShip = 4;
 constexpr std::uint8_t kPlanetKindPlanet = 3;
@@ -55,8 +59,13 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
         const Ship& first = save.ships[v.ships.front().slot];
         v.first_mode = first.mode;
         v.transit_eta = first.trip_turns_left;
-        if (first.mode == 1 && first.star_or_trip >= 500 && first.star_or_trip - 500 < save.star_count) {
-            v.transit_star = static_cast<std::uint16_t>(first.star_or_trip - 500);
+        if (first.mode == kInTransit) {
+            const auto state = to_turn_state(save, "fleet panel");
+            v.takes_orders = state && sim::ship_takes_orders(*state, v.ships.front().slot);
+        }
+        const int base = first.mode == kInTransit ? 500 : (first.mode == kOrdered ? 1000 : -1);
+        if (base > 0 && first.star_or_trip >= base && first.star_or_trip - base < save.star_count) {
+            v.transit_star = static_cast<std::uint16_t>(first.star_or_trip - base);
         }
         if (first.mode == 0 && first.star_or_trip < save.star_count) {
             v.star = first.star_or_trip;

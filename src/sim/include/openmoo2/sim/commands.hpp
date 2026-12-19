@@ -102,6 +102,11 @@ struct ChooseResearch {
     friend bool operator==(const ChooseResearch&, const ChooseResearch&) = default;
 };
 
+// Whether a ship obeys orders now: in orbit or with an order not yet carried out always; between two stars only with
+// the best of the three communication technologies, or with one of the other two near an own base that has it (5 and 2
+// parsecs); ships in any other state never (docs/re/fleet-panel.md "Fleets in transit").
+[[nodiscard]] bool ship_takes_orders(const TurnState& state, int ship);
+
 // A move order: the ships fly to `star` (a star number). With `colonise_planet` >= 0 the ship also gets the colonise
 // order for that planet (the planets list's SEND buttons). The ships must be the empire's own, all at one place.
 struct MoveShips {

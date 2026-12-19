@@ -117,7 +117,7 @@ struct FleetPanelHooks {
     std::function<std::optional<std::size_t>(render::Point)> star_at{};
     std::function<std::optional<sim::MovePlan>(const std::vector<std::uint16_t>& ships, std::size_t star)> plan{};
     // Sends the ships; `remaining` is the first ship that stays (the first unmarked one in grid order). Returns the
-    // panel of the ships that remain, or nullopt to close.
+    // panel of the ships that remain, or of those sent when none does, or nullopt to close.
     std::function<std::optional<sim::FleetPanelView>(const std::vector<std::uint16_t>& ships, std::size_t star,
                                                      std::optional<std::uint16_t> remaining)>
         order{};
@@ -125,6 +125,10 @@ struct FleetPanelHooks {
     std::function<Transition(bool outpost, const std::vector<std::uint16_t>& ships)> settle{};
     // Zoom and scroll of the map below (Remake): gets the input outside the box in canvas pixels, true = used.
     std::function<bool(const InputEvent& event)> navigate{};
+    // Input outside the box that belongs to the map below (GalaxyMapScreen::pass_for, canvas pixels).
+    std::function<BoxPass(const InputEvent& event)> pass{};
+    std::function<Transition(std::size_t star)> open_star{};  // a star clicked while no ship can be sent there
+    std::function<Transition()> reopen{};                     // the panel comes back after the screen that hid it
     // The map draws the planned trip as a dashed line from the fleet icon to the star.
     std::function<void(TripLineKind kind, std::size_t star)> set_line{};
     std::function<void()> closed{};              // the panel is gone (the map's selected fleet ends)
@@ -140,6 +144,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "fleet-panel"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    Transition uncovered() override;
     void draw(Surface& surface) override;
 
     [[nodiscard]] const PanelState& state() const noexcept { return state_; }
@@ -150,6 +155,8 @@ public:
 private:
     void set_view(sim::FleetPanelView view);
     Transition close();
+    [[nodiscard]] bool takes_orders() const noexcept { return view_.own() && view_.takes_orders; }
+    [[nodiscard]] BoxPass pass_of(const InputEvent& event) const;
     void hover(std::optional<std::size_t> star);
     // The map below works in canvas pixels, the panel in those of its own frame.
     [[nodiscard]] std::optional<std::size_t> star_under(render::Point at) const;

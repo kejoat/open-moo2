@@ -35,6 +35,7 @@
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/map_camera.hpp"
+#include "openmoo2/ui/map_zoom.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
 #include "openmoo2/ui/video.hpp"
@@ -135,6 +136,7 @@ struct Session {
     bool turn_confirmed = false;  // the question before this turn was answered with YES: do not ask again
     // Zoom and scroll of the galaxy map (Remake); kept over a turn end, reset with a loaded or new game.
     ui::MapCamera map_camera{};
+    ui::MapZoomView map_zoom{};  // the same of Classic
     // Called after a turn end in which the end-of-game checks found the game over (docs/re/council.md section 6). The
     // score screen and the end clips are not ported: without a hook the program only logs it and the turns go on.
     std::function<void(const GameEnd&)> game_over_hook{};
@@ -198,6 +200,7 @@ struct Session {
         origin_sha256.clear();
         rules_choice_pending = false;
         map_camera = {};
+        map_zoom = {};
     }
     // The mode the program runs in (the start parameter): every game starts or is loaded in it, whatever the last one
     // was. Unset in tests: `game_mode` is used as it stands.

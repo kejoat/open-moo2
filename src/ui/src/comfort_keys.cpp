@@ -51,7 +51,7 @@ constexpr std::array<KeyHelp, 19> kHelp{{
      &ComfortFeatures::idle_keys},
     {"Letters, Tab", "Buchstaben, Tab", "On the galaxy map only", "Nur auf der Sternenkarte",
      &ComfortFeatures::screen_keys},
-    {"Mouse wheel", "Mausrad", "Zoom the map", "Karte vergrößern", nullptr},
+    {"Wheel, + and -", "Mausrad, + und -", "Zoom the map", "Karte vergrößern", nullptr},
     {"Arrow keys", "Pfeiltasten", "Scroll the zoomed map", "Vergrößerte Karte verschieben", nullptr},
     {"F5 / F9", "F5 / F9", "Quick save / quick load", "Sofort speichern / laden", &ComfortFeatures::quick_save},
     {"F10 / F11", "F10 / F11", "Settings / full screen", "Einstellungen / Vollbild", nullptr},

@@ -23,6 +23,15 @@ class Screen;
 
 // What the screen stack does after a screen handled an event. Applied after the handler has returned, so a screen is
 // never destroyed while one of its own functions runs.
+// What a box over another screen does with a click or key that is not its own.
+enum class BoxPass : std::uint8_t {
+    none,   // the event is not for the screen below
+    close,  // this box closes, then the screen below gets the event
+    hide,   // the box stays: what the screen below opens comes on top and hides it until that closes
+    aside,  // the same, but the box comes back as it was (no call of uncovered)
+    keep,   // the same as aside, but the box stays visible
+};
+
 struct Transition {
     enum class Kind : std::uint8_t {
         stay,     // nothing changes
@@ -30,11 +39,14 @@ struct Transition {
         pop,      // the current screen closes; the one below gets input again (an empty stack ends the program)
         replace,  // the current screen closes and `next` takes its place
         restart,  // every open screen closes and `next` becomes the only one (another game, the main menu)
+        below,    // the screen below gets `event` (a click beside this box); see `pass`
         quit,     // leave the program
     };
     Kind kind = Kind::stay;
     std::unique_ptr<Screen> next{};
     std::unique_ptr<Screen> above{};  // restart only: a screen that opens over `next` at once
+    InputEvent event{};               // below only: the event, positions in the pixels of the screen that passes it on
+    BoxPass pass = BoxPass::none;     // below only: what becomes of this screen
     // The picture fades to black before the transition happens / fades in from black after it (the original does this
     // between some of the new-game screens; ScreenStack::fade_level, docs/re/new-game.md "Fades").
     bool fade_out = false;
@@ -55,6 +67,12 @@ struct Transition {
         return {Kind::restart, std::move(screen), std::move(over)};
     }
     [[nodiscard]] static Transition quit() { return {Kind::quit, nullptr}; }
+    [[nodiscard]] static Transition below(const InputEvent& event, BoxPass pass) {
+        Transition t{Kind::below, nullptr};
+        t.event = event;
+        t.pass = pass;
+        return t;
+    }
 };
 
 // The sound of a left click (docs/re/game-audio.md): the original plays one sound for a plain field and another one for
@@ -89,6 +107,8 @@ public:
     [[nodiscard]] virtual int pointer_cursor(render::Point /*at*/) const noexcept { return kPointerNormal; }
     // The sound of a left click at a screen pixel; the app plays it when the mouse button goes down.
     [[nodiscard]] virtual ClickSound click_sound(render::Point /*at*/) const { return ClickSound::field; }
+    // What a box does when the screen that hid it (Transition::below) has closed and it is on top again.
+    virtual Transition uncovered() { return Transition::stay(); }
     // Draws the screen at the original's coordinates. Must not fail: everything it needs is loaded before the screen
     // is created (a factory returns Expected).
     virtual void draw(Surface& surface) = 0;

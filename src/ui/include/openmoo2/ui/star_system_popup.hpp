@@ -196,9 +196,20 @@ public:
     using PlanetFacts = std::function<Transition(std::uint8_t orbit)>;
     void set_planet_facts(PlanetFacts facts) { planet_facts_ = std::move(facts); }
 
+    // How the box works with the map below it; without them it is modal.
+    struct MapHooks {
+        // Input outside the box that belongs to the map (GalaxyMapScreen::pass_for, canvas pixels).
+        std::function<BoxPass(const InputEvent& event)> pass{};
+        // A click on the ship icon of `owner` in the strip: the fleet panel, pushed.
+        std::function<Transition(std::uint8_t owner)> open_fleet{};
+        std::function<Transition()> reopen{};  // the box comes back after the screen that hid it
+    };
+    void set_map_hooks(MapHooks hooks) { map_ = std::move(hooks); }
+
     [[nodiscard]] std::string_view name() const noexcept override { return "star-system-popup"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    Transition uncovered() override { return map_.reopen ? map_.reopen() : Transition::stay(); }
     void draw(Surface& surface) override;
 
 private:
@@ -208,6 +219,7 @@ private:
     PlanetFacts planet_facts_{};
     bool close_held_ = false;  // the left button went down on CLOSE
     bool close_lit_ = false;   // ... and the pointer is on it
+    MapHooks map_{};
     std::uint32_t frame_counter_ = 0;
     PopupHover hover_{};
 };

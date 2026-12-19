@@ -66,6 +66,8 @@ inline constexpr std::uint32_t right = 0x4000004F;
 inline constexpr std::uint32_t left = 0x40000050;
 inline constexpr std::uint32_t down = 0x40000051;
 inline constexpr std::uint32_t up = 0x40000052;
+inline constexpr std::uint32_t keypad_minus = 0x40000056;
+inline constexpr std::uint32_t keypad_plus = 0x40000057;
 }  // namespace keys
 
 class Window {

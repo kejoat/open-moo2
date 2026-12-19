@@ -8,6 +8,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/pattern_line.hpp"
+#include "openmoo2/ui/map_zoom_screen.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 
 namespace openmoo2::ui {
@@ -23,9 +24,9 @@ constexpr std::size_t kFirstBlackHoleEntry = 184;
 constexpr std::size_t kFirstNebulaEntry = 6;  // 4 pictures (sizes) per kind
 constexpr std::size_t kStarSpriteSizes = 6;
 constexpr std::size_t kFirstFleetAnchorEntry = 205;
-constexpr std::int32_t kStarPickRadius = 8;
-constexpr std::size_t kEtaText = 307;      // H string with the "eta" text of a fleet in transit
-constexpr std::size_t kGalaxyPalette = 0;  // FONTS.LBX palette of the galaxy map
+constexpr std::array<std::int32_t, 3> kStarPickRadius{12, 10, 8};  // by star size, large to small
+constexpr std::size_t kEtaText = 307;                              // H string with the "eta" text of a fleet in transit
+constexpr std::size_t kGalaxyPalette = 0;                          // FONTS.LBX palette of the galaxy map
 
 // The original computes in 16-bit words: wrap like it does.
 constexpr std::int32_t wrap16(std::int32_t v) noexcept {
@@ -705,17 +706,15 @@ std::optional<std::size_t> GalaxyMapScreen::star_at(render::Point p) const {
     if (p.x < area.x1 || p.x > area.x2 || p.y < area.y1 || p.y > area.y2) {
         return std::nullopt;
     }
-    std::int32_t best = kStarPickRadius * kStarPickRadius + 1;
-    std::optional<std::size_t> pick;
     for (std::size_t i = 0; i < view_.stars.size(); ++i) {
         const render::Point c = viewport_.to_screen(view_.stars[i].x, view_.stars[i].y);
         const std::int32_t d = (c.x - p.x) * (c.x - p.x) + (c.y - p.y) * (c.y - p.y);
-        if (d < best) {
-            best = d;
-            pick = i;
+        const std::int32_t radius = kStarPickRadius[std::min<std::size_t>(view_.stars[i].size, 2)];
+        if (d <= radius * radius) {
+            return i;  // the first of the table, not the nearest
         }
     }
-    return pick;
+    return std::nullopt;
 }
 
 MapExtent GalaxyMapScreen::extent() const noexcept {
@@ -723,6 +722,13 @@ MapExtent GalaxyMapScreen::extent() const noexcept {
 }
 
 void GalaxyMapScreen::look() {
+    if (zoom_ != nullptr) {
+        viewport_.scale = zoom_->scale == 0 ? viewport_.whole_scale : zoom_->scale;
+        viewport_.x = static_cast<std::int16_t>(zoom_->corner.x);
+        viewport_.y = static_cast<std::int16_t>(zoom_->corner.y);
+        parallax_ = zoom_->starfield;
+        return;
+    }
     viewport_ = viewport_.seen_by(camera_ != nullptr ? *camera_ : MapCamera{}, extent(), map_layout_);
     parallax_ = parallax_at(viewport_);
 }
@@ -730,6 +736,61 @@ void GalaxyMapScreen::look() {
 void GalaxyMapScreen::set_camera(MapCamera* camera) {
     camera_ = camera;
     look();
+}
+
+void GalaxyMapScreen::set_zoom(MapZoomView* zoom) {
+    zoom_ = zoom;
+    look();
+    zoom_step_ = static_cast<std::int32_t>(viewport_.sprite_step());
+}
+
+int GalaxyMapScreen::zoom_request(const InputEvent& event) const {
+    if (event.type == InputEvent::Type::key_down && event.key == Key::character) {
+        return event.character == '+' ? 1 : (event.character == '-' ? -1 : 0);
+    }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
+        if (map_layout_.place(kZoomInButton).contains(event.pos)) {
+            return 1;
+        }
+        return map_layout_.place(kZoomOutButton).contains(event.pos) ? -1 : 0;
+    }
+    return 0;
+}
+
+void GalaxyMapScreen::zoom_into(const render::ClipRect& frame) {
+    if (zoom_ == nullptr) {
+        return;
+    }
+    *zoom_ = zoomed_into(*zoom_, frame, viewport_.scale, zoom_step_scale(zoom_step_, viewport_.whole_scale));
+    look();
+}
+
+Transition GalaxyMapScreen::zoom(int direction) {
+    if (camera_ != nullptr) {
+        const render::ClipRect a = map_layout_.area();
+        *camera_ = zoomed(*camera_, extent(), map_layout_, direction, {(a.x1 + a.x2 + 1) / 2, (a.y1 + a.y2 + 1) / 2});
+        look();
+        return Transition::stay();
+    }
+    if (zoom_ == nullptr) {
+        return Transition::stay();
+    }
+    if (direction > 0) {
+        constexpr std::uint16_t kClosest = 10;
+        if (viewport_.scale <= kClosest) {
+            return Transition::stay();
+        }
+        zoom_step_ = std::max(zoom_step_ - 1, 0);
+        return Transition::push(std::make_unique<MapZoomScreen>(*this, pointer_));
+    }
+    if (viewport_.scale < viewport_.whole_scale) {
+        const auto before = static_cast<std::int32_t>(viewport_.sprite_step());
+        zoom_step_ = std::min<std::int32_t>(zoom_step_ + 1, viewport_.zoom_cap);
+        *zoom_ = zoomed_back(*zoom_, zoom_step_scale(zoom_step_, viewport_.whole_scale), viewport_.whole_scale,
+                             zoom_step_ - before);
+        look();
+    }
+    return Transition::stay();
 }
 
 void GalaxyMapScreen::canvas_changed() {
@@ -750,7 +811,134 @@ bool GalaxyMapScreen::navigate(const InputEvent& event) {
     return true;
 }
 
+Transition GalaxyMapScreen::open_star(std::size_t star) {
+    if (!star_handler_ || star >= view_.stars.size()) {
+        return Transition::stay();
+    }
+    last_star_ = star;
+    return star_handler_(star, viewport_.to_screen(view_.stars[star].x, view_.stars[star].y));
+}
+
+BoxPass GalaxyMapScreen::pass_for(const InputEvent& event) const {
+    if (zoom_request(event) != 0) {
+        return BoxPass::aside;
+    }
+    if (event.type == InputEvent::Type::key_down) {
+        const bool letter = event.key == Key::character && (event.character == 'g' || original_keys_);
+        const bool function = event.key == Key::function && original_keys_;
+        if (letter) {
+            return event.character == 't' ? BoxPass::close : BoxPass::hide;
+        }
+        return function ? (event.number == 4 ? BoxPass::keep : BoxPass::close) : BoxPass::none;
+    }
+    if (event.type != InputEvent::Type::mouse_down || event.button == MouseButton::middle) {
+        return BoxPass::none;
+    }
+    const auto hit = [&](const render::Rect& r) { return map_layout_.place(r).contains(event.pos); };
+    for (std::size_t k = 0; k < kValueBoxes.size(); ++k) {
+        if (hit(kValueBoxes[k])) {
+            const bool tax = static_cast<ValueBox>(k) == ValueBox::money && event.button == MouseButton::left;
+            return tax ? BoxPass::close : BoxPass::hide;
+        }
+    }
+    if (event.button != MouseButton::left) {
+        return BoxPass::none;
+    }
+    if (hit(kTurnButton)) {
+        return BoxPass::close;
+    }
+    for (const render::Rect& button :
+         {kGameButton, kColoniesButton, kPlanetsButton, kFleetsButton, kLeadersButton, kRacesButton, kInfoButton}) {
+        if (hit(button)) {
+            return BoxPass::hide;
+        }
+    }
+    return icon_at(event.pos) || star_at(event.pos) ? BoxPass::close : BoxPass::none;
+}
+
+Transition GalaxyMapScreen::next_own_fleet(bool forward) {
+    const std::size_t count = view_.fleets.size();
+    std::size_t at = forward ? count - 1 : 0;
+    if (last_fleet_ship_) {
+        at = sim::fleet_of_ship(view_, *last_fleet_ship_).value_or(at);
+    }
+    for (std::size_t n = 0; n < count; ++n) {
+        at = forward ? (at + 1) % count : (at + count - 1) % count;
+        if (view_.fleets[at].owner == view_.viewer) {
+            return open_fleet(at);
+        }
+    }
+    return Transition::stay();
+}
+
+Transition GalaxyMapScreen::next_own_star(bool forward) {
+    const std::size_t count = view_.stars.size();
+    std::size_t at = last_star_ && *last_star_ < count ? *last_star_ : (forward ? count - 1 : 0);
+    for (std::size_t n = 0; n < count; ++n) {
+        at = forward ? (at + 1) % count : (at + count - 1) % count;
+        if (original_keys_->own_star && original_keys_->own_star(at)) {
+            return open_star(at);
+        }
+    }
+    return Transition::stay();
+}
+
+Transition GalaxyMapScreen::original_key(const InputEvent& event) {
+    const auto open = [](const std::function<Transition()>& handler) {
+        return handler ? handler() : Transition::stay();
+    };
+    if (event.key == Key::function) {
+        switch (event.number) {
+            case 1:
+                return next_own_fleet(true);
+            case 2:
+                return next_own_fleet(false);
+            case 4:
+                return open(original_keys_->relocations);
+            case 5:
+                return next_own_star(true);
+            case 6:
+                return next_own_star(false);
+            default:
+                return Transition::stay();
+        }
+    }
+    switch (event.character) {
+        case 'c':
+            return open(colonies_handler_);
+        case 'p':
+            return open(planets_handler_);
+        case 'f':
+            return open(fleets_handler_);
+        case 'l':
+            return open(leaders_handler_);
+        case 'r':
+            return open(diplomacy_handler_);
+        case 'i':
+            return open(info_handler_);
+        case 't':
+            return open(turn_handler_);
+        default:
+            return Transition::stay();
+    }
+}
+
 Transition GalaxyMapScreen::handle(const InputEvent& event) {
+    if (event.type != InputEvent::Type::key_down) {
+        pointer_ = event.pos;
+    }
+    const int zoom_direction = zoom_request(event);
+    if (zoom_direction != 0 && (camera_ != nullptr || zoom_ != nullptr)) {
+        return zoom(zoom_direction);
+    }
+    Transition t = respond(event);
+    if (t.next) {
+        zoom_step_ = static_cast<std::int32_t>(viewport_.sprite_step());  // forgotten when another screen opens
+    }
+    return t;
+}
+
+Transition GalaxyMapScreen::respond(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         if (!game_handler_) {
             return Transition::pop();
@@ -765,6 +953,10 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
         design_handler_) {
         return design_handler_();
     }
+    if (event.type == InputEvent::Type::key_down && original_keys_ &&
+        (event.key == Key::character || event.key == Key::function)) {
+        return original_key(event);
+    }
     const bool left_click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
     if (value_box_handler_ && event.type == InputEvent::Type::mouse_down && event.button != MouseButton::middle) {
         for (std::size_t k = 0; k < kValueBoxes.size(); ++k) {
@@ -775,6 +967,14 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
             }
         }
     }
+    if (zoom_ != nullptr && event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right) {
+        const render::ClipRect a = map_layout_.area();
+        if (event.pos.x >= a.x1 && event.pos.x <= a.x2 && event.pos.y >= a.y1 && event.pos.y <= a.y2) {
+            *zoom_ = recentred(*zoom_, event.pos, extent());
+            look();
+        }
+        return Transition::stay();
+    }
     if (!left_click) {
         navigate(event);
         return Transition::stay();
@@ -782,13 +982,6 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
     {
         const render::Point p = event.pos;
         const auto hit = [&](render::Rect button) { return map_layout_.place(button).contains(p); };
-        if (camera_ != nullptr && (hit(kZoomInButton) || hit(kZoomOutButton))) {
-            const render::ClipRect a = map_layout_.area();
-            *camera_ = zoomed(*camera_, extent(), map_layout_, hit(kZoomInButton) ? 1 : -1,
-                              {(a.x1 + a.x2 + 1) / 2, (a.y1 + a.y2 + 1) / 2});
-            look();
-            return Transition::stay();
-        }
         if (game_handler_ && hit(kGameButton)) {
             return game_handler_();
         }
@@ -822,21 +1015,10 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
             const std::int32_t gx = viewport_.x + (p.x - kMapOrigin) * viewport_.scale / 10;
             const std::int32_t gy = viewport_.y + (p.y - kMapOrigin) * viewport_.scale / 10;
             OPENMOO2_LOG_INFO("ui", "galaxy map: click at screen {},{} = galaxy {},{}", p.x, p.y, gx, gy);
-            // The star under the pointer: the nearest one within kStarPickRadius screen pixels (our own rule; the
-            // original's picking box was not examined).
-            std::int32_t best = kStarPickRadius * kStarPickRadius + 1;
-            std::size_t pick = view_.stars.size();
-            for (std::size_t i = 0; i < view_.stars.size(); ++i) {
-                const render::Point c = viewport_.to_screen(view_.stars[i].x, view_.stars[i].y);
-                const std::int32_t d = (c.x - p.x) * (c.x - p.x) + (c.y - p.y) * (c.y - p.y);
-                if (d < best) {
-                    best = d;
-                    pick = i;
-                }
-            }
             if (fleet_handler_) {
                 if (const auto icon = icon_at(p)) {
                     const sim::FleetSight& f = view_.fleets[*icon];
+                    last_fleet_ship_ = f.members.empty() ? std::nullopt : std::optional{f.members.front()};
                     render::Point anchor = p;
                     if (f.star < view_.stars.size() && f.spot != sim::FleetSpot::in_transit) {
                         anchor = viewport_.to_screen(view_.stars[f.star].x, view_.stars[f.star].y);
@@ -847,8 +1029,8 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
             if (icon_hit_ && icon_hit_(p)) {
                 return Transition::stay();  // the icon wins over the star below it
             }
-            if (pick < view_.stars.size() && star_handler_) {
-                return star_handler_(pick, viewport_.to_screen(view_.stars[pick].x, view_.stars[pick].y));
+            if (const auto star = star_at(p); star && star_handler_) {
+                return open_star(*star);
             }
             navigate(event);
         }
@@ -861,6 +1043,7 @@ Transition GalaxyMapScreen::open_fleet(std::size_t icon) {
         return Transition::stay();
     }
     const sim::FleetSight& f = view_.fleets[icon];
+    last_fleet_ship_ = f.members.empty() ? std::nullopt : std::optional{f.members.front()};
     const bool at_star = f.star < view_.stars.size() && f.spot != sim::FleetSpot::in_transit;
     if (camera_ != nullptr && camera_->scale != 0) {  // zoomed in: the fleet may be outside the window
         camera_->middle =

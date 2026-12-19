@@ -101,6 +101,9 @@ struct ViewOptions {
 
 [[nodiscard]] GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOptions& options = {});
 
+// The fleet of `owner` in orbit at a star (number into the view's fleet list): the one of the star box's ship strip.
+[[nodiscard]] std::optional<std::size_t> fleet_at_star(const GalaxyView& view, std::size_t star,
+                                                       std::uint8_t owner) noexcept;
 // The fleet (a number into `view.fleets`) that holds the ship `ship` (index into `GameState::ships`); nullopt when the
 // viewer sees no such fleet. Fleet numbers change whenever the view is built again, ship numbers do not.
 [[nodiscard]] std::optional<std::size_t> fleet_of_ship(const GalaxyView& view, std::uint16_t ship) noexcept;

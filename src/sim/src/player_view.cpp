@@ -562,6 +562,18 @@ MapOverlayView map_overlay_view(const GameState& state, const GalaxyView& view) 
     return out;
 }
 
+std::optional<std::size_t> fleet_at_star(const GalaxyView& view, std::size_t star, std::uint8_t owner) noexcept {
+    for (std::size_t i = 0; i < view.fleets.size(); ++i) {
+        const FleetSight& f = view.fleets[i];
+        const bool in_orbit =
+            f.spot == FleetSpot::star_primary || f.spot == FleetSpot::star_second || f.spot == FleetSpot::star_third;
+        if (in_orbit && f.star == star && f.owner == owner) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
 std::optional<std::size_t> fleet_of_ship(const GalaxyView& view, std::uint16_t ship) noexcept {
     for (std::size_t i = 0; i < view.fleets.size(); ++i) {
         if (std::ranges::find(view.fleets[i].members, ship) != view.fleets[i].members.end()) {

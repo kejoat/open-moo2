@@ -584,6 +584,10 @@ CommandResult move_ships(TurnState& ts, const TurnRules& rules, PlayerId player,
             return refuse(CommandRefusal::bad_ship,
                           std::format("ship {} is in mode {} and cannot be ordered", slot, mode));
         }
+        if (!ship_takes_orders(ts, slot)) {
+            return refuse(CommandRefusal::bad_ship,
+                          std::format("ship {} is between two stars and out of reach of orders", slot));
+        }
         if (std::ranges::find(ships, static_cast<int>(slot)) != ships.end()) {
             return refuse(CommandRefusal::bad_ship, std::format("ship {} is listed twice", slot));
         }
@@ -716,6 +720,42 @@ CommandResult name_star(TurnState& ts, PlayerId player, const NameStar& o) {
 
 }  // namespace
 
+bool ship_takes_orders(const TurnState& ts, int ship) {
+    constexpr int kAnywhere = 0x5B;  // technology numbers
+    constexpr int kNear = 0xB0;
+    constexpr int kVeryNear = 0xB4;
+    constexpr int kStarNear = 0x3C;  // star bytes: empires with a base that has the technology
+    constexpr int kStarVeryNear = 0x3B;
+    constexpr int kKnown = 3;
+    constexpr int kNearParsecs = 5;
+    constexpr int kVeryNearParsecs = 2;
+    const int mode = ts.ships.u8(ship, mov::kShMode);
+    const int owner = ts.ships.u8(ship, mov::kShOwner);
+    if (owner >= ts.num_players || mode > 2) {
+        return false;
+    }
+    if (mode != 1) {
+        return true;
+    }
+    const auto knows = [&](int tech) { return ts.players.u8(owner, mov::kPlTech + tech) == kKnown; };
+    if (knows(kAnywhere)) {
+        return true;
+    }
+    if (!knows(kNear) && !knows(kVeryNear)) {
+        return false;
+    }
+    const int mask = 1 << owner;
+    for (int star = 0; star < ts.num_stars; ++star) {
+        const int away = Movement::parsecs_between(ts.stars.i16(star, mov::kStX), ts.stars.i16(star, mov::kStY),
+                                                   ts.ships.i16(ship, mov::kShX), ts.ships.i16(ship, mov::kShY));
+        if ((away <= kNearParsecs && (ts.stars.u8(star, kStarNear) & mask) != 0) ||
+            (away <= kVeryNearParsecs && (ts.stars.u8(star, kStarVeryNear) & mask) != 0)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerId player,
                                   const std::vector<std::uint16_t>& slots, std::uint8_t star) {
     if (static_cast<int>(player) >= ts.num_players || slots.empty() || star >= ts.num_stars) {
@@ -723,7 +763,7 @@ std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerI
     }
     std::vector<int> ships;
     for (const std::uint16_t slot : slots) {
-        if (slot >= ts.num_ships || ts.ships.u8(slot, mov::kShMode) > 2 || ts.ships.u8(slot, mov::kShOwner) != player) {
+        if (slot >= ts.num_ships || ts.ships.u8(slot, mov::kShOwner) != player || !ship_takes_orders(ts, slot)) {
             return std::nullopt;
         }
         ships.push_back(slot);

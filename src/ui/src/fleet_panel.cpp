@@ -247,7 +247,7 @@ PanelStatus fleet_panel_status(const FleetPanelArt& art, const sim::FleetPanelVi
         // No trip: where the fleet is.
         if (view.star != sim::kNoStar) {
             out.text = format_h(art, kHOrbiting, std::array<FormatArg, 1>{star_name(view.star)});
-        } else if (view.first_mode == 1) {
+        } else if (view.first_mode == 1 || view.first_mode == 2) {
             // In transit (verified 2026-12-18, own and foreign fleets): the trip text of the planner, with the turns
             // left and the destination's name when the viewer has explored it, else the turns only.
             if (view.transit_star != sim::kNoStar && explored(view.transit_star)) {
@@ -385,8 +385,7 @@ FleetPanel::FleetPanel(sim::FleetPanelView view, std::shared_ptr<const FleetPane
 void FleetPanel::set_view(sim::FleetPanelView view) {
     view_ = std::move(view);
     layout_ = fleet_panel_layout(view_, anchor_);
-    state_.marked.assign(view_.ships.size(),
-                         view_.own() && view_.first_mode != 1);  // own ships start marked, not in transit
+    state_.marked.assign(view_.ships.size(), takes_orders());  // ships that can be sent start marked
     state_.first_row = 0;
     state_.total_rows = static_cast<std::int32_t>((view_.ships.size() + kPanelColumns - 1) / kPanelColumns);
     hover_star_.reset();
@@ -433,6 +432,19 @@ std::optional<std::size_t> FleetPanel::star_under(render::Point at) const {
     return hooks_.star_at ? hooks_.star_at({at.x + frame_x(), at.y}) : std::nullopt;
 }
 
+BoxPass FleetPanel::pass_of(const InputEvent& event) const {
+    if (!hooks_.pass) {
+        return BoxPass::none;
+    }
+    InputEvent e = event;
+    e.pos.x += frame_x();
+    return hooks_.pass(e);
+}
+
+Transition FleetPanel::uncovered() {
+    return hooks_.reopen ? hooks_.reopen() : Transition::stay();
+}
+
 bool FleetPanel::move_map(const InputEvent& event) {
     if (!hooks_.navigate) {
         return false;
@@ -452,6 +464,17 @@ Transition FleetPanel::handle(const InputEvent& event) {
         return close();
     }
     const auto in_box = [&](render::Point p) { return layout_.box.contains(p); };
+    if (event.type == InputEvent::Type::key_down) {
+        const BoxPass pass = pass_of(event);
+        if (pass == BoxPass::none) {
+            return Transition::stay();
+        }
+        hover(std::nullopt);
+        if (pass == BoxPass::close && hooks_.closed) {
+            hooks_.closed();
+        }
+        return Transition::below(event, pass);
+    }
     if (event.type == InputEvent::Type::mouse_wheel && in_box(event.pos)) {
         if (layout_.large) {
             state_.first_row = std::clamp(state_.first_row - event.wheel, 0, std::max(state_.total_rows - 3, 0));
@@ -465,6 +488,10 @@ Transition FleetPanel::handle(const InputEvent& event) {
         in_box(event.pos);
     if (!left_click && !starts_inside && move_map(event)) {
         return Transition::stay();
+    }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right && !in_box(event.pos)) {
+        const BoxPass pass = pass_of(event);
+        return pass == BoxPass::none ? Transition::stay() : Transition::below(event, pass);
     }
     if (event.type == InputEvent::Type::mouse_move) {
         hover(!in_box(event.pos) ? star_under(event.pos) : std::nullopt);
@@ -498,9 +525,9 @@ Transition FleetPanel::handle(const InputEvent& event) {
                 state_.first_row = std::clamp(state_.first_row + step, 0, std::max(state_.total_rows - 3, 0));
                 return Transition::stay();
             }
-            // Ships between stars cannot be marked: clicks on the cells and ALL change nothing (verified 2026-12-17,
-            // docs/re/fleet-panel.md).
-            const bool markable = view_.own() && view_.first_mode != 1;
+            // Ships between stars out of reach of orders cannot be marked: clicks on the cells and ALL change nothing
+            // (verified 2026-12-17, docs/re/fleet-panel.md).
+            const bool markable = takes_orders();
             if (markable && layout_.all_button().contains(p)) {
                 state_.marked.assign(view_.ships.size(), true);
                 hover(std::nullopt);
@@ -519,10 +546,30 @@ Transition FleetPanel::handle(const InputEvent& event) {
             return Transition::stay();
         }
         const auto star = star_under(p);
-        if (!star && move_map(event)) {
-            return Transition::stay();
-        }
         const std::vector<std::uint16_t> ships = marked_slots();
+        if (star && (ships.empty() || !view_.own()) && hooks_.open_star) {
+            hover(std::nullopt);
+            Transition box = hooks_.open_star(*star);
+            if (!box.next) {
+                return Transition::stay();
+            }
+            if (hooks_.closed) {
+                hooks_.closed();
+            }
+            return Transition::replace(std::move(box.next));
+        }
+        if (!star) {  // a star wins over the icon beside it, an icon over the ground
+            if (const BoxPass pass = pass_of(event); pass != BoxPass::none) {
+                hover(std::nullopt);
+                if (pass == BoxPass::close && hooks_.closed) {
+                    hooks_.closed();
+                }
+                return Transition::below(event, pass);
+            }
+            if (move_map(event)) {
+                return Transition::stay();
+            }
+        }
         if (star && !ships.empty() && view_.own() && hooks_.order) {
             hover(star);
             if (plan_ && plan_->ok) {
@@ -539,7 +586,12 @@ Transition FleetPanel::handle(const InputEvent& event) {
                 if (!next) {
                     return close();
                 }
+                const std::int32_t top = layout_.box.y;
                 set_view(std::move(*next));
+                layout_.box.y = top;  // the box stays where it was although it may have fewer buttons now (verified)
+                if (!remaining) {
+                    clear_marks();  // the panel goes on with the ships just sent (verified, #242)
+                }
             } else if (plan_ && hooks_.message) {
                 // The original explains refusals by a black hole, immobile ships or a flux (not range) in a box.
                 if (plan_->blocked) {

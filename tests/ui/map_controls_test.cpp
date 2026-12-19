@@ -1,0 +1,396 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The controls of the galaxy map without game data (issue #242, docs/re/galaxy-map.md "Zoom", "Keys", "With a box
+// open"): the original's zoom, its keys, which star a click picks, and what a box over the map hands down to it.
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "openmoo2/ui/fleet_panel.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/map_zoom_screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/star_system_popup.hpp"
+
+using namespace openmoo2;
+using ui::BoxPass;
+
+namespace {
+
+constexpr ui::MapExtent kGalaxy{.width = 1518, .height = 1200, .whole_scale = 30};
+
+ui::InputEvent press(render::Point at, ui::MouseButton button = ui::MouseButton::left) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.button = button;
+    e.pos = at;
+    return e;
+}
+
+ui::InputEvent move(render::Point at) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_move;
+    e.pos = at;
+    return e;
+}
+
+ui::InputEvent letter(char c) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::character;
+    e.character = c;
+    return e;
+}
+
+ui::InputEvent function_key(std::uint8_t n) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::function;
+    e.number = n;
+    return e;
+}
+
+constexpr render::Point kPlus{271, 436};
+constexpr render::Point kMinus{271, 466};
+
+sim::GalaxyView galaxy() {
+    sim::GalaxyView v;
+    v.width = static_cast<std::uint16_t>(kGalaxy.width);
+    v.height = static_cast<std::uint16_t>(kGalaxy.height);
+    v.stars.push_back({.x = 300, .y = 300, .size = 0});  // screen 121, 121 in the whole view
+    v.stars.push_back({.x = 600, .y = 300, .size = 1});  // 221, 121
+    v.stars.push_back({.x = 900, .y = 300, .size = 2});  // 321, 121
+    v.fleets.push_back({.owner = 0, .star = 0, .members = {4}});
+    v.fleets.push_back({.owner = 1, .star = 1, .members = {5}});
+    v.fleets.push_back({.owner = 0, .star = 2, .members = {6}});
+    return v;
+}
+
+std::unique_ptr<ui::GalaxyMapScreen> screen() {
+    return std::make_unique<ui::GalaxyMapScreen>(galaxy(), ui::MapViewport::whole_galaxy(kGalaxy.whole_scale, 3),
+                                                 nullptr);
+}
+
+class Box final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "box"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::pop(); }
+    void draw(ui::Surface&) override {}
+};
+
+}  // namespace
+
+TEST_CASE("map zoom: the scales of the steps", "[ui][galaxy][zoom]") {
+    CHECK(ui::zoom_step_scale(0, 30) == 10);
+    CHECK(ui::zoom_step_scale(1, 30) == 15);
+    CHECK(ui::zoom_step_scale(2, 30) == 20);
+    CHECK(ui::zoom_step_scale(3, 30) == 30);
+    CHECK(ui::zoom_step_scale(2, 15) == 15);  // never more than the whole galaxy
+}
+
+TEST_CASE("map zoom: the frame stays in the window", "[ui][galaxy][zoom]") {
+    // Verified against captures (docs/re/galaxy-map.md "Zoom"): scale 30 to 20 is a frame of 337 x 266.
+    CHECK(ui::zoom_frame({39, 40}, 30, 20) == render::ClipRect{39, 40, 376, 306});
+    CHECK(ui::zoom_frame({300, 300}, 30, 20) == render::ClipRect{189, 154, 526, 420});
+    CHECK(ui::zoom_frame({2, 3}, 30, 20) == render::ClipRect{22, 22, 359, 288});
+    CHECK(ui::zoom_frame({197, 250}, 30, 20) == render::ClipRect{197, 154, 534, 420});  // 9 pixels too far right
+}
+
+TEST_CASE("map zoom: into the frame and back", "[ui][galaxy][zoom]") {
+    const ui::MapZoomView whole{};
+    const ui::MapZoomView closer = ui::zoomed_into(whole, ui::zoom_frame({300, 300}, 30, 20), 30, 20);
+    CHECK(closer.scale == 20);
+    CHECK(closer.corner == render::Point{504, 399});
+    CHECK(closer.starfield[2] == render::Point{22, 22});
+    const ui::MapZoomView back = ui::zoomed_back(closer, 30, 30, 1);
+    CHECK(back.scale == 0);
+    CHECK(back.corner == render::Point{0, 0});
+    CHECK(back.starfield[0] == render::Point{504, 399});  // the old corner, not the way moved
+    CHECK(back.starfield[1] == render::Point{1008 % 640, 798 % 480});
+    // One of two steps back: the corner moves a quarter of the window's size, inside the galaxy.
+    const ui::MapZoomView closest{.scale = 10, .corner = {1000, 60}};
+    const ui::MapZoomView middle = ui::zoomed_back(closest, 15, 30, 1);
+    CHECK(middle.scale == 15);
+    CHECK(middle.corner == render::Point{759, 0});
+}
+
+TEST_CASE("map zoom: a right click brings the point to the middle as far as the galaxy reaches", "[ui][galaxy][zoom]") {
+    const ui::MapZoomView view{.scale = 20, .corner = {100, 100}};
+    CHECK(ui::recentred({}, {100, 100}, kGalaxy) == ui::MapZoomView{});  // the whole galaxy does not move
+    CHECK(ui::recentred(view, {527, 421}, kGalaxy).corner.x > 400);
+    const ui::MapZoomView corner = ui::recentred(view, {22, 22}, kGalaxy);
+    CHECK(corner.corner.x < 60);
+    CHECK(corner.corner.y < 60);
+    CHECK(corner.starfield[0] != render::Point{0, 0});
+}
+
+TEST_CASE("galaxy map: the original's zoom choice", "[ui][galaxy][zoom]") {
+    ui::MapZoomView zoom;
+    auto map = screen();
+    ui::GalaxyMapScreen& m = *map;
+    m.set_zoom(&zoom);
+    ui::ScreenStack stack;
+    stack.push(std::move(map));
+    stack.handle(press(kMinus));  // the whole galaxy: nothing to go back to
+    CHECK(stack.size() == 1);
+    stack.handle(press(kPlus));
+    REQUIRE(stack.size() == 2);
+    CHECK(stack.top()->name() == "map-zoom");
+    ui::InputEvent escape;
+    escape.key = ui::Key::escape;
+    stack.handle(escape);            // does not end the choice
+    stack.handle(press({60, 446}));  // nor does a button
+    CHECK(stack.size() == 2);
+    CHECK(m.zoom_step() == 2);
+    stack.handle(letter('+'));
+    CHECK(m.zoom_step() == 1);
+    stack.handle(letter('-'));
+    CHECK(stack.size() == 2);
+    stack.handle(press(kMinus));  // back at the scale shown: the choice ends
+    CHECK(stack.size() == 1);
+    CHECK(m.viewport().scale == 30);
+
+    stack.handle(letter('+'));
+    stack.handle(press({100, 100}, ui::MouseButton::right));
+    CHECK(stack.size() == 1);
+    CHECK(m.viewport().scale == 30);
+
+    stack.handle(press(kPlus));
+    CHECK(m.zoom_step() == 1);  // the cancelled choice is remembered
+    stack.handle(press(kMinus));
+    stack.handle(press(kMinus));
+    stack.handle(press(kPlus));
+    CHECK(m.zoom_step() == 2);
+    stack.handle(move({300, 300}));
+    stack.handle(press({300, 300}));
+    CHECK(stack.size() == 1);
+    CHECK(m.viewport().scale == 20);
+    CHECK(m.viewport().x == 504);
+    CHECK(zoom.corner == render::Point{504, 399});
+    stack.handle(press({22, 22}, ui::MouseButton::right));
+    CHECK(m.viewport().x < 504);
+    stack.handle(press(kMinus));
+    CHECK(m.viewport().scale == 30);
+    CHECK(m.viewport().x == 0);
+}
+
+TEST_CASE("galaxy map: the zoom buttons and keys move the Remake's camera", "[ui][galaxy][zoom]") {
+    ui::MapCamera camera;
+    auto map = screen();
+    map->set_camera(&camera);
+    CHECK(map->handle(press(kPlus)).kind == ui::Transition::Kind::stay);
+    CHECK(camera.scale == 20);
+    map->handle(letter('+'));
+    CHECK(camera.scale == 15);
+    map->handle(letter('-'));
+    CHECK(camera.scale == 20);
+}
+
+TEST_CASE("galaxy map: a click picks the first star in reach, larger stars from further away", "[ui][galaxy]") {
+    auto map = screen();
+    CHECK(map->star_at({121 + 12, 121}) == 0U);
+    CHECK(!map->star_at({121 + 13, 121}));
+    CHECK(map->star_at({221, 121 + 10}) == 1U);
+    CHECK(!map->star_at({221, 121 + 11}));
+    CHECK(map->star_at({321 - 8, 121}) == 2U);
+    CHECK(!map->star_at({321 - 9, 121}));
+    sim::GalaxyView close = galaxy();
+    close.stars[1].x = 330;  // ten pixels beside star 0
+    map->set_view(close);
+    CHECK(map->star_at({131, 121}) == 0U);  // exactly on star 1, but star 0 comes first
+}
+
+TEST_CASE("galaxy map: the original's keys are there only in Classic", "[ui][galaxy]") {
+    auto map = screen();
+    std::string opened;
+    const auto opens = [&](std::string name) {
+        return [&opened, name] {
+            opened = name;
+            return ui::Transition::stay();
+        };
+    };
+    map->set_colonies_handler(opens("colonies"));
+    map->set_planets_handler(opens("planets"));
+    map->set_fleets_handler(opens("fleets"));
+    map->set_leaders_handler(opens("leaders"));
+    map->set_diplomacy_handler(opens("races"));
+    map->set_info_handler(opens("info"));
+    map->set_turn_handler(opens("turn"));
+    map->handle(letter('c'));
+    CHECK(opened.empty());
+    std::vector<std::size_t> fleets;
+    std::vector<std::size_t> stars;
+    map->set_fleet_handler([&](ui::GalaxyMapScreen&, std::size_t icon, render::Point) {
+        fleets.push_back(icon);
+        return ui::Transition::stay();
+    });
+    map->set_star_handler([&](std::size_t star, render::Point) {
+        stars.push_back(star);
+        return ui::Transition::stay();
+    });
+    map->handle(function_key(1));
+    CHECK(fleets.empty());
+
+    map->set_original_keys(
+        {.own_star = [](std::size_t star) { return star != 1; }, .relocations = opens("relocations")});
+    for (const auto& [key, name] : std::vector<std::pair<char, std::string>>{{'c', "colonies"},
+                                                                             {'p', "planets"},
+                                                                             {'f', "fleets"},
+                                                                             {'l', "leaders"},
+                                                                             {'r', "races"},
+                                                                             {'i', "info"},
+                                                                             {'t', "turn"}}) {
+        map->handle(letter(key));
+        CHECK(opened == name);
+    }
+    map->handle(function_key(4));
+    CHECK(opened == "relocations");
+    map->handle(function_key(1));
+    map->handle(function_key(1));
+    map->handle(function_key(1));
+    map->handle(function_key(2));
+    CHECK(fleets == std::vector<std::size_t>{0, 2, 0, 2});  // the foreign fleet is left out
+    map->handle(function_key(5));
+    map->handle(function_key(5));
+    map->handle(function_key(6));
+    CHECK(stars == std::vector<std::size_t>{0, 2, 0});
+}
+
+TEST_CASE("galaxy map: what a box over it hands down", "[ui][galaxy]") {
+    auto map = screen();
+    CHECK(map->pass_for(press({121, 121})) == BoxPass::close);                        // a star
+    CHECK(map->pass_for(press({400, 300})) == BoxPass::none);                         // empty space
+    CHECK(map->pass_for(press({60, 446})) == BoxPass::hide);                          // COLONIES
+    CHECK(map->pass_for(press({580, 455})) == BoxPass::close);                        // TURN
+    CHECK(map->pass_for(press({580, 80})) == BoxPass::close);                         // the tax box
+    CHECK(map->pass_for(press({580, 155})) == BoxPass::hide);                         // the command summary
+    CHECK(map->pass_for(press({580, 80}, ui::MouseButton::right)) == BoxPass::hide);  // its help window
+    CHECK(map->pass_for(press({121, 121}, ui::MouseButton::right)) == BoxPass::none);
+    CHECK(map->pass_for(press(kPlus)) == BoxPass::aside);
+    CHECK(map->pass_for(letter('-')) == BoxPass::aside);
+    CHECK(map->pass_for(letter('c')) == BoxPass::none);
+    map->set_original_keys({});
+    CHECK(map->pass_for(letter('c')) == BoxPass::hide);
+    CHECK(map->pass_for(function_key(1)) == BoxPass::close);
+    CHECK(map->pass_for(function_key(4)) == BoxPass::keep);
+}
+
+TEST_CASE("fleet panel: the map under it stays usable", "[ui][galaxy][fleet-panel]") {
+    auto map = screen();
+    ui::GalaxyMapScreen& m = *map;
+    int colonies = 0;
+    m.set_colonies_handler([&] {
+        ++colonies;
+        return ui::Transition::push(std::make_unique<Box>());
+    });
+    ui::ScreenStack stack;
+    stack.push(std::move(map));
+    int closed = 0;
+    int reopened = 0;
+    std::vector<std::size_t> opened;
+    std::vector<std::size_t> ordered;
+    const auto hooks = [&] {
+        ui::FleetPanelHooks h;
+        h.star_at = [&m](render::Point at) { return m.star_at(at); };
+        h.pass = [&m](const ui::InputEvent& e) { return m.pass_for(e); };
+        h.closed = [&closed] { ++closed; };
+        h.open_star = [&opened](std::size_t star) {
+            opened.push_back(star);
+            return ui::Transition::push(std::make_unique<Box>());
+        };
+        h.reopen = [&reopened] {
+            ++reopened;
+            return ui::Transition::pop();
+        };
+        h.plan = [](const std::vector<std::uint16_t>&, std::size_t) { return sim::MovePlan{.ok = true, .eta = 2}; };
+        h.order = [&ordered](const std::vector<std::uint16_t>&, std::size_t star, std::optional<std::uint16_t>) {
+            ordered.push_back(star);
+            return std::optional<sim::FleetPanelView>{};
+        };
+        return h;
+    };
+    const auto art = std::make_shared<ui::FleetPanelArt>();
+    sim::FleetPanelView fleet;
+    fleet.ships.resize(1);
+    const auto open = [&](bool own, bool takes_orders) {
+        fleet.owner = own ? 0 : 1;
+        fleet.first_mode = 1;
+        fleet.takes_orders = takes_orders;
+        stack.push(std::make_unique<ui::FleetPanel>(fleet, art, render::Point{121, 121}, hooks()));
+    };
+    open(true, true);  // in flight, but in reach of orders
+    stack.handle(press({221, 121}));
+    CHECK(ordered == std::vector<std::size_t>{1});
+    CHECK(opened.empty());
+    CHECK(stack.size() == 1);
+
+    open(true, false);  // out of reach: a star opens its box in place of the panel
+    stack.handle(press({221, 121}));
+    CHECK(ordered.size() == 1);
+    CHECK(opened == std::vector<std::size_t>{1});
+    REQUIRE(stack.size() == 2);
+    CHECK(stack.top()->name() == "box");
+    stack.handle(letter('x'));
+
+    open(false, true);  // a foreign fleet never takes orders
+    stack.handle(press({121, 121}));
+    CHECK(opened == std::vector<std::size_t>{1, 0});
+    stack.handle(letter('x'));
+    CHECK(stack.size() == 1);
+
+    open(true, true);
+    closed = 0;
+    stack.handle(press({60, 446}));  // COLONIES opens over the panel, which comes back anew afterwards
+    CHECK(colonies == 1);
+    CHECK(stack.size() == 3);
+    CHECK(reopened == 0);
+    stack.handle(letter('x'));
+    CHECK(reopened == 1);
+    CHECK(stack.size() == 1);
+    CHECK(closed == 0);
+}
+
+TEST_CASE("star box: other stars, buttons and its ship icons", "[ui][galaxy][popup]") {
+    auto map = screen();
+    ui::GalaxyMapScreen& m = *map;
+    std::vector<std::size_t> stars;
+    m.set_star_handler([&](std::size_t star, render::Point) {
+        stars.push_back(star);
+        return ui::Transition::push(std::make_unique<Box>());
+    });
+    ui::ScreenStack stack;
+    stack.push(std::move(map));
+    auto art = std::make_shared<ui::StarSystemPopupArt>();
+    ui::PopupIcon icon;
+    icon.owner = 3;
+    icon.field = {10, 240, 30, 20};
+    art->ships.push_back(icon);
+    const render::Point origin{180, 150};
+    std::vector<int> owners;
+    const auto open = [&] {
+        auto box = std::make_unique<ui::StarSystemPopup>(art, origin, nullptr);
+        box->set_map_hooks({.pass = [&m](const ui::InputEvent& e) { return m.pass_for(e); },
+                            .open_fleet =
+                                [&owners](std::uint8_t owner) {
+                                    owners.push_back(owner);
+                                    return ui::Transition::push(std::make_unique<Box>());
+                                }});
+        stack.push(std::move(box));
+    };
+    open();
+    stack.handle(press({100, 300}));  // empty space: nothing, as before
+    CHECK(stack.size() == 2);
+    CHECK(stack.top()->name() == "star-system-popup");
+    stack.handle(press({321, 121}));
+    CHECK(stars == std::vector<std::size_t>{2});
+    REQUIRE(stack.size() == 2);
+    CHECK(stack.top()->name() == "box");
+    stack.handle(letter('x'));
+    open();
+    stack.handle(press({origin.x + 15, origin.y + 245}));
+    CHECK(owners == std::vector<int>{3});
+    CHECK(stack.size() == 2);
+    CHECK(stack.top()->name() == "box");
+}

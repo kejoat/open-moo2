@@ -85,6 +85,7 @@ void ScreenStack::request(Transition transition) {
 }
 
 void ScreenStack::reset(std::unique_ptr<Screen> base) {
+    hidden_ = 0;
     while (!screens_.empty()) {
         screens_.pop_back();  // from the top: a popup may refer to the screen below it
     }
@@ -141,6 +142,9 @@ void ScreenStack::draw(Surface& surface) {
         return;
     }
     for (std::size_t i = visible_base(); i < screens_.size(); ++i) {
+        if (i + 1 == hidden_ && i + 1 < screens_.size()) {
+            continue;
+        }
         Screen& s = *screens_[i];
         if (s.wide() || surface.width() == kScreenSize.w) {
             s.draw(surface);
@@ -168,6 +172,33 @@ ClickSound ScreenStack::click_sound(render::Point at) const {
     return top.click_sound({at.x - top.frame_x(), at.y});
 }
 
+void ScreenStack::pass_below(const Transition& t) {
+    if (screens_.size() < 2) {
+        return;
+    }
+    InputEvent e = t.event;
+    if (e.type != InputEvent::Type::key_down) {
+        e.pos.x += screens_.back()->frame_x() - screens_[screens_.size() - 2]->frame_x();
+    }
+    if (t.pass == BoxPass::close || t.pass == BoxPass::none) {
+        OPENMOO2_LOG_INFO("ui", "screen '{}' closed", screens_.back()->name());
+        screens_.pop_back();
+        apply(screens_.back()->handle(e));
+        return;
+    }
+    Transition next = screens_[screens_.size() - 2]->handle(e);
+    if (next.kind == Transition::Kind::stay) {
+        return;
+    }
+    if (next.kind == Transition::Kind::push) {
+        hidden_ = t.pass == BoxPass::keep ? 0 : screens_.size();
+        renew_ = t.pass == BoxPass::hide;
+    } else {
+        screens_.pop_back();  // the screen below ends or is replaced: this box belonged to it
+    }
+    apply(std::move(next));
+}
+
 void ScreenStack::apply(Transition t) {
     if (fade_speed_ == 0) {
         t.fade_out = false;  // fades switched off: the transition happens at once
@@ -191,9 +222,18 @@ void ScreenStack::apply(Transition t) {
             screens_.pop_back();
             if (t.kind == Transition::Kind::replace) {
                 push(std::move(t.next));
+            } else if (hidden_ != 0 && hidden_ == screens_.size()) {
+                hidden_ = 0;
+                if (renew_) {
+                    apply(screens_.back()->uncovered());
+                }
             }
             return;
+        case Transition::Kind::below:
+            pass_below(t);
+            return;
         case Transition::Kind::restart:
+            hidden_ = 0;
             while (!screens_.empty()) {  // from the top: a popup may still name the screen below it
                 OPENMOO2_LOG_INFO("ui", "screen '{}' closed", screens_.back()->name());
                 screens_.pop_back();

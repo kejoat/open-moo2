@@ -1429,15 +1429,25 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         return Transition::pop();
     }
-    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
-        // Modal as in the original: a click outside the box does nothing (verified, #117).
-        const render::Rect box{origin_.x, origin_.y, kPopupSize.w, kPopupSize.h};
-        if (!box.contains(event.pos)) {
-            return Transition::stay();
-        }
+    const render::Rect box{origin_.x, origin_.y, kPopupSize.w, kPopupSize.h};
+    const bool click = event.type == InputEvent::Type::mouse_down;
+    if (event.type == InputEvent::Type::key_down || (click && !box.contains(event.pos))) {
+        // Outside the box the map's stars, fleets, buttons and pictures work, its ground does nothing (#117, #242).
+        InputEvent e = event;
+        e.pos.x += frame_x();
+        const BoxPass pass = map_.pass ? map_.pass(e) : BoxPass::none;
+        return pass == BoxPass::none ? Transition::stay() : Transition::below(event, pass);
+    }
+    if (click && event.button == MouseButton::left) {
         if (on_close) {
             close_held_ = close_lit_ = true;
             return Transition::stay();
+        }
+        for (const PopupIcon& ship : art_->ships) {
+            if (map_.open_fleet && ship.field.contains({event.pos.x - origin_.x, event.pos.y - origin_.y})) {
+                Transition panel = map_.open_fleet(ship.owner);
+                return panel.next ? Transition::replace(std::move(panel.next)) : Transition::stay();
+            }
         }
         for (const PopupPlanet& p : art_->planets) {
             const render::Rect icon{origin_.x + p.corner.x, origin_.y + p.corner.y, p.dim, p.dim};

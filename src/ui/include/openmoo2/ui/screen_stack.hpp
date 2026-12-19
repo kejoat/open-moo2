@@ -59,6 +59,7 @@ public:
 
 private:
     void apply(Transition transition);
+    void pass_below(const Transition& transition);
     // Number of the lowest visible screen: the highest opaque one.
     [[nodiscard]] std::size_t visible_base() const noexcept;
     void lay_out();
@@ -67,6 +68,8 @@ private:
     [[nodiscard]] std::int32_t fade_step() const noexcept;
 
     std::vector<std::unique_ptr<Screen>> screens_;
+    bool renew_ = false;      // the hidden box gets a call of uncovered
+    std::size_t hidden_ = 0;  // number + 1 of a box that is not drawn while something is open over it; 0 = none
     std::int32_t canvas_width_ = kScreenSize.w;
     Surface frame_;  // what a popup over a wide screen draws into
     bool quit_ = false;

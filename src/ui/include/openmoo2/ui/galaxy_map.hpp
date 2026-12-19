@@ -26,6 +26,7 @@
 #include "openmoo2/ui/map_camera.hpp"
 #include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/map_values.hpp"
+#include "openmoo2/ui/map_zoom.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -180,11 +181,33 @@ public:
     // Remake: zoom and scroll (docs/design/widescreen.md). The app owns the camera, so it outlives this screen (a turn
     // end makes a new one); it must live as long as the screen. Null = the whole galaxy, always.
     void set_camera(MapCamera* camera);
+    // Classic: the original's own zoom (map_zoom.hpp). The app owns the view for the same reason; with it the two ZOOM
+    // buttons, the keys + and - and the right button work as in the original, and there is no camera.
+    void set_zoom(MapZoomView* zoom);
+    // 1 when the event is ZOOM + (button or key), -1 for ZOOM -, else 0.
+    [[nodiscard]] int zoom_request(const InputEvent& event) const;
+    // The step the frame of the zoom choice stands for (map_zoom.hpp zoom_step_scale).
+    [[nodiscard]] std::int32_t zoom_step() const noexcept { return zoom_step_; }
+    void set_zoom_step(std::int32_t step) noexcept { zoom_step_ = step; }
+    void zoom_into(const render::ClipRect& frame);
     // Zoom and scroll input in canvas pixels; true when the event moved or grabbed the map. Also called by the fleet
     // panel for input outside its box.
     bool navigate(const InputEvent& event);
 
     [[nodiscard]] const MapViewport& viewport() const noexcept { return viewport_; }
+    // What a box over the map does with a click or key that is not its own (docs/re/galaxy-map.md "With a box open").
+    [[nodiscard]] BoxPass pass_for(const InputEvent& event) const;
+    // Opens the star's box as a click on it does.
+    [[nodiscard]] Transition open_star(std::size_t star);
+
+    // The original's keys (Classic; the Remake has its own, comfort_keys.hpp): C P F L R I T for the buttons, F1 / F2
+    // for the next and previous own fleet, F5 / F6 for the stars with an own colony, F4 for the relocations.
+    struct OriginalKeys {
+        std::function<bool(std::size_t star)> own_star{};  // the player has a colony there
+        std::function<Transition()> relocations{};
+    };
+    void set_original_keys(OriginalKeys keys) { original_keys_ = std::move(keys); }
+
     // The home star prompt of a new game names the player's own home star (the one drawn in the empire's colour).
     void rename_own_star(const std::string& name);
     // The overlays to draw (Modern comfort settings, docs/design/overlays.md): `settings` is read at every drawing, so
@@ -291,6 +314,17 @@ protected:
 
 private:
     [[nodiscard]] MapExtent extent() const noexcept;
+    Transition respond(const InputEvent& event);
+    Transition original_key(const InputEvent& event);
+    Transition zoom(int direction);
+    Transition next_own_fleet(bool forward);
+    Transition next_own_star(bool forward);
+    std::optional<OriginalKeys> original_keys_{};
+    std::optional<std::uint16_t> last_fleet_ship_{};  // where F1 / F2 and F5 / F6 go on
+    std::optional<std::size_t> last_star_{};
+    MapZoomView* zoom_ = nullptr;
+    std::int32_t zoom_step_ = 0;
+    render::Point pointer_{};
     void look();  // takes the viewport and the parallax from the camera
     MapCamera* camera_ = nullptr;
     MapNavigator navigator_{};

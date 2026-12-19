@@ -521,6 +521,36 @@ TEST_CASE("commands: the research choice offers what the box lists and nothing e
 
 // ---- move orders ----
 
+TEST_CASE("commands: ships between two stars obey only with the right communication (#242)", "[commands]") {
+    TurnState s = small_state();
+    const int ship = 1;
+    s.ships.w8(ship, 0x63, kPlayer);
+    s.ships.w16(ship, 0x67, 100);  // star 0 stands at 0, 0: 4 parsecs away
+    s.ships.w16(ship, 0x69, 0);
+    for (const auto& [mode, obeys] : {std::pair{0, true}, {1, false}, {2, true}, {3, false}, {6, false}}) {
+        s.ships.w8(ship, 0x64, static_cast<std::uint8_t>(mode));
+        CHECK(ship_takes_orders(s, ship) == obeys);
+    }
+    s.ships.w8(ship, 0x64, 1);
+    s.players.w8(kPlayer, 0x117 + 0xB4, 3);
+    s.stars.w8(0, 0x3B, 1U << kPlayer);
+    CHECK_FALSE(ship_takes_orders(s, ship));  // this one reaches 2 parsecs
+    s.ships.w16(ship, 0x67, 60);
+    CHECK(ship_takes_orders(s, ship));
+    s.ships.w16(ship, 0x67, 150);
+    s.stars.w8(0, 0x3C, 1U << 1);
+    CHECK_FALSE(ship_takes_orders(s, ship));  // another empire's base
+    s.stars.w8(0, 0x3C, 1U << kPlayer);
+    CHECK(ship_takes_orders(s, ship));  // 5 parsecs
+    s.ships.w16(ship, 0x67, 151);
+    CHECK_FALSE(ship_takes_orders(s, ship));
+    const CommandResult refused =
+        apply_command(s, classic_rules(), Command{.player = kPlayer, .order = MoveShips{.ships = {1}, .star = 0}});
+    CHECK(refused.refusal == CommandRefusal::bad_ship);
+    s.players.w8(kPlayer, 0x117 + 0x5B, 3);
+    CHECK(ship_takes_orders(s, ship));  // the best one: everywhere
+}
+
 TEST_CASE("commands: a move order goes through the trip planner", "[commands]") {
     const TurnRules rules = classic_rules();
     TurnState s = small_state();

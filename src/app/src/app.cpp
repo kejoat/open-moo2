@@ -455,9 +455,15 @@ ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept
         e.key = ui::Key::function;
         e.number = static_cast<std::uint8_t>(keycode - k::f1 + 1);
     } else if ((keycode >= 'a' && keycode <= 'z') || (keycode >= '0' && keycode <= '9') || keycode == '-' ||
-               keycode == '.' || keycode == '/') {
+               keycode == '.' || keycode == '/' || keycode == '+') {
         e.key = ui::Key::character;
         e.character = static_cast<char>(keycode);
+    } else if (keycode == k::keypad_plus || (keycode == '=' && e.shift)) {  // + of a US keyboard
+        e.key = ui::Key::character;
+        e.character = '+';
+    } else if (keycode == k::keypad_minus) {
+        e.key = ui::Key::character;
+        e.character = '-';
     } else {
         switch (keycode) {
             case k::escape:
@@ -724,6 +730,7 @@ ui::GalaxyMapScreen::ValuesSource map_values_source(Session& session);
 ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map, std::size_t icon,
                                 render::Point anchor);
 ui::Transition star_popup(Session& session, std::size_t star, render::Point origin, ui::PopupOptions options);
+void refresh_map(Session& session, ui::GalaxyMapScreen& map);
 ui::Transition settle_from_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
                                  render::Point anchor, bool outpost, const std::vector<std::uint16_t>& fleet);
 }  // namespace
@@ -766,7 +773,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         std::move(view), ui::MapViewport::whole_galaxy(scale, block->zoom_cap), std::move(*art));
     map->set_overlays(&session.overlays, std::move(overlay_data));
     if (session.game_mode == save::SidecarMode::modern) {
-        map->set_camera(&session.map_camera);  // zoom and scroll (docs/design/widescreen.md); Classic has none
+        map->set_camera(&session.map_camera);  // zoom and scroll (docs/design/widescreen.md)
+    } else {
+        map->set_zoom(&session.map_zoom);
+        map->set_original_keys({.own_star = [&session](std::size_t star) { return has_own_colony(session, star); },
+                                .relocations = [&session] { return relocation_notice(session); }});
     }
     map->set_values_source(map_values_source(session));
     // A click on a star opens its system popup; the popup opens the colony screen of an own colony (as the original:
@@ -776,6 +787,20 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         ui::Transition t = star_popup(session, star, ui::popup_origin(place.anchor), {});
         if (t.next) {
             t.next->set_frame_shift(place.shift);
+        }
+        if (auto* box = dynamic_cast<ui::StarSystemPopup*>(t.next.get())) {
+            box->set_map_hooks({.pass = [galaxy](const ui::InputEvent& event) { return galaxy->pass_for(event); },
+                                .open_fleet = [galaxy, star](std::uint8_t owner) -> ui::Transition {
+                                    const auto icon = sim::fleet_at_star(galaxy->view(), star, owner);
+                                    return icon ? galaxy->open_fleet(*icon) : ui::Transition::stay();
+                                },
+                                .reopen =
+                                    [&session, galaxy, star] {
+                                        refresh_map(session, *galaxy);
+                                        ui::Transition again = galaxy->open_star(star);
+                                        return again.next ? ui::Transition::replace(std::move(again.next))
+                                                          : ui::Transition::pop();
+                                    }});
         }
         return t;
     });
@@ -852,16 +877,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         }
         return ui::Transition::push(std::move(*screen));
     });
-    // The D key opens the ship design screen (the remake has no build list screen yet, which is where the original's
-    // DESIGN button is; docs/re/ship-design-screen.md "Opening").
-    map->set_design_handler([&session]() -> ui::Transition {
-        auto screen = open_ship_design_screen(session);
-        if (!screen) {
-            OPENMOO2_LOG_WARN("app", "{}", screen.error());
-            return ui::Transition::stay();
-        }
-        return ui::Transition::push(std::move(*screen));
-    });
+    // Remake: the D key opens the ship design screen; the original has only the DESIGN button of the build screen
+    // (docs/re/ship-design-screen.md "Opening").
+    if (session.game_mode == save::SidecarMode::modern) {
+        map->set_design_handler([&session]() -> ui::Transition {
+            auto screen = open_ship_design_screen(session);
+            if (!screen) {
+                OPENMOO2_LOG_WARN("app", "{}", screen.error());
+                return ui::Transition::stay();
+            }
+            return ui::Transition::push(std::move(*screen));
+        });
+    }
     // The TURN button ends the turn and shows the map of the new state in place of this one. When a galactic council
     // convenes in this turn end, the council screen comes first (the human's vote and answer go into the turn). The
     // turn pauses for the human's tactical battles (turn_run.hpp, #187); a game end opens the end-of-game screens
@@ -1191,6 +1218,20 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     }
     hooks.star_at = [&map](render::Point at) { return map.star_at(at); };
     hooks.navigate = [&map](const ui::InputEvent& event) { return map.navigate(event); };
+    hooks.pass = [&map](const ui::InputEvent& event) { return map.pass_for(event); };
+    hooks.open_star = [&map](std::size_t star) { return map.open_star(star); };
+    hooks.reopen = [&session, &map,
+                    ship = view->ships.empty() ? std::nullopt : std::optional{view->ships.front().slot}] {
+        refresh_map(session, map);
+        map.set_selected_fleet(std::nullopt);
+        const auto now = ship ? save::fleet_of_slot(*session.save, map.view(), *ship) : std::nullopt;
+        ui::Transition panel = now ? map.open_fleet(*now) : ui::Transition::stay();
+        if (auto* box = dynamic_cast<ui::FleetPanel*>(panel.next.get())) {
+            box->clear_marks();  // as in the original
+            return ui::Transition::replace(std::move(panel.next));
+        }
+        return ui::Transition::pop();
+    };
     hooks.plan = [&session](const std::vector<std::uint16_t>& ships, std::size_t star) {
         return plan_ships(session, ships, star);
     };
@@ -1220,15 +1261,13 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         if (auto now = save::to_game_state(*session.save, name)) {
             map.set_view(sim::galaxy_view(*now, session.viewer, session_view_options(session)));
         }
-        if (!remaining) {
-            return std::nullopt;
-        }
-        const auto fleet = save::fleet_of_slot(*session.save, map.view(), *remaining);
+        const std::uint16_t shown = remaining.value_or(ships.front());
+        const auto fleet = save::fleet_of_slot(*session.save, map.view(), shown);
         map.set_selected_fleet(fleet);
         if (fleet) {
             *current = *fleet;
         }
-        auto next = save::fleet_panel_of_ship(*session.save, session.viewer, *remaining, name);
+        auto next = save::fleet_panel_of_ship(*session.save, session.viewer, shown, name);
         if (!next || !*next) {
             return std::nullopt;
         }

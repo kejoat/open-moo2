@@ -23,7 +23,9 @@ namespace {
 
 constexpr std::string_view kFreighterFix = "fix.popup.freighter_box";
 
-// H strings of the freighter box.
+// H strings of the notices and the freighter box.
+constexpr std::size_t kHOneRelocation = 209;
+constexpr std::size_t kHNoRelocation = 210;
 constexpr std::size_t kHNoFreighters = 223;
 constexpr std::size_t kHNoShipsSelected = 230;  // the original prints this one when all freighters are in use
 constexpr std::size_t kHFreightersInUse = 236;
@@ -278,6 +280,38 @@ std::string command_summary_text(Session& session, const sim::TurnState& state, 
         }
     }
     return out;
+}
+
+ui::Transition relocation_notice(Session& session) {
+    if (!session.save || !session.assets) {
+        return ui::Transition::stay();
+    }
+    constexpr std::size_t kRelocations = 0x54;  // star record: one star number per empire, 0xFFFF = none
+    std::size_t count = 0;
+    for (std::size_t i = 0; i < session.save->star_count && i < session.save->stars.size(); ++i) {
+        const auto& raw = session.save->stars[i].raw;
+        const std::size_t at = kRelocations + 2U * session.viewer;
+        count += raw[at] != 0xFF || raw[at + 1] != 0xFF ? 1U : 0U;
+    }
+    if (count > 1) {  // the original then lets the player change them with the pointer
+        OPENMOO2_LOG_INFO("app", "{} star relocations: changing them on the map is not implemented", count);
+        return ui::Transition::stay();
+    }
+    auto art = ui::load_notice_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    if (!art || !fonts) {
+        return failed("relocations", !art ? art.error() : fonts.error());
+    }
+    return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(
+        *art, *fonts, h_text(session, count == 1 ? kHOneRelocation : kHNoRelocation), ui::kNoticeTextBaseMap,
+        ui::kNoticeMapShift));
+}
+
+bool has_own_colony(const Session& session, std::size_t star) {
+    return session.save && std::ranges::any_of(session.save->colonies, [&](const save::Colony& c) {
+               return c.owner == session.viewer && c.planet < session.save->planets.size() &&
+                      session.save->planets[c.planet].star == star;
+           });
 }
 
 void install_map_boxes(Session& session, ui::GalaxyMapScreen& map, TurnRulesSource rules) {

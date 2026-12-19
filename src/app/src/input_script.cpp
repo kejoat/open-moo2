@@ -98,12 +98,13 @@ std::string parse_key(std::string_view text, ui::InputEvent& e) {
             return {};
         }
     }
-    if (name.size() == 1 && ((name[0] >= 'a' && name[0] <= 'z') || (name[0] >= '0' && name[0] <= '9'))) {
+    if (name.size() == 1 && ((name[0] >= 'a' && name[0] <= 'z') || (name[0] >= '0' && name[0] <= '9') ||
+                             name[0] == '+' || name[0] == '-')) {
         e.key = ui::Key::character;
         e.character = name[0];
         return {};
     }
-    return std::format("unknown key '{}' (a named key, f1..f12, a lower-case letter or a digit)", text);
+    return std::format("unknown key '{}' (a named key, f1..f12, a lower-case letter, a digit, + or -)", text);
 }
 
 std::string parse_point(std::string_view x, std::string_view y, render::Size area, render::Point& out) {

@@ -51,6 +51,8 @@ openmoo2_add_module(ui
         src/ground_screen.cpp
         src/map_camera.cpp
         src/map_layout.cpp
+        src/map_zoom.cpp
+        src/map_zoom_screen.cpp
         src/info_pages.cpp
         src/info_lists.cpp
         src/info_reference.cpp

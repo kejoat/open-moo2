@@ -6,9 +6,9 @@
 //
 //   case <save.GAM> <capture.png> [step]...
 //
-// Steps: `click:x,y`, `rclick:x,y`, `down:x,y` (the button stays down), `move:x,y`, `k:X` a key (a character or esc),
-// `tick:N`, `ignore:x,y,w,h` (the capture's mouse pointer). The whole screen is compared; the game runs in Classic
-// without options. OPENMOO2_SCREEN_DUMP: diff_dump.hpp.
+// Steps: `click:x,y`, `rclick:x,y`, `down:x,y` (the button stays down), `move:x,y`, `k:X` a key (a character, esc or
+// f1..f9), `tick:N`, `ignore:x,y,w,h` (the capture's mouse pointer). The whole screen is compared; the game runs in
+// Classic without options. OPENMOO2_SCREEN_DUMP: diff_dump.hpp.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -47,8 +47,10 @@ void run_step(ui::ScreenStack& stack, const std::string& step) {
     ui::InputEvent e;
     if (name == "k") {
         e.type = ui::InputEvent::Type::key_down;
-        e.key = value == "esc" ? ui::Key::escape : ui::Key::character;
-        e.character = value == "esc" ? '\0' : value.at(0);
+        const bool function = value.size() == 2 && value[0] == 'f';
+        e.key = value == "esc" ? ui::Key::escape : (function ? ui::Key::function : ui::Key::character);
+        e.character = value.size() > 1 ? '\0' : value.at(0);
+        e.number = function ? static_cast<std::uint8_t>(value[1] - '0') : std::uint8_t{0};
         stack.handle(e);
         return;
     }
