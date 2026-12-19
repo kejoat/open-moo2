@@ -73,6 +73,9 @@ TEST_CASE("fleet panel: the box grows with the rows and the buttons and sits at 
     CHECK(ui::fleet_panel_layout(view_with(3), {100, 300}).box.y == 22);
     CHECK(ui::fleet_panel_layout(view_with(3), {400, 100}).box.x == 22);
     CHECK(ui::fleet_panel_layout(view_with(3), {400, 300}).box.x == 22);
+    // On the dividing lines: top left.
+    CHECK(ui::fleet_panel_layout(view_with(3), {100, 200}).box.x == 22);
+    CHECK(ui::fleet_panel_layout(view_with(3), {253, 100}).box.y == 22);
 }
 
 TEST_CASE("fleet panel: cells are laid out three to a row", "[ui][fleet-panel]") {

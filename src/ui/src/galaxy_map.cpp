@@ -1141,11 +1141,7 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
                 if (const auto icon = icon_at(p)) {
                     const sim::FleetSight& f = view_.fleets[*icon];
                     last_fleet_ship_ = f.members.empty() ? std::nullopt : std::optional{f.members.front()};
-                    render::Point anchor = p;
-                    if (f.star < view_.stars.size() && f.spot != sim::FleetSpot::in_transit) {
-                        anchor = viewport_.to_screen(view_.stars[f.star].x, view_.stars[f.star].y);
-                    }
-                    return fleet_handler_(*this, *icon, anchor);
+                    return fleet_handler_(*this, *icon, panel_anchor(*icon));
                 }
             }
             if (icon_hit_ && icon_hit_(p)) {
@@ -1181,9 +1177,16 @@ Transition GalaxyMapScreen::open_fleet(std::size_t icon) {
             at_star ? render::Point{view_.stars[f.star].x, view_.stars[f.star].y} : render::Point{f.x, f.y};
         look();
     }
-    return fleet_handler_(
-        *this, icon,
-        at_star ? viewport_.to_screen(view_.stars[f.star].x, view_.stars[f.star].y) : viewport_.to_screen(f.x, f.y));
+    return fleet_handler_(*this, icon, panel_anchor(icon));
+}
+
+render::Point GalaxyMapScreen::panel_anchor(std::size_t icon) const {
+    // The original takes the corner of the icon less the map's margin, which is in the icon's position already.
+    if (const auto at = icon_position(icon)) {
+        return {at->x - kMapOrigin, at->y - kMapOrigin};
+    }
+    const sim::FleetSight& f = view_.fleets[icon];
+    return viewport_.to_screen(f.x, f.y);
 }
 
 int GalaxyMapScreen::pointer_cursor(render::Point at) const noexcept {

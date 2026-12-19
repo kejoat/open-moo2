@@ -57,8 +57,8 @@ struct FleetPanelLayout {
     [[nodiscard]] render::Point scroll_bar_at() const noexcept;
 };
 
-// Where the box goes: the star popup's quadrant rule on the fleet's star position, pushed against the map window's
-// borders (x 22 / 527 - width, y 22 / 421 - height).
+// Where the box goes: the star popup's quadrant rule on the corner of the fleet's icon less 21, pushed against the map
+// window's borders (x 22 / 527 - width, y 22 / 421 - height).
 [[nodiscard]] FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Point anchor);
 
 struct FleetPanelArt {

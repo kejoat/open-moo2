@@ -304,6 +304,7 @@ public:
     // Opens the panel of fleet icon `icon` as a click on it does (Shift + Tab, #234); a zoomed-in map moves there
     // first.
     [[nodiscard]] Transition open_fleet(std::size_t icon);
+    [[nodiscard]] render::Point panel_anchor(std::size_t icon) const;  // decides the corner of the fleet panel
     // Ends the turn as a click on TURN does (the T key, #234).
     [[nodiscard]] Transition press_turn() { return turn_handler_ ? turn_handler_() : Transition::stay(); }
 

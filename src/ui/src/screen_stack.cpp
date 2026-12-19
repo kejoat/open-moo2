@@ -252,6 +252,9 @@ void ScreenStack::apply(Transition t) {
         case Transition::Kind::pop:
         case Transition::Kind::replace:
             OPENMOO2_LOG_INFO("ui", "screen '{}' closed", screens_.back()->name());
+            if (t.kind == Transition::Kind::replace && t.next) {
+                t.next->follow(*screens_.back());
+            }
             screens_.pop_back();
             if (t.kind == Transition::Kind::replace) {
                 push(std::move(t.next));

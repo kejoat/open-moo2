@@ -282,6 +282,9 @@ of the fleet whose panel is open plays its 8 frames. These are counters of the d
 
 The map goes on under the star box and the fleet panel (pointer marks, lines, black holes); under message boxes it stands still.
 
+Lines and black holes have counters of their own. The remake moves the lines 10 times in a second and the original about 18 times, so some pairs of line step and black hole frame
+that the original shows never come together in the remake (tried over the whole common period of 1680 ticks). Picture cases with both leave out the 42 x 42 pixels of the black hole.
+
 **A message box stops the map in another layer order.** The picture under it is the one the background routine makes: there the wormhole and relocation lines lie *under*
 the nebulae, while in every live pass they lie over them. Seen in the captures of F10, of all Alt keys and of F4; the remake does the same.
 
@@ -384,7 +387,8 @@ at the top right of the map: right edge x 526, y 24, font 3, colours 73, 76 and 
 text at y 21 and 22, two (76 and 73) below it.
 
 **TURN button:** the main screen draws `BUFFER0.LBX` 2 at (544, 441) over the frame; it differs from the frame picture in three pixels at its left edge. The
-remake draws it too. Known difference: behind the home name prompt of a new game the original has not drawn it yet (two captures), the remake has.
+remake draws it too. A box with fields of its own (freighters, tax, command summary, zoom, F9) shows only the frame's picture there, and so do the question and the notice that
+follow the freighter box (*verified* 2026-12-19); F10, the Alt keys, the star box and the fleet panel show the button. Known difference: behind the home name prompt of a new game the original has not drawn it yet (two captures), the remake has.
 
 **Wide canvas** (Remake): values, click targets and the TURN picture move with the panel (`MapLayout`,
 [`../design/widescreen.md`](../design/widescreen.md)). The tooltips of the panel read the same `GalaxyView::values`.

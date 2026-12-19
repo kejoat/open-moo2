@@ -45,7 +45,11 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] std::optional<LiveBox> live_box() const override { return live_; }
     [[nodiscard]] bool disables_map() const noexcept override { return disables_; }
-    ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+    ui::Transition handle(const ui::InputEvent& event) override {
+        return event.type == ui::InputEvent::Type::key_down
+                   ? ui::Transition::replace(std::make_unique<Box>(std::nullopt, false))
+                   : ui::Transition::stay();
+    }
     void draw(ui::Surface& /*surface*/) override {}
 
 private:
@@ -232,6 +236,15 @@ TEST_CASE("screen stack: under any other box the screen below stands still and h
     stack.tick();
     CHECK(seen.ticks == 0);
     ui::Surface s;
+    stack.draw(s);
+    CHECK(seen.disabled);
+    // A message that answers this box stands over the same picture of the map (#254).
+    ui::InputEvent key;
+    key.type = ui::InputEvent::Type::key_down;
+    stack.handle(key);
+    stack.draw(s);
+    CHECK(seen.disabled);
+    stack.handle(key);
     stack.draw(s);
     CHECK(seen.disabled);
 }

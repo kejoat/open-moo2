@@ -119,7 +119,7 @@ The star special line (a wormhole star's right-aligned line at the bottom right)
 - **Info box (verified):** top-left at box + (15, 49); text at box + (19, 54), font 2, horizontal spacing 1, line pitch 13,
   colour slot 1 = colour 67, slot 0 = colour 60. Width = widest line + 10, height = 12 + 13 x (lines - 1) + 7 (four lines 58,
   five lines with the special-building line 76). Background: every pixel below the box is replaced by the colour nearest to
-  50 % of it (search 32..255, the same method as the planet shading). Frame, outer: top and right colour 66, bottom and left
+  50 % of it (the same colour search as the planet shading, whose order by red decides between equally near colours: *verified*, #263). Frame, outer: top and right colour 66, bottom and left
   colour 63; inner: left and bottom 64, top and right 65 (colour numbers of the 59..69 blue ramp).
 - **Lines** (the text routine measures first, then prints; strings are the player's own data, E = string archive of the
   data's language, H = help-string archive, numbers only): (1) planet name = star name + roman rank among the system's
@@ -167,7 +167,7 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
   richness line, one line per building the colony has among the ids 41, 40, 8, 26, 27, 42, 47, in this order, with
   5 extra pixels above the first; then the planet's special (if any, 4 extra pixels when no building line precedes it,
   static). Shown only if the viewer has a colony at the star, or a visible fleet of its own there, or the "sees
-  everything" byte. The names are the building table's name pointers, which the game fills from the name list
+  everything" byte. "Has a colony" is the viewer's bit in star byte +0x38 (*verified* 2026-12-19 with a save where only this bit differs); in the saves of the game it always agrees with the colonies. The names are the building table's name pointers, which the game fills from the name list
   `TECHNAME.LBX` (the entry of the data's language): the name of building id k is list item 295 + k (index 295 is the
   "no building" item; the runtime name pointers of all 49 ids form one contiguous block that starts at item 295; items 295 and 343 are the first and last in English and German).
 - **Bracket colours (verified, one capture per colour):** no brackets for asteroid fields. For a colony the owner's colour

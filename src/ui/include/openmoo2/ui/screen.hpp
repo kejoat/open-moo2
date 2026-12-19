@@ -128,8 +128,13 @@ public:
     // By the screen stack: what is right above this screen.
     void set_box_above(const Screen* above) {
         box_above_ = above != nullptr ? above->live_box() : std::nullopt;
-        disabled_ = above != nullptr && above->disables_map();
+        disabled_ = above != nullptr && (above->disables_map() || above->after_disabling_);
         renewed_ = above != nullptr && above->renews_map();
+    }
+    // By the screen stack: this screen takes the place of `closed`. A message that answers a box with its own fields
+    // stands over the same picture of the map as that box.
+    void follow(const Screen& closed) {
+        after_disabling_ = !live_box() && (closed.disables_map() || closed.after_disabling_);
     }
     // What a box does when the screen that hid it (Transition::below) has closed and it is on top again.
     virtual Transition uncovered() { return Transition::stay(); }
@@ -171,6 +176,7 @@ private:
     std::optional<LiveBox> box_above_{};
     bool disabled_ = false;
     bool renewed_ = false;
+    bool after_disabling_ = false;
     std::int32_t canvas_width_ = kScreenSize.w;
     std::int32_t frame_shift_ = 0;
 };
