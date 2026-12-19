@@ -461,7 +461,7 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
                 surface.draw(*art.idle[k], {kCouncilSeatAt[k][0], kCouncilSeatAt[k][1]});
             }
         }
-        if (state.ceremony_step < art.figure.size() && art.figure[state.ceremony_step]) {
+        if (!state.still && state.ceremony_step < art.figure.size() && art.figure[state.ceremony_step]) {
             const auto& frames =
                 state.ceremony_step < art.figure_frames.size() ? art.figure_frames[state.ceremony_step] : kNoFrames;
             const std::size_t frame =
@@ -530,7 +530,9 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
 
 void animate_council(const CouncilArt& art, const sim::CouncilView& view, CouncilState& state) {
     const auto next = [](std::size_t frame, std::size_t count) { return count > 1 ? (frame + 1) % count : 0; };
-    state.chamber_frame = next(state.chamber_frame, art.chamber_frames.size());
+    if (!state.still) {
+        state.chamber_frame = next(state.chamber_frame, art.chamber_frames.size());
+    }
     const bool voting = state.stage == CouncilStage::ai_vote && state.step < state.steps.size();
     if (voting) {
         const CouncilVoteStep& step = state.steps[state.step];

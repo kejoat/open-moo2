@@ -120,6 +120,7 @@ struct CouncilState {
     // The animation: the clock in thousandths of an 18.2 Hz tick since the last step, the frame of the chamber, of
     // each seat's speaking head, of each banner and of each ceremony figure.
     std::int32_t clock = 0;
+    bool still = false;  // the settings' animations are off: the chamber stays, no figures (game-menu.md "Animations")
     std::size_t chamber_frame = 0;
     std::array<std::size_t, kCouncilSeats> head_frame{};
     std::array<std::size_t, 2> banner_frame{};
@@ -149,6 +150,7 @@ public:
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const CouncilState& state() const noexcept { return state_; }
+    void set_animations(bool on) noexcept { state_.still = !on; }
 
 private:
     Transition advance();

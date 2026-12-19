@@ -45,6 +45,9 @@ struct AudienceArt {
     // The screen after each frame of the entrance and of the loop (the frames are drawn over each other).
     std::vector<render::Framebuffer8> entrance{};
     std::vector<render::Framebuffer8> loop{};
+    // With the settings' animations off (docs/re/game-menu.md "Animations"): the room as it starts to build up and the
+    // hologram's first frame over it.
+    render::Framebuffer8 still{};
     std::shared_ptr<const render::FontSet> fonts{};
     std::optional<std::array<formats::BlendColour, formats::kFontBlendCount>>
         blend_colours{};    // the map picker's dimming
@@ -98,6 +101,7 @@ enum class AudienceLevel : std::uint8_t {
 // What changes while the scene is open (presentation state).
 struct AudienceState {
     std::int32_t frame = 0;     // 0 .. 37: the entrance; then 38 + n: loop frame n (the loop repeats)
+    bool still = false;         // no entrance and no movement: AudienceArt::still
     std::int32_t selected = 0;  // the highlighted menu entry
     AudienceLevel level = AudienceLevel::main;
     std::string message{};    // replaces the greeting once the empire answered something
@@ -138,6 +142,8 @@ public:
 
     [[nodiscard]] const AudienceState& state() const noexcept { return state_; }
     void set_handlers(AudienceHandlers handlers) { handlers_ = std::move(handlers); }
+    // The settings' animations are off: the menu is there at once and nothing moves.
+    void stand_still();
     // True after the audience's end was announced (war, surrender or a lost relation): the next click or key leaves.
     [[nodiscard]] bool closing() const noexcept { return closing_; }
 

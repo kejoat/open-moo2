@@ -257,6 +257,10 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
         if (!sprite) {
             return fail(sprite.error());
         }
+        if (f == 0) {
+            art->still = art->entrance.front();
+            render::draw_sprite(art->still, **sprite, {0, 0}, nullptr);
+        }
         render::draw_sprite(canvas, **sprite, {0, 0}, nullptr);
         art->loop.push_back(canvas);
     }
@@ -427,7 +431,9 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
     const std::int32_t frame = std::max<std::int32_t>(0, state.frame);
     const render::Framebuffer8* picture = nullptr;
-    if (frame < entrance) {
+    if (state.still && frame >= entrance) {
+        picture = &art.still;
+    } else if (frame < entrance) {
         if (static_cast<std::size_t>(frame) < art.entrance.size()) {
             picture = &art.entrance[static_cast<std::size_t>(frame)];
         }
@@ -1098,7 +1104,15 @@ Transition AudienceScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+void AudienceScreen::stand_still() {
+    state_.still = true;
+    state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames);
+}
+
 Transition AudienceScreen::tick() {
+    if (state_.still) {
+        return Transition::stay();
+    }
     constexpr std::int32_t kClockPerScreenTick = 18207;  // 18.2065 Hz x 1000: the clock ticks of one 1/60 s
     constexpr std::int32_t kClockPerFrame = 2 * 60000;   // two 18.2 Hz ticks in the same unit
     ticks_ += kClockPerScreenTick;
