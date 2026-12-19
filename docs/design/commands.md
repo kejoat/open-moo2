@@ -95,8 +95,10 @@ see `research-screen.md`); a row click of the planets list with a SEND button ch
 order for the nearest ship of that kind (after the original's questions and with its message box, #204); after a turn the question of the colonise order (`ColoniseShip`) or the planet choice (`SettleStar`) opens over the map, one after the other for every star that asks (#255); the fleet panel's colonise and outpost buttons send `FoundByShip`. A colony YES then shows the landing scene and, for a star with one colonised body, the star name prompt
 whose ACCEPT sends `NameStar` (#205).
 
-**Known gaps (follow-ups):** the colonies list's colonist drag (also to other colonies' rows: transport, settling check,
-boxes), (the galaxy map's fleet panel with marking ships and the star click exists since #184), the
+**Colonies list (#251):** colonists in hand put down in their own colony send `MoveColonists`, in another colony `SendColonists`
+([`../re/colony-jobs.md`](../re/colony-jobs.md) "Sending colonists to another colony") after the original's questions; the refusal boxes come first.
+
+**Known gaps (follow-ups):** (the galaxy map's fleet panel with marking ships and the star click exists since #184), the
 advisor dialog art of the research prompt, the original's confirmation and message boxes of SEND (second ship for a planet,
 re-routing a moving ship, a guarded star, the message after the order) and its undo (a click on a row's ship icon), the
 cursor picture while colonists are carried, the crew experience that grows by one for every ship in the original's turn.

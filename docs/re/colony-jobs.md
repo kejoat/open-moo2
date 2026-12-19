@@ -25,8 +25,31 @@ A job change is two clicks, with a "carried" state in between (a screen mode fla
    a help text and leave the colonists carried (static; the first two rules and the planet rule were not provoked live).
    A drop that finds no idle colonist left ends the carried state.
 
-Other screens: the colonies list has pop icons in three columns per row with the same pick-up; its drop can also land on
-another colony's row, which transports the colonists (settling check, confirmation and the transport messages): **not modelled** (follow-up).
+## Sending colonists to another colony (#251)
+
+Colonists in hand on the colonies list can be put down in another row: on a job cell (they arrive with that job) or on the
+name (they keep their job). To another star that takes five freighters per colonist. *Verified* = seen live, with the order's bytes equal.
+
+Checks in this order; the first that fits ends the order with a box (E string numbers):
+
+| Check | Text |
+|---|---|
+| the colony belongs to somebody else | 0x211 |
+| one of the two stars is blockaded | 0x207 |
+| an event holds one of the two stars (codes 25, 16) | 0xE4 |
+| the target is an outpost | 0x1FD |
+| the last colonist would leave | 0x241 *verified* |
+| a conquered colonist of an unrestful colony | 0x20E *verified* |
+| too few free freighters | 0x184 *verified* |
+| 25 transports are under way | 0x24D |
+
+Job refusals of a drop: 0x187 (42 workers), 0x20A (kind 8), 0x20C (no food here, *verified*); picking up kind 9: 0x17E
+(*verified*). Then a question when the target is full or cannot feed them (0x209, 0x205, 0x203, 0x206, 0x204); NO gives the box
+0xFE / 0xFD / 0xFC. Boxes for a refusal have the title 0x1D6, the report 0x1D5 with the texts 0x1D1 + 0x84 + 0x83 and
+the turns under way. Within one star the colonists move at once, the report still says "0 turns" (a quirk of the original).
+
+A transport is one of 25 four-byte records of the empire (count +0x40, records from +0x42, freighters owned +0x36, free ones +0x38);
+`sim::send_colonists` writes them like the original.
 
 ## The command
 
@@ -35,6 +58,9 @@ another colony's row, which transports the colonists (settling check, confirmati
 count, job above 2), `pop_locked` (kind 9 picked, kind 9 sent to a job other than farming, kind 8 sent to another job),
 `no_food_here` (farming on a planet without food). The effect writes the job bits (7..8) and the working bit of the pop words
 and recalculates the colony (`Ai::colony_calculation`, as for BUY). The text form is `jobs <player> <colony> <pop> <job>`.
+
+`SendColonists{colony, pop, target, job, count}` = pick up and put down in another colony; job -1 keeps the jobs. The text form is
+`send <player> <colony> <pop> <target> <job> <count>`. The questions are asked by the screen before the order.
 
 ## Parity (verified 2026-12-17)
 

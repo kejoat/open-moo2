@@ -105,7 +105,9 @@ new paragraph printer `render::layout_paragraph / squeeze_paragraph / draw_parag
 squeeze; the subset verified in the capture). Opening: the galaxy map's COLONIES button (`set_colonies_handler`) or
 `--colonies`; a click on a row's name pushes the colony screen. Keys: `n p f i s r b` sort, up/down/page keys scroll,
 Escape and RETURN leave. Data-gated test `tests/ui/colonies_list_data_test.cpp` (`OPENMOO2_COLONIES_CASES`: lines
-`<save> <capture.png> [keys=...] [hover=x,y] [ignore=x,y,w,h]`). Not drawn: the star map box, morale faces, colony events.
+`<save> <capture.png> [keys=...] [hover=x,y] [ignore=x,y,w,h]`). The rows, the map
+box (`ui/list_map_box.hpp`), morale faces and events (`ui/colony_marks.hpp`), colonists in hand (`app/colonist_orders.hpp`:
+questions, boxes, orders) and the help pages (`ui/help_regions.hpp`) follow the original since #251.
 BUY on a row sends the buy command (#184, [`commands.md`](commands.md)); the screen asks the app for a new view
 (`ColoniesListScreen::Refresh`) whenever `Session::revision` changed, and keeps sort and scroll position.
 ## The research screen (#126)

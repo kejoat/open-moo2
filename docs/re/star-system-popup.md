@@ -102,7 +102,7 @@ pixels of the 347x273 box equal (the fleet icon strip was ignored then); the une
 keeps the best, because the counter's value at the time of a capture is arbitrary (here 104: 24 of 40 frames for
 two planets, 26 of 39 for the third).
 
-The star special line (a wormhole star's right-aligned line at the bottom right) is drawn since #235, see `leaders-screen.md` "System display"; verified on the leaders screen, the popup's position is static. Not reproduced: the monster variant (see "Hover and details" and "Details, part 3").
+The star special line (a wormhole star's right-aligned line at the bottom right) is drawn since #235, see `leaders-screen.md` "System display"; verified on the leaders screen, the popup's position is static.
 
 ## Hover and details (issue #104, 2026-12-15, headless DOSBox 0.83.1, English 1.31, sample save)
 
@@ -131,11 +131,11 @@ The star special line (a wormhole star's right-aligned line at the bottom right)
   + value; special buildings of the colony (building ids 41, 40, 8, 26, 27, 42, 47 in this order, one line each, +5 px gap before
   the first) print the building's name (see "Details, part 3"; the planet special then comes after them). Gas giants (H 351) and
   asteroid fields (H 352) show one line only (static).
-- **Maximum population:** the original asks the planet-maximum routine for the viewer; the remake uses the base rule only
-  (`(climate percent x size base + 50) / 100`; verified 12 / 4 / 4 on three planets), trait and technology bonuses are missing.
-- **CLOSE button (verified):** the hover state does not change the picture (only the pointer differs). While the left button is
-  held the label turns orange and the face changes; `BUFFER0` 82 (67 x 23, 2 frames) matches 38 % of the pressed pixels at
-  box + (264, 236), so it is not the whole pressed state (not reproduced). Releasing outside the button keeps the box open.
+- **Maximum population:** the planet-maximum routine for the viewer, with traits and technologies
+  (`save::fill_viewer_populations`, #250).
+- **CLOSE button (verified, #250):** the hover state does not change the picture. While the left button is held on it,
+  `BUFFER0` 82 frame 1 (67 x 23) is drawn at box + (263, 236); it goes back while the pointer is off the button and lights
+  again when it returns. The box closes when the button is released on it; releasing outside keeps the box open.
 - Fleet strip, gate icons, special-building line, bracket colours and the quantiser: see "Details, part 3".
 
 ## Details, part 3 (issue #104, 2026-12-15, headless DOSBox 0.83.1, English 1.31)
@@ -190,6 +190,8 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
   candidates are the run from the start of the window's low red to the start of its high red (red 64 = the end). So the run
   can begin below the window and end before the last red inside it (with the planets list's palette 9 of 2486 picture
   colours of the boxes and planets get another colour than a plain window test would give). `ui::ColourFinder` does this.
+  **Open (2026-12-19):** a system of a radiated planet, a barren planet, an asteroid field and a gas giant gets a few other
+  dark colours in the original (152 pixels of the box, and the fill of a box over it).
 
 ## Hover texts and the pulse (issue #138, 2026-12-15, headless DOSBox 0.83.1, English 1.31, edited saves)
 
@@ -235,7 +237,8 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
 ## Interaction (static + observed)
 
 - A click on a planet icon of an own colony opens the colony screen; the CLOSE button and Escape close the box.
-  **The box is modal (verified, #117):** a click outside the box, Space and a right click inside do nothing. Clicks on
+  **The box is modal (verified, #117):** a click outside the box and Space do nothing; a right click opens the facts of
+  a planet (below) and does nothing elsewhere. Clicks on
   planets of other empires, outposts and uncolonised planets do nothing visible (static: the click handler only treats
   planets whose colony is the viewer's).
 - **Stars under a fleet or monster icon (verified by the independent test, #117):** a click on a star whose icon covers the
@@ -243,6 +246,33 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
   fleet icons (#108) must install their rectangles there.
 - **Language (#116):** the popup texts come from the string archives of the data's language (the E-string archive of that
   language marks it: ESTRGERM, ESTRFREN, ESTRSPAN, ESTRITAL; none = English), see `Assets::h_strings` / `e_strings`.
+
+## Facts of a planet (right click, #250, *verified* with 11 planets, every pixel of 8 boxes equal)
+
+A right click on a planet (not on a gas giant or an asteroid field) opens the title box over the map
+([`colonies-list.md`](colonies-list.md) "Boxes of the list"): title H 0x178 with the planet's name as the lists write it, then six rows:
+H 0x170 the viewer's maximum population, H 0x171 food per farmer (half units cut off), H 0x172 industry per worker, H 0x173
+research per scientist, upkeep (H 0x174 and "--" for none, 0x18A above 0, 0x189 below) and worker output (H 0x176 and "--",
+0x18B above 0, 0x18C below). Labels start at box + 45, numbers end at + 314, "--" at + 317, percentages at + 327; without
+any percentage the second column sits 10 pixels further left.
+
+The numbers (`sim::planet_prospects`) are those of an average colonist without buildings:
+
+- industry 1, 2, 3, 5, 8 by richness plus the race's pick, at least 1, plus 1 with one technology; research 3 (8 on a planet
+  with special 11, 5 with special 10) plus pick, plus 1 with one technology; food = the climate's value plus pick, 0 on a
+  planet that grows nothing unless a technology allows farming there. A water race counts climates 4 and 6 as 8, and 5 and 8 as 9.
+- upkeep: the climate's surcharge (25 or 50 percent), none for a tolerant race.
+- **worker output uses a simpler rule than the game itself:** on a planet of gravity 0 25 percent less, of gravity 2 50 less; a
+  race used to gravity 0 loses nothing there but 25 on gravity 1, a race used to gravity 2 nothing there and 25 on gravity 0,
+  where the real calculation takes 50 (*static* for the two races).
+
+## Guard panel (#250)
+
+A visited black hole never shows planets. With star special 9 (a guard) the box shows a panel instead of the description
+(*verified* with an edited save: special and visited byte set): `MAINPUPS.LBX` 0 at box + (5, 47), its inside filled with
+colour 0, the title (E 706) centred at panel + (222, 10) in font 1, the description centred in a column of 205 pixels at
++ (120, 23), lines 11 apart. The guard's picture is entry 16 + star number mod 5 at + (4, 4); these entries are empty 1 x 1
+pictures in the player's data, so the left part stays black. Without a guard the description of the star class is shown.
 
 ## Code labels (own names, `labels.csv`)
 

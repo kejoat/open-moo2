@@ -39,6 +39,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K8 | **Tooltips** where the original shows only a picture | high for new players | S | off | **built** (`tooltips`): the map's panel, the colony screen, the lists |
 | K9 | Faster repeated turns: run on until something happens | medium | M | off | later: it needs the list of events that stop it, which the turn reports (#225, #226) define |
 | K10 | Default build list for new colonies | high | L | off | later: it gives orders, so it belongs to the commands (and to network play), not to the view |
+| K14 | **Colonies list**: a right click on a name shows the planet (picture and description), the stars of the small map can be hovered and clicked | medium | S | on | **built** (#251). Both exist in the original's code but never appear there ([`colonies-list.md`](../re/colonies-list.md)); Classic leaves them out |
 | K11 | Own keys (change the key of an action) | medium | M | - | later |
 | K12 | Load and save screen of the Remake with all files and their turn | high | M | - | the game menu (#236): a missing screen, not a switch |
 | K13 | "Select all" and "repeat the last order" for fleets | medium | M | off | later |

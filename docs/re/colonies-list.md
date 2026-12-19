@@ -1,6 +1,6 @@
 # The colonies list screen: rows, sorting, scrolling, texts
 
-Status 2026-12-15 (issue #114). How the 1.31 original builds its colonies list (screen id 0x14 of the screen
+Status 2026-12-19 (issues #114, #251). How the 1.31 original builds its colonies list (screen id 0x14 of the screen
 dispatcher), in own words with own names (`labels.csv`). Sources: static reading of the 1.31 EXE in Ghidra (a private
 copy of the shared project) and headless DOSBox Staging 0.83.1 captures of the English 1.31 install (instance ids 15 and
 16), compared pixel for pixel with the remake. Sibling screens: [`colony-screen.md`](colony-screen.md) (the screen a row
@@ -19,8 +19,8 @@ texts here: texts are given as string-table numbers and formats are described by
   On entry the screen remembers the screen it came from (the map, 0) and RETURN goes back there. A click on a row's
   name opens the colony screen of that colony (return screen = the list), RETURN there goes back to the list
   (*static*, `colony-screen.md` "From the colony list").
-- The screen reads the colony table only; it changes nothing (the sort order and the scroll position are screen
-  variables, not save fields).
+- The sort order and the scroll position are screen variables, not save fields. The screen changes the game by BUY and by
+  the colonists it moves ("Moving colonists").
 - The screen's own variables survive the screen being left: the first visible row (`first`) is only reset when the
   list has fewer than 10 colonies (*static*; the remake starts every opening at the end of the list, which is what a
   fresh game shows).
@@ -82,22 +82,51 @@ rows of the selected colony, the readout, the scroll thumb, the buttons.
 `first = n - 10`, so the **end of the sorted list is shown, thumb at the bottom** (verified: 13 colonies show the
 4th to the 13th); with fewer than 10, `first = 0`. The up arrow does `first = max(first - 1, 0)`, the down arrow
 `first + 1` while another colony follows the last visible row; the hotkeys are `+` (up) and `-` (down), *verified* with
-captures (two `+` at the top change nothing, one `-` gives `first = 1`, the thumb moves with it). Mouse clicks on the
-arrows were not captured (the harness' clicks on them did not register); the remake treats them like the keys
-(hypothesis). Choosing a sort order sets `first = 0` (verified). A drag on the thumb is the generic scroll field of the UI
+captures (two `+` at the top change nothing, one `-` gives `first = 1`, the thumb moves with it), and clicks on the arrows
+do the same (*verified* 2026-12-19). Choosing a sort order sets `first = 0` (verified). A drag on the thumb is the generic scroll field of the UI
 library (not examined). Which colony is *selected* (below) is independent of `first`.
 
 ## Selected colony
 
 A variable holds the **selected colony** (`selected`). On entry it is the first colony of the sorted list
 (*verified*: the scan text and the map box showed the colony that is not visible with the list scrolled to its end).
-Moving the pointer over a row's name, pop icons, queue text or BUY button selects that row's colony (static; verified
-for the name text turning bright). A left click on the name opens its colony screen; a click on the queue text opens the
-build queue popup (screen 0x19), a click on a pop icon starts moving that colonist (a "cluster" cursor), a click on a
-usable BUY button buys the item, and a right click on a row shows the planet summary (picture + description) in the box at
-the left of the bottom bar until the next event. The remake offers BUY (the buy command, [`build-queue.md`](build-queue.md),
-[`../design/commands.md`](../design/commands.md); without the original's notice and confirmation boxes yet); the other
-actions are not offered yet.
+Moving the pointer over a row's name, pop icons, queue text or BUY button selects that row's colony (*verified*).
+
+| Click in row `r` | Field | What happens |
+|---|---|---|
+| name | x 12..101, y 35 + 31 r .. 65 + 31 r | opens the colony screen; with colonists in hand: sends them there, they keep their job |
+| pop icon | the three job columns, y from 34 + 31 r | picks colonists up; with colonists in hand: puts them down in this job |
+| queue text | x 512..597 | opens the build screen (screen 0x19); colonists in hand go back |
+| BUY | the button | buys ([`build-queue.md`](build-queue.md)) |
+
+All ten rows react, also when the list is scrolled or sorted (*verified*).
+
+**Right click: help pages** (*verified*). The screen sets a list of 22 help regions (records 513..533 and 500 of the help
+text; table `ui::kColoniesListHelp`, the last region is the whole screen). A right click opens the help page of the first
+region that holds the pointer: a notice box (x 130) with the title in font 4 at (+20, +11), the text in font 2 at
+(+20, +42) and the page's picture with its right edge at +354, top +11. Any click closes it.
+
+**Never reached in the original** (*static*, tried live): the routine that shows a planet summary (picture and description
+at (229,135)) on a right click of a name, because the help region takes the click first, and the star fields of the small
+map, which react to neither hover nor click. Classic does the same as the original; the Remake offers both
+([`../design/comfort-features.md`](../design/comfort-features.md)).
+
+## Moving colonists (*verified* unless marked)
+
+- **Pick up** as on the colony screen ([`colony-jobs.md`](colony-jobs.md)): the colonist under the pointer and the identical
+  ones after it. They leave the row; the pointer carries their icons, 20 pixels apart, at (pointer x + 5 + 20 i, y - 10), and
+  a 5 x 5 arrow (`COLONY2.LBX` 52). The colony and the empire's readout are recalculated at once. A picture with a fixed job
+  (natives, androids) gets a notice instead.
+- **Put down** in a job cell of the same colony = the job change of the colony screen; in another row = sending
+  ([`colony-jobs.md`](colony-jobs.md) "Sending colonists to another colony").
+- **Line on the small map** while colonists are in hand and the pointer is over another star's colony: from star to star,
+  the colours 0xE8 0xE9 0xEA 0xEB 0xEA 0xE9 run along it. The original's table has two more entries that it never sets
+  (two bytes of the stack); the remake repeats the six.
+- **Under a box** the icons in hand stay drawn when the colonists were put on a job cell, not when they were put on a name.
+- RETURN and Escape put the colonists back first. **Quirk:** leaving the list by opening another screen with colonists in
+  hand leaves the colony's stored production without them until the next calculation (one byte of the save differs; the
+  remake calculates again).
+- Hovering a pop icon without colonists in hand tints the icon with a pulse of about 0.3 s per step (blend class 2).
 
 ## Texts
 
@@ -151,10 +180,25 @@ of a name is red as well). Verified: one line of font 2 in the
   big picture's number: 0..3 units, 4..7 tens, 8..11 / 12..15 shipped-in) at x = 106 + pitch * slot, y = 349 + 18 * kind
   (kinds in the order food, industry, research, BC), pitch = min(20, (366 - 106 - 6) / count) with the same counting.
   *Verified* (all four rows of a colony with 3 food, 11 industry, 15 research, 12 BC).
-- **Morale faces**: a fifth row at y 421 (x from 106, limit 366), the small faces `COLONY2.LBX` 43..45 (static, not drawn).
-- **Map box**: a scaled star map in the box (380, 349, 128 x 91) of the bottom bar with the selected colony's star name
-  centred at its bottom; the stars are small pictures (`GSTAR.LBX` 23..31, by owner) placed by the galaxy scale. **Not
-  drawn by the remake yet**: the background's own starfield shows there (the only differing pixels of the screen).
+- **Shortage**: the icons for food that is missing are the import icons drawn with an outline of colour 0xED, not tinted.
+  The scan text stays in its normal colour with a negative growth (60 captures, *verified*).
+- **Morale faces**: a fifth row at y 422 from x 106, `COLONY2.LBX` 43 (good) and 44 (bad), one per 10 percent (colony byte +7,
+  steps of 5). Nothing for the governments 6 and 7, which have no morale. *Verified*.
+- **Event of the colony**: the text of E string 0x55 with the colony's list name in the row below the faces. *Verified*.
+- **A colony that grows no food** shows E string 0x183 in its farmers cell, centred, instead of icons. *Verified*.
+- **Map box** (380, 349, 128 x 91), *verified* pixel for pixel: a star at galaxy position (x, y) is drawn at
+  `380 + (x * 1000 / scale) * 10 / (506000 / 128) - 1`, `349 + (y * 1000 / scale) * 10 / (400000 / 91) - 1` (all integer
+  divisions) with the 3 x 3 picture `GSTAR.LBX` 23 + owner colour; 31 = no owner, unknown or a brown star, 32 = a black
+  hole. The selected colony's star name is centred at x 444, y 431 in font 1 with an outline of colour 0x50.
+
+## Boxes of the list
+
+- **Title box** (`ui::TitledBoxScreen`, *verified*): the frame of the notice box at x 130 (x 84 over the galaxy map, top
+  `(400 - height) / 2 + 21`, at least 5), the title centred in font 5 (smaller when it does not fit; its slots are black,
+  ramp 0, ramp 2 three times, ramp 1 three times), the text in font 3 at (+20, +42). Report and refusals of a transport
+  use it.
+- **Fill of every notice box** (*verified*, replaces the earlier estimate): the three rows of the pattern are the entries
+  2, 3 and 4 of the palette of `TEXTBOX.LBX` 0, mapped to the screen palette like the picture itself.
 
 ## Verification (2026-12-15)
 
@@ -167,13 +211,17 @@ second save with a usable and a bought BUY button, two blockaded names, eight po
 texts, a negative growth and a design item, and after each sort hotkey `p f i s r b n`, the scroll keys and a hover
 (13 captures in all; the data-gated test `tests/ui/colonies_list_data_test.cpp` replays them).
 
+**2026-12-19 (#251), all with our program and the same clicks:** 16 list cases without a differing pixel (morale, events,
+no-farming text, blockade, scrolled and sorted lists, the map box), the states with colonists in hand, questions, refusals
+and reports equal except for the pointer and the moment of the running line, three orders with every byte of the save equal.
+Our own saves only: a colony whose stored production is out of date (an edited save) is recalculated by the original when
+it was the target of a refused transport, not by the remake.
+
 ## Open points
 
-Not examined or not drawn: the planet summary (right click), the colonist-move cursor, the colony event text, the
-star map box, morale faces, hovering a pop icon (highlights it), the space-width squeeze, mouse clicks on the scroll
-arrows and sort buttons (keys are verified), dragging the scroll thumb, the original's
-mouse field of the COLONIES button, a list with a colony of another race or conquered pops (the conquered picture is
-used as in the colony screen).
+- A list with the refusals for a blockade, an event and 25 transports was not seen (*static*).
+- After the report box the original once selected the colony whose row lies under the YES button (y 313), once not.
+- The space-width squeeze, dragging the scroll thumb, the original's mouse field of the COLONIES button.
 
 ## Code labels (own names, `labels.csv`)
 
