@@ -129,11 +129,11 @@ struct ColoniesListState {
     std::vector<std::size_t> order{};  // row indices, best first
     std::size_t first = 0;             // index into `order` of the first visible row
     ColoniesSort sort = ColoniesSort::name;
-    std::int32_t selected = -1;      // colony slot of the selected (hovered) colony, -1 none
-    std::int32_t scanned_star = -1;  // the star the small map names, -1 none
-    std::int32_t pointed_colonist = -1;   // the colonist of the selected colony under the pointer, -1 none
-    bool pop_lit = false;            // the phase in which that colonist is drawn darker
-    bool summary = false;            // the planet summary of the selected colony is open
+    std::int32_t selected = -1;          // colony slot of the selected (hovered) colony, -1 none
+    std::int32_t scanned_star = -1;      // the star the small map names, -1 none
+    std::int32_t pointed_colonist = -1;  // the colonist of the selected colony under the pointer, -1 none
+    bool pop_lit = false;                // the phase in which that colonist is drawn darker
+    bool summary = false;                // the planet summary of the selected colony is open
     std::optional<CarriedColonists> carried{};
     // What lies over the list: under a question the carried colonists stay where they were put down, without the
     // pointer picture; under a message they are not drawn.

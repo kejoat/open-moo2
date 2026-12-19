@@ -58,7 +58,7 @@ Expected<PlanetNoteArt, std::string> load_planet_note_art(Assets& assets, const 
 }
 
 std::string planet_note_text(const formats::StringTable& strings, const sim::ColoniesListRow& row,
-                                const std::string& race_name) {
+                             const std::string& race_name) {
     const auto e = [&](std::size_t number) {
         auto s = strings.at(number);
         return s ? std::string{*s} : std::string{};
@@ -94,8 +94,7 @@ std::string planet_note_text(const formats::StringTable& strings, const sim::Col
 }
 
 void draw_planet_note(Surface& surface, const PlanetNoteArt& art, const render::FontSet& fonts,
-                         const render::ParagraphStyle& style, const sim::ColoniesListRow& row,
-                         const std::string& text) {
+                      const render::ParagraphStyle& style, const sim::ColoniesListRow& row, const std::string& text) {
     constexpr render::Point at = kPlanetNoteAt;
     surface.clear_clip();
     surface.pixels().fill_rect({at.x + 5, at.y + 2, 0xB0 - 5 + 1, 0xC3 - 2 + 1}, kBackColour);

@@ -29,13 +29,13 @@ struct PlanetNoteArt {
     std::map<std::size_t, Planet> planets{};        // the planets of the rows, by climate * 5 + size
 };
 [[nodiscard]] Expected<PlanetNoteArt, std::string> load_planet_note_art(Assets& assets,
-                                                                              const sim::ColoniesListView& view);
+                                                                        const sim::ColoniesListView& view);
 
 // The text of a colony of the viewer, with the E strings `strings` formats and words.
 [[nodiscard]] std::string planet_note_text(const formats::StringTable& strings, const sim::ColoniesListRow& row,
-                                              const std::string& race_name);
+                                           const std::string& race_name);
 
 void draw_planet_note(Surface& surface, const PlanetNoteArt& art, const render::FontSet& fonts,
-                         const render::ParagraphStyle& style, const sim::ColoniesListRow& row, const std::string& text);
+                      const render::ParagraphStyle& style, const sim::ColoniesListRow& row, const std::string& text);
 
 }  // namespace openmoo2::ui

@@ -652,7 +652,7 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
     }
     if (state.summary && selected != nullptr && art.fonts && art.texts.e) {
         draw_planet_note(surface, art.summary, *art.fonts, list_style(1, false), *selected,
-                            planet_note_text(*art.texts.e, *selected, view.race_name));
+                         planet_note_text(*art.texts.e, *selected, view.race_name));
     }
 
     if (art.fonts) {
