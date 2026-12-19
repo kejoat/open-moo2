@@ -11,6 +11,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -140,6 +141,9 @@ struct TacticalPanel {
     };
     std::vector<System> systems{};
     std::array<bool, kTacticalButtonCount> pressed{};
+    // The columns of the map the radar frames: the battle's own view (no value) or the one of a wide canvas.
+    std::optional<std::int32_t> view_x{};
+    std::int32_t view_cells = 32;
 };
 // What is under the pointer: a record, a stack or nothing.
 struct TacticalTarget {
@@ -155,17 +159,20 @@ struct TacticalTarget {
                                            const TacticalTexts& texts, int ship, bool specials, TacticalTarget target);
 
 // The missile and fighter stacks over the map (clip: the map). `clock` seeds the random tremble of fighters (the
-// original's time of day, in hundredths of a second). `without`: the record whose attackers are left out.
+// original's time of day, in hundredths of a second). `without`: the record whose attackers are left out. `left` here
+// and below: the cell in the first column of the screen; none: the battle's own view.
 void draw_tactical_stacks(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
-                          const sim::CombatRules& rules, std::int32_t tick, int without = -1, std::int32_t clock = 0);
-// The stacks aimed at `target` from their own table (a flying ship takes them along), over a view at (view_x, view_y).
+                          const sim::CombatRules& rules, std::int32_t tick, int without = -1, std::int32_t clock = 0,
+                          std::optional<std::int32_t> left = std::nullopt);
+// The stacks aimed at `target` from their own table (a flying ship takes them along).
 void draw_tactical_attackers(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                              const sim::RecordTable& stacks, const sim::CombatRules& rules, std::int32_t tick,
-                             int target, std::int32_t clock = 0);
+                             int target, std::int32_t clock = 0, std::optional<std::int32_t> left = std::nullopt);
 // The units of fighter stack `stack` of `stacks` where it stands, without the tremble of a flight (the attack's
 // frames).
 void draw_tactical_fighters(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
-                            const sim::RecordTable& stacks, std::int32_t tick, int stack);
+                            const sim::RecordTable& stacks, std::int32_t tick, int stack,
+                            std::optional<std::int32_t> left = std::nullopt);
 // The panel's contents over the panel picture. `portrait(ship)` gives the picture of a record for the portrait window.
 using TacticalPortrait = std::function<std::shared_ptr<const render::Sprite>(int ship)>;
 void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,

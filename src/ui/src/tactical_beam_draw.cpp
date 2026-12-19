@@ -226,7 +226,9 @@ void draw_beam_frame(Surface& surface, const TacticalArt& map, const TacticalPan
     std::ranges::copy(frame.colours, palette.begin() + kBeamColours);
     surface.set_palette(palette);
     const auto clip = surface.clip();
-    for (const Op& op : frame.ops) {
+    for (Op op : frame.ops) {
+        op.at.x += setup.shift;
+        op.to.x += setup.shift;
         std::shared_ptr<const Sprite> picture;
         if (map.beams) {
             if (const auto it = map.beams->pictures.find(op.entry);

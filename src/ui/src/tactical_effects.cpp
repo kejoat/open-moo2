@@ -139,7 +139,8 @@ Expected<std::shared_ptr<const TacticalEffectArt>, std::string> load_tactical_ef
 
 void draw_tactical_effects(Surface& surface, const TacticalArt& map, const TacticalSetup& setup, std::int32_t tick,
                            const std::vector<TacticalEffectOp>& ops) {
-    for (const Op& op : ops) {
+    for (Op op : ops) {
+        op.at.x += setup.shift;
         std::shared_ptr<const Sprite> picture;
         if (map.effects) {
             if (const auto it = map.effects->pictures.find(op.entry);

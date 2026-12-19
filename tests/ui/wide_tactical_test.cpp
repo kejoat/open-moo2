@@ -1,0 +1,438 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The battle screen on a canvas wider than the original's 640 columns (#164): which cells it shows, what clicks in the
+// added columns mean, scrolling, the parts of the panel. The animations: tactical_anim_test.cpp. Synthetic data only.
+#include "openmoo2/ui/wide_tactical.hpp"
+
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <utility>
+
+#include "../sim/tactical_cases.inc"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/ui/tactical_panel.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
+
+using namespace openmoo2;
+namespace sf = sim::sf;
+namespace mf = sim::mf;
+using Kind = sim::TacticalEvent::Kind;
+
+namespace {
+
+constexpr std::array<std::int32_t, 6> kWidths{704, 854, 960, 1066, 1120, 1280};
+
+struct Rules {
+    sim::CombatRules combat;
+    sim::TacticalRules tactical;
+};
+
+const Rules& classic() {
+    static const Rules rules = [] {
+        const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                 content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        const auto c = sim::CombatRules::from_rule_file(*file);
+        const auto t = sim::TacticalRules::from_rule_file(*file);
+        REQUIRE(c.has_value());
+        REQUIRE(t.has_value());
+        return Rules{*c, *t};
+    }();
+    return rules;
+}
+
+// A battle of two small ships: ship 1 of the attacker at (x1, 30), ship 2 of the defender at (x2, 30); all others gone.
+sim::TacticalState two_ships(int x1, int x2) {
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::TacticalState s = file->state;
+    REQUIRE(s.combat.count > 2);
+    sim::RecordTable& S = s.combat.ships;
+    for (int i = 0; i < s.combat.count; ++i) {
+        S.w8(i, sf::removed, i == 1 || i == 2 ? 0 : 5);
+        S.w8(i, sf::hull_class, 0);
+    }
+    S.w8(1, sf::grid_x, x1);
+    S.w8(1, sf::grid_y, 30);
+    S.w8(1, sf::owner, s.combat.attacker_player);
+    S.w8(2, sf::grid_x, x2);
+    S.w8(2, sf::grid_y, 30);
+    S.w8(2, sf::owner, s.combat.defender_player);
+    for (int m = 0; m < s.combat.stacks.count(); ++m) {
+        s.combat.stacks.w16(m, mf::weapon, 0);
+    }
+    s.grid.fill(sim::kGridEmpty);
+    s.current = 1;
+    s.scan = 0;
+    s.boarding = 0;
+    s.view_x = std::clamp(x1 - 16, 0, ui::kTacticalMaxViewX);  // as the battle jumps to a ship
+    s.view_y = 21;
+    return s;
+}
+
+ui::TacticalCamera camera(std::int32_t width) {
+    ui::TacticalCamera c;
+    c.set_width(width);
+    return c;
+}
+
+bool whole(const ui::TacticalCamera& c, const sim::TacticalState& s, int ship) {
+    const int x = s.combat.ships.u8(ship, sf::grid_x);
+    return x >= c.left(s) && x < c.left(s) + c.cells();
+}
+
+std::unique_ptr<ui::TacticalScreen> human_screen(std::int32_t width) {
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    auto run = std::make_unique<ui::TacticalRun>();
+    run->state = file->state;
+    run->pictures = file->pictures;
+    run->combat = &classic().combat;
+    run->rules = &classic().tactical;
+    run->animations = false;
+    sim::CombatState& c = run->state.combat;
+    constexpr int kHuman = 0x64;
+    for (int p = 0; p < c.players.count(); ++p) {
+        c.players.w8(p, sim::pf::control, p == c.attacker_player ? kHuman : 1);
+    }
+    run->state.auto_attacker = 0;
+    run->state.auto_defender = 0;
+    auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
+    auto screen =
+        std::make_unique<ui::TacticalScreen>(std::move(setup), std::make_shared<ui::TacticalArt>(), std::move(run));
+    screen->set_canvas_width(width);
+    for (int k = 0; k < 5000 && !screen->waiting() && !screen->ended(); ++k) {
+        screen->tick();
+    }
+    REQUIRE(screen->waiting());
+    return screen;
+}
+
+void mouse(ui::TacticalScreen& screen, ui::InputEvent::Type type, render::Point at,
+           ui::MouseButton button = ui::MouseButton::left) {
+    ui::InputEvent e;
+    e.type = type;
+    e.pos = at;
+    e.button = button;
+    screen.handle(e);
+}
+
+}  // namespace
+
+TEST_CASE("wide battle: 640 columns show the battle's own view", "[ui][tactical][wide]") {
+    const sim::TacticalState s = two_ships(25, 55);
+    ui::TacticalCamera c = camera(640);
+    CHECK_FALSE(c.wide());
+    CHECK(c.cells() == ui::kTacticalViewCells);
+    CHECK(c.max_left() == ui::kTacticalMaxViewX);
+    c.settle(s);
+    CHECK(c.left(s) == s.view_x);
+    const ui::TacticalSetup plain = ui::tactical_setup_at(s, 0, render::Point{300, 100});
+    const ui::TacticalSetup same = ui::tactical_setup_at(s, 0, render::Point{300, 100}, &c);
+    CHECK(same.view_x == plain.view_x);
+    CHECK(same.shift == 0);
+    CHECK(same.layers == plain.layers);
+    CHECK(same.hover_x == plain.hover_x);
+}
+
+TEST_CASE("wide battle: both fleets are in sight when they fit", "[ui][tactical][wide]") {
+    for (const std::int32_t width : kWidths) {
+        INFO("width " << width);
+        sim::TacticalState s = two_ships(25, 55);
+        ui::TacticalCamera c = camera(width);
+        c.settle(s);
+        CHECK(whole(c, s, 1));
+        CHECK(whole(c, s, 2) == (c.cells() > 35));
+        CHECK(c.left(s) >= 0);
+        CHECK(c.left(s) <= c.max_left());
+        // The other side's turn: the battle jumps to its ship, the screen only when that is not in sight.
+        const std::int32_t before = c.left(s);
+        s.current = 2;
+        s.view_x = 55 - 16;
+        c.settle(s);
+        CHECK(whole(c, s, 2));
+        CHECK((c.left(s) == before) == (c.cells() > 35));
+    }
+}
+
+TEST_CASE("wide battle: the screen moves only for what is not in sight", "[ui][tactical][wide]") {
+    for (const std::int32_t width : kWidths) {
+        INFO("width " << width);
+        sim::TacticalState s = two_ships(25, 2);
+        ui::TacticalCamera c = camera(width);
+        c.look(25, s);
+        const std::int32_t left = c.left(s);
+        // A volley at a ship in an added column.
+        s.combat.ships.w8(2, sf::grid_x, left + c.cells() - 1);
+        s.view_x = std::clamp(left + c.cells() - 17, 0, ui::kTacticalMaxViewX);
+        c.follow({.kind = Kind::view, .ship = 1, .target = 2}, s);
+        c.follow({.kind = Kind::volley, .ship = 1, .target = 2}, s);
+        CHECK(c.left(s) == left);
+        const ui::TacticalSetup setup = ui::tactical_setup_at(s, 0, {}, &c);
+        CHECK(setup.view_x == left);
+        CHECK(setup.shift == (s.view_x - left) * 20);
+        // At one behind the last whole column.
+        s.combat.ships.w8(2, sf::grid_x, left + c.cells());
+        c.follow({.kind = Kind::volley, .ship = 1, .target = 2}, s);
+        CHECK(c.left(s) > left);
+        CHECK(whole(c, s, 2));
+        // What is not in the battle's own view either is not followed, as in the original.
+        const std::int32_t now = c.left(s);
+        s.view_x = 49;
+        s.combat.ships.w8(1, sf::grid_x, 0);
+        c.look(70, s);
+        c.follow({.kind = Kind::launch, .ship = 1, .weapon = 14}, s);
+        CHECK_FALSE(whole(c, s, 1));
+        CHECK(c.left(s) >= now);
+    }
+}
+
+TEST_CASE("wide battle: the background moves with the screen, not with the battle's view", "[ui][tactical][wide]") {
+    sim::TacticalState s = two_ships(25, 55);
+    s.layer = {100, 0, 50, 0, 10, 0};
+    ui::TacticalCamera c = camera(1280);
+    c.settle(s);
+    const auto layers = ui::tactical_setup_at(s, 0, {}, &c).layers;
+    s.view_x = 39;
+    s.layer = {300, 0, 250, 0, 210, 0};
+    s.current = 2;
+    c.settle(s);
+    CHECK(ui::tactical_setup_at(s, 0, {}, &c).layers == layers);
+    (void)c.scroll(3, s);
+    CHECK(ui::tactical_setup_at(s, 0, {}, &c).layers != layers);
+}
+
+TEST_CASE("wide battle: scrolling goes to both ends of the map and takes the battle's view along",
+          "[ui][tactical][wide]") {
+    for (const std::int32_t width : kWidths) {
+        INFO("width " << width);
+        sim::TacticalState s = two_ships(40, 41);
+        ui::TacticalCamera c = camera(width);
+        c.settle(s);
+        for (const int step : {3, -3}) {
+            for (int k = 0; k < 40; ++k) {
+                s.view_x += c.scroll(step, s);
+                c.remember(s);
+                c.settle(s);  // does not jump back
+                CHECK(s.view_x >= c.left(s));
+                CHECK(s.view_x + ui::kTacticalViewCells <= c.left(s) + c.cells());
+            }
+            CHECK(c.left(s) == (step > 0 ? c.max_left() : 0));
+        }
+        CHECK(c.max_left() + c.cells() == sim::kTacticalGridW);
+    }
+}
+
+TEST_CASE("wide battle: a new width keeps the middle of the map", "[ui][tactical][wide]") {
+    sim::TacticalState s = two_ships(40, 41);
+    ui::TacticalCamera c = camera(854);
+    c.look(40, s);
+    CHECK(c.left(s) == 19);
+    c.set_width(1280);
+    CHECK(c.left(s) == 8);
+    c.set_width(854);
+    CHECK(c.left(s) == 19);
+    c.set_width(640);
+    CHECK(c.left(s) == s.view_x);
+}
+
+TEST_CASE("wide battle: what moves in the added columns is shown", "[ui][tactical][wide]") {
+    sim::TacticalState s = two_ships(25, 55);
+    ui::TacticalCamera narrow = camera(640);
+    ui::TacticalCamera wide = camera(1280);
+    wide.settle(s);
+    // The battle's view ends at column 40: ship 2 turns outside of it.
+    const sim::TacticalEvent turn{.kind = Kind::turn_step, .ship = 2, .visible = false};
+    CHECK_FALSE(narrow.shown(turn, s).visible);
+    CHECK(wide.shown(turn, s).visible);
+    s.combat.ships.w8(2, sf::grid_y, 60);  // below the screen
+    CHECK_FALSE(wide.shown(turn, s).visible);
+
+    // A stack in the same place: only while it moves.
+    const sim::TacticalEvent step{.kind = Kind::stacks_step, .visible = false};
+    s.combat.stacks.w16(0, mf::weapon, 14);
+    s.combat.stacks.w16(0, mf::x, 55 * 20);
+    s.combat.stacks.w16(0, mf::y, 30 * 20);
+    (void)wide.shown({.kind = Kind::stacks_begin}, s);
+    CHECK_FALSE(wide.shown(step, s).visible);
+    s.combat.stacks.w16(0, mf::x, 55 * 20 - 12);
+    CHECK(wide.shown(step, s).visible);
+    CHECK_FALSE(wide.shown(step, s).visible);
+    CHECK_FALSE(narrow.shown(step, s).visible);
+}
+
+TEST_CASE("wide battle: the pointer picks cells, ships and stacks in the added columns", "[ui][tactical][wide]") {
+    using What = ui::TacticalPick::What;
+    sim::TacticalState s = two_ships(25, 55);
+    const auto grid = [&s](int x, int y) -> std::int16_t& {
+        return s.grid[static_cast<std::size_t>(x) * sim::kTacticalGridH + static_cast<std::size_t>(y)];
+    };
+    constexpr int kLeft = 10;
+    grid(kLeft + 42, 23) = sim::kGridLegal;  // the part of a cell at the right edge of 854 columns
+    grid(kLeft + 41, 30) = 2;
+    grid(kLeft, 23) = sim::kGridLegal;
+    s.combat.stacks.w16(3, mf::weapon, 14);
+    s.combat.stacks.w16(3, mf::x, (kLeft + 38) * 20 + 10);
+    s.combat.stacks.w16(3, mf::y, 25 * 20 + 10);
+    auto p = ui::tactical_pick(s, {842, 2 * 20 - 4}, kLeft);
+    CHECK(p.what == What::move);
+    CHECK(p.x == kLeft + 42);
+    CHECK(p.y == 23);
+    p = ui::tactical_pick(s, {820, 9 * 20 - 4}, kLeft);
+    CHECK(p.what == What::ship);
+    CHECK(p.index == 2);
+    p = ui::tactical_pick(s, {38 * 20 - 2, 4 * 20 - 2}, kLeft);
+    CHECK(p.what == What::stack);
+    CHECK(p.index == 3);
+    p = ui::tactical_pick(s, {0, 2 * 20 - 4}, 0);
+    CHECK(p.what == What::nothing);
+    CHECK(ui::tactical_pick(s, {0, 2 * 20 - 4}, kLeft).what == What::move);
+    CHECK(ui::tactical_pick(s, {1279, 300}, 80).what == What::nothing);  // right of the map
+    CHECK(ui::tactical_cell(s, {0, 0}, kLeft) == render::Point{kLeft, 21});
+}
+
+TEST_CASE("wide battle: clicks, scrolling and the radar on the screen", "[ui][tactical][wide]") {
+    using Type = ui::InputEvent::Type;
+    for (const std::int32_t width : kWidths) {
+        INFO("width " << width);
+        const auto screen = human_screen(width);
+        const sim::TacticalState& s = screen->run()->state;
+        const auto ship = screen->setup().ships.at(static_cast<std::size_t>(s.current));
+        const std::int32_t cells = width / 20;
+        CHECK(ship.x >= screen->setup().view_x);
+        CHECK(ship.x < screen->setup().view_x + cells);
+
+        // The pointer at the last column scrolls, in column 639 it does not.
+        const auto wait = [&] {
+            for (int k = 0; k < 200; ++k) {
+                screen->tick();
+            }
+        };
+        const std::int32_t before = screen->setup().view_x;
+        mouse(*screen, Type::mouse_move, {639, 170});
+        wait();
+        CHECK(screen->setup().view_x == before);
+        mouse(*screen, Type::mouse_move, {width - 1, 170});
+        wait();
+        CHECK(screen->setup().view_x == sim::kTacticalGridW - cells);
+        mouse(*screen, Type::mouse_move, {0, 170});
+        wait();
+        CHECK(screen->setup().view_x == 0);
+        mouse(*screen, Type::mouse_move, {300, 170});
+        wait();
+        CHECK(screen->setup().view_x == 0);
+
+        // The panel's parts: SCAN in the middle, the radar at the right.
+        const std::int32_t extra = width - 640;
+        mouse(*screen, Type::mouse_down, {362 + extra / 2, 373});
+        CHECK(s.scan == 1);
+        mouse(*screen, Type::mouse_down, {362 + extra / 2, 373});
+        CHECK(s.scan == 0);
+        mouse(*screen, Type::mouse_down, {300, 373});  // plate, where SCAN and AUTO were
+        CHECK_FALSE(screen->auto_on());
+        mouse(*screen, Type::mouse_down, {500 + extra + 120, 420});
+        CHECK(screen->setup().view_x == sim::kTacticalGridW - cells);
+        mouse(*screen, Type::mouse_down, {500 + extra + 60, 420});
+        CHECK(screen->setup().view_x == 40 - cells / 2);
+    }
+}
+
+TEST_CASE("wide battle: the panel's parts reach from edge to edge", "[ui][tactical][wide]") {
+    ui::Surface panel;
+    for (std::int32_t y = 351; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            panel.pixels().put({x, y}, static_cast<std::uint8_t>((x * 7 + y * 13) % 251));
+        }
+    }
+    for (const std::int32_t width : kWidths) {
+        INFO("width " << width);
+        const auto places = ui::TacticalPanelPlaces::for_width(width);
+        ui::Surface wide;
+        wide.set_width(width);
+        wide.fill(255);
+        places.spread(wide, panel);
+        CHECK(wide.pixels().at({0, 350}) == 255);  // nothing above it
+        for (std::int32_t y = 351; y < 480; ++y) {
+            const auto row = wide.pixels().row(y);
+            CHECK(std::ranges::count(row, 255) == 0);
+            CHECK(row.front() == panel.pixels().at({0, y}));
+            CHECK(row.back() == panel.pixels().at({639, y}));
+        }
+        ui::Surface back;
+        places.gather(back, wide);
+        CHECK(std::ranges::equal(back.pixels().pixels().subspan(std::size_t{640} * 351),
+                                 panel.pixels().pixels().subspan(std::size_t{640} * 351)));
+        int seen = 0;
+        for (std::int32_t x = 0; x < width; ++x) {
+            if (const auto at = places.on_panel({x, 400})) {
+                CHECK(panel.pixels().at(*at) == wide.pixels().at({x, 400}));
+                ++seen;
+            }
+        }
+        CHECK(seen == 640);
+        // The help areas move with the part they belong to and keep their size.
+        const ui::ScreenHelp first = ui::help::battle({}, false);
+        const ui::ScreenHelp moved = places.on_canvas(first);
+        REQUIRE(moved.areas.size() == first.areas.size());
+        for (std::size_t k = 0; k < first.areas.size(); ++k) {
+            const auto& a = first.areas[k];
+            const auto& b = moved.areas[k];
+            CHECK(b.x2 - b.x1 == a.x2 - a.x1);
+            const auto corner = places.on_panel({b.x1, b.y1});
+            REQUIRE(corner.has_value());
+            CHECK(*corner == render::Point{a.x1, a.y1});
+        }
+    }
+    CHECK(ui::TacticalPanelPlaces::for_width(640).on_panel({300, 400}) == render::Point{300, 400});
+}
+
+TEST_CASE("wide battle: the map is drawn to the last column", "[ui][tactical][wide]") {
+    ui::TacticalArt art;
+    auto sky = std::make_shared<render::Sprite>();
+    sky->size = {640, 480};
+    sky->coding = render::Sprite::Coding::raw;
+    sky->bytes.assign(std::size_t{640} * 480, 9);
+    art.layers[0] = sky;
+    ui::TacticalSetup setup;
+    for (const std::int32_t width : kWidths) {
+        for (const std::int32_t at : {0, 1, 320, 639}) {
+            INFO("width " << width << ", layer at " << at);
+            setup.layers = {at, at % 480, 0, 0, 0, 0};
+            setup.hover_x = width / 20;  // the part of a cell at the edge, when there is one
+            setup.hover_y = 3;
+            ui::Surface surface;
+            surface.set_width(width);
+            ui::draw_tactical(surface, art, setup);
+            for (std::int32_t y = 0; y <= ui::kTacticalMapClip.y2; y += 50) {
+                const auto row = surface.pixels().row(y);
+                CHECK(std::ranges::all_of(row, [](std::uint8_t c) { return c == 9 || c == 177; }));
+            }
+            CHECK(std::ranges::count(surface.pixels().row(60), 177) == width % 20);
+        }
+    }
+}
+
+TEST_CASE("wide battle: the radar frames the cells in sight", "[ui][tactical][wide]") {
+    ui::TacticalPanelArt art;
+    art.fonts = std::make_shared<render::FontSet>();
+    const sim::TacticalState s = two_ships(25, 55);
+    const auto corners = [&](std::optional<std::int32_t> left, std::int32_t cells) {
+        ui::TacticalPanel panel;
+        panel.view_x = left;
+        panel.view_cells = cells;
+        ui::Surface surface;
+        ui::draw_tactical_panel(surface, art, panel, s, classic().combat, 0, nullptr);
+        const auto row = surface.pixels().row(0x16B + s.view_y * 3 / 2);
+        const auto first = std::ranges::find(row, 0x8A) - row.begin();
+        const auto last = row.rend() - std::find(row.rbegin(), row.rend(), std::uint8_t{0x8A}) - 1;
+        return std::pair{static_cast<int>(first), static_cast<int>(last)};
+    };
+    CHECK(corners(std::nullopt, 32) == std::pair{499 + s.view_x * 3 / 2, 499 + s.view_x * 3 / 2 + 50});
+    CHECK(corners(0, 64) == std::pair{499, 499 + 98});
+    CHECK(corners(17, 64) == std::pair{524, 622});  // the last column of the map ends inside the radar
+    CHECK(corners(46, 35) == std::pair{568, 622});
+}
