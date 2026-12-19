@@ -135,6 +135,15 @@ TEST_CASE("help areas: the first area with the point wins and unused ones are pa
     CHECK_FALSE(help.record_at({51, 10}));
 }
 
+TEST_CASE("help areas: the lists of the ship design answer below their lines", "[ui][help]") {
+    CHECK(ui::help::ship_design(0, 0).record_at({300, 160}) == 383U);
+    const ui::ScreenHelp help = ui::help::ship_design(1, 1);
+    CHECK_FALSE(help.record_at({300, 175}));  // the weapon's line
+    CHECK(help.record_at({300, 200}) == 383U);
+    CHECK_FALSE(help.record_at({300, 325}));
+    CHECK(help.record_at({300, 400}) == 385U);
+}
+
 TEST_CASE("help areas: the plates of the map move with the canvas", "[ui][help]") {
     for (std::int32_t width = 640; width <= 1280; width += 2) {
         INFO("canvas " << width);
