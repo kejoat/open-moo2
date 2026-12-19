@@ -319,7 +319,6 @@ CommandResult break_treaty(TurnState& ts, const TurnRules& rules, PlayerId playe
         return refuse(CommandRefusal::not_possible,
                       std::format("empire {} has nothing of kind {} with empire {} to end", a, o.which, other));
     }
-    const OfficerBonuses officers = officer_bonuses(ts, ts.players, rules);
     CommandResult out;
     {
         DiplomacyLoan loan(ts, &rules);
@@ -371,7 +370,6 @@ CommandResult declare_war(TurnState& ts, const TurnRules& rules, PlayerId player
     const bool grudge = ts.players.u8(other, dip::kPers) == 4 && ts.players.u8(a, 0x727 + other) == 0 &&
                         (ts.players.u8(other, dip::kTreaty + a) == 1 || ts.players.u8(other, dip::kTreaty + a) == 2);
     out.reply = grudge ? 0x42 : 0xA0;
-    const OfficerBonuses officers = officer_bonuses(ts, ts.players, rules);
     {
         DiplomacyLoan loan(ts, &rules);
         Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
@@ -591,7 +589,6 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
                                       "4 tribute, 5 stop spying, 6 technology, 7 system, 8 remove fleet)",
                                       o.kind));
     }
-    const OfficerBonuses officers = officer_bonuses(ts, ts.players, rules);
     CommandResult out;
     {
         DiplomacyLoan loan(ts, &rules);
@@ -701,7 +698,6 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
                                       o.amount, h, other, stars.size()));
         }
     }
-    const OfficerBonuses officers = officer_bonuses(ts, ts.players, rules);
     CommandResult out;
     {
         DiplomacyLoan loan(ts, &rules);
@@ -764,7 +760,6 @@ CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId play
         return r;
     }
     const int h = static_cast<int>(player);
-    const OfficerBonuses officers = officer_bonuses(ts, ts.players, rules);
     CommandResult out;
     {
         DiplomacyLoan loan(ts, &rules);
