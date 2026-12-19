@@ -1403,7 +1403,7 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map);
 
 constexpr std::size_t kRStringColoniseQuestion = 175;  // "colonise the preselected planet of <star>?"
 constexpr std::size_t kRStringOutpostQuestion = 176;
-constexpr std::size_t kRStringGiveUpBase = 174;  // "give the colony base up for <n> BC?"
+constexpr std::size_t kRStringGiveUpBase = 174;  // the base could not land: take its price back?
 constexpr std::size_t kHStringPrime =
     0xA0;  // the word shown instead of the numeral "I"   // "build an outpost on the preselected planet of <star>?"
 

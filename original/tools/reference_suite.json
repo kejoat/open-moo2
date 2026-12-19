@@ -532,6 +532,17 @@
    }
   },
   {
+   "id": "ui-turn-windows",
+   "why": "the windows after a turn against DOSBox captures",
+   "tests": [
+    "the windows after a turn*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_TURN_WINDOW_CASES": "refs:ui-turn-windows/cases.txt"
+   }
+  },
+  {
    "id": "ui-fleet-panel",
    "why": "screens against DOSBox captures",
    "tests": [

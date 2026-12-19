@@ -35,7 +35,7 @@ std::int32_t FleetsView::first_own_icon() const noexcept {
 }
 
 std::vector<std::int32_t> FleetsView::table_order() const {
-    const auto first_ship = [&](std::int32_t icon) {
+    const auto lowest_slot = [&](std::int32_t icon) {
         return std::ranges::min(ships[static_cast<std::size_t>(icon)], {}, &FleetsShip::slot).slot;
     };
     std::vector<std::int32_t> order;
@@ -44,7 +44,7 @@ std::vector<std::int32_t> FleetsView::table_order() const {
             order.push_back(static_cast<std::int32_t>(i));
         }
     }
-    std::ranges::sort(order, {}, first_ship);
+    std::ranges::sort(order, {}, lowest_slot);
     return order;
 }
 
