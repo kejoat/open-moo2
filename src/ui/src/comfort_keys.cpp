@@ -33,7 +33,7 @@ constexpr std::array<LetterKey, 7> kMapLetters{{{'c', ComfortAction::colonies},
                                                 {'s', ComfortAction::research},
                                                 {'t', ComfortAction::end_turn}}};
 
-constexpr std::array<KeyHelp, 16> kHelp{{
+constexpr std::array<KeyHelp, 17> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -43,6 +43,7 @@ constexpr std::array<KeyHelp, 16> kHelp{{
     {"S  or  F8", "S  oder  F8", "Research", "Forschung", &ComfortFeatures::screen_keys},
     {"D", "D", "Ship design", "Schiffsentwurf", nullptr},
     {"T", "T", "End the turn", "Runde beenden", &ComfortFeatures::screen_keys},
+    {"G", "G", "Game menu: save, load, quit", "Spielmenü: speichern, laden, beenden", nullptr},
     {"Tab", "Tab", "Next colony that builds nothing", "Nächste Kolonie ohne Bauauftrag", &ComfortFeatures::idle_keys},
     {"Shift + Tab", "Umschalt + Tab", "Next fleet without orders", "Nächste Flotte ohne Befehl",
      &ComfortFeatures::idle_keys},
@@ -50,7 +51,7 @@ constexpr std::array<KeyHelp, 16> kHelp{{
     {"Arrow keys", "Pfeiltasten", "Scroll the zoomed map", "Vergrößerte Karte verschieben", nullptr},
     {"F5 / F9", "F5 / F9", "Quick save / quick load", "Sofort speichern / laden", &ComfortFeatures::quick_save},
     {"F10 / F11", "F10 / F11", "Settings / full screen", "Einstellungen / Vollbild", nullptr},
-    {"Esc", "Esc", "Back", "Zurück", nullptr},
+    {"Esc", "Esc", "Back; on the map: game menu", "Zurück; auf der Karte: Spielmenü", nullptr},
 }};
 
 }  // namespace
