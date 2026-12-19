@@ -243,11 +243,37 @@ and the caller read the star bytes only, no colony records).
   claim bytes unchanged: equal to `hand_over`), and a second demand (refused with the harsh ladder step) from a star 3 pixels off the dot.
 - The remake: `AudienceView::star_dots` (the save layer's `add_system_offers`), `AudienceState::map_pick`, the box is drawn by `draw_audience`; hover has no effect (the original shows none).
 
-## Not done
-- The counter-offer question's heading draws one more number from the generator in the original (a coin for the wording):
-  not drawn, so the generator state after a counter-offer differs by one step from the original's (and by the reply text's
-  two draws after every answer, as in #110).
-- The network audience (a human on the other side).
+## What an audience draws and forgets (#249, 2026-12-19, *verified* by replayed audiences)
+
+`tests/app/audience_play_data_test.cpp` makes the original's clicks on the original's save and compares the pictures, the generator's
+steps, the saved game right after the audience and the saved game after the next turn. Rules found that way:
+
+- **Every message draws one number** for its wording (the counter-offer's question heading too). The remake hands the state in front of
+  each draw to the scene: `CommandResult::reply_wording`, `offer_wording`, `farewell_wording`.
+- **A refused proposal can become the grumpy answer:** the proposal handler (0x19997) sends every reply through
+  `diplomacy_grumpy_reply` (0x2755F), as the exchange does: a refusal (0x8A..0x98) of an empire whose gift memory about the player is below
+  -3 becomes 0xAF and the memory is drawn anew.
+- **A demand can stay without an answer:** when the empire's score is exactly 0 the message word keeps its old number, so the last message
+  (usually the greeting) comes again in a newly drawn wording.
+- **Last words:** when a proposal, a break, a demand, a gift or an exchange leaves the pair with a relation component below -99, the
+  empire ends the audience with message 0x82 (one more draw).
+- **Wars and peaces agreed for the next turn** (+0x897) stay in memory until that turn, but a *load* clears them: save, load and TURN gives no
+  war, TURN without a load does. The remake does the same for original saves (`save::apply_load_fixups`, called when a save is opened);
+  its own save format keeps them.
+- **Surrender:** no message; the galaxy map presses TURN by itself and the turn ends the game with the losing film
+  ([`diplomacy-audience.md`](diplomacy-audience.md)).
+
+| Path | Replayed |
+|---|---|
+| propose pact, trade | refused (0x8A), grumpy refusal (0xAF), not chosen (message 0); counter-offer for a technology agreed and forgotten, for BC agreed |
+| propose alliance, trade, research | accepted |
+| propose peace | refused; an accepted one only as a record case (below) |
+| break trade, research, tribute, pact, alliance | all five; the pact's and the alliance's end close the audience |
+| demand | a technology, a system, tribute, stop spying, war and peace with a third empire; the answers accepted (0xA9), dislike (0xA8), bad mood (0xA7), break (0xA6), war with last words, none (score 0) |
+| gift | a technology, a system, BC, tribute |
+| exchange of technology | two exchanges in different saves, Forget It |
+| declare war, surrender | yes |
+| not replayed | counter-offers for a system and for a tribute (record cases below), demand 8, the network audience (a human on the other side) |
 
 ## Verification
 
@@ -282,4 +308,3 @@ All 123 cases: 0 bytes differ. The case files (`tests/sim/commands_diplomacy_par
 - **Counter-offer text:** reply 0xAA carries code 0x90, the offered item (decoder routine, static; BC and system live): a tribute treaty (JIMTEXT2 72, code 0x82 = percent, hypothesis: 5 x the offered value), a technology name, "<n> BC" (live: "800 BC"), or JIMTEXT2 58 with the star name (live: "<star> Star System"). The UI fills it (`AudienceScreen::offer_item`).
 - **The AI's system counter-offer is ported** (`offer_star_candidates`, hook `star_candidates`): the giver's colonised stars within the taker's supply or its allies', no colony with flag +0x13F, a giver with one colonised star offers nothing, sorted by the giver's population there (byte sum, C library sort), then index `n - rnd((n+1)/2)` for level above 6 else `rnd((n+1)/2) - 1`. Only a peace proposal with answer class 2 (level 8) can reach it. **Verified live**: counter-offer agreed / forgotten, demand 7 and gift 3 accepted, demand 8 accepted: whole player, star, planet, colony (and ship) tables 0 bytes differ (parity cases `table KIND BEFORE AFTER`).
 - **Map picker box:** the box dimming needs the font archive's blend colours (the audience art lacked them: fixed); heading one pixel higher (y 117), "cancel" at y 141, both with a lower-right shadow in colour 0xF8, not highlighted; unused star slots are not drawn. Dot colours (2026-12-18): the crosses use palette entries of the scene palette, centre / arm: white (no holder) 227 / 225, empire colour 0 242 / 243, 1 239 / 240, 2 238 / 252, 4 233 / 245, 6 231 / 244 (all *verified*: pixel-equal in two captures); colours 3, 5, 7 are hypotheses (3 grey like white, 5 and 7 guessed from the ramp). Solved 2026-12-19 (#190, #235): the cross colours are the star marks the game derives from the colonies, the same owners the galaxy map names in colour (an empire the viewer has not met leaves the star white; pokes of the star's held byte +0x38 change nothing, which is why the poked capture showed only some stars coloured). A star of kind 6 has a cross of its own (centre 234, arm 233, verified in the capture), kind 5 is always white; colour 3 is the bold white pair (centre 229, arm 227, verified), not the plain white (227 / 225). The picker is the galaxy map box routine (180 x 110, mode 4) called from the diplomacy screen's system display; the remake's `save::picker_dot_colour` and `AudienceView::star_dots` follow it.
-- Not done: #188 animation RE, dot colours.

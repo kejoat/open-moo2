@@ -96,7 +96,7 @@ text).
 diplomatic messages, `diplomacy.md`) the menu has **four entries**: JIMTEXT message 43 (a peace treaty, usable only while a war runs),
 36 (declare war, usable only while none runs), 37 (surrender, as above), 38 (good bye). The question and the greeting are the same.
 
-**Refusals** (static, not seen in a capture): when the worst relation component of the pair is below -99 (or the game's diplomacy
+**Refusals** (*verified* with one capture 2026-12-19): when the worst relation component of the pair is below -99 (or the game's diplomacy
 mode is 2 or 3) the empire does not talk: the message is DIPLOMS entry `0x7E + (treaty byte < 4)` and the scene has no menu. The remake
 draws it (the header and the message, no menu) from `AudienceView::talks`; the mode global is not read from the save yet. An attitude
 of -100 alone did not trigger it (a capture with a war and attitude -100 shows the normal menu).
@@ -155,4 +155,5 @@ the rectangle from the left edge of its box (x 80) and from its first row on, so
 
 **Replayed audiences (#249):** `tests/app/audience_play_data_test.cpp` (`OPENMOO2_AUDIENCE_PLAY_CASES`) opens an audience on a save, makes
 the clicks that were made in the original and compares every picture, the number of draws, the saved game right after the audience and
-the saved game after the next turn. A capture of DOSBox can be torn at y 120 (it draws a picture in four parts): use the second capture.
+the saved game after the next turn. DOSBox draws a picture in four parts, so the upper parts of a capture
+can show the hologram picture before; the test allows that.
