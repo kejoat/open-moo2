@@ -100,9 +100,7 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
                   .population = s16_at(player.raw, kPlayerPopulationOffset),
                   .freighters = s16_at(player.raw, kPlayerFreightersOffset),
                   .food = s16_at(player.raw, kPlayerFoodOffset),
-                  .research = s16_at(player.raw, kPlayerResearchOffset),
-                  .command_points = s16_at(player.raw, kPlayerCommandPointsOffset),
-                  .command_used = s16_at(player.raw, kPlayerCommandUsedOffset)};
+                  .research = s16_at(player.raw, kPlayerResearchOffset)};
 
     for (std::size_t slot = 0; slot < save.colonies.size() && slot < kColonySlots; ++slot) {
         const Colony& colony = save.colonies[slot];

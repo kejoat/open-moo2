@@ -26,11 +26,12 @@ sim::ColonyView colony() {
 }  // namespace
 
 TEST_CASE("tooltips: the pictures of the map's panel name their figure, at any canvas width", "[ui][comforts]") {
-    sim::EmpireReadout e;
-    e.reserve = 200;
+    sim::MapValues e;
+    e.treasury = 200;
     e.income = -4;
     e.food = 3;
     e.freighters = 13;
+    e.freighters_free = 10;
     e.research = 44;
     e.command_points = 7;
     e.command_used = 5;
@@ -39,7 +40,7 @@ TEST_CASE("tooltips: the pictures of the map's panel name their figure, at any c
         CHECK(ui::map_panel_tooltip({x, 80}, width, e, Language::english) == "Treasury: 200 BC\n-4 BC a turn");
         CHECK(ui::map_panel_tooltip({x, 150}, width, e, Language::english) == "Command points: 5 of 7 used");
         CHECK(ui::map_panel_tooltip({x, 230}, width, e, Language::german) == "Nahrung: +3 pro Runde");
-        CHECK(ui::map_panel_tooltip({x, 300}, width, e, Language::german) == "Frachtschiffe: 13");
+        CHECK(ui::map_panel_tooltip({x, 300}, width, e, Language::german) == "Frachtschiffe: 10 von 13 frei");
         CHECK(ui::map_panel_tooltip({x, 380}, width, e, Language::english).starts_with("Research: 44 points"));
         CHECK(ui::map_panel_tooltip({x, 30}, width, e, Language::english).empty());   // the stardate
         CHECK(ui::map_panel_tooltip({x, 450}, width, e, Language::english).empty());  // TURN
