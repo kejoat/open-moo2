@@ -134,6 +134,8 @@ inline int free_planets_at_star(const EconomyState& st, int c) {
 [[nodiscard]] CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId player,
                                               const ReadReport& order);
 void hear_empire_message(TurnState& ts, const TurnRules& rules, int player, int empire, int message);
+[[nodiscard]] CommandResult apply_empire_answer(TurnState& ts, const TurnRules& rules, PlayerId player,
+                                                const AnswerEmpire& order);
 
 // The fleet orders besides MoveShips (commands_fleet.cpp).
 [[nodiscard]] bool is_fleet_order(const Command& command);

@@ -172,6 +172,16 @@ struct ReadReport {
     friend bool operator==(const ReadReport&, const ReadReport&) = default;
 };
 
+// The answer to an empire that came by itself after a turn and asked something (`is_proposal_message`,
+// docs/re/diplomacy-actions.md "Questions of other empires", #249). `take`: the technology the player chooses when the
+// empire wants to exchange (message 0x65). The empire's reply is in the result.
+struct AnswerEmpire {
+    std::uint8_t empire = 0;
+    bool accept = false;
+    std::uint16_t take = 0;
+    friend bool operator==(const AnswerEmpire&, const AnswerEmpire&) = default;
+};
+
 // ---- diplomacy (docs/re/diplomacy-actions.md, issue #190): the audience scene's proposals and the diplomacy screen's
 // buttons. `other` is the empire the player talks to (an AI that the player has met). They draw random numbers from the
 // state's generator, as the original's answers do; the answer is a function of the state, so the same command on the
@@ -290,7 +300,7 @@ struct Command {
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
                  SendColonists, SellBuilding, StoreDesign, ReadReport, ScrapShips, RelocateShips, EngageStar,
-                 UnloadTransports, PortalAttack>
+                 UnloadTransports, PortalAttack, AnswerEmpire>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };

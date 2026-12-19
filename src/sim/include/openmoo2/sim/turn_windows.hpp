@@ -49,6 +49,11 @@ struct EmpireMessage {
 // True for the messages that end with a question to the player (the original's scene then has a menu).
 [[nodiscard]] bool is_proposal_message(int message) noexcept;
 
+// The technologies (best first) an empire that wants to exchange (message 0x65) lets the player choose from.
+[[nodiscard]] std::vector<std::uint16_t> empire_request_techs(TurnState& state, const DiplomacyRules& diplomacy,
+                                                              const ResearchRules& research, PlayerId player,
+                                                              int empire);
+
 // The colony with an empty build queue whose screen opens next (highest number first).
 [[nodiscard]] std::optional<std::uint16_t> next_idle_colony(const TurnState& state, PlayerId player);
 

@@ -17,6 +17,7 @@
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/leaders.hpp"
 #include "openmoo2/sim/movement.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
 #include "watcom_sort.hpp"
 
 namespace openmoo2::sim {
@@ -881,43 +882,259 @@ AudienceOffers audience_offers(TurnState& ts, const DiplomacyRules& diplomacy, c
     return out;
 }
 
+namespace {
+
+// One routine of the diplomacy port on the turn state's tables.
+template <typename Body>
+void with_diplomacy(TurnState& ts, const TurnRules& rules, Body body) {
+    DiplomacyLoan loan(ts, &rules);
+    Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
+    body(dip, loan);
+}
+
+// 0x1AEB5: what `giver` has queued for `taker` changes hands: a tribute, a technology, money or a system.
+void deliver_offer(TurnState& ts, const TurnRules& rules, int giver, int taker) {
+    int star = -1;
+    with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan& loan) {
+        RecordTable& pl = ts.diplomacy.core.players;
+        if (const int tribute = pl.u8(giver, 0x75F + taker); tribute != 0) {
+            dip.set_tribute(giver, taker, tribute == 1 ? 1 : 2);
+        } else if (const int tech = pl.u8(giver, 0x767 + taker); tech != 0) {
+            dip.gain_tech(taker, tech);
+            loan.gained(rules, dip);
+        } else if (const int bc = pl.i16(giver, 0x777 + 2 * taker); bc != 0) {
+            const auto treasury = [&pl](int p) { return static_cast<std::int32_t>(pl.u32(p, dip::kTreasury)); };
+            pl.w32(taker, dip::kTreasury, static_cast<std::int64_t>(treasury(taker)) + bc);
+            pl.w32(giver, dip::kTreasury, std::max<std::int64_t>(static_cast<std::int64_t>(treasury(giver)) - bc, 0));
+        } else {
+            star = pl.i16(giver, 0x7B7 + 2 * taker);
+        }
+    });
+    if (star >= 0 && star < ts.num_stars && may_hand_over(ts, ts.players, rules, star, giver, taker)) {
+        hand_over(ts, star, giver, taker);
+    }
+}
+
+// The player ends everything that binds him to the empire.
+void end_all_treaties(Diplomacy& dip, int player, int empire) {
+    dip.end_trade(player, empire);
+    dip.end_research(player, empire);
+    dip.end_tribute(player, empire);
+    dip.break_treaty(player, empire);
+}
+
+// The scene of an empire that comes by itself draws its music (one of three) and, as the first screen of every scene,
+// the wording of the message twice (0x1B92E, 0x17C07, 0x16F00).
+void open_message_scene(Rng& rng) {
+    (void)rng.rnd(3);
+    (void)draw_wording(rng);
+    (void)draw_wording(rng);
+}
+
+}  // namespace
+
 // What a statement of another empire does once the player has heard it (the end of 0x1A5A0). The original names the
 // player as the one who ends the treaties or starts the war, so the player's reputation takes the penalty.
 void hear_empire_message(TurnState& ts, const TurnRules& rules, int player, int empire, int message) {
-    const bool breaks = message >= 0x30 && message <= 0x33;
-    const bool war = message == 0x39 || message == 0x3A;
-    const bool gift = message == 0x60 || message == 0x6B;
-    if (!breaks && !war && !gift) {
-        return;
+    open_message_scene(ts.rng);
+    if (message >= 0x30 && message <= 0x33) {
+        with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { end_all_treaties(dip, player, empire); });
+    } else if (message == 0x39 || message == 0x3A) {
+        with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.declare_war(player, empire); });
+    } else if (message == 0x60 || message == 0x6B) {
+        deliver_offer(ts, rules, empire, player);
     }
-    int star = -1;
+}
+
+namespace {
+
+// The wishes of an empire that asks by itself: what happens when the player agrees (0x1A755). Returns the empire's
+// answer, 0 = the scene just ends.
+int agree_with_empire(TurnState& ts, const TurnRules& rules, int player, int empire, int message,
+                      std::uint32_t& wording) {
+    const int third = ts.players.i8(empire, 0x787 + player);
+    const auto peace = [&] {
+        with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.make_peace(player, empire); });
+    };
+    const auto war_on_third = [&] {
+        with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.declare_war(player, third); });
+    };
+    // 0x1ABBE: the empire is pleased and its counter of refusals starts anew.
+    const auto pleased = [&] {
+        with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) {
+            RecordTable& pl = ts.diplomacy.core.players;
+            const int amount = static_cast<int>(ts.diplomacy.core.rng.rnd(13)) + 11;
+            dip.relation_event(amount, player, empire, 0);
+            pl.w8(player, 0x71F + empire, 0);
+            pl.w8(empire, 0x71F + player, 0);
+        });
+    };
+    if ((message >= 0x1C && message <= 0x24) || message == 0x69 || message == 0x6A) {  // a demand: the player pays
+        wording = draw_wording(ts.rng);
+        pleased();
+        deliver_offer(ts, rules, player, empire);
+        return 0x26;
+    }
+    switch (message) {
+        case 0x53:
+            peace();
+            break;
+        case 0x54:  // peace, for a price the player pays
+            deliver_offer(ts, rules, player, empire);
+            peace();
+            pleased();
+            break;
+        case 0x55:  // peace, with an offer of the empire
+            deliver_offer(ts, rules, empire, player);
+            peace();
+            break;
+        case 0x56:  // an ally asks for help in his war
+            war_on_third();
+            wording = draw_wording(ts.rng);
+            return 0x58;
+        case 0x61:
+        case 0x62:
+            with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) {
+                dip.set_treaty(player, empire, message == 0x61 ? 1 : 2);
+            });
+            break;
+        case 0x63:
+        case 0x64: {
+            const OfficerBonuses officers = officer_bonuses(ts, ts.players, rules);
+            with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.add_treaty_bond(player, empire); });
+            if (message == 0x63) {
+                sign_trade(ts.players, officers, player, empire);
+            } else {
+                sign_research(ts.players, player, empire);
+            }
+            recalc_empires(ts, rules, player, empire);
+            break;
+        }
+        case 0x67:  // war against a third empire, for a price
+            deliver_offer(ts, rules, empire, player);
+            war_on_third();
+            break;
+        case 0x66:
+            war_on_third();
+            break;
+        case 0x68:  // end the treaty with a third empire
+            with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.break_treaty(player, third); });
+            break;
+        default:
+            break;
+    }
+    return 0;
+}
+
+// What happens when the player refuses (0x1AA0E).
+int refuse_empire(TurnState& ts, const TurnRules& rules, int player, int empire, int message, std::uint32_t& wording) {
+    if (message >= 0x1C && message <= 0x24) {  // the demand was an ultimatum
+        with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { end_all_treaties(dip, player, empire); });
+        wording = draw_wording(ts.rng);
+        return 0x25;
+    }
+    switch (message) {
+        case 0x56:
+        case 0x68:
+            with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.break_treaty(player, empire); });
+            if (message == 0x68) {
+                return 0;
+            }
+            wording = draw_wording(ts.rng);
+            return 0x57;
+        case 0x69:  // (the original also asks for a worse attitude of the human, which changes nothing)
+            wording = draw_wording(ts.rng);
+            return 0x25;
+        case 0x6A: {
+            const int target = ts.players.i16(empire, 0x837 + 2 * player);
+            if (target != -1) {  // the planet it had asked for is the goal of its next war
+                ts.players.w16(empire, 0x7C7, target);
+                ts.players.w8(empire, 0x7C9, ts.players.u8(empire, 0x887 + player));
+                return 0;
+            }
+            with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.declare_war(empire, player); });
+            wording = draw_wording(ts.rng);
+            return 0xB3;
+        }
+        default:
+            return 0;
+    }
+}
+
+constexpr int kExchangeRequest = 0x65;  // the empire wants one technology and lets the player choose another for it
+
+std::vector<std::pair<int, int>> request_exchange_list(TurnState& ts, Diplomacy& dip, int player, int empire) {
+    const auto most = static_cast<std::int32_t>(ts.diplomacy.core.players.u32(empire, 0x78F + 4 * player));
+    std::vector<std::pair<int, int>> out;
+    for (const auto& e : dip.tech_offer_list(player, empire, 0, most, true)) {
+        out.emplace_back(static_cast<int>(e.first), static_cast<int>(e.second));
+    }
+    return out;
+}
+
+}  // namespace
+
+std::vector<std::uint16_t> empire_request_techs(TurnState& ts, const DiplomacyRules& diplomacy,
+                                                const ResearchRules& research, PlayerId player, int empire) {
+    std::vector<std::uint16_t> out;
+    const Rng saved = ts.rng;
     {
-        DiplomacyLoan loan(ts, &rules);
-        Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
-        RecordTable& pl = ts.diplomacy.core.players;
-        if (breaks) {
-            dip.end_trade(player, empire);
-            dip.end_research(player, empire);
-            dip.end_tribute(player, empire);
-            dip.break_treaty(player, empire);
-        } else if (war) {
-            dip.declare_war(player, empire);
-        } else if (const int tribute = pl.u8(empire, 0x75F + player); tribute != 0) {  // 0x1AEB5: the queued offer
-            dip.set_tribute(empire, player, tribute == 1 ? 1 : 2);
-        } else if (const int tech = pl.u8(empire, 0x767 + player); tech != 0) {
-            dip.gain_tech(player, tech);
-            loan.gained(rules, dip);
-        } else if (const int bc = pl.i16(empire, 0x777 + 2 * player); bc != 0) {
-            const auto treasury = [&pl](int p) { return static_cast<std::int32_t>(pl.u32(p, dip::kTreasury)); };
-            pl.w32(player, dip::kTreasury, static_cast<std::int64_t>(treasury(player)) + bc);
-            pl.w32(empire, dip::kTreasury, std::max<std::int64_t>(static_cast<std::int64_t>(treasury(empire)) - bc, 0));
-        } else {
-            star = pl.i16(empire, 0x7B7 + 2 * player);
+        DiplomacyLoan loan(ts);
+        Diplomacy dip(ts.diplomacy, diplomacy, research);
+        for (const auto& e : request_exchange_list(ts, dip, static_cast<int>(player), empire)) {
+            out.push_back(static_cast<std::uint16_t>(e.first));
         }
     }
-    if (star >= 0 && star < ts.num_stars && may_hand_over(ts, ts.players, rules, star, empire, player)) {
-        hand_over(ts, star, empire, player);
+    ts.rng = saved;
+    return out;
+}
+
+// The end of 0x1A5A0 for a message that asks something.
+CommandResult apply_empire_answer(TurnState& ts, const TurnRules& rules, PlayerId player, const AnswerEmpire& o) {
+    if (auto r = check_pair(ts, player, o.empire); !r.ok()) {
+        return r;
     }
+    constexpr int kMessage = 0x657;
+    const int h = static_cast<int>(player);
+    const int empire = o.empire;
+    const int message = ts.players.u8(empire, kMessage + h);
+    if (!is_proposal_message(message)) {
+        return refuse(CommandRefusal::not_possible,
+                      std::format("empire {} asks empire {} nothing (message {})", empire, h, message));
+    }
+    const bool exchange = message == kExchangeRequest && o.accept;
+    std::size_t line = 0;
+    if (exchange) {
+        const auto list = empire_request_techs(ts, rules.diplomacy, rules.research, player, empire);
+        const auto at = std::ranges::find(list, o.take);
+        if (at == list.end()) {
+            return refuse(CommandRefusal::not_possible,
+                          std::format("technology {} is not one empire {} offers empire {} ({} offered)", o.take,
+                                      empire, h, list.size()));
+        }
+        line = static_cast<std::size_t>(at - list.begin());
+    }
+    CommandResult out;
+    open_message_scene(ts.rng);
+    (void)draw_wording(ts.rng);  // the question, after the greeting
+    if (exchange) {
+        with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan& loan) {
+            dip.gain_tech(h, o.take);
+            loan.gained(rules, dip);
+            dip.gain_tech(empire, ts.diplomacy.core.players.u8(empire, 0x7AF + h));
+            loan.gained(rules, dip);
+        });
+    }
+    // The original takes the number of the chosen line for the answer: only the first line counts as a yes.
+    const bool agreed = o.accept && message != 0x7D && (!exchange || line == 0);
+    with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.remember_gift(empire, h, agreed); });
+    out.reply = agreed ? agree_with_empire(ts, rules, h, empire, message, out.reply_wording)
+                       : refuse_empire(ts, rules, h, empire, message, out.reply_wording);
+    out.answer = agreed || exchange ? 1 : 0;
+    ts.players.w8(empire, kMessage + h, 0);
+    out.message = std::format("empire {} {} empire {} (message {:#x}, answer {:#x})", h,
+                              out.answer == 1 ? "agreed with" : "refused", empire, message, out.reply);
+    return out;
 }
 
 bool is_diplomacy_order(const Command& command) {
