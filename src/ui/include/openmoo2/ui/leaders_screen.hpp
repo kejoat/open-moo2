@@ -28,6 +28,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
+#include "openmoo2/ui/wide_leaders.hpp"
 
 namespace openmoo2::ui {
 
@@ -145,10 +146,13 @@ struct LeadersState {
 void leaders_advance_flash(LeadersState& state) noexcept;
 
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
-void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersState& state);
+// `wide_background`: the picture of the shown page in the layout's width; null = the original's.
+void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersState& state,
+                  const LeadersLayout& layout = {}, const render::Framebuffer8* wide_background = nullptr);
 
 // The marker centre of star `index` on the small map.
-[[nodiscard]] render::Point leaders_star_at(const sim::LeadersView& view, std::size_t index);
+[[nodiscard]] render::Point leaders_star_at(const sim::LeadersView& view, std::size_t index,
+                                            const LeadersLayout& layout = {});
 
 // The texts of a leader: the rank word and the name; with ", the <title>" when the record has a title (`kind` 0 ship
 // officer, 1 colony leader).
@@ -184,6 +188,8 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "leaders"; }
     [[nodiscard]] ScreenHelp help() const override;
+    [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] const LeadersLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     void draw(Surface& surface) override;
@@ -201,6 +207,7 @@ public:
     }
 
 private:
+    void canvas_changed() override;
     [[nodiscard]] std::size_t page() const noexcept { return state_.page == 0 ? 0 : 1; }
     [[nodiscard]] const sim::LeaderRow* row_of(std::int32_t record) const noexcept;
     void track_pointer(render::Point at);
@@ -232,6 +239,8 @@ private:
     LeadersState state_{};
     LeadersHost host_{};
     std::vector<sim::LeaderStep> steps_{};
+    LeadersLayout layout_{};
+    std::array<render::Framebuffer8, 2> wide_backgrounds_{};  // by page
 };
 
 }  // namespace openmoo2::ui

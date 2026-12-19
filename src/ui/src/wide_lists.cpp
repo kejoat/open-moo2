@@ -77,6 +77,11 @@ render::Framebuffer8 make_wide_picture(const render::Sprite& picture, std::span<
                                        std::int32_t width) {
     render::Framebuffer8 original(kScreenSize, 0);
     render::draw_sprite(original, picture, {0, 0}, &kWholeScreen);
+    return make_wide_picture(original, bands, width);
+}
+
+render::Framebuffer8 make_wide_picture(const render::Framebuffer8& original, std::span<const PictureBand> bands,
+                                       std::int32_t width) {
     render::Framebuffer8 out({width, kScreenSize.h}, 0);
     for (const PictureBand& band : bands) {
         const std::vector<std::int32_t> from = inserted_columns(band.inserts);
