@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // What the original tells the player after a turn (docs/re/turn-reports.md, issue #225): the news items of the random
-// events (choice of the text entry and the draws that go with it) and the messages of the turn summary (which text and
-// which values a record gets). Pure integer code; texts never appear: an item names a text entry, a message names an
-// R string number and its values, the caller reads the player's own data.
+// events (choice of the text entry and the draws that go with it), the announcement of an invader wave and the records
+// of the turn summary (their texts: summary_messages.hpp). Pure integer code; texts never appear: an item names a text
+// entry, the caller reads the player's own data.
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -13,6 +13,7 @@
 #include "openmoo2/sim/events.hpp"
 #include "openmoo2/sim/record_table.hpp"
 #include "openmoo2/sim/rng.hpp"
+#include "openmoo2/sim/turn_message.hpp"
 
 namespace openmoo2::sim {
 
@@ -123,19 +124,21 @@ template <typename Draw>
 // the following ones 4..7. The slots are edited as the builder does (a monster's attack target is cleared).
 [[nodiscard]] std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& planets, Rng& rng);
 
-// ---- the messages of the turn summary (docs/re/turn-reports.md section 4) ----
+// ---- the announcement of an invader wave (docs/re/turn-reports.md section 3) ----
 
-inline constexpr int kMessageBytes = 18;
-
-struct Message {
-    int kind = 0;            // byte 0
-    int priority = 0;        // byte 1
-    std::array<int, 6> f{};  // bytes 2..7 as read by the kind (see the constructors)
-    friend bool operator==(const Message&, const Message&) = default;
+struct InvaderNotice {
+    bool room = false;  // their room with a line of text; otherwise the clip
+    int line = 0;       // number of the line in a language's block
 };
+// What the viewer is shown after the turn in which a wave was sent (nothing in any other turn). The room may appear
+// only when the wave heads for a star with a colony of the viewer; draws from `rng` like the original's check.
+[[nodiscard]] std::optional<InvaderNotice> invader_notice(const RecordTable& ships, int num_ships,
+                                                          const RecordTable& stars, std::int64_t stardate,
+                                                          std::int64_t last_wave, int viewer, Rng& rng);
 
-// Message kinds of this issue. `viewer` is the empire that reads the list.
-// Both empires get the same record of a rising; the text depends on who reads it. Byte layouts: f[0..5] = bytes 2..7.
+// ---- the messages of the turn summary (docs/re/turn-reports.md section 4; texts: summary_messages.hpp) ----
+
+// Both empires get the same record of a rising; the text depends on who reads it.
 [[nodiscard]] Message rising_message(int colony_planet, int rebel_empire, int rebels, int rebels_lost);
 // Settlers arrived at a planet (kind 0, subtype 5): `arrived` pops, `killed` by the population limit, `blockade` = a
 // blockade killed them all.
@@ -149,7 +152,7 @@ struct Message {
 [[nodiscard]] bool message_opens_summary(const Message& m, int viewer, bool quiet_switch);
 
 // The 18-byte record of the original's queue (round trip with `message_from_bytes`).
-[[nodiscard]] std::array<std::uint8_t, kMessageBytes> message_bytes(const Message& m);
-[[nodiscard]] Message message_from_bytes(const std::array<std::uint8_t, kMessageBytes>& b);
+[[nodiscard]] MessageRecord message_bytes(const Message& m);
+[[nodiscard]] Message message_from_bytes(const MessageRecord& b);
 
 }  // namespace openmoo2::sim

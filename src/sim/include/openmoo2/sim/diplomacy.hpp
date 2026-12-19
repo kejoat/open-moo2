@@ -18,6 +18,7 @@
 
 #include "openmoo2/sim/diplomacy_rules.hpp"
 #include "openmoo2/sim/research.hpp"
+#include "openmoo2/sim/turn_message.hpp"
 
 namespace openmoo2::sim {
 
@@ -76,6 +77,7 @@ struct DiplomacyState {
     int flux_state = 0;    // state of the hyperspace flux event (2, 4, 6 = running)
     DiplomacyHooks hooks{};
     std::vector<DipEffect> effects{};
+    std::vector<std::pair<int, Message>> messages{};  // the turn summary's records: empire, record
     // The four globals the offer assembly fills.
     std::int64_t offer_bc = 0, offer_tech = 0, offer_star = 0xFFFF, offer_treaty = 0;
     // The peace talks the AI opened instead of a plain peace (AI, broker), see ai_peace.
@@ -142,7 +144,9 @@ public:
     void pressure_on_humans();
     void relax_relations();
     void turn_begin();
-    void turn_start();
+    // `viewer` is the current player: changed treaties are told only when this empire knows one of the two.
+    void turn_start(int viewer = 0);
+    void treaty_messages(int viewer);
     // Step 42: what a human empire does with a new contact (the first meeting clears the treaty and adds the bond, an
     // AI subject gets a relation event, a human pair a memo; a later new contact only the event or memo).
     void first_contact();

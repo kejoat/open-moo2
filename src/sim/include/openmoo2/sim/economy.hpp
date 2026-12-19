@@ -18,6 +18,7 @@
 #include "openmoo2/sim/economy_rules.hpp"
 #include "openmoo2/sim/record_table.hpp"
 #include "openmoo2/sim/rng.hpp"
+#include "openmoo2/sim/turn_message.hpp"
 
 namespace openmoo2::sim {
 
@@ -84,8 +85,9 @@ struct EconomyState {
     int num_players = 0;
     int num_ships = 0;
     int difficulty = 0;
-    Rng rng{};                         // the game's generator (turn step)
-    std::vector<Effect> effects{};     // see Effect
+    Rng rng{};                                        // the game's generator (turn step)
+    std::vector<Effect> effects{};                    // see Effect
+    std::vector<std::pair<int, Message>> messages{};  // the turn summary's records: empire, record
     std::vector<std::string> notes{};  // unmodelled situations met (ship completion, repeated buildings, ...)
     JobMemory job_memory{};
 

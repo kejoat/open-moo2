@@ -89,11 +89,12 @@ public:
     // Star special 10 (ancient artifacts): one technology, in a quarter of the cases two, from the apps of the empire's
     // current research fields that it may get, each picked by a draw among the candidates (reservoir pick), gained at
     // once. Only the draws and the gain are ported; the news message is not.
-    void artifact_technologies(int player);
+    // Returns the two technology bytes of the summary's record: the last gained one, then the first of two (0 = none).
+    std::array<int, 2> artifact_technologies(int player);
     // The two halves of it for a caller that has to run the design update between the gains (the original updates
     // the AI's designs inside every gain: `artifact_count` draws how many, `artifact_gain_one` picks and gains one).
     [[nodiscard]] int artifact_count();
-    bool artifact_gain_one(int player);
+    bool artifact_gain_one(int player, int* gained = nullptr);
     // A field is researched: repeatable fields only count up, others complete and give the target app (or every
     // selectable app for Free_research players and the special fields).
     [[nodiscard]] bool complete_field(int player, int f, int every);

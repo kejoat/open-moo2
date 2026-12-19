@@ -662,13 +662,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         session.origin = std::string{save::kOriginOriginal131};
         session.origin_sha256 = save_read->file_sha256;
     }
-    // The original's load routine resets the council winner to "none" (docs/re/council.md section 1): the word is not
-    // game state of the file (the saves hold 0 there), and the end-of-game checks would read it as empire 0.
-    constexpr std::size_t kWinnerAt = save::kCouncilWinnerOffset - save::kTailOffset;
-    if (kWinnerAt + 1 < save_read->save.tail.size()) {
-        save_read->save.tail[kWinnerAt] = 0xFF;
-        save_read->save.tail[kWinnerAt + 1] = 0xFF;
-    }
     auto save = std::make_shared<const save::SaveFile>(std::move(save_read->save));
     auto state = save::to_game_state(*save, options.load);
     if (!state) {
@@ -1332,8 +1325,12 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
         return arrival_report(session, star);
     }
+    if (session.pending_invaders) {
+        map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
+        return next_invader_notice(session);
+    }
     if (!session.pending_reports.empty()) {
-        // The reports of the turn (event news and the turn summary's messages), one box after the other.
+        // The news of the turn, one box after the other.
         map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
         return next_turn_report(session);
     }
@@ -1345,7 +1342,10 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     }
     auto research = save::to_research_state(*session.save);
     if (!research || !sim::research_needs_choice(*research, session.viewer)) {
-        return ui::Transition::stay();
+        return next_turn_summary(session);
+    }
+    if (session.pending_summary) {
+        map.set_start_prompt([&session](ui::GalaxyMapScreen&) { return next_turn_summary(session); });
     }
     OPENMOO2_LOG_INFO("app", "empire {} has no research target: the choice box opens over the map", session.viewer);
     auto box = open_research_screen(session);
@@ -1535,7 +1535,7 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     if (galaxy == nullptr || !session.save) {
         return;
     }
-    bool pending = !session.pending_reports.empty();
+    bool pending = !session.pending_reports.empty() || session.pending_summary || session.pending_invaders.has_value();
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
         pending = pending || !sim::colonise_questions(*state, session.viewer).empty();
     }
@@ -1657,6 +1657,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     auto state = std::move(prepared->state);
     const sim::TurnRules& rules = *prepared->rules;
     state->council_plan = session.council_plan;
+    state->council.winner = session.council_winner;
     session.council_plan.reset();
     const std::int64_t stardate_before = state->stardate;
     // The auto-save comes first and writes the state before the turn (turn_advance of the original: game modes 0 and 1,
@@ -1738,6 +1739,8 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {
         return err->message;
     }
+    store_turn_messages(session, *next, *state);
+    session.council_winner = state->council.winner;
     for (const std::string& note : state->notes) {
         OPENMOO2_LOG_INFO("app", "turn note: {}", note);
     }
@@ -1891,8 +1894,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
     if (!turn) {
         return Unexpected<std::string>{turn.error().message};
     }
-    const std::vector<sim::MessageRecord> messages =
-        session.turn_messages ? *session.turn_messages : save::queued_messages(*session.save, session.viewer);
+    const std::vector<sim::MessageRecord> messages = save::queued_messages(*session.save, session.viewer);
     sim::InfoView view = sim::make_info_view(*turn, session.viewer, messages, session.assets->language() == 4);
     auto art = ui::load_info_art(*session.assets, view);
     if (!art) {

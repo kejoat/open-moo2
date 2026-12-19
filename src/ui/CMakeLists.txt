@@ -15,6 +15,7 @@ openmoo2_add_module(ui
         src/build_screen.cpp
         src/design_info.cpp
         src/refit_popup.cpp
+        src/turn_summary_screen.cpp
         src/wrapped_text.cpp
         src/leaders_screen.cpp
         src/audience_screen.cpp
@@ -44,6 +45,8 @@ openmoo2_add_module(ui
         src/info_reference.cpp
         src/info_screen.cpp
         src/info_summary.cpp
+        src/event_clip_screen.cpp
+        src/invader_room_screen.cpp
         src/landing_screen.cpp
         src/native_look.cpp
         src/map_values.cpp

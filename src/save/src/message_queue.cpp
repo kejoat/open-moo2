@@ -3,40 +3,111 @@
 #include "openmoo2/save/message_queue.hpp"
 
 #include <algorithm>
-#include <cstddef>
+#include <array>
+#include <cstdint>
+
+#include "openmoo2/sim/turn_reports.hpp"
 
 namespace openmoo2::save {
 namespace {
 
-constexpr std::size_t kRecords = 100;
-constexpr std::size_t kEmpires = 8;
-constexpr std::size_t kQueueOffset = 0x3211E;
-// Three lists of one byte per empire: the first record, the capacity, the number of records.
-constexpr std::size_t kCounterOffset = kQueueOffset + kRecords * sim::kMessageRecordBytes;
-constexpr std::size_t kEndOffset = kCounterOffset + 3 * kEmpires;
+constexpr int kEmpires = 8;
+
+std::uint8_t tail_byte(const SaveFile& save, std::size_t offset) {
+    const std::size_t i = offset - kTailOffset;
+    return i < save.tail.size() ? save.tail[i] : std::uint8_t{0};
+}
+
+void set_tail_byte(SaveFile& save, std::size_t offset, std::uint8_t value) {
+    const std::size_t i = offset - kTailOffset;
+    if (i < save.tail.size()) {
+        save.tail[i] = value;
+    }
+}
+
+struct Slots {
+    int first = 0, capacity = 0, count = 0;
+};
+
+// A list that would leave the 100 records is cut to them: the numbers come from a file.
+Slots slots_of(const SaveFile& save, int empire) {
+    if (empire < 0 || empire >= kEmpires) {
+        return {};
+    }
+    const auto e = static_cast<std::size_t>(empire);
+    Slots s;
+    s.first = std::min<int>(tail_byte(save, kMessageFirstOffset + e), kMessageSlots);
+    s.capacity = std::min<int>(tail_byte(save, kMessageCapacityOffset + e), kMessageSlots - s.first);
+    s.count = std::min<int>(tail_byte(save, kMessageCountOffset + e), s.capacity);
+    return s;
+}
+
+std::size_t record_offset(int slot) {
+    return kMessageQueueOffset + static_cast<std::size_t>(slot) * static_cast<std::size_t>(sim::kMessageRecordBytes);
+}
 
 }  // namespace
 
 std::vector<sim::MessageRecord> queued_messages(const SaveFile& save, int empire) {
+    const Slots s = slots_of(save, empire);
     std::vector<sim::MessageRecord> out;
-    if (empire < 0 || empire >= static_cast<int>(kEmpires) || save.original_end() < kEndOffset) {
-        return out;
-    }
-    const auto byte = [&](std::size_t at) { return static_cast<std::uint8_t>(save.tail[at - kTailOffset]); };
-    const auto slot = static_cast<std::size_t>(empire);
-    const std::size_t first = byte(kCounterOffset + slot);
-    const std::size_t count = byte(kCounterOffset + 2 * kEmpires + slot);
-    if (first + count > kRecords) {
-        return out;
-    }
-    for (std::size_t k = 0; k < count; ++k) {
-        sim::MessageRecord record{};
-        for (std::size_t b = 0; b < record.size(); ++b) {
-            record[b] = byte(kQueueOffset + (first + k) * record.size() + b);
+    for (int i = 0; i < s.count; ++i) {
+        const std::size_t at = record_offset(s.first + i);
+        sim::MessageRecord bytes{};
+        for (std::size_t b = 0; b < bytes.size(); ++b) {
+            bytes[b] = tail_byte(save, at + b);
         }
-        out.push_back(record);
+        out.push_back(bytes);
     }
     return out;
+}
+
+void write_queued_messages(SaveFile& save, std::span<const std::pair<int, sim::Message>> messages) {
+    std::array<std::vector<sim::Message>, kEmpires> lists;
+    for (const auto& [empire, m] : messages) {
+        const auto capacity = static_cast<std::size_t>(slots_of(save, empire).capacity);
+        if (capacity == 0) {
+            continue;
+        }
+        auto& list = lists[static_cast<std::size_t>(empire)];
+        if (list.size() < capacity) {
+            list.push_back(m);
+            continue;
+        }
+        // The search runs from the last record to the second and starts with the first as the candidate.
+        std::size_t lowest = 0;
+        for (std::size_t i = list.size(); i-- > 1;) {
+            if (list[i].priority < list[lowest].priority) {
+                lowest = i;
+            }
+        }
+        if (list[lowest].priority < m.priority) {
+            list[lowest] = m;
+        }
+    }
+    for (int e = 0; e < kEmpires; ++e) {
+        const auto& list = lists[static_cast<std::size_t>(e)];
+        const Slots s = slots_of(save, e);
+        for (std::size_t i = 0; i < list.size(); ++i) {
+            const auto bytes = sim::message_bytes(list[i]);
+            for (std::size_t b = 0; b < bytes.size(); ++b) {
+                set_tail_byte(save, record_offset(s.first + static_cast<int>(i)) + b, bytes[b]);
+            }
+        }
+        set_tail_byte(save, kMessageCountOffset + static_cast<std::size_t>(e), static_cast<std::uint8_t>(list.size()));
+    }
+    set_tail_byte(save, kMessagesShownOffset, 0);
+}
+
+bool messages_shown(const SaveFile& save, int empire) {
+    return empire >= 0 && empire < kEmpires && ((tail_byte(save, kMessagesShownOffset) >> empire) & 1) != 0;
+}
+
+void set_messages_shown(SaveFile& save, int empire) {
+    if (empire >= 0 && empire < kEmpires) {
+        set_tail_byte(save, kMessagesShownOffset,
+                      static_cast<std::uint8_t>(tail_byte(save, kMessagesShownOffset) | (1U << empire)));
+    }
 }
 
 }  // namespace openmoo2::save

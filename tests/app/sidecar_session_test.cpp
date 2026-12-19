@@ -103,7 +103,7 @@ TEST_CASE("app: a Remake game is written in the Remake format and loads as the s
     CHECK(reader.journal == writer.journal);
     CHECK(reader.origin == save::kOriginNewGame);
     REQUIRE(reader.save);
-    // The state is the one written (the load's council-winner reset in the tail aside).
+    // The state is the one written.
     CHECK(reader.save->header.colony_slot_high_water == f.save.header.colony_slot_high_water);
     CHECK(reader.save->header.rng_seed == f.save.header.rng_seed);
     CHECK(reader.save->ships.size() == f.save.ships.size());

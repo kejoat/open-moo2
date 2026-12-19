@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The invaders' room (docs/re/turn-reports.md section 3): the animation's clock and loop, and what closes it.
+#include "openmoo2/ui/invader_room_screen.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+using namespace openmoo2;
+
+TEST_CASE("invaders' room: the animation repeats from its loop picture, a key or a click closes", "[ui][messages]") {
+    auto art = std::make_shared<ui::InvaderRoomArt>();
+    art->frames.resize(5);
+    art->loop = 3;
+    ui::InvaderRoomScreen screen(art);
+    CHECK(screen.frame() == 0);
+    std::vector<std::size_t> seen{0};
+    int ticks = 0;
+    while (seen.size() < 9) {
+        (void)screen.tick();
+        ++ticks;
+        if (screen.frame() != seen.back()) {
+            seen.push_back(screen.frame());
+        }
+    }
+    CHECK(seen == std::vector<std::size_t>{0, 1, 2, 3, 4, 3, 4, 3, 4});
+    CHECK(ticks == 53);  // eight pictures of 2 / 18.2 seconds at 60 ticks per second
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_move;
+    CHECK(screen.handle(e).kind == ui::Transition::Kind::stay);
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.button = ui::MouseButton::left;
+    CHECK(screen.handle(e).kind == ui::Transition::Kind::pop);
+    e.type = ui::InputEvent::Type::key_down;
+    CHECK(screen.handle(e).kind == ui::Transition::Kind::pop);
+}

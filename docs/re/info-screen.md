@@ -127,7 +127,7 @@ viewer (100 records of 18 bytes, shared between the empires, save offset 0x3211E
 The Italian format of kind 15 names the spy before the empire, the others after it; the routine asks for the language (*static*).
 
 **A second window of the same list** opens by itself after a turn (0x10FB02, pictures `TURNSUM.LBX`); when it does is in
-[`turn-reports.md`](turn-reports.md) section 4. The remake shows message boxes there instead.
+[`turn-reports.md`](turn-reports.md) section 4; the remake has it too (`ui::TurnSummaryScreen`) and both lists read the same queue.
 
 ## Reference
 
@@ -149,11 +149,10 @@ turns the pages of the lists.
 | Differs from the original | Why |
 |---|---|
 | The page and the graph switches are kept while the program runs, not written to the save | the screen is read-only |
-| After a turn played in the remake the summary shows the records of that turn; after loading it shows the queue of the save | the remake's turn does not write the save's queue yet, so a game saved by the remake carries an old queue |
 | No right-click help (the original explains pages, buttons and picks) | not built on any screen of this kind yet |
 | No smaller font for lines that do not fit after squeezing | no known text needs it |
 
-The messages after a turn (boxes over the map) use the same composer as the summary.
+The list that opens after a turn takes its texts from the same composer.
 
 ## Verification
 

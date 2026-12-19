@@ -17,7 +17,6 @@ inline constexpr std::size_t kGameModeOffset = 0x32698;        // u8: 0 single p
 inline constexpr std::size_t kEventOptionOffset = 0x3233C;     // u8: random events option
 inline constexpr std::size_t kInvaderOptionOffset = 0x3240D;   // u8: race 13 attacks option (tail copy)
 inline constexpr std::size_t kCouncilSessionOffset = 0x32840;  // u16: session, also the diplomacy mode global
-inline constexpr std::size_t kCouncilWinnerOffset = 0x3283E;   // s16
 inline constexpr std::size_t kCouncilNextOffset = 0x32842;     // s16: turn of the next council
 inline constexpr std::size_t kLastEventOffset = 0x3284A;       // u32: stardate x 10 of the last random event
 inline constexpr std::size_t kEventDelayOffset = 0x3284E;      // u16: evaluations since the last event (counts up to 5)

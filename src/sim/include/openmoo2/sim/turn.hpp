@@ -19,6 +19,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
@@ -44,6 +45,7 @@
 #include "openmoo2/sim/movement_rules.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/tactical_rules.hpp"
+#include "openmoo2/sim/turn_message.hpp"
 #include "openmoo2/sim/turn_small.hpp"
 
 namespace openmoo2::sim {
@@ -276,6 +278,11 @@ void record_history(TurnState& state, const EconomyRules& economy);
 // report of kind +0x155) the empire's bit in `reports_done` is set. The other probe checks (star, ship and queue
 // based) are not ported: the remake produces no such reports. Public for the unit test.
 void update_reports_done(TurnState& state);
+
+// The records of the turn summary travel in the effects (source "message": empire, kind, priority, bytes 2..9).
+void push_message(TurnState& state, int empire, const Message& m);
+// The empire and the record of such an effect, nothing for any other effect.
+[[nodiscard]] std::optional<std::pair<int, Message>> message_of(const TurnEffect& effect);
 
 struct StepRun {
     int step = 0;

@@ -214,7 +214,7 @@ int Research::artifact_count() {
     return static_cast<int>(s_.rng.rnd(4)) / 4 + 1;
 }
 
-bool Research::artifact_gain_one(int player) {
+bool Research::artifact_gain_one(int player, int* gained) {
     int candidates = 0;
     int pick = 0;
     for (int a = 1; a < 0xCC; ++a) {
@@ -226,13 +226,18 @@ bool Research::artifact_gain_one(int player) {
             }
         }
     }
+    if (gained != nullptr && candidates != 0) {
+        *gained = pick;
+    }
     return candidates == 0 || gain_app(player, pick);
 }
 
-void Research::artifact_technologies(int player) {
+std::array<int, 2> Research::artifact_technologies(int player) {
+    std::array<int, 2> gained{};
     for (int count = artifact_count(); count != 0; --count) {
-        (void)artifact_gain_one(player);
+        (void)artifact_gain_one(player, &gained[static_cast<std::size_t>(count - 1)]);
     }
+    return gained;
 }
 
 bool Research::gain_app(int player, int a) {

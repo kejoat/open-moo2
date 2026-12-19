@@ -809,9 +809,35 @@ void Diplomacy::first_contact() {
     }
 }
 
-void Diplomacy::turn_start() {
+// Every pair whose treaty differs from the one at the end of the last turn is told to the empires that know one of the
+// two (0x1FEF5). The original means to tell of an expired peace as well, but its test compares the address of the
+// counter with 0, so that text never appears.
+void Diplomacy::treaty_messages(int viewer) {
+    for (int a = 0; a < n(); ++a) {
+        for (int b = a + 1; b < n(); ++b) {
+            if (u8(a, kElim) != 0 || u8(b, kElim) != 0 ||
+                (u8(viewer, kContact, b) != 1 && u8(viewer, kContact, a) != 1)) {
+                continue;
+            }
+            const int now = static_cast<int>(u8(a, kTreaty, b));
+            if (now == u8(a, kPrevTreaty, b) || now < 1 || now > 6) {
+                continue;
+            }
+            const int variant = now <= 3 ? 4 - now : 0;
+            const Message m = make_message(MessageKind::treaty).b(2, variant).b(3, a).b(4, b);
+            for (int e = n() - 1; e >= 0; --e) {
+                if (u8(e, kContact, a) != 0 || u8(e, kContact, b) != 0) {
+                    s_.messages.emplace_back(e, m);
+                }
+            }
+        }
+    }
+}
+
+void Diplomacy::turn_start(int viewer) {
     clear_unmet();
     pressure_on_humans();
+    treaty_messages(viewer);
     for (int a = 0; a < n(); ++a) {
         for (int b = 0; b < n(); ++b) {
             set8(a, kPrevTreaty, b, u8(a, kTreaty, b));

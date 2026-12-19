@@ -3,14 +3,14 @@
 #include "openmoo2/sim/turn_reports.hpp"
 
 #include <cstdint>
+#include <utility>
+
+#include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
 
 namespace {
 constexpr int kSlotSubject = 0, kSlotState = 1, kSlotTimer = 2, kSlotTarget = 3, kSlotA = 5, kSlotB = 7;
-constexpr int kMessagePlain = 0, kMessageBeast = 9;
-constexpr int kSubSettlers = 5, kSubStarvation = 4, kSubRising = 9;
-constexpr int kNoShip = 0xFFFF;
 }  // namespace
 
 StoryArgs story_args(int kind, int state, int subject, int timer, int target, int a, int b,
@@ -161,58 +161,102 @@ std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& plane
 }
 
 Message rising_message(int colony_planet, int rebel_empire, int rebels, int rebels_lost) {
-    Message m;
-    m.kind = kMessagePlain;
-    m.f = {colony_planet, kSubRising, rebel_empire, rebels, rebels_lost, 0};
-    return m;
+    return colony_message(ColonyNote::rising, colony_planet).b(4, rebel_empire).b(5, rebels).b(6, rebels_lost);
 }
 
 Message settlers_message(int planet, int arrived, int killed, bool blockade) {
-    Message m;
-    m.kind = kMessagePlain;
-    m.f = {planet, kSubSettlers, arrived, killed, blockade ? 1 : 0, 0};
-    return m;
+    return colony_message(ColonyNote::settlers, planet).b(4, arrived).b(5, killed).b(6, blockade ? 1 : 0);
 }
 
 Message beast_message(int ship, int star, int leader, int fate, bool victim) {
-    Message m;
-    m.kind = kMessageBeast;
-    m.f = {ship & 0xFF, (ship >> 8) & 0xFF, star, leader, fate, victim ? 1 : 0};
-    return m;
+    return make_message(MessageKind::warp_beast).w(2, ship).b(4, star).b(5, leader).b(6, fate).b(7, victim ? 1 : 0);
 }
 
-bool message_opens_summary(const Message& m, int, bool quiet_switch) {
-    if (m.kind == kMessagePlain) {
-        const int sub = m.f[1];
-        if (sub == kSubStarvation || sub == kSubRising) {
-            return true;
+bool message_opens_summary(const Message& m, int viewer, bool quiet_switch) {
+    switch (static_cast<MessageKind>(m.kind)) {
+        case MessageKind::colony: {
+            const auto note = static_cast<ColonyNote>(m.u8(3));
+            if (note == ColonyNote::starvation || note == ColonyNote::rising) {
+                return true;
+            }
+            return !(note == ColonyNote::plague || note == ColonyNote::boom || note == ColonyNote::comet) &&
+                   !quiet_switch;
         }
-        return sub <= 3 || sub == kSubSettlers ? !quiet_switch : false;
+        case MessageKind::treasury:
+        case MessageKind::colony_lost:
+            return true;
+        case MessageKind::flux:
+        case MessageKind::anomaly:
+            return false;
+        case MessageKind::warp_beast:
+            return m.i16(2) != -1 && m.u8(7) != 0;
+        case MessageKind::treaty:
+            return m.u8(3) != viewer && !quiet_switch;
+        default:
+            return !quiet_switch;
     }
-    if (m.kind == kMessageBeast) {
-        return (m.f[0] | (m.f[1] << 8)) != kNoShip && m.f[5] != 0;
-    }
-    return m.kind == 4 || m.kind == 5 || m.kind == 7;
 }
 
-std::array<std::uint8_t, kMessageBytes> message_bytes(const Message& m) {
-    std::array<std::uint8_t, kMessageBytes> b{};
+MessageRecord message_bytes(const Message& m) {
+    MessageRecord b{};
     b[0] = static_cast<std::uint8_t>(m.kind);
     b[1] = static_cast<std::uint8_t>(m.priority);
-    for (std::size_t i = 0; i < 6; ++i) {
+    for (std::size_t i = 0; i < m.f.size(); ++i) {
         b[2 + i] = static_cast<std::uint8_t>(m.f[i]);
     }
     return b;
 }
 
-Message message_from_bytes(const std::array<std::uint8_t, kMessageBytes>& b) {
+Message message_from_bytes(const MessageRecord& b) {
     Message m;
     m.kind = b[0];
     m.priority = b[1];
-    for (std::size_t i = 0; i < 6; ++i) {
+    for (std::size_t i = 0; i < m.f.size(); ++i) {
         m.f[i] = b[2 + i];
     }
     return m;
+}
+
+std::optional<InvaderNotice> invader_notice(const RecordTable& ships, int num_ships, const RecordTable& stars,
+                                            std::int64_t stardate, std::int64_t last_wave, int viewer, Rng& rng) {
+    constexpr int kInvaders = 8, kTravelling = 1, kStarBase = 500;
+    constexpr std::int64_t kFirstStardate = 35000;
+    if (stardate - 1 != last_wave) {
+        return std::nullopt;
+    }
+    // The ship with the longest way to go tells where the wave heads.
+    int star = -1, longest = 0;
+    for (int s = num_ships; s-- > 0;) {
+        if (ships.u8(s, 0x63) == kInvaders && ships.u8(s, 0x64) == kTravelling && ships.u8(s, 0x6D) > longest) {
+            star = ships.i16(s, 0x65) - kStarBase;
+            longest = ships.u8(s, 0x6D);
+        }
+    }
+    const bool mine = star >= 0 && star < stars.count() && ((stars.u8(star, 0x38) >> viewer) & 1) != 0;
+    if (!mine || rng.rnd(10) > 4) {
+        return InvaderNotice{};
+    }
+    const int block = last_wave < kFirstStardate ? 0 : 4;
+    return InvaderNotice{.room = true, .line = block + static_cast<int>(rng.rnd(4)) - 1};
+}
+
+void push_message(TurnState& state, int empire, const Message& m) {
+    std::vector<std::int64_t> v{empire, m.kind, m.priority};
+    v.insert(v.end(), m.f.begin(), m.f.end());
+    state.effects.push_back({state.step, "message", std::move(v)});
+}
+
+std::optional<std::pair<int, Message>> message_of(const TurnEffect& effect) {
+    if (effect.source != "message" || effect.v.size() != 3 + static_cast<std::size_t>(kMessageFields)) {
+        return std::nullopt;
+    }
+    Message m;
+    m.kind = static_cast<int>(effect.v[1]);
+    m.priority = static_cast<int>(effect.v[2]);
+    for (std::size_t i = 0; i < m.f.size(); ++i) {
+        m.f[i] = static_cast<int>(effect.v[3 + i]);
+    }
+    return std::pair{static_cast<int>(effect.v[0]), m};
 }
 
 }  // namespace openmoo2::sim
