@@ -28,7 +28,8 @@ separately, see "Remake").
   return screen to 0 (galaxy map), `screen_args` = planet byte +2 (star), `screen_args + 2` = planet byte +3 (orbit).
 - **From the colony list (screen 0x14), verified:** a click on a row (colony list row) stores that colony's star and
   orbit, sets the current screen to 1 and remembers 0x14 as the return screen. **RETURN** then goes back to the list;
-  from the map it goes back to the map (`screen_id_return`).
+  from the map it goes back to the map, where the star's box is open again (verified
+  2026-12-19, twice; the remake opens the colony screen over the box).
 - **State of the drawing generator:** on entry the game's one random generator state (`rng_state`, 0x1b1e34, see
   `rng.md`) is saved, then set to the **colony index**; the screen's decoration (building grid, roads, vegetation) is
   drawn with `rng_rnd` from that seed, and on exit the saved state is restored. So the picture of a colony is a pure
@@ -313,11 +314,42 @@ palette colours 0xF0..0xFF, bright purple. The data test compares the pad pixels
 captures, the rest lies over roads and plants that are not drawn yet. The rows (#94) and the population squeeze (190 px)
 are exact (all pixels of rows and pops equal in six captures).
 
+## Orders on the screen (#245)
+
+*Verified* = compared with captures of the English 1.31 on 2026-12-19; *static* = from the code. The clicks on the population rows are in
+[`colony-jobs.md`](colony-jobs.md).
+
+- **Colonists in hand** hang at the pointer (RACEICON pictures, in the order of the list, and the mark COLONY2 picture on top). While a colony
+  has idle colonists the frame's pictures without a job light up and the button of the box with the colonies stands under the panel. The rows
+  do not name a colonist under the pointer then. A right click does nothing (*verified*).
+- **System panel:** without colonists in hand a click on an own colony (no outpost) opens it; every other field does nothing. With colonists
+  in hand the click sends them there: an own colony asks and reports as the colonies list does ([`colonies-list.md`](colonies-list.md));
+  a body without an own colony gives a refusal (*verified*).
+- **Box with the colonies** (button under the panel; COLPUPS pictures 16, 17, 19, 20): six rows 38 pixels apart from y 54, name (15, y), colonists from x 148 with a pitch of 30 or
+  283 / n, ordered by kind, conquest and job; one row is every own colony in the order of the records, the open colony included. It opens at
+  the end of the list (its scroll distance is shared with the colonies list). While it is open CHANGE and BUY are not drawn. A click on a row sends
+  the colonists, CANCEL or Escape keeps them in hand (*verified*).
+- **Picture under the boxes** (*verified*): under a refusal after a part of the colonists has left: the numbers from before, the population
+  rows and the planets from after. Under the report of a trip: everything new, except that the planets still show their old population when
+  no question was asked before, and that the button of the box with the colonies is still there; after a trip
+  chosen in that box all of it is new.
+- **Selling a building:** a click on a building or satellite. Not for sale: the capital (9) and, in the grid, the houses (picture ids 3, 14, 40, 41)
+  and the ruin (8). One sale per colony and turn (u16 at colony +0x167 = the stardate of the last sale; a second click gives a notice,
+  E 0x243), otherwise the question E 0x107 with the refund (half of the cost, rounded down). The building goes as if destroyed in a battle,
+  with its effects on other buildings and the population limit; the draws of that are not the game's (the screen runs on a generator state of its own). YES removes the building, adds the money, recalculates the colony; the
+  place shows a ruin until the screen is entered again, a sold satellite makes the screen place everything anew. A right click on a building
+  shows its description (static; not in the remake yet).
+- **Keys** (*verified*): `<` next colony and `>` previous colony (in the order of the records), `a` auto build, `b` BUY, E 0x158 LEADERS, Escape
+  RETURN. The letter of the CHANGE button does nothing: a hidden field with the same key (a check for a cheat word) is registered before the
+  button. Enter is a click at the pointer, on every screen looked at; the remake's Enter leaves the screen instead.
+- **LEADERS** opens the leaders screen at the star; with a leader at the star his portrait is the button. After RETURN the original shows numbers
+  recalculated for the whole empire, which differ in a few readouts from those before (*verified*, one capture; the remake keeps its numbers).
+
 ## Not yet covered
 
 - The shortage icon of the production rows (outlined shipped-in picture) and the industry icons of the food row: from the
   code, no capture yet.
-- The production breakdown boxes, the troop box (a click on the garrison), the choice for the people of a conquered colony and the notices about
+- The production breakdown boxes, the help and planet description boxes, the troop box (a click on the garrison), the choice for the people of a conquered colony and the notices about
   what was just finished (E 0x39, 0x40..0x42 from colony +0x123) when the screen opens.
 - Planets without a colony (`display_mode` 2) and AI colonies viewed through a scan. The galaxy-map box (`display_mode` 1) is never reached in 1.31:
   its field is not registered.

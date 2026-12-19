@@ -236,7 +236,7 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
 
 ## Interaction (static + observed)
 
-- A click on a planet icon of an own colony opens the colony screen; the CLOSE button and Escape close the box.
+- A click on a planet icon of an own colony opens the colony screen, RETURN there comes back to the box; the CLOSE button and Escape close the box.
   **The box is modal (verified, #117):** a click outside the box and Space do nothing; a right click opens the facts of
   a planet (below) and does nothing elsewhere. Clicks on
   planets of other empires, outposts and uncolonised planets do nothing visible (static: the click handler only treats
