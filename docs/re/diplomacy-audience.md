@@ -38,8 +38,10 @@ For the race `r` of the other empire (0..12, the player record's race byte +0x25
   the first and 31 of the later rounds (`audience_loop_picture`). The hologram's stripes are part of the pictures, no blending.
 
 The text never covers the entrance: the header, menu and message appear when the room is finished (*verified (run)*: no text in
-the early captures). The loop starts with frame 0 or 1 (*static*: an argument of the loader, no random number); the remake
-starts with frame 0. The entrance's pace is **static** (2026-12-18): every picture is drawn after waiting until two ticks of the 18.2 Hz BIOS clock have passed since the start of its pass (start-of-pass routine and wait routine around the pass), so about 9.1 pictures a second; the remake counts the 60 Hz screen ticks against that clock (`AudienceScreen::tick`). The hologram has the same pace (*static* 2026-12-19): the loop's draw routine is registered with an interval of two ticks (0x1191CA), as the council's scene, whose pace was measured.
+the early captures). **After a complete entrance the hologram starts with frame 1, after a click that ended the entrance with
+frame 0** (0x17BB2, *verified* 2026-12-19 with captures). Frame 0 has the same pixels as the finished room, so the difference is only seen in the message's outline
+("Layout notes"). A click ends the entrance where it stands: **around the hologram the room stays as far as it was drawn** (*verified*: captures of
+a cut entrance equal the room pictures 5, 7, 8 and 9 there); the remake keeps the last picture in `AudienceState::room`. The entrance's pace is **static** (2026-12-18): every picture is drawn after waiting until two ticks of the 18.2 Hz BIOS clock have passed since the start of its pass (start-of-pass routine and wait routine around the pass), so about 9.1 pictures a second; the remake counts the 60 Hz screen ticks against that clock (`AudienceScreen::tick`). The hologram has the same pace (*static* 2026-12-19): the loop's draw routine is registered with an interval of two ticks (0x1191CA), as the council's scene, whose pace was measured.
 
 ## Texts (verified)
 
