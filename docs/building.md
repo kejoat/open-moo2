@@ -125,6 +125,31 @@ CI runners. **One command sets all of these** and runs them: [`tools/reference-s
 `--log info,platform=debug` or the environment variable `OPENMOO2_LOG`, breadcrumbs with `OPENMOO2_LOG_SCOPE`),
 `openmoo2/core/crash.hpp` (report with stack trace, breadcrumbs and last log lines; minidump on Windows).
 
+## Release packages
+
+The Windows setup (Inno Setup 7, per user, portable option, unattended mode, start menu entries for Remake and Classic)
+and the Linux AppImage are built from a release build; one version number (`project(VERSION)` in `CMakeLists.txt`) feeds
+`--version`, the setup and the AppImage. `cmake --install <build> --prefix <stage>` produces the layout of
+`cmake/OpenMOO2Install.cmake` (programs, rule tables, licence, third-party notices, the licence of every vcpkg library,
+desktop entry and icons); the packaging scripts take it from there. No game data goes into a package.
+
+```powershell
+.\build.ps1 configure -Preset windows-release -BuildDir local\build\windows-release
+.\build.ps1 build -Preset windows-release -BuildDir local\build\windows-release
+.\packaging\windows\build-installer.ps1 -BuildDir local\build\windows-release   # needs Inno Setup 7 (-Iscc, $env:OPENMOO2_ISCC, local\tools\innosetup-*)
+```
+
+```sh
+./build.sh build linux-gcc-release
+bash packaging/linux/build-appimage.sh local/build/linux-gcc-release local/package/linux   # downloads appimagetool, hash-checked
+```
+
+CI builds both only when started by hand: *Actions > Packages > Run workflow* with `build_packages` ticked (off by default;
+`.github/workflows/package.yml`). The run smoke-tests them (silent install, version, notices, portable install,
+uninstall, a headless start that must not open the import screen) and keeps them as artifacts of the run for a few days.
+Nothing is published, no tag, no release: releases happen only on the owner's word. The icons come from
+`packaging/make_icons.py` (an own design, committed). Usage for players: [`installation.md`](installation.md).
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on pushes to `main` and manual runs only (feature branches are verified locally with the
