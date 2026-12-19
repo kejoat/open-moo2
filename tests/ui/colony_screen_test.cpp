@@ -5,6 +5,7 @@
 // and the screen's input. Data-gated comparison with captures of the original: colony_screen_data_test.cpp.
 #include "openmoo2/ui/colony_screen.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
 #include "colony_fixture.hpp"
@@ -68,6 +69,29 @@ TEST_CASE("colony layout: a full grid uses the replacement slots, satellites are
     CHECK(l.satellites == std::vector<std::uint8_t>{3, 14, 41});
     CHECK(ui::build_colony_layout(view_of(0, {40, 3}, 0)).satellites == std::vector<std::uint8_t>{3, 40});
     CHECK(ui::build_colony_layout(view_of(0, {8, 40}, 0)).satellites == std::vector<std::uint8_t>{8});
+}
+
+TEST_CASE("colony layout: the battlefield fills the cells in drawing order, at most 18 of them",
+          "[ui][colony][ground]") {
+    const auto occupied = [](const Grid& cell) {
+        int n = 0;
+        for (const auto& row : cell) {
+            n += static_cast<int>(std::count_if(row.begin(), row.end(), [](std::uint8_t id) { return id != 0; }));
+        }
+        return n;
+    };
+    const Grid three = ui::build_battlefield_layout(view_of(0, {}, 7)).cell;  // the houses of the captures
+    CHECK(occupied(three) == 3);
+    CHECK(three[5][5] != 0);
+    CHECK(three[5][4] != 0);
+    CHECK(three[4][5] != 0);
+    const Grid full =
+        ui::build_battlefield_layout(view_of(7, {1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 15, 16, 17, 18}, 42)).cell;
+    CHECK(occupied(full) == ui::kBattlefieldBuildings);
+    for (std::size_t k = 0; k < 36; ++k) {
+        const auto& [a, b] = ui::cell_draw_order()[k];
+        CHECK((full[a][b] != 0) == (k < 18));
+    }
 }
 
 TEST_CASE("colony layout: roads follow the grid, the plants need the picture sizes", "[ui][colony]") {

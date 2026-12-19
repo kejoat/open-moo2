@@ -197,33 +197,20 @@ The remake plays them through `audio::EffectOrder` (start, fade, stop all). Its 
 
 ## 8. Not examined in the running original
 
-Armour units, the race bonus lines and the officer line, rifles other than 0x65, reinforcements (more than 10 troops do appear:
-the captures have 12), the sounds and the fade as a picture sequence (both *static*), the help list (0xB9369). Entry 11 of the table of the walk steps is read beyond
+Armour units, the race bonus lines and the officer line, rifles other than 0x65, explosions, the sounds and the fade as a picture sequence (both *static*), the help list (0xB9369). Entry 11 of the table of the walk steps is read beyond
 its end in the original when the other armour pictures walk (12 frames); the remake uses 0.
 
-## 9. Comparison with captures (#229, *verified* 2026-12-18)
+## 9. Comparison with captures (#229, *verified* 2026-12-19)
 
-The remake draws the screen from the player's own data; `tests/ui/ground_data_test.cpp` (data-gated, owner's PC) compares
-its frame pixel for pixel with two captures of the original (DOSBox, one invasion of 12 infantry against 3 infantry and
-1 militia; save around the invasion, colony of an empire with colour 7, attacker colour 0): the first frame (fight title)
-and the last (after the fight, attacker won).
+The remake draws the screen from the player's own data; `tests/ui/ground_data_test.cpp` (data-gated, owner's PC) compares whole
+frames with captures of the original, the mouse pointer at the lower left corner excepted.
 
-| Capture | Pixels compared | Differing | Not compared |
-|---|---|---|---|
-| first frame (fight) | 273,875 of 307,200 (89.1 %) | **0** | the troops at the lower corners, three troop icons in the boxes, the three grey rocks of the backdrop, the corner pointer |
-| last frame (taken) | 294,975 of 307,200 (96.0 %) | **0** | the standing troops, one troop icon, the rocks, the corner pointer |
+- The remake's own turn on the same save with the same clicks gives the generator states of the original run: 0xC17F0A1D before
+  the fight and 0x6FF37AA7 when the screen opens.
+- From these two states and the pass counter 179 at the opening **all 30 captures** (46 s, passes 7 to 841) have an equal field below
+  row 300: every soldier, shot and shadow. 13 of them are also compared as whole 640 x 480 pictures: **0 pixels differ** (title, boxes
+  with icons and changing numbers, houses, troops). These 13 are the test cases.
+- The fight of the run: 12 infantry against 3 infantry and 1 militia, 7 rounds, 9 attackers left; after it the winners walk to the middle (x = 220 to 235) and stand.
 
-Everything else is equal: stars, landscape, the darkened boxes and frames, the title in both fonts, both headings in both
-colours, the item lines (names and values), and the three lines of every troop column.
-
-What is **not** matched (open):
-- the **troop icons** above the columns (one picture per class, bottom-centred at y = 157; the source is the player's troop
-  animation of the race: not found yet);
-- the **buildings**: the original draws no colony buildings on this screen (the colony of the capture has four) but three
-  grey rocks in a row at about y 290; the remake draws neither (the rocks are not identified: which sprites and why only
-  three);
-- the **troops**: positions, walking and beams are a port of the static reading (section 5), not compared; the original's
-  run was never traced pass by pass. In the remake the unit picture is drawn centred on x (hypothesis) with y as the
-  top, the beam is a plain line in the empire's colour (the original uses its generic beam routine by rifle
-  technology), and there are no sounds and no fade in (static: the beam sounds by rifle technology, 0x1C / 0x1E on a
-  kill; the screen opens with a fast fade).
+The comparison covers infantry and militia of both sides, rifle 0x65, reinforcements (2 of the 12), the end of the fight and the horizon line 3. Not compared
+with the running original: section 8.
