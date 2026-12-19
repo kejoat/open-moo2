@@ -851,6 +851,45 @@ AudienceOffers audience_offers(TurnState& ts, const DiplomacyRules& diplomacy, c
     return out;
 }
 
+// What a statement of another empire does once the player has heard it (the end of 0x1A5A0). The original names the
+// player as the one who ends the treaties or starts the war, so the player's reputation takes the penalty.
+void hear_empire_message(TurnState& ts, const TurnRules& rules, int player, int empire, int message) {
+    const bool breaks = message >= 0x30 && message <= 0x33;
+    const bool war = message == 0x39 || message == 0x3A;
+    const bool gift = message == 0x60 || message == 0x6B;
+    if (!breaks && !war && !gift) {
+        return;
+    }
+    int star = -1;
+    {
+        DiplomacyLoan loan(ts, &rules);
+        Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
+        RecordTable& pl = ts.diplomacy.core.players;
+        if (breaks) {
+            dip.end_trade(player, empire);
+            dip.end_research(player, empire);
+            dip.end_tribute(player, empire);
+            dip.break_treaty(player, empire);
+        } else if (war) {
+            dip.declare_war(player, empire);
+        } else if (const int tribute = pl.u8(empire, 0x75F + player); tribute != 0) {  // 0x1AEB5: the queued offer
+            dip.set_tribute(empire, player, tribute == 1 ? 1 : 2);
+        } else if (const int tech = pl.u8(empire, 0x767 + player); tech != 0) {
+            dip.gain_tech(player, tech);
+            loan.gained(rules, dip);
+        } else if (const int bc = pl.i16(empire, 0x777 + 2 * player); bc != 0) {
+            const auto treasury = [&pl](int p) { return static_cast<std::int32_t>(pl.u32(p, dip::kTreasury)); };
+            pl.w32(player, dip::kTreasury, static_cast<std::int64_t>(treasury(player)) + bc);
+            pl.w32(empire, dip::kTreasury, std::max<std::int64_t>(static_cast<std::int64_t>(treasury(empire)) - bc, 0));
+        } else {
+            star = pl.i16(empire, 0x7B7 + 2 * player);
+        }
+    }
+    if (star >= 0 && star < ts.num_stars && may_hand_over(ts, ts.players, rules, star, empire, player)) {
+        hand_over(ts, star, empire, player);
+    }
+}
+
 bool is_diplomacy_order(const Command& command) {
     return std::holds_alternative<ProposeTreaty>(command.order) || std::holds_alternative<BreakTreaty>(command.order) ||
            std::holds_alternative<DeclareWar>(command.order) || std::holds_alternative<Surrender>(command.order) ||

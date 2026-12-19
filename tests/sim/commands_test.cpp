@@ -773,6 +773,7 @@ TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
         s.ships.w8(ship, 0x80, 1);
         s.players.w8(kPlayer, 0x28, 100);
         s.players.w8(kPlayer, 0x5A1, 0xFF);  // no leader offers itself
+        s.stars.w8(0, 0x34, 0);              // and no star report waits
         CHECK(!next_colonise_question(s, kPlayer));
         finish_turn_reports(s, rules);
         CHECK(s.ships.u8(ship, 0x80) == 0);
@@ -790,7 +791,7 @@ TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
         CHECK(s.ships.u8(ship, 0x64) == 5);
         CHECK(s.ships.u16(ship, 0x24) == 0);
         CHECK(s.stars.u8(0, 0x14) == kPlayer);
-        CHECK((s.stars.u8(0, 0x34) & 1) == 0);
+        CHECK((s.stars.u8(0, 0x34) & 1) != 0);  // the star report is a window of its own (turn_windows_test.cpp)
         CHECK(!next_colonise_question(s, kPlayer));
     }
     SECTION("YES with an outpost ship founds a bare outpost record") {
@@ -813,7 +814,7 @@ TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
         CHECK(s.ships.u8(ship, 0x64) == 0);
         CHECK(s.ships.u16(ship, 0x1C) == 0xFFFF);
         CHECK(s.ships.u16(ship, 0x24) == 0);
-        CHECK((s.stars.u8(0, 0x34) & 1) == 0);
+        CHECK((s.stars.u8(0, 0x34) & 1) != 0);
         CHECK((s.stars.u8(0, 0x35) & 1) != 0);
         CHECK((s.colonise_done[0] & 1) != 0);
         CHECK(!next_colonise_question(s, kPlayer));

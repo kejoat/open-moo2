@@ -159,6 +159,17 @@ struct NameStar {
     friend bool operator==(const NameStar&, const NameStar&) = default;
 };
 
+// A window the original shows after a turn was read (docs/re/turn-reports.md section 1, `sim/turn_windows.hpp`); the
+// original changes the game when it closes. `breakthrough`: the research flag goes; `arrival`: the mark of the star
+// `number` goes; `message`: what the empire `number` said is done (a war, the end of the treaties, a gift) and
+// forgotten; `all`: nothing is left to show, the reports of this turn are through.
+struct ReadReport {
+    enum class Kind : std::uint8_t { all, breakthrough, arrival, message };
+    Kind kind = Kind::all;
+    std::uint8_t number = 0;
+    friend bool operator==(const ReadReport&, const ReadReport&) = default;
+};
+
 // ---- diplomacy (docs/re/diplomacy-actions.md, issue #190): the audience scene's proposals and the diplomacy screen's
 // buttons. `other` is the empire the player talks to (an AI that the player has met). They draw random numbers from the
 // state's generator, as the original's answers do; the answer is a function of the state, so the same command on the
@@ -276,7 +287,7 @@ struct Command {
     std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips, ProposeTreaty, BreakTreaty,
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
-                 SendColonists, SellBuilding, StoreDesign>
+                 SendColonists, SellBuilding, StoreDesign, ReadReport>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };
@@ -424,6 +435,7 @@ struct MovePlan {
 //   tax <player> <percent>                      scrap-freighters <player> <count>
 //   leaders <player> {hire <leader> | pool <leader> | dismiss <leader> | assign <leader> <ship or star>} ...
 //   leader-offer <player> <answer 0|1>
+//   read <player> <0 all, 1 breakthrough, 2 arrival, 3 message> <number>
 [[nodiscard]] std::string to_text(const Command& command);
 // Reads the text form; the error names the word and the value that do not fit.
 [[nodiscard]] Expected<Command, std::string> parse_command(std::string_view text);

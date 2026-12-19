@@ -165,10 +165,12 @@ TEST_CASE("research box list: a repeatable field counts one completion more whil
     CHECK(slot.lines[0].app == 75 + 0x81);
     CHECK_FALSE(slot.lines[0].bright);  // the numeral makes its text differ from the target app's
     CHECK(slot.target);
-    // The advisor dialog does not bump the counter.
+    // The advisor dialog bumps the counter too and forgets a repeatable target: the field can be chosen again.
     auto advisor = w.view(false);
     REQUIRE(advisor);
-    CHECK(advisor->slots[5].present == false);  // the target field itself is skipped, the chain has no other field
+    REQUIRE(advisor->slots[5].present);
+    CHECK(advisor->slots[5].repeat_number == 3);
+    CHECK_FALSE(advisor->slots[5].target);
 }
 
 TEST_CASE("research box list: a chain that never ends is an error", "[sim][research]") {

@@ -31,6 +31,7 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -378,6 +379,9 @@ TEST_CASE("commands: the colonise answer gives the original's records", "[comman
             const sim::CommandResult r = sim::apply_command(ours, *rules, command);
             INFO(sim::to_text(command) << ": " << r.message);
             REQUIRE(r.ok());
+        }
+        if ((state_of(dir / after).reports_done & 1) != 0 && (ours.reports_done & 1) == 0) {
+            sim::read_turn_windows(ours, *rules, 0);  // the player clicked the rest away before he saved
         }
         const sim::TurnState want = state_of(dir / after);
         const auto same = [&](std::string_view what, const sim::RecordTable& was, const sim::RecordTable& a,

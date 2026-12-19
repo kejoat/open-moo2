@@ -46,9 +46,9 @@ struct ResearchBoxView {
 }
 
 // Builds the box's list for player `player` of `state`. `box_mode` true = the box opened from the galaxy map (the
-// current target is listed in its column and the completion counters count one higher, as the original bumps them while
-// the box is open); false = the advisor dialog (the current target field is skipped, no counter bump). The error names
-// the player or chain that is wrong.
+// current target is listed in its column); false = the advisor dialog (the current target field is skipped, unless it
+// is a repeatable one). In both the completion counters count one higher, as the original bumps them meanwhile. The
+// error names the player or chain that is wrong.
 [[nodiscard]] Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& state, int player,
                                                                        const ResearchRules& rules,
                                                                        bool box_mode = true);

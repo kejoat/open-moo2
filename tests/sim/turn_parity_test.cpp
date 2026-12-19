@@ -17,6 +17,7 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -26,6 +27,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -219,7 +221,8 @@ void report_tables(const std::string& name, const Snapshot& before, const TurnSt
 // equals the original's record byte for byte (step 15 settling), and every treasury equals the original's once the cash
 // finds of the stars the empire claimed in the turn are added (a one-shot special 2 or 3 gives 50 or 100 BC and becomes
 // the marker 50 / 60 plus the empire; the discovery routine is not ported).
-void check_after_turn(const std::string& name, const Snapshot& before, const TurnState& ours, const TurnState& orig) {
+void check_after_turn(const std::string& name, const Snapshot& before, const TurnState& ours, const TurnState& orig,
+                      const TurnRules& rules) {
     const auto rec = static_cast<std::size_t>(kColonyRecord);
     const int n = std::min(ours.num_colonies, orig.num_colonies);
     for (int c = 0; c < n; ++c) {
@@ -233,9 +236,15 @@ void check_after_turn(const std::string& name, const Snapshot& before, const Tur
         }
     }
     // Report probe (#191): where the original's after-save has the bit of an empire set, ours has it set too (the
-    // original sets it in the turn only once no report is pending; the remake never has pending ones).
+    // original sets it only once no report is pending; the player of the recording clicked them away).
     INFO(name << ": reports_done");
-    CHECK((ours.reports_done & orig.reports_done) == orig.reports_done);
+    const auto read = std::make_unique<TurnState>(ours);
+    for (int p = 0; p < read->num_players; ++p) {
+        if (((orig.reports_done >> p) & 1) != 0) {
+            read_turn_windows(*read, rules, static_cast<PlayerId>(p));
+        }
+    }
+    CHECK((read->reports_done & orig.reports_done) == orig.reports_done);
     // History block (step 50, #177): the write position, the four scales and every graph array of every empire.
     INFO(name << ": history block");
     CHECK(ours.history_index == orig.history_index);
@@ -474,7 +483,7 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
             INFO(name << ": the after-save must be one turn later, or the recording is of no use here");
             REQUIRE(after_state->stardate == ts.stardate);
             report_tables(name, start_tables, ts, *after_state, writers);
-            check_after_turn(name, start_tables, ts, *after_state);
+            check_after_turn(name, start_tables, ts, *after_state, *rules);
             // Since #141 part 5 every table equals the original's after one whole turn (the AI design names need the
             // ship name list: OPENMOO2_TURN_DATA).
             const Snapshot mine = snapshot_of(ts);

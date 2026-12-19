@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The windows after a turn that depend on the game's state (docs/re/turn-reports.md section 1, issue #257): which one
+// comes next and what reading it changes.
+#include "openmoo2/sim/turn_windows.hpp"
+
+#include <format>
+#include <utility>
+
+#include "command_support.hpp"
+
+namespace openmoo2::sim {
+namespace {
+
+constexpr int kEliminated = 0x24;
+constexpr int kBreakthrough = 0x30;
+constexpr int kFieldTarget = 0x321;
+constexpr int kAppState = 0x117;
+constexpr int kAppKnown = 3;
+constexpr int kMessage = 0x657;  // + viewer, in the record of the empire that talks
+constexpr int kSeesAll = 0x8BA;
+constexpr int kIgnored = 0xE60;
+constexpr int kStarSpecial = 0x28;
+constexpr int kStarArrived = 0x34;
+constexpr int kFirstMarker = 50;  // star special 10 x find + empire: the empire that came first took something
+constexpr int kColonyOutpost = 6;
+constexpr int kColonyQueue = 0x115;
+
+CommandResult refuse(CommandRefusal why, std::string message) {
+    return {.refusal = why, .message = std::move(message)};
+}
+
+bool plays(const TurnState& ts, int player) {
+    return player < ts.num_players && ts.players.u8(player, kEliminated) == 0;
+}
+
+bool marked_for(const TurnState& ts, int star, int player) {
+    const int special = ts.stars.i8(star, kStarSpecial);
+    return special >= kFirstMarker && special % 10 == player;
+}
+
+bool arrived(const TurnState& ts, int star, int player) {
+    return ((ts.stars.u8(star, kStarArrived) >> (player & 7)) & 1) != 0;
+}
+
+// The picture of the find (0xFD875).
+std::uint8_t found_special(int special, int player) {
+    if (special < kFirstMarker) {
+        const bool shown = (special >= 4 && special <= 6) || special == 10 || special == 11;
+        return static_cast<std::uint8_t>(shown ? special : 0);
+    }
+    if (special >= 90) {
+        return 10;
+    }
+    if (special % 10 != player) {
+        return 0;
+    }
+    return static_cast<std::uint8_t>(special < 60 ? 2 : special < 70 ? 3 : special < 80 ? 7 : 8);
+}
+
+void read_arrival(TurnState& ts, int star, int player) {
+    if (marked_for(ts, star, player)) {
+        ts.stars.w8(star, kStarSpecial, 0);
+    }
+    ts.stars.w8(star, kStarArrived, ts.stars.u8(star, kStarArrived) & ~(1 << (player & 7)));
+}
+
+// An empire that sees the whole galaxy gets no report: the original only drops the marks.
+void drop_silent_arrivals(TurnState& ts, int player) {
+    for (int s = 0; s < ts.num_stars && ts.players.u8(player, kSeesAll) != 0; ++s) {
+        if (!marked_for(ts, s, player)) {
+            read_arrival(ts, s, player);
+        }
+    }
+}
+
+}  // namespace
+
+bool is_proposal_message(int m) noexcept {
+    return (m >= 0x1C && m <= 0x24) || (m >= 0x53 && m <= 0x56) || (m >= 0x61 && m <= 0x6A) || m == 0x7D;
+}
+
+std::optional<Breakthrough> next_breakthrough(const TurnState& ts, const ResearchRules& rules, PlayerId player) {
+    if (!plays(ts, player) || ts.players.u8(player, kBreakthrough) == 0) {
+        return std::nullopt;
+    }
+    Breakthrough out{.field = static_cast<std::uint8_t>(ts.players.u8(player, kFieldTarget))};
+    if (out.field != 0 && out.field < rules.field_apps.size()) {
+        for (const std::int32_t app : rules.field_apps[out.field]) {
+            if (app > 0 && ts.players.u8(player, kAppState + app) == kAppKnown) {
+                out.apps.push_back(static_cast<std::uint16_t>(app));
+            }
+        }
+    }
+    return out;
+}
+
+std::optional<ArrivalReport> next_arrival_report(const TurnState& ts, PlayerId player) {
+    if (!plays(ts, player)) {
+        return std::nullopt;
+    }
+    const bool sees_all = ts.players.u8(player, kSeesAll) != 0;
+    for (int s = ts.num_stars - 1; s >= 0; --s) {
+        if (marked_for(ts, s, player) || (!sees_all && arrived(ts, s, player))) {
+            return ArrivalReport{.star = static_cast<std::uint8_t>(s),
+                                 .special = found_special(ts.stars.i8(s, kStarSpecial), player)};
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<EmpireMessage> next_empire_message(const TurnState& ts, PlayerId player) {
+    if (!plays(ts, player)) {
+        return std::nullopt;
+    }
+    for (int e = 0; e < ts.num_players; ++e) {
+        const int message = ts.players.u8(e, kMessage + player);
+        if (e == static_cast<int>(player) || message == 0 || is_proposal_message(message) ||
+            ((ts.players.u8(player, kIgnored) >> e) & 1) != 0 || ts.players.u8(e, kEliminated) != 0) {
+            continue;
+        }
+        return EmpireMessage{.empire = static_cast<std::uint8_t>(e), .message = static_cast<std::uint8_t>(message)};
+    }
+    return std::nullopt;
+}
+
+std::optional<std::uint16_t> next_idle_colony(const TurnState& ts, PlayerId player) {
+    if (!plays(ts, player)) {
+        return std::nullopt;
+    }
+    for (int c = ts.num_colonies - 1; c >= 0; --c) {
+        if (ts.colonies.i8(c, 0) == static_cast<int>(player) && ts.colonies.u8(c, kColonyOutpost) == 0 &&
+            ts.colonies.i16(c, kColonyQueue) == kQueueEmpty) {
+            return static_cast<std::uint16_t>(c);
+        }
+    }
+    return std::nullopt;
+}
+
+bool turn_window_waits(const TurnState& ts, PlayerId player) {
+    return (plays(ts, player) && ts.players.u8(player, kBreakthrough) != 0) ||
+           next_arrival_report(ts, player).has_value() || next_empire_message(ts, player).has_value() ||
+           next_idle_colony(ts, player).has_value();
+}
+
+CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId player, const ReadReport& o) {
+    if (!plays(ts, player)) {
+        return refuse(CommandRefusal::unknown_player,
+                      std::format("empire {} is not in the game ({} empires)", player, ts.num_players));
+    }
+    std::string done;
+    switch (o.kind) {
+        case ReadReport::Kind::breakthrough:
+            ts.players.w8(player, kBreakthrough, 0);
+            done = "the breakthrough is read";
+            break;
+        case ReadReport::Kind::arrival:
+            if (o.number >= ts.num_stars || (!arrived(ts, o.number, player) && !marked_for(ts, o.number, player))) {
+                return refuse(CommandRefusal::bad_star,
+                              std::format("star {} has no arrival report for empire {}", o.number, player));
+            }
+            read_arrival(ts, o.number, player);
+            done = std::format("the report of star {} is read", o.number);
+            break;
+        case ReadReport::Kind::message: {
+            const int empire = o.number;
+            const int message = empire < ts.num_players ? ts.players.u8(empire, kMessage + player) : 0;
+            if (message == 0 || empire == static_cast<int>(player) || is_proposal_message(message)) {
+                return refuse(
+                    CommandRefusal::not_possible,
+                    std::format("empire {} has no statement for empire {} (message {})", empire, player, message));
+            }
+            hear_empire_message(ts, rules, player, empire, message);
+            ts.players.w8(empire, kMessage + player, 0);
+            done = std::format("message {} of empire {} is heard", message, empire);
+            break;
+        }
+        case ReadReport::Kind::all:
+            drop_silent_arrivals(ts, player);
+            done = "the reports of the turn are read";
+            break;
+    }
+    finish_turn_reports(ts, rules);
+    return {.message = std::format("empire {}: {}", player, done)};
+}
+
+void read_turn_windows(TurnState& ts, const TurnRules& rules, PlayerId player) {
+    const auto read = [&](ReadReport::Kind kind, int number) {
+        return apply_read_report(ts, rules, player, {.kind = kind, .number = static_cast<std::uint8_t>(number)}).ok();
+    };
+    (void)read(ReadReport::Kind::breakthrough, 0);
+    while (const auto star = next_arrival_report(ts, player)) {
+        if (!read(ReadReport::Kind::arrival, star->star)) {
+            break;
+        }
+    }
+    while (const auto message = next_empire_message(ts, player)) {
+        if (!read(ReadReport::Kind::message, message->empire)) {
+            break;
+        }
+    }
+    while (const auto colony = next_idle_colony(ts, player)) {
+        SetBuildQueue trade{.colony = *colony};
+        trade.items[0] = kQueueTradeGoods;
+        trade.autobuild = ts.colonies.u8(*colony, 0x129) != 0;
+        if (!apply_command(ts, rules, {.player = player, .order = trade}).ok()) {
+            break;
+        }
+    }
+    (void)read(ReadReport::Kind::all, 0);
+}
+
+}  // namespace openmoo2::sim

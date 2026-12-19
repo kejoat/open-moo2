@@ -840,6 +840,9 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
     if (const auto* design = std::get_if<StoreDesign>(&command.order)) {
         return cmd::store_design_order(state, rules, command.player, *design);
     }
+    if (const auto* read = std::get_if<ReadReport>(&command.order)) {
+        return apply_read_report(state, rules, command.player, *read);
+    }
     if (is_diplomacy_order(command)) {
         return apply_diplomacy_command(state, rules, command);
     }
@@ -1012,6 +1015,8 @@ std::string to_text(const Command& command) {
                 return std::format("scrap-freighters {} {}", command.player, order.count);
             } else if constexpr (std::is_same_v<T, StoreDesign>) {
                 return std::format("design {} {} {}", command.player, order.slot, design_to_text(order.design));
+            } else if constexpr (std::is_same_v<T, ReadReport>) {
+                return std::format("read {} {} {}", command.player, static_cast<int>(order.kind), order.number);
             } else if constexpr (std::is_same_v<T, SetSpyMode>) {
                 return std::format("spy-mode {} {} {}", command.player, order.other, order.mode);
             } else if constexpr (std::is_same_v<T, Demand>) {
@@ -1109,7 +1114,8 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() < 5) {
             return bad_count(4);
         }
-    } else if (kind == "colonise" || kind == "design" || kind == "settle" || kind == "found") {
+    } else if (kind == "colonise" || kind == "design" || kind == "settle" || kind == "found" ||
+               kind == "read") {
         if (words.size() != 4) {
             return bad_count(3);
         }
@@ -1132,7 +1138,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
     } else {
         return Unexpected<std::string>{std::format(
             "unknown command \"{}\" (known: build-queue, buy, jobs, send, sell, research, move, colonise, settle, "
-            "found, name-star, design, "
+            "found, name-star, design, read, "
             "propose, break, "
             "war, surrender, ignore, spy-mode, demand, gift, exchange, tax, scrap-freighters"
             ", leaders, leader-offer)",
@@ -1266,6 +1272,17 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         }
         out.player = static_cast<PlayerId>(*player);
         out.order = StoreDesign{.slot = static_cast<std::uint8_t>(*slot), .design = std::move(*design)};
+        return out;
+    }
+    if (kind == "read") {
+        auto what = number(words[2], "report kind", 0, 3);
+        auto which = number(words[3], "report number", 0, 254);
+        if (!what || !which) {
+            return Unexpected<std::string>{!what ? what.error() : which.error()};
+        }
+        out.player = static_cast<PlayerId>(*player);
+        out.order =
+            ReadReport{.kind = static_cast<ReadReport::Kind>(*what), .number = static_cast<std::uint8_t>(*which)};
         return out;
     }
     if (kind == "name-star") {

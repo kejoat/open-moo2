@@ -33,8 +33,8 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
     const auto accumulated = static_cast<std::int32_t>(t.u32(player, kOffAccumulated));
     ResearchBoxView view;
     // The box lists the target field too (the original clears the target while it builds the list); the advisor dialog
-    // skips it.
-    const std::int32_t skip = box_mode ? -1 : target_field;
+    // skips it, but clears a repeatable target before it builds the list.
+    const std::int32_t skip = box_mode || target_field >= kFirstRepeatField ? -1 : target_field;
     for (std::size_t pos = 0; pos < kResearchColumns; ++pos) {
         const std::int32_t column = rules.column_order[pos];
         if (column < 1 || column > kResearchColumns) {
@@ -57,11 +57,10 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
         slot.column = static_cast<std::uint8_t>(column);
         slot.field = static_cast<std::uint8_t>(field);
         slot.repeatable = field >= kFirstRepeatField;
-        slot.target = field == target_field;
+        slot.target = box_mode && field == target_field;
         std::int32_t cost = rules.field_cost[f];
         if (slot.repeatable) {
-            slot.repeat_number =
-                static_cast<std::uint32_t>(t.u8(player, kOffCompletions + field)) + (box_mode ? 1U : 0U);
+            slot.repeat_number = static_cast<std::uint32_t>(t.u8(player, kOffCompletions + field)) + 1U;
             cost += rules.hyper_step * static_cast<std::int32_t>(slot.repeat_number);
             slot.lines.push_back({static_cast<std::uint16_t>(field + 0x81), false, false});
         } else {

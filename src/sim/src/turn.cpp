@@ -13,6 +13,7 @@
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
 #include "turn_leaders.hpp"
 
 namespace openmoo2::sim {
@@ -2430,7 +2431,7 @@ void update_reports_done(TurnState& ts) {
         // bit 0 forever and make the original refuse the save's random state.
         const bool pending = ts.players.u8(p, 0x30) != 0 || ts.players.u8(p, 0x5A1) != 0xFF ||
                              (ts.players.u8(p, 0x155) == 3 && ts.players.u8(p, 0x8DD) == 0) ||
-                             mark_settled_stars(ts, p);
+                             turn_window_waits(ts, static_cast<PlayerId>(p)) || mark_settled_stars(ts, p);
         if (!pending) {
             ts.reports_done = static_cast<std::uint8_t>(ts.reports_done | bit);
         }

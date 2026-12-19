@@ -20,7 +20,6 @@ namespace {
 constexpr int kEliminated = 0x24;
 constexpr int kTreasury = 0x32;
 constexpr int kStarMarkOwner = 0x14;
-constexpr int kStarArrived = 0x34;     // bit n: the star report of empire n's arrival is still to be shown
 constexpr int kStarDeclined = 0x35;    // bit n: no question for the ships of empire n that wait here
 constexpr int kStarController = 0x37;  // the one empire that may settle here now (the turn's controller pass)
 constexpr int kColonyOutpost = 6;
@@ -256,8 +255,6 @@ CommandResult answer_star(TurnState& ts, const TurnRules& rules, PlayerId player
     if (done) {
         set_star_done(ts, w.star);
     }
-    // The star report of the arrival follows every answer and takes the mark with it.
-    ts.stars.w8(w.star, kStarArrived, ts.stars.u8(w.star, kStarArrived) & ~(1 << (player & 7)));
     finish_turn_reports(ts, rules);
     return {.refusal = CommandRefusal::none,
             .message =

@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What the original shows after a turn on top of the galaxy map (docs/re/turn-reports.md section 1, issue #257): the
+// part of its probe that depends on the game's state. Each function names the window that comes next or nothing and
+// changes nothing; reading a window is a command (`ReadReport`), because the original changes the game with it.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/research_rules.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+namespace openmoo2::sim {
+
+// A finished research field: the scene of the empire's scientist shows its applications, then the next field is chosen.
+struct Breakthrough {
+    std::uint8_t field = 0;
+    std::vector<std::uint16_t> apps{};  // the applications of the field the empire has now; empty = no scene
+    friend bool operator==(const Breakthrough&, const Breakthrough&) = default;
+};
+// Set while the breakthrough of `player` was not shown yet (player byte +0x30).
+[[nodiscard]] std::optional<Breakthrough> next_breakthrough(const TurnState& state, const ResearchRules& rules,
+                                                            PlayerId player);
+
+// The report of a star where ships of the empire arrived first, with what they found there.
+struct ArrivalReport {
+    std::uint8_t star = 0;
+    // The picture and text in the box over the system display, 0 = none: 4 and 5, 6, 10, 11 = the star's own special,
+    // 2, 3, 7, 8 = what the first visitor took (markers 50..89 of star byte +0x28). 8 is an officer who joins.
+    std::uint8_t special = 0;
+    friend bool operator==(const ArrivalReport&, const ArrivalReport&) = default;
+};
+[[nodiscard]] std::optional<ArrivalReport> next_arrival_report(const TurnState& state, PlayerId player);
+
+// The ambassador of another empire has something to say (player byte +0x657 + viewer of that empire): the number of
+// the message in the diplomacy texts. Only statements: proposals that want an answer (`is_proposal_message`) are not
+// shown.
+struct EmpireMessage {
+    std::uint8_t empire = 0;
+    std::uint8_t message = 0;
+    friend bool operator==(const EmpireMessage&, const EmpireMessage&) = default;
+};
+[[nodiscard]] std::optional<EmpireMessage> next_empire_message(const TurnState& state, PlayerId player);
+// True for the messages that end with a question to the player (the original's scene then has a menu).
+[[nodiscard]] bool is_proposal_message(int message) noexcept;
+
+// The colony with an empty build queue whose screen opens next (highest number first).
+[[nodiscard]] std::optional<std::uint16_t> next_idle_colony(const TurnState& state, PlayerId player);
+
+// True while one of the windows above waits for `player` (whatever `reports_done` says).
+[[nodiscard]] bool turn_window_waits(const TurnState& state, PlayerId player);
+
+// Reads everything that waits for `player` without a screen, as a player who clicks every window away: the headless
+// paths and the comparisons with saves the original wrote on the map.
+void read_turn_windows(TurnState& state, const TurnRules& rules, PlayerId player);
+
+}  // namespace openmoo2::sim

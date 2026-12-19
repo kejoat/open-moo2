@@ -116,4 +116,9 @@ inline int free_planets_at_star(const EconomyState& st, int c) {
                                                 const AnswerLeaderOffer& order);
 [[nodiscard]] std::string leader_orders_text(PlayerId player, const LeaderOrders& order);
 [[nodiscard]] Expected<Command, std::string> parse_leader_command(const std::vector<std::string_view>& words);
+// Reading the windows after a turn (turn_windows.cpp); what a statement of another empire does is diplomacy
+// (commands_diplomacy.cpp).
+[[nodiscard]] CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId player,
+                                              const ReadReport& order);
+void hear_empire_message(TurnState& ts, const TurnRules& rules, int player, int empire, int message);
 }  // namespace openmoo2::sim
