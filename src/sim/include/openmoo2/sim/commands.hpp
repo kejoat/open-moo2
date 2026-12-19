@@ -211,11 +211,27 @@ struct ExchangeTech {
     friend bool operator==(const ExchangeTech&, const ExchangeTech&) = default;
 };
 
+// ---- the right panel of the galaxy map (docs/re/galaxy-map.md "The boxes behind the panel values", issue #243)
+
+// The tax rate of the empire in percent of the industry: 0 to 50 in steps of 10.
+inline constexpr int kTaxRateMax = 50;
+inline constexpr int kTaxRateStep = 10;
+struct SetTaxRate {
+    std::uint8_t percent = 0;
+    friend bool operator==(const SetTaxRate&, const SetTaxRate&) = default;
+};
+
+// Freighters taken out of service for good (nothing is paid back): 1 to freighters_to_scrap().
+struct ScrapFreighters {
+    std::uint16_t count = 0;
+    friend bool operator==(const ScrapFreighters&, const ScrapFreighters&) = default;
+};
+
 struct Command {
     PlayerId player = 0;  // the empire that gives the order
     std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips, ProposeTreaty, BreakTreaty,
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
-                 SettleStar, FoundByShip, NameStar>
+                 SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };
@@ -256,6 +272,8 @@ enum class CommandRefusal : std::uint8_t {
     bad_proposal,        // diplomacy: a proposal or break number the audience does not have
     not_allowed,         // the star may not be named by this empire now (not its only colony there)
     bad_name,            // an empty name, one longer than kStarNameMax or with a character the fonts cannot print
+    bad_tax_rate,        // not 0 to 50 in steps of 10
+    bad_freighters,      // no freighters to scrap, or more than the empire can spare
 };
 [[nodiscard]] std::string_view to_string(CommandRefusal refusal) noexcept;
 
@@ -321,6 +339,9 @@ struct ColonyOutlook {
 [[nodiscard]] ColonyOutlook colony_outlook(const EconomyState& state, const EconomyRules& rules, int planet,
                                            int player);
 
+// The most freighters the empire can scrap now: all but the five of every colonist on its way (0xFF477).
+[[nodiscard]] int freighters_to_scrap(const TurnState& state, PlayerId player);
+
 // True for the orders of the diplomacy screen and the audience (they draw from the generator and may change designs).
 [[nodiscard]] bool is_diplomacy_order(const Command& command);
 
@@ -347,6 +368,7 @@ struct MovePlan {
 //   move <player> <star> <colonise planet or -1> <ship> [<ship> ...]
 //   colonise <player> <ship> <0|1>     settle <player> <star> <planet or -1>     found <player> <ship> <planet>
 //   name-star <player> <star> <name>
+//   tax <player> <percent>                      scrap-freighters <player> <count>
 [[nodiscard]] std::string to_text(const Command& command);
 // Reads the text form; the error names the word and the value that do not fit.
 [[nodiscard]] Expected<Command, std::string> parse_command(std::string_view text);

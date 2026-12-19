@@ -33,7 +33,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words as in [`../re/original-bugs.md`](../re/original-bugs.md) section 4 (the source of the
-`fix.*` list and the proposed Recommended flags; the flags stay proposals until the owner decides). 42 entries today,
+`fix.*` list and the proposed Recommended flags; the flags stay proposals until the owner decides). 43 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 and U9 say why); a remembered choice drops them.
@@ -41,7 +41,7 @@ Still offered without an effect: the structural ids of 1.40b23 in the last row o
 
 - **Fixes of the original-bugs list** (endless loops, undefined values, logic bugs, quirks):
   `fix.research.*`, `fix.design.*`, `fix.ai.*`, `fix.galaxy.*`, `fix.combat.*`, `fix.newgame.advanced_start_lists`,
-  `fix.popup.colony_ship_count`, `fix.ui.*`,
+  `fix.popup.colony_ship_count`, `fix.popup.freighter_box`, `fix.ui.*`,
   `fix.specials.claimed_system_keeps_planets`, `fix.fleets.*`, `fix.colony.repeat_cancel_after_purchase`,
   `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (the last two not recommended: they change
   results of play). `fix.economy.wide_counters` (Remake only in that list) is not registered.

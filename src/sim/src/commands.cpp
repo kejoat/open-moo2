@@ -804,6 +804,9 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
     if (is_diplomacy_order(command)) {
         return apply_diplomacy_command(state, rules, command);
     }
+    if (is_empire_order(command)) {
+        return apply_empire_command(state, rules, command);
+    }
     EconomyLoan loan(state);
     EconomyState& st = state.economy_shell;
     // A refused order must leave no trace: the checks run before the first write, so only the counts the loan set
@@ -894,6 +897,10 @@ std::string_view to_string(CommandRefusal refusal) noexcept {
             return "not-allowed";
         case CommandRefusal::bad_name:
             return "bad-name";
+        case CommandRefusal::bad_tax_rate:
+            return "bad-tax-rate";
+        case CommandRefusal::bad_freighters:
+            return "bad-freighters";
     }
     return "?";
 }
@@ -937,6 +944,10 @@ std::string to_text(const Command& command) {
                 return std::format("found {} {} {}", command.player, order.ship, order.planet);
             } else if constexpr (std::is_same_v<T, NameStar>) {
                 return std::format("name-star {} {} {}", command.player, order.star, order.name);
+            } else if constexpr (std::is_same_v<T, SetTaxRate>) {
+                return std::format("tax {} {}", command.player, order.percent);
+            } else if constexpr (std::is_same_v<T, ScrapFreighters>) {
+                return std::format("scrap-freighters {} {}", command.player, order.count);
             } else if constexpr (std::is_same_v<T, SetSpyMode>) {
                 return std::format("spy-mode {} {} {}", command.player, order.other, order.mode);
             } else if constexpr (std::is_same_v<T, Demand>) {
@@ -1035,7 +1046,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() != 4) {
             return bad_count(3);
         }
-    } else if (kind == "surrender" || kind == "ignore") {
+    } else if (kind == "surrender" || kind == "ignore" || kind == "tax" || kind == "scrap-freighters") {
         if (words.size() != 3) {
             return bad_count(2);
         }
@@ -1044,12 +1055,25 @@ Expected<Command, std::string> parse_command(std::string_view text) {
             std::format("unknown command \"{}\" (known: build-queue, buy, jobs, research, move, colonise, settle, "
                         "found, name-star, "
                         "propose, break, "
-                        "war, surrender, ignore, spy-mode, demand, gift, exchange)",
+                        "war, surrender, ignore, spy-mode, demand, gift, exchange, tax, scrap-freighters)",
                         kind)};
     }
     auto player = number(words[1], "player", 0, 7);
     if (!player) {
         return Unexpected<std::string>{player.error()};
+    }
+    if (kind == "tax" || kind == "scrap-freighters") {
+        auto value = kind == "tax" ? number(words[2], "tax rate", 0, 255) : number(words[2], "freighters", 0, 32767);
+        if (!value) {
+            return Unexpected<std::string>{value.error()};
+        }
+        out.player = static_cast<PlayerId>(*player);
+        if (kind == "tax") {
+            out.order = SetTaxRate{.percent = static_cast<std::uint8_t>(*value)};
+        } else {
+            out.order = ScrapFreighters{.count = static_cast<std::uint16_t>(*value)};
+        }
+        return out;
     }
     if (kind == "demand" || kind == "gift" || kind == "exchange") {
         auto other = number(words[2], "other empire", 0, 7);

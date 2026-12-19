@@ -82,6 +82,7 @@ Columns: **Where** (own label or area), **Original does**, **Mark**, **Classic N
 | U11 | popup layout (`star-system-popup.md`) | mixes up sprite width and height for the sun position (same result for every class) | verified | kept (identical result) | none | - |
 | U12 | AI fleet planner (`ai-fleet-planner.md` 6, 7; #192) | fraction compare 0xFEB70 divides by zero when a star's threat is 0 in one branch (idle fleets; 2 of 4,700 oracle variations); transports read the star mark one byte before a star's marks (the planner's stack); the monster target reads an unset value for a colony of a dead empire | verified (oracle) / static | fault counter `AiFleets::misc_faults()`: the star counts as not better, the byte as 0, the colony is skipped | `fix.ai.fleet_zero_threat` (no effect on valid data) | y |
 | U13 | AI defence planner (`0xD9A7E`, step 14; #172) | the "first cover" of a star is a local table that is only set on some paths; left unset, it holds what an earlier pass left on the stack and decides which drive speed a ship gets on record | verified (oracle, 2026-12-19, 1 ship in 1 of 182 changed saves) | a fixed stand-in (255) | none | - |
+| U14 | freighter box of the map (`galaxy-map.md`, #243) | with every freighter in use the click prints the text of another box (H string 230 instead of 236); in the box the key `+` takes a freighter away and `-` adds one | **verified** (2026-12-19 captures and slider values) | kept with the option off | `fix.popup.freighter_box` (right text, keys as labelled) | y |
 
 ### 2.3 Logic bugs and exploits (reachable in play)
 
@@ -178,7 +179,7 @@ Area groups for the Classic bug-fix menu, with the proposed "Recommended" flag (
 rows above; one line each.
 
 y (recommended): `fix.research.chain_self_loop`, `fix.research.ai_pick_nothing_finishable`,
-`fix.design.miniaturization_loop`, `fix.combat.immobile_ship_end`, `fix.popup.colony_ship_count`,
+`fix.design.miniaturization_loop`, `fix.combat.immobile_ship_end`, `fix.popup.colony_ship_count`, `fix.popup.freighter_box`,
 `fix.combat.out_of_range_reads`, `fix.specials.claimed_system_keeps_planets`,
 `fix.fleets.consumed_ship_revive`, `fix.colony.repeat_cancel_after_purchase`, `fix.fleets.chain_bounds`,
 `fix.ui.race_selection_custom_button`.

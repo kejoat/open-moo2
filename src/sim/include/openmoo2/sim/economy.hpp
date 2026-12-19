@@ -98,6 +98,8 @@ struct EconomyState {
     [[nodiscard]] std::uint32_t faults() const noexcept;
 };
 
+struct CommandSummary;
+
 class Economy {
 public:
     Economy(EconomyState& state, const EconomyRules& rules) : s_(state), r_(rules) {}
@@ -119,6 +121,8 @@ public:
     void specialty(int c);
     void player_stats(int player);
     void player_upkeep(int player);
+    // The parts of the command points player_upkeep stores (command_summary.cpp).
+    [[nodiscard]] CommandSummary command_summary(int player) const;
 
     // ---- the turn step (docs/re/economy.md "Applying the turn") ----
     void apply_colony_changes(int c, bool production = true, bool spy_added = false);

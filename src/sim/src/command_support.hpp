@@ -102,4 +102,7 @@ inline int free_planets_at_star(const EconomyState& st, int c) {
                                                    const SettleStar& order);
 [[nodiscard]] CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, PlayerId player,
                                                    const FoundByShip& order);
+// The orders of the galaxy map's right panel (commands_empire.cpp).
+[[nodiscard]] bool is_empire_order(const Command& command);
+[[nodiscard]] CommandResult apply_empire_command(TurnState& ts, const TurnRules& rules, const Command& command);
 }  // namespace openmoo2::sim

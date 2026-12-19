@@ -43,6 +43,7 @@ research lab
 spaceport
 transport
 freighters
+frachter
 kali
 caesar
 human

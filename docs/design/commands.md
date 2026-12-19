@@ -112,7 +112,14 @@ TARGET`, `gift P O KIND AMOUNT` (second session, 24 more cases). Gaps: exchange 
 7, gift 3), the recalculation after a gained technology, audiences between humans. `audience_offers` gives the UI the usable
 entries and the lists of the pickers.
 
-Still to do: ship design and refit (design screen, build screen: ship record creation, refit price), tax rate,
+## Order type 6: the empire (2026-12-19, issue #243)
+
+| Command | Original | Validation (refusal code) | Effect |
+|---|---|---|---|
+| `SetTaxRate{percent}` (text form `tax P PERCENT`) | a rate of the tax box behind the money picture ([`../re/galaxy-map.md`](../re/galaxy-map.md) "The boxes behind the panel values") | the empire plays; `bad_tax_rate` (not 0, 10, 20, 30, 40 or 50) | player +0x31; the empire's colonies and sums are recalculated at once |
+| `ScrapFreighters{count}` (text form `scrap-freighters P COUNT`) | ACCEPT of the freighter box | the empire plays; `bad_freighters` (0, or more than the freighters that carry no colonists) | player +0x36 goes down, recalculation; nothing is paid back |
+
+Still to do: ship design and refit (design screen, build screen: ship record creation, refit price),
 espionage and leaders (their screens), the fleet panel's other orders (scrap, split, engage, transport, attack: #248).
 
 Each new order type: RE of the exact effect and validation (verified / hypothesis), a struct in the variant with its

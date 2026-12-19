@@ -135,6 +135,7 @@ TEST_CASE("commands: the same orders on the same save give the original's record
         std::set<int> colonies;
         std::set<int> players;
         std::set<int> ordered_ships;
+        std::set<int> empire_orders;  // players whose whole record is compared (tax rate, freighters)
         for (const std::string& text : c.orders) {
             const auto command = sim::parse_command(text);
             REQUIRE(command.has_value());
@@ -142,6 +143,10 @@ TEST_CASE("commands: the same orders on the same save give the original's record
             INFO(text << ": " << r.message);
             REQUIRE(r.ok());
             players.insert(command->player);
+            if (std::holds_alternative<sim::SetTaxRate>(command->order) ||
+                std::holds_alternative<sim::ScrapFreighters>(command->order)) {
+                empire_orders.insert(command->player);
+            }
             std::visit(
                 [&](const auto& o) {
                     if constexpr (requires { o.colony; }) {
@@ -162,6 +167,11 @@ TEST_CASE("commands: the same orders on the same save give the original's record
         }
         for (const int p : players) {
             CHECK(ours.players.u32(p, 0x32) == before.players.u32(p, 0x32));
+        }
+        for (const int p : empire_orders) {
+            const auto diff = record_diff(ours.players, before.players, p);
+            INFO("player " << p << " differs right after the order at " << joined(diff));
+            CHECK(diff.empty());
         }
         for (const int ship : ordered_ships) {
             const auto diff = record_diff(ours.ships, before.ships, ship);
@@ -214,6 +224,21 @@ TEST_CASE("commands: the same orders on the same save give the original's record
             CHECK(queue.empty());
             CHECK(progress.empty());
             CHECK(buildings.empty());
+        }
+        for (const int p : empire_orders) {
+            // Tax rate, treasury, freighters, command points and the outputs of the empire.
+            auto diff = record_diff(ours.players, after.players, p, 0x31, 0x42);
+            const auto output = record_diff(ours.players, after.players, p, 0xAA, 0xB6);
+            diff.insert(diff.end(), output.begin(), output.end());
+            INFO("player " << p << " differs after the turn at " << joined(diff));
+            CHECK(diff.empty());
+            for (int col = 0; col < ours.num_colonies; ++col) {
+                if (ours.colonies.i8(col, 0) == p) {
+                    const auto record = record_diff(ours.colonies, after.colonies, col, 0xE7, 0x114);
+                    INFO("colony " << col << " differs after the turn at " << joined(record));
+                    CHECK(record.empty());
+                }
+            }
         }
         for (const int ship : ordered_ships) {
             // Mode, trip and position (+0x64..+0x6E): the crew experience (+0x72) grows by one in the original's turn

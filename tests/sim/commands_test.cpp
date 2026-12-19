@@ -9,6 +9,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/build_screen_view.hpp"
+#include "openmoo2/sim/command_summary.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -928,4 +929,117 @@ TEST_CASE("commands: naming the star of a new colony", "[commands]") {
         CHECK(order.name == "Two  Words");
         CHECK(parse_command("name-star 0 3").error().find("needs 3 words") != std::string::npos);
     }
+}
+
+TEST_CASE("commands: the tax rate takes the six values of the tax box and recalculates the empire", "[commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = small_state();
+    const auto tax = [&](int percent) {
+        return apply_command(s, rules,
+                             {.player = kPlayer, .order = SetTaxRate{.percent = static_cast<std::uint8_t>(percent)}});
+    };
+    s.planets.w8(0, 0x0A, 4);  // rich in minerals
+    s.colonies.w8(kColony, 0x0A, 12);
+    for (int k = 4; k < 12; ++k) {
+        s.colonies.w32(kColony, 0x0C + 4 * k, s.colonies.u32(kColony, 0x0C));
+    }
+    REQUIRE(tax(0).ok());
+    const int income = s.players.i16(kPlayer, 0xB2);
+    const int industry = s.players.i16(kPlayer, 0xAA);
+    REQUIRE(industry > 0);
+    for (int percent = 10; percent <= kTaxRateMax; percent += kTaxRateStep) {
+        const CommandResult r = tax(percent);
+        INFO(r.message);
+        REQUIRE(r.ok());
+        CHECK(s.players.u8(kPlayer, 0x31) == percent);
+    }
+    // Half of the industry became money at once, without a turn.
+    CHECK(s.players.i16(kPlayer, 0xB2) > income);
+    CHECK(s.players.i16(kPlayer, 0xAA) < industry);
+
+    const TurnState before = s;
+    for (const int wrong : {5, 60, 100, 255}) {
+        CHECK(tax(wrong).refusal == CommandRefusal::bad_tax_rate);
+    }
+    CHECK(apply_command(s, rules, {.player = 5, .order = SetTaxRate{.percent = 10}}).refusal ==
+          CommandRefusal::unknown_player);
+    CHECK(same_tables(s, before));
+}
+
+TEST_CASE("commands: only freighters that carry no colonists can be scrapped", "[commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = small_state();
+    s.players.w16(kPlayer, 0x36, 20);
+    s.players.w16(kPlayer, 0x40, 2);  // two colonists on their way take ten
+    CHECK(freighters_to_scrap(s, kPlayer) == 10);
+    CHECK(freighters_to_scrap(s, 7) == 0);
+    const TurnState before = s;
+    const auto scrap = [&](std::uint16_t count) {
+        return apply_command(s, rules, {.player = kPlayer, .order = ScrapFreighters{.count = count}});
+    };
+    CHECK(scrap(0).refusal == CommandRefusal::bad_freighters);
+    CHECK(scrap(11).refusal == CommandRefusal::bad_freighters);
+    CHECK(same_tables(s, before));
+    REQUIRE(scrap(4).ok());
+    CHECK(s.players.i16(kPlayer, 0x36) == 16);
+    CHECK(freighters_to_scrap(s, kPlayer) == 6);
+    CHECK(s.players.u32(kPlayer, 0x32) == before.players.u32(kPlayer, 0x32));  // nothing is paid back
+}
+
+TEST_CASE("commands: the text form of the map panel's orders", "[commands]") {
+    const Command tax{.player = 2, .order = SetTaxRate{.percent = 30}};
+    const Command scrap{.player = 0, .order = ScrapFreighters{.count = 21}};
+    CHECK(to_text(tax) == "tax 2 30");
+    CHECK(to_text(scrap) == "scrap-freighters 0 21");
+    for (const Command& c : {tax, scrap}) {
+        const auto back = parse_command(to_text(c));
+        REQUIRE(back.has_value());
+        CHECK(*back == c);
+    }
+    CHECK(parse_command("tax 0").error().find("needs 2 words") != std::string::npos);
+    CHECK(parse_command("tax 0 300").error().find("tax rate \"300\"") != std::string::npos);
+    CHECK(parse_command("scrap-freighters 0 x").error().find("freighters \"x\"") != std::string::npos);
+}
+
+TEST_CASE("command summary: its parts add up to the empire's recalculated record", "[commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = small_state();
+    const auto build = [&](int colony, int building) { s.colonies.w8(colony, 0x136 + building, 1); };
+    build(kColony, 8);                // a base of the middle size
+    s.players.w8(kPlayer, 0x89F, 3);  // the government with the bonus
+    s.leaders.w8(3, 0x3A, kPlayer);
+    s.leaders.w8(3, 0x39, 1);
+    s.leaders.w8(3, 0x27, 4);
+    const auto ship = [&](int slot, int hull, int kind) {
+        s.ships.w8(slot, 0x63, kPlayer);
+        s.ships.w8(slot, 0x64, 0);
+        s.ships.w8(slot, 0x10, static_cast<std::uint8_t>(hull));
+        s.ships.w8(slot, 0x11, static_cast<std::uint8_t>(kind));
+        s.ships.w8(slot, 0x80, 0);
+    };
+    ship(0, 3, 0);
+    ship(1, 3, 0);
+    ship(2, 5, 0);
+    ship(3, 0, 1);
+    const TurnState before = s;
+    const CommandSummary c = command_summary(s, rules, kPlayer);
+    CHECK(same_tables(s, before));
+    CHECK(c.middle_bases == 1);
+    CHECK(c.small_bases + c.large_bases == 0);
+    CHECK(c.officer == 3);
+    CHECK(c.officer_points >= 2);
+    CHECK(c.government_points == (5 + 2 + c.officer_points) / 2);
+    CHECK(c.total == 5 + 2 + c.officer_points + c.government_points);
+    CHECK(c.ships == std::array<int, 9>{0, 0, 0, 2, 0, 1, 0, 0, 0});
+    CHECK(c.noncombat == 1);
+    CHECK(c.used == 2 * 4 + 6 + 1);
+    CHECK(c.missing() == std::max(c.used - c.total, 0));
+    CHECK(c.maintenance == 10 * c.missing());  // a human pays 10 BC for every missing point
+
+    // The same numbers as the recalculation after an order writes them.
+    REQUIRE(apply_command(s, rules, {.player = kPlayer, .order = SetTaxRate{.percent = 10}}).ok());
+    CHECK(s.players.i16(kPlayer, 0x3A) == c.total);
+    CHECK(s.players.i16(kPlayer, 0x3C) == c.used);
+    CHECK(s.players.i16(kPlayer, 0xBC) == c.maintenance);
+    CHECK(command_summary(s, rules, 7) == CommandSummary{});
 }

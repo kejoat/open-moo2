@@ -14,7 +14,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 42> kRegistry{{
+constexpr std::array<RuleOptionDef, 43> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -152,6 +152,13 @@ constexpr std::array<RuleOptionDef, 42> kRegistry{{
      "the count. Fix: it prints the real count.",
      "1.31: Die Kolonieschiff-Mehrzahlzeile des Flotten-Tooltips zeigt eine Restzahl aus dem Textpuffer statt der "
      "Anzahl. Fix: Sie zeigt die echte Anzahl."},
+    {"fix.popup.freighter_box", F, true, true, "Text and keys of the freighter box", "Text und Tasten der Frachterbox",
+     "1.31: when every freighter is in use, a click on the freighters shows the notice of another box, and in the box "
+     "the plus key takes a freighter away and the minus key adds one. Fix: the notice about the freighters in use, and "
+     "the keys do what they say.",
+     "1.31: Sind alle Frachter im Einsatz, zeigt ein Klick auf die Frachter den Hinweis einer anderen Box, und in der "
+     "Box nimmt die Plustaste einen Frachter weg und die Minustaste fügt einen hinzu. Fix: der Hinweis über die "
+     "Frachter im Einsatz, und die Tasten tun, was sie sagen."},
     {"fix.research.ai_pick_nothing_finishable", F, true, true, "AI research pick with nothing finishable",
      "KI-Forschungswahl ohne Abschließbares",
      "1.31: with no finishable technology at any limit the AI pick widens its limit for ever. Fix: it picks nothing.",
