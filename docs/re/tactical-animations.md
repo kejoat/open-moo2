@@ -1,6 +1,6 @@
 # The animations of the tactical combat screen
 
-Status 2026-12-19 (issue #252, first part: flights, turns, beams). How the 1.31 original shows what happens in a played
+Status 2026-12-19 (issue #252: flights, turns, beams, missiles, explosions). How the 1.31 original shows what happens in a played
 battle, in own words with own names (`labels.csv`). The screen itself is in
 [`tactical-combat-screen.md`](tactical-combat-screen.md), the rules are in [`combat.md`](combat.md). No game texts here:
 weapons are given by their number.
@@ -97,11 +97,68 @@ the core's, and brighter than that. It is drawn in lines of one colour for each 
 0x43 shields, 0x58 the ball (4), 0x59 reflecting fields, 0x6d shields a shot got through, 0x81 covered ships, 0x85 planet shields.
 The colours 144..175 at the start of a battle come from `SPHERSFX.LBX` entry 0.
 
+## Missiles and torpedoes
+
+- **Launch** (`tactical_launch_fx`, 0xaf37e): a sound, then the new stack flies 3 steps of 12 pixels (one of 36 with the fast speed
+  option), one full frame each without a wait. The weapons 19 and 40 fly on at once until they arrive. Sound by weapon: 14, 15, 16 and 17
+  have entry 32 at four speeds (+500, 0, -1500, -2500 samples a second), 18, 19 and 20 the entries 61, 60 and 59, all others 32. *Verified*
+  but for the fighters.
+- **Flight** (`tactical_move_stacks`, 0x44ea4): the stacks of a side fly together; one full frame for each step in which at least one
+  of them is on the screen. *Verified.*
+- **Caught in the field** of special 0x13 (`combat_field_catches`, 0xac472): 15 pictures of `CMBTSFX.LBX` 0 round the ship, one tick each,
+  sound 4 until the end. The picture's own colours replace 144..175 and stay. A stack of which nothing is left is still drawn as one
+  unit meanwhile. The view goes to the ship first if it is not on the screen. *Verified* but for the view.
+- **Hit:** when the hit did anything, the shield lights up once where the stack came from and the damage number rises on the right; with
+  nothing taken by the shield only the number is shown, nine frames. *Verified.*
+- The sound of a shield (38) is deeper the larger the ship: 2500 samples a second less for each hull class, 15000 for a planet.
+
+### The units of a stack (`tactical_draw_stack`, 0x3c2dc)
+
+A stack is drawn as number / 5 + 1 units, up to 9 missiles or 4 torpedoes (18 flies like a missile); fighters as number / 4. An odd one
+flies in the middle, the others stand round it in places that depend on the facing (a table of 8, for torpedoes 4 places for each of the
+16 facings); two missiles stand at half the distance, and which of the places three missiles or two torpedoes take changes with the parity
+of the stardate. The units are drawn from stack 299 down to 0. Every unit drawn moves the picture on by one, so each shows another frame:
+unit n has frame (start + n) modulo the number of frames (4; weapon 19: 6). The start is 0, but (tick + stack) modulo 3 for a stack that is
+aimed at the current ship and for weapon 19. *Verified* for missiles and torpedoes.
+
+## A ship breaks up (`tactical_destroy_animation`, 0xaec7b)
+
+Pictures of `CMBTSFX.LBX` 3 (hull class 0), 4 (1, 2) or 5 (3 to 5), one tick each, every second one with the fast speed option. The ship is
+drawn for the first half of them. One more full frame follows without a wait. *Verified* for class 0.
+
+- In the first picture the list of weapons in the panel is an empty black box; the list comes back with the second one. *Verified*, kept.
+- **Sound:** hull class + rnd(3) - 1: 0 and 3 entry 29, 2 and 5 entries 30 and 43, else entry 24. The rnd(3) is drawn from the battle's
+  own random numbers (Q8 in [`original-bugs.md`](original-bugs.md)). *Verified* for class 0.
+- **Monsters** (sides 10 to 14) have pictures of their own that replace the ship at once: 16 frames for its facing, one pair of entries for
+  each kind of monster from 0x45 on (the larger one for hull class 2), and the sounds 62 to 66. One frame without
+  a wait comes before the last one. *Verified* for the sides 10, 12 and 14.
+
+## Blasts (`combat_spherical_effect`, 0xade18)
+
+Weapon 44 and 36 (`CMBTSFX.LBX` 0x34), weapon 13 (entry 6), a ship whose drive is destroyed (`SPHERSFX.LBX` 0) and a ship that destroys
+itself (1). The map is drawn once; after that each picture is drawn over it, one tick each, one time more than there are pictures (the last one
+is shown twice).
+
+- All ships the blast reaches are drawn again in every frame, each moved aside by rnd(5) - 3 pixels both ways while the front passes it,
+  also from the battle's own random numbers (Q8).
+- A ship that explodes falls in: its picture turns one facing a frame and shrinks by 10 percent of its size a frame (a ship that destroys
+  itself: 8 percent from the fourth frame on) by leaving out pixels. It is gone below 2 percent.
+- The blast is glass: 15 colours of its picture's palette part, 53 + 3 (i - 1) percent. Entry 6 is drawn with the glass of the shields.
+- Then all damage numbers rise together, always on the right of the ship, for 9 frames. The ships of the blast's map stay below the ones drawn
+  now, so the dark edges of their earlier engine pictures show (*verified*). A number that ends makes the next one in the list wait for a
+  frame, so every second one ends a frame later (*verified*).
+- Then the ships the blast has destroyed break up, one after the other.
+- Sounds: weapons 20; a destroyed drive 47 and 8, once in ten also 33; self-destruction 25 and 8.
+
+*Verified:* the weapons 13, 36 and 44 and a destroyed drive, also with the fast speed option (weapons 13, 16 and 44). *Static:* a ship that
+destroys itself.
+
 ## In the remake
 
 The simulation tells what happens through a listener (`sim/tactical_events.hpp`); it runs the same way with and without one. The
 screen turns that into a queue of frames (`ui/tactical_anim.hpp`) and shows it before it goes on; the beams of a volley are planned as
-a list of things to draw (`tactical_beams.cpp`, `tactical_bolts.cpp`) and drawn over the map (`tactical_beam_draw.cpp`). The key for
+a list of things to draw (`tactical_beams.cpp`, `tactical_bolts.cpp`) and drawn over the map (`tactical_beam_draw.cpp`); stacks, break-ups
+and blasts are in `tactical_hits.cpp`, their pictures in `tactical_effects.cpp`, the places of a stack's units in `tactical_formations.cpp`. The key for
 AUTO without pauses (z) leaves the rest of the queue out. Sounds go out as `audio::EffectOrder` with the frame.
 
 ## Verification
@@ -114,13 +171,18 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
 - Beams: 15 volleys with the weapons 1 to 8, 10, 12 and 43, with and without the modifications 0x10, 0x80 and 0x100, hits, misses and
   shields, 1 to 99 shots: 194 of 213 frames have no differing pixel. 18 others differ in 1 to 37 pixels of the ship below a lit shield,
   one has another shield picture; see "Open". Weapon 27: the frames of its volley are equal as well.
+- Missiles, torpedoes, break-ups and blasts (2026-12-19): 23 actions with the weapons
+  13 to 20, 36 and 44, with hits, kills by structure and by drive, several kills, the field, monsters and the fast speed option: 510 of 528
+  frames have no differing pixel, the other 18 differ in 2 to 27 pixels of the ship below a lit shield (see "Open").
+- `tactical screen: shown missiles and explosions do the same as others`: 2 x 24 volleys for each battle of the test table, told and not
+  told, end in the same state with the same random state.
 - `tactical screen: a battle ends the same way with its animations on, off and skipped`: the whole end state and the number of rounds
   are the same for every battle of the test table.
 
 ## Open
 
-- **Not built yet:** missiles and torpedoes, fighters, explosions of ships (the frames after a volley that destroys its target),
-  boarding, the other special effects, the options panel. Ships and stacks jump or vanish there as before.
+- **Not built yet:** the attacks of fighters, boarding, the other special effects, the options panel. Ships and stacks jump or vanish
+  there as before.
 - **Beams that are thrown back** to the firing ship are not shown (the rules count them).
 - **The light of the ship below a shield** differs in a few pixels: the original makes its table with a list of the colours sorted by
   red that still belongs to the screen shown before the battle, so the result depends on that screen. *Static*, matched to 93 %

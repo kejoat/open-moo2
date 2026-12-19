@@ -49,7 +49,7 @@ Drawn into the clipped map in this order, each picture at its offset (x, y) **an
 2. entry 47 (stars, an RLE picture, 1,796 pixels);
 3. entry 48 (small stars).
 
-The screen is cleared to **palette index 1 (black)** first: index 0 of the combat palette is a dark red, not black. The offsets
+The screen is cleared to **palette index 1 (black)** first. The offsets
 (words 0x191880/82, 0x191886/84, 0x19188c/8a = layer 1, 2, 3, x then y) are state: **right after the combat routine has
 centred the view they are the view cell times 20 (layer 1), 80 (layer 2) and 160 (layer 3), taken modulo 640 / 480**
 (*verified* in two battles: view (9, 25) gives 180, 20, 80, 80, 160, 160). When the player scrolls they change with the
@@ -60,10 +60,10 @@ by 40 and layer 3 by 80 per step with `sign * 0x14 / 2` and friends, then wrap) 
 
 ## Palette (verified)
 
-The screen palette is FONTS palette 3 (its pointer pictures too; colour 0 is black) with, on top: the combat palette (the palette part of the 1 x 1 picture `COMBAT.LBX` 11,
-all 256 colours), the **attacker's ship colour block** (palette part of `CMBTSHP.LBX` colour block entry 44: colours 32..63), the
+The screen palette is FONTS palette 3 (its pointer pictures too) with, on top: the **attacker's ship colour block** (palette part of `CMBTSHP.LBX` colour block entry 44: colours 32..63), the
 **defender's ship colour block** copied to colours 96..127, and the planet's palette part (`CMBTPLNT.LBX` type block entry 5:
-colours 224..255). Colour 177 is the pointer cell's box, 199 the scan lines of the panel.
+colours 224..255). The palette part of the 1 x 1 picture `COMBAT.LBX` 11 is **not** on the screen: it differs from FONTS palette 3 only in the
+colours 0, 76 (the tip of a missile) and 223 (the shadow of the yellow lines), and all three are those of FONTS palette 3 (*verified* 2026-12-19). Colour 177 is the pointer cell's box, 199 the scan lines of the panel.
 
 ## Ships (verified for facings 0..4, *static* for the mirrored ones)
 
@@ -134,10 +134,11 @@ portrait, damage bars, weapon list, systems list, buttons, tabs, radar and point
   speed ("0x2d1ed", *verified*) are described in [`ship-window.md`](ship-window.md) "In a battle"; the panel of the remake does not
   draw them yet (`ui::draw_battle_portrait` does).
 - **Lists:** weapons with count, name, modifiers and arc, missiles and fighters with the ammunition; colour by state: fires at the
-  target under the pointer, ready, used, off. Specials: damaged ones in the colour of "off".
+  target under the pointer, ready, used, off. The count has the colour "used" when nothing is left to fire, the name only goes by the
+  switch (*verified*, #252). Specials: damaged ones in the colour of "off".
 - **Under the pointer:** another ship replaces the systems list by its portrait, a stack by its picture, its target and its number.
 - **Radar** (0x2f172): cell x 1.5 at (500, 364). Ships are blobs of 2, 3, 4 or 5 pixels (hull class 0, 1..2, 3, 4..5) in the
-  side's colour ramp, the current one pulses; stacks single dots of colour 0x1c; the colony a small planet picture
+  side's colour ramp, the current one pulses and is drawn last; stacks single dots of colour 0x1c; the colony a small planet picture
   (`COMBAT.LBX` 0x36 + colour x 4 + planet size, at - (7 - size)), the smallest size a blob of 4. The view is four corners of 8 pixels, 50 x 29,
   colour 0x8a.
 - **Pointer pictures over the map** (0x46f42): nothing to do 2, an own ship 1 (the arrow), an enemy 12, in stasis 1, a legal cell
@@ -151,12 +152,12 @@ portrait, damage bars, weapon list, systems list, buttons, tabs, radar and point
 for. Monster sides (8 and up) use `MONSTER.LBX` (entry = picture number, palette picture = side + 5); picture 0x2c is its entry 25.
 A ship whose turn is over (+0x48 bit 2) or that has left shows frame 0, engines off; ships of sides 10 and up do not shift
 their engine frame by the slot. Fighter stacks: `CMBTFGTR.LBX` type x 16 + facing, colours 0x50..0x5f become the side's;
-missiles and torpedoes `CMBTMISL.LBX` the same way (0x3c2dc). *Static.*
+missiles and torpedoes `CMBTMISL.LBX` the same way (0x3c2dc). *Verified* (#252). A stack is drawn as 1 to 9 units:
+[`tactical-animations.md`](tactical-animations.md) "The units of a stack".
 
-**In the remake** a stack is drawn as one picture (the original draws 1..9 by its number), the OPTIONS button only asks for the self
-destruct (the original slides a panel with switches in), and
-flights, turns and beams are animated ([`tactical-animations.md`](tactical-animations.md)); missiles, fighters, explosions and
-boarding are not yet.
+**In the remake** the OPTIONS button only asks for the self destruct (the original slides a panel with switches in), and
+flights, turns, beams, missiles and explosions are animated ([`tactical-animations.md`](tactical-animations.md)); the attacks of fighters
+and boarding are not yet.
 
 ## What a played battle does after the start (from [`turn-sequence.md`](turn-sequence.md) section 3a)
 
@@ -201,8 +202,7 @@ waits: a memory read taken after the capture was 1..4 ticks off).
 
 ## Open points
 
-- The animations of missiles, fighters, explosions and boarding ([`tactical-animations.md`](tactical-animations.md)); cloaked ships;
-  the number of pictures of a stack.
+- The animations of fighters and boarding ([`tactical-animations.md`](tactical-animations.md)); cloaked ships.
 - The options panel (switches for shields, legal cells, grid, missile warning, flight speed); the shield outlines
   and colony lines of the panel's portrait.
 - The mirrored facings and the monster pictures are checked only by the code.

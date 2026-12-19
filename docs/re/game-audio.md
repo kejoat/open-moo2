@@ -65,19 +65,22 @@ creation calls with a constant: 41 on about 100 of them (area fields), 40 on the
 | 40 | button field click | *static* |
 | 51 | start of a turn for a human player; also on entering the colony action handler and the combat result popups | *static* role, "new turn" wiring = hypothesis |
 | 54 | main menu button animation (two call sites) | *static* |
-| 24, 30 | ship explosion (the hull class picks one of them); 24 also the bomb drop and its hits | *static*, which hull = hypothesis |
-| 63 | ship destroyed effect | *static* |
-| 38 (and 42) | beam hits a shield (42 when a flag is set); 38 also a hit on a reflecting defence | *static* |
+| 24, 29, 30 + 43 | a ship breaks up: hull class + rnd(3) - 1 picks one ([tactical-animations](tactical-animations.md)); 24 also the bomb drop and its hits | *verified* (the original's own code, #252) |
+| 62, 63, 64, 65, 66 | a monster of the sides 14, 10, 13, 12 and 11 breaks up | *verified* for 10, 12 and 14, the others *static* (#252) |
+| 38 (and 42) | beam or missile hits a shield (42 when a flag is set), 2500 samples a second slower for each hull class; 38 also a hit on a reflecting defence | *verified* (#252); 42 *static* |
 | 28, 29 | a beam hits a missile or fighter stack (28) or a ship behind its shield (29); 28 also a hit on the ground combat screen, 30 there a lost tank | *static* |
 | 1, 9, 12, 13, 19 | ground combat screen: the rifles of the technologies 101, 73, 145, 138, 128; each fades ten passes after its shot began (0x112C96, 10 timer ticks) | *static* (#229); `audio::Effect::rifle_<entry>` |
 | 12, 15, 1, 23, 9, 14, 11, 22, 19, 2, 21, 13 | beam weapons 1 to 12 in this order when they fire on the tactical screen; 5 the weapons 27, 40 and 43, 18 the stored energy (number 46); each fades at the end of its beam ([tactical-animations](tactical-animations.md)) | *verified* (the original's own code) |
-| 32 | missile launch; also bomb hit | *static* |
+| 32 | missile launch, at four speeds by weapon; also bomb hit | *verified* (#252); bomb *static* |
+| 61, 60, 59 | launch of the weapons 18, 19 and 20 | *verified* (#252) |
+| 4 | the field of special 0x13 catches missiles | *verified* (#252) |
+| 47 + 8, 25 + 8, 20 | blasts: a destroyed drive, a ship that destroys itself, the weapons 13, 36 and 44 | *verified* (#252); self-destruction *static* |
 | 31 | ship engine start; on the ground combat screen the engine of a walking tank, fades when it stops | *static* |
 | 55 | teleporting ship | *static* |
 | 67 | boarding / capture resolution | *static* |
 | 52 | retreating ship | *static* |
 | 58, 57 | colony landing screen: 58 the two landers' descent (frames 1 and 2), 57 each touchdown (frames 57, 62; the descent voice fades first) | *static* (#205); `audio::Effect::colony_landing` / `colony_touchdown` |
-| 3, 4, 8, 10, 11, 20, 25, 27, 47, 68 | special combat effects (about ten different ship specials) | *static*, per-special mapping not worked out |
+| 3, 10, 11, 27, 68 | special combat effects (some different ship specials) | *static*, per-special mapping not worked out |
 
 Entries in `audio::Effect` are the ones with a known role. A sound is **not** tied to a language: all five 1.31
 installs hold the same 68 entries.
