@@ -82,7 +82,7 @@ the archive letter follows the language of the data (E, F, G, I, S, P).
 
 **Look of the pages** (*verified* 2026-12-19, #259: eight captures equal but for the row named below): palette `EVENTS.LBX` 0; the studio runs at 9.1
 pictures a second, its first picture is shown once; the story's picture stands at (320, 14) and brings its own colours; text in font 4, colour slots
-0xF8, 0xFE, 0xFD with a black outline, centred on x 331 in 550 pixels; top row = 445 - h / 2 with h = 17 x rows, less 4 above 18, plus 14 above 60. The
+0xF8, 0xFE, 0xFD with a black outline, centred on x 331 in 550 pixels; top row = 445 - h / 2 with h = 17 x rows - 1, less 4 above 18, plus 14 above 60 (one to four rows *verified* 2026-12-19, #272, German data). The
 first picture of every page but the first one shows the studio alone (*static*). From the second page on the original does not redraw the pixel row above the text: the top
 outline is missing there and the row of the first page stays. The remake draws the outline. Music: track 0x76.
 

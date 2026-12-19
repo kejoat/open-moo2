@@ -812,6 +812,28 @@ void planets_list_set_sort(PlanetsListState& state, const sim::PlanetsListView& 
     state.scan_by_ship = false;
 }
 
+std::string monster_name(Assets& assets, int owner) {
+    constexpr std::array<std::size_t, 6> kNames{659, 173, 246, 272, 281, 324};  // E strings of the owners 9..14
+    const auto at = static_cast<std::size_t>(owner - 9);
+    auto e = assets.e_strings();
+    if (owner < 9 || at >= kNames.size() || !e) {
+        return {};
+    }
+    const auto name = (*e)->at(kNames[at]);
+    return name ? std::string{*name} : std::string{};
+}
+
+void name_planet_guards(sim::PlanetsListView& view, Assets& assets) {
+    for (sim::PlanetsListPlanet& row : view.planets) {
+        if (!row.guarded) {
+            continue;
+        }
+        if (std::string name = monster_name(assets, row.guard_owner); !name.empty()) {
+            row.colony_label = std::move(name);
+        }
+    }
+}
+
 Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_art(Assets& assets,
                                                                                    const sim::PlanetsListView& view) {
     auto art = std::make_shared<PlanetsListArt>();
