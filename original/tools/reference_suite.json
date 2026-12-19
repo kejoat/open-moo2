@@ -455,6 +455,17 @@
    }
   },
   {
+   "id": "ui-report-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "race report*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_REPORT_CASES": "refs:ui-report/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-info",
    "why": "screens against DOSBox captures",
    "tests": [
@@ -485,6 +496,17 @@
    "env": {
     "MOO2_LBX_DIR": "game",
     "OPENMOO2_TURN_SUMMARY_CASES": "refs:ui-turn-summary/cases.txt"
+   }
+  },
+  {
+   "id": "ui-turn-summary-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "turn summary and invaders' room*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_TURN_SUMMARY_CASES": "refs:ui-turn-summary/cases-de.txt"
    }
   },
   {
@@ -521,6 +543,17 @@
    }
   },
   {
+   "id": "ui-colony-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "colony screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_COLONY_CASES": "refs:ui-colony/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-colony-boxes",
    "why": "the running screen, its boxes and the steps to them against DOSBox captures",
    "tests": [
@@ -543,6 +576,17 @@
    }
   },
   {
+   "id": "ui-colonies-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "colonies list*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_COLONIES_CASES": "refs:ui-colonies/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-council-screens",
    "why": "screens against DOSBox captures",
    "tests": [
@@ -554,6 +598,17 @@
    }
   },
   {
+   "id": "ui-council-screens-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "council screens*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_COUNCIL_CASES": "refs:ui-council/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-news",
    "why": "screens against DOSBox captures",
    "tests": [
@@ -562,6 +617,17 @@
    "env": {
     "MOO2_LBX_DIR": "game",
     "OPENMOO2_NEWS_CASES": "refs:ui-news/cases.txt"
+   }
+  },
+  {
+   "id": "ui-news-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "news: the studio*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_NEWS_CASES": "refs:ui-news/cases-de.txt"
    }
   },
   {
@@ -661,6 +727,17 @@
    "env": {
     "MOO2_LBX_DIR": "game",
     "OPENMOO2_GAME_MENU_CASES": "refs:ui-game-menu/cases.txt"
+   }
+  },
+  {
+   "id": "ui-game-menu-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "game menu: the pages equal*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_GAME_MENU_CASES": "refs:ui-game-menu/cases-de.txt"
    }
   },
   {
@@ -774,6 +851,17 @@
    }
   },
   {
+   "id": "ui-newgame-screens-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "new game screens*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_NEWGAME_CASES": "refs:ui-newgame/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-planets",
    "why": "screens against DOSBox captures",
    "tests": [
@@ -782,6 +870,17 @@
    "env": {
     "MOO2_LBX_DIR": "game",
     "OPENMOO2_PLANETS_CASES": "refs:ui-planets/cases.txt"
+   }
+  },
+  {
+   "id": "ui-planets-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "planets list: the screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_PLANETS_CASES": "refs:ui-planets/cases-de.txt"
    }
   },
   {
@@ -829,6 +928,17 @@
    }
   },
   {
+   "id": "ui-races-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "diplomacy screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_RACES_SCREEN_CASES": "refs:ui-races/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-research-box",
    "why": "screens against DOSBox captures",
    "tests": [
@@ -859,6 +969,17 @@
    "env": {
     "MOO2_LBX_DIR": "game",
     "OPENMOO2_SCORE_CASES": "refs:ui-score/cases.txt"
+   }
+  },
+  {
+   "id": "ui-score-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "score screen and hall of fame*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_SCORE_CASES": "refs:ui-score/cases-de.txt"
    }
   },
   {
