@@ -146,6 +146,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] const GameMenuState& state() const noexcept { return state_; }
 
 private:
@@ -161,6 +162,7 @@ private:
     void start_edit(std::size_t row);
     void type(char c);
     void drag(render::Point at, bool released);
+    [[nodiscard]] std::optional<int> slider_at(render::Point at) const;
     void toggle(std::size_t option);
     void turn_list(bool forward);
     [[nodiscard]] std::optional<GameMenuButton> button_at(render::Point at) const;

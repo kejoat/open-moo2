@@ -169,6 +169,18 @@ TEST_CASE("game menu: a button acts only when the mouse is let go on it; a click
     CHECK(click(screen, {20, 200}).kind == ui::Transition::Kind::pop);
 }
 
+TEST_CASE("game menu: the sound of a click tells buttons, fields and plain metal apart", "[ui][game-menu]") {
+    Log log;
+    ui::GameMenuScreen screen(blank_art(false), still(), actions(log));
+    const render::Point panel{144, 25};
+    CHECK(screen.click_sound({panel.x + 45, panel.y + 50}) == ui::ClickSound::button);
+    CHECK(screen.click_sound({panel.x + 70, panel.y + 198}) == ui::ClickSound::field);
+    CHECK(screen.click_sound({panel.x + 5, panel.y + 5}) == ui::ClickSound::none);
+    CHECK(screen.click_sound({10, 300}) == ui::ClickSound::field);  // leaves the menu
+    screen.handle(letter('l'));
+    CHECK(screen.click_sound(row_at(3)) == ui::ClickSound::field);
+}
+
 TEST_CASE("game menu: only the slider that moves reports a volume", "[ui][game-menu]") {
     Log log;
     ui::GameMenuActions a = actions(log);
