@@ -34,6 +34,9 @@ way); the remake does the same from the command line and from the load screen.
 When nothing asks any more, the ships of the empire lose their "completed in this turn" mark (+0x80) and the empire's sums are
 computed again (*static*, 0xfe793; the saves agree).
 
+An outpost ship may take a gas giant: the planet choice answers the click with the outpost at once, then the colony ship at the
+same star asks (*verified* 2026-12-19 at a star explored before, saves equal byte for byte; asteroids only *static*).
+
 **With or without a preselected planet:** a ship whose colonise order (+0x24 = 1, +0x1C = planet; planets list SEND) names a planet
 that is still free asks for this planet ("The box" below). Everything else (no order, the ordered planet taken by now, every colony
 base) opens the planet choice.
