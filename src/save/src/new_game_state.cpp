@@ -14,6 +14,8 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/sim/advanced_start.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/leaders.hpp"
 #include "openmoo2/sim/movement.hpp"
@@ -31,22 +33,17 @@ namespace {
 // Player record offsets (docs/re/formats/save.md).
 constexpr int kPName = 1, kPRaceName = 0x15, kPEliminated = 0x24, kPRace = 0x25, kPColour = 0x26, kPPersonality = 0x27,
               kPControl = 0x28, kPHome = 0x29, kPTreasury = 0x32, kPStamp = 0x229, kPMix = 0x205, kPTheme = 0x206,
-              kPNoPending = 0x59E, kPPendingOffer = 0x5A1, kPPicks = 0x89F, kPPicksCopy = 0x8BE, kPFixup = 0x897,
-              kPDesigns = 0x326, kPCommandPoints = 0x3A, kPTech = 0x117, kPArea = 0xC4, kPTarget = 0x321,
-              kPCitizens = 0x5A2, kPCitizensAll = 0x5C4;
+              kPNoPending = 0x59E, kPPendingOffer = 0x5A1, kPPicks = 0x89F, kPPicksCopy = 0x8BE, kPDesigns = 0x326,
+              kPCommandPoints = 0x3A, kPTech = 0x117, kPArea = 0xC4, kPTarget = 0x321, kPCitizens = 0x5A2,
+              kPCitizensAll = 0x5C4, kPAllSeeing = 0x8BA;
 constexpr int kDesignSize = static_cast<int>(sim::kDesignBytes);  // bytes of one design slot
 constexpr int kNameField = 20;  // text fields of the player record: 20 bytes, at most 19 characters
 constexpr std::int32_t kStartTreasury = 50;
 constexpr std::int64_t kColonyShipCost = 500;
 
 // Colony record offsets.
-constexpr int kCOwner = 0, kCReserved = 1, kCPlanet = 2, kCMarker = 4, kCPop = 0xA, kCPopList = 0xC, kCQueue = 0x115,
-              kCLast = 0x123, kCIntegration = 0x12F, kCInfantry = 0x130, kCBuilding = 0x136;
-constexpr int kMaxPopSlots = 42;  // room of the pop list
-constexpr int kStartPop = 8;
-constexpr int kStartInfantry = 3;
-constexpr std::array<int, 3> kStartBuildings{9, 22, 40};
-constexpr int kReserveRounds = 6;  // reserved colony slots per empire (the original refills them every turn)
+constexpr int kCOwner = 0, kCReserved = 1, kCPlanet = 2, kCMarker = 4, kCPop = 0xA, kCQueue = 0x115, kCLast = 0x123,
+              kCIntegration = 0x12F;
 
 // Planet record offsets.
 constexpr int kPlColony = 0, kPlStar = 2, kPlOrbit = 3, kPlKind = 4, kPlSize = 5, kPlGravity = 6, kPlZone = 7,
@@ -54,14 +51,14 @@ constexpr int kPlColony = 0, kPlStar = 2, kPlOrbit = 3, kPlKind = 4, kPlSize = 5
 
 // Star record offsets.
 constexpr int kStName = 0, kStX = 0xF, kStY = 0x11, kStSize = 0x13, kStOwner = 0x14, kStPicture = 0x15, kStClass = 0x16,
-              kStLanes = 0x1F, kStSpecial = 0x28, kStWormhole = 0x29, kStVisited = 0x33, kStGuard = 0x35,
-              kStController = 0x37, kStColonised = 0x38, kStLeaders = 0x42, kStOrbit = 0x4A, kStWords = 0x54,
-              kStMarks = 0x64, kStNebula = 0x6F, kStArtifacts = 0x70;
-constexpr int kSpecialArtifacts = 10;
+              kStLanes = 0x1F, kStSpecial = 0x28, kStWormhole = 0x29, kStVisited = 0x33, kStController = 0x37,
+              kStColonised = 0x38, kStLeaders = 0x42, kStOrbit = 0x4A, kStWords = 0x54, kStMarks = 0x64,
+              kStNebula = 0x6F, kStArtifacts = 0x70;
+constexpr int kSpecialArtifacts = 10, kSpecialGuarded = 11;
 constexpr int kStNameBytes = 15;
 
 // Ship record offsets.
-constexpr int kShKind = 0x11, kShOwner = 0x63, kShMode = 0x64, kShStar = 0x65, kShX = 0x67, kShY = 0x69;
+constexpr int kShMode = 0x64, kShStar = 0x65, kShX = 0x67, kShY = 0x69;
 
 // Leader record offsets (docs/re/formats/save.md "Leaders").
 constexpr int kLKind = 0x23, kLCommon = 0x26, kLSpecial = 0x2A, kLTrait = 0x2E, kLRating = 0x32, kLAssigned = 0x35,
@@ -95,6 +92,15 @@ void put_text(sim::RecordTable& t, int record, int offset, std::string_view text
     for (std::size_t i = 0; i < n; ++i) {
         t.w8(record, offset + static_cast<int>(i), static_cast<unsigned char>(text[i]));
     }
+}
+
+// A star is renamed by copying the new name with its end mark: what stood behind it in the field stays.
+void rename_star(sim::RecordTable& stars, int star, std::string_view name) {
+    const std::size_t n = std::min<std::size_t>(name.size(), kStNameBytes - 1);
+    for (std::size_t i = 0; i < n; ++i) {
+        stars.w8(star, kStName + static_cast<int>(i), static_cast<unsigned char>(name[i]));
+    }
+    stars.w8(star, kStName + static_cast<int>(n), 0);
 }
 
 // The flat file while it is written. Offsets are the 1.31 file's; with a larger Remake galaxy (#163) they are moved
@@ -147,50 +153,52 @@ public:
         es_.planets = sim::RecordTable(sim::kPlanetRecord, static_cast<int>(layout_.planet_slots));
         es_.num_players = in_.settings.players;
         es_.difficulty = in_.settings.difficulty;
-        rng_.set_seed(in_.seed);  // the generator ends on the galaxy seed: the draws after the galaxy continue from it
         players_identity();
-        galaxy_tables();
-        if (in_.settings.tech_level == 2) {
-            if (auto err = advanced_start()) {
-                return Unexpected{*err};
-            }
-            return flatten();
+        pair_relations();
+        if (auto err = empires()) {
+            return Unexpected{*err};
         }
-        research_start();
-        designs();
+        galaxy_tables();
         colonies();
         leaders();
-        ships();  // the home fleets exist before the first job planning (their upkeep is in the balance)
-        economy();
-        colony_jobs();
-        economy();
-        star_marks();
-        economy();
+        rng_.set_seed(in_.galaxy.rng_after);  // an advanced start's fleet designs go on where the generator ended
+        start_positions();
         if (in_.post_warp_start && in_.settings.tech_level == 1) {
             post_warp();
-            designs();
+            for (int p = 0; p < players(); ++p) {
+                designs_of(p);
+            }
             economy();
         }
         return flatten();
     }
 
 private:
-    // The advanced start in the original's order, so that every step draws from the place in the random stream where
-    // the original does (docs/re/advanced-start.md).
-    std::optional<SaveError> advanced_start() {
-        rng_.set_seed(in_.start.rng_after);  // the empires' technologies and designs follow their personalities
+    [[nodiscard]] bool advanced() const { return in_.settings.tech_level == 2; }
+
+    // The technologies and designs of the empires, one empire after the other. Their draws follow the personalities
+    // of the computer players, before the galaxy is made (docs/re/new-game-state.md "What is built, in this order").
+    std::optional<SaveError> empires() {
+        rng_.set_seed(in_.start.rng_after);
         for (int p = 0; p < players(); ++p) {
-            if (!advanced_technologies(p)) {
+            if (!start_technologies(p)) {
                 return fail(SaveErrorCode::value_out_of_range, name_, kPlayerOffset,
                             std::format("no technology could be chosen for empire {}", p));
             }
             designs_of(p);
         }
-        colonies();
-        rng_.set_seed(in_.galaxy.rng_after);  // the fleets' designs follow the galaxy and the leader offers
-        leaders();
+        return std::nullopt;
+    }
+
+    // Everything after the galaxy, in the original's order: ships, reserved colony slots, contacts, first jobs, what an
+    // advanced start adds, the marks and the reserved ship slots.
+    void start_positions() {
         clear_ships();
+        if (!advanced()) {
+            start_fleets();  // made with the home colonies; none in a pre-warp start
+        }
         monsters();
+        reserve_colony_slots();
         sim::MovementState shell = movement_shell();
         sim::contact_recalc(shell, sim::Movement(shell, *in_.movement, *in_.leaders));
         es_.players = shell.players;
@@ -201,16 +209,17 @@ private:
         sim::Movement movement(shell, *in_.movement, *in_.leaders);
         movement.update_empires();
         es_.players = shell.players;
-        economy();  // the command points of every empire: the lowest is the budget of all start fleets
-        for (int p = players() - 1; p >= 0; --p) {
-            sim::explore_start_range(shell, movement, p);
-            sim::set_start_freighters(es_.players, *in_.new_game, p);
+        economy();  // the command points of every empire: the lowest is the budget of an advanced start's fleets
+        if (advanced()) {
+            for (int p = players() - 1; p >= 0; --p) {
+                sim::explore_start_range(shell, movement, p);
+                sim::set_start_freighters(es_.players, *in_.new_game, p);
+            }
+            shell.give_back_stars(es_.stars);
+            start_fleets();
+            economy();
         }
-        shell.give_back_stars(es_.stars);
-        start_fleets();
-        economy();
-        advanced_marks();
-        return std::nullopt;
+        marks();
     }
 
     [[nodiscard]] sim::ResearchState research_shell() const {
@@ -226,7 +235,7 @@ private:
         return rs;
     }
 
-    bool advanced_technologies(int p) {
+    bool start_technologies(int p) {
         sim::ResearchState rs = research_shell();
         const int fields = in_.new_game->start_field_counts[in_.settings.tech_level];
         const bool ok = sim::start_technologies(rs, *in_.research, *in_.new_game, p, fields);
@@ -249,8 +258,33 @@ private:
         return ms;
     }
 
-    // Star masks, owner marks, controllers, the citizen counters and the reserved free ship slots of an advanced start.
-    void advanced_marks() {
+    // The tables of a turn step on the new game (the slot reservations are steps of every turn as well).
+    [[nodiscard]] sim::TurnState turn_shell() const {
+        sim::TurnState ts;
+        ts.players = es_.players;
+        ts.colonies = es_.colonies;
+        ts.planets = es_.planets;
+        ts.stars = es_.stars;
+        ts.ships = es_.ships;
+        ts.num_players = players();
+        ts.num_colonies = es_.num_colonies;
+        ts.num_ships = es_.num_ships;
+        ts.num_stars = static_cast<int>(in_.galaxy.stars.size());
+        ts.stardate = in_.new_game->start_stardate_x10;
+        return ts;
+    }
+
+    // The free colony slots kept for the empires: one per free planet at a star an empire holds alone with a colony
+    // ship, so only an average start has them.
+    void reserve_colony_slots() {
+        sim::TurnState ts = turn_shell();
+        sim::star_controller_pass(ts, sim::kColonyBaseRefund);
+        es_.colonies = ts.colonies;
+        es_.stars = ts.stars;
+    }
+
+    // Star masks, owner marks, the home stars' controllers, the citizen counters and the reserved free ship slots.
+    void marks() {
         sim::Ai ai(es_, *in_.economy, *in_.ai);
         for (std::size_t s = 0; s < in_.galaxy.stars.size(); ++s) {
             ai.star_masks(static_cast<int>(s));
@@ -266,28 +300,24 @@ private:
         }
         for (int c = 0; c < es_.num_colonies; ++c) {
             const int star = es_.planets.u8(es_.colonies.u16(c, kCPlanet), kPlStar);
-            if (es_.colonies.u8(c, kCOwner) == 0) {
-                es_.stars.w8(star, kStOwner, 0);  // the map marks the human's own stars only
+            // The marks are written before the contacts: the human's own stars, with the all-seeing pick everybody's.
+            const int owner = es_.colonies.u8(c, kCOwner);
+            if (owner == 0 || es_.players.u8(0, kPAllSeeing) != 0) {
+                es_.stars.w8(star, kStOwner, owner);
             }
             if (es_.stars.u8(star, kStSpecial) == kSpecialArtifacts) {
                 es_.stars.w8(star, kStArtifacts, 1);  // the artifacts of a settled star are used up
             }
         }
-        sim::TurnState ts;
-        ts.players = es_.players;
-        ts.colonies = es_.colonies;
-        ts.ships = es_.ships;
-        ts.num_players = players();
-        ts.num_colonies = es_.num_colonies;
-        ts.num_ships = es_.num_ships;
-        ts.stardate = in_.new_game->start_stardate_x10;
+        sim::TurnState ts = turn_shell();
         sim::ship_slots_reserve(ts, *in_.turn_small, 0);
         es_.ships = ts.ships;
     }
 
     [[nodiscard]] std::optional<SaveError> check() const {
         if (in_.new_game == nullptr || in_.research == nullptr || in_.design == nullptr || in_.economy == nullptr ||
-            in_.leaders == nullptr || in_.ai == nullptr || in_.movement == nullptr || in_.turn_small == nullptr) {
+            in_.leaders == nullptr || in_.ai == nullptr || in_.movement == nullptr || in_.turn_small == nullptr ||
+            in_.diplomacy == nullptr) {
             return fail(SaveErrorCode::value_out_of_range, name_, 0, "a rule table pointer is not set");
         }
         const std::size_t players = in_.settings.players;
@@ -313,10 +343,10 @@ private:
                             std::format("player {} has no home planet (planet {})", p, in_.galaxy.home_planets[p]));
             }
         }
-        if (in_.leader_pool.size() != kLeaderCount) {
+        if (in_.leader_pool.size() != kPoolLeaders) {
             return fail(
                 SaveErrorCode::count_out_of_range, name_, 0x19A9B,
-                std::format("the leader file has {} records, {} are needed", in_.leader_pool.size(), kLeaderCount));
+                std::format("the leader file has {} records, {} are needed", in_.leader_pool.size(), kPoolLeaders));
         }
         return std::nullopt;
     }
@@ -343,28 +373,25 @@ private:
                 pl.w8(p, kPPicks + static_cast<int>(k), static_cast<std::uint8_t>(s.picks[k]));
                 pl.w8(p, kPPicksCopy + static_cast<int>(k), static_cast<std::uint8_t>(s.picks_copy[k]));
             }
-            // One date per empire; the other start levels still write five, whatever the number of empires is.
-            const int stamps = in_.settings.tech_level == 2 ? players() : 5;
-            for (int k = 0; k < stamps; ++k) {
+            for (int k = 0; k < players(); ++k) {  // one date per empire
                 pl.w32(p, kPStamp + 4 * k, static_cast<std::uint32_t>(in_.new_game->start_stardate_x10));
             }
             pl.w8(p, kPNoPending, 0xFF);
             pl.w8(p, kPPendingOffer, 0xFF);
-            pl.w8(p, 0xE71, 0xFF);  // council vote and surrender choice: none
-            pl.w8(p, 0xE72, 0xFF);
+            pl.w8(p, 0xE72, 0xFF);   // surrender choice: none
+            pl.w8(p, 0x584 + p, 1);  // an empire knows itself: no new contact
+            pl.w8(p, 0x595 + p, 1);
             pl.w8(p, 0xE5F, 0x4F);
-            // Per-pair arrays that start as -1 (docs/re/new-game-state.md, hypothesis: AI bookkeeping): one entry per
-            // empire.
-            pl.w8(p, 0x7C7, 0xFF);
-            pl.w8(p, 0x7C8, 0xFF);
-            pl.w8(p, 0x7CB, 0xFF);
-            for (int e = 0; e < players(); ++e) {
-                pl.w8(p, 0x7E4 + e, 0xFF);
-                pl.w8(p, 0x7F6 + e, 0xFF);
-                pl.w16(p, 0x837 + 2 * e, 0xFFFF);
-                pl.w8(p, kPFixup + e, 0xFF);
-            }
         }
+    }
+
+    // The start attitude of every empire to every other by their races, the counters and marks of every pair.
+    void pair_relations() {
+        sim::DiplomacyState ds;
+        ds.core.players = es_.players;
+        ds.core.num_players = players();
+        sim::Diplomacy(ds, *in_.diplomacy, *in_.research).init_pair_state();
+        es_.players = ds.core.players;
     }
 
     [[nodiscard]] std::string ruler_name(const sim::PlayerSetup& s) const {
@@ -377,7 +404,7 @@ private:
         return race < in_.race_names.size() ? in_.race_names[race] : std::string{};
     }
     [[nodiscard]] std::int32_t treasury(const sim::PlayerSetup& s) const {
-        if (in_.settings.tech_level == 2) {
+        if (advanced()) {
             return sim::advanced_treasury(*in_.new_game, s.picks[5]);
         }
         return kStartTreasury;
@@ -424,12 +451,6 @@ private:
                 st.w8(s, kStMarks + 3 + e, 0xFF);  // one mark per empire, -1 at the start
             }
             st.w8(s, kStNebula, gs.in_nebula);
-            for (const std::int16_t planet : gs.orbits) {
-                if (in_.settings.tech_level != 2 && planet >= 0 &&
-                    g.planets[static_cast<std::size_t>(planet)].special == kSpecialArtifacts) {
-                    st.w8(s, kStArtifacts, 1);  // the star has an artifact planet (advanced start: advanced_marks)
-                }
-            }
         }
         for (std::size_t i = 0; i < g.planets.size(); ++i) {
             const int p = static_cast<int>(i);
@@ -448,66 +469,21 @@ private:
             pl.w8(p, kPlFarms, gp.farms);
             pl.w8(p, kPlSpecial, gp.special);
         }
-        // The home stars carry the home name of their race (the player's data).
+        // The guarded star has its own name, the home stars carry the home name of their race.
+        if (!g.stars.empty() && g.stars[0].special == kSpecialGuarded && !in_.guarded_star_name.empty()) {
+            rename_star(st, 0, in_.guarded_star_name);
+        }
         for (int p = 0; p < players(); ++p) {
             const int planet = in_.galaxy.home_planets[static_cast<std::size_t>(p)];
             const int star = pl.u8(planet, kPlStar);
             const std::uint8_t race = in_.start.players[static_cast<std::size_t>(p)].race;
             if (race < in_.home_star_names.size()) {
-                put_text(st, star, kStName, in_.home_star_names[race], kStNameBytes);
+                rename_star(st, star, in_.home_star_names[race]);
             }
         }
     }
 
     // ---- research -----------------------------------------------------------------------------------------------
-    void research_start() {
-        sim::ResearchState rs = research_shell();
-        sim::Research research(rs, *in_.research);
-        const sim::ResearchRules& r = *in_.research;
-        for (int p = 0; p < players(); ++p) {
-            const bool random_research = rs.players.u8(p, 0x8B4) == 1;
-            for (int f = 0; f < sim::kResearchFields; ++f) {
-                rs.players.w8(p, kPArea + f, 1);
-            }
-            rs.players.w8(p, kPArea, 3);         // field 0 ("nothing") counts as done
-            rs.players.w8(p, kPArea + 0x4A, 0);  // the field no chain reaches
-            for (const std::int32_t f : r.column_chain_start) {
-                rs.players.w8(p, kPArea + f, 2);  // the first field of every branch can be researched
-            }
-            for (int a = 1; a < sim::kResearchApps; ++a) {
-                const int field = r.app_field[static_cast<std::size_t>(a)];
-                int state = 0;
-                if (field == 0) {
-                    state = 3;
-                } else if (field > 0 && field != 6 && field < sim::kResearchFields) {
-                    const bool legal =
-                        (rs.options.tactical_combat_off == 0 || r.app_flag[static_cast<std::size_t>(a)] == 1) &&
-                        (a != 0x34 || rs.options.invader_attacks != 0);
-                    const bool start_listed = r.field_cost[static_cast<std::size_t>(field)] == 50 || field == 23;
-                    state = legal && (!random_research || start_listed) ? 1 : 0;
-                }
-                rs.players.w8(p, kPTech + a, state);
-            }
-            // A field without a selectable app makes one hidden app selectable (one draw per hidden candidate).
-            for (int f = 1; f < sim::kResearchFields; ++f) {
-                reveal(rs, r, p, f);
-            }
-            const int count = in_.new_game->start_field_counts[in_.settings.tech_level];
-            for (int k = 0; k < count && k < static_cast<int>(in_.new_game->start_fields.size()); ++k) {
-                const int field = in_.new_game->start_fields[static_cast<std::size_t>(k)];
-                rs.players.w8(p, kPTarget, field);
-                if (!research.complete_field(p, field, 0)) {
-                    break;
-                }
-            }
-            for (int b = 0; b < 3; ++b) {
-                rs.players.w8(p, kPTarget + b, 0);  // no research target, no gain flag at the start
-            }
-        }
-        es_.players = rs.players;
-        rng_ = rs.rng;
-    }
-
     // opt.newgame.post_warp_start: what 1.40b23 does at the end of a new game with its extra start level, an average
     // start whose empires also know every technology up to 250 research points (docs/re/fixes-140b23.md).
     void post_warp() {
@@ -536,33 +512,6 @@ private:
         rng_ = rs.rng;
     }
 
-    // The hidden-app pick of the research set-up: like Research::reveal_app, but field 6 takes part (verified on the
-    // recorded games: exactly one of its four apps is selectable at the start, a different one per empire).
-    static void reveal(sim::ResearchState& rs, const sim::ResearchRules& r, int p, int f) {
-        int pick = -1;
-        int avail = 0;
-        int cand = 0;
-        for (int slot = 3; slot >= 0; --slot) {
-            const int a = r.field_apps[static_cast<std::size_t>(f)][static_cast<std::size_t>(slot)];
-            if (a <= 0) {
-                continue;
-            }
-            const int state = rs.players.u8(p, kPTech + a);
-            if (state == 1) {
-                ++avail;
-            } else if (state == 0 && (rs.options.invader_attacks != 0 || a != 0x34) &&
-                       (rs.options.tactical_combat_off == 0 || r.app_flag[static_cast<std::size_t>(a)] != 0)) {
-                ++cand;
-                if (rs.rng.rnd(static_cast<std::uint32_t>(cand)) == 1) {
-                    pick = a;
-                }
-            }
-        }
-        if (avail == 0 && cand > 0) {
-            rs.players.w8(p, kPTech + pick, 1);
-        }
-    }
-
     // ---- designs ------------------------------------------------------------------------------------------------
     [[nodiscard]] sim::DesignState design_state() const {
         sim::DesignState ds;
@@ -587,16 +536,10 @@ private:
         rng_ = ds.rng;
     }
 
-    void designs() {
-        for (int p = 0; p < players(); ++p) {
-            designs_of(p);
-        }
-    }
-
     void designs_of(int p) {
         sim::DesignState ds = design_state();
         sim::ShipDesign sd(*in_.design, ds);
-        sd.init_player_ship_designs(p, in_.hull_names, in_.settings.tech_level == 2, in_.settings.difficulty);
+        sd.init_player_ship_designs(p, in_.hull_names, advanced(), in_.settings.difficulty);
         if (in_.settings.tech_level == 1) {
             colony_ship_design(ds, sd, p);
         }
@@ -605,10 +548,6 @@ private:
                        static_cast<std::uint32_t>(in_.design->fuel[static_cast<std::size_t>(sd.best_fuel(p))][1]));
         ds.players.w8(p, 0x59F, 1);
         ds.players.w8(p, 0x5A0, ds.players.u8(p, kPPicks + 29) == 1 ? 4 : 2);  // ship speed (fast ships pick)
-        ds.players.w8(p, kPCitizens, kStartPop);
-        ds.players.w8(p, kPCitizensAll, kStartPop);
-        ds.players.w8(p, 0x584 + p, 1);  // an empire knows itself
-        ds.players.w8(p, 0x595 + p, 1);
         es_.players = ds.players;
         rng_ = ds.rng;
     }
@@ -658,17 +597,6 @@ private:
             make_colony(slot++, owner, planet);
         }
         es_.num_colonies = slot;
-        if (in_.settings.tech_level == 2) {
-            return;  // nobody has a colony ship at a star yet, so no slot is reserved
-        }
-        // Reserved slots for the empires' later colonies (hypothesis: the original refills them every turn).
-        for (int round = 0; round < kReserveRounds; ++round) {
-            for (int p = 0; p < players(); ++p) {
-                if (slot < static_cast<int>(kColonySlots)) {
-                    co.w8(slot++, kCReserved, p);
-                }
-            }
-        }
     }
 
     void make_colony(int c, int owner, int planet) {
@@ -683,64 +611,22 @@ private:
         co.w16(c, kCMarker, 0xFFFF);
         pl.w16(planet, kPlColony, c);
         const bool is_home = in_.galaxy.home_planets[static_cast<std::size_t>(owner)] == planet;
-        const auto& pp = es_.players;
         for (int s = 0; s < 7; ++s) {
             co.w16(c, kCQueue + 2 * s, 0xFFFF);
         }
         co.w16(c, kCLast, 0xFFFF);
         co.w8(c, kCIntegration, 4);
-        if (in_.settings.tech_level == 2) {
-            sim::set_up_start_colony(es_, *in_.economy, *in_.ai, *in_.new_game, c, is_home, 2);
-        } else {
-            co.w8(c, kCPop, kStartPop);
-            std::uint32_t word =
-                0x200U | static_cast<std::uint32_t>(owner & 0xF) | (static_cast<std::uint32_t>(owner & 7) << 4);
-            if (pl.u8(planet, kPlFood) == 0 || pp.u8(owner, 0x8B1) != 0 || pp.u8(owner, 0x8B0) != 0) {
-                word |= 0x80;
-            }
-            for (int k = 0; k < kStartPop; ++k) {
-                co.w32(c, kCPopList + 4 * k, word);
-            }
-            co.w16(c, kCInfantry, kStartInfantry);
-            for (const int id : kStartBuildings) {
-                if (id == 9 && pp.u8(owner, 0x8B4) == 1) {
-                    continue;  // hypothesis: the random-research races start without building 9
-                }
-                co.w8(c, kCBuilding + id, 1);
-            }
-        }
+        sim::set_up_start_colony(es_, *in_.economy, *in_.ai, *in_.new_game, c, is_home, in_.settings.tech_level);
         const int star = pl.u8(planet, kPlStar);
         const auto bit = static_cast<std::uint8_t>(1 << (owner & 7));
         es_.stars.w8(star, kStColonised, es_.stars.u8(star, kStColonised) | bit);
         es_.stars.w8(star, kStVisited, es_.stars.u8(star, kStVisited) | bit);
     }
 
-    // The job planner of the AI also sets the first jobs of every colony (hypothesis, checked in the parity test).
-    void colony_jobs() {
-        sim::Ai ai(es_, *in_.economy, *in_.ai);
-        for (int p = players() - 1; p >= 0; --p) {
-            ai.collect(p);
-            ai.jobs(p, false);
-        }
-        // The original keeps the pops of a colony in the order farmers, workers, scientists.
-        for (int c = 0; c < es_.num_colonies; ++c) {
-            std::array<std::uint32_t, kMaxPopSlots> words{};
-            for (int k = 0; k < kMaxPopSlots; ++k) {
-                words[static_cast<std::size_t>(k)] = es_.colonies.u32(c, kCPopList + 4 * k);
-            }
-            const auto live = std::stable_partition(words.begin(), words.end(), [](std::uint32_t w) { return w != 0; });
-            std::stable_sort(words.begin(), live,
-                             [](std::uint32_t a, std::uint32_t b) { return ((a >> 7) & 3) < ((b >> 7) & 3); });
-            for (int k = 0; k < kMaxPopSlots; ++k) {
-                es_.colonies.w32(c, kCPopList + 4 * k, words[static_cast<std::size_t>(k)]);
-            }
-        }
-    }
-
     // ---- leaders ------------------------------------------------------------------------------------------------
     void leaders() {
         auto& le = es_.leaders;
-        for (std::size_t i = 0; i < kLeaderCount; ++i) {
+        for (std::size_t i = 0; i < kPoolLeaders; ++i) {
             for (std::size_t b = 0; b < kLeaderRecordBytes; ++b) {
                 le.w8(static_cast<int>(i), static_cast<int>(b), in_.leader_pool[i][b]);
             }
@@ -754,7 +640,7 @@ private:
         special(0x34, d.officer_special);
         le.w8(0x41, kLTrait, d.tech_a);
         le.w8(0x41, kLTrait + 1, d.tech_b);
-        for (std::size_t i = 0; i < in_.galaxy.leaders.size() && i < kLeaderCount; ++i) {
+        for (std::size_t i = 0; i < in_.galaxy.leaders.size() && i < kPoolLeaders; ++i) {
             if (in_.galaxy.leaders[i] == kLStranded) {
                 le.w8(static_cast<int>(i), kLStatus, kLStranded);
             }
@@ -762,7 +648,7 @@ private:
         for (const auto& [leader, star] : in_.galaxy.stranded) {
             le.w16(leader, kLAssigned, star);
         }
-        for (std::size_t i = 0; i < kLeaderCount; ++i) {
+        for (std::size_t i = 0; i < kPoolLeaders; ++i) {
             le.w16(static_cast<int>(i), kLRating, hire_value(static_cast<int>(i)));
         }
         // Advanced start: the leaders offered to the empires, and those that waited at a star the start colonised go
@@ -775,7 +661,7 @@ private:
         ls.leaders = es_.leaders;
         ls.players = es_.players;
         ls.num_players = players();
-        for (int i = static_cast<int>(kLeaderCount) - 1; i >= 0; --i) {
+        for (int i = static_cast<int>(kPoolLeaders) - 1; i >= 0; --i) {
             const bool waits = std::any_of(in_.galaxy.stranded.begin(), in_.galaxy.stranded.end(),
                                            [i](const auto& entry) { return entry.first == i; });
             if (le.u8(i, kLStatus) == kLStranded && !waits) {
@@ -822,15 +708,6 @@ private:
     }
 
     // ---- ships --------------------------------------------------------------------------------------------------
-    // Average start: the home fleets first, then the monsters and the guardian. Advanced start: the other way round,
-    // the fleets once the command points are known.
-    void ships() {
-        clear_ships();
-        start_fleets();
-        monsters();
-        reserve_ship_slots(es_.num_ships);
-    }
-
     void clear_ships() {
         auto& sh = es_.ships;
         for (int i = 0; i < static_cast<int>(kShipSlots); ++i) {
@@ -866,7 +743,7 @@ private:
             fi.cap_tech_known.push_back(es_.players.u8(p, kPTech + in_.new_game->advanced_tech) == 3);
         }
         for (const sim::StartShip& s : sim::start_ships(*in_.new_game, fi)) {
-            if (in_.settings.tech_level == 2) {
+            if (advanced()) {
                 refresh_designs(s.owner);
             }
             std::array<std::uint8_t, sim::kDesignBytes> design{};
@@ -892,33 +769,6 @@ private:
         }
     }
 
-    // The free ship slots are reserved for the empires (hypothesis: the original refills them every turn): two slots
-    // of the monster owner code 8, then a run for the human, then rounds of the other empires with the human once in
-    // every `run` rounds. An advanced start runs the routine of the turn instead (advanced_marks).
-    void reserve_ship_slots(int first) {
-        constexpr int run = 7;
-        auto& sh = es_.ships;
-        int slot = first;
-        const auto give = [&](int owner) {
-            if (slot < static_cast<int>(kShipSlots)) {
-                sh.w8(slot++, kShOwner, owner);
-            }
-        };
-        give(8);
-        give(8);
-        for (int k = 0; k < run; ++k) {
-            give(0);
-        }
-        for (int round = 0; slot < static_cast<int>(kShipSlots); ++round) {
-            if (round >= run) {
-                give(0);
-            }
-            for (int p = 1; p < players(); ++p) {
-                give(p);
-            }
-        }
-    }
-
     void write_monster(int slot, int star, int owner) {
         auto& sh = es_.ships;
         const auto& tail = kMonsterTail[static_cast<std::size_t>(owner - 9)];
@@ -931,36 +781,6 @@ private:
         sh.w16(slot, kShStar, star);
         sh.w16(slot, kShX, static_cast<std::uint16_t>(in_.galaxy.stars[static_cast<std::size_t>(star)].x));
         sh.w16(slot, kShY, static_cast<std::uint16_t>(in_.galaxy.stars[static_cast<std::size_t>(star)].y));
-    }
-
-    // ---- star marks of the ships and colonies --------------------------------------------------------------------
-    void star_marks() {
-        sim::Ai ai(es_, *in_.economy, *in_.ai);
-        for (std::size_t s = 0; s < in_.galaxy.stars.size(); ++s) {
-            ai.star_masks(static_cast<int>(s));
-            std::uint8_t guard = 0;
-            int controller = -1;
-            bool contested = false;
-            for (int i = 0; i < es_.num_ships; ++i) {
-                const auto& sh = es_.ships;
-                if (sh.u8(i, kShMode) != 0 || sh.u16(i, kShStar) != static_cast<int>(s) ||
-                    sh.u8(i, kShOwner) >= players()) {
-                    continue;
-                }
-                const int kind = sh.u8(i, kShKind);
-                if (kind != 1 && kind != 4) {
-                    continue;
-                }
-                const int owner = sh.u8(i, kShOwner);
-                guard = static_cast<std::uint8_t>(guard | (1 << owner));
-                if (controller >= 0 && controller != owner) {
-                    contested = true;
-                }
-                controller = owner;
-            }
-            es_.stars.w8(static_cast<int>(s), kStGuard, guard);
-            es_.stars.w8(static_cast<int>(s), kStController, contested || controller < 0 ? 0xFF : controller);
-        }
     }
 
     // ---- derived values -----------------------------------------------------------------------------------------
@@ -1067,10 +887,10 @@ private:
         f.w8(0x31BE8, 2);
         f.w16(0x31BE9, in_.galaxy.width);
         f.w16(0x31BEB, in_.galaxy.height);
-        for (std::size_t n = 0; n < in_.galaxy.nebulae.size() && n < 4; ++n) {
-            f.w16(0x31BEF + 5 * n, in_.galaxy.nebulae[n].x);
-            f.w16(0x31BEF + 5 * n + 2, in_.galaxy.nebulae[n].y);
-            f.w8(0x31BEF + 5 * n + 4, in_.galaxy.nebulae[n].kind);
+        for (std::size_t n = 0; n < in_.galaxy.nebula_slots.size(); ++n) {
+            f.w16(0x31BEF + 5 * n, in_.galaxy.nebula_slots[n].x);
+            f.w16(0x31BEF + 5 * n + 2, in_.galaxy.nebula_slots[n].y);
+            f.w8(0x31BEF + 5 * n + 4, in_.galaxy.nebula_slots[n].kind);
         }
         f.w8(0x31C03, static_cast<std::uint32_t>(std::min<std::size_t>(in_.galaxy.nebulae.size(), 4)));
         // History block: step 2, no turn recorded yet, the four scales start at 1.

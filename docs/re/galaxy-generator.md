@@ -51,7 +51,8 @@ scale: small 20 stars, 5 x 4 cells, 506 x 400, scale 10; medium 36, 6 x 6, 759 x
    of points pairwise at least `d` apart (starting with the first corner), and every nebula takes a weighted pick
    (weight 1 each, taken points weight 0) from that list - so also the first nebula moves. `d^2 = (20 + p(165) + m)^2
    + (20 + p(130) + m)^2`, margin `m` starts at 20 and drops by 10 when too few points are found (and every 20th
-   failed attempt); after 100 attempts only one nebula is kept. Corners are stored in galaxy units.
+   failed attempt); after 100 attempts only one nebula is kept. Corners are stored in galaxy units. The four records are not cleared when a pass
+   starts over, so a record of a failed pass can stay behind those in use (`GeneratedGalaxy::nebula_slots`, seen in recorded saves, #282).
 3. The star and planet tables are cleared; counters (wormholes, stranded leaders, monsters, specials) reset.
 4. **Stars** (`stars_place`), for star i = 0..n-1:
    - class (colour) by weights per age: blue 20/10/5, white 25/15/5, yellow 10/16/30, orange 10/16/21, red 32/37/30,

@@ -18,6 +18,7 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/ai_rules.hpp"
 #include "openmoo2/sim/design_rules.hpp"
+#include "openmoo2/sim/diplomacy_rules.hpp"
 #include "openmoo2/sim/economy_rules.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/leader_rules.hpp"
@@ -29,7 +30,7 @@
 namespace openmoo2::save {
 
 inline constexpr std::size_t kLeaderRecordBytes = 59;
-inline constexpr std::size_t kLeaderCount = 67;
+inline constexpr std::size_t kPoolLeaders = 67;
 inline constexpr std::size_t kMonsterKinds = 6;  // the Orion guardian (owner 9) and the five space monsters (10..14)
 
 // Everything a new game needs besides the rule tables. Texts are the player's own data (read at run time by the
@@ -45,6 +46,7 @@ struct NewGameStateInput {
     // Texts and records of the player's data.
     std::vector<std::string> star_names{};       // the generator's name list (GalaxyInputs::star_names)
     std::vector<std::string> home_star_names{};  // per race (13): the name of the race's home star
+    std::string guarded_star_name{};             // the name of star 0, the star with the guardian
     std::vector<std::string> ruler_names{};      // per race, names_per_race each: the computer players' ruler names
     std::vector<std::string> race_names{};       // per race (13)
     std::vector<std::string> ship_names{};       // SHIPNAME list: the AI designs are named from it
@@ -65,6 +67,7 @@ struct NewGameStateInput {
     const sim::AiRules* ai = nullptr;
     const sim::MovementRules* movement = nullptr;
     const sim::TurnSmallRules* turn_small = nullptr;
+    const sim::DiplomacyRules* diplomacy = nullptr;
 };
 
 // Builds the state. Errors name what is missing or out of range (a rule table that is not given, a pool that does not

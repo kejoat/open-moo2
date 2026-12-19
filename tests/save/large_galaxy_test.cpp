@@ -102,7 +102,7 @@ save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std:
     for (std::size_t k = 0; k < save::kMonsterKinds; ++k) {
         in.monster_names[k] = "Monster" + std::to_string(k);
     }
-    in.leader_pool.resize(save::kLeaderCount);
+    in.leader_pool.resize(save::kPoolLeaders);
     for (auto& rec : in.leader_pool) {
         rec.fill(0);
         rec[0] = 'L';
@@ -119,6 +119,7 @@ save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std:
     in.ai = &rules().ai;
     in.movement = &rules().movement;
     in.turn_small = &rules().turn_small;
+    in.diplomacy = &rules().diplomacy;
     return in;
 }
 

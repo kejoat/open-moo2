@@ -54,16 +54,17 @@ const content::GameRules& rules() {
     return r;
 }
 
-save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std::uint8_t tech, std::uint32_t seed) {
-    const auto inputs = synthetic_inputs();
-    sim::NewGameSettings s;
-    s.players = players;
-    s.galaxy_size = size;
-    s.tech_level = tech;
+std::vector<sim::PickBlock> plain_picks() {
     std::vector<sim::PickBlock> picks(13);
     for (std::size_t r = 0; r < picks.size(); ++r) {
         picks[r][1] = static_cast<std::int8_t>(r % 3);  // some variety between the races
     }
+    return picks;
+}
+
+save::NewGameStateInput make_input(const sim::NewGameSettings& s, std::uint32_t seed,
+                                   const std::vector<sim::PickBlock>& picks) {
+    static const sim::GalaxyInputs inputs = synthetic_inputs();
     save::NewGameStateInput in;
     in.settings = s;
     in.seed = seed;
@@ -74,6 +75,7 @@ save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std:
     in.galaxy = *galaxy;
     in.human_ruler = "Ruler";
     in.star_names = inputs.star_names;
+    in.guarded_star_name = "Guard";
     for (int r = 0; r < 13; ++r) {
         in.home_star_names.push_back("Home" + std::to_string(r));
         in.race_names.push_back("Race" + std::to_string(r));
@@ -89,7 +91,7 @@ save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std:
     for (std::size_t k = 0; k < save::kMonsterKinds; ++k) {
         in.monster_names[k] = "Monster" + std::to_string(k);
     }
-    in.leader_pool.resize(save::kLeaderCount);
+    in.leader_pool.resize(save::kPoolLeaders);
     for (std::size_t i = 0; i < in.leader_pool.size(); ++i) {
         in.leader_pool[i].fill(0);
         in.leader_pool[i][0] = 'L';
@@ -106,7 +108,25 @@ save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std:
     in.ai = &rules().ai;
     in.movement = &rules().movement;
     in.turn_small = &rules().turn_small;
+    in.diplomacy = &rules().diplomacy;
     return in;
+}
+
+save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std::uint8_t tech, std::uint32_t seed) {
+    sim::NewGameSettings s;
+    s.players = players;
+    s.galaxy_size = size;
+    s.tech_level = tech;
+    return make_input(s, seed, plain_picks());
+}
+
+constexpr std::size_t kApps = 0x117;         // the state of every technology in the player record
+constexpr std::size_t kBuildings = 0x136;    // the building flags in the colony record
+constexpr std::size_t kArtifactMark = 0x70;  // star: its artifacts are used up
+
+// The star of an empire's home planet.
+std::size_t home_star(const save::NewGameStateInput& in, std::size_t empire) {
+    return in.galaxy.planets.at(static_cast<std::size_t>(in.galaxy.home_planets.at(empire))).star;
 }
 
 }  // namespace
@@ -353,8 +373,232 @@ TEST_CASE("new game state: an advanced start has settled colonies, equal fleets 
         }));
     }
     int offered = 0;
-    for (std::size_t i = 0; i < save::kLeaderCount; ++i) {
+    for (std::size_t i = 0; i < save::kPoolLeaders; ++i) {
         offered += s.star_gap[i * save::kLeaderRecordBytes + 0x39] == 4 ? 1 : 0;
     }
     CHECK(offered == 10);
+}
+
+TEST_CASE("new game state: the technologies of every start level follow the personalities, empire by empire",
+          "[newgame][save]") {
+    for (const std::uint8_t tech : {std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{2}}) {
+        const auto in = make_input(4, 1, tech, 0x0BADCAFE);
+        const auto built = save::build_new_game_save(in, "order");
+        REQUIRE(built.has_value());
+        // The same draws by hand: the stream goes on after the set-up of the empires; the designs draw nothing with
+        // Tactical Combat off.
+        sim::ResearchState rs;
+        rs.num_players = 4;
+        rs.options.tactical_combat_off = 1;
+        rs.options.invader_attacks = in.settings.antarans ? 1 : 0;
+        rs.options.civilization_level = tech;
+        rs.options.difficulty = in.settings.difficulty;
+        rs.options.stardate_x10 = rules().new_game.start_stardate_x10;
+        rs.rng.set_seed(in.start.rng_after);
+        for (int p = 0; p < 4; ++p) {
+            const auto& empire = in.start.players[static_cast<std::size_t>(p)];
+            rs.players.w8(p, 0x25, empire.race);
+            rs.players.w8(p, 0x27, empire.personality);
+            rs.players.w8(p, 0x28, empire.objective);
+            rs.players.w8(p, 0x205, empire.class_mix);
+            rs.players.w8(p, 0x206, empire.theme);
+            for (std::size_t k = 0; k < sim::kPickCount; ++k) {
+                rs.players.w8(p, 0x89F + static_cast<int>(k), static_cast<std::uint8_t>(empire.picks[k]));
+            }
+        }
+        for (int p = 0; p < 4; ++p) {
+            INFO("level " << int{tech} << " empire " << p);
+            REQUIRE(sim::start_technologies(rs, rules().research, rules().new_game, p,
+                                            rules().new_game.start_field_counts[tech]));
+            int wrong = 0;
+            for (int a = 1; a < sim::kResearchApps; ++a) {
+                const int got = built->players[static_cast<std::size_t>(p)].raw[kApps + static_cast<std::size_t>(a)];
+                wrong += got == rs.players.u8(p, static_cast<int>(kApps) + a) ? 0 : 1;
+            }
+            CHECK(wrong == 0);
+        }
+    }
+}
+
+TEST_CASE("new game state: the capital depends on the government, not on the Random-research trait",
+          "[newgame][save]") {
+    constexpr std::size_t kGovernment = 0, kRandomResearch = 0x8B4 - 0x89F;
+    for (const std::uint8_t tech : {std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{2}}) {
+        for (const int government : {2, 6}) {
+            for (const int random_research : {0, 1}) {
+                auto picks = plain_picks();
+                for (auto& block : picks) {
+                    block[kGovernment] = static_cast<std::int8_t>(government);
+                    block[kRandomResearch] = static_cast<std::int8_t>(random_research);
+                }
+                sim::NewGameSettings s;
+                s.players = 3;
+                s.tech_level = tech;
+                const auto in = make_input(s, 0x42, picks);
+                const auto built = save::build_new_game_save(in, "capital");
+                REQUIRE(built.has_value());
+                for (std::size_t p = 0; p < 3; ++p) {
+                    INFO("level " << int{tech} << " government " << government << " random research " << random_research
+                                  << " empire " << p);
+                    const auto planet = static_cast<std::size_t>(in.galaxy.home_planets[p]);
+                    const auto& home = built->colonies.at(built->planets[planet].colony);
+                    CHECK((home.raw[kBuildings + 9] != 0) == (government < 6));
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("new game state: only the artifacts of a settled star are used up", "[newgame][save]") {
+    for (const std::uint8_t tech : {std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{2}}) {
+        auto in = make_input(3, 1, tech, 0x1234);
+        for (auto& star : in.galaxy.stars) {
+            if (star.special != 11) {
+                star.special = 10;
+            }
+        }
+        for (auto& planet : in.galaxy.planets) {
+            planet.special = 10;
+        }
+        const auto built = save::build_new_game_save(in, "artifacts");
+        REQUIRE(built.has_value());
+        int settled = 0;
+        for (std::size_t s = 1; s < in.galaxy.stars.size(); ++s) {
+            INFO("level " << int{tech} << " star " << s);
+            const auto& raw = built->stars[s].raw;
+            CHECK((raw[kArtifactMark] != 0) == (raw[0x38] != 0));
+            settled += raw[0x38] != 0 ? 1 : 0;
+        }
+        CHECK(settled >= 3);
+        CHECK(settled < static_cast<int>(in.galaxy.stars.size()) - 1);
+    }
+}
+
+TEST_CASE("new game state: the human sees the owners of all settled stars only with the all-seeing pick",
+          "[newgame][save]") {
+    for (const int all_seeing : {0, 1}) {
+        auto picks = plain_picks();
+        for (auto& block : picks) {
+            block[0x8BA - 0x89F] = static_cast<std::int8_t>(all_seeing);
+        }
+        sim::NewGameSettings s;
+        s.players = 4;
+        const auto in = make_input(s, 0x31337, picks);
+        const auto built = save::build_new_game_save(in, "owners");
+        REQUIRE(built.has_value());
+        for (std::size_t p = 0; p < 4; ++p) {
+            INFO("all-seeing " << all_seeing << " empire " << p);
+            const int mark = built->stars[home_star(in, p)].raw[0x14];
+            CHECK(mark == (p == 0 || all_seeing != 0 ? static_cast<int>(p) : 0xFF));
+        }
+    }
+}
+
+TEST_CASE("new game state: the empires start with the attitudes of their races", "[newgame][save]") {
+    const auto in = make_input(8, 2, 1, 0x77);
+    const auto built = save::build_new_game_save(in, "attitudes");
+    REQUIRE(built.has_value());
+    int other_than_zero = 0;
+    for (std::size_t a = 0; a < 8; ++a) {
+        for (std::size_t b = 0; b < 8; ++b) {
+            INFO("empire " << a << " to " << b);
+            const std::size_t row = in.start.players[a].race;
+            const std::size_t col = in.start.players[b].race;
+            const auto want = static_cast<std::uint8_t>(
+                rules().diplomacy.race_attitude.at(row * static_cast<std::size_t>(sim::kDipRaces) + col) & 0xFF);
+            CHECK(int{built->players[a].raw[0x617 + b]} == int{want});
+            CHECK(int{built->players[a].raw[0x61F + b]} == int{want});
+            CHECK(int{built->players[a].raw[0x627 + b]} == 0);  // no treaty yet
+            other_than_zero += want != 0 ? 1 : 0;
+        }
+    }
+    CHECK(other_than_zero > 0);
+}
+
+TEST_CASE("new game state: the guarded star and the home stars are renamed over their drawn names", "[newgame][save]") {
+    const auto in = make_input(3, 1, 1, 0x99);
+    const auto built = save::build_new_game_save(in, "names");
+    REQUIRE(built.has_value());
+    CHECK(built->stars[0].name == "Guard");
+    for (std::size_t p = 0; p < 3; ++p) {
+        const std::size_t star = home_star(in, p);
+        const std::string home = "Home" + std::to_string(in.start.players[p].race);
+        CHECK(built->stars[star].name == home);
+        // the end of a longer drawn name stays behind the new one, as in the original
+        const std::string& drawn = in.star_names.at(static_cast<std::size_t>(in.galaxy.stars[star].name_index));
+        for (std::size_t i = home.size() + 1; i < drawn.size(); ++i) {
+            CHECK(static_cast<char>(built->stars[star].raw[i]) == drawn[i]);
+        }
+    }
+}
+
+TEST_CASE("new game state: free slots wait for the colony ships of an average start", "[newgame][save]") {
+    for (const std::uint8_t tech : {std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{2}}) {
+        const auto in = make_input(5, 1, tech, 0x13572468);
+        const auto built = save::build_new_game_save(in, "slots");
+        REQUIRE(built.has_value());
+        std::array<int, 5> kept{};
+        for (const auto& col : built->colonies) {
+            if (col.raw[1] != 0xFF) {
+                CHECK_FALSE(col.used());
+                ++kept.at(col.raw[1]);
+            }
+        }
+        for (std::size_t p = 0; p < 5; ++p) {
+            INFO("level " << int{tech} << " empire " << p);
+            int free = 0;
+            bool room = false;  // a colony ship holds the star only when it could settle there
+            for (const std::int16_t planet : in.galaxy.stars[home_star(in, p)].orbits) {
+                if (planet >= 0 && built->planets[static_cast<std::size_t>(planet)].colony == 0xFFFF) {
+                    ++free;
+                    room = room || in.galaxy.planets[static_cast<std::size_t>(planet)].kind == 3;
+                }
+            }
+            CHECK(kept.at(p) == (tech == 1 && room ? free : 0));
+        }
+        for (std::size_t k = 0; k < 8; ++k) {  // one date per empire, the other places stay empty
+            CHECK((built->players[0].raw[0x229 + 4 * k] != 0) == (k < 5));
+        }
+    }
+}
+
+TEST_CASE("new game state: every size, age, empire count, start level and difficulty gives a valid game",
+          "[newgame][save]") {
+    // Every size with every age and start level; the other settings go round so that all their values take part.
+    int n = 0;
+    for (std::uint8_t size = 0; size < 4; ++size) {
+        for (std::uint8_t age = 0; age < 3; ++age) {
+            for (std::uint8_t tech = 0; tech < 3; ++tech, ++n) {
+                sim::NewGameSettings s;
+                s.galaxy_size = size;
+                s.galaxy_age = age;
+                s.tech_level = tech;
+                s.players = static_cast<std::uint8_t>(2 + n % 7);
+                s.difficulty = static_cast<std::uint8_t>(n % 5);
+                s.tactical_combat = n % 2 == 1;
+                const auto in = make_input(s, 0x9E3779B9U * static_cast<std::uint32_t>(n + 1), plain_picks());
+                INFO("size " << int{size} << " age " << int{age} << " level " << int{tech} << " empires "
+                             << int{s.players} << " difficulty " << int{s.difficulty});
+                const auto built = save::build_new_game_save(in, "sweep");
+                REQUIRE(built.has_value());
+                CHECK_FALSE(save::check_original_layout(*built, "sweep").has_value());
+                CHECK(save::to_turn_state(*built, "sweep").has_value());
+                const sim::GeneratedGalaxy& g = in.galaxy;
+                REQUIRE(g.nebulae.size() <= g.nebula_slots.size());
+                for (std::size_t k = 0; k < g.nebulae.size(); ++k) {  // the records in use come first
+                    CHECK((g.nebulae[k].x == g.nebula_slots[k].x && g.nebulae[k].y == g.nebula_slots[k].y &&
+                           g.nebulae[k].kind == g.nebula_slots[k].kind));
+                }
+                for (std::size_t p = 0; p < s.players; ++p) {
+                    const auto planet = static_cast<std::size_t>(in.galaxy.home_planets[p]);
+                    const auto& home = built->colonies.at(built->planets.at(planet).colony);
+                    CHECK(home.owner == p);
+                    CHECK(home.population >= 8);
+                    const auto& raw = built->players[p].raw;
+                    CHECK(std::count(raw.begin() + 0xC5, raw.begin() + 0xC4 + 83, std::uint8_t{3}) ==
+                          rules().new_game.start_field_counts[tech]);
+                }
+            }
+        }
+    }
 }

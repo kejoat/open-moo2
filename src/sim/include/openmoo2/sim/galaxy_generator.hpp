@@ -171,6 +171,9 @@ struct GeneratedGalaxy {
     std::vector<GeneratedStar> stars{};
     std::vector<GeneratedPlanet> planets{};
     std::vector<Nebula> nebulae{};
+    // The four nebula records as a save holds them: a pass of the generator that was given up can leave a record behind
+    // those in use.
+    std::array<Nebula, 4> nebula_slots{};
     std::vector<std::int32_t> home_planets{};  // planet index of each player's home world, -1 none
     std::vector<std::pair<std::int32_t, std::int32_t>>
         colonies{};                           // (owner, planet) in creation order (homes, then extra)
