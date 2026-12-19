@@ -19,7 +19,7 @@ constexpr int kPlControl = 0x28, kPlPersonality = 0x27, kPlEliminated = 0x24, kP
               kPlResearch = 0x637, kPlPeaceWish = 0x80E, kPlLastAttacker = 0x204, kPlNoWar = 0x717,
               kPlRevengePlanet = 0x7C7, kPlRevengeEmpire = 0x7CA, kPlRevengeFlag = 0x816, kPlConquer = 0x8B8,
               kPlMonsterShy = 0x8B9, kPlFastShips = 0x8BC, kPlOrion = 0x1EF, kPlAntares = 0x1F0, kPlTechKnown = 0x117,
-              kPlRaceAttack = 0x8A6;
+              kPlRaceAttack = 0x8A6, kPlReserve = 0x32;
 // ship record
 constexpr int kShHull = 0x10, kShKind = 0x11, kShOwner = 0x63, kShMode = 0x64, kShTrip = 0x65, kShLeft = 0x6D,
               kShOfficer = 0x74;
@@ -683,6 +683,23 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
     return r;
 }
 
+// 0xE9CD3: one monster leaves (the lowest slot when several came together); the others stay and do not attack in this
+// turn, because the side's mark at the star goes.
+void BattleSearch::pay_monster(int player, int from, int to) {
+    int ship = -1;
+    for (int i = s_.num_ships - 1; i >= 0; --i) {
+        if (s_.ships.i8(i, kShOwner) == kPayingMonsterSide && s_.ships.u16(i, kShTrip) == (from & 0xFFFF)) {
+            ship = i;
+        }
+    }
+    if (ship != -1) {
+        env_.send_ship(ship, to);
+    }
+    s_.players.w32(player, kPlReserve, s_.players.u32(player, kPlReserve) - static_cast<std::uint32_t>(kMonsterDemand));
+    auto& np = presence.nonplayer.at(static_cast<std::size_t>(from));
+    np = static_cast<std::uint8_t>(np & ~(1U << (kPayingMonsterSide - 8)));
+}
+
 // ---- the step -------------------------------------------------------------------------------------------------------
 void BattleSearch::run() {
     build_presence();
@@ -733,10 +750,13 @@ void BattleSearch::run() {
             defender = s_.colonies.i8(colony, kCoOwner);
             s_.players.w8(defender, kPlLastAttacker, attacker);
         }
-        if (attacker == 12 && colony != -1) {
-            const int answer = human(defender) ? env_.monster_popup(defender, star) : -1;
-            if (answer != -1) {
-                defender = -1;  // the human pays the monster (its move is not ported: the popup hook said yes)
+        if (attacker == kPayingMonsterSide && colony != -1 && human(defender)) {
+            const int answer = env_.monster_popup(defender, star);
+            // The dialog only offers what can be paid and another star.
+            if (answer >= 0 && answer < num_stars_ && answer != star &&
+                static_cast<std::int32_t>(s_.players.u32(defender, kPlReserve)) >= kMonsterDemand) {
+                pay_monster(defender, star, answer);
+                defender = -1;
             }
         }
         if (defender != -1) {

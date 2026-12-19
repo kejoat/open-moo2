@@ -27,6 +27,7 @@ openmoo2_add_module(app
         src/turn_reports.cpp
         src/turn_run.cpp
         src/race_picks_window.cpp
+        src/monster_demand_window.cpp
         src/turn_windows.cpp
         src/wide_stage.cpp
     DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::save openmoo2::render

@@ -1837,6 +1837,10 @@ void battle_step(Ctx& c) {
         be.human_target = [&c, &ts, &st](int star, int human) {
             return c.hooks.battle_target ? c.hooks.battle_target(ts, st, star, human) : std::pair<int, int>{-1, -1};
         };
+        be.monster_popup = [&c, &ts, &st](int human, int star) {
+            return c.hooks.monster_demand ? c.hooks.monster_demand(ts, st, star, human) : -1;
+        };
+        be.send_ship = [&fl](int ship, int star) { fl.send_campaign_ship(ship, star); };
         const auto strategic = [&c, &ts, &st, ce, summary](const BattleFight& f) {
             summary->reset();
             const int r = campaign_strategic_combat(st, f, ts.num_stars, ts.options.tactical_combat_off, c.r.combat,

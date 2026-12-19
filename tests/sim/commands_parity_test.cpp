@@ -10,6 +10,7 @@
 //   case NAME START.GAM BEFORE.GAM AFTER.GAM      (paths relative to the case file; AFTER "-" = no turn was played)
 //   order <command text>                         (one or more, in the order given in the original)
 //   answer <command text>                        (optional: given after the turn, like a question the turn asks)
+//   monster STAR                                 (optional: the human pays the monster of the turn and sends it there)
 //   name colony|outpost|transport|hull TEXT       (optional: the texts of the player's data that designs carry; hull
 //                                                 once per hull class from class 0)
 //   skip treasury-after <reason>                 (optional: a known gap of the turn port, named in the output)
@@ -31,6 +32,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/battles.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
 
@@ -47,6 +49,7 @@ struct OrderCase {
     fs::path start, before, after;
     std::vector<std::string> orders;
     std::vector<std::string> answers{};                                     // given after the turn
+    int monster_star = -1;                                                  // where a paid monster goes
     std::string skip_treasury_after{};                                      // reason, empty = compare
     std::string colony_ship_name{}, outpost_ship_name{}, transport_name{};  // texts of the player's data
     std::vector<std::string> hull_names{};                                  // the same: hull classes 0, 1, ...
@@ -74,6 +77,8 @@ std::vector<OrderCase> read_cases(const fs::path& file) {
             out.back().orders.push_back(line.substr(line.find("order") + 6));
         } else if (kind == "answer" && !out.empty()) {
             out.back().answers.push_back(line.substr(line.find("answer") + 7));
+        } else if (kind == "monster" && !out.empty()) {
+            words >> out.back().monster_star;
         } else if (kind == "name" && !out.empty()) {  // name colony|outpost|transport|hull TEXT (local case files only)
             std::string which, text;
             words >> which;
@@ -253,8 +258,18 @@ TEST_CASE("commands: the same orders on the same save give the original's record
 
         // One turn from the same generator state: the ordered colonies' production and the treasuries.
         ours.rng.set_seed(before.rng.seed());
-        const sim::TurnReport report = sim::run_turn(ours, *rules);
+        sim::TurnHooks hooks;
+        int demands = 0;
+        if (c.monster_star != -1) {
+            hooks.monster_demand = [&](sim::TurnState&, sim::EconomyState&, int, int human) {
+                ++demands;
+                empire_orders.insert(human);
+                return c.monster_star;
+            };
+        }
+        const sim::TurnReport report = sim::run_turn(ours, *rules, hooks);
         REQUIRE(report.ok);
+        CHECK(demands == (c.monster_star != -1 ? 1 : 0));
         for (const std::string& text : c.answers) {
             const auto command = sim::parse_command(text);
             REQUIRE(command.has_value());
@@ -309,6 +324,14 @@ TEST_CASE("commands: the same orders on the same save give the original's record
         }
         if (leader_orders) {
             check_leaders(after, "after the turn");
+        }
+        for (int ship = 0; c.monster_star != -1 && ship < ours.num_ships; ++ship) {
+            if (ours.ships.i8(ship, 0x63) == sim::kPayingMonsterSide) {
+                auto diff = record_diff(ours.ships, after.ships, ship);
+                std::erase_if(diff, [](const std::string& d) { return d.starts_with("+0x72 "); });
+                INFO("monster ship " << ship << " after the turn differs at " << joined(diff));
+                CHECK(diff.empty());
+            }
         }
         for (const int ship : ordered_ships) {
             // Mode, trip and position (+0x64..+0x6E): the crew experience (+0x72) grows by one in the original's turn

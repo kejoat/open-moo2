@@ -25,6 +25,7 @@
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_chain.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -163,6 +164,9 @@ private:
                        .colony = colony,
                        .attacker = attacker,
                        .defender = defender});
+        };
+        hooks.monster_demand = [this](sim::TurnState& ts, sim::EconomyState& st, int star, int human) {
+            return ask({.kind = Kind::monster, .turn = &ts, .tables = &st, .star = star, .human = human}).first;
         };
         hooks.battle_summary = [this](sim::TurnState& ts, sim::EconomyState& st, const sim::CombatSummary& summary) {
             (void)ask({.kind = Kind::report,
@@ -304,7 +308,7 @@ private:
     // The dialog of the waiting question over the galaxy map as the battle step sees it (a picture only: the map below
     // a dialog gets no input).
     ui::Transition question_screen() {
-        const BattleQuestion& q = worker_->question();
+        BattleQuestion q = worker_->question();
         auto snapshot = battle_snapshot(session_, q);
         if (snapshot) {
             const auto own = std::exchange(session_.save, *snapshot);
@@ -312,6 +316,9 @@ private:
             session_.save = own;
             if (map) {
                 backdrop_ = std::move(*map);
+                if (const auto* shown = dynamic_cast<const ui::GalaxyMapScreen*>(backdrop_.get())) {
+                    q.panel_style = [shown] { return shown->panel_text_style(); };  // below the dialog as long as it
+                }
             } else {
                 OPENMOO2_LOG_WARN("app", "battle step: no map behind the dialog: {}", map.error());
             }

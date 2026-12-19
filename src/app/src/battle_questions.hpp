@@ -14,6 +14,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/colony_attack.hpp"
 #include "openmoo2/sim/combat_summary.hpp"
@@ -24,7 +25,7 @@
 namespace openmoo2::app {
 
 struct BattleQuestion {
-    enum class Kind : std::uint8_t { target, choice, bombing, invasion, attacked, report };
+    enum class Kind : std::uint8_t { target, choice, bombing, invasion, attacked, report, monster };
     Kind kind = Kind::target;
     sim::TurnState* turn = nullptr;       // valid while the turn waits
     sim::EconomyState* tables = nullptr;  // the same; the battle step keeps the tables here
@@ -37,11 +38,14 @@ struct BattleQuestion {
     bool won = false;
     int defender = -1;  // attacked: the human defends against `attacker` (colony slot in `colony`, star in `star`)
     sim::CombatSummary summary{};  // report: the counts of the auto-resolve battle just fought
+    // monster: the one in orbit at `star` asks `human` for money. The style the galaxy map's panel was written in last.
+    std::function<render::TextStyle()> panel_style{};
     // Invasion: the blocks and the generator state before the fight (the screen replays it).
     sim::InvasionResult replay{};
 };
 
-// What the human answers: for `target` (side, colony), -1/-1 = no attack; otherwise the first number is the choice.
+// What the human answers: for `target` (side, colony), -1/-1 = no attack; for `monster` the star it goes to, -1 = none;
+// otherwise the first number is the choice.
 using BattleAnswer = std::pair<int, int>;
 inline constexpr BattleAnswer kNoBattleAnswer{-1, -1};
 
@@ -57,6 +61,10 @@ using ConfirmedAttacks = std::set<std::pair<int, int>>;
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
     Session& session, const BattleQuestion& q, std::shared_ptr<const save::SaveFile> snapshot,
     std::shared_ptr<ConfirmedAttacks> confirmed, std::function<void(BattleAnswer)> reply);
+
+// The monster's dialog (monster_demand_window.cpp, #262).
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> monster_demand_screen(
+    Session& session, const BattleQuestion& q, const save::SaveFile& game, std::function<void(BattleAnswer)> reply);
 
 // The name in a leader record; empty for a number outside the table.
 [[nodiscard]] std::string leader_name(const sim::RecordTable& leaders, int record);

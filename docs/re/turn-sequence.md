@@ -832,6 +832,25 @@ bombing, after it and with troops, and the treaty question differ in 0 pixels, t
 planets. After the turn the original is one draw ahead (its news screen is open by then; *hypothesis* for the cause). Read from the code
 only: biological hits, mind control, DESTROY, the treaty rules other than a non-aggression pact with trade.
 
+**The monster that asks for money** (2026-12-19, #262; 0xCC735, effect 0xE9CD3; program: `ui/monster_demand_screen.hpp`, hook
+`monster_demand`). When side 12 attacks a colony of a human, the dialog comes before the battle and before the attack notice. The other
+monsters never ask; a computer empire is attacked at once.
+
+- `MAINPUPS.LBX` 0x48 (640 x 480, at 0, 0) over the galaxy map, buttons 0x46 (186, 313; CANCEL, Escape) and 0x47 (381, 313; ACCEPT, key `y`).
+  The small map (302, 156), 148 x 94, shows all stars with the 3 x 3 pictures `GSTAR.LBX` 1 + number (numbers as in the colonies list); a
+  star's field is 6 x 6 pixels. The stars are drawn anew only when the text or the named star changes; each one drawn moves its picture on
+  by one frame until the sixth, and nothing sets them back.
+- The text (E 0x22B: 500 BC, leader, star) is squeezed into 262 x 35 at (188, 271), in the style the panel of the map was written in last.
+- ACCEPT with less than 500 BC: E 0x247, only CANCEL helps. Otherwise E 0x1D0: the player chooses the star the monster shall go to; the
+  star under the pointer is named at (376, 254), a black hole is not (a click on it counts all the same). A click on its own star
+  gives the notice E 0x240. ACCEPT stays alive, CANCEL still refuses (nothing has been paid yet).
+- CANCEL: it attacks (notice and battle as usual).
+- A star: **one** ship of side 12 in orbit leaves, the one with the lowest slot; it gets the normal trip (0xFF799, 0xFFD08: mode 2, star + 1000,
+  speed 1, so many turns), 500 BC are taken and the side's mark at the star is cleared. When several came together the others do not
+  attack in this turn, and the pass at the end of the step (0xE6E52) lets each of them vanish with a chance of 1 in 2. The answer draws
+  nothing.
+- *Verified* live (English, German): all texts, the three states, the notice, the ships and the treasury after one and after two monsters.
+
 A council preview (the program runs the turn once ahead to know whether a council meets) does not ask these questions: a battle the human
 then decides differently can change the result of that preview.
 

@@ -334,6 +334,9 @@ struct TurnHooks {
     // for the step). The select-combat dialog of a human who may attack at a star: (side, colony) to attack, (-1, -1)
     // none; without a hook the human does not attack (the AI's and the monsters' attacks on the human still happen).
     std::function<std::pair<int, int>(TurnState&, EconomyState& tables, int star, int human)> battle_target{};
+    // Step 25, a monster arrived at a colony of the human and asks for money: the star it shall go to instead (it must
+    // be another one and the human needs the money), -1 = refused, it attacks. Without a hook it attacks.
+    std::function<int(TurnState&, EconomyState& tables, int star, int human)> monster_demand{};
     // Step 25, the human is the defender of a battle that happens (single player): the popup that names the attacker,
     // before the fight (any kind). The arguments are the empires (8 and above: a non-player side), the colony slot
     // (-1: the star is meant) and the star. No effect on the simulation; without a hook nothing is shown.

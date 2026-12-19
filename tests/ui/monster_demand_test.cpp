@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The answers of the dialog of a monster that asks for money (issue #262), without pictures.
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <optional>
+
+#include "openmoo2/ui/monster_demand_screen.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+ui::InputEvent mouse(ui::InputEvent::Type type, render::Point at) {
+    ui::InputEvent e;
+    e.type = type;
+    e.button = ui::MouseButton::left;
+    e.pos = at;
+    return e;
+}
+
+ui::Transition::Kind click(ui::MonsterDemandScreen& screen, render::Point at) {
+    const auto down = screen.handle(mouse(ui::InputEvent::Type::mouse_down, at)).kind;
+    const auto up = screen.handle(mouse(ui::InputEvent::Type::mouse_up, at)).kind;
+    return down == ui::Transition::Kind::stay ? up : down;
+}
+
+struct Dialog {
+    std::optional<int> answer{};
+    ui::MonsterDemandScreen screen;
+    explicit Dialog(bool can_pay) : screen(std::make_shared<ui::MonsterDemandArt>(), model(can_pay)) {}
+    ui::MonsterDemandScreen::Model model(bool can_pay) {
+        ui::MonsterDemandScreen::Model m;
+        m.can_pay = can_pay;
+        m.star = 1;
+        m.map.map_scale = 10;
+        m.map.stars = {{.name = "a", .x = 100, .y = 100}, {.name = "b", .x = 300, .y = 200}};
+        m.answer = [this](int star) { answer = star; };
+        return m;
+    }
+};
+
+constexpr render::Point kRefuse{200, 320};
+constexpr render::Point kPay{400, 320};
+const render::Point kStarA{302 + (100 * 100 * 10) / 3419, 156 + (100 * 100 * 10) / 4256};
+
+}  // namespace
+
+TEST_CASE("monster demand: paying leads to the choice of another star", "[ui][battle]") {
+    Dialog d(true);
+    using State = ui::MonsterDemandScreen::State;
+    CHECK(click(d.screen, kStarA) == ui::Transition::Kind::stay);  // the map answers only after ACCEPT
+    CHECK_FALSE(d.answer.has_value());
+    CHECK(click(d.screen, kPay) == ui::Transition::Kind::stay);
+    CHECK(d.screen.state() == State::choose_star);
+    CHECK(click(d.screen, kStarA) == ui::Transition::Kind::pop);
+    CHECK(d.answer == 0);
+}
+
+TEST_CASE("monster demand: a refusal is possible in every state, without the money nothing else", "[ui][battle]") {
+    Dialog poor(false);
+    CHECK(click(poor.screen, kPay) == ui::Transition::Kind::stay);
+    CHECK(poor.screen.state() == ui::MonsterDemandScreen::State::no_money);
+    CHECK(click(poor.screen, kStarA) == ui::Transition::Kind::stay);
+    CHECK_FALSE(poor.answer.has_value());
+    CHECK(click(poor.screen, kRefuse) == ui::Transition::Kind::pop);
+    CHECK(poor.answer == -1);
+
+    Dialog rich(true);
+    (void)click(rich.screen, kPay);
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    CHECK(rich.screen.handle(escape).kind == ui::Transition::Kind::pop);
+    CHECK(rich.answer == -1);
+}

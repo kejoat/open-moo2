@@ -23,6 +23,8 @@
 namespace openmoo2::sim {
 
 inline constexpr int kBattleSides = 15;          // sides 0..7 empires, 8 the extra opponent, 9..14 monsters
+inline constexpr int kPayingMonsterSide = 12;    // the one that asks for money at a human's colony (#262)
+inline constexpr int kMonsterDemand = 500;       // BC
 inline constexpr int kBattlePresenceBytes = 11;  // per star and empire
 
 // The per-step tables of the battle search (the original's arrays of the step).
@@ -71,6 +73,8 @@ struct BattleEnv {
         return std::pair<int, int>{-1, -1};
     };
     std::function<int(int defender, int star)> monster_popup = [](int, int) { return -1; };
+    // the trip of a campaign ship to another star (the paid monster leaves)
+    std::function<void(int ship, int star)> send_ship = [](int, int) {};
     // A battle is about to start in which the human is the defender (single player, a battle that really happens: the
     // original's "attacks" popup, shown before the fight whatever its kind): attacker, defender, colony slot (-1 none),
     // star.
@@ -136,6 +140,7 @@ private:
     void determine_retreat(int star, int side, int colony);
     void kill_noncombat(const std::vector<int>& fleet);
     void reset_presence(int star, int side);
+    void pay_monster(int player, int from, int to);
     void update_needs(int star, int a, int b);
     [[nodiscard]] bool human(int p) const;
     [[nodiscard]] bool ai_can_retreat(int p, int colony) const;

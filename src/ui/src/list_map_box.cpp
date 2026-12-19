@@ -11,26 +11,27 @@ namespace {
 constexpr std::string_view kArchive = "GSTAR.LBX";
 constexpr std::size_t kFirstPicture = 23;  // by owner colour 0..7, 31 without an owner, 32 a black hole
 constexpr std::size_t kPictureEntries = 10;
+constexpr std::size_t kFirstMapPicture = 1;  // the same in the colours of the galaxy map, number 9 included
 
 constexpr std::int32_t kFullWidth = 506000, kFullHeight = 400000;  // the map at scale 10, in thousandths
-constexpr std::int32_t kStepX = kFullWidth / kListMapBox.w;
-constexpr std::int32_t kStepY = kFullHeight / kListMapBox.h;
 
-render::Point scaled(const sim::ColoniesListView& view, std::size_t star, std::int32_t extra) {
+render::Point scaled(const sim::ColoniesListView& view, std::size_t star, std::int32_t extra, render::Rect box) {
     const sim::ListMapStar& s = view.stars[star];
     const std::int32_t scale = std::max<std::int32_t>(view.map_scale, 1);
-    return {kListMapBox.x + s.x * 1000 / scale * 10 / (kStepX + extra),
-            kListMapBox.y + s.y * 1000 / scale * 10 / (kStepY + extra)};
+    return {box.x + s.x * 1000 / scale * 10 / (kFullWidth / box.w + extra),
+            box.y + s.y * 1000 / scale * 10 / (kFullHeight / box.h + extra)};
 }
 
 }  // namespace
 
-Expected<ListMapArt, std::string> load_list_map_art(Assets& assets) {
+Expected<ListMapArt, std::string> load_list_map_art(Assets& assets, ListMapLook look) {
     ListMapArt art;
+    const std::size_t frames = look == ListMapLook::galaxy_map ? kMapStarFrames : kListMapFrames;
     for (std::size_t i = 0; i < kListMapPictures; ++i) {
         // Number 9 is never drawn here; a black hole (10) takes the last picture.
-        const std::size_t entry = kFirstPicture + std::min(i, kPictureEntries - 1);
-        for (std::size_t f = 0; f < kListMapFrames; ++f) {
+        const std::size_t entry =
+            look == ListMapLook::galaxy_map ? kFirstMapPicture + i : kFirstPicture + std::min(i, kPictureEntries - 1);
+        for (std::size_t f = 0; f < frames; ++f) {
             auto s = assets.sprite(kArchive, entry, f);
             if (!s) {
                 return Unexpected<std::string>{s.error()};
@@ -41,13 +42,14 @@ Expected<ListMapArt, std::string> load_list_map_art(Assets& assets) {
     return art;
 }
 
-render::Point list_map_star_at(const sim::ColoniesListView& view, std::size_t star) {
-    return scaled(view, star, 0);
+render::Point list_map_star_at(const sim::ColoniesListView& view, std::size_t star, render::Rect box) {
+    return scaled(view, star, 0, box);
 }
 
-render::Rect list_map_star_field(const sim::ColoniesListView& view, std::size_t star) {
-    const render::Point p = scaled(view, star, 1);
-    return {p.x - 2, p.y - 2, 5, 5};
+render::Rect list_map_star_field(const sim::ColoniesListView& view, std::size_t star, render::Rect box,
+                                 std::int32_t size) {
+    const render::Point p = scaled(view, star, 1, box);
+    return {p.x - 2, p.y - 2, size, size};
 }
 
 std::optional<std::size_t> list_map_star_under(const sim::ColoniesListView& view, render::Point at) {
@@ -60,12 +62,11 @@ std::optional<std::size_t> list_map_star_under(const sim::ColoniesListView& view
 }
 
 void draw_list_map(Surface& surface, const ListMapArt& art, const sim::ColoniesListView& view, std::int32_t scanned,
-                   std::uint32_t pass, std::int32_t right) {
-    surface.set_clip(
-        {kListMapBox.x + right, kListMapBox.y, kListMapBox.x + right + kListMapBox.w, kListMapBox.y + kListMapBox.h});
+                   std::uint32_t pass, std::int32_t right, render::Rect box, std::span<const std::uint8_t> frames) {
+    surface.set_clip({box.x + right, box.y, box.x + right + box.w, box.y + box.h});
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
         const std::size_t picture = std::min<std::size_t>(view.stars[i].picture, kListMapPictures - 1);
-        std::size_t frame = 0;
+        std::size_t frame = i < frames.size() ? frames[i] : 0;
         if (static_cast<std::int32_t>(i) == scanned) {
             // The frame counter belongs to the picture, and every other star drawn with the same picture sets it back:
             // the scanned star then stays in frame 1.
@@ -73,7 +74,7 @@ void draw_list_map(Surface& surface, const ListMapArt& art, const sim::ColoniesL
             frame = shared > 1 ? 1 : pass % kListMapFrames;
         }
         if (const auto& sprite = art.stars[picture][frame]) {
-            const render::Point p = list_map_star_at(view, i);
+            const render::Point p = list_map_star_at(view, i, box);
             surface.draw(*sprite, {p.x + right - 1, p.y - 1});
         }
     }
