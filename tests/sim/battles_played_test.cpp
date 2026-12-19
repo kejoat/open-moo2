@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -188,10 +189,11 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
         if (bc.fight != "real") {
             continue;  // the cases with a stand-in battle routine are for the search alone (not this test)
         }
-        const auto before = save::read_save_file(fs::path(dir) / (name + ".GAM"));
+        auto before = save::read_save_file(fs::path(dir) / (name + ".GAM"));
         const auto after = save::read_save_file(fs::path(dir) / (name + ".after.GAM"));
         REQUIRE(before.has_value());
         REQUIRE(after.has_value());
+        save::apply_load_fixups(*before);  // the original loaded the file
         auto loaded = save::to_turn_state(*before, name);
         auto wanted = save::to_turn_state(*after, name + ".after");
         REQUIRE(loaded.has_value());
