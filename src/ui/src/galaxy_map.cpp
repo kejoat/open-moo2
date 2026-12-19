@@ -1064,6 +1064,9 @@ void GalaxyMapScreen::rename_own_star(const std::string& name) {
 }
 
 Transition GalaxyMapScreen::tick() {
+    if (refresh_) {
+        refresh_(*this);
+    }
     if (start_prompt_) {
         const StartPrompt prompt = std::move(start_prompt_);
         start_prompt_ = nullptr;

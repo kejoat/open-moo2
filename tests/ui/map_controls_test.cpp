@@ -305,7 +305,8 @@ TEST_CASE("fleet panel: the map under it stays usable", "[ui][galaxy][fleet-pane
             return ui::Transition::pop();
         };
         h.plan = [](const std::vector<std::uint16_t>&, std::size_t) { return sim::MovePlan{.ok = true, .eta = 2}; };
-        h.order = [&ordered](const std::vector<std::uint16_t>&, std::size_t star, std::optional<std::uint16_t>) {
+        h.order = [&ordered](const std::vector<std::uint16_t>&, std::size_t star, const std::vector<std::uint16_t>&,
+                             std::optional<std::size_t>) {
             ordered.push_back(star);
             return std::optional<sim::FleetPanelView>{};
         };

@@ -645,12 +645,7 @@ CommandResult move_ships(TurnState& ts, const TurnRules& rules, PlayerId player,
                 m.ships.w16(ships.front(), kShipColoniseWord, o.colonise_planet);
                 m.ships.w16(ships.front(), kShipColoniseFlag, 1);
             } else {
-                // Sending a colony ship anywhere else clears its target planet (verified: 0 becomes 0xFFFF).
-                for (const int slot : ships) {
-                    if (m.ships.u8(slot, mov::kShKind) == kShipKindColony) {
-                        m.ships.w16(slot, kShipColoniseWord, 0xFFFF);
-                    }
-                }
+                cmd::clear_colonise_orders(m, ships);
             }
             result = {.refusal = CommandRefusal::none,
                       .message = std::format("{} ship(s) ordered to star {}, {} turn(s)", ships.size(), o.star,
@@ -846,6 +841,9 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
     if (is_empire_order(command)) {
         return apply_empire_command(state, rules, command);
     }
+    if (is_fleet_order(command)) {
+        return apply_fleet_command(state, rules, command);
+    }
     EconomyLoan loan(state);
     EconomyState& st = state.economy_shell;
     // A refused order must leave no trace: the checks run before the first write, so only the counts the loan set
@@ -958,6 +956,9 @@ std::string_view to_string(CommandRefusal refusal) noexcept {
 }
 
 std::string to_text(const Command& command) {
+    if (is_fleet_order(command)) {
+        return fleet_order_text(command);
+    }
     return std::visit(
         [&](const auto& order) -> std::string {
             using T = std::decay_t<decltype(order)>;
@@ -1024,12 +1025,14 @@ std::string to_text(const Command& command) {
                 return std::format("leader-offer {} {}", command.player, order.accept ? 1 : 0);
             } else if constexpr (std::is_same_v<T, ExchangeTech>) {
                 return std::format("exchange {} {} {} {}", command.player, order.other, order.give, order.take);
-            } else {
+            } else if constexpr (std::is_same_v<T, MoveShips>) {
                 std::string out = std::format("move {} {} {}", command.player, order.star, order.colonise_planet);
                 for (const std::uint16_t ship : order.ships) {
                     out += std::format(" {}", ship);
                 }
                 return out;
+            } else {
+                return {};  // the fleet orders above
             }
         },
         command.order);
@@ -1071,6 +1074,9 @@ Expected<Command, std::string> parse_command(std::string_view text) {
     const auto words = words_of(text);
     if (words.empty()) {
         return Unexpected<std::string>{"empty command"};
+    }
+    if (auto fleet = parse_fleet_order(words)) {
+        return std::move(*fleet);
     }
     const std::string_view kind = words.front();
     if (kind == "leaders" || kind == "leader-offer") {
@@ -1135,7 +1141,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
             "found, name-star, design, "
             "propose, break, "
             "war, surrender, ignore, spy-mode, demand, gift, exchange, tax, scrap-freighters"
-            ", leaders, leader-offer)",
+            ", leaders, leader-offer, scrap, relocate, engage, unload, portal-attack)",
             kind)};
     }
     auto player = number(words[1], "player", 0, 7);

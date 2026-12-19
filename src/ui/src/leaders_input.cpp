@@ -369,16 +369,13 @@ void LeadersScreen::cycle(std::int32_t direction) {
         }
         return;
     }
-    const auto count = static_cast<std::int32_t>(view_.fleets.icons.size());
-    for (std::int32_t k = 1; k <= count; ++k) {
-        const std::int32_t icon = ((std::max(state_.fleet_icon, 0) + direction * k) % count + count) % count;
-        if (view_.fleets.icons[static_cast<std::size_t>(icon)].owner == view_.viewer) {
-            state_.fleet_icon = icon;
-            state_.first_row = 0;
-            state_.hover_ship = -1;
-            state_.selected_ship = -1;
-            return;
-        }
+    const std::int32_t icon = view_.fleets.next_fleet(
+        state_.fleet_icon, direction, [&](std::size_t i) { return view_.fleets.icons[i].owner == view_.viewer; });
+    if (icon >= 0) {
+        state_.fleet_icon = icon;
+        state_.first_row = 0;
+        state_.hover_ship = -1;
+        state_.selected_ship = -1;
     }
 }
 

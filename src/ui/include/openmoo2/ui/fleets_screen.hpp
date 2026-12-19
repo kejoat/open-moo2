@@ -1,24 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The fleets screen, read-only (issue #153, milestone M3), Classic presentation: what the original draws, in its order
-// (docs/re/fleets-screen.md): the background picture, the small star map with the fleet icons, the grid of the ships of
-// one fleet (four columns, five rows, a scroll bar for more), the buttons in their lit or dimmed state and the
-// ship-colour palette. The screen changes nothing: the original's ship orders (relocate, scrap, merging) are not
-// offered; the pointer, the selection of ships and the scroll bar work as in the original.
+// The fleets screen (issues #153, #248), Classic presentation: what the original draws, in its order
+// (docs/re/fleets-screen.md): the background picture, the line and the data panel of what the pointer is on, the small
+// star map with the fleet icons and the trip lines, the grid of the ships of one fleet (four columns, five rows, a
+// scroll bar for more), the buttons in their lit or dimmed state and the ship-colour palette. Orders (move, scrap,
+// relocate) go out as simulation commands through FleetsHooks; without hooks the screen only shows.
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/sprite.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/fleets_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/fleets_panel.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -27,6 +32,7 @@ namespace openmoo2::ui {
 inline constexpr render::Rect kFleetsMapBox{15, 52, 305, 182};  // the small star map (the stars are clipped to it)
 inline constexpr std::int32_t kFleetsGridColumns = 4;
 inline constexpr std::int32_t kFleetsGridRows = 5;
+inline constexpr std::int32_t kFleetsGridShips = kFleetsGridColumns * kFleetsGridRows;
 inline constexpr std::int32_t kFleetsCellLeft = 347;  // top-left of the first grid cell
 inline constexpr std::int32_t kFleetsCellTop = 53;
 inline constexpr std::int32_t kFleetsCellStepX = 62;
@@ -61,8 +67,9 @@ struct FleetsArt {
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
     std::shared_ptr<const render::Sprite> background{};
-    std::shared_ptr<const render::Sprite> dim_all{}, dim_scrap{}, dim_leaders{};
-    std::shared_ptr<const render::Sprite> support{}, combat{};  // the "on" frames
+    std::shared_ptr<const render::Sprite> dim_all{}, dim_relocate{}, dim_scrap{}, dim_leaders{};
+    std::shared_ptr<const render::Sprite> relocate_on{};                       // RELOCATE while the mode is on
+    std::array<std::shared_ptr<const render::Sprite>, 2> support{}, combat{};  // frames: off, on
     std::shared_ptr<const render::Sprite> scanned_box{}, selected_box{};
     std::shared_ptr<const render::Sprite> thumb{};
     std::array<std::shared_ptr<const render::Sprite>, 11> map_stars{};  // 5 x 5 markers by class
@@ -72,23 +79,52 @@ struct FleetsArt {
     // Ship pictures by SHIPS.LBX entry (colour block x 50 + picture) and the palette part of each colour block.
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> ships{};
     std::array<std::optional<formats::PalettePart>, 8> ship_palettes{};
+    std::map<std::uint8_t, std::shared_ptr<const render::Sprite>> portraits{};  // of the ships' officers, by number
+    FleetsTexts texts{};
 };
 
 // Loads the art for `view`. Errors name the archive, the entry and the problem.
 [[nodiscard]] Expected<std::shared_ptr<const FleetsArt>, std::string> load_fleets_art(Assets& assets,
                                                                                       const sim::FleetsView& view);
 
+// What a click on a star does (docs/re/fleets-screen.md "Relocation").
+enum class FleetsMode : std::uint8_t {
+    orders,        // the selected ships go there
+    relocate,      // RELOCATE: the first click picks the star whose new ships leave, the second their destination
+    relocate_all,  // F5: one click sends every relocation of the empire there
+};
+
 // What changes while the screen is open (presentation state, not simulation).
 struct FleetsState {
-    std::int32_t icon = -1;         // the fleet icon whose ships the grid shows, -1 none
-    std::int32_t first_row = 0;     // first visible grid row
-    std::int32_t hover_ship = -1;   // index of the ship the pointer was on last (the original keeps it), -1 none
-    std::vector<bool> selected{};   // per ship of the shown fleet
-    std::uint32_t flash_frame = 0;  // frame of the shown fleet's blinking icon on the map
+    std::int32_t icon = -1;        // the fleet icon whose ships the grid shows, -1 none
+    std::int32_t first_row = 0;    // first visible grid row
+    std::int32_t hover_ship = -1;  // index of the ship the pointer was on last (the original keeps it), -1 none
+    std::int32_t hover_star = -1;  // the star the line under the map names; kept like the ship
+    std::int32_t hover_icon = -1;  // the fleet icon the line under the map describes
+    std::vector<bool> selected{};  // per ship of the shown fleet
+    bool support = true;           // the two filters: colony, outpost and transport ships ...
+    bool combat = true;            // ... and warships
+    FleetsMode mode = FleetsMode::orders;
+    std::int32_t relocate_from = -1;      // FleetsMode::relocate: the star picked first
+    std::optional<sim::MovePlan> plan{};  // the trip of the selected ships to `hover_star`
+    std::uint32_t flash_frame = 0;        // frame of the shown fleet's blinking icon on the map
+    std::uint32_t line_phase = 0;         // the moving pattern of the lines (0..7)
 };
+
+// The ships of the shown fleet the filters let through, as indexes into it: the grid's cells.
+[[nodiscard]] std::vector<std::size_t> fleets_listed(const sim::FleetsView& view, const FleetsState& state);
 
 // The state on entering: the first own fleet shown, scrolled to the top, nothing selected.
 [[nodiscard]] FleetsState fleets_initial_state(const sim::FleetsView& view);
+
+// The shown fleet is the viewer's own.
+// The bar of a damaged warship (`width` x 5) with its top left corner at `at`: what is left in green, the rest in red.
+void draw_damage_bar(Surface& surface, const sim::FleetsShip& ship, render::Point at, std::int32_t width);
+[[nodiscard]] bool fleets_shows_own(const sim::FleetsView& view, const FleetsState& state);
+// The top-left corner of a grid cell (0..19).
+[[nodiscard]] render::Point fleets_cell_at(std::int32_t cell);
+// The top-left corner of the 6 x 6 field of a star the pointer can hit; the lines end in its middle.
+[[nodiscard]] render::Point fleets_star_field(const sim::FleetsView& view, std::size_t index);
 
 // The map position of a star's marker centre.
 [[nodiscard]] render::Point fleets_star_at(const sim::FleetsView& view, std::size_t index);
@@ -110,22 +146,82 @@ void fleets_apply_ship_palette(Surface& surface, const FleetsArt& art, const sim
 
 void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, const FleetsState& state);
 
+// The screen itself is in fleets_actions.cpp.
+// What the screen needs from the app. Everything optional: without a handler the click does nothing.
+struct FleetsHooks {
+    enum class Box : std::uint8_t { notice, warning };  // the original's box kinds 0 and 3
+    // Changes with every order, turn or load: the screen then takes `load`'s new view.
+    std::function<std::uint64_t()> revision{};
+    std::function<std::optional<std::pair<sim::FleetsView, std::shared_ptr<const FleetsArt>>>()> load{};
+    std::function<std::optional<sim::MovePlan>(const std::vector<std::uint16_t>& ships, std::size_t star)> plan{};
+    std::function<sim::CommandResult(sim::Command command)> order{};
+    std::function<sim::ScrapFacts(const std::vector<std::uint16_t>& ships)> scrap_facts{};
+    std::function<sim::RelocationIssue(int from)> relocation_start{};
+    // `monster` gets the name of the guardian at the star, when one is there.
+    std::function<sim::RelocationIssue(int from, int to, std::string& monster)> relocation_goal{};
+    std::function<Transition(Box kind, std::string text)> box{};
+    // A YES / NO question; a screen `answer` pushes takes the question's place.
+    std::function<Transition(std::string text, std::function<Transition(bool yes)> answer)> ask{};
+    std::function<Transition(std::vector<ScrapReport> reports)> reports{};
+    std::function<Transition()> leaders{};
+    std::function<void(bool support, bool combat)> filters{};  // the player changed the filters
+};
+
 class FleetsScreen final : public Screen {
 public:
-    FleetsScreen(sim::FleetsView view, std::shared_ptr<const FleetsArt> art);
+    FleetsScreen(sim::FleetsView view, std::shared_ptr<const FleetsArt> art, FleetsHooks hooks = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "fleets"; }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
 
     [[nodiscard]] const FleetsState& state() const noexcept { return state_; }
+    [[nodiscard]] const sim::FleetsView& view() const noexcept { return view_; }
+    // The filters of the last visit: they outlast the screen (both on in a new game).
+    void set_filters(bool support, bool combat);
+    [[nodiscard]] std::vector<std::uint16_t> selected_slots() const;
 
 private:
+    enum class After : std::uint8_t { nothing, move, scrap };  // what the next new view follows
+
+    void refresh();
+    void show_icon(std::int32_t icon);
+    void next_fleet(std::int32_t step);
+    void toggle_filter(bool support);
+    void scroll(std::int32_t rows);
+    void scan(render::Point at);
+    void plan_trip();
+    [[nodiscard]] bool own_fleet() const;
+    [[nodiscard]] std::int32_t cell_at(render::Point at) const;  // index of the ship in the fleet, -1 none
+    [[nodiscard]] std::int32_t star_at(render::Point at) const;
+    [[nodiscard]] std::int32_t icon_at(render::Point at) const;
+    Transition press(const InputEvent& event);
+    Transition click(render::Point at);
+    Transition click_star(std::size_t star);
+    Transition pick_relocation(int star);
+    Transition finish_relocation(int from, int to, bool lane_blocked);
+    void order_relocation(int from, int to);
+    Transition cancel_relocation(int star);
+    Transition relocate_all(int star);
+    void set_mode(FleetsMode mode);
+    Transition scrap();
+    Transition ask_next(const std::vector<std::string>& questions, std::size_t k,
+                        const std::vector<std::uint16_t>& ships);
+    Transition do_scrap(const std::vector<std::uint16_t>& ships);
+    Transition open_leaders();
+    Transition box(FleetsHooks::Box kind, std::string text) const;
+
     sim::FleetsView view_;
     std::shared_ptr<const FleetsArt> art_;
+    FleetsHooks hooks_{};
     FleetsState state_{};
+    std::uint64_t revision_ = 0;
+    After after_ = After::nothing;
+    std::optional<bool> drag_{};  // the mark the held left button gives every ship it crosses
 };
 
 }  // namespace openmoo2::ui

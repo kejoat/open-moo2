@@ -200,7 +200,7 @@ private:
     std::string text_;
     std::size_t step_ = 0;
     std::int32_t ticks_ = 0;
-    bool pressed_ = false;
+    bool pressed_ = false;  // a click began here: the release of the click that opened the box does not close it
 };
 
 }  // namespace openmoo2::ui

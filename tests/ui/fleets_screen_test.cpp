@@ -115,3 +115,156 @@ TEST_CASE("fleets screen: an icon in transit sits at its own position", "[ui][fl
     // icon
     CHECK(ui::fleets_icon_at(v, art, 0) == render::Point{15 + 133 - 5, 52 + 37 - 4});
 }
+
+namespace {
+
+std::shared_ptr<const ui::FleetsArt> screen_art() {
+    auto art = std::make_shared<ui::FleetsArt>(icon_art());
+    auto table = std::make_shared<formats::StringTable>();
+    table->strings.assign(400, "text");
+    art->texts.h = table;
+    return art;
+}
+
+ui::InputEvent press_at(render::Point at) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.pos = {at.x + 4, at.y + 4};
+    return e;
+}
+
+ui::InputEvent key(char c) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::character;
+    e.character = c;
+    return e;
+}
+
+// Two fleets of the viewer: slots 5 (warship), 7 (transport) at star 1 and slot 3 at star 2, plus a foreign one.
+sim::FleetsView order_view() {
+    sim::FleetsView v = map_view();
+    v.star_facts.resize(v.stars.size());
+    v.own_ships = 3;
+    v.icons = {icon(1, sim::FleetSpot::star_primary, 1), icon(1, sim::FleetSpot::star_primary, 2),
+               icon(3, sim::FleetSpot::star_primary, 0)};
+    v.ships = {{ship(0, 0, 1), ship(2, 0, 9)}, {ship(0, 0, 1)}, {ship(0, 0, 1)}};
+    v.ships[0][0].slot = 5;
+    v.ships[0][1].slot = 7;
+    v.ships[1][0].slot = 3;
+    v.ships[2][0].slot = 1;
+    return v;
+}
+
+}  // namespace
+
+TEST_CASE("fleets screen: marking, the filters and the arrows", "[ui][fleets]") {
+    ui::FleetsScreen screen(order_view(), screen_art());
+    CHECK(screen.state().icon == 0);
+    CHECK(screen.selected_slots().empty());
+    screen.handle(press_at(ui::kFleetsAllAt));
+    CHECK(screen.selected_slots() == std::vector<std::uint16_t>{5, 7});
+    screen.handle(press_at(ui::kFleetsNextAt));  // own fleets only, in the order of the ship table
+    CHECK(screen.state().icon == 1);
+    CHECK(screen.selected_slots().empty());
+    screen.handle(press_at(ui::kFleetsPrevAt));
+    CHECK(screen.state().icon == 0);
+    screen.handle(press_at(ui::kFleetsCombatAt));  // the warships are hidden: ALL marks the rest
+    CHECK(!screen.state().combat);
+    CHECK(ui::fleets_listed(screen.view(), screen.state()) == std::vector<std::size_t>{1});
+    screen.handle(press_at(ui::kFleetsAllAt));
+    CHECK(screen.selected_slots() == std::vector<std::uint16_t>{7});
+}
+
+TEST_CASE("fleets screen: scrapping asks, and NO leaves everything", "[ui][fleets]") {
+    ui::FleetsHooks hooks;
+    std::vector<sim::Command> orders;
+    std::function<ui::Transition(bool)> answer;
+    int questions = 0;
+    int boxes = 0;
+    hooks.order = [&](const sim::Command& c) {
+        orders.push_back(c);
+        return sim::CommandResult{};
+    };
+    hooks.scrap_facts = [](const std::vector<std::uint16_t>&) {
+        sim::ScrapFacts f;
+        f.at_own_colony = true;
+        f.value = 10;
+        return f;
+    };
+    hooks.ask = [&](const std::string&, std::function<ui::Transition(bool)> a) {
+        ++questions;
+        answer = std::move(a);
+        return ui::Transition::stay();
+    };
+    hooks.box = [&](ui::FleetsHooks::Box, const std::string&) {
+        ++boxes;
+        return ui::Transition::stay();
+    };
+    ui::FleetsScreen screen(order_view(), screen_art(), hooks);
+    screen.handle(press_at(ui::kFleetsScrapAt));
+    CHECK(questions == 0);  // nothing marked
+    screen.handle(press_at(ui::fleets_cell_at(0)));
+    screen.handle(press_at(ui::kFleetsScrapAt));
+    REQUIRE(questions == 1);
+    answer(false);
+    CHECK(orders.empty());
+    CHECK(boxes == 1);
+    screen.handle(key('s'));
+    REQUIRE(questions == 2);
+    answer(true);
+    REQUIRE(orders.size() == 1);
+    CHECK(sim::to_text(orders[0]) == "scrap 1 5");
+}
+
+TEST_CASE("fleets screen: a relocation takes two clicks on stars", "[ui][fleets]") {
+    ui::FleetsHooks hooks;
+    std::vector<std::string> orders;
+    hooks.order = [&](const sim::Command& c) {
+        orders.push_back(sim::to_text(c));
+        return sim::CommandResult{};
+    };
+    hooks.relocation_start = [](int) { return sim::RelocationIssue::none; };
+    hooks.relocation_goal = [](int, int, std::string&) { return sim::RelocationIssue::none; };
+    ui::FleetsScreen screen(order_view(), screen_art(), hooks);
+    const auto star = [&](std::size_t i) {
+        const render::Point f = ui::fleets_star_field(screen.view(), i);
+        ui::InputEvent e = press_at(f);
+        e.pos = {f.x + 2, f.y + 2};
+        return e;
+    };
+    screen.handle(press_at(ui::kFleetsRelocateAt));
+    CHECK(screen.state().mode == ui::FleetsMode::relocate);
+    screen.handle(star(1));
+    CHECK(screen.state().relocate_from == 1);
+    CHECK(orders.empty());
+    screen.handle(star(2));
+    CHECK(orders == std::vector<std::string>{"relocate 1 1 2"});
+}
+
+TEST_CASE("fleets screen: after a move the place in the list of fleets is kept", "[ui][fleets]") {
+    ui::FleetsHooks hooks;
+    std::uint64_t revision = 1;
+    hooks.revision = [&] { return revision; };
+    hooks.plan = [](const std::vector<std::uint16_t>&, std::size_t) { return sim::MovePlan{.ok = true, .eta = 1}; };
+    hooks.order = [&](const sim::Command&) {
+        ++revision;
+        return sim::CommandResult{};
+    };
+    // The order puts another icon in front of the moved fleet's.
+    hooks.load = [&]() -> std::optional<std::pair<sim::FleetsView, std::shared_ptr<const ui::FleetsArt>>> {
+        sim::FleetsView v = order_view();
+        std::swap(v.icons[0], v.icons[2]);
+        std::swap(v.ships[0], v.ships[2]);
+        return std::pair{v, screen_art()};
+    };
+    ui::FleetsScreen screen(order_view(), screen_art(), hooks);
+    screen.handle(press_at(ui::kFleetsAllAt));
+    const render::Point f = ui::fleets_star_field(screen.view(), 2);
+    ui::InputEvent e = press_at(f);
+    e.pos = {f.x + 2, f.y + 2};
+    screen.handle(e);
+    screen.tick();
+    CHECK(screen.state().icon == 2);  // the ships 5 and 7 again
+    CHECK(screen.selected_slots().empty());
+}

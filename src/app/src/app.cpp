@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "battle_questions.hpp"
+#include "fleet_handlers.hpp"
 #include "game_sound.hpp"
 #include "leader_offers.hpp"
 #include "map_boxes.hpp"
@@ -455,7 +456,7 @@ ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept
         e.key = ui::Key::function;
         e.number = static_cast<std::uint8_t>(keycode - k::f1 + 1);
     } else if ((keycode >= 'a' && keycode <= 'z') || (keycode >= '0' && keycode <= '9') || keycode == '-' ||
-               keycode == '.' || keycode == '/' || keycode == '+') {
+               keycode == '.' || keycode == '/' || keycode == ',' || keycode == '+') {
         e.key = ui::Key::character;
         e.character = static_cast<char>(keycode);
     } else if (keycode == k::keypad_plus || (keycode == '=' && e.shift)) {  // + of a US keyboard
@@ -726,13 +727,17 @@ static sim::ViewOptions session_view_options(const Session& session) {
 }
 
 namespace {
+void refresh_map(Session& session, ui::GalaxyMapScreen& map);
 ui::GalaxyMapScreen::ValuesSource map_values_source(Session& session);
 ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map, std::size_t icon,
                                 render::Point anchor);
 ui::Transition star_popup(Session& session, std::size_t star, render::Point origin, ui::PopupOptions options);
-void refresh_map(Session& session, ui::GalaxyMapScreen& map);
+ui::Transition press_war_button(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
+                                render::Point anchor, ui::FleetPanel& panel, ui::PanelButton button,
+                                const std::shared_ptr<std::size_t>& current);
 ui::Transition settle_from_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
-                                 render::Point anchor, bool outpost, const std::vector<std::uint16_t>& fleet);
+                                 render::Point anchor, render::Point place, bool outpost,
+                                 const std::vector<std::uint16_t>& fleet);
 }  // namespace
 
 // Where the 640 column frame of a popup about the map point `at` goes on a wide canvas, and the point inside it.
@@ -867,6 +872,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             return ui::Transition::stay();
         }
         return ui::Transition::push(std::move(*screen));
+    });
+    // Orders given on another screen show on the map as soon as it is back.
+    map->set_refresh([&session, seen = session.revision](ui::GalaxyMapScreen& self) mutable {
+        if (std::exchange(seen, session.revision) != session.revision) {
+            refresh_map(session, self);
+        }
     });
     // The FLEETS button opens the fleets screen.
     map->set_fleets_handler([&session]() -> ui::Transition {
@@ -1107,7 +1118,9 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     if (!state) {
         return failed(state.error().message);
     }
-    if (std::holds_alternative<sim::MoveShips>(command.order) && session.files) {
+    if ((std::holds_alternative<sim::MoveShips>(command.order) ||
+         std::holds_alternative<sim::PortalAttack>(command.order)) &&
+        session.files) {
         // The trip planner reads the nebula pictures, which are not in a save.
         if (auto galaxy = save::to_game_state(*session.save, session.save_name)) {
             if (auto nebulae = load_movement_nebulae(*session.files, *galaxy)) {
@@ -1181,6 +1194,7 @@ std::optional<sim::TurnState> planner_state(const Session& session) {
     }
     return std::move(*state);
 }
+}  // namespace
 
 // The trip planner's answer for ships and a star (the fleet panel's hover readout).
 std::optional<sim::MovePlan> plan_ships(const Session& session, const std::vector<std::uint16_t>& ships,
@@ -1191,6 +1205,31 @@ std::optional<sim::MovePlan> plan_ships(const Session& session, const std::vecto
     }
     return sim::plan_move(*state, *make_turn_rules(*session.rules), session.viewer, ships,
                           static_cast<std::uint8_t>(star));
+}
+
+namespace {
+
+// The panel's view of the fleet that ship `slot` belongs to now.
+std::optional<sim::FleetPanelView> panel_view_of_ship(Session& session, const std::string& name, std::uint16_t slot) {
+    auto view = save::fleet_panel_of_ship(*session.save, session.viewer, slot, name);
+    if (!view || !*view) {
+        return std::nullopt;
+    }
+    fill_panel_facts(session, **view);
+    return std::move(**view);
+}
+
+// The ship whose fleet the panel shows after an order. The original takes the ship at a place of the fleet's old list,
+// but counts that place in the order of the ship table, not in that of the grid: often the fleet that just left. The
+// repair shows the ships that stay (docs/re/fleet-panel.md "After an order").
+std::uint16_t shown_after_order(const Session& session, std::vector<std::uint16_t> fleet,
+                                std::optional<std::size_t> unmarked, std::size_t place) {
+    const auto options = active_rule_options(session);
+    if (unmarked && std::ranges::find(options, "fix.ui.panel_after_order") != options.end()) {
+        return fleet[*unmarked];
+    }
+    std::ranges::sort(fleet);
+    return fleet[std::min(place, fleet.size() - 1)];
 }
 
 // A click on a fleet icon of the galaxy map opens the fleet panel (docs/re/fleet-panel.md).
@@ -1204,6 +1243,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         OPENMOO2_LOG_WARN("app", "fleet panel: {}", view.error().message);
         return ui::Transition::stay();
     }
+    fill_panel_facts(session, *view);
     const std::uint8_t colour = session.viewer < session.save->players.size()
                                     ? session.save->players[session.viewer].raw[save::kPlayerColourOffset]
                                     : std::uint8_t{0};
@@ -1245,33 +1285,29 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     // While the panel is open its fleet is the map's selected one: the map draws its course.
     map.set_selected_fleet(icon);
     hooks.closed = [&map]() { map.set_selected_fleet(std::nullopt); };
-    hooks.settle = [&session, &map, name, anchor](bool outpost, const std::vector<std::uint16_t>& ships) {
-        return settle_from_panel(session, name, map, anchor, outpost, ships);
+    hooks.settle = [&session, &map, name, anchor](const ui::FleetPanel& panel, bool outpost) {
+        return settle_from_panel(session, name, map, anchor, panel.place(), outpost, panel.slots());
     };
-    hooks.message = [](std::string text) { OPENMOO2_LOG_INFO("app", "fleet panel: order refused: {}", text); };
+    hooks.war = [&session, &map, name, anchor, current](ui::FleetPanel& panel, ui::PanelButton button) {
+        return press_war_button(session, name, map, anchor, panel, button, current);
+    };
+    hooks.message = [&session](std::string text) { return warning_box(session, std::move(text)); };
     hooks.order = [&session, &map, name, current](
                       const std::vector<std::uint16_t>& ships, std::size_t star,
-                      std::optional<std::uint16_t> remaining) -> std::optional<sim::FleetPanelView> {
+                      const std::vector<std::uint16_t>& fleet,
+                      std::optional<std::size_t> unmarked) -> std::optional<sim::FleetPanelView> {
         const sim::CommandResult result = issue_command(
             session, sim::Command{.player = session.viewer,
                                   .order = sim::MoveShips{.ships = ships, .star = static_cast<std::uint8_t>(star)}});
         if (!result.ok() || !session.save) {
             return std::nullopt;
         }
-        if (auto now = save::to_game_state(*session.save, name)) {
-            map.set_view(sim::galaxy_view(*now, session.viewer, session_view_options(session)));
-        }
-        const std::uint16_t shown = remaining.value_or(ships.front());
-        const auto fleet = save::fleet_of_slot(*session.save, map.view(), shown);
-        map.set_selected_fleet(fleet);
-        if (fleet) {
-            *current = *fleet;
-        }
-        auto next = save::fleet_panel_of_ship(*session.save, session.viewer, shown, name);
-        if (!next || !*next) {
-            return std::nullopt;
-        }
-        return std::move(**next);
+        refresh_map(session, map);
+        const std::uint16_t next = shown_after_order(session, fleet, unmarked, unmarked.value_or(0));
+        const auto now = save::fleet_of_slot(*session.save, map.view(), next);
+        map.set_selected_fleet(now);
+        *current = now.value_or(*current);
+        return panel_view_of_ship(session, name, next);
     };
     const MapPopupPlace place = map_popup_place(map, anchor);
     auto panel = std::make_unique<ui::FleetPanel>(std::move(*view), std::move(*art), place.anchor, std::move(hooks));
@@ -1549,6 +1585,8 @@ std::string colony_figures_text(Session& session, const MapBoxes& boxes, std::ui
 // own. `pick` gets a valid planet (for a colony after the YES to its figures) and returns what takes the box's place;
 // `close` runs when the box is closed without a planet.
 constexpr std::size_t kEChooseOutpost = 459, kEChooseBase = 461, kEChooseColonyShip = 462, kECannotBuild = 566;
+// The same box for the transports of the fleet panel, which go to an own colony.
+constexpr std::size_t kEChooseTroops = 463, kECannotDrop = 571;
 
 std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, bool outpost, std::size_t title,
                                           std::function<ui::Transition(std::uint16_t planet)> pick,
@@ -1565,7 +1603,7 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
         OPENMOO2_LOG_WARN("app", "planet choice: {}", art.error());
         return nullptr;
     }
-    auto on_pick = [&session, boxes = *boxes, star, outpost, pick = std::move(pick)](
+    auto on_pick = [&session, boxes = *boxes, star, outpost, troops = title == kEChooseTroops, pick = std::move(pick)](
                        ui::PlanetChoiceScreen& self, std::uint8_t orbit) -> ui::Transition {
         const save::SaveFile& game = *session.save;
         const std::uint16_t planet = orbit < 5 ? game.stars[star].orbit[orbit] : std::uint16_t{0xFFFF};
@@ -1575,12 +1613,14 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
         const save::Planet& p = game.planets[planet];
         constexpr std::size_t kOutpostByte = 6;
         const bool on_outpost = p.colony < game.colonies.size() && game.colonies[p.colony].raw[kOutpostByte] != 0;
-        const bool ok = outpost ? p.colony == 0xFFFFU : p.kind == 3 && (p.colony == 0xFFFFU || on_outpost);
+        const bool ok = troops    ? p.colony < game.colonies.size() && game.colonies[p.colony].owner == session.viewer
+                        : outpost ? p.colony == 0xFFFFU
+                                  : p.kind == 3 && (p.colony == 0xFFFFU || on_outpost);
         if (!ok) {
             return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(
-                boxes.notice, boxes.fonts, boxes.e(kECannotBuild), ui::kNoticeTextBaseMap, ui::kNoticeMapShift));
+                boxes.notice, boxes.fonts, boxes.e(troops ? kECannotDrop : kECannotBuild), ui::kNoticeTextBaseMap));
         }
-        if (outpost) {
+        if (outpost || troops) {
             return pick(planet);
         }
         auto question = std::make_unique<ui::ConfirmBoxScreen>(boxes.confirm, boxes.fonts,
@@ -1680,11 +1720,144 @@ ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, con
                                                                        std::move(answer), ui::kQuestionTextBase));
 }
 
+// The panel of the ships of `fleet` that are still there comes back over the map, with no ship marked.
+void reopen_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map, render::Point anchor,
+                  render::Point place, const std::vector<std::uint16_t>& fleet) {
+    constexpr std::uint8_t kLastMapMode = 2;  // orbit, in transit, ordered; a ship used up has a mode of its own
+    const auto left =
+        std::ranges::find_if(fleet, [&](std::uint16_t slot) { return session.save->ships[slot].mode <= kLastMapMode; });
+    if (left == fleet.end()) {
+        return;
+    }
+    map.set_start_prompt([&session, name, anchor, place, slot = *left](ui::GalaxyMapScreen& self) -> ui::Transition {
+        const auto icon = save::fleet_of_slot(*session.save, self.view(), slot);
+        ui::Transition panel = icon ? open_fleet_panel(session, name, self, *icon, anchor) : ui::Transition::stay();
+        if (auto* box = dynamic_cast<ui::FleetPanel*>(panel.next.get())) {
+            box->clear_marks();
+            box->set_place(place);
+        }
+        return panel;
+    });
+}
+
+// ENGAGE: the fleets of the empire at the star no longer hold their fire; the panel stays, the button goes.
+ui::Transition engage_from_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
+                                 ui::FleetPanel& panel) {
+    const std::uint16_t slot = panel.slots().front();
+    const auto icon = save::fleet_of_slot(*session.save, map.view(), slot);
+    if (!icon) {
+        return ui::Transition::stay();
+    }
+    const auto r = issue_command(
+        session, sim::Command{.player = session.viewer,
+                              .order = sim::EngageStar{static_cast<std::uint8_t>(map.view().fleets[*icon].star)}});
+    if (auto next = r.ok() ? panel_view_of_ship(session, name, slot) : std::nullopt) {
+        panel.show(std::move(*next));
+    }
+    return ui::Transition::stay();
+}
+
+// The transport button: the marked transports unload at an own colony the player picks, as many as its barracks take.
+ui::Transition unload_from_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
+                                 render::Point anchor, const ui::FleetPanel& panel) {
+    constexpr std::uint8_t kTransportKind = 2;
+    std::vector<std::uint16_t> ships;
+    for (const std::uint16_t slot : panel.marked_slots()) {
+        if (std::ranges::any_of(panel.view().ships,
+                                [&](const sim::FleetsShip& s) { return s.slot == slot && s.kind == kTransportKind; })) {
+            ships.push_back(slot);
+        }
+    }
+    if (ships.empty()) {
+        // The original prints the neighbouring text about multi-player games here, its own text is never used.
+        const auto options = active_rule_options(session);
+        const bool fixed = std::ranges::find(options, "fix.ui.no_transport_text") != options.end();
+        constexpr std::size_t kHMultiPlayer = 0x20, kHNoTransport = 0xE3;
+        return note_box(session, h_text_of(session, fixed ? kHNoTransport : kHMultiPlayer), ui::kNoticeMapShift);
+    }
+    std::ranges::sort(ships);  // the original unloads in table order
+    const std::uint16_t star = panel.view().star;
+    const std::vector<std::uint16_t> fleet = panel.slots();
+    auto reopen = [&session, name, &map, anchor, place = panel.place(), fleet] {
+        reopen_panel(session, name, map, anchor, place, fleet);
+    };
+    auto pick = [&session, &map, reopen, ships](std::uint16_t planet) -> ui::Transition {
+        const std::uint16_t colony = session.save->planets[planet].colony;
+        (void)issue_command(session, sim::Command{.player = session.viewer,
+                                                  .order = sim::UnloadTransports{.colony = colony, .ships = ships}});
+        refresh_map(session, map);
+        reopen();
+        return ui::Transition::pop();
+    };
+    auto close = [reopen]() -> ui::Transition {
+        reopen();
+        return ui::Transition::pop();
+    };
+    auto choice = planet_choice(session, star, false, kEChooseTroops, std::move(pick), std::move(close));
+    if (!choice) {
+        return ui::Transition::stay();
+    }
+    map.set_selected_fleet(std::nullopt);
+    return ui::Transition::replace(std::move(choice));
+}
+
+// The attack button: the marked ships leave through the portal after a YES.
+ui::Transition attack_from_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
+                                 ui::FleetPanel& panel, const std::shared_ptr<std::size_t>& current) {
+    constexpr std::size_t kHSendOne = 0xE4, kHSendMany = 0xE5, kHNoShips = 0xE6;
+    std::vector<std::uint16_t> ships = panel.marked_slots();
+    if (ships.empty()) {
+        return warning_box(session, h_text_of(session, kHNoShips));
+    }
+    const auto count = static_cast<std::int32_t>(ships.size());
+    std::string question =
+        format_game_text(h_text_of(session, count == 1 ? kHSendOne : kHSendMany), std::array<FormatArg, 1>{count});
+    return question_box(session, std::move(question), [&session, name, &map, &panel, ships, current](bool yes) {
+        const auto fleet = panel.slots();
+        const auto stays = std::ranges::find_if(
+            fleet, [&](std::uint16_t slot) { return std::ranges::find(ships, slot) == ships.end(); });
+        const auto unmarked =
+            stays != fleet.end() ? std::optional{static_cast<std::size_t>(stays - fleet.begin())} : std::nullopt;
+        const std::uint16_t shown = shown_after_order(session, fleet, unmarked, 0);
+        if (yes &&
+            issue_command(session, sim::Command{.player = session.viewer, .order = sim::PortalAttack{ships}}).ok()) {
+            refresh_map(session, map);
+            if (auto next = panel_view_of_ship(session, name, shown)) {
+                const auto icon = save::fleet_of_slot(*session.save, map.view(), shown);
+                map.set_selected_fleet(icon);
+                *current = icon.value_or(*current);
+                panel.show(std::move(*next));
+            }
+            panel.clear_marks();
+        }
+        return ui::Transition::stay();
+    });
+}
+
+ui::Transition press_war_button(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
+                                render::Point anchor, ui::FleetPanel& panel, ui::PanelButton button,
+                                const std::shared_ptr<std::size_t>& current) {
+    if (!session.save || panel.view().ships.empty()) {
+        return ui::Transition::stay();
+    }
+    switch (button) {
+        case ui::PanelButton::engage:
+            return engage_from_panel(session, name, map, panel);
+        case ui::PanelButton::transport:
+            return unload_from_panel(session, name, map, anchor, panel);
+        case ui::PanelButton::attack:
+            return attack_from_panel(session, name, map, panel, current);
+        default:
+            return ui::Transition::stay();
+    }
+}
+
 // The colonise and outpost buttons of the fleet panel (docs/re/fleet-panel.md): the panel goes, the planet choice of
 // the fleet's star opens, the first ship of the kind founds, marked or not; then the panel of the ships that stay
 // comes back with no ship marked (verified 2026-12-19).
 ui::Transition settle_from_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
-                                 render::Point anchor, bool outpost, const std::vector<std::uint16_t>& fleet) {
+                                 render::Point anchor, render::Point place, bool outpost,
+                                 const std::vector<std::uint16_t>& fleet) {
     if (!session.save || fleet.empty() || fleet.front() >= session.save->ships.size()) {
         return ui::Transition::stay();
     }
@@ -1696,23 +1869,12 @@ ui::Transition settle_from_panel(Session& session, const std::string& name, ui::
             founder = slot;
         }
     }
-    auto reopen = [&session, name, &map, anchor, fleet](std::optional<std::uint16_t> gone) {
-        const auto left = std::ranges::find_if(fleet, [&](std::uint16_t slot) { return slot != gone; });
-        if (left == fleet.end()) {
-            return;
-        }
-        map.set_start_prompt([&session, name, anchor, slot = *left](ui::GalaxyMapScreen& self) -> ui::Transition {
-            const auto icon = session.save ? save::fleet_of_slot(*session.save, self.view(), slot) : std::nullopt;
-            ui::Transition panel = icon ? open_fleet_panel(session, name, self, *icon, anchor) : ui::Transition::stay();
-            if (auto* box = dynamic_cast<ui::FleetPanel*>(panel.next.get())) {
-                box->clear_marks();
-            }
-            return panel;
-        });
+    auto reopen = [&session, name, &map, anchor, place, fleet] {
+        reopen_panel(session, name, map, anchor, place, fleet);
     };
     auto pick = [&session, &map, founder, outpost, reopen](std::uint16_t planet) -> ui::Transition {
         if (!founder) {
-            reopen(std::nullopt);
+            reopen();
             return ui::Transition::pop();
         }
         const auto r = issue_command(
@@ -1720,7 +1882,7 @@ ui::Transition settle_from_panel(Session& session, const std::string& name, ui::
             sim::Command{.player = session.viewer,
                          .order = sim::FoundByShip{.ship = *founder, .planet = static_cast<std::int16_t>(planet)}});
         refresh_map(session, map);
-        reopen(r.ok() ? founder : std::nullopt);
+        reopen();
         if (r.ok() && !outpost) {
             ui::Transition landing = landing_scene(session, planet, true);
             if (landing.next) {
@@ -1730,7 +1892,7 @@ ui::Transition settle_from_panel(Session& session, const std::string& name, ui::
         return ui::Transition::pop();
     };
     auto close = [reopen]() -> ui::Transition {
-        reopen(std::nullopt);
+        reopen();
         return ui::Transition::pop();
     };
     auto choice =
@@ -2074,6 +2236,14 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                 ? std::format("Automatisches Speichern ist fehlgeschlagen: {}", auto_save_error)
                 : std::format("The auto-save failed: {}", auto_save_error));
     }
+    // After the reports of a human empire its new ships leave for the star their home sends them to (#248).
+    for (int p = 0; p < state->num_players; ++p) {
+        if (state->players.u8(p, 0x24) == 0 && state->players.u8(p, 0x28) == 100) {
+            if (const int sent = sim::send_new_ships(*state, rules, static_cast<sim::PlayerId>(p)); sent > 0) {
+                OPENMOO2_LOG_INFO("app", "empire {}: {} new ship(s) relocated", p, sent);
+            }
+        }
+    }
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {
         return err->message;
@@ -2339,15 +2509,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& s
     if (!session.save || !session.assets) {
         return Unexpected<std::string>{"fleets screen: no save or data is loaded"};
     }
-    auto view = save::to_fleets_view(*session.save, session.viewer);
+    auto view = fleets_view_of(session);
     if (!view) {
-        return Unexpected<std::string>{view.error().message};
+        return Unexpected<std::string>{view.error()};
     }
     auto art = ui::load_fleets_art(*session.assets, *view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::FleetsScreen>(std::move(*view), std::move(*art))};
+    auto screen = std::make_unique<ui::FleetsScreen>(std::move(*view), std::move(*art), fleets_hooks(session));
+    screen->set_filters(session.fleet_filters.support, session.fleet_filters.combat);
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 namespace {
@@ -2496,15 +2668,6 @@ namespace {
 constexpr std::size_t kHSecondColony = 0x134, kHAlreadySet = 0x138, kHReroute = 0x139, kHRerouteNoStar = 0x13a,
                       kHGuardOutpost = 0x13b, kHGuardColony = 0x13c, kHCourse = 0x13d, kHCourseMany = 0x13e,
                       kHFlux = 0x13f;
-
-std::string h_text_of(Session& session, std::size_t number) {
-    if (auto h = session.assets->h_strings()) {
-        if (auto s = (*h)->at(number)) {
-            return std::string{*s};
-        }
-    }
-    return {};
-}
 
 // Both the second-ship question and the same-planet message name the star, not the planet (observed).
 std::string star_name_of(Session& session, std::uint16_t star) {

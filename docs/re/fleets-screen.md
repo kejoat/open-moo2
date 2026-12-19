@@ -1,6 +1,6 @@
 # The fleets screen: map, fleet grid, buttons
 
-Status 2026-12-15 (issue #153). How the 1.31 original builds the screen of the FLEETS button of the main screen (screen id 4 of
+Status 2026-12-19 (issues #153 and #248). How the 1.31 original builds the screen of the FLEETS button of the main screen (screen id 4 of
 the screen dispatcher), in own words with own names (`labels.csv`). Sources: static reading of the 1.31 EXE in Ghidra (a private
 copy of the shared project) and headless DOSBox Staging 0.83.1 captures of the English 1.31 install (instance ids 19 and 20),
 compared pixel for pixel with the remake. Sibling screens: [`planets-list.md`](planets-list.md) (the same small star map),
@@ -14,16 +14,17 @@ code, not compared with a capture; *hypothesis* = a guess.
 
 A small star map on the left (every star, the fleet icons), a grid of ship pictures on the right and a row of buttons below it. The
 grid shows the ships of **one fleet** at a time (four columns, five rows, a scroll bar for more); a title bar sits on top, a ship data
-panel and a line for names between two arrows under the map. In the original the screen is also where ships are selected, scrapped,
-relocated and where leaders are assigned; **the remake is read-only** (see "Open points").
+panel and a line for names between two arrows under the map. Here the player marks ships and sends them to a star, scraps ships, says
+where a star sends its new ships and opens the leaders screen. The orders are commands of the simulation
+([`commands.md`](../design/commands.md)).
 
 ## Opening and leaving
 
 - From the galaxy map a left click on the FLEETS button of the bottom bar (the third button; the remake uses x 160..235, y 428..473,
   read from captures) *verified* (opening). RETURN (or the escape key) goes back to the map.
 - The fleet shown first: the fleet whose icon comes first in the icon list of the galaxy map ([`galaxy-map.md`](galaxy-map.md) "Icon
-  order") **and** belongs to the viewer; a fleet selected in the galaxy map's fleet box (not in the remake) overrides this. Without a ship
-  of the viewer nothing is shown in the grid. *Verified* (first own icon, four saves), *static* (fleet box).
+  order") **and** belongs to the viewer. Without a ship of the viewer nothing is shown in the grid. *Verified* (first own icon, five saves;
+  with three fleets it was the one between two stars, because its icon comes first).
 
 ## Layout and pictures (all verified, Classic 640 x 480)
 
@@ -58,6 +59,9 @@ star line, ship data panel, movement lines, scroll bar, grid cells (hover box, s
   records as a copy instead of moving it to the front). *Verified* for fleets of up to 12 ships with several designs and for 20 equal
   ships (2026-12-19, the ship an officer got by a click on a cell).
 - Ship kinds that are not listed: ships with mode 3 or more. The two radio buttons (support, combat) filter by ship kind (both on = all).
+- **Order of the fleets:** the previous and next arrows walk the fleets of the same side (own or foreign) by their **first ship in the ship
+  table**, round the ends; not in the order of the icons. *Verified* 2026-12-19 with three own fleets, one of them between two stars, here
+  and on the leaders screen (`sim::FleetsView::table_order`).
 - A fleet of more than 20 ships scrolls by rows of four; the scroll arrows and the thumb work only then.
 
 ## Small map
@@ -76,8 +80,91 @@ star line, ship data panel, movement lines, scroll bar, grid cells (hover box, s
   size (w, h): slot 0 `(A + 4, B - 3 - h / 2)`; slot 1 `(A - w / 2, B - 3 - h / 2)`; slot 2 `(A - w, B - 5)`; slots 3 and 4 `(A - w, B - 5 + h)`; slot 5
   `(x0 + (px * 10 / S) * 1000 / 1659 - w / 2, y0 + (py * 10 / S) * 1000 / 2197 - h / 2)` for the ship's galaxy position (px, py).
   Slot 0 *verified* in all captures; slots 1, 2 and 5 *verified* in two saves with ordered and travelling fleets (every pixel but the movement lines equal); slots 3 and 4 *static*.
-- Movement lines (own fleets in transit or ordered, a preview line for the selected ships to the scanned star) and the arrows' name
-  line are not reproduced (see "Open points").
+- Clicking: a star's field is 6 x 6, the box around the scanned star 11 x 12 in colour 0x71. A click on a fleet icon shows that fleet, also
+  another empire's.
+
+## Lines (verified but for the phase)
+
+Dashed lines as on the galaxy map, clipped to the small map, from the icon's top-left corner + (4, 4) to the star's field + (3, 3), drawn
+in this order: relocations from star to star (pattern 6 7 7 8 8 9 9 10), the planned trip of the marked ships to the scanned star (green
+110 111 114 116 116 114 111 110 when the planner accepts it, else red 73 74 77 79 79 77 74 73), then the fleets on their way: the viewer's
+green, the others' whose destination shows on the galaxy map red.
+
+## The line between the arrows (verified)
+
+It tells what the pointer was on last. Nothing on entering; the pointer leaving the map changes nothing.
+
+- **A star:** its name in the colours of the empire that holds it, grey without one; H 0x94 when the viewer knows nothing of it. A colony
+  leader there is added in brackets, H 0x92 / 0x93 while still on the way. With ships marked it is the trip instead, with the texts of the
+  fleet panel's status line ([`fleet-panel.md`](fleet-panel.md)): green when it can be ordered, else grey. Font 3 with spacing 2, then 1;
+  when the text still reaches the width of the line font 2 the same way.
+- **A fleet icon:** H 0x131 with the owner's race and the ships by kind (H 0x102..0x107 for outpost ships, transports and colony ships, the
+  one for several is the next number; then the hulls with their name, 542 + class or 551 + class), all in capitals, outlined in black, in
+  the empire's colour. Font 1, or 0 when it needs more than the box of 199 x 23 at (0x43, 0xF8). A monster shows its name in font 4.
+
+## Ship data (verified)
+
+The panel below shows the ship the pointer was on last, only for the viewer's own fleets. Clipped to x 0x0F..0x140, y 0x11A..0x1D1.
+
+- Support ships (kind 1, 2, 4) show a help text instead (records 0x29, 0xBD, 0x6D).
+- Warships: name, crew (H 0x8A + level) with the experience points, shield, beam attack (H 0x99), beam defence (H 0x9A), the destination
+  (H 0x9B with the star, H 0x9C when unknown, H 0x68 through the portal), the weapons with count and firing arc, the specials (a
+  damaged one in red). With an officer his picture (`FLEET.LBX` 45 + leader byte +0x31), rank, name and title stand at the right, the
+  defence moves to a line of its own, and the turns until he arrives lie across the picture.
+- Beam attack = computer + 50 with special 5 + crew + officer + race; beam defence = 5 x combat speed (+ 5 with special 2) + 100 and 50 for
+  the two jammers (0x11, 0x12) + crew + officer + race (+ 20 with the evasive pick). Officer: 5 points a level (level 1 = the first),
+  7.5 with the doubled skill. The list of weapons ends at the first empty slot.
+- Small thing: with a destination shown the two headings under it are set with the destination's wider letter spacing.
+
+## Damage bars
+
+A warship with fewer hit points than a new one of its design has a bar under its picture in the grid, 5 pixels high: the share that is left
+in green, the rest red. The fleet panel and the leaders screen's ship grid draw the same bar. Hit points = structure + armour of the
+design minus ship +0x7B and +0x7D; with Tactical Combat off the strategic value of hull and armour.
+
+## Orders
+
+**Marking.** A click on a ship marks or unmarks it, held down the pointer gives every ship it crosses the same mark. ALL marks every
+listed ship (it does not unmark, unlike the fleet panel's).
+
+**Moving.** A click on a star sends the marked ships there (`MoveShips`; part of the fleet = the fleet is split). Afterwards the screen
+shows the fleet at the same **place in the list of fleets**, whichever that is now (*verified*); the marks are gone, the ship data stay.
+Refusals are red boxes: a black hole as goal H 0x78, a black hole in the way H 0x21 with the star, too far H 0x90 (H 0x91 for a star the
+viewer has not explored), hyperspace flux H 0x24; ships between two stars out of reach of orders H 0x75 (the rule of [`fleet-panel.md`](fleet-panel.md) "Fleets in
+transit": the same routine decides, *static* for this screen; in reach they get the new target).
+
+**Scrapping.** SCRAP (key S) asks up to three kinds of questions one after the other, a NO ends it with H 0x7F: away from the own colonies that
+the value is lost (H 0x7A..0x7D by number of ships and the first letter of the race), for each ship with an officer whether he may be left
+behind (H 0x7E), at an own colony the money (H 0x80, 0x81). Result (*verified*, save bytes equal, also after the next turn):
+
+- money: a quarter of each ship's cost, rounded down per ship, only for ships at a star with an own colony;
+- officers go back to the pool of hired officers without a ship;
+- a ship **another empire built** (builder byte +0x5D differs from the owner +0x63), scrapped at an own colony, teaches technologies: one of
+  its components' technologies the empire does not know, drawn at random, then each of the others with 25 % less 5 % for every one
+  already learned. One box per ship lists them. A component without a technology takes part in the draw and gives nothing.
+
+**Relocation.** RELOCATE (key R) and two clicks: the star whose new ships leave, then where to. Saved at star +0x54 + 2 x empire (the
+destination or 0xFFFF). The start needs an own colony (H 0x88) and no black hole (0x84) and must be explored (0x86); a star with a
+guardian is refused without a word. The goal may be any explored star (0x83, 0x85); a guardian there is asked about (H 0x87), a black hole between
+the two refused (H 0x82). The same star twice ends the relocation (H 0x89), while the mode is on a right click on a star ends that star's
+relocation, anywhere else it ends the mode (*static*). F5 and a star send **every**
+existing relocation there, Alt+F5 ends all (H 0x77, 0x76); the screen's help box names Alt+F5, and F4 for the other,
+although the code reads F5 (*static*).
+The ships leave when the empire gets the report of its new ships after the turn (`0xFE793`): each new ship that orbits a star with a
+relocation is planned and sent like a move order, and stays when the planner refuses. The same happens after loading a game that was saved
+with new ships. *Verified* (set, changed, in and out of range, after loading).
+
+**LEADERS** (key L) opens the [leaders screen](leaders-screen.md), or says H 0x79 when the empire has no officer.
+
+**The arrows** (keys `,` and `.`) and the order of the fleets: see "Grid order".
+
+**The filters** (keys U and C) hide support ships or warships. At least one stays on: switching off the last one switches the other on. They
+outlast the screen, not the program. A fleet with nothing left to show is skipped.
+
+## Pointer (verified)
+
+During a relocation the pointer over the map shows picture 17 for the start, 18 for the goal, 16 for all; over most of the rest the "no"
+picture 2.
 
 ## Scroll bar
 
@@ -90,17 +177,15 @@ pixel-equal for 1 and 21 rows).
 ## Buttons
 
 - ALL: lit when the shown fleet is the viewer's and has ships (the normal button is part of the background; otherwise the dimmed picture
-  13 is drawn over it). Clicking selects every ship of the fleet.
+  13 is drawn over it).
 - SCRAP: lit when at least one ship of the shown fleet is selected (the viewer's own fleet only); otherwise the dimmed picture 15.
 - RELOCATE: always lit (its frame 0 is the normal button).
 - LEADERS: lit when the viewer has an officer: a leader record with owner byte +0x3A = the viewer and status byte +0x39 >= 0; otherwise
   the dimmed picture 16.
 - Support / combat switches: drawn (frame 1 = on) when the viewer has at least one ship; both on after loading.
-- Selecting: a click on a ship's cell toggles its selection (selected ships get the selection box); *verified*, also "ALL" selecting all
-  and lighting SCRAP.
-- Hover: the pointer on a ship's cell sets the "scanned" ship: its box (entry 18) and, in the original, the ship data panel and a small
-  animation on the picture. The scanned ship **stays** when the pointer leaves the grid. *Verified* (box and persistence); the data panel
-  and the animation are not reproduced.
+- Hover: the pointer on a ship's cell sets the "scanned" ship: its box (entry 18) and the ship data. The scanned ship **stays** when the
+  pointer leaves the grid; scrolling, scrapping and another fleet clear it. *Verified*. The small animation on its picture is not
+  reproduced.
 
 ## Verification
 
@@ -112,11 +197,15 @@ blinking icon's frame N mod 11). Result: **0 differing pixels** in every case (t
 the hovered cell). Harness notes: a capture can lag one UI step (snap twice); the first click after a load may be lost (move the
 pointer first); the pointer's passage over the map sets a "scanned star" frame and line in the capture.
 
+The texts, lines, boxes and the steps of every order were compared on 2026-12-19 with about 40 further captures (English data): equal but
+for the mouse pointer, the phase of the moving lines and the frame of blinking icons. The orders' save bytes: eight orders and the turn after
+each, equal but for the view fields the original writes when a screen opens (`local/refs/orders`).
+
 ## Open points
 
-- Texts and animations: the fleet name line between the arrows (owner and counts per kind), the star's distance text, the ship data
-  panel (name, crew level, shields, weapon lines, specials; a description block for special ships), the highlight animation on the hovered
-  ship, the damage bars (the max hit point rules are in the AI power helper).
-- Movement lines and the relocation lines; the star "scanned" frame.
-- The previous / next fleet arrows, the support / combat filters, RELOCATE, SCRAP, LEADERS (read-only remake).
-- The fleet box selection of the galaxy map as the entry fleet.
+- A right click on an own ship's cell opens the window with all data of the ship (`0x31F25`, *static* here, seen from the fleet panel); the
+  remake has none.
+- The small animation of the scanned ship's picture.
+- The scroll bar cannot be dragged; the step of its thumb is a *hypothesis*.
+- The message for a black hole in the way joins its text and the star with an English word that is part of the program, not of the text
+  files; the remake does the same in every language.

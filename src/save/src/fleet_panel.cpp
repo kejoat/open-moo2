@@ -17,10 +17,12 @@ namespace {
 constexpr std::uint8_t kInTransit = 1;  // ship modes
 constexpr std::uint8_t kOrdered = 2;
 constexpr std::uint8_t kColonyShip = 1;
+constexpr std::uint8_t kTransport = 2;
 constexpr std::uint8_t kOutpostShip = 4;
 constexpr std::uint8_t kPlanetKindPlanet = 3;
 constexpr std::uint16_t kNoColony = 0xFFFF;
-constexpr std::uint8_t kEmpireLimit = 9;  // owners below 9 are empires with a race name
+constexpr int kTripBase = 500, kOrderBase = 1000;  // + star: the goal of a ship on its way or ordered
+constexpr std::uint8_t kEmpireLimit = 9;           // owners below 9 are empires with a race name
 
 bool has_kind(const std::vector<sim::FleetsShip>& ships, std::uint8_t kind) {
     return std::ranges::any_of(ships, [&](const sim::FleetsShip& s) { return s.kind == kind; });
@@ -29,6 +31,8 @@ bool has_kind(const std::vector<sim::FleetsShip>& ships, std::uint8_t kind) {
 // The one empire that may settle at the star now (the turn's controller pass): the original's test of the two buttons.
 constexpr std::size_t kStarControllerOffset = 0x37;
 constexpr std::size_t kColonyOutpostByte = 6;
+constexpr std::size_t kStarHoldOffset = 0x36;    // bit per empire: its warships there hold their fire
+constexpr std::size_t kStarPortalOffset = 0x40;  // bit per empire: it has the portal to the extra star there
 
 // A body of the star a new outpost (any kind of body) or colony (a planet, also under an outpost) can go to.
 bool has_target(const SaveFile& save, const Star& star, bool outpost) {
@@ -45,11 +49,35 @@ bool has_target(const SaveFile& save, const Star& star, bool outpost) {
     });
 }
 
+bool has_colony_of(const SaveFile& save, const Star& star, sim::PlayerId player) {
+    return std::ranges::any_of(star.orbit, [&](std::uint16_t number) {
+        const std::uint16_t colony = number < save.planets.size() ? save.planets[number].colony : kNoColony;
+        return colony < save.colonies.size() && save.colonies[colony].owner == player;
+    });
+}
+
+// ENGAGE, the transport button and the attack through the portal (docs/re/fleet-panel.md "Buttons").
+void light_war_buttons(sim::FleetPanelView& v, const SaveFile& save, std::uint16_t at) {
+    if (!v.own() || v.first_mode == 1 || at >= save.stars.size() || v.ships.empty()) {
+        return;
+    }
+    const Star& star = save.stars[at];
+    const auto mine = [&](std::size_t offset) { return ((star.raw[offset] >> v.viewer) & 1U) != 0; };
+    constexpr std::uint8_t kWarship = 0;
+    v.engage = mine(kStarHoldOffset) && has_kind(v.ships, kWarship);
+    v.transport = v.star != sim::kNoStar && has_kind(v.ships, kTransport) && has_colony_of(save, star, v.viewer);
+    // The attack looks at the fleet's first ship in table order: a warship that is not on its way there already.
+    const sim::FleetsShip& head = *std::ranges::min_element(v.ships, {}, &sim::FleetsShip::slot);
+    v.attack = mine(kStarPortalOffset) && head.kind == kWarship && head.slot < save.ships.size() &&
+               save.ships[head.slot].star_or_trip != kOrderBase + save.star_count;
+}
+
 sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleets, std::size_t icon) {
     const sim::FleetSight& sight = fleets.icons[icon];
     sim::FleetPanelView v;
     v.viewer = fleets.viewer;
     v.owner = sight.owner;
+    v.colour = sight.picture;
     v.ships = fleets.ships[icon];
     if (sight.owner < kEmpireLimit && sight.owner < save.players.size()) {
         v.race_name = save.players[sight.owner].race;
@@ -63,9 +91,10 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
             const auto state = to_turn_state(save, "fleet panel");
             v.takes_orders = state && sim::ship_takes_orders(*state, v.ships.front().slot);
         }
-        const int base = first.mode == kInTransit ? 500 : (first.mode == kOrdered ? 1000 : -1);
-        if (base > 0 && first.star_or_trip >= base && first.star_or_trip - base < save.star_count) {
-            v.transit_star = static_cast<std::uint16_t>(first.star_or_trip - base);
+        const int goal = first.star_or_trip - (first.mode == kInTransit ? kTripBase : kOrderBase);
+        if ((first.mode == kInTransit || first.mode == kOrdered) && goal >= 0 && goal <= save.star_count) {
+            v.to_extra_star = goal == save.star_count;
+            v.transit_star = v.to_extra_star ? sim::kNoStar : static_cast<std::uint16_t>(goal);
         }
         if (first.mode == 0 && first.star_or_trip < save.star_count) {
             v.star = first.star_or_trip;
@@ -77,6 +106,7 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
         v.colonize = mine && has_kind(v.ships, kColonyShip) && has_target(save, star, false);
         v.outpost = mine && has_kind(v.ships, kOutpostShip) && has_target(save, star, true);
     }
+    light_war_buttons(v, save, sight.star);
     return v;
 }
 

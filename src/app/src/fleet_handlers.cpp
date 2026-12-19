@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "fleet_handlers.hpp"
+
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/save/fleets.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/fleet_details.hpp"
+#include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/message_box.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+// The boxes belong to the group of screens around the map.
+constexpr std::uint8_t kNoteBase = ui::box_text_base(ui::kNoticeKindBase, 0);
+constexpr std::uint8_t kQuestionBase = ui::box_text_base(ui::kQuestionKindBase, 0);
+
+ui::Transition failed_box(const std::string& error) {
+    OPENMOO2_LOG_WARN("app", "box: {}", error);
+    return ui::Transition::stay();
+}
+
+}  // namespace
+
+std::string h_text_of(Session& session, std::size_t number) {
+    const auto h = session.assets->h_strings();
+    const auto text = h ? (*h)->at(number) : Expected<std::string_view, formats::TextError>{std::string_view{}};
+    return text ? std::string{*text} : std::string{};
+}
+
+ui::Transition note_box(Session& session, std::string text, render::Point shift) {
+    auto art = ui::load_notice_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    if (!art || !fonts) {
+        return failed_box(!art ? art.error() : fonts.error());
+    }
+    return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, std::move(text), kNoteBase, shift));
+}
+
+ui::Transition warning_box(Session& session, std::string text) {
+    auto palette = session.assets->font_palette(0);
+    if (!palette) {
+        return failed_box(palette.error());
+    }
+    auto art = ui::load_warning_box_art(*session.assets, (*palette)->colours);
+    auto fonts = session.assets->fonts();
+    if (!art || !fonts) {
+        return failed_box(!art ? art.error() : fonts.error());
+    }
+    return ui::Transition::push(std::make_unique<ui::WarningBoxScreen>(*art, *fonts, std::move(text)));
+}
+
+ui::Transition question_box(Session& session, std::string text, std::function<ui::Transition(bool yes)> answer) {
+    auto art = ui::load_confirm_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    if (!art || !fonts) {
+        return failed_box(!art ? art.error() : fonts.error());
+    }
+    auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, std::move(text), nullptr, kQuestionBase);
+    box->set_follow_up(std::move(answer));
+    return ui::Transition::push(std::move(box));
+}
+
+std::string monster_name(Session& session, int owner) {
+    // Owner 9 is the guardian of the special star, 10..14 the other monsters.
+    constexpr std::array<std::size_t, 6> kNames{659, 173, 246, 272, 281, 324};
+    const auto at = static_cast<std::size_t>(owner - 9);
+    auto e = session.assets->e_strings();
+    if (owner < 9 || at >= kNames.size() || !e) {
+        return {};
+    }
+    const auto name = (*e)->at(kNames[at]);
+    return name ? std::string{*name} : std::string{};
+}
+
+Expected<sim::FleetsView, std::string> fleets_view_of(Session& session) {
+    auto view = save::to_fleets_view(*session.save, session.viewer);
+    if (!view) {
+        return Unexpected<std::string>{view.error().message};
+    }
+    if (session.rules) {
+        auto state = save::to_turn_state(*session.save, session.save_name);
+        if (!state) {
+            return Unexpected<std::string>{state.error().message};
+        }
+        sim::fill_fleet_details(*view, *state, *session_turn_rules(session));
+    }
+    return std::move(*view);
+}
+
+void fill_panel_facts(Session& session, sim::FleetPanelView& view) {
+    if (auto tech = session.assets->tech_names()) {
+        constexpr std::size_t kHullNames = 542, kHullClasses = 6;
+        for (std::size_t k = kHullNames; k < std::min(kHullNames + kHullClasses, (*tech)->size()); ++k) {
+            view.hull_names.push_back((**tech)[k]);
+        }
+    }
+    if (!session.rules) {
+        return;
+    }
+    if (const auto state = save::to_turn_state(*session.save, session.save_name)) {
+        sim::fill_ship_hits(view.ships, *state, *session_turn_rules(session));
+    }
+}
+
+ui::FleetsHooks fleets_hooks(Session& session) {
+    ui::FleetsHooks hooks;
+    if (!session.rules) {
+        return hooks;  // without the rule tables the screen only shows
+    }
+    hooks.revision = [&session] { return session.revision; };
+    hooks.load = [&session]() -> std::optional<std::pair<sim::FleetsView, std::shared_ptr<const ui::FleetsArt>>> {
+        auto view = fleets_view_of(session);
+        if (!view) {
+            OPENMOO2_LOG_WARN("app", "fleets screen: {}", view.error());
+            return std::nullopt;
+        }
+        auto art = ui::load_fleets_art(*session.assets, *view);
+        if (!art) {
+            OPENMOO2_LOG_WARN("app", "fleets screen: {}", art.error());
+            return std::nullopt;
+        }
+        return std::pair{std::move(*view), std::move(*art)};
+    };
+    hooks.plan = [&session](const std::vector<std::uint16_t>& ships, std::size_t star) {
+        return plan_ships(session, ships, star);
+    };
+    hooks.order = [&session](const sim::Command& command) { return issue_command(session, command); };
+    hooks.scrap_facts = [&session](const std::vector<std::uint16_t>& ships) {
+        const auto state = save::to_turn_state(*session.save, session.save_name);
+        return state ? sim::scrap_facts(*state, session.viewer, ships) : sim::ScrapFacts{};
+    };
+    hooks.relocation_start = [&session](int from) {
+        const auto state = save::to_turn_state(*session.save, session.save_name);
+        return state ? sim::relocation_start_issue(*state, session.viewer, from) : sim::RelocationIssue::unexplored;
+    };
+    hooks.relocation_goal = [&session](int from, int to, std::string& monster) {
+        const auto state = save::to_turn_state(*session.save, session.save_name);
+        if (!state) {
+            return sim::RelocationIssue::unexplored;
+        }
+        int owner = 0;
+        const auto issue =
+            sim::relocation_goal_issue(*state, *session_turn_rules(session), session.viewer, from, to, &owner);
+        monster = owner > 0 ? monster_name(session, owner) : std::string{};
+        return issue;
+    };
+    hooks.box = [&session](ui::FleetsHooks::Box kind, std::string text) {
+        return kind == ui::FleetsHooks::Box::notice ? note_box(session, std::move(text))
+                                                    : warning_box(session, std::move(text));
+    };
+    hooks.ask = [&session](std::string text, std::function<ui::Transition(bool)> answer) {
+        return question_box(session, std::move(text), std::move(answer));
+    };
+    hooks.reports = [&session](std::vector<ui::ScrapReport> reports) -> ui::Transition {
+        auto art = ui::load_notice_box_art(*session.assets);
+        auto fonts = session.assets->fonts();
+        if (!art || !fonts) {
+            return failed_box(!art ? art.error() : fonts.error());
+        }
+        return ui::Transition::push(ui::make_scrap_reports(*art, *fonts, std::move(reports)));
+    };
+    hooks.filters = [&session](bool support, bool combat) {
+        session.fleet_filters = {.support = support, .combat = combat};
+    };
+    hooks.leaders = [&session]() -> ui::Transition {
+        auto screen = open_leaders_screen(session);
+        if (!screen) {
+            OPENMOO2_LOG_WARN("app", "{}", screen.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*screen));
+    };
+    return hooks;
+}
+
+}  // namespace openmoo2::app

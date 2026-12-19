@@ -23,6 +23,7 @@
 #include "openmoo2/sim/audience_view.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/design_spec.hpp"
+#include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/leader_orders.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -276,7 +277,8 @@ struct Command {
     std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips, ProposeTreaty, BreakTreaty,
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
-                 SendColonists, SellBuilding, StoreDesign>
+                 SendColonists, SellBuilding, StoreDesign, ScrapShips, RelocateShips, EngageStar, UnloadTransports,
+                 PortalAttack>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };
@@ -343,6 +345,13 @@ struct CommandResult {
     std::int32_t offer_tech = 0;
     std::int32_t offer_star = 0;
     std::int32_t offer_tribute = 0;
+    // Scrapping: the applications learned, with the foreign-built ship each came from.
+    struct Learned {
+        std::uint16_t ship = 0;
+        int app = 0;
+        friend bool operator==(const Learned&, const Learned&) = default;
+    };
+    std::vector<Learned> technologies{};
     [[nodiscard]] bool ok() const noexcept { return refusal == CommandRefusal::none; }
 };
 
@@ -424,6 +433,8 @@ struct MovePlan {
 //   tax <player> <percent>                      scrap-freighters <player> <count>
 //   leaders <player> {hire <leader> | pool <leader> | dismiss <leader> | assign <leader> <ship or star>} ...
 //   leader-offer <player> <answer 0|1>
+//   scrap <player> <ship> [<ship> ...]     relocate <player> <from star or -1 = all> <to star or -1 = none>
+//   engage <player> <star>     unload <player> <colony> <ship> [...]     portal-attack <player> <ship> [...]
 [[nodiscard]] std::string to_text(const Command& command);
 // Reads the text form; the error names the word and the value that do not fit.
 [[nodiscard]] Expected<Command, std::string> parse_command(std::string_view text);

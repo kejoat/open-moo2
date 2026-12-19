@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The fleet orders besides the move order (issue #248, docs/design/commands.md): their text form, the refusals and the
+// effect on a small hand-made state. The parity with the original is the data-gated commands_parity_test.cpp.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/fleet_orders.hpp"
+#include "openmoo2/sim/fleets_view.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+TurnRules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+constexpr int kShipCost = 0x5E, kShipBuilder = 0x5D, kShipNew = 0x80, kInfantry = 0x130, kTreasury = 0x32;
+
+// Empire 0 with a colony at star 0 and the ships 0 (warship, officer 0), 1 (warship) and 2 (transport) in orbit there;
+// ship 3 of empire 1 at star 1. Stars 0..2 are explored, star 3 is not.
+TurnState fleet_state() {
+    TurnState s;
+    for (int c = 0; c < kColonySlotCount; ++c) {
+        s.colonies.w8(c, 0, 0xFF);
+    }
+    for (int st = 0; st < kStarSlotCount; ++st) {
+        for (int k = 0; k < 8; ++k) {
+            s.stars.w8(st, 0x42 + k, 0xFF);
+            s.stars.w16(st, 0x54 + 2 * k, 0xFFFF);
+        }
+        for (int k = 0; k < 5; ++k) {
+            s.stars.w16(st, 0x4A + 2 * k, 0xFFFF);
+        }
+    }
+    for (int l = 0; l < kLeaderSlotCount; ++l) {
+        s.leaders.w8(l, 0x3A, 0xFF);
+        s.leaders.w16(l, 0x35, 0xFFFF);
+    }
+    for (int sh = 0; sh < kShipSlotCount; ++sh) {
+        s.ships.w8(sh, 0x63, 0xFF);
+        s.ships.w8(sh, 0x64, 5);
+        s.ships.w16(sh, 0x74, 0xFFFF);
+    }
+    s.num_players = 2;
+    s.num_colonies = 1;
+    s.num_ships = 4;
+    s.num_stars = 4;
+    s.players.w8(0, 0x28, 100);
+    s.players.w32(0, kTreasury, 1000);
+    for (int st = 0; st < 4; ++st) {
+        s.stars.w16(st, 0x0F, 100 + 60 * st);
+        s.stars.w16(st, 0x11, 100);
+        s.stars.w8(st, 0x33, st < 3 ? 1 : 0);
+    }
+    s.stars.w8(0, 0x38, 1);  // colonised by empire 0
+    s.stars.w16(0, 0x4A, 0);
+    s.planets.w16(0, 0, 0);
+    s.planets.w8(0, 2, 0);
+    s.planets.w8(0, 4, 3);
+    s.planets.w8(0, 5, 2);
+    s.planets.w8(0, 6, 1);
+    s.colonies.w8(0, 0, 0);
+    s.colonies.w16(0, 2, 0);
+    s.colonies.w8(0, 0x0A, 4);
+    for (int k = 0; k < 7; ++k) {
+        s.colonies.w16(0, 0x115 + 2 * k, 0xFFFF);
+    }
+    for (int sh = 0; sh < 4; ++sh) {
+        const int owner = sh == 3 ? 1 : 0;
+        const int star = sh == 3 ? 1 : 0;
+        s.ships.w8(sh, 0x63, owner);
+        s.ships.w8(sh, kShipBuilder, owner);
+        s.ships.w8(sh, 0x64, 0);
+        s.ships.w16(sh, 0x65, star);
+        s.ships.w16(sh, 0x67, 100 + 60 * star);
+        s.ships.w16(sh, 0x69, 100);
+        s.ships.w8(sh, 0x11, sh == 2 ? 2 : 0);
+        s.ships.w16(sh, kShipCost, 41);
+    }
+    s.ships.w16(0, 0x74, 0);
+    s.leaders.w8(0, 0x3A, 0);
+    s.leaders.w8(0, 0x39, 1);
+    s.leaders.w16(0, 0x35, 0);
+    return s;
+}
+
+template <typename Order>
+Command order(Order o, int player = 0) {
+    return {.player = static_cast<PlayerId>(player), .order = std::move(o)};
+}
+
+bool same_tables(const TurnState& a, const TurnState& b) {
+    return a.colonies.bytes() == b.colonies.bytes() && a.players.bytes() == b.players.bytes() &&
+           a.ships.bytes() == b.ships.bytes() && a.planets.bytes() == b.planets.bytes() &&
+           a.stars.bytes() == b.stars.bytes() && a.leaders.bytes() == b.leaders.bytes() &&
+           a.rng.seed() == b.rng.seed() && a.num_ships == b.num_ships;
+}
+
+}  // namespace
+
+TEST_CASE("fleet orders: the text form round-trips and names what does not fit", "[commands][fleet-orders]") {
+    for (const std::string text :
+         {"scrap 0 1 2", "relocate 0 3 5", "relocate 0 -1 -1", "engage 1 7", "unload 0 4 9 10", "portal-attack 2 30"}) {
+        const auto command = parse_command(text);
+        INFO(text);
+        REQUIRE(command.has_value());
+        CHECK(to_text(*command) == text);
+    }
+    CHECK(parse_command("scrap 0").error().find("at least 2 words") != std::string::npos);
+    CHECK(parse_command("engage 0").error().find("needs 2 words") != std::string::npos);
+    CHECK(parse_command("relocate 0 -2 1").error().find("\"-2\"") != std::string::npos);
+    CHECK(parse_command("unload 0 4 x").error().find("\"x\"") != std::string::npos);
+}
+
+TEST_CASE("fleet orders: a refused order changes nothing", "[commands][fleet-orders]") {
+    const TurnRules rules = classic_rules();
+    const TurnState before = fleet_state();
+    const auto refused = [&](const Command& command) {
+        TurnState s = before;
+        const CommandResult r = apply_command(s, rules, command);
+        INFO(to_text(command) << ": " << r.message);
+        CHECK(!r.ok());
+        CHECK(!r.message.empty());
+        CHECK(same_tables(s, before));
+        return r.refusal;
+    };
+    CHECK(refused(order(ScrapShips{})) == CommandRefusal::no_ships);
+    CHECK(refused(order(ScrapShips{{3}})) == CommandRefusal::bad_ship);     // another empire's
+    CHECK(refused(order(ScrapShips{{1, 1}})) == CommandRefusal::bad_ship);  // twice
+    CHECK(refused(order(ScrapShips{{40}})) == CommandRefusal::bad_ship);    // no ship there
+    CHECK(refused(order(ScrapShips{{0}}, 5)) == CommandRefusal::unknown_player);
+    CHECK(refused(order(RelocateShips{1, 2})) == CommandRefusal::bad_star);  // no colony at the start
+    CHECK(refused(order(RelocateShips{0, 3})) == CommandRefusal::bad_star);  // unexplored goal
+    CHECK(refused(order(RelocateShips{0, 9})) == CommandRefusal::bad_star);
+    CHECK(refused(order(EngageStar{0})) == CommandRefusal::not_possible);  // nothing is held there
+    CHECK(refused(order(UnloadTransports{0, {0}})) == CommandRefusal::bad_ship);
+    CHECK(refused(order(UnloadTransports{7, {2}})) == CommandRefusal::unknown_colony);
+    CHECK(refused(order(PortalAttack{{0}})) == CommandRefusal::not_possible);  // no portal
+}
+
+TEST_CASE("fleet orders: scrapping pays a quarter of the cost at an own colony and frees the officer",
+          "[commands][fleet-orders]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = fleet_state();
+    const ScrapFacts facts = scrap_facts(s, 0, {0, 1});
+    CHECK(facts.at_own_colony);
+    CHECK(facts.value == 20);  // 41 / 4 for each ship
+    CHECK(facts.officers_on == std::vector<std::uint16_t>{0});
+    const CommandResult r = apply_command(s, rules, order(ScrapShips{{0, 1}}));
+    REQUIRE(r.ok());
+    CHECK(r.bc == 20);
+    CHECK(r.technologies.empty());
+    CHECK(s.players.u32(0, kTreasury) == 1020);
+    CHECK(s.ships.u8(0, 0x64) == 5);
+    CHECK(s.ships.u8(1, 0x64) == 5);
+    CHECK(s.ships.u8(2, 0x64) == 0);
+    CHECK(s.leaders.u8(0, 0x39) == 0);
+    CHECK(s.leaders.u16(0, 0x35) == 0xFFFF);
+
+    // Away from the colonies the ships are worth nothing.
+    TurnState away = fleet_state();
+    away.ships.w16(1, 0x65, 1);
+    away.ships.w16(1, 0x67, 160);
+    CHECK(!scrap_facts(away, 0, {1}).at_own_colony);
+    REQUIRE(apply_command(away, rules, order(ScrapShips{{1}})).ok());
+    CHECK(away.players.u32(0, kTreasury) == 1000);
+}
+
+TEST_CASE("fleet orders: a relocation is set, moved and ended", "[commands][fleet-orders]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = fleet_state();
+    CHECK(relocation_of(s, 0, 0) == -1);
+    REQUIRE(apply_command(s, rules, order(RelocateShips{0, 1})).ok());
+    CHECK(relocation_of(s, 0, 0) == 1);
+    REQUIRE(apply_command(s, rules, order(RelocateShips{-1, 2})).ok());  // every relocation
+    CHECK(relocation_of(s, 0, 0) == 2);
+    CHECK(relocation_of(s, 0, 1) == -1);                                // a star without one gets none
+    REQUIRE(apply_command(s, rules, order(RelocateShips{0, 0})).ok());  // the same star twice
+    CHECK(relocation_of(s, 0, 0) == -1);
+
+    CHECK(relocation_start_issue(s, 0, 0) == RelocationIssue::none);
+    CHECK(relocation_start_issue(s, 0, 1) == RelocationIssue::no_colony);
+    CHECK(relocation_start_issue(s, 0, 3) == RelocationIssue::unexplored);
+    s.stars.w8(2, 0x16, 6);
+    CHECK(relocation_goal_issue(s, rules, 0, 0, 2, nullptr) == RelocationIssue::black_hole);
+    s.ships.w8(3, 0x63, 9);
+    int who = -1;
+    CHECK(relocation_goal_issue(s, rules, 0, 0, 1, &who) == RelocationIssue::monster);
+    CHECK(who == 9);
+}
+
+TEST_CASE("fleet orders: engaging clears the hold mark of the star", "[commands][fleet-orders]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = fleet_state();
+    s.stars.w8(0, 0x36, 3);
+    REQUIRE(apply_command(s, rules, order(EngageStar{0})).ok());
+    CHECK(s.stars.u8(0, 0x36) == 2);  // the other empire's mark stays
+}
+
+TEST_CASE("fleet orders: transports unload until the barracks are full", "[commands][fleet-orders]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = fleet_state();
+    s.ships.w8(1, 0x11, 2);  // a second transport
+    const int room = barracks_room(s, rules, 0);
+    REQUIRE(room > 0);
+    s.colonies.w16(0, kInfantry, room - 1);
+    REQUIRE(apply_command(s, rules, order(UnloadTransports{0, {1, 2}})).ok());
+    CHECK(s.colonies.u16(0, kInfantry) == room + 3);  // one ship more than fits
+    CHECK(s.ships.u8(1, 0x64) == 5);
+    CHECK(s.ships.u8(2, 0x64) == 0);  // no room left for the second one
+}
+
+TEST_CASE("fleet orders: new ships of a star without a relocation only lose their mark", "[commands][fleet-orders]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = fleet_state();
+    s.ships.w8(1, kShipNew, 1);
+    s.ships.w8(3, kShipNew, 1);
+    CHECK(send_new_ships(s, rules, 0) == 0);
+    CHECK(s.ships.u8(1, kShipNew) == 0);
+    CHECK(s.ships.u8(3, kShipNew) == 1);  // the other empire's report comes at its own turn
+    CHECK(s.ships.u8(1, 0x64) == 0);
+}
+
+TEST_CASE("fleets view: the arrows walk the fleets by their first ship, round the ends", "[fleet-orders]") {
+    FleetsView v;
+    for (const std::vector<std::uint16_t>& slots : {std::vector<std::uint16_t>{32}, {12, 7}, {}, {33}, {1}}) {
+        v.icons.emplace_back();
+        auto& ships = v.ships.emplace_back();
+        for (const std::uint16_t slot : slots) {
+            ships.emplace_back().slot = slot;
+        }
+    }
+    CHECK(v.table_order() == std::vector<std::int32_t>{4, 1, 0, 3});
+    const auto own = [](std::size_t i) { return i != 4; };  // the last one is another empire's
+    CHECK(v.next_fleet(0, 1, own) == 3);
+    CHECK(v.next_fleet(3, 1, own) == 1);
+    CHECK(v.next_fleet(1, -1, own) == 3);
+    CHECK(v.next_fleet(0, -1, own) == 1);
+    CHECK(v.next_fleet(0, 1, [](std::size_t) { return false; }) == -1);
+}

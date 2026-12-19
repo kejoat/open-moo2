@@ -170,7 +170,7 @@ void visit_player(R& r, V& v) {
 template <class R, class V>
 void visit_ship(R& r, V& v) {
     v.text("name", 0, 16, r.name);
-    v.num("owner", -1, 0x5D, r.owner);
+    v.num("owner", -1, 0x63, r.owner);  // +0x5D = the empire that built it: another one for a captured ship
     v.num("mode", -1, 0x64, r.mode);
     v.num("star_or_trip", -1, 0x65, r.star_or_trip);
     v.num("x", -1, 0x67, r.x);

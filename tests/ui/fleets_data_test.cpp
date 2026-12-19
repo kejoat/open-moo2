@@ -20,9 +20,12 @@
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/fleet_details.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 
 using namespace openmoo2;
@@ -56,6 +59,11 @@ TEST_CASE("fleets screen: the screen equals DOSBox captures of the original (nee
     REQUIRE(cases);
     content::DataFiles files{content::from_utf8(dir)};
     ui::Assets assets(files);
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = sim::TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
     std::string line;
     int checked = 0;
     while (std::getline(cases, line)) {
@@ -102,6 +110,9 @@ TEST_CASE("fleets screen: the screen equals DOSBox captures of the original (nee
         REQUIRE(block);
         auto view = save::to_fleets_view(*save, block->current_player, save_path);
         REQUIRE(view);
+        auto state = save::to_turn_state(*save, save_path);
+        REQUIRE(state);
+        sim::fill_fleet_details(*view, *state, *rules);  // the data panel and the damage bars
         auto art = ui::load_fleets_art(assets, *view);
         REQUIRE(art);
         ui::FleetsScreen screen(*view, *art);

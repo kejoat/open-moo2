@@ -223,17 +223,19 @@ Data-gated tests `tests/ui/audience_screen_data_test.cpp` (`OPENMOO2_AUDIENCE_CA
   outside the galaxy, the colony high-water mark. The format has no checksum, so damage in fields nobody reads cannot
   be found.
 
-## The fleets screen (#153)
+## The fleets screen (#153, #248)
 
 `ui::FleetsScreen`, built like the planets list: RE in [`../re/fleets-screen.md`](../re/fleets-screen.md); player view
 `sim::FleetsView` (filled by `save::to_fleets_view`: the galaxy map's fleet icons with their member ships, per icon the ships in
 grid order (`sim::sort_fleet_ships` on `sim::watcom_qsort`), the small map's stars, the officer and ship facts that light the buttons);
 loader `load_fleets_art`, free draw function `draw_fleets` with the presentation state `FleetsState` (shown fleet, first grid row,
 selected ships, scanned ship, the blinking icon's frame). Opening: the galaxy map's FLEETS button (`set_fleets_handler`) or `--fleets`.
-Keys: Escape and Enter leave; a click on a ship toggles its selection, ALL selects all, RETURN leaves; the ship orders (RELOCATE,
-SCRAP, LEADERS), the fleet arrows and the filters are not offered. Data-gated test `tests/ui/fleets_data_test.cpp`
-(`OPENMOO2_FLEETS_CASES`: lines `<save> <capture.png> [click=x,y] [hover=x,y] [tick=N] [ignore=x,y,w,h]`). Not drawn: the name line, the
-ship data panel, the hover animation, damage bars, the movement lines.
+The screen class is in `fleets_actions.cpp` (clicks, keys, orders), the line between the arrows and the ship data in `fleets_panel.cpp`, the
+app's side in `app/src/fleet_handlers.cpp`: `FleetsHooks` gives the trip planner, the facts before an order, `issue_command` and the boxes; when
+`Session::revision` changes the screen loads its view again. Computed values (beam attack and defence, hit points) come from
+`sim::fill_fleet_details`. Keys: Escape and Enter leave, S, A, R, L, U, C as the buttons, `-` `+` scroll, `,` `.` the fleets, F5 / Alt+F5 the
+relocations; the mouse wheel scrolls. Data-gated test `tests/ui/fleets_data_test.cpp`
+(`OPENMOO2_FLEETS_CASES`: lines `<save> <capture.png> [click=x,y] [hover=x,y] [tick=N] [ignore=x,y,w,h]`).
 
 ## The ship design screen (#175, #246)
 

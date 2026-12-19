@@ -66,7 +66,7 @@ the remake equals the original; closing one needs a recording or an oracle run p
 | G4 | screens | Colony screen: selling a building, the system panel's planets, next and previous colony, colonists in hand, the box that sends them to another colony, LEADERS; captures of 30 steps compared, 8 orders equal in the save | Should | fixed | [colony-screen](../re/colony-screen.md) "Orders on the screen", [#245](https://github.com/kejoat/open-moo2/issues/245) |
 | G5 | orders | Ship design can be edited (sizes, counts, boxes, name, CLEAR, BUILD) and ships are refitted through the design screen; compared with the original byte by byte and pixel by pixel | Blocker | fixed | #246, [ship-design-screen](../re/ship-design-screen.md) |
 | G6 | orders | Leaders: HIRE, POOL, DISMISS, the assignment to a colony or ship and the offer after a turn are commands; 10 recorded games byte-equal, 55 pictures equal. The original has no spy orders beyond the mode strip of the race relations screen | Blocker | fixed | [leaders-screen](../re/leaders-screen.md) "Actions", #247 |
-| G7 | orders | Fleet panel: COLONIZE PLANET, OUTPOST, ENGAGE, TRANSPORT and ATTACK buttons do nothing (the colonise order only exists through the planets list SEND button); the fleets screen has no RELOCATE, SCRAP, LEADERS, fleet arrows, support/combat filters, no name line and no ship data panel | Should | open | findings.md G7, #248, [fleet-panel](../re/fleet-panel.md), [fleets-screen](../re/fleets-screen.md) |
+| G7 | orders | Fleet panel and fleets screen give every order of the original: move and split, engage, transport, portal attack, colonise and outpost; scrap, relocate, leaders, fleet arrows, filters, name line, ship data, damage bars. Orders and the turn after them byte-equal (#248, #255). Open: the ship window of a right click in the panel, the relocation lines on the galaxy map | Should | fixed | #248, [fleet-panel](../re/fleet-panel.md), [fleets-screen](../re/fleets-screen.md) |
 | G8 | diplomacy | Audience menu: exchange of technology does nothing; the system entries of the demand and gift menus are dim | Should | open | findings.md G8, #249, [diplomacy-audience](../re/diplomacy-audience.md) |
 | G9 | screens | Star system popup: facts of a planet on a right click, guard panel, pressed CLOSE, the viewer's maximum population. Seven facts boxes and the guard panel equal captures; open: a few dark colours in one planet mix | Should | fixed | #250, [star-system-popup](../re/star-system-popup.md) |
 | G10 | screens | Colonies list: every row reacts, colonists move between jobs and colonies with the original's questions and refusals, map box, morale faces, event and no-farming texts, help pages. 16 list captures and three orders equal; blockade, event and 25-transport refusals from the code only | Should | fixed | #251, [colonies-list](../re/colonies-list.md) |
@@ -110,12 +110,12 @@ remake and, where the remake does nothing, in the original; the findings are row
 | galaxy map (stars, nebulae, fleets, lines, names, bottom bar) | built, equal outside the right panel readouts and 3 pixels of the TURN button edge | G1, G2, G13, M1, M2, M3 |
 | research box (readout click) | built, pick sends the command, equal | G12 |
 | star system popup | built, equal | G9 |
-| fleet panel (fleet icon click) | built: marking, ALL, star click sends the move | G7 |
+| fleet panel (fleet icon click) | built, all orders | G7 |
 | colony screen | built, equal; every click but the garrison's and the descriptions on a right click | G4 |
 | build screen and its boxes, REFIT popups | built, equal | G12 |
 | colonies list | built, equal | G10 |
 | planets list | built; sort, restrictions, SEND with questions and boxes | none found |
-| fleets screen | built read-only; ship selection and ALL | G7 |
+| fleets screen | built, all orders; the animation of the scanned ship is missing | G7 |
 | leaders screen | built (both pages) with all orders | |
 | diplomacy screen, audience scene, race report | built; treaty, war, surrender, demand, gift, spy mode | G8 |
 | ship design screen | built, with editing and refits | - |

@@ -8,6 +8,8 @@
 
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/leaders_screen.hpp"
+#include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
@@ -15,7 +17,9 @@ namespace {
 
 constexpr std::uint8_t kBlackHole = 6;
 constexpr std::uint8_t kBrownStar = 5;
-constexpr std::uint8_t kLastOrbitMode = 2;  // ship modes 0..2 are on the map
+constexpr std::uint8_t kLastOrbitMode = 2;        // ship modes 0..2 are on the map
+constexpr std::size_t kLeaderTimerOffset = 0x37;  // leader: turns until it arrives
+constexpr std::size_t kRelocationOffset = 0x54;   // star: u16 per empire, the star its new ships go to
 
 // The small star map's stars (the same markers as the planets list: docs/re/planets-list.md "Star map").
 std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId viewer, bool all_seeing) {
@@ -43,6 +47,33 @@ std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId v
             mark.marker = save.players[owner].raw[kPlayerColourOffset];
         }
         out.push_back(mark);
+    }
+    return out;
+}
+
+// What the name line and the relocation lines need to know about each star. `marks` are the map's stars.
+std::vector<sim::FleetsStar> star_facts(const SaveFile& save, sim::PlayerId viewer, bool all_seeing,
+                                        const std::vector<sim::PlanetsMapStar>& marks) {
+    std::vector<sim::FleetsStar> out;
+    for (std::size_t s = 0; s < marks.size(); ++s) {
+        const auto& raw = save.stars[s].raw;
+        sim::FleetsStar fact;
+        fact.explored = ((raw[kStarExploredOffset] >> viewer) & 1U) != 0;
+        fact.known = fact.explored || all_seeing || marks[s].home_colour >= 0;
+        const std::size_t at = kRelocationOffset + 2 * static_cast<std::size_t>(viewer);
+        const auto goal = static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8U));
+        if (goal >= 0 && static_cast<std::size_t>(goal) < marks.size()) {
+            fact.relocate_to = goal;
+        }
+        const std::size_t leader =
+            kLeaderOffset - kStarGapOffset + std::size_t{raw[kStarLeaderOffset + viewer]} * kLeaderRecordSize;
+        if (raw[kStarLeaderOffset + viewer] < kLeaderCount && leader + kLeaderRecordSize <= save.star_gap.size()) {
+            for (std::size_t k = 0; k < kLeaderNameLength && save.star_gap[leader + k] != 0; ++k) {
+                fact.leader.push_back(static_cast<char>(save.star_gap[leader + k]));
+            }
+            fact.leader_eta = static_cast<std::int8_t>(save.star_gap[leader + kLeaderTimerOffset]);
+        }
+        out.push_back(std::move(fact));
     }
     return out;
 }
@@ -106,6 +137,10 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
     out.viewer = viewer;
     out.map_scale = block->whole_galaxy_scale;
     out.stars = map_stars(save, viewer, all_seeing);
+    out.star_facts = star_facts(save, viewer, all_seeing || me.raw[kPlayerGalacticLoreOffset] != 0, out.stars);
+    for (std::size_t p = 0; p < save.players.size() && p < save.player_count; ++p) {
+        out.race_names.push_back(save.players[p].race);
+    }
     out.icons = seen.fleets;
 
     // The save ships that `GameState::ships` holds, in the same order.
@@ -127,7 +162,8 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
             sim::FleetsShip ship;
             ship.slot = slots[member];
             ship.owner = s.owner;
-            ship.colour = s.owner < save.players.size() && s.owner < 8 ? save.players[s.owner].raw[kPlayerColourOffset]
+            const std::uint8_t builder = s.raw[kShipBuilderOffset];  // its pictures, in the owner's colours
+            ship.colour = builder < save.players.size() && builder < 8 ? save.players[builder].raw[kPlayerColourOffset]
                                                                        : std::uint8_t{8};
             ship.picture = s.raw[kShipPictureOffset];
             ship.hull = s.raw[kShipHullOffset];

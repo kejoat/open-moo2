@@ -1,6 +1,6 @@
 # The fleet panel of the galaxy map
 
-Status 2026-12-17 (issue #184 part 3). How the 1.31 original lets the player order fleets from the galaxy map, in own words
+Status 2026-12-19 (issues #184 part 3 and #248). How the 1.31 original lets the player order fleets from the galaxy map, in own words
 with own names. Sources: static reading of the 1.31 EXE in Ghidra (private copy), headless DOSBox Staging captures of the
 English 1.31 install (start save, edited variants with 3, 6, 9 and 10 ships and fleets in other quadrants), compared pixel
 for pixel with the remake (`tests/ui/fleet_panel_data_test.cpp`). Marks: *verified* = equal to captures; *static* = read in
@@ -20,6 +20,11 @@ A left click on a fleet icon of the map opens the panel (the original's fleet bo
 (blue background); foreign fleets show the ships without marks, ALL and orders. CLOSE or Escape closes it. *Verified.*
 With no ship marked, or with a foreign fleet, a click on a star opens that star's box instead (*verified* 2026-12-19, #242). What other clicks do while the panel is open: `galaxy-map.md` "With a box open".
 Quirk, not in the remake: opened by a function key or from the star box the original's panel stands 2 pixels further to the right with every opening.
+ALL marks every ship and unmarks every ship in turn (*verified*: with every ship marked the first click unmarks them).
+
+**Place** (*verified*): the box keeps its top-left corner as long as it is open, also when it gets shorter after an order and when it comes back
+after the planet choice. What would lie above row 22 of the map window is cut off. Not reproduced: a small box opened after a large one
+was shown in the same session is placed with the width of the large one; the original's box can also be dragged with the mouse (*static*).
 
 ## Layout (all coordinates 640x480, *verified*)
 
@@ -51,8 +56,16 @@ fleet (static): colonise = an own colony ship at a star the empire alone control
 holds an own outpost, outpost likewise with an outpost ship and any free body. The pictures: small order attack, engage, colonise,
 transport, outpost, close; large order attack, colonise, engage, transport, outpost, close. The colonise and outpost buttons
 open the planet choice and found with the first ship of the kind in the panel, marked or not ([`colonise-question.md`](colonise-question.md) "The fleet
-panel's buttons", *verified* 2026-12-19, #255); afterwards the panel of the remaining ships comes back with no ship marked, also after CLOSE. Engage, transport and
-attack are drawn but do nothing yet (#248).
+panel's buttons", *verified* 2026-12-19, #255); afterwards the panel of the remaining ships comes back with no ship marked, also after CLOSE.
+
+The other three (*verified* 2026-12-19, save bytes equal; #248):
+
+| Button | Lit when | Effect |
+|---|---|---|
+| engage | a warship is there and the star's hold byte +0x36 has the empire's bit | clears the bit: the fleet no longer holds its fire at this star. The marks stay, the button is gone (`EngageStar`) |
+| transport | the fleet orbits a star with an own colony and has transports | the marked transports land their marines (4 infantry each) in grid order until the barracks are full; each unloaded ship is gone (`UnloadTransports`). More than one own colony there: the planet choice with E 463 as title, a planet that does not fit E 571. No transport marked: H 0x20, the wrong text (option `fix.ui.no_transport_text` shows H 0xE3) |
+| attack | the star's portal byte +0x40 has the empire's bit, the first ship in table order is a warship and not already ordered there | asks with the number of marked ships; YES orders them through the portal to the extra star (`PortalAttack`); NO leaves the marks. Nothing marked: H 0xE6 (*static*) |
+
 Known gap: where a button meets the frame above it the original leaves black pixels in 4 to 5 rows; the remake draws the
 button's edge there (ignored by the capture test).
 
@@ -71,6 +84,12 @@ otherwise a visited star H 105 / 106 (one turn / more) with eta and name (*stati
 the gap in parsecs and the name, unvisited H 235 with the gap (*verified*, "5 parsecs"), gap 0 H 113; hyperspace flux H 115.
 Precedence as listed. A black hole star under the pointer plans nothing.
 
+**A ship under the pointer** (*verified*) takes the line for its name; a warship of another empire shows only its hull (TECHNAME 542 +
+class). An ordered fleet shows its trip ("turns to the star") as one in transit does, one that leaves through the portal H 0x68.
+
+**Fit** (*verified*): font 3 with spacing 2, then 1, then font 2, then font 1 (2 pixels lower), until the text is narrower than 112 pixels (132 in
+the large box).
+
 ## Trip line (*verified*, phase aside)
 
 While a star is hovered a dashed line runs from the fleet icon's centre (as the movement lines) to the star: green pattern
@@ -80,11 +99,17 @@ the animation counter, so a capture matches only up to its phase.
 
 ## Orders
 
-A click on a star while ships are marked: planner ok: `Make ships move` for the marked ships; the panel then shows the ships
-that stayed (re-marked), or the ones just sent, unmarked and with their trip text, when none remain (*verified* 2026-12-19, #242). The box keeps its upper edge then although it has fewer
-buttons; the original also leaves out the three rows of its lower edge (not in the remake). Refused: boxes with H 33 (black hole), 35 (immobile) or 36 (flux); out of
-range gives no box; H 34 (fuel) has a flag the port's planner never sets. The remake sends `MoveShips` and shows the
-refusals in the log for now (the box art is not ported).
+A click on a star while ships are marked and the planner accepts the trip orders them there (`MoveShips`); the ships that are not marked
+stay, so the fleet is split (*verified* 2026-12-19, #242). Refused trips show a red box: H 33 (black hole), 35 (immobile), 36 (flux);
+out of range gives no box; H 34 (fuel) has a flag the port's planner never sets.
+
+### After an order (*verified*, seven captures)
+
+The panel never closes after a move. It comes back with no ship marked, but often with the **wrong half** of a split fleet: the original
+remembers the grid place of the first ship that was not marked (0 when all were marked) and then shows the fleet of the ship that has this
+**rank in the ship table**. Grid order and table order differ, so it is often the fleet that has just been sent. The option
+`fix.ui.panel_after_order` ([`original-bugs.md`](original-bugs.md)) shows the ships that stay, or the ordered ones when none stays. After the portal
+attack the panel shows the fleet of the old fleet's first ship in the table.
 
 ## Fleets in transit (*verified* 2026-12-17 and 2026-12-18, #204, #205)
 
@@ -100,13 +125,12 @@ and 0xB4 within 2 parsecs of a star with a base of the own empire (star bytes +0
 where they are; the trip line and the turns count from there. Out of reach nothing can be marked (*verified* 2026-12-17) and a click on a star opens its box. Remake: `sim::ship_takes_orders`, checked by the panel and
 by `MoveShips`. Check: the order case "reroute" (every byte of the ship records equal after the order and after the next turn).
 
-A status text that is too long for the line ("n turns to <star>", 17 and 18 characters) is drawn with the horizontal spacing
-reduced by one (width 108 instead of 126; *verified* 2026-12-18 against 3 captures, the limit between 112 and 126 pixels is a
-calibrated guess). *Open:* the ship picture of a foreign fleet is drawn in the wrong colour (the original shows the owner's
-colour, the remake the viewer's ramp: 144 pixels in the cell), and the original draws faint lines on the map for far foreign
-fleets that the remake does not (outside the panel, same in every capture of that save).
-
 ## Not done / open
 
-The engage / transport / attack buttons (they do nothing yet, #248), damage bars of combat ships, the selected fleet's icon blinking on the map, hover over a ship cell (ship
-info in the status line), the SEND confirmation boxes of the planets list (H 329..334).
+- A right click on an own ship's cell opens a window with all its data (`0x31F25`, also used in battle; *verified* that it opens and that a
+  click closes it); the remake has none.
+- The colonise and outpost buttons also look at the destination of an ordered fleet, so the outpost button shows for the extra star
+  (*verified* once); not reproduced.
+- In the one or two rows between the box and its first button the original hides the map's stars and icons.
+- The selected fleet's icon blinking on the map.
+- The relocation lines on the galaxy map (*static*, `0x85320`).
