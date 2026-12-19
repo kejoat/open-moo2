@@ -1214,6 +1214,10 @@ Transition GalaxyMapScreen::tick() {
         start_prompt_ = nullptr;
         return prompt(*this);
     }
+    if (turn_demand_ && turn_demand_()) {
+        turn_demand_ = nullptr;
+        return press_turn();
+    }
     run_clock(pointer_);
     return Transition::stay();
 }

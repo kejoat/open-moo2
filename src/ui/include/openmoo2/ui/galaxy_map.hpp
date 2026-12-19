@@ -308,6 +308,10 @@ public:
     [[nodiscard]] render::Point panel_anchor(std::size_t icon) const;  // decides the corner of the fleet panel
     // Ends the turn as a click on TURN does (the T key, #234).
     [[nodiscard]] Transition press_turn() { return turn_handler_ ? turn_handler_() : Transition::stay(); }
+    // While this says yes the map presses TURN by itself as soon as it is open, as the original does after the player's
+    // empire surrendered. Once per map, so a turn that cannot run does not repeat for ever.
+    using TurnDemand = std::function<bool()>;
+    void set_turn_demand(TurnDemand demand) { turn_demand_ = std::move(demand); }
 
     // A left click on the research readout of the right panel (kResearchReadout) opens the research box
     // (docs/re/research-screen.md section 5); the app installs the handler. Without one the click does nothing.
@@ -410,6 +414,7 @@ private:
     InfoHandler info_handler_{};
     DesignHandler design_handler_{};
     TurnHandler turn_handler_{};
+    TurnDemand turn_demand_{};
     sim::GalaxyView view_;
     MapViewport viewport_;
     Parallax parallax_{};
