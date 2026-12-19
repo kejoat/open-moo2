@@ -373,3 +373,48 @@ TEST_CASE("tactical screen: a shot that is shown does the same as one that is no
     }
     CHECK(frames > 100);
 }
+
+// The energy a ship has stored leaves it before its weapons fire: a volley of its own with the number after the table.
+TEST_CASE("tactical screen: released energy is shown as a beam", "[ui][tactical]") {
+    namespace sf = sim::sf;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::TacticalState state = file->state;
+    state.effects = 1;
+    state.fast_forward = 0;
+    sim::RecordTable& ships = state.combat.ships;
+    constexpr int kShip = 1;
+    int target = 2;
+    while (ships.u8(target, sf::owner) == ships.u8(kShip, sf::owner)) {
+        REQUIRE(++target < state.combat.count);
+    }
+    constexpr int kStore = 10;           // the special that stores energy
+    constexpr int kSpecialWorks = 0xB8;  // the first installed special
+    ships.w8(kShip, sf::specials, 0);
+    ships.w8(kShip, sf::specials + 1, 1 << (kStore - 8));
+    ships.w8(kShip, kSpecialWorks, 1);
+    ships.w16(kShip, sf::absorbed_energy, 40);
+    ships.w8(target, sf::grid_x, ships.u8(kShip, sf::grid_x) + (ships.u8(kShip, sf::grid_x) < 30 ? 6 : -6));
+    ships.w8(target, sf::grid_y, ships.u8(kShip, sf::grid_y));
+    for (int slot = 0; slot < 8; ++slot) {
+        ships.w16(kShip, sf::weapon(slot, sf::w_id), 0);
+    }
+    sim::TacticalBattle battle(state, classic().combat, classic().tactical, file->pictures);
+    std::vector<sim::TacticalEvent> volleys;
+    ui::TacticalPlayer player([](const sim::TacticalState& s) { return ui::tactical_setup_at(s, 0, {}); });
+    battle.on_event([&](const sim::TacticalEvent& e, const sim::TacticalState& s) {
+        player.record(e, s);
+        if (e.kind == sim::TacticalEvent::Kind::volley) {
+            volleys.push_back(e);
+        }
+    });
+    sim::TacticalTestAccess::fire_ship(battle, kShip, target);
+    REQUIRE(volleys.size() == 1);
+    REQUIRE(volleys.front().shots.size() == 1);
+    const sim::TacticalShot& shot = volleys.front().shots.front();
+    CHECK(shot.weapon == sim::kShotStoredEnergy);
+    CHECK(shot.count == 1);
+    CHECK(shot.damage + shot.absorbed > 0);
+    CHECK(ships.i16(kShip, sf::absorbed_energy) == 0);
+    CHECK(player.size() > 3);
+}

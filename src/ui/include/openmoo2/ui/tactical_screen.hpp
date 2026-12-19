@@ -62,6 +62,7 @@ struct TacticalShip {
     std::int32_t picture = 0;  // design picture number inside the colour block
     bool removed = false;      // destroyed or retreated: not drawn
     bool still = false;        // its turn is over: engines off (not part of the set-up text)
+    bool charged = false;      // it has stored energy that glows round it (not part of the set-up text either)
     friend bool operator==(const TacticalShip&, const TacticalShip&) = default;
 };
 
@@ -122,6 +123,7 @@ struct TacticalArt {
     // picture uses the colours 96..127 instead of 32..63.
     std::map<std::array<std::int32_t, 7>, std::shared_ptr<const render::Sprite>> ships{};
     std::shared_ptr<const TacticalBeamArt> beams{};  // of a battle that is played (TacticalSetup::all_pictures)
+    std::array<std::vector<std::shared_ptr<const render::Sprite>>, 6> energy{};  // the same; [hull class][frame]
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Assets& assets,

@@ -12,6 +12,9 @@ namespace openmoo2::sim {
 
 struct TacticalState;
 
+// The stored energy of a ship is released like a beam of this number, which is in no weapon table.
+inline constexpr int kShotStoredEnergy = 46;
+
 // The shots of one weapon slot in a volley of beams.
 struct TacticalShot {
     int weapon = 0;

@@ -148,6 +148,12 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
     h.show_ship = [this](int i, bool always) {
         if ((always || effects_on()) && completely_on_screen(i) == 0) {
             snap_view(ships().u8(i, sf::grid_x), ships().u8(i, sf::grid_y));
+            tell({.kind = TacticalEvent::Kind::view, .ship = i});
+        }
+    };
+    h.energy_released = [this](int a, int t, const ShipDamageResult& done) {
+        if (listener_ && effects_on()) {
+            tell_energy(a, t, done);
         }
     };
     h.screen_rebuild = [this]() { screen_rebuild(); };

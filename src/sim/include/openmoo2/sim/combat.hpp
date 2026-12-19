@@ -181,6 +181,8 @@ struct CombatHooks {
     std::function<std::pair<int, int>(int)> center_offsets = [](int) { return std::pair<int, int>{0, 0}; };
     // the view snaps to a ship not fully on screen, with the effects on or (true) always (view = game state, Q9)
     std::function<void(int, bool)> show_ship = [](int, bool) {};
+    // The stored energy has been released at a ship (attacker, target, what it did); the target is still there.
+    std::function<void(int, int, const ShipDamageResult&)> energy_released = [](int, int, const ShipDamageResult&) {};
     std::function<void(int)> retarget_missiles_at = [](int) {};  // stacks aimed at a ship pick new targets
     std::function<void()> screen_rebuild = []() {};              // the full redraw, which fills the move grid again
     std::function<int()> planet_defences = []() { return 0; };

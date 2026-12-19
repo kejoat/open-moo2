@@ -127,6 +127,27 @@ void TacticalBattle::snap_view(int x, int y) {
     }
 }
 
+void TacticalBattle::tell_energy(int a, int t, const ShipDamageResult& done) const {
+    const RecordTable& S = s_.combat.ships;
+    // The original swaps the two marks of the hit here: the shield lights up when the energy went through to the hull.
+    tell({.kind = TacticalEvent::Kind::volley,
+          .ship = a,
+          .target = t,
+          .x = S.u8(a, sf::grid_x) * 20,
+          .y = S.u8(a, sf::grid_y) * 20,
+          .x2 = S.u8(t, sf::grid_x) * 20,
+          .y2 = S.u8(t, sf::grid_y) * 20,
+          .centre = center_offsets(a).first,
+          .centre2 = center_offsets(t).first,
+          .bearing = bearing(a, t),
+          .shots = {{.weapon = kShotStoredEnergy,
+                     .count = 1,
+                     .damage = done.damage,
+                     .absorbed = done.absorbed,
+                     .shield_hit = (done.flags & 2) != 0,
+                     .hull_hit = (done.flags & 1) != 0}}});
+}
+
 // ---- the fire loop (0x38b5e with the effects on, 0x3b332) ----------------------------------------------------------
 void TacticalBattle::pre_weapon_specials(int i, int t, int flag) {
     if (s16(flag) != 0) {  // at a stack the range is taken but nothing discharges

@@ -13,6 +13,7 @@
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/tactical_anim.hpp"
 #include "openmoo2/ui/tactical_beams.hpp"
+#include "tactical_aura.hpp"
 #include "tactical_sprites.hpp"
 
 namespace openmoo2::ui {
@@ -382,6 +383,9 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
         } else {
             fail(beams.error());
         }
+        if (const std::string wrong = load_tactical_auras(assets, *art); !wrong.empty()) {
+            fail(wrong);
+        }
     }
     if (!error.empty()) {
         return Unexpected<std::string>{error};
@@ -412,6 +416,9 @@ void draw_tactical_mover(Surface& surface, const TacticalArt& art, const Tactica
         const auto key = ship_key(s, ship_picture_frame(s, mover.tick), s.owner != setup.attacker);
         if (const auto it = art.ships.find(key); it != art.ships.end() && it->second) {
             const render::Point o = tactical_ship_offset(s.hull, s.facing);
+            draw_tactical_energy(surface, art, s,
+                                 {mover.x - setup.view_x * kTacticalCell, mover.y - setup.view_y * kTacticalCell},
+                                 mover.tick, true);
             surface.draw(*it->second,
                          {mover.x - setup.view_x * kTacticalCell + o.x, mover.y - setup.view_y * kTacticalCell + o.y});
         }
@@ -458,6 +465,7 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
         const auto key = ship_key(s, ship_picture_frame(s, setup.tick), defender);
         if (const auto it = art.ships.find(key); it != art.ships.end() && it->second) {
             const render::Point o = tactical_ship_offset(s.hull, s.facing);
+            draw_tactical_energy(surface, art, s, {cell_x(s.x), cell_y(s.y)}, setup.tick, false);
             surface.draw(*it->second, {cell_x(s.x) + o.x, cell_y(s.y) + o.y});
         }
     }
@@ -555,6 +563,9 @@ TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::in
         constexpr int kDone = 4;
         t.still = (c.ships.u8(i, sim::sf::flag_48) & kDone) != 0 || c.ships.u8(i, sim::sf::departed) != 0;
         t.removed = c.ships.u8(i, sim::sf::removed) != 0;
+        constexpr int kFree = 0xFF;
+        t.charged = c.ships.i16(i, sim::sf::absorbed_energy) > 0 && c.ships.i16(i, sim::sf::web_damage) == 0 &&
+                    c.ships.u8(i, sim::sf::stasis_by) == kFree && c.ships.u8(i, sim::sf::black_hole_by) == kFree;
         s.ships.push_back(t);
     }
     return s;

@@ -263,12 +263,14 @@ void Combat::energy_discharge(int a, int t) {
     if (t == 0) {
         dmg = s16(dmg) / 2;
     }
+    ShipDamageResult done{};
     if (s16(dmg) > 0) {
-        (void)ship_damage(t, static_cast<int>(dmg), facing, 0, 0, has_special(a, sp::damage_x2),
-                          has_special(a, sp::armour_bypass), 0);
+        done = ship_damage(t, static_cast<int>(dmg), facing, 0, 0, has_special(a, sp::damage_x2),
+                           has_special(a, sp::armour_bypass), 0);
     }
     const int dead = is_dead(t);
     hooks.show_ship(t, false);
+    hooks.energy_released(a, t, done);
     if (dead != 0) {
         hooks.destroy_ship(t, dead);
     }

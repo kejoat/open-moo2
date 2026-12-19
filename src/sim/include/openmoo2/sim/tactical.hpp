@@ -349,6 +349,7 @@ private:
             listener_(event, s_);
         }
     }
+    void tell_energy(int a, int t, const ShipDamageResult& done) const;  // stored energy as a volley of its own
     [[nodiscard]] int officer_level(int officer) const;
     [[nodiscard]] int on_screen(int x, int y) const;
     [[nodiscard]] int completely_on_screen(int i) const;

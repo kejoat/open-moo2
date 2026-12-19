@@ -64,10 +64,21 @@ first, which is one frame of its own.
 | 5, 6, 8, 10, 12 | 9, 14, 22, 2, 13 | wide bolt; heavy 5, 6 and 8: the whole line, heavy 12 (and 5 with 0x100): broad ray |
 | 7, 11, 42 | 11, 21, 21 | broad ray over the whole way |
 | 27, 40, 43 | 5 | bolts with a ball at the head; its four pictures go on with every ball drawn in the battle |
-| 46 | 18 | wide bolt, pink |
+| 46 (stored energy, see below) | 18 | wide bolt, pink |
 
 "Heavy" is the modification 0x10. The numbers for each weapon (colours, length, speed) are in `tactical_beams.cpp`. The weapons 9, 11, 40,
 41 and 42 are *static* only.
+
+**Number 46 is no weapon.** The weapon table ends with number 45. The number only names the look of the energy that a ship has stored
+in its special 10 and releases before its weapons fire (`combat_energy_discharge`, 0x3b077; the range band must be below 8, see
+[`combat.md`](combat.md)): always one shot and so one fire point, with what the hit did as its number, as a volley of its own. *Verified.*
+The two marks of the hit are swapped there: the shield lights up when the energy went through to the hull, and stays dark when the
+shield took it (a bug of the original that only changes the picture; kept). *Verified.*
+**Stored energy glows** round the ship as long as it lasts (`ship_energy_ring_draw`, 0x3b3ed), below the ship's picture: `CMBTSFX.LBX`
+0x33 for hull class 0, 0x32 for 1 and 2, 0x31 for 3, 0x30 for 4 and 5, frame (tick / 2 + ship) modulo the count; the ship of an
+animation that is drawn apart shows frame 1. Not for a ship held in stasis, by a black hole or in a web. *Verified* for class 0.
+With 46 in a weapon slot, which no design has, the original reads the bytes behind the table, the first row of the next one, as a
+weapon: the damage of 11872 seen in the first part of the work came from there and not from a rule.
 
 ### The bolt
 
@@ -116,5 +127,4 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
   with one such palette.
 - Some shields begin with the picture that covers the whole ship for one frame when the beam is already over: the original reads the
   entry before the first one of its list (an undefined value). Not copied.
-- **Weapon 46:** the original shows another damage number and one fire point for 12 shots; only monsters have it. Not looked into.
 - The fast speed option and network games: *static* only.
