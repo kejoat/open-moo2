@@ -109,8 +109,7 @@ An average check that reaches the goal ends the empire's improvement (the refere
 ## 4. Making the colonies and the settling step
 
 All chosen planets get a colony in planet order (colony number = the next one after the home colonies; no draws): the
-planet's colony field is set. The original's colony set-up for a non-home colony also adds buildings; their effects on the
-planet table are listed under "Not part of the generator".
+planet's colony field is set. Pops and buildings: section 6.
 
 After the whole galaxy (monsters, wormholes, stranded leaders) a **settling step runs for every colony** (also the home
 colonies): a star special of 2 or 3 (the star specials) vanishes; natives or a splinter colony (6, 7) vanish with the
@@ -118,13 +117,60 @@ specials of all planets at the star; a stranded leader at the star (8) is releas
 set byte +0x70 of the star. (Only the home colonies did something here before; with extra colonies it changes the stars of
 the extra colonies.) The model does it at the end of the run, the C++ too.
 
-## Not part of the generator (seen in the recorded tables, not modelled here)
+## 5. Leader offers
 
-- The star byte +0x33 (the bits of the empires that have seen the star) and the star owner bytes of non-home stars come from
-  later steps.
-- The food of colonised planets: with some buildings of the new colony (a soil building, +0x10 of the planet record = 2) the
-  planet's food per farmer is 1 higher than the generator makes it. It belongs to the colony set-up of the economy.
-- The 38 technologies of an advanced start empire and the leaders offered to the empires (own draws after the generator).
+Between the wormholes and the stranded leaders the original draws the leaders the empires may hire at the start
+(`leader_new_game_offers`, [`leaders.md`](leaders.md)): 70 draws. An offered leader is not free for a stranded-leader star, and
+the stranded leaders are drawn from the stream after these draws. The generator runs them through
+`GalaxySettings::leader_offers` (`sim::new_game_galaxy_settings` sets it for an advanced start).
+
+## 6. The set-up of a colony (issue #283)
+
+The same routine makes the home colonies (in star order, while the home systems are made) and the extra colonies (planet
+order). C++: `sim::set_up_start_colony`, numbers in `newgame.colony_*`. No draws.
+
+1. The record is cleared; owner, planet, empty queue. **Limit** = the most pops of the empire's race the planet holds, with the
+   population technology if the empire knows it.
+2. **Pops:** 8 in a pre-warp or average start. Advanced: `p = (300 + growth pick) x limit x 6 / 3000` (about 60 % of the limit);
+   with a limit of 8 or less `p = (p + limit) / 2`; at least 1, a home colony at least 8. There are no extra pops for special
+   planets: what looked like it is the limit of a good planet.
+3. A **home colony** whose government is below 6 gets the capital (9). (So the capital depends on the government, not on the
+   Random-research trait; only one premade race has both.)
+4. **Buildings** from a fixed list of 42 ids (`newgame.colony_buildings`: stations first, then barracks, food, pops, factory ...),
+   in this order, until the cap of the start level (3 / 5 / 9) or until `added x 3 / 2 >= pops`. An id is taken when the build
+   check of the production list allows it (known technology, not there, its own conditions; also the answer "not now") and the
+   colony has use for it: no food buildings (21, 37, 43) for a no-food race, none against pollution (5, 13, 32) for a pollution-proof
+   race, no morale buildings (20, 31) for the governments 6 and 7, and 10 and 25 only while pops < limit. Every building runs its completion
+   routine: a better station removes the smaller one, the soil building (37) raises the planet's food by 1 and sets its flag instead of
+   standing in the colony.
+5. Three infantry units (tanks of building 2 stay).
+
+## 7. First jobs (`colony_settle_star`, first part)
+
+After the leader offers and the contact table, for every colony from the highest slot down (`sim::set_first_jobs`): every pop becomes a
+scientist and the star gets the empire's guard bit (+0x35). Then, from the first pop on, with the colony calculated and the
+empire's food shipped after every move: workers while industry is below the colony's own industry upkeep; farmers (only on a planet with food)
+while food is below the food upkeep; workers while industry is below research. When industry has reached research, the last pop
+moved becomes a scientist again. (Quirk: with no pop moved the write hits the two bytes before the pop list.) Other colonies of the
+empire still have the jobs of the colony set-up, or none calculated, when this runs, so the order counts.
+
+## 8. After the jobs
+
+1. Range, drive and speed of every empire, then the whole colony calculation. The home stars' controller byte (+0x37) is their owner.
+2. The **budget** of all start fleets is the lowest command point total (+0x3A) of all empires. The totals contain the stations of
+   the new colonies: this is why the fleets are larger than without them.
+3. Per empire, last to first: treasury; every star in the supply range is marked as explored, except stars with the specials 7 and 8, and the
+   star specials 2 and 3 vanish there when no monster ship is at the star (`sim::explore_start_range`); **freighter capacity** =
+   10 + the missing capacity + the missing food, rounded up to a multiple of 5 (`sim::set_start_freighters`); then its
+   ships, with the designs refreshed before each one ([`new-game-state.md`](new-game-state.md)).
+4. The colony calculation again, the star masks, the citizen counters, the reserved ship slots; at the very end the generator
+   gets the galaxy seed again.
+
+## Other tables (seen in the recorded tables, not written by the generator)
+
+- The star byte +0x33 (the bits of the empires that have seen the star) and the star owner bytes of non-home stars: section 8.
+- The food of colonised planets (+1 and the flag 2 at +0x10): the soil building of section 6.
+- The technologies of the empires: drawn **before** the galaxy, see [`new-game-state.md`](new-game-state.md) "Start technologies".
 
 ## Open points
 
