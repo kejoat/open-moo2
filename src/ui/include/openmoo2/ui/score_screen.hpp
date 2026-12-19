@@ -22,6 +22,7 @@
 #include "openmoo2/sim/score_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -106,7 +107,8 @@ private:
     std::function<Transition()> next_;
     std::string message_;
     bool message_open_ = false;
-    std::size_t ticks_ = 0;
+    PassClock lights_{PassClock::kHalfTimerPasses};  // the lights of the message box
+    std::size_t light_passes_ = 0;
 };
 
 // The table; any key or click closes it (`next` = what follows, empty = pop).

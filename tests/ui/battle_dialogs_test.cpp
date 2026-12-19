@@ -126,15 +126,15 @@ TEST_CASE("colony popup: the bombing is halted, resumed and finished", "[ui][bat
             (void)popup.tick();
         }
     };
-    wait(15);
-    CHECK(bombs == 5);  // one hit every five passes of three ticks
+    wait(17);
+    CHECK(bombs == 5);  // one hit every fifth pass; a pass is one timer tick, 3.3 ticks of the 60 a second screen clock
     (void)popup.handle(key(ui::Key::character, 'h'));
     CHECK(popup.bombing() == sim::BombingState::halted);
     wait(100);
     CHECK(bombs == 5);
     (void)popup.handle(key(ui::Key::character, 'b'));
     CHECK(popup.bombing() == sim::BombingState::falling);
-    wait(15);
+    wait(17);
     CHECK(bombs == 4);
     (void)popup.handle(key(ui::Key::character, 'a'));
     wait(3);

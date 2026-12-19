@@ -503,15 +503,17 @@ Transition ScoreScreen::handle(const InputEvent& event) {
 }
 
 Transition ScoreScreen::tick() {
-    ++ticks_;
+    if (lights_.tick()) {
+        ++light_passes_;
+    }
     return Transition::stay();
 }
 
 void ScoreScreen::draw(Surface& surface) {
     draw_score(surface, *art_, view_);
     if (message_open_ && art_->warning_box && art_->fonts) {
-        // The lights step 0..6 and back, one frame per pass.
-        const std::size_t phase = ticks_ % (2 * (kWarningBoxFrames - 1));
+        // The lights step 0..6 and back, one frame per pass of the box's loop (two timer ticks, 9.1 a second).
+        const std::size_t phase = light_passes_ % (2 * (kWarningBoxFrames - 1));
         const std::size_t frame = phase < kWarningBoxFrames ? phase : 2 * (kWarningBoxFrames - 1) - phase;
         draw_warning_box(surface, *art_->warning_box, *art_->fonts, message_, frame);
     }

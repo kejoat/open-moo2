@@ -48,7 +48,8 @@ private:
     std::shared_ptr<const WarningBoxArt> art_{};
     std::shared_ptr<const render::FontSet> fonts_;
     std::string text_;
-    std::uint32_t ticks_ = 0;
+    PassClock lights_{PassClock::kHalfTimerPasses};
+    std::uint32_t light_passes_ = 0;
     bool failed_ = false;
 };
 
@@ -197,8 +198,8 @@ private:
     Transition notice(const std::string& text) const;
     void drop_one();
 
-    // A pass of the original's loop takes one tick of its 18.2 Hz clock; a hit falls on every fifth pass.
-    static constexpr std::uint32_t kTicksPerPass = 3;
+    // A pass of the original's loop takes one tick of its 18.2 Hz clock (measured, #277); a hit falls on every fifth
+    // pass.
     static constexpr std::uint32_t kPassesPerHit = 5;
     std::shared_ptr<const ColonyPopupArt> art_;
     Model model_;
@@ -206,7 +207,8 @@ private:
     sim::BombingState bombing_ = sim::BombingState::falling;
     std::vector<PopupFlash> flashes_{};
     std::optional<sim::ColonyPopupButton> pressed_{};
-    std::uint32_t ticks_ = 0;
+    PassClock passes_{};
+    std::uint32_t pass_count_ = 0;
     std::uint32_t scatter_ = 1;  // places of the explosions (picture only, never the game's generator)
 };
 
