@@ -255,6 +255,7 @@ private:
     void start();
     void advance();
     void show_next_frame();
+    void close_box_sound();  // the boarding box fades its sound out when it closes
     void update();
     void finish_if_over();
     void scroll_at_edge();

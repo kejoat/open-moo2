@@ -73,13 +73,30 @@ void Combat::resolve_capture(int a, int t, int n, int x, int y) {
     const bool quiet_t = (owner_t == s_.attacker_player ? g10 : g12) == 0 && human_slot(owner_t);
     const bool quiet_a = global(0x191900) == 0 && human_slot(owner_a);
     const int flag = (quiet_t || quiet_a) ? 0 : 1;
+    BoardingReport report;
+    report.ship = a;
+    report.target = t;
+    report.start_a = n;
+    report.start_b = marines;
+    report.left_a = count_a;
+    report.left_b = count_b;
+    report.wait = flag == 0;
+    // The numbers shown are the class 1 strengths, less the difficulty offset (troop byte 0xf) of a computer side.
+    const auto shown = [this](const ground::Block& b, int owner) {
+        const int strength = s16(static_cast<int>(b[4]) | static_cast<int>(b[5]) << 8);
+        return owner >= 8 || s_.players.u8(owner, pf::control) != 0x64 ? s16(strength - s8(b[0x33])) : strength;
+    };
+    report.bonus_a = shown(sa, owner_a);
+    report.bonus_b = shown(sb, owner_t);
     if (count_a > 0) {
         count_a = s16(count_a - count_b);
         S.w8(t, sf::marines, count_a);
         hooks.take_ship(t, x, y, flag);
+        report.result = S.u8(t, sf::removed) == 0 ? 1 : 2;
     } else {
         S.w8(t, sf::marines, count_b);
     }
+    hooks.boarding_report(report);
     hooks.screen_rebuild();  // after the message
 }
 

@@ -28,6 +28,8 @@ struct TacticalScene {
     sim::TacticalState state{};
 };
 
+struct TacticalBoardingBox;
+
 struct TacticalFrame {
     std::shared_ptr<const TacticalScene> scene{};
     std::int32_t tick = 0;  // of the scene's picture (engines, ring, radar)
@@ -48,6 +50,9 @@ struct TacticalFrame {
     std::optional<TacticalBeamFrame> beams{};  // drawn over everything on the map
     int wait = 0;  // timer ticks (18.2 a second) the frame stays; 0 = until the next picture of the display
     std::vector<audio::EffectOrder> effects{};  // sounds that start with the frame
+    // The box after a boarding over the picture; it waits for a click (`wait` = -1) or stays `wait` ticks.
+    std::shared_ptr<const TacticalBoardingBox> boarding{};
+    bool modal = false;  // the frame stays until a click or a key
 };
 
 class TacticalPlayer {

@@ -156,6 +156,18 @@ struct ShipDamageResult {
     friend bool operator==(const ShipDamageResult&, const ShipDamageResult&) = default;
 };
 
+// What the box after a boarding by a capture stack shows (docs/re/tactical-boarding.md): both sides' numbers.
+struct BoardingReport {
+    int ship = 0;                  // the capturing ship
+    int target = 0;                // the ship that was boarded
+    int bonus_a = 0, bonus_b = 0;  // as shown: the class 1 strengths, less the offset of a side the computer plays
+    int start_a = 0, start_b = 0;  // marines sent, marines defending
+    int left_a = 0, left_b = 0;    // after the fight
+    int result = 0;                // 0 all attackers lost, 1 the ship was captured, 2 it destroyed itself
+    bool wait = true;              // the box waits for a click (a human takes part); else it times out
+    friend bool operator==(const BoardingReport&, const BoardingReport&) = default;
+};
+
 // Routines outside the combat rules.
 struct CombatHooks {
     std::function<int(int)> officer_level = [](int) { return 0; };  // leader level, at most 5
@@ -178,6 +190,7 @@ struct CombatHooks {
     std::function<void(int, int)> destroy_ship = [](int, int) {};                   // (ship, how)
     std::function<void(int, int, int, int)> take_ship = [](int, int, int, int) {};  // (ship, x, y, text flag)
     std::function<void(int, int, int, int, int)> capture;  // (ship, target, boarders, x, y); default: resolve_capture
+    std::function<void(const BoardingReport&)> boarding_report = [](const BoardingReport&) {};  // the box after it
     std::function<std::pair<int, int>(int)> center_offsets = [](int) { return std::pair<int, int>{0, 0}; };
     // the view snaps to a ship not fully on screen, with the effects on or (true) always (view = game state, Q9)
     std::function<void(int, bool)> show_ship = [](int, bool) {};

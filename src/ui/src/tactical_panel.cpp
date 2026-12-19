@@ -436,7 +436,14 @@ Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_pan
                                    tm::missile,
                                    tm::missiles,
                                    tm::torpedo,
-                                   tm::torpedoes};
+                                   tm::torpedoes,
+                                   0x30,
+                                   0x31,
+                                   0x32,
+                                   0x33,
+                                   0x5C,
+                                   0x5D,
+                                   0x64};  // the boarding box (tactical_boarding.cpp)
     for (const int n : kMessages) {
         constexpr int kPerArchive = 0x50;  // the first archive holds 80 messages, the second the rest
         keep(art->texts.messages[n],

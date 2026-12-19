@@ -753,12 +753,19 @@ void TacticalScreen::update() {
     setup_.tick = tick;
 }
 
+void TacticalScreen::close_box_sound() {
+    if (run_ && run_->sound && player_ && !player_->empty() && player_->front().boarding) {
+        run_->sound({.effect = audio::Effect::boarding, .kind = audio::EffectOrder::Kind::fade});
+    }
+}
+
 // Shows the next frame of the animations when the one on the screen has had its time.
 void TacticalScreen::show_next_frame() {
     if (frame_shown_) {
-        if (frame_until_ >= 0 && timer_ < frame_until_) {
-            return;
+        if (player_->front().modal || (frame_until_ >= 0 && timer_ < frame_until_)) {
+            return;  // a box waits for its click (handle)
         }
+        close_box_sound();
         player_->pop();
         frame_shown_ = false;
     }
@@ -1064,6 +1071,13 @@ Transition TacticalScreen::handle(const InputEvent& event) {
     using Type = InputEvent::Type;
     using Kind = sim::TacticalOrder::Kind;
     const bool locked = run_ && run_->in_turn && !ended_;  // a battle of the turn must be fought to its end
+    if (animating() && frame_shown_ && player_->front().modal &&
+        (event.type == Type::key_down || (event.type == Type::mouse_down && event.button == MouseButton::left))) {
+        close_box_sound();
+        player_->pop();  // the click that closes the boarding box
+        frame_shown_ = false;
+        return Transition::stay();
+    }
     if (event.type == Type::mouse_move) {
         mouse_ = event.pos;
         if (!run_) {  // a set-up without a battle: the box follows the pointer over the whole map
