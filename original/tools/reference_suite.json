@@ -462,6 +462,17 @@
    }
   },
   {
+   "id": "ui-game-menu",
+   "why": "game menu, its settings, load and save pages and the load list of the main menu against DOSBox captures (#236)",
+   "tests": [
+    "game menu: the pages equal*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_GAME_MENU_CASES": "refs:ui-game-menu/cases.txt"
+   }
+  },
+  {
    "id": "ui-ground",
    "why": "ground combat screen against DOSBox captures (#229)",
    "tests": [

@@ -39,9 +39,11 @@ std::optional<GameMenuButton> GameMenuScreen::button_at(render::Point at) const 
             break;
         case GameMenuPage::load:
         case GameMenuPage::save: {
-            const auto& buttons = state_.page == GameMenuPage::save ? art_->save_buttons : art_->load_buttons;
+            const bool save = state_.page == GameMenuPage::save;
+            const auto& buttons = save ? art_->save_buttons : art_->load_buttons;
+            const auto& places = save ? kSaveButtonAt : kLoadButtonAt;
             for (std::size_t b = 0; b < buttons.size(); ++b) {
-                if (hit(buttons[b], kListButtonAt[b])) {
+                if (hit(buttons[b], places[b])) {
                     return kListButtons[b];
                 }
             }
@@ -94,6 +96,11 @@ void GameMenuScreen::open_page(GameMenuPage page) {
     state_.edit.reset();
     held_row_.reset();
     slider_.reset();
+    if (page == GameMenuPage::main && actions_.levels) {
+        const auto [music, effects] = actions_.levels();
+        state_.music = std::clamp(music, 0, 100) * kGameMenuSliderMax / 100;
+        state_.effects = std::clamp(effects, 0, 100) * kGameMenuSliderMax / 100;
+    }
     if (page == GameMenuPage::load || page == GameMenuPage::save) {
         state_.lists = actions_.lists ? actions_.lists() : std::vector<SaveRows>{};
         state_.last_slot = actions_.last_slot ? actions_.last_slot() : 0;
@@ -313,13 +320,11 @@ Transition GameMenuScreen::key(const InputEvent& e) {
 
 void GameMenuScreen::drag(render::Point at, bool released) {
     const std::int32_t x = at.x - game_menu_panel(*art_, state_.page).x - kSliderX;
-    (*slider_ == 0 ? state_.music : state_.effects) = std::clamp(x, 0, kGameMenuSliderMax);
-    if (actions_.volumes) {
-        const auto percent = [](std::int32_t pos) {
-            const int v = pos * 100 / kGameMenuSliderMax;
-            return v < 6 ? 0 : v;  // as low as that the original switches the sound off
-        };
-        actions_.volumes(percent(state_.music), percent(state_.effects), released);
+    std::int32_t& pos = *slider_ == 0 ? state_.music : state_.effects;
+    pos = std::clamp(x, 0, kGameMenuSliderMax);
+    if (actions_.volume) {
+        const int percent = pos * 100 / kGameMenuSliderMax;
+        actions_.volume(*slider_ == 1, percent < 6 ? 0 : percent, released);  // the original's lowest steps are off
     }
 }
 

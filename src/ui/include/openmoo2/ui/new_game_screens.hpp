@@ -83,6 +83,8 @@ public:
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const MainMenuState& state() const noexcept { return state_; }
+    // A button without use is grey and cannot be pressed: Continue and Load without saves.
+    void set_enabled(MenuButton button, bool enabled) { state_.enabled[static_cast<std::size_t>(button)] = enabled; }
 
 private:
     [[nodiscard]] std::optional<MenuButton> button_at(render::Point p) const;

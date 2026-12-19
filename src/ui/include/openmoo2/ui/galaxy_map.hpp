@@ -38,6 +38,7 @@ inline constexpr render::Rect kResearchReadout = kValueBoxes[static_cast<std::si
 inline constexpr std::int32_t kMapOrigin = 21;  // screen x and y of the view's top-left galaxy corner
 // The COLONIES button of the bottom bar (a picture part of the frame; the original's mouse field was not examined, the
 // rectangle is the button as it looks in captures): a left click opens the colonies list.
+inline constexpr render::Rect kGameButton{245, 4, 52, 16};  // the GAME plate of the upper frame
 inline constexpr render::Rect kColoniesButton{6, 428, 76, 46};
 // The PLANETS button next to it (same remark): a left click opens the planets list.
 inline constexpr render::Rect kPlanetsButton{85, 428, 74, 46};
@@ -198,6 +199,8 @@ public:
     // What a left click on the COLONIES button does (the app pushes the colonies list); without a handler nothing.
     using ColoniesHandler = std::function<Transition()>;
     void set_colonies_handler(ColoniesHandler handler) { colonies_handler_ = std::move(handler); }
+    // The GAME button and Escape open the game menu; without a handler Escape closes the map.
+    void set_game_handler(std::function<Transition()> handler) { game_handler_ = std::move(handler); }
     // The same for the PLANETS button (the app pushes the planets list).
     using PlanetsHandler = std::function<Transition()>;
     void set_planets_handler(PlanetsHandler handler) { planets_handler_ = std::move(handler); }
@@ -285,6 +288,7 @@ private:
     StartPrompt start_prompt_{};
     StarHandler star_handler_{};
     ColoniesHandler colonies_handler_{};
+    std::function<Transition()> game_handler_{};
     ResearchHandler research_handler_{};
     PlanetsHandler planets_handler_{};
     LeadersHandler leaders_handler_{};

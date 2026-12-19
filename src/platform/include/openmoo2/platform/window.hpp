@@ -54,6 +54,7 @@ inline constexpr std::uint32_t tab = 0x09;
 inline constexpr std::uint32_t enter = 0x0D;
 inline constexpr std::uint32_t escape = 0x1B;
 inline constexpr std::uint32_t space = 0x20;
+inline constexpr std::uint32_t del = 0x7F;
 inline constexpr std::uint32_t f1 = 0x4000003A;  // F1..F12 are consecutive
 inline constexpr std::uint32_t f11 = 0x40000044;
 inline constexpr std::uint32_t f12 = 0x40000045;

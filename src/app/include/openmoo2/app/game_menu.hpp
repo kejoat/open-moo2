@@ -18,7 +18,7 @@ namespace openmoo2::app {
 // What the menu needs of the running program; everything may be unset.
 struct GameMenuHost {
     std::function<std::pair<int, int>()> volumes{};  // music and effects, percent
-    std::function<void(int music, int effects, bool released)> set_volumes{};
+    std::function<void(bool effects, int percent, bool released)> set_volume{};
     std::function<ui::Transition()> remake_settings{};  // opens the remake's own settings; unset = Classic
 };
 

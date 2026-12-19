@@ -237,6 +237,9 @@ Transition ConfirmBoxScreen::answer(bool yes) {
         if (next.kind == Transition::Kind::push && next.next) {
             return Transition::replace(std::move(next.next));
         }
+        if (next.kind == Transition::Kind::restart || next.kind == Transition::Kind::quit) {
+            return next;  // the answer leaves the game under the box
+        }
     }
     return Transition::pop();
 }

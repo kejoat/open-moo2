@@ -1,0 +1,67 @@
+# Save games of the player
+
+Status 2026-12-19 (#236). Where the saves are, what the GAME menu and the main menu offer, and the functions other features build on.
+How the original does it: [`../re/game-menu.md`](../re/game-menu.md). File formats: ADR 0007, [`remake-save.md`](remake-save.md),
+[`save-sidecar.md`](save-sidecar.md).
+
+## The save folder
+
+| Order | Source |
+|---|---|
+| 1 | `--save-dir DIR` |
+| 2 | `save_dir` in `settings.ini` ([`settings.md`](settings.md)) |
+| 3 | the folder `saves` next to the program's data folder: Windows `%APPDATA%\OpenMOO2\saves`, Linux `~/.local/share/OpenMOO2/saves` |
+
+It is created when the first game is saved. **A headless run has no default folder**: without `--save-dir` it neither lists nor writes saves,
+so no test or script touches the player's games.
+
+**The original's folder is never written to.** A folder that holds the original's archives or its program is refused as a save folder with a
+message. Its saves are offered for loading on a page of their own: from the data folder when that is an installed game, else from the folder
+the data was imported from.
+
+## Files
+
+| File | Written by |
+|---|---|
+| `SAVE1` .. `SAVE9` | the player, in the GAME menu |
+| `SAVE10` | the original's automatic save (every 4th turn, switch "auto save" in the GAME menu, on by default), and leaving the program from inside a game |
+| `QUICKSAVE` | F5 ([`comfort-features.md`](comfort-features.md)) |
+| `AUTOSAVE`, `AUTOSAVE2` .. | the comfort setting `auto_save_every_turn` |
+
+Classic writes `.GAM` (an original save plus its sidecar), the Remake `.omsave`; both load in both modes. Every file is written completely under
+a temporary name and then replaces the old one, so a full disk or a crash never costs the old save. `--auto-save-dir` moves slot 10, the quick
+save and the turn's auto-saves elsewhere (for scripted runs).
+
+## What the player sees
+
+- **Classic** shows the original's menu, pixel for pixel.
+- When there are saves beyond the ten slots, the load pages get a switch between their two buttons (also Page Up / Page Down): the ten slots, the
+  older file of a slot that holds both formats, quick and automatic saves (newest first), the original's saves. With only the ten slots nothing
+  is added.
+- **Remake:** the settings page has one more line that opens the settings of F10; the message about a damaged file says what is wrong with it.
+- A save that fails shows a box with the reason and the list stays open. A failing automatic save does not stop the turn; its box comes with the
+  reports of the turn. If the save on leaving fails, the program asks whether to leave anyway.
+- Closing the window during a game writes slot 10 like leaving through the menu.
+
+## Loading from inside a game
+
+`load_into_session` is the only way into another game. It opens the new map first and then forgets everything of the old one (`Session::forget_game`:
+notices, council, end of the game, journal, sidecar); when the file is unusable, every field is put back and the game goes on as before. Tests
+compare "load A, play, load B" with loading B directly, and playing on after saving and loading with playing on without it, byte by byte.
+
+## Interface (`app/save_slots.hpp`)
+
+| Function | Use |
+|---|---|
+| `save_folder`, `save_folder_problem`, `original_save_folders` | the folders above |
+| `list_saves`, `read_save_slot` | the lists with name, star date, time, format and state (empty, ready, damaged, network) |
+| `save_to_slot`, `write_auto_save`, `write_quick_save`, `shift_auto_saves` | writing; they return the error text, empty = written |
+| `load_into_session`, `load_game` | loading; `load_game` adds the rule question of an imported save and closes every screen |
+
+The screens are `ui/game_menu.hpp` (no knowledge of files) and `app/game_menu.hpp` (connects both).
+
+## The switches of the settings page
+
+Stored in `settings.ini` as `game_*`. Working now: automatic saving, animations (the menu's slide, the landing scene), turn summary, serious
+reports only. The others are stored and shown but have no effect yet: waiting after the turn, enemy moves, help animation, chosen ships, opening a
+colony at once, relocation lines, news broadcast, endless build orders, ship initiative.

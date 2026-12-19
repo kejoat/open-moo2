@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
@@ -120,14 +121,15 @@ void draw_game_menu(Surface& surface, const GameMenuArt& art, const GameMenuStat
 struct GameMenuActions {
     // A save of list `list`, row `row` (0-based): the transition into the game, or a box with what went wrong.
     std::function<Transition(std::size_t list, std::size_t row)> load{};
-    // Writes the game; empty = written (the menu closes), else the box to show.
+    // Writes the game under `name` (empty = the player gave none); empty = written (the menu closes), else the box
+    // to show.
     std::function<std::optional<Transition>(std::size_t row, const std::string& name)> save{};
     std::function<std::vector<SaveRows>()> lists{};  // read again whenever a list page opens
     std::function<int()> last_slot{};
-    std::function<std::string()> default_name{};  // the name for a slot the player did not name
-    std::function<Transition()> new_game{};       // the question before it
+    std::function<std::pair<int, int>()> levels{};  // the volumes as they are, percent
+    std::function<Transition()> new_game{};         // the question before it
     std::function<Transition()> quit{};
-    std::function<void(int music, int effects, bool released)> volumes{};  // percent
+    std::function<void(bool effects, int percent, bool released)> volume{};
     std::function<void(const GameOptions&)> options{};
     std::function<Transition()> more_settings{};  // the remake's own settings (GameMenuState::more_settings)
     // A click on a slot that holds nothing to load.

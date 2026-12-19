@@ -115,6 +115,8 @@ struct Session {
     // settings file (unset in tests).
     GameOptions options{};
     std::function<void(const GameOptions&)> remember_options{};
+    // A game is open: loaded or started, and not left for the main menu.
+    bool in_game = false;
     // What the GAME button of the map opens (set by run(), game_menu.hpp); unset = nothing.
     std::function<ui::Transition()> game_menu{};
     // Comfort setting "auto-save every turn" (#161): the folder that gets AUTOSAVE.GAM (+ sidecar) before every turn
@@ -346,8 +348,12 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
 // `session.save`, `session.assets` and `session.rules`; errors name the save offset or the missing picture. Choosing
 // a line sends the ChooseResearch command (#184).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session& session);
+// The options screen of a new game and the screens after it. `session.assets` must be open.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const Options& options,
+                                                                                       Session& session);
 // The main menu of the player's data (`session.files` must be open): New Game leads through the options screen and
-// the race selection to a freshly generated galaxy map (docs/re/new-game.md); the other buttons do nothing yet.
+// the race selection to a freshly generated galaxy map (docs/re/new-game.md), Continue and Load to the saves
+// (game_menu.hpp); Multi Player does nothing yet.
 // Opens `session.files` / `session.assets` from the data folder when they are not open. Errors name the data problem.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options& options,
                                                                                 Session& session);

@@ -1,0 +1,300 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/game_menu.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/formats/text.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/message_box.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+// H strings of the game menu (docs/re/game-menu.md "Texts").
+constexpr std::size_t kHNoFile = 0xB2;
+constexpr std::size_t kHDamaged = 0xB3;
+constexpr std::size_t kHNetworkGame = 0xB4;
+constexpr std::size_t kHNotLoaded = 0xB8;
+constexpr std::size_t kHNewGame = 0xBA;
+constexpr std::size_t kHLeave = 0xBB;
+constexpr std::size_t kHFirstMonth = 0xBE;
+constexpr std::size_t kHStardate = 0xCA;
+constexpr std::size_t kHUnnamed = 0xCB;
+constexpr std::string_view kDamagedMark = "* INVALID *";  // both lines of such a slot
+
+std::string h_text(const Session& session, std::size_t number) {
+    if (session.assets) {
+        if (auto h = session.assets->h_strings()) {
+            if (auto s = (*h)->at(number)) {
+                return std::string{*s};
+            }
+        }
+    }
+    return {};
+}
+
+std::string h_text(const Session& session, std::size_t number, int value) {
+    return format_game_text(h_text(session, number), std::array<FormatArg, 1>{static_cast<std::int32_t>(value)});
+}
+
+std::string own_text(const Session& session, std::string_view english, std::string_view german) {
+    return render::utf8_to_font_text(session.language == Language::german ? german : english);
+}
+
+ui::Transition notice(Session& session, std::string text) {
+    auto art = ui::load_notice_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    if (!art || !fonts) {
+        OPENMOO2_LOG_WARN("app", "notice box: {}", !art ? art.error() : fonts.error());
+        return ui::Transition::stay();
+    }
+    return ui::Transition::push(
+        std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, std::move(text), ui::kNoticeTextBaseMap));
+}
+
+ui::Transition question(Session& session, std::string text, std::function<ui::Transition()> yes) {
+    auto art = ui::load_confirm_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    if (!art || !fonts) {
+        OPENMOO2_LOG_WARN("app", "question box: {}", !art ? art.error() : fonts.error());
+        return yes();  // without the box the player gets what was asked for
+    }
+    auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, std::move(text), nullptr,
+                                                      ui::box_text_base(ui::kQuestionKindBase, 0));
+    box->set_follow_up([yes = std::move(yes)](bool ok) { return ok ? yes() : ui::Transition::pop(); });
+    return ui::Transition::push(std::move(box));
+}
+
+ui::SaveRow row_of(const Session& session, const SaveSlot& slot) {
+    ui::SaveRow row;
+    if (slot.state == SlotState::empty) {
+        return row;
+    }
+    if (slot.state == SlotState::damaged) {
+        row.state = ui::SaveRow::State::damaged;
+        row.name = kDamagedMark;
+        row.stardate = kDamagedMark;
+    } else {
+        row.state = slot.state == SlotState::network ? ui::SaveRow::State::network : ui::SaveRow::State::ready;
+        row.name = slot.name.empty() ? h_text(session, kHUnnamed, slot.number) : slot.name;
+        row.stardate =
+            std::format("{}{}.{}", h_text(session, kHStardate), slot.stardate_x10 / 10, slot.stardate_x10 % 10);
+        row.icon = std::min<std::uint8_t>(slot.game_mode, 2);
+    }
+    if (slot.time && slot.time->month >= 1 && slot.time->month <= 12) {
+        const std::string month = h_text(session, kHFirstMonth + static_cast<std::size_t>(slot.time->month) - 1);
+        row.date = std::format("{:>3} {:2}, {:<4}  {:02}:{:02}", month, slot.time->day, slot.time->year,
+                               slot.time->hour, slot.time->minute);
+    }
+    return row;
+}
+
+std::string list_label(const Session& session, SaveListKind kind) {
+    switch (kind) {
+        case SaveListKind::own:
+            return own_text(session, "my saves", "eigene");
+        case SaveListKind::own_second:
+            return own_text(session, "older files", "ältere");
+        case SaveListKind::others:
+            return own_text(session, "quick, auto", "weitere");
+        case SaveListKind::original:
+            return own_text(session, "original", "Original");
+    }
+    return {};
+}
+
+// The message for a slot that cannot be loaded.
+ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::GameMenuArt>& art, const SaveSlot& slot) {
+    const std::size_t number = slot.state == SlotState::empty     ? kHNoFile
+                               : slot.state == SlotState::network ? kHNetworkGame
+                                                                  : kHDamaged;
+    std::string text = h_text(session, number, slot.number);
+    if (session.program_mode != save::SidecarMode::classic) {
+        // The original's text names its own file; here the file may have another name.
+        const std::string file = content::to_utf8(
+            (slot.file.empty() ? game_save_path(session, {}, std::format("SAVE{}", slot.number)) : slot.file)
+                .filename());
+        const std::string original = std::format("SAVE{}.GAM", slot.number);
+        if (const std::size_t at = text.find(original); at != std::string::npos) {
+            text.replace(at, original.size(), render::utf8_to_font_text(file));
+        }
+    }
+    if (slot.state == SlotState::damaged) {
+        OPENMOO2_LOG_WARN("app", "save slot {}: {}", slot.number, slot.problem);
+        if (session.program_mode != save::SidecarMode::classic) {
+            return notice(session, std::format("{} {}", text, render::utf8_to_font_text(slot.problem)));
+        }
+    }
+    return ui::Transition::push(std::make_unique<ui::WarningBoxScreen>(art->warning, art->fonts, std::move(text)));
+}
+
+void remember_slot(Session& session, int number) {
+    if (session.options.last_slot == number) {
+        return;
+    }
+    session.options.last_slot = number;
+    if (session.remember_options) {
+        session.remember_options(session.options);
+    }
+}
+
+ui::Transition load_slot(const Options& options, Session& session, const SaveSlot& slot, bool own) {
+    auto game = load_game(options, session, slot.file);
+    if (!game) {
+        OPENMOO2_LOG_WARN("app", "save slot {}: {}", slot.number, game.error());
+        return notice(session, std::format("{}. {}", h_text(session, kHNotLoaded, slot.number),
+                                           render::utf8_to_font_text(game.error())));
+    }
+    if (own) {
+        remember_slot(session, slot.number);
+    }
+    return std::move(*game).transition();
+}
+
+ui::GameMenuActions load_actions(const Options& options, Session& session,
+                                 const std::shared_ptr<const ui::GameMenuArt>& art) {
+    // The lists as they were drawn: a click means the file the player saw.
+    auto shown = std::make_shared<std::vector<SaveList>>();
+    ui::GameMenuActions actions;
+    actions.lists = [&session, shown] {
+        *shown = list_saves(session);
+        std::vector<ui::SaveRows> rows;
+        for (const SaveList& list : *shown) {
+            ui::SaveRows& out = rows.emplace_back();
+            out.label = list_label(session, list.kind);
+            for (std::size_t i = 0; i < out.rows.size(); ++i) {
+                out.rows[i] = row_of(session, list.slots[i]);
+            }
+        }
+        return rows;
+    };
+    actions.last_slot = [&session] { return session.options.last_slot; };
+    actions.load = [&options, &session, shown](std::size_t list, std::size_t row) {
+        const SaveList& l = (*shown)[list];
+        return load_slot(options, session, l.slots[row], l.kind == SaveListKind::own);
+    };
+    actions.not_loadable = [&session, shown, art](std::size_t list, std::size_t row) {
+        return not_loadable(session, art, (*shown)[list].slots[row]);
+    };
+    return actions;
+}
+
+ui::Transition start_again(const Options& options, Session& session) {
+    auto choices = open_new_game_options(options, session);
+    if (!choices) {
+        return notice(session, render::utf8_to_font_text(choices.error()));
+    }
+    auto menu = open_main_menu(options, session);  // what the options screen goes back to
+    if (!menu) {
+        return notice(session, render::utf8_to_font_text(menu.error()));
+    }
+    return ui::Transition::restart(std::move(*menu), std::move(*choices)).fading(true, false);
+}
+
+}  // namespace
+
+ui::Transition leave_program(const Options& options, Session& session) {
+    if (!session.in_game || (options.headless && session.save_dir.empty() && session.auto_save_dir.empty())) {
+        return ui::Transition::quit();
+    }
+    const std::string err = write_auto_save(session);
+    if (err.empty()) {
+        remember_slot(session, kAutoSaveSlot);
+        return ui::Transition::quit();
+    }
+    OPENMOO2_LOG_WARN("app", "leaving the game: {}", err);
+    if (!session.assets) {
+        return ui::Transition::quit();
+    }
+    return question(
+        session,
+        std::format("{} {} {}",
+                    own_text(session, "The game could not be saved:", "Das Spiel konnte nicht gespeichert werden:"),
+                    render::utf8_to_font_text(err), own_text(session, "Leave anyway?", "Trotzdem beenden?")),
+        [] { return ui::Transition::quit(); });
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options& options, Session& session,
+                                                                  GameMenuHost host) {
+    if (!session.assets || !session.save) {
+        return Unexpected<std::string>{"game menu: no game is running"};
+    }
+    auto art = ui::load_game_menu_art(*session.assets, false);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    ui::GameMenuActions actions = load_actions(options, session, *art);
+    actions.save = [&session](std::size_t row, const std::string& name) -> std::optional<ui::Transition> {
+        const std::string err = save_to_slot(session, static_cast<int>(row) + 1, name);
+        if (err.empty()) {
+            return std::nullopt;
+        }
+        OPENMOO2_LOG_WARN("app", "save slot {}: {}", row + 1, err);
+        return notice(
+            session,
+            std::format("{} {}", own_text(session, "The game was not saved:", "Das Spiel wurde nicht gespeichert:"),
+                        render::utf8_to_font_text(err)));
+    };
+    actions.new_game = [&options, &session] {
+        return question(session, h_text(session, kHNewGame),
+                        [&options, &session] { return start_again(options, session); });
+    };
+    actions.quit = [&options, &session] {
+        return question(session, h_text(session, kHLeave),
+                        [&options, &session] { return leave_program(options, session); });
+    };
+    actions.options = [&session](const GameOptions& values) {
+        const int last_slot = session.options.last_slot;  // the menu's copy may be older
+        session.options = values;
+        session.options.last_slot = last_slot;
+        if (session.remember_options) {
+            session.remember_options(session.options);
+        }
+    };
+    actions.levels = std::move(host.volumes);
+    actions.volume = std::move(host.set_volume);
+    ui::GameMenuState start;
+    start.options = session.options;
+    if (host.remake_settings) {
+        start.more_settings = own_text(session, "Remake settings", "Remake-Einstellungen");
+        actions.more_settings = std::move(host.remake_settings);
+    }
+    return std::unique_ptr<ui::Screen>{
+        std::make_unique<ui::GameMenuScreen>(std::move(*art), std::move(start), std::move(actions))};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_load_list(const Options& options, Session& session) {
+    if (!session.assets) {
+        return Unexpected<std::string>{"load list: the data is not open"};
+    }
+    auto art = ui::load_game_menu_art(*session.assets, true);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    ui::GameMenuActions actions = load_actions(options, session, *art);
+    return std::unique_ptr<ui::Screen>{
+        std::make_unique<ui::GameMenuScreen>(std::move(*art), ui::GameMenuState{}, std::move(actions))};
+}
+
+MainMenuSaves main_menu_saves(const Session& session) {
+    const std::vector<SaveList> lists = list_saves(session);
+    return {.can_continue = lists.front().slots[kAutoSaveSlot - 1].state == SlotState::ready,
+            .can_load = std::ranges::any_of(lists, [](const SaveList& l) { return !l.empty(); })};
+}
+
+ui::Transition continue_game(const Options& options, Session& session) {
+    const SaveSlot slot = list_saves(session).front().slots[kAutoSaveSlot - 1];
+    return slot.state == SlotState::ready ? load_slot(options, session, slot, true) : ui::Transition::stay();
+}
+
+}  // namespace openmoo2::app

@@ -751,7 +751,11 @@ bool GalaxyMapScreen::navigate(const InputEvent& event) {
 
 Transition GalaxyMapScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
-        return Transition::pop();
+        return game_handler_ ? game_handler_() : Transition::pop();
+    }
+    if (event.type == InputEvent::Type::key_down && event.key == Key::character && event.character == 'g' &&
+        game_handler_) {
+        return game_handler_();
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::character && event.character == 'd' &&
         design_handler_) {
@@ -771,6 +775,9 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
                               {(a.x1 + a.x2 + 1) / 2, (a.y1 + a.y2 + 1) / 2});
             look();
             return Transition::stay();
+        }
+        if (game_handler_ && hit(kGameButton)) {
+            return game_handler_();
         }
         if (colonies_handler_ && hit(kColoniesButton)) {
             return colonies_handler_();
