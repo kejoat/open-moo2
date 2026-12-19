@@ -4,6 +4,7 @@
 // them in parallel, so fixed folder names collide; the process id makes each root unique, and it is removed at exit.
 #pragma once
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <mutex>
@@ -47,7 +48,11 @@ inline std::filesystem::path unique_root(const std::string& base, const std::fil
     if (r.empty()) {
         std::atexit(detail::remove_roots);
     }
-    r.push_back(root);
+    if (std::find(r.begin(), r.end(), root) == r.end()) {
+        // Windows reuses process ids: a killed run may have left its folder behind.
+        std::filesystem::remove_all(root, ec);
+        r.push_back(root);
+    }
     return root;
 }
 
