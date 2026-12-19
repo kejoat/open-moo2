@@ -94,6 +94,10 @@ struct GroundArt {
     Assets& assets, std::shared_ptr<const ColonyScreenArt> colony, const sim::ColonyView& view,
     const std::array<GroundSideArt, 2>& sides);
 
+// Rank word and name of the officer of a side; `level` 0..5, a ship officer (the attacker's) or a colony leader.
+[[nodiscard]] std::string ground_officer_name(const formats::StringTable& e_strings, bool ship_officer, int level,
+                                              const std::string& name);
+
 // The item lines of a side's summary box from its block: armour, shield, rifle by tech numbers (the name of tech
 // number t is entry 83 + t of the name list), the race bonus lines and the officer whose skill helps the side.
 [[nodiscard]] std::vector<GroundLine> ground_item_lines(const sim::ground::Block& block,

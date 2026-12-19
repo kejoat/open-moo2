@@ -75,6 +75,8 @@ constexpr std::size_t kERebels = 0x1BC;
 constexpr std::size_t kERaceBonus = 0x1B5;
 constexpr std::size_t kELowGravity = 0x16C;
 constexpr std::size_t kESubterranean = 0x1F1;
+constexpr std::size_t kEShipRank = 776;    // six rank words of the ship officers
+constexpr std::size_t kEColonyRank = 782;  // and of the colony leaders
 
 std::string estring(const formats::StringTable& e, std::size_t number) {
     const auto s = e.at(number);
@@ -262,6 +264,12 @@ Expected<std::shared_ptr<const GroundArt>, std::string> load_ground_art(Assets& 
         return Unexpected<std::string>{error};
     }
     return std::shared_ptr<const GroundArt>{std::move(art)};
+}
+
+std::string ground_officer_name(const formats::StringTable& e_strings, bool ship_officer, int level,
+                                const std::string& name) {
+    const std::size_t rank = static_cast<std::size_t>(std::clamp(level, 0, 5));
+    return estring(e_strings, (ship_officer ? kEShipRank : kEColonyRank) + rank) + " " + name;
 }
 
 std::vector<GroundLine> ground_item_lines(const sim::ground::Block& block, const std::vector<std::string>& tech_names,

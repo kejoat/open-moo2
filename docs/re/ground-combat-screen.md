@@ -1,8 +1,8 @@
 # The ground combat screen of an invasion (#229)
 
 Status 2026-12-19: read from the 1.31 code (routines 0xB6D05 .. 0xB93A8, *static*) and compared with the running original
-(one invasion of the edited save `inv`: 12 attacking infantry against 3 infantry and 1 militia, 30 screenshots 1.6 s
-apart with the screen's counters read from memory at each one; section 9). Facts are marked *verified*, *static* or
+(four fights of one invasion, from edited copies of the save `inv`, one of them also in German, 112 screenshots 1.2 to 1.6 s apart with the screen's
+counters read from memory at each one; section 9). Facts are marked *verified*, *static* or
 *hypothesis*. No game texts appear here: texts are named by their number in the language's string table ("E string",
 ESTRINGS.LBX entry 0).
 
@@ -86,27 +86,29 @@ or a troop dies): the attack box at the left, the defence box at the right.
   edges, slot 1 the body; the shadow is black (index 0), which only shows over the stars. *Verified* for colours 0 and 7;
 - the **items** (0xB8DBE, one line each, 11 px apart, the first 11 px below the heading, so y = 61, 72 ...): the name at
   x0 + 9 (x0 = 1 attack, 378 defence) in font 2 and the signed value (E string 0x4B, `%+d`) right-aligned to
-  x0 + 255. The lines in the order of the side block: byte +0x24 (technology number 9, value +0x24: *static*),
+  x0 + 255. The lines in the order of the side block: byte +0x24 (technology number 9, value +0x24),
   armour (technology number +0x29, value +0x2A), shield (+0x2B / +0x2C), rifle (+0x2D / +0x2E). The **name of
-  technology number t is entry 83 + t of the language's TECHNAME list** (*verified* for the armour and the rifle: the
-  names equal the capture, left of the values to the pixel). Then the race bonus lines (*static*): byte +0x2F (E string
+  technology number t is entry 83 + t of the language's TECHNAME list** (*verified* for the armour, the rifles and the item of byte +0x24: the
+  names equal the capture, left of the values to the pixel). Then the race bonus lines (*verified* for the first three): byte +0x2F (E string
   0x1B5), +0x31 (0x16C), +0x32 (0x1F1), +0x33 (0x7B, only in a certain release check), the officer line (+0x36).
-  The value is the byte itself, signed for +0x2F, +0x31 and +0x33, unsigned for the others; the officer line has the officer's
-  name (the number is the signed byte +0x36, no line for officer 0 or none) and the word +0x34 (*static*);
+  The value is the byte itself, signed for +0x2F, +0x31 and +0x33, unsigned for the others; the officer line has
+  the officer's **rank word and name** (0x97588, flag 0: E string 776 + level for a ship officer, 782 + level for a colony leader,
+  a space, the name; the number is the signed byte +0x36, no line for officer 0 or none) and the word +0x34. *Verified* for a
+  ship officer, in English and German;
 - the **troop columns** (0xB896D): one column for every class with a non-zero count (+0xA + 2 k), centred at
   `x0 + 0x105 / (n + 1) * (column + 1)` with `x0` = 1 (attack) or 378 (defence) and `n` the number of columns, in
   **font 1** and **the attacker's colour in both boxes** (*verified*: a red attacker's columns in the orange defender's box
   are red); from the bottom up: the combat line `strength - byte +0x33` (E string 0xD) at y = 176, the hit points of a
   unit (E string 0x16 for one, 0x17 for more) at y = 167, the count with the class's name (E string 0xE) at y = 158, the
-  class's picture bottom-centred at y = 157 (0xBB723; *verified* for infantry and militia): **RACEICON.LBX entry race x 13
+  class's picture bottom-centred at y = 157 (0xBB723; *verified* for all but the rebels): **RACEICON.LBX entry race x 13
   + n**, race = player byte +0x25 of the block's own player, n = 9 for armour (10 when the player byte +0x12F is 3),
-  7 for infantry (8 when the byte +0x1A7 is 3), 6 for militia and 7 for rebels. Class names (0xBB695, *static*, the same two bytes
-  choose): armour 0xC3 for byte 3, else 0x1F8; infantry 0x1AC for byte 3, else **0x14D** (*verified*); militia 0x174;
-  rebels 0x1BC. With the Italian language the count line has the name before the number (a format of the program).
+  7 for infantry (8 when the byte +0x1A7 is 3), 6 for militia and 7 for rebels. Class names (0xBB695, the same two bytes
+  choose): armour 0xC3 for byte 3, else 0x1F8; infantry 0x1AC for byte 3, else **0x14D**; militia 0x174 (all *verified*);
+  rebels 0x1BC (*static*). With the Italian language the count line has the name before the number (a format of the program).
 - The numbers of the boxes are those of the last full redraw: a round's loss shows when the falling soldier's picture
-  starts to die and once more when it is gone, not at the round itself (*static*).
+  starts to die and once more when it is gone, not at the round itself (*verified*).
 
-## 4. Pictures (COLGCBT.LBX, *static*)
+## 4. Pictures (COLGCBT.LBX, *verified* by the comparison of section 9)
 
 | Entry | Content |
 |---|---|
@@ -117,7 +119,7 @@ or a troop dies): the attack box at the left, the defence box at the right.
 | 20 | 9x8 picture drawn at the lower left corner (the pointer) |
 | 21 | 261x149 summary frame |
 
-COLONY.LBX 7 (6 frames of 23x23) is the explosion picture. The pictures by state and entry (*static*; infantry *verified*):
+COLONY.LBX 7 (6 frames of 23x23) is the explosion picture. The pictures by state and entry:
 
 | State | attacker infantry | defender infantry | defender armour (+0x12F not 3 / 3) |
 |---|---|---|---|
@@ -131,16 +133,17 @@ The classes 1, 2 and 3 of a side share the pictures of its class 1; the attacker
 replaced by the empire's colours (0xB8EFB: indices 0xC0..0xC7 from the colour array of the player's colour byte,
 0xE8..0xEB from the short array; nothing for colour 2).
 
-## 4a. The houses on the field (*verified* for one colony)
+## 4a. The houses on the field (*verified* for one colony, with and without buildings)
 
 The screen fills the colony screen's 6 x 6 grid (0xBC30B) in **mode 1**: all buildings that are no satellites in the order of their numbers,
 then `population / 3 + 1` houses, at most **18** together, each in the next cell of the colony screen's back-to-front drawing
 order instead of a random free cell. The house pictures take turns as on the colony screen (by the number of houses so far
 and the colony number), the grid is sorted the same way, but no house is moved, the roads are worked out and not
 drawn, and there are no plants and no satellites. The colony is the one **after** the fight and the hand-over, so what the bombardment and the
-invasion destroyed is missing: the three "rocks" of the captures are the three houses of a colony that lost its buildings.
+invasion destroyed is missing: the three "rocks" of the captures are the three houses of a colony that lost its buildings; after a failed attack
+its two remaining buildings stand among the houses.
 
-## 5. The troops (*static*; *verified* by the comparison of section 9 for infantry and militia with rifle 0x65)
+## 5. The troops (*verified* by the comparison of section 9, where not marked otherwise)
 
 Two arrays of 40 unit records of 25 bytes (side stride 1000 at 0x196B94). Record: +0 x (s16), +2 y (s16), +5 state
 (0 = free, 1 dying, 2 standing, 3 firing, 4 walking, 5 hit), +6 class (it stays after death), +7 side, +8 animation frame
@@ -171,7 +174,7 @@ left corner** at (x, y).
   one that stands, else one that walks; with none left an explosion is queued at (x + 15, y + 15).
 - **Reinforcements** (0xB87CD): up to 10 per pass, from x = -10 or 640, y like at the start but at most 480 - picture height.
 - **Top line** (0xB77A6): 1 when the grid cells 0, 6, 1 or 7 are occupied, else 2 for 12, 2, 13, 8 or 14, else 3. It reads the grid **before** the
-  screen fills it, i.e. what the last colony picture drawn since the program start left there (all empty: 3, as in the captures).
+  screen fills it, i.e. what the last colony picture drawn since the program start left there (*static*; all empty: 3, as in the captures).
   The remake always uses 3: the state of an unrelated picture is no rule, and no colony's field reaches the front cells.
 
 **Beams** (0xB8F5F, 0xB90BA): from the muzzle of the shooter to the body of the target (offsets by side, class and armour pictures), `distance / 5 x beam counter`
@@ -197,20 +200,21 @@ The remake plays them through `audio::EffectOrder` (start, fade, stop all). Its 
 
 ## 8. Not examined in the running original
 
-Armour units, the race bonus lines and the officer line, rifles other than 0x65, explosions, the sounds and the fade as a picture sequence (both *static*), the help list (0xB9369). Entry 11 of the table of the walk steps is read beyond
-its end in the original when the other armour pictures walk (12 frames); the remake uses 0.
+Rebels, the line of byte +0x33, a colony leader as the officer, the horizon lines 0 to 2, the sounds and the fade as a picture sequence (both *static*),
+the help list (0xB9369). Entry 11 of the table of the walk steps is read beyond its end in the original when the other armour pictures
+walk (12 frames); the remake uses 0, which equals the captures.
 
 ## 9. Comparison with captures (#229, *verified* 2026-12-19)
 
 The remake draws the screen from the player's own data; `tests/ui/ground_data_test.cpp` (data-gated, owner's PC) compares whole
-frames with captures of the original, the mouse pointer at the lower left corner excepted.
+640 x 480 frames with captures of the original, the mouse pointer at the lower left corner excepted. The remake's own turn on the same
+saves with the same clicks gives the generator states of the original runs before the fight; these states, the side blocks and the pass counter at the
+opening decide every later frame.
 
-- The remake's own turn on the same save with the same clicks gives the generator states of the original run: 0xC17F0A1D before
-  the fight and 0x6FF37AA7 when the screen opens.
-- From these two states and the pass counter 179 at the opening **all 30 captures** (46 s, passes 7 to 841) have an equal field below
-  row 300: every soldier, shot and shadow. 13 of them are also compared as whole 640 x 480 pictures: **0 pixels differ** (title, boxes
-  with icons and changing numbers, houses, troops). These 13 are the test cases.
-- The fight of the run: 12 infantry against 3 infantry and 1 militia, 7 rounds, 9 attackers left; after it the winners walk to the middle (x = 220 to 235) and stand.
-
-The comparison covers infantry and militia of both sides, rifle 0x65, reinforcements (2 of the 12), the end of the fight and the horizon line 3. Not compared
-with the running original: section 8.
+| Fight | Covers | Frames | Differing pixels |
+|---|---|---|---|
+| 12 infantry against 3 infantry and 1 militia, attack won | rifle 0x65, reinforcements, the winners' walk to the middle | 30, passes 7 to 841 | 0 (field of all 30, 13 as whole frames) |
+| the same against 5 armour units more, attack won | armour, rifles 0x8A and 0x49, three race bonus lines, officer line, the other infantry picture | 24, passes 23 to 726 | 0 |
+| the same with the other armour pictures, attack won | their slower walk, rifle 0x80, an explosion (a unit falls without a shooter) | 24, passes 10 to 776 | 0 |
+| 12 infantry against 9 armour units, 3 infantry, 1 militia, attack lost | rifle 0x91, the other end title, buildings on the field | 24, passes 9 to 640 | 0 |
+| the second fight with the German program | the German texts | 10, passes 5 to 243 | 0 |

@@ -10,12 +10,20 @@
 // (the title of the fight), `won` / `lost` after it. Keys:
 //   atk= / def=  class:count:hits:strength,... of a side block
 //   items=       armour:stat:rifle:stat of both sides
-//   hidden=      attacker:defender:0:0, the part of the strengths that the boxes do not show (block byte +0x33)
+//   attacker= / defender=  instead of the three above: the whole side block before the fight, 55 bytes in hexadecimal
+//
 //   ignore=      x,y,w,h: a rectangle that is not compared
-//   pop=         the population of the colony after the attack, which left no building; without it no house is drawn
+//
+//   pop=         the population of the colony after the attack; without it no house is drawn
+//
+//   buildings=   a:b:... numbers of the buildings that stand after the attack (none without it)
+//
+//   officer=     level:name of the officer who helps a side, spaces as _
+//
 //   run=         <generator before the fight>:<generator when the screen opens>:<pass counter then>:<passes>, the
-//   states
-//                as hexadecimal numbers: the fight is replayed up to that pass; without it no troops are drawn
+//                states in hexadecimal: the fight is replayed up to that pass; without it no troops are drawn. Counter
+//                and passes may be ranges (a-b) for a capture whose moment is not known: the best one is taken and
+//                named
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -53,6 +61,13 @@ std::array<int, 4> four_numbers(const std::string& text) {
         n = std::stoi(part);
     }
     return v;
+}
+
+// "a" or "a-b" -> first and last number.
+std::pair<int, int> number_range(const std::string& text) {
+    const std::size_t dash = text.find('-');
+    const int first = std::stoi(text);
+    return {first, dash == std::string::npos ? first : std::stoi(text.substr(dash + 1))};
 }
 
 bool inside(const std::vector<render::Rect>& rects, render::Point p) {
@@ -144,15 +159,28 @@ TEST_CASE("ground combat screen: the frame equals DOSBox captures of the origina
         std::replace(planet.begin(), planet.end(), '_', ' ');
         std::vector<render::Rect> ignore;
         std::string word;
-        std::string atk, def, items, run, hidden;
+        std::string atk, def, items, run, attacker_block, defender_block, officer;
         int population = -1;
+        std::vector<std::size_t> standing;
         while (words >> word) {
             if (word.rfind("atk=", 0) == 0 || word.rfind("def=", 0) == 0 || word.rfind("items=", 0) == 0) {
                 (word[0] == 'a' ? atk : word[0] == 'd' ? def : items) = word.substr(word.find('=') + 1);
                 continue;
             }
-            if (word.rfind("hidden=", 0) == 0) {
-                hidden = word.substr(7);
+            if (word.rfind("attacker=", 0) == 0 || word.rfind("defender=", 0) == 0) {
+                (word[0] == 'a' ? attacker_block : defender_block) = word.substr(9);
+                continue;
+            }
+            if (word.rfind("officer=", 0) == 0) {
+                officer = word.substr(8);
+                std::replace(officer.begin(), officer.end(), '_', ' ');
+                continue;
+            }
+            if (word.rfind("buildings=", 0) == 0) {
+                std::stringstream list(word.substr(10));
+                for (std::string number; std::getline(list, number, ':');) {
+                    standing.push_back(std::stoul(number));
+                }
                 continue;
             }
             if (word.rfind("pop=", 0) == 0) {
@@ -192,6 +220,9 @@ TEST_CASE("ground combat screen: the frame equals DOSBox captures of the origina
         };
         view->population = static_cast<std::uint8_t>(std::max(population, 0));
         view->buildings.fill(false);
+        for (const std::size_t building : standing) {
+            view->buildings.at(building) = true;
+        }
         const auto look = [&](std::size_t player) {
             const auto& raw = save->players[player].raw;
             return ui::GroundSideArt{colour(player), raw[0x25], raw[0x12F] == 3, raw[0x1A7] == 3};
@@ -221,10 +252,7 @@ TEST_CASE("ground combat screen: the frame equals DOSBox captures of the origina
                 b[static_cast<std::size_t>(2 + 2 * cls)] = static_cast<std::uint8_t>(strength);
                 b[static_cast<std::size_t>(3 + 2 * cls)] = static_cast<std::uint8_t>(strength < 0 ? 0xFF : 0);
             }
-            while (b[0x16] < 4 && sim::ground::word(b, 0xAU + 2U * b[0x16]) == 0) {
-                ++b[0x16];  // the class that fights
-            }
-            b[0x18] = 0xFF;
+            b[0x18] = 0xFF;  // nobody hit, nobody lost
             b[0x19] = 0xFF;
             const auto [armour, armour_stat, rifle, rifle_stat] =
                 items.empty() ? std::array<int, 4>{} : four_numbers(items);
@@ -235,10 +263,12 @@ TEST_CASE("ground combat screen: the frame equals DOSBox captures of the origina
         };
         fill(fight.attacker, atk);
         fill(fight.defender, def);
-        if (!hidden.empty()) {
-            const auto parts = four_numbers(hidden);
-            fight.attacker[0x33] = static_cast<std::uint8_t>(parts[0]);
-            fight.defender[0x33] = static_cast<std::uint8_t>(parts[1]);
+        for (const auto& [text, block] :
+             {std::pair{&attacker_block, &fight.attacker}, {&defender_block, &fight.defender}}) {
+            REQUIRE((text->empty() || text->size() == 2 * block->size()));
+            for (std::size_t i = 0; 2 * i + 1 < text->size(); ++i) {
+                (*block)[i] = static_cast<std::uint8_t>(std::stoi(text->substr(2 * i, 2), nullptr, 16));
+            }
         }
         if (!run.empty()) {
             // the fight itself ends with the side that lost
@@ -248,21 +278,22 @@ TEST_CASE("ground combat screen: the frame equals DOSBox captures of the origina
             fight.attacker[0x16] = 4;
         }
         ui::GroundModel::Setup setup{.horizon = ui::kGroundHorizon, .alt_armour = (*art)->alt_armour};
-        int passes = kind == "fight" ? 0 : 1;  // the end title comes with the pass after the fight
+        std::pair<int, int> counters{0, 0};
+        std::pair<int, int> passes{0, 0};
+        if (kind != "fight") {
+            passes = {1, 1};  // the end title comes with the pass after the fight
+        }
         if (!run.empty()) {
-            std::stringstream numbers(run);
-            char colon = 0;
-            int counter = 0;
-            numbers >> std::hex >> fight.seed >> colon >> fight.screen_seed >> colon >> std::dec >> counter >> colon >>
-                passes;
-            REQUIRE(numbers);
-            setup.counter = static_cast<std::int16_t>(counter);
+            std::stringstream parts(run);
+            std::array<std::string, 4> part;
+            for (std::string& p : part) {
+                REQUIRE(std::getline(parts, p, ':'));
+            }
+            fight.seed = static_cast<std::uint32_t>(std::stoul(part[0], nullptr, 16));
+            fight.screen_seed = static_cast<std::uint32_t>(std::stoul(part[1], nullptr, 16));
+            counters = number_range(part[2]);
+            passes = number_range(part[3]);
         }
-        ui::GroundModel model(fight, setup);
-        for (int i = 0; i < passes; ++i) {
-            model.pass();
-        }
-        CHECK(model.end_title() == (kind != "fight"));
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
         auto png = formats::decode_png(bytes);
@@ -272,15 +303,47 @@ TEST_CASE("ground combat screen: the frame equals DOSBox captures of the origina
         ui::Surface surface;
         auto names = assets.tech_names();
         REQUIRE(names);
-        const std::array<std::vector<ui::GroundLine>, 2> lines{
-            ui::ground_item_lines(fight.attacker, **names, **e_strings, ""),
-            ui::ground_item_lines(fight.defender, **names, **e_strings, "")};
-        ui::draw_ground_scene(surface, shown, texts, model, lines);
-        if (!run.empty()) {
-            ui::draw_ground_troops(surface, **art, model);
-        }
+        const auto lines_of = [&](const sim::ground::Block& block) {
+            const std::size_t colon = officer.find(':');
+            const std::string name =
+                colon == std::string::npos
+                    ? ""
+                    : ui::ground_officer_name(**e_strings, &block == &fight.attacker,
+                                              std::stoi(officer.substr(0, colon)), officer.substr(colon + 1));
+            return ui::ground_item_lines(block, **names, **e_strings, name);
+        };
+        const std::array<std::vector<ui::GroundLine>, 2> lines{lines_of(fight.attacker), lines_of(fight.defender)};
         render::Point first{-1, -1};
-        const int differ = differences(surface, *png, ignore, &first);
+        int differ = std::numeric_limits<int>::max();
+        std::string moment;
+        for (int counter = counters.first; counter <= counters.second && differ != 0; ++counter) {
+            setup.counter = static_cast<std::int16_t>(counter);
+            ui::GroundModel model(fight, setup);
+            for (int pass = 0; pass <= passes.second && differ != 0; ++pass) {
+                if (pass > 0) {
+                    model.pass();
+                }
+                if (pass < passes.first || model.end_title() != (kind != "fight")) {
+                    continue;
+                }
+                ui::Surface picture;
+                ui::draw_ground_scene(picture, shown, texts, model, lines);
+                if (!run.empty()) {
+                    ui::draw_ground_troops(picture, **art, model);
+                }
+                render::Point at{-1, -1};
+                if (const int d = differences(picture, *png, ignore, &at); d < differ) {
+                    differ = d;
+                    first = at;
+                    surface = picture;
+                    moment = std::format("counter {}, pass {}", counter, pass);
+                }
+            }
+        }
+        if (counters.first != counters.second || passes.first != passes.second) {
+            WARN(std::filesystem::path(capture_path).filename().string()
+                 << ": " << differ << " pixels differ at " << moment);
+        }
         if (const std::string dump = content::environment_variable("OPENMOO2_GROUND_DUMP"); !dump.empty()) {
             const formats::Palette pal = surface.rgb_palette();
             std::vector<std::uint8_t> rgb(640 * 480 * 3);
