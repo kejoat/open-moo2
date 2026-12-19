@@ -1,6 +1,6 @@
 # The research screen ("change current research" box): opening, layout, texts, colours, input
 
-Status 2026-12-15 (issue #126). How the 1.31 original shows the research choice box when the player clicks the research
+Status 2026-12-19 (issues #126, #253). How the 1.31 original shows the research choice box when the player clicks the research
 readout of the galaxy map, in own words with own names (`labels.csv`). Sources: static reading of the 1.31 EXE in Ghidra
 (a private copy of the shared project) and headless DOSBox Staging 0.83.1 captures of the English 1.31 install. The rules
 behind the boxes (which field a column shows, the cost, the points) are in [`research.md`](research.md) (sections 3 and 4);
@@ -23,14 +23,14 @@ One routine (`research_dialog_run`) serves two dialogs; a flag selects them:
 | background | `TECHSEL.LBX` 14 (472 x 480) at (80, 0), palette part 224..239 | `TECHSEL.LBX` 0 (472 x 480) at (161, 0) (palette part 149..191); the scientist of the empire's picture set, section 8 |
 | headline | part of the background picture | part of the background picture |
 | header pictures | `TECHSEL.LBX` 15..22 | `TECHSEL.LBX` 1..8 |
-| bottom button | `TECHSEL.LBX` 27 (92 x 19, two frames) | `TECHSEL.LBX` 13 (24 x 24, a different control; not examined) |
+| bottom button | `TECHSEL.LBX` 27 (92 x 19, two frames) | none: the dialog has no way out but a pick |
 | slot table | `0x17C1D5` | `0x17C1B5` (same 8 positions, 81 pixels further right) |
 | colour sets | `0x17C26F` (palette entries 0xE1..0xE9) | `0x17C247` (0xF1..0xF9) |
 | the list | built with the **current target field set to 0 first**, so the field being researched is listed in its column | built with the real target: the target field is skipped (research.md 4.1) |
 | pick | sets target field and app, the box closes | the same |
 
-The remake implements the **box** (this document). The advisor dialog has the same eight slots and the same text rules;
-see section 8.
+The remake implements both (`ui::ResearchMode`). Every picture of sections 2-9 was compared pixel for pixel with captures
+of the original (34 pictures, English and German, 0 pixels differ; the data test reads the case lists).
 
 ## 2. Layout of the box (verified)
 
@@ -42,8 +42,8 @@ changes.
    239 the pulsing highlight colour); the base palette stays the map's (`FONTS.LBX` palette 0 plus the map frame part).
    64 pixels at the four corners are transparent.
 2. **Eight header pictures**, one per slot: `TECHSEL.LBX` 15 + p for the slot at screen position p (0..7), frame 0, drawn at
-   (slot x + 6, slot y). Frame 1 is the pressed look (used while a header is clicked, static).
-3. **Cancel button** `TECHSEL.LBX` 27 frame 0 at (269, 452) (frame 1 = pressed).
+   (slot x + 6, slot y). Frame 1 is the pressed look (while the button is held and as long as the list of section 9 is open, verified).
+3. **Cancel button** `TECHSEL.LBX` 27 frame 0 at (269, 452) (frame 1 = pressed, while the mouse button is held, verified).
 4. **Texts** of the filled slots (section 3). A slot without a field (its column has nothing researchable) shows only its
    header picture.
 
@@ -111,19 +111,17 @@ none: one placeholder line. A repeatable field lists its one app. The list is bu
 
 - **Opening**: a left click on the research readout of the right panel (approximately (545, 346) to (615, 416), edges not
   measured, the click at (575, 380) works). The map keeps running below.
-- **Hover**: the slot under the pointer is highlighted (below). Inside the slot box (the outline rectangle, y 49..129 of the
-  first slot) the line under the pointer is the *current line* of that slot; the current line is remembered when the pointer
-  leaves the lines but stays in the slot (a slot starts with line 0). Measured on slot 0 with two lines: pointer y 52..85 = line
-  0, y 90..129 = line 1 (the border between the lines is 85 .. 90, *hypothesis*: the lines own the rows y + 40 + 15 i ..
-  + 14).
+- **Hover**: the slot under the pointer is highlighted (below). Every line owns the 15 rows from y + 40 + 15 i on; the last
+  line also owns the rest of the slot box, and the line last touched stays the *current line* of the slot (a slot starts with
+  line 0). Static, pictures of two lines verified.
 - **Left click on an app line**: that line is chosen: target field := the slot's field, target app := the line's app (the
-  points collected stay), the box closes (verified: line 1 of the first slot of the start save gives target 4 / app 66
-  in memory, the counters are restored). The placeholder line sets target app 0 (*static*). *Not implemented in the
-  read-only remake*: the screen offers a pick hook; without one a click on a line does nothing.
-- **Left click on a header picture**: the pressed header frame is shown and the **detail screen** of the field opens
-  (a full screen with the field's apps, not examined, *static*). Not in the remake.
-- **Right click on a line** (negative hot spot): the help box of the app opens (*static*). Not in the remake.
-- **Cancel button or Escape**: closes the box without a change (verified: Escape; the button *static*).
+  points collected stay), the box closes. Verified by the player's record in memory before and after: only +0x321 and +0x322
+  change (box: field 10 / app 163; advisor dialog: field 5 / app 72). The placeholder line sets target app 0 (*static*).
+  Before it closes, the bracket of the chosen line blinks: three phases of four timer ticks (0.22 s each, *static*).
+- **Left click on a header picture**: opens the **field list** of the column (section 9).
+- **Right click on a line** (negative hot spot): the help box of the app opens (*static*; the help boxes are described with
+  the other screens' help).
+- **Cancel button or Escape**: closes the box without a change (verified). The advisor dialog has neither.
 - The box does not change the game by being opened or cancelled (the counters are restored).
 
 ## 6. Hover look (verified apart from the exact pulse)
@@ -137,10 +135,10 @@ Over a slot (every slot looks the same):
    r and one pixel each at (x + 7, r +- 1), (x + 6, r +- 2), (x + 5, r +- 3) (verified from the difference of a hover capture). When the slot gives **every** app (Free-research player or a
    special field being the target) the bracket is drawn for **all** lines of the slot instead of only the current one.
 
-The highlight colour is palette index 0xEF. Its box colour is blue, but the screen **pulses it in green** (six-bit values
-between about (9, 32, 0) and (39, 62, 7), a new value about every 100 ms in the captures, e.g. (31, 54, 5), (17, 40, 2)):
-a palette colour cycle (*hypothesis*: the exact curve was not measured; the remake pulses it with a triangle wave over the
-frame counter).
+The highlight colour is palette index 0xEF (advisor dialog: 0xF9). Its box colour is blue, but the screen **pulses it in
+green**: six-bit colour from (8, 32, 0) to (40, 63, 8) and back in eight steps; red runs 9, 17, 25, 33, 39, 31, 23, 15.
+One step lasts two timer ticks (measured: 0.11 s per step, so 0.88 s for the whole wave). Verified by the palette of a
+series of captures.
 
 ## 6a. Orders and the first-turn question (verified 2026-12-17, English 1.31, headless)
 
@@ -155,14 +153,15 @@ frame counter).
   (no CANCEL button).
 - **Remake:** the windows after a turn ask for it ([`turn-reports.md`](turn-reports.md) section 1, checks 3 and 4); it stays open until a
   field is picked. Nothing opens when no field is left.
+- A saved target field of 0x4B or above (a repeatable field) is cleared when the advisor dialog opens (*static*): after each
+  completion the player chooses again.
 
 ## 7. Open
 
-- Exact hot spot rectangles of the app lines and of the research readout (see section 5).
-- The detail screen, the help box, the pressed-frame feedback.
-- The curve of the highlight pulse (section 6).
+- The rectangle of the research readout on the map was measured only by clicks.
+- The music of the advisor dialog (stream 0x75) was read in the code, not heard.
 
-## 8. The advisor dialog (*verified* 2026-12-19 by one capture, pixel equal)
+## 8. The advisor dialog (*verified* 2026-12-19 by captures of three races, pixel equal)
 
 The eight slots of the box 81 pixels further right, over a full screen. Order of drawing: the scientist, `SR_R<n>_SC.LBX` entry 0 at
 (0, 0) (n = the empire's picture set, player +0x25, as one hex digit; frame 0, for set 7 frame 0x11), with its palette part and that
@@ -170,8 +169,27 @@ of `SCIENCE.LBX` 0; a black area (165, 4) .. (632, 472), which stays visible thr
 the panel `TECHSEL.LBX` 0 at (161, 0). Colours are the box's, 16 entries higher (the target set ends in 0xF9).
 
 - The scientist stands still. The repeatable fields count as in the box. The target field is skipped, unless it is a repeatable one.
-- No CANCEL and no Escape: a field has to be picked. After a pick the bracket blinks three times for four ticks each (*static*; not in
-  the remake).
+- No CANCEL and no Escape: a field has to be picked. After a pick the bracket blinks three times for four ticks each (*static*).
+- Music stream 0x75 plays in this mode only; the box over the map leaves the music alone (*static*).
 - Remake: `ui/research_advisor.hpp` holds what differs; `ResearchBoxScreen` shows it when its art has a scientist
   (screen name `research-advisor`). It knows nothing about turns, so any caller can open it with
   `load_research_advisor_art(assets, view, race)` and a pick handler. Data test: `turn_windows_data_test.cpp`.
+
+## 9. The field list (verified by captures: both columns, pages, hovering; English and German)
+
+A left click on a header picture opens a list of **all fields of that column** over the other half of the dialog. The header
+stays pressed while it is open.
+
+- **Place**: for a slot of the left column at dialog x + 205, for one of the right column at dialog x + 6, y 31. Below it the
+  rectangle of 268 x 419 pixels is filled black. Pictures of `TECHSEL.LBX`, box / advisor dialog: frame 23 / 9, RETURN 24 /
+  10 at (+187, 434), arrow up 25 / 11 at (+247, 77), arrow down 26 / 12 at (+248, 398); the arrows only when there is a page
+  in that direction.
+- **Title**: two messages of `BILLTEXT.LBX` after each other, 64 + branch and 63, font 4, centred at +134, y 47.
+- **Groups**: one per field, from x + 16, y 73 on; a group of n apps is 19 + 15 n + 8 high, and a group that would pass y 424
+  starts the next page. Line 0 is the name of the field (a repeatable field has the fixed text), the apps stand 10 pixels to
+  the right. Widths 223 and 213; a longer text is **squeezed**: narrower blanks first, then the gap between the letters, then
+  the next smaller font (label `text_squeeze_print`; the smaller font is centred in the height of the larger one). Only German names need it.
+- **Colours** say what the player knows: known, open now, target, or closed (`sim::ResearchListState`; rules at label
+  `research_field_list_chain`).
+- **Input**: pointing at an app shows it in the hover colours, a click on it opens its help. A click anywhere else, or
+  Escape, closes the list; RETURN is shown pressed for four timer ticks first.

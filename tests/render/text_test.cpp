@@ -149,3 +149,35 @@ TEST_CASE("text: UTF-8 becomes font codes, the sharp s becomes ss", "[render][te
     CHECK(render::utf8_to_font_text("\xE2\x82\xAC") == "?");  // euro: no glyph
     CHECK(render::utf8_to_font_text("\xC3") == "?");          // truncated sequence
 }
+
+TEST_CASE("text: a text too wide loses blank width, then spacing, then font size", "[render][text]") {
+    render::FontSet fonts;
+    for (std::size_t f = 0; f < fonts.faces.size(); ++f) {
+        fonts.faces[f].hspace = 2;
+        fonts.faces[f].height = static_cast<std::int32_t>(4 + 2 * f);
+        fonts.faces[f].advance[' '] = 3;
+        fonts.faces[f].advance['A'] = static_cast<std::uint8_t>(4 + f);
+        fonts.faces[f].glyphs['A'] = {{0, 0, 1}};
+    }
+    render::TextStyle style;
+    style.font = 3;
+    style.colours.fill(9);
+    const std::string_view text = "A A";  // 7 + 3 + 7 + 3 * 2 = 23 in font 3
+    CHECK(render::text_width(fonts, style, text) == 23);
+    CHECK_FALSE(render::squeezed_style(fonts, style, text, 23).space_width);
+    CHECK(render::squeezed_style(fonts, style, text, 22).space_width == 2);
+    const render::TextStyle tight = render::squeezed_style(fonts, style, text, 18);
+    CHECK(tight.font == 3);
+    CHECK(tight.space_width == 1);
+    CHECK(tight.hspace == 1);
+    CHECK(render::text_width(fonts, tight, text) == 18);
+    const render::TextStyle smaller = render::squeezed_style(fonts, style, text, 17);
+    CHECK(smaller.font == 2);
+    CHECK(smaller.space_width == 1);
+    CHECK(smaller.hspace == 1);  // 6 + 1 + 6 + 3 = 16; with two pixels of spacing it would be 19
+    CHECK(render::squeezed_style(fonts, style, text, 1).font == 0);
+    render::Framebuffer8 fb({30, 10});
+    render::draw_squeezed_text(fb, fonts, style, {0, 0}, text, 17);
+    CHECK(fb.at({0, 1}) == 9);  // font 2 is two rows lower than font 3 is high: one row down
+    CHECK(fb.at({9, 1}) == 9);
+}

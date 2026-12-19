@@ -38,9 +38,8 @@ void draw_distances(Surface& surface, const render::FontSet& fonts, const sim::P
                     const PlanetsListState& state, const std::vector<std::int16_t>& parsecs,
                     const PlanetsListLayout& layout = {});
 
-// "about N turns" in every slot of the research box that has a figure; `dx` = ResearchBoxArt::dx, not 0 in the advisor
-// dialog, which has its own colours.
+// "about N turns" in every slot of the research box that has a figure.
 void draw_research_turns(Surface& surface, const render::FontSet& fonts, const ResearchTurns& turns, Language language,
-                         std::int32_t dx = 0);
+                         ResearchMode mode = ResearchMode::box);
 
 }  // namespace openmoo2::ui

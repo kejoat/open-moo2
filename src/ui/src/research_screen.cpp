@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <format>
+#include <utility>
 
 #include "openmoo2/ui/more_overlays.hpp"
 
@@ -11,14 +12,14 @@ namespace openmoo2::ui {
 namespace {
 
 constexpr std::string_view kTechSel = "TECHSEL.LBX";
-constexpr std::size_t kBackgroundEntry = 14;
-constexpr std::size_t kFirstHeaderEntry = 15;
+constexpr std::size_t kBackgroundEntry = 14;  // + 1..8 the headers; the advisor dialog's from entry 0
 constexpr std::size_t kCancelEntry = 27;
-constexpr std::size_t kAdvisorBackgroundEntry = 0;
-constexpr std::size_t kAdvisorFirstHeaderEntry = 1;
 constexpr std::size_t kPlaceholderMessage = 62;      // BILLTEXT.LBX: the "nothing to pick" line
 constexpr std::size_t kRepeatableTitleString = 644;  // E strings: the title of a repeatable field
-constexpr std::size_t kFirstAppName = 83;            // tech name table: app a is string 83 + a
+constexpr std::size_t kListTitleMessage = 63;        // BILLTEXT.LBX: follows the branch name; + 1 + branch: the name
+constexpr char kListBullet = 0x5E;
+constexpr std::int32_t kTimerTicks4 = 13;  // four ticks of the original's 18.2 Hz timer in screen clock ticks
+constexpr std::size_t kFirstAppName = 83;  // tech name table: app a is string 83 + a
 constexpr std::int32_t kSlotBoxDx = -2;
 constexpr std::int32_t kSlotBoxDy = 18;
 constexpr std::int32_t kSlotBoxW = 218;
@@ -58,64 +59,72 @@ render::Rect research_slot_box(render::Point origin) noexcept {
     return {origin.x + kSlotBoxDx, origin.y + kSlotBoxDy, kSlotBoxW, kSlotBoxH};
 }
 
-render::Rect research_line_box(render::Point origin, std::size_t line) noexcept {
-    const render::Rect box = research_slot_box(origin);
-    return {box.x, origin.y + kResearchLineDy + kResearchLinePitch * static_cast<std::int32_t>(line), box.w,
-            kResearchLinePitch};
+std::size_t research_line_at(render::Point origin, std::size_t lines, render::Point at) noexcept {
+    constexpr std::array<std::int32_t, 4> kTop{21, 55, 70, 85},
+        kBottom{54, 69, 84, 99};  // the first takes the title in
+    for (std::size_t i = 0; i < lines && i < kTop.size(); ++i) {
+        if (at.x >= origin.x && at.y >= origin.y + kTop[i] && at.y <= origin.y + kBottom[i]) {
+            return i;
+        }
+    }
+    return lines == 0 ? 0 : lines - 1;
 }
 
 formats::Vga6 research_pulse(std::uint32_t frame) noexcept {
-    // Triangle wave over 16 steps of 6 ticks between the darkest and the brightest value seen in the captures.
-    constexpr std::int32_t kSteps = 8;
-    const std::int32_t phase = static_cast<std::int32_t>((frame / 6) % (2 * kSteps));
-    const std::int32_t t = phase <= kSteps ? phase : 2 * kSteps - phase;
-    const auto mix = [t](std::int32_t lo, std::int32_t hi) {
-        return static_cast<std::uint8_t>(lo + (hi - lo) * t / kSteps);
-    };
-    return {mix(9, 39), mix(32, 62), mix(0, 7)};
+    // The red part goes up and down in steps of 8; the others follow it from (8, 32, 0) to (40, 63, 8).
+    constexpr std::array<std::uint8_t, 8> kRed{9, 17, 25, 33, 39, 31, 23, 15};
+    const std::uint64_t step = std::uint64_t{frame} * 910 / 6000;  // two timer ticks of 1/18.2 s at 60 Hz
+    const std::uint8_t red = kRed[step % kRed.size()];
+    const int above = red - 8;
+    return {red, static_cast<std::uint8_t>(32 + above * 31 / 32), static_cast<std::uint8_t>(above * 8 / 32)};
 }
-
-namespace {
-
-ResearchColours shifted(ResearchColours colours, bool advisor) {
-    for (std::uint8_t& c : colours) {
-        c = static_cast<std::uint8_t>(c + (advisor ? kResearchAdvisorColours : 0));
-    }
-    return colours;
-}
-
-}  // namespace
 
 Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_art(
     Assets& assets, const sim::ResearchBoxView& view, std::shared_ptr<const ResearchAdvisorArt> scientist) {
-    const bool advisor = scientist != nullptr;
     auto art = std::make_shared<ResearchBoxArt>();
-    const std::size_t background = advisor ? kAdvisorBackgroundEntry : kBackgroundEntry;
-    const std::size_t first_header = advisor ? kAdvisorFirstHeaderEntry : kFirstHeaderEntry;
+    art->advisor = std::move(scientist);
+    const bool advisor = art->advisor != nullptr;
     std::string error;
     const auto fail = [&](const std::string& what) {
         if (error.empty()) {
             error = std::format("research screen: {}", what);
         }
     };
-    const auto load = [&](std::size_t entry) -> std::shared_ptr<const render::Sprite> {
-        auto s = assets.sprite(kTechSel, entry);
+    const auto load = [&](std::string_view archive, std::size_t entry,
+                          std::size_t frame) -> std::shared_ptr<const render::Sprite> {
+        auto s = assets.sprite(archive, entry, frame);
         if (!s) {
             fail(s.error());
             return nullptr;
         }
         return *s;
     };
-    if (auto pic = assets.picture(kTechSel, background)) {
-        art->palette = (*pic)->palette;
-    } else {
-        fail(pic.error());
-    }
-    art->background = load(background);
+    const auto load_palette = [&](std::string_view archive, std::size_t entry) -> std::optional<formats::PalettePart> {
+        auto pic = assets.picture(archive, entry);
+        if (!pic) {
+            fail(pic.error());
+            return std::nullopt;
+        }
+        return (*pic)->palette;
+    };
+    const std::size_t background = advisor ? 0 : kBackgroundEntry;
+    art->palette = load_palette(kTechSel, background);
+    art->background = load(kTechSel, background, 0);
     for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
-        art->headers[p] = load(first_header + p);
+        for (std::size_t f = 0; f < 2; ++f) {
+            art->headers[p][f] = load(kTechSel, background + 1 + p, f);
+        }
     }
-    art->cancel = advisor ? nullptr : load(kCancelEntry);
+    if (!advisor) {
+        for (std::size_t f = 0; f < 2; ++f) {
+            art->cancel[f] = load(kTechSel, kCancelEntry, f);
+        }
+    }
+    if (auto pictures = load_research_list_pictures(assets, art->mode())) {
+        art->list_pictures = std::move(*pictures);
+    } else {
+        fail(pictures.error());
+    }
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
     } else {
@@ -126,6 +135,45 @@ Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_a
         fail(names.error());
     }
     const std::string_view unit = research_unit_text(assets.language());
+    const auto name_of = [&](std::size_t index) -> std::string {
+        if (index >= (*names)->size()) {
+            fail(std::format("TECHNAME.LBX has {} names, name {} is missing", (*names)->size(), index));
+            return {};
+        }
+        return (*names)->at(index);
+    };
+    const auto message_of = [&](std::size_t number) -> std::string {
+        auto message = assets.language_message("BILLTEXT.LBX", number);
+        if (!message) {
+            fail(message.error());
+            return {};
+        }
+        return std::move(*message);
+    };
+    const auto field_name = [&](std::uint8_t field, bool repeatable) -> std::string {
+        if (!repeatable) {
+            return name_of(field);
+        }
+        auto strings = assets.e_strings();
+        if (!strings) {
+            fail(strings.error());
+            return {};
+        }
+        auto title = (*strings)->at(kRepeatableTitleString);
+        if (!title) {
+            fail(title.error().message);
+            return {};
+        }
+        return std::string{*title};
+    };
+    const auto app_name = [&](std::uint16_t app, bool repeatable, std::uint32_t number) {
+        std::string text = name_of(kFirstAppName + app);
+        if (repeatable) {
+            text += ' ';
+            text += research_roman_numeral(number);
+        }
+        return text;
+    };
     for (std::size_t p = 0; p < sim::kResearchColumns && names; ++p) {
         const sim::ResearchSlot& in = view.slots[p];
         ResearchSlotArt& out = art->slots[p];
@@ -136,131 +184,61 @@ Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_a
         out.target = in.target;
         out.all_lines = in.all_lines;
         out.cost = std::format("{} {}", in.remaining, unit);
-        const auto name_of = [&](std::size_t index) -> std::string {
-            if (index >= (*names)->size()) {
-                fail(std::format("TECHNAME.LBX has {} names, name {} is missing", (*names)->size(), index));
-                return {};
-            }
-            return (*names)->at(index);
-        };
-        if (in.repeatable) {
-            auto strings = assets.e_strings();
-            if (!strings) {
-                fail(strings.error());
-            } else if (auto title = (*strings)->at(kRepeatableTitleString)) {
-                out.title = std::string{*title};
-            } else {
-                fail(title.error().message);
-            }
-        } else {
-            out.title = name_of(in.field);
-        }
+        out.title = field_name(in.field, in.repeatable);
         for (const sim::ResearchLine& line : in.lines) {
-            ResearchLineArt l;
-            l.bright = line.bright;
-            if (line.placeholder) {
-                auto message = assets.language_message("BILLTEXT.LBX", kPlaceholderMessage);
-                if (message) {
-                    l.text = *message;
-                } else {
-                    fail(message.error());
-                }
-            } else {
-                l.text = name_of(kFirstAppName + line.app);
-                if (in.repeatable) {
-                    const std::string_view numeral = research_roman_numeral(in.repeat_number);
-                    l.text += ' ';
-                    l.text += numeral;
-                }
-            }
-            out.lines.push_back(std::move(l));
+            out.lines.push_back({line.placeholder ? message_of(kPlaceholderMessage)
+                                                  : app_name(line.app, in.repeatable, in.repeat_number),
+                                 line.bright});
         }
+    }
+    for (std::size_t p = 0; p < sim::kResearchColumns && names; ++p) {
+        ResearchListArt& list = art->lists[p];
+        if (view.columns[p] == 0) {
+            continue;
+        }
+        list.title = message_of(kListTitleMessage + 1 + view.columns[p]) + message_of(kListTitleMessage);
+        for (const sim::ResearchListGroup& in : view.lists[p]) {
+            ResearchListGroupArt group;
+            group.title = field_name(in.field, in.repeatable);
+            group.state = in.state;
+            for (const sim::ResearchListEntry& entry : in.entries) {
+                group.entries.push_back(
+                    {kListBullet + app_name(entry.app, in.repeatable, in.repeat_number), entry.state});
+            }
+            list.groups.push_back(std::move(group));
+        }
+        lay_out_research_list(list);
     }
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
-    art->advisor = std::move(scientist);
     return std::shared_ptr<const ResearchBoxArt>{std::move(art)};
 }
 
-void draw_research_box(Surface& surface, const ResearchBoxArt& art, const ResearchBoxState& state) {
-    surface.clear_clip();
-    const bool advisor = art.advisor != nullptr;
-    const std::int32_t dx = art.dx();
-    if (advisor) {
-        draw_research_scientist(surface, *art.advisor);
-    }
-    const auto origin = [dx](std::size_t p) {
-        return render::Point{kResearchSlotOrigin[p].x + dx, kResearchSlotOrigin[p].y};
-    };
-    const ResearchColours normal = shifted(kResearchNormal, advisor), hover = shifted(kResearchHover, advisor),
-                          target = shifted(advisor ? kResearchAdvisorTarget : kResearchTarget, advisor);
-    if (art.palette) {
-        surface.apply(*art.palette);
-    }
-    if (art.background) {
-        surface.draw(*art.background, {kResearchBoxAt.x + dx, kResearchBoxAt.y});
-    }
-    for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
-        if (art.headers[p]) {
-            const render::Point o = origin(p);
-            surface.draw(*art.headers[p], {o.x + kResearchHeaderDx, o.y});
-        }
-    }
-    if (art.cancel) {
-        surface.draw(*art.cancel, kResearchCancelAt);
-    }
-    if (!art.fonts) {
-        return;
-    }
-    render::Framebuffer8& fb = surface.pixels();
-    const render::FontSet& fonts = *art.fonts;
-    const auto draw_text = [&](std::size_t font, const ResearchColours& colours, render::Point at,
-                               std::string_view text) {
-        render::draw_text(fb, fonts, text_style(font, colours), at, text, nullptr);
-    };
-    const auto draw_cost = [&](render::Point o, const ResearchColours& colours, std::string_view text) {
-        const std::int32_t w = render::text_width(fonts, text_style(kResearchTextFont, colours), text);
-        draw_text(kResearchTextFont, colours, {o.x + kResearchCostRight - (w - 1), o.y + kResearchCostDy}, text);
-    };
-    for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
-        const ResearchSlotArt& slot = art.slots[p];
-        if (!slot.present) {
-            continue;
-        }
-        const render::Point o = origin(p);
-        const ResearchColours& head = slot.target ? target : normal;
-        draw_text(kResearchTitleFont, head, {o.x, o.y + kResearchTitleDy}, slot.title);
-        draw_cost(o, head, slot.cost);
-        for (std::size_t i = 0; i < slot.lines.size(); ++i) {
-            const ResearchLineArt& line = slot.lines[i];
-            draw_text(
-                kResearchTextFont, line.bright ? target : normal,
-                {o.x + kResearchLineDx, o.y + kResearchLineDy + kResearchLinePitch * static_cast<std::int32_t>(i)},
-                line.text);
-        }
-    }
-    if (!state.slot || *state.slot >= sim::kResearchColumns || !art.slots[*state.slot].present) {
-        return;
-    }
-    // The hovered slot: title and cost and the current line in the hover colours, the outline and the bracket(s) in the
-    // pulsing highlight colour (palette index 0xEF).
+namespace {
+
+// The hovered slot: title, cost and current line in the hover colours, the outline and the bracket(s) in the pulsing
+// highlight colour.
+void draw_slot_highlight(Surface& surface, const ResearchBoxArt& art, const ResearchBoxState& state,
+                         const auto& draw_text, const auto& draw_cost) {
     const std::size_t p = *state.slot;
     const ResearchSlotArt& slot = art.slots[p];
-    const render::Point o = origin(p);
-    draw_text(kResearchTitleFont, hover, {o.x, o.y + kResearchTitleDy}, slot.title);
+    const render::Point o = research_slot_origin(art.mode(), p);
+    const ResearchColours& hover = research_colours(art.mode()).hover;
+    draw_text(kResearchTitleFont, hover, {o.x, o.y + kResearchTitleDy}, slot.title, kResearchTitleWidth);
     draw_cost(o, hover, slot.cost);
     const std::size_t current = std::min(state.line[p], slot.lines.empty() ? 0 : slot.lines.size() - 1);
     if (!slot.lines.empty()) {
         draw_text(
             kResearchTextFont, hover,
             {o.x + kResearchLineDx, o.y + kResearchLineDy + kResearchLinePitch * static_cast<std::int32_t>(current)},
-            slot.lines[current].text);
+            slot.lines[current].text, kResearchLineWidth);
     }
+    const std::uint8_t c = research_highlight_colour(art.mode());
     auto palette = surface.palette();
-    const auto c = static_cast<std::uint8_t>(kResearchHighlightColour + (advisor ? kResearchAdvisorColours : 0));
     palette[c] = research_pulse(state.frame);
     surface.set_palette(palette);
+    render::Framebuffer8& fb = surface.pixels();
     const render::Rect box = research_slot_box(o);
     fb.fill_rect({box.x, box.y, box.w, 1}, c);
     fb.fill_rect({box.x, box.y + box.h - 1, box.w, 1}, c);
@@ -279,53 +257,231 @@ void draw_research_box(Surface& surface, const ResearchBoxArt& art, const Resear
     }
 }
 
+}  // namespace
+
+void draw_research_box(Surface& surface, const ResearchBoxArt& art, const ResearchBoxState& state) {
+    surface.clear_clip();
+    if (art.advisor) {
+        draw_research_scientist(surface, *art.advisor);
+    }
+    if (art.palette) {
+        surface.apply(*art.palette);
+    }
+    if (art.background) {
+        surface.draw(*art.background, {research_dialog_x(art.mode()), kResearchBoxAt.y});
+    }
+    for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
+        if (const auto& header = art.headers[p][state.header_pressed == p ? 1 : 0]) {
+            const render::Point o = research_slot_origin(art.mode(), p);
+            surface.draw(*header, {o.x + kResearchHeaderDx, o.y});
+        }
+    }
+    if (const auto& cancel = art.cancel[state.cancel_pressed ? 1 : 0]) {
+        surface.draw(*cancel, kResearchCancelAt);
+    }
+    if (!art.fonts) {
+        return;
+    }
+    const render::FontSet& fonts = *art.fonts;
+    const ResearchColourSets& sets = research_colours(art.mode());
+    const auto draw_text = [&](std::size_t font, const ResearchColours& colours, render::Point at,
+                               std::string_view text, std::int32_t width) {
+        render::draw_squeezed_text(surface.pixels(), fonts, text_style(font, colours), at, text, width);
+    };
+    const auto draw_cost = [&](render::Point o, const ResearchColours& colours, std::string_view text) {
+        const render::TextStyle style = text_style(kResearchTextFont, colours);
+        const std::int32_t w = render::text_width(fonts, style, text);
+        render::draw_text(surface.pixels(), fonts, style, {o.x + kResearchCostRight - (w - 1), o.y + kResearchCostDy},
+                          text, nullptr);
+    };
+    for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
+        const ResearchSlotArt& slot = art.slots[p];
+        if (!slot.present) {
+            continue;
+        }
+        const render::Point o = research_slot_origin(art.mode(), p);
+        const ResearchColours& head = slot.target ? sets.target : sets.normal;
+        draw_text(kResearchTitleFont, head, {o.x, o.y + kResearchTitleDy}, slot.title, kResearchTitleWidth);
+        draw_cost(o, head, slot.cost);
+        for (std::size_t i = 0; i < slot.lines.size(); ++i) {
+            const ResearchLineArt& line = slot.lines[i];
+            draw_text(
+                kResearchTextFont, line.bright ? sets.target : sets.normal,
+                {o.x + kResearchLineDx, o.y + kResearchLineDy + kResearchLinePitch * static_cast<std::int32_t>(i)},
+                line.text, kResearchLineWidth);
+        }
+    }
+    if (state.slot && *state.slot < sim::kResearchColumns && art.slots[*state.slot].present) {
+        draw_slot_highlight(surface, art, state, draw_text, draw_cost);
+    }
+    if (state.list && state.list->slot < art.lists.size()) {
+        draw_research_list(surface, fonts, art.list_pictures, art.lists[state.list->slot], art.mode(), *state.list);
+    }
+}
+
 ResearchBoxScreen::ResearchBoxScreen(std::shared_ptr<const ResearchBoxArt> art, sim::ResearchBoxView view)
     : art_(std::move(art)), view_(std::move(view)) {}
 
+ClickSound ResearchBoxScreen::click_sound(render::Point at) const {
+    const bool button = state_.list ? research_list_up_rect(mode(), state_.list->slot).contains(at) ||
+                                          research_list_down_rect(mode(), state_.list->slot).contains(at)
+                                    : !advisor() && kResearchCancelRect.contains(at);
+    return button ? ClickSound::button : ClickSound::field;
+}
+
+std::optional<std::size_t> ResearchBoxScreen::header_at(render::Point at) const noexcept {
+    for (std::size_t p = 0; art_ && p < sim::kResearchColumns; ++p) {
+        const render::Point o = research_slot_origin(mode(), p);
+        const auto& picture = art_->headers[p][0];
+        if (picture && render::Rect{o.x + kResearchHeaderDx, o.y, picture->size.w, picture->size.h}.contains(at)) {
+            return p;
+        }
+    }
+    return std::nullopt;
+}
+
+void ResearchBoxScreen::hover(render::Point at) noexcept {
+    state_.slot.reset();
+    for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
+        const render::Point origin = research_slot_origin(mode(), p);
+        if (view_.slots[p].present && research_slot_box(origin).contains(at)) {
+            state_.slot = p;
+            state_.line[p] = research_line_at(origin, view_.slots[p].lines.size(), at);
+            return;
+        }
+    }
+}
+
 Transition ResearchBoxScreen::handle(const InputEvent& event) {
-    const bool advisor = opaque();
-    const std::int32_t dx = art_ ? art_->dx() : 0;
-    if (event.type == InputEvent::Type::key_down && event.key == Key::escape && !advisor) {
+    if (pick_ticks_ > 0 || list_close_ticks_ > 0 || !art_) {
+        return Transition::stay();  // the dialog only plays the end of the last click
+    }
+    if (event.type == InputEvent::Type::key_down) {
+        if (event.key == Key::escape && state_.list) {
+            close_list();
+        } else if (event.key == Key::escape && !advisor()) {
+            return Transition::pop();
+        }
+        return Transition::stay();
+    }
+    if (event.type == InputEvent::Type::mouse_wheel) {
+        return Transition::stay();
+    }
+    pointer_ = event.pos;
+    if (event.type == InputEvent::Type::mouse_move) {
+        if (state_.list) {
+            state_.list->hover =
+                research_list_entry_at(art_->lists[state_.list->slot], mode(), *state_.list, event.pos);
+        } else {
+            hover(event.pos);
+        }
+    } else if (event.button == MouseButton::left) {
+        if (event.type == InputEvent::Type::mouse_up) {
+            return release(event.pos);
+        }
+        press(event.pos);
+    }
+    return Transition::stay();
+}
+
+void ResearchBoxScreen::press(render::Point at) noexcept {
+    if (state_.list) {
+        press_list(at);
+        return;
+    }
+    hover(at);
+    if (const auto header = header_at(at)) {
+        state_.header_pressed = header;
+    } else if (!advisor() && kResearchCancelRect.contains(at)) {
+        state_.cancel_pressed = true;
+    } else if (state_.slot && pick_ && !view_.slots[*state_.slot].lines.empty()) {
+        picked_ = *state_.slot;
+        pick_ticks_ = 3 * kTimerTicks4;
+        state_.slot.reset();
+    }
+}
+
+Transition ResearchBoxScreen::release(render::Point at) {
+    if (state_.list) {
+        release_list(at);
+        return Transition::stay();
+    }
+    if (std::exchange(state_.cancel_pressed, false) && kResearchCancelRect.contains(at)) {
         return Transition::pop();
     }
-    if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
-        state_.slot.reset();
-        for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
-            const render::Point origin{kResearchSlotOrigin[p].x + dx, kResearchSlotOrigin[p].y};
-            if (!view_.slots[p].present || !research_slot_box(origin).contains(event.pos)) {
-                continue;
-            }
-            state_.slot = p;
-            const std::size_t lines = view_.slots[p].lines.size();
-            for (std::size_t i = 0; i < lines; ++i) {
-                if (research_line_box(origin, i).contains(event.pos)) {
-                    state_.line[p] = i;
-                    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && pick_) {
-                        const sim::ResearchLine& line = view_.slots[p].lines[i];
-                        return pick_(view_.slots[p].field, line.app);
-                    }
-                }
-            }
-            break;
-        }
-        if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && !advisor &&
-            kResearchCancelRect.contains(event.pos)) {
-            return Transition::pop();
+    if (state_.header_pressed) {
+        if (header_at(at) == state_.header_pressed) {
+            state_.slot.reset();
+            state_.list = ResearchListState{.slot = *state_.header_pressed};
+            list_outside_ = false;
+        } else {
+            state_.header_pressed.reset();
         }
     }
     return Transition::stay();
 }
 
+void ResearchBoxScreen::press_list(render::Point at) noexcept {
+    using Part = ResearchListState::Part;
+    ResearchListState& list = *state_.list;
+    const ResearchListArt& art = art_->lists[list.slot];
+    list.hover = research_list_entry_at(art, mode(), list, at);
+    const bool up = research_list_up_rect(mode(), list.slot).contains(at);
+    const bool down = research_list_down_rect(mode(), list.slot).contains(at);
+    if (up && list.page > 0) {
+        list.pressed = Part::up;
+    } else if (down && list.page + 1 < art.pages) {
+        list.pressed = Part::down;
+    } else {
+        list_outside_ = !up && !down && !list.hover;
+    }
+}
+
+void ResearchBoxScreen::release_list(render::Point at) noexcept {
+    using Part = ResearchListState::Part;
+    ResearchListState& list = *state_.list;
+    const Part pressed = std::exchange(list.pressed, Part::none);
+    if (pressed == Part::up && research_list_up_rect(mode(), list.slot).contains(at)) {
+        --list.page;
+    } else if (pressed == Part::down && research_list_down_rect(mode(), list.slot).contains(at)) {
+        ++list.page;
+    } else if (std::exchange(list_outside_, false)) {
+        close_list();
+    }
+}
+
+void ResearchBoxScreen::close_list() noexcept {
+    state_.list->pressed = ResearchListState::Part::back;
+    list_close_ticks_ = kTimerTicks4;
+}
+
 Transition ResearchBoxScreen::tick() {
     ++state_.frame;
+    if (list_close_ticks_ > 0 && --list_close_ticks_ == 0) {
+        state_.list.reset();
+        state_.header_pressed.reset();
+        hover(pointer_);
+    }
+    if (advisor() && std::ranges::none_of(view_.slots, &sim::ResearchSlot::present)) {
+        return Transition::pop();  // nothing left to choose
+    }
+    if (pick_ticks_ > 0) {
+        --pick_ticks_;
+        // Plain, highlighted, plain, each for four timer ticks; then the choice is made.
+        state_.slot = pick_ticks_ / kTimerTicks4 == 1 ? std::optional{picked_} : std::nullopt;
+        if (pick_ticks_ == 0) {
+            const sim::ResearchSlot& slot = view_.slots[picked_];
+            return pick_(slot.field, slot.lines[std::min(state_.line[picked_], slot.lines.size() - 1)].app);
+        }
+    }
     return Transition::stay();
 }
 
 void ResearchBoxScreen::draw(Surface& surface) {
     if (art_) {
         draw_research_box(surface, *art_, state_);
-        if (overlays_ != nullptr && overlays_->research_turns && art_->fonts) {
-            draw_research_turns(surface, *art_->fonts, turns_, language_, art_->dx());
+        if (overlays_ != nullptr && overlays_->research_turns && art_->fonts && !state_.list) {
+            draw_research_turns(surface, *art_->fonts, turns_, language_, mode());
         }
     }
 }

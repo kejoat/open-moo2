@@ -173,6 +173,58 @@ TEST_CASE("research box list: a repeatable field counts one completion more whil
     CHECK_FALSE(advisor->slots[5].target);
 }
 
+TEST_CASE("research field list: what a branch's list shows and how", "[sim][research]") {
+    using State = sim::ResearchListState;
+    World w = start_world();
+    const sim::ResearchRules& t = w.t;
+    // The chain of branch 1: its first field is open, the others are out of reach and hold nothing the empire knows.
+    const auto first = static_cast<std::size_t>(t.column_chain_start[0]);
+    const auto second = static_cast<std::size_t>(t.field_next[first]);
+    const auto third = static_cast<std::size_t>(t.field_next[second]);
+    const auto app = [&](std::size_t field) { return static_cast<std::size_t>(t.field_apps[field][0]); };
+    auto list = sim::research_field_list(w.s, 0, t, 1, 0);
+    REQUIRE(list);
+    REQUIRE(list->size() == 1);
+    CHECK(list->front().field == first);
+    CHECK(list->front().state == State::open);
+    CHECK(list->front().entries.front().state == State::open);
+    // A field out of reach with an app from elsewhere is listed, with every app that is in the game.
+    w.app_state(app(third), 3);
+    // A known app of an open field keeps its own look.
+    w.field_state(second, 2);
+    w.app_state(app(second), 3);
+    list = sim::research_field_list(w.s, 0, t, 1, static_cast<int>(first));
+    REQUIRE(list);
+    REQUIRE(list->size() == 3);
+    CHECK((*list)[0].state == State::target);
+    for (const auto& entry : (*list)[0].entries) {
+        CHECK(entry.state == State::target);
+    }
+    CHECK((*list)[1].state == State::open);
+    CHECK((*list)[1].entries.front().state == State::known);
+    CHECK((*list)[2].state == State::closed);
+    CHECK((*list)[2].entries.front().state == State::known);
+    // A finished field is gone.
+    w.field_state(first, 3);
+    list = sim::research_field_list(w.s, 0, t, 1, 0);
+    REQUIRE(list);
+    CHECK(list->front().field == second);
+    // A repeatable field: the numeral counts one more, after twenty completions it is no longer listed.
+    w.field_state(75, 2);
+    w.app_state(204, 1);
+    w.completions(75, 19);
+    list = sim::research_field_list(w.s, 0, t, 1, 0);
+    REQUIRE(list);
+    CHECK(list->back().field == 75);
+    CHECK(list->back().repeat_number == 20);
+    w.completions(75, 20);
+    list = sim::research_field_list(w.s, 0, t, 1, 0);
+    REQUIRE(list);
+    CHECK(list->back().field != 75);
+    CHECK_FALSE(sim::research_field_list(w.s, 0, t, 9, 0));
+    CHECK_FALSE(sim::research_field_list(w.s, 4, t, 1, 0));
+}
+
 TEST_CASE("research box list: a chain that never ends is an error", "[sim][research]") {
     World w;
     sim::ResearchRules& t = w.t;

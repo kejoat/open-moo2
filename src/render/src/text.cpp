@@ -20,10 +20,15 @@ std::int32_t hspace_of(const FontFace& face, const TextStyle& style) noexcept {
     return style.hspace.value_or(face.hspace);
 }
 
+std::int32_t advance_of(const FontFace& face, const TextStyle& style, std::uint8_t c) noexcept {
+    return c == kFirstPrintable && style.space_width ? *style.space_width : face.advance[c];
+}
+
 // Draws every glyph once; `colour_of_slot` maps a pixel's slot to the palette index, `shift` moves the whole text.
 template <typename ColourFn>
-void draw_pass(Framebuffer8& fb, const FontFace& face, std::int32_t hspace, bool zero_width_no_advance, Point origin,
+void draw_pass(Framebuffer8& fb, const FontFace& face, const TextStyle& style, Point origin,
                std::span<const std::uint8_t> text, const ClipRect* clip, ColourFn colour_of_slot) noexcept {
+    const std::int32_t hspace = hspace_of(face, style);
     std::int32_t pen = origin.x;
     for (const std::uint8_t c : text) {
         if (c == 0 || c == kEndOfString) {
@@ -39,8 +44,9 @@ void draw_pass(Framebuffer8& fb, const FontFace& face, std::int32_t hspace, bool
             }
             fb.put(at, colour_of_slot(p.slot));
         }
-        if (!(zero_width_no_advance && face.advance[c] == 0)) {
-            pen += face.advance[c] + hspace;
+        const std::int32_t advance = advance_of(face, style, c);
+        if (!(style.zero_width_no_advance && advance == 0)) {
+            pen += advance + hspace;
         }
     }
 }
@@ -181,7 +187,7 @@ std::int32_t text_width(const FontSet& fonts, const TextStyle& style, std::span<
             break;
         }
         if (c >= kFirstPrintable) {
-            w += face.advance[c] + hspace;
+            w += advance_of(face, style, c) + hspace;
         }
     }
     return w;
@@ -191,23 +197,50 @@ std::int32_t text_width(const FontSet& fonts, const TextStyle& style, std::strin
     return text_width(fonts, style, bytes_of(text));
 }
 
+TextStyle squeezed_style(const FontSet& fonts, TextStyle style, std::string_view text, std::int32_t width) noexcept {
+    constexpr std::array<std::int32_t, formats::kFontCount> kSmallestBlank{0, 1, 1, 1, 2, 3};
+    style.font = std::min<std::size_t>(style.font, formats::kFontCount - 1);
+    while (text_width(fonts, style, text) > width) {
+        const FontFace& face = fonts.faces[style.font];
+        const std::int32_t blank = style.space_width.value_or(face.advance[kFirstPrintable]);
+        const std::int32_t hspace = hspace_of(face, style);
+        if (blank > kSmallestBlank[style.font]) {
+            style.space_width = blank - 1;
+        } else if (hspace > 1) {
+            style.hspace = hspace - 1;
+        } else if (style.font > 0) {
+            --style.font;
+            style.space_width.reset();
+            style.hspace.reset();
+        } else {
+            break;
+        }
+    }
+    return style;
+}
+
 void draw_text(Framebuffer8& fb, const FontSet& fonts, const TextStyle& style, Point at,
                std::span<const std::uint8_t> text, const ClipRect* clip) noexcept {
     const FontFace& face = fonts.faces[std::min<std::size_t>(style.font, formats::kFontCount - 1)];
-    const std::int32_t hspace = hspace_of(face, style);
     for (const auto& [dx, dy] : formats::style_passes(style.outline_style)) {
-        draw_pass(fb, face, hspace, style.zero_width_no_advance, {at.x + dx, at.y + dy}, text, clip,
-                  [&](std::uint8_t slot) noexcept {
-                      return slot == 0 ? style.outline_slot0.value_or(style.outline_colour) : style.outline_colour;
-                  });
+        draw_pass(fb, face, style, {at.x + dx, at.y + dy}, text, clip, [&](std::uint8_t slot) noexcept {
+            return slot == 0 ? style.outline_slot0.value_or(style.outline_colour) : style.outline_colour;
+        });
     }
-    draw_pass(fb, face, hspace, style.zero_width_no_advance, at, text, clip,
-              [&](std::uint8_t slot) noexcept { return style.colours[slot]; });
+    draw_pass(fb, face, style, at, text, clip, [&](std::uint8_t slot) noexcept { return style.colours[slot]; });
 }
 
 void draw_text(Framebuffer8& fb, const FontSet& fonts, const TextStyle& style, Point at, std::string_view text,
                const ClipRect* clip) noexcept {
     draw_text(fb, fonts, style, at, bytes_of(text), clip);
+}
+
+void draw_squeezed_text(Framebuffer8& fb, const FontSet& fonts, const TextStyle& style, Point at, std::string_view text,
+                        std::int32_t width) noexcept {
+    const TextStyle fitted = squeezed_style(fonts, style, text, width);
+    const std::size_t meant = std::min<std::size_t>(style.font, formats::kFontCount - 1);
+    const std::int32_t down = (fonts.faces[meant].height - fonts.faces[fitted.font].height) / 2;
+    draw_text(fb, fonts, fitted, {at.x, at.y + down}, text, nullptr);
 }
 
 }  // namespace openmoo2::render

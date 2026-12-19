@@ -35,7 +35,7 @@ One music routine takes a track number and a follow-up code. Tracks 1-100 are en
 | Tactical combat | random 4-6 | yes | background again on leaving | *static* |
 | Ship design screen | 8 | yes | background | *static* |
 | Ground combat (an invasion) | 10 | yes | background | *static*; `cue_for_screen("ground-combat")` (#229) |
-| Technology / science screen (tech chosen, tech stolen or captured) | HD 17 (117) | no | random background | *static* |
+| Technology / science screen (tech chosen, tech stolen or captured); the advisor dialog that asks for new research, not the research box over the map (#253) | HD 17 (117) | no | random background | *static* |
 | Random event screen | HD 18 (118) | yes | background after | *static* |
 | Galactic council screen | HD 19 (119) | yes | background after | *static* |
 | Antaran room screen | HD 20 (120) | yes | background after | *static* |

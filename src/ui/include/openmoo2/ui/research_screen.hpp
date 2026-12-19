@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The research screen, read-only (issue #126, milestone M3): the "change current research" box of the galaxy map's
-// research readout, Classic presentation, drawn over the map (docs/re/research-screen.md, verified pixel for pixel
-// against DOSBox captures 2026-12-15). Eight slots (one per research branch) with the first researchable field of the
-// branch, its remaining cost and its selectable apps; the target field and app are highlighted; hovering a slot shows
-// the outline and the bracket of the current line. Texts come from the player's data with the original's fonts.
-// The pick sends the ChooseResearch command through the handler the app installs (#184). The advisor dialog
-// (research_advisor.hpp, #257) is the same screen with other art: opaque, no CANCEL, so a field has to be picked. Not
-// done: the detail screen of a header click, the help box of a right click, the pressed frames of the header and cancel
-// pictures.
+// The research dialog (issues #126, #253), Classic presentation (docs/re/research-screen.md, verified pixel for pixel
+// against DOSBox captures): the "change current research" box of the galaxy map's research readout, drawn over the map,
+// and the dialog that asks for a new project at the start of a turn, beside a scientist of the player's race. Eight
+// slots (one per research branch) with the first researchable field of the branch, its remaining cost and its
+// selectable apps; the target field and app are highlighted; hovering a slot shows the outline and the bracket of the
+// current line. A click on a branch header opens the branch's field list (ui/research_list.hpp). Texts come from the
+// player's data with the original's fonts. The pick sends the ChooseResearch command through the handler the app
+// installs (#184).
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -28,6 +27,7 @@
 #include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/research_advisor.hpp"
+#include "openmoo2/ui/research_list.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -39,6 +39,11 @@ inline constexpr render::Rect kResearchCancelRect{269, 452, 92, 19};
 // Slot origins by screen position 0..7; the header picture sits at +6 in x.
 inline constexpr std::array<render::Point, sim::kResearchColumns> kResearchSlotOrigin{
     {{95, 30}, {322, 31}, {95, 135}, {322, 135}, {95, 240}, {322, 240}, {95, 347}, {322, 347}}};
+// The same of the dialog's two forms: the advisor dialog stands further right.
+[[nodiscard]] constexpr render::Point research_slot_origin(ResearchMode mode, std::size_t slot) noexcept {
+    const render::Point o = kResearchSlotOrigin[slot];
+    return {o.x + research_dialog_x(mode) - kResearchBoxAt.x, o.y};
+}
 inline constexpr std::int32_t kResearchHeaderDx = 6;
 inline constexpr std::int32_t kResearchTitleDy = 21;
 inline constexpr std::int32_t kResearchCostRight = 212;  // right edge of the cost text, relative to the slot x
@@ -48,14 +53,13 @@ inline constexpr std::int32_t kResearchLineDy = 40;
 inline constexpr std::int32_t kResearchLinePitch = 15;
 inline constexpr std::size_t kResearchTitleFont = 4;
 inline constexpr std::size_t kResearchTextFont = 3;
-inline constexpr std::uint8_t kResearchHighlightColour = 0xEF;  // palette index of the hover outline and brackets
-
-// The three colour sets of the box's fonts (palette indices of the box's palette part, one per font colour slot).
-using ResearchColours = std::array<std::uint8_t, 8>;
-inline constexpr ResearchColours kResearchNormal{0xE1, 0xE4, 0xE4, 0xE4, 0xE3, 0xE3, 0xE4, 0xE5};
-inline constexpr ResearchColours kResearchHover{0xE1, 0xE7, 0xE7, 0xE7, 0xE5, 0xE6, 0xE7, 0xE8};
-inline constexpr ResearchColours kResearchTarget{0xE1, 0xE8, 0xE8, 0xE8, 0xE7, 0xE8, 0xE8, 0xE8};
-inline constexpr ResearchColours kResearchAdvisorTarget{0xE1, 0xE8, 0xE8, 0xE8, 0xE7, 0xE8, 0xE8, 0xE9};
+inline constexpr std::int32_t kResearchTitleWidth = 218;  // longer texts are squeezed (render::squeezed_style)
+inline constexpr std::int32_t kResearchLineWidth = 208;
+// Palette index of the hover outline and brackets over the map; the advisor dialog uses 0xFF.
+inline constexpr std::uint8_t kResearchHighlightColour = 0xEF;
+[[nodiscard]] constexpr std::uint8_t research_highlight_colour(ResearchMode mode) noexcept {
+    return mode == ResearchMode::box ? kResearchHighlightColour : std::uint8_t{0xFF};
+}
 
 struct ResearchLineArt {
     std::string text{};
@@ -73,14 +77,17 @@ struct ResearchSlotArt {
 
 // Everything the box draws, loaded once.
 struct ResearchBoxArt {
-    std::optional<formats::PalettePart> palette{};  // TECHSEL.LBX 14: colours 224..239
+    std::optional<formats::PalettePart> palette{};  // the background's: colours 224..239, advisor 240..255
     std::shared_ptr<const render::Sprite> background{};
-    std::array<std::shared_ptr<const render::Sprite>, sim::kResearchColumns> headers{};
-    std::shared_ptr<const render::Sprite> cancel{};
+    // Plain and pressed.
+    std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, sim::kResearchColumns> headers{};
+    std::array<std::shared_ptr<const render::Sprite>, 2> cancel{};  // the advisor dialog has none
+    ResearchListPictures list_pictures{};
+    std::array<ResearchListArt, sim::kResearchColumns> lists{};
     std::shared_ptr<const render::FontSet> fonts{};
     std::array<ResearchSlotArt, sim::kResearchColumns> slots{};
     std::shared_ptr<const ResearchAdvisorArt> advisor{};  // the advisor dialog; null = the box over the map
-    [[nodiscard]] std::int32_t dx() const noexcept { return advisor ? kResearchAdvisorDx : 0; }
+    [[nodiscard]] ResearchMode mode() const noexcept { return advisor ? ResearchMode::advisor : ResearchMode::box; }
 };
 
 // The unit after the cost number by language number (0 English .. 4 Italian): the original keeps it in its EXE, not in
@@ -93,21 +100,26 @@ struct ResearchBoxArt {
 [[nodiscard]] Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_art(
     Assets& assets, const sim::ResearchBoxView& view, std::shared_ptr<const ResearchAdvisorArt> advisor = nullptr);
 
-// What changes while the box is open: the hovered slot, its current line per slot and the pulse of the highlight.
+// What changes while the box is open: the hovered slot, its current line per slot, the pulse of the highlight, the
+// pressed button and the open field list.
 struct ResearchBoxState {
     std::optional<std::size_t> slot{};                      // hovered slot (screen position)
     std::array<std::size_t, sim::kResearchColumns> line{};  // current line of every slot
     std::uint32_t frame = 0;                                // screen clock ticks, drives the pulse
+    bool cancel_pressed = false;
+    std::optional<std::size_t> header_pressed{};  // stays so while the header's list is open
+    std::optional<ResearchListState> list{};
 };
 
-// The slot box (the outline rectangle) of a slot origin, and the rectangle that answers a hover on line `i`.
+// The slot box (the outline rectangle) of a slot origin, and the line of a slot with `lines` lines that answers the
+// pointer at a place inside the box: the last one wherever there is no line.
 [[nodiscard]] render::Rect research_slot_box(render::Point origin) noexcept;
-[[nodiscard]] render::Rect research_line_box(render::Point origin, std::size_t line) noexcept;
-// The 6-bit colour of the pulsing highlight at screen clock tick `frame` (a triangle wave, hypothesis).
+[[nodiscard]] std::size_t research_line_at(render::Point origin, std::size_t lines, render::Point at) noexcept;
+// The 6-bit colour of the pulsing highlight at screen clock tick `frame`: eight steps of two timer ticks (0.11 s).
 [[nodiscard]] formats::Vga6 research_pulse(std::uint32_t frame) noexcept;
 
 // Draws the box over whatever is on the surface (the screen below): palette part, background, headers, texts, cancel
-// button, and for the hovered slot the highlight. Does not clear anything.
+// button, for the hovered slot the highlight, and the open list. The advisor dialog paints the whole screen.
 void draw_research_box(Surface& surface, const ResearchBoxArt& art, const ResearchBoxState& state);
 
 // Expected turns of the projects by slot; nullopt = no figure (no research at all).
@@ -115,18 +127,19 @@ using ResearchTurns = std::array<std::optional<int>, sim::kResearchColumns>;
 
 class ResearchBoxScreen final : public Screen {
 public:
-    // Called with the slot's field and the chosen app when a line is clicked; returns the transition (the app pops the
-    // box). Without a handler a click on a line does nothing (read-only game).
+    // Called with the slot's field and the chosen app when a slot was clicked and has blinked; returns the transition
+    // (the app pops the box). Without a handler a click on a slot does nothing (read-only game).
     using PickHandler = std::function<Transition(std::uint8_t field, std::uint16_t app)>;
     ResearchBoxScreen(std::shared_ptr<const ResearchBoxArt> art, sim::ResearchBoxView view);
 
     [[nodiscard]] std::string_view name() const noexcept override {
-        return opaque() ? "research-advisor" : "research-box";
+        return advisor() ? "research-advisor" : "research-box";
     }
     [[nodiscard]] ScreenHelp help() const override { return help::research(); }
-    [[nodiscard]] bool opaque() const noexcept override { return art_ && art_->advisor; }
-    // Escape and the CANCEL button close the box (not the advisor dialog); moving over a slot highlights it; a left
-    // click on a line calls the pick handler.
+    [[nodiscard]] bool opaque() const noexcept override { return advisor(); }
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    // Escape and the CANCEL button close the box (the advisor dialog wants an answer); moving over a slot highlights
+    // it; a left click on a slot picks its current line, one on a header opens the branch's field list.
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
@@ -141,9 +154,24 @@ public:
     [[nodiscard]] const ResearchBoxState& state() const noexcept { return state_; }
 
 private:
+    [[nodiscard]] bool advisor() const noexcept { return art_ && art_->advisor; }
+    [[nodiscard]] ResearchMode mode() const noexcept { return advisor() ? ResearchMode::advisor : ResearchMode::box; }
+    [[nodiscard]] std::optional<std::size_t> header_at(render::Point at) const noexcept;
+    void hover(render::Point at) noexcept;
+    void press(render::Point at) noexcept;
+    Transition release(render::Point at);
+    void press_list(render::Point at) noexcept;
+    void release_list(render::Point at) noexcept;
+    void close_list() noexcept;
+
     std::shared_ptr<const ResearchBoxArt> art_;
     sim::ResearchBoxView view_;
     ResearchBoxState state_{};
+    render::Point pointer_{-1, -1};
+    std::int32_t pick_ticks_ = 0;  // > 0: the picked slot blinks
+    std::size_t picked_ = 0;
+    std::int32_t list_close_ticks_ = 0;  // > 0: the list shows RETURN pressed and closes
+    bool list_outside_ = false;          // the mouse button went down on nothing
     PickHandler pick_{};
     const OverlaySettings* overlays_ = nullptr;
     ResearchTurns turns_{};

@@ -34,12 +34,19 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
     ResearchBoxView view;
     // The box lists the target field too (the original clears the target while it builds the list); the advisor dialog
     // skips it, but clears a repeatable target before it builds the list.
-    const std::int32_t skip = box_mode || target_field >= kFirstRepeatField ? -1 : target_field;
+    const bool forgotten = !box_mode && target_field >= kFirstRepeatField;
+    const std::int32_t skip = box_mode || forgotten ? -1 : target_field;
     for (std::size_t pos = 0; pos < kResearchColumns; ++pos) {
         const std::int32_t column = rules.column_order[pos];
         if (column < 1 || column > kResearchColumns) {
             return Unexpected{std::format("research box: column order entry {} is {}", pos, column)};
         }
+        auto list = research_field_list(state, player, rules, column, forgotten ? 0 : target_field);
+        if (!list) {
+            return Unexpected{list.error()};
+        }
+        view.columns[pos] = static_cast<std::uint8_t>(column);
+        view.lists[pos] = std::move(*list);
         std::int32_t field = rules.column_chain_start[static_cast<std::size_t>(column) - 1];
         int steps = 0;
         while (field != 0 && !(field_state(field) == kResearchable && field != skip)) {
@@ -75,7 +82,7 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
         }
         slot.remaining = std::max(cost - accumulated, 0);
         slot.cost = cost;
-        slot.all_lines = slot.target && (free_research || is_special_research_field(field));
+        slot.all_lines = free_research || is_special_research_field(field);
         for (ResearchLine& line : slot.lines) {
             // A repeatable field's line carries the numeral, so it never equals the target app's plain name.
             line.bright =

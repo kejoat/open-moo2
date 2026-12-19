@@ -32,12 +32,33 @@ struct ResearchSlot {
     std::int32_t remaining = 0;       // research points still needed, never below 0
     std::int32_t cost = 0;            // the whole project
     bool target = false;              // the slot's field is the current research target
-    bool all_lines = false;           // hover brackets on every line (Free_research / special field being the target)
+    bool all_lines = false;           // the project gives every app: hover brackets on every line
     std::vector<ResearchLine> lines{};
+};
+
+// One line of a column's field list (the window a click on a slot's header opens).
+enum class ResearchListState : std::uint8_t {
+    closed = 1,  // a field out of reach, or an app of one
+    open = 2,    // can be chosen now
+    known = 3,   // the empire has the app; looks like `closed`
+    target = 4,  // the current project
+};
+struct ResearchListEntry {
+    std::uint16_t app = 0;
+    ResearchListState state = ResearchListState::closed;
+};
+struct ResearchListGroup {
+    std::uint8_t field = 0;
+    bool repeatable = false;
+    std::uint32_t repeat_number = 0;  // as ResearchSlot
+    ResearchListState state = ResearchListState::closed;
+    std::vector<ResearchListEntry> entries{};
 };
 
 struct ResearchBoxView {
     std::array<ResearchSlot, kResearchColumns> slots{};
+    std::array<std::uint8_t, kResearchColumns> columns{};  // the branch at every screen position
+    std::array<std::vector<ResearchListGroup>, kResearchColumns> lists{};
 };
 
 // The fields that always give every app of the field (the special fields of the research rules).
@@ -52,6 +73,12 @@ struct ResearchBoxView {
 [[nodiscard]] Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& state, int player,
                                                                        const ResearchRules& rules,
                                                                        bool box_mode = true);
+
+// The field list of branch `column` (1..8) while the project is `target` (0 = none): every field of the branch's chain
+// with something in it the empire knows, can research or will get, without the finished fields
+// (docs/re/research-screen.md "Field list").
+[[nodiscard]] Expected<std::vector<ResearchListGroup>, std::string> research_field_list(
+    const ResearchState& state, int player, const ResearchRules& rules, std::int32_t column, int target);
 
 // The expected turns of every project of the box at the player's present research, by the estimate the original shows
 // for the running one; nullopt = an empty slot, or no research.

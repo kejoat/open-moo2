@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The field list of a research branch and the advisor form of the research dialog with synthetic data
+// (research_fixture.hpp). Data-gated comparison with captures: research_screen_data_test.cpp.
+#include "openmoo2/ui/research_list.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/ui/research_screen.hpp"
+#include "research_fixture.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+sim::ResearchListGroup group_of(std::uint8_t field, std::size_t entries, sim::ResearchListState state) {
+    sim::ResearchListGroup g;
+    g.field = field;
+    g.state = state;
+    for (std::size_t i = 0; i < entries; ++i) {
+        g.entries.push_back({static_cast<std::uint16_t>(field + i), state});
+    }
+    return g;
+}
+
+// Branch 3 at screen position 0 with six fields of four apps (two pages), nothing anywhere else.
+struct Dialog {
+    content::DataFiles files;
+    ui::Assets assets;
+    sim::ResearchBoxView view;
+    std::shared_ptr<const ui::ResearchBoxArt> art;
+    Dialog(const std::string& name, ui::ResearchMode mode) : files(test::make_research_data(name)), assets(files) {
+        view.columns = {3, 2, 1, 4, 5, 6, 7, 8};
+        for (std::size_t i = 0; i < 6; ++i) {
+            view.lists[0].push_back(group_of(static_cast<std::uint8_t>(10 + i), 4,
+                                             i == 0 ? sim::ResearchListState::target : sim::ResearchListState::open));
+        }
+        sim::ResearchSlot& slot = view.slots[0];
+        slot.present = true;
+        slot.field = 10;
+        slot.lines = {{10, false, false}};
+        auto a = mode == ui::ResearchMode::advisor ? ui::load_research_advisor_art(assets, view, 0)
+                                                   : ui::load_research_box_art(assets, view);
+        INFO((a ? std::string{} : a.error()));
+        REQUIRE(a);
+        art = *a;
+    }
+};
+
+ui::InputEvent mouse(ui::InputEvent::Type type, render::Point at) {
+    ui::InputEvent e;
+    e.type = type;
+    e.pos = at;
+    return e;
+}
+void click(ui::ResearchBoxScreen& screen, render::Point at) {
+    (void)screen.handle(mouse(ui::InputEvent::Type::mouse_down, at));
+    (void)screen.handle(mouse(ui::InputEvent::Type::mouse_up, at));
+}
+void wait(ui::ResearchBoxScreen& screen, int ticks) {
+    for (int i = 0; i < ticks; ++i) {
+        (void)screen.tick();
+    }
+}
+
+}  // namespace
+
+TEST_CASE("research list: texts and pages", "[ui][research]") {
+    const Dialog d("research-list-pages", ui::ResearchMode::box);
+    const ui::ResearchListArt& list = d.art->lists[0];
+    CHECK(list.title == "B3 LIST");
+    REQUIRE(list.groups.size() == 6);
+    CHECK(list.groups[0].title == "F10");
+    CHECK(list.groups[0].entries[1].text == "^A11");
+    // Groups of 87 rows from row 73; what would end below row 424 goes to the next page.
+    CHECK(list.groups[0].y == 73);
+    CHECK(list.groups[3].y == 73 + 3 * 87);
+    CHECK(list.groups[3].page == 0);
+    CHECK(list.groups[4].page == 1);
+    CHECK(list.groups[4].y == 73);
+    CHECK(list.pages == 2);
+    ui::ResearchListState state;
+    CHECK_FALSE(ui::research_list_entry_at(list, ui::ResearchMode::box, state, {300, 72}));
+    CHECK(ui::research_list_entry_at(list, ui::ResearchMode::box, state, {301, 73}) ==
+          std::pair<std::size_t, std::size_t>{0, 0});
+    CHECK(ui::research_list_entry_at(list, ui::ResearchMode::box, state, {514, 73 + 34}) ==
+          std::pair<std::size_t, std::size_t>{0, 1});
+    CHECK_FALSE(ui::research_list_entry_at(list, ui::ResearchMode::box, state, {515, 73 + 34}));
+    state.page = 1;
+    CHECK(ui::research_list_entry_at(list, ui::ResearchMode::box, state, {301, 73}) ==
+          std::pair<std::size_t, std::size_t>{4, 0});
+}
+
+TEST_CASE("research list: a header click opens it, arrows turn pages, a click outside closes it", "[ui][research]") {
+    const Dialog d("research-list-input", ui::ResearchMode::box);
+    ui::ResearchBoxScreen screen(d.art, d.view);
+    const render::Point header{102, 31};
+    (void)screen.handle(mouse(ui::InputEvent::Type::mouse_down, header));
+    REQUIRE(screen.state().header_pressed == std::size_t{0});
+    ui::Surface surface;
+    screen.draw(surface);
+    CHECK(surface.pixels().at(header) == 50);                               // the pressed picture
+    (void)screen.handle(mouse(ui::InputEvent::Type::mouse_up, {102, 60}));  // let go beside it
+    CHECK_FALSE(screen.state().header_pressed);
+    CHECK_FALSE(screen.state().list);
+    click(screen, header);
+    REQUIRE(screen.state().list);
+    CHECK(screen.state().header_pressed == std::size_t{0});
+    screen.draw(surface);
+    CHECK(surface.pixels().at({285, 36}) == 33);  // the list box over the right half
+    CHECK(surface.pixels().at({286, 36}) == 0);
+    CHECK(surface.pixels().at({532, 77}) == 71);
+    CHECK(surface.pixels().at({533, 398}) == 72);
+    CHECK(screen.click_sound({533, 398}) == ui::ClickSound::button);
+    CHECK(screen.click_sound({300, 300}) == ui::ClickSound::field);
+    // The up arrow does nothing on the first page, a line neither.
+    click(screen, {534, 80});
+    click(screen, {320, 80});
+    CHECK(screen.state().list->page == 0);
+    CHECK(screen.state().list->hover);
+    (void)screen.handle(mouse(ui::InputEvent::Type::mouse_down, {534, 400}));
+    screen.draw(surface);
+    CHECK(surface.pixels().at({533, 398}) == 82);
+    (void)screen.handle(mouse(ui::InputEvent::Type::mouse_up, {534, 400}));
+    CHECK(screen.state().list->page == 1);
+    click(screen, {534, 400});
+    CHECK(screen.state().list->page == 1);
+    click(screen, {534, 80});
+    CHECK(screen.state().list->page == 0);
+    // Anywhere else: RETURN is shown pressed for a moment, then the dialog is back.
+    click(screen, {20, 20});
+    REQUIRE(screen.state().list);
+    screen.draw(surface);
+    CHECK(surface.pixels().at({472, 434}) == 80);
+    wait(screen, 13);
+    CHECK_FALSE(screen.state().list);
+    CHECK_FALSE(screen.state().header_pressed);
+    // Escape closes the list first, then the box.
+    click(screen, header);
+    ui::InputEvent esc;
+    esc.key = ui::Key::escape;
+    CHECK(screen.handle(esc).kind == ui::Transition::Kind::stay);
+    wait(screen, 13);
+    CHECK_FALSE(screen.state().list);
+    CHECK(screen.handle(esc).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("research advisor: the dialog stands beside the scientist and wants an answer", "[ui][research]") {
+    const Dialog d("research-advisor", ui::ResearchMode::advisor);
+    ui::ResearchBoxScreen screen(d.art, d.view);
+    CHECK(screen.name() == "research-advisor");
+    CHECK(screen.opaque());
+    ui::Surface surface;
+    surface.fill(99);
+    screen.draw(surface);
+    CHECK(surface.pixels().at({0, 0}) == 34);
+    CHECK(surface.pixels().at({100, 100}) == 0);
+    CHECK(surface.pixels().at({161, 5}) == 32);
+    CHECK(surface.pixels().at({182, 30}) == 40);  // the first header, 81 columns further right than in the box
+    CHECK(surface.palette()[10].r == 11);
+    CHECK(surface.palette()[240].r == 7);
+    CHECK(surface.palette()[250].r == 14);
+    ui::InputEvent esc;
+    esc.key = ui::Key::escape;
+    CHECK(screen.handle(esc).kind == ui::Transition::Kind::stay);
+    click(screen, {300, 460});  // where the box has its cancel button
+    CHECK_FALSE(screen.state().cancel_pressed);
+    std::uint16_t app = 0;
+    screen.set_pick_handler([&](std::uint8_t, std::uint16_t a) {
+        app = a;
+        return ui::Transition::pop();
+    });
+    click(screen, {200, 60});
+    wait(screen, 39);
+    CHECK(app == 10);
+    // Without anything to choose it closes by itself.
+    ui::ResearchBoxScreen empty(d.art, sim::ResearchBoxView{});
+    CHECK(empty.tick().kind == ui::Transition::Kind::pop);
+}

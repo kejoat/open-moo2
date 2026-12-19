@@ -68,6 +68,7 @@ struct TextStyle {
     // Glyphs of width 0 (codes the font has no picture for) advance by nothing instead of the spacing: how the original
     // draws star names pushed against the map border (docs/re/galaxy-map.md); its width function still counts them.
     bool zero_width_no_advance = false;
+    std::optional<std::int32_t> space_width{};  // replaces the width of the blank
 };
 
 // The string ends at a NUL or code 21; codes below 32 are skipped (not drawn, no advance), as the original's width
@@ -76,6 +77,15 @@ struct TextStyle {
 [[nodiscard]] std::int32_t text_width(const FontSet& fonts, const TextStyle& style,
                                       std::span<const std::uint8_t> text) noexcept;
 [[nodiscard]] std::int32_t text_width(const FontSet& fonts, const TextStyle& style, std::string_view text) noexcept;
+
+// The original's one-line printer for a text that must fit into `width` pixels: while the text is wider, the blank
+// shrinks to a smallest width per font, then the letter spacing to 1, then the next smaller font starts again with its
+// own blank and spacing. `style` unchanged when the text fits; the last try when not even font 0 does.
+[[nodiscard]] TextStyle squeezed_style(const FontSet& fonts, TextStyle style, std::string_view text,
+                                       std::int32_t width) noexcept;
+// Draws a text squeezed like that; in a smaller font it stands in the middle of the line of the font it was meant for.
+void draw_squeezed_text(Framebuffer8& fb, const FontSet& fonts, const TextStyle& style, Point at, std::string_view text,
+                        std::int32_t width) noexcept;
 
 // Draws with the top-left corner of the first glyph cell at `at`: outline passes first, then the text. `clip` null =
 // only the canvas bounds limit it.

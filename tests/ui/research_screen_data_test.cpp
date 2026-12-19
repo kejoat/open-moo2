@@ -4,8 +4,11 @@
 // saves, owner's PC only; docs/re/research-screen.md). Runs when MOO2_LBX_DIR names the data folder and
 // OPENMOO2_RESEARCH_CASES a local text file with one case per line:
 //
-//   <save.GAM> <capture.png> [hover=<slot>,<line>] [ignore=x,y,w,h]...
+//   <save.GAM> <capture.png> [advisor] [hover=<slot>,<line>] [cancel] [header=<slot>]
+//       [list=<slot>,<page>] [entry=<group>,<entry>] [pressed=<1 up, 2 down, 3 return>] [ignore=x,y,w,h]...
 //
+// `advisor` = the dialog of the start of a turn, `cancel` / `header` = held buttons, `list` = the open field list of a
+// header with the entry under the pointer and its held button.
 // The box is drawn over a blank screen with the map's base palette and every pixel it writes inside the box rectangle
 // is compared with the capture: texts, pictures, hover highlight. Not compared: the palette index 0xEF (the original
 // pulses that colour) and the `ignore` rectangles (the mouse pointer, which is part of the capture).
@@ -61,6 +64,8 @@ TEST_CASE("research box: the screen equals DOSBox captures of the original (need
         words >> save_path >> capture_path;
         std::vector<render::Rect> ignore;
         std::optional<std::pair<std::size_t, std::size_t>> hover;
+        ui::ResearchBoxState box_state;
+        ui::ResearchMode mode = ui::ResearchMode::box;
         std::string word;
         while (words >> word) {
             std::vector<int> v;
@@ -76,6 +81,26 @@ TEST_CASE("research box: the screen equals DOSBox captures of the original (need
                 numbers(7);
                 REQUIRE(v.size() == 4);
                 ignore.push_back({v[0], v[1], v[2], v[3]});
+            } else if (word == "advisor") {
+                mode = ui::ResearchMode::advisor;
+            } else if (word == "cancel") {
+                box_state.cancel_pressed = true;
+            } else if (word.rfind("header=", 0) == 0) {
+                box_state.header_pressed = static_cast<std::size_t>(std::stoi(word.substr(7)));
+            } else if (word.rfind("list=", 0) == 0) {
+                numbers(5);
+                REQUIRE(v.size() == 2);
+                box_state.list = ui::ResearchListState{.slot = static_cast<std::size_t>(v[0]),
+                                                       .page = static_cast<std::size_t>(v[1])};
+                box_state.header_pressed = box_state.list->slot;
+            } else if (word.rfind("entry=", 0) == 0) {
+                numbers(6);
+                REQUIRE(v.size() == 2);
+                REQUIRE(box_state.list);
+                box_state.list->hover = {static_cast<std::size_t>(v[0]), static_cast<std::size_t>(v[1])};
+            } else if (word.rfind("pressed=", 0) == 0) {
+                REQUIRE(box_state.list);
+                box_state.list->pressed = static_cast<ui::ResearchListState::Part>(std::stoi(word.substr(8)));
             } else {
                 REQUIRE(word.rfind("hover=", 0) == 0);
                 numbers(6);
@@ -89,9 +114,12 @@ TEST_CASE("research box: the screen equals DOSBox captures of the original (need
         REQUIRE(block);
         auto state = save::to_research_state(*save, save_path);
         REQUIRE(state);
-        auto view = sim::research_box_view(*state, static_cast<int>(block->current_player), rules->research);
+        auto view = sim::research_box_view(*state, static_cast<int>(block->current_player), rules->research,
+                                           mode == ui::ResearchMode::box);
         REQUIRE(view);
-        auto art = ui::load_research_box_art(assets, *view);
+        const int race = state->players.u8(static_cast<int>(block->current_player), 0x25);
+        auto art = mode == ui::ResearchMode::advisor ? ui::load_research_advisor_art(assets, *view, race)
+                                                     : ui::load_research_box_art(assets, *view);
         REQUIRE(art);
         ui::Surface surface;
         surface.set_palette((*base)->colours);
@@ -99,7 +127,6 @@ TEST_CASE("research box: the screen equals DOSBox captures of the original (need
             surface.apply(*(*frame)->palette);
         }
         surface.pixels().fill(kSentinel);
-        ui::ResearchBoxState box_state;
         if (hover) {
             box_state.slot = hover->first;
             box_state.line[hover->first] = hover->second;
@@ -118,7 +145,7 @@ TEST_CASE("research box: the screen equals DOSBox captures of the original (need
         for (std::int32_t y = 0; y < 480; ++y) {
             for (std::int32_t x = 0; x < 640; ++x) {
                 const std::uint8_t index = surface.pixels().at({x, y});
-                bool skip = index == kSentinel || index == ui::kResearchHighlightColour;
+                bool skip = index == kSentinel || (hover && index == ui::research_highlight_colour(mode));
                 for (const render::Rect& r : ignore) {
                     skip = skip || r.contains({x, y});
                 }

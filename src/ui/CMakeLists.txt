@@ -81,6 +81,7 @@ openmoo2_add_module(ui
         src/picks_again_screen.cpp
         src/pointer.cpp
         src/research_advisor.cpp
+        src/research_list.cpp
         src/research_screen.cpp
         src/rules_screen.cpp
         src/screen_stack.cpp

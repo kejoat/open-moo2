@@ -186,11 +186,11 @@ TEST_CASE("research box: the hovered slot gets hover colours, the outline and th
 }
 
 TEST_CASE("research box: the pulse stays between the observed colours", "[ui][research]") {
-    formats::Vga6 lo = ui::research_pulse(0);
+    const formats::Vga6 lo = ui::research_pulse(0);
     CHECK(lo.r == 9);
     CHECK(lo.g == 32);
     CHECK(lo.b == 0);
-    const formats::Vga6 hi = ui::research_pulse(48);
+    const formats::Vga6 hi = ui::research_pulse(27);  // the fifth step of 6.6 ticks
     CHECK(hi.r == 39);
     CHECK(hi.g == 62);
     CHECK(hi.b == 7);
@@ -202,7 +202,9 @@ TEST_CASE("research box: the pulse stays between the observed colours", "[ui][re
         CHECK(c.g <= 62);
         CHECK(c.b <= 7);
     }
-    CHECK(ui::research_pulse(0) == ui::research_pulse(96));  // periodic
+    CHECK(ui::research_pulse(6) == lo);
+    CHECK(ui::research_pulse(7).r == 17);
+    CHECK(ui::research_pulse(53) == lo);  // eight steps later
 }
 
 TEST_CASE("research box: input - hover, pick, cancel, escape", "[ui][research]") {
@@ -229,9 +231,12 @@ TEST_CASE("research box: input - hover, pick, cancel, escape", "[ui][research]")
     REQUIRE(screen.state().slot);
     CHECK(*screen.state().slot == 0);
     CHECK(screen.state().line[0] == 0);
-    move(200, 92);  // line 1 (rows 85..99)
+    move(200, 84);  // the first line and the title: rows 51..84
+    CHECK(screen.state().line[0] == 0);
+    move(200, 85);
     CHECK(screen.state().line[0] == 1);
-    move(200, 125);  // inside the slot box but below the lines: the current line stays
+    move(200, 60);
+    move(200, 125);  // inside the slot box but below the lines: the last line
     CHECK(*screen.state().slot == 0);
     CHECK(screen.state().line[0] == 1);
     move(200, 40);  // the header strip is outside the box
@@ -245,7 +250,8 @@ TEST_CASE("research box: input - hover, pick, cancel, escape", "[ui][research]")
     CHECK_FALSE(screen.state().slot);
     // without a pick handler a click on a line changes nothing
     CHECK(click(200, 76).kind == ui::Transition::Kind::stay);
-    // with one the click reports field and app and returns its transition
+    CHECK(screen.state().slot);
+    // with one the picked slot blinks (plain, highlighted, plain), then the handler gets field and app
     std::uint8_t field = 0;
     std::uint16_t app = 0;
     screen.set_pick_handler([&](std::uint8_t f, std::uint16_t a) {
@@ -253,12 +259,36 @@ TEST_CASE("research box: input - hover, pick, cancel, escape", "[ui][research]")
         app = a;
         return ui::Transition::pop();
     });
-    CHECK(click(200, 92).kind == ui::Transition::Kind::pop);
+    CHECK(click(200, 92).kind == ui::Transition::Kind::stay);
+    CHECK_FALSE(screen.state().slot);
+    int ticks = 0;
+    int lit = 0;
+    ui::Transition done;
+    while (done.kind == ui::Transition::Kind::stay && ++ticks < 100) {
+        CHECK(field == 0);
+        done = screen.tick();
+        lit += screen.state().slot ? 1 : 0;
+    }
+    CHECK(done.kind == ui::Transition::Kind::pop);
+    CHECK(ticks == 39);
+    CHECK(lit == 13);
     CHECK(field == 29);
     CHECK(app == 66);
-    // cancel button and escape close the box; other clicks do nothing
-    CHECK(click(300, 460).kind == ui::Transition::Kind::pop);
+    // the cancel button closes the box when it is let go over it, escape at once; other clicks do nothing
+    const auto up = [&](std::int32_t x, std::int32_t y) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_up;
+        e.pos = {x, y};
+        return screen.handle(e);
+    };
+    CHECK(click(300, 460).kind == ui::Transition::Kind::stay);
+    CHECK(screen.state().cancel_pressed);
+    CHECK(up(300, 440).kind == ui::Transition::Kind::stay);
+    CHECK_FALSE(screen.state().cancel_pressed);
+    (void)click(300, 460);
+    CHECK(up(300, 460).kind == ui::Transition::Kind::pop);
     CHECK(click(300, 440).kind == ui::Transition::Kind::stay);
+    CHECK(up(300, 440).kind == ui::Transition::Kind::stay);
     ui::InputEvent esc;
     esc.type = ui::InputEvent::Type::key_down;
     esc.key = ui::Key::escape;
@@ -297,7 +327,7 @@ TEST_CASE("research advisor: the same box over the scientist, 81 pixels further 
     auto scientist = std::make_shared<ui::ResearchAdvisorArt>();
     scientist->scientist.fill(77);
     art->advisor = scientist;
-    art->cancel = nullptr;
+    art->cancel = {};
     ui::ResearchBoxScreen screen(art, box.view);
     CHECK(screen.name() == "research-advisor");
     CHECK(screen.opaque());
@@ -324,8 +354,12 @@ TEST_CASE("research advisor: the same box over the scientist, 81 pixels further 
         return ui::Transition::pop();
     });
     const render::Point slot{ui::kResearchSlotOrigin[0].x + ui::kResearchAdvisorDx, ui::kResearchSlotOrigin[0].y};
-    const render::Rect second = ui::research_line_box(slot, 1);
-    e.pos = {second.x + 5, second.y + 5};
-    CHECK(screen.handle(e).kind == ui::Transition::Kind::pop);
+    e.pos = {slot.x + 15, slot.y + 60};  // the second line
+    (void)screen.handle(e);
+    ui::Transition done = ui::Transition::stay();
+    for (int i = 0; i < 60 && done.kind == ui::Transition::Kind::stay; ++i) {
+        done = screen.tick();  // the slot blinks before the box closes
+    }
+    CHECK(done.kind == ui::Transition::Kind::pop);
     CHECK(picked == 66);
 }
