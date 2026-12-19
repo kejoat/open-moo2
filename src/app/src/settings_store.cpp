@@ -7,6 +7,7 @@
 #include <iterator>
 
 #include "openmoo2/content/error.hpp"
+#include "openmoo2/content/first_start.hpp"
 #include "openmoo2/content/paths.hpp"
 
 namespace openmoo2::app {
@@ -15,6 +16,9 @@ namespace fs = std::filesystem;
 fs::path default_settings_file() {
     if (const std::string over = content::environment_variable("OPENMOO2_CONFIG_DIR"); !over.empty()) {
         return content::from_utf8(over) / "settings.ini";
+    }
+    if (const fs::path portable = content::portable_root(); !portable.empty()) {
+        return portable / "settings.ini";
     }
 #if defined(_WIN32)
     if (const std::string appdata = content::environment_variable("APPDATA"); !appdata.empty()) {

@@ -14,6 +14,7 @@
 #endif
 
 #include "openmoo2/content/error.hpp"
+#include "openmoo2/content/first_start.hpp"
 
 namespace openmoo2::content {
 
@@ -55,6 +56,9 @@ std::string environment_variable(const char* name) {
 std::filesystem::path default_data_dir() {
     if (const std::string over = environment_variable("OPENMOO2_DATA_DIR"); !over.empty()) {
         return std::filesystem::path(over);
+    }
+    if (const std::filesystem::path portable = portable_root(); !portable.empty()) {
+        return portable / "data";
     }
 #if defined(_WIN32)
     if (const std::string appdata = environment_variable("APPDATA"); !appdata.empty()) {

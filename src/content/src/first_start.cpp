@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/content/first_start.hpp"
+
+#include <algorithm>
+#include <format>
+#include <set>
+
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/error.hpp"
+#include "openmoo2/content/importer.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::content {
+namespace fs = std::filesystem;
+
+fs::path portable_root(const fs::path& program_dir) {
+    std::error_code ec;
+    if (!program_dir.empty() && fs::is_regular_file(program_dir / "portable.txt", ec)) {
+        return program_dir / "userdata";
+    }
+    return {};
+}
+
+fs::path portable_root() {
+    return portable_root(executable_dir());
+}
+
+DataState data_state(const fs::path& dir, bool require_manifest) {
+    const DataFiles files(dir);
+    if (!files.error().empty()) {
+        return DataState::no_data;
+    }
+    std::error_code ec;
+    if (fs::is_regular_file(dir / kManifestName, ec) || !require_manifest) {
+        return DataState::usable;
+    }
+    return DataState::unfinished;
+}
+
+std::vector<Candidate> drives_among(const std::vector<fs::path>& mounts) {
+    std::vector<Candidate> found;
+    for (const fs::path& mount : mounts) {
+        try {
+            (void)find_data_root(mount);
+        } catch (const ImportError&) {
+            continue;  // not a game
+        }
+        found.push_back({SourceKind::folder, mount, "disc or drive"});
+    }
+    return found;
+}
+
+std::vector<Candidate> discover_drives() {
+    std::vector<fs::path> mounts;
+#if defined(_WIN32)
+    const DWORD letters = GetLogicalDrives();
+    for (int i = 0; i < 26; ++i) {
+        if ((letters & (1U << i)) == 0) {
+            continue;
+        }
+        const wchar_t root[] = {static_cast<wchar_t>(L'A' + i), L':', L'\\', 0};
+        if (GetDriveTypeW(root) != DRIVE_CDROM) {
+            continue;
+        }
+        // A drive without a disc has no volume information.
+        if (GetVolumeInformationW(root, nullptr, 0, nullptr, nullptr, nullptr, nullptr, 0) == 0) {
+            continue;
+        }
+        mounts.emplace_back(root);
+    }
+#else
+    std::vector<fs::path> parents;
+#if defined(__APPLE__)
+    parents.emplace_back("/Volumes");
+#else
+    const std::string user = environment_variable("USER");
+    parents.emplace_back("/media");
+    parents.emplace_back("/run/media");
+    if (!user.empty()) {
+        parents.emplace_back(fs::path("/media") / user);
+        parents.emplace_back(fs::path("/run/media") / user);
+    }
+#endif
+    for (const fs::path& parent : parents) {
+        std::error_code ec;
+        for (fs::directory_iterator it(parent, fs::directory_options::skip_permission_denied, ec), end;
+             !ec && it != end; it.increment(ec)) {
+            std::error_code e2;
+            if (it->is_directory(e2)) {
+                mounts.push_back(it->path());
+            }
+        }
+    }
+#endif
+    return drives_among(mounts);
+}
+
+std::vector<std::string> missing_files(const EditionTable& table, const Detection& detection) {
+    std::set<std::string> have;
+    for (const SourceFile& f : detection.files) {
+        have.insert(f.name);
+    }
+    std::vector<std::string> out;
+    if (detection.scores.empty()) {
+        return out;
+    }
+    const std::size_t profile = detection.scores.front().profile;
+    for (const KnownFile& k : table.files) {
+        if (((k.mask >> profile) & 1U) != 0 && !have.contains(k.name) && std::ranges::find(out, k.name) == out.end()) {
+            out.push_back(k.name);
+        }
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
+SourceCheck check_source(const Candidate& source, const EditionTable& table, const PrepareOptions& options) {
+    SourceCheck out;
+    out.source = source;
+    out.label = to_utf8(source.root);
+    try {
+        const PreparedSource prepared = prepare_source(source.root, options);
+        out.label = prepared.label;
+        out.detection = detect(prepared.root, table);
+        out.readable = true;
+        out.missing = missing_files(table, out.detection);
+    } catch (const ImportError& e) {
+        out.error_code = e.code();
+        out.error = e.what();
+        OPENMOO2_LOG_INFO("content", "source '{}' not usable: {}", out.label, e.what());
+    } catch (const std::exception& e) {
+        out.error_code = "io-error";
+        out.error = e.what();
+        OPENMOO2_LOG_WARN("content", "source '{}': {}", out.label, e.what());
+    }
+    return out;
+}
+
+}  // namespace openmoo2::content

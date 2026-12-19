@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Tests of what the first start needs from the content layer (#292): portable mode, the state of a data folder, discs
+// in drives and the read-only check of a source. All fixtures are synthetic.
+#include "openmoo2/content/first_start.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "../app/first_start_fixture.hpp"
+#include "openmoo2/content/importer.hpp"
+#include "openmoo2/content/paths.hpp"
+
+namespace fs = std::filesystem;
+namespace c = openmoo2::content;
+namespace fx = openmoo2::test::first_start;
+
+TEST_CASE("portable mode: portable.txt next to the program means userdata beside it", "[content][first-start]") {
+    const fs::path root = fx::scratch("portable");
+    CHECK(c::portable_root(root).empty());
+    fx::write_file(root / "portable.txt", "portable");
+    CHECK(c::portable_root(root) == root / "userdata");
+    CHECK(c::portable_root(fs::path{}).empty());
+    // A folder named portable.txt does not count.
+    fs::remove(root / "portable.txt");
+    fs::create_directories(root / "portable.txt");
+    CHECK(c::portable_root(root).empty());
+}
+
+TEST_CASE("data state: empty, unfinished and usable", "[content][first-start]") {
+    const fs::path root = fx::scratch("state");
+    CHECK(c::data_state(root / "nothing") == c::DataState::no_data);
+    CHECK(c::data_state(root) == c::DataState::no_data);
+    fx::make_game(root / "data");
+    CHECK(c::data_state(root / "data") == c::DataState::unfinished);
+    CHECK(c::data_state(root / "data", false) == c::DataState::usable);
+    const c::EditionTable table = fx::fake_table();
+    c::ImportOptions io;
+    io.source = root / "data";
+    io.data_dir = root / "imported";
+    (void)c::import_data(io, table);
+    CHECK(c::data_state(root / "imported") == c::DataState::usable);
+}
+
+TEST_CASE("drives: only mounts that hold game files are listed", "[content][first-start]") {
+    const fs::path root = fx::scratch("drives");
+    fx::make_game(root / "disc");
+    fs::create_directories(root / "empty");
+    fx::write_file(root / "music" / "song.mp3", "x");
+    const auto found = c::drives_among({root / "disc", root / "empty", root / "music", root / "missing"});
+    REQUIRE(found.size() == 1);
+    CHECK(found[0].root == root / "disc");
+    CHECK(c::drives_among({}).empty());
+}
+
+TEST_CASE("check source: ready, incomplete, unknown and unreadable copies", "[content][first-start]") {
+    const fs::path root = fx::scratch("check");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_game(root / "good");
+    fx::make_game(root / "partial", "HGSTRNGS");
+    fx::write_file(root / "junk" / "FONTS.LBX", "this is not the game");
+    fx::write_file(root / "junk" / "OTHER.LBX", "neither is this");
+
+    const c::SourceCheck good = c::check_source({c::SourceKind::folder, root / "good", "test"}, table);
+    REQUIRE(good.readable);
+    CHECK(good.importable());
+    CHECK(good.detection.match == c::Match::exact);
+    CHECK(good.detection.edition_id == "fake-a");
+    CHECK(good.missing.empty());
+
+    const c::SourceCheck partial = c::check_source({c::SourceKind::folder, root / "partial", "test"}, table);
+    REQUIRE(partial.readable);
+    CHECK_FALSE(partial.importable());
+    CHECK(partial.detection.match == c::Match::incomplete);
+    REQUIRE(partial.missing.size() == 1);
+    CHECK(partial.missing[0] == "HGSTRNGS.LBX");
+
+    const c::SourceCheck junk = c::check_source({c::SourceKind::folder, root / "junk", "test"}, table);
+    REQUIRE(junk.readable);
+    CHECK_FALSE(junk.importable());
+    CHECK(junk.detection.match == c::Match::unknown);
+
+    const c::SourceCheck gone = c::check_source({c::SourceKind::folder, root / "gone", "test"}, table);
+    CHECK_FALSE(gone.readable);
+    CHECK(gone.error_code == "source-not-found");
+    CHECK(gone.error.find("gone") != std::string::npos);
+
+    // The player's copy is only read: nothing changed.
+    CHECK(c::hash_file(root / "good" / "FONTS.LBX") == openmoo2::sha256_hex(fx::dummy("FONTS.LBX")));
+}
+
+TEST_CASE("check source: a disc image is read through a scratch folder that is removed again",
+          "[content][first-start]") {
+    const fs::path root = fx::scratch("check-iso");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_disc_image(root / "game.iso");
+    c::PrepareOptions po;
+    po.scratch_dir = root / "scratch";
+    fs::create_directories(po.scratch_dir);
+    const c::SourceCheck r = c::check_source({c::SourceKind::disc_image, root / "game.iso", "test"}, table, po);
+    REQUIRE(r.readable);
+    CHECK(r.importable());
+    CHECK(r.label.find("game.iso") != std::string::npos);
+    CHECK(fs::is_empty(po.scratch_dir));
+    const c::SourceCheck broken = c::check_source({c::SourceKind::disc_image, root / "nothing.iso", "test"}, table, po);
+    CHECK_FALSE(broken.readable);
+    CHECK_FALSE(broken.error.empty());
+}
