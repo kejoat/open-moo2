@@ -136,9 +136,8 @@ TEST_CASE("colonies list texts: the scan text and the empire readout", "[ui][col
     const std::string right =
         "\x1a"
         "1";
-    CHECK(text == left + "Res: " + right + "62\n" + left + "Inc: " + right + kSet2 + "-4\n" + left + "Pop: " + right +
-                      "8\n" + left + "Frt: " + right + "0\n" + left + "Food: " + right + "+0\n" + left +
-                      "Rsr: " + right + "9");
+    CHECK(text == left + "Res: " + right + "62\n" + left + "Inc: " + right + "-4\n" + left + "Pop: " + right + "8\n" +
+                      left + "Frt: " + right + "0\n" + left + "Food: " + right + "+0\n" + left + "Rsr: " + right + "9");
 }
 
 TEST_CASE("colonies list sort: the name order is case blind, number columns descend, equal rows keep the order",

@@ -277,7 +277,7 @@ std::string colonies_list_scan_text(const ColoniesListTexts& texts, const sim::C
 }
 
 std::string colonies_list_empire_text(const ColoniesListTexts& texts, const sim::EmpireReadout& empire) {
-    const std::string_view red = empire.income < 0 ? kSet2 : std::string_view{};
+    const std::string_view red{};  // never red, as the growth above
     const auto line = [&](std::size_t format, std::span<const FormatArg> args) {
         return format_game_text(texts.e_string(format), args);
     };
