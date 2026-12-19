@@ -162,21 +162,13 @@ struct Replay {
         const auto* audience = dynamic_cast<const ui::AudienceScreen*>(screen.get());
         REQUIRE(audience != nullptr);
         screen->draw(surface);
-        int best = std::numeric_limits<int>::max();
+        // The differing pixels of the rows [from, to) when the audience is in `state`, which is drawn to `surface`.
         render::Point first{-1, -1};
-        ui::Surface kept;
-        ui::AudienceState best_state = audience->state();
-        int above = 0;  // differences above the message, the same for every time it was shown
-        const auto compare = [&](const ui::AudienceState& state, std::int32_t from = 0) {
+        const auto differing = [&](const ui::AudienceState& state, std::int32_t from, std::int32_t to) {
             ui::draw_audience(surface, audience->art(), audience->view(), state);
             const formats::Palette pal = surface.rgb_palette();
-            int differ = from > 0 ? above : 0;
-            render::Point at{-1, -1};
-            int upper = 0;
-            for (std::int32_t y = from; y < 480 && differ < best; ++y) {
-                if (y == kMessageRows) {
-                    upper = differ;
-                }
+            int differ = 0;
+            for (std::int32_t y = from; y < to; ++y) {
                 for (std::int32_t x = 0; x < 640; ++x) {
                     const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
                     const std::size_t k = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
@@ -185,27 +177,45 @@ struct Replay {
                         continue;
                     }
                     if (differ++ == 0) {
-                        at = {x, y};
+                        first = {x, y};
                     }
                 }
             }
-            if (differ < best) {
-                best = differ;
-                above = from > 0 ? above : upper;
-                first = at;
-                kept = surface;
-                best_state = state;
-            }
+            return differ;
         };
         constexpr auto kLoop = static_cast<std::int32_t>(ui::kAudienceLoopFrames);
         constexpr auto kEntrance = static_cast<std::int32_t>(ui::kAudienceEntranceFrames);
-        for (std::int32_t n = 0; n < static_cast<std::int32_t>(ui::kAudienceLoopPictures) && best > 0; ++n) {
+        constexpr auto kPictures = static_cast<std::int32_t>(ui::kAudienceLoopPictures);
+        ui::AudienceState best_state = audience->state();
+        // The rows above the message: the picture of the loop. DOSBox draws a picture in four parts, so the upper parts
+        // of a capture can show the picture before.
+        constexpr std::int32_t kPart = 120;
+        int above = std::numeric_limits<int>::max();
+        std::array<int, 4> before{above, above, above, above};
+        for (std::int32_t n = 0; n < kPictures && above > 0; ++n) {
             ui::AudienceState state = audience->state();
             state.frame = kEntrance + n;
-            compare(state);
+            std::array<int, 4> parts{};
+            for (std::int32_t k = 0; k < 4; ++k) {
+                parts.at(static_cast<std::size_t>(k)) =
+                    differing(state, k * kPart, std::min((k + 1) * kPart, kMessageRows));
+            }
+            for (std::size_t torn = 0; torn < (n == 0 ? std::size_t{1} : parts.size()); ++torn) {
+                int sum = 0;
+                for (std::size_t k = 0; k < parts.size(); ++k) {
+                    sum += k < torn ? before.at(k) : parts.at(k);
+                }
+                if (sum < above) {
+                    above = sum;
+                    best_state = state;
+                }
+            }
+            before = parts;
         }
+        // The message's rows: its outline depends on the time it is shown and on the messages before.
         const std::int32_t picture_frame = best_state.frame;
-        for (std::int32_t n = 0; n < 3 * kLoop * kLoop && best > 0; ++n) {
+        int message = std::numeric_limits<int>::max();
+        for (std::int32_t n = 0; n < 3 * kLoop * kLoop && message > 0; ++n) {
             ui::AudienceState state = audience->state();
             // In the first round, the second (its first 32 pictures may look the same) or a later one.
             const std::int32_t round = n / (kLoop * kLoop);
@@ -220,10 +230,15 @@ struct Replay {
             if (state.past.empty() && n % kLoop != 0) {
                 continue;
             }
-            compare(state, kMessageRows);
+            if (const int differ = differing(state, kMessageRows, 480); differ < message) {
+                message = differ;
+                best_state = state;
+            }
         }
+        const int best = above + message;
+        (void)differing(best_state, 0, 480);
         if (best > 0) {
-            test::dump_screen_case(name, kept, kept.rgb_palette(), *png);
+            test::dump_screen_case(name, surface, surface.rgb_palette(), *png);
         }
         INFO(name << ": " << best << " pixels differ, the first at " << first.x << "," << first.y << "; loop frame "
                   << best_state.frame - kEntrance << ", message for " << best_state.message_frames << " frames, "

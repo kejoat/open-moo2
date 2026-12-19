@@ -433,6 +433,28 @@
    }
   },
   {
+   "id": "audience-play",
+   "why": "whole audiences: pictures, the save after them and after the next turn",
+   "tests": [
+    "audience play*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_AUDIENCE_PLAY_CASES": "refs:diplomacy-orders/play.txt"
+   }
+  },
+  {
+   "id": "audience-play-de",
+   "why": "whole audiences with the German data",
+   "tests": [
+    "audience play*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_AUDIENCE_PLAY_CASES": "refs:ui-audience/play-de.txt"
+   }
+  },
+  {
    "id": "ui-report",
    "why": "screens against DOSBox captures",
    "tests": [
@@ -913,6 +935,7 @@
   "OPENMOO2_REPORT_DUMP": "writes pictures of a case",
   "OPENMOO2_SCORE_DUMP": "writes pictures of a case",
   "OPENMOO2_POPUP_DUMP": "writes pictures of a case",
+  "OPENMOO2_AUDIENCE_PLAY_ONLY": "plays one audience of the case file",
   "MOO2_SMK_EXTRA_DIR": "a second folder of clips (other language); the game folder has them already"
  },
  "allowed_skips": []

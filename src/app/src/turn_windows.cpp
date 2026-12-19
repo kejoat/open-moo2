@@ -307,10 +307,11 @@ Window message_window(Session& session) {
                                                     std::int64_t{message->empire});
     const std::uint32_t pick = session.message_wording.value_or(by_date);
     auto view = save::to_audience_view(*session.save, session.viewer, message->empire, session.rules->diplomacy,
-                                       session.rules->research, pick);
+                                       session.rules->research);
     Expected<std::shared_ptr<const ui::AudienceArt>, std::string> art = Unexpected<std::string>{"no view"};
     if (view) {
         view->statement = true;
+        view->pick = pick;
         view->talks = false;
         view->refusal_message = message->message;
         add_facts(session, *state, *view);
