@@ -281,7 +281,8 @@ panel stand. Cells stay 20 pixels, so only columns are added; the field has 81 o
 | 1066 | 53 | 6 |
 | 1280 | 64 | 0 |
 
-The two sides start 30 cells apart, so from 854 columns on both fleets are in sight. A cell that is cut at the right edge is drawn and takes
+Two fleets in open space start 30 cells apart, so from 854 columns on both are in sight; a planet and its base stand up to 45 cells from the
+attacker and need 1066 or more. A cell that is cut at the right edge is drawn and takes
 clicks, but a ship there does not count as seen.
 
 ### The battle's view and the screen's view

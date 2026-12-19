@@ -1125,7 +1125,9 @@ Transition TacticalScreen::handle(const InputEvent& event) {
     if (event.button == MouseButton::right) {  // turn towards the pointer
         const sim::TacticalState& s = run_->state;
         render::Point cell = tactical_cell(s, event.pos, camera_->left(s));
-        cell.x = std::min(cell.x, sim::kTacticalGridW - 1);  // the part of a cell right of the map's last one
+        if (camera_->wide()) {
+            cell.x = std::min(cell.x, sim::kTacticalGridW - 1);  // right of the map's last cell
+        }
         return order({Kind::turn, cell.x, cell.y});
     }
     return click_map(event.pos);
