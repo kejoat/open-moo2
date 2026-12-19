@@ -64,6 +64,7 @@ struct AudienceArt {
     // hologram's first frame over it.
     render::Framebuffer8 still{};
     std::vector<std::array<AudienceRowChange, kScreenSize.h>> loop_changes{};  // what each loop frame draws
+    std::array<AudienceRowChange, kScreenSize.h> entrance_change{};            // what the entrance's last frame draws
     std::shared_ptr<const render::FontSet> fonts{};
     std::optional<std::array<formats::BlendColour, formats::kFontBlendCount>>
         blend_colours{};    // the map picker's dimming

@@ -607,4 +607,8 @@ TEST_CASE("audience scene: a row shows what the hologram changed since the messa
     ++state.message_frames;
     CHECK(ui::audience_changes(art, state, 100) ==
           std::vector<render::ClipRect>{{160, 100, 175, 100}, {240, 100, 243, 100}});
+    art.entrance_change[100] = {.first = 39, .last = 39};  // the greeting comes with the entrance's last picture
+    CHECK(ui::audience_changes(art, state, 100).front() == render::ClipRect{160, 100, 175, 100});
+    ++state.message_frames;
+    CHECK(ui::audience_changes(art, state, 100).front() == render::ClipRect{156, 100, 175, 100});
 }
