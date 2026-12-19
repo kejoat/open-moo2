@@ -766,12 +766,11 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
         return design_handler_();
     }
     const bool left_click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
-    if (value_box_handler_ && event.type == InputEvent::Type::mouse_down && event.button != MouseButton::middle) {
+    if (value_box_handler_ && left_click) {
         for (std::size_t k = 0; k < kValueBoxes.size(); ++k) {
             const auto box = static_cast<ValueBox>(k);
-            const bool research = box == ValueBox::research && left_click;
-            if (!research && map_layout_.place(kValueBoxes[k]).contains(event.pos)) {
-                return value_box_handler_(box, !left_click);
+            if (box != ValueBox::research && map_layout_.place(kValueBoxes[k]).contains(event.pos)) {
+                return value_box_handler_(box);
             }
         }
     }

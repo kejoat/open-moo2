@@ -176,9 +176,6 @@ public:
     };
     void set_colonist_handlers(ColonistHandlers handlers) { colonists_ = std::move(handlers); }
 
-    // A right click: the help page of the place (help_regions.hpp), as in the original.
-    using Help = std::function<Transition(std::size_t record)>;
-    void set_help_handler(Help help) { help_ = std::move(help); }
     // Remake only: two things the original holds but never reaches (docs/re/colonies-list.md "Never reached"): a right
     // click on a name shows the planet's facts instead of the help page, and the stars of the small map react.
     void set_hidden_features(bool on) { hidden_features_ = on; }
@@ -186,7 +183,7 @@ public:
                        Buy buy = {}, Refresh refresh = {}, OpenBuild open_build = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "colonies-list"; }
-    [[nodiscard]] ScreenHelp help() const override { return help::colonies(); }
+    [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
@@ -217,7 +214,6 @@ private:
     Refresh refresh_;
     OpenBuild open_build_;
     ColonistHandlers colonists_{};
-    Help help_{};
     bool hidden_features_ = false;
     ColoniesListState state_{};
     std::uint32_t ticks_ = 0;

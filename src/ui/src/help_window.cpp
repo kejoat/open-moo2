@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstdint>
 #include <format>
 #include <span>
@@ -39,12 +40,7 @@ constexpr std::int32_t kAfterTitle = 4;
 constexpr std::int32_t kAfterText = 8;
 constexpr std::size_t kTitleFont = 4;
 constexpr std::size_t kTextFont = 2;
-
-// Over the galaxy map the box stands in the middle of the map, at least five rows from the top.
-constexpr std::int32_t kMapBoxX = 84;
-constexpr std::int32_t kMapBoxTop = 21;
-constexpr std::int32_t kMapHeight = 400;
-constexpr std::int32_t kMapBoxMinY = 5;
+constexpr char kColumnCode = 7;  // followed by X, a number and a full stop: go on in this column
 
 std::string text_at(std::span<const std::uint8_t> bytes, std::size_t at, std::size_t length) {
     std::string out;
@@ -92,11 +88,43 @@ void load_picture(Assets& assets, std::span<const std::uint8_t> record, HelpPage
     }
 }
 
+struct Words {
+    render::Point at{};  // from the first row of the text
+    std::string text{};
+};
+
+// The words of a table, a text with column codes: it is printed line by line and never wrapped.
+std::vector<Words> table_words(std::string_view text, std::int32_t pitch, std::int32_t& height) {
+    std::vector<Words> out;
+    for (height = 0; !text.empty(); height += pitch) {
+        const std::size_t end = std::min(text.find('\n'), text.size());
+        std::string_view line = text.substr(0, end);
+        text.remove_prefix(std::min(end + 1, text.size()));
+        std::int32_t x = 0;
+        while (!line.empty()) {
+            if (line.front() == kColumnCode) {
+                line.remove_prefix(std::min<std::size_t>(2, line.size()));
+                const auto number = std::from_chars(line.data(), line.data() + line.size(), x);
+                line.remove_prefix(static_cast<std::size_t>(number.ptr - line.data()));
+                if (line.starts_with('.')) {
+                    line.remove_prefix(1);
+                }
+                continue;
+            }
+            const std::string_view words = line.substr(0, std::min(line.find(kColumnCode), line.size()));
+            out.push_back({{x, height}, std::string{words}});
+            line.remove_prefix(words.size());
+        }
+    }
+    return out;
+}
+
 struct PagePlace {
     std::int32_t title_y = 0;
     std::int32_t text_y = 0;
     render::ParagraphLayout title{};
     render::ParagraphLayout text{};
+    std::vector<Words> table{};  // instead of `text`
 };
 
 // The height of a paragraph: every line with its feed, without the spacing's last row.
@@ -134,22 +162,25 @@ BoxLayout lay_out(const HelpWindowArt& art) {
             y = std::max(y, kFirstText);
         }
         place.text_y = y;
-        place.text = layout_paragraph(*art.fonts, text, page.text, kTextWidth);
-        y += height_of(*art.fonts, place.text) + kAfterText;
+        place.text.style = text;
+        if (page.text.find(kColumnCode) != std::string::npos) {
+            const render::FontFace& face = art.fonts->faces[kTextFont];
+            std::int32_t height = 0;
+            place.table = table_words(page.text, face.height + face.vspace, height);
+            y += height + kAfterText;
+        } else {
+            place.text = layout_paragraph(*art.fonts, text, page.text, kTextWidth);
+            y += height_of(*art.fonts, place.text) + kAfterText;
+        }
         out.places.push_back(std::move(place));
     }
     out.body = y - kFirstText;
     return out;
 }
 
-// How far the box stands from the middle of the screen.
-render::Point shift_of(std::int32_t body, HelpLook look) {
-    if (look != HelpLook::map) {
-        return {};
-    }
-    const render::Point at = notice_layout(body).at;
-    const std::int32_t top = std::max((kMapHeight - (body + kNoticeExtra)) / 2 + kMapBoxTop, kMapBoxMinY);
-    return {kMapBoxX - at.x, top - at.y};
+// Over the galaxy map the box stands in the middle of the map.
+NoticeLayout frame_of(std::int32_t body, HelpLook look) {
+    return look == HelpLook::map ? map_box_layout(body) : notice_layout(body);
 }
 
 }  // namespace
@@ -215,7 +246,7 @@ void draw_help_window(Surface& surface, const HelpWindowArt& art, HelpLook look)
                                                                : 0;
     const auto ramp = notice_text_ramp(*art.box, surface, box_text_base(kNoticeKindBase, group));
     BoxLayout layout = lay_out(art);
-    const render::Point box = draw_notice_frame(surface, *art.box, layout.body, 0, shift_of(layout.body, look)).at;
+    const render::Point box = draw_notice_frame_at(surface, *art.box, frame_of(layout.body, look)).at;
     for (std::size_t k = 0; k < layout.places.size(); ++k) {
         PagePlace& place = layout.places[k];
         const HelpPage& page = art.pages[k];
@@ -223,6 +254,13 @@ void draw_help_window(Surface& surface, const HelpWindowArt& art, HelpLook look)
         place.text.style.colours[0] = ramp;
         draw_paragraph(surface.pixels(), *art.fonts, place.title, {box.x + kTextLeft, box.y + place.title_y}, nullptr);
         draw_paragraph(surface.pixels(), *art.fonts, place.text, {box.x + kTextLeft, box.y + place.text_y}, nullptr);
+        render::TextStyle words;
+        words.font = kTextFont;
+        words.colours = ramp;
+        for (const Words& w : place.table) {
+            draw_text(surface.pixels(), *art.fonts, words, {box.x + kTextLeft + w.at.x, box.y + place.text_y + w.at.y},
+                      w.text, nullptr);
+        }
         if (page.picture) {
             surface.draw(*page.picture,
                          {box.x + kPictureRight - (page.shown.x + page.shown.w), box.y + place.title_y - page.shown.y});
@@ -232,9 +270,8 @@ void draw_help_window(Surface& surface, const HelpWindowArt& art, HelpLook look)
 
 render::Rect HelpWindow::box() const {
     const std::int32_t body = lay_out(*art_).body;
-    const render::Point at = notice_layout(body).at;
-    const render::Point shift = shift_of(body, look_);
-    return {at.x + shift.x, at.y + shift.y, kNoticeBoxWidth, body + kNoticeExtra};
+    const render::Point at = frame_of(body, look_).at;
+    return {at.x, at.y, kNoticeBoxWidth, body + kNoticeExtra};
 }
 
 Transition HelpWindow::handle(const InputEvent& event) {

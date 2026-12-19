@@ -240,24 +240,6 @@ Expected<Assets::HelpRecord, std::string> Assets::help_record(std::size_t record
     return out;
 }
 
-Expected<Assets::HelpPage, std::string> Assets::help_page(std::size_t record) {
-    constexpr std::size_t kArchiveOffset = 80, kArchiveLength = 14, kEntryOffset = 94, kFrameOffset = 96;
-    constexpr char kNoTitle = 0x14;
-    auto help = help_record(record);
-    const auto raw = help_bytes(record);
-    if (!help || !raw) {
-        return Unexpected<std::string>{!help ? help.error() : raw.error()};
-    }
-    HelpPage page{.title = std::move(help->title), .text = std::move(help->text)};
-    if (page.title.starts_with(kNoTitle)) {
-        page.title.clear();
-    }
-    page.archive = help_field(*raw, kArchiveOffset, kArchiveLength);
-    page.entry = (*raw)[kEntryOffset] | (static_cast<std::size_t>((*raw)[kEntryOffset + 1]) << 8U);
-    page.frame = (*raw)[kFrameOffset];
-    return page;
-}
-
 Expected<std::string, std::string> Assets::main_text(std::size_t entry) {
     // The language's own file holds the texts of the data's language (German, French, Spanish, Italian: the same 14
     // entries; verified 2026-12-18 with the German data, the build screen's description of an item is German there).

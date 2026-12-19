@@ -47,9 +47,6 @@ constexpr std::size_t kApplicationName = 83;              // technology names: t
 constexpr std::size_t kHullName = 542, kHullNames = 551;  // technology names: the nine classes, one ship and several
 constexpr std::string_view kRule = "-------------------\n";
 
-// The help entries of the five pictures, in the order of the panel.
-constexpr std::array<std::size_t, 5> kPictureHelp{286, 288, 290, 291, 292};
-
 std::string h_text(Session& session, std::size_t number) {
     if (auto h = session.assets->h_strings()) {
         if (auto s = (*h)->at(number)) {
@@ -84,20 +81,6 @@ ui::Transition failed(std::string_view box, std::string_view why) {
     return ui::Transition::stay();
 }
 
-ui::Transition help_window(Session& session, std::size_t record) {
-    auto pages = ui::load_help_pages(*session.assets, record);
-    auto art = ui::load_notice_box_art(*session.assets);
-    auto fonts = session.assets->fonts();
-    if (!pages || !art || !fonts) {
-        return failed("help window", !pages ? pages.error() : (!art ? art.error() : fonts.error()));
-    }
-    return ui::Transition::push(std::make_unique<ui::HelpWindowScreen>(*art, *fonts, std::move(*pages)));
-}
-
-ui::HelpOpener help_opener(Session& session) {
-    return [&session](std::size_t record) { return help_window(session, record); };
-}
-
 ui::Transition tax_box(Session& session, const sim::TurnState& state) {
     auto art = ui::load_tax_box_art(*session.assets);
     if (!art) {
@@ -107,8 +90,8 @@ ui::Transition tax_box(Session& session, const sim::TurnState& state) {
         const sim::SetTaxRate order{.percent = static_cast<std::uint8_t>(percent)};
         return issue_command(session, sim::Command{.player = session.viewer, .order = order}).ok();
     };
-    return ui::Transition::push(std::make_unique<ui::TaxBoxScreen>(*art, state.players.u8(session.viewer, 0x31),
-                                                                   std::move(choose), help_opener(session)));
+    return ui::Transition::push(
+        std::make_unique<ui::TaxBoxScreen>(*art, state.players.u8(session.viewer, 0x31), std::move(choose)));
 }
 
 ui::Transition summary_box(Session& session, sim::TurnState& state, const sim::TurnRules& rules) {
@@ -194,8 +177,7 @@ ui::Transition freighter_box(Session& session, const ui::GalaxyMapScreen& map, c
     options.most = most;
     options.swapped_keys = !fixed;
     auto done = [&session, owned, surplus](int count) { return scrap_chosen(session, count, owned, surplus); };
-    return ui::Transition::push(
-        std::make_unique<ui::FreighterBoxScreen>(*art, std::move(options), std::move(done), help_opener(session)));
+    return ui::Transition::push(std::make_unique<ui::FreighterBoxScreen>(*art, std::move(options), std::move(done)));
 }
 
 }  // namespace
@@ -281,31 +263,27 @@ std::string command_summary_text(Session& session, const sim::TurnState& state, 
 }
 
 void install_map_boxes(Session& session, ui::GalaxyMapScreen& map, TurnRulesSource rules) {
-    map.set_value_box_handler(
-        [&session, &map, rules = std::move(rules)](ui::ValueBox box, bool right_button) -> ui::Transition {
-            if (!session.save || !session.assets || !session.rules) {
-                return ui::Transition::stay();
-            }
-            if (right_button) {
-                return help_window(session, kPictureHelp[static_cast<std::size_t>(box)]);
-            }
-            auto state = save::to_turn_state(*session.save, session.save_name);
-            if (!state) {
-                return failed("map boxes", state.error().message);
-            }
-            switch (box) {
-                case ui::ValueBox::money:
-                    return tax_box(session, *state);
-                case ui::ValueBox::command:
-                    return summary_box(session, *state, *rules());
-                case ui::ValueBox::freighters:
-                    return freighter_box(session, map, *state);
-                case ui::ValueBox::food:
-                case ui::ValueBox::research:
-                    break;
-            }
+    map.set_value_box_handler([&session, &map, rules = std::move(rules)](ui::ValueBox box) -> ui::Transition {
+        if (!session.save || !session.assets || !session.rules) {
             return ui::Transition::stay();
-        });
+        }
+        auto state = save::to_turn_state(*session.save, session.save_name);
+        if (!state) {
+            return failed("map boxes", state.error().message);
+        }
+        switch (box) {
+            case ui::ValueBox::money:
+                return tax_box(session, *state);
+            case ui::ValueBox::command:
+                return summary_box(session, *state, *rules());
+            case ui::ValueBox::freighters:
+                return freighter_box(session, map, *state);
+            case ui::ValueBox::food:
+            case ui::ValueBox::research:
+                break;
+        }
+        return ui::Transition::stay();
+    });
 }
 
 }  // namespace openmoo2::app

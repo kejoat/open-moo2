@@ -2671,16 +2671,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
-// The help page of a right click; none when the data holds none.
-static ui::Transition help_page(Session& session, std::size_t record) {
-    auto page = ui::open_help_page(*session.assets, record);
-    if (!page) {
-        OPENMOO2_LOG_WARN("app", "help page {}: {}", record, page.error());
-        return ui::Transition::stay();
-    }
-    return ui::Transition::push(std::move(*page));
-}
-
 Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_colonies_list", "viewer={}", session.viewer);
     if (!session.save || !session.assets || !session.rules) {
@@ -2734,7 +2724,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
                                                            std::move(buy), std::move(refresh), std::move(open_build));
     screen->set_overlays(&session.overlays);
     screen->set_colonist_handlers(colonist_handlers(session));
-    screen->set_help_handler([&session](std::size_t record) { return help_page(session, record); });
     screen->set_hidden_features(session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }

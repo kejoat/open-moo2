@@ -29,6 +29,8 @@ The notice box of `TEXTBOX.LBX` ([`build-screen.md`](build-screen.md) "The notic
 - **Layout** from the box's corner: the first title at y 11; titles in font 4, texts in font 2, both at x 20, 339 wide. After a title come 4 rows,
   the first text starts at y 42 at the earliest; after a text come 8 rows. The height of a text block is
   `lines x (font height + spacing) - spacing + 1`. Total height = (end of the last block - 42) + 85.
+- **Tables:** a text can set the column of the words that follow (code 7, `X`, number, full stop); such a text is printed line by line,
+  13 rows per line, and never wrapped.
 - **Picture:** a record may name a picture (archive +80, entry +94, frame +96). Only its visible part counts: its right edge stands at x 354,
   its top at the title's row, the title wraps 6 pixels before it, and the row is as high as the higher of the two. It is drawn in
   the screen's palette, not remapped.
@@ -72,7 +74,7 @@ of the list. The remake has them in `src/ui/src/help_areas.cpp`.
 
 675 0,0-639,479.
 
-**scrap freighters box** (table 0x1799f2, setter 0x6f83b; not in the remake)
+**scrap freighters box** (table 0x1799f2, setter 0x6f83b)
 
 660 0,0-639,479.
 
@@ -139,7 +141,7 @@ of the list. The remake has them in `src/ui/src/help_areas.cpp`.
 490 307,29-512,56; 492 125,59-305,88; 493 125,88-305,118; 494 125,118-305,148; 495 307,59-512,148; 496 1,443-176,478;
 497 520,124-578,143; 498 591,124-625,143; 499 552,425-638,448; 500 551,455-638,478; 483 0,0-639,50.
 
-**colonies list** (table 0x17b29a, setter 0xcdb18)
+**colonies list** (table 0x17b29a, setter 0xcdb18; in Remake mode the name of a colony keeps its right click: the planet summary)
 
 514 619,15-627,34; 515 8,1-95,343; 516 97,1-235,343; 517 237,1-375,343; 518 377,1-514,343; 519 516,1-594,343;
 520 596,1-616,343; 521 620,39-627,312; 522 620,317-629,337; 523 9,349-91,439; 524 101,349-371,439;
@@ -175,7 +177,7 @@ of the list. The remake has them in `src/ui/src/help_areas.cpp`.
 
 559 0,0-639,479.
 
-**tax rate box** (table 0x17b510, setter 0xcdbee; not in the remake)
+**tax rate box** (table 0x17b510, setter 0xcdbee)
 
 560 0,0-639,479.
 
@@ -249,4 +251,5 @@ the box. Because the help comes first, a right click only means "back" or "desel
 `tests/app/help_box_data_test.cpp` drives the real screens with the player's data to the box and compares every pixel of it with a DOSBox
 capture (local case files, `OPENMOO2_HELP_CASES`); `tests/ui/help_areas_test.cpp` checks that every area lies on its screen, that the map's
 areas follow canvases of 640 to 1280 pixels, and (with the player's data) that every record exists, has a title and a text, and
-that its box fits.
+that its box fits. Equal on 2026-12-19: 76 English and 61 German boxes of 20 screens and boxes. Left out of the comparison: the outermost
+transparent pixels of the frame where something moves behind it. Not seen in the running game: ground combat, refit list, race report, battle.
