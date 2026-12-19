@@ -301,6 +301,19 @@ TEST_CASE("audience scene: the empire leaves when its relations are at the botto
     CHECK(screen2.handle(click_at(300, 300)).kind == ui::Transition::Kind::pop);
 }
 
+TEST_CASE("audience scene: an empire that refuses to talk leaves its room empty", "[ui][audience][diplomacy]") {
+    sim::AudienceView v = talking_view();
+    v.talks = false;
+    ui::AudienceScreen screen(v, art_with_menus());
+    CHECK(screen.state().empty_room);  // no entrance, no hologram, no movement
+    const std::int32_t frame = screen.state().frame;
+    for (int i = 0; i < 100; ++i) {
+        (void)screen.tick();
+    }
+    CHECK(screen.state().frame == frame);
+    CHECK(screen.handle(click_at(60, entry_y(0))).kind == ui::Transition::Kind::pop);
+}
+
 TEST_CASE("audience scene: demands and gifts pick their target from a list and send it", "[ui][audience][diplomacy]") {
     auto a = std::make_shared<ui::AudienceArt>(*art_with_menus());
     a->demand_menu = {"actions",
