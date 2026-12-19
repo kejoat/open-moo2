@@ -83,6 +83,9 @@ struct TacticalSetup {
 [[nodiscard]] TacticalSetup tactical_setup(const EconomyState& tables, const BattleFight& fight,
                                            const TacticalCampaign& campaign, const TacticalCampaignEnv& env);
 
+// The combat record of one campaign ship (0x4954A), as a battle starts with it: a table with one record.
+[[nodiscard]] RecordTable campaign_ship_record(const EconomyState& tables, int ship, const TacticalCampaign& campaign);
+
 // The bombardment of a beaten colony with Tactical Combat on (0x42781): the fleet's warships fire ten volleys at the
 // planet; the record (attacker and colony given) gets the bomb and biological hits, which the caller applies. Changes
 // the random state and takes defences the colony still has. Returns "" or the path that is not ported (no change).

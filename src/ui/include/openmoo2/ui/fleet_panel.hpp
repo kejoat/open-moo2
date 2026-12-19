@@ -139,6 +139,8 @@ struct FleetPanelHooks {
     std::function<void()> closed{};  // the panel is gone (the map's selected fleet ends)
     // A refused order's explanation (the original's message box).
     std::function<Transition(std::string)> message{};
+    // A right click on an own ship: the window with its data (ui/ship_window.hpp).
+    std::function<Transition(FleetPanel& panel, std::uint16_t ship)> ship_window{};
     std::vector<PanelStar> stars{};
 };
 

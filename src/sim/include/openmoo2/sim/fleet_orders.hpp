@@ -5,7 +5,9 @@
 // ships, where a star sends its new ships, engaging a star's guardian or owner, landing transports at an own colony
 // and the attack through the portal. They are orders of `sim::Command`; the questions and refusals the original's
 // screens show need the facts below. Splitting a fleet is no order of its own: a MoveShips with some of its ships.
+#include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "openmoo2/sim/galaxy.hpp"
@@ -47,6 +49,15 @@ struct UnloadTransports {
 struct PortalAttack {
     std::vector<std::uint16_t> ships{};
     friend bool operator==(const PortalAttack&, const PortalAttack&) = default;
+};
+
+// A new name of an own ship, typed in the window with the ship's data. Spaces around it are dropped; an empty name is
+// refused (the original keeps the old one then).
+inline constexpr std::size_t kShipNameMax = 15;  // characters; the record's field holds 16 bytes with the NUL
+struct RenameShip {
+    std::uint16_t ship = 0;
+    std::string name{};
+    friend bool operator==(const RenameShip&, const RenameShip&) = default;
 };
 
 // What the original tells the player before it scraps.

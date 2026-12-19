@@ -85,6 +85,29 @@ bool arc_and_ammo_ok(const DesignWeaponSpec& w, int kind) {
 
 // hull:picture:shield:computer/weapon,count,arc,mods,ammo;.../special,.../name
 // Empty slots at the end are left out; a name byte that is neither a letter nor a digit is written as %XX.
+std::string name_to_text(std::string_view name) {
+    std::string out;
+    for (const char c : name) {
+        out += plain_char(c) ? std::string(1, c) : std::format("%{:02X}", static_cast<unsigned char>(c));
+    }
+    return out;
+}
+
+std::optional<std::string> name_from_text(std::string_view text) {
+    std::string out;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        int c = static_cast<unsigned char>(text[i]);
+        if (c == '%') {
+            if (i + 2 >= text.size() || !read_number(text.substr(i + 1, 2), 255, c, 16)) {
+                return std::nullopt;
+            }
+            i += 2;
+        }
+        out.push_back(static_cast<char>(c));
+    }
+    return out;
+}
+
 std::string design_to_text(const DesignSpec& spec) {
     std::string out = std::format("{}:{}:{}:{}/", spec.hull, spec.picture, spec.shield, spec.computer);
     std::size_t n = spec.weapons.size();
@@ -104,10 +127,7 @@ std::string design_to_text(const DesignSpec& spec) {
         out += std::format("{}{}", i == 0 ? "" : ",", spec.specials[i]);
     }
     out += '/';
-    for (const char c : spec.name) {
-        out += plain_char(c) ? std::string(1, c) : std::format("%{:02X}", static_cast<unsigned char>(c));
-    }
-    return out;
+    return out + name_to_text(spec.name);
 }
 
 Expected<DesignSpec, std::string> design_from_text(std::string_view text) {
@@ -169,16 +189,11 @@ Expected<DesignSpec, std::string> design_from_text(std::string_view text) {
             s.specials[i] = byte(v);
         }
     }
-    for (std::size_t i = 0; i < parts[3].size(); ++i) {
-        int c = static_cast<unsigned char>(parts[3][i]);
-        if (c == '%') {
-            if (i + 2 >= parts[3].size() || !read_number(parts[3].substr(i + 1, 2), 255, c, 16)) {
-                return bad("a % in the name needs two hexadecimal digits");
-            }
-            i += 2;
-        }
-        s.name.push_back(static_cast<char>(c));
+    auto name = name_from_text(parts[3]);
+    if (!name) {
+        return bad("a % in the name needs two hexadecimal digits");
     }
+    s.name = std::move(*name);
     return s;
 }
 

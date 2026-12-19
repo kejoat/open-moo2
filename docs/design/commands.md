@@ -180,6 +180,7 @@ empire's own ships on the map, none twice, all at one place (`no_ships`, `bad_sh
 | `EngageStar{star}`, `engage P STAR` | the panel's engage button | `not_possible` (no warship there or no hold mark) | the hold mark of the empire is cleared |
 | `UnloadTransports{colony, ships}`, `unload P COLONY SHIP...` | the transport button | `unknown_colony`, `bad_ship` (no transport in orbit at that star) | 4 infantry per ship until the barracks are full, unloaded ships gone |
 | `PortalAttack{ships}`, `portal-attack P SHIP...` | the attack button | `not_possible` (no portal), `trip_refused` | a move order to the extra star |
+| `RenameShip{ship, name}`, `rename-ship P SHIP NAME` | the name field of the ship window ([`../re/ship-window.md`](../re/ship-window.md)) | `bad_ship`, `not_allowed` (empty or longer than 15 characters) | the ship's name; in the text form every byte that is neither a letter nor a digit is `%XX` |
 
 Relocated ships leave in `sim::send_new_ships`, which the app calls with the report of the new ships after a turn and after loading, as the
 original does.

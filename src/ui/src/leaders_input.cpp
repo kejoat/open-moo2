@@ -613,6 +613,13 @@ Transition LeadersScreen::handle(const InputEvent& event) {
     if (event.button == MouseButton::left) {
         return click(event.pos);
     }
+    if (const auto* ships = shown_ships(); event.button == MouseButton::right && host_.ship_window && ships &&
+                                           state_.page == 0 && state_.mode == LeadersMode::none) {
+        track_pointer(event.pos);
+        if (state_.hover_ship >= 0) {
+            return host_.ship_window((*ships)[static_cast<std::size_t>(state_.hover_ship)].slot, steps_);
+        }
+    }
     if (event.button == MouseButton::right && host_.assets != nullptr && state_.mode == LeadersMode::none) {
         const auto& rows = view_.rows[page()];
         for (std::size_t s = 0; s < rows.size(); ++s) {

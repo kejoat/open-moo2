@@ -22,6 +22,9 @@ constexpr int kPlayerAttack = 0x8A6, kPlayerDefence = 0x8A5, kPlayerEvasive = 0x
 constexpr int kSpecials = 39;
 // The specials with a say in a ship's beam values.
 constexpr int kSpeedSpecial = 2, kTargetingSpecial = 5, kJammerStrong = 0x11, kJammerWeak = 0x12;
+// The specials that let a ship evade missiles, with their percent.
+constexpr std::array<std::pair<int, int>, 5> kEvasionSpecials{
+    {{9, 70}, {kJammerStrong, 50}, {kJammerWeak, 25}, {0x15, 100}, {0x26, 130}}};
 constexpr int kLeaderSkills = 0x2A;  // u32: bits 6, 7 the defence skill, 14, 15 the attack skill (single, double)
 constexpr int kLeaderPortrait = 0x31;
 constexpr int kLeaderName = 0, kLeaderNameLength = 15, kLeaderTitle = 0x0F, kLeaderTitleLength = 20;
@@ -115,15 +118,21 @@ ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
     constexpr int kComputerAttack = 7, kCrewAttack = 1, kCrewDefence = 2;
     d.attack = cell(rules.design.computer, sh.u8(ship, kShComputer), kComputerAttack) +
                (special(kTargetingSpecial) ? 50 : 0) + cell(rules.crew, d.crew, kCrewAttack);
+    const int crew_defence = cell(rules.crew, d.crew, kCrewDefence);
     d.defence = 5 * (sh.u8(ship, kShSpeedByte) + (special(kSpeedSpecial) ? 5 : 0)) +
-                (special(kJammerStrong) ? 100 : 0) + (special(kJammerWeak) ? 50 : 0) +
-                cell(rules.crew, d.crew, kCrewDefence);
+                (special(kJammerStrong) ? 100 : 0) + (special(kJammerWeak) ? 50 : 0) + crew_defence;
+    d.evasion = crew_defence / 2;
+    for (const auto& [bit, percent] : kEvasionSpecials) {
+        d.evasion += special(bit) ? percent : 0;
+    }
     if (d.officer >= 0) {
+        d.evasion += officer_bonus(ts, officer, 0, level) / 2;
         d.attack += officer_bonus(ts, officer, 1, level);
         d.defence += officer_bonus(ts, officer, 0, level);
     }
     if (empire) {
         d.attack += ts.players.i8(owner, kPlayerAttack);
+        d.evasion += ts.players.i8(owner, kPlayerDefence) / 2;
         d.defence += ts.players.i8(owner, kPlayerDefence) + (ts.players.u8(owner, kPlayerEvasive) != 0 ? 20 : 0);
     }
 

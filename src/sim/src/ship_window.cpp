@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The data of the ship window. The original's loader for it (0x4CB1E) is a sibling of the battle's (0x4954A): the
+// differences are the shield points of a damaged shield, the speed with a damaged drive and the damage as it is stored.
+#include "openmoo2/sim/ship_window.hpp"
+
+#include <algorithm>
+#include <utility>
+
+#include "command_support.hpp"
+#include "openmoo2/sim/battles.hpp"
+#include "openmoo2/sim/fleet_details.hpp"
+#include "openmoo2/sim/ship_design.hpp"
+#include "openmoo2/sim/tactical_campaign.hpp"
+
+namespace openmoo2::sim {
+namespace {
+
+constexpr int kEmpires = 8;
+constexpr int kOwnerNone = 8;   // the guardian's side: its base has the largest hull row
+constexpr int kPicture = 0xC4;  // combat record
+constexpr int kPlRace = 0x25, kPlColour = 0x26, kPlFast = 0x8BC;
+constexpr int kLdPortrait = 0x31;
+constexpr int kShKind = 0x11, kShLeader = 0x74, kShStructureDamage = 0x7D;
+constexpr int kShPicture = 0x5C;
+constexpr int kTripleArmour = 14, kFasterSpecial = 2;
+
+template <typename Matrix>
+int cell(const Matrix& matrix, int row, int column) {
+    const int last = static_cast<int>(matrix.size()) - 1;
+    return static_cast<int>(
+        matrix[static_cast<std::size_t>(std::clamp(row, 0, last))][static_cast<std::size_t>(column)]);
+}
+
+bool bit(const RecordTable& t, int offset, int n) {
+    return ((t.u8(0, offset + (n >> 3)) >> (n & 7)) & 1) != 0;
+}
+bool works(const RecordTable& t, int special) {
+    return bit(t, sf::specials, special) && !bit(t, sf::damaged_specials, special);
+}
+
+// The hull row with the hit points of the record: a ship's class, or the kind of an orbital base.
+int hull_row(const RecordTable& r, int station) {
+    if (r.u8(0, sf::drive) != 0) {
+        return r.u8(0, sf::hull_class);
+    }
+    return r.u8(0, sf::owner) == kOwnerNone ? 8 : station;
+}
+
+int station_of(const RecordTable& colonies, int colony) {
+    constexpr int kBuildings = 0x136;
+    constexpr std::array<std::pair<int, int>, 3> kStations{{{40, 6}, {8, 7}, {41, 8}}};  // building, hull row
+    if (colony >= 0 && colony < colonies.count()) {
+        for (const auto& [building, row] : kStations) {
+            if (colonies.u8(colony, kBuildings + building) != 0) {
+                return row;
+            }
+        }
+    }
+    return 6;
+}
+
+void fill(ShipWindowView& v, const RecordTable& players, const RecordTable& leaders, const DesignRules& design,
+          const CombatRules& combat, int station) {
+    const RecordTable& r = v.record;
+    const int owner = r.u8(0, sf::owner);
+    const bool empire = owner < kEmpires && owner < players.count();
+    v.picture = r.i16(0, kPicture);
+    const int builder = r.u8(0, sf::original_owner);  // its pictures; the palette has the owner's colours
+    v.colour = builder < kEmpires && builder < players.count() ? players.u8(builder, kPlColour) : kEmpires;
+    v.race_picture = players.u8(empire ? owner : 0, kPlRace);
+    const int leader = r.i16(0, sf::leader);
+    v.officer_portrait = leader >= 0 && leader < leaders.count() ? leaders.u8(leader, kLdPortrait) : -1;
+    constexpr int kParsecs = 25, kAttack = 7, kHits = 2, kArmourPercent = 1, kWeaponKind = 1;
+    v.drive_parsecs = cell(design.drive, r.u8(0, sf::drive), kParsecs);
+    v.computer_attack = cell(design.computer, r.u8(0, sf::computer), kAttack);
+    const int hull = cell(design.hull, hull_row(r, station), kHits);
+    v.full_armour = hull + cell(design.armour, r.u8(0, sf::armour_type), kArmourPercent) * hull / 100;
+    if (bit(r, sf::specials, kTripleArmour)) {
+        v.full_armour *= 3;
+    }
+    for (int k = 0; k < static_cast<int>(v.weapon_kind.size()); ++k) {
+        const int id = r.i16(0, sf::weapon(k, sf::w_id));
+        v.weapon_kind[static_cast<std::size_t>(k)] = cell(design.weapon, id, kWeaponKind);
+        v.weapon_reload[static_cast<std::size_t>(k)] = combat.weapon(id).reload & 0xFF;
+    }
+}
+
+// 0x5794B: with Tactical Combat off a ship always has the best equipment its owner knows.
+RecordTable refitted_ships(const TurnState& ts, const TurnRules& rules, int ship) {
+    DesignState ds;
+    ds.players = ts.players;
+    ds.ships = ts.ships;
+    ds.num_ships = ts.num_ships;
+    ds.num_players = ts.num_players;
+    ds.tactical_off = 1;
+    ShipDesign(rules.design, ds).update_strategic_ship(ship);
+    return ds.ships;
+}
+
+// The shield points and the combat speed fall with the system's damage (0x4CB1E).
+void fill_damaged_values(RecordTable& r, bool fast_owner) {
+    const int shield_max = r.i16(0, sf::shield_hp_max);
+    if (r.u8(0, sf::shield_type) != 0 && shield_max > 0) {
+        const int shield = (r.i16(0, sf::shield_hp) * r.i16(0, sf::shield_max) + shield_max - 1) / shield_max;
+        r.w16(0, sf::shield_max, shield);
+    }
+    const int drive = r.i16(0, sf::drive_max);
+    const int stop = drive * 2 / 3;  // at a third of damage the drive gives out
+    int speed = r.u8(0, sf::base_speed) + (works(r, kFasterSpecial) ? 5 : 0);
+    if (drive > stop) {
+        speed = std::max(speed * (r.i16(0, sf::drive_hp) - stop) / (drive - stop), 0);
+    }
+    r.w16(0, sf::speed, speed + (fast_owner ? 4 : 0));
+}
+
+}  // namespace
+
+ShipWindowView campaign_ship_window(TurnState& ts, const TurnRules& rules, int ship) {
+    ShipWindowView v;
+    if (ship < 0 || ship >= ts.num_ships || ship >= ts.ships.count()) {
+        return v;
+    }
+    v.campaign_ship = ship;
+    const RecordTable kept = ts.ships;
+    if (ts.options.tactical_combat_off != 0) {
+        ts.ships = refitted_ships(ts, rules, ship);
+    }
+    TacticalCampaign campaign;
+    campaign.combat = &rules.combat;
+    campaign.tactical = &rules.tactical;
+    campaign.design = &rules.design;
+    campaign.setup = &rules.tactical_setup;
+    campaign.num_stars = ts.num_stars;
+    campaign.num_players = ts.num_players;
+    campaign.tactical_off = ts.options.tactical_combat_off;
+    {
+        const cmd::EconomyLoan loan(ts);
+        v.record = campaign_ship_record(ts.economy_shell, ship, campaign);
+    }
+    RecordTable& r = v.record;
+    if (ts.ships.u8(ship, kShKind) != 0) {
+        for (int k = 0; k < 8; ++k) {
+            r.w16(0, sf::weapon(k, sf::w_id), 0);
+        }
+    }
+    r.w16(0, sf::structure_damage, ts.ships.i16(ship, kShStructureDamage));
+    r.w16(0, sf::leader, ts.ships.i16(ship, kShLeader));
+    constexpr int kLargestHull = 5, kLargestPicture = 0x2B;
+    r.w16(0, kPicture, r.u8(0, sf::hull_class) == kLargestHull ? kLargestPicture : ts.ships.i8(ship, kShPicture));
+    const int owner = r.u8(0, sf::owner);
+    fill_damaged_values(r, owner < kEmpires && ts.players.u8(owner, kPlFast) != 0);
+    const ShipDetails d = ship_details(ts, rules, ship);
+    r.w16(0, sf::beam_attack, d.attack);
+    r.w16(0, sf::beam_defence, d.defence);
+    r.w16(0, sf::missile_defence, d.evasion);
+    fill(v, ts.players, ts.leaders, rules.design, rules.combat, 6);
+    ts.ships = kept;
+    return v;
+}
+
+ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules& combat, const DesignRules& design,
+                                  int index) {
+    ShipWindowView v;
+    v.battle = true;
+    const CombatState& c = state.combat;
+    if (index < 0 || index >= c.count || index >= c.ships.count()) {
+        return v;
+    }
+    for (int k = 0; k < kCombatShipRecord; ++k) {
+        v.record.w8(0, k, c.ships.u8(index, k));
+    }
+    v.planet = index == 0;
+    fill(v, c.players, c.leaders, design, combat, station_of(c.colony_tab, c.colony_slot));
+    if (v.planet) {
+        constexpr int kArmourPercent = 1;
+        const int owner = v.record.u8(0, sf::owner);
+        const TechLookups best(c.players, design, combat);
+        v.best_armour_structure = 100 + cell(design.armour, best.armour(owner), kArmourPercent);
+        const int shield = best.shield(owner);
+        v.best_shield = owner == kOwnerNone || shield >= static_cast<int>(combat.shield_level.size())
+                            ? 0
+                            : static_cast<int>(combat.shield_level[static_cast<std::size_t>(shield)]);
+    }
+    return v;
+}
+
+}  // namespace openmoo2::sim
