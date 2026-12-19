@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What the first start of the program needs from the content layer (issue #292): where the player's data lives (also
+// in portable mode), whether it is usable, discs in drives, and a read-only check of one source that says what was
+// found in terms a screen can show. Nothing here writes into a source.
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include "openmoo2/content/edition.hpp"
+#include "openmoo2/content/prepared.hpp"
+#include "openmoo2/content/source.hpp"
+
+namespace openmoo2::content {
+
+// Portable mode (ADR 0010): a file `portable.txt` next to the program makes everything the program keeps (imported
+// game, saves, settings) live in the folder `userdata` beside it. Empty when the program is not portable.
+[[nodiscard]] std::filesystem::path portable_root(const std::filesystem::path& program_dir);
+// The same for the running program (executable_dir()).
+[[nodiscard]] std::filesystem::path portable_root();
+
+enum class DataState : std::uint8_t {
+    usable,     // an import manifest and game archives are there
+    no_data,    // the folder does not exist or holds no archives
+    unfinished  // archives but no manifest: an interrupted import
+};
+// Whether `dir` holds an imported game. A folder without manifest but with the archives of a finished game (the
+// player named an installed game folder) is `usable` only when `require_manifest` is false.
+[[nodiscard]] DataState data_state(const std::filesystem::path& dir, bool require_manifest = true);
+
+// Discs: the roots of CD and DVD drives with a disc (Windows) or of mounted media (Linux: below /media and
+// /run/media, macOS: /Volumes) that hold game files. Only drives that look like a game are returned.
+[[nodiscard]] std::vector<Candidate> discover_drives();
+// The testable core of the above: `mounts` are folders to look at.
+[[nodiscard]] std::vector<Candidate> drives_among(const std::vector<std::filesystem::path>& mounts);
+
+// The result of looking at one source (a folder, a disc image, a drive) without changing anything.
+struct SourceCheck {
+    Candidate source{};
+    std::string label{};                 // what to show: the folder, or the image with its volume name
+    bool readable = false;               // false: `error_code` and `error` say why not
+    std::string error_code{};            // ImportError::code()
+    std::string error{};                 // ImportError::what()
+    Detection detection{};               // only if readable
+    std::vector<std::string> missing{};  // files of the closest edition the source lacks (names, upper case, sorted)
+    [[nodiscard]] bool importable() const noexcept { return readable && detection.importable(); }
+};
+
+// Looks at the source: a disc image is extracted to a scratch folder first (removed again), then identified. Never
+// throws; errors end up in the result.
+[[nodiscard]] SourceCheck check_source(const Candidate& source, const EditionTable& table,
+                                       const PrepareOptions& options = {});
+
+// The names of the closest edition's files that `detection` lacks.
+[[nodiscard]] std::vector<std::string> missing_files(const EditionTable& table, const Detection& detection);
+
+}  // namespace openmoo2::content
