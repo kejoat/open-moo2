@@ -28,6 +28,7 @@
 
 #include "battle_questions.hpp"
 #include "game_sound.hpp"
+#include "map_boxes.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/input_script.hpp"
@@ -705,6 +706,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
 }
 
 static std::span<const std::string> active_rule_options(const Session& session);
+static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules& g,
+                                                       std::span<const std::string> options = {});
 // The galaxy view follows the rule options of the running game (opt.view.cloaked_ships_stay_hidden).
 static sim::ViewOptions session_view_options(const Session& session) {
     const auto ids = active_rule_options(session);
@@ -796,6 +799,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         }
         return ui::Transition::push(std::move(*box));
     });
+    // The other pictures of the right panel: tax rate, command summary, freighters, help (#243).
+    install_map_boxes(session, *map,
+                      [&session] { return make_turn_rules(*session.rules, active_rule_options(session)); });
     // The PLANETS button opens the planets list.
     map->set_planets_handler([&session]() -> ui::Transition {
         auto list = open_planets_list(session);
@@ -985,7 +991,7 @@ static std::span<const std::string> active_rule_options(const Session& session) 
 // On the heap: the tables are about 27 KiB (issue #232), too much to pass by value on a 1 MiB stack, also on the
 // turn's worker thread.
 static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules& g,
-                                                       std::span<const std::string> options = {}) {
+                                                       std::span<const std::string> options) {
     auto r = std::make_unique<sim::TurnRules>();
     r->economy = g.economy;
     r->research = g.research;

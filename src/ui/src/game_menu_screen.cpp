@@ -448,7 +448,10 @@ WarningBoxScreen::WarningBoxScreen(std::shared_ptr<const WarningBoxArt> art,
     : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)) {}
 
 Transition WarningBoxScreen::handle(const InputEvent& event) {
-    const bool closes = event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_up;
+    // The release of the button that opened the box does not close it.
+    pressed_ = pressed_ || event.type == InputEvent::Type::mouse_down;
+    const bool closes =
+        event.type == InputEvent::Type::key_down || (event.type == InputEvent::Type::mouse_up && pressed_);
     return closes ? Transition::pop() : Transition::stay();
 }
 

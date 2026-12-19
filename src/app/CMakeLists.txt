@@ -10,6 +10,7 @@ openmoo2_add_module(app
         src/game_menu.cpp
         src/game_sound.cpp
         src/input_script.cpp
+        src/map_boxes.cpp
         src/new_game.cpp
         src/options.cpp
         src/save_slots.cpp

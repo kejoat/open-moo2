@@ -159,9 +159,11 @@ struct TripLine {
 
 // A surface of more than 640 columns shows a wider map window (MapLayout); `wide_frame` is then the continued frame
 // picture for that width (null = it is made anew for this drawing).
-void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
-                     const MapViewport& viewport, const Parallax& parallax = {}, const MapOverlays* overlays = nullptr,
-                     const TripLine* trip = nullptr, const WideFrame* wide_frame = nullptr);
+// Returns the style of the last text of the right panel (draw_map_values).
+render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
+                                  const MapViewport& viewport, const Parallax& parallax = {},
+                                  const MapOverlays* overlays = nullptr, const TripLine* trip = nullptr,
+                                  const WideFrame* wide_frame = nullptr);
 
 class GalaxyMapScreen final : public Screen {
 public:
@@ -249,6 +251,13 @@ public:
     // Where the right panel's values come from: asked at every drawing, so they follow every order and turn at once.
     using ValuesSource = std::function<std::optional<sim::MapValues>()>;
     void set_values_source(ValuesSource source) { values_source_ = std::move(source); }
+    // A click on one of the five pictures of the right panel (docs/re/galaxy-map.md "The boxes behind the panel
+    // values"); a left click on the research readout goes to the research handler instead.
+    using ValueBoxHandler = std::function<Transition(ValueBox box, bool right_button)>;
+    void set_value_box_handler(ValueBoxHandler handler) { value_box_handler_ = std::move(handler); }
+    // How the map was drawn last: its palette, and the style of the panel's last text.
+    [[nodiscard]] const formats::Vga6Palette& screen_palette() const noexcept { return screen_palette_; }
+    [[nodiscard]] const render::TextStyle& panel_text_style() const noexcept { return panel_text_style_; }
 
     // True when a fleet or monster icon covers the screen point. A click on such a point does not open the star
     // popup (verified in the original, #117: stars whose icon covers the star centre do not open it). The fleet
@@ -303,6 +312,9 @@ private:
     std::function<Transition()> game_handler_{};
     bool escape_opens_game_ = false;
     ResearchHandler research_handler_{};
+    ValueBoxHandler value_box_handler_{};
+    formats::Vga6Palette screen_palette_{};
+    render::TextStyle panel_text_style_{};
     PlanetsHandler planets_handler_{};
     LeadersHandler leaders_handler_{};
     DiplomacyHandler diplomacy_handler_{};

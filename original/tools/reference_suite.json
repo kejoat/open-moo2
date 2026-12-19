@@ -653,6 +653,28 @@
    }
   },
   {
+   "id": "ui-map-boxes",
+   "why": "tax box, command summary, freighter box and help windows of the galaxy map against DOSBox captures (#243)",
+   "tests": [
+    "map boxes: the screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_MAP_BOX_CASES": "refs:ui-map-boxes/cases.txt"
+   }
+  },
+  {
+   "id": "ui-map-boxes-de",
+   "why": "the same with German data (#243)",
+   "tests": [
+    "map boxes: the screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_MAP_BOX_CASES": "refs:ui-map-boxes/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-races",
    "why": "screens against DOSBox captures",
    "tests": [

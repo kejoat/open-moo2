@@ -61,7 +61,7 @@ the remake equals the original; closing one needs a recording or an oracle run p
 | S7 | screens | Per-screen pixel audit: the screen inventory (section 2) lists every screen of the original with its state; this check of 2026-12-19 is the first audit of all buttons and keys (findings in G1 to G13); the counts per screen against captures stay open | Blocker | open | [ui-screens](../design/ui-screens.md), section 2 (screens row) |
 | S8 | screens | Intro and ending clips: own Smacker decoder, all 11 clips equal a one-time reference decode; the intro and the ending clips play in the game flow. Not run live: the council victory clip and the five event clips | Should | open | [videos](../re/videos.md), [#57](https://github.com/kejoat/open-moo2/issues/57) closed |
 | G1 | map controls | Galaxy map: the ZOOM + / - buttons and the keys + and - (zoom frame, zoom in, zoom out) do nothing; no hotkeys at all (C, P, F, L, R, I open the screens, G the game menu, T ends the turn, F1 and F2 open the fleet panels, F4 the relocation notice); Escape ends the program | Should | open | findings.md G1, #242 |
-| G2 | map controls | Right panel boxes: a click on the money box (tax rate box with 0 to 50 percent and ACCEPT), the command box (command summary) and the freighter box (scrap question or notice) does nothing; there is no tax rate order | Blocker | open | findings.md G2, #243, commands.md "Still to do" |
+| G2 | map controls | Right panel boxes: a click on the money box (tax rate box with 0 to 50 percent and ACCEPT), the command box (command summary) and the freighter box (scrap question or notice) did nothing; there was no tax rate order. Built with the orders and the help windows of the five pictures | Blocker | done | findings.md G2, #243, galaxy-map.md "The boxes behind the panel values" |
 | G3 | screens | Colony screen draws no text: title, population line, production panel texts, the system panel (planet list at the left), military icons, officer portrait, morale faces and the item names on hover are missing (about 3,000 of 96,000 pixels of the top panel and 1,200 at the bottom left differ) | Blocker | open | findings.md G3, #244 |
 | G4 | screens | Colony screen: a click on a building (destroy question with refund), on the LEADERS button or the officer panel (assign a leader), on the system panel's planets and on the next and previous colony arrows does nothing | Should | open | findings.md G4, #245 |
 | G5 | orders | Ship design cannot be edited (size list, count buttons, replacement boxes, name field, CLEAR, BUILD); the build screen's REFIT through the design screen is missing | Blocker | open | findings.md G5, #246, [ship-design-screen](../re/ship-design-screen.md) |
@@ -123,7 +123,7 @@ remake and, where the remake does nothing, in the original; the findings are row
 | tactical combat screen and AUTO, target and colony popups, ground combat screen | built | G11, T12 |
 | council screens, score screen, hall of fame, ending clips | built | none found |
 | game menu, INFO screen | not built | M1, M2 |
-| tax rate box, command summary, freighter box of the map's right panel | not built | G2 |
+| tax rate box, command summary, freighter box of the map's right panel | built, equal | none found |
 | multiplayer screens | not built (issue #23) | |
 
 ## 3. Release checklist (C7)

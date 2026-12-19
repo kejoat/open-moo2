@@ -336,14 +336,15 @@ the display (turns and chance of [`research.md`](research.md)). The app asks aga
 
 | Box | y | Left click in the original | In the remake |
 |---|---|---|---|
-| money | 49-119 | tax rate box; a new rate recalculates the empire | missing: the box and a tax rate order |
-| command points | 122-192 | an overview of the command points over the map until the next click | missing: the view |
+| money | 49-119 | tax rate box; a new rate recalculates the empire | done (`TaxBoxScreen`, command `SetTaxRate`) |
+| command points | 122-192 | an overview of the command points over the map until the next click | done (`SummaryBoxScreen`) |
 | food | 197-267 | nothing (the field has no action) | nothing |
-| freighters | 270-340 | asks how many freighters to scrap; a notice (H string 223) when there are none | missing: the question and the order |
+| freighters | 270-340 | asks how many freighters to scrap; a notice (H string 223) when there are none | done (`FreighterBoxScreen`, command `ScrapFreighters`) |
 | research | 344-415 | research box | done (`kResearchReadout`) |
 
 **Right click** on any of them opens the original's help page (records 284 stardate, 286 money, 288 command points, 290 food, 291 freighters, 292 research,
-296 TURN; hot spot table at data 0x179768, 10 bytes per entry: record, x1, y1, x2, y2). The remake has no help page window yet.
+296 TURN; hot spot table at data 0x179768, 10 bytes per entry: record, x1, y1, x2, y2). The remake shows the pages of the five pictures
+(`HelpWindowScreen`), not yet those of the stardate and the TURN button. What the boxes look like: section "The boxes behind the panel values".
 
 **Not reproduced:** while the event that stops all travel runs, the routine also writes H string 224 with a pulsing colour at the top right of the
 map (right edge x 526, y 24, font 3; *static*).
@@ -358,6 +359,65 @@ remake draws it too. Known difference: behind the home name prompt of a new game
 11 new English captures and 9 German ones of edited saves: every pixel of the panel equal. The new cases cover negative values in all boxes, eight-digit
 money, five-digit income and research, a breakthrough, no target, no points, and the chance line. The red values match at one step of the pulse per
 capture. Not seen in a capture: one turn left (H string 225), a field known already, the French, Spanish and Italian units.
+
+## The boxes behind the panel values (verified 2026-12-19, #243)
+
+Remake: `src/ui/src/map_boxes.cpp` (pictures and input), `src/app/src/map_boxes.cpp` (texts, orders). Classic and Remake show the same
+boxes; on a wide canvas they stand in the middle 640 columns. All numbers are H or R string numbers of the player's own text files.
+
+**Tax box** (0xcc20b). `MAINPUPS.LBX` 69 is a whole 640 x 480 picture with the box and its title, drawn at (0, 0). The six rates (0 to 50 percent) are the
+entries 62 to 67 at y 198 and x 147, 193, 234, 275, 316, 357; frame 1 is the lit one. ACCEPT is entry 68 at (237, 254).
+
+- A click on a rate or a key `0` to `5` takes effect **at once**: the rate goes into the player record (+0x31) and the empire is recalculated (0xe2d72), so the
+  income beside the box changes while it is open.
+- ACCEPT and Escape are the same. **There is no way to cancel**: the old rate has to be chosen again. A click beside the box does nothing.
+- Right click anywhere: help record 560.
+
+**Command summary** (0x8bab9; the text comes from 0xe2000, the routine that also counts the points; the box is the notice box 0xa5ebc with a title). Title
+R 59 in font 5 (spacing 2, fitted to 380 pixels), centred at box x + 190, y + 11; the lines in font 3 start at the left (x + 20, y + 42). In this order, a line only when
+its number is not 0:
+
+| Line | Text |
+|---|---|
+| 5 starting points | `5` + R 42 |
+| colonies by their best orbital base: 1, 2 or 3 points for the small, middle or large one | R 43 / 44, 45 / 46, 47 / 48 (several / one) |
+| communication technology: 1, 2 or 3 points for every base | points `:` technology name |
+| the leader with the highest command skill (of two equal ones the higher number) | points `:` leader name |
+| 2 points per colony with the race's command ability | points + R 49 |
+| government: half of the sum so far on top | points + R 50 |
+| total, only when it is above 5 | total + R 51 |
+| warships by hull class (class number + 1 points each) | R 52 (one) / 53 (several) with the class name (technology names 542 + class, 551 + class) |
+| other ships, 1 point each | R 54 / 55 |
+| points used | R 56 (one) / 57 |
+| maintenance | in brackets R 58 and `0 BC`, or `0 * total + rate * missing : cost BC`; nothing when no point is used |
+
+19 hyphens stand after the total and after the points used. The rate is 10 BC per missing point for a human, 12 - difficulty for an AI. Opening the box recalculates the points (a
+save with edited ships shows new numbers on the panel from then on). Any key or left click closes it.
+
+**Freighter box** (0x8b519).
+
+1. No freighters: the red warning box with H 223. All of them carry colonists (freighters - 5 x colonists on their way < 1): the same box, but **1.31 shows the
+   wrong text** (H 230, a message of the fleet screen; the right one is H 236). Option `fix.popup.freighter_box`.
+2. Else the slider box 0xc9eb0: `MAINPUPS.LBX` 52 at (175, 137) (in its own palette), H 237 centred in x 194 to 445, y 156 to 247, in the **style the panel was last written
+   in** (font 2 of the research points; the small font while a field has to be chosen). Numbers in font 2, green: 0, the chosen number and the most, centred at x 207,
+   320, 432. The marker is five columns wide and stands at x 212 + number x 207 / most, y 290 to 301; a click in the field x 212 to 418, y 286 to 298 gives
+   (x - 214) x most / 207. Arrows (entries 74, 75) at (190, 291) and (431, 291): one less, one more. CANCEL (76, also Escape) at (190, 311), ACCEPT (77, no key) at
+   (383, 311). **The keys are the wrong way round**: `+` takes one away, `-` adds one (same option). Help record 660. A drag with the button held follows the pointer (*hypothesis*: read in the
+   code of the slider field, not tried).
+3. ACCEPT: when the freighters would be used up, or not more than the surplus (+0x38) is left, the question box H 238 (surplus, word, number, word; words H 240 for one,
+   H 241) comes first, even for the number 0. After YES the notice box H 239; when it closes, the freighters (+0x36) are gone and the empire is recalculated. Nothing is paid back.
+
+**Food box**: no left click.
+
+**Help window** (0xa59a1). On the map a box of this kind stands at x 84, y (400 - (h + 85)) / 2 + 21, at least 5 (other screens: x 130, centred). All pages of a help entry stand one below the other:
+heading in font 4 at x + 20 (none when it starts with the character 20), 4 rows, the text in font 2 (13 rows per line, 339 wide), 8 rows; the first text starts at y 42. A text can
+set the column of the words that follow (code 7, `X`, number, full stop); a page with such columns is printed line by line.
+
+**Notice box pattern**: the three rows of dark colours inside every notice box are the colours 2, 3 and 4 of the box's own palette.
+
+**Checks** (2026-12-19). `tests/app/map_boxes_data_test.cpp` gives the remake the same clicks and keys as the original and compares the whole screen: 30 English and
+18 German captures equal except for the mouse pointer and the left edge of the TURN button. `tests/sim/commands_parity_test.cpp`: after the orders (30 percent; 50 then 10 percent; 16 of 40
+freighters) every byte of the colony table and of the player record equals the original's save, after the next turn the money, the sums and the colonies' outputs.
 
 ## Verification (2026-12-13)
 

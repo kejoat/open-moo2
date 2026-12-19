@@ -76,6 +76,14 @@ public:
     // The text language of the data: 0 English, 1 German, 2 French, 3 Spanish, 4 Italian, found by the E-string archive
     // of the language (formats::Language).
     [[nodiscard]] unsigned language() const;
+    // Help record `record` (docs/re/formats/lbx-text.md "Help records"): a title of which the first byte 0x14 means "no
+    // heading", the page's text and the number of the record that continues it (0 = none).
+    struct HelpRecord {
+        std::string title{};
+        std::string text{};
+        std::size_t next = 0;
+    };
+    [[nodiscard]] Expected<HelpRecord, std::string> help_record(std::size_t record);
     // The text of help record `record` (HELP.LBX or the data's language variant, entry 0: records of 1403 bytes, the
     // page text from offset 103): the item descriptions of the build screen. The text is the player's own data.
     [[nodiscard]] Expected<std::string, std::string> help_text(std::size_t record);

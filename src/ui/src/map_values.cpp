@@ -97,8 +97,8 @@ std::string fill_number(const std::string& format, std::int32_t value) {
     return out;
 }
 
-void draw_research(Writer& w, const render::FontSet& fonts, const MapValueTexts& texts, const sim::MapValues& v,
-                   std::int32_t pair_height) {
+render::TextStyle draw_research(Writer& w, const render::FontSet& fonts, const MapValueTexts& texts,
+                                const sim::MapValues& v, std::int32_t pair_height) {
     const auto fitted = [&](const std::string& text) { return w.style(fit_value_text(fonts, text, 1), false); };
     const std::string total = std::format("({})", v.freighters);
     if (v.research_pending) {
@@ -108,24 +108,24 @@ void draw_research(Writer& w, const render::FontSet& fonts, const MapValueTexts&
         s.font = 0;
         s.hspace.reset();
         w.centred(s, kResearchTop, texts.pending);
-        return;
+        return s;
     }
     if (!v.has_target) {
         // The original sizes the font with the text of the freighters' total, not with this text.
         w.centred(fitted(total), kResearchTop, texts.no_target);
-        return;
+        return fitted(total);
     }
     const std::string chance = std::format("{}%", v.research_chance);
     if (v.research_turns < 0) {
         const std::string none = "0 " + texts.research_unit;
         w.centred(fitted(none), kResearchTop, none);
-        return;
+        return fitted(none);
     }
     if (v.research_turns == 0) {
         w.centred(fitted(chance), kResearchTop - 12, chance);
         const std::string points = std::format("{} {}", v.research, texts.research_unit);
         w.centred(fitted(points), kResearchTop - 12 + pair_height, points);
-        return;
+        return fitted(points);
     }
     if (v.research_chance > 0) {
         const render::TextStyle s = fitted(chance);
@@ -141,6 +141,7 @@ void draw_research(Writer& w, const render::FontSet& fonts, const MapValueTexts&
     w.left(s, x + w.width(s, sign), y, turns);
     const std::string points = std::format("{} {}", grouped_number(v.research, texts.thousands), texts.research_unit);
     w.centred(fitted(points), kResearchTop, points);
+    return fitted(points);
 }
 
 }  // namespace
@@ -207,8 +208,8 @@ std::uint8_t value_pulse(std::uint32_t steps) noexcept {
     return static_cast<std::uint8_t>(at <= kValuePulseTop ? at : 2U * kValuePulseTop - at);
 }
 
-void draw_map_values(Surface& surface, const render::FontSet& fonts, const MapValueTexts& texts,
-                     const sim::MapValues& v, std::uint8_t pulse, std::int32_t shift) {
+render::TextStyle draw_map_values(Surface& surface, const render::FontSet& fonts, const MapValueTexts& texts,
+                                  const sim::MapValues& v, std::uint8_t pulse, std::int32_t shift) {
     Writer w(surface, fonts, pulse, shift);
     const auto fitted = [&](const std::string& text, bool negative) {
         return w.style(fit_value_text(fonts, text, 1), negative);
@@ -243,7 +244,7 @@ void draw_map_values(Surface& surface, const render::FontSet& fonts, const MapVa
     w.pair(freighter_fit, v.freighters_free < 0, kFreightersTop, unused, total,
            w.width(w.style(freighter_fit, false), unused + " " + total) + 4, 2, true);
 
-    draw_research(w, fonts, texts, v, w.height(command_fit.font));
+    return draw_research(w, fonts, texts, v, w.height(command_fit.font));
 }
 
 }  // namespace openmoo2::ui

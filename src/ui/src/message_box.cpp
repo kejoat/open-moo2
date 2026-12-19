@@ -68,6 +68,19 @@ NoticeLayout notice_layout(std::int32_t text_height) noexcept {
     return out;
 }
 
+NoticeLayout map_box_layout(std::int32_t text_height) noexcept {
+    constexpr std::int32_t kMapBoxX = 84;
+    constexpr std::int32_t kMapTop = 21;
+    constexpr std::int32_t kMapHeight = 400;
+    constexpr std::int32_t kTopMost = 5;
+    const std::int32_t y = std::max((kMapHeight - (text_height + kNoticeExtra)) / 2 + kMapTop, kTopMost);
+    NoticeLayout out;
+    out.at = {kMapBoxX, y};
+    out.close_at = {kMapBoxX + kNoticeCloseX, y + text_height + kNoticeCloseDown};
+    out.body_height = text_height;
+    return out;
+}
+
 Expected<std::shared_ptr<const ConfirmBoxArt>, std::string> load_confirm_box_art(Assets& assets) {
     auto art = std::make_shared<ConfirmBoxArt>();
     auto picture = assets.picture(kConfirmArchive, 0);
@@ -153,6 +166,16 @@ void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::
                        kConfirmTextArea + kConfirmTextMaxHeight / 2 - height / 2, style.colours[0]);
 }
 
+std::array<std::uint8_t, formats::kFontColourSlots> notice_title_ramp(const NoticeBoxArt& art, const Surface& surface,
+                                                                      std::uint8_t text_base) {
+    const Remap remap = make_picture_remap(art.palette, surface.palette());
+    const std::uint8_t dark = remap[text_base];
+    const std::uint8_t middle = remap[static_cast<std::uint8_t>(text_base + 1)];
+    const std::uint8_t light = remap[static_cast<std::uint8_t>(text_base + 2)];
+    const std::uint8_t darkest = ColourFinder(surface.palette()).closest({0, 0, 0});
+    return {darkest, dark, middle, middle, middle, light, light, light};
+}
+
 std::array<std::uint8_t, formats::kFontColourSlots> notice_text_ramp(const NoticeBoxArt& art, const Surface& surface,
                                                                      std::uint8_t text_base) {
     return text_ramp(make_picture_remap(art.palette, surface.palette()), text_base);
@@ -160,18 +183,19 @@ std::array<std::uint8_t, formats::kFontColourSlots> notice_text_ramp(const Notic
 
 NoticeLayout draw_notice_frame(Surface& surface, const NoticeBoxArt& art, std::int32_t text_height,
                                std::int32_t close_shift, render::Point shift) {
-    surface.clear_clip();
-    const Remap remap = make_picture_remap(art.palette, surface.palette());
     NoticeLayout geo = notice_layout(text_height);
     geo.at = {geo.at.x + shift.x, geo.at.y + shift.y};
     geo.close_at = {geo.close_at.x + shift.x, geo.close_at.y + shift.y + close_shift};
-    // The interior is a three-row pattern of dark greys (the original fills it with three colour bytes of its screen
-    // group; the remake picks the closest colours of the screen palette to the ones captured over the colonies list).
+    return draw_notice_frame_at(surface, art, geo);
+}
+
+NoticeLayout draw_notice_frame_at(Surface& surface, const NoticeBoxArt& art, const NoticeLayout& geo) {
+    surface.clear_clip();
+    const Remap remap = make_picture_remap(art.palette, surface.palette());
+    // The interior is a three-row pattern of dark greys: three colours of the box's own palette.
     {
-        const ColourFinder finder(surface.palette());
-        const std::array<std::uint8_t, 3> pattern{finder.closest({5, 5, 5}), finder.closest({5, 5, 8}),
-                                                  finder.closest({9, 9, 9})};
-        const std::int32_t total = text_height + kNoticeExtra;
+        const std::array<std::uint8_t, 3> pattern{remap[2], remap[3], remap[4]};
+        const std::int32_t total = geo.body_height + kNoticeExtra;
         for (std::int32_t y = geo.at.y + 5; y <= geo.at.y + total - 5; ++y) {
             for (std::int32_t x = geo.at.x + 5; x <= geo.at.x + 375; ++x) {
                 surface.pixels().put({x, y}, pattern[static_cast<std::size_t>((y - (geo.at.y + 5)) % 3)]);
@@ -289,6 +313,9 @@ NoticeBoxScreen::NoticeBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::s
 Transition NoticeBoxScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down ||
         (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
+        if (const auto on_close = std::exchange(on_close_, nullptr)) {
+            on_close();
+        }
         return Transition::pop();
     }
     return Transition::stay();

@@ -186,23 +186,44 @@ Expected<std::span<const std::uint8_t>, std::string> Assets::help_entry(std::siz
 }
 
 Expected<std::string, std::string> Assets::help_text(std::size_t record) {
+    auto help = help_record(record);
+    if (!help) {
+        return Unexpected<std::string>{help.error()};
+    }
+    return std::move(help->text);
+}
+
+Expected<Assets::HelpRecord, std::string> Assets::help_record(std::size_t record) {
     constexpr std::size_t kHeader = 4;
     constexpr std::size_t kRecordSize = 1403;
+    constexpr std::size_t kTitleSize = 80;
+    constexpr std::size_t kNextOffset = 99;
     constexpr std::size_t kTextOffset = 103;
     const auto bytes = help_entry(0);
     if (!bytes) {
         return Unexpected<std::string>{bytes.error()};
     }
-    const std::size_t at = kHeader + record * kRecordSize + kTextOffset;
-    if (bytes->size() < 4 || at >= bytes->size()) {
+    const std::size_t start = kHeader + record * kRecordSize;
+    if (start + kRecordSize > bytes->size()) {
         return Unexpected<std::string>{
             std::format("help record {} lies outside entry 0 of the help archive ({} bytes)", record, bytes->size())};
     }
-    std::string text;
-    for (std::size_t i = at; i < bytes->size() && i < at + kRecordSize - kTextOffset && (*bytes)[i] != 0; ++i) {
-        text.push_back(static_cast<char>((*bytes)[i]));
+    const auto string_at = [&bytes](std::size_t at, std::size_t size) {
+        std::string s;
+        for (std::size_t i = at; i < at + size && (*bytes)[i] != 0; ++i) {
+            s.push_back(static_cast<char>((*bytes)[i]));
+        }
+        return s;
+    };
+    HelpRecord out;
+    out.title = string_at(start, kTitleSize);
+    out.text = string_at(start + kTextOffset, kRecordSize - kTextOffset);
+    std::uint32_t next = 0;
+    for (std::size_t k = 0; k < 4; ++k) {
+        next |= std::uint32_t{(*bytes)[start + kNextOffset + k]} << (8U * k);
     }
-    return text;
+    out.next = next == 0xFFFFFFFFU ? record + 1 : next;
+    return out;
 }
 
 Expected<std::string, std::string> Assets::main_text(std::size_t entry) {

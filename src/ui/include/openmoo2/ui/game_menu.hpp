@@ -199,6 +199,7 @@ private:
     std::string text_;
     std::size_t step_ = 0;
     std::int32_t ticks_ = 0;
+    bool pressed_ = false;
 };
 
 }  // namespace openmoo2::ui

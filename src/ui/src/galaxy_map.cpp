@@ -572,9 +572,9 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
     return std::shared_ptr<const GalaxyMapArt>{std::move(art)};
 }
 
-void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
-                     const MapViewport& viewport, const Parallax& parallax, const MapOverlays* overlays,
-                     const TripLine* trip, const WideFrame* wide_frame) {
+render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
+                                  const MapViewport& viewport, const Parallax& parallax, const MapOverlays* overlays,
+                                  const TripLine* trip, const WideFrame* wide_frame) {
     const MapLayout layout = MapLayout::for_width(surface.width());
     const render::ClipRect area = layout.area();
     // An opaque screen: start from black (index 0), whatever the previous screen left.
@@ -655,9 +655,10 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     surface.clear_clip();
     draw_stardate(surface, art, view);
     if (view.values && art.fonts) {
-        draw_map_values(surface, *art.fonts, art.value_texts, *view.values, viewport.value_pulse,
-                        layout.shift({kValueBoxes[0].x, kValueBoxes[0].y}));
+        return draw_map_values(surface, *art.fonts, art.value_texts, *view.values, viewport.value_pulse,
+                               layout.shift({kValueBoxes[0].x, kValueBoxes[0].y}));
     }
+    return {};
 }
 
 GalaxyMapScreen::GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std::shared_ptr<const GalaxyMapArt> art)
@@ -765,6 +766,15 @@ Transition GalaxyMapScreen::handle(const InputEvent& event) {
         return design_handler_();
     }
     const bool left_click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
+    if (value_box_handler_ && event.type == InputEvent::Type::mouse_down && event.button != MouseButton::middle) {
+        for (std::size_t k = 0; k < kValueBoxes.size(); ++k) {
+            const auto box = static_cast<ValueBox>(k);
+            const bool research = box == ValueBox::research && left_click;
+            if (!research && map_layout_.place(kValueBoxes[k]).contains(event.pos)) {
+                return value_box_handler_(box, !left_click);
+            }
+        }
+    }
     if (!left_click) {
         navigate(event);
         return Transition::stay();
@@ -900,8 +910,10 @@ void GalaxyMapScreen::draw(Surface& surface) {
             wide_frame_ = make_wide_frame(*art_->frame, map_layout_);
         }
         overlays_.settings = overlay_settings_ != nullptr ? *overlay_settings_ : OverlaySettings{};
-        draw_galaxy_map(surface, *art_, view_, viewport_, parallax_, overlays_.settings.any() ? &overlays_ : nullptr,
-                        trip_ ? &*trip_ : nullptr, wide_frame_ ? &*wide_frame_ : nullptr);
+        panel_text_style_ = draw_galaxy_map(surface, *art_, view_, viewport_, parallax_,
+                                            overlays_.settings.any() ? &overlays_ : nullptr, trip_ ? &*trip_ : nullptr,
+                                            wide_frame_ ? &*wide_frame_ : nullptr);
+        screen_palette_ = surface.palette();
     }
 }
 

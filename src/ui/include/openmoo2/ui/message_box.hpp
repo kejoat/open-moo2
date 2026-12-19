@@ -106,6 +106,8 @@ struct NoticeLayout {
     std::int32_t body_height = 0;  // rows of the body picture between the top and the bottom picture
 };
 [[nodiscard]] NoticeLayout notice_layout(std::int32_t text_height) noexcept;
+// The same for a box over the middle of the galaxy map (the original's other place, for its help windows there).
+[[nodiscard]] NoticeLayout map_box_layout(std::int32_t text_height) noexcept;
 
 // The question: YES / NO (the hot keys Y and N, Enter = YES, Escape = NO). `answer` is called once with the choice and
 // the box closes.
@@ -138,6 +140,8 @@ class NoticeBoxScreen final : public Screen {
 public:
     NoticeBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
                     std::string text, std::uint8_t text_base = kNoticeTextBase, render::Point shift = {});
+    // Called once when the box closes: what the original does only then.
+    void set_on_close(std::function<void()> on_close) { on_close_ = std::move(on_close); }
     [[nodiscard]] std::string_view name() const noexcept override { return "notice-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -149,12 +153,18 @@ private:
     std::string text_;
     std::uint8_t text_base_ = kNoticeTextBase;
     render::Point shift_{};
+    std::function<void()> on_close_{};
 };
 
 // The box without text (its frame, the interior pattern and the CLOSE button) for a text of `text_height` pixels, and
 // the text ramp of a box on `surface`'s palette: what a screen that prints its own lines in the box needs.
 NoticeLayout draw_notice_frame(Surface& surface, const NoticeBoxArt& art, std::int32_t text_height,
                                std::int32_t close_shift = 0, render::Point shift = {});
+NoticeLayout draw_notice_frame_at(Surface& surface, const NoticeBoxArt& art, const NoticeLayout& layout);
+// The colours of a heading in font 5: the middle shade with light upper edges and dark lower ones.
+[[nodiscard]] std::array<std::uint8_t, formats::kFontColourSlots> notice_title_ramp(const NoticeBoxArt& art,
+                                                                                    const Surface& surface,
+                                                                                    std::uint8_t text_base);
 [[nodiscard]] std::array<std::uint8_t, formats::kFontColourSlots> notice_text_ramp(const NoticeBoxArt& art,
                                                                                    const Surface& surface,
                                                                                    std::uint8_t text_base);
