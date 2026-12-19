@@ -317,6 +317,7 @@ TEST_CASE("commands: the colonise answer gives the original's records", "[comman
         for (int p = 0; p < ours.num_players; ++p) {
             CHECK(ours.players.u32(p, 0x32) == want.players.u32(p, 0x32));
         }
+        CHECK(ours.num_colonies == want.num_colonies);
         CHECK(ours.colonise_done == want.colonise_done);
         if (ours.players.u8(0, 0x5A1) ==
             0xFF) {  // else a leader's offer is still open, which the original had answered

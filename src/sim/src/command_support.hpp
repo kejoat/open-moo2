@@ -39,6 +39,8 @@ public:
         EconomyState& st = ts_.economy_shell;
         std::swap(st.rng, ts_.rng);
         swap_all(st);
+        // A founding can raise the colony count; a colony beyond it would be left out of every turn (#255).
+        ts_.num_colonies = st.num_colonies;
         st.effects.clear();
         st.notes.clear();
     }
