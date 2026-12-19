@@ -306,6 +306,8 @@ public:
     // The star under a screen point (the nearest within the pick radius), nullopt when none or an icon covers it.
     [[nodiscard]] std::optional<std::size_t> star_at(render::Point at) const;
     [[nodiscard]] std::optional<std::size_t> icon_at(render::Point at) const;
+    // The top-left corner of a fleet's icon on the map; nullopt for a fleet without one.
+    [[nodiscard]] std::optional<render::Point> icon_position(std::size_t icon) const;
     [[nodiscard]] const sim::GalaxyView& view() const noexcept { return view_; }
     // Replaces the galaxy view after an order changed the ships.
     void set_view(sim::GalaxyView view) {

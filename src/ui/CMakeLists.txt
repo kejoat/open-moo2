@@ -58,6 +58,7 @@ openmoo2_add_module(ui
         src/info_pages.cpp
         src/info_lists.cpp
         src/info_reference.cpp
+        src/growing_box.cpp
         src/info_screen.cpp
         src/info_summary.cpp
         src/event_clip_screen.cpp
