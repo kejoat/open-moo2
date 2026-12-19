@@ -130,7 +130,7 @@ void GameSound::tick() {
     }
 }
 
-bool GameSound::play_effect(std::uint8_t entry) {
+bool GameSound::play_effect(std::uint8_t entry, int pitch) {
     if (files_ == nullptr) {
         return false;
     }
@@ -155,11 +155,12 @@ bool GameSound::play_effect(std::uint8_t entry) {
     }
     next_effect_ = (pick + 1) % kEffectChannels;
     audio::VolumeSink& sink = *effect_sinks_[pick];
-    if (!sink.open({clip->rate, clip->channels})) {
+    const auto rate = static_cast<std::uint32_t>(std::max(1, static_cast<int>(clip->rate) + pitch));
+    if (!sink.open({rate, clip->channels})) {
         return false;
     }
     sink.queue(clip->data);
-    playing_[pick] = {entry, clip->data, {clip->rate, clip->channels}, ++effects_started_};
+    playing_[pick] = {entry, clip->data, {rate, clip->channels}, ++effects_started_};
     return true;
 }
 

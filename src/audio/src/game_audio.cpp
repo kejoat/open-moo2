@@ -29,7 +29,7 @@ struct EffectInfo {
     std::string_view name;
 };
 // Entry numbers of SOUND.LBX as the original's call sites pass them (docs/re/game-audio.md).
-constexpr std::array<EffectInfo, 33> kEffects{{
+constexpr std::array<EffectInfo, 47> kEffects{{
     {41, "click"},
     {40, "button"},
     {51, "new-turn"},
@@ -62,6 +62,20 @@ constexpr std::array<EffectInfo, 33> kEffects{{
     {21, "beam-21"},
     {22, "beam-22"},
     {23, "beam-23"},
+    {59, "launch-59"},
+    {60, "launch-60"},
+    {61, "launch-61"},
+    {4, "field-4"},
+    {43, "explosion-long"},
+    {8, "blast-8"},
+    {20, "blast-20"},
+    {25, "blast-25"},
+    {47, "blast-47"},
+    {62, "monster-62"},
+    {63, "monster-63"},
+    {64, "monster-64"},
+    {65, "monster-65"},
+    {66, "monster-66"},
     {0, "?"},
 }};
 
@@ -266,7 +280,7 @@ void GameAudio::request_music(MusicCue cue, int theme) {
     }
 }
 
-void GameAudio::effect(Effect e) {
+void GameAudio::effect(Effect e, int pitch) {
     if (effects_ == 0) {
         return;
     }
@@ -275,13 +289,13 @@ void GameAudio::effect(Effect e) {
         return;
     }
     OPENMOO2_LOG_INFO("audio", "effect: {} (entry {})", effect_name(e), entry);
-    backend_.play_effect(entry);
+    backend_.play_effect(entry, pitch);
 }
 
 void GameAudio::order(const EffectOrder& o) {
     switch (o.kind) {
         case EffectOrder::Kind::play:
-            effect(o.effect);
+            effect(o.effect, o.pitch);
             break;
         case EffectOrder::Kind::fade:
             OPENMOO2_LOG_INFO("audio", "effect: {} (entry {}) fades", effect_name(o.effect), effect_entry(o.effect));

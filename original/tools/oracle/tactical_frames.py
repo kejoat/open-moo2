@@ -6,7 +6,8 @@ would show on the screen is kept.
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\tactical_frames.py DUMPDIR OUTDIR
         [--set ADDR=VALUE ...] [--record SLOT:OFFSET:SIZE=VALUE ...] [--pointer X,Y] [--view X,Y] [--png N,N..|all]
-        [--as-is] {move SHIP X Y | turn SHIP X Y | fire SHIP TARGET | call ADDR [REG=VALUE ...]}
+        [--as-is] [--before ACTION,ARG,...]
+        {move SHIP X Y | turn SHIP X Y | fire SHIP TARGET | stacks SIDE | call ADDR [REG=VALUE ...]}
 
 The dump is mapped as in `tactical_ref.py`, but here the drawing, the page flips and the picture loader run: the
 loader is fed from the player's installed data. A "frame" is the off page (640 x 480, one byte per pixel) at the moment
@@ -14,7 +15,8 @@ the original copies it to the display, with the palette of that moment. Waits an
 the original would wait since the last time mark), sounds are listed with their entry number. OUTDIR gets frames.json
 (one entry per frame: hash, ticks, sounds, random state), the chosen frames of the action (counted from 0) as PNG, and
 state.txt, the battle before the action in the form of docs/tools/tactical-state.md; the printed `anim` line is a case
-for the screen's animation test. `--as-is`: the dump was taken in the middle of a battle (no rebuild, its own pointer). ADDR is a data address as in
+for the screen's animation test. `--before`: an action that happens before the state is taken (a launch before the
+stacks fly on). `--as-is`: the dump was taken in the middle of a battle (no rebuild, its own pointer). ADDR is a data address as in
 labels.csv, values are words. Dumps and outputs hold game data: keep them under local/.
 """
 from __future__ import annotations
@@ -32,6 +34,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent.parent))
 import lbx  # noqa: E402
 import tactical_cases as TC  # noqa: E402
+import tactical_data  # noqa: E402
 from oracle.check_ai_colonies import SEGMENT_OPS  # noqa: E402
 from oracle.emu import Oracle, OracleError  # noqa: E402
 from oracle.tactical_ref import COMBAT_PTR, DC, DD, REC, TIMER_READ, install_dir  # noqa: E402
@@ -238,6 +241,10 @@ class Frames:
         self.call(0x38B5E, eax=ship, edx=r8(a + 0x21) * 20, ebx=r8(a + 0x22) * 20, ecx=target,
                   stack=(r8(t + 0x21) * 20, r8(t + 0x22) * 20, 0))
 
+    def stacks(self, side: int) -> None:
+        """The missiles and fighters of the turn of a side fly on."""
+        self.call(0x44EA4, eax=side)
+
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -248,6 +255,7 @@ def main() -> int:
     ap.add_argument('--pointer', default='320,470')
     ap.add_argument('--as-is', action='store_true')
     ap.add_argument('--view', default='', metavar='X,Y', help='the cell in the middle of the view')
+    ap.add_argument('--before', default='', metavar='ACTION,ARG,...')
     ap.add_argument('--png', default='')
     ap.add_argument('--data', type=Path)
     ap.add_argument('action', nargs='+')
@@ -270,10 +278,15 @@ def main() -> int:
         f.call(0x49D09, **dict(zip(('eax', 'edx'), (int(v) for v in a.view.split(',')))))
     if not a.as_is:
         f.rebuild()
+    if a.before:
+        name, *numbers = a.before.split(',')
+        getattr(f, name)(*(int(v) for v in numbers))
+        f.rebuild()                               # as at the start of the next turn
     if what == 'move':
         f.legal_cells(int(args[0]))
     first = len(f.frames)
-    state, _ = TC.state_text(f.o.read)
+    sizes = {k: tactical_data.effect_picture(*v) for k, v in TC.EFFECTS.items()}
+    state, _ = TC.state_text(f.o.read, sizes)
     case = f'{what} {" ".join(args)} tick={f.g16(SCREEN_TICK)} viewer={f.g16(VIEWER)} ' \
            f'pointer={f.g16(POINTER_X)},{f.g16(POINTER_Y)}'
     if what == 'call':

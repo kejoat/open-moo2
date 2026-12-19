@@ -127,6 +127,12 @@ void TacticalBattle::snap_view(int x, int y) {
     }
 }
 
+void TacticalBattle::tell_redrawn(int i) const {
+    if (effects_on()) {
+        tell({.kind = TacticalEvent::Kind::view, .ship = i});
+    }
+}
+
 void TacticalBattle::tell_energy(int a, int t, const ShipDamageResult& done) const {
     const RecordTable& S = s_.combat.ships;
     // The original swaps the two marks of the hit here: the shield lights up when the energy went through to the hull.
@@ -528,21 +534,29 @@ void TacticalBattle::destroy_fx(int i, int x, int y, int how) {
     RecordTable& S = ships();
     if (effects_on() && completely_on_screen(i) == 0) {
         snap_view(s16(x) / 20, s16(y) / 20);
+        tell({.kind = TacticalEvent::Kind::view, .ship = i});
     }
     if (S.u8(i, sf::original_owner) >= kFirstMonster) {
         // a monster breaks up in its own picture whatever destroyed it: no draws and no blast at its neighbours
         S.w16(i, sf::web_damage, 0);
+        if (effects_on()) {
+            tell({.kind = TacticalEvent::Kind::break_up, .ship = i, .x = s16(x), .y = s16(y)});
+        }
         S.w8(i, sf::removed, 5);
         screen_rebuild();
+        tell_redrawn(i);
         return;
     }
     if (s16(how) == 1) {
         S.w16(i, sf::web_damage, 0);
-        if (!options_.explosion_draws) {
-            (void)rnd(3);  // Q8: the sound of the small explosion is picked from the game's stream
+        // Q8: the sound of the small explosion is picked from the game's stream
+        const int sound = options_.explosion_draws ? 1 : rnd(3);
+        if (effects_on()) {
+            tell({.kind = TacticalEvent::Kind::break_up, .ship = i, .x = s16(x), .y = s16(y), .roll = sound});
         }
         S.w8(i, sf::removed, 5);
         screen_rebuild();
+        tell_redrawn(i);
         return;
     }
     sphere_fx(i, x, y, s16(how), explosion_shots(i));
@@ -561,13 +575,13 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
     a = s16(a);
     if (effects_on() && completely_on_screen(a) == 0) {
         snap_view(S.u8(a, sf::grid_x), S.u8(a, sf::grid_y));
+        tell({.kind = TacticalEvent::Kind::view, .ship = a});
     }
     const auto [ox, oy] = center_offsets(a);
     const int cx = s16(s16(x + ox) - s16(s_.view_x * 20));
     const int cy = s16(s16(y + oy) - s16(s_.view_y * 20));
-    if (kind == 3) {
-        (void)rnd(10);
-    }
+    const int sound = kind == 3 ? rnd(10) : 0;
+    const bool shown = listener_ && effects_on();
     const EffectPicture pic = kind >= 0 && kind <= 4 ? pictures_[static_cast<std::size_t>(kind)] : EffectPicture{};
     const std::int64_t half = s16(pic.width / 2);
     const std::int64_t r2 = static_cast<std::int32_t>(half * half);
@@ -591,9 +605,25 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
             }
         }
     }
+    if (shown) {
+        std::vector<TacticalHarm> reached;
+        for (const Hit& h : hits) {
+            reached.push_back({h.ship, 0, 0});
+        }
+        tell({.kind = TacticalEvent::Kind::blast,
+              .ship = a,
+              .x = s16(x),
+              .y = s16(y),
+              .roll = sound,
+              .sphere = kind,
+              .harm = std::move(reached)});
+    }
     if (rules_effects()) {
         if (options_.explosion_draws) {
             // Q8 fix: no shaking draws; the exploding ship is gone before its blast hits (the end of the animation)
+            for (int f = 0; shown && f <= s16(pic.frames); f += s_.network != 0 || s_.super_fast == 1 ? 2 : 1) {
+                tell({.kind = TacticalEvent::Kind::blast_step, .ship = a, .frame = f});
+            }
             if (kind == 3 || kind == 4) {
                 S.w8(a, sf::removed, 5);
             }
@@ -613,6 +643,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
                         ? t_.explosion_front[static_cast<std::size_t>(kind)][static_cast<std::size_t>(f)]
                         : 0;
                 const std::int64_t rr = static_cast<std::int32_t>(r * r);
+                std::vector<TacticalShake> shaken;
                 for (const Hit& h : hits) {
                     const int hull = S.u8(h.ship, sf::hull_class);
                     bool shake = false;
@@ -624,9 +655,12 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
                         shake = h.d2 <= rr + hull * 25 && (r <= 0x54 || h.d2 <= rr - 625);
                     }
                     if (shake) {
-                        (void)rnd(5);
-                        (void)rnd(5);
+                        const int dx = rnd(5) - 3;
+                        shaken.push_back({h.ship, dx, rnd(5) - 3});
                     }
+                }
+                if (shown) {
+                    tell({.kind = TacticalEvent::Kind::blast_step, .ship = a, .frame = f, .shaken = std::move(shaken)});
                 }
             }
             s_.moving = -1;
@@ -681,6 +715,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
             }
         }
     }
+    std::vector<TacticalHarm> harm;
     for (const Hit& h : hits) {
         const auto [dmg, loss] = damage(h.d2);
         int dd = static_cast<int>(static_cast<std::int64_t>(dmg) * (100 - s16(loss)) / 100);
@@ -695,10 +730,15 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
         }
         if (kind == 2) {
             S.w16(h.ship, sf::structure_damage, S.i16(h.ship, sf::structure_damage) + s16(dd));
+            harm.push_back({h.ship, s16(dd), 0});
         } else {
             const int fac = Combat::facing_shield(bearing(h.ship, a));
-            (void)c_.ship_damage(h.ship, tot, fac, 0, 0, 0, 0, 0);
+            const ShipDamageResult r = c_.ship_damage(h.ship, tot, fac, 0, 0, 0, 0, 0);
+            harm.push_back({h.ship, r.damage, r.absorbed});
         }
+    }
+    if (shown) {
+        tell({.kind = TacticalEvent::Kind::blast_harm, .ship = a, .harm = std::move(harm)});
     }
     for (const Hit& h : hits) {
         if (S.u8(h.ship, sf::removed) == 0) {
@@ -710,6 +750,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
     }
     if (rules_effects()) {
         screen_rebuild();
+        tell_redrawn(a);
     }
 }
 
@@ -1795,12 +1836,16 @@ void TacticalBattle::move_stacks(int side) {
     const int side16 = side & 0xFFFF;
     const int defender = s_.combat.defender_player;
     bool settled = false;
+    if (effects_on()) {
+        tell({.kind = TacticalEvent::Kind::stacks_begin});
+    }
     for (int guard = 0; !settled && !stopped(); ++guard) {
         if (guard > 100000) {
             unsupported("an endless stack flight");
             return;
         }
         settled = true;
+        bool seen = false;  // one of them is on the screen
         std::vector<std::pair<int, int>> arrived;
         for (int k = 0; k < kTacticalStacks; ++k) {
             const int tgt = K.i16(k, mf::target);
@@ -1818,12 +1863,16 @@ void TacticalBattle::move_stacks(int side) {
             const int x = s16(ox + S.u8(tgt, sf::grid_x) * 20);
             const int y = s16(oy + S.u8(tgt, sf::grid_y) * 20);
             const int hit = move_missile(k, x, y, K.u8(k, mf::speed)) & 0xFF;
+            seen = seen || on_screen(K.i16(k, mf::x) / 20, K.i16(k, mf::y) / 20) != 0;
             if (x != K.i16(k, mf::x) || y != K.i16(k, mf::y)) {
                 settled = false;
             }
             if (hit == 1 && (w_kind(K.i16(k, mf::weapon)) != 4 || K.u8(k, mf::state) == 1)) {
                 arrived.emplace_back(k, K.i16(k, mf::target));
             }
+        }
+        if (seen && effects_on()) {
+            tell({.kind = TacticalEvent::Kind::stacks_step});
         }
         for (std::size_t c = 0; c < arrived.size() && !stopped(); ++c) {
             const auto [k, tgt] = arrived[c];
@@ -1964,9 +2013,15 @@ void TacticalBattle::launch_fx(int m, int x, int y, int flag) {
         limit = 10000;
         K.w16(m, mf::flight, 10000);
     }
+    if (effects_on()) {
+        tell({.kind = TacticalEvent::Kind::launch, .ship = K.i16(m, mf::ship), .weapon = w});
+    }
     int hit = 0;
     for (int i = 0; s16(i) < limit && hit == 0 && !stopped(); i += step) {
         hit = move_missile(m, x, y, step * 4) & 0xFF;
+        if (effects_on()) {
+            tell({.kind = TacticalEvent::Kind::stacks_step});
+        }
         if (s16(flag) == 1) {
             if (K.i16(first, mf::count) <= 0) {
                 retarget_missile(m);
@@ -2016,6 +2071,7 @@ void TacticalBattle::resolve_stack(int m, int x, int y) {
     const bool fighter = w_kind(w) == 4;
     int ev = 0;
     int facing = 0;
+    int from = 0;  // where the stack comes from, as a facing
     if (flag == 0) {
         if (c_.has_special(t, sp::missile_field) != 0) {
             for (int i = 0; i < K.i16(m, mf::count); ++i) {
@@ -2023,8 +2079,18 @@ void TacticalBattle::resolve_stack(int m, int x, int y) {
                     K.w16(m, mf::count, K.i16(m, mf::count) - 1);
                 }
             }
+            if (effects_on()) {
+                c_.hooks.show_ship(t, false);
+                tell({.kind = TacticalEvent::Kind::stack_field,
+                      .ship = t,
+                      .x = x,
+                      .y = y,
+                      .x2 = K.i16(m, mf::x),
+                      .y2 = K.i16(m, mf::y)});
+            }
         }
         point_defence(t, x, y, m);
+        from = ((bearing_xy(t, K.i16(m, mf::x), K.i16(m, mf::y)) * 2 + 22) / 45 + S.u8(t, kFacing)) % 16;
         if (fighter) {
             facing = c_.weakest_shield(t);
         } else {
@@ -2068,6 +2134,17 @@ void TacticalBattle::resolve_stack(int m, int x, int y) {
     }
     if (done + shield_done > 0 && flag == 0 && effects_on() && completely_on_screen(t) == 0) {
         snap_view(s16(x) / 20, s16(y) / 20);
+        tell({.kind = TacticalEvent::Kind::view, .ship = t});
+    }
+    if (done + shield_done > 0 && flag == 0 && effects_on()) {
+        tell({.kind = TacticalEvent::Kind::stack_hit,
+              .ship = t,
+              .target = t,
+              .x = s16(x),
+              .y = s16(y),
+              .facing = from,
+              .damage = done,
+              .absorbed = shield_done});
     }
     if (flag == 0) {
         const int dead = c_.is_dead(t);

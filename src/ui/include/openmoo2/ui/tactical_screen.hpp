@@ -63,6 +63,7 @@ struct TacticalShip {
     bool removed = false;      // destroyed or retreated: not drawn
     bool still = false;        // its turn is over: engines off (not part of the set-up text)
     bool charged = false;      // it has stored energy that glows round it (not part of the set-up text either)
+    bool monster = false;      // built by one of the sides 10 and up: all four pictures of its movement, 0 to 3
     friend bool operator==(const TacticalShip&, const TacticalShip&) = default;
 };
 
@@ -82,6 +83,7 @@ struct TacticalSetup {
     std::int32_t hover_y = -1;
     std::int32_t hover_size = 1;    // edge of the box in cells
     std::int32_t hidden = -1;       // slot of a ship that is drawn apart (an animation), -1 none
+    bool stacks_apart = false;      // so are the stacks aimed at it
     bool over_picture = false;      // the surface keeps its picture: no background is drawn under the ships
     std::int32_t planet_type = -1;  // CMBTPLNT.LBX picture block of the planet slot, -1 = no planet picture
     std::int32_t planet_size = 0;   // size 0..4 inside the block
@@ -112,6 +114,7 @@ struct TacticalFacing {
 [[nodiscard]] std::string format_tactical_setup(const TacticalSetup& setup);
 
 struct TacticalBeamArt;
+struct TacticalEffectArt;
 struct TacticalArt {
     formats::Vga6Palette palette{};  // FONTS.LBX palette 3 with the combat palette on top, the ship colours applied
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
@@ -124,6 +127,7 @@ struct TacticalArt {
     std::map<std::array<std::int32_t, 7>, std::shared_ptr<const render::Sprite>> ships{};
     std::shared_ptr<const TacticalBeamArt> beams{};  // of a battle that is played (TacticalSetup::all_pictures)
     std::array<std::vector<std::shared_ptr<const render::Sprite>>, 6> energy{};  // the same; [hull class][frame]
+    std::shared_ptr<const TacticalEffectArt> effects{};                          // the same
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Assets& assets,

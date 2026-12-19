@@ -39,8 +39,8 @@ public:
         playing = false;
     }
     bool music_playing() const override { return playing; }
-    bool play_effect(std::uint8_t entry) override {
-        log.push_back("effect " + std::to_string(entry));
+    bool play_effect(std::uint8_t entry, int pitch) override {
+        log.push_back("effect " + std::to_string(entry) + (pitch == 0 ? "" : " pitch " + std::to_string(pitch)));
         return true;
     }
     void fade_effect(std::uint8_t entry) override { log.push_back("fade " + std::to_string(entry)); }
