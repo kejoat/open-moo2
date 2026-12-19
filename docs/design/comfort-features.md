@@ -64,6 +64,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | Shift + Tab | the next own fleet that stands at a star without an order |
 | F5, F9 | quick save, quick load |
 | F10, F11 | settings, full screen (from before) |
+| G, Escape on the map | the GAME menu (#236; Escape in Remake only, the original ignores it there) |
 
 - Going from one main screen to another closes the first as Escape does, so the way back always leads to the map.
   Screens with something unfinished (the build screen, questions, battles, the council) keep their keys; nothing can
