@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 
+#include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/edition.hpp"
 #include "openmoo2/platform/window.hpp"
@@ -167,7 +168,7 @@ TEST_CASE("edition notes: 1.31 data is quiet, other editions and languages give 
 }
 
 TEST_CASE("edition fingerprint follows the LBX files only", "[app][edition]") {
-    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "openmoo2-fingerprint-test";
+    const std::filesystem::path dir = test::unique_root("openmoo2-fingerprint-test");
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     {

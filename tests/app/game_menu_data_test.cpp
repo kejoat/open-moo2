@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "../test_tmp.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -106,7 +107,7 @@ TEST_CASE("game menu: the pages equal DOSBox captures of the original (needs MOO
     const std::string dump = content::environment_variable("OPENMOO2_GAME_MENU_DUMP");  // folder for the own pictures
     std::ifstream cases(content::from_utf8(cases_file));
     REQUIRE(cases);
-    const fs::path saves = fs::temp_directory_path() / "openmoo2-game-menu-data";
+    const fs::path saves = test::unique_root("openmoo2-game-menu-data");
     fs::remove_all(saves);
     fs::create_directories(saves);
     auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");

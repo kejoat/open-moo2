@@ -11,6 +11,7 @@
 #include <string>
 
 #include "../save/synthetic_save.hpp"
+#include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
@@ -54,7 +55,7 @@ save::SaveFile synthetic_game(std::uint32_t seed, std::uint16_t stardate) {
 Game running_game(const std::string& name, save::SidecarMode mode, std::uint16_t stardate = 35001) {
     Game g;
     g.data = test::make_galaxy_data(name + "-data");
-    g.root = fs::temp_directory_path() / (name + "-saves");
+    g.root = test::unique_root(name) / "saves";
     fs::remove_all(g.root);
     const fs::path start = g.root.parent_path() / (name + "-start") / "START.GAM";
     fs::remove_all(start.parent_path());

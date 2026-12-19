@@ -9,6 +9,7 @@
 #include <fstream>
 
 #include "../save/synthetic_save.hpp"
+#include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -143,7 +144,7 @@ TEST_CASE("app: a headless run without a saves folder has no quick save file", "
 TEST_CASE("app: the auto-save files rotate up to the chosen number", "[app][comforts]") {
     app::Session session;
     session.game_mode = save::SidecarMode::classic;
-    const fs::path dir = fs::temp_directory_path() / "openmoo2-auto-save-slots";
+    const fs::path dir = test::unique_root("openmoo2-auto-save-slots");
     fs::remove_all(dir);
     fs::create_directories(dir);
     const fs::path first = dir / "AUTOSAVE.GAM";

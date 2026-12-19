@@ -13,6 +13,7 @@
 #include <set>
 #include <string>
 
+#include "../test_tmp.hpp"
 #include "openmoo2/content/rule_set.hpp"
 
 using namespace openmoo2;
@@ -102,7 +103,7 @@ TEST_CASE("galaxy rules: bad tables give errors with file and entry", "[galaxy][
 }
 
 TEST_CASE("galaxy rules: a modern overlay changes a value, classic stays", "[galaxy][rules]") {
-    const auto tmp = fs::temp_directory_path() / ("openmoo2-rules-" + std::to_string(std::rand()));
+    const auto tmp = test::unique_root("openmoo2-rules");
     fs::create_directories(tmp / "opt-test");
     fs::copy(rules_root() / "classic-1.31", tmp / "classic-1.31", fs::copy_options::recursive);
     {
