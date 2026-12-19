@@ -541,12 +541,11 @@ constexpr int kAttackerStartX = 18, kAttackerKilledX = 80, kNameX = 120, kDefend
               kDefenderKilledCountX = 312;
 constexpr std::size_t kReportFont = 3;
 constexpr std::size_t kReportTitleFont = 5;
-constexpr std::int32_t kReportTextTop = 39;  // the first line's origin below the box top
-constexpr std::int32_t kReportTitleTop = 8;  // the title's origin below the box top
+constexpr std::int32_t kReportTextTop = 42;  // the first line's origin below the box top
+constexpr std::int32_t kReportTitleTop = 11;  // the title's origin below the box top
 constexpr std::int32_t kReportTitleSpacing = 2;
 constexpr std::int32_t kReportBoxCentre = 320;
-constexpr std::int32_t kReportResultCentre = 312;
-constexpr std::int32_t kReportCloseShift = 2;  // the CLOSE button sits 60 below the text, not 58
+constexpr std::int32_t kReportCentreExtra = 2;  // the result is centred in the widest line and this (measured)
 
 }  // namespace
 
@@ -595,8 +594,8 @@ void CombatReportScreen::draw(Surface& surface) {
         last_line = std::max(last_line, t.line);
     }
     // The box holds the lines and sits like a notice of that many lines (the title is part of its top picture).
-    const std::int32_t text_height = (last_line + 1) * kCombatReportLinePitch - 6;
-    const NoticeLayout geo = draw_notice_frame(surface, *art_, text_height, kReportCloseShift);
+    const std::int32_t text_height = (last_line + 1) * kCombatReportLinePitch - 1;
+    const NoticeLayout geo = draw_notice_frame(surface, *art_, text_height);
     render::TextStyle ts;
     ts.font = kReportFont;
     ts.colours = notice_text_ramp(*art_, surface, kNoticeTextBaseMap);
@@ -604,12 +603,14 @@ void CombatReportScreen::draw(Surface& surface) {
     render::TextStyle title = ts;
     title.font = kReportTitleFont;
     title.hspace = kReportTitleSpacing;
+    title.colours = notice_title_ramp(*art_, surface, kNoticeTextBaseMap);
     const std::int32_t title_w = render::text_width(*fonts_, title, report_.title);
     render::draw_text(surface.pixels(), *fonts_, title, {kReportBoxCentre - title_w / 2, geo.at.y + kReportTitleTop},
                       report_.title, nullptr);
     const std::int32_t top = geo.at.y + kReportTextTop;
     std::int32_t pen = 0;  // end of the previous text of the line
     int pen_line = -1;
+    std::int32_t right = 0;  // end of the widest line; the result comes last
     for (const CombatReportText& t : texts) {
         if (t.text.empty()) {
             continue;
@@ -621,10 +622,11 @@ void CombatReportScreen::draw(Surface& surface) {
             x = pen + t.x;
         }
         if (t.centred) {
-            x = kReportResultCentre - w / 2;
+            x = kCombatReportTextLeft + (right - kCombatReportTextLeft + kReportCentreExtra - w) / 2;
         }
         render::draw_text(surface.pixels(), *fonts_, ts, {x, y}, t.text, nullptr);
         pen = x + w;
+        right = std::max(right, pen);
         pen_line = t.line;
     }
 }

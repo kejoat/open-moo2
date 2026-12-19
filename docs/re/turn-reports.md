@@ -292,8 +292,10 @@ Static (decompiled routines of the per-battle caller, the popup, the report buil
   defence present at the start (bits 1, 2, 8, 4 in that order = buildings 26, 27, 47, 42, name 295 + id; killed = bit gone at the
   end), then two blank lines and the result (messages 21 attacker, 22 defender, 23 nobody won). The layout is the original's text
   codes (x 35 / 255 for the names, 0 and +25 / 227 and +21 for the headings, 18 / 80 / name 120 / 250 / 312 for the rows, line pitch 15).
-  Pixel positions of every text equal the captured box (title, names, headings, two rows, result); frame pattern colours and the CLOSE
-  button were compared by eye only. The sim hook is `TurnHooks::battle_summary` (`CombatSummary`, filled in `Combat::strategic_combat`
+  The box is a notice box whose text is 15 pixels a line, less 1; the title has the colours of a notice's title (dark to light), the rest
+  those of its text; title and first line start 11 and 42 pixels below the box top; the result is centred in the widest line, not in
+  the box. *Verified* 2026-12-19 (#262): the whole window equals three English captures and a German one over the galaxy map in every pixel,
+  the German one but for the monster's name (below). The sim hook is `TurnHooks::battle_summary` (`CombatSummary`, filled in `Combat::strategic_combat`
   where the end message is made; `BattleEnv::auto_battle_done`).
 - **Sides that are no empires** (0x40CC3, *verified* 2026-12-19 for the invaders and the guardian): the report names them with words of the
   program. The remake takes the same words from the player's data: E strings 659 (9), 173, 246, 272, 281, 324 (10 .. 14) and, for the
@@ -303,6 +305,6 @@ Static (decompiled routines of the per-battle caller, the popup, the report buil
   of its program, the same in English and German).
 - When nobody is attacked: monsters and invaders that already stand at a star (mode 0) do not attack at the end of a turn, ships that
   arrive do. A dragon that arrives at a colony first asks for money (a dialog with its picture, 500 BC in the test); refusing starts the
-  attack. *verified* 2026-12-19.
+  attack. *verified* 2026-12-19. The dialog: [`turn-sequence.md`](turn-sequence.md) section 9 (#262).
 - Order at the human's end: target dialogs -> popup -> (fight) -> report -> the other reports of the turn. The box 0x3FDAA is what
   shows the report; it has no further visible output (*hypothesis*: the same routine only clears the screen after it).

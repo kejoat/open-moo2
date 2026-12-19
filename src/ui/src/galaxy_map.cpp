@@ -68,6 +68,7 @@ Parallax parallax_at(const MapViewport& view) noexcept {
 // Star names (docs/re/galaxy-map.md "Star names"): palette indices of colour slots 0 and 1 (the other slots repeat
 // slot 1) per empire colour number, read from DOSBox captures; the plain colour of explored stars; the outline colour.
 constexpr std::uint8_t kPlainText[2] = {1, 12};
+constexpr std::uint8_t kNoEmpireText[2] = {4, 11};  // the eta text of monsters and of owner 8
 constexpr std::uint8_t kEmpireText[8][2] = {{74, 79}, {99, 104},  {111, 116}, {12, 22},
                                             {63, 67}, {149, 154}, {46, 51},   {86, 91}};
 constexpr std::uint8_t kNameOutline = 2;
@@ -235,7 +236,7 @@ void draw_eta(Surface& surface, const GalaxyMapArt& art, const sim::FleetSight& 
     render::TextStyle style;
     style.font = step > 1 ? 0 : 1;
     style.hspace = kNameSpacing;
-    const std::uint8_t* colours = kPlainText;
+    const std::uint8_t* colours = kNoEmpireText;
     if (f.picture < 8) {
         colours = kEmpireText[f.picture];
     }
