@@ -319,6 +319,34 @@ TEST_CASE("colony screen: no unemployed pop keeps frame 5, an officer hides the 
     CHECK(s.pixels().at({556, 427}) == 0);
 }
 
+TEST_CASE("colony screen: LEADERS, or the portrait of the leader in its place, opens the leaders screen",
+          "[ui][colony]") {
+    content::DataFiles files(test::make_colony_data("openmoo2-colony-leaders"));
+    ui::Assets assets(files);
+    for (const bool assigned : {false, true}) {
+        sim::ColonyView view = drawn_colony();
+        view.officer_assigned = assigned;
+        view.star = 7;
+        auto art = ui::load_colony_screen_art(assets, view);
+        REQUIRE(art);
+        ui::ColonyScreen screen(view, *art);
+        std::vector<int> opened;
+        screen.set_leaders_handler([&](std::uint16_t star) {
+            opened.push_back(star);
+            return ui::Transition::stay();
+        });
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_down;
+        e.button = ui::MouseButton::left;
+        e.pos = {556, 427};
+        screen.handle(e);
+        CHECK(opened == std::vector<int>{7});
+        e.pos = {552, 360};  // only the portrait
+        screen.handle(e);
+        CHECK(opened.size() == (assigned ? 2U : 1U));
+    }
+}
+
 TEST_CASE("colony screen: missing pictures are errors naming the archive", "[ui][colony]") {
     const auto dir = test::make_colony_data("openmoo2-colony-missing");
     std::filesystem::remove(dir / "PLANETS.LBX");

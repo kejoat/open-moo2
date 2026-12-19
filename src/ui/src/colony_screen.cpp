@@ -447,10 +447,14 @@ Transition ColonyScreen::handle(const InputEvent& event) {
         kColonyBuyField.contains(event.pos)) {
         return buy_(view_.colony);
     }
-    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && leaders_ && art_ &&
-        art_->leaders_button.sprite) {
-        const render::Size s = art_->leaders_button.sprite->size;
-        if (render::Rect{art_->leaders_button.at.x, art_->leaders_button.at.y, s.w, s.h}.contains(event.pos)) {
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && leaders_ && art_) {
+        // The LEADERS button, or the panel of the leader who serves here in its place.
+        render::Rect field = kOfficerField;
+        if (art_->leaders_button.sprite) {
+            const render::Size s = art_->leaders_button.sprite->size;
+            field = {art_->leaders_button.at.x, art_->leaders_button.at.y, s.w, s.h};
+        }
+        if ((art_->leaders_button.sprite || view_.officer_assigned) && field.contains(event.pos)) {
             return leaders_(view_.star);
         }
     }

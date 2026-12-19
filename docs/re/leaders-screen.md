@@ -86,8 +86,8 @@ For panel `s`: `top = 34 + 109 s`, `y = top + 4`, left x of the text 92, width 2
 | Skill line k | row y = `y` + 16 + 17 k; icon at (94, row - 4); name at x 116 | name = E string of the skill's row (see "Skill lines") + a space; font 3, spacing 1, outline style 4 |
 | Skill value | right-aligned at x 293 + 1 on the row | the format of the skill's row |
 
-The monetary unit is printed by language: English and the other languages but German "BC", German "MC" (static: the original picks a
-3-byte unit string by language; the remake prints "BC").
+The monetary unit is printed by language: English and the other languages but German "BC", German "MC" (*verified* 2026-12-19 in both
+languages). The skill values carry a fixed "BC" of their table row in every language.
 
 **Colours** (palette indices, the eight colour slots 0..7): normal 3D 44 43 44 44 44 44 44, **hover** (the pointer on the panel's
 field) 3E 47 45 47 47 47 47 47, red 4B 81 4D 81 81 81 81 81. The code copies the set, then sets slot 0 to 0x3B for the cost lines and
@@ -274,7 +274,7 @@ panel but the chosen leader's, no ship line. Keys: `h`, `p`, `d`. While a mode i
 | DISMISS mode, any leader | question H 0x126; yes: he leaves the empire for the pool of free leaders (status and employer 0xFF) and the mode ends; no: mode and selection stay | verified |
 | a leader, then (or before) a ship or a star | assignment, see below | verified |
 | the selected leader again | un-selects him | verified |
-| right click on a portrait | "where is he": idle: red warning box H 0x111 (no post H 0x112, *static*), else the display moves to his star (green notice H 0x116; nothing happens when it is shown already) or his ship's fleet (H 0x115, *static*); warning H 0x114 when the ship is in no listed fleet (*static*) | colony page verified |
+| right click on a portrait | "where is he": idle: red warning box H 0x111 (no post H 0x112), else the display moves to his star (green notice H 0x116; nothing happens when it is shown already) or his ship's fleet (H 0x115); warning H 0x114 when the ship is in no listed fleet (*static*) | verified |
 
 **Assignment.** On the colony page the chosen star is the target (the star shown when the screen opens is chosen), so a click on a
 colony leader asks at once; a click on the leader of that star only selects nothing. On the ship page a ship and an officer are clicked
@@ -307,12 +307,15 @@ with E 5 and E 6: it is not drawn, the box picture holds the dull button. Reject
 
 `ui::LeadersScreen` runs the steps of a visit on a copy of the game (the travel times depend on the state at opening) and sends them as **one**
 command when the screen is left ([`../design/commands.md`](../design/commands.md)). `ui::LeaderOfferScreen` is the popup, `app/leader_offers.cpp`
-the offer after a turn. The LEADERS button of the colony screen opens the screen on the colony's star.
+the offer after a turn. The LEADERS button of the colony screen, or the
+portrait of the leader that stands in its place, opens the screen on the colony's star (*verified* for the portrait).
 
 ## Open
 
 - Under the notice of a right click on a portrait the original shows the new star's system half drawn (sun and markers, no orbits and
-  planets) until the notice is closed; the remake shows the finished system at once.
+  planets), on the ship page still the old fleet, until the notice is closed; the remake shows the new display at once.
+- The original takes the leaders' titles from its own language data when it loads a save (an English save shows German titles in the German
+  edition, *verified*); the remake shows the titles stored in the save. The skill texts and all messages are in the language of the data.
 - The planet rotation counter and the extra cases: one of six stars of the colony page differs in 175 pixels and one in 1 pixel
   (a planet whose frame phase is not the common counter's, hypothesis; to be measured).
 - The monster-sighting variant, the gate icons (no capture).
