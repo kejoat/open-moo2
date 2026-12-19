@@ -144,16 +144,13 @@ TEST_CASE("wide colony: the help areas lie over the parts they explain", "[ui][c
             render::Point at;
             std::int32_t moves, grows;
         };
-        for (const Part& part : {Part{{60, 80}, 0, p.system}, Part{{60, 8}, 0, p.system},
-                                 Part{{200, 40}, p.production_x(), p.production},
-                                 Part{{200, 75}, p.production_x(), p.production},
-                                 Part{{200, 105}, p.production_x(), p.production},
-                                 Part{{200, 135}, p.production_x(), p.production},
-                                 Part{{400, 40}, p.colonists_x(), p.colonists},
-                                 Part{{400, 100}, p.colonists_x(), p.colonists}, Part{{600, 8}, p.right_x(), 0},
-                                 Part{{580, 60}, p.right_x(), 0}, Part{{550, 133}, p.right_x(), 0},
-                                 Part{{610, 133}, p.right_x(), 0}, Part{{590, 437}, p.right_x(), 0},
-                                 Part{{590, 468}, p.right_x(), 0}, Part{{50, 460}, 0, 0}}) {
+        for (const Part& part :
+             {Part{{60, 80}, 0, p.system}, Part{{60, 8}, 0, p.system}, Part{{200, 40}, p.production_x(), p.production},
+              Part{{200, 75}, p.production_x(), p.production}, Part{{200, 105}, p.production_x(), p.production},
+              Part{{200, 135}, p.production_x(), p.production}, Part{{400, 40}, p.colonists_x(), p.colonists},
+              Part{{400, 100}, p.colonists_x(), p.colonists}, Part{{600, 8}, p.right_x(), 0},
+              Part{{580, 60}, p.right_x(), 0}, Part{{550, 133}, p.right_x(), 0}, Part{{610, 133}, p.right_x(), 0},
+              Part{{590, 437}, p.right_x(), 0}, Part{{590, 468}, p.right_x(), 0}, Part{{50, 460}, 0, 0}}) {
             CAPTURE(part.at.x, part.at.y);
             const auto wanted = record(old, part.at);
             REQUIRE(wanted);
