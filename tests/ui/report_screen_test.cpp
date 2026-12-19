@@ -107,3 +107,18 @@ TEST_CASE("race report: the last tab is remembered between openings", "[ui][repo
     ui::ReportScreen second(sim::ReportView{}, art, remembered);
     CHECK(second.state().tab == 2);
 }
+
+TEST_CASE("lists' colour pulse: eight steps a round, the values measured on the information screen (#277)",
+          "[ui][report]") {
+    const int expected[8] = {39, 31, 23, 15, 9, 17, 25, 33};
+    for (int step = 0; step < 16; ++step) {
+        CHECK(ui::list_pulse_red(step) == expected[step % 8]);
+    }
+    // A step takes two timer ticks: a round of 16 ticks is 0.88 s, 53 ticks of the 60 a second screen clock.
+    ui::PassClock clock{ui::PassClock::kHalfTimerPasses};
+    int steps = 0;
+    for (int t = 0; t < 53; ++t) {
+        steps += clock.tick() ? 1 : 0;
+    }
+    CHECK(steps == 8);
+}

@@ -42,7 +42,6 @@ constexpr std::array<std::int32_t, sim::kHistoryGraphs> kGraphButtonX{233, 323, 
 constexpr std::int32_t kGraphButtonY = 427;
 constexpr render::Point kMoreAt{385, 427};
 constexpr render::Rect kReturnField{535, 434, 91, 30};
-constexpr int kPulsePeriod = 120;
 
 // The chart: seven colours per bar and eight per legend text.
 constexpr std::array<std::array<std::uint8_t, 7>, sim::kInfoChartValues> kBarColours{{
@@ -461,13 +460,15 @@ ScreenHelp InfoScreen::help() const {
 }
 
 Transition InfoScreen::tick() {
-    pulse_ = (pulse_ + 1) % kPulsePeriod;
+    if (pulse_clock_.tick()) {
+        pulse_ = (pulse_ + 1) % kListPulseSteps;
+    }
     return Transition::stay();
 }
 
 void InfoScreen::draw(Surface& surface) {
     draw_info(surface, *art_, view_, state_);
-    apply_list_pulse(surface, pulse_, kPulsePeriod);
+    apply_list_pulse(surface, pulse_);
 }
 
 }  // namespace openmoo2::ui
