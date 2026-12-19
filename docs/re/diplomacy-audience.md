@@ -39,7 +39,7 @@ For the race `r` of the other empire (0..12, the player record's race byte +0x25
 
 The text never covers the entrance: the header, menu and message appear when the room is finished (*verified (run)*: no text in
 the early captures). The loop starts with frame 0 or 1 (*static*: an argument of the loader, no random number); the remake
-starts with frame 0. The entrance's pace is **static** (2026-12-18): every picture is drawn after waiting until two ticks of the 18.2 Hz BIOS clock have passed since the start of its pass (start-of-pass routine and wait routine around the pass), so about 9.1 pictures a second; the remake counts the 60 Hz screen ticks against that clock (`AudienceScreen::tick`). The hologram loop's pace is the same in the remake (*hypothesis*: the original's loop runs in the menu loop's redraw callback; its own wait was not found); a live time measurement was not made.
+starts with frame 0. The entrance's pace is **static** (2026-12-18): every picture is drawn after waiting until two ticks of the 18.2 Hz BIOS clock have passed since the start of its pass (start-of-pass routine and wait routine around the pass), so about 9.1 pictures a second; the remake counts the 60 Hz screen ticks against that clock (`AudienceScreen::tick`). The hologram has the same pace (*static* 2026-12-19): the loop's draw routine is registered with an interval of two ticks (0x1191CA), as the council's scene, whose pace was measured.
 
 ## Texts (verified)
 
@@ -104,8 +104,9 @@ of -100 alone did not trigger it (a capture with a war and attitude -100 shows t
 
 ## Layout notes
 
-Entry flags and the leaving flow of the original (static): "good bye" or a refusal fades the scene out, plays the farewell message and
-returns to the diplomacy screen, which draws again from the changed records. The remake pops to the diplomacy screen at once.
+Opening and leaving (*static* 2026-12-19, 0x16C4E and 0x1A5A0): the screen before fades out, then the scene starts without a fade in;
+at its end (good bye, the last click, a refusal) the scene fades out and the diplomacy screen draws again from the changed records. The
+entrance is skipped when the empire refuses to talk. The remake does the same.
 
 **After a surrender** (*verified* 2026-12-19): the scene closes without a message. As soon as the galaxy map is open again, it presses TURN
 by itself (*static*: the map's loop, 0x86188, does so while the player's own byte +0xE72 names another empire). The turn hands the
