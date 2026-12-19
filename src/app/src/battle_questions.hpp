@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/expected.hpp"
@@ -26,7 +27,7 @@
 namespace openmoo2::app {
 
 struct BattleQuestion {
-    enum class Kind : std::uint8_t { target, choice, bombing, invasion, attacked, report, monster, film };
+    enum class Kind : std::uint8_t { target, choice, bombing, invasion, attacked, report, monster, film, bombed };
     Kind kind = Kind::target;
     sim::TurnState* turn = nullptr;       // valid while the turn waits
     sim::EconomyState* tables = nullptr;  // the same; the battle step keeps the tables here
@@ -43,7 +44,8 @@ struct BattleQuestion {
     std::function<render::TextStyle()> panel_style{};
     // Invasion: the blocks and the generator state before the fight (the screen replays it).
     sim::InvasionResult replay{};
-    sim::BattleFilm film{};  // film: which one, and what the box after it says
+    sim::BattleFilm film{};    // film: which one, and what the box after it says
+    sim::BombRecord record{};  // bombed: what the bombing of `colony` by `attacker` destroyed (#278)
 };
 
 // What the human answers: for `target` (side, colony), -1/-1 = no attack; for `monster` the star it goes to, -1 = none;
@@ -67,6 +69,16 @@ using ConfirmedAttacks = std::set<std::pair<int, int>>;
 // The monster's dialog (monster_demand_window.cpp, #262).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> monster_demand_screen(
     Session& session, const BattleQuestion& q, const save::SaveFile& game, std::function<void(BattleAnswer)> reply);
+
+// The texts of the bombing results box (E strings of the player's data) and its lines (#278): the planet bombed by the
+// attacker, the pops, infantry, tanks and pops by biological weapons killed, every building destroyed (`buildings` by
+// kind, the building names), the colony itself when it is gone. `record` is the bombing record.
+struct BombTexts {
+    std::string bombed_by{}, pops{}, infantry{}, tanks{}, biological{}, destroyed{};
+    std::vector<std::string> buildings{};
+};
+[[nodiscard]] std::vector<std::string> bombing_report_lines(const sim::BombRecord& record, const std::string& planet,
+                                                            const std::string& attacker, const BombTexts& texts);
 
 // The name in a leader record; empty for a number outside the table.
 [[nodiscard]] std::string leader_name(const sim::RecordTable& leaders, int record);

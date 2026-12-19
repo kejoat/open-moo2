@@ -360,6 +360,11 @@ struct TurnHooks {
     // Step 25, a moment at which the original plays a film for a human (#260), called when the change it shows is made.
     // No effect on the simulation; without a hook nothing is shown.
     std::function<void(TurnState&, EconomyState& tables, const BattleFilm&)> battle_film{};
+    // Step 25, after a bombing of a human's colony (by a monster or an empire's fleet): the results box, called at the
+    // moment the original opens it (#278). `record` = the bombing record, `colony` and `attacker` as of then (the
+    // colony is gone afterwards when record[0x42] is set). No effect on the simulation.
+    std::function<void(TurnState&, EconomyState& tables, int colony, int attacker, const BombRecord& record)>
+        colony_bombed{};
     // A battle with a human side while Tactical Combat is on: returns the original's 16-bit result (> 0 the attacker
     // won). Without a hook the battle is played with AUTO for both sides (run_tactical_battle); where that reaches a
     // path that is not ported, the auto-resolve battle is fought instead and a note is made.

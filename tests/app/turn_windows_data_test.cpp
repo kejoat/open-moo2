@@ -5,14 +5,19 @@
 // find, the messages of other empires. Owner's PC only (the player's own data and saves). Runs when MOO2_LBX_DIR names
 // the data folder and OPENMOO2_TURN_WINDOW_CASES a local text file with one case per line:
 //
-//   <screen> <save.GAM> <capture.png> [clicks=x,y;x,y...] [hover=x,y] [wait=<ticks>] [still] [ignore=x,y,w,h]...
+//   <screen> <save.GAM> <capture.png> [clicks=x,y;x,y...] [hover=x,y] [wait=<ticks>] [still] [settle]
+//   [only=x,y,w,h] [tolerance=n] [ignore=x,y,w,h]...
 //
 // The save is one whose reports are not through; the clicks lead from the first window to the one of the capture
 // (`screen` = its name), `wait` ticks of 1/60 s before each of them; `still` = the GAME menu's animations are off.
-// Neither the picture of an animation nor the wording of a message is known from a capture, so every tick and every
-// wording is tried: one must equal the capture in every pixel except the `ignore` rectangles.
+// `tolerance` = colours of a pixel count as equal when no channel differs by more than n (the original keeps palette
+// entries of the dialogs before, the remake maps to the nearest colour it has), `only` = compare nothing but this
+// rectangle (the box of a window over a map that is not known exactly). Neither the picture of an animation nor the
+// wording of a message is known from a capture, so every tick and every wording is tried: one must equal the capture in
+// every pixel except the `ignore` rectangles.
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -58,7 +63,7 @@ formats::RgbImage read_capture(const std::string& path) {
 }
 
 int differing(const ui::Surface& surface, const formats::RgbImage& capture, const std::vector<render::Rect>& ignore,
-              int stop_at, std::string& where) {
+              const std::optional<render::Rect>& only, int tolerance, int stop_at, std::string& where) {
     int count = 0;
     where.clear();
     const formats::Palette pal = surface.rgb_palette();
@@ -66,10 +71,11 @@ int differing(const ui::Surface& surface, const formats::RgbImage& capture, cons
         for (std::int32_t x = 0; x < 640; ++x) {
             const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
             const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
-            if (capture.rgb[at] == c.r && capture.rgb[at + 1] == c.g && capture.rgb[at + 2] == c.b) {
+            if (std::abs(capture.rgb[at] - c.r) <= tolerance && std::abs(capture.rgb[at + 1] - c.g) <= tolerance &&
+                std::abs(capture.rgb[at + 2] - c.b) <= tolerance) {
                 continue;
             }
-            bool skip = false;
+            bool skip = only && !only->contains({x, y});
             for (const render::Rect& r : ignore) {
                 skip = skip || r.contains({x, y});
             }
@@ -128,12 +134,17 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
         words >> screen >> save_path >> capture_path;
         std::vector<render::Point> clicks;
         std::vector<render::Rect> ignore;
+        std::optional<render::Rect> only;
+        int tolerance = 0;
         std::optional<render::Point> hover;  // where the pointer stands in the capture
         int before_click = 40;
         bool animations = true;
+        bool settle = false;
         while (words >> word) {
             if (word == "still") {
                 animations = false;
+            } else if (word == "settle") {
+                settle = true;
             } else if (word.rfind("wait=", 0) == 0) {
                 before_click = std::stoi(word.substr(5));
             } else if (word.rfind("clicks=", 0) == 0) {
@@ -148,6 +159,12 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
                 const std::vector<int> v = numbers(word.substr(6));
                 REQUIRE(v.size() == 2);
                 hover = render::Point{v[0], v[1]};
+            } else if (word.rfind("tolerance=", 0) == 0) {
+                tolerance = std::stoi(word.substr(10));
+            } else if (word.rfind("only=", 0) == 0) {
+                const std::vector<int> v = numbers(word.substr(5));
+                REQUIRE(v.size() == 4);
+                only = render::Rect{v[0], v[1], v[2], v[3]};
             } else {
                 REQUIRE(word.rfind("ignore=", 0) == 0);
                 const std::vector<int> v = numbers(word.substr(7));
@@ -178,16 +195,26 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
             }
         };
         wait(2);
+        std::string trail;  // the window on top before every click, for the message of a failure
         for (const render::Point at : clicks) {
             wait(before_click);
+            trail += (stack.empty() ? std::string{"-"} : std::string{stack.top()->name()}) + ",";
+            const ui::Screen* covered = stack.empty() ? nullptr : stack.top();
             click(stack, at.x, at.y);
             wait(2);
             wait_for_turn(stack);
+            if (settle) {
+                for (int ms = 0; ms < 3000 && !stack.empty() && stack.top() == covered; ++ms) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                    stack.tick();
+                }
+            }
         }
         // The window may need a while to come (the monitor of the scene closes first).
         for (int t = 0; t < kTicks && !stack.empty() && stack.top()->name() != screen; ++t) {
             stack.tick();
         }
+        INFO("windows before the clicks: " << trail << " now " << (stack.empty() ? "-" : stack.top()->name()));
         if (hover) {
             ui::InputEvent e;
             e.type = ui::InputEvent::Type::mouse_move;
@@ -200,7 +227,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
             stack.draw(now);
             speed_test::expect_stack_is_still(stack, now);
             std::string where;
-            if (const int n = differing(now, capture, ignore, best, where); n < best) {
+            if (const int n = differing(now, capture, ignore, only, tolerance, best, where); n < best) {
                 best = n;
                 best_where = where;
                 best_surface = std::move(now);

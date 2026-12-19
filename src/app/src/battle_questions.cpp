@@ -20,6 +20,7 @@
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/battle_dialogs.hpp"
+#include "openmoo2/ui/bombing_report_screen.hpp"
 #include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 
@@ -400,8 +401,8 @@ constexpr std::size_t kBuildingName = 295;
 // Colony defence bits in the order the report lists them, and the building each stands for.
 constexpr std::array<std::pair<int, std::size_t>, 4> kDefenceRows{{{1, 26}, {2, 27}, {8, 47}, {4, 42}}};
 
-Expected<ui::CombatReport, std::string> make_report(Session& session, const sim::CombatSummary& s,
-                                                    const std::string& place, const save::SaveFile& game) {
+// The names of the sides of a battle: an empire by its race, a monster or the invaders by the text of its number.
+Expected<std::function<std::string(int)>, std::string> side_namer(Session& session, const save::SaveFile& game) {
     auto e = session.assets->e_strings();
     if (!e) {
         return Unexpected<std::string>{e.error()};
@@ -417,12 +418,21 @@ Expected<ui::CombatReport, std::string> make_report(Session& session, const sim:
             OPENMOO2_LOG_WARN("app", "battle report: no English names in the data: {}", words.error());
         }
     }
-    const auto side_name = [&](int side) {
+    return std::function<std::string(int)>{[&game, english, side_texts](int side) {
         return side >= 0 && side < kEmpires
                    ? race_name(game, side)
                    : report_side_name(
                          side, english, [&](std::size_t number) { return table_text(*side_texts, number); });
-    };
+    }};
+}
+
+Expected<ui::CombatReport, std::string> make_report(Session& session, const sim::CombatSummary& s,
+                                                    const std::string& place, const save::SaveFile& game) {
+    auto namer = side_namer(session, game);
+    if (!namer) {
+        return Unexpected<std::string>{namer.error()};
+    }
+    const std::function<std::string(int)>& side_name = *namer;
     auto tech = session.assets->tech_names();
     if (!tech) {
         return Unexpected<std::string>{tech.error()};
@@ -487,7 +497,87 @@ Expected<std::unique_ptr<ui::Screen>, std::string> report_screen(Session& sessio
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::CombatReportScreen>(*notice, *fonts, std::move(*report))};
 }
 
+// The results box of a bombing (#278): E strings 51 (the planet is bombed by the attacker), 29 / 24 / 17 / 27 (pops,
+// infantry, tanks, pops by biological weapons killed), 55 (a building or the colony destroyed), title 498.
+constexpr std::size_t kEBombedBy = 51, kEPopsKilled = 29, kEInfantryKilled = 24, kETanksKilled = 17, kEBioKilled = 27,
+                      kEDestroyed = 55, kEBombTitle = 498;
+constexpr std::size_t kBuildingKinds = 49;
+
+Expected<std::unique_ptr<ui::Screen>, std::string> bombed_screen(Session& session, const BattleQuestion& q,
+                                                                 const save::SaveFile& game,
+                                                                 std::function<void(BattleAnswer)> reply) {
+    auto e = session.assets->e_strings();
+    auto fonts = session.assets->fonts();
+    auto notice = ui::load_notice_box_art(*session.assets);
+    auto tech = session.assets->tech_names();
+    auto namer = side_namer(session, game);
+    if (!e || !fonts || !notice || !tech || !namer) {
+        return Unexpected<std::string>{!e        ? e.error()
+                                       : !fonts  ? fonts.error()
+                                       : !notice ? notice.error()
+                                       : !tech   ? tech.error()
+                                                 : namer.error()};
+    }
+    const std::string planet = planet_name_of(session, *q.tables, q.colony);
+    BombTexts texts{.bombed_by = table_text(**e, kEBombedBy),
+                    .pops = table_text(**e, kEPopsKilled),
+                    .infantry = table_text(**e, kEInfantryKilled),
+                    .tanks = table_text(**e, kETanksKilled),
+                    .biological = table_text(**e, kEBioKilled),
+                    .destroyed = table_text(**e, kEDestroyed)};
+    for (std::size_t k = 0; k < kBuildingKinds; ++k) {
+        const std::size_t at = kBuildingName + k;
+        texts.buildings.push_back(at < (*tech)->size() ? (**tech)[at] : std::string{});
+    }
+    // Unlike the combat report the box names a monster with the player's own words (verified with German data).
+    const std::string attacker_name =
+        q.attacker >= 0 && q.attacker < kEmpires
+            ? race_name(game, q.attacker)
+            : report_side_name(q.attacker, false, [&](std::size_t number) { return table_text(**e, number); });
+    std::vector<std::string> lines = bombing_report_lines(q.record, planet, attacker_name, texts);
+    reply(kNoBattleAnswer);  // the turn goes on when the box is closed
+    return std::unique_ptr<ui::Screen>{
+        std::make_unique<ui::BombingReportScreen>(*notice, *fonts, table_text(**e, kEBombTitle), std::move(lines))};
+}
+
 }  // namespace
+
+std::vector<std::string> bombing_report_lines(const sim::BombRecord& r, const std::string& planet,
+                                              const std::string& attacker, const BombTexts& texts) {
+    const auto number = [&r](std::size_t at) {
+        return static_cast<std::int32_t>(static_cast<std::int16_t>(r[at] | r[at + 1] << 8));
+    };
+    std::vector<std::string> lines;
+    lines.push_back(format_game_text(texts.bombed_by,
+                                     std::array<FormatArg, 2>{std::string_view{planet}, std::string_view{attacker}}));
+    const auto counted = [&](const std::string& text, std::int32_t value) {
+        lines.push_back(format_game_text(text, std::array<FormatArg, 1>{value}));
+    };
+    if (number(0xC) != 0) {
+        counted(texts.pops, number(0xC));
+    }
+    if (number(8) != 0) {
+        counted(texts.infantry, number(8));
+    }
+    if (number(0xA) != 0) {
+        counted(texts.tanks, number(0xA));
+    }
+    if (r[5] != 0) {
+        counted(texts.biological, number(0x3F));
+    }
+    // At most 15 lines are listed before the building lines stop (the original also has a "more" text that its own
+    // limit never reaches); the colony's loss comes last.
+    for (std::size_t k = 0; k < texts.buildings.size() && k < 0x31 && lines.size() < 15; ++k) {
+        if (r[0xE + k] != 0) {
+            lines.push_back(
+                format_game_text(texts.destroyed, std::array<FormatArg, 1>{std::string_view{texts.buildings[k]}}));
+        }
+    }
+    if (r[0x42] != 0) {
+        lines.push_back(format_game_text(texts.destroyed, std::array<FormatArg, 1>{std::string_view{planet}}));
+    }
+    return lines;
+}
 
 std::string report_side_name(int side, bool english, const std::function<std::string(std::size_t)>& text) {
     constexpr int kFirst = 8;
@@ -576,6 +666,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
             return report_screen(session, q, *snapshot, std::move(reply));
         case BattleQuestion::Kind::monster:
             return monster_demand_screen(session, q, *snapshot, std::move(reply));
+        case BattleQuestion::Kind::bombed:
+            return bombed_screen(session, q, *snapshot, std::move(reply));
         case BattleQuestion::Kind::film:
             reply(kNoBattleAnswer);  // the turn goes on when the film is over
             return battle_film_screen(session, film);
