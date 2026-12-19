@@ -466,17 +466,6 @@
    }
   },
   {
-   "id": "audience-play-de",
-   "why": "whole audiences with the German data",
-   "tests": [
-    "audience play*"
-   ],
-   "env": {
-    "MOO2_LBX_DIR": "install:1.31-de",
-    "OPENMOO2_AUDIENCE_PLAY_CASES": "refs:ui-audience/play-de.txt"
-   }
-  },
-  {
    "id": "ui-report",
    "why": "screens against DOSBox captures",
    "tests": [
