@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "../ui/diff_dump.hpp"
+#include "../ui/speed_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -118,13 +119,16 @@ int differing(const Case& c, const std::shared_ptr<const content::GameRules>& ru
         stack.tick();
     }
     stack.draw(surface);
+    speed_test::expect_stack_is_still(stack, surface);
     render::Point pointer{-99, -99};
     for (const std::string& step : c.steps) {
         run_step(stack, step, pointer);
         stack.draw(surface);
+        speed_test::expect_stack_is_still(stack, surface);
         stack.tick();
     }
     stack.draw(surface);
+    speed_test::expect_stack_is_still(stack, surface);
     const formats::Palette pal = surface.rgb_palette();
     std::vector<render::Rect> ignore = c.ignore;
     ignore.push_back({pointer.x - 1, pointer.y, 25, 24});

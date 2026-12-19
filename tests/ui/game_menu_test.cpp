@@ -6,6 +6,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <string>
 
+#include "speed_fixture.hpp"
+
 using namespace openmoo2;
 
 namespace {
@@ -316,4 +318,11 @@ TEST_CASE("load list of the main menu: no other page, cancel and Escape close it
     CHECK(screen.handle(letter('c')).kind == ui::Transition::Kind::pop);
     CHECK(screen.handle(key(ui::Key::escape)).kind == ui::Transition::Kind::pop);
     CHECK(click(screen, {20, 200}).kind == ui::Transition::Kind::stay);  // beside the panel: nothing
+}
+
+TEST_CASE("game menu: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][game-menu][speed]") {
+    static Log log;
+    speed_test::check_screen_speed(
+        [] { return std::make_unique<ui::GameMenuScreen>(blank_art(false), still(), actions(log)); });
 }

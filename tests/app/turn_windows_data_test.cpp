@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "../ui/diff_dump.hpp"
+#include "../ui/speed_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -197,6 +198,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
             reached = true;
             ui::Surface now;
             stack.draw(now);
+            speed_test::expect_stack_is_still(stack, now);
             std::string where;
             if (const int n = differing(now, capture, ignore, best, where); n < best) {
                 best = n;

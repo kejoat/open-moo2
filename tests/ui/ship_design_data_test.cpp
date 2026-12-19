@@ -38,6 +38,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -234,6 +235,7 @@ TEST_CASE("ship design screen: the screen equals DOSBox captures of the original
             for (const std::string& step : steps) {
                 replay(*screen, step);
                 screen->draw(surface);
+                speed_test::expect_draw_is_still(*screen, surface);
             }
             if (!steps.empty()) {
                 replay(*screen, "m:330:10");
@@ -278,6 +280,7 @@ TEST_CASE("ship design screen: the screen equals DOSBox captures of the original
             }
             ui::Surface surface;
             screen->draw(surface);
+            speed_test::expect_draw_is_still(*screen, surface);
             for (int k = 0; k < 4; ++k) {  // every animation step lasts at least as long
                 screen->tick();
             }

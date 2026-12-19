@@ -33,6 +33,7 @@
 #include "openmoo2/ui/ship_window.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -166,6 +167,7 @@ TEST_CASE("ship window: every pixel equals DOSBox captures of the original (need
         surface.pixels().fill(0);
         other.pixels().fill(1);
         opened.window->draw(surface);
+        speed_test::expect_draw_is_still(*opened.window, surface);
         opened.window->draw(other);
         const formats::Palette pal = surface.rgb_palette();
         const std::string bytes = read_all(c.capture);

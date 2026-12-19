@@ -8,6 +8,7 @@
 
 #include "galaxy_fixture.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -525,4 +526,11 @@ TEST_CASE("galaxy map screen: the lines move one step in every timer tick of the
     CHECK(screen.viewport().animation == 182 % 8);
     // The black holes keep their own measured pace: 91 frames in 600 ticks, 16 frames a picture.
     CHECK(screen.viewport().black_hole_frame == 91 % 16);
+}
+
+TEST_CASE("galaxy map: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][galaxy][speed]") {
+    speed_test::check_screen_speed([] {
+        return std::make_unique<ui::GalaxyMapScreen>(sim::GalaxyView{}, ui::MapViewport::whole_galaxy(15, 1), nullptr);
+    });
 }

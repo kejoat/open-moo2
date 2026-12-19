@@ -8,6 +8,7 @@
 #include <filesystem>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -118,17 +119,46 @@ TEST_CASE("ship design screen: a held plus button repeats", "[ui][ship_design]")
     e.button = ui::MouseButton::left;
     e.type = ui::InputEvent::Type::mouse_down;
     s.handle(e);
-    for (int k = 0; k < 60; ++k) {
+    for (int k = 0; k < 120; ++k) {
         s.tick();
     }
     const int held = s.design().spec().weapons[0].count;
     CHECK(held > 5);
     e.type = ui::InputEvent::Type::mouse_up;
     s.handle(e);
-    for (int k = 0; k < 60; ++k) {
+    for (int k = 0; k < 120; ++k) {
         s.tick();
     }
     CHECK(s.design().spec().weapons[0].count == held);
+}
+
+// Measured in the original (#277): the loop makes a pass every two timer ticks; a held plus button acts in the 5th
+// pass after the press, the minus button in the 6th, then in every pass. A pass falls on every 6.6th screen tick.
+TEST_CASE("ship design screen: a held count button repeats after 5 (plus) or 6 (minus) passes, then every pass",
+          "[ui][ship_design]") {
+    const auto count_after = [](int px, int ticks) {
+        auto s = make();
+        click(s, 170, 140);
+        for (int k = 0; k < 5; ++k) {
+            click(s, 24, 173);  // a few weapons, so that minus has something to take
+        }
+        ui::InputEvent e;
+        e.pos = {px, 173};
+        e.button = ui::MouseButton::left;
+        e.type = ui::InputEvent::Type::mouse_down;
+        s.handle(e);
+        const int at_press = s.design().spec().weapons[0].count;
+        for (int k = 0; k < ticks; ++k) {
+            s.tick();
+        }
+        return s.design().spec().weapons[0].count - at_press;
+    };
+    CHECK(count_after(24, 32) == 0);   // 4 passes
+    CHECK(count_after(24, 33) == 1);   // the 5th
+    CHECK(count_after(24, 40) == 2);   // and one more in every pass
+    CHECK(count_after(60, 39) == 0);   // 5 passes
+    CHECK(count_after(60, 40) == -1);  // the 6th
+    CHECK(count_after(60, 47) == -2);
 }
 
 TEST_CASE("ship design screen: the name field takes the keys only while it is active", "[ui][ship_design]") {
@@ -320,4 +350,10 @@ TEST_CASE("ship design screen: a refit keeps its hull size and says so in a box 
     CHECK(click(s, 580, 454) == Kind::stay);  // the click closes the notice only
     CHECK(s.notice().empty());
     CHECK(click(s, 580, 454) == Kind::pop);
+}
+
+TEST_CASE("ship design screen: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][ship-design][speed]") {
+    speed_test::check_screen_speed(
+        [] { return std::make_unique<ui::ShipDesignScreen>(editor(), std::make_shared<ui::ShipDesignArt>()); });
 }

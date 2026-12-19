@@ -27,6 +27,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/design_boxes.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -232,9 +233,10 @@ private:
     int warning_tick_ = 0;
     Hit pressed_{};
     DesignBoxHit box_pressed_{};
-    int held_ = 0;  // ticks a count button is down
+    int held_ = 0;  // passes a count button is down
     render::Point pointer_{-1, -1};
-    int ticks_ = 0;
+    int ticks_ = 0;  // passes of the original's loop (two timer ticks each), see tick()
+    PassClock passes_{PassClock::kHalfTimerPasses};
     render::Framebuffer8 under_{};     // the screen before the next picture
     render::Framebuffer8 darkened_{};  // the dark screen under the open box
 };

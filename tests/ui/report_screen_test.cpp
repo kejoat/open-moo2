@@ -6,6 +6,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "speed_fixture.hpp"
+
 using namespace openmoo2;
 
 namespace {
@@ -121,4 +123,10 @@ TEST_CASE("lists' colour pulse: eight steps a round, the values measured on the 
         steps += clock.tick() ? 1 : 0;
     }
     CHECK(steps == 8);
+}
+
+TEST_CASE("race report: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][report][speed]") {
+    speed_test::check_screen_speed(
+        [] { return std::make_unique<ui::ReportScreen>(sim::ReportView{}, std::make_shared<ui::ReportArt>()); });
 }

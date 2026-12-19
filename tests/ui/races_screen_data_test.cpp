@@ -24,6 +24,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/ui/races_screen.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -134,6 +135,7 @@ TEST_CASE("diplomacy screen: the screen equals DOSBox captures of the original (
         }
         ui::Surface surface;
         screen.draw(surface);
+        speed_test::expect_draw_is_still(screen, surface);
         const formats::Palette pal = surface.rgb_palette();
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};

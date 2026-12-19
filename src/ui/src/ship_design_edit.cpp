@@ -28,11 +28,13 @@ constexpr std::size_t kHNoComputer = 80, kHNoShield = 82;
 // The name field: 14 typed characters at most (names of the lists may have 15), and the text stays inside the field.
 constexpr std::size_t kTypedNameMax = 14;
 constexpr int kNameWidth = 134;
-// A held count button repeats after a short wait, the minus one step later (frames of the original at 18 a second).
-constexpr int kRepeatWaitPlus = 15, kRepeatWaitMinus = 18, kRepeatEvery = 3;
-constexpr int kWarningFrameTicks = 4;
-constexpr int kCursorTicks = 20;
-constexpr int kPulseTicks = 4;
+// The screen's loop makes a pass every two timer ticks (measured against the PC's timer, #277). A held count button
+// acts at the 5th pass of the press (plus) or the 6th (minus) and then in every pass; the name cursor is lit for two
+// passes and dark for two; the lights and the pulse step once a pass (the pulse is read from the pass counter).
+constexpr int kRepeatWaitPlus = 5, kRepeatWaitMinus = 6, kRepeatEvery = 1;
+constexpr int kWarningFrameTicks = 1;
+constexpr int kCursorTicks = 2;
+constexpr int kPulseTicks = 1;
 
 Rect corners(int x0, int y0, int x1, int y1) {
     return {x0, y0, x1 - x0 + 1, y1 - y0 + 1};
@@ -397,6 +399,9 @@ Transition ShipDesignScreen::handle(const InputEvent& event) {
 
 Transition ShipDesignScreen::tick() {
     memory_->name_changed = design_.name_changed();
+    if (!passes_.tick()) {
+        return Transition::stay();
+    }
     ++ticks_;
     ++warning_tick_;
     if (pressed_.part == Part::plus || pressed_.part == Part::minus) {

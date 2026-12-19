@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "../test_tmp.hpp"
+#include "../ui/speed_fixture.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -211,6 +212,7 @@ TEST_CASE("game menu: the pages equal DOSBox captures of the original (needs MOO
         }
         ui::Surface surface;
         stack.draw(surface);
+        speed_test::expect_stack_is_still(stack, surface);
         const formats::Palette pal = surface.rgb_palette();
         std::ifstream cap(content::from_utf8(capture), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};

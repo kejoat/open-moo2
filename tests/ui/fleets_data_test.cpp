@@ -27,6 +27,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/fleet_details.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -115,6 +116,10 @@ TEST_CASE("fleets screen: the screen equals DOSBox captures of the original (nee
         sim::fill_fleet_details(*view, *state, *rules);  // the data panel and the damage bars
         auto art = ui::load_fleets_art(assets, *view);
         REQUIRE(art);
+        if (checked == 0) {  // the same picture after the same seconds at every picture rate (#277)
+            speed_test::check_same_at_every_picture_rate(
+                [&] { return std::make_unique<ui::FleetsScreen>(*view, *art); });
+        }
         ui::FleetsScreen screen(*view, *art);
         for (const ui::InputEvent& e : steps) {
             screen.handle(e);
@@ -124,6 +129,7 @@ TEST_CASE("fleets screen: the screen equals DOSBox captures of the original (nee
         }
         ui::Surface surface;
         screen.draw(surface);
+        speed_test::expect_draw_is_still(screen, surface);
         const formats::Palette pal = surface.rgb_palette();
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};

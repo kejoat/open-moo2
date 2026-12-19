@@ -20,6 +20,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -176,4 +177,9 @@ TEST_CASE("news: the studio equals DOSBox captures of the original (needs MOO2_L
         ++checked;
     }
     CHECK(checked > 0);
+}
+
+TEST_CASE("news studio: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][news][speed]") {
+    speed_test::check_screen_speed([] { return std::make_unique<ui::NewsScreen>(two_stories(), true); });
 }

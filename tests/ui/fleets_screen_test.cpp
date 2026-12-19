@@ -6,6 +6,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "speed_fixture.hpp"
+
 using namespace openmoo2;
 
 namespace {
@@ -301,4 +303,9 @@ TEST_CASE("fleets screen: after a rename the marks stay, after another change th
     ++revision;
     screen.tick();
     CHECK(screen.selected_slots().empty());
+}
+
+TEST_CASE("fleets screen: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][fleets][speed]") {
+    speed_test::check_screen_speed([] { return std::make_unique<ui::FleetsScreen>(order_view(), screen_art()); });
 }

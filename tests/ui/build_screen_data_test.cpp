@@ -52,6 +52,7 @@
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -364,6 +365,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
             REQUIRE(stack.top() != nullptr);
             for (int k = 0; k < frames; ++k) {
                 stack.draw(surface);
+                speed_test::expect_stack_is_still(stack, surface);
                 REQUIRE(surface.pointer_images());
                 ui::draw_pointer(surface.pixels(), *surface.pointer_images(), stack.pointer_cursor(pointer), pointer);
                 if (compare(surface, *png, ignore, nullptr, skip).differ == 0) {
