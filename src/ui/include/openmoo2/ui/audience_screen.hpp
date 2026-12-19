@@ -98,6 +98,9 @@ enum class AudienceLevel : std::uint8_t {
 [[nodiscard]] Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(
     Assets& assets, const sim::AudienceView& view);
 
+// How many wordings the player's data has for a message of the diplomacy texts (0 = the entry is missing or empty).
+[[nodiscard]] std::uint8_t audience_wordings(Assets& assets, std::size_t message);
+
 // What changes while the scene is open (presentation state).
 struct AudienceState {
     std::int32_t frame = 0;     // 0 .. 37: the entrance; then 38 + n: loop frame n (the loop repeats)

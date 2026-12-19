@@ -165,10 +165,14 @@ struct NameStar {
 // original changes the game when it closes. `breakthrough`: the research flag goes; `arrival`: the mark of the star
 // `number` goes; `message`: what the empire `number` said is done (a war, the end of the treaties, a gift) and
 // forgotten; `all`: nothing is left to show, the reports of this turn are through.
+// `wordings` (message only): how many wordings the player's data has for the message. The scene draws its tune and the
+// wording from the game's generator (`draw_message_scene`), so the number belongs to the order: a replay and the other
+// computers of a network game draw the same whatever language they use. 0 = nothing is drawn.
 struct ReadReport {
     enum class Kind : std::uint8_t { all, breakthrough, arrival, message };
     Kind kind = Kind::all;
     std::uint8_t number = 0;
+    std::uint8_t wordings = 0;
     friend bool operator==(const ReadReport&, const ReadReport&) = default;
 };
 

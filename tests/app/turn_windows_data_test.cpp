@@ -95,8 +95,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
     if (dir.empty() || cases_file.empty()) {
         SKIP("MOO2_LBX_DIR or OPENMOO2_TURN_WINDOW_CASES is not set");
     }
-    constexpr int kTicks = 1400;             // as long as the pictures of a scene take to come together again
-    constexpr std::uint32_t kWordings = 20;  // a message has at most this many
+    constexpr int kTicks = 1400;  // as long as the pictures of a scene take to come together again
     std::ifstream cases(content::from_utf8(cases_file));
     REQUIRE(cases);
     auto rules = content::load_game_rules(std::filesystem::path{OPENMOO2_SOURCE_DIR} / "data" / "rules");
@@ -141,47 +140,44 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
         int best = std::numeric_limits<int>::max();
         std::string best_where;
         bool reached = false;
-        for (std::uint32_t wording = 0; best > 0 && wording < (screen == "audience" ? kWordings : 1); ++wording) {
-            app::Options options;
-            options.load = save_path;
-            options.data_dir = dir;
-            app::Session session;
-            session.rules = shared_rules;
-            session.message_wording = wording;
-            session.options.animations = animations;
-            auto map = app::open_galaxy_map(options, session);
-            INFO((map ? std::string{} : map.error()));
-            REQUIRE(map);
-            ui::ScreenStack stack;
-            stack.set_fade_speed(0);
-            stack.push(std::move(*map));
-            const auto wait = [&stack](int ticks) {
-                for (int t = 0; t < ticks; ++t) {
-                    stack.tick();
-                }
-            };
+        app::Options options;
+        options.load = save_path;
+        options.data_dir = dir;
+        app::Session session;
+        session.rules = shared_rules;
+        session.options.animations = animations;
+        auto map = app::open_galaxy_map(options, session);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        ui::ScreenStack stack;
+        stack.set_fade_speed(0);
+        stack.push(std::move(*map));
+        const auto wait = [&stack](int ticks) {
+            for (int t = 0; t < ticks; ++t) {
+                stack.tick();
+            }
+        };
+        wait(2);
+        for (const render::Point at : clicks) {
+            wait(before_click);
+            click(stack, at.x, at.y);
             wait(2);
-            for (const render::Point at : clicks) {
-                wait(before_click);
-                click(stack, at.x, at.y);
-                wait(2);
+        }
+        // The window may need a while to come (the monitor of the scene closes first).
+        for (int t = 0; t < kTicks && !stack.empty() && stack.top()->name() != screen; ++t) {
+            stack.tick();
+        }
+        for (int t = 0; best > 0 && t < kTicks && !stack.empty() && stack.top()->name() == screen; ++t) {
+            reached = true;
+            ui::Surface now;
+            stack.draw(now);
+            std::string where;
+            if (const int n = differing(now, capture, ignore, best, where); n < best) {
+                best = n;
+                best_where = where;
+                best_surface = std::move(now);
             }
-            // The window may need a while to come (the monitor of the scene closes first).
-            for (int t = 0; t < kTicks && !stack.empty() && stack.top()->name() != screen; ++t) {
-                stack.tick();
-            }
-            for (int t = 0; best > 0 && t < kTicks && !stack.empty() && stack.top()->name() == screen; ++t) {
-                reached = true;
-                ui::Surface now;
-                stack.draw(now);
-                std::string where;
-                if (const int n = differing(now, capture, ignore, best, where); n < best) {
-                    best = n;
-                    best_where = where;
-                    best_surface = std::move(now);
-                }
-                stack.tick();
-            }
+            stack.tick();
         }
         CHECK(reached);
         INFO(best << " pixels differ, first" << best_where);

@@ -50,9 +50,10 @@ Window skip(const char* what, const std::string& why) {
     return std::nullopt;
 }
 
-bool read(Session& session, Read kind, std::uint8_t number = 0) {
-    return issue_command(session, sim::Command{.player = session.viewer,
-                                               .order = sim::ReadReport{.kind = kind, .number = number}})
+bool read(Session& session, Read kind, std::uint8_t number = 0, std::uint8_t wordings = 0) {
+    return issue_command(session,
+                         sim::Command{.player = session.viewer,
+                                      .order = sim::ReadReport{.kind = kind, .number = number, .wordings = wordings}})
         .ok();
 }
 
@@ -303,10 +304,10 @@ Window message_window(Session& session) {
         return std::nullopt;
     }
     constexpr const char* kWhat = "message of an empire";
-    // The original draws the wording from the game's generator; here it follows the date and the empire.
-    const auto by_date = static_cast<std::uint32_t>(state->stardate * 7 + std::int64_t{session.viewer} * 3 +
-                                                    std::int64_t{message->empire});
-    const std::uint32_t pick = session.message_wording.value_or(by_date);
+    // The order below draws the wording from the game's generator; a copy of it tells now which one that will be.
+    const std::uint8_t wordings = ui::audience_wordings(*session.assets, message->message);
+    sim::Rng ahead = state->rng;
+    const std::uint32_t pick = sim::draw_message_scene(ahead, wordings).wording;
     auto view = save::to_audience_view(*session.save, session.viewer, message->empire, session.rules->diplomacy,
                                        session.rules->research, pick);
     Expected<std::shared_ptr<const ui::AudienceArt>, std::string> art = Unexpected<std::string>{"no view"};
@@ -319,7 +320,7 @@ Window message_window(Session& session) {
     }
     OPENMOO2_LOG_INFO("app", "empire {} has message {} for empire {}", message->empire, message->message,
                       session.viewer);
-    if (!read(session, Read::message, message->empire)) {
+    if (!read(session, Read::message, message->empire, wordings)) {
         return skip(kWhat, std::format("empire {}", message->empire));
     }
     if (!art) {

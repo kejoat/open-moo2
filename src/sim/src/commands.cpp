@@ -1038,7 +1038,8 @@ std::string to_text(const Command& command) {
             } else if constexpr (std::is_same_v<T, ChoosePicksAgain>) {
                 return picks_again_text(command.player, order);
             } else if constexpr (std::is_same_v<T, ReadReport>) {
-                return std::format("read {} {} {}", command.player, static_cast<int>(order.kind), order.number);
+                return std::format("read {} {} {}{}", command.player, static_cast<int>(order.kind), order.number,
+                                   order.wordings != 0 ? std::format(" {}", order.wordings) : std::string{});
             } else if constexpr (std::is_same_v<T, SetSpyMode>) {
                 return std::format("spy-mode {} {} {}", command.player, order.other, order.mode);
             } else if constexpr (std::is_same_v<T, Demand>) {
@@ -1144,8 +1145,12 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() < 5) {
             return bad_count(4);
         }
-    } else if (kind == "colonise" || kind == "design" || kind == "settle" || kind == "found" || kind == "read") {
+    } else if (kind == "colonise" || kind == "design" || kind == "settle" || kind == "found") {
         if (words.size() != 4) {
+            return bad_count(3);
+        }
+    } else if (kind == "read") {  // the number of wordings is optional
+        if (words.size() != 4 && words.size() != 5) {
             return bad_count(3);
         }
     } else if (kind == "name-star") {
@@ -1306,12 +1311,14 @@ Expected<Command, std::string> parse_command(std::string_view text) {
     if (kind == "read") {
         auto what = number(words[2], "report kind", 0, 3);
         auto which = number(words[3], "report number", 0, 254);
-        if (!what || !which) {
-            return Unexpected<std::string>{!what ? what.error() : which.error()};
+        auto wordings = number(words.size() > 4 ? words[4] : "0", "number of wordings", 0, 26);
+        if (!what || !which || !wordings) {
+            return Unexpected<std::string>{!what ? what.error() : !which ? which.error() : wordings.error()};
         }
         out.player = static_cast<PlayerId>(*player);
-        out.order =
-            ReadReport{.kind = static_cast<ReadReport::Kind>(*what), .number = static_cast<std::uint8_t>(*which)};
+        out.order = ReadReport{.kind = static_cast<ReadReport::Kind>(*what),
+                               .number = static_cast<std::uint8_t>(*which),
+                               .wordings = static_cast<std::uint8_t>(*wordings)};
         return out;
     }
     if (kind == "name-star") {

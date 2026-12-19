@@ -134,6 +134,16 @@ std::optional<EmpireMessage> next_empire_message(const TurnState& ts, PlayerId p
     return std::nullopt;
 }
 
+MessageDraws draw_message_scene(Rng& rng, std::uint8_t wordings) noexcept {
+    MessageDraws out;
+    if (wordings != 0) {
+        out.tune = static_cast<std::uint8_t>(rng.rnd0(3));
+        (void)rng.rnd(wordings);
+        out.wording = static_cast<std::uint8_t>(rng.rnd0(wordings));
+    }
+    return out;
+}
+
 std::optional<std::uint16_t> next_idle_colony(const TurnState& ts, PlayerId player) {
     if (!plays(ts, player)) {
         return std::nullopt;
@@ -188,6 +198,7 @@ CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId 
                     CommandRefusal::not_possible,
                     std::format("empire {} has no statement for empire {} (message {})", empire, player, message));
             }
+            (void)draw_message_scene(ts.rng, o.wordings);
             hear_empire_message(ts, rules, player, empire, message);
             ts.players.w8(empire, kMessage + player, 0);
             done = std::format("message {} of empire {} is heard", message, empire);

@@ -226,6 +226,40 @@ TEST_CASE("turn windows: colonies without a project from the last to the first, 
     CHECK(next_idle_colony(*t, kMe) == std::uint16_t{0});
 }
 
+TEST_CASE("turn windows: a statement draws its tune and twice its wording, before what it announces",
+          "[sim][reports]") {
+    // Recorded in the original: a message with ten wordings opened with this state of the generator.
+    constexpr std::uint32_t kBefore = 0x795E2B51, kAfter = 0x44F54424;
+    Rng rng{kBefore};
+    CHECK(draw_message_scene(rng, 10) == MessageDraws{.tune = 1, .wording = 2});
+    CHECK(rng.seed() == kAfter);
+    CHECK(draw_message_scene(rng, 0) == MessageDraws{});
+    CHECK(rng.seed() == kAfter);
+
+    const TurnRules rules = classic_rules();
+    auto t = quiet_state();
+    t->rng.set_seed(kBefore);
+    t->players.w8(1, 0x657, 1);
+    t->players.w8(2, 0x657, 1);
+    Command c = read(ReadReport::Kind::message, 1);
+    std::get<ReadReport>(c.order).wordings = 10;
+    CHECK(to_text(c) == "read 0 3 1 10");
+    const auto back = parse_command(to_text(c));
+    REQUIRE(back);
+    CHECK(*back == c);
+    REQUIRE(apply_command(*t, rules, c).ok());
+    CHECK(t->rng.seed() == kAfter);
+    REQUIRE(apply_command(*t, rules, read(ReadReport::Kind::message, 2)).ok());  // an order without the number
+    CHECK(t->rng.seed() == kAfter);
+    t->players.w8(1, 0x657, 0x39);  // a war, which draws too: the scene comes first
+    t->rng.set_seed(kBefore);
+    auto later = *t;
+    later.rng.set_seed(kAfter);
+    REQUIRE(apply_command(*t, rules, c).ok());
+    REQUIRE(apply_command(later, rules, read(ReadReport::Kind::message, 1)).ok());
+    CHECK(t->rng.seed() == later.rng.seed());
+}
+
 TEST_CASE("turn windows: the command's text form", "[sim][reports]") {
     const Command c = read(ReadReport::Kind::message, 2);
     CHECK(to_text(c) == "read 0 3 2");

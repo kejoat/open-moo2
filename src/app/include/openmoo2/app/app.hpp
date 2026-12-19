@@ -177,8 +177,6 @@ struct Session {
     // The colony without a project whose screen opened last among the windows after a turn.
     std::optional<std::uint16_t> idle_colony_shown{};
     std::optional<TurnBox> turn_box{};  // opens again after the turn
-    // Which wording of a message of another empire is shown; unset = it follows the date (the tests try them all).
-    std::optional<std::uint32_t> message_wording{};
     // The planet of a colony just founded by a colony ship (YES of the colonise question): the landing scene, the star
     // name prompt and the colony screen follow on the map's next prompt (docs/re/colonise-question.md, #205).
     std::optional<std::uint16_t> pending_landing{};

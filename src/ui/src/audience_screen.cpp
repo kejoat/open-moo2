@@ -426,6 +426,16 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     return std::shared_ptr<const AudienceArt>{std::move(art)};
 }
 
+std::uint8_t audience_wordings(Assets& assets, std::size_t message) {
+    const std::string archive = std::format("DIPLOMS{}.LBX", letter_of_language(assets.language()));
+    auto bytes = assets.files().entry(archive, message);
+    if (!bytes) {
+        return 0;
+    }
+    auto entry = formats::parse_diplomacy(*bytes, std::format("{}:{}", archive, message));
+    return entry ? entry->used_slots : std::uint8_t{0};
+}
+
 void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view,
                    const AudienceState& state) {
     surface.clear_clip();

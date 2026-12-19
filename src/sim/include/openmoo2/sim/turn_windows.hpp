@@ -49,6 +49,16 @@ struct EmpireMessage {
 // True for the messages that end with a question to the player (the original's scene then has a menu).
 [[nodiscard]] bool is_proposal_message(int message) noexcept;
 
+// What the audience scene draws from the game's generator when it opens, before anything else happens (recorded in the
+// original, docs/re/turn-reports.md section 1): one of three tunes for an empire without a theme of its own, then the
+// text twice; the second wording is the one on the screen. With 0 wordings nothing is drawn.
+struct MessageDraws {
+    std::uint8_t tune = 0;     // 0..2
+    std::uint8_t wording = 0;  // 0..wordings - 1
+    friend bool operator==(const MessageDraws&, const MessageDraws&) = default;
+};
+MessageDraws draw_message_scene(Rng& rng, std::uint8_t wordings) noexcept;
+
 // The colony with an empty build queue whose screen opens next (highest number first).
 [[nodiscard]] std::optional<std::uint16_t> next_idle_colony(const TurnState& state, PlayerId player);
 
