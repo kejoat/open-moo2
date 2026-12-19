@@ -6,8 +6,8 @@
 // against DOSBox captures 2026-12-15). Eight slots (one per research branch) with the first researchable field of the
 // branch, its remaining cost and its selectable apps; the target field and app are highlighted; hovering a slot shows
 // the outline and the bracket of the current line. Texts come from the player's data with the original's fonts.
-// Not done (hooks marked): the pick itself (a pick handler is offered, the app installs none while the game is
-// read-only, #121), the detail screen of a header click, the help box of a right click, the advisor dialog that opens
+// The pick sends the ChooseResearch command through the handler the app installs (#184). Not done: the
+// detail screen of a header click, the help box of a right click, the advisor dialog that opens
 // at the start of a turn, the pressed frames of the header and cancel pictures.
 #include <array>
 #include <cstdint>

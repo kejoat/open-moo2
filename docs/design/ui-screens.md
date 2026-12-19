@@ -86,10 +86,7 @@ loader `load_star_system_popup_art`, free draw function `draw_star_system_popup`
 star's screen position, which the map passes to its star handler) -> an own colony's planet icon -> the colony screen; RETURN, Enter and Escape pop. `openmoo2 --load SAVE --colony N` opens colony slot N directly.
 The data-gated test reads `OPENMOO2_COLONY_CASES` (lines `<save> <colony slot> <capture.png> [ignore=x,y,w,h]...`).
 **Hooks for text drawing (#74):** `draw_colony_readouts` (title at x 320 y 0, population text right-aligned at x 638
-y 3, the production panel's texts) and the system panel's left box; the comments there say where. Not drawn yet:
-darkened panel (the blend tables exist now, `render/blend.hpp`), roads, vegetation, military icons, officer portrait, morale
-faces, current-production panel, the BUY button (its mouse field sends the buy command since #184,
-[`commands.md`](commands.md)).
+y 3, the production panel's texts) and the system panel's left box; the comments there say where. The panel background, roads and vegetation are drawn (#196) and the BUY and CHANGE fields send commands since #184 ([`commands.md`](commands.md)). **Not drawn (checked 2026-12-19, parity row G3):** every text of the screen, the system panel, military icons, officer portrait and morale faces; a click on a building or the LEADERS button does nothing (row G4).
 
 ## The colonies list (#114)
 
@@ -118,7 +115,7 @@ draw function `draw_research_box(Surface&, art, state)` (the capture comparison 
 Escape and the CANCEL button pop. `openmoo2 --load SAVE --research` opens it directly. The data-gated test reads
 `OPENMOO2_RESEARCH_CASES` (lines `<save> <capture.png> [hover=<slot>,<line>] [ignore=x,y,w,h]...`).
 **Hook for the research commands:** `ResearchBoxScreen::set_pick_handler` (send the research command with field and app;
-the app installs none, so the read-only box ignores a click on a line). Not done: the advisor dialog (opaque, the same slots at x + 81 with the
+the app installs it: a click on a line sends the command and closes the box). Not done: the advisor dialog (opaque, the same slots at x + 81 with the
 advisor picture), the detail screen of a header click, the help box, the pressed button frames.
 
 ## The new-game flow (#135)
@@ -133,8 +130,7 @@ with captures. Simulation side: `sim/new_game.hpp` (`NewGameSettings`, cycling, 
 assignment of the other empires, generator settings, `new_game_galaxy_view`); data side: `content/new_game_data.hpp`
 (race traits, home star names, ruler names). The app (`app/new_game.cpp`, `open_main_menu`, `start_new_game`) chains
 main menu -> options (push) -> race selection (replace) -> ruler name (replace) -> banner colour (replace) -> generated galaxy map (replace); the galaxy seed is `--seed N` or
-taken from the clock. Headless navigation: `docs/tools/input-script.md` ("New game" example). The map of a new game has no
-star popup or colonies list (no game state behind it yet). Not made: the home star name prompt and the fade between screens. The custom race screen (`sim/custom_race.hpp`, `race.rules`) and the race description lines are made (#143, #144).
+taken from the clock. Headless navigation: `docs/tools/input-script.md` ("New game" example). A new game has a full game state since #182, so its map has the star popup, the colonies list and the other screens. Not made: the home star name prompt and the fade between screens. The custom race screen (`sim/custom_race.hpp`, `race.rules`) and the race description lines are made (#143, #144).
 
 ## The planets list (#133)
 
@@ -147,10 +143,8 @@ state `PlanetsListState` (restrictions, sort button, first row, the scroll bar's
 star). The row texts use E and H strings from the player's data; the E words are shared with the colonies list
 (`ui/planet_words.hpp`). Opening: the galaxy map's PLANETS button (`set_planets_handler`) or `--planets`. Keys: digits
 1 to 5 switch the restrictions, up / down / page keys scroll, Escape and RETURN leave; the sort buttons, the
-restrictions, the arrows and a click on a map star work with the mouse. The SEND buttons are drawn in their state but
-do nothing (read-only). Data-gated test `tests/ui/planets_list_data_test.cpp` (`OPENMOO2_PLANETS_CASES`: lines
-`<save> <capture.png> [key=c] [click=x,y] [hover=x,y] [ignore=x,y,w,h]`, steps replayed in order). Not drawn: ship orders
-and their markers and lines, the travel-time text, the message box for a map star without planets.
+restrictions, the arrows and a click on a map star work with the mouse. The SEND buttons send the colonise order (#146, #204). Data-gated test `tests/ui/planets_list_data_test.cpp` (`OPENMOO2_PLANETS_CASES`: lines
+`<save> <capture.png> [key=c] [click=x,y] [hover=x,y] [ignore=x,y,w,h]`, steps replayed in order). The ship markers, route line and travel-time text are drawn (#146); the animation phases of the markers are not reproduced.
 
 ## The leaders screen (#151)
 
@@ -164,8 +158,7 @@ flash value). Opening: the galaxy map's LEADERS button (`set_leaders_handler`) o
 ship officers page, `c` colony page, Escape and the RETURN button leave (Enter does nothing, as in the original); a click on a tab switches the page. HIRE, POOL, DISMISS, the
 assignment of a leader, the star arrows and the scroll bar are drawn in their state but do nothing (read-only). Data-gated test
 `tests/ui/leaders_screen_data_test.cpp` (`OPENMOO2_LEADERS_SCREEN_CASES`: lines `<save> <capture.png> [key=c] [click=x,y]
-[hover=x,y] [ignore=x,y,w,h]`). Not drawn: the star system display of the colony page, the ship icon grid of the ship page, the
-fleet icons on the small map, the flash animation of the chosen star box.
+[hover=x,y] [ignore=x,y,w,h]`). The star system display, the ship icon grid, the small map's fleet icons and the star box flash are drawn (#154, #235); the rest is listed in `docs/re/leaders-screen.md` "Open".
 
 ## The diplomacy screen (#186)
 
@@ -176,9 +169,7 @@ colour, leader name, attitude, treaty, trade and research values, tribute, spies
 viewer's two spy values from the espionage port); loader `load_races_art` (RACES.LBX, the BILLTEXT messages and the E strings of the
 treaty words), the treaty line text `ui::races_treaty_text`, free draw function `draw_races` with the presentation state `RacesState`
 (hovered slider). Opening: the galaxy map's RACES button (`set_diplomacy_handler`) or `--diplomacy` (`--races`); RETURN and Escape
-leave. The pointer on a slider prints the mood word. AUDIENCE, REPORT, DECLARE WAR, IGNORE, the spy mode buttons and the audience
-itself are drawn in their state but do nothing (read-only; the audience flow is described in the RE document, the proposals follow as
-commands in #184). Data-gated test `tests/ui/races_screen_data_test.cpp` (`OPENMOO2_RACES_SCREEN_CASES`: lines `<save> <capture.png>
+leave. The pointer on a slider prints the mood word. AUDIENCE, REPORT, DECLARE WAR, IGNORE and the spy mode buttons work through handlers of the app (#188 to #190); the audience itself is the next section. Data-gated test `tests/ui/races_screen_data_test.cpp` (`OPENMOO2_RACES_SCREEN_CASES`: lines `<save> <capture.png>
 [key=x] [click=x,y] [hover=x,y] [ignore=x,y,w,h]`).
 
 ## The audience scene and the race report (#188, #189)

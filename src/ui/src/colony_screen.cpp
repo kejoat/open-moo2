@@ -384,8 +384,9 @@ void draw_colony_readouts(Surface& surface, const ColonyScreenArt& art) {
         surface.draw(*art.government.sprite, art.government.at);
     }
     // Hook for #74 (text drawing): the title (centred at x 320, y 0), the population text (right-aligned at x 638,
-    // y 3), the colony's texts of the production panel. Not drawn until text drawing exists.
-    // Hook (no RE or art yet): military icons, officer portrait, morale faces, current-production panel, system panel.
+    // y 3), the colony's texts of the production panel. Not drawn yet (text drawing exists since #74; nothing calls it
+    // here). Hook (no RE or art yet): military icons, officer portrait, morale faces, current-production panel, system
+    // panel.
 }
 
 void draw_colony_buttons(Surface& surface, const ColonyScreenArt& art) {

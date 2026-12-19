@@ -4,11 +4,11 @@
 // The colony screen, read-only (issue #86, milestone M3), Classic presentation: the layers the original draws, in its
 // order (docs/re/colony-screen.md, verified pixel for pixel against DOSBox captures 2026-12-15): stars, backdrop
 // landscape, panel frame, building grid, satellites, population and production icons, government icon and the
-// RETURN / CHANGE / LEADERS buttons. Not drawn yet (hooks marked in colony_screen.cpp): all texts (they wait for the
-// text drawing of #74), the darkened panel background, roads and vegetation (their translucent pixels use the blend
-// tables, render/blend.hpp, which the buildings and satellites already do), the
-// system panel, military icons, officer portrait, morale faces, the current-production panel, the mouse pointer. The
-// screen never changes the save: the original compacts the production queue when it is left, we do not.
+// RETURN / CHANGE / LEADERS buttons. Not drawn yet (hooks marked in colony_screen.cpp): every text (title, population
+// line, the production panel's texts, hover names; text drawing exists since #74, the colony screen does not use it
+// yet), the system panel, military icons, officer portrait and morale faces. The panel background, roads and vegetation
+// are drawn (#196). The screen sends MoveColonists, CHANGE and BUY through its handlers; clicks on buildings and the
+// LEADERS button do nothing.
 #include <array>
 #include <cstdint>
 #include <functional>

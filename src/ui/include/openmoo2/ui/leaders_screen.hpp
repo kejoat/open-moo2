@@ -5,8 +5,8 @@
 // (docs/re/leaders-screen.md): the viewer's ship officers or colony leaders as four panels (portrait, name, hire cost
 // or upkeep, status line, skills with their values), the two page tabs, the star map, the star line of the colony page
 // and the buttons. The screen changes nothing: HIRE, POOL, DISMISS and the assignment of a leader are drawn in their
-// state but not offered. Not drawn yet: the star system display and the ship icon grid (docs/re/leaders-screen.md
-// "Open").
+// state but not offered. The star system display and the ship icon grid are drawn since #154 (docs/re/leaders-screen.md
+// "Open" lists what is left).
 #include <array>
 #include <cstddef>
 #include <cstdint>

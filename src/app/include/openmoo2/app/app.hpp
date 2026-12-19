@@ -308,8 +308,8 @@ struct CouncilPreview {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& session);
 
 // The research box (docs/re/research-screen.md) of the viewer's empire in the loaded save, drawn over the map. Needs
-// `session.save`, `session.assets` and `session.rules`; errors name the save offset or the missing picture. Read-only:
-// choosing a line does nothing yet (the research rules are ported in #121).
+// `session.save`, `session.assets` and `session.rules`; errors name the save offset or the missing picture. Choosing
+// a line sends the ChooseResearch command (#184).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session& session);
 // The main menu of the player's data (`session.files` must be open): New Game leads through the options screen and
 // the race selection to a freshly generated galaxy map (docs/re/new-game.md); the other buttons do nothing yet.

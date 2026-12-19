@@ -6,7 +6,8 @@
 // headings, the panels and the dimmed BUY buttons), per row the colony's pop icons by job, its name and its queue
 // item, the scroll thumb, the sort buttons, RETURN, the selected colony's scan text and production icon rows, and the
 // empire readout. Not drawn yet: the star map box, morale faces, colony events, the planet summary of a right click.
-// The screen never changes the game: colonist moves, BUY and the queue popup of the original are not offered.
+// BUY on a row and a click on the queue text (the build screen) work; the colonist moves of the original are not
+// offered.
 #include <array>
 #include <cstddef>
 #include <cstdint>

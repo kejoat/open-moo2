@@ -5,7 +5,8 @@
 // presentation: the colony's landscape under the COLBLDG frame, the building list at the left, the ship list at the
 // right, the seven queue slots at the bottom, the selection panel at the top (title, cost lines, description) and the
 // buttons. The screen edits a working copy of the queue (BuildQueueEditor); OK sends it as a SetBuildQueue command,
-// CANCEL drops it. Not drawn yet: the animated item preview in the grid box at the top, the mouse pointer.
+// CANCEL drops it. Not drawn yet: the animated item preview in the grid box at the top (the mouse pointer is the app's
+// overlay).
 #include <array>
 #include <cstdint>
 #include <functional>

@@ -4,8 +4,8 @@
 // The diplomacy screen (the original's "race relations" screen of the RACES button), read-only (issue #186, milestone
 // M8), Classic presentation: what the original draws, in its order (docs/re/diplomacy-screen.md): per listed empire a
 // panel with its portrait in the empire's colour, the mood slider, the treaty lines, the viewer's spies at it and the
-// spy mode strip, the viewer's spy values at the bottom right and the buttons. The screen changes nothing: AUDIENCE,
-// REPORT, DECLARE WAR, IGNORE, the spy modes and the audience flow are drawn in their state but not offered.
+// spy mode strip, the viewer's spy values at the bottom right and the buttons. AUDIENCE, REPORT, DECLARE WAR, IGNORE
+// and the spy modes work through the handlers the app installs (#188 to #190).
 #include <array>
 #include <cstddef>
 #include <cstdint>

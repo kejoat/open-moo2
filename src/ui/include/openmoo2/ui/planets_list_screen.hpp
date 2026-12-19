@@ -4,9 +4,9 @@
 // The planets list screen, read-only (issue #133, milestone M3), Classic presentation: what the original draws, in its
 // order (docs/re/planets-list.md): the background picture with the column headings, per row the planet picture and its
 // name, climate, gravity, minerals and size texts, the small star map, the scroll bar, the sort priority buttons, the
-// five display restrictions, the two SEND buttons and RETURN. The screen changes nothing: the original's ship orders
-// (SEND COLONY SHIP, SEND OUTPOST SHIP) are drawn in their state but not offered; the sort buttons, the restrictions
-// and the scrolling work as in the original.
+// five display restrictions, the two SEND buttons and RETURN. SEND COLONY SHIP and SEND OUTPOST SHIP send the colonise
+// order (#146, #204 through the handler the app installs); the sort buttons, the restrictions and the scrolling work as
+// in the original.
 #include <array>
 #include <cstddef>
 #include <cstdint>
