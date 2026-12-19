@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The options panel of the tactical screen (issue #252 part 3, docs/re/tactical-combat-screen.md "Options panel").
+// *Hypothesis*: the places, sizes and the order of the drawing are read from the original's code, not yet compared with
+// a capture of the running original. The button of the panel slides a picture up over the map; five lamps show and flip
+// the switches (missile warning, double flight speed, move boxes, shield arcs, grid), the info button closes it again
+// and the self destruct button asks for the destruction of the current ship.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/surface.hpp"
+
+namespace openmoo2::ui {
+
+enum class TacticalSwitch : std::uint8_t { missile_warning, speed, legal_boxes, shields, grid };
+inline constexpr std::size_t kTacticalSwitchCount = 5;
+
+// The five switches of the game's settings (the original keeps them in words and in settings bytes that the next
+// battle starts from).
+struct TacticalSwitches {
+    std::array<bool, kTacticalSwitchCount> on{};
+    [[nodiscard]] bool operator[](TacticalSwitch s) const noexcept { return on[static_cast<std::size_t>(s)]; }
+    bool& operator[](TacticalSwitch s) noexcept { return on[static_cast<std::size_t>(s)]; }
+    friend bool operator==(const TacticalSwitches&, const TacticalSwitches&) = default;
+};
+
+inline constexpr std::int32_t kOptionsX = 0xF8;
+inline constexpr std::int32_t kOptionsOpenY = 0x12A;    // the picture's top row when the panel is open
+inline constexpr std::int32_t kOptionsClosedY = 0x1BD;  // where it starts and ends (below the panel's buttons)
+inline constexpr std::int32_t kOptionsStep = 7;         // pixels per drawn page of the slide
+inline constexpr std::int32_t kLampX = 0x10B;
+inline constexpr std::int32_t kLampRow = 0x10;                    // distance of the lamps
+inline constexpr std::int32_t kLampFirst = 0x58;                  // the first lamp below the picture's top row
+inline constexpr render::Point kOptionsInfoAt{0x12A, 0x12D};      // the button that closes the panel
+inline constexpr render::Point kOptionsDestructAt{0x11C, 0x15C};  // the self destruct button
+inline constexpr std::int32_t kOptionsPictureW = 170, kOptionsPictureH = 180;
+inline constexpr std::int32_t kGridColour = 4;
+
+struct TacticalOptionsArt {
+    std::shared_ptr<const render::Sprite> background{};
+    std::array<std::shared_ptr<const render::Sprite>, 2> lamp{};      // off, on
+    std::array<std::shared_ptr<const render::Sprite>, 2> info{};      // normal, pressed
+    std::array<std::shared_ptr<const render::Sprite>, 2> destruct{};  // normal, pressed
+};
+[[nodiscard]] Expected<std::shared_ptr<const TacticalOptionsArt>, std::string> load_tactical_options_art(
+    Assets& assets);
+
+// What a click on the open panel means.
+struct TacticalOptionsHit {
+    enum class What : std::uint8_t { nothing, flip, info, self_destruct };
+    What what = What::nothing;
+    TacticalSwitch which = TacticalSwitch::missile_warning;
+};
+
+class TacticalOptionsPanel {
+public:
+    // The panel starts closed; `open()` and `close()` start the slide, `step()` is one drawn page of it.
+    void open() noexcept { target_ = kOptionsOpenY; }
+    void close() noexcept { target_ = kOptionsClosedY; }
+    void step() noexcept;
+    [[nodiscard]] bool shown() const noexcept { return y_ < kOptionsClosedY; }  // picture visible (also while sliding)
+    [[nodiscard]] bool is_open() const noexcept { return y_ == kOptionsOpenY && target_ == kOptionsOpenY; }
+    [[nodiscard]] bool sliding() const noexcept { return y_ != target_; }
+    [[nodiscard]] std::int32_t y() const noexcept { return y_; }
+    // The panel is open (or opening) and not on its way back.
+    [[nodiscard]] bool wanted() const noexcept { return target_ == kOptionsOpenY; }
+    [[nodiscard]] TacticalOptionsHit hit(render::Point at) const noexcept;  // only when fully open
+
+    TacticalSwitches switches{};
+
+private:
+    std::int32_t y_ = kOptionsClosedY;
+    std::int32_t target_ = kOptionsClosedY;
+};
+
+// The panel over the finished screen: the picture at its row with the lamps, and once open the two buttons.
+void draw_tactical_options(Surface& surface, const TacticalOptionsArt& art, const TacticalOptionsPanel& panel);
+// The grid lines over the map (colour 4, every 20 pixels).
+void draw_tactical_grid(Surface& surface);
+
+}  // namespace openmoo2::ui

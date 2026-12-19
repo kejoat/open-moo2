@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The options panel of the tactical screen (issue #252 part 3). Hypothesis until captures of the original exist: the
+// places and the order of the drawing are read from the original's code; these tests pin the switches' behaviour.
+#include "openmoo2/ui/tactical_options.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <memory>
+#include <utility>
+
+#include "../sim/tactical_cases.inc"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/ui/tactical_panel.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+struct Rules {
+    sim::CombatRules combat;
+    sim::TacticalRules tactical;
+};
+
+const Rules& classic() {
+    static const Rules rules = [] {
+        const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                 content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        const auto c = sim::CombatRules::from_rule_file(*file);
+        REQUIRE(c.has_value());
+        const auto t = sim::TacticalRules::from_rule_file(*file);
+        REQUIRE(t.has_value());
+        return Rules{*c, *t};
+    }();
+    return rules;
+}
+
+std::unique_ptr<ui::TacticalScreen> human_screen() {
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    auto run = std::make_unique<ui::TacticalRun>();
+    run->state = file->state;
+    run->pictures = file->pictures;
+    run->combat = &classic().combat;
+    run->rules = &classic().tactical;
+    sim::CombatState& c = run->state.combat;
+    for (int p = 0; p < c.players.count(); ++p) {
+        c.players.w8(p, sim::pf::control, p == c.attacker_player ? 0x64 : 1);
+    }
+    run->state.auto_attacker = 0;
+    run->state.auto_defender = 0;
+    run->animations = false;
+    auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
+    auto screen =
+        std::make_unique<ui::TacticalScreen>(std::move(setup), std::make_shared<ui::TacticalArt>(), std::move(run));
+    for (int k = 0; k < 5000 && !screen->waiting() && !screen->ended(); ++k) {
+        screen->tick();
+    }
+    REQUIRE(screen->waiting());
+    return screen;
+}
+
+void click(ui::TacticalScreen& screen, render::Point at) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.pos = at;
+    e.button = ui::MouseButton::left;
+    screen.handle(e);
+}
+
+render::Point lamp_row(ui::TacticalSwitch which) {
+    return {ui::kLampX + 2, ui::kOptionsOpenY + ui::kLampFirst + static_cast<int>(which) * ui::kLampRow + 2};
+}
+
+void open_panel(ui::TacticalScreen& screen) {
+    const render::ClipRect& r = ui::kTacticalButtons[static_cast<std::size_t>(ui::TacticalButton::options)].hit;
+    click(screen, {(r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2});
+    for (int k = 0; k < 40; ++k) {
+        screen.tick();
+    }
+}
+
+}  // namespace
+
+TEST_CASE("tactical options: the panel slides 7 pixels a page between the two rows", "[ui][tactical]") {
+    ui::TacticalOptionsPanel panel;
+    CHECK_FALSE(panel.shown());
+    panel.open();
+    int pages = 0;
+    while (panel.sliding()) {
+        panel.step();
+        ++pages;
+        CHECK(panel.y() >= ui::kOptionsOpenY);
+    }
+    CHECK(pages == (ui::kOptionsClosedY - ui::kOptionsOpenY + ui::kOptionsStep - 1) / ui::kOptionsStep);
+    CHECK(panel.y() == ui::kOptionsOpenY);
+    CHECK(panel.is_open());
+    panel.close();
+    CHECK_FALSE(panel.is_open());
+    while (panel.sliding()) {
+        panel.step();
+    }
+    CHECK_FALSE(panel.shown());
+}
+
+TEST_CASE("tactical options: only the open panel takes clicks, on five lamps and two buttons", "[ui][tactical]") {
+    using What = ui::TacticalOptionsHit::What;
+    ui::TacticalOptionsPanel panel;
+    CHECK(panel.hit(lamp_row(ui::TacticalSwitch::grid)).what == What::nothing);
+    panel.open();
+    CHECK(panel.hit(lamp_row(ui::TacticalSwitch::grid)).what == What::nothing);  // still sliding
+    while (panel.sliding()) {
+        panel.step();
+    }
+    for (std::size_t k = 0; k < ui::kTacticalSwitchCount; ++k) {
+        const auto which = static_cast<ui::TacticalSwitch>(k);
+        const ui::TacticalOptionsHit hit = panel.hit(lamp_row(which));
+        CHECK(hit.what == What::flip);
+        CHECK(hit.which == which);
+    }
+    CHECK(panel.hit(ui::kOptionsInfoAt).what == What::info);
+    CHECK(panel.hit(ui::kOptionsDestructAt).what == What::self_destruct);
+    CHECK(panel.hit({0, 0}).what == What::nothing);
+}
+
+TEST_CASE("tactical options: the lamps flip the switches the battle and the screen use", "[ui][tactical]") {
+    auto screen = human_screen();
+    const sim::TacticalState& s = screen->run()->state;
+    const int speed = s.super_fast, warning = s.impact_test, shields = s.saved_cc;
+    CHECK_FALSE(screen->options().shown());
+    open_panel(*screen);
+    REQUIRE(screen->options().is_open());
+
+    click(*screen, lamp_row(ui::TacticalSwitch::speed));
+    CHECK(s.super_fast == 1 - speed);
+    click(*screen, lamp_row(ui::TacticalSwitch::missile_warning));
+    CHECK(s.impact_test == 1 - warning);
+    click(*screen, lamp_row(ui::TacticalSwitch::shields));
+    CHECK(s.saved_cc == 1 - shields);
+    click(*screen, lamp_row(ui::TacticalSwitch::speed));
+    CHECK(s.super_fast == speed);
+
+    CHECK_FALSE(screen->setup().grid_lines);
+    click(*screen, lamp_row(ui::TacticalSwitch::grid));
+    CHECK(screen->setup().grid_lines);
+    click(*screen, lamp_row(ui::TacticalSwitch::grid));
+    CHECK_FALSE(screen->setup().grid_lines);
+}
+
+TEST_CASE("tactical options: the move boxes cover the cells the waiting ship can reach", "[ui][tactical]") {
+    auto screen = human_screen();
+    CHECK(screen->setup().legal_boxes.empty());
+    // The test sets two legal cells itself (the grid of a started battle depends on the ships).
+    auto& s = const_cast<sim::TacticalState&>(screen->run()->state);  // NOLINT: test-only access to the state
+    s.grid.fill(sim::kGridEmpty);
+    s.view_x = 10;
+    s.view_y = 5;
+    REQUIRE(s.current > 0);
+    s.combat.ships.w8(s.current, sim::sf::hull_class, 0);
+    const auto cell = [&s](int x, int y) -> std::int16_t& {
+        return s.grid[static_cast<std::size_t>(x) * sim::kTacticalGridH + static_cast<std::size_t>(y)];
+    };
+    cell(12, 7) = sim::kGridLegal;
+    cell(14, 9) = sim::kGridLegal;
+    open_panel(*screen);
+    click(*screen, lamp_row(ui::TacticalSwitch::legal_boxes));
+    REQUIRE(screen->setup().legal_boxes.size() == 2);
+    const render::ClipRect first = screen->setup().legal_boxes[0];
+    CHECK(first.x1 == 2 * ui::kTacticalCell);
+    CHECK(first.y1 == 2 * ui::kTacticalCell);
+    CHECK(first.x2 - first.x1 + 1 == ui::kTacticalCell);  // hull class 0: one cell
+    click(*screen, lamp_row(ui::TacticalSwitch::legal_boxes));
+    CHECK(screen->setup().legal_boxes.empty());
+}
+
+TEST_CASE("tactical options: the info button closes the panel, the picture swallows clicks under it",
+          "[ui][tactical]") {
+    auto screen = human_screen();
+    open_panel(*screen);
+    const sim::TacticalState& s = screen->run()->state;
+    const int scan = s.scan;
+    // The scan button lies under the picture while the panel is open: no order.
+    const render::ClipRect& r = ui::kTacticalButtons[static_cast<std::size_t>(ui::TacticalButton::scan)].hit;
+    click(*screen, {(r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2});
+    CHECK(s.scan == scan);
+    click(*screen, ui::kOptionsInfoAt);
+    for (int k = 0; k < 40; ++k) {
+        screen->tick();
+    }
+    CHECK_FALSE(screen->options().shown());
+    click(*screen, {(r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2});
+    CHECK(s.scan == 1 - scan);
+}
+
+TEST_CASE("tactical options: the grid draws a line every 20 pixels over the map", "[ui][tactical]") {
+    ui::Surface surface;
+    ui::draw_tactical_grid(surface);
+    CHECK(surface.pixels().at({20, 5}) == ui::kGridColour);
+    CHECK(surface.pixels().at({600, 5}) == ui::kGridColour);
+    CHECK(surface.pixels().at({5, 40}) == ui::kGridColour);
+    CHECK(surface.pixels().at({5, 5}) == 0);
+    CHECK(surface.pixels().at({21, 21}) == 0);
+    CHECK(surface.pixels().at({5, 360}) == 0);  // the panel's rows are left alone
+}

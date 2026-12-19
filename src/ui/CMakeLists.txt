@@ -46,6 +46,7 @@ openmoo2_add_module(ui
         src/fleets_screen.cpp
         src/fleet_panel.cpp src/ship_window.cpp src/battle_portrait.cpp
         src/tactical_panel.cpp
+        src/tactical_options.cpp
         src/tactical_anim.cpp
         src/tactical_aura.cpp
         src/tactical_beam_draw.cpp
