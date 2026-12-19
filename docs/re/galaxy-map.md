@@ -249,7 +249,7 @@ of `last` pixels; after every run the other coordinate steps by 1. Implemented i
 307 in the English tables; the number is the ship's turns-left byte, +0x6D), drawn right aligned so that its right edge
 is at icon left + icon width and its top at icon top + icon height, in font 1 at scales 10 and 15 (sprite steps 0, 1) and
 font 0 at 20 and 30, horizontal spacing 1, no outline, the colours of the fleet owner's colour number as for star names
-(slot 0 and slot 1). The colours of monster owners and owner 8 are not verified.
+(slot 0 and slot 1). Owners 8 to 14 have the colours 4 and 11 (0x79138; *verified* 2026-12-19 for 8 and 12, #262).
 
 **Selected fleet (verified 2026-12-18, #222; headless 1.31 EN, edited saves with a foreign and an own fleet in transit to
 an explored and to an unexplored star).** While the panel of a fleet is open (click on its icon), the map draws that

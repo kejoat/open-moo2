@@ -69,6 +69,7 @@ Parallax parallax_at(const MapViewport& view) noexcept {
     return out;
 }
 
+constexpr std::uint8_t kNoEmpireText[2] = {4, 11};  // the eta text of monsters and of owner 8
 constexpr std::uint8_t kNameOutline = 2;
 constexpr std::uint8_t kNameOutlineSlot0 = 1;  // outline of the text's colour-slot-0 pixels
 constexpr unsigned kNameOutlineStyle = 4;
@@ -199,7 +200,7 @@ void draw_eta(Surface& surface, const GalaxyMapArt& art, const sim::FleetSight& 
     render::TextStyle style;
     style.font = step > 1 ? 0 : 1;
     style.hspace = kNameSpacing;
-    const std::uint8_t* colours = kPlainText;
+    const std::uint8_t* colours = kNoEmpireText;
     if (f.picture < 8) {
         colours = kEmpireText[f.picture];
     }
