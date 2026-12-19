@@ -2416,6 +2416,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
     ts.economy_shell.job_memory = JobMemory{};
     if (rep.ok) {
         ++ts.stardate;
+        refresh_owner_marks(c);  // 0x8B7A5: the map comes back; step 41 may have changed whom the viewer has met
         finish_turn_reports(ts, rules);
         sync_shells(ts);
     }

@@ -102,6 +102,30 @@ TEST_CASE("turn: hooks replace steps, run in order and their draws are logged pe
     CHECK(t.draws.back().state == t.rng.seed());
 }
 
+TEST_CASE("turn: the map after the turn shows the stars of an empire met in this turn (#269)", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    for (const bool met : {false, true}) {
+        TurnState t = empty_state();
+        TurnHooks hooks;
+        hooks.before_step = [met](TurnState& s, int step) {
+            if (step != 51) {
+                return;  // the steps that look at empires and colonies are over
+            }
+            s.num_players = 2;
+            s.num_stars = s.num_planets = s.num_colonies = 1;
+            s.players.w8(0, 0x584 + 1, met ? 1 : 0);
+            s.planets.w16(0, 0, 0);
+            s.colonies.w8(0, 0, 1);
+            s.stars.w16(0, 0x4A, 0);
+            for (int orbit = 1; orbit < 5; ++orbit) {
+                s.stars.w16(0, 0x4A + 2 * orbit, 0xFFFF);
+            }
+        };
+        REQUIRE(run_turn(t, rules, hooks).ok);
+        CHECK(t.stars.i8(0, 0x14) == (met ? 1 : -1));
+    }
+}
+
 TEST_CASE("turn: the same start gives the same draws, and logging does not change the stream", "[sim][turn]") {
     const TurnRules rules = classic_rules();
     TurnState a = empty_state();

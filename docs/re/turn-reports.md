@@ -39,6 +39,28 @@ at the end of the turn and `arm_research_prompt` / `arm_loaded_reports` ask the 
 Seeing a window is the order `ReadReport` ([`../design/commands.md`](../design/commands.md)). A colony that still has an empty queue
 when its screen is closed does not open a second time in a row.
 
+**Draws of the windows** (*verified* 2026-12-19, #269: every call of the generator recorded with its caller while the windows were open;
+1.31 English). They happen after the turn routine, in the order of the windows, so the seed of the next turn depends on them:
+
+| # | Window | Draws | In the remake they belong to |
+|---|---|---|---|
+| 1 | invader wave | `rnd(10)`, `rnd(4)` (section 3) | the collection of the reports at the end of the turn |
+| 2 | event announcements | `rnd(4)` per opening line, `rnd(4)` for a story with variants (section 2) | the same |
+| 3, 4 | scene of a finished field, advisor dialog | **none**: the dissolve of the text draws, but puts the state back | - |
+| 6 | leader offer, rejected | none | - |
+| 11 | statement of an empire | `rnd(3)`, `rnd(w)`, `rnd(w)`; the last one is the wording shown ([`diplomacy-audience.md`](diplomacy-audience.md) "Statements") | the order `ReadReport` of the message |
+| 12 | turn summary | none | - |
+| - | the map itself, a quiet turn | none after the last step of the turn | - |
+
+Proof: two games of 26 turns in all, played in the original with a save after every turn (6 statements, 3 finished fields, 2 rejected leader offers, a turn
+summary in every turn of the second game). The remake ends each turn from the save before it and gives the orders of the windows: the
+seed, the date and every player, colony, planet, star, ship and leader record are equal to the original's save (`tests/app/turn_draws_data_test.cpp`,
+`OPENMOO2_TURN_DRAW_CASES`). Windows 7, 8, 13 were not recorded with their draws (*hypothesis*: none).
+
+**Before the first window** the original refreshes the owner marks of the stars (star +0x14) once more when the map comes back after the turn
+(0x8B7A5, and again when a game is loaded): step 41 may have changed whom the player has met, and a star shows only the colonies of empires
+that were met (*verified* in the same games by the saves after a turn with first contacts; the remake does it at the end of `run_turn`).
+
 The order inside the announcements and inside the message list is the order of creation (slot number, queue order), see below.
 Both mechanisms are filled **during** the turn routine; the screens run after it, so they can draw from the generator
 (section 2, draws) and the saved state of a game written at the map already holds their effects on the slot table.

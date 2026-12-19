@@ -391,6 +391,17 @@
    }
   },
   {
+   "id": "turn-draws",
+   "why": "played turns with their windows (statements, finished fields, offers): the same random state and records as the original",
+   "tests": [
+    "a turn and its windows draw*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_TURN_DRAW_CASES": "refs:orders/turns.txt"
+   }
+  },
+  {
    "id": "colonise-answer",
    "why": "",
    "tests": [

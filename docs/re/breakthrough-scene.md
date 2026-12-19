@@ -27,8 +27,9 @@ The applications come in the order of the field's table (4 per field, 0x17590E +
 - With T = number of passes since the start: scientist frame T mod 35, tube frame (T + 4) mod 13, monitor T - 1 and then its loop. The
   application's picture counts from its first own pass.
 - A new application costs two passes without its picture. Then its text comes in by a dissolve: 100 to 0 in steps of 20, the dots
-  scattered by 6 down to 1 pixels. The dots are drawn from the game's generator, so the random state after the scene depends on how long it
-  was open (the remake does not draw from it).
+  scattered by 6 down to 1 pixels. The dots are drawn from the game's generator, but the routine (0x12EEE7) saves the generator's state
+  first and puts it back: **the scene and the advisor dialog leave the random state as it was** (*verified* 2026-12-19, #269: every call of
+  the generator recorded while both were open; three finished fields in two played games).
 - While a mouse button is held, extra passes run. A button still held from the click before (TURN, a menu) counts as a click and
   skips the first application (*verified*).
 - With the **animations** switch off (settings block +0x06) the scientist and the monitor's opening and closing stand still; the

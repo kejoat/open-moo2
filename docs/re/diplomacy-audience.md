@@ -103,7 +103,12 @@ Check 11 of the windows after a turn ([`turn-reports.md`](turn-reports.md) secti
 ones (+0xE60 of the human, one bit each) and eliminated ones are passed over. The scene is the one above without the menu: a click
 skips the entrance, the next one ends it, and the byte is cleared.
 
-The wording is drawn from the game's generator (the remake takes it from the date and the empire, so nothing is drawn). The codes in
+**Draws** (*verified* 2026-12-19, #269, every call of the generator recorded with its caller): when the scene opens, `rnd(3)` (one of the three
+general tunes; drawn for every message, also when the race's own tune plays because the first byte of the message's entry is not 0, *static*), then the text is built twice,
+each time with `rnd(w)`, w = number of wordings of the message (second byte of its `DIPLOMS?` entry). **The second draw is the wording on the
+screen.** Nothing is drawn while the scene is open or when it closes; what the message does (war, the end of a treaty) comes after. The remake
+draws the same three numbers with the order that marks the message as read (`sim::draw_message_scene`); the order carries w, because the
+simulation does not know the player's texts. The codes in
 the text are those of [`formats/lbx-text.md`](formats/lbx-text.md) "Diplomacy decoder"; the header over the scene uses
 code 0x86 for the race name. Messages 0x14, 0x16, 0x1D, 0x1F, 0x28, 0x2A, 0x31, 0x33, 0x3A, 0x3C, 0x48, 0x4A, 0x8F and 0x91 get one more
 sentence from `JIMTEXT2` after them (*static*).
