@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Tests of what one part of a turn hands to another (issue #172) on synthetic states: the changed race picks, the
+// hyperspace flux event, offers for the audience, surrender, absorbed and beaten empires, stolen technologies. The
+// parity with the original is in turn_steps_test.cpp.
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_small.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+constexpr int kElim = 0x24, kController = 0x28, kHuman = 100, kTreasury = 0x32, kTech = 0x117, kContact = 0x584,
+              kSpies = 0xE57, kMaster = 0xE72, kNone8 = 0xFF, kNone16 = 0xFFFF;
+constexpr int kPicksNow = 0x89F, kPicksNew = 0x8BE, kPicksChanged = 0x8DD, kPicksInUse = 0x8DE, kPicksPerRace = 31;
+
+TurnRules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+// Two stars with one planet each, a colony of empire `k` on planet `k`; empire 0 is the human.
+TurnState two_empires() {
+    TurnState t;
+    t.rng.set_seed(0x12345678U);
+    t.stardate = 35010;
+    for (int p = 0; p < kPlayerSlotCount; ++p) {
+        t.players.w8(p, kMaster, kNone8);
+        t.players.w16(p, 0x29, kNone16);  // no capital
+        t.players.w8(p, 0x204, kNone8);   // nobody attacked it
+    }
+    t.num_players = 2;
+    t.players.w8(0, kController, kHuman);
+    t.num_stars = t.num_planets = t.num_colonies = 2;
+    t.galaxy_width = 506;
+    t.galaxy_height = 400;
+    t.map_scale = 10;
+    for (int s = 0; s < t.num_stars; ++s) {
+        t.stars.w16(s, 0x0F, 100 + 300 * s);
+        t.stars.w16(s, 0x11, 200);
+        t.stars.w8(s, 0x38, s == 0 ? 1 : 2);
+        for (int k = 0; k < 8; ++k) {
+            t.stars.w8(s, 0x42 + k, kNone8);  // no governor
+            t.stars.w8(s, 0x67 + k, kNone8);  // no hand-over mark
+        }
+        for (int o = 0; o < 5; ++o) {
+            t.stars.w16(s, 0x4A + 2 * o, o == 0 ? s : kNone16);
+        }
+        t.planets.w16(s, 0, s);
+        t.planets.w8(s, 2, s);
+        t.colonies.w8(s, 0, s);
+        t.colonies.w16(s, 2, s);
+        t.colonies.w8(s, 0x0A, 1);
+        t.colonies.w32(s, 0x0C, s << 4);
+    }
+    for (int i = 0; i < kLeaderSlotCount; ++i) {
+        t.leaders.w8(i, 0x3A, kNone8);
+        t.leaders.w16(i, 0x35, kNone16);
+    }
+    for (int i = 0; i < kShipSlotCount; ++i) {
+        t.ships.w8(i, 0x63, 8);  // free slot
+        t.ships.w8(i, 0x64, 5);
+        t.ships.w16(i, 0x74, kNone16);
+    }
+    return t;
+}
+
+TurnReport run_only(TurnState& t, const TurnRules& rules, int step) {
+    TurnHooks hooks;
+    for (int s = 1; s <= kTurnStepCount; ++s) {
+        if (s != step) {
+            hooks.replace[static_cast<std::size_t>(s)] = [](TurnState&) {};
+        }
+    }
+    return run_turn(t, rules, hooks);
+}
+
+}  // namespace
+
+TEST_CASE("turn links: new race picks of a human count one turn after the choice (#172)", "[sim][turn]") {
+    TurnState t = two_empires();
+    for (int p = 0; p < 2; ++p) {
+        for (int k = 0; k < kPicksPerRace; ++k) {
+            t.players.w8(p, kPicksNow + k, 1);
+            t.players.w8(p, kPicksNew + k, 2);
+        }
+    }
+    t.players.w8(0, kPicksChanged, 1);
+    changed_picks_step(t);
+    CHECK(t.players.u8(0, kPicksNow) == 1);  // the government stays
+    for (int k = 1; k < kPicksPerRace; ++k) {
+        CHECK(t.players.u8(0, kPicksNow + k) == 2);
+        CHECK(t.players.u8(1, kPicksNow + k) == 1);  // nothing chosen
+    }
+    CHECK(t.players.u8(0, kPicksInUse) == 1);
+    t.players.w8(0, kPicksNow + 5, 9);
+    changed_picks_step(t);  // only once
+    CHECK(t.players.u8(0, kPicksNow + 5) == 9);
+}
+
+TEST_CASE("turn links: a computer empire changes its picks when it knows the technology (#172)", "[sim][turn]") {
+    TurnState t = two_empires();
+    constexpr int kRepickTech = 62;
+    t.players.w8(1, kPicksNew + 3, 2);
+    ai_changes_picks(t.players, 1);
+    CHECK(t.players.u8(1, kPicksChanged) == 0);
+    t.players.w8(1, kTech + kRepickTech, 3);
+    ai_changes_picks(t.players, 1);
+    CHECK(t.players.u8(1, kPicksNow + 3) == 2);
+    CHECK(t.players.u8(1, kPicksChanged) == 1);
+}
+
+TEST_CASE("turn links: the flux event's state reaches diplomacy and fleets (#172)", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = two_empires();
+    constexpr int kFluxSlot = 9;
+    t.events.w8(kFluxSlot, 1, 4);
+    int seen = -1;
+    TurnHooks hooks;
+    for (int s = 1; s <= kTurnStepCount; ++s) {
+        hooks.replace[static_cast<std::size_t>(s)] = [](TurnState&) {};
+    }
+    hooks.before_step = [&seen](TurnState& ts, int step) {
+        if (step == 1) {
+            seen = ts.diplomacy.flux_state;
+        }
+    };
+    REQUIRE(run_turn(t, rules, hooks).ok);
+    CHECK(seen == 4);
+}
+
+TEST_CASE("turn links: an offer for the audience is kept in both records (#172)", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = two_empires();
+    DiplomacyState& st = t.diplomacy;
+    st.core.players = t.players;
+    st.offer_treaty = 0;
+    st.offer_tech = 77;
+    st.offer_bc = 1200;
+    st.offer_star = 1;
+    Diplomacy(st, rules.diplomacy, rules.research).write_offer_queue(1, 0);
+    for (const auto& [empire, other] : {std::array{0, 1}, std::array{1, 0}}) {
+        CHECK(st.core.players.u8(empire, 0x767 + other) == 77);
+        CHECK(st.core.players.u16(empire, 0x777 + 2 * other) == 1200);
+        CHECK(st.core.players.u16(empire, 0x7B7 + 2 * other) == 1);
+    }
+}
+
+TEST_CASE("turn links: an empire that serves another one is absorbed in step 23 (#172)", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = two_empires();
+    constexpr int kMineralTech = 20;
+    t.players.w8(1, kMaster, 0);
+    t.players.w32(0, kTreasury, 100);
+    t.players.w32(1, kTreasury, 40);
+    t.players.w8(1, kTech + kMineralTech, 3);
+    REQUIRE(run_only(t, rules, kStepAbsorbPass).ok);
+    CHECK(t.colonies.u8(1, 0) == 0);
+    CHECK(((t.colonies.u8(1, 0x0C) >> 4) & 7) == 0);  // its people serve the new owner
+    CHECK(t.players.u8(1, kElim) == 1);
+    CHECK(t.players.u8(1, kMaster) == kNone8);
+    CHECK(t.players.u32(0, kTreasury) == 140);
+    CHECK(t.players.u32(1, kTreasury) == 0);
+    CHECK(t.stars.u8(1, 0x14) == 0);  // the map shows the star as empire 0's
+}
+
+TEST_CASE("turn links: an empire without a colony leaves the game after the battles, with the news (#172)",
+          "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = two_empires();
+    constexpr int kFallenSlot = 29;
+    t.colonies.w8(1, 0, 0);  // empire 0 took the last colony
+    t.players.w8(1, 0x204, 0);
+    t.players.w32(1, kTreasury, 40);
+    REQUIRE(run_only(t, rules, kStepTurnBattleSearch).ok);
+    CHECK(t.players.u8(0, kElim) == 0);
+    CHECK(t.players.u8(1, kElim) == 1);
+    CHECK(t.players.u32(1, kTreasury) == 0);
+    CHECK(t.events.u8(kFallenSlot, 0) == 1);
+    CHECK(t.events.u8(kFallenSlot, 1) == 1);
+}
+
+TEST_CASE("turn links: a technology a spy steals belongs to his empire at once (#172)", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kTechs = 80;
+    bool stolen = false;
+    for (std::uint32_t seed = 1; seed < 60 && !stolen; ++seed) {
+        TurnState t = two_empires();
+        t.rng.set_seed(seed * 7919U);
+        t.difficulty = 2;
+        for (int p = 0; p < 2; ++p) {
+            t.players.w8(p, kContact + 1 - p, 1);
+        }
+        t.players.w8(1, kSpies + 0, 40);  // 40 spies of empire 1 at empire 0, on espionage
+        for (int k = 1; k < kTechs; ++k) {
+            t.players.w8(0, kTech + k, 3);
+            t.players.w8(1, kTech + k, 1);
+        }
+        REQUIRE(run_only(t, rules, kStepSpyTurn).ok);
+        int known = 0;
+        for (int k = 1; k < kTechs; ++k) {
+            known += t.players.u8(1, kTech + k) == 3 ? 1 : 0;
+        }
+        stolen = known > 0;
+    }
+    CHECK(stolen);
+}

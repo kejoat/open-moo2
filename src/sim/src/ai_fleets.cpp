@@ -113,15 +113,45 @@ void AiFleets::remove_ship(int slot) {
 }
 
 void AiFleets::officer_to_pool(int leader) {
-    MoveScope scope(ai_.state(), ms_);
-    Movement mv(ms_, mr_, lr_);
-    mv.leader_release(leader);
+    const int star = post_star(leader);
+    {
+        MoveScope scope(ai_.state(), ms_);
+        Movement mv(ms_, mr_, lr_);
+        mv.leader_release(leader);
+    }
+    governor_left(leader, star);
 }
 
 void AiFleets::officer_dismiss(int leader) {
-    MoveScope scope(ai_.state(), ms_);
-    Movement mv(ms_, mr_, lr_);
-    mv.leader_dismiss(leader);
+    const int star = post_star(leader);
+    {
+        MoveScope scope(ai_.state(), ms_);
+        Movement mv(ms_, mr_, lr_);
+        mv.leader_dismiss(leader);
+    }
+    governor_left(leader, star);
+}
+
+namespace {
+constexpr int kLeaderKind = 0x23, kLeaderPlace = 0x35, kLeaderEmployer = 0x3A, kKindGovernor = 1;
+}
+
+int AiFleets::post_star(int leader) const {
+    const auto& leaders = ai_.state().leaders;
+    return leaders.u8(leader, kLeaderKind) == kKindGovernor ? leaders.i16(leader, kLeaderPlace) : -1;
+}
+
+void AiFleets::governor_left(int leader, int star) {
+    constexpr int kStarGovernors = 0x42;
+    const auto& leaders = st().leaders;
+    const int employer = leaders.i8(leader, kLeaderEmployer);
+    if (leaders.u8(leader, kLeaderKind) != kKindGovernor || employer < 0) {
+        return;
+    }
+    if (star >= 0) {  // the movement port works on a copy of the stars
+        st().stars.w8(star, kStarGovernors + employer, 0xFF);
+    }
+    ai_.player_calculations(employer);  // 0xE2D72
 }
 
 std::uint32_t AiFleets::rd32(const std::vector<std::uint8_t>& t, std::size_t off) {

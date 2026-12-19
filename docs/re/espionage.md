@@ -171,8 +171,10 @@ espionage step, reproduces the exact `(n, result)` sequence of the original's ca
 (67 x 59 bytes) and the colony table as bytes. `sim/espionage_rules.hpp` reads `data/rules/classic-1.31/espionage.rules` (the
 five technology bonuses and the defence value by government; the building weights of the sabotage pick are the economy
 table `economy.building_cost`). What the original does with screens and messages is reported as effects (`EspEffect`: a
-technology gained, news records, a building destroyed, messages; numbers only); the leader on a blacked-out star is an
-injected lookup. Tests: `tests/sim/espionage_test.cpp` replays `diplomacy_espionage_cases.inc` (written by
+technology gained, news records, a building destroyed, messages; numbers only). In a turn the gained technology and the
+destroyed building reach the empire and the colony at once, with every recalculation of the original, before the next spy
+acts (`gain_tech`, `destroy_building`, 2026-12-19, #172; *verified* with step 21 of changed saves in the routine oracle,
+`turn_steps_ref.py --change spies`); the leader on a blacked-out star is an injected lookup. Tests: `tests/sim/espionage_test.cpp` replays `diplomacy_espionage_cases.inc` (written by
 `original/tools/diplomacy_unit_cases.py --part espionage`: 24 random worlds with invented records, every function of this
 page and the whole turn step, with a negative control) and the data-gated `diplomacy_save_parity_test.cpp` runs the turn step
 on the player's saves.

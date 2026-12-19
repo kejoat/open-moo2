@@ -53,12 +53,12 @@ means the role was read from the code only.
 | # | site | routine | label | runs when | order | draws seen | draw routines | static | model | note |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | `0x136c7` | `0x1191ca` | `screen_callback_assign` | game mode <= 1 |  | 0 |  | 0 |  | installs the progress callback |
-| 2 | `0x136cc` | `0xeeb3a` | `turn_progress_slices` |  | players ascending | 0 |  | 0 |  | shares out the 100 records of the message queue: first record and capacity per living empire (the name is older than this finding) |
+| 2 | `0x136cc` | `0xeeb3a` | `turn_progress_slices` |  | players ascending | 0 |  | 0 |  | verified (oracle, 2026-12-19, section 3c): divides the 100 places of the message list among the living empires; nothing to do with a progress bar |
 | 3 | `0x136e3` | `0x63d92` | `fn_invader_turn` | race 13 option on and no custom-game flag |  | 0..n | attack roll `rnd(200)`, victim, stars, places | 5 | `invaders.py`, C++ `invaders.cpp` | verified (oracle, #192; section 8) |
-| 4 | `0x136e8` | `0xdcbb0` | `player_picks_restore` |  | players descending | 0 |  | 0 |  | hypothesis: copies the 31 race pick bytes from +0x8BE to +0x89F once (flag +0x8DE) |
+| 4 | `0x136e8` | `0xdcbb0` | `player_picks_restore` |  | players descending | 0 |  | 0 | `turn_small.cpp` | verified (oracle, 2026-12-19) and ported: the race picks a human chose again count from the next turn on (section 3c) |
 | 5 | `0x136ed` | `0xd3d34` | `ai_compute_data` |  | colonies, stars, empires | 8..100 | `ai_empire_ratings` n=2 | 1 |  | AI data pass; 100 draws rnd(2) through ai_empire_ratings |
 | 6 | `0x136f2` | `0x1ffed` | `diplomacy_pending_actions` |  | ordered pairs | 0 |  | 4 | `diplomacy.py` |  |
-| 7 | `0x136f7` | `0x1fd80` | `diplomacy_war_memory_update` |  | AI outer, human inner | 0 |  | 1 |  | verified (2026-12-17, #172): resets the war target/memory words (+0x837/+0x847/+0x857, -1 / 0 / 0) of every empire pair each turn; a stored target never showed (see section 3c) |
+| 7 | `0x136f7` | `0x1fd80` | `diplomacy_war_memory_update` |  | AI outer, human inner | 0 |  | 1 | `ai_fleets.cpp` | verified (oracle, 2026-12-19) and ported: every AI notes the best colony to attack of each human it has met and can reach, every other pair gets -1 / 0 / 0 (section 3c) |
 | 8 | `0x136fc` | `0x5090c` | `diplomacy_turn_begin` |  | ordered pairs | 16..100 | `diplomacy_relax_relations` n=5 | 1 | `diplomacy.py` |  |
 | 9 | `0x13701` | `0x252a7` | `diplomacy_ai_planner_pass` |  | AIs and pairs, see diplomacy.md 6 | 1..16 | `diplomacy_ai_ai_treaties` n=170,250, `diplomacy_ai_war_planner` n=100 | 19 | `diplomacy_ai.py` |  |
 | 10 | `0x13706` | `0x4dd6b` | `diplomacy_attitude_drift` |  | pairs i < j, then ordered pairs | 11..70 | `diplomacy_attitude_drift` n=2,4,105 | 3 | `diplomacy.py` |  |
@@ -67,15 +67,15 @@ means the role was read from the code only.
 | 13 | `0x13715` | `0xd6f67` | `ai_colony_planner_pass` | personality byte not 100 | AIs descending (V) | 5..15 | `ai_extra_farmers` n=10, `ai_empire_building_planner` n=700, `weighted_pick` n=333,933,1533, `weighted_choice_u16` n=1, `weighted_pick_u8` n=55, `ai_freighter_top_up` n=50 | 10 | `ai_colonies.py` |  |
 | 14 | `0x1371a` | `0xdbb29` | `ai_fleet_pass` |  | AIs descending (V) | 0 |  | 8 | `ai_fleets.py` | the fleet planner of every AI empire (missions, colony ships, defence, transports, idle fleets) and the monster moves; oracle-verified whole (#192, [`ai-fleet-planner.md`](ai-fleet-planner.md)) |
 | 15 | `0x1371f` | `0xe67f6` | `ai_colonise_pass` |  | AIs descending (V) | 0 |  | 4 | `ai_colonise.cpp` | stars an AI controls alone: an id-11 building (building 11) or a colony ship in orbit founds a colony on the best free planet; no free planet: each base refunded half its cost (verified for founding, 2026-12-16; the refund is hypothesis, no recorded turn reaches it) |
-| 16 | `0x13724` | `0xdca69` | `ai_research_pass` |  | AIs descending (V) | 8..100 | `ai_empire_ratings` n=2 | 3 | `research.py` | ai_empire_ratings (100 draws rnd(2)), then ai_tech_select per AI |
+| 16 | `0x13724` | `0xdca69` | `ai_research_pass` |  | AIs descending (V) | 8..100 | `ai_empire_ratings` n=2 | 3 | `research.py` | ai_empire_ratings (100 draws rnd(2)), then ai_tech_select per AI; an AI that knows technology #62 takes its other race picks at once (verified, oracle 2026-12-19) |
 | 17 | `0x13729` | `0xedf92` | `ships_remove_dead` |  | ships descending | 0 |  | 0 | `turn_small.cpp` | frees every ship in mode 7 and 8 like the retreat pass removal does (mode 5, star word 0xFFFF, the officer back to the pool); it **does not compact** the table, the owner bytes of free slots are step 35 (verified in the code 2026-12-16, #141 part 4b) |
-| 18 | `0x1372e` | `0xfd81c` | `reports_clear` |  |  | 0 |  | 0 |  | clears the eight per-empire "interesting" flags (data 0x1a3124, save 0x31FC9) and the nine colonize-check bytes (static reading, #177; the C++ loop clears only the eight flags); hypothesis: also empties the report queue |
+| 18 | `0x1372e` | `0xfd81c` | `reports_clear` |  |  | 0 |  | 0 |  | clears the report count (0x1A3502), nine bytes at 0x1A3504, three single bytes behind them and the eight per-empire "interesting" flags (data 0x1A3124, save 0x31FC9); verified (oracle, 2026-12-19). The C++ loop clears the eight flags, the rest belongs to the messages |
 | 19 | `0x13733` | `0x101e77` | `treaty_values_step` |  | empires descending, partners descending | 0 |  | 2 |  | ported in #141 part 5 (`treaty_values_step`): trade / research treaty values grow toward their targets (hypothesis), then the citizen counters per empire are recounted (verified); growth part verified 2026-12-17 (section 3c) |
 | 20 | `0x13738` | `0xffeea` | `fleet_movement_pass` |  | ships ascending | 0 |  | 0 |  |  |
 | 21 | `0x1373d` | `0x10192b` | `spy_turn` |  | empires descending, then shuffled (V) | 4..22 | `shuffle_bytes` n=1,2,3,4,5, `spy_contest` n=100, `spy_steal_tech` n=5,15,50,100,150,200,250,330 | 17 | `espionage.py` |  |
 | 22 | `0x13742` | `0xe3fdc` | `turn_colony_step` |  | colonies ascending (V) | 4..36 | `util_shuffle16` n=1,2,3,4 | 10 | `economy.py` |  |
 | 23 | `0x13747` | `0xe4dc9` | `absorb_pass` |  | stars, empires | 0 |  | 8 | `council.py` |  |
-| 24 | `0x1374c` | `0xd574d` | `frame_stack_pop` |  |  | 0 |  | 0 |  | hypothesis: pops one saved pointer frame, no game effect |
+| 24 | `0x1374c` | `0xd574d` | `frame_stack_pop` |  |  | 0 |  | 0 |  | verified (oracle, 2026-12-19): releases the last mark of the memory pool (the working tables of the AI data pass); no game effect |
 | 25 | `0x13751` | `0xe9d62` | `turn_battle_search` |  | stars descending, opponents by shuffle (V) | 8..20 | `shuffle_bytes` n=1,2,3,4,5,6,7,8, `battle_pick_opponent` n=1,2, `weighted_pick_u8` n=1 | 79 | `combat.py`, `battles.cpp`, `turn_small.cpp` | **ported (#187 part 4, section 9)**; builds the ship presence table (per star and empire, monsters), runs the battles and the retreat pass, and ends with the **star discoveries** (`0xe9927`, section 8) |
 | 26 | `0x13756` | `0x2230a` | `random_event_step` |  |  | 1..5 | `random_event_step` n=29,40,512, `weighted_pick` n=4, `event_pick_colony_any` n=1 | 7 | `events.py` |  |
 | 27 | `0x1375b` | `0x14a27` | `leader_crew_training_step` |  | ship slots 0..499 | 0 |  | 0 | `turn_small.cpp` | crew experience, see section 8 (verified: ship bytes +0x71 / +0x72 equal on the three turn pairs) |
@@ -99,8 +99,8 @@ means the role was read from the code only.
 | 45 | `0x137b5` | `0x4dab2` | `diplomacy_turn_end` |  | pairs | 0 |  | 1 | `diplomacy.py` |  |
 | 46 | `0x137cc` | `0x168af` | `council_trigger` | game mode 0 and end suppression 0 |  | 0 |  | 15 | `council.py` |  |
 | 47 | `0x137d8` | `0x97a66` | `leader_offer_roll` | loop over all empires | empires ascending (V) | 0..11 | `leader_offer_roll` n=100, `leader_offer_pick` n=18,21,23,28,31,33,35,45,67 | 2 | `leaders.py` |  |
-| 48 | `0x137e9` | `0xef827` | `event_messages` |  | colonies descending, stars descending (V) | 0 |  | 0 |  | hypothesis: messages for the events of the turn (no draws) |
-| 49 | `0x137f8` | `0x92c87` | `leader_stranded_marks` | data word 0x17C374 == 0 | stars | 0 |  | 0 |  | hypothesis: clears stranded-leader star marks |
+| 48 | `0x137e9` | `0xef827` | `event_messages` |  | colonies descending, stars descending (V) | 0 |  | 0 |  | verified (oracle, 2026-12-19, section 3c): the messages of the running events (no draws) |
+| 49 | `0x137f8` | `0x92c87` | `leader_stranded_marks` | data word 0x17C374 == 0 | stars | 0 |  | 0 | `turn.cpp` | verified (oracle, 2026-12-19): changes nothing in 1.31, see section 3c |
 | 50 | `0x137fd` | `0x10208a` | `history_record` |  | empires | 0 |  | 0 |  | `record_history` (`turn_history.cpp`): one value per graph and empire into the history arrays, rescales them, advances the history write position = the **turn number** (save 0x31C06); parity-verified on 3 pairs (#177) |
 | 51 | `0x1381b` | `0x123e6c` | `mouse_field_table_set` | data byte 0x194196 == 0 |  | 0 |  | 0 |  | UI only |
 
@@ -259,31 +259,31 @@ Method: English 1.31 (and 1.50 where named), headless instance 4, a start-of-gam
 into the running game's memory** (REST memory write, tables found through the table pointers of `labels.csv`, data VA + 0x21E000
 = DOSBox linear) after the load, one turn is ended (TURN click, 25 to 30 s wait; the turn summary dialog stays open, so the
 memory is read instead of saving), the same bytes are read back. Own helper scripts, local only (`local/tmp/turn-sequence-4/pt/`).
-Of the 25 roles of the labels with `#134` / `#152`: **10 verified** (incl. 3 only for one branch), 15 were still hypothesis (2026-12-16); the live checks of 2026-12-17 and the oracle checks (#187, #192) verified 7 more, 8 remain with the
-reason; every `labels.csv` comment says which.
+Of the 25 roles of the labels with `#134` / `#152`: **10 verified** (incl. 3 only for one branch), 15 were still hypothesis (2026-12-16); the live checks of 2026-12-17 and the oracle checks (#187, #192) verified 7 more and the oracle checks of 2026-12-19 the
+last 8 (`check_turn_roles.py`, `turn_steps_ref.py --change roles`); every `labels.csv` comment says which.
 
 | Routine (label) | Result |
 |---|---|
-| `player_picks_restore` | **verified.** `+0x8DD` non-zero and `+0x8DE` 0: pick bytes 1 to 30 (not the first byte) are copied from `+0x8BF` to `+0x8A0` and `+0x8DE` becomes 1; with `+0x8DE` = 1 nothing is copied; players without the flag are untouched. 1.50 does not run the step. The meaning of the saved copy stays open |
-| `reports_clear` | **verified.** Report count 3 before the turn, 0 after |
+| `player_picks_restore` | **verified** (live 2026-12-16; oracle 2026-12-19, 455 changed states and every whole-turn set below). `+0x8DD` ("chose again") non-zero and `+0x8DE` ("in use") 0: pick bytes 1 to 30 (byte 0, the government, stays) are copied from `+0x8BF` to `+0x8A0` and `+0x8DE` becomes 1, players highest first. It is no restore: the new picks of the player wait in the second block until the next turn. `+0x8DD` is set by 0x5B0AA: for a human after the screen on which he chooses race picks again (technology #62), for an AI in step 16 (0xDCA69: the technology known and `+0x8DD` 0), whose second block is taken over at once. 1.50 does not run the step. Ported: `changed_picks_step`, `ai_changes_picks`. The human's screen does not exist in the remake yet |
+| `reports_clear` | **verified** (live 2026-12-16: report count 3 before the turn, 0 after; oracle 2026-12-19, 300 random states): the report count, the nine bytes at 0x1A3504, the bytes 0x1A350D to 0x1A350F and the eight "interesting" flags become 0 |
 | `pop_transports_step` | **verified.** Two poked entries (byte 1 = planet of a human colony, countdown in the high nibble of byte 2): the nibble drops by 1 per turn (5 to 4); the entry at 1 arrives (0): the count drops 2 to 1 and the colony gets one more pop job (8 to 9). Byte 0 of both entries changed 0x01 to 0xFA (meaning open) |
 | `star_controller_pass` | **verified.** Controller byte 7 poked at all 36 stars: afterwards the five home stars carry their empire (0 to 4), every other star 0xFF |
 | `star_blockade_pass` | clear branch **verified** (mask 0x3F at all stars reads 0 after a quiet turn); set branch and relation event **verified** (2026-12-17): a kind-0 ship of empire 1 in orbit at a star where empire 0 has a colony (colonized mask bit poked), treaty byte 5 between them: star mask +0x2A = 0x01, per-empire byte +0x2B = 0x02, the AI side got event kind 0x11 and message 3. Same pair with treaty 0 would not block (static: only treaty 4 to 6) |
-| `leader_stranded_marks` | clear branch **verified** (special 0x50 at a star without a leader reads 0); the kept case with a leader in state 5 not tested |
-| `turn_progress_slices` | values **verified** (start table 0, 20, 40, 60, 80, length 20 each, 5 empires, unchanged by the turn): the first record and the capacity of each empire in the message queue (save 0x32826, 0x3282E) |
+| `leader_stranded_marks` | **verified** (oracle, 2026-12-19: 300 states with random star specials and leaders in every state, and step 49 of every whole turn of section 8): **no byte changes**. The routine looks for a leader in state 5 at every marked star and then uses the answer for nothing. The mark that read 0 after a live turn (2026-12-16) was cleared by the star discoveries of step 25 |
+| `turn_progress_slices` | **verified** (oracle, 2026-12-19, 300 cases with 1 to 8 empires): the name is wrong. The k-th of n living empires gets the places `100 k / n` up to `100 (k + 1) / n` of the turn's list of 100 messages (first 0x1A240C, save 0x32826; capacity 0x1A2B24, save 0x3282E; the used count 0x1A2B1C becomes 0); the message routine 0xEF629 drops what does not fit. Eliminated empires get none |
 | `ship_slots_reserve` | effect **verified** in 4 before/after pairs and the rule **verified** in part 5 (below): the ships table of 3 turn pairs is byte-equal |
 | `combat_fx_particles` | role **verified**: draws only around shots and explosions (section 3a, hand-played battle) |
 | `v150_leader_offer_shuffle` | **verified** (section 3b): random order of the empires for the leader offers, bytes read in the running 1.50 |
 | `battle_next_pair` | **verified** (2026-12-17, oracle, #187 part 4: the whole step 25 against the battle search, 44 cases); live: called once per battle plus one final call |
-| `council_speech_pick` | hypothesis revised: 5 draws on refusal and on acceptance, none without a result (section 3a) |
+| `council_speech_pick` | **verified** (oracle, 2026-12-19, 300 cases): `rnd(14)` is drawn until a speech comes up that was not used in this meeting; it is marked as used and text entry `14 x language + speech` is read. So every speaker costs one draw or more, whatever the human answers (5 draws in the recorded meetings of five empires) |
 | `colony_ground_pass` / `colony_ground_event` | **verified** (2026-12-18, oracle, #192; section 8 "steps 3, 32, ..."): risings of conquered pops. The quiet live turns of 2026-12-17 were just small chances (8 pops: 80 to 160 of 1000) |
 | `ships_drive_upgrade` | **verified** (2026-12-17): the drive byte (+0x13) of a human ship poked from 1 to 4 reads 1 again (the best known drive) after one turn; a speed byte alone is not rewritten (2026-12-16). The table adjustment of the speed byte was not observed (it read 0 before and after: a later recompute) |
 | `ai_fleet_pass`, `ai_fleet_planner`, `ai_monster_moves` | **verified** by the routine oracle (#192, 300 cases of the whole step, 2026-12-17; older live note: planner called for AIs 4, 3, 2, 1 and the order routine once in step 14, no AI ship ordered in the 5 recorded pairs) |
 | `treaty_values_step` | recount **verified** (the counters `+0x5A2` and `+0x5C4` rise together by 1 when an empire gains a colony: 3 pairs). Growth part **verified** (2026-12-17, live): trade flag `+0x62F` and research flag `+0x637` poked between the human and two AIs with the values `+0x5A4` / `+0x5C6` at -10: after one turn the targets `+0x5B4` / `+0x5D6` were recomputed (6 and 4 for the two sides of the trade pair, 6 and 2 for research) and each value moved by one (-10 to -9, a fifth of the target rounded down); pairs without the flag stayed 0. A later step clears poked flags and treaty bytes of pairs without contact, so the value then stays |
 | `diplomacy_war_memory_update` | reset part **verified** (2026-12-17, live): the three arrays (words +0x837 and +0x847, u32 +0x857, one entry per empire) poked to non-default values read -1 / 0 / 0 again after one turn for the first five entries, whether or not the contact marks were set, also with the world flag 0x1a21c8 poked to 1 and a war between the pair; entries 5 to 7 untouched. The target helper returns -1 when that flag is 0 (decompiled), so a stored war target was never seen: hypothesis for that branch |
-| `event_messages` | hypothesis: the event pair appends one message and moves the event slots 1 to 5, but the routine's own part is not separable |
+| `event_messages` | **verified** (oracle, 2026-12-19, 300 cases, 2,585 messages). An event counts in the states 2, 4 and 6. First the flux event (slot 9): message type 8 to every empire; then per colony, highest first, to its owner a message of type 0 with the planet and the kind 6 (slot 16), 7 (slot 17) or 8 (slot 2); then per star type 0x10 to every empire (slot 25); at stardate 3502.3 type 0x15 to every empire when the computer's real date is an April 1st. Receivers highest empire first |
 | `bombard_screen`, `bombard_strike_step`, `colony_building_destroy_pick` | **verified** (2026-12-18, live): the generator after 11 hits and after a whole bombing equals the port (section 9, "Dialogs of a human attacker") |
-| `frame_stack_pop` | hypothesis: no game effect to observe (pops a saved pointer; called once in step 24) |
+| `frame_stack_pop` | **verified** (oracle, 2026-12-19, 300 cases): the mark count 0x17C378 drops by 1 and the marked block of the memory pool ends again where it ended when the mark was set; no byte of the game state changes |
 
 ## 4. Order of empires and records
 
@@ -373,7 +373,7 @@ sides meet in the first round (with 10 they start about 300 move points apart).
   battle against a colony, an exact draw replay of a 1.50 played battle (section 3b: the hook loses about 0.5 percent).
 - Answered in part 4: why big fights are shorter in 1.40b23 / 1.50 (a bankrupt test empire, no cap, section 3b), the 1.50 leader
   offer shuffle (verified), the extra growth rolls (only for over-populated colonies; the 1.50 growth code was not read to the end).
-- The roles marked *hypothesis*: 3 of the 25 remain after 2026-12-19 (`event_messages`, `frame_stack_pop`, `council_speech_pick`); section 3c lists each with its reason (no observable effect).
+- No role of a step is a hypothesis any more (2026-12-19).
 - Council live poke: the code is at linear = Ghidra VA + 0x224000 (0x23A93C for the stars test jl, the same bytes in 1.40b23);
   0x210bb3 of older notes is a stale copy.
 - Harness calls (hl click/snap via wsl) block for seconds while the game runs; a turn's ~2400 ring entries are written in well
@@ -448,6 +448,9 @@ replace is the handler set in `start_new_game`.
 | 21, 41 | `Espionage::turn`; after the contact hook point `release_lost_contacts` |
 | 22, 30, 34 | `Economy`: `apply_all_colony_changes` and the two `all_colony_calculations` passes; in step 22 a completed building runs the building routine (`Economy::add_building`, 0x13FD9) and every completion closes the queue's gaps (`close_queue_gaps`, 0xBAA3B), a completed building id 45 recounts the other empires' fleet travel times (`Movement::recompute_etas`) after the step (#192 part 3) |
 | 23, 46 | `Council`: absorb pass (hand-over marks in the star records +0x67 + empire), trigger test (marked stars = stars with +0x14 set) |
+| 23, 25 | `Endgame` with every call into another subsystem where the original makes it: colony hand-over, technologies of the absorbed empire, its ships and leaders, the new sums; an empire without a colony after the battles leaves the game with its news event (slot 29) |
+| 25, 29 | withdrawing and recalled colony / outpost ships lose their target planet; technologies taken with a colony recalculate the new owner's colonies at once |
+| 15, 20, 23, 25 | the owner marks of the stars (+0x14, `ship_icons_update` 0x8A4C4) are refreshed |
 | 26, 28 | `Events`: `determine_event`, `turn_effects` with the loop's hooks (technology picker 0x58853, fleet picker 0x100519 with its draw and the arrivals, maximum population) and every effect applied where the original calls the other subsystem (`EventHooks::apply`: technology gain and research completion with the design update inside, colony recalculation, queue item, relations, lost leader and ship); colony damage, monster arrival, colony death and the kind 26 ship loss stay notes (#210, [`events.md`](events.md) "In the turn loop") |
 | 31 | per living empire, highest first: the deficit sale (`Ai::cover_deficit`, 0xEE0B0, [economy.md](economy.md) "Deficit sale"), treasury += net income (+0xB2), the empire sums (0xE2710), known-tech cost (+0x224), `Research::check_breakthrough` with the design update inside every gain that recomputes the design lists (`ShipDesign::update_player_ship_designs` through `ResearchState::on_design_lists`, before the rest of the gain such as a Random-research reveal; the `after_player_research` hook replaces it); after the empires the "new this turn" flag (+0x80) of every computer empire's ship is cleared (0x100828, #192 part 3) |
 | 1, 2, 24, 51 | UI only |
@@ -458,7 +461,8 @@ replace is the handler set in `start_new_game`.
 | 41 | `contact_recalc` (the contact rows from the colonies), then `Espionage::release_lost_contacts` |
 | 42 | `Diplomacy::first_contact` |
 | 14 | `AiFleets::fleet_pass` on the tables of step 5 (`TurnState::ai_fleet_data`); a war it declares runs `Diplomacy::declare_war` at once (#192) |
-| everything else (3, 4, 7, 19, 32, 33, 35, 38, 39, 43, 48, 49) | explicit no-op hook points (the table in section 2 says what each does) |
+| 4, 7, 16, 49 | `changed_picks_step`; `AiFleets::note_war_targets`; `ai_changes_picks` after the target choice of each AI; step 49 does nothing, as in the original |
+| 48 | the messages are not part of the state (the table in section 2 says what the step sends) |
 
 Not in a save, so fixed inputs: the evaluations-since-the-event counter is in the save (u16 at 0x3284E, with the stardate of the last
 random event, u32 at 0x3284A; part 1 had wrongly fixed both and the event save evC therefore drew too little), the Random Events
@@ -572,6 +576,17 @@ the save, `--vary` gives random states for rare steps. Recordings are game data 
 no playing of the original; the recorder itself reproduces the saves
 DOSBox wrote in 123 of 123 no-contact turns. `--data` gives it the nebula pictures of the installed game; they are not in a save, and a
 galaxy with nebulae takes another course without them (with contact 19 instead of 68 of 91 saves reproduced).
+
+Besides the recorded turns, randomly changed saves make rare steps act (`--vary N --change WHAT`, #172, 2026-12-19; every step of every
+turn equal in the C++ loop):
+
+| Change | What it makes happen | Turns compared |
+|---|---|---|
+| `roles` | new race picks, war targets, AI picks, stranded leaders (steps 4, 7, 16, 49) | 91 whole turns, 91 of steps 4 to 16 |
+| `talks` | random treaties, wars, offers, tributes (steps 6 to 10, 42 to 47) | 91 |
+| `spies` | many spies with random orders (step 21) | 273 |
+| `falls` | empires without a colony, servants of another empire, stars marked for a hand-over (steps 23, 25) | 182 |
+| `bases` | building 11 in colonies of computer empires (step 15) | 182 |
 
 ### Turn number, history block and empire flags (issue #177)
 

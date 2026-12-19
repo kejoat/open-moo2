@@ -27,7 +27,6 @@ from oracle.emu import OracleError  # noqa: E402
 
 G_GALAXY = 0x191CB2
 G_FLUX = 0x192BF6
-STUB_TEMPER = 0x53E96
 ADDR = dict(messages=0x4EB06, react_event=0x4F0DC, counter=0x4F59B, pact_event=0x4FE25, ally_war_msg=0x2689D, ally_peace_msg=0x4FD30, planner=0x25DF1, react=0x252D5, scare=0x25C7C, cascade=0x25AD2, conflict=0x25BC6, treaties=0x2552D, peace=0x2670A)
 STUB_PEACE_PARTNER, STUB_TALK1, STUB_TALK2 = 0x27A3D, 0xE4D06, 0x233D2
 STUB_WAR_TALK, STUB_WISHES, STUB_OFFER, STUB_QUEUE = 0x4F694, 0x501CA, 0x4F93B, 0x54CC0
@@ -146,11 +145,8 @@ class AiCheck(C.Check):
         self.partner: dict = {}
         self.galaxy = 0
         self.flux = 0
-        self.tstub_on = False
         self.mmodel = []
         self.offer_chance = tuple(int.from_bytes(self.o.read(0x178D54 + 2 * i, 2), 'little', signed=True) for i in range(8))
-        self.tstub: dict = {}
-        self.o.replace(STUB_TEMPER, self._temper_stub)
         self.mlog: list = []
         self.wt: dict = {}
         self.offers: list = []
@@ -195,16 +191,6 @@ class AiCheck(C.Check):
     def _partner_stub(self, o, regs):
         return self.partner.get(regs["eax"] & 0xFFFF, -1) & 0xFFFFFFFF
 
-    def _temper_stub(self, o, regs):
-        if self.tstub_on:                       # the war planner calls it without a partner: injected value
-            return self.tstub.get(regs["eax"] & 0xFFFF, 0)
-        a, b = regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF
-        b = b - 0x10000 if b & 0x8000 else b
-        pers = o.r8(self.player + a * D.REC + D.O_PERS)
-        if pers == 4 and o.r8(self.player + a * D.REC + D.O_V727 + b) == 1:
-            return 6
-        return pers
-
     def _talk_stub(self, o, regs):
         self.talk.append((regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF))
         return None
@@ -240,7 +226,6 @@ class AiCheck(C.Check):
             d.rng = ForcedRng(self.fseed, state)
         d.galaxy_size = self.galaxy
         d.flux_state = self.flux
-        d.temper_call = lambda p: self.tstub.get(p, 0)
         if self.control:
             d.tables = D.Tables(d.tables.race_attitude, d.tables.temper_relation, d.tables.bond_turns, d.tables.reward_pct,
                                 tuple(x + 1 for x in d.tables.threat_bias))
@@ -271,7 +256,6 @@ class AiCheck(C.Check):
         mode = 0
         self.galaxy = rng.randrange(5)
         self.flux = rng.choice([0, 0, 0, 2, 4, 6, 1, 3])
-        self.tstub = {p: rng.randrange(7) for p in range(8)}
         self.partner = {p: rng.choice([-1, -1, 0, 1, 2]) for p in range(8)}
         self.leader = {p: 0 for p in range(8)}
         self.talk = []
@@ -284,7 +268,6 @@ class AiCheck(C.Check):
                 return
             self.talk = []
             self.mlog = []
-            self.tstub_on = name == "planner"
             d = self.model(t, n, state, stardate, diff, mode)
             self.poke(t, n, state, stardate, diff, mode)
             o.w8(G_GALAXY, self.galaxy)

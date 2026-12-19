@@ -63,7 +63,7 @@ bool star_in_range(TurnState& ts, RecordTable& players, const TurnRules& rules, 
     bool ok = false;
     {
         const Movement mv(m, rules.movement, rules.leaders);
-        ok = mv.star_supplied(star, player, static_cast<int>(dipmath::s16(m.players.u16(player, kPlayerRange))));
+        ok = mv.range_ok(star, player, static_cast<int>(dipmath::s16(m.players.u16(player, kPlayerRange))));
     }
     std::swap(m.players, players);
     return ok;

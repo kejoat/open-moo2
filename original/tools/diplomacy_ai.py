@@ -300,8 +300,7 @@ def war_planner(d: Dip) -> None:
         for k in range(d.n):
             if not _human(d, k) and d.u8(k, O_ELIM) == 0 and i != k:
                 if d.u8(i, O_OWN, k) == 1 and kind[k] == 0 and d.stardate % d.n == k and s8(d.u8(i, O_BOND, k)) < 1:
-                    pers = d.temper_call(i) if d.temper_call else d.u8(i, O_PERS)
-                    v = s16(tb[pers] * 3)
+                    v = s16(tb[temper(d, i, k)] * 3)
                     v = v + d.rnd(200) + 0x7D + d.difficulty * 0x19
                     if d.u8(i, O_TREATY, k) == 1:
                         v += 0x32

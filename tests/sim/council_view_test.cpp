@@ -119,12 +119,18 @@ TEST_CASE("council: the preview run and the planned run of a save agree (needs O
     auto state = save::to_turn_state(*save, path);
     REQUIRE(state);
     // Colonies of the empires cover every star: the "half the stars are marked" condition of the trigger holds.
-    for (int s = 0; s < state->num_stars; ++s) {
-        state->stars.w8(s, 0x14, 0);
-    }
+    // The turn refreshes the marks itself (steps 20 and 25), so they are set right before the trigger.
+    TurnHooks marked;
+    marked.before_step = [](TurnState& ts, int step) {
+        if (step == kStepCouncilTrigger) {
+            for (int s = 0; s < ts.num_stars; ++s) {
+                ts.stars.w8(s, 0x14, 0);
+            }
+        }
+    };
     TurnState preview = *state;
     preview.council_preview = true;
-    REQUIRE(run_turn(preview, *rules).ok);
+    REQUIRE(run_turn(preview, *rules, marked).ok);
     REQUIRE(preview.council_snapshot);
     const CouncilView view = council_view(*preview.council_snapshot, rules->council);
     for (int choice = 0; choice < 3; ++choice) {
@@ -132,7 +138,7 @@ TEST_CASE("council: the preview run and the planned run of a save agree (needs O
         for (int answer = 0; answer < 2; ++answer) {
             TurnState real = *state;
             real.council_plan = CouncilPlan{choice, answer};
-            REQUIRE(run_turn(real, *rules).ok);
+            REQUIRE(run_turn(real, *rules, marked).ok);
             INFO("choice " << choice << " answer " << answer);
             // The real turn counts what the preview showed.
             CHECK(real.council.tally == predicted.tally);
@@ -191,10 +197,10 @@ TEST_CASE("council: absorbing an empire and a star hand-over move colonies and s
         CHECK(ts.players.u8(0, 0x24) == 1);      // eliminated
         CHECK(ts.players.u8(0, 0xE72) == 0xFF);  // no master any more
     }
-    SECTION("a colony of the eliminated empire that cannot pass over is destroyed") {
+    SECTION("an outpost passes over like a colony (#172: 30 absorbed empires with one in the routine oracle)") {
         ts.colonies.w8(0, 6, 1);
         apply_council_bodies(ts, *rules, {{CouncilEffectKind::absorb, {0, 1}}});
-        CHECK(ts.colonies.i8(0, 0) == -1);
-        CHECK(ts.planets.u16(0, 0) == 0xFFFF);  // the planet carries no colony any more
+        CHECK(ts.colonies.i8(0, 0) == 1);
+        CHECK(ts.planets.u16(0, 0) == 0);
     }
 }

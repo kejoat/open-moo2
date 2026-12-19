@@ -4,7 +4,7 @@ r"""Runs the original's whole end-of-turn routine (0x136B3) on saves in the rout
 every step, for the step-by-step comparison with the C++ turn loop (issues #192, #210; docs/re/turn-sequence.md).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\turn_steps_ref.py OUTDIR SAVE.GAM [...]
-        [--data GAMEDIR] [--steps FIRST LAST] [--inject KIND[,KIND...]] [--seed N] [--trace ADDR[,ADDR...]]
+        [--data GAMEDIR] [--steps FIRST LAST] [--inject KIND[,KIND...]] [--vary N --change WHAT] [--seed N] [--trace ADDR[,ADDR...]]
 
 Per save: OUTDIR/NAME.GAM (the save the turn starts from), OUTDIR/NAME.neb (the nebula pictures, with --data) and
 OUTDIR/NAME.steps (text):
@@ -23,7 +23,9 @@ step is not comparable. The player's texts are not loaded: name pointers point t
 --data reads the nebula pictures from the installed game; without it the turn has no nebulae and galaxies with nebulae
 take another course than in the game. --steps runs only that range of steps (others are skipped; the AI tables of step 5 need step 5). --inject writes event
 slots of these kinds (one per run, named NAME_kNN; a random colony, star, ship or empire that fits) before the steps
-run: the effects of the event kinds that rarely occur (#210; usually with --steps 28 28). Local data only, never commit the output.
+run: the effects of the event kinds that rarely occur (#210; usually with --steps 28 28). --vary runs every save N times (named
+NAME_vNN), each time changed at random so that a part of the turn has something to do (--change, see --help). Local data
+only, never commit the output.
 """
 from __future__ import annotations
 
@@ -52,8 +54,10 @@ log = logging.getLogger("turn_steps_ref")
 MAX_INSN = 8_000_000_000
 ICON = 33
 # stand-ins of the battle reference that must run for real in a whole turn
-REAL = (0xE2D72, 0xE45FF, 0x233AB, 0x646F9, 0x6474B, 0x6485F)   # the last three: invader ships lost and sent home
-NO_EFFECT = {0x1191CA: "progress callback", 0xEEB3A: "progress bar", 0xD574D: "frame pop", 0x123E6C: "mouse fields"}
+# (0x646F9 ..: invader ships lost and sent home; 0x8A4C4: the owner marks of the stars, without the fleet icons)
+REAL = (0xE2D72, 0xE45FF, 0x233AB, 0x646F9, 0x6474B, 0x6485F, 0x8A4C4)
+NO_EFFECT = {0x1191CA: "progress callback", 0xEEB3A: "progress bar", 0xD574D: "frame pop", 0x123E6C: "mouse fields",
+             0xA0305: "fleet icons", 0xA07C8: "fleet icons 2"}
 EVENTS, EVENT_REC = 0x192BA4, 9
 # The text pointers the program fills at start from the player's text files: they get neutral strings (`tHHH`, the low
 # bits of the pointer's address); the C++ test uses the same for the texts that reach a record.
@@ -182,7 +186,14 @@ class TurnRunner(BS.Runner):
         def nobody(oo, r):                      # the select-combat dialog: no attack
             oo.w16(r["ebx"], 0xFFFF)
             oo.w16(r["ecx"], 0xFFFF)
-            self.calls.append(("human_target", BS.s16(r["eax"]), BS.s16(r["edx"])))
+            star, player = BS.s16(r["eax"]), BS.s16(r["edx"])
+            self.calls.append(("human_target", star, player))
+            if star != BS.s16(o.r16(BS.TABLES["star"][4])) and (BS.s16(oo.r16(BS.G_TARGET_COLONIES)) > 0
+                                                                or BS.s16(oo.r16(BS.G_TARGET_SIDES)) > 0):
+                # what the routine does before it asks: the empire's flag and the star's visit bit
+                oo.w8(BS.G_INTERESTING + player, 1)
+                at = oo.r32(BS.G_STARS) + star * BS.REC_STAR + 0x33
+                oo.w8(at, oo.r8(at) | (1 << player))
         o.replace(BS.F_HUMAN_TARGET, nobody)
 
     def turn(self, save: bytes, first: int, last: int, out) -> None:
@@ -522,7 +533,33 @@ def vary_falls(save: bytes, rng: random.Random) -> bytes:
     return bytes(b)
 
 
-VARIATIONS = {"falls": vary_falls, "small": vary, "invaders": vary_invaders, "roles": vary_roles, "talks": vary_talks, "spies": vary_spies}
+def vary_bases(save: bytes, rng: random.Random) -> bytes:
+    """AI empires with building 11 at stars they hold, some of them without a free planet (step 15: a new
+    colony, or half the cost of the building back)."""
+    b = bytearray(save)
+    (c_off, c_size), (p_off, p_size), (s_off, s_size) = (TABLES[k][:2] for k in ("colony", "planet", "star"))
+    owners = []
+    for k in range(struct.unpack_from("<h", b, TABLES["colony"][5])[0]):
+        at = c_off + c_size * k
+        planet = struct.unpack_from("<h", b, at + 2)[0]
+        if b[at] >= 8 or b[at + 6] or planet < 0 or rng.random() < 0.4:
+            continue
+        star = s_off + s_size * b[p_off + p_size * planet + 2]
+        b[at + 0x141], b[star + 0x37] = 1, b[at]
+        owners.append(b[at])
+        if rng.random() < 0.6:
+            for o in range(5):
+                q = struct.unpack_from("<h", b, star + 0x4A + 2 * o)[0]
+                if q >= 0 and struct.unpack_from("<h", b, p_off + p_size * q)[0] == -1:
+                    struct.pack_into("<h", b, star + 0x4A + 2 * o, -1)
+    free = [k for k in range(TABLES["colony"][2]) if struct.unpack_from("<h", b, c_off + c_size * k + 2)[0] == -1]
+    for i, k in enumerate(free):                # the slots step 40 reserves for the new colonies
+        b[c_off + c_size * k + 1] = owners[i % len(owners)] if owners else 0xFF
+    return bytes(b)
+
+
+VARIATIONS = {"bases": vary_bases, "falls": vary_falls, "invaders": vary_invaders, "roles": vary_roles,
+              "small": vary, "spies": vary_spies, "talks": vary_talks}
 
 
 def main() -> int:
@@ -540,7 +577,8 @@ def main() -> int:
                          "--steps 3 3 (NAME_vNN)")
     ap.add_argument("--change", choices=sorted(VARIATIONS), default="",
                     help="what --vary changes: small (steps 32 to 43), invaders (step 3), roles (steps 4, 7, 16 and 49), "
-                         "talks (the diplomacy steps 6 to 10 and 42 to 47), spies (step 21), falls (steps 23 and 25); default: invaders with "
+                         "talks (the diplomacy steps 6 to 10 and 42 to 47), spies (step 21), falls (steps 23 and 25), "
+                         "bases (step 15); default: invaders with "
                          "--steps 3 3, else small")
     ap.add_argument("--seed", type=int, default=1, help="seed of the injected slots and the changed states")
     ap.add_argument("--trace", default="", help="debug: hex addresses whose calls are logged with the draw count")
