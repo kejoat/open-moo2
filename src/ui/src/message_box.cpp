@@ -23,6 +23,7 @@ constexpr std::string_view kConfirmArchive = "CONFIRM.LBX";
 constexpr std::string_view kTextBoxArchive = "TEXTBOX.LBX";
 constexpr std::int32_t kNoticeTopHeight = 42;
 constexpr std::int32_t kConfirmColumnShift = 2;  // rows of two columns stand in x 204 .. 428
+constexpr std::int32_t kConfirmLineHeight = 15;
 constexpr std::int32_t kNoticeTextInset = 8;
 constexpr std::int32_t kNoticeInner = 362;
 constexpr std::int32_t kNoticeCloseX = 158;
@@ -49,7 +50,7 @@ void draw_centred_lines(Surface& surface, const render::FontSet& fonts, const re
             ts.outline_style = 0;
             const std::int32_t w = render::text_width(fonts, ts, run.text);
             render::draw_text(surface.pixels(), fonts, ts,
-                              {left + (columns ? run.x - kConfirmColumnShift : (width - w - 1) / 2),
+                              {left + (columns ? run.x - kConfirmColumnShift : (width - w - 1) >> 1),
                                top + static_cast<std::int32_t>(i) * layout.pitch},
                               run.text, nullptr);
         }
@@ -145,9 +146,11 @@ void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::
     // A text taller than the area is squeezed: narrower letters, then the next smaller font (the figures of a colony).
     const render::ParagraphLayout layout =
         render::squeeze_paragraph(fonts, style, text, kConfirmTextWidth, kConfirmTextMaxHeight);
-    const std::int32_t height = static_cast<std::int32_t>(layout.lines.size()) * layout.pitch - 1;
+    // The last line counts with the height of font 4 also when a smaller font is used (measured, as in the original).
+    const std::int32_t height =
+        (static_cast<std::int32_t>(layout.lines.size()) - 1) * layout.pitch + kConfirmLineHeight;
     draw_centred_lines(surface, fonts, layout, kConfirmTextX, kConfirmTextWidth,
-                       kConfirmTextArea + (kConfirmTextMaxHeight - height) / 2, style.colours[0]);
+                       kConfirmTextArea + kConfirmTextMaxHeight / 2 - height / 2, style.colours[0]);
 }
 
 std::array<std::uint8_t, formats::kFontColourSlots> notice_text_ramp(const NoticeBoxArt& art, const Surface& surface,

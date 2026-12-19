@@ -293,7 +293,7 @@ Box picture entry 0 (313 x 227, own palette) at **(161, 117)**, YES (entry 1, 54
 font 4, lines 17 pixels apart; while the text is taller than 126 pixels the letters stand closer, then the next smaller font is
 taken (the question before a colony is founded: font 3 with 15 or font 2 with 13 pixels per line). Each line is centred in x
 206..429, a row with a right-aligned number stands in x 204..428, the block is centred in the 126 pixels from y 152
-(`top = 152 + (126 - height) / 2`, height = lines x pitch - 1), colour
+(`top = 215 - height / 2`, height = (lines - 1) x pitch + 15 in every font; *verified* with 2 and 3 lines of font 4 and 8 of fonts 3 and 2), colour
 ramp base 0xE6 (slots 0xE6, 0xE8, 0xE7) in the box's palette looked up in the screen palette. The keys Y / N / Enter / Escape
 answer. Compared over the build screen: every pixel of the box equal (the 14 bottom-row pixels that once differed were the landscape's roads and plants under the corners).
 
