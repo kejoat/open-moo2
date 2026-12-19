@@ -8,8 +8,8 @@
 // at the end of its line). Code 8 is a place where a long word may break, with a hyphen. The squeeze printer makes a
 // paragraph fit a box height: a font of the same family one size smaller (without the outline) while it is too tall.
 // A tab goes on at the next of the style's tab stops.
-// Not modelled: the codes that set the tab stops, centred and justified alignment, the other command codes, the reduction of the space width
-// (docs/re/colonies-list.md lists what is open).
+// Not modelled: the codes that set the tab stops, centred and justified alignment, the other command codes, the
+// reduction of the space width (docs/re/colonies-list.md lists what is open).
 #include <array>
 #include <cstddef>
 #include <cstdint>

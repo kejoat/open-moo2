@@ -16,7 +16,7 @@ constexpr std::int32_t kDarkTop = 330;
 constexpr std::int32_t kDarkBottom = 473;
 constexpr std::int32_t kItemX = 11;
 constexpr std::int32_t kItemY = 339;
-constexpr std::int32_t kItemMargin = 18;  // the lines are this much narrower than the picture
+constexpr std::int32_t kItemMargin = 15;  // the lines are this much narrower than the picture
 constexpr std::size_t kItemFont = 2;
 constexpr std::int32_t kColumnTextTop = 447;
 
@@ -63,7 +63,7 @@ void GarrisonBox::draw(Surface& surface) {
     if (art_->palette) {
         surface.apply(*art_->palette);
     }
-    darken_area(surface, {kBoxAt.x + 1, kDarkTop, width - 1, kDarkBottom - kDarkTop + 1});
+    darken_area(surface, {kBoxAt.x + 1, kDarkTop, width - 2, kDarkBottom - kDarkTop + 1});
     surface.draw(*art_->frame, kBoxAt);
     render::TextStyle item = landing_text_style();
     item.font = kItemFont;

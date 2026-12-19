@@ -68,9 +68,6 @@ Expected<int, std::string> number(std::string_view text, std::string_view what, 
 }  // namespace
 
 CommandResult apply_leader_orders(TurnState& ts, const TurnRules& rules, PlayerId player, const LeaderOrders& order) {
-    if (order.steps.empty()) {
-        return {.refusal = CommandRefusal::not_possible, .message = "a leader order without a step"};
-    }
     return all_or_nothing(ts,
                           [&](TurnState& work) { return run_leader_steps(work, rules, player, order.steps, true); });
 }
@@ -93,8 +90,9 @@ std::string leader_orders_text(PlayerId player, const LeaderOrders& order) {
 
 Expected<Command, std::string> parse_leader_command(const std::vector<std::string_view>& words) {
     const std::string_view kind = words.front();
-    if (words.size() < 3) {
-        return Unexpected<std::string>{std::format("command \"{}\" needs a player and at least one more word", kind)};
+    if (words.size() < (kind == "leader-offer" ? 3U : 2U)) {
+        return Unexpected<std::string>{
+            std::format("command \"{}\" needs more words, found {}", kind, words.size() - 1)};
     }
     Command out;
     auto player = number(words[1], "player", 7);

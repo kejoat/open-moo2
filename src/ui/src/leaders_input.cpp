@@ -111,8 +111,9 @@ bool LeadersScreen::run(const sim::LeaderStep& step) {
     return true;
 }
 
+// Also without a step: leaving the screen recalculates the empire.
 Transition LeadersScreen::leave() {
-    if (!steps_.empty() && host_.commit) {
+    if (host_.commit) {
         host_.commit(std::exchange(steps_, {}));
     }
     return Transition::pop();

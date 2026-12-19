@@ -166,3 +166,25 @@ TEST_CASE("paragraph: a soft hyphen shows only where the word breaks", "[render]
                                             "B CDEF",
                                             24)) == std::vector<std::string>{"AB", "CDEF"});
 }
+
+TEST_CASE("paragraph: a tab goes to the next stop right of the pen", "[render][paragraph]") {
+    const auto fonts = test_fonts();
+    render::ParagraphStyle st = style();
+    st.tabs = {20, 60};
+    render::Framebuffer8 fb({100, 40});
+    render::draw_paragraph(fb, fonts, render::layout_paragraph(fonts, st, "\tA\tB\n\tC", 100), {0, 0}, nullptr);
+    const auto columns = [&fb](std::int32_t from, std::int32_t to) {
+        std::vector<std::int32_t> out;
+        for (std::int32_t x = 0; x < 100; ++x) {
+            for (std::int32_t y = from; y < to; ++y) {
+                if (fb.at({x, y}) != 0) {
+                    out.push_back(x);
+                    break;
+                }
+            }
+        }
+        return out;
+    };
+    CHECK(columns(0, 12) == std::vector<std::int32_t>{20, 60});
+    CHECK(columns(12, 40) == std::vector<std::int32_t>{20});
+}

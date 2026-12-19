@@ -127,7 +127,8 @@ public:
     // The parts of the command points player_upkeep stores (command_summary.cpp).
     [[nodiscard]] CommandSummary command_summary(int player) const;
     // The parts of a colony's output, for the boxes of the colony screen (colony_breakdown.cpp). The fields of the pass
-    // must be up to date. `special_counts_twice`: the original's box counts the research special once more in the total.
+    // must be up to date. `special_counts_twice`: the original's box counts the research special once more in the
+    // total.
     [[nodiscard]] MoraleBreakdown morale_breakdown(int c) const;
     [[nodiscard]] MoneyBreakdown money_breakdown(int c) const;
     [[nodiscard]] JobBreakdown job_breakdown(int c, int job, bool special_counts_twice = false) const;

@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -359,6 +360,26 @@ struct Clicked {
                     log += (satellite ? "satellite" : "sell") + std::to_string(building) + " ";
                     return box();
                 },
+            .number =
+                [this](std::uint16_t, ui::ColonyNumber n) {
+                    log += "number" + std::to_string(static_cast<int>(n)) + " ";
+                    return box();
+                },
+            .describe =
+                [this](std::uint16_t, std::uint8_t building) {
+                    log += "describe" + std::to_string(building) + " ";
+                    return box();
+                },
+            .garrison =
+                [this](std::uint16_t) {
+                    log += "garrison ";
+                    return box();
+                },
+            .conquered =
+                [this](std::uint16_t) {
+                    log += "conquered ";
+                    return box();
+                },
             .leaders =
                 [this](std::uint16_t) {
                     log += "leaders ";
@@ -498,6 +519,54 @@ TEST_CASE("colony screen: the way to the other colonies, the leaders and the bui
         }
     }
     CHECK(rest.empty());
+}
+
+TEST_CASE("colony screen: the boxes that explain", "[ui][colony]") {
+    Clicked t("openmoo2-colony-boxes");
+    for (const render::Point at : {render::Point{310, 32}, {128, 61}, {301, 62}, {200, 121}, {128, 151}}) {
+        (void)t.click(at);
+    }
+    CHECK(t.logged() == "number0 number1 number2 number3 number4 ");
+    REQUIRE_FALSE(t.art->panel->garrison.empty());
+    const render::Rect troops = t.art->panel->garrison.front().field();
+    (void)t.click({troops.x, troops.y});
+    CHECK(t.logged() == "garrison ");
+    // A right click describes the two buildings and the satellite; the houses have no description.
+    std::set<std::string> described;
+    for (std::int32_t y = 160; y < 440; y += 4) {
+        for (std::int32_t x = 20; x < 520; x += 4) {
+            (void)t.screen->handle(press({x, y}, ui::MouseButton::right));
+            described.insert(t.logged());
+        }
+    }
+    CHECK(described == std::set<std::string>{"", "describe1 ", "describe41 ", "describe5 "});
+    // The title asks about the conquered people only while they are killed.
+    t.numbers.settled = false;
+    t.show();
+    (void)t.click({320, 19});
+    CHECK(t.logged() == "conquered ");
+    t.numbers.settled = true;
+    t.show();
+    (void)t.click({320, 19});
+    CHECK(t.logged().empty());
+}
+
+TEST_CASE("colony screen: Enter leaves, or clicks at the pointer as in the original", "[ui][colony]") {
+    Clicked t("openmoo2-colony-enter");
+    ui::InputEvent enter;
+    enter.type = ui::InputEvent::Type::key_down;
+    enter.key = ui::Key::enter;
+    t.screen->set_enter_clicks(true);
+    CHECK(t.screen->handle(enter).kind == ui::Transition::Kind::stay);  // the pointer is nowhere yet
+    ui::InputEvent move;
+    move.type = ui::InputEvent::Type::mouse_move;
+    move.pos = {200, 40};
+    (void)t.screen->handle(move);
+    CHECK(t.screen->handle(enter).kind == ui::Transition::Kind::push);
+    CHECK(t.logged() == "number1 ");
+    t.screen->set_enter_clicks(false);
+    CHECK(t.screen->handle(enter).kind == ui::Transition::Kind::pop);
+    CHECK(t.logged() == "leave ");
 }
 
 TEST_CASE("colony send box: opens at the end, scrolls and gives the chosen colony", "[ui][colony]") {

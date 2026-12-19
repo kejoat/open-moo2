@@ -167,3 +167,40 @@ TEST_CASE("colony orders: a building is sold for half its price, one per turn", 
     CHECK(apply_command(s, rules, sell(9)).refusal == CommandRefusal::bad_item);
     CHECK(apply_command(s, rules, sell(kSecond)).ok());
 }
+
+TEST_CASE("colony orders: what happens to conquered people", "[commands][colony]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = three_colonies();
+    constexpr int kChoice = 0x12F;
+    constexpr int kGovernment = 0x89F;
+    const auto treat = [](bool annihilate) { return order(TreatConquered{.colony = kHome, .annihilate = annihilate}); };
+    CHECK(to_text(treat(true)) == "conquered 0 0 1");
+    const auto back = parse_command("conquered 0 0 0");
+    REQUIRE(back.has_value());
+    CHECK(*back == treat(false));
+    CHECK_FALSE(parse_command("conquered 0 0 2").has_value());
+    CHECK_FALSE(parse_command("conquered 0 0").has_value());
+
+    s.colonies.w8(kHome, kChoice, 4);
+    SECTION("killing can be ended, integrating cannot") {
+        REQUIRE(apply_command(s, rules, treat(true)).ok());
+        CHECK(s.colonies.u8(kHome, kChoice) == 0);
+        REQUIRE(apply_command(s, rules, treat(false)).ok());
+        CHECK(s.colonies.u8(kHome, kChoice) == 3);
+        const TurnState before = s;
+        CHECK(apply_command(s, rules, treat(true)).refusal == CommandRefusal::not_possible);
+        CHECK(same(s, before));
+    }
+    SECTION("two governments kill nobody") {
+        for (const int government : {4, 5}) {
+            s.colonies.w8(kHome, kChoice, 4);
+            s.players.w8(0, kGovernment, government);
+            CHECK(apply_command(s, rules, treat(true)).refusal == CommandRefusal::not_possible);
+            REQUIRE(apply_command(s, rules, treat(false)).ok());
+            CHECK(s.colonies.u8(kHome, kChoice) == 3);
+        }
+    }
+    SECTION("only for the own colony") {
+        CHECK_FALSE(apply_command(s, rules, order(TreatConquered{.colony = kHome}, 1)).ok());
+    }
+}

@@ -77,8 +77,8 @@ std::string quotient(int value, int divisor, bool fixed) {
 class Lines {
 public:
     explicit Lines(const ColonyOnScreen& at) : at_(at) {
-        fixed_ = at.session.sidecar && std::ranges::find(at.session.sidecar->options, kNumbersFix) !=
-                                           at.session.sidecar->options.end();
+        fixed_ = at.session.sidecar &&
+                 std::ranges::find(at.session.sidecar->options, kNumbersFix) != at.session.sidecar->options.end();
         if (auto loaded = at.session.assets->r_strings()) {
             words_ = *loaded;
         } else {
@@ -140,8 +140,8 @@ std::string morale_text(Lines out, const sim::MoraleBreakdown& m) {
     if (m.mixed_races != 0) {
         out.line(std::format("{}%", 5 * m.mixed_races), out.word(kRMixedRaces));
     }
-    out.percent(m.armour_barracks, out.building(2));
-    out.percent(m.marine_barracks, out.building(22));
+    out.percent(m.building2, out.building(2));
+    out.percent(m.building22, out.building(22));
     out.percent(m.low_government_tech, out.tech(kTechLowGovernment));
     out.percent(m.building20, out.building(20));
     out.percent(m.tech, out.tech(kTechMorale));
@@ -184,8 +184,9 @@ std::string job_text(Lines out, const ColonyOnScreen& at, const sim::JobBreakdow
         if (value == 0) {
             continue;
         }
-        const std::string name = std::format(
-            "{} {}", race < at.panel.view.races.size() ? at.panel.view.races[race] : std::string{}, out.word(kRRaceWord));
+        const std::string name =
+            std::format("{} {}", race < at.panel.view.races.size() ? at.panel.view.races[race] : std::string{},
+                        out.word(kRRaceWord));
         // A race that grows less food is the only one that shows half units.
         out.line(food && value < 0 ? quotient(value, half, out.fixed()) : std::format("{:+d}", value / half), name);
     }
@@ -232,8 +233,8 @@ ui::Transition text_box(Session& session, std::string title, std::string text) {
     if (!art || !fonts) {
         return failed("colony box", !art ? art.error() : fonts.error());
     }
-    return ui::Transition::push(std::make_unique<ui::SummaryBoxScreen>(*art, *fonts, std::move(title), std::move(text),
-                                                                       ui::kNoticeTextBase));
+    return ui::Transition::push(
+        std::make_unique<ui::SummaryBoxScreen>(*art, *fonts, std::move(title), std::move(text), ui::kNoticeTextBase));
 }
 
 }  // namespace
@@ -297,7 +298,7 @@ ui::Transition building_box(const ColonyOnScreen& at, std::uint8_t building) {
     if (!text) {
         return failed("building", text.error());
     }
-    return text_box(at.session, at.panel.texts.cell_name(building), std::move(*text));
+    return text_box(at.session, at.panel.texts.building_name(building), std::move(*text));
 }
 
 ui::Transition garrison_box(const ColonyOnScreen& at) {
