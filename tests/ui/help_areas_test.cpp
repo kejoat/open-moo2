@@ -34,6 +34,7 @@ std::vector<Named> all_tables() {
                            {"custom race", help::custom_race()},
                            {"galaxy map", help::galaxy_map()},
                            {"colony", help::colony()},
+                           {"colonists sent", help::colony_send()},
                            {"colonies", help::colonies()},
                            {"build", help::build()},
                            {"refit", help::refit()},

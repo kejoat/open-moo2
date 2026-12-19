@@ -6,6 +6,7 @@
 //
 //   case <save.GAM> <colony> <capture.png> [step]...
 //
+// The colony's number opens its screen, "list" the colonies list in its place.
 // Steps: `click:x,y`, `rclick:x,y`, `move:x,y`, `k:X` a key (a character, esc or enter), `lang:NAME` (the game folder
 // next to MOO2_LBX_DIR's), `ignore:x,y,w,h`. The whole 640 x 480 picture is compared, but not the 25 x 24 pixels at the
 // pointer. The marks of the screen flash: the steps are done again at another time while the picture differs.
@@ -50,7 +51,7 @@ std::vector<int> numbers(const std::string& text, std::size_t count) {
 
 struct Case {
     std::string save{};
-    unsigned colony = 0;
+    std::string screen{};
     std::string capture{};
     std::vector<std::string> steps{};
     std::vector<render::Rect> ignore{};
@@ -98,7 +99,9 @@ int differing(const Case& c, const std::shared_ptr<const content::GameRules>& ru
     auto map = app::open_galaxy_map(options, session);
     INFO((map ? std::string{} : map.error()));
     REQUIRE(map.has_value());
-    auto screen = app::open_colony_screen(session, static_cast<std::uint16_t>(c.colony));
+    auto screen = c.screen == "list"
+                      ? app::open_colonies_list(session)
+                      : app::open_colony_screen(session, static_cast<std::uint16_t>(std::stoul(c.screen)));
     INFO((screen ? std::string{} : screen.error()));
     REQUIRE(screen.has_value());
     ui::ScreenStack stack;
@@ -169,7 +172,7 @@ TEST_CASE("colony boxes: the screen equals DOSBox captures of the original (need
         }
         REQUIRE(word == "case");
         Case c;
-        words >> c.save >> c.colony >> c.capture;
+        words >> c.save >> c.screen >> c.capture;
         while (words >> word) {
             if (word.starts_with("ignore:")) {
                 const auto r = numbers(word.substr(7), 4);

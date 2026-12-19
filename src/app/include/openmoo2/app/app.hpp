@@ -34,6 +34,7 @@
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/ui/build_screen.hpp"
+#include "openmoo2/ui/colony_scroll.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/map_camera.hpp"
 #include "openmoo2/ui/map_zoom.hpp"
@@ -108,6 +109,8 @@ struct Session {
     std::string save_name{};                          // the loaded file's name, for messages
     // The race report's last tab: the original keeps it between openings (also for another empire).
     std::shared_ptr<std::size_t> report_tab = std::make_shared<std::size_t>(0);
+    // Where the colonies list and the colony screen's box with the colonies are scrolled to.
+    std::shared_ptr<ui::ColonyScroll> colony_scroll = std::make_shared<ui::ColonyScroll>();
     std::filesystem::path save_to{};  // --save-to: where every turn end writes the game (empty = no)
     // --auto-save-dir: the folder of the auto-save (SAVE10.GAM, written before the turn end when the stardate x 10 is a
     // multiple of 4, as the original does). Empty = the save folder, while the auto-save option is on

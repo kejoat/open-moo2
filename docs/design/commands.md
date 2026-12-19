@@ -128,7 +128,7 @@ RE: [`../re/leaders-screen.md`](../re/leaders-screen.md) "Actions", [`../re/lead
 
 | Command | Original | Validation (refusal code) | Effect |
 |---|---|---|---|
-| `LeaderOrders{steps}`, a step = hire, pool, dismiss or assign with the leader record and, for assign, the ship slot or star; text `leaders P {hire L \| pool L \| dismiss L \| assign L TARGET}...` | one whole visit of the leaders screen, sent when it is left | the empire plays; the leader serves it or waits for its answer (`bad_leader`); hire: on offer (`not_possible`) and paid for (`cannot_afford`, `bc` = missing BC); pool, assign: in service; assign: an own combat ship in service (`bad_ship`) or a star with an own colony (`bad_star`) where he does not serve yet. One refused step refuses the whole visit | every step as on the screen, then what leaving the screen does (pooled leaders idle, the empire recalculated) |
+| `LeaderOrders{steps}`, a step = hire, pool, dismiss or assign with the leader record and, for assign, the ship slot or star; text `leaders P {hire L \| pool L \| dismiss L \| assign L TARGET}...` | one whole visit of the leaders screen, sent when it is left | the empire plays; the leader serves it or waits for its answer (`bad_leader`); hire: on offer (`not_possible`) and paid for (`cannot_afford`, `bc` = missing BC); pool, assign: in service; assign: an own combat ship in service (`bad_ship`) or a star with an own colony (`bad_star`) where he does not serve yet. One refused step refuses the whole visit. No step at all = the screen was only looked at | every step as on the screen, then what leaving the screen does (pooled leaders idle, the empire recalculated) |
 | `AnswerLeaderOffer{accept}`, text `leader-offer P 0\|1` | HIRE / REJECT of the popup after a turn | a leader waits (player +0x5A1), hire: paid for | hired for the cost, or on offer for 30 turns; +0x5A1 = 0xFF |
 
 **One command per visit**, because the original computes travel times and recalculations from the state at opening: a leader moved away
@@ -157,6 +157,13 @@ numbers of the rule tables, empty slots at the end left out, every byte of the n
 (`sim::DesignEditor`) uses the same routines, so what BUILD offers the order takes. Checks: `tests/sim/design_editor_test.cpp`, the order
 cases against saves of the original and the stored records of the design cases ([`../re/ship-design-screen.md`](../re/ship-design-screen.md)
 "Verification").
+## Order type 10: conquered people (2026-12-19, issue #264)
+
+| Command | Original | Validation (refusal code) | Effect |
+|---|---|---|---|
+| `TreatConquered{colony, annihilate}`, text `conquered P COLONY 0\|1` | YES (1) or NO (0) of the question on the colony screen ([`../re/colony-screen.md`](../re/colony-screen.md) "Boxes") | own non-outpost colony; `not_possible`: its people become citizens already (+0x12F = 3), or the government (4, 5) kills nobody | +0x12F = 0 or 3, the colony is recalculated; no draws |
+
+Code: `sim/src/colony_orders.cpp`, the question in `app/src/colony_actions.cpp`.
 
 ## The fleet orders (#248, 2026-12-19)
 

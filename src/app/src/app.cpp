@@ -2895,6 +2895,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
     };
     auto screen = std::make_unique<ui::ColoniesListScreen>(std::move(*view), std::move(*art), std::move(open),
                                                            std::move(buy), std::move(refresh), std::move(open_build));
+    screen->share_scroll(session.colony_scroll);
     screen->set_overlays(&session.overlays);
     screen->set_colonist_handlers(colonist_handlers(session));
     screen->set_hidden_features(session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);

@@ -16,6 +16,7 @@
 #include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colony_panel.hpp"
+#include "openmoo2/ui/colony_scroll.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -56,9 +57,10 @@ public:
     // `pick` gets the chosen colony; a screen it pushes takes the box's place, otherwise the box just closes.
     using Pick = std::function<Transition(std::uint16_t colony)>;
     ColonySendBox(std::shared_ptr<const ColonySendArt> art, std::vector<SendRow> rows, Pick pick,
-                  std::optional<render::Point> pointer = {});
+                  std::optional<render::Point> pointer = {}, std::shared_ptr<ColonyScroll> scroll = {});
     [[nodiscard]] std::string_view name() const noexcept override { return "colony-send-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
+    [[nodiscard]] ScreenHelp help() const override { return help::colony_send(); }
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
@@ -70,6 +72,7 @@ private:
     std::vector<SendRow> rows_;
     Pick pick_;
     std::optional<render::Point> pointer_;
+    std::shared_ptr<ColonyScroll> shared_;  // the colonies list's
     std::size_t first_ = 0;
 };
 

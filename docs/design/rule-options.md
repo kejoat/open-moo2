@@ -33,10 +33,10 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words as in [`../re/original-bugs.md`](../re/original-bugs.md) section 4 (the source of the
-`fix.*` list and the proposed Recommended flags; the flags stay proposals until the owner decides). 44 entries today,
+`fix.*` list and the proposed Recommended flags; the flags stay proposals until the owner decides). 46 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
-taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 and U9 say why); a remembered choice drops them.
+taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
 Still offered without an effect: the structural ids of 1.40b23 in the last row of "Implemented fixes" (an open point).
 
 - **Fixes of the original-bugs list** (endless loops, undefined values, logic bugs, quirks):

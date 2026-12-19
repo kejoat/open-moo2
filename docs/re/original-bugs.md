@@ -77,7 +77,7 @@ Columns: **Where** (own label or area), **Original does**, **Mark**, **Classic N
 | U6 | council vote, candidate bytes (`council.md` 3) | keep the previous value when nobody qualifies as second candidate; uninitialised at the first meeting | static | stand-in 0 (first meeting) | none needed: no state of a game reaches it (2.4) | - |
 | U7 | galaxy generator, nebula kind repeat check (`galaxy-generator.md` step 2) | reads an uninitialised array, in practice never rejects | static | never rejects (kinds may repeat) | `fix.galaxy.nebula_kind_repeat` (a kind that is taken is drawn again) | n (changes maps) |
 | U8 | espionage counters (`espionage.md`) | a treaty value above 6 would overflow the seven counters | static | not reachable | none needed | - |
-| U9 | economy text paths (`economy.md` quirks) | the research breakdown of the colony screen counts special bonus 10/11 twice (text only, the turn is right). The food breakdown is right: it works its total out again before it adds the replicated food (corrected 2026-12-19) | static | the breakdown box of the colony screen is not ported, so nothing shows it yet | none until the box is ported: it then has to decide this | - |
+| U9 | economy text paths (`economy.md` quirks, `colony-screen.md` "Boxes", #264) | the research box of the colony screen counts special bonus 10/11 once more, in twentieths per scientist (text, and colony +0xEB until the next recalculation; the turn is right). The boxes print a fraction without the zeros after the point: .05 reads .5. The food box is right: it works its total out again before it adds the replicated food | verified (captures 2026-12-19; the written field static) | shown as in the original; the box never writes the game | `fix.popup.colony_numbers` | y |
 | U10 | per-race production caches (`economy.md` quirks) | keyed by colony and empire only; stale values if the same colony is recomputed right after a change (the pass never does) | static | not modelled, not reachable | none needed | - |
 | U11 | popup layout (`star-system-popup.md`) | mixes up sprite width and height for the sun position (same result for every class) | verified | kept (identical result) | none | - |
 | U12 | AI fleet planner (`ai-fleet-planner.md` 6, 7; #192) | fraction compare 0xFEB70 divides by zero when a star's threat is 0 in one branch (idle fleets; 2 of 4,700 oracle variations); transports read the star mark one byte before a star's marks (the planner's stack); the monster target reads an unset value for a colony of a dead empire | verified (oracle) / static | fault counter `AiFleets::misc_faults()`: the star counts as not better, the byte as 0, the colony is skipped | `fix.ai.fleet_zero_threat` (no effect on valid data) | y |
@@ -183,7 +183,7 @@ rows above; one line each.
 
 y (recommended): `fix.research.chain_self_loop`, `fix.research.ai_pick_nothing_finishable`,
 `fix.design.miniaturization_loop`, `fix.combat.immobile_ship_end`, `fix.popup.colony_ship_count`, `fix.popup.freighter_box`,
-`fix.combat.out_of_range_reads`, `fix.specials.claimed_system_keeps_planets`,
+`fix.popup.colony_numbers`, `fix.combat.out_of_range_reads`, `fix.specials.claimed_system_keeps_planets`,
 `fix.fleets.consumed_ship_revive`, `fix.colony.repeat_cancel_after_purchase`, `fix.fleets.chain_bounds`,
 `fix.ui.race_selection_custom_button`, `fix.ui.panel_after_order`, `fix.ui.no_transport_text`.
 

@@ -160,12 +160,12 @@ of the list. The remake has them in `src/ui/src/help_areas.cpp`.
 506 207,332-458,465; 507 490,342-623,363; 508 492,379-552,397; 509 561,379-621,397; 510 503,411-615,431;
 537 493,447-554,465; 511 560,447-623,465; 512 1,1-638,478.
 
-**transport and troop box** (table 0x17b43e, setter 0xcdb4e; not in the remake)
+**transport and troop box** (table 0x17b43e, setter 0xcdb4e)
 
 514 449,53-460,72; 522 448,244-460,263; 537 353,286-454,309; 521 446,75-458,242; 515 15,55-144,266;
 538 148,54-441,266; 539 1,1-471,323.
 
-**occupation policy box** (table 0x17b484, setter 0xcdb60; not in the remake)
+**occupation policy box** (table 0x17b484, setter 0xcdb60)
 
 543 0,0-639,479.
 

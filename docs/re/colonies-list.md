@@ -80,7 +80,9 @@ rows of the selected colony, the readout, the scroll thumb, the buttons.
 
 **Scroll position.** `first` is derived from a slider value (0 = bottom): with `n` >= 10 colonies the list opens at
 `first = n - 10`, so the **end of the sorted list is shown, thumb at the bottom** (verified: 13 colonies show the
-4th to the 13th); with fewer than 10, `first = 0`. The up arrow does `first = max(first - 1, 0)`, the down arrow
+4th to the 13th); with fewer than 10, `first = 0`. **The slider is never set back while the program runs**: the list opens again where it was left,
+and the box with the colonies on the colony screen (six rows) shares it, each counting the rows below its window, cut to what its own length allows;
+a list that fits its window sets it back to the end (*verified* 2026-12-19, #264). The up arrow does `first = max(first - 1, 0)`, the down arrow
 `first + 1` while another colony follows the last visible row; the hotkeys are `+` (up) and `-` (down), *verified* with
 captures (two `+` at the top change nothing, one `-` gives `first = 1`, the thumb moves with it), and clicks on the arrows
 do the same (*verified* 2026-12-19). Choosing a sort order sets `first = 0` (verified). A drag on the thumb is the generic scroll field of the UI

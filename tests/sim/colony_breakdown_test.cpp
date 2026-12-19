@@ -103,5 +103,5 @@ TEST_CASE("garrison block: the troops of a colony without an attacker", "[colony
     };
     CHECK(word(0x0A) == 2);  // vehicles, infantry, militia
     CHECK(word(0x0C) == 3);
-    CHECK(word(0x0E) == 2);  // half of the five colonists
+    CHECK(word(0x0E) == 1);  // a fifth of the five colonists
 }
