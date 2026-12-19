@@ -48,6 +48,16 @@ TEST_CASE("watcom_qsort: sorts every size, distinct keys equal std::sort", "[sim
     }
 }
 
+TEST_CASE("watcom_qsort: records of four bytes keep the pivot in its place (a fleet of 20 ships, #247)",
+          "[sim][planets]") {
+    // Ship 2 has the smallest key, the others are equal; the first and the last place were read from the original.
+    std::vector<int> order(20);
+    std::iota(order.begin(), order.end(), 0);
+    const auto key = [](int i) { return i == 2 ? -1 : 0; };
+    sim::watcom_qsort(order, [&](int a, int b) { return key(b) - key(a); }, sim::QsortRecord::four_bytes);
+    CHECK(order == std::vector<int>{0, 1, 19, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 2});
+}
+
 TEST_CASE("watcom_qsort: the order of equal keys is the original's (captured list of 25 planets)", "[sim][planets]") {
     // Keys (planet type) of the 25 listed planets in planet order, and the order the original's list showed after
     // sorting by climate (as indices into the input); verified against the running game 2026-12-15.

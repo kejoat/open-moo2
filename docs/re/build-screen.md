@@ -273,8 +273,8 @@ the original adds (item finished) are not modelled.
 A message with a CLOSE button, used for the refusals. Pictures: top (entry 0, 380 x 42), body (1, 380 x 373, only the
 frame strips are opaque), bottom (2, 380 x 43), CLOSE (3, 108 x 19, two frames). Layout for a text of `n` lines of font 3
 (13 high, lines 15 apart; the text height is `15 n - 1`): box x **130**, y `(480 - (text height + 85)) / 2`, the interior
-filled with a three-row pattern of dark greys (rows `(y - (top + 5)) mod 3` = 0, 1, 2 use the colours (20,20,20),
-(20,20,32), (36,36,36) of the colonies list's palette; the remake takes the closest colours of the screen palette), then
+filled with a three-row pattern of dark greys (rows `(y - (top + 5)) mod 3` = 0, 1, 2 use the colours 2, 3, 4 of the box picture's
+palette, looked up in the screen palette like every colour of the box; `notice_box_frame` 0xa6166, *verified* over four screens), then
 the top at the box's top, the body clipped to the text height from y + 42, the bottom after it, CLOSE at
 (x + 158, y + text height + 58). The text is **left aligned**, the block centred by its widest line in 362 pixels from
 x + 8 (`left = x + 8 + (362 - widest + 1) / 2`), the first line's glyph top at y + 33, font 3 with its standard spacing

@@ -15,6 +15,9 @@
 // questions and popups open on top and take the next steps. Every pixel of the
 // 640x480 screen is compared with the capture except the `ignore` rectangles (the mouse pointer of the capture, for
 // instance).
+//
+// `offer=question|hired|rejected|too_expensive` compares the popup of a leader that offers to join after a turn (the
+// save's pending offer) instead: only the pixels of its box, the screen under it belongs to other tests.
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -31,6 +34,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/ui/leader_offer_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -100,6 +104,7 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         std::string word;
         std::optional<std::uint32_t> frame;
         std::optional<std::int16_t> star;
+        std::optional<ui::LeaderOfferState> offer;
         bool search = false;
         std::uint32_t search_frames = 1600;  // frames=N: how many counter values the search tries (default 1600)
         while (words >> word) {
@@ -125,6 +130,12 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
                 steps.push_back(e);
             } else if (word.rfind("star=", 0) == 0) {
                 star = static_cast<std::int16_t>(std::stoi(word.substr(5)));
+            } else if (word.rfind("offer=", 0) == 0) {
+                const std::string state = word.substr(6);
+                offer = state == "hired"           ? ui::LeaderOfferState::hired
+                        : state == "rejected"      ? ui::LeaderOfferState::rejected
+                        : state == "too_expensive" ? ui::LeaderOfferState::too_expensive
+                                                   : ui::LeaderOfferState::question;
             } else if (word.rfind("frames=", 0) == 0) {
                 search_frames = static_cast<std::uint32_t>(std::stoul(word.substr(7)));
             } else if (word.rfind("frame=", 0) == 0) {
@@ -171,6 +182,30 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         if (star) {
             screen.show_star(*star);
         }
+        std::shared_ptr<const ui::LeaderOfferArt> offer_art;
+        std::optional<sim::LeaderOfferView> offer_view;
+        if (offer) {
+            auto waiting =
+                save::to_leader_offer_view(*save, block->current_player, rules.economy, rules.leaders, save_path);
+            REQUIRE(waiting);
+            REQUIRE(waiting->has_value());
+            offer_view = std::move(**waiting);
+            auto loaded =
+                ui::load_leader_offer_art(assets, offer_view->row, rules.leaders, ui::LeaderOfferMode::after_turn);
+            REQUIRE(loaded);
+            offer_art = *loaded;
+        }
+        // Draws the screen, and the offer popup over it; returns the part of the canvas to compare.
+        const auto draw_all = [&](ui::Surface& target) {
+            stack.draw(target);  // also sets the palette
+            if (!offer) {
+                return render::Rect{0, 0, 640, 480};
+            }
+            ui::draw_leader_offer(target, *offer_art, offer_view->row, offer_view->kind,
+                                  ui::LeaderOfferMode::after_turn, *offer, "");
+            const render::Size box = offer_art->box->size;
+            return render::Rect{320 - box.w / 2, 240 - box.h / 2, box.w, box.h};
+        };
         for (const ui::InputEvent& e : steps) {
             stack.handle(e);
             REQUIRE_FALSE(stack.finished());
@@ -188,14 +223,14 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         const auto compare = [&](std::uint32_t f) {
             screen.set_system_frame(f);
             ui::Surface surface;
-            stack.draw(surface);
+            const render::Rect compared = draw_all(surface);
             const formats::Palette pal = surface.rgb_palette();
             int eq = 0;
             int bad = 0;
             render::Point where{-1, -1};
             for (std::int32_t y = 0; y < 480; ++y) {
                 for (std::int32_t x = 0; x < 640; ++x) {
-                    if (inside(ignore, {x, y})) {
+                    if (inside(ignore, {x, y}) || !compared.contains({x, y})) {
                         continue;
                     }
                     const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
@@ -229,7 +264,7 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
             // The remake's picture of the case at its best frame, for looking at the differences by eye.
             screen.set_system_frame(best_frame);
             ui::Surface shown;
-            stack.draw(shown);
+            draw_all(shown);
             const formats::Palette palette = shown.rgb_palette();
             std::vector<std::uint8_t> rgb;
             for (std::int32_t y = 0; y < 480; ++y) {
@@ -245,7 +280,7 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         INFO(save_path << " vs " << capture_path << ": " << equal << " equal, " << differ << " differ (first at "
                        << first.x << "," << first.y << ")");
         CHECK(differ == 0);
-        CHECK(equal > 200000);
+        CHECK(equal > (offer ? 60000 : 200000));
         WARN(capture_path << ": " << equal << " pixels equal, " << differ << " differ");
         ++checked;
     }

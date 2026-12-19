@@ -205,7 +205,7 @@ afterwards; on the other kinds nothing happens. CLOSE, ESC and a click outside t
 
 | Case | Original | Remake |
 |---|---|---|
-| order after the turn | landing and star reports, the probe chain of section 1, the research box, the list | landing, star report, wave, news, colonise questions, research box, list |
+| order after the turn | landing and star reports, the probe chain of section 1, the research box, the list | landing, star report, wave, news, leader offer (#247), colonise questions, research box, list |
 | event announcements | GNN screens, 2 pages per event, draws `rnd(4)` | **the story of every announced slot as a notice box** over the map, slot order, text entry and draws as in section 2 (`sim::collect_news`, `app/turn_reports.cpp`); no studio, no intro page (its line is chosen and drawn, not shown), no picture, no music; placeholders filled: colony, star, two numbers with plural endings, race of the subject and the second empire with "the" / "your"; the other codes (research field, leaders, technologies, richness) are dropped |
 | invader wave | room or film, `rnd(10)` and `rnd(4)` | the same (`sim::invader_notice`, `ui::InvaderRoomScreen`, `ui::EventClipScreen`); without a sound output (`--mute`) no film, like all films |
 | all records of section 4 | queue and list | the same records; the queue is written into the saved game like the original's (`save/message_queue.hpp`), the list is `ui::TurnSummaryScreen` |

@@ -89,7 +89,6 @@ struct LeadersArt {
     std::shared_ptr<const render::Sprite> hire_bar{};
     std::shared_ptr<const render::Sprite> pool_on{};  // the second frames: the mode is on
     std::shared_ptr<const render::Sprite> dismiss_on{};
-    std::shared_ptr<const render::Sprite> scanned_box{};  // the ship under the pointer
     std::shared_ptr<const render::Sprite> selected_box{};
     std::shared_ptr<const render::Sprite> thumb{};
     std::shared_ptr<const render::Sprite> dull_hire{};
@@ -120,7 +119,9 @@ struct LeadersState {
     LeadersMode mode = LeadersMode::none;
     std::int32_t selected = -1;       // the record of the selected leader, -1 none
     std::int32_t selected_ship = -1;  // the ship slot chosen in the grid, -1 none
-    std::int32_t hover_ship = -1;     // the ship of the grid the pointer was on last (index in the fleet), -1 none
+    std::int32_t hover_ship = -1;     // the ship of the grid under the pointer (index in the fleet), -1 none
+    bool drop_selection = false;      // the selection lasts until the open box is closed
+    bool popup_open = false;          // the hire popup is open (CANCEL is drawn 2 pixels lower then)
     std::size_t page = 1;             // 0 ship officers, 1 colony leaders (the original starts on the colony page)
     std::int16_t star = -1;           // the star the colony page shows
     std::int32_t hover = -1;          // the panel under the pointer, -1 none
@@ -218,9 +219,10 @@ private:
     void cycle(std::int32_t direction);
     void scroll(std::int32_t rows) noexcept;
     bool run(const sim::LeaderStep& step);
-    [[nodiscard]] Transition ask(std::string text, std::function<Transition(bool)> follow_up) const;
-    [[nodiscard]] Transition notice(std::string text) const;
-    [[nodiscard]] Transition warning(std::string text) const;
+    void end_scan() noexcept;
+    [[nodiscard]] Transition ask(std::string text, std::function<Transition(bool)> follow_up);
+    [[nodiscard]] Transition notice(std::string text);
+    [[nodiscard]] Transition warning(std::string text);
     [[nodiscard]] const std::vector<sim::FleetsShip>* shown_ships() const noexcept;
 
     sim::LeadersView view_;

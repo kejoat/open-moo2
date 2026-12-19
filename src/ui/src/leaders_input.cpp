@@ -120,27 +120,37 @@ Transition LeadersScreen::leave() {
 
 // ---- boxes
 
-Transition LeadersScreen::ask(std::string text, std::function<Transition(bool)> follow_up) const {
+// Opening a box ends the scan: nothing is lit under it but the selected leader.
+void LeadersScreen::end_scan() noexcept {
+    state_.hover = -1;
+    state_.hover_ship = -1;
+}
+
+Transition LeadersScreen::ask(std::string text, std::function<Transition(bool)> follow_up) {
+    end_scan();
     auto box = load_confirm_box_art(*host_.assets);
     if (!box) {
         OPENMOO2_LOG_WARN("ui", "leaders screen: no question box: {}", box.error());
         return Transition::stay();
     }
-    auto screen = std::make_unique<ConfirmBoxScreen>(*box, art_->fonts, std::move(text), nullptr);
+    auto screen = std::make_unique<ConfirmBoxScreen>(*box, art_->fonts, std::move(text), nullptr,
+                                                     box_text_base(kQuestionKindBase, 0));
     screen->set_follow_up(std::move(follow_up));
     return Transition::push(std::move(screen));
 }
 
-Transition LeadersScreen::notice(std::string text) const {
+Transition LeadersScreen::notice(std::string text) {
+    end_scan();
     auto box = load_notice_box_art(*host_.assets);
     if (!box) {
         OPENMOO2_LOG_WARN("ui", "leaders screen: no notice box: {}", box.error());
         return Transition::stay();
     }
-    return Transition::push(std::make_unique<NoticeBoxScreen>(*box, art_->fonts, std::move(text)));
+    return Transition::push(std::make_unique<NoticeBoxScreen>(*box, art_->fonts, std::move(text), kNoticeTextBaseMap));
 }
 
-Transition LeadersScreen::warning(std::string text) const {
+Transition LeadersScreen::warning(std::string text) {
+    end_scan();
     return Transition::push(std::make_unique<AttackNoticeScreen>(host_.assets, art_->fonts, std::move(text)));
 }
 
@@ -148,7 +158,8 @@ Transition LeadersScreen::warning(std::string text) const {
 
 Transition LeadersScreen::hire(const sim::LeaderRow& row) {
     const std::string full = leader_full_name(art_->texts, row, page());
-    state_.selected = -1;
+    state_.selected = row.record;  // the panel stays lit under the box
+    state_.drop_selection = true;
     if (row.status != kOffered) {
         return notice(text_of(art_->texts, kHInService, {std::string_view{full}}));
     }
@@ -160,9 +171,12 @@ Transition LeadersScreen::hire(const sim::LeaderRow& row) {
         OPENMOO2_LOG_WARN("ui", "leaders screen: {}", art.error());
         return Transition::stay();
     }
-    state_.selected = row.record;  // the panel stays lit under the popup
+    state_.drop_selection = false;
+    end_scan();
+    state_.popup_open = true;
     auto answer = [this, record = row.record](bool yes) {
         state_.selected = -1;
+        state_.popup_open = false;
         if (yes && run({.action = sim::LeaderAction::hire, .leader = record})) {
             state_.mode = LeadersMode::none;
         }
@@ -392,6 +406,7 @@ void LeadersScreen::track_pointer(render::Point at) {
             state_.system_hover = popup_hover_at(*found->second, kLeadersSystemOrigin, at, state_.system_hover);
         }
     } else if (const auto* ships = shown_ships()) {
+        state_.hover_ship = -1;
         for (std::size_t cell = 0; cell < kLeaderGridColumns * kLeaderGridRows; ++cell) {
             const std::size_t k = cell + static_cast<std::size_t>(state_.first_row * kLeaderGridColumns);
             const auto c = static_cast<std::int32_t>(cell);
@@ -499,7 +514,7 @@ Transition LeadersScreen::click(render::Point at) {
 Transition LeadersScreen::locate(const sim::LeaderRow& row) {
     const std::string name = leader_rank_name(art_->texts, row, page());
     if (row.status != kAtWork) {
-        return notice(text_of(art_->texts, row.status == 0 ? kHInPool : kHNoPlace, {std::string_view{name}}));
+        return warning(text_of(art_->texts, row.status == 0 ? kHInPool : kHNoPlace, {std::string_view{name}}));
     }
     if (state_.page == 1) {
         const bool shown = state_.star == row.place_index;
@@ -523,7 +538,7 @@ Transition LeadersScreen::locate(const sim::LeaderRow& row) {
             return notice(text_of(art_->texts, kHShowFleet, {std::string_view{row.place}}));
         }
     }
-    return notice(text_of(art_->texts, kHNotLocated, {std::string_view{name}}));
+    return warning(text_of(art_->texts, kHNotLocated, {std::string_view{name}}));
 }
 
 Transition LeadersScreen::key(const InputEvent& event) {
@@ -583,6 +598,9 @@ Transition LeadersScreen::key(const InputEvent& event) {
 }
 
 Transition LeadersScreen::handle(const InputEvent& event) {
+    if (std::exchange(state_.drop_selection, false)) {
+        state_.selected = -1;
+    }
     if (event.type == InputEvent::Type::key_down) {
         return key(event);
     }

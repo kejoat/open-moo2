@@ -36,9 +36,13 @@ void sort_fleet_ships(std::vector<FleetsShip>& ships) {
     if (ships.size() < 2) {
         return;
     }
-    watcom_qsort(ships, [](const FleetsShip& a, const FleetsShip& b) {
-        return static_cast<int>(sort_key(b)) - static_cast<int>(sort_key(a));
-    });
+    // The original sorts a table of 4-byte entries (ship, key).
+    watcom_qsort(
+        ships,
+        [](const FleetsShip& a, const FleetsShip& b) {
+            return static_cast<int>(sort_key(b)) - static_cast<int>(sort_key(a));
+        },
+        QsortRecord::four_bytes);
 }
 
 }  // namespace openmoo2::sim

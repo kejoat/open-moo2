@@ -9,6 +9,7 @@
 // Case file: blocks of
 //   case NAME START.GAM BEFORE.GAM AFTER.GAM      (paths relative to the case file)
 //   order <command text>                         (one or more, in the order given in the original)
+//   answer <command text>                        (optional: given after the turn, like a question the turn asks)
 //   name colony|outpost|transport TEXT           (optional: the texts of the player's data the support designs carry)
 //   skip treasury-after <reason>                 (optional: a known gap of the turn port, named in the output)
 //
@@ -43,6 +44,7 @@ struct OrderCase {
     std::string name;
     fs::path start, before, after;
     std::vector<std::string> orders;
+    std::vector<std::string> answers{};                                     // given after the turn
     std::string skip_treasury_after{};                                      // reason, empty = compare
     std::string colony_ship_name{}, outpost_ship_name{}, transport_name{};  // texts of the player's data
 };
@@ -65,6 +67,8 @@ std::vector<OrderCase> read_cases(const fs::path& file) {
             out.push_back(std::move(c));
         } else if (kind == "order" && !out.empty()) {
             out.back().orders.push_back(line.substr(line.find("order") + 6));
+        } else if (kind == "answer" && !out.empty()) {
+            out.back().answers.push_back(line.substr(line.find("answer") + 7));
         } else if (kind == "name" && !out.empty()) {  // name colony|outpost|transport TEXT (local case files only)
             std::string which, text;
             words >> which;
@@ -233,6 +237,15 @@ TEST_CASE("commands: the same orders on the same save give the original's record
         ours.rng.set_seed(before.rng.seed());
         const sim::TurnReport report = sim::run_turn(ours, *rules);
         REQUIRE(report.ok);
+        for (const std::string& text : c.answers) {
+            const auto command = sim::parse_command(text);
+            REQUIRE(command.has_value());
+            const sim::CommandResult r = sim::apply_command(ours, *rules, *command);
+            INFO(text << ": " << r.message);
+            REQUIRE(r.ok());
+            players.insert(command->player);
+            leader_orders = leader_orders || std::holds_alternative<sim::AnswerLeaderOffer>(command->order);
+        }
         const sim::TurnState after = state_of(c.after);
         for (const int col : colonies) {
             // The original shows the colony screen of a colony whose queue ran empty in the turn, and leaving that

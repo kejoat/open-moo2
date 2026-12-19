@@ -3,19 +3,23 @@
 #pragma once
 // The original's C library qsort, reproduced so that equal keys end in the same order as in the original (the sort is
 // not stable): a shell sort with the gaps 3 and 1 below 16 elements, else a three-way partition with a median-of-3
-// (n > 29) or median-of-9 (n > 42) pivot placed at the front, the smaller part sorted first. Verified for the fleet
-// icon order (docs/re/galaxy-map.md "Icon order") and used for the planets list (docs/re/planets-list.md).
+// (n > 29) or median-of-9 (n > 42) pivot, the smaller part sorted first. The pivot is swapped to the front, but for
+// records of 4 bytes the library keeps a copy of it and leaves the record in place. Verified for the fleet icon order
+// (docs/re/galaxy-map.md "Icon order") and used for the planets list (docs/re/planets-list.md).
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <tuple>
 #include <utility>
 #include <vector>
 
 namespace openmoo2::sim {
 
+enum class QsortRecord : std::uint8_t { other, four_bytes };
+
 // Sorts `v` in place. `cmp(a, b)` returns a number above 0 when `a` has to move behind `b`, 0 when they are equal.
 template <typename T, typename Compare>
-void watcom_qsort(std::vector<T>& v, Compare cmp) {
+void watcom_qsort(std::vector<T>& v, Compare cmp, QsortRecord record = QsortRecord::other) {
     const auto less_cmp = [&](std::size_t a, std::size_t b) { return cmp(v[a], v[b]); };
     const auto swap_ranges = [&](std::size_t a, std::size_t b, std::size_t len) {
         for (std::size_t k = 0; k < len; ++k) {
@@ -67,8 +71,12 @@ void watcom_qsort(std::vector<T>& v, Compare cmp) {
                     }
                     mid = median(first, mid, last);
                 }
-                std::swap(v[base], v[mid]);
-                const std::size_t pivot = base;
+                if (record == QsortRecord::other) {
+                    std::swap(v[base], v[mid]);
+                    mid = base;
+                }
+                const T held = v[mid];
+                const auto pivot = [&]() -> const T& { return record == QsortRecord::other ? v[mid] : held; };
                 std::size_t left = base;
                 std::size_t left_equal = base;
                 // Indices can run one past the ends, so the right side uses signed ones.
@@ -77,7 +85,7 @@ void watcom_qsort(std::vector<T>& v, Compare cmp) {
                 const auto L = [&] { return static_cast<std::ptrdiff_t>(left); };
                 for (;;) {
                     while (L() <= j) {
-                        const int r = cmp(v[left], v[pivot]);
+                        const int r = cmp(v[left], pivot());
                         if (r > 0) {
                             break;
                         }
@@ -88,7 +96,7 @@ void watcom_qsort(std::vector<T>& v, Compare cmp) {
                         ++left;
                     }
                     while (L() <= j) {
-                        const int r = cmp(v[static_cast<std::size_t>(j)], v[pivot]);
+                        const int r = cmp(v[static_cast<std::size_t>(j)], pivot());
                         if (r < 0) {
                             break;
                         }
