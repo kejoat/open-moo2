@@ -58,6 +58,7 @@
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
+#include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/remake_save.hpp"
@@ -1843,7 +1844,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
     if (!turn) {
         return Unexpected<std::string>{turn.error().message};
     }
-    sim::InfoView view = sim::make_info_view(*turn, session.viewer);
+    const std::vector<sim::MessageRecord> messages =
+        session.turn_messages ? *session.turn_messages : save::queued_messages(*session.save, session.viewer);
+    sim::InfoView view = sim::make_info_view(*turn, session.viewer, messages, session.assets->language() == 4);
     auto art = ui::load_info_art(*session.assets, view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
@@ -1855,8 +1858,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
         session.info_state->reset();
         session.info_state_of = session.save_name;
     }
-    return std::unique_ptr<ui::Screen>{
-        std::make_unique<ui::InfoScreen>(std::move(view), std::move(*art), session.info_state)};
+    auto screen = std::make_unique<ui::InfoScreen>(std::move(view), std::move(*art), session.info_state);
+    screen->set_colony_handler([&session](int colony) -> ui::Transition {
+        auto opened = open_colony_screen(session, static_cast<std::uint16_t>(colony));
+        if (!opened) {
+            OPENMOO2_LOG_WARN("app", "{}", opened.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*opened));
+    });
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session& session, std::size_t empire) {

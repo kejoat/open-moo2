@@ -7,13 +7,14 @@
 
 #include "battle_questions.hpp"
 #include "openmoo2/content/data_files.hpp"
-#include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 
@@ -60,12 +61,6 @@ std::string planet_name(Session& s, const sim::TurnState& st, int planet) {
     }
     return printed_planet_name(s, static_cast<std::uint16_t>(st.planets.u8(planet, 2)),
                                static_cast<std::uint16_t>(planet));
-}
-
-std::string race_of(const Session& s, int empire) {
-    return s.save && empire >= 0 && static_cast<std::size_t>(empire) < s.save->players.size()
-               ? s.save->players[static_cast<std::size_t>(empire)].race
-               : std::string{};
 }
 
 std::string star_name(const Session& s, int star) {
@@ -309,11 +304,8 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
         session.pending_reports.push_back(done.text);
     }
     // The messages of the turn summary for the viewer, in the order the turn made them.
-    auto r_strings = session.assets->r_strings();
-    if (!r_strings) {
-        OPENMOO2_LOG_WARN("app", "turn summary: {}", r_strings.error());
-        return;
-    }
+    session.turn_messages.emplace();
+    std::vector<sim::SummaryMessage> shown;
     for (const sim::TurnEffect& e : state.effects) {
         if (e.source != "message" || e.v.size() != 9 || e.v[0] != viewer) {
             continue;
@@ -324,58 +316,18 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
         for (std::size_t i = 0; i < 6; ++i) {
             m.f[i] = static_cast<int>(e.v[3 + i]);
         }
-        if (!sim::message_opens_summary(m, viewer, false)) {
-            continue;
+        const sim::MessageRecord record = sim::message_bytes(m);
+        session.turn_messages->push_back(record);
+        if (sim::message_opens_summary(m, viewer, false)) {
+            shown.push_back(sim::summary_message(state, viewer, record, session.assets->language() == 4));
         }
-        std::string text;
-        for (const sim::MessageLine& line : sim::message_lines(m, viewer)) {
-            const auto format = (*r_strings)->at(static_cast<std::size_t>(line.r_string));
-            if (!format) {
-                continue;
-            }
-            std::vector<std::string> names;  // keeps the argument text alive
-            names.reserve(line.args.size());
-            for (const sim::MessageArg& a : line.args) {
-                switch (a.kind) {
-                    case sim::ArgKind::number:
-                        names.emplace_back();
-                        break;
-                    case sim::ArgKind::planet:
-                        names.push_back(planet_name(session, state, a.value));
-                        break;
-                    case sim::ArgKind::race_of_empire:
-                        names.push_back(race_of(session, a.value));
-                        break;
-                    case sim::ArgKind::ship:
-                        names.push_back(session.save && static_cast<std::size_t>(a.value) < session.save->ships.size()
-                                            ? session.save->ships[static_cast<std::size_t>(a.value)].name
-                                            : std::string{});
-                        break;
-                    case sim::ArgKind::ship_owner_race:
-                        names.push_back(
-                            session.save && static_cast<std::size_t>(a.value) < session.save->ships.size()
-                                ? race_of(session, session.save->ships[static_cast<std::size_t>(a.value)].owner)
-                                : std::string{});
-                        break;
-                    case sim::ArgKind::star:
-                        names.push_back(star_name(session, a.value));
-                        break;
-                    case sim::ArgKind::leader:
-                        names.push_back(leader_name(state, a.value));
-                        break;
-                }
-            }
-            std::vector<FormatArg> args;
-            for (std::size_t i = 0; i < line.args.size(); ++i) {
-                if (line.args[i].kind == sim::ArgKind::number) {
-                    args.emplace_back(static_cast<std::int32_t>(line.args[i].value));
-                } else {
-                    args.emplace_back(std::string_view{names[i]});
-                }
-            }
-            const std::string part = format_game_text(std::string{*format}, args);
-            text += (line.append && !text.empty() ? " " : "") + part;
-        }
+    }
+    auto texts = ui::summary_texts(*session.assets, shown);
+    if (!texts) {
+        OPENMOO2_LOG_WARN("app", "turn summary: {}", texts.error());
+        return;
+    }
+    for (std::string& text : *texts) {
         if (!text.empty()) {
             session.pending_reports.push_back(std::move(text));
         }

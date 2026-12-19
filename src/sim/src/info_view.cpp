@@ -74,7 +74,8 @@ std::uint32_t graph_limit(std::uint32_t highest) noexcept {
 
 }  // namespace
 
-InfoView make_info_view(const TurnState& state, int viewer) {
+InfoView make_info_view(const TurnState& state, int viewer, std::span<const MessageRecord> messages,
+                        bool spy_word_first) {
     InfoView view;
     const int count = std::clamp(state.num_players, 0, 8);
     view.stardate = static_cast<std::int32_t>(state.stardate);
@@ -138,6 +139,9 @@ InfoView make_info_view(const TurnState& state, int viewer) {
     }
     for (std::size_t t = 0; t < view.tabs.size(); ++t) {
         view.tabs[t] = report_tab(players, viewer, static_cast<int>(t));
+    }
+    for (const MessageRecord& record : messages) {
+        view.messages.push_back(summary_message(state, viewer, record, spy_word_first));
     }
     return view;
 }

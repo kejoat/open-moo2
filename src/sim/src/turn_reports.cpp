@@ -10,10 +10,7 @@ namespace {
 constexpr int kSlotSubject = 0, kSlotState = 1, kSlotTimer = 2, kSlotTarget = 3, kSlotA = 5, kSlotB = 7;
 constexpr int kMessagePlain = 0, kMessageBeast = 9;
 constexpr int kSubSettlers = 5, kSubStarvation = 4, kSubRising = 9;
-constexpr int kStringRisingOwn = 105, kStringSettler1 = 97, kStringSettlers = 98, kStringBlockade = 99,
-              kStringKilledOne = 100, kStringKilledMany = 101, kStringLurks = 114, kStringBeastYours = 115,
-              kStringBeastOther = 116, kStringOfficerFirst = 143;
-constexpr int kNoShip = 0xFFFF, kNoLeader = 0xFF;
+constexpr int kNoShip = 0xFFFF;
 }  // namespace
 
 StoryArgs story_args(int kind, int state, int subject, int timer, int target, int a, int b,
@@ -182,50 +179,6 @@ Message beast_message(int ship, int star, int leader, int fate, bool victim) {
     m.kind = kMessageBeast;
     m.f = {ship & 0xFF, (ship >> 8) & 0xFF, star, leader, fate, victim ? 1 : 0};
     return m;
-}
-
-std::vector<MessageLine> message_lines(const Message& m, int viewer) {
-    using A = MessageArg;
-    using K = ArgKind;
-    std::vector<MessageLine> out;
-    if (m.kind == kMessagePlain && m.f[1] == kSubRising) {
-        const int rebel = m.f[2], rebels = m.f[3], lost = m.f[4];
-        if (rebel == viewer) {
-            if (rebels <= lost) {
-                out.push_back({kStringRisingOwn + 1, {A{K::number, rebels}}});
-            } else {
-                out.push_back({kStringRisingOwn, {A{K::number, rebels}, A{K::number, lost}}});
-            }
-        } else if (lost < rebels) {
-            out.push_back({rebels == 1 ? kStringRisingOwn + 2 : kStringRisingOwn + 3,
-                           {A{K::number, rebels}, A{K::race_of_empire, rebel}, A{K::number, lost}}});
-        } else {
-            out.push_back({rebels == 1 ? kStringRisingOwn + 4 : kStringRisingOwn + 5,
-                           {A{K::number, rebels}, A{K::race_of_empire, rebel}}});
-        }
-    } else if (m.kind == kMessagePlain && m.f[1] == kSubSettlers) {
-        const int arrived = m.f[2], killed = m.f[3];
-        out.push_back(
-            {arrived == 1 ? kStringSettler1 : kStringSettlers, {A{K::number, arrived}, A{K::planet, m.f[0]}}});
-        if (m.f[4] != 0) {
-            out.push_back({kStringBlockade, {}, true});
-        } else if (killed != 0) {
-            out.push_back({killed == 1 ? kStringKilledOne : kStringKilledMany, {A{K::number, killed}}, true});
-        }
-    } else if (m.kind == kMessageBeast) {
-        const int ship = m.f[0] | (m.f[1] << 8);
-        if (ship == kNoShip) {
-            out.push_back({kStringLurks, {}});
-        } else if (m.f[5] != 0) {
-            out.push_back({kStringBeastYours, {A{K::ship, ship}, A{K::star, m.f[2]}}});
-            if (m.f[3] != kNoLeader) {
-                out.push_back({kStringOfficerFirst + m.f[4], {A{K::leader, m.f[3]}}, true});
-            }
-        } else {
-            out.push_back({kStringBeastOther, {A{K::ship_owner_race, ship}}});
-        }
-    }
-    return out;
 }
 
 bool message_opens_summary(const Message& m, int, bool quiet_switch) {

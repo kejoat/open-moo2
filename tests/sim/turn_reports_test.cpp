@@ -156,60 +156,6 @@ TEST_CASE("news: a monster's told target is cleared, a quiet running monster say
     CHECK(ev.u16(20, 3) == 0xFFFF);
 }
 
-TEST_CASE("messages: rising texts by reader") {
-    const Message m = rising_message(7, 2, 5, 3);
-    // the rebels' empire: it won (more rebels than losses) -> the first string with both numbers
-    auto l = message_lines(m, 2);
-    REQUIRE(l.size() == 1);
-    CHECK(l[0].r_string == 105);
-    CHECK(l[0].args.size() == 2);
-    // the rebels lost: the second string
-    l = message_lines(rising_message(7, 2, 3, 5), 2);
-    CHECK(l[0].r_string == 106);
-    // the owner, rebels won (lost < rebels), single and plural
-    l = message_lines(rising_message(7, 2, 1, 0), 0);
-    CHECK(l[0].r_string == 107);
-    l = message_lines(m, 0);
-    CHECK(l[0].r_string == 108);
-    CHECK(l[0].args.size() == 3);
-    // the owner suppressed them
-    l = message_lines(rising_message(7, 2, 1, 1), 0);
-    CHECK(l[0].r_string == 109);
-    l = message_lines(rising_message(7, 2, 4, 4), 0);
-    CHECK(l[0].r_string == 110);
-}
-
-TEST_CASE("messages: settlers arrived, blockade and population limit") {
-    auto l = message_lines(settlers_message(9, 1, 0, false), 0);
-    REQUIRE(l.size() == 1);
-    CHECK(l[0].r_string == 97);
-    l = message_lines(settlers_message(9, 3, 2, false), 0);
-    REQUIRE(l.size() == 2);
-    CHECK(l[0].r_string == 98);
-    CHECK(l[1].r_string == 101);
-    CHECK(l[1].append);
-    l = message_lines(settlers_message(9, 3, 1, false), 0);
-    CHECK(l[1].r_string == 100);
-    l = message_lines(settlers_message(9, 3, 3, true), 0);
-    REQUIRE(l.size() == 2);
-    CHECK(l[1].r_string == 99);
-}
-
-TEST_CASE("messages: the warp beast and the officer trailer") {
-    auto l = message_lines(beast_message(0xFFFF, 0, 0xFF, 0, false), 0);
-    REQUIRE(l.size() == 1);
-    CHECK(l[0].r_string == 114);
-    l = message_lines(beast_message(12, 4, 3, 2, true), 0);
-    REQUIRE(l.size() == 2);
-    CHECK(l[0].r_string == 115);
-    CHECK(l[1].r_string == 145);
-    l = message_lines(beast_message(12, 4, 0xFF, 0, true), 0);
-    CHECK(l.size() == 1);
-    l = message_lines(beast_message(12, 4, 3, 0, false), 0);
-    REQUIRE(l.size() == 1);
-    CHECK(l[0].r_string == 116);
-}
-
 TEST_CASE("messages: when the summary opens by itself, and the byte round trip") {
     CHECK(message_opens_summary(rising_message(1, 1, 1, 1), 0, true));
     CHECK_FALSE(message_opens_summary(settlers_message(1, 1, 0, false), 0, true));

@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The turn summary page of the information screen (docs/re/info-screen.md "Turn summary").
+#include <algorithm>
+#include <format>
+
+#include "info_draw.hpp"
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/ui/build_screen.hpp"
+
+namespace openmoo2::ui::info {
+namespace {
+
+constexpr std::array<Plate, 1> kPlates{{{218, 60, 612, 414}}};
+constexpr std::size_t kMsgNone = 16;
+constexpr std::size_t kMsgHeading = 26;
+constexpr std::size_t kAndWord = 24;           // message of KENTEXT1.LBX
+constexpr std::size_t kFirstPlaceWord = 0xA0;  // H string: the planet at the first place
+constexpr std::size_t kRefitShip = 0x2D;       // E string: "<refit> <ship>"
+constexpr std::size_t kTechnologyNames = 83;   // the applications follow the fields in the name list
+constexpr std::size_t kHullNames = 542;        // six hull classes in the name list
+constexpr std::int32_t kListTop = 96;
+constexpr std::int32_t kListBottom = 408;
+constexpr std::int32_t kEntryGap = 8;
+constexpr std::int32_t kEntryWidth = 345;
+constexpr std::int32_t kMarkX = kListX + 13;  // the list mark
+constexpr std::int32_t kTextX = kMarkX + 13;
+constexpr render::Point kArrowUpAt{592, 84};
+constexpr render::Point kArrowDownAt{592, 395};
+
+// The texts of the player's data the values of a message need.
+struct Texts {
+    std::shared_ptr<const formats::StringTable> r{};
+    BuildScreenTexts items{};  // the E and H strings and the name list, with the names of the production items
+    std::string and_word{};
+
+    [[nodiscard]] std::string name(std::size_t index) const {
+        return items.tech && index < items.tech->size() ? (*items.tech)[index] : std::string{};
+    }
+    [[nodiscard]] std::string r_string(int number, std::span<const FormatArg> args) const {
+        const auto format = r->at(static_cast<std::size_t>(std::max(number, 0)));
+        return format ? format_game_text(*format, args) : std::string{};
+    }
+};
+
+std::string value_text(const sim::SummaryValue& value, const Texts& texts) {
+    using Kind = sim::SummaryValue::Kind;
+    const auto index = static_cast<std::size_t>(std::max(value.value, 0));
+    switch (value.kind) {
+        case Kind::number:
+            return {};
+        case Kind::name:
+            return value.name;
+        case Kind::planet: {
+            constexpr std::array<std::string_view, 6> kPlaces{"", "I", "II", "III", "IV", "V"};
+            const std::string place = value.value == 1 ? texts.items.h_string(kFirstPlaceWord)
+                                                       : std::string{kPlaces[std::min<std::size_t>(index, 5)]};
+            return std::format("{} {}", value.name, place);
+        }
+        case Kind::r_string: {
+            const std::array<FormatArg, 1> args{std::string_view{value.name}};
+            return texts.r_string(value.value, args);
+        }
+        case Kind::building:
+            return texts.name(sim::kBuildingNameBase + index);
+        case Kind::item: {
+            if (value.name.empty()) {
+                const std::size_t number = build_item_name_string(static_cast<std::int16_t>(value.value));
+                return number != 0 ? texts.items.e_string(number) : std::string{};
+            }
+            const std::string refit = texts.items.e_string(build_item_name_string(-8));
+            const std::array<FormatArg, 2> args{std::string_view{refit}, std::string_view{value.name}};
+            return format_game_text(texts.items.e_string(kRefitShip), args);
+        }
+        case Kind::ship_class:
+            return texts.name(kHullNames + index);
+        case Kind::technologies: {
+            std::string out = texts.name(kTechnologyNames + index);
+            if (value.other != 0) {
+                out += std::format(" {} {}", texts.and_word,
+                                   texts.name(kTechnologyNames + static_cast<std::size_t>(value.other)));
+            }
+            return out;
+        }
+    }
+    return {};
+}
+
+std::string message_text(const sim::SummaryMessage& message, const Texts& texts) {
+    std::string out;
+    for (const sim::SummaryPart& part : message.parts) {
+        std::vector<std::string> words;  // owns what the arguments point to
+        words.reserve(part.values.size());
+        for (const sim::SummaryValue& value : part.values) {
+            words.push_back(value_text(value, texts));
+        }
+        std::vector<FormatArg> args;
+        for (std::size_t k = 0; k < words.size(); ++k) {
+            if (part.values[k].kind == sim::SummaryValue::Kind::number) {
+                args.emplace_back(static_cast<std::int32_t>(part.values[k].value));
+            } else {
+                args.emplace_back(std::string_view{words[k]});
+            }
+        }
+        // One part has its format in the program instead of the player's texts.
+        out += part.r_string < 0 ? format_game_text("  %s", args) : texts.r_string(part.r_string, args);
+    }
+    return out;
+}
+
+render::ParagraphLayout layout_of(const InfoArt& art, const std::string& text, const Colours& colours) {
+    render::ParagraphStyle paragraph;
+    paragraph.font = 4;
+    paragraph.colours.fill(colours);
+    paragraph.outline_style = 0;
+    return render::layout_paragraph(*art.fonts, paragraph, text, kEntryWidth);
+}
+
+int chosen_message(const InfoState& state) {
+    return state.summary_page < state.chosen_messages.size() ? state.chosen_messages[state.summary_page] : -1;
+}
+
+}  // namespace
+
+std::string load_summary(Assets& assets, const sim::InfoView& view, InfoArt& art) {
+    auto heading = assets.language_message("BILLTEXT.LBX", kMsgHeading);
+    auto none = assets.language_message("BILLTEXT.LBX", kMsgNone);
+    if (!heading || !none) {
+        return heading ? none.error() : heading.error();
+    }
+    for (const char c : *heading) {
+        if (static_cast<unsigned char>(c) == 0x88) {  // the code of a stardate in the game's messages
+            art.summary.heading += std::format("{}{}{}", view.stardate / 10, art.date_separator, view.stardate % 10);
+        } else {
+            art.summary.heading += c;
+        }
+    }
+    art.summary.none = *none;
+    auto lines = summary_texts(assets, view.messages);
+    if (!lines) {
+        return lines.error();
+    }
+    for (std::size_t k = 0; k < lines->size(); ++k) {
+        InfoListEntry entry;
+        entry.text = std::move((*lines)[k]);
+        entry.colony = view.messages[k].colony;
+        // The list counts in rows of ten pixels although the lines stand further apart.
+        const auto layout = layout_of(art, entry.text, kNormal);
+        entry.height = static_cast<std::int32_t>(layout.lines.size()) * layout.pitch / 10 * 10;
+        art.summary.messages.push_back(std::move(entry));
+    }
+    place_entries(art.summary.messages, kListTop, kListBottom, kEntryGap);
+    return {};
+}
+
+void draw_summary_page(Surface& surface, const InfoArt& art, const InfoState& state) {
+    const render::FontSet& fonts = *art.fonts;
+    draw_plates(surface, kPlates);
+    print_centred(surface, fonts, style(4, kNormal), 414, 66, art.summary.heading);
+    line(surface, {238, 81}, {580, 81}, kNormal[4]);
+    const auto& messages = art.summary.messages;
+    draw_arrows(surface, art, kArrowUpAt, kArrowDownAt, state.summary_page, page_count(messages));
+    if (messages.empty()) {
+        print_centred(surface, fonts, style(4, kNormal), 414, 216, art.summary.none);
+        return;
+    }
+    for (std::size_t k = 0; k < messages.size(); ++k) {
+        const InfoListEntry& entry = messages[k];
+        if (entry.page != state.summary_page) {
+            continue;
+        }
+        const Colours& colours = static_cast<int>(k) == chosen_message(state) ? kChosen : kNormal;
+        print(surface, fonts, style(4, colours), {kMarkX, entry.y}, "^");
+        render::draw_paragraph(surface.pixels(), fonts, layout_of(art, entry.text, colours), {kTextX, entry.y},
+                               nullptr);
+    }
+}
+
+int message_at(const InfoArt& art, const InfoState& state, render::Point at) {
+    return list_entry_at(art.summary.messages, state.summary_page, kListX, kEntryWidth, at);
+}
+
+void hover_summary(const InfoArt& art, InfoState& state, render::Point at) {
+    if (const int hit = message_at(art, state, at); hit >= 0) {
+        if (state.chosen_messages.size() <= state.summary_page) {
+            state.chosen_messages.resize(state.summary_page + 1, -1);
+        }
+        state.chosen_messages[state.summary_page] = hit;
+    }
+}
+
+void click_summary(const InfoArt& art, InfoState& state, render::Point at) {
+    const render::Size size = art.arrows[0] ? art.arrows[0]->size : render::Size{0, 0};
+    if (render::Rect{kArrowUpAt.x, kArrowUpAt.y, size.w, size.h}.contains(at) && state.summary_page > 0) {
+        --state.summary_page;
+    } else if (render::Rect{kArrowDownAt.x, kArrowDownAt.y, size.w, size.h}.contains(at) &&
+               state.summary_page + 1 < page_count(art.summary.messages)) {
+        ++state.summary_page;
+    }
+}
+
+}  // namespace openmoo2::ui::info
+
+namespace openmoo2::ui {
+
+Expected<std::vector<std::string>, std::string> summary_texts(Assets& assets,
+                                                              std::span<const sim::SummaryMessage> messages) {
+    std::vector<std::string> out;
+    if (messages.empty()) {
+        return out;
+    }
+    auto r = assets.r_strings();
+    auto e = assets.e_strings();
+    auto h = assets.h_strings();
+    auto names = assets.tech_names();
+    auto and_word = assets.language_message("KENTEXT1.LBX", info::kAndWord);
+    for (const std::string* error : {r ? nullptr : &r.error(), e ? nullptr : &e.error(), h ? nullptr : &h.error(),
+                                     names ? nullptr : &names.error(), and_word ? nullptr : &and_word.error()}) {
+        if (error != nullptr) {
+            return Unexpected<std::string>{*error};
+        }
+    }
+    info::Texts texts;
+    texts.r = *r;
+    texts.items.e = *e;
+    texts.items.h = *h;
+    texts.items.tech = *names;
+    texts.and_word = *and_word;
+    for (const sim::SummaryMessage& message : messages) {
+        out.push_back(info::message_text(message, texts));
+    }
+    return out;
+}
+
+}  // namespace openmoo2::ui

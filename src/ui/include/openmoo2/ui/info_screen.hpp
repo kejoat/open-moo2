@@ -8,8 +8,10 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -28,6 +30,44 @@ enum class InfoPage : std::uint8_t { history, technology, races, summary, refere
 
 using InfoSprite = std::shared_ptr<const render::Sprite>;
 
+// One entry of a paged list and where it stands.
+struct InfoListEntry {
+    std::string text{};
+    std::size_t page = 0;
+    std::int32_t y = 0;
+    std::int32_t height = 0;  // of the area the pointer chooses it in
+    std::size_t record = 0;   // reference: index into InfoReference::records
+    int colony = -1;          // turn summary: the colony a click opens, -1 = none
+};
+
+struct InfoSummary {
+    std::string heading{};  // with the stardate filled in
+    std::string none{};
+    std::vector<InfoListEntry> messages{};
+};
+
+struct InfoReference {
+    struct Record {
+        std::string title{};
+        std::string text{};
+    };
+    struct Category {
+        std::string label{};
+        std::vector<InfoListEntry> entries{};  // sorted by their names
+    };
+    std::string categories_heading{};
+    std::string topics_heading{};
+    std::string category_prefix{};
+    std::string topic_prefix{};
+    std::vector<Category> categories{};
+    std::vector<InfoListEntry> topics{};
+    std::vector<Record> records{};
+};
+// The texts of messages of the turn summary in the player's language.
+[[nodiscard]] Expected<std::vector<std::string>, std::string> summary_texts(
+    Assets& assets, std::span<const sim::SummaryMessage> messages);
+inline constexpr int kInfoTopicHover = 100;  // InfoState::hovered of the first topic
+
 struct InfoArt {
     std::optional<formats::PalettePart> palette{};                  // the screen's 256 colours
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the screen's own pointer picture
@@ -35,6 +75,9 @@ struct InfoArt {
     std::array<std::array<InfoSprite, 2>, sim::kInfoPages> page_buttons{};  // normal, chosen
     std::array<std::array<InfoSprite, 2>, sim::kHistoryGraphs> graph_buttons{};
     std::array<InfoSprite, 2> more_button{};
+    std::array<InfoSprite, 2> back_button{};
+    std::array<InfoSprite, 2> arrows{};                    // up, down: nothing more in that direction
+    std::array<InfoSprite, 2> arrow_buttons{};             // the same: there is more
     std::array<InfoSprite, sim::kInfoChartValues> bars{};  // null = not shown
     std::array<InfoSprite, sim::kInfoChartValues> legends{};
     std::shared_ptr<const render::FontSet> fonts{};
@@ -48,6 +91,9 @@ struct InfoArt {
     std::string no_contact{};
     std::vector<std::vector<std::string>> traits{};  // per statistics empire: its lines
     ReportArt technology{};                          // the lists of the technology page
+    InfoSummary summary{};
+    InfoReference reference{};
+    std::size_t body_font = 4;  // of the long texts: smaller in German and French
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& assets,
@@ -58,6 +104,15 @@ struct InfoState {
     std::array<bool, sim::kHistoryGraphs> graphs{true, true, true, true};
     std::size_t race_page = 0;  // 0: the first four empires, 1: the others
     ReportState technology{};
+    std::size_t summary_page = 0;
+    // The chosen message of each shown page, -1 = none; the list opens with its first message chosen.
+    std::vector<int> chosen_messages{0};
+    // Reference: the main page when both are -1, else the open category or topic.
+    int category = -1;
+    int topic = -1;
+    int hovered = -1;  // main page: the category under the pointer, or kInfoTopicHover + the topic
+    std::size_t category_page = 0;
+    std::size_t chosen_entry = 0;  // of the open category
 };
 // What the screen opens with: the page and the graphs of the save (all four when none is switched on).
 [[nodiscard]] InfoState initial_info_state(const sim::InfoView& view);
@@ -71,6 +126,10 @@ public:
     InfoScreen(sim::InfoView view, std::shared_ptr<const InfoArt> art,
                std::shared_ptr<std::optional<InfoState>> remembered = nullptr);
 
+    // A click on a message about one of the viewer's colonies (the app pushes the colony screen).
+    using ColonyHandler = std::function<Transition(int colony)>;
+    void set_colony_handler(ColonyHandler handler) { colony_handler_ = std::move(handler); }
+
     [[nodiscard]] std::string_view name() const noexcept override { return "info"; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
@@ -79,12 +138,14 @@ public:
     [[nodiscard]] const InfoState& state() const noexcept { return state_; }
 
 private:
-    void click(render::Point at);
+    Transition click(render::Point at);
+    void hover(render::Point at);
     Transition leave();
 
     sim::InfoView view_;
     std::shared_ptr<const InfoArt> art_;
     InfoState state_{};
+    ColonyHandler colony_handler_{};
     std::shared_ptr<std::optional<InfoState>> remembered_{};
     int pulse_ = 0;
 };

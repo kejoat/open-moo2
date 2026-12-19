@@ -380,36 +380,14 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
 }
 
 namespace {
-// The description under the picture: left-aligned words, a space advances like any glyph, wrapped at 176 pixels, lines
-// 13 apart, from (436, 268).
+// The description under the picture.
 void draw_description(Surface& surface, const render::FontSet& fonts, const std::string& text) {
-    const render::TextStyle style = list_style(kDescriptionFont, kNormalColours);
-    constexpr std::int32_t kWidth = 176;
-    const std::int32_t space = render::text_width(fonts, style, " ");
-    std::int32_t x = 0;
-    std::int32_t y = 268;
-    std::size_t pos = 0;
-    while (pos < text.size()) {
-        const std::size_t end = std::min(text.find(' ', pos), text.size());
-        const std::string word = text.substr(pos, end - pos);
-        std::size_t after = end;
-        while (after < text.size() && text[after] == ' ') {
-            ++after;
-        }
-        const std::int32_t gap = static_cast<std::int32_t>(after - end) * space;  // every blank advances by a space
-        pos = after;
-        if (word.empty()) {
-            x += gap;
-            continue;
-        }
-        const std::int32_t w = render::text_width(fonts, style, word);
-        if (x > 0 && x + w > kWidth) {
-            x = 0;
-            y += kEntryPitch;
-        }
-        render::draw_text(surface.pixels(), fonts, style, {436 + x, y}, word, nullptr);
-        x += w + gap;
-    }
+    render::ParagraphStyle style;
+    style.font = kDescriptionFont;
+    style.colours.fill(kNormalColours);
+    style.outline_style = 0;
+    render::draw_paragraph(surface.pixels(), fonts, render::layout_paragraph(fonts, style, text, 173), {436, 268},
+                           nullptr);
 }
 
 void draw_report_list(Surface& surface, const ReportArt& art, const ReportState& state) {
@@ -456,8 +434,18 @@ void draw_report_list(Surface& surface, const ReportArt& art, const ReportState&
         surface.draw(*e.picture, kPictureAt);
     }
     const render::TextStyle name_style = list_style(kNameFont, kNormalColours);
-    render::draw_text(fb, fonts, name_style, {434 + (178 - render::text_width(fonts, name_style, e.name) + 1) / 2, 72},
-                      e.name, nullptr);
+    render::ParagraphStyle name_lines;
+    name_lines.font = kNameFont;
+    name_lines.outline_style = 0;
+    const render::ParagraphLayout layout = render::layout_paragraph(fonts, name_lines, e.name, 178);
+    std::int32_t y = 72;
+    for (const render::ParagraphLine& line : layout.lines) {  // a long name takes two lines
+        std::string words = line.runs.empty() ? std::string{} : line.runs.front().text;
+        words.erase(words.find_last_not_of(' ') + 1);
+        const std::int32_t width = render::text_width(fonts, name_style, words);
+        render::draw_text(fb, fonts, name_style, {434 + (178 - width + 1) / 2, y}, words, nullptr);
+        y += layout.pitch;
+    }
     draw_description(surface, fonts, e.help);
 }
 
@@ -471,6 +459,12 @@ void draw_technology_lists(Surface& surface, const ReportArt& art, const ReportS
     };
     draw(art.arrow_up, {kArrowUp.x, kArrowUp.y});
     draw(art.arrow_down, {kArrowDown.x, kArrowDown.y});
+    if (state.page[state.tab] > 1) {
+        draw(art.arrow_buttons[0], {kArrowUp.x, kArrowUp.y});
+    }
+    if (state.page[state.tab] < page_report_groups(counts_of(art.lists[state.tab])).pages) {
+        draw(art.arrow_buttons[1], {kArrowDown.x, kArrowDown.y});
+    }
     for (std::size_t t = 0; t < kReportTabs; ++t) {
         draw(art.tabs[t][t == state.tab ? 1 : 0], {kTabX[t], kTabY});
     }
@@ -479,11 +473,16 @@ void draw_technology_lists(Surface& surface, const ReportArt& art, const ReportS
 
 bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at) {
     int& page = state.page[state.tab];
-    if (kArrowDown.contains(at) && page < page_report_groups(counts_of(art.lists[state.tab])).pages) {
-        ++page;
-    }
-    if (kArrowUp.contains(at) && page > 1) {
-        --page;
+    const std::vector<std::size_t> counts = counts_of(art.lists[state.tab]);
+    const ReportPaging paging = page_report_groups(counts);
+    const int step = kArrowDown.contains(at) && page < paging.pages ? 1 : (kArrowUp.contains(at) && page > 1 ? -1 : 0);
+    if (step != 0) {  // the new page starts with its first entry chosen
+        page += step;
+        int first = 0;
+        for (std::size_t g = 0; g < counts.size() && paging.groups[g].page < page; ++g) {
+            first += static_cast<int>(counts[g]);
+        }
+        state.chosen[state.tab] = first;
     }
     if (const int hit = entry_at(art, state, at); hit >= 0) {
         state.chosen[state.tab] = hit;

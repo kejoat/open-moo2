@@ -17,10 +17,11 @@ constexpr std::string_view kTexts = "BILLTEXT.LBX";
 constexpr std::size_t kPointerEntry = 1;  // its palette is the screen's
 constexpr std::size_t kPageButtonEntry = 3;
 constexpr std::size_t kGraphButtonEntry = 8;
-constexpr std::size_t kArrowUpEntry = 12;
-constexpr std::size_t kArrowDownEntry = 13;
+constexpr std::size_t kArrowEntry = 12;  // up, down
+constexpr std::size_t kArrowButtonEntry = 14;
 constexpr std::size_t kTabEntry = 16;
 constexpr std::size_t kMoreEntry = 20;
+constexpr std::size_t kBackEntry = 21;
 constexpr std::size_t kBarEntry = 22;
 constexpr std::size_t kCapEntry = 23;
 constexpr std::size_t kLegendEntry = 24;
@@ -214,12 +215,16 @@ Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& asse
             art->graph_buttons[g][f] = sprite(kGraphButtonEntry + g, f);
         }
         art->more_button[f] = sprite(kMoreEntry, f);
+        art->back_button[f] = sprite(kBackEntry, f);
+        art->arrows[f] = sprite(kArrowEntry + f);
+        art->arrow_buttons[f] = sprite(kArrowButtonEntry + f);
         for (std::size_t t = 0; t < kReportTabs; ++t) {
             art->technology.tabs[t][f] = sprite(kTabEntry + t, f);
         }
     }
-    art->technology.arrow_up = sprite(kArrowUpEntry);
-    art->technology.arrow_down = sprite(kArrowDownEntry);
+    art->technology.arrow_up = art->arrows[0];
+    art->technology.arrow_down = art->arrows[1];
+    art->technology.arrow_buttons = art->arrow_buttons;
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
         art->technology.fonts = *fonts;
@@ -227,6 +232,7 @@ Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& asse
         keep(fonts.error());
     }
     art->date_separator = assets.language() == 0 ? '.' : ',';
+    art->body_font = assets.language() == 1 || assets.language() == 2 ? 3 : 4;
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
         art->titles[p] = message(kMsgTitle + p);
     }
@@ -265,6 +271,10 @@ Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& asse
     std::array<bool, 256> known{};
     known.fill(true);  // the page lists only the viewer's own technologies
     keep(load_technology_lists(assets, view.tabs, known, art->technology));
+    if (art->fonts) {
+        keep(info::load_summary(assets, view, *art));
+    }
+    keep(info::load_reference(assets, *art));
     if (!error.empty()) {
         return Unexpected<std::string>{std::format("information screen: {}", error)};
     }
@@ -325,7 +335,10 @@ void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
             info::draw_races_page(surface, art, view, state);
             break;
         case InfoPage::summary:
+            info::draw_summary_page(surface, art, state);
+            break;
         case InfoPage::reference:
+            info::draw_reference_page(surface, art, state);
             break;
     }
 }
@@ -349,14 +362,16 @@ Transition InfoScreen::leave() {
     return Transition::pop();
 }
 
-void InfoScreen::click(render::Point at) {
+Transition InfoScreen::click(render::Point at) {
     const auto hits = [&](const InfoSprite& sprite, render::Point corner) {
         return sprite && render::Rect{corner.x, corner.y, sprite->size.w, sprite->size.h}.contains(at);
     };
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
         if (hits(art_->page_buttons[p][0], kPageButtonAt[p])) {
             state_.page = static_cast<InfoPage>(p);
-            return;
+            state_.category = -1;  // the reference starts with its lists again
+            state_.topic = -1;
+            return Transition::stay();
         }
     }
     if (state_.page == InfoPage::history) {
@@ -369,6 +384,28 @@ void InfoScreen::click(render::Point at) {
         click_technology_lists(art_->technology, state_.technology, at);
     } else if (state_.page == InfoPage::races && view_.stat_empires.size() > 4 && hits(art_->more_button[0], kMoreAt)) {
         state_.race_page = 1 - state_.race_page;
+    } else if (state_.page == InfoPage::summary) {
+        const int message = info::message_at(*art_, state_, at);
+        const int colony = message >= 0 ? art_->summary.messages[static_cast<std::size_t>(message)].colony : -1;
+        if (colony >= 0 && colony_handler_) {
+            return colony_handler_(colony);
+        }
+        info::click_summary(*art_, state_, at);
+    } else if (state_.page == InfoPage::reference) {
+        info::click_reference(*art_, state_, at);
+    }
+    return Transition::stay();
+}
+
+void InfoScreen::hover(render::Point at) {
+    if (state_.page == InfoPage::technology) {
+        if (const int hit = entry_at(art_->technology, state_.technology, at); hit >= 0) {
+            state_.technology.chosen[state_.technology.tab] = hit;
+        }
+    } else if (state_.page == InfoPage::summary) {
+        info::hover_summary(*art_, state_, at);
+    } else if (state_.page == InfoPage::reference) {
+        info::hover_reference(*art_, state_, at);
     }
 }
 
@@ -376,16 +413,14 @@ Transition InfoScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         return leave();
     }
-    if (event.type == InputEvent::Type::mouse_move && state_.page == InfoPage::technology) {
-        if (const int hit = entry_at(art_->technology, state_.technology, event.pos); hit >= 0) {
-            state_.technology.chosen[state_.technology.tab] = hit;
-        }
+    if (event.type == InputEvent::Type::mouse_move) {
+        hover(event.pos);
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         if (kReturnField.contains(event.pos)) {
             return leave();
         }
-        click(event.pos);
+        return click(event.pos);
     }
     return Transition::stay();
 }

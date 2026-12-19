@@ -7,10 +7,12 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "openmoo2/sim/report_tabs.hpp"
+#include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
@@ -44,10 +46,14 @@ struct InfoView {
     std::vector<InfoEmpire> graph_empires{};           // the viewer, then every living empire it knows
     std::vector<InfoEmpire> stat_empires{};            // the same, also those it only heard of and the eliminated ones
     std::array<std::vector<ReportGroup>, kReportTabs> tabs{};  // the viewer's known technologies
+    std::vector<SummaryMessage> messages{};                    // the turn summary
     friend bool operator==(const InfoView&, const InfoView&) = default;
 };
 
-[[nodiscard]] InfoView make_info_view(const TurnState& state, int viewer);
+// `messages` = the viewer's records of the message queue (a save holds them outside the state); `spy_word_first` as in
+// summary_message.
+[[nodiscard]] InfoView make_info_view(const TurnState& state, int viewer, std::span<const MessageRecord> messages = {},
+                                      bool spy_word_first = false);
 
 // The seven bars in percent of the largest value (rounded), and how many of them are not 0.
 struct InfoChart {
