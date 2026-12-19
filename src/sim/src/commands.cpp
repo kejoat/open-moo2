@@ -510,6 +510,7 @@ CommandResult move_colonists(EconomyState& st, const TurnRules& rules, PlayerId 
 
 constexpr int kPlayerResearchField = 0x321;
 constexpr int kPlayerResearchApp = 0x322;
+constexpr int kPlayerResearchPending = 0x30;
 
 CommandResult choose_research(TurnState& ts, const TurnRules& rules, PlayerId player, const ChooseResearch& o) {
     if (static_cast<int>(player) >= ts.num_players || ts.players.u8(player, kEliminated) != 0) {
@@ -540,6 +541,8 @@ CommandResult choose_research(TurnState& ts, const TurnRules& rules, PlayerId pl
         } else {
             rs.players.w8(player, kPlayerResearchField, o.field);
             rs.players.w8(player, kPlayerResearchApp, o.app);
+            // The original clears the breakthrough flag when it shows the choice; here the choice itself answers it.
+            rs.players.w8(player, kPlayerResearchPending, 0);
             result = {.refusal = CommandRefusal::none,
                       .message = std::format("empire {}: research target is field {}, application {}", player, o.field,
                                              o.app)};

@@ -241,14 +241,13 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
                 prompt_state.cursor_on = value("cursor") == "1";
                 ui::draw_home_prompt(surface, **prompt_art, prompt_state);
             }
-            // The panel readouts and the TURN button are not drawn yet (as in the galaxy map test).
+            // This view has no panel values (the case has no save to read them from).
             for (const render::Rect& r : std::vector<render::Rect>{{545, 25, 75, 17},
                                                                    {545, 90, 75, 30},
                                                                    {545, 175, 75, 20},
                                                                    {545, 250, 75, 20},
                                                                    {545, 325, 75, 20},
-                                                                   {545, 385, 75, 32},
-                                                                   {540, 438, 85, 35}}) {
+                                                                   {545, 385, 75, 32}}) {
                 ignore.push_back(r);
             }
         } else {

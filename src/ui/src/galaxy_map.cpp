@@ -16,7 +16,9 @@ namespace {
 constexpr std::string_view kBuffer0 = "BUFFER0.LBX";
 constexpr std::string_view kStarBg = "STARBG.LBX";
 constexpr std::size_t kFrameEntry = 0;
-constexpr std::size_t kFirstStarEntry = 148;  // 6 sprites (sizes) per spectral class, classes 0..5
+constexpr std::size_t kTurnPictureEntry = 2;
+constexpr render::Point kTurnPictureAt{544, 441};  // it differs from the frame in three pixels
+constexpr std::size_t kFirstStarEntry = 148;       // 6 sprites (sizes) per spectral class, classes 0..5
 constexpr std::size_t kFirstBlackHoleEntry = 184;
 constexpr std::size_t kFirstNebulaEntry = 6;  // 4 pictures (sizes) per kind
 constexpr std::size_t kStarSpriteSizes = 6;
@@ -479,6 +481,7 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
     }
     art->frame_palette = (*frame_pic)->palette;
     art->frame = load(kBuffer0, kFrameEntry);
+    art->turn_button = load(kBuffer0, kTurnPictureEntry);
     for (std::size_t k = 0; k < kStarfieldLayers; ++k) {
         art->starfield[k] = load(kStarBg, k);
     }
@@ -595,6 +598,9 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
         surface.draw(*art.frame, {0, 0});
     } else if (art.frame) {
         draw_wide_frame(surface.pixels(), wide_frame != nullptr ? *wide_frame : make_wide_frame(*art.frame, layout));
+    }
+    if (art.turn_button) {
+        surface.draw(*art.turn_button, kTurnPictureAt);
     }
     // Nebulae: top-left corner at their galaxy coordinates.
     const std::size_t step = viewport.sprite_step();

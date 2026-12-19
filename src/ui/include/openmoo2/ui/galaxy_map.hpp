@@ -99,6 +99,7 @@ struct GalaxyMapArt {
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the same palette entry: the mouse pointers
     std::optional<formats::PalettePart> frame_palette{};            // palette part of the frame picture
     std::shared_ptr<const render::Sprite> frame{};                  // BUFFER0.LBX 0
+    std::shared_ptr<const render::Sprite> turn_button{};            // BUFFER0.LBX 2
     std::array<std::shared_ptr<const render::Sprite>, kStarfieldLayers> starfield{};  // STARBG.LBX 0..2
     // STARBG.LBX 6 + 4 * kind + step; only the kinds of the view are loaded (others stay empty).
     std::array<std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps>, sim::kNebulaKinds> nebulae{};

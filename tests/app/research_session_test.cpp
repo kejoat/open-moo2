@@ -10,6 +10,8 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/research_state.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/research_screen.hpp"
 
 using namespace openmoo2;
@@ -86,6 +88,34 @@ TEST_CASE("app: the research readout of the map opens the research box", "[app][
     esc.type = ui::InputEvent::Type::key_down;
     esc.key = ui::Key::escape;
     CHECK(t.next->handle(esc).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("app: the research value of the map follows an order at once", "[app][research][values]") {
+    const app::Options o = research_options("openmoo2-research-values");
+    app::Session session = open_session();
+    auto map = app::open_galaxy_map(o, session);
+    REQUIRE(map);
+    // A completed field: the flag of the breakthrough is set and there is no target.
+    save::SaveFile done = *session.save;
+    done.players[0].raw[0x30] = 1;
+    done.players[0].raw[kResearchTargetOffset] = 0;
+    done.players[0].raw[kResearchTargetOffset + 1] = 0;
+    session.save = std::make_shared<const save::SaveFile>(done);
+    const auto& screen = dynamic_cast<const ui::GalaxyMapScreen&>(**map);
+    ui::Surface surface;
+    (*map)->draw(surface);
+    REQUIRE(screen.view().values);
+    CHECK(screen.view().values->research_pending);
+    CHECK_FALSE(screen.view().values->has_target);
+
+    const sim::CommandResult chosen = app::issue_command(
+        session, sim::Command{.player = session.viewer, .order = sim::ChooseResearch{.field = 29, .app = 13}});
+    INFO(chosen.message);
+    REQUIRE(chosen.ok());
+    (*map)->draw(surface);
+    REQUIRE(screen.view().values);
+    CHECK_FALSE(screen.view().values->research_pending);
+    CHECK(screen.view().values->has_target);
 }
 
 TEST_CASE("app: the research box without a loaded save or rules is an error", "[app][research]") {
