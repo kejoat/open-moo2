@@ -140,10 +140,38 @@ TEST_CASE("text: the dots of an umlaut have the letter's main colour, not that o
     CHECK(f.faces[0].glyphs[0xF6][4].slot == 2);
 }
 
-TEST_CASE("text: UTF-8 becomes font codes, the sharp s becomes ss", "[render][text]") {
+TEST_CASE("text: own texts use the German fonts' letters, other fonts get a sharp s of two letters", "[render][text]") {
+    render::FontSet plain;
+    plain.faces[0].hspace = 1;
+    plain.faces[0].advance['s'] = 3;
+    plain.faces[0].glyphs['s'] = {{.x = 0, .y = 4, .slot = 1}};
+    plain.faces[0].advance['o'] = 4;
+    plain.faces[0].glyphs['o'] = {{.x = 1, .y = 4, .slot = 1}};
+    plain.faces[0].advance['|'] = 5;
+    plain.faces[0].glyphs['|'] = {{.x = 2, .y = 1, .slot = 3}};
+    plain.faces[0].advance['}'] = 4;
+    plain.faces[0].glyphs['}'] = {{.x = 3, .y = 2, .slot = 3}};
+
+    const render::FontSet other = render::with_composed_umlauts(plain);
+    CHECK(other.faces[0].advance[0xDF] == 7);  // 3 + 1 + 3: as wide as "ss"
+    CHECK(render::text_width(other, style(), "\xDF") == render::text_width(other, style(), "ss"));
+    REQUIRE(other.faces[0].glyphs[0xDF].size() == 2);
+    CHECK(other.faces[0].glyphs[0xDF][1].x == 4);
+    CHECK(other.faces[0].glyphs[0xF6].size() == 3);  // composed
+
+    const render::FontSet german = render::with_composed_umlauts(plain, true);
+    CHECK(german.faces[0].advance[0xDF] == 5);
+    REQUIRE(german.faces[0].glyphs[0xDF].size() == 1);
+    CHECK(german.faces[0].glyphs[0xDF][0].x == 2);
+    REQUIRE(german.faces[0].glyphs[0xF6].size() == 1);  // the font's own letter, nothing composed
+    CHECK(german.faces[0].glyphs[0xF6][0].x == 3);
+    CHECK(german.faces[0].glyphs['|'].size() == 1);  // the game's own code stays
+}
+
+TEST_CASE("text: UTF-8 becomes font codes, the sharp s keeps its own code", "[render][text]") {
     CHECK(render::utf8_to_font_text("plain text") == "plain text");
     CHECK(render::utf8_to_font_text("\xC3\xA4\xC3\xB6\xC3\xBC\xC3\x84\xC3\x96\xC3\x9C") == "\xE4\xF6\xFC\xC4\xD6\xDC");
-    CHECK(render::utf8_to_font_text("Gro\xC3\x9F") == "Gross");
+    CHECK(render::utf8_to_font_text("Gro\xC3\x9F") == "Gro\xDF");
     CHECK(render::utf8_to_font_text("a\xE2\x80\x93"
                                     "b") == "a-b");           // en dash
     CHECK(render::utf8_to_font_text("\xE2\x82\xAC") == "?");  // euro: no glyph

@@ -148,6 +148,7 @@ TEST_CASE("comfort settings: rule ids are trimmed, lower-cased, sorted and liste
     CHECK_FALSE(p.settings.language_chosen);
     CHECK(parse_comfort_settings("language = en\n").settings.language_chosen);
     CHECK(parse_comfort_settings("language = de\n").settings.language == Language::german);
+    CHECK(parse_comfort_settings("language = auto\n").warnings.empty());
 }
 
 TEST_CASE("comfort settings: Classic keeps the language and the remembered choice", "[core][settings]") {

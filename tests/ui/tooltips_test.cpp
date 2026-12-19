@@ -39,7 +39,7 @@ TEST_CASE("tooltips: the pictures of the map's panel name their figure, at any c
         const std::int32_t x = width - 60;
         CHECK(ui::map_panel_tooltip({x, 80}, width, e, Language::english) == "Treasury: 200 BC\n-4 BC a turn");
         CHECK(ui::map_panel_tooltip({x, 150}, width, e, Language::english) == "Command points: 5 of 7 used");
-        CHECK(ui::map_panel_tooltip({x, 230}, width, e, Language::german) == "Nahrung: +3 pro Runde");
+        CHECK(ui::map_panel_tooltip({x, 230}, width, e, Language::german) == "Nahrung: +3 pro Spielzug");
         CHECK(ui::map_panel_tooltip({x, 300}, width, e, Language::german) == "Frachtschiffe: 10 von 13 frei");
         CHECK(ui::map_panel_tooltip({x, 380}, width, e, Language::english).starts_with("Research: 44 points"));
         CHECK(ui::map_panel_tooltip({x, 30}, width, e, Language::english).empty());   // the stardate
@@ -57,7 +57,7 @@ TEST_CASE("tooltips: a fleet says whose it is, how many ships and when it arrive
     f.eta = 1;
     CHECK(ui::fleet_tooltip(f, 0, Language::english) == "Foreign fleet: 4 ships\nArrives in 1 turn");
     f.eta = 6;
-    CHECK(ui::fleet_tooltip(f, 2, Language::german) == "Eigene Flotte: 4 Schiffe\nAnkunft in 6 Runden");
+    CHECK(ui::fleet_tooltip(f, 2, Language::german) == "Eigene Flotte: 4 Schiffe\nAnkunft in 6 Spielzügen");
 }
 
 TEST_CASE("tooltips: the rows of the colony screen", "[ui][comforts]") {

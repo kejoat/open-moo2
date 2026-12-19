@@ -83,14 +83,23 @@ Expected<FontSet, formats::GfxError> make_font_set(const formats::FontFile& file
     return set;
 }
 
-FontSet with_composed_umlauts(FontSet fonts) {
+FontSet with_composed_umlauts(FontSet fonts, bool german) {
     struct Composed {
         std::uint8_t code;
         std::uint8_t base;
     };
     constexpr std::array<Composed, 6> kCodes{
         {{0xC4, 'A'}, {0xD6, 'O'}, {0xDC, 'U'}, {0xE4, 'a'}, {0xF6, 'o'}, {0xFC, 'u'}}};
+    // The German fonts' own letters (docs/re/formats/lbx-text.md "Letters beyond ASCII").
+    constexpr std::array<Composed, 7> kGerman{
+        {{0xC4, ']'}, {0xD6, '{'}, {0xDC, '$'}, {0xE4, '['}, {0xF6, '}'}, {0xFC, '#'}, {0xDF, '|'}}};
     for (FontFace& face : fonts.faces) {
+        for (const Composed& c : kGerman) {
+            if (german && face.advance[c.code] == 0 && face.glyphs[c.code].empty()) {
+                face.glyphs[c.code] = face.glyphs[c.base];
+                face.advance[c.code] = face.advance[c.base];
+            }
+        }
         for (const Composed& c : kCodes) {
             const std::vector<GlyphPixel>& base = face.glyphs[c.base];
             if (face.advance[c.code] != 0 || !face.glyphs[c.code].empty() || base.empty()) {
@@ -115,6 +124,15 @@ FontSet with_composed_umlauts(FontSet fonts) {
             glyph.push_back({static_cast<std::int16_t>(mid + gap), dot_y, slot});
             face.glyphs[c.code] = std::move(glyph);
             face.advance[c.code] = face.advance[c.base];
+        }
+        if (face.advance[0xDF] == 0 && face.glyphs[0xDF].empty() && !face.glyphs['s'].empty()) {  // "ss"
+            const std::int32_t step = face.advance['s'] + face.hspace;
+            std::vector<GlyphPixel> pair = face.glyphs['s'];
+            for (const GlyphPixel& p : face.glyphs['s']) {
+                pair.push_back({static_cast<std::int16_t>(p.x + step), p.y, p.slot});
+            }
+            face.glyphs[0xDF] = std::move(pair);
+            face.advance[0xDF] = static_cast<std::uint8_t>(step + face.advance['s']);
         }
     }
     return fonts;
@@ -155,7 +173,7 @@ std::string utf8_to_font_text(std::string_view utf8) {
                 out += static_cast<char>(0xFC);
                 break;
             case 0xDF:
-                out += "ss";
+                out += static_cast<char>(0xDF);
                 break;
             case 0x2013:
             case 0x2014:

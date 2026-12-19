@@ -44,8 +44,8 @@ of the plates), slot 1 = 185, slot 2 = 184 (the greens).
 |---|---|---|---|
 | header | BILLTEXT 6 | 4 | centred at x 416, top 31 |
 | leader name | the player record's name | 3 | centred at x 106, top 142 |
-| title | first word: E string 616 + byte +0x27 (0..6); second word: E string 623 + byte +0x28 (0..5); the human player (byte +0x28 = 100) has the first word only | 4 | wrapped to 128 (hypothesis: only the range 105 to 140 is known), lines centred at x 106, the block centred at y 188, pitch 17 |
-| active spies | BILLTEXT 28 when none (messages 0x4B for one and 0x4A for more with the number; *static*, the count's source was not read) | 3 | centred at x 106, top 222 |
+| title | first word: E string 616 + byte +0x27 (0..6); second word: E string 623 + byte +0x28 (0..5); the human player (byte +0x28 = 100) has the first word only | 4 | two lines (a line feed between the words), squeezed to 164 x 42 like the other texts of the plates (0x10AB39), lines centred at x 106, the block centred at y 188, pitch 17 |
+| active spies | BILLTEXT 28 when none (messages 0x4B for one and 0x4A for more with the number; *static*, the count's source was not read) | 3 | centred at x 106, top 222, squeezed to 164 (0x10ABDE): the German text is wider and gets narrower blanks (verified 2026-12-19) |
 | alliances / wars block | BILLTEXT 31 and 32 (labels), 29 and 30 ("none"), the races' names (E string 645 + race) one per line; labels and lists in a block of lines with an empty line between, the block centred at y 376 | 4 | centred at x 107, top 334 for five lines (pitch 17) |
 
 Which empires are listed (*hypothesis*, consistent with 8 captures): every living other empire whose treaty byte in the reported empire's
@@ -145,7 +145,7 @@ detail box (`tests/ui/report_screen_data_test.cpp`, cases with `select=` and `pa
 ## Open
 
 - The first-open choice on tab ACHIEVEMENTS with the pointer outside the list (captures show entries 0 to 9, no rule found; the remake takes the first), the pulse period of entry 191.
-- The active spies line with spies (the routine that counts them, messages 0x4A and 0x4B with the number), the exact wrap width of the title,
+- The active spies line with spies (the routine that counts them, messages 0x4A and 0x4B with the number),
   the vertical centring of the alliances block for more than five lines, the empires counted for alliances and wars (which treaty values,
   whether unmet empires are listed) and the German and other languages.
 

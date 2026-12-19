@@ -38,6 +38,7 @@ struct PlanetsListPlanet {
     std::uint8_t colony_colour = 0;  // colour number (player +0x26) of that owner
     std::string colony_label{};      // the owner's race text, or the monster guarding the star when nobody colonised it
     bool guarded = false;  // a monster in orbit at the star and no colony on the planet: colony_label is its name
+    std::uint8_t guard_owner = 0;  // the monster's owner number (9 and up) when `guarded`
     // The facts the display restrictions test.
     bool enemy_present = false;  // an other empire has a colony or ships at the star
     bool in_range = false;       // within the extended ship range of the viewer's colonies (or an ally's)

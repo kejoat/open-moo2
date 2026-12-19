@@ -103,7 +103,7 @@ public:
             note(f.error());
             return nullptr;
         }
-        return std::make_shared<const render::FontSet>(render::with_composed_umlauts(**f));
+        return *f;
     }
     std::shared_ptr<const HelpBoxArt> help(std::shared_ptr<const render::FontSet> fonts) {
         auto box = load_notice_box_art(*assets_);

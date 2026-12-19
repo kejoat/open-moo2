@@ -117,8 +117,8 @@ description lines.
   name screen at once. The custom button opens the picture choice and the custom race screen (below).
 - **Description lines** (issue #144, made; pixel equal for all 13 premade races, 2026-12-15): under the portrait, font 2 with a
   lower-right shadow (outline style 1, colour 0), glyph colour slots 0 / 1 = palette colours 120 / 124 (dark and bright green),
-  the first line at **(50, 391)**, line pitch = font height + line spacing = 13, word wrap at a width between **292 and 297**
-  pixels (greedy at spaces; the 13 texts allow exactly that range, the remake uses 295). The custom button shows no text. The text
+  the first line at **(50, 391)**, line pitch = font height + line spacing = 13, word wrap at **295** pixels (0x127 at
+  0x5C190; the gap after the last letter of a line does not count: one of the German texts needs that, verified 2026-12-19). The custom button shows no text. The text
   is built from the race's 31 pick bytes and the data's own words (all in `RACESTUF.LBX`, entry numbers per language `L` = 0 English,
   1 German, 2 French, 3 Spanish, 4 Italian, 5 Polish):
   1. the stat picks **1..9 in order** (growth, food, industry, science, tax, ship defense, ship attack, ground combat, spying):

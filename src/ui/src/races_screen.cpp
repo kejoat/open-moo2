@@ -301,16 +301,6 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
         const PanelPlace& place = kPanels[k];
         const sim::RaceRow& row = view.rows[k];
         const render::TextStyle name_style = make_style(2, kNameColours, 4, 177);
-        if (static_cast<std::int32_t>(k) == state.hover && row.contact && !row.eliminated) {
-            // The pointer on the mood slider: the mood word over the knob.
-            const std::int32_t level = std::clamp<std::int32_t>(row.attitude + 100, 0, 200);
-            std::size_t word = 0;
-            while (word < kMoodLimits.size() - 1 && level > kMoodLimits[word]) {
-                ++word;
-            }
-            print_centered(surface, fonts, name_style, place.bar_x + 4,
-                           place.bar_y + kKnobY[static_cast<std::size_t>(level >> 3)] - 5, art.texts.moods[word]);
-        }
         print_centered(surface, fonts, name_style, place.portrait_x + 38, place.portrait_y + 76, row.leader);
         if (row.ignored && !row.eliminated && row.contact) {
             print_centered(surface, fonts, make_style(1, kNameColours, 4, 177), place.portrait_x + 37,
@@ -361,6 +351,21 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
             }
             render::draw_paragraph(surface.pixels(), fonts, one,
                                    {origin.x - w / 2, origin.y + static_cast<std::int32_t>(i) * layout.pitch}, nullptr);
+        }
+    }
+    // The pointer on the mood slider: the mood word over the knob, over all texts (a long one reaches the treaty
+    // lines).
+    if (state.hover >= 0 && static_cast<std::size_t>(state.hover) < count) {
+        const auto k = static_cast<std::size_t>(state.hover);
+        const sim::RaceRow& row = view.rows[k];
+        if (row.contact && !row.eliminated) {
+            const std::int32_t level = std::clamp<std::int32_t>(row.attitude + 100, 0, 200);
+            std::size_t word = 0;
+            while (word < kMoodLimits.size() - 1 && level > kMoodLimits[word]) {
+                ++word;
+            }
+            print_centered(surface, fonts, make_style(2, kNameColours, 4, 177), kPanels[k].bar_x + 4,
+                           kPanels[k].bar_y + kKnobY[static_cast<std::size_t>(level >> 3)] - 5, art.texts.moods[word]);
         }
     }
     // Empty panels: "no contact".
