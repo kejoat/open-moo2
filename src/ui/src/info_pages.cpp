@@ -189,6 +189,17 @@ void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& 
     }
 }
 
+std::vector<help::StatisticsHelp> statistics_help(const sim::InfoView& view, const InfoState& state) {
+    std::vector<help::StatisticsHelp> out;
+    const std::size_t first = state.race_page * kRaceCards.size();
+    for (std::size_t slot = 0; state.page == InfoPage::races && slot < kRaceCards.size(); ++slot) {
+        if (first + slot < view.stat_empires.size()) {
+            out.push_back({{kRaceCards[slot].x, kRaceCards[slot].y + 22}, view.stat_empires[first + slot].picks});
+        }
+    }
+    return out;
+}
+
 std::vector<std::string> trait_lines(const sim::InfoEmpire& empire, const TraitTexts& texts) {
     // A line starts with the fonts' list mark ('^') and a blank.
     const auto label = [&](std::size_t k) { return k < texts.labels.size() ? texts.labels[k] : std::string{}; };

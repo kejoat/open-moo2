@@ -186,6 +186,7 @@ public:
                        Buy buy = {}, Refresh refresh = {}, OpenBuild open_build = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "colonies-list"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::colonies(); }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;

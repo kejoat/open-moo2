@@ -171,6 +171,7 @@ public:
     GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std::shared_ptr<const GalaxyMapArt> art);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "galaxy-map"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::galaxy_map(canvas_width()); }
     // Escape closes the map (and so ends the read-only game); a left click logs the galaxy point under the mouse.
     Transition handle(const InputEvent& event) override;
     // The pattern of the movement lines moves one step every kTicksPerStep screen ticks.

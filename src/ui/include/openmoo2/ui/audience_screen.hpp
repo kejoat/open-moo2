@@ -129,6 +129,7 @@ public:
     AudienceScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "audience"; }
+    [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;

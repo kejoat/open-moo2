@@ -115,6 +115,7 @@ public:
     FleetsScreen(sim::FleetsView view, std::shared_ptr<const FleetsArt> art);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "fleets"; }
+    [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;

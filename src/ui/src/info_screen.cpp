@@ -441,6 +441,10 @@ Transition InfoScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+ScreenHelp InfoScreen::help() const {
+    return help::information(state_, info::statistics_help(view_, state_));
+}
+
 Transition InfoScreen::tick() {
     pulse_ = (pulse_ + 1) % kPulsePeriod;
     return Transition::stay();

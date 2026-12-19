@@ -95,6 +95,7 @@ inline constexpr std::int32_t kConfirmTextArea = 152;  // the text block is cent
 inline constexpr std::int32_t kConfirmTextMaxHeight = 126;
 inline constexpr std::int32_t kNoticeBoxX = 130;           // over a full-width screen
 inline constexpr render::Point kNoticeMapShift{-46, -19};  // over the galaxy map the box is centred in the map
+inline constexpr std::int32_t kNoticeBoxWidth = 380;
 inline constexpr std::int32_t kNoticeTextWidth = 339;
 inline constexpr std::size_t kNoticeFont = 3;     // 13 high, lines 15 apart
 inline constexpr std::int32_t kNoticeExtra = 85;  // box height = text height + 85 (top 42 + bottom 43)

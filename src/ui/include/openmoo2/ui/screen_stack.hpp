@@ -5,6 +5,7 @@
 // the highest opaque screen and goes up, transitions are applied after the handler returns. The app owns one stack.
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -30,6 +31,10 @@ public:
     [[nodiscard]] Screen* top() noexcept { return screens_.empty() ? nullptr : screens_.back().get(); }
     // True after a screen asked to quit, or when the last screen closed.
     [[nodiscard]] bool finished() const noexcept { return quit_ || screens_.empty(); }
+
+    // Opens the help box for a record of the player's help archive (set by the app; none = no help boxes).
+    using HelpOpener = std::function<std::unique_ptr<Screen>(std::size_t record, HelpLook look)>;
+    void set_help_opener(HelpOpener opener) { help_ = std::move(opener); }
 
     void handle(const InputEvent& event);
     void tick();
@@ -70,6 +75,7 @@ private:
     std::vector<std::unique_ptr<Screen>> screens_;
     bool renew_ = false;      // the hidden box gets a call of uncovered
     std::size_t hidden_ = 0;  // number + 1 of a box that is not drawn while something is open over it; 0 = none
+    HelpOpener help_{};
     std::int32_t canvas_width_ = kScreenSize.w;
     Surface frame_;  // what a popup over a wide screen draws into
     bool quit_ = false;

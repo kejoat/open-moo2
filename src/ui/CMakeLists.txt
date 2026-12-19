@@ -17,6 +17,8 @@ openmoo2_add_module(ui
         src/titled_box.cpp
         src/build_queue_editor.cpp
         src/planets_list_screen.cpp
+        src/help_areas.cpp
+        src/help_window.cpp
         src/message_box.cpp
         src/map_boxes.cpp
         src/build_screen.cpp

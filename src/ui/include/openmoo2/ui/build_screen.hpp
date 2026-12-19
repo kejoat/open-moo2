@@ -161,6 +161,7 @@ public:
                 Switch other_colony = {}, OpenDesign open_design = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "build"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::build(); }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;

@@ -624,6 +624,19 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
 LeadersScreen::LeadersScreen(sim::LeadersView view, std::shared_ptr<const LeadersArt> art)
     : view_(std::move(view)), art_(std::move(art)), state_(leaders_initial_state(view_)) {}
 
+ScreenHelp LeadersScreen::help() const {
+    std::vector<int> skills;
+    for (const sim::LeaderRow& row : view_.rows[std::min<std::size_t>(state_.page, 1)]) {
+        skills.push_back(static_cast<int>(row.skills.size()));
+    }
+    std::size_t ships = 0;
+    if (state_.fleet_icon >= 0 && static_cast<std::size_t>(state_.fleet_icon) < view_.fleets.ships.size()) {
+        const std::size_t all = view_.fleets.ships[static_cast<std::size_t>(state_.fleet_icon)].size();
+        ships = all - std::min(all, static_cast<std::size_t>(state_.first_row * kLeaderGridColumns));
+    }
+    return help::leaders(state_.page == 0, skills, ships);
+}
+
 void LeadersScreen::draw(Surface& surface) {
     draw_leaders(surface, *art_, view_, state_);
     if (state_.page == 1) {

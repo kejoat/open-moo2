@@ -77,6 +77,8 @@ void print_justified(Surface& surface, const render::FontSet& fonts, const rende
 void draw_history_page(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state);
 void draw_technology_page(Surface& surface, const InfoArt& art, const InfoState& state);
 void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state);
+// The help areas of the lines of the statistics page (none on the other pages).
+[[nodiscard]] std::vector<help::StatisticsHelp> statistics_help(const sim::InfoView& view, const InfoState& state);
 
 void draw_summary_page(Surface& surface, const InfoArt& art, const InfoState& state);
 void draw_reference_page(Surface& surface, const InfoArt& art, const InfoState& state);

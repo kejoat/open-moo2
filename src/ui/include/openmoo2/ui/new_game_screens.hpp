@@ -79,6 +79,7 @@ public:
     using Action = std::function<Transition(MenuButton)>;
     MainMenuScreen(std::shared_ptr<const MainMenuArt> art, Action action);
     [[nodiscard]] std::string_view name() const noexcept override { return "main-menu"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::main_menu(); }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
@@ -141,6 +142,9 @@ public:
     using Accept = std::function<Transition(const sim::NewGameSettings&)>;
     NewGameOptionsScreen(std::shared_ptr<const NewGameOptionsArt> art, Accept accept);
     [[nodiscard]] std::string_view name() const noexcept override { return "new-game-options"; }
+    [[nodiscard]] ScreenHelp help() const override {
+        return help::new_game(static_cast<int>(state_.settings.tech_level));
+    }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
     [[nodiscard]] const NewGameOptionsState& state() const noexcept { return state_; }
@@ -210,6 +214,7 @@ public:
     using Choose = std::function<Transition(std::uint8_t race)>;
     RaceSelectScreen(std::shared_ptr<const RaceSelectArt> art, Choose choose, bool picture_mode = false);
     [[nodiscard]] std::string_view name() const noexcept override { return "race-select"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::race_select(); }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
     [[nodiscard]] const RaceSelectState& state() const noexcept { return state_; }
@@ -381,6 +386,7 @@ public:
     using Choose = std::function<Transition(std::uint8_t colour)>;
     BannerScreen(std::shared_ptr<const BannerArt> art, Choose choose);
     [[nodiscard]] std::string_view name() const noexcept override { return "banner-select"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kBannerChoice); }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
 
@@ -464,6 +470,7 @@ public:
     using Accept = std::function<Transition(const std::array<std::int8_t, sim::kPickBytes>& picks, const std::string&)>;
     CustomRaceScreen(std::shared_ptr<const CustomRaceArt> art, const sim::CustomRace& start, Accept accept);
     [[nodiscard]] std::string_view name() const noexcept override { return "custom-race"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::custom_race(); }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
     [[nodiscard]] const CustomRaceState& state() const noexcept { return state_; }

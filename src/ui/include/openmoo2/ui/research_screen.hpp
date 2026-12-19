@@ -116,6 +116,7 @@ public:
     ResearchBoxScreen(std::shared_ptr<const ResearchBoxArt> art, sim::ResearchBoxView view);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "research-box"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::research(); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     // Escape and the CANCEL button close the box; moving over a slot highlights it; a left click on a line calls the
     // pick handler.

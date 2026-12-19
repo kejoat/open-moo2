@@ -207,6 +207,7 @@ public:
     void set_map_hooks(MapHooks hooks) { map_ = std::move(hooks); }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "star-system-popup"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::map_popup(canvas_width(), frame_x()); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     Transition uncovered() override { return map_.reopen ? map_.reopen() : Transition::stay(); }
@@ -233,6 +234,7 @@ public:
     PlanetChoiceScreen(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin, Pick pick, Close close);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "planet-choice"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kPlanetChoice, HelpLook::map); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;

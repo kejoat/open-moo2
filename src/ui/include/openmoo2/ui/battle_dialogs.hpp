@@ -36,6 +36,7 @@ public:
     // The box picture is remapped to the palette of the screen it is drawn on, so it is loaded at the first draw.
     AttackNoticeScreen(Assets* assets, std::shared_ptr<const render::FontSet> fonts, std::string text);
     [[nodiscard]] std::string_view name() const noexcept override { return "battle-attacked"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kPlayerAttacked); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;

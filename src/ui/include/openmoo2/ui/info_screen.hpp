@@ -131,6 +131,7 @@ public:
     void set_colony_handler(ColonyHandler handler) { colony_handler_ = std::move(handler); }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "info"; }
+    [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;

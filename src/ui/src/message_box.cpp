@@ -194,11 +194,10 @@ NoticeLayout draw_notice_frame_at(Surface& surface, const NoticeBoxArt& art, con
     const Remap remap = make_picture_remap(art.palette, surface.palette());
     // The interior is a three-row pattern of dark greys: three colours of the box's own palette.
     {
-        const std::array<std::uint8_t, 3> pattern{remap[2], remap[3], remap[4]};
         const std::int32_t total = geo.body_height + kNoticeExtra;
         for (std::int32_t y = geo.at.y + 5; y <= geo.at.y + total - 5; ++y) {
             for (std::int32_t x = geo.at.x + 5; x <= geo.at.x + 375; ++x) {
-                surface.pixels().put({x, y}, pattern[static_cast<std::size_t>((y - (geo.at.y + 5)) % 3)]);
+                surface.pixels().put({x, y}, remap[2 + static_cast<std::size_t>((y - (geo.at.y + 5)) % 3)]);
             }
         }
     }
