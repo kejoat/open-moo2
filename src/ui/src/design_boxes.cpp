@@ -7,6 +7,7 @@
 #include <format>
 #include <string_view>
 
+#include "openmoo2/ui/scroll_bar.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 
 namespace openmoo2::ui {
@@ -243,7 +244,8 @@ DesignListScroll::DesignListScroll(int rows, int track)
     : rows_(rows),
       track_(track),
       height_(rows < kVisible ? track : (kVisible - 1 + track * kVisible) / std::max(rows, 1)),
-      pos_(track - height_ / 2) {}
+      pos_(track - height_ / 2),
+      committed_(pos_) {}
 
 void DesignListScroll::clamp() {
     pos_ = std::clamp(pos_, height_ / 2, std::max(height_ / 2, track_ - height_ / 2));
@@ -262,8 +264,10 @@ void DesignListScroll::refill(int rows, int chosen) {
     const int placed = pos_;
     clamp();
     if (pos_ != placed) {
+        committed_ = -track_;  // whatever was placed there before
         drag_to(pos_);
     }
+    committed_ = pos_;
 }
 
 // The first row stays as long as ten rows follow it; the bar goes to the chosen row.
@@ -284,6 +288,7 @@ void DesignListScroll::place_bar(int chosen) {
     if (pos_ < 0) {
         pos_ = height_ / 2;
     }
+    committed_ = pos_;
 }
 
 void DesignListScroll::down() {
@@ -298,6 +303,7 @@ void DesignListScroll::down() {
         pos_ = height_ / 2;
     }
     clamp();
+    committed_ = pos_;
 }
 
 void DesignListScroll::up() {
@@ -312,19 +318,24 @@ void DesignListScroll::up() {
         pos_ = track_ - height_ / 2;
     }
     clamp();
+    committed_ = pos_;
 }
 
 void DesignListScroll::drag_to(int from_bottom) {
     if (!scrolls()) {
         return;
     }
-    pos_ = from_bottom;
-    clamp();
-    const int per_ten = std::max(1, track_ * 10 / rows_);
-    first_ = std::clamp((track_ - (height_ / 2 + pos_)) * 10 / per_ten, 0, rows_ - kVisible);
-    if (pos_ <= height_ / 2) {
-        first_ = rows_ - kVisible;
-    }
+    ScrollBar bar{.visible = kVisible,
+                  .track = track_,
+                  .total = rows_,
+                  .first = first_,
+                  .position = pos_,
+                  .previous = committed_,
+                  .committed = committed_};
+    bar.hold(track_ - from_bottom);
+    first_ = bar.first;
+    pos_ = bar.position;
+    committed_ = bar.committed;
 }
 
 // ---- shield and computer ----

@@ -383,8 +383,27 @@ void LeadersScreen::cycle(std::int32_t direction) {
 
 void LeadersScreen::scroll(std::int32_t rows) noexcept {
     const auto* ships = shown_ships();
-    const std::int32_t last = std::max(0, layout_.rows_of(ships ? ships->size() : 0) - kLeaderGridRows);
-    state_.first_row = std::clamp(state_.first_row + rows, 0, last);
+    const std::int32_t count = layout_.rows_of(ships ? ships->size() : 0);
+    state_.bar.follow(count, std::clamp(state_.first_row, 0, std::max(0, count - kLeaderGridRows)));
+    state_.bar.scroll(rows);
+    state_.first_row = state_.bar.first;
+}
+
+bool LeadersScreen::hold_bar(const InputEvent& event) {
+    const auto* ships = shown_ships();
+    const std::int32_t count = layout_.rows_of(ships ? ships->size() : 0);
+    const bool on_bar = bar_hold_.takes(event, kLeaderBarField, layout_.extra());
+    if (state_.page != 0 || state_.mode != LeadersMode::none || count <= kLeaderGridRows) {
+        return false;
+    }
+    if (!on_bar) {
+        // Nothing else reacts to a pointer that holds the bar.
+        return bar_hold_.held() && event.type == InputEvent::Type::mouse_move;
+    }
+    state_.bar.follow(count, state_.first_row);
+    state_.bar.hold(event.pos.y - kLeaderBarField.y);
+    state_.first_row = state_.bar.first;
+    return true;
 }
 
 void LeadersScreen::canvas_changed() {
@@ -609,6 +628,9 @@ Transition LeadersScreen::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::key_down) {
         return key(event);
+    }
+    if (hold_bar(event)) {
+        return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_move) {
         track_pointer(event.pos);

@@ -207,6 +207,35 @@ TEST_CASE("fleet panel: ALL unmarks and marks in turn", "[ui][fleet-panel]") {
     CHECK(panel.marked_slots() == std::vector<std::uint16_t>{10, 12});
 }
 
+TEST_CASE("fleet panel: the scroll bar of the large box is clicked and dragged (#275)", "[ui][fleet-panel]") {
+    ui::FleetPanel panel(view_with(83), test_art(), {256, 95}, {});  // 28 rows
+    const render::Rect field = panel.layout().scroll_field();
+    const std::int32_t x = field.x + 4;
+    panel.handle(left_click({x, field.y + 58}));
+    // The bar is 11 high in a track of 102: (102 - 5 - 44) * 10 / 36.
+    CHECK(panel.state().first_row == 14);
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_move;
+    e.pos = {x, field.y + 80};
+    panel.handle(e);
+    CHECK(panel.state().first_row == 20);
+    e.pos = panel.layout().cell(0);
+    panel.handle(e);
+    CHECK(panel.state().first_row == 20);
+    e.pos = {x, field.y};
+    panel.handle(e);
+    CHECK(panel.state().first_row == 0);
+    e.type = ui::InputEvent::Type::mouse_up;
+    panel.handle(e);
+    e.type = ui::InputEvent::Type::mouse_move;
+    e.pos = {x, field.y + 80};
+    panel.handle(e);
+    CHECK(panel.state().first_row == 0);
+    CHECK(panel.marked_slots().size() == 83);
+    panel.handle(left_click(inside(panel.layout().scroll_down())));
+    CHECK(panel.state().first_row == 1);
+}
+
 TEST_CASE("fleet panel: after an order it stays at its place and shows the next fleet unmarked", "[ui][fleet-panel]") {
     ui::FleetPanelHooks hooks;
     hooks.star_at = [](render::Point p) { return p.x < 60 ? std::optional<std::size_t>{2} : std::nullopt; };

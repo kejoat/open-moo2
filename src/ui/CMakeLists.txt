@@ -16,6 +16,7 @@ openmoo2_add_module(ui
         src/pop_icons.cpp
         src/titled_box.cpp
         src/research_help.cpp
+        src/scroll_bar.cpp
         src/build_queue_editor.cpp
         src/planets_list_screen.cpp
         src/help_areas.cpp

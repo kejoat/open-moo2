@@ -368,6 +368,14 @@ Transition RefitShipScreen::handle(const InputEvent& event) {
                    ? render::Rect{kRefitCancelAt.x, kRefitCancelAt.y, art_->cancel[0]->size.w, art_->cancel[0]->size.h}
                    : render::Rect{};
     };
+    if (const auto ships = static_cast<std::int32_t>(view_->refit_ships.size());
+        bar_hold_.takes(event, kRefitBarField) && ships >= kRefitCells) {
+        // The list is counted up to whole rows and one more when they are full, as the original does.
+        const std::int32_t row =
+            row_at_height(event.pos.y - kRefitBarField.y, kRefitBarField.h - 1, (ships + 5) / 5 * 5, kRefitCells);
+        state_.first = static_cast<std::size_t>(row / 5 * 5);
+        return Transition::stay();
+    }
     if (event.type == InputEvent::Type::mouse_move) {
         state_.hover = -1;
         state_.cancel_hover = cancel_rect().contains(event.pos);

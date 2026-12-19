@@ -25,6 +25,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/scroll_bar.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
 
 namespace openmoo2::ui {
@@ -53,7 +54,8 @@ inline constexpr render::Point kPlanetReturnAt{454, 440};
 inline constexpr render::Point kPlanetUpAt{422, 16};
 inline constexpr render::Point kPlanetDownAt{421, 448};
 inline constexpr render::Point kPlanetTrackAt{421, 37};
-inline constexpr render::Rect kPlanetMapBox{443, 17, 180, 116};  // the small star map
+inline constexpr render::Rect kPlanetBarField{418, 37, 16, 408};  // the mouse field of the scroll bar
+inline constexpr render::Rect kPlanetMapBox{443, 17, 180, 116};   // the small star map
 inline constexpr render::Point kPlanetScanTextAt{533,
                                                  143};  // the star name line under the map: centre x, top of its box
 
@@ -226,6 +228,7 @@ private:
     sim::PlanetsListView view_;
     std::shared_ptr<const PlanetsListArt> art_;
     PlanetsListState state_{};
+    BarHold bar_hold_{};
     Send send_{};
     Undo undo_{};
     bool original_icon_fields_ = false;

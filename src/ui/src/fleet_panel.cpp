@@ -112,6 +112,10 @@ render::Rect FleetPanelLayout::scroll_down() const noexcept {
     return {box.x + 191, box.y + 174, 14, 25};
 }
 
+render::Rect FleetPanelLayout::scroll_field() const noexcept {
+    return {box.x + 192, box.y + 66, 11, kPanelTrack + 1};
+}
+
 render::Point FleetPanelLayout::scroll_bar_at() const noexcept {
     return {box.x + 189, box.y + 66};
 }
@@ -313,7 +317,7 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
     const bool large = layout.large;
     // The frame: the name piece, the grid piece cut to its height (the original sets a clip window for it) and the
     // bottom piece. Nothing is cleared under them: the map shows through the pictures' transparent corners.
-    constexpr std::int32_t kTrackHeight = 102;
+    constexpr std::int32_t kTrackHeight = kPanelTrack;
     const render::Rect track{box.x + 193, box.y + 68, 8, kTrackHeight};  // of the scroll bar
     if (large) {
         surface.pixels().fill_rect(track, 0);  // black, the pictures leave it open
@@ -335,9 +339,10 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
     }
     if (large) {
         // Scroll bar: the picture, then the thumb of eight columns over it; the ends of the track are round.
-        const std::int32_t rows = std::max(state.total_rows, 3);
-        const std::int32_t thumb = (kTrackHeight * 3 + rows - 1) / rows;
-        const std::int32_t top = rows > 3 ? kTrackHeight * state.first_row / rows - 1 : -1;
+        ScrollBar bar = state.bar;
+        bar.follow(state.total_rows, state.first_row);
+        const std::int32_t thumb = bar.height();
+        const std::int32_t top = bar.top() - 1;
         const std::int32_t x0 = track.x, y0 = track.y;
         constexpr std::array<std::uint8_t, 8> kThumb = {115, 115, 114, 114, 113, 113, 112, 112};
         draw_sprite(surface, art.scroll_bar, layout.scroll_bar_at());
@@ -511,6 +516,28 @@ bool FleetPanel::move_map(const InputEvent& event) {
     return true;
 }
 
+void FleetPanel::scroll(std::int32_t rows) {
+    state_.bar.follow(state_.total_rows, state_.first_row);
+    state_.bar.scroll(rows);
+    state_.first_row = state_.bar.first;
+}
+
+bool FleetPanel::hold_bar(const InputEvent& event) {
+    const render::Rect field = layout_.scroll_field();
+    const bool on_bar = bar_hold_.takes(event, field);
+    if (!layout_.large || state_.total_rows <= kPanelRows) {
+        return false;
+    }
+    if (!on_bar) {
+        // Nothing else reacts to a pointer that holds the bar.
+        return bar_hold_.held() && event.type == InputEvent::Type::mouse_move;
+    }
+    state_.bar.follow(state_.total_rows, state_.first_row);
+    state_.bar.hold(event.pos.y - field.y);
+    state_.first_row = state_.bar.first;
+    return true;
+}
+
 Transition FleetPanel::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         hover(std::nullopt);
@@ -530,8 +557,11 @@ Transition FleetPanel::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::mouse_wheel && in_box(event.pos)) {
         if (layout_.large) {
-            state_.first_row = std::clamp(state_.first_row - event.wheel, 0, std::max(state_.total_rows - 3, 0));
+            scroll(-event.wheel);
         }
+        return Transition::stay();
+    }
+    if (hold_bar(event)) {
         return Transition::stay();
     }
     const bool left_click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
@@ -579,8 +609,7 @@ Transition FleetPanel::handle(const InputEvent& event) {
                 }
             }
             if (layout_.large && (layout_.scroll_up().contains(p) || layout_.scroll_down().contains(p))) {
-                const std::int32_t step = layout_.scroll_up().contains(p) ? -1 : 1;
-                state_.first_row = std::clamp(state_.first_row + step, 0, std::max(state_.total_rows - 3, 0));
+                scroll(layout_.scroll_up().contains(p) ? -1 : 1);
                 return Transition::stay();
             }
             // Ships between stars out of reach of orders cannot be marked: clicks on the cells and ALL change nothing

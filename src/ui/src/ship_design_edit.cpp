@@ -363,7 +363,10 @@ Transition ShipDesignScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == Type::mouse_move && box_pressed_.kind == BoxKind::bar) {
-        box_click(box_hit(event.pos).kind == BoxKind::bar ? box_hit(event.pos) : box_pressed_);
+        // Beside the bar it stays where it is.
+        if (const DesignBoxHit at = box_hit(event.pos); at.kind == BoxKind::bar) {
+            box_click(at);
+        }
         return Transition::stay();
     }
     if (event.button != MouseButton::left || (event.type != Type::mouse_down && event.type != Type::mouse_up)) {

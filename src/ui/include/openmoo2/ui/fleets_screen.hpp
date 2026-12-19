@@ -26,6 +26,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/fleets_panel.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/scroll_bar.hpp"
 #include "openmoo2/ui/wide_fleets.hpp"
 
 namespace openmoo2::ui {
@@ -50,6 +51,8 @@ inline constexpr render::Point kFleetsCombatAt{487, 435};
 inline constexpr render::Point kFleetsUpAt{606, 59};
 inline constexpr render::Point kFleetsDownAt{605, 325};
 inline constexpr render::Point kFleetsThumbAt{605, 86};
+inline constexpr std::int32_t kFleetsTrack = 234;                              // the scroll track's length
+inline constexpr render::Rect kFleetsBarField{605, 86, 15, kFleetsTrack + 1};  // its mouse field
 inline constexpr render::Point kFleetsPrevAt{19, 249};
 inline constexpr render::Point kFleetsNextAt{283, 249};
 inline constexpr std::size_t kFleetsSmallPictures = 15;  // fleet icon pictures: colours 0..7, owner 8, monsters 9..14
@@ -98,8 +101,9 @@ enum class FleetsMode : std::uint8_t {
 
 // What changes while the screen is open (presentation state, not simulation).
 struct FleetsState {
-    std::int32_t icon = -1;        // the fleet icon whose ships the grid shows, -1 none
-    std::int32_t first_row = 0;    // first visible grid row
+    std::int32_t icon = -1;      // the fleet icon whose ships the grid shows, -1 none
+    std::int32_t first_row = 0;  // first visible grid row
+    ScrollBar bar{.visible = kFleetsGridRows, .track = kFleetsTrack};
     std::int32_t hover_ship = -1;  // index of the ship the pointer was on last (the original keeps it), -1 none
     std::int32_t hover_star = -1;  // the star the line under the map names; kept like the ship
     std::int32_t hover_icon = -1;  // the fleet icon the line under the map describes
@@ -203,6 +207,8 @@ private:
     void next_fleet(std::int32_t step);
     void toggle_filter(bool support);
     void scroll(std::int32_t rows);
+    void bar_moved(std::int32_t row);  // the scroll bar was at `row`: the list follows it
+    bool hold_bar(const InputEvent& event);
     void scan(render::Point at);
     void plan_trip();
     [[nodiscard]] bool own_fleet() const;
@@ -229,6 +235,7 @@ private:
     std::shared_ptr<const FleetsArt> art_;
     FleetsHooks hooks_{};
     FleetsState state_{};
+    BarHold bar_hold_{};
     std::uint64_t revision_ = 0;
     After after_ = After::nothing;
     const OverlaySettings* overlays_ = nullptr;

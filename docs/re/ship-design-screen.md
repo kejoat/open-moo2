@@ -184,7 +184,7 @@ the part it replaces out. The boxes list **only what the empire knows** (technol
   Colours: 91 the present type, 89 a type that fits, 87 one that does not (it can be chosen all the same: the design is then over-full and
   BUILD is dark). The columns are centred with the widths of the *wrong* headings (the computer box uses the first heading's width
   for the second column, the shield box exchanges the two): kept.
-- **Special systems**: "none", then the known systems in the order of their numbers, ten rows with a scroll bar; description, space and
+- **Special systems**: "none", then the known systems in the order of their numbers, ten rows with a scroll bar (its rule: [`planets-list.md`](planets-list.md) "Scroll bar"); description, space and
   cost at the design's hull. A click takes the system. Refused with the red warning box: a system that is already in another slot
   (H 65) and one that another system of the design excludes (H 66, H 67; the exclusion lists of
   [`ship-design.md`](ship-design.md) section 9). **The space is not checked**: the design may become over-full.

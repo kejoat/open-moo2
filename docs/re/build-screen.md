@@ -179,7 +179,8 @@ every ship record of the viewer with owner byte +0x63 = the viewer, mode +0x64 <
 kind +0x11 = 0 (not a colony, outpost or transport ship), up to 500, in record order. Grid of 5 x 3 cells (fields x 161 + 60 c,
 y 49 + 61 r, 55 x 56), scroll arrows at (468, 46) / (469, 407) scroll by one row (5 ships); with 15 or more ships a thumb is drawn at
 x 468..478 over the track from y 69 (height 335; thumb top `69 + first * 335 / n`, bottom `69 + (first + 15) * 335 / ((n + 5) / 5 * 5)`,
-fill colour 0xE5, light edge 0xE6 top / left, dark edge 0xE4 bottom / right; *static*, no capture had 15 ships). Every ship shows its
+fill colour 0xE5, light edge 0xE6 top / left, dark edge 0xE4 bottom / right; *static*, no capture had 15 ships). The bar takes clicks and
+dragging over the field (468, 69), 12 x 337, as the colonies list's does, in whole rows of five ships (*static*, #275). Every ship shows its
 picture centred at (188 + 60 c, 77 + 61 r): `SHIPS.LBX` entry `colour * 50 + picture byte (+0x5C)` with the colour of the empire in
 byte +0x5D (8 when that is 8 or more), every colour 1..31 and the two 16-colour ranges at 0xC0 and 0xD0 replaced by the gray ramp
 from 0x51 (`c + 0x50`, `0x51 + 2 (c - 0xC0)`, `0x51 + 2 (c - 0xD0)`) before drawing. A ship that cannot be refitted says why in its

@@ -18,6 +18,7 @@
 #include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/colony_scroll.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/scroll_bar.hpp"
 
 namespace openmoo2::ui {
 
@@ -27,7 +28,8 @@ inline constexpr render::Rect kSendRowField{15, 52, 427, 32};  // the first row;
 inline constexpr render::Point kSendUpAt{448, 52};
 inline constexpr render::Point kSendDownAt{447, 243};
 inline constexpr render::Point kSendCancelAt{352, 285};
-inline constexpr render::Rect kSendTrack{449, 75, 9, 165};  // of the scroll bar
+inline constexpr render::Rect kSendTrack{449, 75, 9, 165};      // of the scroll bar
+inline constexpr render::Rect kSendBarField{449, 75, 15, 165};  // its mouse field
 
 struct SendRow {
     std::uint16_t colony = 0;
@@ -73,6 +75,7 @@ private:
     Pick pick_;
     std::optional<render::Point> pointer_;
     std::shared_ptr<ColonyScroll> shared_;  // the colonies list's
+    BarHold bar_hold_{};
     std::size_t first_ = 0;
 };
 

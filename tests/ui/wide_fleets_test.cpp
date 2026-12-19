@@ -232,6 +232,18 @@ TEST_CASE("wide fleets: every part is clicked where it is drawn", "[ui][fleets][
         wheel.wheel = -100;
         stack.handle(wheel);
         CHECK(screen.state().first_row == last);
+        // The bar follows a held button, the ships it crosses beside the field do not react.
+        const std::int32_t bar = ui::kFleetsBarField.x + width - 640 + 5;
+        stack.handle(press({bar, ui::kFleetsBarField.y}));
+        CHECK(screen.state().first_row == 0);
+        const auto marked = screen.selected_slots();
+        stack.handle(mouse(ui::InputEvent::Type::mouse_move, {corner.x + 5, corner.y + 5}));
+        CHECK(screen.state().first_row == 0);
+        CHECK(screen.state().hover_ship == -1);
+        stack.handle(mouse(ui::InputEvent::Type::mouse_move, {bar, 320}));
+        CHECK(screen.state().first_row == last);
+        stack.handle(release());
+        CHECK(screen.selected_slots() == marked);
 
         // The buttons.
         stack.handle(press({ui::kFleetsScrapAt.x + width - 640 + 5, 390}));
