@@ -33,7 +33,7 @@ constexpr int kPName = 1, kPRaceName = 0x15, kPEliminated = 0x24, kPRace = 0x25,
               kPControl = 0x28, kPHome = 0x29, kPTreasury = 0x32, kPStamp = 0x229, kPMix = 0x205, kPTheme = 0x206,
               kPNoPending = 0x59E, kPPendingOffer = 0x5A1, kPPicks = 0x89F, kPPicksCopy = 0x8BE, kPFixup = 0x897,
               kPDesigns = 0x326, kPCommandPoints = 0x3A, kPTech = 0x117, kPArea = 0xC4, kPTarget = 0x321,
-              kPTargetApp = 0x322, kPCitizens = 0x5A2, kPCitizensAll = 0x5C4;
+              kPCitizens = 0x5A2, kPCitizensAll = 0x5C4;
 constexpr int kDesignSize = static_cast<int>(sim::kDesignBytes);  // bytes of one design slot
 constexpr int kNameField = 20;  // text fields of the player record: 20 bytes, at most 19 characters
 constexpr std::int32_t kStartTreasury = 50;

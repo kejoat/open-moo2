@@ -195,7 +195,7 @@ bool start_technologies(ResearchState& s, const ResearchRules& r, const NewGameR
             learn_all(f);
         }
         if (f == kGovernmentField) {
-            pl.w8(p, kPlGovernment, pl.u8(p, kPlGovernment) + 1U);
+            pl.w8(p, kPlGovernment, pl.u8(p, kPlGovernment) + 1);
         }
     }
     if (control == kHumanControl) {
@@ -258,7 +258,7 @@ void set_first_jobs(EconomyState& s, const EconomyRules& economy, int c) {
     for (int k = 0; k < pops; ++k) {
         set_job(s, c, k, kJobScientist);
     }
-    s.stars.w8(star, kStGuard, s.stars.u8(star, kStGuard) | (1U << (owner & 7)));
+    s.stars.w8(star, kStGuard, s.stars.u8(star, kStGuard) | (1 << (owner & 7)));
     const auto recalc = [&] {
         eco.colony_pass(c);
         eco.food_shipping(owner);
@@ -295,7 +295,7 @@ void explore_start_range(MovementState& s, const Movement& movement, int p) {
         if (special == 7 || special == 8 || !movement.range_ok(star, p, range)) {
             continue;
         }
-        s.stars.w8(star, kStExplored, s.stars.u8(star, kStExplored) | (1U << (p & 7)));
+        s.stars.w8(star, kStExplored, s.stars.u8(star, kStExplored) | (1 << (p & 7)));
         if (special != 2 && special != 3) {
             continue;
         }

@@ -210,14 +210,14 @@ TEST_CASE("advanced start: the first jobs feed the colony and bring industry up 
     set_up(s, true, 2);
     sim::set_first_jobs(s, rules().economy, 0);
     CHECK((s.stars.u8(0, 0x35) & 1) == 1);
-    const auto job = [&](int k) { return (s.colonies.u32(0, kPopList + 4 * k) >> 7) & 3; };
+    const auto job = [&](int k) { return (s.colonies.u32(0, kPopList + 4 * k) >> 7) & 3U; };
     const int pops = s.colonies.u8(0, 0x0A);
     int farmers = 0;
     for (int k = 0; k < pops; ++k) {
-        farmers += job(k) == 0 ? 1 : 0;
+        farmers += job(k) == 0U ? 1 : 0;
     }
     CHECK(farmers > 0);
-    CHECK(job(pops - 1) == 2);
+    CHECK(job(pops - 1) == 2U);
     CHECK(s.colonies.i16(0, 0xE7) >= s.colonies.u8(0, 0xEF));   // the colony feeds itself
     CHECK(s.colonies.i16(0, 0xE9) <= s.colonies.i16(0, 0xEB));  // industry just below research
     // A planet without food: nobody farms.
@@ -225,7 +225,7 @@ TEST_CASE("advanced start: the first jobs feed the colony and bring industry up 
     set_up(barren, false, 2);
     sim::set_first_jobs(barren, rules().economy, 0);
     for (int k = 0; k < barren.colonies.u8(0, 0x0A); ++k) {
-        CHECK(((barren.colonies.u32(0, kPopList + 4 * k) >> 7) & 3) != 0);
+        CHECK(((barren.colonies.u32(0, kPopList + 4 * k) >> 7) & 3U) != 0U);
     }
 }
 
@@ -281,7 +281,7 @@ TEST_CASE("advanced start: leader offers take 70 draws, one or two leaders per e
     players[1].picks[19] = 1;
     sim::Rng rng(0x24681357);
     const auto offers = sim::start_leader_offers(rules().leaders, players)(rng);
-    CHECK(rng.calls() == 70);
+    CHECK(rng.calls() == 70U);
     std::array<int, 3> count{};
     std::set<int> leaders;
     for (const auto& [leader, empire] : offers) {
