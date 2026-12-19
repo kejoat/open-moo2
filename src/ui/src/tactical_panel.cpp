@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/ui/ship_design_screen.hpp"
+#include "openmoo2/ui/tactical_options.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
 #include "tactical_formations.hpp"
 #include "tactical_sprites.hpp"
@@ -458,6 +459,8 @@ Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_pan
         art->radar_planets.emplace_back();
         keep(art->radar_planets.back(), tactical_sprite(assets, kArchive, kEntry + k, 0, change));
     }
+    keep(art->options, load_tactical_options_art(assets));
+    keep(art->options, load_tactical_options_art(assets));
     keep(art->portrait, assets.sprite(kArchive, kEntryPortrait));
     keep(art->star, assets.sprite(kArchive, kEntryStar));
     keep(art->bar_line, assets.sprite(kArchive, kEntryBarLine));
