@@ -428,10 +428,9 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     }
     if (entry->used_slots > 0) {
         sim::Rng rng(view.greeting_wording);
-        const std::size_t slot = view.statement ? view.pick % entry->used_slots
-                                                : rng.rnd(static_cast<std::uint32_t>(entry->used_slots)) - 1;
-        art->message = fill_audience_text(entry->slots[slot], view, viewer_race, other_race) +
-                       view.afterword;
+        const std::size_t slot =
+            view.statement ? view.pick % entry->used_slots : rng.rnd(static_cast<std::uint32_t>(entry->used_slots)) - 1;
+        art->message = fill_audience_text(entry->slots[slot], view, viewer_race, other_race) + view.afterword;
     }
     // The replies the proposals and answers can have: the messages 0x42 and 0x82..0xAF with their wordings; the two
     // greetings before them come back after a demand that leaves the message as it is.
