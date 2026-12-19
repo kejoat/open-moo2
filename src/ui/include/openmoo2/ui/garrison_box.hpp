@@ -44,6 +44,7 @@ public:
                 const sim::ground::Block& block);
     [[nodiscard]] std::string_view name() const noexcept override { return "garrison-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
+    [[nodiscard]] ScreenHelp help() const override { return help::colony_send(); }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
 

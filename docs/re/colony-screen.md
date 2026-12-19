@@ -195,7 +195,7 @@ left, three **population rows** and a morale row at the centre and the productio
 | **Officer panel**, right | (544,351) frame, (550,357) portrait | `COLPUPS.LBX` 0x16 (87 x 101), `OFFICER.LBX` 0xD2 + leader byte +0x31 | star byte +0x42 + player = officer (leader index, 0xFF none); leader byte +0x37 = turns until he arrives |
 | **Current production panel**, right | see "Texts and readouts" | | `queue[0]` = s16 at colony +0x115, progress +0x125, automatic building +0x129, bought +0x12C |
 | **Buttons** | CHANGE (519,123) `COLPUPS.LBX` 1 (62 x 22); BUY (590,123) `COLPUPS.LBX` 2 (38 x 22, drawn only while the item can be bought and paid for: the rule of the colonies list; the frame picture holds the dim one, *verified*); **RETURN (556,459)** `COLPUPS.LBX` 4 (73 x 20); **LEADERS (556,427)** `COLPUPS.LBX` 0x15 (73 x 20, only when no officer is assigned: otherwise the officer panel box (550,357)-(623,445) is the field) | frame 0 normal, frame 1 pressed | CHANGE and BUY exist only for a real colony; verified |
-| **Mouse fields** | pop and production rows: (310,32)-(510,61) morale, (128,32)-(301,61) BC, (128,62)-(301,91) food, (128,92)-(301,121) industry, (128,122)-(301,151) research; a click on a pop icon picks that colonist up and a click on a job row drops it there ([`colony-jobs.md`](colony-jobs.md), the command `MoveColonists`); building and satellite hit boxes from the 7 x 7 corner table | | |
+| **Mouse fields** | pop and production rows: (310,32)-(510,61) morale, (128,32)-(301,61) BC, (128,62)-(301,91) food, (128,92)-(301,121) industry, (128,122)-(301,151) research (each opens its box, see "Boxes"); the title row (0,0)-(639,19) while conquered people are killed; the garrison; a click on a pop icon picks that colonist up and a click on a job row drops it there ([`colony-jobs.md`](colony-jobs.md), the command `MoveColonists`); building and satellite hit boxes from the 7 x 7 corner table | | |
 
 ## Texts and readouts (verified 2026-12-19, #244)
 
@@ -326,31 +326,76 @@ are exact (all pixels of rows and pops equal in six captures).
   in hand the click sends them there: an own colony asks and reports as the colonies list does ([`colonies-list.md`](colonies-list.md));
   a body without an own colony gives a refusal (*verified*).
 - **Box with the colonies** (button under the panel; COLPUPS pictures 16, 17, 19, 20): six rows 38 pixels apart from y 54, name (15, y), colonists from x 148 with a pitch of 30 or
-  283 / n, ordered by kind, conquest and job; one row is every own colony in the order of the records, the open colony included. It opens at
-  the end of the list (its scroll distance is shared with the colonies list). While it is open CHANGE and BUY are not drawn. A click on a row sends
+  283 / n, ordered by kind, conquest and job; one row is every own colony in the order of the records, the open colony included. It shares
+  its scroll position with the colonies list ([`colonies-list.md`](colonies-list.md) "Scroll position"), so it opens at the end of the list until one
+  of the two was scrolled. While it is open CHANGE and BUY are not drawn. A click on a row sends
   the colonists, CANCEL or Escape keeps them in hand (*verified*).
 - **Picture under the boxes** (*verified*): under a refusal after a part of the colonists has left: the numbers from before, the population
-  rows and the planets from after. Under the report of a trip: everything new, except that the planets still show their old population when
-  no question was asked before, and that the button of the box with the colonies is still there; after a trip
-  chosen in that box all of it is new.
+  rows and the planets from after. Under the report of a trip: everything new, except that the button of the box with
+  the colonies is still there and, when no question was asked before, that the planets show their old population and the panel is still the
+  one for idle colonists; after a trip chosen in that box the button is gone and the satellites are not drawn.
 - **Selling a building:** a click on a building or satellite. Not for sale: the capital (9) and, in the grid, the houses (picture ids 3, 14, 40, 41)
-  and the ruin (8). One sale per colony and turn (u16 at colony +0x167 = the stardate of the last sale; a second click gives a notice,
-  E 0x243), otherwise the question E 0x107 with the refund (half of the cost, rounded down). The building goes as if destroyed in a battle,
+  and the ruin (8). One sale per colony and turn (u16 at colony +0x167 = the stardate of the last sale; a second click, on a building or a satellite, gives the notice
+  E 0x243, *verified*), otherwise the question E 0x107 with the refund (half of the cost, rounded down). The building goes as if destroyed in a battle,
   with its effects on other buildings and the population limit; the draws of that are not the game's (the screen runs on a generator state of its own). YES removes the building, adds the money, recalculates the colony; the
   place shows a ruin until the screen is entered again, a sold satellite makes the screen place everything anew. A right click on a building
-  shows its description (static; not in the remake yet).
+  shows its description ("Boxes").
 - **Keys** (*verified*): `<` next colony and `>` previous colony (in the order of the records), `a` auto build, `b` BUY, E 0x158 LEADERS, Escape
   RETURN. The letter of the CHANGE button does nothing: a hidden field with the same key (a check for a cheat word) is registered before the
-  button. Enter is a click at the pointer, on every screen looked at; the remake's Enter leaves the screen instead.
-- **LEADERS** opens the leaders screen at the star; with a leader at the star his portrait is the button. After RETURN the original shows numbers
-  recalculated for the whole empire, which differ in a few readouts from those before (*verified*, one capture; the remake keeps its numbers).
+  button. Enter is a click at the pointer, on every screen looked at. The remake does the same in Classic; in Remake mode Enter leaves the
+  screen like RETURN, because a key that clicks whatever lies under the pointer surprises (a building can be put up for sale with it).
+- **LEADERS** opens the leaders screen at the star; with a leader at the star his portrait is the button. RETURN recalculates the
+  whole empire, also after a visit without an order, and the screen is entered again with the new numbers (*verified*; the remake sends the visit
+  as the order `leaders P` without a step).
+- **At most 42 colonists work in a row** (a row with more than 41 takes nobody): never reached, because a colony has at most 42 colonists and those in
+  hand belong to them (*static*).
+
+## Boxes (#264)
+
+*Verified* = the boxes of eight colonies under three governments (English) and two (German) compared pixel for pixel, 2026-12-19.
+
+**Text box** (0xA5EBF): the box of the turn summary in the colours of the colony screen; title font 5 centred at box x + 190, y + 11; text font 3 from
+(x + 20, y + 42), 339 wide. It grows to 339 rows of text. Any click or key closes it.
+
+**Where the numbers come from:** a click on a number's field lists its parts, title in R (string table R) as below. A line is
+tab, value, tab, words; the tab stops are 15 and 65 pixels from the text's left edge, the list ends with an empty line and the total. Only parts that
+are not zero are listed. While the event that stops production rages the four production boxes say R 0.
+
+| Number | Title | Lines in order |
+|---|---|---|
+| morale | R 9 | values in percent = 5 x the field. Government R 3 (with R 1 behind it when governments 0 and 1 have no barracks), always; no capital R 4; mixed races R 5 (written without a plus); building 2 (only without 22); 22; technology 147; building 20; technology 195; building 31; leader R 7; total R 8. Governments without morale: only the sentence R 2 |
+| money | R 41 | taxes R 36; morale R 18 / 19 (good / bad); the planet's special R 37; leader R 7; the technology that raises income, under the name of building 18; building 29; 39; government R 20; trade goods R 38; taxed industry R 39; total R 40 |
+| food | R 23 | all in half units, shown divided by 2: farmers R 10 (the ground's value); water dwellers R 11; per race, the last empire first, race name + R 6; natives R 12; androids R 13; technologies by falling number; buildings by falling number; then the shares below; building 21 (+2); 43 (+4); food made from industry (building 16); total R 22 |
+| industry | R 30 | workers R 24; races; androids; technologies; buildings (36, 12, 7, 4); shares; building 33 (one per colonist), 7 (+5), 36 (+10), 12 (+15); deep mining (building 34 + R 25); pollution R 26; industry made into food R 27 (-2 each); taxed R 39; total R 29 |
+| research | R 35 | scientists R 31; the planet's special R 32; the technology of the owner's race R 33; races; androids; technologies; buildings (35, 30, 19, 4); shares; building 35 (+5), 30 (+10), 19 (+15), 6 (+30); total R 34 |
+
+*Shares* depend on the sum of a job's base values and are counted in parts of 20 (food 40): gravity R 15, conquered colonists R 16, blockade R 17
+(food and industry), morale R 18 / 19, government R 20 / 21, leader R 7. They are printed as a decimal fraction of at most five digits.
+
+Two slips in the texts (U9 in [`original-bugs.md`](original-bugs.md)): the fraction loses the zeros after the point (a share of 1/20 reads
+".5" instead of ".05"), and the research total counts the special of the planet (kinds 10 and 11) once more, in twentieths per scientist.
+The original also writes that total into the colony (+0xEB) until the next recalculation; the remake's box never changes the game. `fix.popup.colony_numbers` prints both right.
+
+**Description** (right click on a building or satellite; not the houses and the ruin, but the capital): the building's name and its help record
+(`sim::kBuildingHelpRecord`) in the text box.
+
+**Garrison** (a click on the troops): the frame of the ground combat's result at (2,329), the landscape under it dimmed in (3,330)-(261,473). From
+(11,339), 11 pixels apart, font 2: the items that count in a defence with their value, right aligned to x 257. Below, three columns centred at a quarter,
+half and three quarters of the width: vehicles, infantry, militia (a fifth of the colonists who are not conquered) with their picture in the owner's colour, count, hits
+and strength; a kind without units has its column too. The numbers are the defender's side of a ground combat without an attacker
+([`combat.md`](combat.md)). Any click or key closes it.
+
+**Conquered people** (colony +0x12F: 4 = nobody asked yet, 3 = they become citizens, 0 = they are killed, one each turn): the question E 0xB4
+opens over the screen when the state is 4 and a conquered colonist or an android lives in the colony, before any notice. YES sets 0, NO sets 3,
+then the colony is recalculated. The governments 4 and 5 are not asked: they always get 3. While people are killed the title flashes (E 0xB5) and a click on the title row asks again, so the
+killing can be ended; a colony at 3 is never asked again. *Verified* with saves before and after for four cases (order `TreatConquered`). When the last conquered
+colonist is gone the state goes back to 4 ([`economy.md`](economy.md)).
 
 ## Not yet covered
 
 - The shortage icon of the production rows (outlined shipped-in picture) and the industry icons of the food row: from the
   code, no capture yet.
-- The production breakdown boxes, the help and planet description boxes, the troop box (a click on the garrison), the choice for the people of a conquered colony and the notices about
-  what was just finished (E 0x39, 0x40..0x42 from colony +0x123) when the screen opens.
+- The notices about what was just finished (E 0x39, 0x40..0x42 from colony +0x123) when the screen opens (#257).
 - Planets without a colony (`display_mode` 2) and AI colonies viewed through a scan. The galaxy-map box (`display_mode` 1) is never reached in 1.31:
   its field is not registered.
 
@@ -367,7 +412,8 @@ colony_veggie_type 0xb66d0, colony_top_panel_background 0xbd3e3, colony_title_po
 colony_officer_draw 0xbd26c, colony_military_draw 0xbd1fb, colony_production_icons_draw 0xbce5e,
 colony_production_row_draw 0xb55cf, colony_pop_icons_draw 0xbcd70, colony_pop_row_draw 0xb4ef6, colony_pop_picture
 0xbb4a9, colony_morale_draw 0xbd3c1, colony_current_production_draw 0xbdd2f, colony_production_bar_draw 0xbda57,
-colony_screen_fields_add 0xbf01b, colony_system_panel_draw 0xc49c9, colony_first_unemployed 0xb9ad7,
+colony_screen_fields_add 0xbf01b, colony_morale_box 0xddefb, colony_money_box 0xe08c8, colony_food_box 0xdeb1d, colony_industry_box 0xdf518,
+colony_research_box 0xe03c3, colony_fraction_text 0xdda36, colony_garrison_box_run 0xcf1e0, colony_garrison_box_draw 0xcf0d9, colony_conquered_ask 0xcd969, colony_system_panel_draw 0xc49c9, colony_first_unemployed 0xb9ad7,
 colony_screen_palette_apply 0xbf55a; data `bldg_grid` 0x17aafd, `sat_list` 0x19799c,
 `bldg_catalogue` 0x176b45, `bldg_slot_points` 0x17afac, `open_colony_index` 0x1977a8, `colony_star_handle` 0x1977b8,
 `colony_planet_handle` 0x1977bc, `colony_full_draw` 0x17aaca, `colony_valid` 0x17aac9, `colony_display_mode` 0x17aac8,

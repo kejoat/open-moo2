@@ -128,10 +128,13 @@ void draw_colony_send_box(Surface& surface, const ColonySendArt& art, const std:
 }
 
 ColonySendBox::ColonySendBox(std::shared_ptr<const ColonySendArt> art, std::vector<SendRow> rows, Pick pick,
-                             std::optional<render::Point> pointer)
-    : art_(std::move(art)), rows_(std::move(rows)), pick_(std::move(pick)), pointer_(pointer) {
-    scroll(static_cast<std::int64_t>(rows_.size()));  // it opens on the last colonies, as the colonies list does
-}
+                             std::optional<render::Point> pointer, std::shared_ptr<ColonyScroll> scroll)
+    : art_(std::move(art)),
+      rows_(std::move(rows)),
+      pick_(std::move(pick)),
+      pointer_(pointer),
+      shared_(scroll ? std::move(scroll) : std::make_shared<ColonyScroll>()),
+      first_(shared_->first(rows_.size(), kSendRows)) {}
 
 int ColonySendBox::pointer_cursor(render::Point /*at*/) const noexcept {
     return kPointerNone;
@@ -141,6 +144,7 @@ void ColonySendBox::scroll(std::int64_t rows) {
     const auto last =
         std::max<std::int64_t>(0, static_cast<std::int64_t>(rows_.size()) - static_cast<std::int64_t>(kSendRows));
     first_ = static_cast<std::size_t>(std::clamp<std::int64_t>(static_cast<std::int64_t>(first_) + rows, 0, last));
+    shared_->keep(rows_.size(), kSendRows, first_);
 }
 
 Transition ColonySendBox::handle(const InputEvent& event) {

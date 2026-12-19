@@ -53,6 +53,7 @@ namespace help {
 inline constexpr std::int16_t kTurnSummary = 247;
 inline constexpr std::int16_t kRaceReport = 263;
 inline constexpr std::int16_t kPlayerAttacked = 558;
+inline constexpr std::int16_t kConqueredPeople = 543;
 inline constexpr std::int16_t kNewColony = 559;
 inline constexpr std::int16_t kTaxRate = 560;
 inline constexpr std::int16_t kPlanetChoice = 563;
@@ -74,6 +75,7 @@ inline constexpr std::int16_t kAudience = 694;  // the whole scene while an answ
 [[nodiscard]] ScreenHelp fleet_panel(const FleetPanelLayout& box, std::int32_t canvas_width, std::int32_t frame_x);
 
 [[nodiscard]] ScreenHelp colony();
+[[nodiscard]] ScreenHelp colony_send();
 [[nodiscard]] ScreenHelp colonies();
 [[nodiscard]] ScreenHelp build();
 [[nodiscard]] ScreenHelp refit();

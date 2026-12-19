@@ -193,10 +193,19 @@ TEST_CASE("colonies list sort: producing orders by item kind, then name, then tu
 }
 
 TEST_CASE("colonies list: the list opens scrolled to its end", "[ui][colonies]") {
-    CHECK(ui::colonies_list_first_row(0) == 0);
-    CHECK(ui::colonies_list_first_row(9) == 0);
-    CHECK(ui::colonies_list_first_row(10) == 0);
-    CHECK(ui::colonies_list_first_row(13) == 3);
+    ui::ColonyScroll scroll;  // at the end of the list
+    CHECK(scroll.first(0, ui::kListRows) == 0);
+    CHECK(scroll.first(9, ui::kListRows) == 0);
+    CHECK(scroll.first(10, ui::kListRows) == 0);
+    CHECK(scroll.first(13, ui::kListRows) == 3);
+    // The box with six rows opens as far from the end as the list was left, and the other way round.
+    scroll.keep(13, ui::kListRows, 1);
+    CHECK(scroll.first(13, 6) == 5);
+    scroll.keep(13, 6, 0);
+    CHECK(scroll.first(13, ui::kListRows) == 0);
+    CHECK(scroll.first(13, 6) == 4);
+    CHECK(scroll.first(9, ui::kListRows) == 0);  // everything fits: back to the end
+    CHECK(scroll.first(13, 6) == 7);
 }
 
 namespace {

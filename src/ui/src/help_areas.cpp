@@ -123,6 +123,12 @@ constexpr HelpArea kColony[]{
     {483, 0, 0, 639, 50},
 };
 
+// The colony screen's box with the colonies; the garrison box has the same table.
+constexpr HelpArea kColonySend[]{
+    {514, 449, 53, 460, 72}, {522, 448, 244, 460, 263}, {537, 353, 286, 454, 309}, {521, 446, 75, 458, 242},
+    {515, 15, 55, 144, 266}, {538, 148, 54, 441, 266},  {539, 1, 1, 471, 323},
+};
+
 // Colonies list.
 constexpr HelpArea kColonies[]{
     {514, 619, 15, 627, 34},   {515, 8, 1, 95, 343},      {516, 97, 1, 235, 343},    {517, 237, 1, 375, 343},
@@ -287,6 +293,9 @@ ScreenHelp fleet_panel(const FleetPanelLayout& box, std::int32_t canvas_width, s
 
 ScreenHelp colony() {
     return table(kColony, HelpLook::colony);
+}
+ScreenHelp colony_send() {
+    return table(kColonySend, HelpLook::colony);
 }
 ScreenHelp colonies() {
     return table(kColonies, HelpLook::colony);

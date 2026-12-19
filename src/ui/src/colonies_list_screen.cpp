@@ -349,10 +349,6 @@ std::vector<std::size_t> colonies_list_order(const sim::ColoniesListView& view, 
     return order;
 }
 
-std::size_t colonies_list_first_row(std::size_t colony_count) noexcept {
-    return colony_count >= kListRows ? colony_count - kListRows : 0;
-}
-
 Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list_art(
     Assets& assets, const sim::ColoniesListView& view) {
     auto art = std::make_shared<ColoniesListArt>();
@@ -682,7 +678,7 @@ ColoniesListScreen::ColoniesListScreen(sim::ColoniesListView view, std::shared_p
       refresh_(std::move(refresh)),
       open_build_(std::move(open_build)) {
     state_.order = colonies_list_order(view_, art_->texts);
-    state_.first = colonies_list_first_row(state_.order.size());
+    state_.first = scroll_->first(state_.order.size(), kListRows);
     // The original selects the first colony of the sorted list when it opens.
     if (!state_.order.empty()) {
         state_.selected = view_.rows[state_.order.front()].colony;
@@ -691,10 +687,20 @@ ColoniesListScreen::ColoniesListScreen(sim::ColoniesListView view, std::shared_p
     real_ = {.view = view_, .art = art_};
 }
 
+void ColoniesListScreen::share_scroll(std::shared_ptr<ColonyScroll> scroll) {
+    scroll_ = std::move(scroll);
+    state_.first = scroll_->first(state_.order.size(), kListRows);
+}
+
+void ColoniesListScreen::show_from(std::size_t first) {
+    state_.first = first;
+    scroll_->keep(state_.order.size(), kListRows, first);
+}
+
 void ColoniesListScreen::sort_by(ColoniesSort sort) {
     state_.sort = sort;
     colonies_list_sort(state_.order, view_, art_->texts, sort);
-    state_.first = 0;  // the original scrolls back to the top when the order changes
+    show_from(0);  // the original scrolls back to the top when the order changes
 }
 
 // Takes new rows: the order, the scroll position and the selected colony stay (the original draws the list from the
@@ -710,7 +716,7 @@ void ColoniesListScreen::show(Update update) {
             colonies_list_sort(state_.order, view_, art_->texts, state_.sort);
         }
         const std::size_t n = state_.order.size();
-        state_.first = n < kListRows ? 0 : std::min(state_.first, n - kListRows);
+        show_from(n < kListRows ? 0 : std::min(state_.first, n - kListRows));
     }
 }
 
@@ -744,7 +750,7 @@ void ColoniesListScreen::scroll(std::int32_t rows) {
     }
     const auto next = std::clamp<std::int64_t>(static_cast<std::int64_t>(state_.first) + rows, 0,
                                                static_cast<std::int64_t>(n - kListRows));
-    state_.first = static_cast<std::size_t>(next);
+    show_from(static_cast<std::size_t>(next));
 }
 
 const sim::ColoniesListRow* ColoniesListScreen::row_at(std::size_t row) const {
@@ -868,7 +874,7 @@ Transition ColoniesListScreen::click(render::Point at) {
             return static_cast<std::int32_t>(view_.rows[row].colony);
         });
         if (const std::size_t n = state_.order.size(); place != state_.order.end() && n >= kListRows) {
-            state_.first = std::min(static_cast<std::size_t>(place - state_.order.begin()), n - kListRows);
+            show_from(std::min(static_cast<std::size_t>(place - state_.order.begin()), n - kListRows));
         }
         return Transition::stay();
     }
@@ -975,6 +981,7 @@ int ColoniesListScreen::pointer_cursor(render::Point /*at*/) const noexcept {
 
 void ColoniesListScreen::draw(Surface& surface) {
     refresh();
+    state_.first = scroll_->first(state_.order.size(), kListRows);  // the box of a colony screen may have moved it
     draw_colonies_list(surface, *art_, view_, state_, overlays_);
     if (!state_.summary && overlays_ != nullptr && overlays_->list_net && art_->fonts) {
         draw_net_output(surface, *art_->fonts, view_, state_);

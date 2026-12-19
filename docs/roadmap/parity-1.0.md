@@ -111,7 +111,7 @@ remake and, where the remake does nothing, in the original; the findings are row
 | research box (readout click) | built, pick sends the command, equal | G12 |
 | star system popup | built, equal | G9 |
 | fleet panel (fleet icon click) | built, all orders | G7 |
-| colony screen | built, equal; every click but the garrison's and the descriptions on a right click | G4 |
+| colony screen | built, equal, with its boxes; the notices on entry are open (#257) | G4 |
 | build screen and its boxes, REFIT popups | built, equal | G12 |
 | colonies list | built, equal | G10 |
 | planets list | built; sort, restrictions, SEND with questions and boxes | none found |

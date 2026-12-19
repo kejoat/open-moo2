@@ -26,6 +26,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/sim/colonies_list_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/colony_scroll.hpp"
 #include "openmoo2/ui/list_map_box.hpp"
 #include "openmoo2/ui/planet_note.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -87,8 +88,6 @@ void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesList
 // The order on entering: the slot order sorted by name.
 [[nodiscard]] std::vector<std::size_t> colonies_list_order(const sim::ColoniesListView& view,
                                                            const ColoniesListTexts& texts);
-// The first visible row on entering: the list scrolled to its end (the original's scroll bar starts at its bottom).
-[[nodiscard]] std::size_t colonies_list_first_row(std::size_t colony_count) noexcept;
 
 struct ColoniesListArt {
     std::optional<formats::PalettePart> palette{};  // part of the background picture: all 256 colours
@@ -179,6 +178,8 @@ public:
     // Remake only: two things the original holds but never reaches (docs/re/colonies-list.md "Never reached"): a right
     // click on a name shows the planet's facts instead of the help page, and the stars of the small map react.
     void set_hidden_features(bool on) { hidden_features_ = on; }
+    // The scroll position shared with the colony screen's box; without it the list keeps its own.
+    void share_scroll(std::shared_ptr<ColonyScroll> scroll);
     ColoniesListScreen(sim::ColoniesListView view, std::shared_ptr<const ColoniesListArt> art, OpenColony open_colony,
                        Buy buy = {}, Refresh refresh = {}, OpenBuild open_build = {});
 
@@ -196,6 +197,7 @@ public:
 
 private:
     void sort_by(ColoniesSort sort);
+    void show_from(std::size_t first);
     void scroll(std::int32_t rows);
     void refresh();
     void show(Update update);
@@ -215,6 +217,7 @@ private:
     OpenBuild open_build_;
     ColonistHandlers colonists_{};
     bool hidden_features_ = false;
+    std::shared_ptr<ColonyScroll> scroll_ = std::make_shared<ColonyScroll>();
     ColoniesListState state_{};
     std::uint32_t ticks_ = 0;
     const OverlaySettings* overlays_ = nullptr;

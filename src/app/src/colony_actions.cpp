@@ -229,7 +229,8 @@ ui::Transition notice(const Visit& v, std::string text) {
 }
 
 // `then` gets the answer and says what follows the box.
-ui::Transition question(const Visit& v, std::string text, std::function<ui::Transition(bool)> then) {
+ui::Transition question(const Visit& v, std::string text, std::function<ui::Transition(bool)> then,
+                        ui::ScreenHelp help = {}) {
     auto art = ui::load_confirm_box_art(*v.session.assets);
     auto fonts = v.session.assets->fonts();
     if (!art || !fonts) {
@@ -238,6 +239,7 @@ ui::Transition question(const Visit& v, std::string text, std::function<ui::Tran
     }
     auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, std::move(text), [](bool) {});
     box->set_follow_up(std::move(then));
+    box->set_help(std::move(help));
     return ui::Transition::push(std::move(box));
 }
 
@@ -326,7 +328,8 @@ ui::Transition choose_target(const VisitPtr& visit, render::Point pointer) {
         return ui::Transition::stay();
     }
     return ui::Transition::push(std::make_unique<ui::ColonySendBox>(
-        std::move(*art), std::move(rows), [visit](std::uint16_t to) { return send_to(visit, to, true); }, pointer));
+        std::move(*art), std::move(rows), [visit](std::uint16_t to) { return send_to(visit, to, true); }, pointer,
+        v.session.colony_scroll));
 }
 
 // ---- buildings ----
@@ -391,7 +394,9 @@ ui::Transition ask_conquered(const VisitPtr& visit) {
     if (!sim::may_annihilate(*state, v.session.viewer)) {
         return treat_conquered(visit, false);
     }
-    return question(v, v.text(kEAnnihilateQuestion), [visit](bool yes) { return treat_conquered(visit, yes); });
+    return question(
+        v, v.text(kEAnnihilateQuestion), [visit](bool yes) { return treat_conquered(visit, yes); },
+        ui::help::whole_screen(ui::help::kConqueredPeople, ui::HelpLook::colony));
 }
 
 // The screen opens with the question while nobody has answered it and somebody conquered lives here (the original

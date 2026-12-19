@@ -285,7 +285,7 @@ he is still on his way. He becomes idle. Support ships take no officers: warning
 **Names in the texts:** rank word + name; in H 0x11A, 0x11B, 0x122, 0x123, 0x126 and on the hire popup followed by the joiner H 0x110 and
 the record's title (+0x0F) when it has one.
 
-**Leaving** (RETURN, Escape): leaders "on the move" become idle, then the empire is recalculated: the economy numbers of the player record
+**Leaving** (RETURN, Escape): leaders "on the move" become idle, then the empire is recalculated, also when no order was given: the economy numbers of the player record
 change right there, not only in the next turn (*verified*: player +0xAC, +0xB2, +0xB4, +0xC2 after a hire).
 
 **Spies** are not handled on this screen; the original's only spy order is the strip of the race relations screen (*static*).
