@@ -7,6 +7,8 @@
 #include <iterator>
 #include <utility>
 
+#include "openmoo2/ui/wide_tactical.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -225,20 +227,26 @@ void TacticalPlayer::record_volley(const sim::TacticalEvent& event, const sim::T
 
 void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const TacticalSetup& setup,
                          const sim::TacticalState& state, int shown, const sim::TacticalBattle* battle,
-                         TacticalTarget target, const sim::TacticalState* in_panel) {
+                         TacticalTarget target, const TacticalScene* in_panel) {
     draw_tactical(surface, *art.map, setup);
     if (art.panel == nullptr || art.combat == nullptr) {
         return;
     }
-    surface.set_clip(kTacticalMapClip);
+    surface.set_clip(tactical_map_clip(surface));
     draw_tactical_stacks(surface, *art.panel, state, *art.combat, setup.tick, setup.stacks_apart ? setup.hidden : -1,
-                         art.clock);
+                         art.clock, setup.view_x);
     surface.clear_clip();
-    const TacticalPanel panel = tactical_panel(in_panel != nullptr ? *in_panel : state, battle, *art.combat, art.design,
-                                               art.panel->texts, shown, art.specials, target);
-    draw_tactical_panel(
-        surface, *art.panel, panel, in_panel != nullptr ? *in_panel : state, *art.combat, setup.tick,
-        [&](int ship) -> std::shared_ptr<const render::Sprite> { return tactical_portrait(*art.map, setup, ship); });
+    const sim::TacticalState& known = in_panel != nullptr ? in_panel->state : state;
+    TacticalPanel panel =
+        tactical_panel(known, battle, *art.combat, art.design, art.panel->texts, shown, art.specials, target);
+    panel.view_x = in_panel != nullptr ? in_panel->setup.view_x : setup.view_x;
+    panel.view_cells = surface.width() / kTacticalCell;
+    draw_on_tactical_panel(surface, [&](Surface& on) {
+        draw_tactical_panel(on, *art.panel, panel, known, *art.combat, setup.tick,
+                            [&](int ship) -> std::shared_ptr<const render::Sprite> {
+                                return tactical_portrait(*art.map, setup, ship);
+                            });
+    });
 }
 
 void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const TacticalFrame& frame) {
@@ -251,26 +259,28 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
         setup.over_picture = true;
     }
     setup.tick = frame.tick;
-    draw_tactical_state(surface, art, setup, scene.state, scene.state.current, nullptr, {},
-                        frame.panel ? &frame.panel->state : nullptr);
+    draw_tactical_state(surface, art, setup, scene.state, scene.state.current, nullptr, {}, frame.panel.get());
     if (frame.list_empty) {
-        for (std::int32_t y = kTacticalList.y1; y <= kTacticalList.y2; ++y) {
-            for (std::int32_t x = kTacticalList.x1; x <= kTacticalList.x2; ++x) {
-                surface.pixels().put({x, y}, 0);
+        draw_on_tactical_panel(surface, [](Surface& on) {
+            for (std::int32_t y = kTacticalList.y1; y <= kTacticalList.y2; ++y) {
+                for (std::int32_t x = kTacticalList.x1; x <= kTacticalList.x2; ++x) {
+                    on.pixels().put({x, y}, 0);
+                }
             }
-        }
+        });
     }
-    surface.set_clip(kTacticalMapClip);
+    surface.set_clip(tactical_map_clip(surface));
     if (frame.mover.slot >= 0) {
         draw_tactical_mover(surface, *art.map, setup, frame.mover);
         if (frame.attackers && art.panel != nullptr && art.combat != nullptr) {
             draw_tactical_attackers(surface, *art.panel, scene.state, *frame.attackers, *art.combat, frame.mover.tick,
-                                    frame.mover.slot, art.clock);
+                                    frame.mover.slot, art.clock, setup.view_x);
         }
     }
     draw_tactical_effects(surface, *art.map, setup, frame.ops_tick, frame.ops);
     if (frame.fighter >= 0 && frame.fighters && art.panel != nullptr) {
-        draw_tactical_fighters(surface, *art.panel, scene.state, *frame.fighters, frame.tick, frame.fighter);
+        draw_tactical_fighters(surface, *art.panel, scene.state, *frame.fighters, frame.tick, frame.fighter,
+                               setup.view_x);
     }
     if (frame.beams) {
         draw_beam_frame(surface, *art.map, art.panel, setup, *frame.beams);

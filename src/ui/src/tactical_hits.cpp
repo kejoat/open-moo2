@@ -146,7 +146,9 @@ void TacticalPlayer::record_stacks(const sim::TacticalEvent& event, const sim::T
             pending_.push_back(launch_sound(event.weapon));
             break;
         case Kind::stacks_step:
-            add(frame_of(state, 0));
+            if (event.visible) {
+                add(frame_of(state, 0));
+            }
             break;
         case Kind::stack_field: {
             const sim::RecordTable& S = state.combat.ships;

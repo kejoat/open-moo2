@@ -36,13 +36,18 @@
 
 namespace openmoo2::ui {
 
-// The map is a grid of 20 x 20 pixel cells; the screen shows 32 x 18 of them above the 129 pixel panel.
+// The map is a grid of 20 x 20 pixel cells; the screen shows 32 x 18 of them above the 129 pixel panel, a wider canvas
+// more columns (ui/tactical_view.hpp).
 inline constexpr std::int32_t kTacticalCell = 20;
 inline constexpr std::int32_t kTacticalViewCells = 32;
 inline constexpr std::int32_t kTacticalViewRows = 18;
 inline constexpr std::int32_t kTacticalMaxViewX = 49;  // the view's top-left cell never passes these
 inline constexpr std::int32_t kTacticalMaxViewY = 50;
 inline constexpr render::ClipRect kTacticalMapClip{0, 0, 639, 350};
+// The same on a canvas of any width.
+[[nodiscard]] inline render::ClipRect tactical_map_clip(const Surface& surface) noexcept {
+    return {0, 0, surface.width() - 1, kTacticalMapClip.y2};
+}
 inline constexpr render::Point kTacticalPanelAt{0, 351};
 inline constexpr std::int32_t kTacticalLayerCount = 3;
 
@@ -72,6 +77,9 @@ struct TacticalSetup {
     std::int32_t attacker = 0;  // the attacking side (its ships use colours 32..63, the others 96..127)
     std::int32_t view_x = 0;    // the view's top-left cell
     std::int32_t view_y = 0;
+    // How many pixels the battle's own view starts right of this one (a wide canvas): what an animation has placed in
+    // that view moves by it.
+    std::int32_t shift = 0;
     // Draw offsets of the three background layers (nebula or space, stars, small stars). Without a `layers` line they
     // are the values the original has right after it centred the view: view * (20, 80, 160) wrapped to the picture.
     std::array<std::int32_t, 2 * kTacticalLayerCount> layers{};
@@ -186,9 +194,12 @@ struct TacticalRun {
 // planet picture of the colony slot, the current ship as the selected one, and per record its owner, empire colour
 // (player byte +0x26), cell, facing, hull class, picture (+0xc4) and whether it is removed.
 [[nodiscard]] TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::int32_t viewer);
-// The same with the box of the cell a pointer at `mouse` would send the current ship to (a ship of the viewer).
+// The same with the box of the cell a pointer at `mouse` would send the current ship to (a ship of the viewer), as
+// `camera` shows it (none: the battle's own view).
+class TacticalCamera;
 [[nodiscard]] TacticalSetup tactical_setup_at(const sim::TacticalState& state, std::int32_t viewer,
-                                              std::optional<render::Point> mouse);
+                                              std::optional<render::Point> mouse,
+                                              const TacticalCamera* camera = nullptr);
 // The side of the human player in a battle state: the attacker, or the defender when only he is human.
 [[nodiscard]] std::int32_t tactical_human_side(const sim::TacticalState& state);
 
@@ -200,9 +211,12 @@ struct TacticalPick {
     int x = 0;       // map cell
     int y = 0;
 };
-[[nodiscard]] TacticalPick tactical_pick(const sim::TacticalState& state, render::Point at);
+// `left`: the cell in the first column of the screen; none: the battle's own view.
+[[nodiscard]] TacticalPick tactical_pick(const sim::TacticalState& state, render::Point at,
+                                         std::optional<std::int32_t> left = std::nullopt);
 // The map cell under the pointer (its hot point).
-[[nodiscard]] render::Point tactical_cell(const sim::TacticalState& state, render::Point at);
+[[nodiscard]] render::Point tactical_cell(const sim::TacticalState& state, render::Point at,
+                                          std::optional<std::int32_t> left = std::nullopt);
 
 class TacticalPlayer;
 
@@ -221,6 +235,7 @@ public:
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
+    [[nodiscard]] bool wide() const noexcept override { return true; }
 
     // Gives the waiting ship an order; a refusal the original explains opens its message box.
     Transition order(const sim::TacticalOrder& order);
@@ -231,6 +246,9 @@ public:
     [[nodiscard]] bool animating() const noexcept;  // frames of an animation are still to be shown
     [[nodiscard]] bool ended() const noexcept { return ended_; }
     [[nodiscard]] const TacticalRun* run() const noexcept { return run_.get(); }
+
+protected:
+    void canvas_changed() override;
 
 private:
     [[nodiscard]] bool playable() const noexcept;
@@ -248,8 +266,11 @@ private:
     Transition notice(int message);
     Transition ask(int message, const sim::TacticalOrder& order);
     [[nodiscard]] TacticalTarget target() const;
+    [[nodiscard]] TacticalPick pick(render::Point at) const;
 
     TacticalSetup setup_;
+    std::unique_ptr<TacticalCamera> camera_;
+    TacticalSetup given_{};  // a set-up without a battle, as it was given
     std::shared_ptr<const TacticalArt> art_;
     std::unique_ptr<TacticalRun> run_;
     std::unique_ptr<TacticalPlayer> player_;  // before the battle, which tells it what happens

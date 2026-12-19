@@ -37,6 +37,7 @@
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "openmoo2/ui/wide_tactical.hpp"
 
 using namespace openmoo2;
 
@@ -121,6 +122,49 @@ AnimCase read_case(std::istringstream& words) {
     return c;
 }
 
+// Pixels of a frame that are not the same on a canvas of `width` columns whose view starts `cells` cells further left.
+// Everything is compared but the radar, whose frame shows the wider view.
+int differ_on_wide_canvas(const ui::TacticalFrame& frame, const ui::TacticalFrameArt& art, std::int32_t width,
+                          std::int32_t cells) {
+    const std::int32_t way = cells * ui::kTacticalCell;
+    const auto moved = [&](const std::shared_ptr<const ui::TacticalScene>& scene) {
+        if (!scene) {
+            return scene;
+        }
+        auto out = std::make_shared<ui::TacticalScene>(*scene);
+        out->setup.view_x -= cells;
+        out->setup.shift = way;
+        for (std::size_t k = 0; k < out->setup.layers.size(); k += 2) {
+            out->setup.layers.at(k) = (out->setup.layers.at(k) + way) % 640;
+        }
+        out->setup.hover_x += out->setup.hover_x < 0 ? 0 : cells;
+        return std::shared_ptr<const ui::TacticalScene>{std::move(out)};
+    };
+    ui::TacticalFrame f = frame;
+    f.scene = moved(f.scene);
+    f.under = moved(f.under);
+    f.panel = moved(f.panel);
+    ui::Surface narrow;
+    ui::draw_tactical_frame(narrow, art, frame);
+    ui::Surface wide;
+    wide.set_width(width);
+    ui::draw_tactical_frame(wide, art, f);
+    ui::Surface panel;
+    ui::TacticalPanelPlaces::for_width(width).gather(panel, wide);
+    int differ = narrow.palette() == wide.palette() ? 0 : 1;
+    for (std::int32_t y = 0; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            constexpr render::Rect kRadar{499, 360, 128, 112};
+            if (y < ui::kTacticalPanelAt.y) {
+                differ += narrow.pixels().at({x, y}) != wide.pixels().at({x + way, y}) ? 1 : 0;
+            } else if (!kRadar.contains({x, y})) {
+                differ += narrow.pixels().at({x, y}) != panel.pixels().at({x, y}) ? 1 : 0;
+            }
+        }
+    }
+    return differ;
+}
+
 }  // namespace
 
 TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LBX_DIR)", "[ui][tactical][data]") {
@@ -170,6 +214,13 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
         const ui::TacticalFrameArt frame_art{art->get(), panel->get(), &classic().combat, &classic().design, false};
         int equal_frames = 0;
         for (std::size_t n = 0; !player.empty(); ++n, player.pop()) {
+            constexpr std::array<std::int32_t, 4> kWidths{704, 854, 1066, 1280};
+            const std::int32_t width = kWidths.at(n % kWidths.size());
+            const std::int32_t free = width / ui::kTacticalCell - ui::kTacticalViewCells;
+            for (const std::int32_t cells : {0, free / 2, free}) {
+                INFO("frame " << n << " on " << width << " columns, " << cells << " cells further left");
+                CHECK(differ_on_wide_canvas(player.front(), frame_art, width, cells) == 0);
+            }
             for (const auto& [number, picture] : c.frames) {
                 if (number != n) {
                     continue;
@@ -229,7 +280,7 @@ struct Played {
 };
 
 // The computer fights an invented battle for both sides on the screen.
-Played play(std::string_view battle, bool animations, bool skip) {
+Played play(std::string_view battle, bool animations, bool skip, std::int32_t canvas = 640) {
     const auto file = sim::parse_tactical_state(battle);
     REQUIRE(file.has_value());
     auto run = std::make_unique<ui::TacticalRun>();
@@ -248,6 +299,7 @@ Played play(std::string_view battle, bool animations, bool skip) {
     };
     auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
     ui::TacticalScreen screen(std::move(setup), std::make_shared<ui::TacticalArt>(), std::move(run));
+    screen.set_canvas_width(canvas);
     const auto type = [&screen](char c) {
         ui::InputEvent e;
         e.type = ui::InputEvent::Type::key_down;
@@ -284,6 +336,12 @@ Played same_end(std::string_view battle) {
     CHECK(skipped.state == off.state);
     CHECK(on.rounds == off.rounds);
     CHECK(skipped.rounds == off.rounds);
+    for (const std::int32_t canvas : {704, 854, 1280}) {  // what a window shows is nothing to the battle
+        const Played wide = play(battle, true, false, canvas);
+        CHECK(wide.state == off.state);
+        CHECK(wide.rounds == off.rounds);
+        CHECK(wide.animated);
+    }
     CHECK_FALSE(off.animated);
     CHECK(off.sounds == 0);
     CHECK(on.ticks >= skipped.ticks);

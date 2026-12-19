@@ -607,37 +607,40 @@ TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::Tactica
 
 namespace {
 void draw_stack(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
-                const sim::RecordTable& K, const sim::CombatRules& rules, std::int32_t tick, int m,
-                std::int32_t clock) {
+                const sim::RecordTable& K, const sim::CombatRules& rules, std::int32_t tick, int m, std::int32_t clock,
+                std::int32_t left) {
     const int weapon = K.i16(m, mf::weapon);
     const int kind = weapon_kind(rules, weapon);
-    put_units(surface, art, state, K, kind, m, tick,
-              {K.i16(m, mf::x) - state.view_x * 20, K.i16(m, mf::y) - state.view_y * 20}, clock);
+    put_units(surface, art, state, K, kind, m, tick, {K.i16(m, mf::x) - left * 20, K.i16(m, mf::y) - state.view_y * 20},
+              clock);
 }
 }  // namespace
 
 void draw_tactical_stacks(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
-                          const sim::CombatRules& rules, std::int32_t tick, int without, std::int32_t clock) {
+                          const sim::CombatRules& rules, std::int32_t tick, int without, std::int32_t clock,
+                          std::optional<std::int32_t> left) {
     const sim::RecordTable& K = state.combat.stacks;
     for (int m = std::min(sim::kTacticalStacks, K.count()) - 1; m >= 0; --m) {
         if (K.i16(m, mf::weapon) > 0 && (without < 0 || K.i16(m, mf::target) != without)) {
-            draw_stack(surface, art, state, K, rules, tick, m, clock);
+            draw_stack(surface, art, state, K, rules, tick, m, clock, left.value_or(state.view_x));
         }
     }
 }
 
 void draw_tactical_fighters(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
-                            const sim::RecordTable& stacks, std::int32_t tick, int stack) {
-    put_units(surface, art, state, stacks, 4, stack, tick,
-              {stacks.i16(stack, mf::x) - state.view_x * 20, stacks.i16(stack, mf::y) - state.view_y * 20});
+                            const sim::RecordTable& stacks, std::int32_t tick, int stack,
+                            std::optional<std::int32_t> left) {
+    put_units(
+        surface, art, state, stacks, 4, stack, tick,
+        {stacks.i16(stack, mf::x) - left.value_or(state.view_x) * 20, stacks.i16(stack, mf::y) - state.view_y * 20});
 }
 
 void draw_tactical_attackers(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                              const sim::RecordTable& stacks, const sim::CombatRules& rules, std::int32_t tick,
-                             int target, std::int32_t clock) {
+                             int target, std::int32_t clock, std::optional<std::int32_t> left) {
     for (int m = 0; m < std::min(sim::kTacticalStacks, stacks.count()); ++m) {
         if (stacks.i16(m, mf::weapon) > 0 && stacks.i16(m, mf::target) == target) {
-            draw_stack(surface, art, state, stacks, rules, tick, m, clock);
+            draw_stack(surface, art, state, stacks, rules, tick, m, clock, left.value_or(state.view_x));
         }
     }
 }
@@ -749,7 +752,8 @@ void radar_planet(Surface& surface, const TacticalPanelArt& art, const sim::Tact
     }
 }
 
-void draw_radar(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state, std::int32_t tick) {
+void draw_radar(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,
+                const sim::TacticalState& state, std::int32_t tick) {
     const sim::RecordTable& S = state.combat.ships;
     constexpr std::array<int, 4> kPulse{0, 2, 5, 2};  // the current ship's blob pulses
     radar_planet(surface, art, state);
@@ -777,13 +781,14 @@ void draw_radar(Surface& surface, const TacticalPanelArt& art, const sim::Tactic
     }
     // The view: four corners.
     constexpr std::uint8_t kFrame = 0x8A;
-    constexpr std::int32_t kArm = 7, kFrameW = 50, kFrameH = 29;
-    const render::Point a{0x1F3 + state.view_x * 3 / 2, 0x16B + state.view_y * 3 / 2};
+    constexpr std::int32_t kArm = 7, kFrameH = 29;
+    const std::int32_t frame_w = panel.view_cells * 3 / 2 + 2;  // the original: 50
+    const render::Point a{0x1F3 + panel.view_x.value_or(state.view_x) * 3 / 2, 0x16B + state.view_y * 3 / 2};
     for (const std::int32_t y : {a.y, a.y + kFrameH}) {
         line(surface, {a.x, y}, {a.x + kArm, y}, kFrame);
-        line(surface, {a.x + kFrameW - kArm, y}, {a.x + kFrameW, y}, kFrame);
+        line(surface, {a.x + frame_w - kArm, y}, {a.x + frame_w, y}, kFrame);
     }
-    for (const std::int32_t x : {a.x, a.x + kFrameW}) {
+    for (const std::int32_t x : {a.x, a.x + frame_w}) {
         line(surface, {x, a.y}, {x, a.y + kArm}, kFrame);
         line(surface, {x, a.y + kFrameH - kArm}, {x, a.y + kFrameH}, kFrame);
     }
@@ -808,7 +813,7 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
         put(surface, art.warning[static_cast<std::size_t>(tick / 4) % art.warning.size()], {500, 0x16B});
         put(surface, art.warning_word, {0x211, 0x197});
     } else {
-        draw_radar(surface, art, state, tick);
+        draw_radar(surface, art, panel, state, tick);
     }
     if (panel.left.ship < 0) {
         return;
