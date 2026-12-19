@@ -19,6 +19,7 @@
 
 #include "auto_turn.hpp"
 #include "battle_questions.hpp"
+#include "fleet_handlers.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
@@ -364,6 +365,7 @@ private:
         run->rules = &session_.rules->tactical;
         run->design = &session_.rules->design;
         run->options = ts.tactical_options;
+        run->scan = battle_scan(session_);
         run->colony_hits = setup.colony_hits;  // works on the turn's tables, which wait for the battle's end
         run->max_rounds = kMaxRounds;
         run->in_turn = true;

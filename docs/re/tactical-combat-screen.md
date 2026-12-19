@@ -129,8 +129,10 @@ portrait, damage bars, weapon list, systems list, buttons, tabs, radar and point
 
 - **Portrait:** background `COMBAT.LBX` 45, the ship's picture in frame 0 of its facing at window + (16, 11), + (14, 11) for the
   facings 5..12; slot 0 the planet picture at + (16, 15). Below it two bars (armour; structure from the left and systems from the
-  right) whose lost part is covered, over it one star per crew level. *Not ported (static, 0x2d1ed):* the shield as coloured
-  outlines round the ship by strength and facing, the colony's troop and building lines over the planet.
+  right) whose lost part is covered, over it one star per crew level. The shield as coloured
+  outlines round the ship by strength and facing, the colony's troop and building lines over the planet and the red line of a ship without
+  speed ("0x2d1ed", *verified*) are described in [`ship-window.md`](ship-window.md) "In a battle"; the panel of the remake does not
+  draw them yet (`ui::draw_battle_portrait` does).
 - **Lists:** weapons with count, name, modifiers and arc, missiles and fighters with the ammunition; colour by state: fires at the
   target under the pointer, ready, used, off. Specials: damaged ones in the colour of "off".
 - **Under the pointer:** another ship replaces the systems list by its portrait, a stack by its picture, its target and its number.
@@ -142,6 +144,7 @@ portrait, damage bars, weapon list, systems list, buttons, tabs, radar and point
   4 + direction (8 of them), scan mode 13 over a ship, else 14, board mode 3 over a foreign ship, else 2, the other side's turn a
   turning clock 15..18. All but the arrow have their hot point at (12, 12). A ship of hull class 1..2 or 3..5 is held at its middle:
   the legal cell is found 10 or 20 pixels up and left of the pointer, and the box is 2 or 3 cells wide.
+- **Scan:** while SCAN is lit a click on a ship or the planet opens the window with all its data ([`ship-window.md`](ship-window.md)).
 - **Keys:** a AUTO, s SCAN, b BOARD, r RETREAT, w WAIT, d DONE, t end of the side's turn, z AUTO without pauses.
 
 **Ship pictures:** the block is that of the side that built the ship (record +0x138), the colours are those of the side it fights
@@ -151,7 +154,7 @@ their engine frame by the slot. Fighter stacks: `CMBTFGTR.LBX` type x 16 + facin
 missiles and torpedoes `CMBTMISL.LBX` the same way (0x3c2dc). *Static.*
 
 **In the remake** a stack is drawn as one picture (the original draws 1..9 by its number), the OPTIONS button only asks for the self
-destruct (the original slides a panel with switches in), a scanned ship is shown in the panel (the original opens a box), and
+destruct (the original slides a panel with switches in), and
 flights, turns and beams are animated ([`tactical-animations.md`](tactical-animations.md)); missiles, fighters, explosions and
 boarding are not yet.
 
@@ -200,7 +203,7 @@ waits: a memory read taken after the capture was 1..4 ticks off).
 
 - The animations of missiles, fighters, explosions and boarding ([`tactical-animations.md`](tactical-animations.md)); cloaked ships;
   the number of pictures of a stack.
-- The options panel (switches for shields, legal cells, grid, missile warning, flight speed), the scan box and the shield outlines
-  and colony lines of the portrait.
+- The options panel (switches for shields, legal cells, grid, missile warning, flight speed); the shield outlines
+  and colony lines of the panel's portrait.
 - The mirrored facings and the monster pictures are checked only by the code.
 - The nebula background (entry 35, not captured).

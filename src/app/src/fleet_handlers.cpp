@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "fleet_handlers.hpp"
 
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -134,6 +135,17 @@ ui::Transition open_ship_window(Session& session, std::uint16_t ship, const std:
     };
     return ui::Transition::push(
         std::make_unique<ui::ShipWindowScreen>(std::move(view), std::move(*art), std::move(rename)));
+}
+
+std::function<ui::Transition(const sim::TacticalState& state, int ship)> battle_scan(Session& session) {
+    return [&session](const sim::TacticalState& state, int ship) {
+        if (!session.assets || !session.rules) {
+            return ui::Transition::stay();
+        }
+        auto window =
+            ui::battle_ship_window(*session.assets, state, session.rules->combat, session.rules->design, ship);
+        return window ? ui::Transition::push(std::move(*window)) : failed_box(window.error());
+    };
 }
 
 ui::FleetsHooks fleets_hooks(Session& session) {

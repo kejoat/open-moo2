@@ -6,6 +6,7 @@
 // battle would start with; in a battle the window shows the record as it is now.
 #include <array>
 #include <cstdint>
+#include <vector>
 
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/design_rules.hpp"
@@ -13,6 +14,15 @@
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
+
+// What the picture of the planet in a battle tells about its colony.
+struct PlanetGarrison {
+    bool colony = false;
+    int population = 0;
+    int tanks = 0;
+    int infantry = 0;
+    std::vector<int> defences{};  // building numbers
+};
 
 struct ShipWindowView {
     RecordTable record{kCombatShipRecord, 1};
@@ -27,6 +37,7 @@ struct ShipWindowView {
     int computer_attack = 0;
     int full_armour = 0;
     int best_armour_structure = 0;       // planet: hit points of 100 units with the owner's best armour
+    PlanetGarrison garrison{};           // planet
     int best_shield = 0;                 // planet: what the owner's best shield adds to the shield value
     std::array<int, 8> weapon_kind{};    // per slot: 0 beam, 1 missile, 2 torpedo, 3 bomb, 4 fighter, 5 special
     std::array<int, 8> weapon_reload{};  // rounds between two shots of a torpedo
@@ -35,6 +46,8 @@ struct ShipWindowView {
 // An empire's ship of the campaign (slot of the ship table). `state` is borrowed: it is the same afterwards. With
 // Tactical Combat off the ship is shown with its owner's best equipment, as the original refits it first.
 [[nodiscard]] ShipWindowView campaign_ship_window(TurnState& state, const TurnRules& rules, int ship);
+
+[[nodiscard]] PlanetGarrison planet_garrison(const TacticalState& state);
 
 // Record `index` of a battle; 0 is the planet.
 [[nodiscard]] ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules& combat,

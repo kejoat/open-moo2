@@ -159,6 +159,27 @@ ShipWindowView campaign_ship_window(TurnState& ts, const TurnRules& rules, int s
     return v;
 }
 
+PlanetGarrison planet_garrison(const TacticalState& state) {
+    constexpr int kPopulation = 0x0A, kInfantry = 0x130, kTanks = 0x132, kBuildings = 0x136;
+    constexpr std::array kDefences{0x1A, 0x1B, 0x2F, 0x2A};  // in the order of the lines
+    PlanetGarrison g;
+    const CombatState& c = state.combat;
+    if (c.colony_slot < 0 || c.colony_slot >= c.colony_tab.count()) {
+        return g;
+    }
+    const auto& colonies = c.colony_tab;
+    g.colony = true;
+    g.population = colonies.u8(c.colony_slot, kPopulation);
+    g.infantry = colonies.i16(c.colony_slot, kInfantry);
+    g.tanks = colonies.i16(c.colony_slot, kTanks);
+    for (const int building : kDefences) {
+        if (colonies.u8(c.colony_slot, kBuildings + building) != 0) {
+            g.defences.push_back(building);
+        }
+    }
+    return g;
+}
+
 ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules& combat, const DesignRules& design,
                                   int index) {
     ShipWindowView v;
@@ -173,6 +194,7 @@ ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules&
     v.planet = index == 0;
     fill(v, c.players, c.leaders, design, combat, station_of(c.colony_tab, c.colony_slot));
     if (v.planet) {
+        v.garrison = planet_garrison(state);
         constexpr int kArmourPercent = 1;
         const int owner = v.record.u8(0, sf::owner);
         const TechLookups best(c.players, design, combat);

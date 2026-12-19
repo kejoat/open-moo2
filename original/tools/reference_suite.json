@@ -598,6 +598,28 @@
    }
   },
   {
+   "id": "ui-ship-window",
+   "why": "the window with all data of a ship over the map, the fleets screen and in battles against DOSBox captures (#268)",
+   "tests": [
+    "ship window: every pixel*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_SHIP_WINDOW_CASES": "refs:ui-ship-window/cases.txt"
+   }
+  },
+  {
+   "id": "ui-ship-window-de",
+   "why": "the same window with the German data",
+   "tests": [
+    "ship window: every pixel*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_SHIP_WINDOW_CASES": "refs:ui-ship-window/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-galaxy-map",
    "why": "screens against DOSBox captures",
    "tests": [
