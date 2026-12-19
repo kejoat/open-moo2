@@ -24,7 +24,8 @@ model reproduces); **static** = read from the code only.
 | AI design class choice, availability tests, special exclusion test | oracle-verified |
 | The AI's design routine (Tactical Combat on): weights split, wish lists, fighters, missiles, bombs, beams, the per-technology refresh of an AI empire | oracle-verified, live (section 10) |
 | Design screen modifier masks per weapon kind, refit price | oracle-verified (section 11) |
-| Preview routines of the design screen, the AI's late-game refit cheat, what the screen does on an over-full design | open, see section 13 |
+| The design screen with every box, the preview of the weapon box, over-full designs | verified live, byte by byte ([`ship-design-screen.md`](ship-design-screen.md) "Editing", #246) |
+| The AI's late-game refit cheat | oracle-verified (section 11); live check open, see section 13 |
 
 ## 1. Records
 
@@ -227,16 +228,17 @@ take the best drive and armour (section 6), then the five classes are designed a
 - **Over-full design** (verified live 2026-12-15, 1.31 EN, headless): nothing clamps a template. The screen shows the signed
   space available (a negative number such as -15 is displayed) and **creates its BUILD button only when hull space >= space
   used** (0x69e62; the button greys out; exactly full = 0 available keeps it). Weapon count increases (0x6be83, repeat variant
-  0x6ac72) first test `space of one more weapon + space used <= hull space` and silently do nothing otherwise, so a screen
-  session never becomes over-full by counts; it can only start over-full (the initial template takes the best known parts of a
-  slot's old design, section 5). The combat speed shown follows the used share (section 4): the empty-hull value falls with the
+  0x6ac72) first test `space of one more weapon + space used <= hull space` and silently do nothing otherwise, so counts
+  never make a design over-full. It can start over-full (the initial template takes the best known parts of a slot's old design,
+  section 5) and become so through a smaller hull, a shield, a computer or a special system: those boxes do not refuse for space (#246). The combat speed shown follows the used share (section 4): the empty-hull value falls with the
   share and stops at the full-hull value, so an over-full or exactly full design shows the full-hull speed (live: 14 at 15 of 25
   used, 10 at 25 and at 40; the beam defense line shown changed from +70 to +50 with it, i.e. 5 x combat speed, two points).
   `ship_design_ai.build_button_exists` and `count_increment_fits` restate the two tests.
 - **Refit** (the REFIT button of the build list, 0xb2190; the button exists only with Tactical Combat on): the ship takes the owner's
   design in design slot 5 (mode 4, built), and its cost field becomes the price: the larger of a quarter of the hull's cost (truncated,
   no government discount) and twice (cost of the new design - cost field of the old one). Oracle-verified by running the middle of the
-  routine.
+  routine, and live (#246: 5 and 34). The design screen itself shows another number, with half the hull's cost after the discount as the
+  minimum ([`ship-design-screen.md`](ship-design-screen.md) "Refits").
 - **The AI's late-game refit cheat** (0xd5e19, called once per AI empire in the colony planner, issue #122; oracle-verified, 3 seeds x
   2,500 worlds, whole queue block, ship table, player table and random state equal; `--control` fails):
   `ship_design_ai.ai_ship_upgrade_cheat` (the one model; `ai_planner.upgrade_cheat` only wraps it and supplies the class 5 design). It acts only when the stardate (x10) is above 0x88DB and the empire's waiting-ship queue
