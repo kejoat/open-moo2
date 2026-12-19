@@ -488,6 +488,17 @@
    }
   },
   {
+   "id": "ui-build-de",
+   "why": "the same screen with the German data (#253)",
+   "tests": [
+    "build screen and boxes*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_BUILD_CASES": "refs:ui-build/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-colony",
    "why": "screens against DOSBox captures",
    "tests": [
@@ -793,6 +804,17 @@
    "env": {
     "MOO2_LBX_DIR": "game",
     "OPENMOO2_RESEARCH_CASES": "refs:ui-research/cases.txt"
+   }
+  },
+  {
+   "id": "ui-research-box-de",
+   "why": "the same box with the German data (#253)",
+   "tests": [
+    "research box: the screen equals*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_RESEARCH_CASES": "refs:ui-research/cases-de.txt"
    }
   },
   {
