@@ -5,57 +5,67 @@
 #include <string_view>
 #include <utility>
 
+#include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/message_box.hpp"
-#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
-constexpr std::int32_t kPictureRight = 354, kPictureDown = 12;  // from the box's corner: right edge and top
+// Places from the box's corner.
+constexpr render::Point kTitleAt{20, 11};
+constexpr render::Point kTextAt{20, 42};
+constexpr std::int32_t kPictureRight = 354, kPictureDown = 11;  // right edge and top of the picture
+constexpr std::int32_t kTextExtra = 8;                          // the box is this much higher than its lines
+constexpr std::size_t kTitleFont = 4, kTextFont = 2;
 
-// The help box prints UTF-8; the data holds Latin-1.
-std::string utf8_of(std::string_view latin1) {
-    std::string out;
-    for (const char c : latin1) {
-        const auto u = static_cast<unsigned char>(c);
-        if (u < 0x80U) {
-            out.push_back(c);
-        } else {
-            out.push_back(static_cast<char>(0xC0U | (u >> 6U)));
-            out.push_back(static_cast<char>(0x80U | (u & 0x3FU)));
-        }
-    }
-    return out;
-}
-
-// The help box with the picture of the page in its top right corner.
+// The notice box with the page's title, its text and its picture in the top right corner.
 class HelpPageScreen final : public Screen {
 public:
-    HelpPageScreen(std::shared_ptr<const HelpBoxArt> art, std::string title, std::string text,
-                   std::shared_ptr<const render::Sprite> picture, std::optional<formats::PalettePart> palette)
+    HelpPageScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
+                   std::string title, std::string text, std::shared_ptr<const render::Sprite> picture,
+                   std::optional<formats::PalettePart> palette)
         : art_(std::move(art)),
-          box_(art_, std::move(title), std::move(text)),
+          fonts_(std::move(fonts)),
+          title_(std::move(title)),
+          text_(std::move(text)),
           picture_(std::move(picture)),
           palette_(std::move(palette)) {}
-    [[nodiscard]] std::string_view name() const noexcept override { return "help-box"; }
+    [[nodiscard]] std::string_view name() const noexcept override { return "help-page"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
-    Transition handle(const InputEvent& event) override { return box_.handle(event); }
+    Transition handle(const InputEvent& event) override {
+        return event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down
+                   ? Transition::pop()
+                   : Transition::stay();
+    }
     void draw(Surface& surface) override {
-        box_.draw(surface);
-        if (!picture_ || !art_ || !art_->box || !art_->fonts) {
-            return;
+        render::ParagraphStyle body;
+        body.font = kTextFont;
+        body.colours.fill(notice_text_ramp(*art_, surface, kNoticeTextBase));
+        body.outline_style = 0;
+        const render::ParagraphLayout layout = render::layout_paragraph(*fonts_, body, text_, kNoticeTextWidth);
+        const std::int32_t height = static_cast<std::int32_t>(layout.lines.size()) * layout.pitch + kTextExtra;
+        const NoticeLayout geo = notice_layout(height);
+        draw_notice_frame(surface, *art_, height, geo);
+        render::TextStyle style;
+        style.font = kTitleFont;
+        style.colours = body.colours[0];
+        render::draw_text(surface.pixels(), *fonts_, style, {geo.at.x + kTitleAt.x, geo.at.y + kTitleAt.y}, title_,
+                          nullptr);
+        render::draw_paragraph(surface.pixels(), *fonts_, layout, {geo.at.x + kTextAt.x, geo.at.y + kTextAt.y},
+                               nullptr);
+        if (picture_) {
+            surface.draw(remapped_sprite(*picture_, make_picture_remap(palette_, surface.palette())),
+                         {geo.at.x + kPictureRight - picture_->size.w, geo.at.y + kPictureDown});
         }
-        const NativePainter painter(surface, surface.palette(), art_->fonts.get());
-        const auto lines = static_cast<std::int32_t>(painter.wrap(kHelpBoxText, box_.text(), kHelpBoxTextWidth).size());
-        const NoticeLayout layout = notice_layout(lines * kHelpBoxPitch + kHelpBoxExtra);
-        surface.draw(remapped_sprite(*picture_, make_picture_remap(palette_, surface.palette())),
-                     {layout.at.x + kPictureRight - picture_->size.w, layout.at.y + kPictureDown});
     }
 
 private:
-    std::shared_ptr<const HelpBoxArt> art_;
-    HelpBoxScreen box_;
+    std::shared_ptr<const NoticeBoxArt> art_;
+    std::shared_ptr<const render::FontSet> fonts_;
+    std::string title_;
+    std::string text_;
     std::shared_ptr<const render::Sprite> picture_;
     std::optional<formats::PalettePart> palette_;
 };
@@ -76,9 +86,13 @@ Expected<std::unique_ptr<Screen>, std::string> open_help_page(Assets& assets, st
     if (!page) {
         return Unexpected<std::string>{page.error()};
     }
-    auto art = load_help_box_art(assets);
+    auto art = load_notice_box_art(assets);
     if (!art) {
         return Unexpected<std::string>{art.error()};
+    }
+    auto fonts = assets.fonts();
+    if (!fonts) {
+        return Unexpected<std::string>{fonts.error()};
     }
     std::shared_ptr<const render::Sprite> picture;
     std::optional<formats::PalettePart> palette;
@@ -91,8 +105,9 @@ Expected<std::unique_ptr<Screen>, std::string> open_help_page(Assets& assets, st
         picture = *sprite;
         palette = (*source)->palette;
     }
-    return std::unique_ptr<Screen>{std::make_unique<HelpPageScreen>(
-        std::move(*art), utf8_of(page->title), utf8_of(page->text), std::move(picture), std::move(palette))};
+    return std::unique_ptr<Screen>{std::make_unique<HelpPageScreen>(std::move(*art), std::move(*fonts),
+                                                                    std::move(page->title), std::move(page->text),
+                                                                    std::move(picture), std::move(palette))};
 }
 
 }  // namespace openmoo2::ui

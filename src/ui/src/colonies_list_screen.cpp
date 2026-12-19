@@ -24,6 +24,8 @@ namespace {
 constexpr std::string_view kColsum = "COLSUM.LBX";
 constexpr std::string_view kColony2 = "COLONY2.LBX";
 constexpr std::string_view kRaceIcons = "RACEICON.LBX";
+constexpr std::int32_t kShortageCanvas = 30;
+constexpr std::uint8_t kShortageOutline = 0xED;
 constexpr std::size_t kWeeBase = 27;  // COLONY2.LBX: the small production icons are the big set's numbers + 27
 
 // E string numbers (docs/re/colonies-list.md "Texts"): printf formats and words of the list.
@@ -264,7 +266,9 @@ std::string colonies_list_scan_text(const ColoniesListTexts& texts, const sim::C
         texts.e_string(kGravityWords[std::min<std::size_t>(p.gravity, kGravityWords.size() - 1)]);
     const std::string mineral =
         texts.e_string(kMineralWords[std::min<std::size_t>(p.mineral, kMineralWords.size() - 1)]);
-    const std::string_view red = row.growth < 0 ? kSet2 : std::string_view{};
+    // The original puts its red in front when the growth is negative, but the text is never red
+    // (docs/re/colonies-list.md).
+    const std::string_view red{};
     return format_game_text(
         texts.e_string(kFmtScan),
         std::array<FormatArg, 10>{red, std::string_view{size}, std::string_view{climate}, std::string_view{gravity},
@@ -609,12 +613,18 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
             const std::int32_t pitch = squeezed_pitch(20, 0x16E - 0x6A - 6, icons.squeeze_count);
             for (std::size_t i = 0; i < icons.slots.size(); ++i) {
                 const IconSlot& slot = icons.slots[i];
-                if (slot.style == IconStyle::gap || slot.style == IconStyle::shortage) {
+                if (slot.style == IconStyle::gap) {
                     continue;
                 }
                 const std::size_t entry =
                     (slot.style == IconStyle::produced ? 0U : 8U) + (slot.ten ? 4U : 0U) + slot.kind;
-                draw_sprite(surface, art.wee_icons[entry],
+                std::shared_ptr<const render::Sprite> icon = art.wee_icons[entry];
+                if (slot.style == IconStyle::shortage && icon) {
+                    // What is missing: the shipped-in icon with a red line around it, as on the colony screen.
+                    icon = std::make_shared<const render::Sprite>(render::make_outlined_sprite(
+                        *icon, {1, 1}, {kShortageCanvas, kShortageCanvas}, kShortageOutline));
+                }
+                draw_sprite(surface, icon,
                             {0x6A + pitch * static_cast<std::int32_t>(i), 349 + 18 * static_cast<std::int32_t>(kind)});
             }
         }
@@ -926,8 +936,9 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
         Transition next = click(event.pos);
         // A plain notice leaves the carried colonists as they are.
         if (next.kind == Transition::Kind::push && next.next && next.next->name() != "notice-box") {
-            state_.box =
-                next.next->name() == "confirm-box" ? ColoniesListState::Box::question : ColoniesListState::Box::message;
+            // Colonists put down on a name are not drawn under the question, those put down in a job cell are.
+            const bool question = next.next->name() == "confirm-box" && event.pos.x >= list_job_field(0, 0).x;
+            state_.box = question ? ColoniesListState::Box::question : ColoniesListState::Box::message;
         }
         return next;
     }

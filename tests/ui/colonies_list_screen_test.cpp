@@ -125,7 +125,7 @@ TEST_CASE("colonies list texts: the scan text and the empire readout", "[ui][col
           "Tiny Radiated \nLight Gravity\nMineral Poor\nPop (5/12)\n+73k " + codes(kSet0));
     r.growth = -3;
     CHECK(ui::colonies_list_scan_text(t, r) ==
-          codes(kSet2) + "Tiny Radiated \nLight Gravity\nMineral Poor\nPop (5/12)\n" + kSet2 + "-3k " + kSet0);
+          "Tiny Radiated \nLight Gravity\nMineral Poor\nPop (5/12)\n-3k " + codes(kSet0));  // not red
 
     const sim::EmpireReadout empire{
         .reserve = 62, .income = -4, .population = 8, .freighters = 0, .food = 0, .research = 9};
