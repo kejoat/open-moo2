@@ -20,6 +20,7 @@ inline constexpr std::size_t kExtraRow = 50;      // 2 levels x 5 variants x 5 b
 inline constexpr std::size_t kRaceRows = 13;
 inline constexpr std::size_t kAiRaceRows = 14;  // the race rows of the AI personality roll (13 races + none)
 inline constexpr std::size_t kAiRollColumns = 10;
+inline constexpr std::size_t kStartBuildingOrder = 42;  // entries of the building list of a new colony
 
 struct NewGameRules {
     std::int32_t races = 0;
@@ -35,6 +36,21 @@ struct NewGameRules {
     std::int32_t advanced_tech = 0;
     std::int32_t advanced_treasury_add = 0;
     std::int32_t advanced_treasury_unit = 0;
+    // technologies of a new empire (docs/re/new-game-state.md "Start technologies")
+    std::array<std::int32_t, 6> start_fields{};
+    std::array<std::int32_t, 3> start_field_counts{};  // by start level
+    std::array<std::int32_t, 7> government_apps{};     // by government, 0 = none
+    RuleMatrix<3, 6> excluded_apps{};                  // government 6, pollution-proof, no food; 0 = unused
+    // a colony of a new game (docs/re/advanced-start.md "The set-up of a colony")
+    std::array<std::int32_t, 3> colony_building_cap{};  // by start level
+    std::array<std::int32_t, kStartBuildingOrder> colony_buildings{};
+    std::int32_t colony_pop_base = 0;
+    std::int32_t colony_pop_factor = 0;
+    std::int32_t colony_pop_divisor = 1;
+    std::int32_t colony_pop_small_limit = 0;
+    std::int32_t colony_pop_home = 0;
+    std::int32_t freighter_base = 0;
+    std::int32_t freighter_step = 1;
     std::array<std::int32_t, kSkillEntries> skill_mask{};
     std::array<std::int32_t, kSkillEntries> skill_kind{};
     std::array<std::int32_t, 31> pick_remap{};

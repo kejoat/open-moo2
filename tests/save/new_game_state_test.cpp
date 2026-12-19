@@ -12,6 +12,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/advanced_start.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2;
@@ -66,7 +67,7 @@ save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std:
     in.seed = seed;
     in.start = sim::new_game_start(rules().new_game, s, 5, 0, seed, picks);
     const auto galaxy =
-        sim::generate_galaxy(rules().galaxy, inputs, sim::make_galaxy_settings(s, in.start.traits, seed));
+        sim::generate_galaxy(rules().galaxy, inputs, sim::new_game_galaxy_settings(s, in.start, rules().leaders, seed));
     REQUIRE(galaxy.has_value());
     in.galaxy = *galaxy;
     in.human_ruler = "Ruler";
@@ -101,6 +102,8 @@ save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std:
     in.economy = &rules().economy;
     in.leaders = &rules().leaders;
     in.ai = &rules().ai;
+    in.movement = &rules().movement;
+    in.turn_small = &rules().turn_small;
     return in;
 }
 

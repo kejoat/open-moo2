@@ -21,8 +21,10 @@
 #include "openmoo2/sim/economy_rules.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/leader_rules.hpp"
+#include "openmoo2/sim/movement_rules.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/research_rules.hpp"
+#include "openmoo2/sim/turn_small.hpp"
 
 namespace openmoo2::save {
 
@@ -36,7 +38,8 @@ struct NewGameStateInput {
     sim::NewGameSettings settings{};
     std::uint32_t seed = 0;  // the galaxy seed
     sim::NewGameStart start{};
-    sim::GeneratedGalaxy galaxy{};
+    sim::GeneratedGalaxy
+        galaxy{};               // made with sim::new_game_galaxy_settings (an advanced start needs its leader offers)
     std::string human_ruler{};  // the human's ruler name (the one entered on the name screen)
 
     // Texts and records of the player's data.
@@ -60,6 +63,8 @@ struct NewGameStateInput {
     const sim::EconomyRules* economy = nullptr;
     const sim::LeaderRules* leaders = nullptr;
     const sim::AiRules* ai = nullptr;
+    const sim::MovementRules* movement = nullptr;
+    const sim::TurnSmallRules* turn_small = nullptr;
 };
 
 // Builds the state. Errors name what is missing or out of range (a rule table that is not given, a pool that does not

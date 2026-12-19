@@ -392,6 +392,12 @@ public:
         place_monsters();
         monsters_into_ships();
         wormholes();
+        if (cfg_.leader_offers) {
+            offers_ = cfg_.leader_offers(rng_);
+            for (const auto& [leader, empire] : offers_) {
+                leader_state_.at(uz(leader)) = LEADER_OFFERED;
+            }
+        }
         maroon_heroes();
         block_lanes(R.lane_block_radius);
         for (int s = star_total_ - 1; s >= 0; --s) {
@@ -405,6 +411,7 @@ public:
         if (home_planets_[0] > -1) {
             sset(pget(home_planets_[0], P_STAR), S_OWNER, 0);
         }
+        rng_after_ = rng_.seed();
         rng_.set_seed(cfg_.seed);
         return result();
     }
@@ -434,6 +441,8 @@ private:
     std::vector<std::pair<int, int>> monster_list_;  // (star, owner code 10..14; 9 = the guardian), in table order
     std::vector<int> leader_state_;
     std::vector<std::pair<int, int>> stranded_;
+    std::vector<std::pair<std::int32_t, std::int32_t>> offers_;
+    std::uint32_t rng_after_ = 0;
 
     // Working data of the advanced start's colony step, per empire (docs/re/advanced-start.md).
     struct AdvRec {  // one listed planet (the original's 10-byte record)
@@ -2710,6 +2719,8 @@ private:
             g.stranded.emplace_back(h, s);
         }
         g.draws = rng_.calls();
+        g.offers = offers_;
+        g.rng_after = rng_after_;
         g.monster_ships = static_cast<std::uint8_t>(monster_ships_);
         g.monster_list = monster_list_;
         return g;

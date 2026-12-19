@@ -7,6 +7,7 @@
 // nebula pictures) as GalaxyInputs, filled by the content layer. Nothing of the player's data is stored in the repo.
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -14,6 +15,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
+#include "openmoo2/sim/rng.hpp"
 
 namespace openmoo2::sim {
 
@@ -125,6 +127,9 @@ struct GalaxySettings {
     std::vector<RaceTraits> races{};     // one per player; empty = plain traits
     std::vector<std::int8_t> leaders{};  // state byte of the 67 leaders before the step, -1 = free; empty = all free
     GalaxyOptions options{};             // Remake options; default = the original generator
+    // Advanced start: the leaders the empires are offered, drawn between the wormholes and the stranded leaders
+    // ((leader, empire); sim::start_leader_offers). They are not free for the stranded leaders. Empty = no such draws.
+    std::function<std::vector<std::pair<std::int32_t, std::int32_t>>(Rng&)> leader_offers{};
 };
 
 struct GeneratedStar {
@@ -175,7 +180,9 @@ struct GeneratedGalaxy {
     std::uint8_t monster_ships = 0;  // ship table records of the monsters and the Orion guardian (start fleets)
     // The same ships by star and owner code (10..14 the monster kinds, 9 the guardian), in ship table order.
     std::vector<std::pair<std::int32_t, std::int32_t>> monster_list{};
-    std::uint64_t draws = 0;  // rnd calls, for parity runs
+    std::uint64_t draws = 0;                                      // rnd calls, for parity runs
+    std::vector<std::pair<std::int32_t, std::int32_t>> offers{};  // (leader, empire) of GalaxySettings::leader_offers
+    std::uint32_t rng_after = 0;  // the stream after the last draw (the advanced start's fleets go on with it)
 };
 
 // Runs the generator. Errors (bad settings, data that does not fit, an internal limit reached) say what and where.

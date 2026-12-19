@@ -117,6 +117,8 @@ save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std:
     in.economy = &rules().economy;
     in.leaders = &rules().leaders;
     in.ai = &rules().ai;
+    in.movement = &rules().movement;
+    in.turn_small = &rules().turn_small;
     return in;
 }
 

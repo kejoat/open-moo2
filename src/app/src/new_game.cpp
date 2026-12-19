@@ -24,6 +24,7 @@
 #include "openmoo2/save/player_marks.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/advanced_start.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -97,6 +98,8 @@ Expected<save::NewGameStateInput, std::string> state_input(Session& session, con
     in.economy = &session.rules->economy;
     in.leaders = &session.rules->leaders;
     in.ai = &session.rules->ai;
+    in.movement = &session.rules->movement;
+    in.turn_small = &session.rules->turn_small;
     return in;
 }
 
@@ -205,7 +208,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     for (const sim::PlayerSetup& p : start.players) {
         races.push_back(p.race);
     }
-    sim::GalaxySettings gs = sim::make_galaxy_settings(settings, start.traits, seed);
+    sim::GalaxySettings gs = sim::new_game_galaxy_settings(settings, start, session.rules->leaders, seed);
     gs.options = sim::galaxy_options_from(session.new_game_rule_options);
     auto galaxy = sim::generate_galaxy(session.rules->galaxy, *inputs, gs);
     if (!galaxy) {
