@@ -261,7 +261,7 @@ std::vector<std::string> clips_of_bombing(EconomyState& s, int attacker_ship_own
     env.tactical_bombardment = [&s](const std::vector<int>&, int, BombRecord& rec) {
         rec[3] = static_cast<std::uint8_t>(s.rng.rnd(1) + 3);
     };
-    env.human_choice = [](const ColonyChoice&) { return 2; };
+    env.human_choice = [](const ColonyChoice&) { return 1; };  // destroy
     std::vector<std::string> clips;
     env.screen = [&clips](const char* what, int, int) { clips.emplace_back(what); };
     const CampaignCombatEnv combat;
@@ -288,7 +288,7 @@ TEST_CASE("colony attack: the destroy film is asked for only when a human destro
 TEST_CASE("colony attack: the monster film is asked for only when it bombs a human colony", "[sim][colony]") {
     EconomyState human = world(3);
     const auto yes = clips_of_bombing(human, 10, 0x64);
-    CHECK(std::ranges::count(yes, "monster_clip") <= 1);
+    CHECK(std::ranges::count(yes, "monster_clip") == 1);
     CHECK(std::ranges::count(yes, "planet_destroyed_clip") == 0);
     EconomyState computer = world(3);
     const auto no = clips_of_bombing(computer, 10, 0);

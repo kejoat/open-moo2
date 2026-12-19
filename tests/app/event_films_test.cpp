@@ -2,11 +2,12 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The films of the battle step when a film cannot be played (issue #260): the program logs a warning and goes on.
 // No player data: a session without data files or sound sink stands in for a missing clip.
+#include "../../src/app/src/event_films.hpp"
+
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <string>
 
-#include "../../src/app/src/event_films.hpp"
 #include "openmoo2/core/log.hpp"
 
 using namespace openmoo2;
