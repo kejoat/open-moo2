@@ -5,13 +5,17 @@
 // whole saved game right after the audience and after the next turn. Needs the player's own data and saves (owner's PC
 // only); runs when MOO2_LBX_DIR names the data folder and OPENMOO2_AUDIENCE_PLAY_CASES a local text file with blocks of
 //
-//   case NAME START.GAM EMPIRE            the audience with EMPIRE opens
-//   pin                                   the generator gets START's state again (as it was set in the running
-//   original) draws N                               the generator made N steps since `pin` (counted in the running
-//   original) click X,Y                             a click; `move X,Y` only moves the pointer picture FILE.png
-//   [x,y,w,h]...         the screen equals the capture except in the rectangles (the capture's pointer) closed the
-//   audience is over records BEFORE.GAM                    the saved game equals the original's save turn AFTER.GAM one
-//   turn with BEFORE's generator: the saved game equals the original's again
+// clang-format off
+//   case NAME START.GAM EMPIRE         the audience with EMPIRE opens
+//   pin                                the generator gets START's state again (as it was set in the running original)
+//   draws N                            the generator made N steps since `pin` (counted in the running original)
+//   click X,Y                          a click; `move X,Y` only moves the pointer
+//   picture FILE.png [x,y,w,h]...      the screen equals the capture except in the rectangles (the capture's pointer)
+//   closed                             the audience is over
+//   records BEFORE.GAM                 the saved game equals the original's save
+//   turn AFTER.GAM                     one turn with BEFORE's generator: the saved game equals the original's again
+//   lost                               the empire surrendered: the map presses TURN by itself, the turn ends the game
+// clang-format on
 //
 // (files: absolute or relative to the case file). The picture of the room and the hologram moves, so a capture is
 // compared with every picture of the loop and the best one counts (the same for how long the message is shown). The
@@ -40,6 +44,7 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/rng.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -62,7 +67,11 @@ std::vector<int> numbers(const std::string& text, std::size_t count) {
 struct Range {
     std::size_t from, to;
 };
-constexpr std::array<Range, 4> kNoise{{{0x04, 0x29}, {0x43, 0x44}, {0x257, 0x25B}, {0x31BE8, 0x31BE9}}};
+constexpr std::array<Range, 5> kNoise{{{0x04, 0x29},          // the name
+                                       {0x43, 0x44},          // the slot saved last
+                                       {0x257, 0x25B},        // the generator: the map draws from it
+                                       {0x31BE8, 0x31BE9},    // the map's animation
+                                       {0x3283E, 0x3283F}}};  // the turn summary was shown: not opened here
 
 struct Table {
     std::string_view name;
@@ -117,9 +126,12 @@ void set_generator(app::Session& session, std::uint32_t seed) {
     session.save = std::move(next);
 }
 
+constexpr std::int32_t kMessageRows = 400;  // the message and its outline lie below
+
 struct Replay {
     fs::path folder;
     app::Session session;
+    std::unique_ptr<ui::Screen> map;
     std::unique_ptr<ui::Screen> screen;
     std::uint32_t start_seed = 0;
     bool closed = false;
@@ -154,12 +166,17 @@ struct Replay {
         render::Point first{-1, -1};
         ui::Surface kept;
         ui::AudienceState best_state = audience->state();
-        const auto compare = [&](const ui::AudienceState& state) {
+        int above = 0;  // differences above the message, the same for every time it was shown
+        const auto compare = [&](const ui::AudienceState& state, std::int32_t from = 0) {
             ui::draw_audience(surface, audience->art(), audience->view(), state);
             const formats::Palette pal = surface.rgb_palette();
-            int differ = 0;
+            int differ = from > 0 ? above : 0;
             render::Point at{-1, -1};
-            for (std::int32_t y = 0; y < 480; ++y) {
+            int upper = 0;
+            for (std::int32_t y = from; y < 480 && differ < best; ++y) {
+                if (y == kMessageRows) {
+                    upper = differ;
+                }
                 for (std::int32_t x = 0; x < 640; ++x) {
                     const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
                     const std::size_t k = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
@@ -174,36 +191,43 @@ struct Replay {
             }
             if (differ < best) {
                 best = differ;
+                above = from > 0 ? above : upper;
                 first = at;
                 kept = surface;
                 best_state = state;
             }
         };
         constexpr auto kLoop = static_cast<std::int32_t>(ui::kAudienceLoopFrames);
-        for (std::int32_t n = 0; n < kLoop && best > 0; ++n) {
+        constexpr auto kEntrance = static_cast<std::int32_t>(ui::kAudienceEntranceFrames);
+        for (std::int32_t n = 0; n < static_cast<std::int32_t>(ui::kAudienceLoopPictures) && best > 0; ++n) {
             ui::AudienceState state = audience->state();
-            state.frame = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) + n;
+            state.frame = kEntrance + n;
             compare(state);
         }
-        for (std::int32_t n = 0; n < kLoop && best > 0; ++n) {
-            ui::AudienceState state = best_state;
-            state.message_frames = n;
-            compare(state);
-        }
-        for (std::int32_t n = 0; n < kLoop * kLoop && best > 0 && !best_state.past.empty(); ++n) {
-            ui::AudienceState state = best_state;  // the messages before: each of them shown for the same time
-            state.message_frames = n / kLoop;
+        const std::int32_t picture_frame = best_state.frame;
+        for (std::int32_t n = 0; n < 3 * kLoop * kLoop && best > 0; ++n) {
+            ui::AudienceState state = audience->state();
+            // In the first round, the second (its first 32 pictures may look the same) or a later one.
+            const std::int32_t round = n / (kLoop * kLoop);
+            state.frame = picture_frame + (round == 0 ? 0 : (round == 1 ? kLoop - 1 : 3 * (kLoop - 1)));
+            state.message_frames = n / kLoop % kLoop;
+            // The messages before: each of them shown for the same time.
             std::int32_t ended = state.message_frames + 1;
             for (auto past = state.past.rbegin(); past != state.past.rend(); ++past, ended += n % kLoop + 1) {
                 past->first = ended;
                 past->last = ended + n % kLoop;
             }
-            compare(state);
+            if (state.past.empty() && n % kLoop != 0) {
+                continue;
+            }
+            compare(state, kMessageRows);
         }
         if (best > 0) {
             test::dump_screen_case(name, kept, kept.rgb_palette(), *png);
         }
-        INFO(name << ": " << best << " pixels differ, the first at " << first.x << "," << first.y);
+        INFO(name << ": " << best << " pixels differ, the first at " << first.x << "," << first.y << "; loop frame "
+                  << best_state.frame - kEntrance << ", message for " << best_state.message_frames << " frames, "
+                  << best_state.past.size() << " before");
         CHECK(best == 0);
         ++pictures;
     }
@@ -276,9 +300,10 @@ TEST_CASE("audience play: the same clicks give the original's pictures and saves
             play->session.rules = shared_rules;
             play->session.game_mode = save::SidecarMode::classic;
             play->session.program_mode = save::SidecarMode::classic;
-            const auto map = app::open_galaxy_map(options, play->session);
+            auto map = app::open_galaxy_map(options, play->session);
             INFO((map ? std::string{} : map.error()));
             REQUIRE(map.has_value());
+            play->map = std::move(*map);
             play->start_seed = play->session.save->header.rng_seed;
             auto screen = app::open_audience_screen(play->session, empire);
             INFO((screen ? std::string{} : screen.error()));
@@ -323,6 +348,24 @@ TEST_CASE("audience play: the same clicks give the original's pictures and saves
             CHECK(play->closed);
         } else if (what == "records") {
             set_generator(play->session, play->compare_save(value).header.rng_seed);
+        } else if (what == "lost") {
+            // The empire surrendered: the map presses TURN by itself, and the turn ends the game.
+            auto* map = dynamic_cast<ui::GalaxyMapScreen*>(play->map.get());
+            REQUIRE(map != nullptr);
+            int pressed = 0;
+            map->set_turn_handler([&pressed] {
+                ++pressed;
+                return ui::Transition::stay();
+            });
+            for (int t = 0; t < 5; ++t) {
+                (void)map->tick();
+            }
+            CHECK(pressed == 1);
+            const std::string error = app::end_turn(play->session);
+            INFO(error);
+            REQUIRE(error.empty());
+            REQUIRE(play->session.game_end.has_value());
+            CHECK(play->session.game_end->ending == ui::EndingCase::no_human_left);
         } else {
             REQUIRE(what == "turn");
             const std::string error = app::end_turn(play->session);

@@ -1104,6 +1104,10 @@ Transition GalaxyMapScreen::tick() {
         start_prompt_ = nullptr;
         return prompt(*this);
     }
+    if (turn_demand_ && turn_demand_()) {
+        turn_demand_ = nullptr;
+        return press_turn();
+    }
     if (++ticks_ % kTicksPerStep == 0) {
         viewport_.animation = static_cast<std::uint8_t>((viewport_.animation + 1) & 7U);
         viewport_.value_pulse = value_pulse(ticks_ / kTicksPerStep);

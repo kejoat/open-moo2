@@ -31,7 +31,16 @@
 namespace openmoo2::ui {
 
 inline constexpr std::size_t kAudienceEntranceFrames = 38;
+// The hologram: its 32 frames once, then the frames 1..31 again and again, drawn over what the round before left (frame
+// 0, the only whole picture, is never drawn again). So there are 32 pictures of the first and 31 of every later round.
 inline constexpr std::size_t kAudienceLoopFrames = 32;
+inline constexpr std::size_t kAudienceLoopPictures = 2 * kAudienceLoopFrames - 1;
+
+// The picture of the hologram after `shown` frames since its start (0 = the first one).
+[[nodiscard]] constexpr std::size_t audience_loop_picture(std::int32_t shown) noexcept {
+    constexpr auto kFirst = static_cast<std::int32_t>(kAudienceLoopFrames);
+    return static_cast<std::size_t>(shown < kFirst ? shown : kFirst + (shown - kFirst) % (kFirst - 1));
+}
 
 // The texts of one menu level: the question and the entries.
 struct AudienceMenuText {
@@ -116,7 +125,7 @@ struct AudiencePastMessage {
 
 // What changes while the scene is open (presentation state).
 struct AudienceState {
-    std::int32_t frame = 0;                   // 0 .. 37: the entrance; then 38 + n: loop frame n (the loop repeats)
+    std::int32_t frame = 0;                   // 0 .. 37: the entrance; then 38 + n: n hologram frames since its start
     bool still = false;                       // no entrance and no movement: AudienceArt::still
     std::int32_t message_frames = 0;          // how many loop frames came after the one the message appeared with
     std::vector<AudiencePastMessage> past{};  // the newest one last

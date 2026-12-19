@@ -272,3 +272,20 @@ TEST_CASE("galaxy map screen: opening a fleet from the keyboard brings its star 
     (void)map.open_fleet(0);
     CHECK(camera == ui::MapCamera{});
 }
+
+TEST_CASE("galaxy map: TURN presses itself once when the empire surrendered", "[ui][map]") {
+    ui::GalaxyMapScreen map(wide_view(), ui::MapViewport::whole_galaxy(15, 1), nullptr);
+    int turns = 0;
+    bool surrendered = false;
+    map.set_turn_handler([&] {
+        ++turns;
+        return ui::Transition::stay();
+    });
+    map.set_turn_demand([&] { return surrendered; });
+    (void)map.tick();
+    CHECK(turns == 0);
+    surrendered = true;
+    (void)map.tick();
+    (void)map.tick();
+    CHECK(turns == 1);
+}
