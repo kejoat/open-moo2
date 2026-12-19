@@ -28,6 +28,7 @@ openmoo2_add_module(app
         src/settings_store.cpp
         src/leader_offers.cpp
         src/ship_design_flow.cpp
+        src/event_films.cpp
         src/turn_reports.cpp
         src/turn_run.cpp
         src/race_picks_window.cpp

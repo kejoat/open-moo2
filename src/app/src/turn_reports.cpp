@@ -8,6 +8,7 @@
 #include <format>
 
 #include "battle_questions.hpp"
+#include "event_films.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
@@ -18,7 +19,6 @@
 #include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/ui/assets.hpp"
-#include "openmoo2/ui/event_clip_screen.hpp"
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/invader_room_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -364,16 +364,12 @@ ui::Transition next_invader_notice(Session& session) {
         return ui::Transition::push(
             std::make_unique<ui::InvaderRoomScreen>(std::move(*art), session.options.animations));
     }
-    if (session.audio_sink == nullptr) {  // no clips without a sound sink
+    auto film = event_film(session, kWaveClip);
+    if (!film) {
+        OPENMOO2_LOG_WARN("app", "the film of a wave is skipped: {}", film.error());
         return ui::Transition::stay();
     }
-    auto frame = ui::load_event_clip_frame(*session.assets);
-    auto clip = make_video_loader(*session.files, *session.audio_sink)(kWaveClip);
-    if (!frame || !clip) {
-        OPENMOO2_LOG_WARN("app", "the film of a wave is skipped: {}", !frame ? frame.error() : clip.error());
-        return ui::Transition::stay();
-    }
-    return ui::Transition::push(std::make_unique<ui::EventClipScreen>(std::move(*frame), std::move(*clip)));
+    return ui::Transition::push(std::move(*film));
 }
 
 ui::Transition next_turn_summary(Session& session) {

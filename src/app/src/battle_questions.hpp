@@ -16,6 +16,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/battle_film.hpp"
 #include "openmoo2/sim/colony_attack.hpp"
 #include "openmoo2/sim/combat_summary.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -25,7 +26,7 @@
 namespace openmoo2::app {
 
 struct BattleQuestion {
-    enum class Kind : std::uint8_t { target, choice, bombing, invasion, attacked, report, monster };
+    enum class Kind : std::uint8_t { target, choice, bombing, invasion, attacked, report, monster, film };
     Kind kind = Kind::target;
     sim::TurnState* turn = nullptr;       // valid while the turn waits
     sim::EconomyState* tables = nullptr;  // the same; the battle step keeps the tables here
@@ -42,6 +43,7 @@ struct BattleQuestion {
     std::function<render::TextStyle()> panel_style{};
     // Invasion: the blocks and the generator state before the fight (the screen replays it).
     sim::InvasionResult replay{};
+    sim::BattleFilm film{};  // film: which one, and what the box after it says
 };
 
 // What the human answers: for `target` (side, colony), -1/-1 = no attack; for `monster` the star it goes to, -1 = none;

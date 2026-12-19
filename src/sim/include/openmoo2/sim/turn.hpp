@@ -27,6 +27,7 @@
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
 #include "openmoo2/sim/ai_rules.hpp"
+#include "openmoo2/sim/battle_film.hpp"
 #include "openmoo2/sim/battles.hpp"
 #include "openmoo2/sim/colony_attack.hpp"
 #include "openmoo2/sim/combat_rules.hpp"
@@ -261,7 +262,8 @@ struct TurnState {
     // step 35. `invader_names`: the texts their five designs copy (player's data).
     InvaderState invaders{};
     std::array<std::string, kInvaderDesigns> invader_names{};
-    int step = 0;  // the step that runs (set by run_turn; hooks may read it)
+    std::string prize_ship_name{};  // the ship the empire that beats the guardian gets (the player's data too)
+    int step = 0;                   // the step that runs (set by run_turn; hooks may read it)
     // "Something happened to empire k this turn" flags (save 0x31FC9..0x31FD0; step 18 clears them, the arrival of a
     // ship and a shortfall of an empire at step 31 set them).
     std::array<std::uint8_t, 8> interesting{};
@@ -349,6 +351,9 @@ struct TurnHooks {
     // Step 25, after an auto-resolve battle with a human side (Tactical Combat off): the box with the counts of both
     // sides. Called after the battle's effects (the tables are the result's), no effect on the simulation.
     std::function<void(TurnState&, EconomyState& tables, const CombatSummary&)> battle_summary{};
+    // Step 25, a moment at which the original plays a film for a human (#260), called when the change it shows is made.
+    // No effect on the simulation; without a hook nothing is shown.
+    std::function<void(TurnState&, EconomyState& tables, const BattleFilm&)> battle_film{};
     // A battle with a human side while Tactical Combat is on: returns the original's 16-bit result (> 0 the attacker
     // won). Without a hook the battle is played with AUTO for both sides (run_tactical_battle); where that reaches a
     // path that is not ported, the auto-resolve battle is fought instead and a note is made.
