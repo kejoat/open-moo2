@@ -417,10 +417,13 @@ void FleetPanel::set_view(sim::FleetPanelView view) {
 void FleetPanel::show(sim::FleetPanelView view) {
     const std::vector<bool> marked = state_.marked;
     const bool all_marked = all_marked_;
+    const std::int32_t first_row = state_.first_row;
     set_view(std::move(view));
     if (marked.size() == state_.marked.size()) {
         state_.marked = marked;
         all_marked_ = all_marked;
+        // the same ships: the list stays where it was scrolled (#280)
+        state_.first_row = std::clamp(first_row, 0, std::max(0, state_.total_rows - 3));
     }
 }
 

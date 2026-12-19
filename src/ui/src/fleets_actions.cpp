@@ -70,6 +70,15 @@ const sim::FleetsShip* ship_of(const std::vector<sim::FleetsShip>& fleet, std::u
     return it != fleet.end() ? &*it : nullptr;
 }
 
+// The two lists are the same ships in the same order and differ at most in their names (a rename).
+bool only_names_differ(const std::vector<sim::FleetsShip>& a, const std::vector<sim::FleetsShip>& b) {
+    return std::ranges::equal(a, b, [](const sim::FleetsShip& x, const sim::FleetsShip& y) {
+        return x.slot == y.slot && x.owner == y.owner && x.colour == y.colour && x.picture == y.picture &&
+               x.hull == y.hull && x.kind == y.kind && x.hits == y.hits && x.max_hits == y.max_hits &&
+               x.details == y.details && x.travel == y.travel;
+    });
+}
+
 }  // namespace
 
 FleetsScreen::FleetsScreen(sim::FleetsView view, std::shared_ptr<const FleetsArt> art, FleetsHooks hooks)
@@ -125,6 +134,13 @@ void FleetsScreen::refresh() {
     const auto place = std::ranges::find(old_order, state_.icon) - old_order.begin();
     const std::int32_t row = state_.first_row;
     const std::int32_t hover_ship = state_.hover_ship;
+    // What a rename keeps (#280): when nothing but the names of the ships of the shown fleet changed, the marks, the
+    // ship the data panel describes and the trip stay as they were.
+    const std::int32_t old_icon = state_.icon;
+    const std::vector<bool> old_marks = state_.selected;
+    const std::optional<sim::MovePlan> old_plan = state_.plan;
+    const std::vector<sim::FleetsShip> old_ships =
+        old_icon >= 0 ? view_.ships[static_cast<std::size_t>(old_icon)] : std::vector<sim::FleetsShip>{};
     view_ = std::move(fresh->first);
     art_ = std::move(fresh->second);
     state_.hover_icon = -1;
@@ -149,6 +165,12 @@ void FleetsScreen::refresh() {
         }
     }
     show_icon(icon);
+    if (after == After::nothing && icon == old_icon && icon >= 0 &&
+        only_names_differ(old_ships, view_.ships[static_cast<std::size_t>(icon)])) {
+        state_.selected = old_marks;
+        state_.hover_ship = hover_ship;
+        state_.plan = old_plan;
+    }
     scroll(row);
     if (after == After::move && hover_ship < static_cast<std::int32_t>(state_.selected.size())) {
         state_.hover_ship = hover_ship;

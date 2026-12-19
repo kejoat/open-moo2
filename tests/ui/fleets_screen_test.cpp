@@ -277,3 +277,28 @@ TEST_CASE("fleets: the blinking icon and the lines step once a timer tick, 18.2 
     CHECK(screen.state().line_phase == 182 % 8);
     CHECK(screen.state().flash_frame == 182 % ui::kFleetsSmallFrames);
 }
+
+TEST_CASE("fleets screen: after a rename the marks stay, after another change they go (#280)", "[ui][fleets]") {
+    ui::FleetsHooks hooks;
+    std::uint64_t revision = 1;
+    std::function<void(sim::FleetsView&)> change = [](sim::FleetsView&) {};
+    hooks.revision = [&] { return revision; };
+    hooks.load = [&]() -> std::optional<std::pair<sim::FleetsView, std::shared_ptr<const ui::FleetsArt>>> {
+        sim::FleetsView v = order_view();
+        change(v);
+        return std::pair{v, screen_art()};
+    };
+    ui::FleetsScreen screen(order_view(), screen_art(), hooks);
+    screen.handle(press_at(ui::kFleetsAllAt));
+    REQUIRE(screen.selected_slots() == std::vector<std::uint16_t>{5, 7});
+    change = [](sim::FleetsView& v) { v.ships[0][0].name = "renamed"; };
+    ++revision;
+    screen.tick();
+    CHECK(screen.state().icon == 0);
+    CHECK(screen.selected_slots() == std::vector<std::uint16_t>{5, 7});  // the rename keeps the marks
+    CHECK(screen.view().ships[0][0].name == "renamed");
+    change = [](sim::FleetsView& v) { v.ships[0][0].hits = 3; };  // a damaged ship is not a rename
+    ++revision;
+    screen.tick();
+    CHECK(screen.selected_slots().empty());
+}

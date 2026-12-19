@@ -282,3 +282,26 @@ TEST_CASE("fleet panel: another empire's warship is named by its hull only", "[u
     v.ships[1].kind = 2;  // no warship
     CHECK(v.ship_label(1) == "Two");
 }
+
+TEST_CASE("fleet panel: showing the same ships again (a rename) keeps the marks and the scroll position (#280)",
+          "[ui][fleet-panel]") {
+    ui::FleetPanel panel(view_with(12), test_art(), {100, 100}, {});
+    REQUIRE(panel.layout().large);
+    ui::InputEvent wheel;
+    wheel.type = ui::InputEvent::Type::mouse_wheel;
+    wheel.wheel = -1;
+    const render::Point cell = panel.layout().cell(1);
+    wheel.pos = {cell.x + 5, cell.y + 5};
+    panel.handle(wheel);
+    REQUIRE(panel.state().first_row == 1);
+    panel.handle(left_click(inside(panel.layout().all_button())));  // unmark every ship
+    panel.handle(left_click({cell.x + 5, cell.y + 5}));
+    const std::vector<std::uint16_t> marked = panel.marked_slots();
+    REQUIRE(marked.size() == 1);
+    sim::FleetPanelView renamed = view_with(12);
+    renamed.ships[4].name = "new name";
+    panel.show(renamed);
+    CHECK(panel.state().first_row == 1);
+    CHECK(panel.marked_slots() == marked);
+    CHECK(panel.view().ships[4].name == "new name");
+}
