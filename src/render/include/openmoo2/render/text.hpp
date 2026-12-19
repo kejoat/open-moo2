@@ -51,11 +51,13 @@ struct FontSet {
 // never use codes 128 and up as letters, so these Latin-1 codes are free: `with_composed_umlauts` fills the codes of
 // A, O, U and a, o, u with a diaeresis in every font that has no glyph there, composed from the base letter and two
 // dots two rows above its top (fonts that already have a glyph there are untouched). The original's font data is never
-// changed; this works on the decoded copy and needs no German data folder.
-[[nodiscard]] FontSet with_composed_umlauts(FontSet fonts);
+// changed; this works on the decoded copy and needs no German data folder. The code of the sharp s gets two letters s.
+// `german` = the fonts of the German edition, which hold the real seven letters on ASCII symbol codes: the Latin-1
+// codes show those instead. ui::Assets::fonts() gives every screen fonts that went through this.
+[[nodiscard]] FontSet with_composed_umlauts(FontSet fonts, bool german = false);
 
-// UTF-8 to the codes of the fonts above: the six umlauts become their Latin-1 codes (0xC4 0xD6 0xDC 0xE4 0xF6 0xFC),
-// the sharp s becomes "ss", dashes and quotes become ASCII, any other non-ASCII character becomes '?'.
+// UTF-8 to the codes of the fonts above: the six umlauts and the sharp s become their Latin-1 codes (0xC4 0xD6 0xDC
+// 0xE4 0xF6 0xFC 0xDF), dashes and quotes become ASCII, any other non-ASCII character becomes '?'.
 [[nodiscard]] std::string utf8_to_font_text(std::string_view utf8);
 
 struct TextStyle {

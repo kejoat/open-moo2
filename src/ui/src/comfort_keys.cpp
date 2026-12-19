@@ -44,7 +44,7 @@ constexpr std::array<KeyHelp, 19> kHelp{{
     {"I", "I", "Information", "Informationen", &ComfortFeatures::screen_keys},
     {"S  or  F8", "S  oder  F8", "Research", "Forschung", &ComfortFeatures::screen_keys},
     {"D", "D", "Ship design", "Schiffsentwurf", nullptr},
-    {"T", "T", "End the turn", "Runde beenden", &ComfortFeatures::screen_keys},
+    {"T", "T", "End the turn", "Spielzug beenden", &ComfortFeatures::screen_keys},
     {"G", "G", "Save, load, quit", "Speichern, laden, beenden", nullptr},
     {"Tab", "Tab", "Next colony that builds nothing", "Nächste Kolonie ohne Bauauftrag", &ComfortFeatures::idle_keys},
     {"Shift + Tab", "Umschalt + Tab", "Next fleet without orders", "Nächste Flotte ohne Befehl",

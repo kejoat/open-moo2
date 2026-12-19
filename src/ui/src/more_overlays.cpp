@@ -232,8 +232,9 @@ void draw_research_turns(Surface& surface, const render::FontSet& fonts, const R
             continue;
         }
         const int n = *turns[p];
-        const std::string text = de ? std::format("etwa {} Runde{}", n, n == 1 ? "" : "n")
-                                    : std::format("about {} turn{}", n, n == 1 ? "" : "s");
+        const std::string text =
+            render::utf8_to_font_text(de ? std::format("etwa {} {}", n, n == 1 ? "Spielzug" : "Spielzüge")
+                                         : std::format("about {} turn{}", n, n == 1 ? "" : "s"));
         const render::Point o = research_slot_origin(mode, p);
         const std::int32_t w = render::text_width(fonts, style, text);
         render::draw_text(surface.pixels(), fonts, style, {o.x + kResearchCostRight - (w - 1), o.y + kTurnsDy}, text,

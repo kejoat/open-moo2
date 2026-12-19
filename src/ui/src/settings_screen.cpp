@@ -109,7 +109,7 @@ std::vector<SettingRow> make_rows() {
         kOverlays, &OverlaySettings::fleet_ships));
     rows.push_back(switch_row(G::overlays, {"Arrival of fleets", "Ankunft der Flotten"},
         {"Galaxy map: the turns until your next fleet arrives, at the star it flies to.",
-         "Sternenkarte: die Runden bis zur Ankunft deiner nächsten Flotte, am Zielstern."},
+         "Sternenkarte: die Spielzüge bis zur Ankunft deiner nächsten Flotte, am Zielstern."},
         kOverlays, &OverlaySettings::arrivals));
     rows.push_back(switch_row(G::overlays, {"Growth in the colony list", "Wachstum in der Kolonieliste"},
         {"Colony list: population, its limit and its growth below the name of every colony.",
@@ -125,14 +125,14 @@ std::vector<SettingRow> make_rows() {
                                   &ComfortSettings::comforts, f.member));
     }
 
-    rows.push_back(switch_row(G::game, {"Save every turn", "Jede Runde speichern"},
+    rows.push_back(switch_row(G::game, {"Save every turn", "Jeden Spielzug speichern"},
         {"Before every end of turn the game is saved in a slot of its own, beside the original's automatic save.",
-         "Vor jedem Rundenende wird in einen eigenen Platz gespeichert, zusätzlich zum automatischen Spielstand des "
-         "Originals."},
+         "Vor dem Ende jedes Spielzugs wird in einen eigenen Platz gespeichert, zusätzlich zum automatischen "
+         "Spielstand des Originals."},
         &ComfortSettings::auto_save_every_turn));
     rows.push_back({G::game, SettingKind::choice, {"Auto-save files to keep", "Anzahl automatischer Spielstände"},
         {"How many turns \"Save every turn\" keeps; the oldest file is replaced.",
-         "So viele Runden hält \"Jede Runde speichern\" zurück; der älteste Stand wird ersetzt."},
+         "So viele Spielzüge hält \"Jeden Spielzug speichern\" zurück; der älteste Stand wird ersetzt."},
         [](const ComfortSettings& v) { return v.comforts.autosave_slots; },
         [](ComfortSettings& v, int slots) {
             v.comforts.autosave_slots = std::clamp(slots, kAutosaveSlotsMin, kAutosaveSlotsMax);

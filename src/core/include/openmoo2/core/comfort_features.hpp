@@ -60,7 +60,7 @@ inline constexpr std::array<ComfortFlag, 6> kComfortFlags{{
      "The mouse wheel scrolls every list.", "Das Mausrad blättert in jeder Liste."},
     {"turn_warning", &ComfortFeatures::turn_warning, "Ask before a forgotten order", "Frage bei vergessenem Auftrag",
      "Ask before a turn ends while a colony builds nothing or no research is chosen.",
-     "Fragt vor dem Rundenende nach, wenn eine Kolonie nichts baut oder nichts erforscht wird."},
+     "Fragt vor dem Ende des Spielzugs nach, wenn eine Kolonie nichts baut oder nichts erforscht wird."},
     {"tooltips", &ComfortFeatures::tooltips, "Tooltips", "Kurzhilfen",
      "Explain a picture without a text when the pointer rests on it.",
      "Erklärt Bilder ohne Text, sobald der Mauszeiger darauf ruht."},

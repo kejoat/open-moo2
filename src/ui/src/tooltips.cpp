@@ -35,7 +35,7 @@ std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, Lang
     const bool de = language == Language::german;
     switch (what) {
         case ColonyColumn::population:
-            return de ? std::format("Bevölkerung: {} von höchstens {}\nWachstum: {:+}k pro Runde", row.population,
+            return de ? std::format("Bevölkerung: {} von höchstens {}\nWachstum: {:+}k pro Spielzug", row.population,
                                     row.max_population, row.growth)
                       : std::format("Population: {} of at most {}\nGrowth: {:+}k a turn", row.population,
                                     row.max_population, row.growth);
@@ -83,7 +83,7 @@ std::string production_line(const sim::ColonyView& view, std::size_t kind, Langu
         case 2:
             return de ? std::format("Forschung: {} Punkte", made) : std::format("Research: {} points", made);
         default:
-            return de ? std::format("Geld: {} BC eingenommen, {} BC Unterhalt", made, used)
+            return de ? std::format("Geld: {} MC eingenommen, {} MC Unterhalt", made, used)
                       : std::format("Money: {} BC earned, {} BC upkeep", made, used);
     }
 }
@@ -97,18 +97,18 @@ std::string map_panel_tooltip(render::Point at, std::int32_t width, const sim::M
     const bool de = language == Language::german;
     switch (static_cast<ValueBox>(box - kValueBoxes.begin())) {
         case ValueBox::money:
-            return de ? std::format("Staatskasse: {} BC\n{:+} BC pro Runde", v.treasury, v.income)
+            return de ? std::format("Staatskasse: {} MC\n{:+} MC pro Spielzug", v.treasury, v.income)
                       : std::format("Treasury: {} BC\n{:+} BC a turn", v.treasury, v.income);
         case ValueBox::command:
             return de ? std::format("Kommandopunkte: {} von {} belegt", v.command_used, v.command_points)
                       : std::format("Command points: {} of {} used", v.command_used, v.command_points);
         case ValueBox::food:
-            return de ? std::format("Nahrung: {:+} pro Runde", v.food) : std::format("Food: {:+} a turn", v.food);
+            return de ? std::format("Nahrung: {:+} pro Spielzug", v.food) : std::format("Food: {:+} a turn", v.food);
         case ValueBox::freighters:
             return de ? std::format("Frachtschiffe: {} von {} frei", v.freighters_free, v.freighters)
                       : std::format("Freighters: {} of {} free", v.freighters_free, v.freighters);
         case ValueBox::research:
-            return de ? std::format("Forschung: {} Punkte pro Runde\nKlick: Projekt wählen", v.research)
+            return de ? std::format("Forschung: {} Punkte pro Spielzug\nKlick: Projekt wählen", v.research)
                       : std::format("Research: {} points a turn\nClick: choose a project", v.research);
     }
     return {};
@@ -124,7 +124,7 @@ std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, La
         text += std::format("{} {}", fleet.ships, de ? "Schiffe" : "ships");
     }
     if (fleet.eta >= 0) {
-        text += de ? std::format("\nAnkunft in {} Runde{}", fleet.eta, fleet.eta == 1 ? "" : "n")
+        text += de ? std::format("\nAnkunft in {} {}", fleet.eta, fleet.eta == 1 ? "Spielzug" : "Spielzügen")
                    : std::format("\nArrives in {} turn{}", fleet.eta, fleet.eta == 1 ? "" : "s");
     }
     return text;

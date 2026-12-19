@@ -19,6 +19,7 @@
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
+#include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/custom_race.hpp"
@@ -167,7 +168,7 @@ inline constexpr std::int32_t kRaceButtonWidth = 123;
 inline constexpr std::int32_t kRaceButtonHeight = 45;
 inline constexpr std::size_t kDefaultRaceHighlight = 6;      // hypothesis: the first highlight of a fresh game
 inline constexpr render::Point kRaceDescriptionAt{50, 391};  // first line of the description under the portrait
-inline constexpr std::int32_t kRaceDescriptionWidth = 295;   // wrap width: the data allows 292..297
+inline constexpr std::int32_t kRaceDescriptionWidth = 295;   // the width the original gives its printer (0x5C190)
 
 [[nodiscard]] render::Point race_button_origin(std::size_t button) noexcept;
 
@@ -184,16 +185,12 @@ struct RaceSelectArt {
     std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, kRaceButtons> buttons{};  // RACESEL.LBX 1 + n
     std::shared_ptr<const render::FontSet> fonts{};
     // The wrapped description lines of each premade race (the custom button has none).
-    std::array<std::vector<std::string>, kRaceButtons> descriptions{};
+    std::array<render::ParagraphLayout, kRaceButtons> descriptions{};
 };
 
 // `rules` gives the amounts the description prints; the texts come from the data's own tables.
 [[nodiscard]] Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art(
     Assets& assets, const sim::RaceRules& rules);
-
-// Greedy word wrap at spaces: a line is as wide as fits `width` pixels (font `font` of `fonts`, advance sum).
-[[nodiscard]] std::vector<std::string> wrap_text(const render::FontSet& fonts, std::size_t font, std::string_view text,
-                                                 std::int32_t width);
 
 inline constexpr render::Point kRacePictureTitleAt{367, 48};
 

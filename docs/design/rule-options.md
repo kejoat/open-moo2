@@ -123,14 +123,15 @@ the wheel scrolls by 3 rows, the scroll bar has arrows and a thumb to drag (#197
 box, beside the options it goes back.
 
 **Language and umlauts (#194)**: the window's own texts (and the registry's `name_de` / `help_de`) are UTF-8 in the
-source. The language is the comfort setting `language = auto|en|de` (settings file, default `auto` = that of the game data) or `--language en|de` on
-the command line (the command line is never written back). The game's fonts have no umlaut glyphs (the German
-edition's language font puts them on ASCII symbol codes, `docs/re/formats/lbx-text.md`, and the remake's own texts
-never use those), so the window draws them the way the font allows: `render::with_composed_umlauts` fills the Latin-1
-codes of A/O/U/a/o/u with a diaeresis in every font that has no glyph there, composed from the base letter and two dots
-two rows above its top; `render::utf8_to_font_text` maps the text to those codes (the sharp s becomes "ss": the fonts
-have no glyph and it is not composed). It works with any edition's data, English or German, and never changes the
-original's font data. The settings screen uses the same mechanism.
+source. The language is the comfort setting `language = auto|en|de` (settings file; default `auto` = that of the game data,
+German for a German edition) or `--language en|de` on the command line (the command line is never written back). The
+game's fonts have no umlaut glyphs (the German edition's language font puts them on ASCII symbol codes,
+`docs/re/formats/lbx-text.md`, and the remake's own texts never use those), so the window draws them the way the font
+allows: `render::with_composed_umlauts` fills the Latin-1 codes of A/O/U/a/o/u with a diaeresis in every font that has
+no glyph there, composed from the base letter and two dots two rows above its top; `render::utf8_to_font_text` maps
+the text to those codes (the sharp s of the English fonts is two letters s). With the fonts of the German edition the
+codes show its real letters, the sharp s included. It works with any edition's data, English or German, and never
+changes the original's font data. The settings screen uses the same mechanism.
 
 **Remembered choice (#194)**: accepting the Rules window **of a new game** (not the one of an imported save, #241)
 stores the chosen set in the settings file: `last_rules_classic`
