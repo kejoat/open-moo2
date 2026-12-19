@@ -34,7 +34,7 @@ number:
 | Orion | 0x15B | Orion part | always |
 | Antares | 0x153 | Antares part | always |
 | council | 0x156 | council part | only when the part is above 0 |
-| total | 0x157 | the final score (after the race modifier) | always; a three-row rule over the number |
+| total | 0x157 | the final score (after the race modifier) | always; a three-row rule over the number; the number starts where its dots end, up to two pixels after the place at x 499 - its width (0x9DC76, German and English captures, #272). *Static*: with a race modifier the original prints base, factor and result instead of the result alone; the remake prints the result (open) |
 
 Row tops (pixels): 143, +22, +45, +67, +45, +17, +17, +17, (+17 when the council row shows), then +23 for the total.
 The H strings are the game's message pool ([`labels.csv`](labels.csv) `message_text`), the same table the HStrings
@@ -63,7 +63,10 @@ small texts) and the icon rows are excluded.
 Ten rows, the highest score first: row k at y 135 + 29 k; leader name at x 164, race name at x 292 (1 pixel lower),
 difficulty word at x 364 (1 pixel lower; E strings 545, 280, 190, 318, 328 for difficulty 0 .. 4), score right-aligned
 at x 501; font 4, colour set (0xEF, 0xF4); the rank numbers are part of the picture. The original pulses the colour of the
-row just entered (not drawn). *Live*: 99.5 percent of the pixels equal, the rest are one-pixel row differences.
+row just entered (not drawn). In the other languages (German: *live* 2026-12-19, #272) the race and difficulty words of
+all rows share one font: the smallest that any of them needs from font 4 and spacing 2 down (spacing 2, 1, then the next
+font) to be narrower than 67 (race) and 86 pixels (difficulty); the spacing is the smallest of each column, and their top is
+the row's y + 16 - the font's height. *Live*: 99.5 percent of the pixels equal, the rest are one-pixel row differences.
 
 ## 4. The file `HOF.M2` (static + live)
 

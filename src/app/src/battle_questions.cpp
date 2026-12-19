@@ -405,11 +405,22 @@ Expected<ui::CombatReport, std::string> make_report(Session& session, const sim:
     if (!e) {
         return Unexpected<std::string>{e.error()};
     }
+    // The original names monsters and invaders with English words in every language; the fix takes the data's language.
+    bool english = session.assets->language() == 0;
+    auto side_texts = *e;
+    if (!english && !rule_option_on(session, "fix.ui.battle_report_names")) {
+        if (auto words = session.assets->english_e_strings()) {
+            side_texts = *words;
+            english = true;
+        } else {
+            OPENMOO2_LOG_WARN("app", "battle report: no English names in the data: {}", words.error());
+        }
+    }
     const auto side_name = [&](int side) {
-        return side >= 0 && side < kEmpires ? race_name(game, side)
-                                            : report_side_name(
-                                                  side, session.assets->language() == 0,
-                                                  [&](std::size_t number) { return table_text(**e, number); });
+        return side >= 0 && side < kEmpires
+                   ? race_name(game, side)
+                   : report_side_name(
+                         side, english, [&](std::size_t number) { return table_text(*side_texts, number); });
     };
     auto tech = session.assets->tech_names();
     if (!tech) {

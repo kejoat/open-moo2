@@ -5,18 +5,26 @@
 namespace openmoo2::sim {
 namespace {
 
-constexpr int pLeaderName = 0x01, pRaceId = 0x25, pLastVote = 0xE71, kNameBytes = 20;
+constexpr int pLeaderName = 0x01, pRaceName = 0x15, pRaceId = 0x25, pLastVote = 0xE71, kNameBytes = 20,
+              kRaceNameBytes = 16;
 
-std::string name_of(const RecordTable& t, int record) {
+std::string text_of(const RecordTable& t, int record, int offset) {
     std::string s;
-    for (int i = 0; i < kNameBytes - 1; ++i) {
-        const int c = t.u8(record, pLeaderName + i);
+    for (int i = 0; i < kNameBytes - 1 && (offset != pRaceName || i < kRaceNameBytes - 1); ++i) {
+        const int c = t.u8(record, offset + i);
         if (c == 0) {
             break;
         }
         s.push_back(static_cast<char>(c));
     }
     return s;
+}
+
+std::string name_of(const RecordTable& t, int record) {
+    return text_of(t, record, pLeaderName);
+}
+std::string race_name_of(const RecordTable& t, int record) {
+    return text_of(t, record, pRaceName);
 }
 
 }  // namespace
@@ -28,6 +36,7 @@ CouncilView council_view(const CouncilState& s, const CouncilRules& rules) {
     for (std::size_t i = 0; i < 2; ++i) {
         v.candidate_race[i] = s.players.u8(s.cand[i], pRaceId);
         v.candidate_leader[i] = name_of(s.players, s.cand[i]);
+        v.candidate_race_name[i] = race_name_of(s.players, s.cand[i]);
     }
     for (std::size_t i = 0; i < s.voters.size(); ++i) {
         CouncilVoterView w;
@@ -35,6 +44,7 @@ CouncilView council_view(const CouncilState& s, const CouncilRules& rules) {
         w.race = s.players.u8(w.empire, pRaceId);
         w.votes = i < s.votes.size() ? s.votes[i] : 0;
         w.leader = name_of(s.players, w.empire);
+        w.race_name = race_name_of(s.players, w.empire);
         if (w.empire != s.current) {
             const int last = s.players.u8(w.empire, pLastVote);
             w.vote = last == s.cand[0] ? 1 : last == s.cand[1] ? 2 : 0;
@@ -47,6 +57,7 @@ CouncilView council_view(const CouncilState& s, const CouncilRules& rules) {
     v.human = s.current;
     v.human_race = s.players.u8(s.current, pRaceId);
     v.human_leader = name_of(s.players, s.current);
+    v.human_race_name = race_name_of(s.players, s.current);
     v.stardate_x10 = s.stardate;
     v.human_is_candidate = s.cand[0] == s.current || s.cand[1] == s.current;
     // The human's weight: population / divisor rounded up, as the vote routine counts it.

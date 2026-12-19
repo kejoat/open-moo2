@@ -1809,8 +1809,7 @@ ui::Transition unload_from_panel(Session& session, const std::string& name, ui::
     }
     if (ships.empty()) {
         // The original prints the neighbouring text about multi-player games here, its own text is never used.
-        const auto options = active_rule_options(session);
-        const bool fixed = std::ranges::find(options, "fix.ui.no_transport_text") != options.end();
+        const bool fixed = rule_option_on(session, "fix.ui.no_transport_text");
         constexpr std::size_t kHMultiPlayer = 0x20, kHNoTransport = 0xE3;
         return note_box(session, h_text_of(session, fixed ? kHNoTransport : kHMultiPlayer), ui::kNoticeMapShift);
     }
@@ -3004,6 +3003,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
         return r.ok() ? ui::Transition::pop() : ui::Transition::stay();
     });
     return std::unique_ptr<ui::Screen>{std::move(box)};
+}
+
+bool rule_option_on(const Session& session, std::string_view id) {
+    const auto options = active_rule_options(session);
+    return std::ranges::find(options, id) != options.end();
 }
 
 std::unique_ptr<sim::TurnRules> session_turn_rules(const Session& session) {
