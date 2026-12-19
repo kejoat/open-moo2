@@ -43,18 +43,11 @@ constexpr auto kUp = ui::InputEvent::Type::mouse_up;
 
 TEST_CASE("tax box: every choice is ordered at once, only ACCEPT and Escape close it", "[ui][map-boxes]") {
     std::vector<int> ordered;
-    std::vector<std::size_t> help;
     bool allowed = true;
-    ui::TaxBoxScreen box(
-        nullptr, 20,
-        [&](int percent) {
-            ordered.push_back(percent);
-            return allowed;
-        },
-        [&](std::size_t record) {
-            help.push_back(record);
-            return ui::Transition::stay();
-        });
+    ui::TaxBoxScreen box(nullptr, 20, [&](int percent) {
+        ordered.push_back(percent);
+        return allowed;
+    });
     CHECK(box.percent() == 20);
     CHECK_FALSE(box.opaque());
     CHECK(box.handle(key(ui::Key::character, '3')).kind == Kind::stay);
@@ -76,7 +69,7 @@ TEST_CASE("tax box: every choice is ordered at once, only ACCEPT and Escape clos
     (void)box.handle(key(ui::Key::character, '1'));
     CHECK(box.percent() == 50);
     CHECK(box.handle(mouse(kDown, {20, 20}, ui::MouseButton::right)).kind == Kind::stay);
-    CHECK(help == std::vector<std::size_t>{ui::kTaxHelpRecord});
+    CHECK(box.help().record_at({20, 20}) == std::size_t{560});
     CHECK(click(box, {ui::kTaxAcceptField.x + 3, ui::kTaxAcceptField.y + 3}).kind == Kind::pop);
     CHECK(box.handle(key(ui::Key::escape)).kind == Kind::pop);
 }
@@ -87,13 +80,10 @@ TEST_CASE("freighter box: the slider, the arrows and the keys", "[ui][map-boxes]
         ui::FreighterBoxScreen::Options options;
         options.most = 40;
         options.swapped_keys = swapped;
-        return std::make_unique<ui::FreighterBoxScreen>(
-            nullptr, options,
-            [&](int count) {
-                accepted.push_back(count);
-                return ui::Transition::pop();
-            },
-            nullptr);
+        return std::make_unique<ui::FreighterBoxScreen>(nullptr, options, [&](int count) {
+            accepted.push_back(count);
+            return ui::Transition::pop();
+        });
     };
     auto box = make(true);
     const std::pair<std::int32_t, int> clicks[] = {{212, 0},  {213, 0},  {217, 0},  {222, 1},
@@ -155,31 +145,21 @@ TEST_CASE("galaxy map: a click on the five pictures of the panel names the box, 
     for (const std::int32_t width : {640, 854}) {
         ui::GalaxyMapScreen map(sim::GalaxyView{}, ui::MapViewport::whole_galaxy(15, 1), nullptr);
         map.set_canvas_width(width);
-        std::vector<std::pair<ui::ValueBox, bool>> asked;
+        std::vector<ui::ValueBox> asked;
         int research = 0;
-        map.set_value_box_handler([&](ui::ValueBox box, bool right) {
-            asked.emplace_back(box, right);
+        map.set_value_box_handler([&](ui::ValueBox box) {
+            asked.push_back(box);
             return ui::Transition::stay();
         });
         map.set_research_handler([&research] {
             ++research;
             return ui::Transition::stay();
         });
-        for (const ui::MouseButton button : {ui::MouseButton::left, ui::MouseButton::right}) {
-            for (const render::Rect& r : ui::kValueBoxes) {
-                (void)map.handle(mouse(kDown, {r.x + r.w / 2 + width - 640, r.y + r.h / 2}, button));
-            }
+        for (const render::Rect& r : ui::kValueBoxes) {
+            (void)map.handle(mouse(kDown, {r.x + r.w / 2 + width - 640, r.y + r.h / 2}));
         }
         using Box = ui::ValueBox;
-        CHECK(asked == std::vector<std::pair<Box, bool>>{{Box::money, false},
-                                                         {Box::command, false},
-                                                         {Box::food, false},
-                                                         {Box::freighters, false},
-                                                         {Box::money, true},
-                                                         {Box::command, true},
-                                                         {Box::food, true},
-                                                         {Box::freighters, true},
-                                                         {Box::research, true}});
+        CHECK(asked == std::vector<Box>{Box::money, Box::command, Box::food, Box::freighters});
         CHECK(research == 1);
     }
 }

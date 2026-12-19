@@ -3,7 +3,6 @@
 #include "openmoo2/ui/map_boxes.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <utility>
 
 #include "openmoo2/render/paragraph.hpp"
@@ -37,12 +36,6 @@ constexpr std::int32_t kBoxTextTop = 42;
 constexpr std::size_t kTitleFont = 5;
 constexpr std::int32_t kTitleSpacing = 2;
 constexpr std::int32_t kTitleWidthMost = 380;
-constexpr std::size_t kHelpTitleFont = 4;
-constexpr std::size_t kHelpFont = 2;
-constexpr std::int32_t kHelpTitleGap = 4;
-constexpr std::int32_t kHelpPageGap = 8;
-constexpr char kNoTitle = 20;
-constexpr char kColumnCode = 7;  // followed by X, a number and a full stop: go on in this column
 
 bool closes(const InputEvent& event) {
     return event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down;
@@ -79,54 +72,6 @@ std::int32_t printed_height(const render::ParagraphLayout& layout) {
     return static_cast<std::int32_t>(layout.lines.size()) * layout.pitch - 1;
 }
 
-struct PlacedText {
-    render::Point at{};  // from the top-left corner of the box
-    std::size_t font = 0;
-    std::string text{};
-};
-
-// The lines of a help text in font kHelpFont from `top` on; returns the row below them. A table (a text with column
-// codes) is printed line by line, everything else is wrapped.
-std::int32_t place_help_text(std::vector<PlacedText>& out, const render::FontSet& fonts, std::string_view text,
-                             std::int32_t top) {
-    if (text.find(kColumnCode) == std::string_view::npos) {
-        render::ParagraphStyle style;
-        style.font = kHelpFont;
-        const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, kNoticeTextWidth);
-        for (std::size_t i = 0; i < layout.lines.size(); ++i) {
-            const std::int32_t y = top + static_cast<std::int32_t>(i) * layout.pitch;
-            for (const render::ParagraphRun& run : layout.lines[i].runs) {
-                out.push_back({{kBoxTextX + run.x, y}, kHelpFont, run.text});
-            }
-        }
-        return top + printed_height(layout) + 1;
-    }
-    const render::FontFace& face = fonts.faces[kHelpFont];
-    std::int32_t y = top;
-    while (!text.empty()) {
-        const std::size_t end = std::min(text.find('\n'), text.size());
-        std::string_view line = text.substr(0, end);
-        text.remove_prefix(std::min(end + 1, text.size()));
-        std::int32_t x = 0;
-        while (!line.empty()) {
-            if (line.front() == kColumnCode) {
-                line.remove_prefix(std::min<std::size_t>(2, line.size()));
-                const auto number = std::from_chars(line.data(), line.data() + line.size(), x);
-                line.remove_prefix(static_cast<std::size_t>(number.ptr - line.data()));
-                if (!line.empty() && line.front() == '.') {
-                    line.remove_prefix(1);
-                }
-                continue;
-            }
-            const std::string_view words = line.substr(0, std::min(line.find(kColumnCode), line.size()));
-            out.push_back({{kBoxTextX + x, y}, kHelpFont, std::string{words}});
-            line.remove_prefix(words.size());
-        }
-        y += face.height + face.vspace;
-    }
-    return y;
-}
-
 }  // namespace
 
 // ---- the tax box ------------------------------------------------------------------------------------------------
@@ -161,12 +106,8 @@ std::vector<render::Rect> tax_buttons() {
 }
 }  // namespace
 
-TaxBoxScreen::TaxBoxScreen(std::shared_ptr<const TaxBoxArt> art, int percent, Choose choose, HelpOpener help)
-    : art_(std::move(art)),
-      percent_(percent),
-      choose_(std::move(choose)),
-      help_(std::move(help)),
-      buttons_(tax_buttons()) {}
+TaxBoxScreen::TaxBoxScreen(std::shared_ptr<const TaxBoxArt> art, int percent, Choose choose)
+    : art_(std::move(art)), percent_(percent), choose_(std::move(choose)), buttons_(tax_buttons()) {}
 
 ClickSound TaxBoxScreen::click_sound(render::Point at) const {
     return buttons_.at(at) ? ClickSound::button : ClickSound::none;
@@ -189,7 +130,7 @@ Transition TaxBoxScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (is_right_click(event)) {
-        return help_ ? help_(kTaxHelpRecord) : Transition::stay();
+        return Transition::stay();
     }
     if (const auto button = buttons_.handle(event)) {
         if (*button == kTaxChoices) {
@@ -243,12 +184,10 @@ Expected<std::shared_ptr<const FreighterBoxArt>, std::string> load_freighter_box
     return std::shared_ptr<const FreighterBoxArt>{std::move(art)};
 }
 
-FreighterBoxScreen::FreighterBoxScreen(std::shared_ptr<const FreighterBoxArt> art, Options options, Done done,
-                                       HelpOpener help)
+FreighterBoxScreen::FreighterBoxScreen(std::shared_ptr<const FreighterBoxArt> art, Options options, Done done)
     : art_(std::move(art)),
       options_(std::move(options)),
       done_(std::move(done)),
-      help_(std::move(help)),
       buttons_(std::vector<render::Rect>(kFreighterButtons.begin(), kFreighterButtons.end())) {}
 
 ClickSound FreighterBoxScreen::click_sound(render::Point at) const {
@@ -279,7 +218,7 @@ Transition FreighterBoxScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (is_right_click(event)) {
-        return help_ ? help_(kFreighterHelpRecord) : Transition::stay();
+        return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left &&
         kFreighterSlider.contains(event.pos)) {
@@ -394,59 +333,6 @@ void SummaryBoxScreen::draw(Surface& surface) {
     render::draw_text(surface.pixels(), *fonts_, title,
                       {box.at.x + kBoxTitleCentre - width / 2, box.at.y + kBoxTitleTop}, title_, nullptr);
     render::draw_paragraph(surface.pixels(), *fonts_, layout, {box.at.x + kBoxTextX, box.at.y + kBoxTextTop}, nullptr);
-}
-
-Expected<std::vector<HelpPage>, std::string> load_help_pages(Assets& assets, std::size_t record) {
-    std::vector<HelpPage> out;
-    while (out.size() < kHelpPagesMost) {
-        auto page = assets.help_record(record);
-        if (!page) {
-            return Unexpected<std::string>{page.error()};
-        }
-        const bool titled = !page->title.empty() && page->title.front() != kNoTitle;
-        out.push_back({titled ? std::move(page->title) : std::string{}, std::move(page->text)});
-        if (page->next == 0) {
-            break;
-        }
-        record = page->next;
-    }
-    return out;
-}
-
-HelpWindowScreen::HelpWindowScreen(std::shared_ptr<const NoticeBoxArt> art,
-                                   std::shared_ptr<const render::FontSet> fonts, std::vector<HelpPage> pages)
-    : art_(std::move(art)), fonts_(std::move(fonts)), pages_(std::move(pages)) {}
-
-Transition HelpWindowScreen::handle(const InputEvent& event) {
-    return closes(event) ? Transition::pop() : Transition::stay();
-}
-
-void HelpWindowScreen::draw(Surface& surface) {
-    if (!art_ || !fonts_) {
-        return;
-    }
-    std::vector<PlacedText> texts;
-    std::int32_t y = kBoxTitleTop;
-    for (std::size_t k = 0; k < pages_.size(); ++k) {
-        if (!pages_[k].title.empty()) {
-            texts.push_back({{kBoxTextX, y}, kHelpTitleFont, pages_[k].title});
-            const render::FontFace& face = fonts_->faces[kHelpTitleFont];
-            y += face.height + face.vspace - 1;
-        }
-        y += kHelpTitleGap;
-        if (k == 0) {
-            y = std::max(y, kBoxTextTop);
-        }
-        y = place_help_text(texts, *fonts_, pages_[k].text, y) + kHelpPageGap;
-    }
-    const NoticeLayout box = draw_notice_frame_at(surface, *art_, map_box_layout(y - kBoxTextTop));
-    render::TextStyle style;
-    style.colours = notice_text_ramp(*art_, surface, kNoticeTextBaseMap);
-    for (const PlacedText& text : texts) {
-        style.font = text.font;
-        render::draw_text(surface.pixels(), *fonts_, style, {box.at.x + text.at.x, box.at.y + text.at.y}, text.text,
-                          nullptr);
-    }
 }
 
 }  // namespace openmoo2::ui

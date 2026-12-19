@@ -24,6 +24,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -113,6 +114,9 @@ TEST_CASE("map boxes: the screen equals DOSBox captures of the original (needs M
         INFO((map ? std::string{} : map.error()));
         REQUIRE(map.has_value());
         ui::ScreenStack stack;
+        stack.set_help_opener([&session](std::size_t record, ui::HelpLook look) {
+            return ui::open_help_window(*session.assets, record, look);
+        });
         stack.push(std::move(*map));
         ui::Surface surface;
         stack.draw(surface);

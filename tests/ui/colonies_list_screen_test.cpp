@@ -568,20 +568,18 @@ TEST_CASE("colonies list screen: colonists are picked up in a job cell and put d
     CHECK(noticed == 0);
 }
 
-TEST_CASE("colonies list screen: a right click opens the help page of the place (#251)", "[ui][colonies]") {
-    std::vector<std::size_t> pages;
+TEST_CASE("colonies list screen: the help of every place; the Remake keeps the names for the planet (#251, #258)",
+          "[ui][colonies]") {
     ui::ColoniesListScreen screen(twelve_colonies(), test_art(), nullptr);
-    screen.set_help_handler([&](std::size_t record) {
-        pages.push_back(record);
-        return ui::Transition::stay();
-    });
-    screen.handle(right_click(50, 50));
-    screen.handle(right_click(300, 200));
-    screen.handle(right_click(570, 458));
-    screen.handle(right_click(150, 460));
-    screen.handle(right_click(30, 470));  // beside everything: the page of the screen
-    CHECK(pages == std::vector<std::size_t>{515, 517, 500, 528, 513});
-    CHECK_FALSE(screen.state().summary);
+    const auto record = [&screen](std::int32_t x, std::int32_t y) { return screen.help().record_at({x, y}); };
+    CHECK(record(50, 50) == std::size_t{515});
+    CHECK(record(300, 200) == std::size_t{517});
+    CHECK(record(570, 458) == std::size_t{500});
+    CHECK(record(150, 460) == std::size_t{528});
+    CHECK(record(30, 470) == std::size_t{513});  // beside everything: the whole screen
+    screen.set_hidden_features(true);
+    CHECK_FALSE(record(50, 50));
+    CHECK(record(300, 200) == std::size_t{517});
 }
 
 TEST_CASE("colonies list screen: in the Remake a right click on a name shows the planet until the next click (#251)",

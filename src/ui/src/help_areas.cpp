@@ -13,6 +13,9 @@
 namespace openmoo2::ui {
 
 std::optional<std::size_t> ScreenHelp::record_at(render::Point at) const noexcept {
+    if (std::ranges::any_of(own, [&](const render::Rect& r) { return r.contains(at); })) {
+        return std::nullopt;
+    }
     const auto hit = std::ranges::find_if(areas, [&](const HelpArea& a) { return a.record >= 0 && a.contains(at); });
     return hit == areas.end() ? std::nullopt : std::optional{static_cast<std::size_t>(hit->record)};
 }

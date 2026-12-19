@@ -88,15 +88,6 @@ public:
     // The text of help record `record` (HELP.LBX or the data's language variant, entry 0: records of 1403 bytes, the
     // page text from offset 103): the item descriptions of the build screen. The text is the player's own data.
     [[nodiscard]] Expected<std::string, std::string> help_text(std::size_t record);
-    // The first page of a help record as its help box shows it; `archive` is empty when the page has no picture.
-    struct HelpPage {
-        std::string title{};
-        std::string text{};
-        std::string archive{};
-        std::size_t entry = 0;
-        std::size_t frame = 0;
-    };
-    [[nodiscard]] Expected<HelpPage, std::string> help_page(std::size_t record);
     // Entry `entry` of the help archive of the data's language: 0 the records, 1..16 the category lists.
     [[nodiscard]] Expected<std::span<const std::uint8_t>, std::string> help_entry(std::size_t entry);
     // Message entry `entry` of MAINTEXT.LBX (600-byte descriptions, docs/re/formats/lbx-text.md).

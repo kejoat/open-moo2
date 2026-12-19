@@ -36,7 +36,8 @@ enum class HelpLook : std::uint8_t {
 struct ScreenHelp {
     std::vector<HelpArea> areas{};
     HelpLook look = HelpLook::plain;
-    // The record of the first area with the point.
+    std::vector<render::Rect> own{};  // places whose right click the screen keeps for itself
+    // The record of the first area with the point, none in a place of the screen's own.
     [[nodiscard]] std::optional<std::size_t> record_at(render::Point at) const noexcept;
 };
 
@@ -53,7 +54,9 @@ inline constexpr std::int16_t kTurnSummary = 247;
 inline constexpr std::int16_t kRaceReport = 263;
 inline constexpr std::int16_t kPlayerAttacked = 558;
 inline constexpr std::int16_t kNewColony = 559;
+inline constexpr std::int16_t kTaxRate = 560;
 inline constexpr std::int16_t kPlanetChoice = 563;
+inline constexpr std::int16_t kFreighters = 660;
 inline constexpr std::int16_t kNamePrompt = 675;  // a star's name over the map
 inline constexpr std::int16_t kBannerChoice = 676;
 inline constexpr std::int16_t kAudience = 694;  // the whole scene while an answer or a list is open

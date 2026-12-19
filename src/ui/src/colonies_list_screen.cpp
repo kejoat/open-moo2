@@ -12,7 +12,6 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/colony_marks.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
-#include "openmoo2/ui/help_regions.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/pointer.hpp"
@@ -949,11 +948,18 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
                 return Transition::stay();
             }
         }
-        if (const auto record = help_record_at(kColoniesListHelp, event.pos); record && help_) {
-            return help_(*record);
-        }
     }
     return Transition::stay();
+}
+
+ScreenHelp ColoniesListScreen::help() const {
+    ScreenHelp help = help::colonies();
+    for (std::size_t row = 0; hidden_features_ && row < kListRows; ++row) {
+        if (row_at(row) != nullptr) {
+            help.own.push_back(list_name_field(row));
+        }
+    }
+    return help;
 }
 
 Transition ColoniesListScreen::tick() {

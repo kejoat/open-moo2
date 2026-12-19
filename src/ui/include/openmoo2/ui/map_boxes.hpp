@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The boxes behind the five pictures of the galaxy map's right panel (docs/re/galaxy-map.md "The boxes behind the
-// panel values", issue #243): the tax rate, the command summary, the scrapping of freighters, and the help window a
-// right click opens. Everything is drawn over the map with the player's own pictures and texts.
+// panel values", issue #243): the tax rate, the command summary, the scrapping of freighters. Everything is drawn over
+// the map with the player's own pictures and texts.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -24,9 +24,6 @@
 
 namespace openmoo2::ui {
 
-// What a right click over a box shows: the help entry that starts with this record.
-using HelpOpener = std::function<Transition(std::size_t record)>;
-
 // ---- the tax box ------------------------------------------------------------------------------------------------
 
 inline constexpr std::size_t kTaxChoices = 6;  // 0 to 50 percent
@@ -37,7 +34,6 @@ inline constexpr std::array<render::Rect, kTaxChoices> kTaxChoiceFields{{{147, 1
                                                                          {316, 198, 40, 22},
                                                                          {357, 198, 44, 22}}};
 inline constexpr render::Rect kTaxAcceptField{237, 254, 73, 19};
-inline constexpr std::size_t kTaxHelpRecord = 560;
 
 struct TaxBoxArt {
     std::shared_ptr<const render::Sprite> frame{};                                          // 640 x 480, with the title
@@ -52,8 +48,9 @@ class TaxBoxScreen final : public Screen {
 public:
     // Orders the rate and says whether it is in force now.
     using Choose = std::function<bool(int percent)>;
-    TaxBoxScreen(std::shared_ptr<const TaxBoxArt> art, int percent, Choose choose, HelpOpener help);
+    TaxBoxScreen(std::shared_ptr<const TaxBoxArt> art, int percent, Choose choose);
     [[nodiscard]] std::string_view name() const noexcept override { return "tax-box"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kTaxRate, HelpLook::map); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition handle(const InputEvent& event) override;
@@ -65,7 +62,6 @@ private:
     std::shared_ptr<const TaxBoxArt> art_;
     int percent_ = 0;
     Choose choose_;
-    HelpOpener help_;
     ButtonRow buttons_;  // the six rates, then ACCEPT
 };
 
@@ -74,7 +70,6 @@ private:
 inline constexpr render::Point kFreighterBoxAt{175, 137};
 inline constexpr render::Rect kFreighterTextArea{194, 156, 252, 92};  // the text stands in the middle of it
 inline constexpr render::Rect kFreighterSlider{212, 286, 207, 13};
-inline constexpr std::size_t kFreighterHelpRecord = 660;
 
 struct FreighterBoxArt {
     std::shared_ptr<const render::Sprite> box{};  // in the colours of the map's palette
@@ -96,8 +91,9 @@ public:
         // The original has the two keys the wrong way round: '+' takes one away, '-' adds one.
         bool swapped_keys = false;
     };
-    FreighterBoxScreen(std::shared_ptr<const FreighterBoxArt> art, Options options, Done done, HelpOpener help);
+    FreighterBoxScreen(std::shared_ptr<const FreighterBoxArt> art, Options options, Done done);
     [[nodiscard]] std::string_view name() const noexcept override { return "freighter-box"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kFreighters, HelpLook::map); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition handle(const InputEvent& event) override;
@@ -112,7 +108,6 @@ private:
     int value_ = 0;
     bool sliding_ = false;
     Done done_;
-    HelpOpener help_;
     ButtonRow buttons_;
 };
 
@@ -134,29 +129,6 @@ private:
     std::shared_ptr<const render::FontSet> fonts_;
     std::string title_;
     std::string text_;
-};
-
-// The original's help window over the map: the pages of a help entry one below the other, each with its heading.
-inline constexpr std::size_t kHelpPagesMost = 9;
-struct HelpPage {
-    std::string title{};  // empty = none
-    std::string text{};
-};
-[[nodiscard]] Expected<std::vector<HelpPage>, std::string> load_help_pages(Assets& assets, std::size_t record);
-
-class HelpWindowScreen final : public Screen {
-public:
-    HelpWindowScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
-                     std::vector<HelpPage> pages);
-    [[nodiscard]] std::string_view name() const noexcept override { return "help-window"; }
-    [[nodiscard]] bool opaque() const noexcept override { return false; }
-    Transition handle(const InputEvent& event) override;
-    void draw(Surface& surface) override;
-
-private:
-    std::shared_ptr<const NoticeBoxArt> art_;
-    std::shared_ptr<const render::FontSet> fonts_;
-    std::vector<HelpPage> pages_;
 };
 
 }  // namespace openmoo2::ui
