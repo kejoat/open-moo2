@@ -66,6 +66,10 @@ TEST_CASE("tooltips: the rows of the colony screen", "[ui][comforts]") {
     CHECK(ui::colony_tooltip({150, 70}, v, Language::english) == "Food: 16 made, 15 eaten");
     CHECK(ui::colony_tooltip({150, 100}, v, Language::english) == "Industry: 9 made\n2 lost to pollution");
     CHECK(ui::colony_tooltip({150, 130}, v, Language::german) == "Forschung: 5 Punkte");
+    const auto wide = ui::ColonyPlaces::for_width(1066);
+    CHECK(ui::colony_tooltip({290 + wide.colonists_x(), 70}, v, Language::english, wide) == "Food: 16 made, 15 eaten");
+    CHECK(ui::colony_tooltip({320 + wide.colonists_x(), 70}, v, Language::english, wide) ==
+          ui::colony_tooltip({320, 70}, v, Language::english));
     CHECK(ui::colony_tooltip({320, 70}, v, Language::english) == "Farmers: 2");  // the unemployed one does not count
     CHECK(ui::colony_tooltip({320, 130}, v, Language::english) == "Scientists: 1");
     CHECK(ui::colony_tooltip({320, 300}, v, Language::english).empty());

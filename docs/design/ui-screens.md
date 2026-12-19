@@ -41,7 +41,7 @@ formats  picture/palette/font/LBX decoders, RLE runs, PNG
 ## Presentation
 
 The stack draws one 640x480 screen; only a wide screen (`Screen::wide()`: the galaxy map, the lists, the fleets, the
-leaders and the build screen) gets more columns, and only in a widescreen window of Modern ([`widescreen.md`](widescreen.md)). The app
+leaders, the build and the colony screen) gets more columns, and only in a widescreen window of Modern ([`widescreen.md`](widescreen.md)). The app
 puts the picture into the presentation canvas:
 
 - **Classic** (`--classic`): the canvas is the 640x480 screen; the window shows it at the largest whole-number factor.
@@ -93,7 +93,9 @@ Since #244 the test compares the whole picture (only the pointer's 24 x 24 pixel
 puts the pointer there, `carrying` means a colonist was picked up). The texts and readouts are `ui/colony_panel.hpp`: the view `sim::ColonyPanelView`
 (`save::to_colony_panel_view`), the loader `load_colony_panel_art` (texts are made once, `ColonyPanelTexts`), one draw function per
 readout, and `ColonyFrameState` (clock, pointer, carrying) for what changes from frame to frame: flashing texts, the own planet's mark, the
-thing under the pointer. Panel background, roads and vegetation: #196; BUY and CHANGE: #184 ([`commands.md`](commands.md)).
+thing under the pointer. Panel background, roads and vegetation: #196; BUY and CHANGE: #184 ([`commands.md`](commands.md)). On a wide
+canvas `ui::ColonyPlaces` says where each part is ([`widescreen.md`](widescreen.md) "The colony screen", #164): the loader places everything for 640
+columns, `place_colony_art` moves it.
 
 ## The colonies list (#114)
 
@@ -215,7 +217,7 @@ Data-gated tests `tests/ui/audience_screen_data_test.cpp` (`OPENMOO2_AUDIENCE_CA
   names, #74). The values of the right panel are drawn by `ui::draw_map_values` (#240). Open: the highlighted-name variant; the pointer is done (#84):
   Classic draws the original's cursor pictures, see [`../re/mouse-pointer.md`](../re/mouse-pointer.md).
 - Animations need the original's timing (main-screen frame rate): black holes, star twinkling, palette cycling.
-- Presentation level 2 for further screens (lists, colony screen).
+- Presentation level 2 for combat.
 
 ## Data folder, logging and save sanity checks (#65)
 
