@@ -51,8 +51,7 @@ notice box for a refusal or the question box that sends `BuyProduction` on YES. 
 `Session::revision` changed, keeping sort and scroll position. The boxes and the build screen are compared pixel for
 pixel with captures of the original (build-screen.md "Verification").
 
-**Known gaps (follow-ups):** the animated item pictures of the build screen, REFIT / DESIGN, the next / previous colony
-arrows, the ship names with a counter (the text part of the name option), the refit price of a finished refit.
+**Known gaps (follow-ups):** the animated item pictures of the build screen, the next / previous colony arrows, the ship names with a counter (the text part of the name option), the refit price of a finished refit.
 
 ## Journal
 
@@ -135,8 +134,22 @@ RE: [`../re/leaders-screen.md`](../re/leaders-screen.md) "Actions", [`../re/lead
 and back in one visit travels 0 turns, in two visits 5. The screen keeps the list of steps, shows the view of a copy of the game after
 each (`save::to_leaders_view_after`) and sends the list on RETURN, Escape or any key that leaves the screen.
 
-Still to do: ship design and refit (design screen, build screen: ship record creation, refit price),
-the fleet panel's other orders (scrap, split, engage, transport, attack: #248).
+## Order type 8: ship designs (#246)
+
+| Command | Original | Validation (refusal code) | Effect |
+|---|---|---|---|
+| `StoreDesign{slot, design}` | BUILD of the ship design screen | empire in the game (`unknown_player`); everything else is `bad_design` with the reason in the message: Tactical Combat on, slot 0..4, a name of 1..15 characters, a picture of the hull class, known shield, computer, weapons and systems, arcs, shots and modifications the weapon box offers, the weapon that fits only once, no system twice or excluded by another, no shield with special 7, and the hull must hold it all | the 99 bytes of the slot, with the best drive, armour and fuel, cost, speed and stardate; no money |
+| `RefitOrder::design` in `SetBuildQueue` | BUILD of the design screen for a refit | as above for the ship's own design (`bad_refit`), the hull class stays | the design goes through the empire's sixth record into the ship, like a chosen slot |
+
+A part the slot holds already stays allowed even when the empire could not choose it now. Text form: `design P SLOT SPEC` and, after
+the items of `build-queue`, `refit-design SHIP OFFICER SPEC`. SPEC is one word, `hull:picture:shield:computer/weapon,count,arc,mods,shots;.../special,.../name`,
+numbers of the rule tables, empty slots at the end left out, every byte of the name that is neither a letter nor a digit as `%XX`:
+`design 0 2 1:9:2:1/4,3,1,2,0;14,1,16,0,5/7/Qtest%201`. The rules are in `sim/src/design_order.cpp`; the screen's working copy
+(`sim::DesignEditor`) uses the same routines, so what BUILD offers the order takes. Checks: `tests/sim/design_editor_test.cpp`, the order
+cases against saves of the original and the stored records of the design cases ([`../re/ship-design-screen.md`](../re/ship-design-screen.md)
+"Verification").
+
+Still to do: the fleet panel's other orders (scrap, split, engage, transport, attack: #248).
 
 Each new order type: RE of the exact effect and validation (verified / hypothesis), a struct in the variant with its
 text form, the checks and the effect in `commands.cpp` with rule tables, the UI wiring, unit tests, a data-gated case

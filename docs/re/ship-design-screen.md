@@ -1,6 +1,6 @@
 # The ship design screen: size list, three text panels, weapon table, special systems
 
-Status 2026-12-16 (issue #175). How the 1.31 original builds the screen that the DESIGN button of the build list opens (screen id 3 of
+Status 2026-12-19 (the picture #175, editing and refits #246). How the 1.31 original builds the screen that the DESIGN button of the build list opens (screen id 3 of
 the screen dispatcher), in own words with own names ([`labels.csv`](labels.csv), `design_screen_*`, `design_weapon_*`). Sources: static
 reading of the 1.31 EXE in Ghidra (a private copy of the shared project) and headless DOSBox Staging 0.83.1 captures of the English 1.31
 install, compared pixel for pixel with the remake. The rules behind the numbers (cost, space, miniaturization, the design template) are
@@ -16,7 +16,7 @@ compared with a capture; *hypothesis* = a guess.
 A window with a name field, a list of the six hull sizes (the design's hull highlighted), the ship picture with its hull space, three
 text panels (drive and armour, shield and computer, the combat bonuses), a table of the weapons (count, name, damage, arc, cost, space,
 modifications), a table of the special systems with a description each, and a bottom bar with the design's cost, the free space and the
-buttons CLEAR, CANCEL and BUILD. In the original this is where a design is edited; **the remake is read-only** (see "Open points").
+buttons CLEAR, CANCEL and BUILD. Here the player edits a design or makes the design of a refit; the remake does both (see "Editing").
 
 ## Opening and leaving
 
@@ -33,11 +33,11 @@ buttons CLEAR, CANCEL and BUILD. In the original this is where a design is edite
   `initial_template`). A slot whose design is older than the viewer's technology therefore shows the new parts, a cost that already
   contains them and, when a new shield takes more room than is free, a negative free space and no BUILD button. *Verified* (a save with a
   shield, a computer and eight special systems added to a design: 150 BC, -147 space, the dark BUILD picture).
-- **Remake:** the remake has **no build list screen yet** (the original's DESIGN button lives there), so it opens the screen by
-  - the start option `--ship-design` (needs `--load`; `--design-slot N` picks the slot 0..4, default 0; slot 5 is refused, as the original never opens it), and
-  - the key **D** on the galaxy map (documented in `--help`).
-  Inside the screen the keys **1..5** switch to the design slot of that number (a convenience of the remake, read-only), Escape and a
-  click on CANCEL leave. When the build list exists the DESIGN button opens the same screen for the chosen slot.
+- **Remake:** the DESIGN button of the build screen and REFIT open it as in the original. Besides that there are the start option
+  `--ship-design` (needs `--load`; `--design-slot N` picks the slot 0..4, default 0; slot 5 is refused, as the original never opens it)
+  and the key **D** on the galaxy map (documented in `--help`); BUILD stores the design there too. Inside the screen the keys **1..5**
+  switch to the design slot of that number as long as nothing was changed (a convenience of the remake), Escape and CANCEL leave. With
+  Tactical Combat off the game designs the ships itself: the remake then shows the screen without BUILD.
 
 ## Layout and pictures (all verified, Classic 640 x 480)
 
@@ -54,9 +54,11 @@ screen does. Pictures carry translucent colours (blend classes 0xF0..0xFF): the 
 | Dark BUILD | (544, 439), `DESIGN.LBX` 12 (74 x 29) | over the BUILD button when the hull holds less than the design uses |
 | CLEAR, CANCEL, BUILD fields | (374, 443), (461, 443), (547, 443); 68 x 23, 68 x 23, 70 x 23 | `DESIGN.LBX` 3, 4, 5 (frame 1 = pressed) |
 
-Also loaded but not drawn on this screen (they belong to the replacement boxes of the editing part): `DESIGN.LBX` 1, 2 (the picture
-arrows, 21 x 14, at (17, 82) and (94, 82), part of the background), 15, 16, 19, 20 (scroll arrows), 21 (scroll bar), 22..27 (filter and
-box buttons), 28..37 (box parts), 38..66 (arc, rack and modifier pictures and texts), 67..71.
+The picture arrows (`DESIGN.LBX` 1, 2, 21 x 14, at (17, 82) and (94, 82)) are part of the background, their second frame shows them
+pressed. The boxes use 15, 16 (scroll arrows), 19, 20 (the same dull), 21 (frame of the weapon list's scroll bar), 22..25 (the filters
+beam, missile, bomb, special), 26, 27 (CANCEL, ACCEPT of the weapon box), 28..30 (the weapon box: top, middle, bottom), 31 (marker of the
+chosen row), 32 (arc panel), 33..37 (arc pictures), 38..42 (arc texts), 43..47 (rack texts), 48 (modification panel without buttons),
+49..66 (modification buttons) and 67..71 (the box of the shields, computers and special systems).
 
 Drawing order: background, hull size list, ship picture, name, the panels' texts, the weapon table with its count buttons, the special
 systems, the dark BUILD picture, the hull space, the bottom bar.
@@ -121,8 +123,8 @@ One line per weapon slot of the template (8 slots, in slot order) with a weapon 
 - **Damage**: the weapon's minimum and maximum ([`combat.md`](combat.md) weapon table): modifier bit 14 and bit 1 give x 150 / 100 on both
   (bit 14 is tested first), bit 2 gives `(min x 50 + 50) / 100` and `max(that, max x 50 / 100)`, no bit changes nothing; equal values print
   once, different ones as `min-max`. The weapon ids 0x0D, 0x19, 0x1A, 0x1C..0x25 and 0x27 print the word of H 101 instead
-  (and, in the English data where it equals the program's own word, in the second font style). *Verified* for plain, bit 1, bit 2 and bit 14
-  weapons; the word weapons *static*.
+  (and, in the English data where it equals the program's own word, in font 1 with the normal letter spacing). *Verified* for plain, bit 1,
+  bit 2 and bit 14 weapons and for the word.
 - **Arc**: the text of the first arc bit set in the order 1, 2, 4, 8 = messages 3, 4, 6, 5 of the Ken text archive (`KENTEXT.LBX`, entry
   6 x message + language), bit 0x10 prints the literal all-round mark; nothing for 0. *Verified* for bits 1, 2, 4, 8 and 0x10.
 - **Cost and space**: the stack's total divided by the count (truncating), at least 1 (count 0 gives 1). *Verified.*
@@ -137,31 +139,110 @@ One line per special system id above 0 in the template's eight special slots, in
 344 + id, the description is entry `id` of the description set of `TECHDESC.LBX` (the language's second entry: entry 1 for English,
 3 for German; 39 records of 100 bytes). *Verified* (eight systems in one capture).
 
+## Editing (issue #246)
+
+Unless marked otherwise *verified*: every click path below was recorded in the running original (1.31 EN, headless, 2026-12-19) together
+with the screen's working copy of the design, and the remake gives the same pictures and the same bytes (see "Verification").
+
+### The main screen
+
+| Click | Effect |
+|---|---|
+| a hull size | the new hull class with its first picture (class x 8; class 5 has only picture 43) and a **default name**, also when the size was chosen already. All six sizes are always offered: what the empire cannot build is refused by the build screen, not here (the messages about orbital bases and techniques exist in the program, but the routine that asks for them answers only "allowed" or "refit", *static*) |
+| the picture arrows | the next or previous of the hull's eight pictures (round the corner; nothing for class 5). The name follows (see "Names") |
+| plus, minus | one weapon more when it fits (at most 99), one less but never below one; holding the button repeats (the pace is *static*) |
+| a weapon line, the first free line | the weapon box of that slot; nothing when the empire knows no weapon |
+| a line of the special systems, the first free line | the special systems box of that slot |
+| the shield's name | the shield box; instead a message (H 82) when no shield is known or the design holds special 7, which rules shields out |
+| the computer's name | the computer box, or the message H 80 when none is known |
+| the name field | typing (see "Names") |
+| CLEAR | empties all weapons and special systems; hull, shield, computer and name stay |
+| BUILD (only when the hull holds it all) | stores the design in its slot (99 bytes, cost, speed and stardate new) and goes back to the build screen; **designing costs nothing** |
+| CANCEL, Escape | leaves without storing |
+
+**The free line.** The empty line under the last weapon (special system) shows a text only while the pointer is on it: bright when
+something known still fits (H 383, 24, 26 for weapons, 384, 25, 27 for systems), dim otherwise. A hovered line or name pulses: its light
+colours move by -2..3.
+
+**Names.** The default name is text `race x 48 + hull class x 8 + (picture and 7)` of the ship name list (`SHIPNAME.LBX`). The picture
+arrows take the next default name, unless the player gave the design a name of his own: the program notices on every pass of the loop that
+the name differs from the stored one. This mark is reset only by a click on a size and when a box closes, **not when the screen is
+opened**: whoever leaves the screen with an own name finds that the arrows leave the name alone next time (a forgotten reset, kept in
+Classic). In the field the first Backspace empties it, later ones take one letter; characters 0x20..0x7E except the underscore; a
+letter is taken while the text before it is not wider than 134 pixels, at most 14 characters by typing; Enter or a click elsewhere keeps the
+text, Escape brings the old one back; blanks at both ends are cut; an empty name becomes the stored one. The same text field serves other
+screens of the original. (Letters typed while the program still waits for the picture are added without the width check; not modelled.)
+
+### The boxes
+
+All boxes lie over the darkened screen (three times the darkest blend class); the pulse of a hovered line under the box stays at the
+shade it had at the click. A click beside the box closes it like CANCEL. While a box is open the bottom bar leaves the cost and space of
+the part it replaces out. The boxes list **only what the empire knows** (technology state 3).
+
+- **Shield, computer** (`DESIGN.LBX` 67..71): first "none", then the known types in order with cost and space (shields) or cost and
+  beam attack (computers) at the design's hull class and the empire's miniaturization. A click on a row takes the part at once.
+  Colours: 91 the present type, 89 a type that fits, 87 one that does not (it can be chosen all the same: the design is then over-full and
+  BUILD is dark). The columns are centred with the widths of the *wrong* headings (the computer box uses the first heading's width
+  for the second column, the shield box exchanges the two): kept.
+- **Special systems**: "none", then the known systems in the order of their numbers, ten rows with a scroll bar; description, space and
+  cost at the design's hull. A click takes the system. Refused with the red warning box: a system that is already in another slot
+  (H 65) and one that another system of the design excludes (H 66, H 67; the exclusion lists of
+  [`ship-design.md`](ship-design.md) section 9). **The space is not checked**: the design may become over-full.
+- **Weapons**: "none", then the known weapons sorted by the research cost of their field (dearest first), ten rows with a scroll bar.
+  A weapon that does not fit (one of it, with a forward arc and no modification, in place of the slot's weapons) is dim. The number in
+  brackets after the name should be how many fit; the program divides a wrong value and shows only 1 or 0 (kept).
+  - Four **filters** (beams, missiles with torpedoes, bombs, specials) take kinds out of the list; they stay as they are until the
+    program ends, also for other designs. When the chosen weapon disappears, "none" is chosen and the list keeps its place.
+  - A click on a row chooses the weapon with its standard arc (forward for beams, all round for the others), five shots for
+    missiles and no modifications; for the weapon the slot already holds its own values. A second click on the chosen row, or a click
+    on "none", is ACCEPT.
+  - **Arcs** (forward, extended forward, extended back, back, all round) for beams, **racks** of 2, 5, 10, 15 and 20 shots for
+    missiles; torpedoes ignore the click, bombs and the special weapons answer anywhere in the arc panel with H 79 (a notice box with CLOSE).
+  - **Modifications**: the buttons of those the weapon allows and the miniaturization of its field has reached. Bits 1 and 2 (heavy
+    mount, point defence) exclude each other. Cost, space and damage in the row follow at once.
+  - **ACCEPT** stores the weapon: one of it in an empty slot; in a used slot as many as the space of the old stack holds (at least
+    one, at most 99). "none" empties the slot, the weapons below move up on the screen.
+
+### Refits
+
+REFIT in the build screen leads here when the empire has no design of the ship's hull class, or with the line "design screen" of the
+second popup. The screen then holds the ship's own design (through the empire's sixth design record) **with the best drive, armour,
+fuel, shield and computer**. The hull size cannot be changed (a notice box with CLOSE, H 13, also for the present size). BUILD puts the
+refit into the build queue.
+
+- The **cost read-out** shows a price, not the cost: the larger of half the hull's cost after the government's discount and twice
+  (cost of the design - cost field of the ship); 0 at the moment the screen opens.
+- The **build queue** charges the larger of a quarter of the hull's cost (no discount) and the same double difference
+  ([`ship-design.md`](ship-design.md) section 11), so the two numbers differ for small changes (live: 10 shown, 5 charged; a dearer
+  weapon 34 in the queue).
+
+### In the remake
+
+`sim::DesignEditor` is the working copy with all lists and limits, `ui::ShipDesignScreen` shows it, and BUILD sends the command
+`StoreDesign` (or the refit order with the design), which checks everything once more
+([`../design/commands.md`](../design/commands.md)). The mouse wheel scrolls the lists of the boxes in Remake mode
+([`../design/comfort-features.md`](../design/comfort-features.md)).
+
 ## Verification
 
-Captures of the English 1.31 original (pointer parked on the title bar: only that rectangle, `ignore=320,0,30,30`, ignored): design
-slots 0..4 of **four saves** (20 captures: the sample start game after some turns, a game with ships in flight, a mid game with ordered
-fleets, a game with many ships; Tactical Combat on) and **one patched save** (slot 1 with a shield, a computer and eight special systems
-added by hand, back and extended-back arcs, a heavy and an overload mount, an over-full hull), each compared with the remake's
-`draw_ship_design` through `tests/ui/ship_design_data_test.cpp` (`OPENMOO2_DESIGN_CASES`: lines `<save> <capture.png> slot=N
-[ignore=x,y,w,h]...`). Result: **0 differing pixels** in all 21 cases. Harness notes: the DESIGN click needs a click on the right
-list entry after it (the entry picks the slot), a capture can lag one UI step (snap twice), the first click after a load may be lost.
+`tests/ui/ship_design_data_test.cpp` (`OPENMOO2_DESIGN_CASES`, one case per line, see the head of the file): the remake gets the same
+input as the original (`steps=`) and every pixel of the screen and every byte of the working copy (`template=`, from 0xF5 on it holds only
+marks of the lists) are compared; `stored=` compares the 99 bytes of the stored design after BUILD, `price=` the refit price.
 
-## Open points (what editing needs)
+- The drawing (#175): design slots 0..4 of **four saves** and **one patched save** (shield, computer, eight special systems, an over-full
+  hull): 21 cases, 0 differing pixels.
+- Editing (#246): 45 click chains with 140 recorded moments (every box, filter, arc, rack and modification type, all messages, sizes,
+  pictures, names, refits of two ships, eight stored records, three refit prices): 0 differing pixels and bytes outside the ignored rectangles. Ignored are the
+  pointer's parking place and, in a few cases after a *second* box, places of the background picture that stay open (palette index
+  0, the frame's holes): the original never clears them, so remains of earlier boxes show through; the remake shows the darkened screen there,
+  which is right after the first box.
+- German data: twelve moments (both screens, every box, two message boxes), 0 differing pixels.
+- The order: `tests/sim/commands_parity_test.cpp` with a stored design and a refit from the design screen.
+- The rules behind the numbers are checked against the original's own code in the routine oracle ([`ship-design.md`](ship-design.md)).
 
-The screen is drawn in the state the original shows; none of the following exists in the remake yet.
+## Open points
 
-- The **hull size list** as buttons: a click changes the hull class (new space, new default name from the text block, an error box for a
-  class that needs an orbital base, a construction technology or, in refit mode, is dark: `design_screen_size_error`).
-- The **count buttons**: plus raises the count (capped at 99, only when it fits), minus lowers it (not below 1); a held button repeats.
-- The **weapon replacement box** (a click on a weapon name or on the empty line): filters (beam, missile, bomb, special), the arc buttons
-  (pictures 38..), the rack and ammunition choice for missiles, the 14 modifier buttons with their tooltips (status bytes: usable, preview
-  space) and the weapon notes (40 strings of the description archive).
-- The **special system replacement box**, the **shield** and **computer** replacement fields (a click on the panel name), the **picture
-  arrows** (cycle the ship picture inside the hull class).
-- The **name field** (a text input of up to 15 characters; an empty name keeps the slot's old one), **CLEAR** (empties weapons and
-  specials), **BUILD** (stores the template into the slot, `design_store_template`) and **CANCEL** (drops it), the refit mode (cost of
-  the change instead of the full cost) and the help list.
-- The **flashing colours** of the hovered field and the texts of the empty lines ("no new weapons can be added" and its siblings) that show
-  while the pointer is on an empty weapon or special line (`design_screen_flash_colours`).
+- The original's **help boxes** (a click with the right button) are part of its general help system (#258).
 - Slots of other empires and a design of a hull class above 5 (classes 6..8 are monsters) are not shown.
+- A save in which **every** technology is known hangs the original when the weapon box opens (seen once with a patched save; the list
+  has room for 40 weapons).

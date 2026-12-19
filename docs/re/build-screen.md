@@ -146,7 +146,7 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
   one). The remake: `save::next_colony_of_owner`, the screen commits and replaces itself.
 - **Escape / CANCEL / right click** first leave a mode (picked slot, REPEAT BUILD, DESIGN) and only leave the screen when no mode
   is active (*static*); the remake does the same.
-- **Not modelled:** the confirmation for special pops above the population limit, the design-screen path of REFIT. Ship items: see
+- **Not modelled:** the confirmation for special pops above the population limit. Ship items: see
   "Ships in the queue" (#195).
 
 ## REFIT and DESIGN (Tactical Combat on; #196)
@@ -157,7 +157,7 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
   the ones that are dim otherwise). A click on a design slot (queue codes -50 .. -99) opens the **ship design screen** on that
   slot (the n-th entry = slot n) and leaves the build screen's working queue in place; CANCEL there returns to the build
   screen with the mode gone. Clicks on other ship entries and on the building list do nothing in the mode. The remake opens
-  its read-only design screen the same way (`BuildScreen::OpenDesign`).
+  its design screen the same way (`BuildScreen::OpenDesign`); BUILD there stores the design and comes back here (#246).
 - **REFIT** needs the technologies at player +0xDA and +0xDB (both researched, value 3): without them the notice E 0x244
   appears (*static*). With them it opens two popups in turn (#208, *verified* pixel for pixel with captures of the original,
   headless, 2026-12-17: plain and hovering states of both, see below).
@@ -189,8 +189,8 @@ E 0x23D; a ship with a leader (+0x74 not -1) -> the question E 0x212 (the leader
 keeps leader -1), NO leaves him aboard, **both continue** with the ship. CANCEL / Escape / right click leave.
 
 **Popup 2, "pick design"** (entry 4 of the same archive, same position and CANCEL). Without a design slot of the ship's hull class
-(design byte +0x10 = ship byte +0x10) the original skips it and opens the design screen on the scratch slot 5 (not modelled: the
-remake closes the popup). Otherwise: title "pick design for <ship name>" (E 0x321) in font 4, colour set 1, centred at x 320, y 20;
+(design byte +0x10 = ship byte +0x10) the original skips it and opens the design screen on the scratch slot 5 ([`ship-design-screen.md`](ship-design-screen.md)
+"Refits"). Otherwise: title "pick design for <ship name>" (E 0x321) in font 4, colour set 1, centred at x 320, y 20;
 one row per **named** slot at y `(row + 1) * 179 / 8 + 49` (fields x 161..478, height to `(row + 2) * 179 / 8 + 48`): the design name
 left at x 183, a colon centred at 320 and the hull class name right-aligned to 458 (technology name list 542 + class), font 4;
 colour set 0 (dim) for another hull class, set 1 for the same one, set 2 (bright) when hovering a same-class row (a hovered
@@ -212,7 +212,9 @@ the build time. When the item **finishes** the ship returns to mode 0 and the co
 at the exit when refits are queued). *Verified*: the sim's `RefitOrder` (a list in `SetBuildQueue`) applied to the saved start state gives
 the same whole-table records as the original right after the orders (ship, player and colony tables equal) and after one turn
 (`tests/sim/commands_parity_test.cpp`, case "refit"; headless run 2026-12-17). The remake changes the ship at OK (not at the click), so
-CANCEL needs no undo; the other difference is the missing design-screen path (no design of the hull class, "design screen").
+CANCEL needs no undo and asks nothing. (The original asks E 0x1DC when the screen is left with CANCEL while refits stand in the queue;
+*verified* 2026-12-19: NO stays in the screen. With YES the ships are lost, *static*.) A design made on the design screen goes with the refit
+order (`RefitOrder::design`, #246).
 
 ## Landscape (roads, plants; #196)
 
