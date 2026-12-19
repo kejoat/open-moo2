@@ -2325,6 +2325,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         return Unexpected<std::string>{art.error()};
     }
     auto screen = std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art));
+    if (!session.options.animations) {
+        screen->stand_still();
+    }
     // The menu's actions are commands: a proposal asks the game what the empire would answer first (on a copy), the
     // command itself changes the session's game; the scene then asks for its view again.
     ui::AudienceHandlers handlers;
@@ -3005,14 +3008,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& 
         return Unexpected<std::string>{art.error()};
     }
     auto shared = std::make_shared<const CouncilPreview>(std::move(preview));
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::CouncilScreen>(
+    auto screen = std::make_unique<ui::CouncilScreen>(
         shared->view, std::move(*art),
         [shared](int vote) { return sim::council_outcome(shared->snapshot, shared->rules, vote); },
         [&session, then = std::move(then)](int vote, int answer) -> ui::Transition {
             session.council_plan = sim::CouncilPlan{vote, answer};
             OPENMOO2_LOG_INFO("app", "council: the human votes {} and answers {}", vote, answer);
             return then();
-        })};
+        });
+    screen->set_animations(session.options.animations);
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& session) {

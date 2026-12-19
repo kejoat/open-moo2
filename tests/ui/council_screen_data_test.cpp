@@ -136,6 +136,7 @@ TEST_CASE("council screens: equal DOSBox captures of the original (needs MOO2_LB
             state.outcome.winner = view.candidate[static_cast<std::size_t>(state.outcome.winner)];
         }
         state.outcome.tally = {1, 1};
+        state.still = opt.contains("still");  // animations off: every pixel counts, not only the texts
         if (opt.contains("step")) {
             state.ceremony_step = static_cast<std::size_t>(std::stoi(opt["step"]));
         }
@@ -194,7 +195,8 @@ TEST_CASE("council screens: equal DOSBox captures of the original (needs MOO2_LB
                     return (r == 239 && g == 162 && b == 12) || (r == 255 && g == 178 && b == 8) ||
                            (r == 69 && g == 45 && b == 4);
                 };
-                if (!is_text(c.r, c.g, c.b) && !is_text(png->rgb[at], png->rgb[at + 1], png->rgb[at + 2])) {
+                if (!state.still && !is_text(c.r, c.g, c.b) &&
+                    !is_text(png->rgb[at], png->rgb[at + 1], png->rgb[at + 2])) {
                     continue;
                 }
                 if (png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b) {

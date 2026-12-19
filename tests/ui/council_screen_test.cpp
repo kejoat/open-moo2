@@ -331,3 +331,18 @@ TEST_CASE("council screen: only the speaker's head and the voting candidate's ba
     CHECK(state.banner_frame[0] == 1);  // the human's menu moves his banner
     CHECK(state.chamber_frame == 4);
 }
+
+TEST_CASE("council screen: with the animations off the chamber stays, the speaker's head still moves",
+          "[ui][council][settings-switches]") {
+    ui::CouncilArt art;
+    const std::vector<std::shared_ptr<const render::Sprite>> ten(10, std::make_shared<const render::Sprite>());
+    art.chamber_frames = ten;
+    art.speaking_frames[1] = ten;
+    ui::CouncilState state;
+    state.still = true;
+    state.stage = ui::CouncilStage::ai_vote;
+    state.steps = {{1, 5, 1, 2}};
+    ui::animate_council(art, view(), state);
+    CHECK(state.chamber_frame == 0);
+    CHECK(state.head_frame[1] == 1);
+}

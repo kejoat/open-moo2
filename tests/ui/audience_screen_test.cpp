@@ -83,6 +83,18 @@ TEST_CASE("audience scene: the entrance runs once, then the hologram loops", "[u
     CHECK(screen.state().frame - static_cast<std::int32_t>(ui::kAudienceEntranceFrames) == loop);
 }
 
+TEST_CASE("audience scene: with the animations off the menu is there at once and nothing moves",
+          "[ui][audience][settings-switches]") {
+    ui::AudienceScreen screen(view(), art());
+    screen.stand_still();
+    const std::int32_t frame = screen.state().frame;
+    CHECK(frame == static_cast<std::int32_t>(ui::kAudienceEntranceFrames));
+    for (int tick = 0; tick < 10 * ui::AudienceScreen::kTicksPerFrame; ++tick) {
+        screen.tick();
+    }
+    CHECK(screen.state().frame == frame);
+}
+
 TEST_CASE("audience scene: the menu follows the pointer over usable entries, only good bye acts", "[ui][audience]") {
     ui::AudienceScreen screen(view(), art());
     CHECK(screen.state().selected == 0);  // the first usable entry

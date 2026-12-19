@@ -111,6 +111,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         std::vector<render::Rect> ignore;
         std::size_t empire = 0;
         std::int32_t selected = 0;
+        bool still = false;
         std::vector<std::pair<std::uint16_t, std::uint16_t>> exchange;
         std::vector<int> clicks;
         struct Poke {
@@ -147,6 +148,10 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
             } else if (word.rfind("selected=", 0) == 0) {
                 selected = std::stoi(word.substr(9));
             } else {
+                if (word == "still") {  // the settings' animations are off (#259)
+                    still = true;
+                    continue;
+                }
                 REQUIRE(word.rfind("ignore=", 0) == 0);
                 std::stringstream numbers(word.substr(7));
                 std::string part;
@@ -191,6 +196,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         auto art = ui::load_audience_art(assets, *view);
         REQUIRE(art);
         ui::AudienceState base;
+        base.still = still;
         if (!clicks.empty()) {
             ui::AudienceScreen screen(*view, *art);
             ui::AudienceHandlers handlers;
@@ -231,7 +237,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         std::int32_t best_frame = 0;
         int best_differ = std::numeric_limits<int>::max();
         // menus and questions only show once the entrance is over
-        for (std::int32_t frame = (!clicks.empty() || !exchange.empty()) ? 38 : 0; frame < 70; ++frame) {
+        for (std::int32_t frame = (still || !clicks.empty() || !exchange.empty()) ? 38 : 0; frame < 70; ++frame) {
             ui::AudienceState state = base;
             state.frame = frame;
             state.selected = selected;
