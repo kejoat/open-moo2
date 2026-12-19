@@ -264,6 +264,20 @@ TEST_CASE("app: Remake mode imports an original save without a sidecar and offer
     CHECK(save::read_save_file(f.save_path).has_value());
 }
 
+TEST_CASE("app: the rules of an imported save are not remembered for new games (#241)", "[app][sidecar][import]") {
+    app::Session session;
+    int remembered = 0;
+    session.remember_rules = [&remembered](bool, const std::vector<std::string>&) { ++remembered; };
+    CHECK(app::store_import_rules(session, {"fix.popup.colony_ship_count"}));
+    REQUIRE(session.sidecar.has_value());
+    CHECK(session.sidecar->mode == save::SidecarMode::modern);
+    CHECK(session.sidecar->options == std::vector<std::string>{"fix.popup.colony_ship_count"});
+    CHECK(app::store_import_rules(session, {}));
+    CHECK(session.sidecar->options.empty());
+    CHECK_FALSE(app::store_import_rules(session, {"fix.no.such_option"}));
+    CHECK(remembered == 0);
+}
+
 TEST_CASE("app: Remake mode keeps the sidecar of an original save and does not ask again (#203)",
           "[app][sidecar][import]") {
     const Fixture f = make_fixture("openmoo2-app-import-sidecar");

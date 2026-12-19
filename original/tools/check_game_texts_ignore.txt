@@ -70,4 +70,5 @@ exact:subterranean
 exact:warlord
 schiff
 keine
+schnell
 kolonieschiff

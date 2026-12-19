@@ -118,7 +118,8 @@ two rows above its top; `render::utf8_to_font_text` maps the text to those codes
 have no glyph and it is not composed). It works with any edition's data, English or German, and never changes the
 original's font data. The settings screen uses the same mechanism.
 
-**Remembered choice (#194)**: accepting the Rules window stores the chosen set in the settings file: `last_rules_classic`
+**Remembered choice (#194)**: accepting the Rules window **of a new game** (not the one of an imported save, #241)
+stores the chosen set in the settings file: `last_rules_classic`
 or `last_rules_remake` (comma separated ids; an empty value means "None"; the line is absent until a game was started
 in that mode). The next Rules window of that mode starts with it instead of the default preset; ids that no longer
 exist, are stubs or belong to the other mode are dropped (`sim::sanitize_rule_options`, logged). It is a comfort

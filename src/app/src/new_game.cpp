@@ -409,6 +409,21 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
         })};
 }
 
+bool store_import_rules(Session& session, const std::vector<std::string>& chosen) {
+    auto valid = sim::validate_rule_options(sim::rule_option_registry(), sim::RuleMode::remake, chosen);
+    if (!valid) {
+        OPENMOO2_LOG_WARN("app", "{}", valid.error());
+        return false;
+    }
+    if (!session.sidecar) {
+        session.sidecar = save::Sidecar{};
+        session.sidecar->mode = save::SidecarMode::modern;
+    }
+    session.sidecar->options = *valid;
+    OPENMOO2_LOG_INFO("app", "imported save: {} rule option(s) chosen", valid->size());
+    return true;
+}
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_import_rules_screen(Session& session) {
     session.rules_choice_pending = false;
     if (!session.assets || !session.rules) {
@@ -422,22 +437,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_import_rules_screen(Sess
     // An existing game keeps the rules it was played with: nothing is selected, the player may add fixes (#203).
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::RulesScreen>(
         std::move(*rules_art), registry, sim::RuleMode::remake, std::vector<std::string>{},
-        [&session, registry](const std::vector<std::string>& chosen) -> ui::Transition {
-            auto valid = sim::validate_rule_options(registry, sim::RuleMode::remake, chosen);
-            if (!valid) {
-                OPENMOO2_LOG_WARN("app", "{}", valid.error());
-                return ui::Transition::stay();
-            }
-            if (!session.sidecar) {
-                session.sidecar = save::Sidecar{};
-                session.sidecar->mode = save::SidecarMode::modern;
-            }
-            session.sidecar->options = *valid;
-            OPENMOO2_LOG_INFO("app", "imported save: {} rule option(s) chosen", valid->size());
-            if (session.remember_rules) {
-                session.remember_rules(false, *valid);
-            }
-            return ui::Transition::pop();
+        [&session](const std::vector<std::string>& chosen) -> ui::Transition {
+            return store_import_rules(session, chosen) ? ui::Transition::pop() : ui::Transition::stay();
         },
         session.language)};
 }

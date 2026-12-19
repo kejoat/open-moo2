@@ -286,6 +286,9 @@ struct CouncilPreview {
 // validates the choice, puts it into the session's sidecar and remembers it, then closes the window. Needs
 // session.assets and session.rules; clears session.rules_choice_pending (the choice is offered once per load).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_import_rules_screen(Session& session);
+// Its Accept: the choice goes into the sidecar of the running game, not into the player's remembered rules for new
+// games (#241). False when an id is not valid.
+bool store_import_rules(Session& session, const std::vector<std::string>& chosen);
 
 // The file of a save slot `stem` in `dir` for the game's mode: `<stem>.GAM` (Classic) or `<stem>.omsave` (Modern).
 [[nodiscard]] std::filesystem::path game_save_path(const Session& session, const std::filesystem::path& dir,
