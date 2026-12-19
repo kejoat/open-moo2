@@ -336,6 +336,7 @@ TEST_CASE("wide build: both refit boxes and a question over them stand over the 
         v.refit_known = true;
         v.refit_ships.push_back({.ship = 7, .name = "old", .hull = 1, .officer = 2});
         v.refit_designs[0].named = true;
+        v.refit_designs[0].hull = 1;
         const auto a = art();
         auto boxes = std::make_shared<ui::RefitPopupArt>();
         boxes->confirm = std::make_shared<ui::ConfirmBoxArt>();
@@ -349,6 +350,7 @@ TEST_CASE("wide build: both refit boxes and a question over them stand over the 
         const ui::BuildLayout layout = ui::BuildLayout::for_width(w);
         const std::int32_t frame = layout.landscape_x();
         stack.handle(down(on_button(ui::kBuildRefitAt, layout)));
+        stack.handle(mouse(ui::InputEvent::Type::mouse_up, on_button(ui::kBuildRefitAt, layout)));
         const ui::Screen* ships = stack.top();
         REQUIRE(ships != screen);
         CHECK(ships->frame_x() == frame);
