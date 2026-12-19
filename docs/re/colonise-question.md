@@ -113,7 +113,7 @@ figures. The done bits are part of the turn state and of the save. The app opens
 `colonise_question`, `star_choice` and `settle_from_panel` in `app.cpp`, `ui::PlanetChoiceScreen` for the choice. A colony opens the
 landing scene, the star name prompt and the colony screen (below); the star report of a first arrival comes last
 (`Session::pending_star_report`). Computer players do not use any of this: their ships found colonies in the turn itself
-([`ai-fleet-planner.md`](ai-fleet-planner.md)). The troop choice (E 463) and the artificial planet (E 460), which the original builds with the same
+([`ai-fleet-planner.md`](ai-fleet-planner.md)). The troop choice (E 463) and the choice of a place for a built planet (E 460), which the original builds with the same
 popup, are not part of it.
 
 ## The star report (*verified* 2026-12-17, pixel equal)

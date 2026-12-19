@@ -8,6 +8,7 @@
 #include <limits>
 #include <optional>
 #include <span>
+#include <utility>
 
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
@@ -100,6 +101,7 @@ constexpr std::size_t kDescriptionFirst = 15;  // + star class
 constexpr std::size_t kTitleFont = 4;
 constexpr std::size_t kTitleSmallFont = 3;
 constexpr std::int32_t kTitleMaxWidth = 265;
+constexpr std::int32_t kTitleFitWidth = 305;
 constexpr std::array<std::uint8_t, 8> kTitleColours{60, 65, 64, 65, 65, 65, 65, 65};
 constexpr std::uint8_t kTitleShadow = 61;
 constexpr std::int32_t kTitleCentreX = 173;
@@ -1060,9 +1062,10 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
                                      ? number(text(hs, kHMaxPop), slot.max_population)
                                      : number(text(hs, kHPop), slot.population, slot.max_population));
                 const std::string richness = text(estrings, kERichness[std::min<std::size_t>(slot.richness, 4)]);
-                p.info.push_back(slot.gravity == 1 ? richness
-                                                   : text(estrings, kEGravity[std::min<std::size_t>(slot.gravity, 2)]) +
-                                                         ", " + richness);
+                p.info.push_back(slot.gravity == 1
+                                     ? richness
+                                     : richness + ", " +
+                                           text(estrings, kEGravity[std::min<std::size_t>(slot.gravity, 2)]));
                 // Special buildings (listed only when the viewer has a colony or a ship here, or sees everything),
                 // then the planet's special; a special without buildings above it gets 4 extra pixels.
                 bool buildings_shown = false;
@@ -1258,6 +1261,16 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
         }
         style.hspace = width < 60 ? 4 : 2;
         width = render::text_width(*art.fonts, style, art.title);
+        // A longer title is fitted: narrower spacing, then the next smaller font.
+        while (width > kTitleFitWidth && (*style.hspace > 1 || style.font > 0)) {
+            if (*style.hspace > 1) {
+                --*style.hspace;
+            } else {
+                --style.font;
+                style.hspace = 2;
+            }
+            width = render::text_width(*art.fonts, style, art.title);
+        }
         const std::int32_t left = origin.x + kTitleCentreX - width / 2;
         const std::int32_t top = origin.y + (20 - (art.fonts->faces[style.font].height + 1)) / 2 + 17;
         // The shadow pass takes colour 61 for the glyph pixels of colour slots 1.., and the text's own colour 60 where
@@ -1356,6 +1369,42 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
 }
 
 void StarSystemPopup::draw(Surface& surface) {
+    draw_star_system_popup(surface, *art_, origin_, frame_counter_, hover_);
+    frame_counter_ = (frame_counter_ + 1) % 32000;
+    popup_advance_animation(*art_, hover_);
+}
+
+PlanetChoiceScreen::PlanetChoiceScreen(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin, Pick pick,
+                                       Close close)
+    : art_(std::move(art)), origin_(origin), pick_(std::move(pick)), close_(std::move(close)) {}
+
+Transition PlanetChoiceScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::mouse_move) {
+        hover_ = popup_hover_at(*art_, origin_, event.pos, hover_);
+        return Transition::stay();
+    }
+    if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+        return close_();
+    }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
+        const render::Rect button{origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y, kPopupCloseButton.w,
+                                  kPopupCloseButton.h};
+        if (button.contains(event.pos)) {
+            return close_();
+        }
+        hover_ = popup_hover_at(*art_, origin_, event.pos, hover_);
+        if (hover_.planet) {
+            return pick_(*this, art_->planets[*hover_.planet].orbit);
+        }
+    }
+    return Transition::stay();
+}
+
+Transition PlanetChoiceScreen::tick() {
+    return std::exchange(next_, Transition::stay());
+}
+
+void PlanetChoiceScreen::draw(Surface& surface) {
     draw_star_system_popup(surface, *art_, origin_, frame_counter_, hover_);
     frame_counter_ = (frame_counter_ + 1) % 32000;
     popup_advance_animation(*art_, hover_);

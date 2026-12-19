@@ -197,4 +197,30 @@ private:
     PopupHover hover_{};
 };
 
+// The choice of a planet for a new colony or outpost (docs/re/colonise-question.md "The planet choice"): the same box
+// with a title of its own; a click on any body of the star picks it.
+class PlanetChoiceScreen final : public Screen {
+public:
+    using Pick = std::function<Transition(PlanetChoiceScreen& self, std::uint8_t orbit)>;
+    using Close = std::function<Transition()>;
+    PlanetChoiceScreen(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin, Pick pick, Close close);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "planet-choice"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    void draw(Surface& surface) override;
+    // What happens to this box once the box above it (the question about the picked planet) is gone.
+    void finish(Transition next) { next_ = std::move(next); }
+
+private:
+    std::shared_ptr<const StarSystemPopupArt> art_;
+    render::Point origin_;
+    Pick pick_;
+    Close close_;
+    std::uint32_t frame_counter_ = 0;
+    PopupHover hover_{};
+    Transition next_{};
+};
+
 }  // namespace openmoo2::ui

@@ -93,7 +93,8 @@ inline constexpr std::int32_t kConfirmTextX = 206;  // the lines are centred in 
 inline constexpr std::int32_t kConfirmTextWidth = 224;
 inline constexpr std::int32_t kConfirmTextArea = 152;  // the text block is centred in 126 pixels from here
 inline constexpr std::int32_t kConfirmTextMaxHeight = 126;
-inline constexpr std::int32_t kNoticeBoxX = 130;  // over a full-width screen; the galaxy map's box sits at x 84
+inline constexpr std::int32_t kNoticeBoxX = 130;           // over a full-width screen
+inline constexpr render::Point kNoticeMapShift{-46, -19};  // over the galaxy map the box is centred in the map
 inline constexpr std::int32_t kNoticeTextWidth = 339;
 inline constexpr std::size_t kNoticeFont = 3;     // 13 high, lines 15 apart
 inline constexpr std::int32_t kNoticeExtra = 85;  // box height = text height + 85 (top 42 + bottom 43)
@@ -136,7 +137,7 @@ private:
 class NoticeBoxScreen final : public Screen {
 public:
     NoticeBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
-                    std::string text, std::uint8_t text_base = kNoticeTextBase);
+                    std::string text, std::uint8_t text_base = kNoticeTextBase, render::Point shift = {});
     [[nodiscard]] std::string_view name() const noexcept override { return "notice-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -147,12 +148,13 @@ private:
     std::shared_ptr<const render::FontSet> fonts_;
     std::string text_;
     std::uint8_t text_base_ = kNoticeTextBase;
+    render::Point shift_{};
 };
 
 // The box without text (its frame, the interior pattern and the CLOSE button) for a text of `text_height` pixels, and
 // the text ramp of a box on `surface`'s palette: what a screen that prints its own lines in the box needs.
 NoticeLayout draw_notice_frame(Surface& surface, const NoticeBoxArt& art, std::int32_t text_height,
-                               std::int32_t close_shift = 0);
+                               std::int32_t close_shift = 0, render::Point shift = {});
 [[nodiscard]] std::array<std::uint8_t, formats::kFontColourSlots> notice_text_ramp(const NoticeBoxArt& art,
                                                                                    const Surface& surface,
                                                                                    std::uint8_t text_base);
@@ -161,6 +163,6 @@ NoticeLayout draw_notice_frame(Surface& surface, const NoticeBoxArt& art, std::i
 void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::FontSet& fonts, std::string_view text,
                       std::uint8_t text_base = kConfirmTextBase);
 void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view text,
-                     std::uint8_t text_base = kNoticeTextBase);
+                     std::uint8_t text_base = kNoticeTextBase, render::Point shift = {});
 
 }  // namespace openmoo2::ui

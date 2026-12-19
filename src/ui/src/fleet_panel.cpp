@@ -393,6 +393,10 @@ void FleetPanel::set_view(sim::FleetPanelView view) {
     plan_.reset();
 }
 
+void FleetPanel::clear_marks() {
+    state_.marked.assign(view_.ships.size(), false);
+}
+
 std::vector<std::uint16_t> FleetPanel::marked_slots() const {
     std::vector<std::uint16_t> out;
     for (std::size_t i = 0; i < view_.ships.size(); ++i) {
@@ -475,6 +479,15 @@ Transition FleetPanel::handle(const InputEvent& event) {
                     if (layout_.buttons[k] == PanelButton::close) {
                         hover(std::nullopt);
                         return close();
+                    }
+                    const bool outpost = layout_.buttons[k] == PanelButton::outpost;
+                    if ((outpost || layout_.buttons[k] == PanelButton::colonize) && hooks_.settle) {
+                        hover(std::nullopt);
+                        std::vector<std::uint16_t> ships;  // the marks do not matter (verified)
+                        for (const sim::FleetsShip& ship : view_.ships) {
+                            ships.push_back(ship.slot);
+                        }
+                        return hooks_.settle(outpost, ships);
                     }
                     OPENMOO2_LOG_INFO("ui", "fleet panel: this button is not implemented yet");
                     return Transition::stay();

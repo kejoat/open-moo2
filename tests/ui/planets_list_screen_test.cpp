@@ -185,6 +185,50 @@ TEST_CASE("planets list: the SEND buttons start as the original's ship check lea
     CHECK(s.send_choice == 1);
 }
 
+TEST_CASE("planets list: with a course for every ship the SEND buttons are dark but the choice stays (#255)",
+          "[ui][planets]") {
+    sim::PlanetsListView view = crowd(10);
+    view.colony_ship = true;
+    ui::PlanetsListState s = ui::planets_list_initial_state(view);
+    REQUIRE(s.send_choice == 0);
+    view.colony_ship = false;  // the last free ship got a course
+    ui::planets_list_update_buttons(s, view);
+    CHECK(s.colony_button == 0);
+    CHECK(s.send_choice == 0);
+    view.colony_ship = true;  // the order was cancelled
+    ui::planets_list_update_buttons(s, view);
+    CHECK(s.colony_button == 2);
+    CHECK(ui::planets_list_initial_state(crowd(10)).send_choice == -1);  // opened again: no choice
+}
+
+TEST_CASE("planets list: a ship with a course is re-routed until a restriction replaces the list (#255)",
+          "[ui][planets]") {
+    sim::PlanetsListView view = crowd(20);
+    view.stars.resize(10);
+    view.colony_ship = true;
+    sim::PlanetsListShip ship;
+    ship.slot = 8;
+    ship.weight = 1000;
+    ship.eta.assign(10, 3);
+    ship.blocked.assign(10, 0);
+    view.ships.push_back(ship);  // has a course already (not free)
+    int sent = 0;
+    ui::PlanetsListScreen screen(view, std::make_shared<ui::PlanetsListArt>());
+    screen.set_send_handler([&](std::uint16_t slot, std::uint16_t, std::uint16_t) {
+        sent += slot == 8 ? 1 : 100;
+        return ui::Transition::stay();
+    });
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {200, 60};  // row 0
+    screen.handle(click);
+    CHECK(sent == 1);
+    screen.handle(key(ui::Key::character, '3'));
+    screen.handle(click);
+    CHECK(sent == 1);
+}
+
 TEST_CASE("planets list: a map star without listed planets opens a modal warning box", "[ui][planets]") {
     sim::PlanetsListView view = crowd(12);  // stars 0..5 have planets
     view.map_scale = 15;

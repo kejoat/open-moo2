@@ -121,6 +121,8 @@ struct FleetPanelHooks {
     std::function<std::optional<sim::FleetPanelView>(const std::vector<std::uint16_t>& ships, std::size_t star,
                                                      std::optional<std::uint16_t> remaining)>
         order{};
+    // The colonise and outpost buttons with the fleet's ships in panel order: what opens in place of the panel.
+    std::function<Transition(bool outpost, const std::vector<std::uint16_t>& ships)> settle{};
     // Zoom and scroll of the map below (Remake): gets the input outside the box in canvas pixels, true = used.
     std::function<bool(const InputEvent& event)> navigate{};
     // The map draws the planned trip as a dashed line from the fleet icon to the star.
@@ -143,6 +145,7 @@ public:
     [[nodiscard]] const PanelState& state() const noexcept { return state_; }
     [[nodiscard]] const FleetPanelLayout& layout() const noexcept { return layout_; }
     [[nodiscard]] std::vector<std::uint16_t> marked_slots() const;
+    void clear_marks();  // the panel that comes back after the colonise or outpost button has no ship marked
 
 private:
     void set_view(sim::FleetPanelView view);

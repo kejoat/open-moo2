@@ -213,6 +213,44 @@ TEST_CASE("star system popup: own colony opens its screen, CLOSE and Escape clos
     CHECK(s.pixels().at({0, 0}) == 3);  // a popup draws only its own box
 }
 
+TEST_CASE("planet choice: a click picks any body, CLOSE and Escape close, the question decides what follows (#255)",
+          "[ui][popup]") {
+    const auto art = load(test_view(true), "popup-choice");
+    std::vector<int> picked;
+    int closed = 0;
+    ui::PlanetChoiceScreen choice(
+        art, kOrigin,
+        [&](ui::PlanetChoiceScreen&, std::uint8_t orbit) {
+            picked.push_back(orbit);
+            return ui::Transition::stay();
+        },
+        [&]() {
+            ++closed;
+            return ui::Transition::pop();
+        });
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {kOrigin.x + 120, kOrigin.y + 135};  // the inhabited planet: the owner of the box says why not
+    CHECK(choice.handle(click).kind == ui::Transition::Kind::stay);
+    click.pos = {kOrigin.x + 50, kOrigin.y + 120};
+    CHECK(choice.handle(click).kind == ui::Transition::Kind::stay);
+    click.pos = {kOrigin.x + 300, kOrigin.y + 100};  // empty space
+    CHECK(choice.handle(click).kind == ui::Transition::Kind::stay);
+    CHECK(picked == std::vector<int>{0, 3});
+    click.pos = {kOrigin.x + 290, kOrigin.y + 245};  // CLOSE
+    CHECK(choice.handle(click).kind == ui::Transition::Kind::pop);
+    ui::InputEvent esc;
+    esc.type = ui::InputEvent::Type::key_down;
+    esc.key = ui::Key::escape;
+    CHECK(choice.handle(esc).kind == ui::Transition::Kind::pop);
+    CHECK(closed == 2);
+    CHECK(choice.tick().kind == ui::Transition::Kind::stay);
+    choice.finish(ui::Transition::pop());
+    CHECK(choice.tick().kind == ui::Transition::Kind::pop);
+    CHECK(choice.tick().kind == ui::Transition::Kind::stay);  // once
+}
+
 namespace {
 struct DummyScreen final : ui::Screen {
     [[nodiscard]] std::string_view name() const noexcept override { return "dummy"; }

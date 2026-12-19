@@ -45,10 +45,12 @@ Thumb of the large box (*verified* for 10 ships): height = ceil(102 x 3 / rows),
 ## Buttons
 
 CLOSE first, then the extra buttons in the order outpost, colonise, engage, transport, attack; each lit by a flag of the
-fleet (static): colonise = an own colony ship at an own star with a colonisable planet (the remake uses: a free planet of
-kind "planet" there; *hypothesis*), outpost likewise with an outpost ship. The pictures: small order attack, engage, colonise,
-transport, outpost, close; large order attack, colonise, engage, transport, outpost, close. The extra buttons are drawn but
-do nothing yet (their planet picking dialogs are not ported).
+fleet (static): colonise = an own colony ship at a star the empire alone controls (star +0x37) with a planet of kind "planet" that is free or
+holds an own outpost, outpost likewise with an outpost ship and any free body. The pictures: small order attack, engage, colonise,
+transport, outpost, close; large order attack, colonise, engage, transport, outpost, close. The colonise and outpost buttons
+open the planet choice and found with the first ship of the kind in the panel, marked or not ([`colonise-question.md`](colonise-question.md) "The fleet
+panel's buttons", *verified* 2026-12-19, #255); afterwards the panel of the remaining ships comes back with no ship marked, also after CLOSE. Engage, transport and
+attack are drawn but do nothing yet (#248).
 Known gap: where a button meets the frame above it the original leaves black pixels in 4 to 5 rows; the remake draws the
 button's edge there (ignored by the capture test).
 
@@ -102,5 +104,5 @@ fleets that the remake does not (outside the panel, same in every capture of tha
 
 ## Not done / open
 
-The engage / transport / attack buttons and the colonise and outpost buttons (they do nothing yet; the colonise order and its questions exist through the planets list and the arrival question, #204, #205; the panel for fleets in transit exists), damage bars of combat ships, the selected fleet's icon blinking on the map, hover over a ship cell (ship
+The engage / transport / attack buttons (they do nothing yet, #248), damage bars of combat ships, the selected fleet's icon blinking on the map, hover over a ship cell (ship
 info in the status line), the SEND confirmation boxes of the planets list (H 329..334).

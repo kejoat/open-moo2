@@ -159,7 +159,7 @@ void Ai::star_masks(int star) {
 void Ai::found_colony(int planet, int owner) {
     auto& col = s_.colonies;
     auto& pl = s_.planets;
-    // An outpost that stands on the planet becomes the colony: it keeps its slot and gets a marine barracks.
+    // An outpost that stands on the planet becomes the colony: it keeps its slot and gets building 22.
     const int outpost = s16(pl.u16(planet, kPlColony));
     int c = outpost == -1 ? 0 : outpost;
     while (outpost == -1 && c < kColonySlotCount && col.i8(c, 1) != owner) {

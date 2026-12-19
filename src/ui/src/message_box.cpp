@@ -36,17 +36,21 @@ std::array<std::uint8_t, formats::kFontColourSlots> text_ramp(const Remap& remap
 
 void draw_centred_lines(Surface& surface, const render::FontSet& fonts, const render::ParagraphLayout& layout,
                         std::int32_t left, std::int32_t width, std::int32_t top,
-                        const std::array<std::uint8_t, formats::kFontColourSlots>& colours, std::size_t font) {
+                        const std::array<std::uint8_t, formats::kFontColourSlots>& colours) {
     for (std::size_t i = 0; i < layout.lines.size(); ++i) {
+        // A line with a right-aligned part is a row of two columns and keeps its places (the figures of a new colony).
+        const bool columns = std::ranges::any_of(layout.lines[i].runs, &render::ParagraphRun::right);
         for (const render::ParagraphRun& run : layout.lines[i].runs) {
             render::TextStyle ts;
-            ts.font = font;
+            ts.font = layout.style.font;
+            ts.hspace = layout.style.hspace;
             ts.colours = colours;
             ts.outline_style = 0;
             const std::int32_t w = render::text_width(fonts, ts, run.text);
-            render::draw_text(surface.pixels(), fonts, ts,
-                              {left + (width - w - 1) / 2, top + static_cast<std::int32_t>(i) * layout.pitch}, run.text,
-                              nullptr);
+            render::draw_text(
+                surface.pixels(), fonts, ts,
+                {left + (columns ? run.x : (width - w - 1) / 2), top + static_cast<std::int32_t>(i) * layout.pitch},
+                run.text, nullptr);
         }
     }
 }
@@ -137,10 +141,11 @@ void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::
     style.font = 4;
     style.colours[0] = text_ramp(remap, text_base);
     style.outline_style = 0;
-    const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, kConfirmTextWidth);
+    // A text taller than the area is squeezed: narrower letters, then the next smaller font (the figures of a colony).
+    const render::ParagraphLayout layout =
+        render::squeeze_paragraph(fonts, style, text, kConfirmTextWidth, kConfirmTextMaxHeight);
     draw_centred_lines(surface, fonts, layout, kConfirmTextX, kConfirmTextWidth,
-                       kConfirmTextArea + (kConfirmTextMaxHeight - (layout.height() - 1)) / 2, style.colours[0],
-                       style.font);
+                       kConfirmTextArea + (kConfirmTextMaxHeight - (layout.height() - 1)) / 2, style.colours[0]);
 }
 
 std::array<std::uint8_t, formats::kFontColourSlots> notice_text_ramp(const NoticeBoxArt& art, const Surface& surface,
@@ -149,11 +154,12 @@ std::array<std::uint8_t, formats::kFontColourSlots> notice_text_ramp(const Notic
 }
 
 NoticeLayout draw_notice_frame(Surface& surface, const NoticeBoxArt& art, std::int32_t text_height,
-                               std::int32_t close_shift) {
+                               std::int32_t close_shift, render::Point shift) {
     surface.clear_clip();
     const Remap remap = make_picture_remap(art.palette, surface.palette());
     NoticeLayout geo = notice_layout(text_height);
-    geo.close_at.y += close_shift;
+    geo.at = {geo.at.x + shift.x, geo.at.y + shift.y};
+    geo.close_at = {geo.close_at.x + shift.x, geo.close_at.y + shift.y + close_shift};
     // The interior is a three-row pattern of dark greys (the original fills it with three colour bytes of its screen
     // group; the remake picks the closest colours of the screen palette to the ones captured over the colonies list).
     {
@@ -186,7 +192,7 @@ NoticeLayout draw_notice_frame(Surface& surface, const NoticeBoxArt& art, std::i
 }
 
 void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view text,
-                     std::uint8_t text_base) {
+                     std::uint8_t text_base, render::Point shift) {
     surface.clear_clip();
     const Remap remap = make_picture_remap(art.palette, surface.palette());
     render::ParagraphStyle style;
@@ -198,7 +204,7 @@ void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
     const std::int32_t pitch = layout.pitch;
     // The box is sized for lines x pitch - 1 pixels of text.
     const std::int32_t text_height = static_cast<std::int32_t>(layout.lines.size()) * pitch - 1;
-    const NoticeLayout geo = draw_notice_frame(surface, art, text_height);
+    const NoticeLayout geo = draw_notice_frame(surface, art, text_height, 0, shift);
     // The lines are left aligned; the block sits centred (by its widest line) in the box's 362 pixels from x + 8.
     std::int32_t widest = 0;
     render::TextStyle ts;
@@ -272,8 +278,8 @@ void ConfirmBoxScreen::draw(Surface& surface) {
 }
 
 NoticeBoxScreen::NoticeBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
-                                 std::string text, std::uint8_t text_base)
-    : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)), text_base_(text_base) {}
+                                 std::string text, std::uint8_t text_base, render::Point shift)
+    : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)), text_base_(text_base), shift_(shift) {}
 
 Transition NoticeBoxScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down ||
@@ -285,7 +291,7 @@ Transition NoticeBoxScreen::handle(const InputEvent& event) {
 
 void NoticeBoxScreen::draw(Surface& surface) {
     if (art_ && fonts_) {
-        draw_notice_box(surface, *art_, *fonts_, text_, text_base_);
+        draw_notice_box(surface, *art_, *fonts_, text_, text_base_, shift_);
     }
 }
 

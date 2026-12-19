@@ -445,7 +445,7 @@ void draw_ship_overlay(Surface& surface, const PlanetsListArt& art, const sim::P
             const render::Point end{to.x + (start.x < to.x ? -4 : 4), to.y + (start.y < to.y ? -4 : 4)};
             const std::int32_t dx = end.x - start.x;
             const std::int32_t dy = end.y - start.y;
-            if (ship.weight < 2000 && dx * dx + dy * dy > 100) {  // not for a ship on the way; only beyond 10 pixels
+            if (ship.free && dx * dx + dy * dy > 100) {  // not for a ship with a colony to found; only beyond 10 pixels
                 draw_route_line(surface, start, end);
             }
         }
@@ -512,6 +512,18 @@ void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListV
         }
     }
     state.send_choice = state.colony_button == 2 ? 0 : state.outpost_button == 2 ? 1 : -1;
+}
+
+void planets_list_update_buttons(PlanetsListState& state, const sim::PlanetsListView& view) {
+    const auto update = [&](std::uint8_t& button, bool ship, std::int8_t choice) {
+        if (!ship) {
+            button = 0;
+        } else if (button == 0) {
+            button = state.send_choice == choice ? 2 : 1;
+        }
+    };
+    update(state.colony_button, view.colony_ship, 0);
+    update(state.outpost_button, view.outpost_ship, 1);
 }
 
 void planets_list_bar_frame(PlanetsListState& state) {
@@ -663,6 +675,7 @@ void planets_list_toggle_filter(PlanetsListState& state, const sim::PlanetsListV
     const bool was_empty = state.list.order.empty();
     if (state.list.refilter(view, state.filters, state.sort)) {
         state.scanned_star = -1;  // the original forgets the scanned star when the list is replaced
+        state.refiltered = true;
         state.scan_by_ship = false;
         if (was_empty != state.list.order.empty()) {
             planets_list_reset_buttons(state, view);
@@ -829,6 +842,18 @@ PlanetsListScreen::PlanetsListScreen(sim::PlanetsListView view, std::shared_ptr<
     : view_(std::move(view)), art_(std::move(art)), state_(planets_list_initial_state(view_)) {}
 
 Transition PlanetsListScreen::handle(const InputEvent& event) {
+    Transition next = handle_input(event);
+    if (state_.refiltered) {
+        // The original looks for the nearest ships again and leaves out the ships that have a course with an order.
+        for (sim::PlanetsListShip& ship : view_.ships) {
+            ship.passed_over = !ship.free;
+        }
+        state_.refiltered = false;
+    }
+    return next;
+}
+
+Transition PlanetsListScreen::handle_input(const InputEvent& event) {
     Transition transition = handle_event(event);
     planets_list_bar_frame(state_);  // the original's bar is drawn (and settled) once per input pass
     return transition;
@@ -977,7 +1002,8 @@ void PlanetsListScreen::draw(Surface& surface) {
         if (auto fresh = refresh_()) {
             view_ = std::move(fresh->view);
             art_ = std::move(fresh->art);
-            planets_list_reset_buttons(state_, view_);
+            planets_list_update_buttons(state_, view_);
+            state_.refiltered = false;
         }
     }
     draw_planets_list(surface, *art_, view_, state_);

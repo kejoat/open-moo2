@@ -83,7 +83,8 @@ the popup overwrites for the planet sprites (below).
 5. **Title** (verified pixel for pixel): font 4, horizontal spacing 2, colour slots (60, 65, 64, 65, 65, 65, 65, 65),
    shadow = one pass at (+1,+1) before the text, colour 61 for glyph pixels of slots 1..7 and colour 60 (the text's own slot 0 colour) for glyph pixels of slot 0. The text is H string 362 with the star name, centred:
    `left = 173 - width / 2` (integer, width = sum of advance + spacing), `top = (20 - (font height + 1)) / 2 + 17`
-   (font height 15 gives 2 + 17 = 19). Strings wider than 265 pixels use font 3 and are fitted to 305 pixels (static).
+   (font height 15 gives 2 + 17 = 19). Strings wider than 265 pixels use font 3 and are fitted to 305 pixels: spacing 2, then 1, then the next
+   smaller font (verified for spacing 1 on the planet choice, #255).
 6. **Description paragraph** (unexplored star, verified pixel for pixel on one capture, star class 4): font 3,
    spacing 2, colour slots as the title's, left at `bx + 25`, line pitch 15, maximum width 296, first line top
    `by + 49 + (182 - lines * 15) / 2`. Lines break at spaces (the paragraph printer, `lbx-text.md`); every line but
@@ -125,8 +126,8 @@ The star special line (a wormhole star's right-aligned line at the bottom right)
   planets (orbit order, verified for ranks 1..3; hypothesis that capital planets differ), then for a colony
   `" (" + owner's race name` and `")"` or H 353 for an outpost; (2) size and climate `"size, climate"` (E 683/480/371/360/323
   for tiny..huge; E 539, 719..723 etc. for climates, see code); (3) no colony: H 354 `"%d max pop"` with the viewer's maximum
-  population; colony: H 385 `"%d / %d pop"` (colony byte +10, maximum); (4) richness E (684, 423, 685, 450, 686), preceded by the
-  gravity word (E 687..689) and a comma unless the gravity is normal; (5) planet special byte +0xF other than 0 and 11: E 697
+  population; colony: H 385 `"%d / %d pop"` (colony byte +10, maximum); (4) richness E (684, 423, 685, 450, 686), followed by a
+  comma and the gravity word (E 687..689) unless the gravity is normal (*verified* 2026-12-19, #255); (5) planet special byte +0xF other than 0 and 11: E 697
   + value; special buildings of the colony (building ids 41, 40, 8, 26, 27, 42, 47 in this order, one line each, +5 px gap before
   the first) print the building's name (see "Details, part 3"; the planet special then comes after them). Gas giants (H 351) and
   asteroid fields (H 352) show one line only (static).

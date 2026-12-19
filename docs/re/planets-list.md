@@ -277,8 +277,8 @@ whose planet no ship can reach is drawn in **colour state 2** while the pointer 
 5. when the trip is refused a warning box says so (the hyperspace flux text H 0x13f is the one for that event).
 
 **Remake (2026-12-17, #184, #204):** a row click with a SEND button chosen runs the flow `send_flow` of the app: the questions of
-steps 1 and 2 (confirmation boxes with H 0x134 / 0x135, 0x139 / 0x13a; the refusal message 0x138 for the same planet; *static*, a
-ship with a course cannot be set up with the SEND buttons dark, so they were not seen), then `MoveShips{ship, star,
+steps 1 and 2 (confirmation boxes with H 0x134 / 0x135, 0x139 / 0x13a; the refusal message 0x138 for the same planet; the
+re-route question *verified* 2026-12-19, see below), then `MoveShips{ship, star,
 colonise_planet}` (step 4) and the message box after the order (H 0x13d / 0x13e with ship name, star name and eta: *verified*, the
 colony screens' notice box, green text; over this screen its text ramp starts at 0xA0, see Open points) or, for
 the hyperspace flux, H 0x13f. The guard question (step 3, H 0x13b / 0x13c with the star and the monster name, *observed*) comes last of the questions.
