@@ -3461,8 +3461,14 @@ int run(const Options& cli_options) {
             chosen                                                               ? comfort.language
             : content::ui_language_from_environment() == content::UiLanguage::de ? Language::german
                                                                                  : Language::english);
-        if (run_first_start(options, language) == FirstStart::quit) {
-            return 0;
+        switch (run_first_start(options, language)) {
+            case FirstStart::quit:
+                return 0;
+            case FirstStart::failed:
+                return 1;
+            case FirstStart::not_needed:
+            case FirstStart::imported:
+                break;
         }
     }
     options.skip_intro = options.skip_intro || comfort.skip_intro;

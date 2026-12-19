@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <fstream>
+#include <iostream>
 #include <thread>
 
 #include "openmoo2/app/import_flow.hpp"
@@ -196,7 +197,8 @@ FirstStart run_first_start(const Options& options, Language language) {
         auto loaded = load_input_script(options.input_script);
         if (!loaded) {
             OPENMOO2_LOG_ERROR("app", "{}", loaded.error());
-            return FirstStart::quit;
+            std::cerr << "openmoo2: " << loaded.error() << '\n';
+            return FirstStart::failed;
         }
         script = std::move(*loaded);
     }

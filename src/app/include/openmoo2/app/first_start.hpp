@@ -17,6 +17,7 @@ enum class FirstStart : std::uint8_t {
     not_needed,  // nothing to do, the program goes on
     imported,    // the player imported the game, the program goes on
     quit,        // the player left the screen (or a scripted run ended): the program ends
+    failed,      // the screen could not run (a bad input script): the program ends with an error code
 };
 
 // The decision, without any I/O: is the import screen opened automatically, given the options, the state of the data

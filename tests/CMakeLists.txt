@@ -43,6 +43,18 @@ add_test(NAME smoke_openmoo2_input_script
                  --input-script "${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.txt" --snap-at 1
                  "${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.png")
 set_tests_properties(smoke_openmoo2_input_script PROPERTIES TIMEOUT 60)
+# First start (#292): a headless start without game data never opens the import screen (its log line would show);
+# --import-screen opens it on request, draws it and writes the picture, with a data folder that does not exist yet.
+add_test(NAME smoke_openmoo2_no_import_screen_headless
+         COMMAND openmoo2 --headless --mute --skip-intro --frames 3 --window 640x480 --log app=info)
+set_tests_properties(smoke_openmoo2_no_import_screen_headless PROPERTIES TIMEOUT 60
+                     FAIL_REGULAR_EXPRESSION "import screen: data folder")
+add_test(NAME smoke_openmoo2_import_screen_on_request
+         COMMAND openmoo2 --headless --mute --import-screen --import-source "${CMAKE_CURRENT_BINARY_DIR}/no-such-game"
+                 --data "${CMAKE_CURRENT_BINARY_DIR}/import-screen-data" --language de --frames 3 --window 640x480
+                 --snap "${CMAKE_CURRENT_BINARY_DIR}/import-screen.png" --log app=info)
+set_tests_properties(smoke_openmoo2_import_screen_on_request PROPERTIES TIMEOUT 60
+                     PASS_REGULAR_EXPRESSION "import screen: data folder")
 add_test(NAME smoke_openmoo2_viewer_help COMMAND openmoo2-viewer --help)
 set_tests_properties(smoke_openmoo2_viewer_help PROPERTIES PASS_REGULAR_EXPRESSION "--compose")
 add_test(NAME smoke_openmoo2_tool COMMAND openmoo2-tool --json version show)

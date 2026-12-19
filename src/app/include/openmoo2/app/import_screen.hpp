@@ -35,6 +35,8 @@ inline constexpr render::Rect kList{16, 114, 432, 132};
 inline constexpr std::int32_t kRowHeight = 26;
 inline constexpr std::int32_t kRows = 5;  // rows that fit into kList
 inline constexpr render::Rect kDetail{16, 258, 608, 130};
+inline constexpr render::Rect kProgressBox{16, 128, 608, 284};  // the explanation while importing
+inline constexpr render::Rect kPageBox{16, 56, 608, 356};       // the explanation after the import, or after an error
 inline constexpr std::int32_t kBodyScale = 1;
 inline constexpr std::int32_t kHeadScale = 2;
 inline constexpr std::int32_t kBodyLine = 13;     // pixels per line of body text
