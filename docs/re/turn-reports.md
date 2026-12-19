@@ -9,25 +9,35 @@ addresses are of the 1.31 EXE (own labels in [`labels.csv`](labels.csv)).
 ## 1. Three mechanisms and their order
 
 After the turn routine the galaxy map's refresh runs a **probe** per human empire (0xFE63E; the part
-`update_reports_done` ports is its "nothing to show" end, [`turn-sequence.md`](turn-sequence.md) section 8). It runs once
-per empire and turn (bit mask `reports_done`, save 0x31FC8) and tries these prompts in a fixed order; the first one that
-shows something ends the probe pass (the map refreshes and the probe runs again until none is left):
+`update_reports_done` ports is its "nothing to show" end, [`turn-sequence.md`](turn-sequence.md) section 8). It runs until the empire's
+bit in the mask `reports_done` (save 0x31FC8) is set, and tries these checks in a fixed order. The first one that shows something
+ends the pass; the map refreshes and the probe starts again from the top. When no check has anything, the bit is set. The order of
+checks 4, 8 (with a find), 11 (two empires) and 13 was recorded in the running original in one turn (*verified* 2026-12-19, 1.31
+English, crafted save); the others are *static*.
 
-| # | Check (routine) | What it shows | Status |
-|---|---|---|---|
-| 1 | invader wave (0xFE552) | a popup about the wave launched this turn (section 3) | static |
-| 2 | event announcements (0xFE514 / 0x2027E, once per turn: bit mask 0x1A350E) | the GNN screens of section 2 for every slot in state 4, 5 or 6 | verified (kinds 6, 9) |
-| 3 | first research choice (0xFD911) | the research box ([`research-screen.md`](research-screen.md)) | in the remake |
-| 4 | pending research (0xFE2E8) | same box | in the remake |
-| 5 | pending report kind of the empire (+0x155 = 3, 0xFE31F) | a screen of the diplomacy part | static |
-| 6 | leader offer (0xFE251) | the hire popup ([`leaders-screen.md`](leaders-screen.md) "Hire popup") | in the remake (#247) |
-| 7 | colonise questions (0xFDB01) | [`colonise-question.md`](colonise-question.md) | in the remake |
-| 8 | arrival report (0xFD95A) | the star popup of an arrival | in the remake |
-| 9 | leader marks (0x949A7) | a leader that lost its ship or got a new post: a notice for the officer | static, not examined |
-| 10 | spy report queue (0xFE359) | the spy results of [`espionage.md`](espionage.md) (50 x 19 byte records at save 0x31C12) | static |
-| 11 | diplomacy messages (0xFE408) | the audience of an AI that wants to talk | static |
-| 12 | **turn summary** (0xFE0EA) | the message list of section 4 when a record qualifies | static |
-| 13 | empty build queues (0xFDF93), finished outposts (0xFE02C) | the colony screen | static |
+| # | Check (routine) | What it shows | Original | Remake |
+|---|---|---|---|---|
+| 1 | invader wave (0xFE552) | a popup about the wave launched this turn (section 3) | verified | yes |
+| 2 | event announcements (0xFE514 / 0x2027E, once per turn: bit mask 0x1A350E) | the GNN screens of section 2 for every slot in state 4, 5 or 6 | verified (kinds 6, 9) | a text box |
+| 3 | first research choice (0xFD911): after stardate 3500.0, no target field, field 0 known | the advisor dialog ([`research-screen.md`](research-screen.md) section 8) | verified | yes (#257) |
+| 4 | finished research (0xFE2E8, player +0x30) | the scene of the finished field ([`breakthrough-scene.md`](breakthrough-scene.md)), then the advisor dialog; +0x30 is cleared after the choice | verified | yes (#257) |
+| 5 | free race picks (+0x155 = 3 and +0x8DD = 0, 0xFE31F) | the choice of new race picks | static | **no** |
+| 6 | leader offer (0xFE251, +0x5A1) | the hire popup ([`leaders-screen.md`](leaders-screen.md) "Hire popup") | verified | yes (#247) |
+| 7 | colonise questions (0xFDB01) | [`colonise-question.md`](colonise-question.md) | verified | yes |
+| 8 | arrival report (0xFD95A), last star first | the star popup of an arrival and the box of what was found there ([`colonise-question.md`](colonise-question.md) "The star report") | verified | yes (#257) |
+| 9 | leader marks (0x949A7) | a leader that lost its ship or got a new post: a notice for the officer | static, not examined | **no** |
+| 10 | spy report queue (0xFE359) | the spy results of [`espionage.md`](espionage.md) (50 x 19 byte records at save 0x31C12) | static | **no** window |
+| 11 | messages of other empires (0xFE408), lowest empire first | the audience scene with a statement ([`diplomacy-audience.md`](diplomacy-audience.md) "Statements") | verified | statements yes (#257), proposals with an answer **no** |
+| 12 | **turn summary** (0xFE0EA) | the message list of section 4 when a record qualifies | verified | yes (#225) |
+| 13 | empty build queues (0xFDF93), last colony first | the colony screen of every colony that is no outpost and has nothing to build | verified | yes (#257) |
+| 14 | finished outposts (0xFE02C) | not examined | static | **no** |
+
+**One window alone is enough:** every check leaves the bit 0 until its window was seen, so a window opens after a quiet turn too, and
+again after loading a game that was saved before it was seen (*verified* 2026-12-19 for the leader offer by the first picture after
+loading; the summary is the exception, section 4). In the remake `sim::update_reports_done` decides about the bit
+at the end of the turn and `arm_research_prompt` / `arm_loaded_reports` ask the map for the windows; `turn_prompt` holds the order.
+Seeing a window is the order `ReadReport` ([`../design/commands.md`](../design/commands.md)). A colony that still has an empty queue
+when its screen is closed does not open a second time in a row.
 
 The order inside the announcements and inside the message list is the order of creation (slot number, queue order), see below.
 Both mechanisms are filled **during** the turn routine; the screens run after it, so they can draw from the generator

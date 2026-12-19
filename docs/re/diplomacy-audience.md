@@ -96,6 +96,20 @@ mode is 2 or 3) the empire does not talk: the message is DIPLOMS entry `0x7E + (
 draws it (the header and the message, no menu) from `AudienceView::talks`; the mode global is not read from the save yet. An attitude
 of -100 alone did not trigger it (a capture with a war and attitude -100 shows the normal menu).
 
+## Statements: an empire comes by itself (*verified* 2026-12-19, two messages pixel equal)
+
+Check 11 of the windows after a turn ([`turn-reports.md`](turn-reports.md) section 1). Byte +0x657 + (the human's number) in the record of the
+**other** empire is the number of the message (`DIPLOMS?`, first contact = 1); 0 = none. Empires are asked from the lowest number up; ignored
+ones (+0xE60 of the human, one bit each) and eliminated ones are passed over. The scene is the one above without the menu: a click
+skips the entrance, the next one ends it, and the byte is cleared.
+
+The wording is drawn from the game's generator (the remake takes it from the date and the empire, so nothing is drawn). The codes in
+the text are those of [`formats/lbx-text.md`](formats/lbx-text.md) "Diplomacy decoder"; the header over the scene uses
+code 0x86 for the race name. Messages 0x14, 0x16, 0x1D, 0x1F, 0x28, 0x2A, 0x31, 0x33, 0x3A, 0x3C, 0x48, 0x4A, 0x8F and 0x91 get one more
+sentence from `JIMTEXT2` after them (*static*).
+
+**Not in the remake:** messages that want an answer (0x1C .. 0x24, 0x53 .. 0x56, 0x61 .. 0x6A, 0x7D: proposals, with a menu). They are left unread.
+
 ## Layout notes
 
 Entry flags and the leaving flow of the original (static): "good bye" or a refusal fades the scene out, plays the farewell message and

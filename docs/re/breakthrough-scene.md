@@ -1,0 +1,36 @@
+# The scene of a finished research field (issue #257)
+
+Status 2026-12-19, 1.31 English. Method: static reading (0x10D1FC, loop 0x10D31C) and headless captures; three pictures of the remake
+are pixel equal (`tests/app/turn_windows_data_test.cpp`). It is check 4 of the windows after a turn
+([`turn-reports.md`](turn-reports.md) section 1) and is followed by the advisor dialog ([`research-screen.md`](research-screen.md) section 8).
+
+## What the player sees
+
+The scientist of the own race stands at the left of a laboratory, a monitor hangs in the middle, a tube stands at the right. For every
+application the empire now knows from the field, one after the other: its picture turns in the tube, name and description appear
+on the monitor, and the line below says which field is finished. A click goes to the next application, the last one closes the
+monitor and opens the choice of the next field. A field without a known application has no scene.
+
+## Pictures
+
+| What | Where from | Frames |
+|---|---|---|
+| room with the tube | `SCIENCE.LBX` | 13, endless |
+| scientist | `SR_R<n>_SC.LBX` entry 0, n = player +0x25 as a hex digit | 35, endless |
+| monitor | `SCIENCE.LBX` | 15: opens, then loops over 5 .. 14; played backwards at the end |
+| application | one archive per application, with its own palette part | endless |
+
+The applications come in the order of the field's table (4 per field, 0x17590E + 0x17 x field), only those with state 3.
+
+## Timing (one pass = one screen clock tick)
+
+- With T = number of passes since the start: scientist frame T mod 35, tube frame (T + 4) mod 13, monitor T - 1 and then its loop. The
+  application's picture counts from its first own pass.
+- A new application costs two passes without its picture. Then its text comes in by a dissolve: 100 to 0 in steps of 20, the dots
+  scattered by 6 down to 1 pixels. The dots are drawn from the game's generator, so the random state after the scene depends on how long it
+  was open (the remake does not draw from it).
+- While a mouse button is held, extra passes run. A button still held from the click before (TURN, a menu) counts as a click and
+  skips the first application (*verified*).
+- With the **animations** switch off (settings block +0x06) the scientist and the monitor's opening and closing stand still; the
+  monitor's and the tube's loops and the application go on (*verified* by captures; the remake's pictures of this mode are not yet equal
+  at one moment: the phases of the loops to each other differ).

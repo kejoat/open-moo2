@@ -20,7 +20,7 @@ One routine (`research_dialog_run`) serves two dialogs; a flag selects them:
 |---|---|---|
 | opened by | a left click on the research readout of the galaxy map (the fifth box of the right panel), verified | the start of a turn when the player has no valid target (research.md 4.1), verified by one capture |
 | screen | drawn **on top of the galaxy map** (the map below is not redrawn: its frame and the right panel stay) | opaque, a full screen with the research advisor picture on the left |
-| background | `TECHSEL.LBX` 14 (472 x 480) at (80, 0), palette part 224..239 | `TECHSEL.LBX` 0 (472 x 480) at (161, 0) (palette part 149..191); the advisor picture is a race picture of the research advisor archive (not examined) |
+| background | `TECHSEL.LBX` 14 (472 x 480) at (80, 0), palette part 224..239 | `TECHSEL.LBX` 0 (472 x 480) at (161, 0) (palette part 149..191); the scientist of the empire's picture set, section 8 |
 | headline | part of the background picture | part of the background picture |
 | header pictures | `TECHSEL.LBX` 15..22 | `TECHSEL.LBX` 1..8 |
 | bottom button | `TECHSEL.LBX` 27 (92 x 19, two frames) | `TECHSEL.LBX` 13 (24 x 24, a different control; not examined) |
@@ -30,7 +30,7 @@ One routine (`research_dialog_run`) serves two dialogs; a flag selects them:
 | pick | sets target field and app, the box closes | the same |
 
 The remake implements the **box** (this document). The advisor dialog has the same eight slots and the same text rules;
-it is a follow-up (#253).
+see section 8.
 
 ## 2. Layout of the box (verified)
 
@@ -152,14 +152,26 @@ frame counter).
   research, header pictures `TECHSEL.LBX` 1..8) **before the map of the new turn is usable**; the map's
   stardate is already the new one behind it. A pick sets the target as the box does (the first line of the first column gave
   field 4 / app 13, the same values as the start save's own target). Without a target the dialog cannot be cancelled
-  (no CANCEL button; the bottom control is a different one, not examined).
-- **Remake:** after every turn (TURN, `--turns N`) `arm_research_prompt` opens the **box** over the map when the viewer has no
-  target or the target's field is finished (`sim::research_needs_choice`); the lists are equal (a finished field is not
-  researchable and no target means nothing to skip), the frame differs (follow-up: the advisor dialog art; the box has CANCEL
-  and Escape, which leave the question unanswered until the next turn).
+  (no CANCEL button).
+- **Remake:** the windows after a turn ask for it ([`turn-reports.md`](turn-reports.md) section 1, checks 3 and 4); it stays open until a
+  field is picked. Nothing opens when no field is left.
 
 ## 7. Open
 
 - Exact hot spot rectangles of the app lines and of the research readout (see section 5).
-- The advisor dialog (flag 0), the detail screen, the help box, the pressed-frame feedback.
+- The detail screen, the help box, the pressed-frame feedback.
 - The curve of the highlight pulse (section 6).
+
+## 8. The advisor dialog (*verified* 2026-12-19 by one capture, pixel equal)
+
+The eight slots of the box 81 pixels further right, over a full screen. Order of drawing: the scientist, `SR_R<n>_SC.LBX` entry 0 at
+(0, 0) (n = the empire's picture set, player +0x25, as one hex digit; frame 0, for set 7 frame 0x11), with its palette part and that
+of `SCIENCE.LBX` 0; a black area (165, 4) .. (632, 472), which stays visible through a few empty pixels of the panel in column 632;
+the panel `TECHSEL.LBX` 0 at (161, 0). Colours are the box's, 16 entries higher (the target set ends in 0xF9).
+
+- The scientist stands still. The repeatable fields count as in the box. The target field is skipped, unless it is a repeatable one.
+- No CANCEL and no Escape: a field has to be picked. After a pick the bracket blinks three times for four ticks each (*static*; not in
+  the remake).
+- Remake: `ui/research_advisor.hpp` holds what differs; `ResearchBoxScreen` shows it when its art has a scientist
+  (screen name `research-advisor`). It knows nothing about turns, so any caller can open it with
+  `load_research_advisor_art(assets, view, race)` and a pick handler. Data test: `turn_windows_data_test.cpp`.
