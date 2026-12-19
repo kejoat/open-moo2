@@ -83,6 +83,7 @@ Columns: **Where** (own label or area), **Original does**, **Mark**, **Classic N
 | U12 | AI fleet planner (`ai-fleet-planner.md` 6, 7; #192) | fraction compare 0xFEB70 divides by zero when a star's threat is 0 in one branch (idle fleets; 2 of 4,700 oracle variations); transports read the star mark one byte before a star's marks (the planner's stack); the monster target reads an unset value for a colony of a dead empire | verified (oracle) / static | fault counter `AiFleets::misc_faults()`: the star counts as not better, the byte as 0, the colony is skipped | `fix.ai.fleet_zero_threat` (no effect on valid data) | y |
 | U13 | AI defence planner (`0xD9A7E`, step 14; #172) | the "first cover" of a star is a local table that is only set on some paths; left unset, it holds what an earlier pass left on the stack and decides which drive speed a ship gets on record | verified (oracle, 2026-12-19, 1 ship in 1 of 182 changed saves) | a fixed stand-in (255) | none | - |
 | U14 | freighter box of the map (`galaxy-map.md`, #243) | with every freighter in use the click prints the text of another box (H string 230 instead of 236); in the box the key `+` takes a freighter away and `-` adds one | **verified** (2026-12-19 captures and slider values) | kept with the option off | `fix.popup.freighter_box` (right text, keys as labelled) | y |
+| U15 | fleets screen, RELOCATE to a guarded star (`fleets-screen.md` "Orders", #248) | the question has three places for names but gets two, the third prints whatever is on the stack | static | the third place stays empty | none needed | - |
 
 ### 2.3 Logic bugs and exploits (reachable in play)
 
@@ -98,6 +99,8 @@ Fixed by 1.40b23 (`fixes-140b23.md`; numbers are that file's; the owner's decisi
 | B6 | 7 (cloaks on the map) | stealth value read from the damaged-specials field instead of installed specials: cloaking does nothing on the galaxy map | verified | exact | `fix.map.cloak_hides_ships` | n |
 | B7 | 1 (cloak update owner filter) | with ship initiative only player 0's cloak states advance (tech #209 never wears off for others); their fired state and point-defence range stay too | verified (oracle, `tactical-ai.md` 19) | exact | `opt.tech.cloak_expires_for_all_players` (Remake) | n |
 | B8 | 14 (tech #113 with ship initiative) | with initiative on the destroying special only holds a ship | verified (oracle, `tactical-ai.md` 19) | exact | `opt.combat.special_destroys_with_initiative` (Remake) | y |
+| B10 | fleet panel after a move (`fleet-panel.md` "After an order", #248) | looks up the ships that stay by the wrong number (a place of the grid used as a rank of the ship table), so after a split it often shows the ships that were just sent | **verified** (seven captures, 2026-12-19) | exact | `fix.ui.panel_after_order` (shows the ships that stay) | y |
+| B11 | fleet panel, transport button with no transport marked (#248) | prints the text of another box (H 0x20 instead of 0xE3) | **verified** (2026-12-19) | exact | `fix.ui.no_transport_text` | y |
 | B9 | 2, 10, 11, 15 (crash guards, custom race picture, VESA, multiplayer buttons) | fleet icon chain walks past a garbage head; button / picture slips | static | walks use bounds checks always; UI details as the original | `fix.ui.race_selection_custom_button`, `fix.fleets.chain_bounds` (no effect on valid data) | y |
 
 More logic quirks found by the ports (kept in Classic; none proposed as "recommended", all change results of play):
@@ -182,7 +185,7 @@ y (recommended): `fix.research.chain_self_loop`, `fix.research.ai_pick_nothing_f
 `fix.design.miniaturization_loop`, `fix.combat.immobile_ship_end`, `fix.popup.colony_ship_count`, `fix.popup.freighter_box`,
 `fix.combat.out_of_range_reads`, `fix.specials.claimed_system_keeps_planets`,
 `fix.fleets.consumed_ship_revive`, `fix.colony.repeat_cancel_after_purchase`, `fix.fleets.chain_bounds`,
-`fix.ui.race_selection_custom_button`.
+`fix.ui.race_selection_custom_button`, `fix.ui.panel_after_order`, `fix.ui.no_transport_text`.
 
 n (only in "All", they change results of play or maps): `fix.galaxy.nebula_kind_repeat`, `fix.turn.economy_step_first`,
 `fix.galaxy.home_planet_minimum`, `fix.map.cloak_hides_ships`, `opt.tech.cloak_expires_for_all_players`,

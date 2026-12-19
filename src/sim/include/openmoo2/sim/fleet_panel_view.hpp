@@ -16,14 +16,17 @@ namespace openmoo2::sim {
 struct FleetPanelView {
     PlayerId viewer = 0;
     std::uint8_t owner = 0;        // the fleet's empire (8 and up: not an empire)
+    std::uint8_t colour = 0;       // the owner's colour number (an empire's)
     std::string race_name{};       // the owner's race name (title "%s Fleet"); empty for owners that are not empires
     std::string head_name{};       // name of the first ship (the title of a monster fleet)
     std::uint16_t star = kNoStar;  // the star the fleet orbits (mode 0 at a star), kNoStar otherwise
     std::uint8_t first_mode = 0;   // mode of the first ship: 0 orbit, 1 transit, 2 move ordered
     bool takes_orders = true;      // the ships can be marked and sent (sim::ship_takes_orders of the first ship)
-    std::uint8_t transit_eta = 0;  // turns left of the first ship while it is in transit or ordered
-    std::uint16_t transit_star = kNoStar;  // the destination star of such a fleet (trip number 500 or 1000 + star)
-    std::vector<FleetsShip> ships{};       // grid order (hull class, picture; colony ships last)
+    std::uint8_t transit_eta = 0;  // turns left of the first ship while it is in transit or ordered (modes 1, 2)
+    std::uint16_t transit_star = kNoStar;   // the destination star then (trip number 500 or 1000 + star)
+    bool to_extra_star = false;             // the destination is the invaders' home beyond the map
+    std::vector<FleetsShip> ships{};        // grid order (hull class, picture; colony ships last)
+    std::vector<std::string> hull_names{};  // by hull class, from the player's data; the program fills them
     // The extra buttons below CLOSE (docs/re/fleet-panel.md "Buttons"): lit by the fleet's ships and its star.
     bool colonize = false;
     bool outpost = false;
@@ -31,6 +34,13 @@ struct FleetPanelView {
     bool engage = false;
     bool attack = false;
     [[nodiscard]] bool own() const noexcept { return owner == viewer; }
+    // What the status line says of the ship under the pointer: its name, of another empire's warship only the class.
+    [[nodiscard]] const std::string& ship_label(std::size_t index) const {
+        constexpr std::uint8_t kEmpireLimit = 9, kWarship = 0;
+        const FleetsShip& s = ships.at(index);
+        const bool hidden = !own() && owner < kEmpireLimit && s.kind == kWarship && s.hull < hull_names.size();
+        return hidden ? hull_names[s.hull] : s.name;
+    }
 };
 
 }  // namespace openmoo2::sim

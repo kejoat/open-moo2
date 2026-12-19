@@ -158,7 +158,24 @@ numbers of the rule tables, empty slots at the end left out, every byte of the n
 cases against saves of the original and the stored records of the design cases ([`../re/ship-design-screen.md`](../re/ship-design-screen.md)
 "Verification").
 
-Still to do: the fleet panel's other orders (scrap, split, engage, transport, attack: #248).
+## The fleet orders (#248, 2026-12-19)
+
+`sim/fleet_orders.*` (the rules and the facts behind the screens' questions), `sim/src/commands_fleet.cpp`. A list of ships must be the
+empire's own ships on the map, none twice, all at one place (`no_ships`, `bad_ship`). Splitting a fleet is no order of its own: it is a
+`MoveShips` with some of its ships. Originals: [`../re/fleets-screen.md`](../re/fleets-screen.md) "Orders",
+[`../re/fleet-panel.md`](../re/fleet-panel.md) "Buttons".
+
+| Command, text form | Original | Validation (refusal code) | Effect |
+|---|---|---|---|
+| `ScrapShips{ships}`, `scrap P SHIP...` | SCRAP of the fleets screen after its questions | the ships | gone; at a star with an own colony a quarter of the cost each and, for a ship another empire built, technologies (the only fleet order that draws random numbers); officers back to the pool |
+| `RelocateShips{from, to}`, `relocate P FROM TO` | RELOCATE and two star clicks; F5 and a star; Alt+F5 | `bad_star` (start without an own colony, unexplored, black hole, guardian; goal unexplored or a black hole), `trip_refused` (a black hole between them) | star `from` sends its new ships to `to`; `to` -1 or the same star ends it; `from` -1 = every relocation of the empire, unchecked as in the original |
+| `EngageStar{star}`, `engage P STAR` | the panel's engage button | `not_possible` (no warship there or no hold mark) | the hold mark of the empire is cleared |
+| `UnloadTransports{colony, ships}`, `unload P COLONY SHIP...` | the transport button | `unknown_colony`, `bad_ship` (no transport in orbit at that star) | 4 infantry per ship until the barracks are full, unloaded ships gone |
+| `PortalAttack{ships}`, `portal-attack P SHIP...` | the attack button | `not_possible` (no portal), `trip_refused` | a move order to the extra star |
+
+Relocated ships leave in `sim::send_new_ships`, which the app calls with the report of the new ships after a turn and after loading, as the
+original does.
+
 
 Each new order type: RE of the exact effect and validation (verified / hypothesis), a struct in the variant with its
 text form, the checks and the effect in `commands.cpp` with rule tables, the UI wiring, unit tests, a data-gated case

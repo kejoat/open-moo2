@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/sim/fleets_view.hpp"
 
+#include <algorithm>
+
 #include "openmoo2/sim/watcom_qsort.hpp"
 
 namespace openmoo2::sim {
@@ -30,6 +32,33 @@ std::int32_t FleetsView::first_own_icon() const noexcept {
         }
     }
     return -1;
+}
+
+std::vector<std::int32_t> FleetsView::table_order() const {
+    const auto first_ship = [&](std::int32_t icon) {
+        return std::ranges::min(ships[static_cast<std::size_t>(icon)], {}, &FleetsShip::slot).slot;
+    };
+    std::vector<std::int32_t> order;
+    for (std::size_t i = 0; i < ships.size(); ++i) {
+        if (!ships[i].empty()) {
+            order.push_back(static_cast<std::int32_t>(i));
+        }
+    }
+    std::ranges::sort(order, {}, first_ship);
+    return order;
+}
+
+std::int32_t FleetsView::next_fleet(std::int32_t icon, std::int32_t step,
+                                    const std::function<bool(std::size_t)>& wanted) const {
+    std::vector<std::int32_t> order = table_order();
+    std::erase_if(order, [&](std::int32_t i) { return i != icon && !wanted(static_cast<std::size_t>(i)); });
+    const auto at = std::ranges::find(order, icon);
+    if (order.size() < 2 || at == order.end()) {
+        return -1;
+    }
+    const auto count = static_cast<std::int32_t>(order.size());
+    const auto next = (static_cast<std::int32_t>(at - order.begin()) + step + count) % count;
+    return order[static_cast<std::size_t>(next)];
 }
 
 void sort_fleet_ships(std::vector<FleetsShip>& ships) {

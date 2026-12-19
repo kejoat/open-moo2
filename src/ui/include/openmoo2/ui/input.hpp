@@ -28,7 +28,7 @@ enum class Key : std::uint8_t {
     end,
     del,       // the delete key
     function,  // F1..F12: InputEvent::number holds 1..12
-    // a letter, digit, '-', '.' or '/': InputEvent::character holds it ('a'-'z' lower case, as labelled; '0'-'9')
+    // a letter, digit, '-', '+', ',', '.' or '/': InputEvent::character holds it ('a'-'z' lower case, as labelled)
     character,
 };
 

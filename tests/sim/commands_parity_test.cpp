@@ -10,7 +10,8 @@
 //   case NAME START.GAM BEFORE.GAM AFTER.GAM      (paths relative to the case file; AFTER "-" = no turn was played)
 //   order <command text>                         (one or more, in the order given in the original)
 //   answer <command text>                        (optional: given after the turn, like a question the turn asks)
-//   name colony|outpost|transport TEXT           (optional: the texts of the player's data the support designs carry)
+//   name colony|outpost|transport|hull TEXT       (optional: the texts of the player's data that designs carry; hull
+//                                                 once per hull class from class 0)
 //   skip treasury-after <reason>                 (optional: a known gap of the turn port, named in the output)
 //
 // After the turn the last completed item (+0x123) is not compared: the original's saves after a turn hold -1 there
@@ -48,6 +49,7 @@ struct OrderCase {
     std::vector<std::string> answers{};                                     // given after the turn
     std::string skip_treasury_after{};                                      // reason, empty = compare
     std::string colony_ship_name{}, outpost_ship_name{}, transport_name{};  // texts of the player's data
+    std::vector<std::string> hull_names{};                                  // the same: hull classes 0, 1, ...
 };
 
 std::vector<OrderCase> read_cases(const fs::path& file) {
@@ -72,13 +74,14 @@ std::vector<OrderCase> read_cases(const fs::path& file) {
             out.back().orders.push_back(line.substr(line.find("order") + 6));
         } else if (kind == "answer" && !out.empty()) {
             out.back().answers.push_back(line.substr(line.find("answer") + 7));
-        } else if (kind == "name" && !out.empty()) {  // name colony|outpost|transport TEXT (local case files only)
+        } else if (kind == "name" && !out.empty()) {  // name colony|outpost|transport|hull TEXT (local case files only)
             std::string which, text;
             words >> which;
             std::getline(words, text);
             text.erase(0, text.find_first_not_of(' '));
             (which == "colony"    ? out.back().colony_ship_name
              : which == "outpost" ? out.back().outpost_ship_name
+             : which == "hull"    ? out.back().hull_names.emplace_back()
                                   : out.back().transport_name) = text;
         } else if (kind == "skip" && !out.empty()) {
             std::string what;
@@ -141,6 +144,7 @@ TEST_CASE("commands: the same orders on the same save give the original's record
         ours.colony_ship_name = c.colony_ship_name;
         ours.outpost_ship_name = c.outpost_ship_name;
         ours.transport_name = c.transport_name;
+        ours.hull_names = c.hull_names;
         const sim::TurnState start = ours;
         std::set<int> colonies;
         std::set<int> players;

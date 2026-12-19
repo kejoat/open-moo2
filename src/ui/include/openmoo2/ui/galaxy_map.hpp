@@ -314,6 +314,8 @@ public:
         view_ = std::move(view);
         apply_selection();
     }
+    // Called at every tick while the map is the top screen: the app replaces the view after orders on other screens.
+    void set_refresh(std::function<void(GalaxyMapScreen&)> refresh) { refresh_ = std::move(refresh); }
     // The fleet whose panel is open (a number into the view's fleet list): its course is drawn although the viewer
     // would not see it otherwise (docs/re/galaxy-map.md "Movement lines"). nullopt clears the selection.
     void set_selected_fleet(std::optional<std::size_t> icon) {
@@ -345,6 +347,7 @@ private:
     std::optional<WideFrame> wide_frame_{};
     IconHit icon_hit_{};
     ValuesSource values_source_{};
+    std::function<void(GalaxyMapScreen&)> refresh_{};
     FleetHandler fleet_handler_{};
     std::optional<TripLine> trip_{};
     std::optional<std::size_t> selected_{};

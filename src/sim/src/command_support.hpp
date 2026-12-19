@@ -5,6 +5,7 @@
 // state's tables to the economy shell and the free-planet count of a colony's star.
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -12,6 +13,7 @@
 
 #include "economy_internal.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
@@ -22,6 +24,17 @@ namespace cmd {
 constexpr int kPlanetKind = 4;
 constexpr int kPlanetKindPlanet = 3;
 constexpr int kStarOrbits = 0x4A;  // five s16 planet numbers, -1 empty
+
+// A colony or outpost ship that gets any other destination forgets the planet it was to settle (0xA1C0D).
+inline void clear_colonise_orders(MovementState& m, const std::vector<int>& ships) {
+    constexpr int kKind = 0x11, kTarget = 0x1C, kOrdered = 0x24;
+    for (const int slot : ships) {
+        if (const int kind = m.ships.u8(slot, kKind); kind == 1 || kind == 4) {
+            m.ships.w16(slot, kTarget, 0xFFFF);
+            m.ships.w16(slot, kOrdered, 0);
+        }
+    }
+}
 
 // The economy shell borrows the turn state's tables (no copy) for the scope of one command; the generator travels
 // with them although no command draws.
@@ -121,4 +134,12 @@ inline int free_planets_at_star(const EconomyState& st, int c) {
 [[nodiscard]] CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId player,
                                               const ReadReport& order);
 void hear_empire_message(TurnState& ts, const TurnRules& rules, int player, int empire, int message);
+
+// The fleet orders besides MoveShips (commands_fleet.cpp).
+[[nodiscard]] bool is_fleet_order(const Command& command);
+[[nodiscard]] CommandResult apply_fleet_command(TurnState& ts, const TurnRules& rules, const Command& command);
+[[nodiscard]] std::string fleet_order_text(const Command& command);
+// Nothing when the first word is no fleet order.
+[[nodiscard]] std::optional<Expected<Command, std::string>> parse_fleet_order(
+    const std::vector<std::string_view>& words);
 }  // namespace openmoo2::sim

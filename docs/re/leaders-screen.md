@@ -210,10 +210,10 @@ The box picture 1 at (300, 12) holds the 5 x 3 cells and the scroll bar; its **t
   leader, or the other way round (see "Actions"). The ship under the pointer gets no frame; its name (and its officer's name in
   brackets) stands in the line between the arrows only while the pointer is on the cell (font 3, spacing 2, outline style 4, centred at
   x 466, top 211). *Verified* (10 pictures; picture 15 was never seen).
-- **The two arrows** (327, 205) and (568, 205): the previous / next **fleet** of the viewer in the game's ship stack table (not the
+- **The two arrows** (327, 205) and (568, 205): the previous / next **fleet** of the viewer by its first ship in the ship table (not the
   icon list order), wrapping: the first stack after the current one whose owner is the viewer and whose first ship has mode below 3
-  (`ship_icons_cycle`). Static. The remake cycles the viewer's fleets in the order of the icon list (the stack table is not part of
-  a save), so with three or more fleets the order may differ.
+  (`ship_icons_cycle`). *Verified* 2026-12-19 with three fleets, one between two stars; the same rule as on the
+  [fleets screen](fleets-screen.md) ("Grid order").
 - **The flashing icon** of the shown fleet on the small map: drawn over the others each pass (*static*); the remake steps its frame
   once per pass (the fleets screen's rule).
 - **Dull buttons, panels, tabs** as on the colony page.

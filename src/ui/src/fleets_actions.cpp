@@ -1,0 +1,667 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The fleets screen's behaviour (docs/re/fleets-screen.md): what the pointer scans, the buttons and keys, and the
+// orders with their questions and messages. The drawing is in fleets_screen.cpp and fleets_panel.cpp.
+#include <algorithm>
+#include <format>
+
+#include "openmoo2/ui/fleets_screen.hpp"
+#include "openmoo2/ui/help_areas.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+// H string numbers of the boxes.
+constexpr std::size_t kHLaneBlocked = 0x21, kHFlux = 0x24, kHLearned = 0x74, kHNoOrders = 0x75, kHAllCancelled = 0x76,
+                      kHAllRelocated = 0x77, kHBlackHoleGoal = 0x78, kHNoOfficers = 0x79;
+constexpr std::size_t kHValueLost = 0x7A, kHValueLostMany = 0x7C;  // + 1 before a vowel
+constexpr std::size_t kHOfficerLeaves = 0x7E, kHScrapAborted = 0x7F, kHScrapValue = 0x80, kHScrapValueMany = 0x81;
+constexpr std::size_t kHRelocationLane = 0x82, kHRelocateToHole = 0x83, kHRelocateFromHole = 0x84,
+                      kHRelocateToUnknown = 0x85, kHRelocateFromUnknown = 0x86, kHGuarded = 0x87, kHNoColony = 0x88,
+                      kHRelocationEnded = 0x89;
+constexpr std::size_t kHOutOfRange = 0x90, kHUnknownOutOfRange = 0x91;
+
+// Pointer pictures of the relocation modes (docs/re/fleets-screen.md "Pointer").
+constexpr int kPointerNo = 2, kPointerRelocateAll = 16, kPointerFrom = 17, kPointerTo = 18;
+
+constexpr render::Rect button(render::Point at, std::int32_t w, std::int32_t h) {
+    return {at.x, at.y, w, h};
+}
+constexpr render::Rect kAllButton = button(kFleetsAllAt, 74, 28);
+constexpr render::Rect kRelocateButton = button(kFleetsRelocateAt, 89, 28);
+constexpr render::Rect kScrapButton = button(kFleetsScrapAt, 73, 28);
+constexpr render::Rect kLeadersButton = button(kFleetsLeadersAt, 73, 27);
+constexpr render::Rect kReturnButton = button(kFleetsReturnAt, 73, 27);
+constexpr render::Rect kSupportButton = button(kFleetsSupportAt, 61, 19);
+constexpr render::Rect kCombatButton = button(kFleetsCombatAt, 60, 19);
+constexpr render::Rect kUpButton = button(kFleetsUpAt, 13, 24);
+constexpr render::Rect kDownButton = button(kFleetsDownAt, 14, 25);
+constexpr render::Rect kPrevButton = button(kFleetsPrevAt, 32, 19);
+constexpr render::Rect kNextButton = button(kFleetsNextAt, 31, 19);
+
+constexpr std::uint32_t kLinePhases = 8;
+
+std::size_t ships_in(const sim::FleetsView& view, const FleetsState& state) {
+    return state.icon >= 0 ? view.ships[static_cast<std::size_t>(state.icon)].size() : 0;
+}
+
+bool passes(const sim::FleetsShip& ship, const FleetsState& state) {
+    return ship.kind == 0 ? state.combat : state.support;
+}
+
+std::int32_t grid_rows(const sim::FleetsView& view, const FleetsState& state) {
+    return static_cast<std::int32_t>((fleets_listed(view, state).size() + kFleetsGridColumns - 1) / kFleetsGridColumns);
+}
+
+bool starts_with_vowel(std::string_view word) {
+    return !word.empty() && std::string_view{"AEIOUaeiou"}.find(word.front()) != std::string_view::npos;
+}
+
+const sim::FleetsShip* ship_of(const std::vector<sim::FleetsShip>& fleet, std::uint16_t slot) {
+    const auto it = std::ranges::find(fleet, slot, &sim::FleetsShip::slot);
+    return it != fleet.end() ? &*it : nullptr;
+}
+
+}  // namespace
+
+FleetsScreen::FleetsScreen(sim::FleetsView view, std::shared_ptr<const FleetsArt> art, FleetsHooks hooks)
+    : view_(std::move(view)),
+      art_(std::move(art)),
+      hooks_(std::move(hooks)),
+      state_(fleets_initial_state(view_)),
+      revision_(hooks_.revision ? hooks_.revision() : 0) {}
+
+void FleetsScreen::set_filters(bool support, bool combat) {
+    state_.support = support || !combat;
+    state_.combat = combat;
+    if (state_.icon >= 0 && fleets_listed(view_, state_).empty()) {
+        next_fleet(1);
+    }
+}
+
+std::vector<std::uint16_t> FleetsScreen::selected_slots() const {
+    std::vector<std::uint16_t> out;
+    if (own_fleet()) {
+        const auto& ships = view_.ships[static_cast<std::size_t>(state_.icon)];
+        for (std::size_t k = 0; k < ships.size() && k < state_.selected.size(); ++k) {
+            if (state_.selected[k]) {
+                out.push_back(ships[k].slot);
+            }
+        }
+    }
+    return out;
+}
+
+bool FleetsScreen::own_fleet() const {
+    return fleets_shows_own(view_, state_);
+}
+
+// An order, a turn or another screen changed the game: take the new view and keep what still exists.
+void FleetsScreen::refresh() {
+    if (!hooks_.revision || !hooks_.load || hooks_.revision() == revision_) {
+        return;
+    }
+    revision_ = hooks_.revision();
+    auto fresh = hooks_.load();
+    if (!fresh) {
+        return;
+    }
+    const After after = std::exchange(after_, After::nothing);
+    std::vector<std::uint16_t> shown;
+    if (state_.icon >= 0) {
+        for (const sim::FleetsShip& s : view_.ships[static_cast<std::size_t>(state_.icon)]) {
+            shown.push_back(s.slot);
+        }
+    }
+    const std::vector<std::int32_t> old_order = view_.table_order();
+    const auto place = std::ranges::find(old_order, state_.icon) - old_order.begin();
+    const std::int32_t row = state_.first_row;
+    const std::int32_t hover_ship = state_.hover_ship;
+    view_ = std::move(fresh->first);
+    art_ = std::move(fresh->second);
+    state_.hover_icon = -1;
+    state_.relocate_from = -1;
+    const auto icons = static_cast<std::int32_t>(view_.icons.size());
+    std::int32_t icon = -1;
+    if (after == After::move) {
+        // The original keeps the place in its new list of fleets, whatever fleet is there now.
+        const std::vector<std::int32_t> order = view_.table_order();
+        icon = order.empty() ? -1 : order[std::min(static_cast<std::size_t>(place), order.size() - 1)];
+    } else {
+        for (std::int32_t i = 0; i < icons && icon < 0; ++i) {
+            if (std::ranges::any_of(view_.ships[static_cast<std::size_t>(i)], [&](const sim::FleetsShip& s) {
+                    return passes(s, state_) && std::ranges::find(shown, s.slot) != shown.end();
+                })) {
+                icon = i;
+            }
+        }
+        if (icon < 0) {
+            icon = view_.first_own_icon();
+            state_.hover_star = -1;
+        }
+    }
+    show_icon(icon);
+    scroll(row);
+    if (after == After::move && hover_ship < static_cast<std::int32_t>(state_.selected.size())) {
+        state_.hover_ship = hover_ship;
+    }
+}
+
+void FleetsScreen::show_icon(std::int32_t icon) {
+    state_.icon = icon;
+    state_.first_row = 0;
+    state_.hover_ship = -1;
+    state_.selected.assign(ships_in(view_, state_), false);
+    state_.plan.reset();
+}
+
+// The arrows: the next fleet of the same side (own or foreign) that has ships to show.
+void FleetsScreen::next_fleet(std::int32_t step) {
+    const bool own = own_fleet();
+    const std::int32_t next = view_.next_fleet(state_.icon, step, [&](std::size_t at) {
+        return (view_.icons[at].owner == view_.viewer) == own &&
+               std::ranges::any_of(view_.ships[at], [&](const sim::FleetsShip& s) { return passes(s, state_); });
+    });
+    if (next >= 0) {
+        show_icon(next);
+    }
+}
+
+// One of the two filters is always on: switching the last one off switches the other one on.
+void FleetsScreen::toggle_filter(bool support) {
+    if (view_.own_ships == 0) {
+        return;
+    }
+    const std::vector<std::size_t> before = fleets_listed(view_, state_);
+    bool& clicked = support ? state_.support : state_.combat;
+    bool& other = support ? state_.combat : state_.support;
+    clicked = !clicked;
+    other = other || !clicked;
+    if (hooks_.filters) {
+        hooks_.filters(state_.support, state_.combat);
+    }
+    if (state_.icon < 0) {
+        return;
+    }
+    const auto& ships = view_.ships[static_cast<std::size_t>(state_.icon)];
+    for (std::size_t k = 0; k < ships.size() && k < state_.selected.size(); ++k) {
+        state_.selected[k] = state_.selected[k] && passes(ships[k], state_);
+    }
+    state_.first_row = 0;
+    const std::vector<std::size_t> listed = fleets_listed(view_, state_);
+    if (state_.hover_ship >= 0) {  // the place stays marked, whatever ship is there now
+        const auto place = static_cast<std::size_t>(
+            std::ranges::find(before, static_cast<std::size_t>(state_.hover_ship)) - before.begin());
+        state_.hover_ship = place < listed.size() ? static_cast<std::int32_t>(listed[place]) : -1;
+    }
+    if (listed.empty()) {
+        next_fleet(1);
+    }
+    plan_trip();
+}
+
+void FleetsScreen::scroll(std::int32_t rows) {
+    const std::int32_t row =
+        std::exchange(state_.first_row,
+                      std::clamp(state_.first_row + rows, 0, std::max(grid_rows(view_, state_) - kFleetsGridRows, 0)));
+    if (row != state_.first_row) {
+        state_.hover_ship = -1;
+    }
+}
+
+std::int32_t FleetsScreen::cell_at(render::Point at) const {
+    const std::vector<std::size_t> listed = fleets_listed(view_, state_);
+    for (std::int32_t cell = 0; cell < kFleetsGridShips; ++cell) {
+        const render::Point o = fleets_cell_at(cell);
+        const auto k = static_cast<std::size_t>(state_.first_row * kFleetsGridColumns + cell);
+        if (k < listed.size() && button(o, kFleetsCellSize + 1, kFleetsCellSize + 1).contains(at)) {
+            return static_cast<std::int32_t>(listed[k]);
+        }
+    }
+    return -1;
+}
+
+std::int32_t FleetsScreen::star_at(render::Point at) const {
+    if (kFleetsMapBox.contains(at)) {
+        for (std::size_t s = 0; s < view_.stars.size(); ++s) {
+            if (button(fleets_star_field(view_, s), 6, 6).contains(at)) {
+                return static_cast<std::int32_t>(s);
+            }
+        }
+    }
+    return -1;
+}
+
+std::int32_t FleetsScreen::icon_at(render::Point at) const {
+    for (std::size_t i = 0; i < view_.icons.size(); ++i) {
+        const auto& pics = art_->small_icons[std::min<std::size_t>(view_.icons[i].picture, kFleetsSmallPictures - 1)];
+        if (pics[0] && button(fleets_icon_at(view_, *art_, i), pics[0]->size.w, pics[0]->size.h).contains(at)) {
+            return static_cast<std::int32_t>(i);
+        }
+    }
+    return -1;
+}
+
+// What the pointer is on stays scanned until it is on something else.
+void FleetsScreen::scan(render::Point at) {
+    if (const std::int32_t k = own_fleet() ? cell_at(at) : -1; k >= 0) {
+        state_.hover_ship = k;
+        state_.hover_star = -1;
+        state_.hover_icon = -1;
+        state_.plan.reset();
+    } else if (const std::int32_t star = star_at(at); star >= 0) {
+        if (!view_.stars[static_cast<std::size_t>(star)].black_hole) {
+            state_.hover_icon = -1;
+            if (star != state_.hover_star) {
+                state_.hover_star = star;
+                plan_trip();
+            }
+        }
+    } else if (const std::int32_t icon = icon_at(at); icon >= 0) {
+        state_.hover_icon = icon;
+        state_.hover_star = -1;
+        state_.plan.reset();
+    }
+}
+
+void FleetsScreen::plan_trip() {
+    state_.plan.reset();
+    const std::vector<std::uint16_t> ships = selected_slots();
+    if (hooks_.plan && state_.hover_star >= 0 && !ships.empty()) {
+        state_.plan = hooks_.plan(ships, static_cast<std::size_t>(state_.hover_star));
+    }
+}
+
+Transition FleetsScreen::box(FleetsHooks::Box kind, std::string text) const {
+    return hooks_.box ? hooks_.box(kind, std::move(text)) : Transition::stay();
+}
+
+ScreenHelp FleetsScreen::help() const {
+    const std::size_t count = fleets_listed(view_, state_).size();
+    return help::fleets(count - std::min(static_cast<std::size_t>(state_.first_row * kFleetsGridColumns), count));
+}
+
+Transition FleetsScreen::tick() {
+    refresh();
+    state_.flash_frame = (state_.flash_frame + 1) % static_cast<std::uint32_t>(kFleetsSmallFrames);
+    state_.line_phase = (state_.line_phase + 1) % kLinePhases;
+    return Transition::stay();
+}
+
+Transition FleetsScreen::handle(const InputEvent& event) {
+    refresh();
+    switch (event.type) {
+        case InputEvent::Type::mouse_wheel:
+            scroll(-event.wheel);
+            return Transition::stay();
+        case InputEvent::Type::mouse_up:
+            drag_.reset();
+            return Transition::stay();
+        case InputEvent::Type::mouse_move: {
+            scan(event.pos);
+            const std::int32_t k = drag_ && own_fleet() ? cell_at(event.pos) : -1;
+            if (k >= 0) {
+                state_.selected[static_cast<std::size_t>(k)] = *drag_;
+            }
+            return Transition::stay();
+        }
+        case InputEvent::Type::mouse_down:
+            scan(event.pos);
+            if (event.button == MouseButton::left) {
+                return click(event.pos);
+            }
+            if (event.button == MouseButton::right && state_.mode == FleetsMode::relocate) {
+                // Right click: a star's relocation ends, anywhere else the mode does.
+                const std::int32_t star = star_at(event.pos);
+                if (star >= 0) {
+                    return cancel_relocation(star);
+                }
+                set_mode(FleetsMode::orders);
+            }
+            return Transition::stay();
+        case InputEvent::Type::key_down:
+            return press(event);
+    }
+    return Transition::stay();
+}
+
+Transition FleetsScreen::press(const InputEvent& event) {
+    if (event.key == Key::escape || event.key == Key::enter) {
+        return Transition::pop();
+    }
+    if (event.key == Key::function && event.number == 5) {
+        if (event.alt) {
+            return relocate_all(-1);
+        }
+        set_mode(state_.mode == FleetsMode::relocate_all ? FleetsMode::orders : FleetsMode::relocate_all);
+        return Transition::stay();
+    }
+    if (event.key != Key::character) {
+        return Transition::stay();
+    }
+    switch (event.character) {
+        case 's':
+            return scrap();
+        case 'a':
+            return click(kFleetsAllAt);
+        case 'r':
+            return click(kFleetsRelocateAt);
+        case 'l':
+            return open_leaders();
+        case 'u':
+            toggle_filter(true);
+            break;
+        case 'c':
+            toggle_filter(false);
+            break;
+        case '-':
+            scroll(-1);
+            break;
+        case '+':
+            scroll(1);
+            break;
+        case ',':
+            next_fleet(-1);
+            break;
+        case '.':
+            next_fleet(1);
+            break;
+        default:
+            break;
+    }
+    return Transition::stay();
+}
+
+Transition FleetsScreen::click(render::Point at) {
+    if (kReturnButton.contains(at)) {
+        return Transition::pop();
+    }
+    if (kLeadersButton.contains(at)) {
+        return open_leaders();
+    }
+    if (kScrapButton.contains(at)) {
+        return scrap();
+    }
+    if (kAllButton.contains(at)) {
+        if (own_fleet() && state_.mode == FleetsMode::orders) {
+            for (const std::size_t k : fleets_listed(view_, state_)) {
+                state_.selected[k] = true;
+            }
+            plan_trip();
+        }
+        return Transition::stay();
+    }
+    if (kRelocateButton.contains(at)) {
+        if (state_.mode != FleetsMode::relocate_all) {
+            set_mode(state_.mode == FleetsMode::relocate ? FleetsMode::orders : FleetsMode::relocate);
+        }
+        return Transition::stay();
+    }
+    if (kSupportButton.contains(at) || kCombatButton.contains(at)) {
+        toggle_filter(kSupportButton.contains(at));
+        return Transition::stay();
+    }
+    if (kUpButton.contains(at) || kDownButton.contains(at)) {
+        scroll(kUpButton.contains(at) ? -1 : 1);
+        return Transition::stay();
+    }
+    if (kPrevButton.contains(at) || kNextButton.contains(at)) {
+        next_fleet(kPrevButton.contains(at) ? -1 : 1);
+        return Transition::stay();
+    }
+    if (const std::int32_t k = own_fleet() && state_.mode != FleetsMode::relocate ? cell_at(at) : -1; k >= 0) {
+        const auto ship = static_cast<std::size_t>(k);
+        state_.selected[ship] = !state_.selected[ship];
+        drag_ = state_.selected[ship];  // held, it gives the ships it crosses the same mark
+        return Transition::stay();
+    }
+    if (const std::int32_t star = star_at(at); star >= 0) {
+        return click_star(static_cast<std::size_t>(star));
+    }
+    if (const std::int32_t icon = icon_at(at); icon >= 0 && icon != state_.icon) {
+        show_icon(icon);
+    }
+    return Transition::stay();
+}
+
+Transition FleetsScreen::click_star(std::size_t star) {
+    const FleetsTexts& t = art_->texts;
+    const sim::PlanetsMapStar& mark = view_.stars[star];
+    if (state_.mode == FleetsMode::relocate) {
+        return pick_relocation(static_cast<int>(star));
+    }
+    if (state_.mode == FleetsMode::relocate_all) {
+        return relocate_all(static_cast<int>(star));
+    }
+    const std::vector<std::uint16_t> ships = selected_slots();
+    if (ships.empty() || !hooks_.plan || !hooks_.order) {
+        return Transition::stay();
+    }
+    if (mark.black_hole) {
+        return box(FleetsHooks::Box::warning, t.h_string(kHBlackHoleGoal));
+    }
+    const std::string_view name{mark.name};
+    if (const auto plan = hooks_.plan(ships, star); plan && !plan->ok) {
+        if (plan->blocked) {
+            return box(FleetsHooks::Box::warning, std::format("{} to {}", t.h_string(kHLaneBlocked), name));
+        }
+        if (plan->out_of_range) {
+            return box(FleetsHooks::Box::warning, view_.star_facts[star].explored ? t.format(kHOutOfRange, {name})
+                                                                                  : t.h_string(kHUnknownOutOfRange));
+        }
+        return plan->refused ? box(FleetsHooks::Box::warning, t.h_string(kHFlux)) : Transition::stay();
+    }
+    const sim::CommandResult result = hooks_.order(sim::Command{
+        .player = view_.viewer, .order = sim::MoveShips{.ships = ships, .star = static_cast<std::uint8_t>(star)}});
+    if (!result.ok()) {
+        // Ships on their way take no new orders.
+        const sim::FleetsShip* ship = ship_of(view_.ships[static_cast<std::size_t>(state_.icon)], ships.front());
+        return box(FleetsHooks::Box::notice,
+                   t.format(kHNoOrders, {ship != nullptr ? std::string_view{ship->name} : std::string_view{}}));
+    }
+    after_ = After::move;
+    return Transition::stay();
+}
+
+void FleetsScreen::set_mode(FleetsMode mode) {
+    state_.mode = mode;
+    state_.relocate_from = -1;
+}
+
+// The two clicks of a relocation; a refused star leaves the first one as it is.
+Transition FleetsScreen::pick_relocation(int star) {
+    if (!hooks_.relocation_start || !hooks_.relocation_goal) {
+        return Transition::stay();
+    }
+    const FleetsTexts& t = art_->texts;
+    const std::string_view name{view_.stars[static_cast<std::size_t>(star)].name};
+    const auto refuse = [&](std::string text) { return box(FleetsHooks::Box::warning, std::move(text)); };
+    if (state_.relocate_from < 0) {
+        switch (hooks_.relocation_start(star)) {
+            case sim::RelocationIssue::none:
+                state_.relocate_from = star;
+                break;
+            case sim::RelocationIssue::black_hole:
+                return refuse(t.h_string(kHRelocateFromHole));
+            case sim::RelocationIssue::unexplored:
+                return refuse(t.h_string(kHRelocateFromUnknown));
+            case sim::RelocationIssue::no_colony:
+                return refuse(t.format(kHNoColony, {name}));
+            case sim::RelocationIssue::monster:
+            case sim::RelocationIssue::lane_blocked:
+                break;  // the original says nothing about a guarded star
+        }
+        return Transition::stay();
+    }
+    const int from = state_.relocate_from;
+    std::string monster;
+    const sim::RelocationIssue issue = hooks_.relocation_goal(from, star, monster);
+    if (issue == sim::RelocationIssue::black_hole) {
+        return refuse(t.h_string(kHRelocateToHole));
+    }
+    if (issue == sim::RelocationIssue::unexplored) {
+        return refuse(t.h_string(kHRelocateToUnknown));
+    }
+    const bool lane_blocked = issue == sim::RelocationIssue::lane_blocked;
+    if (!monster.empty() && hooks_.ask) {
+        // The text has a third place the original leaves unfilled (it prints whatever is there).
+        return hooks_.ask(t.format(kHGuarded, {name, std::string_view{monster}}),
+                          [this, from, star, lane_blocked](bool yes) {
+                              return yes ? finish_relocation(from, star, lane_blocked) : Transition::stay();
+                          });
+    }
+    return finish_relocation(from, star, lane_blocked);
+}
+
+Transition FleetsScreen::finish_relocation(int from, int to, bool lane_blocked) {
+    if (lane_blocked) {
+        const std::string_view start{view_.stars[static_cast<std::size_t>(from)].name};
+        const std::string_view goal{view_.stars[static_cast<std::size_t>(to)].name};
+        return box(FleetsHooks::Box::warning, art_->texts.format(kHRelocationLane, {start, goal}));
+    }
+    if (from == to) {
+        return cancel_relocation(from);
+    }
+    order_relocation(from, to);
+    return Transition::stay();
+}
+
+void FleetsScreen::order_relocation(int from, int to) {
+    state_.relocate_from = -1;
+    if (hooks_.order) {
+        hooks_.order(sim::Command{
+            .player = view_.viewer,
+            .order = sim::RelocateShips{.from = static_cast<std::int16_t>(from), .to = static_cast<std::int16_t>(to)}});
+    }
+}
+
+Transition FleetsScreen::cancel_relocation(int star) {
+    order_relocation(star, -1);
+    const std::string_view name{view_.stars[static_cast<std::size_t>(star)].name};
+    return box(FleetsHooks::Box::warning, art_->texts.format(kHRelocationEnded, {name}));
+}
+
+// Every relocation of the empire at once: a new destination, or -1 for none.
+Transition FleetsScreen::relocate_all(int star) {
+    set_mode(FleetsMode::orders);
+    order_relocation(-1, star);
+    const FleetsTexts& t = art_->texts;
+    if (star < 0) {
+        return box(FleetsHooks::Box::notice, t.h_string(kHAllCancelled));
+    }
+    const std::string_view name{view_.stars[static_cast<std::size_t>(star)].name};
+    return box(FleetsHooks::Box::notice, t.format(kHAllRelocated, {name}));
+}
+
+Transition FleetsScreen::open_leaders() {
+    if (!view_.officers) {
+        return box(FleetsHooks::Box::notice, art_->texts.h_string(kHNoOfficers));
+    }
+    return hooks_.leaders ? hooks_.leaders() : Transition::stay();
+}
+
+// SCRAP: the questions the original asks one after the other, each NO ends it (docs/re/fleets-screen.md "Scrapping").
+Transition FleetsScreen::scrap() {
+    const std::vector<std::uint16_t> ships = selected_slots();
+    if (ships.empty() || state_.mode == FleetsMode::relocate || !hooks_.scrap_facts || !hooks_.ask) {
+        return Transition::stay();
+    }
+    const FleetsTexts& t = art_->texts;
+    const sim::ScrapFacts facts = hooks_.scrap_facts(ships);
+    const bool one = ships.size() == 1;
+    std::vector<std::string> questions;
+    if (!facts.at_own_colony) {
+        const std::string race =
+            view_.viewer < view_.race_names.size() ? view_.race_names[view_.viewer] : std::string{};
+        const std::size_t vowel = starts_with_vowel(race) ? 1 : 0;
+        questions.push_back(t.format((one ? kHValueLost : kHValueLostMany) + vowel, {std::string_view{race}}));
+    }
+    const auto& fleet = view_.ships[static_cast<std::size_t>(state_.icon)];
+    for (const auto slot : facts.officers_on) {
+        const sim::FleetsShip* ship = ship_of(fleet, static_cast<std::uint16_t>(slot));
+        if (ship != nullptr && ship->details) {
+            const std::string officer = fleets_officer_name(t, *ship->details);
+            questions.push_back(t.format(kHOfficerLeaves, {std::string_view{ship->name}, std::string_view{officer}}));
+        }
+    }
+    if (facts.at_own_colony && facts.value > 0) {
+        questions.push_back(t.format(one ? kHScrapValue : kHScrapValueMany, {static_cast<std::int32_t>(facts.value)}));
+    }
+    return ask_next(questions, 0, ships);
+}
+
+Transition FleetsScreen::ask_next(const std::vector<std::string>& questions, std::size_t k,
+                                  const std::vector<std::uint16_t>& ships) {
+    if (k >= questions.size()) {
+        return do_scrap(ships);
+    }
+    return hooks_.ask(questions[k], [this, questions, k, ships](bool yes) {
+        return yes ? ask_next(questions, k + 1, ships)
+                   : box(FleetsHooks::Box::warning, art_->texts.h_string(kHScrapAborted));
+    });
+}
+
+Transition FleetsScreen::do_scrap(const std::vector<std::uint16_t>& ships) {
+    if (!hooks_.order) {
+        return Transition::stay();
+    }
+    const sim::CommandResult result =
+        hooks_.order(sim::Command{.player = view_.viewer, .order = sim::ScrapShips{.ships = ships}});
+    if (!result.ok()) {
+        return Transition::stay();
+    }
+    after_ = After::scrap;
+    const FleetsTexts& t = art_->texts;
+    const auto& fleet = view_.ships[static_cast<std::size_t>(state_.icon)];
+    std::vector<ScrapReport> reports;
+    std::uint16_t last = 0;
+    for (const auto& learned : result.technologies) {
+        if (reports.empty() || learned.ship != last) {
+            last = learned.ship;
+            const sim::FleetsShip* ship = ship_of(fleet, learned.ship);
+            const std::string name = ship != nullptr ? ship->name : std::string{};
+            reports.push_back({.title = name, .text = t.format(kHLearned, {std::string_view{name}})});
+        }
+        // Each in a line of its own, indented, behind the font's bullet.
+        reports.back().text += std::format(
+            " \x1A"
+            "0^ {}\n",
+            t.tech_name(static_cast<std::size_t>(learned.app)));
+    }
+    return reports.empty() || !hooks_.reports ? Transition::stay() : hooks_.reports(std::move(reports));
+}
+
+int FleetsScreen::pointer_cursor(render::Point at) const noexcept {
+    if (state_.mode == FleetsMode::orders) {
+        return kPointerNormal;
+    }
+    constexpr render::Rect kRelocateField{447, 383, 71, 23};
+    constexpr render::Rect kBottomRow{345, 428, 281, 31};
+    const bool from = state_.mode == FleetsMode::relocate && state_.relocate_from < 0;
+    if (kFleetsMapBox.contains(at)) {
+        return state_.mode == FleetsMode::relocate_all ? kPointerRelocateAll : from ? kPointerFrom : kPointerTo;
+    }
+    if (kRelocateField.contains(at)) {
+        return from ? kPointerFrom : kPointerNormal;
+    }
+    return kBottomRow.contains(at) ? kPointerNormal : kPointerNo;
+}
+
+ClickSound FleetsScreen::click_sound(render::Point at) const {
+    for (const render::Rect& r : {kAllButton, kRelocateButton, kScrapButton, kLeadersButton, kReturnButton,
+                                  kSupportButton, kCombatButton, kUpButton, kDownButton, kPrevButton, kNextButton}) {
+        if (r.contains(at)) {
+            return ClickSound::button;
+        }
+    }
+    return ClickSound::field;
+}
+
+void FleetsScreen::draw(Surface& surface) {
+    if (after_ != After::scrap) {  // the reports of a scrapping show over the old list
+        refresh();
+    }
+    draw_fleets(surface, *art_, view_, state_);
+}
+
+}  // namespace openmoo2::ui

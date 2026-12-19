@@ -111,18 +111,23 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
 // The title: "%s Fleet" with the race name of an empire's fleet, the first ship's name for the others.
 [[nodiscard]] std::string fleet_panel_title(const FleetPanelArt& art, const sim::FleetPanelView& view);
 
+class FleetPanel;
+
 // What the screen needs from the app. Everything optional; without a handler the panel only marks and closes.
 struct FleetPanelHooks {
     // The map star under a canvas point (nullopt when none), the stars' names and explored flags, their screen points.
     std::function<std::optional<std::size_t>(render::Point)> star_at{};
     std::function<std::optional<sim::MovePlan>(const std::vector<std::uint16_t>& ships, std::size_t star)> plan{};
-    // Sends the ships; `remaining` is the first ship that stays (the first unmarked one in grid order). Returns the
-    // panel of the ships that remain, or of those sent when none does, or nullopt to close.
+    // Sends the marked ships of `fleet` (all ships in grid order); `unmarked` is the grid place of the first ship that
+    // stays. Returns the fleet the panel shows next, with no ship marked; nullopt when the order was refused.
     std::function<std::optional<sim::FleetPanelView>(const std::vector<std::uint16_t>& ships, std::size_t star,
-                                                     std::optional<std::uint16_t> remaining)>
+                                                     const std::vector<std::uint16_t>& fleet,
+                                                     std::optional<std::size_t> unmarked)>
         order{};
-    // The colonise and outpost buttons with the fleet's ships in panel order: what opens in place of the panel.
-    std::function<Transition(bool outpost, const std::vector<std::uint16_t>& ships)> settle{};
+    // The colonise and outpost buttons: what opens in place of the panel.
+    std::function<Transition(const FleetPanel& panel, bool outpost)> settle{};
+    // The engage, transport and attack buttons; the app reads the marks from the panel and gives it its new view.
+    std::function<Transition(FleetPanel& panel, PanelButton button)> war{};
     // Zoom and scroll of the map below (Remake): gets the input outside the box in canvas pixels, true = used.
     std::function<bool(const InputEvent& event)> navigate{};
     // Input outside the box that belongs to the map below (GalaxyMapScreen::pass_for, canvas pixels).
@@ -131,8 +136,9 @@ struct FleetPanelHooks {
     std::function<Transition()> reopen{};                     // the panel comes back after the screen that hid it
     // The map draws the planned trip as a dashed line from the fleet icon to the star.
     std::function<void(TripLineKind kind, std::size_t star)> set_line{};
-    std::function<void()> closed{};              // the panel is gone (the map's selected fleet ends)
-    std::function<void(std::string)> message{};  // a refused order's explanation (the original's message box)
+    std::function<void()> closed{};  // the panel is gone (the map's selected fleet ends)
+    // A refused order's explanation (the original's message box).
+    std::function<Transition(std::string)> message{};
     std::vector<PanelStar> stars{};
 };
 
@@ -151,7 +157,14 @@ public:
     [[nodiscard]] const PanelState& state() const noexcept { return state_; }
     [[nodiscard]] const FleetPanelLayout& layout() const noexcept { return layout_; }
     [[nodiscard]] std::vector<std::uint16_t> marked_slots() const;
-    void clear_marks();  // the panel that comes back after the colonise or outpost button has no ship marked
+    [[nodiscard]] const sim::FleetPanelView& view() const noexcept { return view_; }
+    [[nodiscard]] std::vector<std::uint16_t> slots() const;  // every ship of the panel in grid order
+    // The fleet after an order of the buttons; the marks stay when it still has the same number of ships.
+    void show(sim::FleetPanelView view);
+    void clear_marks();  // the panel that comes back after an order has no ship marked
+    // The box stays where it was once it is open, also when it gets shorter and when it comes back after another box.
+    [[nodiscard]] render::Point place() const noexcept { return {layout_.box.x, layout_.box.y}; }
+    void set_place(render::Point place) noexcept;
 
 private:
     void set_view(sim::FleetPanelView view);
@@ -161,6 +174,7 @@ private:
     void hover(std::optional<std::size_t> star);
     // The map below works in canvas pixels, the panel in those of its own frame.
     [[nodiscard]] std::optional<std::size_t> star_under(render::Point at) const;
+    [[nodiscard]] std::optional<std::size_t> cell_at(render::Point p) const;  // the ship whose cell is at the point
     bool move_map(const InputEvent& event);
     sim::FleetPanelView view_;
     std::shared_ptr<const FleetPanelArt> art_;
@@ -168,7 +182,10 @@ private:
     FleetPanelHooks hooks_{};
     FleetPanelLayout layout_{};
     PanelState state_{};
+    std::optional<render::Point> place_{};
+    bool all_marked_ = false;  // what ALL did last: it marks and unmarks in turn
     std::optional<std::size_t> hover_star_{};
+    std::optional<std::size_t> hover_ship_{};  // its name takes the place of the status line
     std::optional<sim::MovePlan> plan_{};
 };
 

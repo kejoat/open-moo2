@@ -36,6 +36,8 @@ openmoo2_add_module(ui
         src/council_screen.cpp
         src/score_screen.cpp
         src/screen_chain.cpp
+        src/fleets_actions.cpp
+        src/fleets_panel.cpp
         src/fleets_screen.cpp
         src/fleet_panel.cpp
         src/tactical_panel.cpp

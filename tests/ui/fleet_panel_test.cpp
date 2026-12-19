@@ -175,3 +175,78 @@ TEST_CASE("fleet panel over a wide map: stars and map navigation in canvas pixel
     panel.handle(e);
     CHECK(moved.size() == 3);
 }
+
+namespace {
+
+ui::InputEvent left_click(render::Point at) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.pos = at;
+    return e;
+}
+
+render::Point inside(const render::Rect& r) {
+    return {r.x + r.w / 2, r.y + r.h / 2};
+}
+
+}  // namespace
+
+TEST_CASE("fleet panel: ALL unmarks and marks in turn", "[ui][fleet-panel]") {
+    ui::FleetPanel panel(view_with(3), test_art(), {100, 100}, {});
+    const render::Point all = inside(panel.layout().all_button());
+    CHECK(panel.marked_slots().size() == 3);  // own ships start marked
+    panel.handle(left_click(all));
+    CHECK(panel.marked_slots().empty());
+    panel.handle(left_click(all));
+    CHECK(panel.marked_slots().size() == 3);
+    const render::Point cell = panel.layout().cell(1);
+    panel.handle(left_click({cell.x + 5, cell.y + 5}));
+    CHECK(panel.marked_slots() == std::vector<std::uint16_t>{10, 12});
+}
+
+TEST_CASE("fleet panel: after an order it stays at its place and shows the next fleet unmarked", "[ui][fleet-panel]") {
+    ui::FleetPanelHooks hooks;
+    hooks.star_at = [](render::Point p) { return p.x < 60 ? std::optional<std::size_t>{2} : std::nullopt; };
+    hooks.plan = [](const std::vector<std::uint16_t>&, std::size_t) { return sim::MovePlan{.ok = true, .eta = 2}; };
+    std::vector<std::uint16_t> sent;
+    std::optional<std::size_t> first_stays;
+    bool accept = true;
+    hooks.order = [&](const std::vector<std::uint16_t>& ships, std::size_t, const std::vector<std::uint16_t>& fleet,
+                      std::optional<std::size_t> unmarked) -> std::optional<sim::FleetPanelView> {
+        CHECK(fleet.size() == 5);
+        sent = ships;
+        first_stays = unmarked;
+        return accept ? std::optional{view_with(2)} : std::nullopt;
+    };
+    ui::FleetPanel panel(view_with(5), test_art(), {100, 100}, hooks);
+    const render::Point place = panel.place();
+    const render::Point cell = panel.layout().cell(1);
+    panel.handle(left_click({cell.x + 5, cell.y + 5}));
+    CHECK(panel.handle(left_click({30, 40})).kind == ui::Transition::Kind::stay);
+    CHECK(sent == std::vector<std::uint16_t>{10, 12, 13, 14});
+    CHECK(first_stays == 1U);
+    CHECK(panel.view().ships.size() == 2);
+    CHECK(panel.marked_slots().empty());
+    CHECK(panel.place() == place);  // although the box is shorter now
+    CHECK(ui::fleet_panel_layout(panel.view(), {100, 100}).box.y != place.y);
+    panel.handle(left_click({30, 40}));  // nothing marked: no order
+    CHECK(sent.size() == 4);
+
+    accept = false;
+    ui::FleetPanel refused(view_with(5), test_art(), {100, 100}, hooks);
+    CHECK(refused.handle(left_click({30, 40})).kind == ui::Transition::Kind::pop);
+    CHECK(!first_stays.has_value());  // every ship was marked
+}
+
+TEST_CASE("fleet panel: another empire's warship is named by its hull only", "[ui][fleet-panel]") {
+    sim::FleetPanelView v = view_with(2);
+    v.ships[0].name = "One";
+    v.ships[1].name = "Two";
+    v.ships[0].hull = 1;
+    v.hull_names = {"h0", "h1"};
+    CHECK(v.ship_label(0) == "One");
+    v.owner = 3;
+    CHECK(v.ship_label(0) == "h1");
+    v.ships[1].kind = 2;  // no warship
+    CHECK(v.ship_label(1) == "Two");
+}

@@ -210,8 +210,8 @@ production queue takes a free slot at once, and a colony ship that founded a col
 | Offset | Size | Name | Status |
 |---|---|---|---|
 | +0x00 | text, ~21 | `name`: design name plus a running digit | verified |
-| +0x63 | u8 | `owner` empire index | verified (0 for the human's ships, others as the colony owners) |
-| +0x5D | u8 | `builder`: the empire that built the ship; differs from `owner` once a ship was captured or taken over | verified (2026-12-19: the map and the fleet screens of the original go by +0x63) |
+| +0x5D | u8 | `builder`: the empire that built the ship; differs from `owner` once a ship was captured or taken over; the technologies of a scrapped ship depend on it | verified (#248, 2026-12-19) |
+| +0x63 | u8 | `owner` empire index, 8 and more for monsters | verified (0 for the human's ships, others as the colony owners) |
 | +0x64 | u8 | `mode`: 0 in orbit at a star, 1 in transit, 2 move ordered (before the turn), 5 free slot, 6 queued / under construction | verified (G: 0 -> 2 -> 1; 5 on every unused slot; 6 for a queued hull class 0) |
 | +0x65 | u16 | `star_or_trip`: star number while in orbit (7 = home star); 1000 + destination star when a move is ordered, 500 + destination star in transit (0x3F0 = 1008 ordered, 0x1FC = 508 after one turn; the galaxy map and the grouping into fleets read it, docs/re/galaxy-map.md "Fleets") | verified (#108, 2026-12-15) |
 | +0x67 / +0x69 | u16 | `x`, `y` in the star table's coordinate units (334, 124 = the home star; after one turn of a 78-unit trip 326, 184) | verified |
@@ -724,7 +724,7 @@ the nebula flag; `savecmp.py` now has all of them.
 | +0x41 | u8 | `ai_target_mask` | bit = AI empire that has chosen this star as its next colonisation target (set together with player +0x59E) (static) |
 | +0x42 + n | 8 x u8 | `leader[n]` | colony leader record number of empire n, 0xFF none (#44) |
 | +0x17 + n | 8 x i8 | `last_colony[n]` | orbit (0 .. 4) of the colony empire n looked at last here, -1 none; used when a click on a star opens the colony at once (**verified** 2026-12-19, #259) |
-| +0x54 + 2n | 8 x u16 | `relocation[n]` | star to which the new ships of empire n go from here, 0xFFFF none; the map draws a line (**verified** 2026-12-19, #259) |
+| +0x54 + 2k | 8 x u16 | `relocate_to[k]` | the star that gets the new ships empire k builds at this star, 0xFFFF none; the map draws a line (#259) ([`../fleets-screen.md`](../fleets-screen.md) "Orders", verified 2026-12-19) |
 | +0x64 | u8 | `saved_special` | 0xFF at the prompt (galaxy generator) |
 | +0x6F / +0x70 | u8 | `nebula_flag`, `artifact_flag` | 1 = the star lies in a nebula; the second is set to 1 by the routine that places artifact planets (static, 125 of 4,914) |
 
@@ -745,7 +745,7 @@ creation routine writes them, so the layout is certain.
 | +0x17 | 5 x u8 | `specials` | special bits |
 | +0x1C + 8j | 8 slots | `w{j}_id`, `count`, `count2`, `arc`, `mods`, `b6`, `ammo` | as the design weapon slots; `b6` = byte +6 of a slot, role unknown (varies in slots 2 and 3) |
 | +0x5C | u8 | `picture` | picture index = hull class x 8 + a random 0..7 at creation for hull classes 0..3 (checked on the corpus), other classes differ (hypothesis); copied to the combat record's picture field |
-| +0x5D / +0x63 | u8 | `builder`, `owner` | the empire that built the ship and the one that has it now; equal until a ship changes hands |
+| +0x5D / +0x63 | u8 | `builder`, `owner` | equal (2,518 of 2,518) until a ship changes hands; the routines read +0x63, only scrapping compares the two |
 | +0x5E | u16 | `cost` | cost of the ship (0x64 = 100 for the start ships) |
 | +0x60 | u8 | `combat_speed` | 10 at the start |
 | +0x61 | u16 | `built_x10` | stardate x 10 of the build (35000 at the start) |

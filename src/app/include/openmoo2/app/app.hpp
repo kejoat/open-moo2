@@ -235,6 +235,12 @@ struct Session {
     std::string origin_sha256{};
     // Counts the changes of `save` (commands, turn ends): screens built from an older state refresh their view.
     std::uint64_t revision = 0;
+    // The two filters of the fleets screen, kept while the program runs.
+    struct FleetFilters {
+        bool support = true;
+        bool combat = true;
+    };
+    FleetFilters fleet_filters{};
     struct EditionCheck;
     std::unique_ptr<EditionCheck> edition_check;
     // Starts the edition check of the data folder on its own thread (warnings arrive in the log when it is done).

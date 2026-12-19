@@ -14,7 +14,8 @@
 
 namespace openmoo2::save {
 
-inline constexpr std::size_t kShipPictureOffset = 0x5C;  // picture number inside the owner's colour block
+inline constexpr std::size_t kShipPictureOffset = 0x5C;  // picture number inside the builder's colour block
+inline constexpr std::size_t kShipBuilderOffset = 0x5D;  // the empire that built it (the owner is at +0x63)
 inline constexpr std::size_t kLeaderRecordSize = 0x3B;
 inline constexpr std::size_t kLeaderCount = 67;
 inline constexpr std::size_t kLeaderOwnerOffset = 0x3A;   // empire that hired the officer

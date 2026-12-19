@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/render/pattern_line.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -12,9 +14,11 @@ constexpr std::string_view kFleetArchive = "FLEET.LBX";
 constexpr std::string_view kShipArchive = "SHIPS.LBX";
 constexpr std::size_t kEntryBackground = 0;
 constexpr std::size_t kEntryThumb = 1;
+constexpr std::size_t kEntryRelocate = 7;
 constexpr std::size_t kEntrySupport = 9;
 constexpr std::size_t kEntryCombat = 10;
 constexpr std::size_t kEntryDimAll = 13;
+constexpr std::size_t kEntryDimRelocate = 14;
 constexpr std::size_t kEntryDimScrap = 15;
 constexpr std::size_t kEntryDimLeaders = 16;
 constexpr std::size_t kEntrySelectedBox = 17;
@@ -27,6 +31,14 @@ constexpr std::size_t kFontPalette = 0;
 constexpr std::int32_t kFleetsTrack = 234;           // the scroll track's length
 constexpr std::int32_t kMapDivisorX = 506000 / 305;  // the original's scale of the small map: 506000 / width
 constexpr std::int32_t kMapDivisorY = 400000 / 182;
+constexpr std::size_t kEntryPortrait = 45;  // + picture number of the leader; not the ones of the leaders screen
+
+// The patterns of the lines (docs/re/fleets-screen.md "Lines"): a trip that works and the own fleets, a trip that does
+// not and the foreign fleets, the relocations.
+constexpr render::LinePattern kGreenLine = {110, 111, 114, 116, 116, 114, 111, 110};
+constexpr render::LinePattern kRedLine = {73, 74, 77, 79, 79, 77, 74, 73};
+constexpr render::LinePattern kRelocationLine = {6, 7, 7, 8, 8, 9, 9, 10};
+constexpr std::uint8_t kScannedStarColour = 0x71;
 
 void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& sprite, render::Point at) {
     if (sprite) {
@@ -46,11 +58,6 @@ render::Point star_anchor(const sim::FleetsView& view, std::size_t index, std::i
     const std::int32_t scale = std::max<std::int32_t>(view.map_scale, 1);
     return {kFleetsMapBox.x + (star.x * 1000 / scale) * 10 / divisor_x,
             kFleetsMapBox.y + (star.y * 1000 / scale) * 10 / divisor_y};
-}
-
-render::Point cell_origin(std::int32_t cell) {
-    return {kFleetsCellLeft + (cell % kFleetsGridColumns) * kFleetsCellStepX,
-            kFleetsCellTop + (cell / kFleetsGridColumns) * kFleetsCellStepY};
 }
 
 // The thumb of the scroll bar: twelve vertical lines (x 606..617) whose colour steps 166, 165, 165, 164 ... down to
@@ -81,11 +88,102 @@ std::size_t ships_in(const sim::FleetsView& view, const FleetsState& state) {
     return state.icon >= 0 ? view.ships[static_cast<std::size_t>(state.icon)].size() : 0;
 }
 
-bool shows_own_fleet(const sim::FleetsView& view, const FleetsState& state) {
-    return state.icon >= 0 && view.icons[static_cast<std::size_t>(state.icon)].owner == view.viewer;
+constexpr render::ClipRect kMapClip{kFleetsMapBox.x, kFleetsMapBox.y, kFleetsMapBox.x + kFleetsMapBox.w,
+                                    kFleetsMapBox.y + kFleetsMapBox.h};
+
+// The relocations, the trip of the selected ships and the courses of the fleets, in the original's order.
+void draw_lines(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, const FleetsState& state) {
+    const auto phase = static_cast<std::int32_t>(state.line_phase);
+    const auto line = [&](render::Point from, render::Point to, const render::LinePattern& pattern) {
+        render::movement_line(surface.pixels(), from, to, pattern, phase, &kMapClip);
+    };
+    const auto star_end = [&view](std::size_t star) {
+        const render::Point at = fleets_star_field(view, star);
+        return render::Point{at.x + 3, at.y + 3};
+    };
+    const auto icon_end = [&](std::size_t icon) {
+        const render::Point at = fleets_icon_at(view, art, icon);
+        return render::Point{at.x + 4, at.y + 4};
+    };
+    for (std::size_t s = 0; s < view.star_facts.size(); ++s) {
+        if (const std::int32_t goal = view.star_facts[s].relocate_to; goal >= 0) {
+            line(star_end(s), star_end(static_cast<std::size_t>(goal)), kRelocationLine);
+        }
+    }
+    if (state.plan && state.hover_star >= 0 && state.icon >= 0) {
+        const auto star = static_cast<std::size_t>(state.hover_star);
+        line(icon_end(static_cast<std::size_t>(state.icon)), star_end(star),
+             state.plan->ok && !view.stars[star].black_hole ? kGreenLine : kRedLine);
+    }
+    for (std::size_t i = 0; i < view.icons.size(); ++i) {
+        const sim::FleetSight& f = view.icons[i];
+        const bool own = f.owner == view.viewer;
+        const std::uint16_t goal = own ? f.route_to : f.line_to;
+        if (goal < view.stars.size()) {
+            line(icon_end(i), star_end(goal), own ? kGreenLine : kRedLine);
+        }
+    }
 }
 
 }  // namespace
+
+void draw_damage_bar(Surface& surface, const sim::FleetsShip& ship, render::Point at, std::int32_t width) {
+    if (ship.kind != 0 || ship.max_hits <= 0 || ship.hits == ship.max_hits) {
+        return;
+    }
+    const std::int32_t span = width - 2;
+    const std::int32_t x = at.x;
+    const std::int32_t top = at.y;
+    const std::int32_t bottom = top + 4;
+    std::int32_t green = std::max(2, span * ship.hits / ship.max_hits);
+    std::int32_t red = span - green;
+    if (red == 1) {
+        green = span - 2;
+        red = 2;
+    }
+    auto& fb = surface.pixels();
+    const auto box = [&](std::int32_t left, std::int32_t right, std::uint8_t light, std::uint8_t fill,
+                         std::uint8_t dark) {
+        fb.fill_rect({left, top, right - left + 1, 1}, light);
+        fb.fill_rect({left, top, 1, bottom - top + 1}, light);
+        fb.fill_rect({right, top + 1, 1, bottom - top}, dark);
+        fb.fill_rect({left + 1, bottom, right - left, 1}, dark);
+        if (right - left > 1) {
+            fb.fill_rect({left + 1, top + 1, right - left - 1, bottom - top - 1}, fill);
+        }
+    };
+    box(x, x + green, 0x70, 0x71, 0x72);
+    if (red > 1) {
+        box(x + green + 1, x + green + 1 + red, 0x4B, 0x4D, 0x4E);
+    }
+}
+
+bool fleets_shows_own(const sim::FleetsView& view, const FleetsState& state) {
+    return state.icon >= 0 && view.icons[static_cast<std::size_t>(state.icon)].owner == view.viewer;
+}
+
+render::Point fleets_cell_at(std::int32_t cell) {
+    return {kFleetsCellLeft + (cell % kFleetsGridColumns) * kFleetsCellStepX,
+            kFleetsCellTop + (cell / kFleetsGridColumns) * kFleetsCellStepY};
+}
+
+render::Point fleets_star_field(const sim::FleetsView& view, std::size_t index) {
+    const render::Point base = star_anchor(view, index, kMapDivisorX + 1, kMapDivisorY + 1);
+    return {base.x - 3, base.y - 3};
+}
+
+std::vector<std::size_t> fleets_listed(const sim::FleetsView& view, const FleetsState& state) {
+    std::vector<std::size_t> out;
+    if (state.icon >= 0) {
+        const auto& ships = view.ships[static_cast<std::size_t>(state.icon)];
+        for (std::size_t k = 0; k < ships.size(); ++k) {
+            if (ships[k].kind == 0 ? state.combat : state.support) {
+                out.push_back(k);
+            }
+        }
+    }
+    return out;
+}
 
 FleetsState fleets_initial_state(const sim::FleetsView& view) {
     FleetsState s;
@@ -197,8 +295,12 @@ Expected<std::shared_ptr<const FleetsArt>, std::string> load_fleets_art(Assets& 
     }
     art->background = load(kFleetArchive, kEntryBackground);
     art->thumb = load(kFleetArchive, kEntryThumb);
-    art->support = load(kFleetArchive, kEntrySupport, 1);
-    art->combat = load(kFleetArchive, kEntryCombat, 1);
+    for (std::size_t frame = 0; frame < 2; ++frame) {
+        art->support[frame] = load(kFleetArchive, kEntrySupport, frame);
+        art->combat[frame] = load(kFleetArchive, kEntryCombat, frame);
+    }
+    art->relocate_on = load(kFleetArchive, kEntryRelocate, 1);
+    art->dim_relocate = load(kFleetArchive, kEntryDimRelocate);
     art->dim_all = load(kFleetArchive, kEntryDimAll);
     art->dim_scrap = load(kFleetArchive, kEntryDimScrap);
     art->dim_leaders = load(kFleetArchive, kEntryDimLeaders);
@@ -226,18 +328,30 @@ Expected<std::shared_ptr<const FleetsArt>, std::string> load_fleets_art(Assets& 
     }
     for (const auto& stack : view.ships) {
         for (const sim::FleetsShip& ship : stack) {
+            if (ship.details && ship.details->officer >= 0) {
+                const std::uint8_t number = ship.details->officer_portrait;
+                art->portraits[number] = load(kFleetArchive, std::size_t{kEntryPortrait} + number);
+            }
             const std::size_t entry = ship_entry(ship);
             if (!art->ships.contains(entry)) {
                 art->ships[entry] = load(kShipArchive, entry);
             }
-            if (ship.colour < art->ship_palettes.size() && !art->ship_palettes[ship.colour]) {
-                if (auto p = assets.picture(kShipArchive, ship.colour * kShipsPerColour + kShipPaletteEntry)) {
-                    art->ship_palettes[ship.colour] = (*p)->palette;
-                } else {
-                    fail(p.error());
-                }
+        }
+    }
+    for (const sim::FleetSight& icon : view.icons) {  // the owner's colours, also for ships others built
+        const std::size_t colour = icon.picture;
+        if (icon.owner < 8 && colour < art->ship_palettes.size() && !art->ship_palettes[colour]) {
+            if (auto p = assets.picture(kShipArchive, colour * kShipsPerColour + kShipPaletteEntry)) {
+                art->ship_palettes[colour] = (*p)->palette;
+            } else {
+                fail(p.error());
             }
         }
+    }
+    if (auto texts = load_fleets_texts(assets)) {
+        art->texts = std::move(*texts);
+    } else {
+        fail(texts.error());
     }
     if (!error.empty()) {
         return Unexpected<std::string>{error};
@@ -251,8 +365,9 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
     surface.set_blend_colours(art.blend_colours);
     surface.set_palette(art.base_palette);
     surface.set_pointer_images(art.pointer_images);
-    const bool own = shows_own_fleet(view, state);
-    const std::size_t count = ships_in(view, state);
+    const bool own = fleets_shows_own(view, state);
+    const std::vector<std::size_t> listed = fleets_listed(view, state);
+    const std::size_t count = listed.size();
     if (own && state.icon >= 0) {
         const std::uint8_t colour = view.icons[static_cast<std::size_t>(state.icon)].picture;
         if (colour < art.ship_palettes.size() && art.ship_palettes[colour]) {
@@ -267,14 +382,40 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
         const auto& pics = art.small_icons[std::min<std::size_t>(view.icons[i].picture, kFleetsSmallPictures - 1)];
         draw_sprite(surface, pics[0], fleets_icon_at(view, art, i));
     }
+    // What the pointer is on: the star's line and the ship's data.
+    if (state.hover_star >= 0) {
+        draw_fleets_star_line(surface, art.texts, view, static_cast<std::size_t>(state.hover_star), state.plan);
+    }
+    if (own && state.hover_ship >= 0 && static_cast<std::size_t>(state.hover_ship) < ships_in(view, state)) {
+        const sim::FleetsShip& ship =
+            view.ships[static_cast<std::size_t>(state.icon)][static_cast<std::size_t>(state.hover_ship)];
+        const auto face = ship.details ? art.portraits.find(ship.details->officer_portrait) : art.portraits.end();
+        draw_fleets_ship_panel(surface, art.texts, view, ship,
+                               face != art.portraits.end() ? face->second.get() : nullptr);
+    }
+    draw_lines(surface, art, view, state);
     surface.set_clip({kFleetsMapBox.x, kFleetsMapBox.y, kFleetsMapBox.x + kFleetsMapBox.w - 1,
                       kFleetsMapBox.y + kFleetsMapBox.h - 1});
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
         const render::Point c = fleets_star_at(view, i);
         draw_sprite(surface, art.map_stars[std::min<std::size_t>(view.stars[i].marker, art.map_stars.size() - 1)],
                     {c.x - 2, c.y - 2});
+        if (static_cast<std::int32_t>(i) == state.hover_star) {
+            for (std::int32_t d = -5; d <= 6; ++d) {  // 11 columns, 12 rows
+                const std::int32_t dx = std::min(d, 5);
+                for (const render::Point p : {render::Point{c.x + dx, c.y - 5}, render::Point{c.x + dx, c.y + 6},
+                                              render::Point{c.x - 5, c.y + d}, render::Point{c.x + 5, c.y + d}}) {
+                    if (kFleetsMapBox.contains(p)) {
+                        surface.pixels().put(p, kScannedStarColour);
+                    }
+                }
+            }
+        }
     }
     surface.clear_clip();
+    if (state.hover_icon >= 0) {
+        draw_fleets_icon_line(surface, art.texts, view, static_cast<std::size_t>(state.hover_icon));
+    }
     if (state.icon >= 0) {
         const auto& pics = art.small_icons[std::min<std::size_t>(
             view.icons[static_cast<std::size_t>(state.icon)].picture, kFleetsSmallPictures - 1)];
@@ -284,108 +425,46 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
     }
 
     // The grid of the shown fleet's ships.
-    const std::int32_t rows = static_cast<std::int32_t>((count + kFleetsGridColumns - 1) / kFleetsGridColumns);
     if (count > 0) {
-        draw_thumb(surface, art, rows, state.first_row);
+        draw_thumb(surface, art, static_cast<std::int32_t>((count + kFleetsGridColumns - 1) / kFleetsGridColumns),
+                   state.first_row);
     }
-    if (state.icon >= 0) {
-        const auto& ships = view.ships[static_cast<std::size_t>(state.icon)];
-        const std::size_t first = static_cast<std::size_t>(state.first_row * kFleetsGridColumns);
-        for (std::size_t k = first; k < ships.size() && k < first + kFleetsGridColumns * kFleetsGridRows; ++k) {
-            const std::int32_t cell = static_cast<std::int32_t>(k - first);
-            const render::Point o = cell_origin(cell);
-            if (static_cast<std::int32_t>(k) == state.hover_ship) {
-                draw_sprite(surface, art.scanned_box, {o.x - 3, o.y - 1});
-            }
-            if (k < state.selected.size() && state.selected[k]) {
-                draw_sprite(surface, art.selected_box, {o.x - 2, o.y + 1});
-            }
-            const auto it = art.ships.find(ship_entry(ships[k]));
-            if (it != art.ships.end() && it->second) {
-                const render::Size sz = it->second->size;
-                surface.draw(*it->second,
-                             {o.x + (kFleetsCellSize - sz.w) / 2 + 1, o.y + (kFleetsCellSize - sz.h) / 2 + 2});
-            }
+    const auto first = static_cast<std::size_t>(state.first_row * kFleetsGridColumns);
+    for (std::size_t at = first; at < count && at < first + static_cast<std::size_t>(kFleetsGridShips); ++at) {
+        const std::size_t k = listed[at];
+        const render::Point o = fleets_cell_at(static_cast<std::int32_t>(at - first));
+        const sim::FleetsShip& ship = view.ships[static_cast<std::size_t>(state.icon)][k];
+        if (static_cast<std::int32_t>(k) == state.hover_ship) {
+            draw_sprite(surface, art.scanned_box, {o.x - 3, o.y - 1});
         }
+        if (k < state.selected.size() && state.selected[k]) {
+            draw_sprite(surface, art.selected_box, {o.x - 2, o.y + 1});
+        }
+        fleets_draw_ship(surface, art, ship, o);
+        draw_damage_bar(surface, ship, {o.x + 1, o.y + kFleetsCellSize - 5}, 54);
     }
 
-    // The buttons that are dimmed: ALL without ships to take, SCRAP without a selected ship, LEADERS without officers.
-    const bool any_selected = std::any_of(state.selected.begin(), state.selected.end(), [](bool b) { return b; });
-    if (!(own && count > 0 && any_selected)) {
+    // The buttons that are dimmed: ALL without ships to take, SCRAP without a selected ship, LEADERS without officers,
+    // and what a relocation mode switches off.
+    const bool any_selected = std::ranges::find(state.selected, true) != state.selected.end();
+    if (state.mode == FleetsMode::relocate) {
+        draw_sprite(surface, art.relocate_on, kFleetsRelocateAt);
+    } else if (state.mode == FleetsMode::relocate_all) {
+        draw_sprite(surface, art.dim_relocate, kFleetsRelocateAt);
+    }
+    if (!(own && count > 0 && any_selected && state.mode != FleetsMode::relocate)) {
         draw_sprite(surface, art.dim_scrap, kFleetsScrapAt);
     }
-    if (!(own && count > 0)) {
+    if (!(own && count > 0 && state.mode == FleetsMode::orders)) {
         draw_sprite(surface, art.dim_all, kFleetsAllAt);
     }
     if (!view.officers) {
         draw_sprite(surface, art.dim_leaders, kFleetsLeadersAt);
     }
     if (view.own_ships > 0) {
-        draw_sprite(surface, art.support, kFleetsSupportAt);
-        draw_sprite(surface, art.combat, kFleetsCombatAt);
+        draw_sprite(surface, art.support[state.support ? 1 : 0], kFleetsSupportAt);
+        draw_sprite(surface, art.combat[state.combat ? 1 : 0], kFleetsCombatAt);
     }
-}
-
-FleetsScreen::FleetsScreen(sim::FleetsView view, std::shared_ptr<const FleetsArt> art)
-    : view_(std::move(view)), art_(std::move(art)), state_(fleets_initial_state(view_)) {}
-
-ScreenHelp FleetsScreen::help() const {
-    const auto first = static_cast<std::size_t>(state_.first_row * kFleetsGridColumns);
-    return help::fleets(ships_in(view_, state_) - std::min(first, ships_in(view_, state_)));
-}
-
-Transition FleetsScreen::tick() {
-    state_.flash_frame = (state_.flash_frame + 1) % kFleetsSmallFrames;
-    return Transition::stay();
-}
-
-Transition FleetsScreen::handle(const InputEvent& event) {
-    if (event.type == InputEvent::Type::mouse_wheel) {
-        const auto ships = static_cast<std::int32_t>(ships_in(view_, state_));
-        const std::int32_t rows = (ships + kFleetsGridColumns - 1) / kFleetsGridColumns;
-        state_.first_row = std::clamp(state_.first_row - event.wheel, 0, std::max(rows - kFleetsGridRows, 0));
-        return Transition::stay();
-    }
-    if (event.type == InputEvent::Type::key_down) {
-        if (event.key == Key::escape || event.key == Key::enter) {
-            return Transition::pop();
-        }
-        return Transition::stay();
-    }
-    if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
-        // The scanned ship stays until the pointer is over another ship of the grid (the original keeps it).
-        if (shows_own_fleet(view_, state_)) {
-            const std::size_t count = ships_in(view_, state_);
-            for (std::int32_t cell = 0; cell < kFleetsGridColumns * kFleetsGridRows; ++cell) {
-                const render::Point o = cell_origin(cell);
-                const std::size_t k = static_cast<std::size_t>(state_.first_row * kFleetsGridColumns + cell);
-                if (k < count && event.pos.x >= o.x && event.pos.x < o.x + kFleetsCellSize + 1 && event.pos.y >= o.y &&
-                    event.pos.y < o.y + kFleetsCellSize + 1) {
-                    state_.hover_ship = static_cast<std::int32_t>(k);
-                    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left &&
-                        k < state_.selected.size()) {
-                        state_.selected[k] = !state_.selected[k];
-                    }
-                }
-            }
-        }
-    }
-    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
-        const render::Rect ret{kFleetsReturnAt.x, kFleetsReturnAt.y, 73, 27};
-        if (ret.contains(event.pos)) {
-            return Transition::pop();
-        }
-        // ALL selects every ship of the shown fleet (lit only for the viewer's own).
-        const render::Rect all{kFleetsAllAt.x, kFleetsAllAt.y, 74, 28};
-        if (all.contains(event.pos) && shows_own_fleet(view_, state_)) {
-            state_.selected.assign(ships_in(view_, state_), true);
-        }
-    }
-    return Transition::stay();
-}
-
-void FleetsScreen::draw(Surface& surface) {
-    draw_fleets(surface, *art_, view_, state_);
 }
 
 }  // namespace openmoo2::ui

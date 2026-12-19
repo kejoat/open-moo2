@@ -14,7 +14,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 43> kRegistry{{
+constexpr std::array<RuleOptionDef, 45> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -205,6 +205,17 @@ constexpr std::array<RuleOptionDef, 43> kRegistry{{
      "button: no effect beyond the menu.",
      "1.31: Der Knopf für das zuletzt gespielte Volk wird im Mehrspielerspiel angeboten. Fix: nicht dort. Der Nachbau "
      "hat keinen solchen Knopf: keine Wirkung über das Menü hinaus."},
+    {"fix.ui.no_transport_text", F, true, true, "Message without a marked transport",
+     "Meldung ohne markierten Truppentransporter",
+     "1.31: the transport button of the fleet panel without a marked transport prints a text about multi-player games. "
+     "Fix: it prints the text that says what is missing.",
+     "1.31: Die Transport-Schaltfläche des Flottenfensters zeigt ohne markiertes Transportschiff einen Text über "
+     "Mehrspielerpartien. Fix: Es erscheint der Text, der sagt, was fehlt."},
+    {"fix.ui.panel_after_order", F, true, true, "Fleet panel after an order", "Flottenfenster nach einem Befehl",
+     "1.31: after an order to a part of a fleet the fleet panel often shows the ships that just left. Fix: it shows "
+     "the ships that stay.",
+     "1.31: Nach einem Befehl an einen Teil einer Flotte zeigt das Flottenfenster oft die Schiffe, die gerade "
+     "aufbrechen. Fix: Es zeigt die Schiffe, die bleiben."},
     {"fix.ui.race_selection_custom_button", F, true, true, "Custom race button and picture",
      "Eigenes-Volk-Knopf und -Bild",
      "1.31: the custom race button and picture choice slip (the wrong picture after Escape). Fix: the chosen picture "
