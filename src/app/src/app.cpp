@@ -807,11 +807,22 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
                                                           : ui::Transition::pop();
                                     }});
         }
-        return t;
+        const render::Point box = ui::popup_origin(place.anchor);
+        return grow_open(session, place.anchor, {box.x, box.y, ui::kPopupSize.w, ui::kPopupSize.h}, std::move(t),
+                         place.shift);
     });
     // A click on a fleet icon opens the fleet panel.
     map->set_fleet_handler([&session, name](ui::GalaxyMapScreen& galaxy, std::size_t icon, render::Point anchor) {
-        return open_fleet_panel(session, name, galaxy, icon, anchor);
+        ui::Transition panel = open_fleet_panel(session, name, galaxy, icon, anchor);
+        const auto at = galaxy.icon_position(icon);
+        const auto* opened = dynamic_cast<const ui::FleetPanel*>(panel.next.get());
+        if (!at || opened == nullptr) {
+            return panel;
+        }
+        const render::Rect box = opened->layout().box;
+        const std::int32_t shift = map_popup_place(galaxy, anchor).shift;
+        const render::Point from{at->x + 3 - ui::frame_left(galaxy.canvas_width(), shift), at->y + 3};
+        return grow_open(session, from, box, std::move(panel), shift);
     });
     if (session.game_menu) {
         map->set_game_handler([&session] { return session.game_menu(); },

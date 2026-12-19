@@ -14,6 +14,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/player_marks.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/growing_box.hpp"
 #include "openmoo2/ui/message_box.hpp"
 
 namespace openmoo2::app {
@@ -71,6 +72,17 @@ std::optional<ui::Transition> open_colony_at_once(Session& session, std::size_t 
         return std::nullopt;
     }
     return ui::Transition::push(std::move(*screen));
+}
+
+ui::Transition grow_open(const Session& session, render::Point from, render::Rect box, ui::Transition opened,
+                         std::int32_t frame_shift) {
+    if (!session.options.expanding_help || opened.kind != ui::Transition::Kind::push || !opened.next || !session.save) {
+        return opened;
+    }
+    auto frame =
+        std::make_unique<ui::GrowingBoxScreen>(from, box, session.save->header.rng_seed, std::move(opened.next));
+    frame->set_frame_shift(frame_shift);
+    return ui::Transition::push(std::move(frame));
 }
 
 void note_colony_opened(Session& session, std::uint16_t colony) {

@@ -17,6 +17,11 @@ namespace openmoo2::app {
 // outpost). nullopt = the star system popup as always.
 [[nodiscard]] std::optional<ui::Transition> open_colony_at_once(Session& session, std::size_t star);
 
+// A box that opens over the map: with the switch for growing boxes on a frame grows from `from` to `box` first (both in
+// the box's own 640 x 480 frame). Without the switch, or when nothing opens, `opened` as it is.
+[[nodiscard]] ui::Transition grow_open(const Session& session, render::Point from, render::Rect box,
+                                       ui::Transition opened, std::int32_t frame_shift);
+
 // The colony screen of `colony` opens: the running game notes it as the last one of its star.
 void note_colony_opened(Session& session, std::uint16_t colony);
 

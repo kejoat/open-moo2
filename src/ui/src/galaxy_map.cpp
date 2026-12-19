@@ -723,6 +723,16 @@ std::optional<std::size_t> GalaxyMapScreen::icon_at(render::Point at) const {
     return std::nullopt;
 }
 
+std::optional<render::Point> GalaxyMapScreen::icon_position(std::size_t icon) const {
+    const std::size_t step = viewport_.sprite_step();
+    if (!art_ || icon >= view_.fleets.size() || view_.fleets[icon].picture >= kFleetPictures ||
+        !art_->fleet_icons[view_.fleets[icon].picture][step]) {
+        return std::nullopt;
+    }
+    const sim::FleetSight& f = view_.fleets[icon];
+    return fleet_icon_pos(*art_, view_, viewport_, f, *art_->fleet_icons[f.picture][step]);
+}
+
 std::optional<std::size_t> GalaxyMapScreen::star_at(render::Point p) const {
     const render::ClipRect area = map_layout_.area();
     if (p.x < area.x1 || p.x > area.x2 || p.y < area.y1 || p.y > area.y2) {
