@@ -56,6 +56,7 @@ Expected<save::NewGameStateInput, std::string> state_input(Session& session, con
     in.human_ruler = ruler;
     in.star_names = inputs.star_names;
     in.home_star_names = data.home_star_names;
+    in.guarded_star_name = content::kGuardedStarName;
     in.ruler_names = data.ruler_names;
     auto estr = session.assets->e_strings();
     if (!estr) {
@@ -100,6 +101,7 @@ Expected<save::NewGameStateInput, std::string> state_input(Session& session, con
     in.ai = &session.rules->ai;
     in.movement = &session.rules->movement;
     in.turn_small = &session.rules->turn_small;
+    in.diplomacy = &session.rules->diplomacy;
     return in;
 }
 

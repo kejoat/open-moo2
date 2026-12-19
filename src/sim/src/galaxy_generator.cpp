@@ -430,6 +430,7 @@ private:
     std::vector<std::uint8_t> lane_ext_;
     int bodies_used_ = 0;
     std::vector<Nebula> nebulae_;
+    std::array<Nebula, 4> nebula_slots_{};  // not cleared between the passes
     std::vector<int> name_order_, name_index_;
     std::vector<std::pair<int, int>> colonies_;
     std::vector<int> home_list_, home_planets_, food_worlds_;
@@ -559,6 +560,7 @@ private:
             nebula_count();
             if (!nebulae_.empty()) {
                 place_nebulae();
+                std::copy_n(nebulae_.begin(), std::min(nebulae_.size(), nebula_slots_.size()), nebula_slots_.begin());
             }
             reset_tables();
             if (place_stars(true, true)) {
@@ -2708,6 +2710,7 @@ private:
             g.planets.push_back(pl);
         }
         g.nebulae = nebulae_;
+        g.nebula_slots = nebula_slots_;
         g.home_planets = home_planets_;
         for (const auto& [owner, planet] : colonies_) {
             g.colonies.emplace_back(owner, planet);

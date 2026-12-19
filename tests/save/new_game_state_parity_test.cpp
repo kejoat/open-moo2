@@ -16,6 +16,7 @@
 #include "openmoo2/content/galaxy_inputs.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/advanced_start.hpp"
@@ -41,37 +42,10 @@ std::string env_value(const char* name) {
 #endif
 }
 
-// The design slots of every empire against the recorded ones (issue #256). With Tactical Combat off they are equal byte
-// for byte. With it on the original draws pictures, names and weapon arcs at a generator position that is not known, so
-// only the fixed parts are compared: hull, kind, shield, drive, range, computer and armour. The hidden technologies of
-// an advanced start are random too, so those games are left out.
-void compare_designs(const save::SaveFile& ref, const save::SaveFile& mine) {
-    constexpr std::size_t kDesigns = 0x326;
-    constexpr std::size_t kRecord = 99;
-    if (ref.header.raw[0x107] == 2) {
-        return;
-    }
-    const bool tactical = ref.header.raw[0x106] == 0;
-    for (std::size_t p = 0; p < ref.header.raw[0x103]; ++p) {
-        for (std::size_t slot = 0; slot < 6; ++slot) {
-            const std::size_t from = tactical ? 0x10 : 0;
-            const std::size_t to = tactical ? 0x17 : kRecord;
-            for (std::size_t b = from; b < to; ++b) {
-                INFO("empire " << p << ", design " << slot << ", byte " << b);
-                CHECK(static_cast<int>(mine.players.at(p).raw[kDesigns + slot * kRecord + b]) ==
-                      static_cast<int>(ref.players.at(p).raw[kDesigns + slot * kRecord + b]));
-            }
-        }
-    }
-}
-
-// An advanced start equals the original's tables byte for byte (issue #283) but for fields the remake leaves out on
-// purpose or cannot know (docs/re/new-game-state.md): star names, the start attitudes of the empires and, at stars the
-// human does not own, the owner mark the map writes.
-void compare_advanced_start(const save::SaveFile& ref, const save::SaveFile& mine) {
-    if (ref.header.raw[0x107] != 2) {
-        return;
-    }
+// Every table equals the original's byte for byte at every start level (issues #283 and #282). The owner mark of a star
+// may also be the one the map writes when it is first drawn, with the empires the human is in contact with: the
+// references taken from memory at the name prompt are later than the save of the set-up.
+void compare_tables(const save::SaveFile& ref, const save::SaveFile& mine) {
     const auto same = [](const char* table, const auto& a, const auto& b, auto&& skipped) {
         REQUIRE(a.size() == b.size());
         std::size_t bad = 0;
@@ -91,9 +65,11 @@ void compare_advanced_start(const save::SaveFile& ref, const save::SaveFile& min
     same("colony", ref.colonies, mine.colonies, none);
     same("planet", ref.planets, mine.planets, none);
     same("ship", ref.ships, mine.ships, none);
-    same("empire", ref.players, mine.players, [](std::size_t, std::size_t k) { return k >= 0x617 && k < 0x627; });
+    same("empire", ref.players, mine.players, none);
     same("star", ref.stars, mine.stars, [&](std::size_t i, std::size_t k) {
-        return k < 0x0F || (k == 0x14 && ref.stars[i].raw[k] != 0 && mine.stars[i].raw[k] != 0);
+        const bool all_seeing = mine.players.at(0).raw[0x8BA] != 0;
+        return k == 0x14 &&
+               static_cast<int>(ref.stars[i].raw[k]) == (save::star_mark(mine, mine.stars[i], 0, all_seeing) & 0xFF);
     });
     CHECK(ref.star_gap == mine.star_gap);  // the leader table
 }
@@ -164,6 +140,7 @@ TEST_CASE("new game state: built from the settings of recorded new games (needs 
         in.human_ruler = ref->players.at(0).leader;
         in.star_names = inputs->star_names;
         in.home_star_names = ng->home_star_names;
+        in.guarded_star_name = content::kGuardedStarName;
         in.ruler_names = ng->ruler_names;
         for (std::size_t r = 0; r < sim::kRaceCount; ++r) {
             auto n = (*estr)->at(645 + r);
@@ -191,12 +168,12 @@ TEST_CASE("new game state: built from the settings of recorded new games (needs 
         in.ai = &rules->ai;
         in.movement = &rules->movement;
         in.turn_small = &rules->turn_small;
+        in.diplomacy = &rules->diplomacy;
         const auto built = save::build_new_game_save(in, path);
         REQUIRE(built.has_value());
         const auto bytes = save::serialize_save(*built, path);
         REQUIRE(bytes.has_value());
-        compare_designs(*ref, *built);
-        compare_advanced_start(*ref, *built);
+        compare_tables(*ref, *built);
         const std::filesystem::path out =
             std::filesystem::path(out_dir) / (std::filesystem::path(path).stem().string() + ".mine.GAM");
         std::ofstream o(out, std::ios::binary);

@@ -18,6 +18,10 @@ namespace openmoo2::content {
 
 inline constexpr std::size_t kRulerNamesPerRace = 8;
 
+// The name of star 0, the star with the guardian: the word of the game's title in every language. The original has it
+// in the program, no data file holds it alone.
+inline constexpr const char* kGuardedStarName = "Orion";
+
 struct NewGameData {
     std::vector<sim::RaceTraits> traits{};       // per premade race (13)
     std::vector<sim::PickBlock> picks{};         // the 31 pick bytes of each premade race (13)

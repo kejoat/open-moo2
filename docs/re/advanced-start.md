@@ -126,7 +126,7 @@ the stranded leaders are drawn from the stream after these draws. The generator 
 
 ## 6. The set-up of a colony (issue #283)
 
-The same routine makes the home colonies (in star order, while the home systems are made) and the extra colonies (planet
+The same routine makes the home colonies of **every start level** (in star order, while the home systems are made) and the extra colonies (planet
 order). C++: `sim::set_up_start_colony`, numbers in `newgame.colony_*`. No draws.
 
 1. The record is cleared; owner, planet, empty queue. **Limit** = the most pops of the empire's race the planet holds, with the
@@ -147,7 +147,7 @@ order). C++: `sim::set_up_start_colony`, numbers in `newgame.colony_*`. No draws
 
 ## 7. First jobs (`colony_settle_star`, first part)
 
-After the leader offers and the contact table, for every colony from the highest slot down (`sim::set_first_jobs`): every pop becomes a
+At every start level, after the leader offers and the contact table, for every colony from the highest slot down (`sim::set_first_jobs`): every pop becomes a
 scientist and the star gets the empire's guard bit (+0x35). Then, from the first pop on, with the colony calculated and the
 empire's food shipped after every move: workers while industry is below the colony's own industry upkeep; farmers (only on a planet with food)
 while food is below the food upkeep; workers while industry is below research. When industry has reached research, the last pop
@@ -155,6 +155,8 @@ moved becomes a scientist again. (Quirk: with no pop moved the write hits the tw
 empire still have the jobs of the colony set-up, or none calculated, when this runs, so the order counts.
 
 ## 8. After the jobs
+
+(Steps 1 and 4 run at every start level, 2 and 3 only for the advanced start.)
 
 1. Range, drive and speed of every empire, then the whole colony calculation. The home stars' controller byte (+0x37) is their owner.
 2. The **budget** of all start fleets is the lowest command point total (+0x3A) of all empires. The totals contain the stations of
