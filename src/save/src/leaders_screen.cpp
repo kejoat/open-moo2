@@ -11,6 +11,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/fleet_details.hpp"
 #include "openmoo2/sim/leaders.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
@@ -233,6 +234,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view_after(const SaveFile& open
     if (!view) {
         return view;
     }
+    sim::fill_fleet_details(view->fleets, *state, rules);  // the damage bars
     for (std::size_t kind = 0; kind < view->rows.size(); ++kind) {
         const std::size_t posts = kind == 0 ? now.ships.size() : view->stars.size();
         for (sim::LeaderRow& row : view->rows[kind]) {

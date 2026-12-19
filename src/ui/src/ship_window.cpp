@@ -24,6 +24,7 @@ constexpr std::size_t kOfficerOnMap = 0x15, kOfficerInBattle = 0x115;
 constexpr std::int32_t kX = 159, kY = 46;  // the inner corner of the box, the origin of every position below
 constexpr render::Point kNameAt{272, 50};
 constexpr render::Rect kNameWindow{0x10C, 0x32, 0x74, 0x0F};  // a click here does not close the box
+constexpr std::size_t kTypedMax = 14;                         // one character less than the ship record holds
 constexpr int kEmpires = 8, kGuardian = 9, kMonsters = 10;
 constexpr int kNoMarines = 0xFF;
 constexpr int kSpecialCount = 0x27;
@@ -566,7 +567,7 @@ void ShipWindowScreen::type(const InputEvent& e) {
     render::TextStyle field;
     field.font = 4;
     // The text so far must fit, the new character may stand out a little.
-    if (c >= ' ' && c <= '~' && c != '_' && typing_->size() < sim::kShipNameMax &&
+    if (c >= ' ' && c <= '~' && c != '_' && typing_->size() < kTypedMax &&
         render::text_width(*art_->fonts, field, *typing_) <= kShipNameField.w) {
         typing_->push_back(c);
     }

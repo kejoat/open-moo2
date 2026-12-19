@@ -311,6 +311,11 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
     const bool large = layout.large;
     // The frame: the name piece, the grid piece cut to its height (the original sets a clip window for it) and the
     // bottom piece. Nothing is cleared under them: the map shows through the pictures' transparent corners.
+    constexpr std::int32_t kTrackHeight = 102;
+    const render::Rect track{box.x + 193, box.y + 68, 8, kTrackHeight};  // of the scroll bar
+    if (large) {
+        surface.pixels().fill_rect(track, 0);  // black, the pictures leave it open
+    }
     draw_sprite(surface, large ? art.name_large : art.name_small, {box.x, box.y});
     surface.set_clip({0, std::max(box.y + kPanelNameHeight, kMapTop), window.x2,
                       std::min(box.y + kPanelNameHeight + layout.grid_h - 1, kMapBottom)});
@@ -327,26 +332,21 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
         draw_sprite(surface, art.all[0], {layout.all_button().x, layout.all_button().y});
     }
     if (large) {
-        // Scroll bar: the picture shows a full green track; the part below the thumb is blacked out again.
-        const render::Point bar = layout.scroll_bar_at();
-        draw_sprite(surface, art.scroll_bar, bar);
-        draw_sprite(surface, art.arrow_up, {layout.scroll_up().x, layout.scroll_up().y});
-        draw_sprite(surface, art.arrow_down, {layout.scroll_down().x, layout.scroll_down().y});
-        constexpr std::int32_t kTrackHeight = 102;
+        // Scroll bar: the picture, then the thumb of eight columns over it; the ends of the track are round.
         const std::int32_t rows = std::max(state.total_rows, 3);
         const std::int32_t thumb = (kTrackHeight * 3 + rows - 1) / rows;
-        const std::int32_t travel = kTrackHeight - thumb;
-        const std::int32_t top = rows > 3 ? travel * state.first_row / (rows - 3) : 0;
-        const std::int32_t x0 = box.x + 193, y0 = box.y + 68;  // the track's top-left corner
+        const std::int32_t top = rows > 3 ? kTrackHeight * state.first_row / rows - 1 : -1;
+        const std::int32_t x0 = track.x, y0 = track.y;
         constexpr std::array<std::uint8_t, 8> kThumb = {115, 115, 114, 114, 113, 113, 112, 112};
-        for (std::int32_t r = 0; r < thumb; ++r) {
-            for (std::int32_t c = r == 0 ? 1 : 0; c < (r == 0 ? 7 : 8); ++c) {
-                // The first row sits one column further right (the bar picture keeps its corner pixels).
-                const std::int32_t col = r == 0 && c > 0 ? c + 0 : c;
-                surface.pixels().put({x0 + col, y0 + top + r},
-                                     kThumb[static_cast<std::size_t>(r == 0 ? c - 1 + 1 : c)]);
+        draw_sprite(surface, art.scroll_bar, layout.scroll_bar_at());
+        for (std::int32_t y = std::max(top, 0); y <= std::min(top + thumb, kTrackHeight - 1); ++y) {
+            const bool first = y == 0, last = y == kTrackHeight - 1;
+            for (std::int32_t c = first || last ? 1 : 0; c < (last ? 6 : first ? 7 : 8); ++c) {
+                surface.pixels().put({x0 + c, y0 + y}, kThumb[static_cast<std::size_t>(c)]);
             }
         }
+        draw_sprite(surface, art.arrow_up, {layout.scroll_up().x, layout.scroll_up().y});
+        draw_sprite(surface, art.arrow_down, {layout.scroll_down().x, layout.scroll_down().y});
     }
     draw_centred(surface, art, title, {box.x + box.w / 2, box.y + 14}, kGreenTitle, kTitleFont, 1, 4);
     // Ships of the visible rows.
@@ -548,6 +548,7 @@ Transition FleetPanel::handle(const InputEvent& event) {
         hooks_.ship_window) {
         if (const auto index = cell_at(event.pos)) {
             hover(std::nullopt);
+            hover_ship_.reset();  // the window covers the panel: its name line is empty
             return hooks_.ship_window(*this, view_.ships[*index].slot);
         }
     }
