@@ -14,6 +14,7 @@
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/design_boxes.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/help_window.hpp"
@@ -57,6 +58,14 @@ std::vector<Named> all_tables() {
     out.emplace_back("colony leaders", help::leaders(false, skills, 0));
     out.emplace_back("ship design", help::ship_design(0, 0));
     out.emplace_back("ship design", help::ship_design(8, 8));
+    const ui::DesignPartBox computers{.computer = true, .options = std::vector<sim::DesignPartOption>(6)};
+    out.emplace_back("ship design, computers", computers.help());
+    out.emplace_back("ship design, shields", ui::DesignPartBox{}.help());
+    out.emplace_back("ship design, specials", ui::DesignSpecialBox{}.help());
+    ui::DesignWeaponBox weapons;
+    out.emplace_back("ship design, weapons", weapons.help());
+    weapons.rows.resize(10);
+    out.emplace_back("ship design, all weapons", weapons.help());
     std::array<std::int8_t, 31> picks{};
     std::fill(picks.begin(), picks.begin() + 12, std::int8_t{1});  // no race has many more
     picks[15] = -1;
@@ -207,4 +216,35 @@ TEST_CASE("help areas: the player's help archive has every record (needs MOO2_LB
             CHECK(box.y + box.h <= 480);
         }
     }
+}
+
+TEST_CASE("help areas: the replacement boxes of the ship design explain themselves and how to leave them (#246, #258)",
+          "[ui][help]") {
+    ui::DesignPartBox part{.computer = true, .options = std::vector<sim::DesignPartOption>(2)};
+    CHECK(part.help().record_at({557, 297}) == 686U);
+    CHECK(part.help().record_at({300, 300}) == 684U);
+    CHECK(part.help().record_at({300, 20}) == 685U);
+    CHECK(part.help().record_at({100, 189}) == 693U);
+    CHECK_FALSE(part.help().record_at({100, 203}));  // a component
+    part.computer = false;
+    CHECK(part.help().record_at({300, 300}) == 681U);
+
+    ui::DesignSpecialBox special;
+    special.options.resize(2);
+    CHECK(special.help().record_at({557, 275}) == 687U);
+    CHECK(special.help().record_at({100, 228}) == 691U);
+    CHECK_FALSE(special.help().record_at({100, 244}));
+    CHECK(special.help().record_at({100, 400}) == 689U);
+
+    ui::DesignWeaponBox weapon;
+    weapon.rows.resize(4);
+    weapon.choice.weapon = 1;
+    CHECK(weapon.help().record_at({110, 245}) == 392U);
+    CHECK(weapon.help().record_at({570, 363}) == 397U);
+    CHECK(weapon.help().record_at({160, 340}) == 398U);
+    weapon.kind = 1;
+    CHECK(weapon.help().record_at({160, 340}) == 399U);
+    CHECK(weapon.help().record_at({100, 145}) == 690U);
+    CHECK_FALSE(weapon.help().record_at({100, 159}));
+    CHECK(weapon.help().record_at({300, 30}) == 688U);
 }

@@ -83,6 +83,15 @@ inline constexpr std::int16_t kAudience = 694;  // the whole scene while an answ
 // `skill_lines`: of the four shown leaders; the area of a leader starts below them.
 [[nodiscard]] ScreenHelp leaders(bool ship_page, std::span<const int> skill_lines, std::size_t ships);
 [[nodiscard]] ScreenHelp ship_design(std::size_t weapons, std::size_t specials);
+// The replacement boxes of the ship design; `box` is the place of the whole box, outside of it one text tells how to
+// leave it. `none`: the row that empties the place, while it is in sight; the rows of the components have no record
+// here.
+[[nodiscard]] ScreenHelp design_part_box(bool computer, render::Rect box, render::Rect cancel, render::Rect none,
+                                         render::Rect components);
+[[nodiscard]] ScreenHelp design_special_box(render::Rect box, render::Rect cancel, std::optional<render::Rect> none);
+// `low`: the top of the box's lower picture.
+[[nodiscard]] ScreenHelp design_weapon_box(render::Rect box, std::int32_t low, bool racks,
+                                           std::optional<render::Rect> none);
 [[nodiscard]] ScreenHelp races();
 [[nodiscard]] ScreenHelp research();
 
