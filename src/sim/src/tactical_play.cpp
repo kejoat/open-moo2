@@ -2195,7 +2195,7 @@ void TacticalBattle::fighter_attack(int m, int t, int x, int y, int facing) {
         absorbed = s16(absorbed + a);
         K.w8(m, mf::shots, K.u8(m, mf::shots) - 1);
     }
-    if (effects_on() && s_.super_fast == 0) {  // 0x3e1a4: the attack animation first centres the view on the target
+    if (effects_on()) {  // 0x3e1a4: the attack animation first centres the view on the target
         const int tt = K.i16(m, mf::target);
         const bool at_stack = K.u8(m, mf::target_is_stack) != 0;
         bool snapped = false;
@@ -2212,9 +2212,10 @@ void TacticalBattle::fighter_attack(int m, int t, int x, int y, int facing) {
                 snapped = true;
             }
         }
-        if (snapped) {  // the screen is drawn once with the new view
+        if (snapped && s_.super_fast == 0) {  // the screen is drawn once with the new view
             tell({.kind = TacticalEvent::Kind::view, .ship = tt});
         }
+        if (s_.super_fast == 0) {  // the original shows the attack only at the usual speed
         tell({.kind = TacticalEvent::Kind::fighter_attack,
               .ship = tt,
               .target = m,
@@ -2226,6 +2227,7 @@ void TacticalBattle::fighter_attack(int m, int t, int x, int y, int facing) {
               .weapon = c_.fighter_beam_weapon(K.i16(m, mf::owner)),
               .damage = damage,
               .absorbed = absorbed});
+        }
     }
 }
 
