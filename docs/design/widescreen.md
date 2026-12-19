@@ -1,6 +1,6 @@
 # Widescreen (issue #164)
 
-Status 2026-12-19. Presentation level 2 of [ADR 0004](../decisions/0004-engine-and-presentation.md): screens with a
+Status 2026-12-20. Presentation level 2 of [ADR 0004](../decisions/0004-engine-and-presentation.md): screens with a
 scrollable view use the extra width, every other screen stays as it is and is centred on a filled background. **No new
 or redrawn graphics**: everything shown comes from the player's own data at run time. A high-resolution interface stays
 out of scope (open-decisions D1). Remake only; Classic keeps 640x480 and its pixels.
@@ -9,7 +9,7 @@ out of scope (open-decisions D1). Remake only; Classic keeps 640x480 and its pix
 
 | Word | Meaning |
 |---|---|
-| surface | what the screens draw into (`ui::Surface`): 480 rows; 640 columns, or the canvas width while the map, the colonies list, the planets list, the fleets screen, the leaders screen, the build screen or the colony screen is shown |
+| surface | what the screens draw into (`ui::Surface`): 480 rows; 640 columns, or the canvas width while the map, the colonies list, the planets list, the fleets screen, the leaders screen, the build screen, the colony screen or the battle screen is shown |
 | canvas width | how many columns the window has room for, 640..1280, always even (`render::widescreen_canvas_width`) |
 | stage | everything the window shows, in canvas pixels: the surface in the middle, the backdrop around it |
 | backdrop | the picture around a surface that does not fill the stage |
@@ -53,7 +53,7 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 ## Screens
 
 - A screen says with `Screen::wide()` that it can use the extra width: the galaxy map, the colonies list, the
-  planets list, the fleets screen, the leaders screen, the build screen and the colony screen do. The screen stack sets
+  planets list, the fleets screen, the leaders screen, the build screen, the colony screen and the battle screen do. The screen stack sets
   `Screen::canvas_width()` before any input or drawing and calls `canvas_changed()` when it changes.
 - The **bottom visible screen** decides: if it is wide, the surface has the canvas width; if not, the surface is the
   640x480 one, drawn by exactly the code of before.
@@ -267,6 +267,57 @@ Tried with several planets, looked at in full size and not taken:
 
 What is left to see: on a bare planet a landmark (a bright hill) can be seen twice, about 500 columns apart.
 
+## The battle screen
+
+`ui/wide_tactical.hpp`: `TacticalCamera` decides which part of the battlefield is shown, `TacticalPanelPlaces` where the parts of the
+panel stand. Cells stay 20 pixels, so only columns are added; the field has 81 of them:
+
+| Canvas | Whole cells in a row | Pixels of a cut cell at the right |
+|---|---|---|
+| 640 | 32 | 0 |
+| 704 | 35 | 4 |
+| 854 (16:9 at 1440p) | 42 | 14 |
+| 960 (1080p) | 48 | 0 |
+| 1066 | 53 | 6 |
+| 1280 | 64 | 0 |
+
+The two sides start 30 cells apart, so from 854 columns on both fleets are in sight. A cell that is cut at the right edge is drawn and takes
+clicks, but a ship there does not count as seen.
+
+### The battle's view and the screen's view
+
+The original's view of 32 x 18 cells is part of the battle's state, and rules read it (a shot at a ship outside of it moves the view, which
+fills the grid of legal cells again; [`../re/tactical-ai.md`](../re/tactical-ai.md) section 10). Therefore:
+
+- **The battle keeps its own view**, at every width, with the original's 32 x 18 cells. The simulation does not know how wide the window
+  is, so a battle ends the same way in every window.
+- The **screen has a view of its own**, `TacticalCamera::left`. Drawing, the pointer's box, clicks, ship and stack hits, scrolling,
+  animations and the radar's frame all read it, through `TacticalSetup::view_x` and `shift` (the way from the one view to
+  the other in pixels: an animation is planned in the battle's view and moved by it when it is drawn). At 640 columns it is the battle's view.
+- **It moves only when it must.** When the battle moves its view to show something (the ship whose turn it is, a target, a ship that
+  breaks up), the screen looks whether that stands whole in its own columns. If so, nothing moves. If not, it goes there: the
+  ship stands at least 8 cells from the edge, and of these places the one with the most ships in sight is taken. The original puts the ship in
+  the middle.
+- **Rows** are not wider, so the view still jumps up and down as in the original.
+- A ship that turns and a stack that flies only in the added columns are shown too. In the original they jump to their new place, because
+  nobody sees them; the events say so (`visible`) and the camera corrects it for the wider view.
+- **Scrolling**: the pointer at the left and right edge of the window, at the original's pace, until the last of the 81 columns. The
+  battle's view goes along only as far as needed to stay inside. A click on the radar puts that place in the middle.
+- **Background**: the three layers repeat every 640 columns as in the original. They move with the screen's view.
+
+### The panel
+
+The panel is drawn as in the original and cut at two plain places. The ship, its portrait and the list of weapons stand at the left edge,
+the buttons in the middle, the systems (or the ship under the pointer) and the radar at the right edge. Between them the plate around the
+buttons goes on: brushed metal of the plain pixels beside the buttons in the same row. The radar frames the cells in sight.
+
+Tried, looked at in full size and not taken:
+
+| Way | Why not |
+|---|---|
+| the whole panel in the middle, metal at both sides | two empty plates at the edges, where the eye looks for something |
+| a wider list of weapons | eight short lines in a black box of up to 790 columns |
+
 ## Tools
 
 `--snap`, `--snap-at` and `--input-script` work at 640x480 unless `--canvas-width` is given ([`../tools/input-script.md`](../tools/input-script.md)):
@@ -279,7 +330,8 @@ Runs with `--headless`, `--snap`, `--snap-at` or `--input-script` ignore the set
 
 ## Limits
 
-- Combat and all others do not use the extra width. Each would need a layout of its own.
+- Ground combat, the council and all others do not use the extra width. Each would need a layout of its own.
+- In a battle only columns are added. More rows would need a smaller panel.
 - The original's panel readouts are not drawn on the map yet; they will use `MapLayout` positions.
 - Nothing that is a rule depends on the visible area: the map is a view only.
 
@@ -292,7 +344,7 @@ list names the wheel and the arrow keys.
 1. Is `crisp` the right default, or should the program start with `off`?
 2. 1920x1080: strips above and below with square pixels (`crisp`, chosen) or a filled height (`fill`)?
 3. Scrolling when the pointer touches the window's edge: wanted? (Not built: it disturbs in a window.)
-4. Which screen next? Proposal: tactical combat, with a larger view of the field.
+4. Ground combat and the council: wanted in a wide layout? Proposal: no, their scenes are single pictures.
 5. The added columns of the two lists follow the widescreen setting and have no switch of their own. Proposal: keep it so.
 6. Sorting by morale, growth, distance or owner: wanted? (Not built: the sort buttons are pictures of the game, new ones
    would have to be put together from them.)
@@ -300,3 +352,4 @@ list names the wheel and the arrow keys.
    halves stay in balance. The alternative is one more ship in a row and rows of the original's width.
 8. The build screen shows a long building list in two columns. Proposal: keep it; the alternative is the original's one
    column in small letters, with all the extra width for the description.
+9. The battle's panel is spread over the window. Proposal: keep it; the alternative is one piece in the middle.
