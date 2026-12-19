@@ -9,6 +9,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/colony_view.hpp"
+#include "openmoo2/sim/economy.hpp"
 
 namespace openmoo2::save {
 
@@ -40,5 +41,9 @@ inline constexpr std::size_t kStarOfficerOffset = 0x42;     // u8 per player; 0x
 [[nodiscard]] Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& save, std::uint16_t star,
                                                                            sim::PlayerId viewer,
                                                                            std::string_view name = "<save>");
+
+// Replaces the maximum populations of the slots (the planets' base values) by the viewer's, with traits and
+// technologies, as the original's box shows them.
+void fill_viewer_populations(sim::StarSystemView& view, const SaveFile& save, const sim::Economy& economy);
 
 }  // namespace openmoo2::save

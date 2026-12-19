@@ -15,8 +15,12 @@
 namespace openmoo2::save {
 namespace {
 
-constexpr std::size_t kStarSpecialOffset = 0x28;    // star special code
-constexpr std::size_t kStarWormholeOffset = 0x29;   // partner star, 0xFF none
+constexpr std::size_t kStarSpecialOffset = 0x28;      // star special code
+constexpr std::size_t kStarWormholeOffset = 0x29;     // partner star, 0xFF none
+constexpr std::size_t kPlayerFoodPickOffset = 0x8A1;  // then industry and research
+constexpr std::size_t kPlayerWaterDwellerOffset = 0x8AB;
+constexpr std::size_t kPlayerTolerantOffset = 0x8B6;
+constexpr std::size_t kPlayerTechOffset = 0x117;
 constexpr std::size_t kStarVisitedOffset = 0x33;    // bit n = empire n explored the star
 constexpr std::size_t kStarColonizedOffset = 0x38;  // bit n = empire n has a colony or outpost there
 constexpr std::size_t kColonyOutpostByte = 6;
@@ -159,6 +163,41 @@ int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravit
         return 25;
     }
     return 0;
+}
+
+Expected<PlanetFactsBox, SaveError> to_planet_facts(const SaveFile& save, sim::PlayerId viewer, std::uint16_t planet,
+                                                    const sim::EconomyRules& rules, std::string_view name) {
+    auto state = to_economy_state(save, name);
+    if (!state) {
+        return Unexpected{state.error()};
+    }
+    if (viewer >= save.players.size() || planet >= save.planets.size()) {
+        return Unexpected{SaveError{.code = SaveErrorCode::value_out_of_range,
+                                    .file = std::string{name},
+                                    .message = std::format("{}: no facts for planet {} of {} and empire {} of {}", name,
+                                                           planet, save.planets.size(), viewer, save.players.size())}};
+    }
+    constexpr std::uint8_t kKnown = 3;
+    const Planet& p = save.planets[planet];
+    const auto& raw = save.players[viewer].raw;
+    const sim::PlanetProspectInput in{.climate = p.type,
+                                      .gravity = p.gravity,
+                                      .mineral = p.richness,
+                                      .food = p.base_food,
+                                      .special = p.special,
+                                      .food_pick = static_cast<std::int8_t>(raw[kPlayerFoodPickOffset]),
+                                      .industry_pick = static_cast<std::int8_t>(raw[kPlayerFoodPickOffset + 1]),
+                                      .research_pick = static_cast<std::int8_t>(raw[kPlayerFoodPickOffset + 2]),
+                                      .light_gravity = raw[kPlayerLightGravityOffset] != 0,
+                                      .heavy_gravity = raw[kPlayerHeavyGravityOffset] != 0,
+                                      .water_dweller = raw[kPlayerWaterDwellerOffset] != 0,
+                                      .no_climate_upkeep = raw[kPlayerTolerantOffset] != 0,
+                                      .food_anywhere = raw[kPlayerTechOffset + 0x1D] == kKnown,
+                                      .industry_plus_one = raw[kPlayerTechOffset + 0x6C] == kKnown,
+                                      .research_plus_one = raw[kPlayerTechOffset + 0x54] == kKnown};
+    const sim::Economy economy(*state, rules);
+    return PlanetFactsBox{.prospects = sim::planet_prospects(rules, in),
+                          .max_population = economy.max_population(planet, viewer)};
 }
 
 Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& save, sim::PlayerId viewer,

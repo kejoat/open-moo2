@@ -25,6 +25,9 @@ std::uint32_t le32(const std::array<std::uint8_t, kColonySize>& raw, std::size_t
 }
 
 constexpr std::size_t kStarWormholeOffset = 0x29;  // star: the wormhole's other end, 0xFF none
+constexpr std::size_t kStarSpecialOffset = 0x28;
+constexpr std::uint8_t kGuardSpecial = 9;  // star special: a monster guards the star
+constexpr std::uint8_t kBlackHole = 6;     // star colour
 constexpr std::uint8_t kMaxPlanetType = 9;
 constexpr std::size_t kColonyOutpostOffset = 6;  // colony byte +6: non-zero = an outpost (static, #88)
 constexpr std::uint8_t kMaxScenery = 2;
@@ -147,7 +150,11 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
     if (viewer < save.players.size()) {
         v.viewer_colour = save.players[viewer].raw[kPlayerColourOffset];
     }
-    v.explored = viewer < 8 && ((star_record.raw[kStarExploredOffset] >> viewer) & 1U) != 0;
+    // A black hole has no planets to show: its description stays, or the panel of its guard.
+    const bool visited = viewer < 8 && ((star_record.raw[kStarExploredOffset] >> viewer) & 1U) != 0;
+    const bool black_hole = star_record.color == kBlackHole;
+    v.explored = visited && !black_hole;
+    v.monster_guard = visited && black_hole && star_record.raw[kStarSpecialOffset] == kGuardSpecial;
     // The wormhole byte counts as a signed number: 0xFF (none) and every other value above 127 mean "no line".
     const std::uint8_t partner = star_record.raw[kStarWormholeOffset];
     if (partner < 128) {
@@ -202,6 +209,19 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
         }
     }
     return v;
+}
+
+void fill_viewer_populations(sim::StarSystemView& view, const SaveFile& save, const sim::Economy& economy) {
+    if (view.star >= save.stars.size() || view.viewer >= save.players.size()) {
+        return;
+    }
+    for (std::size_t s = 0; s < sim::kOrbitSlots; ++s) {
+        const std::uint16_t planet = save.stars[view.star].orbit[s];
+        if (view.slots[s].present && view.slots[s].kind == 3 && planet < save.planets.size()) {
+            view.slots[s].max_population =
+                static_cast<std::uint8_t>(std::clamp(economy.max_population(planet, view.viewer), 0, 255));
+        }
+    }
 }
 
 }  // namespace openmoo2::save

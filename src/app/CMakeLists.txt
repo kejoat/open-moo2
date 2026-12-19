@@ -13,6 +13,7 @@ openmoo2_add_module(app
         src/input_script.cpp
         src/map_boxes.cpp
         src/new_game.cpp
+        src/planet_facts.cpp
         src/options.cpp
         src/save_slots.cpp
         src/settings_store.cpp

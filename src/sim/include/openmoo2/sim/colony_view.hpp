@@ -81,7 +81,7 @@ struct SystemSlot {
     std::uint8_t richness = 0;        // 0 ultra poor .. 4 ultra rich
     std::uint8_t special = 0;         // planet special byte (0 none, 11 hidden in the box)
     std::uint8_t population = 0;      // colony pops (colony byte +10)
-    std::uint8_t max_population = 0;  // the base rule only (size x climate, no trait or technology bonus)
+    std::uint8_t max_population = 0;  // base rule (size x climate); fill_viewer_populations: the viewer's
     std::string owner_race{};         // race name of the colony's owner
     // Ids of the colony's special buildings, in the fixed order the hover box lists them (kSpecialBuildingOrder).
     std::vector<std::uint8_t> special_buildings{};
@@ -113,6 +113,7 @@ struct StarSystemView {
     std::string name{};
     std::uint8_t star_class = 0;     // spectral class 0..6 (sun picture, description text)
     bool explored = false;           // the viewer explored the star: the planets are shown, else a description
+    bool monster_guard = false;      // an explored black hole with a guard: the panel of the guard is shown instead
     bool owner_known = false;        // the viewer has met an empire that owns a colony here: the name is shown
     std::uint32_t stardate_x10 = 0;  // orbit angles depend on it
     std::array<SystemSlot, kOrbitSlots> slots{};

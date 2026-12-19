@@ -34,7 +34,7 @@ inline constexpr render::Size kPopupSize{347, 273};
 inline constexpr render::ClipRect kPopupClip{22, 22, 527, 421};     // the galaxy map window
 inline constexpr render::Point kPopupRingAt{29, 59};                // ring and asteroid pictures, relative to the box
 inline constexpr render::Point kPopupPlanetBase{172, 135};          // planet sprite corner = base + (dx, dy) - dim / 2
-inline constexpr render::Rect kPopupCloseButton{259, 236, 74, 24};  // relative to the box (measured, hypothesis)
+inline constexpr render::Rect kPopupCloseButton{263, 236, 67, 23};  // relative to the box: the pressed picture's place
 inline constexpr render::Point kInfoBoxAt{15, 49};                  // info box top-left, relative to the box
 inline constexpr std::int32_t kInfoPitch = 13;
 inline constexpr std::array<std::int32_t, 5> kPlanetDims{19, 20, 22, 22, 24};  // drawn planet width by size 0..4
@@ -123,6 +123,7 @@ struct StarSystemPopupArt {
     PopupLayout layout = PopupLayout::popup;
     bool explored = false;
     std::shared_ptr<const render::Sprite> frame{};
+    std::shared_ptr<const render::Sprite> close_pressed{};          // CLOSE while the button is held on it
     std::vector<std::shared_ptr<const render::Sprite>> brackets{};  // the hover corner brackets, every frame
     std::shared_ptr<const render::Sprite> sun{};
     render::Point sun_corner{};
@@ -130,7 +131,14 @@ struct StarSystemPopupArt {
     std::vector<PopupPlanet> planets{};  // back to front (ascending sprite y, as the original sorts them)
     std::shared_ptr<const render::FontSet> fonts{};
     std::string title{};
-    std::string description{};       // the unexplored star's paragraph
+    std::string description{};  // the unexplored star's paragraph
+    // The panel over an explored black hole with a guard ("Monster panel"); `frame` empty: no panel.
+    struct GuardPanel {
+        std::shared_ptr<const render::Sprite> frame{};
+        std::shared_ptr<const render::Sprite> picture{};
+        std::string title{};
+        std::string text{};
+    } guard{};
     std::string special_line{};      // the right-aligned line at the bottom right of the system display (a wormhole)
     std::vector<PopupIcon> ships{};  // the fleet strip, in owner order (the draw order)
     std::vector<PopupIcon> gates{};
@@ -183,6 +191,10 @@ public:
     // app pushes the colony screen, or stays when the screen could not be built).
     using OpenColony = std::function<Transition(std::uint16_t colony)>;
     StarSystemPopup(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin, OpenColony open_colony);
+    // A right click on a planet (not a gas giant or asteroid field): the box with the facts of the planet of this
+    // orbit.
+    using PlanetFacts = std::function<Transition(std::uint8_t orbit)>;
+    void set_planet_facts(PlanetFacts facts) { planet_facts_ = std::move(facts); }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "star-system-popup"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
@@ -193,6 +205,9 @@ private:
     std::shared_ptr<const StarSystemPopupArt> art_;
     render::Point origin_;
     OpenColony open_colony_;
+    PlanetFacts planet_facts_{};
+    bool close_held_ = false;  // the left button went down on CLOSE
+    bool close_lit_ = false;   // ... and the pointer is on it
     std::uint32_t frame_counter_ = 0;
     PopupHover hover_{};
 };

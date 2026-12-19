@@ -202,6 +202,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
         if (!system) {
             return Unexpected<SaveError>{system.error()};
         }
+        fill_viewer_populations(*system, save, economy);
         if (galaxy) {
             sim::fill_system_fleets(*system, *galaxy);
         }

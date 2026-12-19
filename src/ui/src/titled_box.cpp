@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "openmoo2/ui/colour_finder.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -13,6 +15,7 @@ constexpr std::int32_t kMapTop = 21, kMapHeight = 400, kLeastTop = 5;
 constexpr render::Point kTitleAt{190, 11};  // centre column and top, from the box's corner
 constexpr std::int32_t kTitleWidth = 380;
 constexpr render::Point kBodyAt{20, 42};
+constexpr std::int32_t kRowLeft = 45;  // left edge of the rows with two columns
 constexpr std::size_t kTitleFont = 5, kSmallestTitleFont = 3;
 constexpr std::int32_t kTitleSpacing = 2;
 
@@ -48,21 +51,38 @@ NoticeLayout titled_box_layout(std::int32_t text_height, BoxPlace place) noexcep
 }
 
 void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view title,
-                     std::string_view text, std::uint8_t text_base, BoxPlace place) {
+                     std::string_view text, std::uint8_t text_base, BoxPlace place, std::span<const BoxRow> rows) {
     render::ParagraphStyle body;
     body.font = kNoticeFont;
     body.colours.fill(notice_text_ramp(art, surface, text_base));
     body.outline_style = 0;
     const render::ParagraphLayout layout = render::layout_paragraph(fonts, body, text, kNoticeTextWidth);
-    const std::int32_t height = static_cast<std::int32_t>(layout.lines.size()) * layout.pitch - 1;
+    const std::size_t lines = rows.empty() ? layout.lines.size() : rows.size();
+    const std::int32_t height = static_cast<std::int32_t>(lines) * layout.pitch - 1;
     const NoticeLayout geo = titled_box_layout(height, place);
     draw_notice_frame_at(surface, art, geo);
     render::TextStyle style = fitted_title(fonts, title);
-    style.colours = body.colours[0];
+    // The large title letters are shaded: black corners, a dark face and light edges.
+    const auto& ramp = body.colours[0];
+    const std::uint8_t black = ColourFinder(surface.palette()).closest({0, 0, 0});
+    style.colours = {black, ramp[0], ramp[2], ramp[2], ramp[2], ramp[1], ramp[1], ramp[1]};
     render::draw_text(surface.pixels(), fonts, style,
                       {geo.at.x + kTitleAt.x - render::text_width(fonts, style, title) / 2, geo.at.y + kTitleAt.y},
                       title, nullptr);
-    render::draw_paragraph(surface.pixels(), fonts, layout, {geo.at.x + kBodyAt.x, geo.at.y + kBodyAt.y}, nullptr);
+    if (rows.empty()) {
+        render::draw_paragraph(surface.pixels(), fonts, layout, {geo.at.x + kBodyAt.x, geo.at.y + kBodyAt.y}, nullptr);
+        return;
+    }
+    render::TextStyle cell;
+    cell.font = kNoticeFont;
+    cell.colours = body.colours[0];
+    std::int32_t y = geo.at.y + kBodyAt.y;
+    for (const BoxRow& row : rows) {
+        render::draw_text(surface.pixels(), fonts, cell, {geo.at.x + kRowLeft, y}, row.label, nullptr);
+        render::draw_text(surface.pixels(), fonts, cell,
+                          {geo.at.x + row.right - render::text_width(fonts, cell, row.value), y}, row.value, nullptr);
+        y += layout.pitch;
+    }
 }
 
 TitledBoxScreen::TitledBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
@@ -88,9 +108,10 @@ Transition TitledBoxScreen::handle(const InputEvent& event) {
 }
 
 void TitledBoxScreen::draw(Surface& surface) {
-    if (art_ && fonts_) {
-        draw_titled_box(surface, *art_, *fonts_, title_, text_, text_base_, place_);
+    if (!art_ || !fonts_) {
+        return;
     }
+    draw_titled_box(surface, *art_, *fonts_, title_, text_, text_base_, place_, rows_);
 }
 
 }  // namespace openmoo2::ui

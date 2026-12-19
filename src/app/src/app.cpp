@@ -111,6 +111,7 @@
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "planet_facts.hpp"
 #include "turn_run.hpp"
 #include "wide_stage.hpp"
 
@@ -1248,6 +1249,11 @@ Expected<std::shared_ptr<const ui::StarSystemPopupArt>, std::string> system_box_
     if (!system) {
         return Unexpected<std::string>{system.error().message};
     }
+    if (session.rules) {
+        if (auto state = save::to_economy_state(game, session.save_name)) {
+            save::fill_viewer_populations(*system, game, sim::Economy(*state, session.rules->economy));
+        }
+    }
     // The fleet strip of the box needs the galaxy map's visibility rules: derive the view from the save again.
     if (auto now = save::to_game_state(game, session.save_name)) {
         sim::fill_system_fleets(*system, sim::galaxy_view(*now, viewer, session_view_options(session)));
@@ -1277,17 +1283,19 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
         OPENMOO2_LOG_WARN("app", "star system popup: {}", popup_art.error());
         return ui::Transition::stay();
     }
-    return ui::Transition::push(std::make_unique<ui::StarSystemPopup>(
-        std::move(*popup_art), origin, [&session](std::uint16_t colony) -> ui::Transition {
-            auto screen = open_colony_screen(session, colony);
-            if (!screen) {
-                OPENMOO2_LOG_WARN("app", "{}", screen.error());
-                return ui::Transition::stay();
-            }
-            // The popup is gone once a planet was picked: RETURN leaves the colony screen for the map
-            // (docs/re/colony-screen.md).
-            return ui::Transition::replace(std::move(*screen));
-        }));
+    auto popup = std::make_unique<ui::StarSystemPopup>(std::move(*popup_art), origin,
+                                                       [&session](std::uint16_t colony) -> ui::Transition {
+                                                           auto screen = open_colony_screen(session, colony);
+                                                           if (!screen) {
+                                                               OPENMOO2_LOG_WARN("app", "{}", screen.error());
+                                                               return ui::Transition::stay();
+                                                           }
+                                                           // The popup is gone once a planet was picked: RETURN leaves
+                                                           // the colony screen for the map (docs/re/colony-screen.md).
+                                                           return ui::Transition::replace(std::move(*screen));
+                                                       });
+    popup->set_planet_facts([&session, star](std::uint8_t orbit) { return planet_facts_box(session, star, orbit); });
+    return ui::Transition::push(std::move(popup));
 }
 
 // The colonise or outpost question the original asks when a ship has arrived with a colonise order

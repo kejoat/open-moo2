@@ -198,8 +198,16 @@ TEST_CASE("star system popup: own colony opens its screen, CLOSE and Escape clos
     CHECK(opened == 0xFFFF);
     click.pos = {kOrigin.x + 300, kOrigin.y + 100};  // empty space inside the box
     CHECK(popup.handle(click).kind == ui::Transition::Kind::stay);
-    click.pos = {kOrigin.x + 290, kOrigin.y + 245};  // the CLOSE button
-    CHECK(popup.handle(click).kind == ui::Transition::Kind::pop);
+    click.pos = {kOrigin.x + 290, kOrigin.y + 245};  // the CLOSE button acts when the mouse button is released on it
+    CHECK(popup.handle(click).kind == ui::Transition::Kind::stay);
+    ui::InputEvent release = click;
+    release.type = ui::InputEvent::Type::mouse_up;
+    release.pos = {kOrigin.x + 200, kOrigin.y + 200};
+    CHECK(popup.handle(release).kind == ui::Transition::Kind::stay);
+    release.pos = click.pos;
+    CHECK(popup.handle(release).kind == ui::Transition::Kind::stay);  // not held any more
+    CHECK(popup.handle(click).kind == ui::Transition::Kind::stay);
+    CHECK(popup.handle(release).kind == ui::Transition::Kind::pop);
     click.pos = {5, 5};  // outside the box: ignored, the box is modal (#117, verified in the original)
     CHECK(popup.handle(click).kind == ui::Transition::Kind::stay);
     ui::InputEvent esc;
@@ -261,6 +269,32 @@ struct DummyScreen final : ui::Screen {
     void draw(ui::Surface&) override {}
 };
 }  // namespace
+
+TEST_CASE("star system popup: a right click on a planet asks for its facts (#250)", "[ui][popup]") {
+    auto art = std::make_shared<ui::StarSystemPopupArt>(*load(test_view(true), "popup-facts"));
+    std::vector<int> orbits;
+    ui::StarSystemPopup popup(art, kOrigin, {});
+    popup.set_planet_facts([&](std::uint8_t orbit) {
+        orbits.push_back(orbit);
+        return ui::Transition::stay();
+    });
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::right;
+    click.pos = {kOrigin.x + 120, kOrigin.y + 135};
+    popup.handle(click);
+    click.pos = {kOrigin.x + 300, kOrigin.y + 100};  // empty space
+    popup.handle(click);
+    click.pos = {kOrigin.x + 290, kOrigin.y + 245};  // CLOSE
+    CHECK(popup.handle(click).kind == ui::Transition::Kind::stay);
+    CHECK(orbits == std::vector<int>{0});
+    for (ui::PopupPlanet& p : art->planets) {
+        p.kind = 2;  // a gas giant has no facts
+    }
+    click.pos = {kOrigin.x + 120, kOrigin.y + 135};
+    popup.handle(click);
+    CHECK(orbits.size() == 1);
+}
 
 TEST_CASE("star system popup: the colony screen replaces the popup, so leaving it shows the map (#106)",
           "[ui][popup]") {

@@ -10,6 +10,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/planet_prospects.hpp"
 #include "openmoo2/sim/planets_list_view.hpp"
 
 namespace openmoo2::save {
@@ -23,6 +24,15 @@ inline constexpr std::size_t kPlayerTreatyOffset = 0x627;        // + other empi
 
 // The production penalty in percent a planet of `gravity` (0 low, 1 normal, 2 heavy) costs a race, as the list shows
 // it.
+// The facts box of a planet (sim::planet_prospects) with the planet's maximum population for the viewer.
+struct PlanetFactsBox {
+    sim::PlanetProspects prospects{};
+    std::int32_t max_population = 0;
+};
+[[nodiscard]] Expected<PlanetFactsBox, SaveError> to_planet_facts(const SaveFile& save, sim::PlayerId viewer,
+                                                                  std::uint16_t planet, const sim::EconomyRules& rules,
+                                                                  std::string_view name = "<save>");
+
 [[nodiscard]] int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity) noexcept;
 
 // Fails like to_economy_state for a bad table count and like read_galaxy_block for a damaged galaxy block.

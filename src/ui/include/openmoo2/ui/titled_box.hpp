@@ -5,9 +5,12 @@
 // title centred in the top bar, a formatted text under it, left aligned. The colonies list reports sent colonists in
 // it, the star system popup the facts of a planet.
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/render/text.hpp"
@@ -22,8 +25,15 @@ enum class BoxPlace : std::uint8_t { screen, map };
 
 [[nodiscard]] NoticeLayout titled_box_layout(std::int32_t text_height, BoxPlace place) noexcept;
 
+// A line with a label at the left and a value at the right; `right` = the value's right edge, from the box's corner.
+struct BoxRow {
+    std::string label{};
+    std::string value{};
+    std::int32_t right = 0;
+};
+
 void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view title,
-                     std::string_view text, std::uint8_t text_base, BoxPlace place);
+                     std::string_view text, std::uint8_t text_base, BoxPlace place, std::span<const BoxRow> rows = {});
 
 // Any click or key closes it.
 class TitledBoxScreen final : public Screen {
@@ -37,6 +47,9 @@ public:
     void draw(Surface& surface) override;
 
     // What the program does when the box closes (a further box, for instance); a `push` replaces this box.
+    // Lines with two columns instead of the text.
+    void set_rows(std::vector<BoxRow> rows) { rows_ = std::move(rows); }
+    [[nodiscard]] const std::vector<BoxRow>& rows() const noexcept { return rows_; }
     void set_follow_up(std::function<Transition()> follow_up) { follow_up_ = std::move(follow_up); }
     [[nodiscard]] const std::string& title() const noexcept { return title_; }
     [[nodiscard]] const std::string& text() const noexcept { return text_; }
@@ -46,6 +59,7 @@ private:
     std::shared_ptr<const render::FontSet> fonts_;
     std::string title_;
     std::string text_;
+    std::vector<BoxRow> rows_{};
     std::uint8_t text_base_ = kNoticeTextBase;
     BoxPlace place_ = BoxPlace::screen;
     std::function<Transition()> follow_up_{};

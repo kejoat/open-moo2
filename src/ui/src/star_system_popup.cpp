@@ -18,6 +18,16 @@ namespace {
 
 constexpr std::string_view kArchive = "BUFFER0.LBX";
 constexpr std::size_t kFrameEntry = 73;
+constexpr std::size_t kCloseEntry = 82;  // frame 1: pressed
+// The panel of a guard (docs/re/star-system-popup.md "Monster panel"); places relative to the panel.
+constexpr std::string_view kPanelArchive = "MAINPUPS.LBX";
+constexpr std::size_t kGuardPictureFirst = 16;  // + star number % 5
+constexpr std::size_t kEGuardName = 706;
+constexpr std::size_t kGuardTextEntry = 9;
+constexpr render::Point kGuardPanelAt{5, 47};  // from the box
+constexpr render::Point kGuardPictureAt{4, 4}, kGuardTitleAt{222, 10}, kGuardTextAt{120, 23};
+constexpr std::int32_t kGuardTextWidth = 205, kGuardTextPitch = 11;
+constexpr std::array<std::uint8_t, 8> kGuardColours{0x6E, 0x71, 0x73, 0, 0, 0, 0, 0};
 constexpr std::size_t kSunEntry = 83;       // + star class
 constexpr std::size_t kAsteroidEntry = 91;  // frame = orbit
 constexpr std::size_t kPlanetEntry = 92;    // + 5 * type + size
@@ -666,6 +676,54 @@ std::string format_count(std::string_view format, std::int32_t count) {
     return out;
 }
 
+Expected<StarSystemPopupArt::GuardPanel, std::string> load_guard_panel(Assets& assets, std::uint16_t star) {
+    auto frame = assets.sprite(kPanelArchive, 0);
+    auto picture = assets.sprite(kPanelArchive, kGuardPictureFirst + star % 5U);
+    auto e = assets.e_strings();
+    auto text = assets.main_text(kGuardTextEntry);
+    if (!frame || !picture || !e || !text) {
+        return Unexpected<std::string>{!frame     ? frame.error()
+                                       : !picture ? picture.error()
+                                       : !e       ? e.error()
+                                                  : text.error()};
+    }
+    const auto title = (*e)->at(kEGuardName);
+    return StarSystemPopupArt::GuardPanel{.frame = *frame,
+                                          .picture = *picture,
+                                          .title = title ? std::string{*title} : std::string{},
+                                          .text = std::move(*text)};
+}
+
+void draw_guard_panel(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
+                      const render::ClipRect& clip) {
+    const auto& panel = art.guard;
+    const render::Point at{origin.x + kGuardPanelAt.x, origin.y + kGuardPanelAt.y};
+    for (std::int32_t y = 3; y <= panel.frame->size.h - 3; ++y) {
+        for (std::int32_t x = 3; x <= panel.frame->size.w - 3; ++x) {
+            put_clipped(surface.pixels(), clip, at.x + x, at.y + y, 0);
+        }
+    }
+    surface.draw(*panel.frame, at);
+    surface.draw(*panel.picture, {at.x + kGuardPictureAt.x, at.y + kGuardPictureAt.y});
+    if (!art.fonts) {
+        return;
+    }
+    render::TextStyle style;
+    style.font = 1;
+    style.colours = kGuardColours;
+    render::draw_text(
+        surface.pixels(), *art.fonts, style,
+        {at.x + kGuardTitleAt.x - render::text_width(*art.fonts, style, panel.title) / 2, at.y + kGuardTitleAt.y},
+        panel.title, &clip);
+    std::int32_t y = at.y + kGuardTextAt.y;
+    for (const std::string& line : wrap_paragraph(*art.fonts, style, panel.text, kGuardTextWidth)) {
+        const std::int32_t width = render::text_width(*art.fonts, style, line);
+        render::draw_text(surface.pixels(), *art.fonts, style,
+                          {at.x + kGuardTextAt.x + (kGuardTextWidth - width) / 2, y}, line, &clip);
+        y += kGuardTextPitch;
+    }
+}
+
 Expected<std::string, std::string> h_string(const formats::StringTable& table, std::size_t number) {
     auto s = table.at(number);
     if (!s) {
@@ -739,12 +797,15 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             return Unexpected<std::string>{frame.error()};
         }
         art->frame = *frame;
+        if (auto pressed = assets.sprite(kArchive, kCloseEntry, 1)) {
+            art->close_pressed = *pressed;
+        }
     }
     if (embedded) {
         // no title on the leaders screen
     } else if (!options.title_override.empty()) {
         art->title = options.title_override;
-    } else if (view.explored || view.owner_known) {
+    } else if (view.explored || view.owner_known || view.monster_guard) {
         auto fmt = h_string(**strings, kTitleFormat);
         if (!fmt) {
             return Unexpected<std::string>{fmt.error()};
@@ -759,6 +820,14 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
     }
     if (!view.explored) {
         if (embedded) {  // the leaders screen leaves the box empty (the system cannot be viewed)
+            return std::shared_ptr<const StarSystemPopupArt>{std::move(art)};
+        }
+        if (view.monster_guard) {
+            auto panel = load_guard_panel(assets, view.star);
+            if (!panel) {
+                return Unexpected<std::string>{panel.error()};
+            }
+            art->guard = std::move(*panel);
             return std::shared_ptr<const StarSystemPopupArt>{std::move(art)};
         }
         auto d = h_string(**strings, kDescriptionFirst + view.star_class);
@@ -1232,6 +1301,8 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
         if (hover.gate && *hover.gate < art.gates.size() && art.gates[*hover.gate].tip) {
             draw_tip(surface, art, *art.gates[*hover.gate].tip, origin, clip);
         }
+    } else if (art.guard.frame && art.guard.picture) {
+        draw_guard_panel(surface, art, origin, clip);
     } else if (art.fonts && !art.description.empty()) {
         render::TextStyle style;
         style.font = kDescriptionFont;
@@ -1338,6 +1409,17 @@ StarSystemPopup::StarSystemPopup(std::shared_ptr<const StarSystemPopupArt> art, 
     : art_(std::move(art)), origin_(origin), open_colony_(std::move(open_colony)) {}
 
 Transition StarSystemPopup::handle(const InputEvent& event) {
+    const render::Rect close{origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y, kPopupCloseButton.w,
+                             kPopupCloseButton.h};
+    const bool on_close = close.contains(event.pos);
+    if (close_held_ && event.type == InputEvent::Type::mouse_move) {
+        close_lit_ = on_close;
+        return Transition::stay();
+    }
+    if (close_held_ && event.type == InputEvent::Type::mouse_up) {
+        close_held_ = close_lit_ = false;
+        return on_close ? Transition::pop() : Transition::stay();
+    }
     if (event.type == InputEvent::Type::mouse_move) {
         // The last planet whose icon contains the pointer (the original keeps the last matching field; the icon box
         // is the planet sprite's, hypothesis). The strip and gate fields win over planets, first registered first.
@@ -1353,10 +1435,9 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
         if (!box.contains(event.pos)) {
             return Transition::stay();
         }
-        const render::Rect close{origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y, kPopupCloseButton.w,
-                                 kPopupCloseButton.h};
-        if (close.contains(event.pos)) {
-            return Transition::pop();
+        if (on_close) {
+            close_held_ = close_lit_ = true;
+            return Transition::stay();
         }
         for (const PopupPlanet& p : art_->planets) {
             const render::Rect icon{origin_.x + p.corner.x, origin_.y + p.corner.y, p.dim, p.dim};
@@ -1365,11 +1446,28 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
             }
         }
     }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right && planet_facts_) {
+        const PopupHover at = popup_hover_at(*art_, origin_, event.pos, hover_);
+        constexpr std::uint8_t kPlanetKind = 3;
+        if (at.planet && art_->planets[*at.planet].kind == kPlanetKind) {
+            return planet_facts_(art_->planets[*at.planet].orbit);
+        }
+    }
     return Transition::stay();
 }
 
 void StarSystemPopup::draw(Surface& surface) {
     draw_star_system_popup(surface, *art_, origin_, frame_counter_, hover_);
+    if (close_lit_ && art_->close_pressed) {
+        const std::optional<render::ClipRect> saved_clip = surface.clip();
+        surface.set_clip(kPopupClip);
+        surface.draw(*art_->close_pressed, {origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y});
+        if (saved_clip) {
+            surface.set_clip(*saved_clip);
+        } else {
+            surface.clear_clip();
+        }
+    }
     frame_counter_ = (frame_counter_ + 1) % 32000;
     popup_advance_animation(*art_, hover_);
 }

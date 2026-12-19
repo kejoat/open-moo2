@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The colony and star system views of a save (synthetic saves, no game data).
 #include "openmoo2/save/colony_state.hpp"
+#include "openmoo2/save/game_state.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -260,4 +261,27 @@ TEST_CASE("colony panel view: the readouts of the colony screen", "[save][colony
 
     CHECK_FALSE(save::to_colony_panel_view(parsed(b), rules->economy, 4, 0, "test"));
     CHECK_FALSE(save::to_colony_panel_view(parsed(b), rules->economy, kColony, 200, "test"));
+}
+
+TEST_CASE("star system view: a visited black hole shows its description or its guard (#250)", "[save][colony]") {
+    save::Bytes b = colony_save();
+    const std::size_t star = save::kStarOffset + kStar * save::kStarSize;
+    constexpr std::size_t kStarColour = 0x16;
+    const auto view = [&] {
+        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
+        REQUIRE(v);
+        return *v;
+    };
+    b[star + save::kStarExploredOffset] = 0x01;
+    b[star + 0x28] = 9;  // a guard
+    CHECK(view().explored);
+    CHECK_FALSE(view().monster_guard);  // an ordinary star shows its planets
+    b[star + kStarColour] = 6;          // a black hole
+    CHECK_FALSE(view().explored);
+    CHECK(view().monster_guard);
+    b[star + 0x28] = 0;
+    CHECK_FALSE(view().monster_guard);
+    b[star + 0x28] = 9;
+    b[star + save::kStarExploredOffset] = 0;
+    CHECK_FALSE(view().monster_guard);
 }
