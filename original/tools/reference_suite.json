@@ -455,6 +455,17 @@
    }
   },
   {
+   "id": "ui-audience-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "audience scene*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_AUDIENCE_CASES": "refs:ui-audience/cases-de.txt"
+   }
+  },
+  {
    "id": "audience-play-1",
    "why": "whole audiences: pictures, the save after them and after the next turn (part 1 of 4, so the parts run side by side)",
    "tests": [
@@ -620,6 +631,17 @@
    }
   },
   {
+   "id": "ui-colony-boxes-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "colony boxes*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_COLONY_BOX_CASES": "refs:ui-colony/steps-de.txt"
+   }
+  },
+  {
    "id": "ui-colonies",
    "why": "screens against DOSBox captures",
    "tests": [
@@ -719,6 +741,17 @@
    }
   },
   {
+   "id": "ui-fleet-panel-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "fleet panel*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_PANEL_CASES": "refs:ui-panel/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-fleets",
    "why": "screens against DOSBox captures",
    "tests": [
@@ -727,6 +760,17 @@
    "env": {
     "MOO2_LBX_DIR": "game",
     "OPENMOO2_FLEETS_CASES": "refs:ui-fleets/cases.txt"
+   }
+  },
+  {
+   "id": "ui-fleets-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "fleets screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_FLEETS_CASES": "refs:ui-fleets/cases-de.txt"
    }
   },
   {
