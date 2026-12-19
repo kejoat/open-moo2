@@ -5,6 +5,8 @@
 // new game is data-gated: new_game_state_parity_test.cpp.
 #include "openmoo2/save/new_game_state.hpp"
 
+#include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <set>
@@ -307,4 +309,52 @@ TEST_CASE("new game state: every empire starts with ready ship designs, with Tac
             }
         }
     }
+}
+
+TEST_CASE("new game state: an advanced start has settled colonies, equal fleets and explored stars",
+          "[newgame][save]") {
+    const auto in = make_input(5, 1, 2, 0x13572468);
+    CHECK(in.galaxy.offers.size() == 10);  // two leaders for every empire of these plain races
+    const auto built = save::build_new_game_save(in, "test");
+    REQUIRE(built.has_value());
+    const save::SaveFile& s = *built;
+    CHECK_FALSE(save::check_original_layout(s, "test").has_value());
+    std::array<int, 5> colonies{};
+    for (const auto& col : s.colonies) {
+        if (!col.used()) {
+            continue;
+        }
+        ++colonies.at(col.owner);
+        CHECK(col.population >= 1);
+        int buildings = 0;
+        for (std::size_t id = 1; id < 49; ++id) {
+            buildings += col.raw[0x136 + id] != 0 ? 1 : 0;
+        }
+        CHECK(buildings >= 1);
+        CHECK(buildings <= 10);  // the list's cap and the capital
+    }
+    CHECK(std::all_of(colonies.begin(), colonies.end(), [&](int n) { return n == colonies[0] && n > 1; }));
+    // the lowest command point total is the budget of every empire: a ship of design slot n costs n + 1
+    std::array<int, 5> cost{};
+    for (const auto& ship : s.ships) {
+        if (ship.used() && ship.owner < 5) {
+            cost.at(ship.owner) += ship.raw[0x10] + 1;
+        }
+    }
+    CHECK(cost[0] > 0);
+    CHECK(std::all_of(cost.begin(), cost.end(), [&](int n) { return n == cost[0]; }));
+    for (std::size_t p = 0; p < 5; ++p) {
+        const auto& raw = s.players[p].raw;
+        CHECK(std::count(raw.begin() + 0xC5, raw.begin() + 0xC4 + 83, std::uint8_t{3}) == 25);
+        CHECK(raw[0x36] >= 10);  // freighters
+        CHECK(raw[0x36] % 5 == 0);
+        CHECK(std::any_of(s.stars.begin(), s.stars.end(), [&](const save::Star& star) {
+            return ((star.raw[0x33] >> p) & 1U) != 0 && ((star.raw[0x38] >> p) & 1U) == 0;
+        }));
+    }
+    int offered = 0;
+    for (std::size_t i = 0; i < save::kLeaderCount; ++i) {
+        offered += s.star_gap[i * save::kLeaderRecordBytes + 0x39] == 4 ? 1 : 0;
+    }
+    CHECK(offered == 10);
 }
