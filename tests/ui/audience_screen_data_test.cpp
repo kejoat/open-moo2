@@ -231,6 +231,8 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         REQUIRE(png->width == 640);
         REQUIRE(png->height == 480);
 
+        base.empty_room = !view->talks;
+
         // The frame: judged by the pixels no text covers (right of the menu, between header and message).
         ui::AudienceArt scene = **art;
         ui::Surface surface;
