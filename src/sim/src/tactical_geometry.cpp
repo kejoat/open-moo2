@@ -156,6 +156,11 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
             tell_energy(a, t, done);
         }
     };
+    h.boarding_report = [this](const BoardingReport& r) {
+        if (listener_) {  // the box does not depend on the effects switch
+            tell({.kind = TacticalEvent::Kind::boarding, .ship = r.ship, .target = r.target, .boarding = r});
+        }
+    };
     h.screen_rebuild = [this]() { screen_rebuild(); };
     h.retarget_missiles_at = [this](int i) { retarget_missiles_at(i); };
     h.planet_defences = [this]() { return colony_defences(); };

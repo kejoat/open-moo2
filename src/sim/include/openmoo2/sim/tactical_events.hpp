@@ -8,6 +8,8 @@
 #include <functional>
 #include <vector>
 
+#include "openmoo2/sim/combat.hpp"
+
 namespace openmoo2::sim {
 
 struct TacticalState;
@@ -66,6 +68,7 @@ struct TacticalEvent {
                      // damage yet); `roll` 1: with one more sound
         blast_step,  // its picture `frame`: the ships of `shaken` are drawn aside
         blast_harm,  // its damage, after the last picture: `harm`
+        boarding,    // a capture stack boarded a ship: `boarding` tells the numbers of the box that follows
     };
     Kind kind = Kind::flight_begin;
     int ship = -1;
@@ -90,6 +93,7 @@ struct TacticalEvent {
     int frame = 0;
     std::vector<TacticalShake> shaken{};
     std::vector<TacticalHarm> harm{};
+    BoardingReport boarding{};
 };
 
 // Called in the middle of the rules with the state of that moment; it must not change anything.

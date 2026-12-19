@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "openmoo2/ui/wide_tactical.hpp"
+#include "openmoo2/ui/tactical_boarding.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -152,6 +153,23 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             add(std::move(f));
             break;
         }
+        case Kind::boarding: {
+            auto box = std::make_shared<TacticalBoardingBox>();
+            box->report = event.boarding;
+            const sim::RecordTable& S = state.combat.ships;
+            for (int k = 0; k < sim::sf::owner && S.u8(event.target, k) != 0; ++k) {
+                box->name += static_cast<char>(S.u8(event.target, k));
+            }
+            TacticalFrame f;
+            f.scene = std::make_shared<TacticalScene>(TacticalScene{make_setup_(state), state});
+            f.tick = tick_++;
+            f.boarding = std::move(box);
+            f.modal = event.boarding.wait;
+            f.wait = f.modal ? 0 : kBoardingBoxTicks;
+            pending_.push_back({.effect = audio::Effect::boarding});
+            add(std::move(f));
+            break;
+        }
         case Kind::volley:
             record_volley(event, state);
             break;
@@ -286,6 +304,9 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
         draw_beam_frame(surface, *art.map, art.panel, setup, *frame.beams);
     }
     surface.clear_clip();
+    if (frame.boarding && art.panel != nullptr) {
+        draw_tactical_boarding(surface, *art.panel, *frame.boarding);
+    }
 }
 
 }  // namespace openmoo2::ui

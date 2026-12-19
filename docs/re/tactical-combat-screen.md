@@ -157,7 +157,7 @@ missiles and torpedoes `CMBTMISL.LBX` the same way (0x3c2dc). *Verified* (#252).
 
 **In the remake** the OPTIONS button only asks for the self destruct (the original slides a panel with switches in), and
 flights, turns, beams, missiles and explosions are animated ([`tactical-animations.md`](tactical-animations.md)); the attacks of fighters
-and boarding are not yet.
+and the box after a boarding by a capture stack ([`tactical-boarding.md`](tactical-boarding.md)) are too; the raid's box is not yet.
 
 ## What a played battle does after the start (from [`turn-sequence.md`](turn-sequence.md) section 3a)
 
