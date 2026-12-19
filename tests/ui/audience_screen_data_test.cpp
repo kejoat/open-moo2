@@ -241,7 +241,6 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         // The frame: judged by the pixels no text covers (right of the menu, between header and message, and below it).
         ui::AudienceArt scene = **art;
         ui::Surface surface;
-        std::int32_t best_frame = 0;
         int best_differ = std::numeric_limits<int>::max();
         std::vector<std::int32_t> frames;  // all that fit equally well: some cases leave out most of the hologram
         // menus and questions only show once the entrance is over
@@ -255,7 +254,6 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
             n.differ += compare(surface, png->rgb, ignore, 466, 480).differ;  // below every message
             if (n.differ < best_differ) {
                 best_differ = n.differ;
-                best_frame = frame;
                 frames.clear();
             }
             if (n.differ == best_differ) {
