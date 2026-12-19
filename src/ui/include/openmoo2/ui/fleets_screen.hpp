@@ -25,6 +25,7 @@
 #include "openmoo2/sim/fleets_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/fleets_panel.hpp"
+#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/scroll_bar.hpp"
 #include "openmoo2/ui/wide_fleets.hpp"
@@ -242,6 +243,7 @@ private:
     Language language_ = Language::english;
     FleetsLayout layout_{};
     render::Framebuffer8 wide_background_{};
+    PassClock passes_{};          // the original steps the blinking icon and the lines once a timer tick
     std::optional<bool> drag_{};  // the mark the held left button gives every ship it crosses
 };
 
