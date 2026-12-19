@@ -1199,7 +1199,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         if (!remaining) {
             return std::nullopt;
         }
-        const auto fleet = sim::fleet_of_ship(map.view(), *remaining);
+        const auto fleet = save::fleet_of_slot(*session.save, map.view(), *remaining);
         map.set_selected_fleet(fleet);
         if (fleet) {
             *current = *fleet;
@@ -1620,7 +1620,7 @@ ui::Transition settle_from_panel(Session& session, const std::string& name, ui::
             return;
         }
         map.set_start_prompt([&session, name, anchor, slot = *left](ui::GalaxyMapScreen& self) -> ui::Transition {
-            const auto icon = sim::fleet_of_ship(self.view(), slot);
+            const auto icon = session.save ? save::fleet_of_slot(*session.save, self.view(), slot) : std::nullopt;
             ui::Transition panel = icon ? open_fleet_panel(session, name, self, *icon, anchor) : ui::Transition::stay();
             if (auto* box = dynamic_cast<ui::FleetPanel*>(panel.next.get())) {
                 box->clear_marks();

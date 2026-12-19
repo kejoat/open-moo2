@@ -154,4 +154,13 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
     return out;
 }
 
+std::optional<std::size_t> fleet_of_slot(const SaveFile& save, const sim::GalaxyView& view, std::uint16_t slot) {
+    if (slot >= save.ships.size() || save.ships[slot].mode > kLastOrbitMode) {
+        return std::nullopt;
+    }
+    const auto before = std::ranges::count_if(save.ships.begin(), save.ships.begin() + slot,
+                                              [](const Ship& s) { return s.mode <= kLastOrbitMode; });
+    return sim::fleet_of_ship(view, static_cast<std::uint16_t>(before));
+}
+
 }  // namespace openmoo2::save

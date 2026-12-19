@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/fleets.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -90,4 +91,21 @@ TEST_CASE("turn state: a bad count or stardate leaves the save unchanged", "[sav
     const auto err2 = save::apply_turn_state(s, *state);
     REQUIRE(err2.has_value());
     CHECK(err2->code == save::SaveErrorCode::value_out_of_range);
+}
+
+TEST_CASE("fleets: a ship slot of the save finds its fleet in the map view past free slots", "[save][fleets]") {
+    save::SaveFile s = valid_save();
+    s.ships.assign(4, save::Ship{});
+    s.ships[0].mode = 5;  // gone
+    s.ships[1].mode = 0;
+    s.ships[2].mode = 5;  // gone
+    s.ships[3].mode = 0;
+    sim::GalaxyView view;
+    view.fleets.resize(2);
+    view.fleets[0].members = {0};  // the view counts the ships on the map only
+    view.fleets[1].members = {1};
+    CHECK(save::fleet_of_slot(s, view, 1) == std::optional<std::size_t>{0});
+    CHECK(save::fleet_of_slot(s, view, 3) == std::optional<std::size_t>{1});
+    CHECK_FALSE(save::fleet_of_slot(s, view, 0));
+    CHECK_FALSE(save::fleet_of_slot(s, view, 4));
 }
