@@ -27,7 +27,9 @@ plays **no** role (it only calls for the star report); the remake used it until 
 asked (*verified*: the original asks at a star whose +0x34 bit is clear).
 
 The byte 0x31FC8 (one bit per human empire) says that the reports of the turn are through. A loaded save with the bit set does
-not ask although a base or a ship waits; it asks after the next turn (*verified* 2026-12-19 with a base pending).
+not ask although a base or a ship waits; it asks after the next turn (*verified* 2026-12-19 with a base pending). With the
+bit clear, as in a save written before the reports (the automatic save), it asks right after loading (*verified* 2026-12-19, same
+way); the remake does the same from the command line and from the load screen.
 
 When nothing asks any more, the ships of the empire lose their "completed in this turn" mark (+0x80) and the empire's sums are
 computed again (*static*, 0xfe793; the saves agree).

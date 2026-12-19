@@ -19,6 +19,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -167,6 +168,23 @@ TEST_CASE("saves: the folder of the original game is never written to, its saves
     REQUIRE(loaded.has_value());
     CHECK(g.session.game_mode == save::SidecarMode::modern);  // imported into the Remake
     fs::remove(g.data / "save4.gam");
+}
+
+TEST_CASE("saves: a loaded game asks its open questions unless the reports of its turn are through", "[app][saves]") {
+    for (const bool through : {false, true}) {
+        Game g = running_game("openmoo2-slots-reports", save::SidecarMode::classic, 35100);
+        auto changed = std::make_shared<save::SaveFile>(*g.session.save);
+        // The empire has no research target: one of the questions the reports of a turn ask.
+        changed->tail[save::kReportsDoneOffset - save::kTailOffset] = through ? 1 : 0;
+        changed->players[g.session.viewer].research_target = 0;
+        g.session.save = changed;
+        REQUIRE(app::save_to_slot(g.session, 1, "a").empty());
+        const auto loaded = app::load_game(g.options, g.session, app::list_saves(g.session).front().slots[0].file);
+        REQUIRE(loaded.has_value());
+        const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(loaded->map.get());
+        REQUIRE(map != nullptr);
+        CHECK(map->has_start_prompt() == !through);
+    }
 }
 
 TEST_CASE("saves: a damaged file is named as such and leaves the running game alone", "[app][saves]") {
