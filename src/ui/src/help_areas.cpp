@@ -337,12 +337,12 @@ ScreenHelp leaders(bool ship_page, std::span<const int> skill_lines, std::size_t
     return help;
 }
 
-// The two lists answer only as far down as they have lines.
+// The two lists answer only below their lines; a line has its own right click.
 ScreenHelp ship_design(std::size_t weapons, std::size_t specials) {
     ScreenHelp help = table(kDesign);
     const auto cut = [](HelpArea& a, std::size_t lines) {
         if (lines > 0) {
-            a.y2 = static_cast<std::int16_t>(
+            a.y1 = static_cast<std::int16_t>(
                 std::min<std::int32_t>(a.y2, a.y1 + 15 + 14 * static_cast<std::int32_t>(lines)));
         }
     };

@@ -105,7 +105,7 @@ of the list. The remake has them in `src/ui/src/help_areas.cpp`.
 350 568,202-623,223; 351 442,267-623,287; 352 442,291-623,310; 353 442,314-623,333; 354 442,337-623,356;
 355 442,360-623,378; 356 468,390-605,406; 357 468,418-605,436; 358 452,440-611,464; 338 16,12-414,32.
 
-**ship design** (table 0x1798f8, setter 0x6f544; the two lists are cut to their lines at run time)
+**ship design** (table 0x1798f8, setter 0x6f544; the two lists (383, 385) start below their lines: y1 + 15 + 14 x lines when there are any)
 
 375 17,15-227,44; 376 231,53-427,150; 377 432,53-623,149; 378 118,55-226,149; 379 16,55-114,118; 382 18,120-111,147;
 383 17,154-622,282; 385 16,304-623,429; 387 371,440-443,466; 388 459,440-531,466; 389 545,440-617,466;
@@ -227,6 +227,7 @@ of the list. The remake has them in `src/ui/src/help_areas.cpp`.
 | race choice | 0x5c25b | race k (0 to 13): record 630 + k, 123 x 45 at (351 or 477, 90 + 48 x (k mod 7)), the second column from k = 7; then 644 for the whole screen. The custom race's picture choice has the same screen |
 | custom race | 0x59fa1 | the nine blocks 443 to 451, the abilities 452 + k at (422, 72 + 16 k) to (594, 81 + 16 k), k 0 to 21, then the buttons 478 to 481 and the governments 474 to 477 |
 | banner choice | 0x5cfff | 676, whole screen |
+| weapon replacement in the ship design | 0x6f5c1 | the four weapon lists 392 to 395, CANCEL 396, ACCEPT 397, the arcs 398 or racks 399; places from the opened panel. Not in the remake (its screen only shows designs) |
 | fleets | 0x6f88f | empty places of the ship grid: 360, 65 x 63 at (342 + 64 (i mod 4), 52 + 64 (i / 4)); no ship at all: 360 344,53-591,353 |
 | leaders, ship page | 0x6f9bd | empty places of the ship grid: 333, 64 x 63 at (301 + 63 (i mod 5), 16 + 62 (i / 5)) |
 | race statistics | 0x1088a0 | the lines of every race card: from (card x, card y + 22), 176 x 10, 13 apart; government g: 474 + g / 2; the next fourteen traits 442 + k; home world 457 (rich) or 458 (poor); later traits 443 + k |
