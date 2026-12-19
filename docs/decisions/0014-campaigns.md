@@ -79,8 +79,9 @@ Nothing of it exists yet; the mod layer (ADR 0009, #158) is empty too. ADR 0013 
 
 ## Open questions for the owner
 
-1. **Look of the editor:** A bridge console, B star chart, C storyboard (local mock-ups). *Recommendation: A, with the
-   goals at the stars from B and the helper from C.*
+1. **Look of the editor:** decided by the owner on 2026-12-19. Bridge console (A) everywhere, with the goals at the
+   stars from the star chart (B). The helper from the storyboard (C) is kept as a function in the look of A; C's visual
+   style is not used.
 2. **Window resolution and an own font for the editor**, although the game's other screens stay at 480 rows (ADR 0004,
    D1)? *Recommendation: yes, only for the editor and the campaign's own pictures; the font is a free one (open font
    licence), you approve it by name.*

@@ -1,8 +1,8 @@
 # Campaign editor (issue #288)
 
 Status 2026-12-19: **design, nothing is implemented**. The campaign system it edits: [`campaign.md`](campaign.md)
-(#287); decisions: ADR [0014](../decisions/0014-campaigns.md). Mock-ups in three directions exist locally for the
-owner's choice (not in the repository); this page is valid for each of them.
+(#287); decisions: ADR [0014](../decisions/0014-campaigns.md). The owner chose the look from three local
+mock-ups (section 9).
 
 **The owner's wish:** an intuitive editor for everyone, in which a whole campaign is put together as a flow chart, with
 videos, texts, goals, conditions and flags per map. It must not look like a complicated technical editor, but have lots
@@ -235,8 +235,10 @@ resolution**; this is the first screen of the project that does so (decision 2 i
 | B **Star chart** | the campaign is a galaxy: maps are planets, scenes are stations in space, lines are star lanes; goals hang at the stars of the map | most beautiful, goals at places are obvious | goals without a place need a list anyway; large campaigns get confusing |
 | C **Storyboard** | acts as columns, large picture cards, a helper that always names the next step; the goals page is a written order with fields | easiest for beginners, best for stories | least like the original; fewer stations on a page |
 
-**Recommendation:** A as the base, with the goals at the stars of B on the goals page and the helper of C in the simple
-view.
+**Decided (owner, 2026-12-19):** the bridge console (A) is the look of the whole editor. From B it takes the goals at
+the stars on the goals page: the galaxy of the map stands in the middle, goals with a place hang at their star, goals
+without one stand in the list beside it. From C it takes only the idea of the helper that names the next step, drawn as
+a panel of the bridge console; nothing of C's visual style (gold frames, serif letters, columns of acts) is used.
 
 ## 10. How it is built
 
