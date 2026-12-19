@@ -1,0 +1,286 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The animations of the tactical screen (issue #252, docs/re/tactical-animations.md): the frames of a flight or a turn
+// against the pictures of the original (needs the player's own data, owner's PC only), and a battle that ends the same
+// way with the animations on, off and skipped.
+//
+// The case file OPENMOO2_TACTICAL_CASES (the one of tactical_data_test.cpp) may hold lines of the form
+//   anim <state.txt> move SHIP X Y | turn SHIP X Y | fire SHIP TARGET   tick=T viewer=V pointer=X,Y
+//        frame=N:<picture.png> ... frames=COUNT [ignore=x,y,w,h]...
+// which original/tools/oracle/tactical_frames.py prints: the state before the action and frame N (from 0) of it.
+#include "openmoo2/ui/tactical_anim.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "../sim/tactical_cases.inc"
+#include "../sim/tactical_test_access.hpp"
+#include "openmoo2/audio/game_audio.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/formats/png.hpp"
+#include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/ui/tactical_panel.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+struct Rules {
+    sim::CombatRules combat;
+    sim::TacticalRules tactical;
+    sim::DesignRules design;
+};
+
+const Rules& classic() {
+    static const Rules rules = [] {
+        const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                 content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        const auto c = sim::CombatRules::from_rule_file(*file);
+        const auto t = sim::TacticalRules::from_rule_file(*file);
+        const auto d = sim::DesignRules::from_rule_file(*file);
+        REQUIRE(c.has_value());
+        REQUIRE(t.has_value());
+        REQUIRE(d.has_value());
+        return Rules{*c, *t, *d};
+    }();
+    return rules;
+}
+
+std::string read_all(const std::string& path) {
+    std::ifstream f(content::from_utf8(path), std::ios::binary);
+    return std::string{std::istreambuf_iterator<char>(f), {}};
+}
+
+std::vector<int> numbers(const std::string& text) {
+    std::stringstream in(text);
+    std::vector<int> v;
+    for (std::string part; std::getline(in, part, ',');) {
+        v.push_back(std::stoi(part));
+    }
+    return v;
+}
+
+struct AnimCase {
+    std::string state;
+    std::string action;
+    std::vector<int> args;
+    int tick = 0;
+    int viewer = 0;
+    render::Point pointer{};
+    std::vector<std::pair<std::size_t, std::string>> frames;
+    std::size_t count = 0;
+    std::vector<render::Rect> ignore;
+};
+
+AnimCase read_case(std::istringstream& words) {
+    AnimCase c;
+    words >> c.state >> c.action;
+    for (std::string w; words >> w;) {
+        const auto eq = w.find('=');
+        const std::string key = w.substr(0, eq);
+        const std::string value = eq == std::string::npos ? "" : w.substr(eq + 1);
+        if (value.empty()) {
+            c.args.push_back(std::stoi(w));
+        } else if (key == "tick") {
+            c.tick = std::stoi(value);
+        } else if (key == "viewer") {
+            c.viewer = std::stoi(value);
+        } else if (key == "pointer") {
+            const auto v = numbers(value);
+            c.pointer = {v.at(0), v.at(1)};
+        } else if (key == "frames") {
+            c.count = static_cast<std::size_t>(std::stoi(value));
+        } else if (key == "frame") {
+            const auto colon = value.find(':');
+            c.frames.emplace_back(static_cast<std::size_t>(std::stoi(value.substr(0, colon))), value.substr(colon + 1));
+        } else if (key == "ignore") {
+            const auto v = numbers(value);
+            c.ignore.push_back({v.at(0), v.at(1), v.at(2), v.at(3)});
+        } else {
+            FAIL("unknown word " << w);
+        }
+    }
+    return c;
+}
+
+}  // namespace
+
+TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LBX_DIR)", "[ui][tactical][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases_file = content::environment_variable("OPENMOO2_TACTICAL_CASES");
+    if (dir.empty() || cases_file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_TACTICAL_CASES is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto panel = ui::load_tactical_panel_art(assets);
+    REQUIRE(panel);
+    std::ifstream cases(content::from_utf8(cases_file));
+    REQUIRE(cases);
+    for (std::string line; std::getline(cases, line);) {
+        std::istringstream words(line);
+        std::string first;
+        if (!(words >> first) || first != "anim") {
+            continue;
+        }
+        const AnimCase c = read_case(words);
+        auto file = sim::parse_tactical_state(read_all(c.state));
+        REQUIRE(file);
+        sim::TacticalState& state = file->state;
+        auto art = ui::load_tactical_art(assets, ui::tactical_setup_from_state(state, c.viewer));
+        REQUIRE(art);
+        sim::TacticalBattle battle(state, classic().combat, classic().tactical, file->pictures);
+        ui::TacticalPlayer player(
+            [&](const sim::TacticalState& s) { return ui::tactical_setup_at(s, c.viewer, c.pointer); });
+        player.set_tick(c.tick);
+        battle.on_event([&](const sim::TacticalEvent& e, const sim::TacticalState& s) { player.record(e, s); });
+        using Access = sim::TacticalTestAccess;
+        if (c.action == "move") {
+            Access::move_ship(battle, c.args.at(0), c.args.at(1), c.args.at(2));
+        } else if (c.action == "turn") {
+            Access::turn_to_face(battle, c.args.at(0), c.args.at(1), c.args.at(2));
+        } else {
+            REQUIRE(c.action == "fire");
+            Access::fire_ship(battle, c.args.at(0), c.args.at(1));
+        }
+        INFO(line.substr(0, 200));
+        CHECK(player.size() == c.count);
+        const ui::TacticalFrameArt frame_art{art->get(), panel->get(), &classic().combat, &classic().design, false};
+        int equal_frames = 0;
+        for (std::size_t n = 0; !player.empty(); ++n, player.pop()) {
+            for (const auto& [number, picture] : c.frames) {
+                if (number != n) {
+                    continue;
+                }
+                ui::Surface surface;
+                ui::draw_tactical_frame(surface, frame_art, player.front());
+                const formats::Palette pal = surface.rgb_palette();
+                const std::string bytes = read_all(picture);
+                const auto png = formats::decode_png(std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
+                REQUIRE(png);
+                int differ = 0;
+                int x1 = 640;
+                int y1 = 480;
+                int x2 = -1;
+                int y2 = -1;
+                std::ostringstream where;
+                for (std::int32_t y = 0; y < 480; ++y) {
+                    for (std::int32_t x = 0; x < 640; ++x) {
+                        bool skip = false;
+                        for (const render::Rect& r : c.ignore) {
+                            skip = skip || r.contains({x, y});
+                        }
+                        const formats::Rgb got = pal.colors[surface.pixels().at({x, y})];
+                        const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                        if (skip || (png->rgb[at] == got.r && png->rgb[at + 1] == got.g && png->rgb[at + 2] == got.b)) {
+                            continue;
+                        }
+                        if (differ++ < 6) {
+                            where << " (" << x << ',' << y << ") got " << int(got.r) << ',' << int(got.g) << ','
+                                  << int(got.b) << " want " << int(png->rgb[at]) << ',' << int(png->rgb[at + 1]) << ','
+                                  << int(png->rgb[at + 2]) << ';';
+                        }
+                        x1 = std::min(x1, x);
+                        y1 = std::min(y1, y);
+                        x2 = std::max(x2, x);
+                        y2 = std::max(y2, y);
+                    }
+                }
+                INFO("frame " << n << ": " << differ << " pixels differ in " << x1 << ',' << y1 << " .. " << x2 << ','
+                              << y2 << where.str());
+                CHECK(differ == 0);
+                equal_frames += differ == 0 ? 1 : 0;
+            }
+        }
+        WARN(c.action << ' ' << c.args.at(0) << ": " << equal_frames << " of " << c.frames.size() << " frames equal");
+    }
+}
+
+namespace {
+
+struct Played {
+    std::string state;  // text of the end state: ships, stacks, random state, everything
+    int rounds = 0;
+    std::int64_t ticks = 0;
+    std::size_t sounds = 0;
+    bool animated = false;
+};
+
+// The computer fights an invented battle for both sides on the screen.
+Played play(std::string_view battle, bool animations, bool skip) {
+    const auto file = sim::parse_tactical_state(battle);
+    REQUIRE(file.has_value());
+    auto run = std::make_unique<ui::TacticalRun>();
+    run->state = file->state;
+    run->pictures = file->pictures;
+    run->combat = &classic().combat;
+    run->rules = &classic().tactical;
+    run->wait_for_auto = true;
+    run->animations = animations;
+    Played out;
+    run->sound = [&out](const audio::EffectOrder&) { ++out.sounds; };
+    run->on_end = [&out](const ui::TacticalRun& r, int, int rounds, std::string_view) {
+        out.state = sim::format_tactical_state(r.state, r.pictures);
+        out.rounds = rounds;
+    };
+    auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
+    ui::TacticalScreen screen(std::move(setup), std::make_shared<ui::TacticalArt>(), std::move(run));
+    const auto type = [&screen](char c) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = ui::Key::character;
+        e.character = c;
+        screen.handle(e);
+    };
+    type('a');  // starts the battle
+    constexpr std::int64_t kLongest = 4'000'000;
+    for (; (!screen.ended() || screen.animating()) && out.ticks < kLongest; ++out.ticks) {
+        screen.tick();
+        out.animated = out.animated || screen.animating();
+        if (screen.waiting()) {
+            type('a');
+        }
+        if (skip && out.ticks % 50 == 0) {  // key z: no pauses, from the middle of an animation as well
+            type('z');
+        }
+    }
+    INFO("animations " << animations << ", skipped " << skip << ": round " << screen.run()->state.round << ", ship "
+                       << screen.run()->state.current << ", waiting " << screen.waiting() << ", AUTO "
+                       << screen.auto_on() << ", animating " << screen.animating());
+    REQUIRE(screen.ended());
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("tactical screen: a battle ends the same way with its animations on, off and skipped", "[ui][tactical]") {
+    for (const auto& battle : sim::tactical_cases::kBattles) {
+        const Played off = play(battle.state, false, false);
+        const Played on = play(battle.state, true, false);
+        const Played skipped = play(battle.state, true, true);
+        CHECK_FALSE(off.state.empty());
+        CHECK(on.state == off.state);
+        CHECK(skipped.state == off.state);
+        CHECK(on.rounds == off.rounds);
+        CHECK(skipped.rounds == off.rounds);
+        CHECK_FALSE(off.animated);
+        CHECK(off.sounds == 0);
+        CHECK(on.animated);
+        CHECK(on.ticks > skipped.ticks);
+    }
+}

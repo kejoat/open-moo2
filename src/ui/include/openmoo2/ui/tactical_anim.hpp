@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The animations of the tactical screen (issue #252, docs/re/tactical-animations.md): flights and turns. The battle
+// tells what happens (sim/tactical_events.hpp) and is finished with it before anything is shown; this list keeps the
+// moments as frames, and the screen shows them one after the other. Nothing here reaches back into the battle.
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <vector>
+
+#include "openmoo2/audio/game_audio.hpp"
+#include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/sim/tactical_events.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
+
+namespace openmoo2::ui {
+
+// One moment of the battle that several frames are drawn over.
+struct TacticalScene {
+    TacticalSetup setup{};
+    sim::TacticalState state{};
+};
+
+struct TacticalFrame {
+    std::shared_ptr<const TacticalScene> scene{};
+    std::int32_t tick = 0;  // of the scene's picture (engines, ring, radar)
+    // Drawn first: a turn in a flight keeps the still picture of the flight's start below (null: a clean background).
+    std::shared_ptr<const TacticalScene> under{};
+    std::int32_t under_tick = 0;
+    // The panel still shows the ship as it was before the order (null: as in `scene`).
+    std::shared_ptr<const TacticalScene> panel{};
+    TacticalMover mover{};  // slot -1: no ship is drawn apart
+    // Where the stacks aimed at the moving ship are; null: nothing is aimed at it.
+    std::shared_ptr<const sim::RecordTable> attackers{};
+    int wait = 0;  // timer ticks (18.2 a second) the frame stays; 0 = until the next picture of the display
+    std::vector<audio::Effect> effects{};  // sounds that start with the frame
+};
+
+class TacticalPlayer {
+public:
+    // The drawn set-up for a battle state (the screen's: viewer, the pointer's box).
+    using MakeSetup = std::function<TacticalSetup(const sim::TacticalState&)>;
+    explicit TacticalPlayer(MakeSetup make_setup) : make_setup_(std::move(make_setup)) {}
+
+    // The listener for the battle (sim::TacticalBattle::on_event); the player must outlive it.
+    void record(const sim::TacticalEvent& event, const sim::TacticalState& state);
+
+    // Off: nothing is recorded, the screen shows the result at once.
+    void enable(bool on) { on_ = on; }
+    [[nodiscard]] bool enabled() const noexcept { return on_; }
+    // The screen's tick when nothing is queued; the frames count on from it.
+    void set_tick(std::int32_t tick) {
+        if (frames_.empty()) {
+            tick_ = tick;
+        }
+    }
+    [[nodiscard]] std::int32_t tick() const noexcept { return tick_; }
+
+    [[nodiscard]] bool empty() const noexcept { return frames_.empty(); }
+    [[nodiscard]] std::size_t size() const noexcept { return frames_.size(); }
+    [[nodiscard]] const TacticalFrame& front() const { return frames_.front(); }
+    void pop() { frames_.pop_front(); }
+    void clear();
+
+private:
+    // The state without the ship `hidden`; the panel still shows it with its old facing `panel_facing` (the original
+    // draws the panel only before the turn).
+    [[nodiscard]] std::shared_ptr<const TacticalScene> scene(const sim::TacticalState& state, int hidden,
+                                                             int panel_facing);
+    [[nodiscard]] static std::shared_ptr<const sim::RecordTable> attackers(const sim::TacticalState& state, int ship);
+
+    MakeSetup make_setup_;
+    bool on_ = true;
+    std::int32_t tick_ = 0;
+    std::deque<TacticalFrame> frames_{};
+    // The flight that is being recorded.
+    int flying_ = -1;
+    int x_ = 0;  // where the ship is (map pixels)
+    int y_ = 0;
+    int start_facing_ = 0;
+    bool held_ = false;            // the ship is towed or tows one: the whole picture is drawn for every step
+    std::int32_t still_tick_ = 0;  // the tick of the flight's still background
+    std::shared_ptr<const TacticalScene> background_{};
+    int turning_ = -1;  // a ship that turns where it is, and what the panel showed before
+    std::shared_ptr<const TacticalScene> before_turn_{};
+    std::vector<audio::Effect> pending_{};  // sounds for the next frame
+};
+
+// What is drawn besides the art of the map.
+struct TacticalFrameArt {
+    const TacticalArt* map = nullptr;
+    const TacticalPanelArt* panel = nullptr;  // null: the bare panel and no stacks
+    const sim::CombatRules* combat = nullptr;
+    const sim::DesignRules* design = nullptr;
+    bool specials = false;  // the specials tab is on
+};
+// The map with the stacks and the panel of a battle state: what the screen shows when nothing moves. `battle` and
+// `target` light the weapons that reach what is under the pointer; `in_panel`: the panel shows the ship of this state.
+void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const TacticalSetup& setup,
+                         const sim::TacticalState& state, int shown, const sim::TacticalBattle* battle,
+                         TacticalTarget target, const sim::TacticalState* in_panel = nullptr);
+void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const TacticalFrame& frame);
+
+}  // namespace openmoo2::ui

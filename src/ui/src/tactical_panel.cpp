@@ -108,9 +108,9 @@ void line(Surface& surface, render::Point a, render::Point b, std::uint8_t colou
 void blip(Surface& surface, std::int32_t x, std::int32_t y, int size, int ramp) {
     static constexpr std::array<std::array<std::int8_t, 25>, 4> kShapes{{
         {9, 6, 6, 4},
-        {9, 6, 4, 6, 6, 4, 4, 4, 0},
-        {0, 4, 4, 0, 4, 9, 6, 4, 4, 6, 6, 4, 0, 4, 4, 0},
-        {0, 4, 4, 4, 0, 4, 9, 6, 6, 4, 4, 6, 6, 6, 4, 4, 6, 6, 4, 4, 0, 4, 4, 4, 0},
+        {9, 6, 4, 6, 6, 4, 4, 4, 1},
+        {1, 4, 4, 1, 4, 9, 6, 4, 4, 6, 6, 4, 1, 4, 4, 1},
+        {2, 4, 4, 4, 1, 4, 9, 9, 6, 4, 4, 9, 6, 6, 4, 4, 6, 6, 6, 4, 1, 4, 4, 4, 1},
     }};
     const auto& shape = kShapes[static_cast<std::size_t>(std::clamp(size, 2, 5) - 2)];
     for (int k = 0; k < size * size; ++k) {
@@ -283,8 +283,7 @@ TacticalPanelStack panel_stack(const sim::TacticalState& state, const sim::Comba
 
 // The picture of a stack.
 std::shared_ptr<const render::Sprite> stack_sprite(const TacticalPanelArt& art, const sim::TacticalState& state,
-                                                   int kind, int stack) {
-    const sim::RecordTable& K = state.combat.stacks;
+                                                   const sim::RecordTable& K, int kind, int stack) {
     const std::size_t side = K.i16(stack, mf::owner) == state.combat.attacker_player ? 0 : 1;
     const std::size_t at = static_cast<std::size_t>(stack_type(K.i16(stack, mf::weapon))) * kFacings +
                            static_cast<std::size_t>(K.u8(stack, mf::facing)) % kFacings;
@@ -561,23 +560,52 @@ TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::Tactica
     return p;
 }
 
+namespace {
+void draw_stack(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
+                const sim::RecordTable& K, const sim::CombatRules& rules, std::int32_t tick, int m) {
+    const int weapon = K.i16(m, mf::weapon);
+    const int kind = weapon_kind(rules, weapon);
+    const std::int32_t half = stack_half(kind, weapon);
+    const std::int32_t shake = kind == 4 ? (tick / 3 + m) % 3 - 1 : 0;  // fighters tremble by a pixel
+    put(surface, stack_sprite(art, state, K, kind, m),
+        {K.i16(m, mf::x) - state.view_x * 20 - half + shake, K.i16(m, mf::y) - state.view_y * 20 - half - shake});
+}
+}  // namespace
+
 void draw_tactical_stacks(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
-                          const sim::CombatRules& rules, std::int32_t tick) {
+                          const sim::CombatRules& rules, std::int32_t tick, int without) {
     const sim::RecordTable& K = state.combat.stacks;
     for (int m = std::min(sim::kTacticalStacks, K.count()) - 1; m >= 0; --m) {
-        const int weapon = K.i16(m, mf::weapon);
-        if (weapon <= 0) {
-            continue;
+        if (K.i16(m, mf::weapon) > 0 && (without < 0 || K.i16(m, mf::target) != without)) {
+            draw_stack(surface, art, state, K, rules, tick, m);
         }
-        const int kind = weapon_kind(rules, weapon);
-        const std::int32_t half = stack_half(kind, weapon);
-        const std::int32_t shake = kind == 4 ? (tick / 3 + m) % 3 - 1 : 0;  // fighters tremble by a pixel
-        put(surface, stack_sprite(art, state, kind, m),
-            {K.i16(m, mf::x) - state.view_x * 20 - half + shake, K.i16(m, mf::y) - state.view_y * 20 - half - shake});
+    }
+}
+
+void draw_tactical_attackers(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
+                             const sim::RecordTable& stacks, const sim::CombatRules& rules, std::int32_t tick,
+                             int target) {
+    for (int m = 0; m < std::min(sim::kTacticalStacks, stacks.count()); ++m) {
+        if (stacks.i16(m, mf::weapon) > 0 && stacks.i16(m, mf::target) == target) {
+            draw_stack(surface, art, state, stacks, rules, tick, m);
+        }
     }
 }
 
 namespace {
+
+// The ship of the panel: its black outline (colours 1 and 2) is left out and the stars behind it show.
+void put_see_through(Surface& surface, const render::Sprite& sprite, render::Point at) {
+    render::Framebuffer8 picture(sprite.size);
+    render::draw_sprite(picture, sprite, {0, 0}, nullptr);
+    for (std::int32_t y = 0; y < sprite.size.h; ++y) {
+        for (std::int32_t x = 0; x < sprite.size.w; ++x) {
+            if (const std::uint8_t c = picture.at({x, y}); c > 2) {
+                surface.pixels().put({at.x + x, at.y + y}, c);
+            }
+        }
+    }
+}
 
 void draw_panel_ship(Surface& surface, const TacticalPanelArt& art, const TacticalPanelShip& ship, std::int32_t x,
                      std::int32_t name_x, int facing, const TacticalPortrait& portrait) {
@@ -592,14 +620,18 @@ void draw_panel_ship(Surface& surface, const TacticalPanelArt& art, const Tactic
     for (std::int32_t y = window.y1; y <= window.y2; ++y) {
         line(surface, {window.x1, y}, {window.x2, y}, 0);
     }
-    surface.set_clip(window);
     put(surface, art.portrait, {window.x1, window.y1});
     const int quarter = facing > 0 ? (facing - 1) / 4 : 0;
     const render::Point at = ship.ship == 0
                                  ? render::Point{x + 0x10, kPortraitY + 0x0F}
                                  : render::Point{x + (quarter == 1 || quarter == 2 ? 0x0E : 0x10), kPortraitY + 0x0B};
-    put(surface, portrait ? portrait(ship.ship) : nullptr, at);
-    surface.clear_clip();
+    if (const auto picture = portrait ? portrait(ship.ship) : nullptr) {
+        if (ship.ship == 0) {
+            put(surface, picture, at);
+        } else {
+            put_see_through(surface, *picture, at);
+        }
+    }
     if (ship.ship == 0) {
         return;
     }
@@ -641,7 +673,8 @@ void draw_panel_stack(Surface& surface, const TacticalPanelArt& art, const Tacti
     }
     put(surface, art.portrait, {kX, kY});
     const std::int32_t half = stack_half(kind, weapon);
-    put(surface, stack_sprite(art, state, kind, stack.stack), {kX + 0x2C - half, kY + 0x2C - half});
+    put(surface, stack_sprite(art, state, state.combat.stacks, kind, stack.stack),
+        {kX + 0x2C - half, kY + 0x2C - half});
     const render::TextStyle s = title_style(0);
     print_centred(surface, fonts, s, kX + 0x2B, kY + 2, stack.title);
     print_centred(surface, fonts, s, kX + 0x2B, kY + 0x51, stack.count);

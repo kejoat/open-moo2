@@ -30,6 +30,7 @@
 #include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
+#include "openmoo2/sim/tactical_events.hpp"
 #include "openmoo2/sim/tactical_rules.hpp"
 
 namespace openmoo2::sim {
@@ -218,6 +219,8 @@ public:
     [[nodiscard]] int winner() const;
     // Who applies the hits on the colony; without it such a hit stops the battle (unsupported()).
     void on_colony_hits(ColonyHits hits) { colony_hits_ = std::move(hits); }
+    // Who is told what happens while it happens (the screen's animations); it changes nothing in the battle.
+    void on_event(TacticalListener listener) { listener_ = std::move(listener); }
     // The volleys of a bombardment (0x42781): every record fires everything it has at the planet slot, ten times.
     void bombard_planet();
 
@@ -341,6 +344,11 @@ private:
     [[nodiscard]] int ai_move(int ship, int target);
 
     // ship actions (tactical_play.cpp)
+    void tell(const TacticalEvent& event) const {
+        if (listener_) {
+            listener_(event, s_);
+        }
+    }
     [[nodiscard]] int officer_level(int officer) const;
     [[nodiscard]] int on_screen(int x, int y) const;
     [[nodiscard]] int completely_on_screen(int i) const;
@@ -422,6 +430,7 @@ private:
     int turns_ = 0;  // ship turns of this side turn (guard against an endless list)
     std::string unsupported_;
     ColonyHits colony_hits_{};
+    TacticalListener listener_{};
     mutable std::uint32_t faults_ = 0;
 };
 

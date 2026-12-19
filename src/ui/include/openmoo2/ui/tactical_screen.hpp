@@ -9,7 +9,7 @@
 // With a whole battle state (TacticalRun) the screen plays the battle: the sim's port (sim/tactical.hpp) plays the
 // computer's ships, and for a ship of the human player the screen turns clicks and keys into the sim's orders
 // (sim::TacticalOrder); it never changes the state itself. AUTO hands the player's side to the computer until AUTO is
-// pressed again. The ships jump to their new cells (no flight or fire animation).
+// pressed again. What happens is shown as animations (ui/tactical_anim.hpp) before the next ship acts.
 //
 // The battle comes from a "set-up" (TacticalSetup): the original's combat records as far as the screen reads them. A
 // text file describes one (parse_tactical_setup; format in the RE doc); later the campaign layer will fill it from a
@@ -25,6 +25,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/sprite.hpp"
@@ -79,6 +80,8 @@ struct TacticalSetup {
     std::int32_t hover_x = -1;   // grid cell under the pointer (-1: none): the pointer's box
     std::int32_t hover_y = -1;
     std::int32_t hover_size = 1;    // edge of the box in cells
+    std::int32_t hidden = -1;       // slot of a ship that is drawn apart (an animation), -1 none
+    bool over_picture = false;      // the surface keeps its picture: no background is drawn under the ships
     std::int32_t planet_type = -1;  // CMBTPLNT.LBX picture block of the planet slot, -1 = no planet picture
     std::int32_t planet_size = 0;   // size 0..4 inside the block
     bool all_pictures = false;      // load the ships for every facing and for both sides (a battle that is played)
@@ -122,11 +125,26 @@ struct TacticalArt {
 [[nodiscard]] Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Assets& assets,
                                                                                           const TacticalSetup& setup);
 
+// A ship on its way: where it is drawn instead of its cell, over everything else of the map.
+struct TacticalMover {
+    std::int32_t slot = -1;  // record
+    std::int32_t x = 0;      // pixel of the whole map
+    std::int32_t y = 0;
+    std::int32_t facing = 0;
+    std::int32_t tick = 0;  // its engine's frame
+    friend bool operator==(const TacticalMover&, const TacticalMover&) = default;
+};
+// The picture of a record for the panel's portrait window.
+[[nodiscard]] std::shared_ptr<const render::Sprite> tactical_portrait(const TacticalArt& art,
+                                                                      const TacticalSetup& setup, int ship);
+void draw_tactical_mover(Surface& surface, const TacticalArt& art, const TacticalSetup& setup,
+                         const TacticalMover& mover);
+
 // Draws the whole screen.
 void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup& setup);
 
 // Screen ticks between two rounds of an AUTO battle, and between two ships of the computer in a battle the player
-// fights (the remake draws no flight or fire animation yet).
+// fights (after its animations).
 inline constexpr std::int32_t kTacticalTicksPerRound = 10;
 inline constexpr std::int32_t kTacticalTicksPerShip = 6;
 inline constexpr std::int32_t kTacticalMaxRounds = 100;
@@ -151,12 +169,17 @@ struct TacticalRun {
     // itself `close_after` ticks after the end (or at a click or key once the battle is over).
     bool in_turn = false;
     int close_after = 0;
+    bool animations = true;                                  // off: the ships jump to their new cells
+    std::function<void(const audio::EffectOrder&)> sound{};  // plays the battle's sounds; null = silent
 };
 
 // The set-up the screen draws for a battle state (viewer = the human side): sides, view, layer offsets, nebula, the
 // planet picture of the colony slot, the current ship as the selected one, and per record its owner, empire colour
 // (player byte +0x26), cell, facing, hull class, picture (+0xc4) and whether it is removed.
 [[nodiscard]] TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::int32_t viewer);
+// The same with the box of the cell a pointer at `mouse` would send the current ship to (a ship of the viewer).
+[[nodiscard]] TacticalSetup tactical_setup_at(const sim::TacticalState& state, std::int32_t viewer,
+                                              std::optional<render::Point> mouse);
 // The side of the human player in a battle state: the attacker, or the defender when only he is human.
 [[nodiscard]] std::int32_t tactical_human_side(const sim::TacticalState& state);
 
@@ -171,6 +194,8 @@ struct TacticalPick {
 [[nodiscard]] TacticalPick tactical_pick(const sim::TacticalState& state, render::Point at);
 // The map cell under the pointer (its hot point).
 [[nodiscard]] render::Point tactical_cell(const sim::TacticalState& state, render::Point at);
+
+class TacticalPlayer;
 
 class TacticalScreen final : public Screen {
 public:
@@ -192,8 +217,9 @@ public:
     Transition order(const sim::TacticalOrder& order);
 
     [[nodiscard]] const TacticalSetup& setup() const noexcept { return setup_; }
-    [[nodiscard]] bool auto_on() const noexcept;  // the computer plays the viewer's side
-    [[nodiscard]] bool waiting() const;           // a ship of the human player waits for an order
+    [[nodiscard]] bool auto_on() const noexcept;    // the computer plays the viewer's side
+    [[nodiscard]] bool waiting() const;             // a ship of the human player waits for an order
+    [[nodiscard]] bool animating() const noexcept;  // frames of an animation are still to be shown
     [[nodiscard]] bool ended() const noexcept { return ended_; }
     [[nodiscard]] const TacticalRun* run() const noexcept { return run_.get(); }
 
@@ -201,6 +227,7 @@ private:
     [[nodiscard]] bool playable() const noexcept;
     void start();
     void advance();
+    void show_next_frame();
     void update();
     void finish_if_over();
     void scroll_at_edge();
@@ -216,6 +243,7 @@ private:
     TacticalSetup setup_;
     std::shared_ptr<const TacticalArt> art_;
     std::unique_ptr<TacticalRun> run_;
+    std::unique_ptr<TacticalPlayer> player_;  // before the battle, which tells it what happens
     std::unique_ptr<sim::TacticalBattle> battle_;
     std::optional<render::Point> mouse_{};
     bool specials_ = false;  // the specials tab of the panel
@@ -224,6 +252,10 @@ private:
     int scrolled_ = 0;       // passes the pointer has been at the screen's edge
     bool ended_ = false;
     std::int32_t wait_ = 0;
+    std::int64_t ticks_ = 0;         // screen ticks (60 a second)
+    std::int32_t timer_ = 0;         // timer ticks (18.2 a second) since the screen opened
+    std::int32_t frame_until_ = -1;  // timer tick that ends the shown frame; -1 = the next screen tick does
+    bool frame_shown_ = false;       // the first frame of the list is on the screen
     std::int32_t since_end_ = 0;
     int result_ = 0;
     int rounds_ = 0;

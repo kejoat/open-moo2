@@ -173,6 +173,20 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
             kills = 0;
         }
     };
+    std::vector<TacticalShot> shots;  // of the volley that is shown next
+    const auto tell_volley = [&] {
+        if (!shots.empty()) {
+            tell({.kind = TacticalEvent::Kind::volley,
+                  .ship = i,
+                  .target = t,
+                  .at_stack = flag != 0,
+                  .x = s16(dx),
+                  .y = s16(dy),
+                  .x2 = s16(x),
+                  .y2 = s16(y),
+                  .shots = std::exchange(shots, {})});
+        }
+    };
     pre_weapon_specials(i, t, flag);
     bool ok = false;
     if (flag == 1 || !c_.in_stasis(t)) {
@@ -210,9 +224,12 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                         }
                     }
                     if (kind != 0) {
+                        tell_volley();
                         apply_beam_kills();  // the beams fired so far are shown first
                     }
                     int more = 1;
+                    TacticalShot shot{.weapon = wid, .mods = mods};
+                    TacticalShot thrown_back{.weapon = wid, .mods = mods, .reflected = true};
                     while (done == 0 && S.u8(i, slot_off(k, sf::w_shots)) != 0 && more == 1 && !stopped()) {
                         if (c_.is_dead(i) != 0) {
                             break;
@@ -221,8 +238,17 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                             const BeamResult b = c_.beam_fire(i, t, wid, mods, flag);
                             if (s16(b.reflected) > 0) {
                                 const int fac = Combat::facing_shield(bearing(i, t));  // of the firer
-                                (void)c_.ship_damage(i, b.reflected, fac, 0, w_flags(wid), 0, 0, 0);
+                                const ShipDamageResult back =
+                                    c_.ship_damage(i, b.reflected, fac, 0, w_flags(wid), 0, 0, 0);
+                                thrown_back.damage += back.damage;
+                                thrown_back.absorbed += back.absorbed;
+                                ++thrown_back.count;
                             }
+                            ++shot.count;
+                            shot.damage += b.total;
+                            shot.absorbed += b.shield;
+                            shot.shield_hit = shot.shield_hit || (b.flags & 1) != 0;
+                            shot.hull_hit = shot.hull_hit || (b.flags & 2) != 0;
                             total = s16(total + b.total);
                             S.w8(i, slot_off(k, sf::w_shots), S.u8(i, slot_off(k, sf::w_shots)) - 1);
                         } else if (kind == 1 || kind == 2 || kind == 4) {
@@ -271,6 +297,14 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                     if (S.u8(i, sf::cloak_state) == 7) {
                         S.w8(i, sf::cloak_state, 6);
                     }
+                    if (screen && listener_ && shot.count > 0) {
+                        shots.push_back(shot);
+                        if (thrown_back.damage > 0 || thrown_back.absorbed > 0) {
+                            thrown_back.shield_hit = thrown_back.absorbed > 0;
+                            thrown_back.hull_hit = thrown_back.damage > 0;
+                            shots.push_back(thrown_back);
+                        }
+                    }
                     if (kind == 0 && flag != 0 && fx) {
                         beam_kills.at(static_cast<std::size_t>(k)) = total;
                     }
@@ -279,6 +313,7 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
             ++k;
         }
     }
+    tell_volley();
     apply_beam_kills();
     const int dead = s16(c_.is_dead(i));
     if (dead > 0) {
@@ -791,6 +826,7 @@ void TacticalBattle::rotate(int i, int facing, int px, int py) {
     i = s16(i);
     facing = s16(facing);
     int f = S.i8(i, kFacing);
+    const int before = f;
     const auto [ox, oy] = center_offsets(i);
     const int cx = s16(ox + S.u8(i, sf::grid_x) * 20);
     const int cy = s16(oy + S.u8(i, sf::grid_y) * 20);
@@ -808,7 +844,15 @@ void TacticalBattle::rotate(int i, int facing, int px, int py) {
         }
         f = f - 16 * (f / 16);
         S.w8(i, kFacing, f);
-        for (const int k : stacks_follow(i, cx, cy, 5)) {
+        const std::vector<int> arrived = stacks_follow(i, cx, cy, 5);
+        if (listener_ && s_.fast_forward == 0) {
+            tell({.kind = TacticalEvent::Kind::turn_step,
+                  .ship = i,
+                  .visible = partly_on_screen(i) != 0,
+                  .facing = f,
+                  .from = before});
+        }
+        for (const int k : arrived) {
             if (S.u8(i, sf::removed) == 0 && stacks().i16(k, mf::target) == i) {
                 resolve_stack(k, cx, cy);
             }
@@ -827,6 +871,9 @@ void TacticalBattle::turn_to_face(int i, int x, int y) {
     i = s16(i);
     if (S.i16(i, sf::moves_left) == 0) {
         return;
+    }
+    if (s_.fast_forward == 0) {
+        tell({.kind = TacticalEvent::Kind::turn_begin, .ship = i});
     }
     const int per = turn_cost(i);
     int f = facing16(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y), s16(x), s16(y));
@@ -916,6 +963,7 @@ int TacticalBattle::move_ship(int i, int x, int y) {
     if (s_.fast_forward == 0) {  // the screen pass before the flight leaves these two words set
         s_.fire_word = 0x29A;
         s_.moved_word = 1;
+        tell({.kind = TacticalEvent::Kind::flight_begin, .ship = i, .x = sx, .y = sy, .x2 = ex, .y2 = ey});
     }
     int facing = S.u8(i, kFacing);
     int impact = 0;
@@ -948,7 +996,15 @@ int TacticalBattle::move_ship(int i, int x, int y) {
                 break;
             }
             std::tie(cx, cy) = interpolate(cx, cy, sx, sy, ex, ey, step);
-            for (const int k : stacks_follow(i, s16(cx + ox), s16(cy + oy), step)) {
+            const std::vector<int> arrived = stacks_follow(i, s16(cx + ox), s16(cy + oy), step);
+            if (listener_ && s_.fast_forward == 0) {
+                tell({.kind = TacticalEvent::Kind::flight_step,
+                      .ship = i,
+                      .x = cx,
+                      .y = cy,
+                      .facing = S.u8(i, kFacing)});
+            }
+            for (const int k : arrived) {
                 if (S.u8(i, sf::removed) == 0 && stacks().i16(k, mf::target) == i) {
                     resolve_stack(k, s16(cx + ox), s16(cy + oy));
                 }
@@ -957,6 +1013,9 @@ int TacticalBattle::move_ship(int i, int x, int y) {
                 overwatch(i, cx, cy, ex, ey);
             }
         }
+    }
+    if (s_.fast_forward == 0) {
+        tell({.kind = TacticalEvent::Kind::flight_end, .ship = i, .x = ex, .y = ey});
     }
     S.w8(i, sf::grid_x, (ex / 20) & 0xFF);
     S.w8(i, sf::grid_y, (ey / 20) & 0xFF);
