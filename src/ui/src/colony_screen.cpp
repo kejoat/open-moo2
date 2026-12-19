@@ -7,6 +7,7 @@
 #include <format>
 #include <map>
 
+#include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 namespace openmoo2::ui {
@@ -39,6 +40,8 @@ constexpr std::size_t kSceneryCount = 3;
 constexpr std::int32_t kPopRowY = 62;
 constexpr std::int32_t kPopRowPitch = 30;
 constexpr std::int32_t kProductionPitch = 20;
+constexpr std::size_t kLeadersHotKey = 0x158;  // E string
+constexpr std::uint8_t kCapitalBuildingId = 9;
 
 // Picture of a cell: BLDG<n>.LBX with ten buildings per archive, 36 per-cell sprites per building (cells in a snake
 // order: odd columns run backwards).
@@ -166,8 +169,10 @@ Expected<BuildingSprites, std::string> load_building_sprites(Assets& assets, con
     return out;
 }
 
-Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen_art(
-    Assets& assets, const sim::ColonyView& view, const sim::ColonyPanelView* panel) {
+Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen_art(Assets& assets,
+                                                                                     const sim::ColonyView& view,
+                                                                                     const sim::ColonyPanelView* panel,
+                                                                                     const ColonyLayout* layout) {
     auto art = std::make_shared<ColonyScreenArt>();
     std::string error;
     const auto fail = [&](const std::string& what) {
@@ -219,10 +224,14 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
         }
         return it->second;
     };
-    art->layout = build_colony_layout(view, [&](std::size_t entry) -> std::pair<int, int> {
-        const auto sprite = plant_sprite(entry);
-        return sprite ? std::pair<int, int>{sprite->size.w, sprite->size.h} : std::pair<int, int>{1, 1};
-    });
+    if (layout != nullptr) {
+        art->layout = *layout;
+    } else {
+        art->layout = build_colony_layout(view, [&](std::size_t entry) -> std::pair<int, int> {
+            const auto sprite = plant_sprite(entry);
+            return sprite ? std::pair<int, int>{sprite->size.w, sprite->size.h} : std::pair<int, int>{1, 1};
+        });
+    }
     for (const std::uint16_t road : art->layout.roads) {
         art->roads.push_back(load(kRoads, road));
     }
@@ -492,16 +501,16 @@ void draw_colony_readouts(Surface& surface, const ColonyScreenArt& art, const Co
     }
 }
 
-void draw_colony_buttons(Surface& surface, const ColonyScreenArt& art) {
+void draw_colony_buttons(Surface& surface, const ColonyScreenArt& art, const ColonyFrameState& state) {
     surface.clear_clip();
     for (const PlacedSprite* b : {&art.change_button, &art.leaders_button, &art.return_button}) {
-        if (b->sprite) {
+        if (b->sprite && !(state.choosing && b == &art.change_button)) {
             surface.draw(*b->sprite, b->at);
         }
     }
     if (art.panel) {
         for (const ColonyPanelSprite* b : {&art.panel->buy_button, &art.panel->transport_button}) {
-            if (b->sprite) {
+            if (b->sprite && !(state.choosing && b == &art.panel->buy_button)) {
                 surface.draw(*b->sprite, b->at);
             }
         }
@@ -520,7 +529,7 @@ void draw_colony_screen(Surface& surface, const ColonyScreenArt& art, const Colo
     draw_colony_buildings(surface, art, under);
     draw_colony_satellites(surface, art, under);
     draw_colony_readouts(surface, art, state);
-    draw_colony_buttons(surface, art);
+    draw_colony_buttons(surface, art, state);
     if (art.panel && state.carrying && state.pointer && !art.panel->carried.empty()) {
         draw_colony_carried(surface, *art.panel, *state.pointer);
     }
@@ -529,79 +538,173 @@ void draw_colony_screen(Surface& surface, const ColonyScreenArt& art, const Colo
 ColonyScreen::ColonyScreen(sim::ColonyView view, std::shared_ptr<const ColonyScreenArt> art, Buy buy, Change change)
     : view_(std::move(view)), art_(std::move(art)), buy_(std::move(buy)), change_(std::move(change)) {}
 
-Transition ColonyScreen::close() {
+bool ColonyScreen::idle() const noexcept {
+    return std::ranges::any_of(view_.pops, [](const sim::PopSight& p) { return !p.employed; });
+}
+
+int ColonyScreen::pointer_cursor(render::Point /*at*/) const noexcept {
+    return frame_.carrying && !covered_ ? kPointerNone : kPointerNormal;
+}
+
+void ColonyScreen::leave() {
     if (closed_) {
         closed_(view_.colony);
     }
+    frame_.carrying = false;
+}
+
+Transition ColonyScreen::close() {
+    leave();
     return Transition::pop();
 }
 
+Transition ColonyScreen::covered(Transition next) {
+    covered_ = next.kind == Transition::Kind::push;
+    renew();
+    return next;
+}
+
+void ColonyScreen::renew() {
+    if (refresh_) {
+        if (auto fresh = refresh_()) {
+            view_ = std::move(fresh->view);
+            art_ = std::move(fresh->art);
+        }
+    }
+    frame_.carrying = frame_.carrying && idle();
+}
+
+Transition ColonyScreen::key(const InputEvent& event) {
+    if (event.key == Key::escape || event.key == Key::enter) {
+        return close();
+    }
+    if (event.key != Key::character) {
+        return Transition::stay();
+    }
+    const std::string leaders = art_ && art_->panel ? art_->panel->texts.e_string(kLeadersHotKey) : std::string{};
+    if ((event.character == '<' || event.character == '>') && actions_.next) {
+        // As on the build screen: '<' steps to the next colony and '>' to the previous one.
+        leave();
+        return actions_.next(view_.colony, event.character == '<');
+    }
+    // The letter on the CHANGE button does nothing in 1.31: a hidden field with the same key comes first.
+    if (event.character == 'b' && buy_) {
+        return covered(buy_(view_.colony));
+    }
+    if (event.character == 'a') {
+        return click({kAutobuildField.x, kAutobuildField.y});
+    }
+    if (leaders.size() == 1 && event.character == leaders[0]) {
+        return click(kLeadersButtonAt);
+    }
+    return Transition::stay();
+}
+
 Transition ColonyScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::key_down) {
+        return key(event);
+    }
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
         frame_.pointer = event.pos;
     }
-    if (event.type == InputEvent::Type::key_down && (event.key == Key::escape || event.key == Key::enter)) {
+    // A right click does nothing yet: in the original it describes a building (help boxes, #258); it never drops
+    // the colonists in hand.
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && art_) {
+        covered_ = false;
+        renew();
+        return click(event.pos);
+    }
+    return Transition::stay();
+}
+
+// The fields in the original's order: the system panel, the buttons, the population rows, the satellites, the grid.
+Transition ColonyScreen::click(render::Point at) {
+    const std::uint16_t colony = view_.colony;
+    const auto on = [&at](const auto& button) {
+        return button.sprite &&
+               render::Rect{button.at.x, button.at.y, button.sprite->size.w, button.sprite->size.h}.contains(at);
+    };
+    const ColonyPanelArt* panel = art_ ? art_->panel.get() : nullptr;
+    if (!art_) {
+        return Transition::stay();
+    }
+    for (std::size_t s = 0; panel != nullptr && s < sim::kOrbitSlots; ++s) {
+        if (!panel->planet_field[s].contains(at)) {
+            continue;
+        }
+        const sim::PanelPlanet& planet = panel->view.planets[s];
+        const bool settled = planet.colony != sim::kNoColony;
+        if (frame_.carrying) {
+            return actions_.send ? covered(actions_.send(colony, settled ? std::optional{planet.colony} : std::nullopt))
+                                 : Transition::stay();
+        }
+        if (settled && planet.own && !planet.outpost && planet.colony != colony && actions_.go_to) {
+            leave();
+            return actions_.go_to(colony, planet.colony);
+        }
+        return Transition::stay();
+    }
+    if (on(art_->return_button)) {
         return close();
     }
-    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && art_ &&
-        art_->return_button.sprite) {
-        const render::Size s = art_->return_button.sprite->size;
-        if (render::Rect{art_->return_button.at.x, art_->return_button.at.y, s.w, s.h}.contains(event.pos)) {
-            return close();
-        }
+    if (panel != nullptr && on(panel->transport_button) && actions_.transport) {
+        frame_.choosing = true;
+        return covered(actions_.transport(colony, at));
     }
-    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && buy_ &&
-        kColonyBuyField.contains(event.pos)) {
-        return buy_(view_.colony);
+    if (buy_ && kColonyBuyField.contains(at)) {
+        return covered(buy_(colony));
     }
-    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && leaders_ && art_) {
-        // The LEADERS button, or the panel of the leader who serves here in its place.
-        render::Rect field = kOfficerField;
-        if (art_->leaders_button.sprite) {
-            const render::Size s = art_->leaders_button.sprite->size;
-            field = {art_->leaders_button.at.x, art_->leaders_button.at.y, s.w, s.h};
+    if (change_ && on(art_->change_button)) {
+        if (idle() && actions_.drop) {
+            (void)actions_.drop(colony, sim::kKeepJob);
         }
-        if ((art_->leaders_button.sprite || view_.officer_assigned) && field.contains(event.pos)) {
-            return leaders_(view_.star);
-        }
+        return covered(change_(colony));
     }
-    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && change_ && art_ &&
-        art_->change_button.sprite) {
-        const render::Size s = art_->change_button.sprite->size;
-        if (render::Rect{art_->change_button.at.x, art_->change_button.at.y, s.w, s.h}.contains(event.pos)) {
-            return change_(view_.colony);
-        }
+    if (panel != nullptr && kAutobuildField.contains(at) && actions_.autobuild) {
+        return covered(actions_.autobuild(colony, !panel->view.autobuild));
     }
-    if (event.type == InputEvent::Type::mouse_down && jobs_) {
-        if (event.button == MouseButton::right) {
-            carried_.reset();  // the colonists were never taken off their work here: nothing to undo
-        } else if (event.button == MouseButton::left) {
-            // The three population rows are click fields (x 310..509, 30 high from y 62).
-            const std::int32_t row = (event.pos.y - kPopRowY) / kPopRowPitch;
-            if (event.pos.x >= kPopRowX && event.pos.x < kPopRowX + kPopFieldWidth && event.pos.y >= kPopRowY &&
-                row < 3) {
-                const auto job = static_cast<std::uint8_t>(row);
-                if (carried_) {
-                    jobs_(view_.colony, *carried_, job);
-                    carried_.reset();
-                } else {
-                    // The icon whose slot ends right of the pointer, the last one when the pointer is right of all.
-                    const std::vector<std::uint8_t> in_row = population_row(view_, job);
-                    if (!in_row.empty()) {
-                        const std::int32_t pitch =
-                            squeezed_pitch(kPopRowPitch, kPopRowWidth, static_cast<std::int32_t>(in_row.size()));
-                        const auto slot = std::min<std::size_t>(
-                            in_row.size() - 1, static_cast<std::size_t>((event.pos.x - kPopRowX) / pitch));
-                        carried_ = in_row[slot];
-                    }
-                }
-            }
+    const bool portrait = view_.officer_assigned && kOfficerField.contains(at);
+    if ((on(art_->leaders_button) || portrait) && actions_.leaders) {
+        leave();
+        return covered(actions_.leaders(colony));
+    }
+    // The three population rows are click fields (x 310..509, 30 high from y 62).
+    if (const std::int32_t row = (at.y - kPopRowY) / kPopRowPitch;
+        at.x >= kPopRowX && at.x < kPopRowX + kPopFieldWidth && at.y >= kPopRowY && row < 3) {
+        if (frame_.carrying) {
+            return actions_.drop ? covered(actions_.drop(colony, static_cast<std::int8_t>(row))) : Transition::stay();
+        }
+        // The icon whose slot ends right of the pointer, the last one when the pointer is right of all.
+        const std::vector<std::uint8_t> in_row = population_row(view_, static_cast<std::uint8_t>(row));
+        if (in_row.empty() || !actions_.pick_up) {
+            return Transition::stay();
+        }
+        const std::int32_t pitch = squeezed_pitch(kPopRowPitch, kPopRowWidth, static_cast<std::int32_t>(in_row.size()));
+        const auto slot = std::min<std::size_t>(in_row.size() - 1, static_cast<std::size_t>((at.x - kPopRowX) / pitch));
+        Actions::Picked picked = actions_.pick_up(colony, in_row[slot]);
+        frame_.carrying = picked.carrying;
+        return covered(std::move(picked.next));
+    }
+    if (!actions_.sell) {
+        return Transition::stay();
+    }
+    const ColonyHover under = colony_hover_at(*art_, at);
+    if (under.kind == ColonyHover::Kind::satellite) {
+        return covered(actions_.sell(colony, art_->layout.satellites[under.a], true));
+    }
+    if (under.kind == ColonyHover::Kind::building) {
+        // Houses, ruins and the capital are not for sale.
+        const std::uint8_t id = art_->layout.cell[under.a][under.b];
+        if (id != kGridFiller && id != kCapitalBuildingId && std::ranges::find(kHouseIds, id) == kHouseIds.end()) {
+            return covered(actions_.sell(colony, id, false));
         }
     }
     return Transition::stay();
 }
 
 Transition ColonyScreen::tick() {
+    covered_ = false;
+    frame_.choosing = false;
     ++ticks_;
     frame_.clock = static_cast<std::uint32_t>(ticks_ * 100 / static_cast<std::uint64_t>(ScreenStack::kTicksPerSecond));
     if (!opening_) {
@@ -609,19 +712,21 @@ Transition ColonyScreen::tick() {
     }
     const Opening opening = std::move(opening_);
     opening_ = nullptr;
-    return opening();
+    return covered(opening());
 }
 
 void ColonyScreen::draw(Surface& surface) {
-    if (refresh_) {
-        if (auto fresh = refresh_()) {
-            view_ = std::move(fresh->view);
-            art_ = std::move(fresh->art);
-        }
-    }
+    renew();
     if (art_) {
-        frame_.hover = frame_.pointer ? colony_hover_at(*art_, *frame_.pointer) : ColonyHover{};
-        draw_colony_screen(surface, *art_, frame_);
+        ColonyFrameState frame = frame_;
+        if (covered_) {
+            frame.pointer.reset();
+        }
+        frame.hover = frame.pointer ? colony_hover_at(*art_, *frame.pointer) : ColonyHover{};
+        if (frame.carrying && frame.hover.kind == ColonyHover::Kind::pop) {
+            frame.hover = {};  // the rows do not name a colonist while others are carried
+        }
+        draw_colony_screen(surface, *art_, frame);
     }
 }
 

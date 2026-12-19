@@ -250,7 +250,7 @@ std::size_t colonist_picture(const sim::PopSight& pop) noexcept {
     if (pop.kind == sim::PopKind::android) {
         return kAndroidPicture;
     }
-    return pop.race * kRaceStride + 2U * pop.job + (pop.employed ? 1U : 0U);
+    return pop.race * kRaceStride + 2U * pop.job + 1U;
 }
 
 std::vector<std::size_t> colonist_order(const std::vector<sim::PopSight>& pops) {
@@ -447,6 +447,11 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
                                       : p.kind == 2 ? kGasGiantPicture
                                                     : kAsteroidsPicture;
             art->system.push_back(centred(load(kSystem, entry), {kPlanetX, line + 14}));
+            if (const auto& picture = art->system.back().sprite) {
+                const std::int32_t w = picture->size.w / 2;
+                const std::int32_t h = picture->size.h / 2;
+                art->planet_field[s] = {kPlanetX - w, line + 14 - h, 2 * w + 1, 2 * h + 1};
+            }
         }
         art->system.push_back(centred(load(kSystem, kLineMarkPicture), {kMarkX, line + 12}));
     }
@@ -676,6 +681,15 @@ void draw_colony_hover_text(Surface& surface, const ColonyPanelArt& art, const s
     surface.clear_clip();
     darken_area(surface, {kCentre - half - 10, 463, 2 * half + 20, 16});
     draw_centred_text(surface, *art.fonts, ts, kCentre, 467, text);
+}
+
+void draw_colony_label(Surface& surface, const ColonyPanelArt& art, const std::string& text, bool alarm,
+                       render::Point at, std::int32_t width, std::int32_t height) {
+    surface.clear_clip();
+    render::draw_paragraph(
+        surface.pixels(), *art.fonts,
+        render::squeeze_paragraph(*art.fonts, paragraph_style(4, alarm ? kRed[0] : kRegular), text, width, height), at,
+        nullptr);
 }
 
 void draw_colony_carried(Surface& surface, const ColonyPanelArt& art, render::Point pointer) {

@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The box over the colony screen in which the player picks the colony that the idle colonists go to
+// (docs/re/colony-screen.md "Orders on the screen", issue #245).
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/sim/colony_view.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/colony_panel.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+inline constexpr std::size_t kSendRows = 6;
+inline constexpr std::int32_t kSendRowPitch = 38;
+inline constexpr render::Rect kSendRowField{15, 52, 427, 32};  // the first row; the others kSendRowPitch apart
+inline constexpr render::Point kSendUpAt{448, 52};
+inline constexpr render::Point kSendDownAt{447, 243};
+inline constexpr render::Point kSendCancelAt{352, 285};
+inline constexpr render::Rect kSendTrack{449, 75, 9, 165};  // of the scroll bar
+
+struct SendRow {
+    std::uint16_t colony = 0;
+    std::string name{};
+    bool alarm = false;  // blockaded or with the plague: the name is red
+    std::vector<sim::PopSight> pops{};
+};
+
+struct ColonySendArt {
+    std::shared_ptr<const render::Sprite> box{};
+    std::shared_ptr<const render::Sprite> up{};
+    std::shared_ptr<const render::Sprite> down{};
+    std::shared_ptr<const render::Sprite> cancel{};
+    std::vector<std::vector<ColonyPanelSprite>> pops{};  // the colonists of every row; y counts from the row's top
+    std::shared_ptr<const ColonyPanelArt> panel{};       // the fonts and the carried colonists
+};
+
+[[nodiscard]] Expected<std::shared_ptr<const ColonySendArt>, std::string> load_colony_send_art(
+    Assets& assets, const std::vector<SendRow>& rows, std::shared_ptr<const ColonyPanelArt> panel);
+
+// `first` = the row shown at the top; the carried colonists hang at `pointer`.
+void draw_colony_send_box(Surface& surface, const ColonySendArt& art, const std::vector<SendRow>& rows,
+                          std::size_t first, std::optional<render::Point> pointer);
+
+class ColonySendBox final : public Screen {
+public:
+    // `pick` gets the chosen colony; a screen it pushes takes the box's place, otherwise the box just closes.
+    using Pick = std::function<Transition(std::uint16_t colony)>;
+    ColonySendBox(std::shared_ptr<const ColonySendArt> art, std::vector<SendRow> rows, Pick pick,
+                  std::optional<render::Point> pointer = {});
+    [[nodiscard]] std::string_view name() const noexcept override { return "colony-send-box"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] std::size_t first() const noexcept { return first_; }
+
+private:
+    void scroll(std::int64_t rows);
+    std::shared_ptr<const ColonySendArt> art_;
+    std::vector<SendRow> rows_;
+    Pick pick_;
+    std::optional<render::Point> pointer_;
+    std::size_t first_ = 0;
+};
+
+}  // namespace openmoo2::ui

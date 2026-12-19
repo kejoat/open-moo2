@@ -329,15 +329,15 @@ TEST_CASE("colony screen: LEADERS, or the portrait of the leader in its place, o
     for (const bool assigned : {false, true}) {
         sim::ColonyView view = drawn_colony();
         view.officer_assigned = assigned;
-        view.star = 7;
+        view.colony = 7;
         auto art = ui::load_colony_screen_art(assets, view);
         REQUIRE(art);
         ui::ColonyScreen screen(view, *art);
         std::vector<int> opened;
-        screen.set_leaders_handler([&](std::uint16_t star) {
-            opened.push_back(star);
+        screen.set_actions({.leaders = [&](std::uint16_t colony) {
+            opened.push_back(colony);
             return ui::Transition::stay();
-        });
+        }});
         ui::InputEvent e;
         e.type = ui::InputEvent::Type::mouse_down;
         e.button = ui::MouseButton::left;

@@ -42,7 +42,7 @@ openmoo2_add_module(ui
         src/comfort_layer.cpp
         src/key_help_screen.cpp
         src/more_overlays.cpp
-        src/colony_panel.cpp
+        src/colony_panel.cpp src/colony_send_box.cpp
         src/colony_screen.cpp
         src/galaxy_map.cpp
         src/game_menu.cpp

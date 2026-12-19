@@ -108,9 +108,12 @@ struct ProductionIcons {
 // (surplus, shipped in), industry (pollution, ten icon), BC and research; the shortage picture is a hypothesis.
 [[nodiscard]] ProductionIcons production_icons(const sim::ColonyView& view, std::size_t kind);
 
-// Loads the art for `view`. Errors name the archive, the entry and the problem.
+// Loads the art for `view`. Errors name the archive, the entry and the problem. `layout`: the grid, the satellites and
+// the plants of the colony as they were placed before (the original places them only when the screen opens); without it
+// they are placed for `view`.
 [[nodiscard]] Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen_art(
-    Assets& assets, const sim::ColonyView& view, const sim::ColonyPanelView* panel = nullptr);
+    Assets& assets, const sim::ColonyView& view, const sim::ColonyPanelView* panel = nullptr,
+    const ColonyLayout* layout = nullptr);
 
 // The BLDG<n>.LBX sprites of a grid's buildings. Errors name the archive, the entry and the problem.
 using BuildingSprites = std::array<std::array<std::shared_ptr<const render::Sprite>, kGridSide>, kGridSide>;
@@ -125,7 +128,7 @@ void draw_colony_roads(Surface& surface, const ColonyScreenArt& art);  // after 
 void draw_colony_buildings(Surface& surface, const ColonyScreenArt& art, const ColonyHover& darkened = {});
 void draw_colony_satellites(Surface& surface, const ColonyScreenArt& art, const ColonyHover& darkened = {});
 void draw_colony_readouts(Surface& surface, const ColonyScreenArt& art, const ColonyFrameState& state = {});
-void draw_colony_buttons(Surface& surface, const ColonyScreenArt& art);
+void draw_colony_buttons(Surface& surface, const ColonyScreenArt& art, const ColonyFrameState& state = {});
 // What the pointer is over and the text that names it (empty for nothing).
 [[nodiscard]] ColonyHover colony_hover_at(const ColonyScreenArt& art, render::Point at);
 [[nodiscard]] std::string colony_hover_text(const ColonyScreenArt& art, const ColonyHover& hover);
@@ -146,15 +149,32 @@ public:
 
     [[nodiscard]] const sim::ColonyView& view() const noexcept { return view_; }
 
-    // The colonist job move (docs/re/colony-jobs.md): a click in a population row picks up the colonist under the
-    // pointer (and the identical ones after it), a click in any row drops them there. `jobs` gets the colony, the pop
-    // index and the job (0 farmers, 1 workers, 2 scientists) of the drop.
-    using Jobs = std::function<void(std::uint16_t colony, std::uint8_t pop, std::uint8_t job)>;
-    void set_jobs_handler(Jobs jobs) { jobs_ = std::move(jobs); }
-    // LEADERS (drawn while no leader of the viewer serves at the star), or the panel of that leader: opens the leaders
-    // screen on this star.
-    using Leaders = std::function<Transition(std::uint16_t star)>;
-    void set_leaders_handler(Leaders leaders) { leaders_ = std::move(leaders); }
+    // What the clicks do: the app sends the commands and answers with the box or screen to show
+    // (docs/re/colony-jobs.md, docs/re/colony-screen.md "Orders on the screen"). An empty function = a click there does
+    // nothing.
+    struct Actions {
+        // A colonist and the identical ones after him stop working; false = he cannot be picked up (`next` says why).
+        struct Picked {
+            bool carrying = false;
+            Transition next{};
+        };
+        std::function<Picked(std::uint16_t colony, std::uint8_t pop)> pick_up{};
+        // The idle colonists go to `job` (0 farmers, 1 workers, 2 scientists; sim::kKeepJob = back to their old jobs).
+        std::function<Transition(std::uint16_t colony, std::int8_t job)> drop{};
+        // A click on a planet of the system panel while colonists are carried; `to` is empty when nobody lives there.
+        std::function<Transition(std::uint16_t colony, std::optional<std::uint16_t> to)> send{};
+        // The button that asks for the colony to send the idle colonists to; `pointer` is where the mouse is.
+        std::function<Transition(std::uint16_t colony, render::Point pointer)> transport{};
+        std::function<Transition(std::uint16_t colony, std::uint8_t building, bool satellite)> sell{};
+        // LEADERS, or the portrait of the leader who serves at the star in its place.
+        std::function<Transition(std::uint16_t colony)> leaders{};
+        std::function<Transition(std::uint16_t colony, bool autobuild)> autobuild{};
+        // These leave the colony (the close handler has run): another own colony of the panel, the next or previous
+        // one.
+        std::function<Transition(std::uint16_t from, std::uint16_t to)> go_to{};
+        std::function<Transition(std::uint16_t from, bool forward)> next{};
+    };
+    void set_actions(Actions actions) { actions_ = std::move(actions); }
     // The screen is leaving: the app applies the original's rule for an empty queue (issue #199).
     using Closed = std::function<void(std::uint16_t colony)>;
     void set_close_handler(Closed closed) { closed_ = std::move(closed); }
@@ -170,20 +190,28 @@ public:
     using Opening = std::function<Transition()>;
     void set_opening(Opening opening) { opening_ = std::move(opening); }
     Transition tick() override;
-    // The picked-up colonist (pop index) while the next click chooses the job, else nullopt.
-    [[nodiscard]] std::optional<std::uint8_t> carried() const noexcept { return carried_; }
+    // Colonists hang at the pointer: the next click chooses their job or their colony.
+    [[nodiscard]] bool carrying() const noexcept { return frame_.carrying; }
+    // While colonists are carried their mark takes the pointer's place.
+    [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
 
 private:
     Transition close();
+    void leave();
+    void renew();
+    Transition click(render::Point at);
+    Transition key(const InputEvent& event);
+    // The screen lies under a box until its next tick: nothing is under the pointer and no colonist hangs at it.
+    Transition covered(Transition next);
+    [[nodiscard]] bool idle() const noexcept;
     sim::ColonyView view_;
     std::shared_ptr<const ColonyScreenArt> art_;
     Buy buy_;
-    Jobs jobs_{};
+    Actions actions_{};
     Closed closed_{};
-    Leaders leaders_{};
     Refresh refresh_{};
     Opening opening_{};
-    std::optional<std::uint8_t> carried_{};
+    bool covered_ = false;
     Change change_;
     ColonyFrameState frame_{};
     std::uint64_t ticks_ = 0;
