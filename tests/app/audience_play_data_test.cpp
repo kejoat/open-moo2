@@ -243,24 +243,25 @@ struct Replay {
         const std::int32_t picture_frame = best_state.frame;
         int message = std::numeric_limits<int>::max();
         constexpr auto kSearch = 3 * kLoop * kLoop;
-        for (std::int32_t k = 0; k < 2 * kSearch && message > 0; ++k) {
+        const auto mixes = std::max<std::int32_t>(1, static_cast<std::int32_t>(audience->state().past.size()));
+        for (std::int32_t k = 0; k < mixes * kSearch && message > 0; ++k) {
             ui::AudienceState state = audience->state();
             const std::int32_t n = k % kSearch;
-            const bool old = k >= kSearch;  // the messages before the last one were shown for a whole round
+            const std::int32_t brief = k < kSearch ? mixes : k / kSearch;  // so many of the last messages were brief
             // In the first round, the second (its first 32 pictures may look the same) or a later one.
             const std::int32_t round = n / (kLoop * kLoop);
             state.frame = picture_frame + (round == 0 ? 0 : (round == 1 ? kLoop - 1 : 3 * (kLoop - 1)));
             state.message_frames = n / kLoop % kLoop;
-            // The messages before: each of them shown for the same time, or the older ones for longer.
+            // The messages before: each of them shown for the same time, or the older ones for a whole round.
             std::int32_t ended = state.message_frames + 1;
-            std::int32_t length = n % kLoop;
+            std::int32_t index = 0;
             for (auto past = state.past.rbegin(); past != state.past.rend(); ++past) {
+                const std::int32_t length = index++ < brief ? n % kLoop : kLoop;
                 past->first = ended;
                 past->last = ended + length;
                 ended += length + 1;
-                length = old ? kLoop : length;
             }
-            if ((state.past.empty() && n % kLoop != 0) || (old && state.past.size() < 2)) {
+            if (state.past.empty() && n % kLoop != 0) {
                 continue;
             }
             if (const int differ = differing(state, kMessageRows, 480); differ < message) {
