@@ -25,6 +25,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
@@ -311,11 +312,12 @@ TEST_CASE("turn loop: the draws of every step match the original's recorded turn
     std::map<int, int> compared;  // step -> recordings where it was compared
     for (const auto& draws_path : draws_files) {
         const std::string name = draws_path.stem().string();
-        const auto saved = save::read_save_file(fs::path(dir) / (name + ".GAM"));
+        auto saved = save::read_save_file(fs::path(dir) / (name + ".GAM"));
         if (!saved.has_value()) {
             FAIL_CHECK("turn parity " << name << ": draws without a readable save: " << saved.error().message);
             continue;
         }
+        save::apply_load_fixups(*saved);  // the original loaded the file
         auto loaded = save::to_turn_state(*saved, name);
         REQUIRE(loaded.has_value());
         TurnState ts = std::move(*loaded);

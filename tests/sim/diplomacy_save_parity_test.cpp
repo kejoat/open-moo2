@@ -133,8 +133,9 @@ TEST_CASE("diplomacy and espionage: the C++ turn steps reproduce the models on t
     REQUIRE_FALSE(cases.empty());
     int compared = 0;
     for (const auto& c : cases) {
-        const auto saved = save::read_save_file(fs::path(save_dir) / c.name);
+        auto saved = save::read_save_file(fs::path(save_dir) / c.name);
         REQUIRE(saved.has_value());
+        save::apply_load_fixups(*saved);  // the original loaded the file
         auto research = save::to_research_state(*saved, c.name);
         REQUIRE(research.has_value());
         auto eco = save::to_economy_state(*saved, c.name);

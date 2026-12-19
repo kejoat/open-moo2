@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -231,8 +232,9 @@ TEST_CASE("tactical set-up and end equal the original's combat routine on the or
         if (play_all) {
             std::cout << name << " ..." << std::endl;  // NOLINT(performance-avoid-endl): shows a battle that hangs
         }
-        const auto before = save::read_save_file(fs::path(dir) / (name + ".GAM"));
+        auto before = save::read_save_file(fs::path(dir) / (name + ".GAM"));
         REQUIRE(before.has_value());
+        save::apply_load_fixups(*before);  // the original loaded the file
         auto loaded = save::to_turn_state(*before, name);
         REQUIRE(loaded.has_value());
         TurnState ts = std::move(*loaded);
