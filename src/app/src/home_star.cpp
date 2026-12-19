@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "home_star.hpp"
+
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/save/leaders_screen.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::size_t kStarNameMax = 14;  // the name field holds 15 bytes with the terminator
+
+// The session only holds a const save, so the new name goes into a copy.
+void rename_star(Session& session, std::size_t star, const std::string& name) {
+    if (!session.save || star >= session.save->stars.size()) {
+        return;
+    }
+    auto next = std::make_shared<save::SaveFile>(*session.save);
+    next->stars[star].name = name.substr(0, kStarNameMax);
+    session.save = std::move(next);
+}
+
+std::int32_t s16_at(std::span<const std::uint8_t> raw, std::size_t at) {
+    return static_cast<std::int16_t>(static_cast<std::uint16_t>(raw[at] | (raw[at + 1] << 8)));
+}
+
+}  // namespace
+
+void ask_home_star_name(Session& session, ui::GalaxyMapScreen& map, std::size_t star, std::string name) {
+    auto art = ui::load_home_prompt_art(*session.assets);
+    if (!art) {
+        OPENMOO2_LOG_WARN("app", "home star prompt: {}", art.error());
+        return;
+    }
+    map.set_start_prompt([art = std::move(*art), name = std::move(name), &session, star](ui::GalaxyMapScreen& self) {
+        return ui::Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
+            art, name, [&self, &session, star](const std::string& chosen) -> ui::Transition {
+                self.rename_own_star(chosen);
+                rename_star(session, star, chosen);
+                return ui::Transition::pop();
+            }));
+    });
+}
+
+std::optional<std::size_t> capital_star(const Session& session) {
+    if (!session.save || session.viewer >= session.save->players.size()) {
+        return std::nullopt;
+    }
+    const std::int32_t planet = s16_at(session.save->players[session.viewer].raw, save::kPlayerCapitalOffset);
+    if (planet < 0 || static_cast<std::size_t>(planet) >= session.save->planets.size()) {
+        return std::nullopt;
+    }
+    const std::size_t star = session.save->planets[static_cast<std::size_t>(planet)].star;
+    return star < session.save->stars.size() ? std::optional{star} : std::nullopt;
+}
+
+void ask_loaded_home_star_name(Session& session, ui::GalaxyMapScreen& map) {
+    const auto star = capital_star(session);
+    if (star && session.assets) {
+        ask_home_star_name(session, map, *star, session.save->stars[*star].name);
+    }
+}
+
+}  // namespace openmoo2::app

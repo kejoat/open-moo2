@@ -30,7 +30,8 @@ player's data, named by number.
   401 (400 is inside, 402 outside; the exact right edge is a guess). A pointer outside every zone leaves the bright row
   as it was; the first row is bright until the pointer enters a zone. A click outside the zones does nothing (a click at
   (600, 300) with the second row bright did not choose it); a click inside chooses that row. The answer menu's empty
-  third row was not probed (the remake gives it no zone).
+  third row was not probed (the remake gives it no zone). In the Remake the zones lie on the texts (#235): a click on a row's
+  own text chooses that row; Classic keeps the original's zones.
 * **The refusal's reply** (*verified* 2026-12-18): after "no" one message at the bottom, a click returns to the map. It is
   the first sentence of message 0x15; when the human was the elected candidate, message 0x16 (it starts with a blank)
   follows in the same paragraph with the leader of the other candidate, who becomes the new high master.

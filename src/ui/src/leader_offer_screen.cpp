@@ -34,17 +34,16 @@ constexpr std::int32_t kSkillsWidthAfterTurn = 201;  // the skill values stand 6
 constexpr render::Point kRejectAt{44, 226};
 constexpr render::Point kHireAt{175, 226};
 
-// `formatted`: the formatted printer of the offer after a turn leaves the space at a line break out twice, so every
-// line but the last stands half a space further right than its centre. It also breaks a line that just fits.
-void draw_centred(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Rect box,
-                  bool formatted = false) {
+// Each line centred by its own width. The sentences of the offer after a turn begin with a space, which the original's
+// printer counts: it takes part in the line break and moves the first line half a space to the right.
+void draw_centred(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Rect box) {
     render::ParagraphStyle style;
     style.font = 3;
     style.colours[0] = kLeaderTextNormal;
     style.outline_style = 4;
     style.outline_colour = 0;
     style.hspace = 1;
-    const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, formatted ? box.w - 2 : box.w);
+    const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, box.w);
     const std::int32_t top = box.y + box.h / 2 - layout.height() / 2;
     render::TextStyle ts;
     ts.font = style.font;
@@ -52,14 +51,13 @@ void draw_centred(Surface& surface, const render::FontSet& fonts, std::string_vi
     ts.outline_style = style.outline_style;
     ts.outline_colour = style.outline_colour;
     ts.hspace = style.hspace;
-    const std::int32_t shift = formatted ? render::text_width(fonts, ts, " ") / 2 : 0;
     for (std::size_t i = 0; i < layout.lines.size(); ++i) {
-        const std::int32_t left = box.x + (i + 1 < layout.lines.size() ? shift : 0);
         for (const render::ParagraphRun& run : layout.lines[i].runs) {
             const std::int32_t w = render::text_width(fonts, ts, run.text);
+            // One pixel left of the box plus half of the rest with it: a line as wide as the box starts there.
             render::draw_text(surface.pixels(), fonts, ts,
-                              {left + (box.w - w) / 2, top + static_cast<std::int32_t>(i) * layout.pitch}, run.text,
-                              nullptr);
+                              {box.x - 1 + (box.w + 2 - w) / 2, top + static_cast<std::int32_t>(i) * layout.pitch},
+                              run.text, nullptr);
         }
     }
 }
@@ -112,6 +110,29 @@ Expected<std::shared_ptr<const LeaderOfferArt>, std::string> load_leader_offer_a
     return std::shared_ptr<const LeaderOfferArt>{std::move(art)};
 }
 
+std::string leader_gift_text(Assets& assets, std::span<const std::uint8_t> gifts) {
+    constexpr std::size_t kEGiftHeader = 0xD0;   // before the first technology
+    constexpr std::size_t kEGift = 7;            // one technology
+    constexpr std::size_t kResearchFields = 83;  // the technology name list starts with the research fields
+    auto e = assets.e_strings();
+    auto names = assets.tech_names();
+    if (gifts.empty() || !e || !names) {
+        return {};
+    }
+    const auto text = [&](std::size_t number) {
+        auto s = (*e)->at(number);
+        return s ? std::string{*s} : std::string{};
+    };
+    std::string out = text(kEGiftHeader);
+    for (std::size_t i = 0; i < gifts.size(); ++i) {
+        const std::size_t n = kResearchFields + gifts[i];
+        const std::string name = n < (*names)->size() ? (**names)[n] : std::string{};
+        out += i == 0 ? "" : ", ";
+        out += format_game_text(text(kEGift), std::array<FormatArg, 1>{std::string_view{name}});
+    }
+    return out;
+}
+
 void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::size_t kind,
                        LeaderOfferMode mode, LeaderOfferState state, std::string_view gifts) {
     surface.clear_clip();
@@ -151,7 +172,7 @@ void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::L
                                                                                               : kEHired),
                                 args);
     }
-    draw_centred(surface, *art.fonts, trimmed(std::move(text)), box(kTextBox), after_turn);
+    draw_centred(surface, *art.fonts, after_turn ? std::move(text) : trimmed(std::move(text)), box(kTextBox));
     draw_centred(surface, *art.fonts, full, box(kTitleBox));
     put(art.reject[0], kRejectAt);
     // HIRE is dull while the message of a leader who stays away is shown: the box picture holds the dull button.

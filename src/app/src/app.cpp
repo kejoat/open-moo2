@@ -29,6 +29,7 @@
 #include "battle_questions.hpp"
 #include "fleet_handlers.hpp"
 #include "game_sound.hpp"
+#include "home_star.hpp"
 #include "leader_offers.hpp"
 #include "map_boxes.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
@@ -2039,8 +2040,15 @@ void arm_loaded_reports(Session& session, ui::Screen& map) {
     if (!session.save || session.viewer >= 8 || session.save->tail.size() <= kReportsAt) {
         return;
     }
+    if (session.save->header.stardate_x10 == 35000) {
+        // The original asks for the home star's name at turn 0, after a load as well as after a new game.
+        if (auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map)) {
+            ask_loaded_home_star_name(session, *galaxy);
+        }
+        return;
+    }
     const bool through = ((session.save->tail[kReportsAt] >> session.viewer) & 1) != 0;
-    if (session.save->header.stardate_x10 != 35000 && !through) {
+    if (!through) {
         arm_research_prompt(session, map);
     }
 }
@@ -2330,6 +2338,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
     }
     auto screen = std::make_unique<ui::RacesScreen>(std::move(*view), std::move(*art));
     screen->set_audience_handler([&session](const sim::RaceRow& row) -> ui::Transition {
+        if (row.ignored) {  // talking to an empire ends the ignoring (verified 2026-12-19)
+            (void)issue_command(
+                session, sim::Command{.player = session.viewer, .order = sim::ToggleIgnore{.other = row.empire}});
+        }
         auto scene = open_audience_screen(session, row.empire);
         if (!scene) {
             OPENMOO2_LOG_WARN("app", "{}", scene.error());
@@ -2472,6 +2484,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         return Unexpected<std::string>{art.error()};
     }
     auto screen = std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art));
+    screen->set_escape_leaves(session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);
     if (!session.options.animations) {
         screen->stand_still();
     }
@@ -3160,6 +3173,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& 
             return then();
         });
     screen->set_animations(session.options.animations);
+    screen->set_zones_on_text(session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 

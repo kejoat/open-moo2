@@ -92,6 +92,34 @@ TEST_CASE("races screen: Escape and the RETURN button leave, other keys do nothi
     CHECK(screen.handle(mouse(ui::InputEvent::Type::mouse_down, 100, 442)).kind == ui::Transition::Kind::stay);
 }
 
+TEST_CASE("races screen: every action ends its mode, and so does a click on any button", "[ui][races]") {
+    ui::RacesScreen screen(two_empires(), std::make_shared<ui::RacesArt>());
+    int calls = 0;
+    const auto count = [&calls](const sim::RaceRow&) {
+        ++calls;
+        return ui::Transition::stay();
+    };
+    screen.set_audience_handler(count);
+    screen.set_report_handler(count);
+    screen.set_war_handler(count);
+    screen.set_ignore_handler(count);
+    const auto press = [&screen](const render::Rect& r) {
+        screen.handle(mouse(ui::InputEvent::Type::mouse_down, r.x + r.w / 2, r.y + r.h / 2));
+    };
+    for (std::size_t b = 0; b < ui::kRacesButtons.size(); ++b) {
+        press(ui::kRacesButtons[b]);
+        CHECK(screen.state().mode == static_cast<ui::RacesMode>(b + 1));
+        press(ui::races_portrait_rect(0));
+        CHECK(calls == static_cast<int>(b) + 1);
+        CHECK(screen.state().mode == ui::RacesMode::none);
+    }
+    press(ui::races_portrait_rect(0));  // without a mode a portrait does nothing
+    CHECK(calls == 4);
+    press(ui::kRacesButtons[0]);
+    press(ui::kRacesButtons[1]);  // another button only leaves the mode
+    CHECK(screen.state().mode == ui::RacesMode::none);
+}
+
 TEST_CASE("races screen: drawing without pictures or fonts leaves a black screen and does not fail", "[ui][races]") {
     ui::RacesScreen screen(two_empires(), std::make_shared<ui::RacesArt>());
     ui::Surface surface;

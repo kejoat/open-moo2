@@ -294,7 +294,8 @@ change right there, not only in the next turn (*verified*: player +0xAC, +0xB2, 
 
 `MAINPUPS.LBX` picture 0x30 centred on the screen; offsets from its corner: title (11, 12) 285 x 33 (rank, name, title), portrait (13, 55),
 skill lines from (95, 58) 195 wide, text (14, 149) 281 x 62, REJECT (44, 226), HIRE (175, 226). Buttons: pictures 0x3A, 0x3B on this screen,
-0x31, 0x32 after a turn; there the skill values stand 6 pixels further right, and each wrapped line but the last 2 pixels. Text: H 0x124 (upkeep 1) or 0x125 (name, cost, upkeep).
+0x31, 0x32 after a turn; there the skill values stand 6 pixels further right. The text after a turn keeps the space its sentences begin with: it counts for the line
+break and for the centring (*verified*, #235: seven offers pixel equal; a line as wide as the box starts one pixel left of it). Text: H 0x124 (upkeep 1) or 0x125 (name, cost, upkeep).
 
 **After a turn** the same popup asks when a leader offers to join (player +0x5A1 = the record), after the research report and choice:
 text E 2 (rank and name, cost, upkeep, gift sentence). The gift sentence: E 0xD0, then per technology E 7 with its name, ", " between

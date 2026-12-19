@@ -307,6 +307,9 @@ Measured with X screen grabs of the headless run (a new picture every change, ti
 
 ## Home star name prompt (issue #171, verified 2026-12-16, pixel equal)
 
+**A saved game of the first turn** asks again (*verified* 2026-12-19, #235): loading a save of stardate 3500.0 opens the prompt over its map with the star's
+present name; the remake does the same (`app::ask_loaded_home_star_name`).
+
 The prompt is the ruler name dialog's pictures drawn over the galaxy map at a different place, and a popup: the map (its black
 hole animation and fleet blinking) **stands still** while it is open, and the star's own label on the map does **not** change while
 typing (it keeps the race's home name until accept).

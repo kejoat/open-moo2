@@ -151,6 +151,8 @@ public:
     void draw(Surface& surface) override;
     [[nodiscard]] const CouncilState& state() const noexcept { return state_; }
     void set_animations(bool on) noexcept { state_.still = !on; }
+    // Remake: the menu rows answer where their text stands; the original's zones lie eight pixels lower.
+    void set_zones_on_text(bool on) noexcept { zones_on_text_ = on; }
 
 private:
     Transition advance();
@@ -160,6 +162,7 @@ private:
     Outcome outcome_;
     Done done_;
     CouncilState state_{};
+    bool zones_on_text_ = false;
 };
 
 }  // namespace openmoo2::ui

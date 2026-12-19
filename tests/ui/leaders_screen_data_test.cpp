@@ -200,7 +200,8 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
                 return render::Rect{0, 0, 640, 480};
             }
             ui::draw_leader_offer(target, *offer_art, offer_view->row, offer_view->kind,
-                                  ui::LeaderOfferMode::after_turn, *offer, "");
+                                  ui::LeaderOfferMode::after_turn, *offer,
+                                  ui::leader_gift_text(assets, offer_view->gifts));
             const render::Size box = offer_art->box->size;
             return render::Rect{320 - box.w / 2, 240 - box.h / 2, box.w, box.h};
         };

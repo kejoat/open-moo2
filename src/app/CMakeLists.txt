@@ -14,6 +14,7 @@ openmoo2_add_module(app
         src/comforts.cpp
         src/game_menu.cpp
         src/game_sound.cpp
+        src/home_star.cpp
         src/input_script.cpp
         src/map_boxes.cpp
         src/new_game.cpp
