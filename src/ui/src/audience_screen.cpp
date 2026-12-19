@@ -97,13 +97,12 @@ void print_at(Surface& surface, const render::FontSet& fonts, const render::Text
     render::draw_text(surface.pixels(), fonts, style, {x, y}, text, clip ? &*clip : nullptr);
 }
 
-// Text of an entry, trailing NUL padding cut.
+}  // namespace
+
 std::string_view letter_of_language(unsigned language) {
     static constexpr std::array<std::string_view, 5> kLetters{"E", "G", "F", "S", "I"};
     return kLetters[std::min<std::size_t>(language, kLetters.size() - 1)];
 }
-
-}  // namespace
 
 std::string fill_audience_text(std::string_view text, const sim::AudienceView& view, std::string_view viewer_race,
                                std::string_view other_race) {
@@ -154,6 +153,7 @@ const AudienceMenuText* menu_text(const AudienceArt& art, const AudienceState& s
             return &art.gift_menu;
         case AudienceLevel::pick:
         case AudienceLevel::exchange_ask:
+        case AudienceLevel::request:
             return &state.pick;
         case AudienceLevel::treaty:
             return &art.treaty_menu;
@@ -435,20 +435,16 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
 
     // The greeting (or the refusal): one of the alternative wordings of a diplomacy message entry.
     const std::size_t number = view.talks ? kGreeting + (view.dislikes ? 1 : 0) : view.refusal_message;
-    const std::string archive = std::format("DIPLOMS{}.LBX", letter_of_language(assets.language()));
-    auto bytes = assets.files().entry(archive, number);
-    if (!bytes) {
-        return fail(bytes.error());
-    }
-    auto entry = formats::parse_diplomacy(*bytes, std::format("{}:{}", archive, number));
+    const auto entry = load_diplomacy_message(assets, static_cast<int>(number));
     if (!entry) {
-        return fail(entry.error().message);
+        return fail(entry.error());
     }
     if (entry->used_slots > 0) {
         sim::Rng rng(view.greeting_wording);
-        const std::size_t slot =
-            view.statement ? view.pick % entry->used_slots : rng.rnd(static_cast<std::uint32_t>(entry->used_slots)) - 1;
-        art->message = fill_audience_text(entry->slots[slot], view, viewer_race, other_race) + view.afterword;
+        const std::size_t slot = view.statement && view.pick
+                                     ? *view.pick % entry->used_slots
+                                     : rng.rnd(static_cast<std::uint32_t>(entry->used_slots)) - 1;
+        art->message = fill_audience_text(entry->slots[slot], view, viewer_race, other_race);
     }
     // The replies the proposals and answers can have: the messages 0x42 and 0x82..0xAF with their wordings; the two
     // greetings before them come back after a demand that leaves the message as it is.
@@ -456,26 +452,22 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
         if (n > 0x42 && n < kGreeting) {
             continue;
         }
-        auto bytes_n = assets.files().entry(archive, n);
-        if (!bytes_n) {
-            continue;
-        }
-        auto parsed = formats::parse_diplomacy(*bytes_n, std::format("{}:{}", archive, n));
+        const auto parsed = load_diplomacy_message(assets, static_cast<int>(n));
         for (std::size_t k = 0; parsed && k < parsed->used_slots; ++k) {
             art->replies[static_cast<int>(n)].push_back(
                 fill_audience_text(parsed->slots[k], view, viewer_race, other_race));
+        }
+    }
+    if (view.request.message != 0) {
+        if (auto error = add_audience_request(assets, view, viewer_race, other_race, *art)) {
+            return fail(std::move(*error));
         }
     }
     return std::shared_ptr<const AudienceArt>{std::move(art)};
 }
 
 std::uint8_t audience_wordings(Assets& assets, std::size_t message) {
-    const std::string archive = std::format("DIPLOMS{}.LBX", letter_of_language(assets.language()));
-    auto bytes = assets.files().entry(archive, message);
-    if (!bytes) {
-        return 0;
-    }
-    auto entry = formats::parse_diplomacy(*bytes, std::format("{}:{}", archive, message));
+    const auto entry = load_diplomacy_message(assets, static_cast<int>(message));
     return entry ? entry->used_slots : std::uint8_t{0};
 }
 
@@ -714,6 +706,7 @@ AudienceScreen::AudienceScreen(sim::AudienceView view, std::shared_ptr<const Aud
         state_.empty_room = true;
         state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames);
     }
+    state_.closing = view_.request.message != 0;  // (no menu before the request)
     reset_menu();
 }
 
@@ -769,6 +762,7 @@ ScreenHelp AudienceScreen::help() const {
             break;
         case AudienceLevel::counter:
         case AudienceLevel::exchange_ask:
+        case AudienceLevel::request:
             break;
     }
     return help::whole_screen(help::kAudience);
@@ -1112,7 +1106,9 @@ void AudienceScreen::fill_pick_page() {
         menu.entries.push_back(art_->next_page);
         page_values_.push_back(-2);
     }
-    menu.entries.push_back(art_->cancel);
+    // (the request of an empire ends with the words of the counter-offer's refusal)
+    const bool request = state_.level == AudienceLevel::request && !art_->counter_menu.entries.empty();
+    menu.entries.push_back(request ? art_->counter_menu.entries.back() : art_->cancel);
     page_values_.push_back(-3);
     reset_menu();
 }
@@ -1300,6 +1296,9 @@ void AudienceScreen::skip_entrance() {
 
 Transition AudienceScreen::react(const InputEvent& event) {
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
+    if (view_.request.message != 0) {
+        return request_event(event);
+    }
     if (view_.statement || state_.empty_room) {
         if (event.type != InputEvent::Type::key_down && event.type != InputEvent::Type::mouse_down) {
             return Transition::stay();

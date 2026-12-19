@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -63,6 +64,15 @@ struct AudienceStarDot {
     friend bool operator==(const AudienceStarDot&, const AudienceStarDot&) = default;
 };
 
+// What an empire that came by itself asks (docs/re/diplomacy-actions.md "Requests of other empires"): after the
+// greeting its message comes with the answers. Message 0 = the usual audience.
+struct AudienceRequest {
+    std::uint8_t message = 0;            // number in the diplomacy texts
+    std::uint32_t wording = 0;           // the generator right before the pick of the message's wording
+    std::vector<std::uint16_t> techs{};  // message 0x65: the technologies to choose from, best first
+    friend bool operator==(const AudienceRequest&, const AudienceRequest&) = default;
+};
+
 struct AudienceView {
     std::uint8_t viewer = 0;                     // the empire that asks for the audience (the commands' player)
     std::uint8_t empire = 0;                     // the other empire
@@ -90,9 +100,9 @@ struct AudienceView {
     // above 0x83 of that message.
     bool statement = false;
     std::map<std::uint8_t, std::string> facts{};
-    std::string afterword{};             // a text the original puts behind some messages
-    std::uint32_t pick = 0;              // chooses the wording of the greeting among the alternatives
-    std::uint32_t greeting_wording = 0;  // the generator right before the pick of the greeting's wording
+    std::optional<std::uint32_t> pick{};  // a given wording of the statement or request (captures), by its place
+    std::uint32_t greeting_wording = 0;   // the generator right before the pick of the greeting's wording
+    AudienceRequest request{};
     friend bool operator==(const AudienceView&, const AudienceView&) = default;
 };
 

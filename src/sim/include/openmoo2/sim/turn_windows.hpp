@@ -38,8 +38,8 @@ struct ArrivalReport {
 [[nodiscard]] std::optional<ArrivalReport> next_arrival_report(const TurnState& state, PlayerId player);
 
 // The ambassador of another empire has something to say (player byte +0x657 + viewer of that empire): the number of
-// the message in the diplomacy texts. Only statements: proposals that want an answer (`is_proposal_message`) are not
-// shown.
+// the message in the diplomacy texts. A statement is marked as read (`ReadReport`), a message that asks something
+// (`is_proposal_message`) is answered (`AnswerEmpire`).
 struct EmpireMessage {
     std::uint8_t empire = 0;
     std::uint8_t message = 0;
@@ -58,6 +58,11 @@ struct MessageDraws {
     friend bool operator==(const MessageDraws&, const MessageDraws&) = default;
 };
 MessageDraws draw_message_scene(Rng& rng, std::uint8_t wordings) noexcept;
+
+// The technologies (best first) an empire that wants to exchange (message 0x65) lets the player choose from.
+[[nodiscard]] std::vector<std::uint16_t> empire_request_techs(TurnState& state, const DiplomacyRules& diplomacy,
+                                                              const ResearchRules& research, PlayerId player,
+                                                              int empire);
 
 // The colony with an empty build queue whose screen opens next (highest number first).
 [[nodiscard]] std::optional<std::uint16_t> next_idle_colony(const TurnState& state, PlayerId player);

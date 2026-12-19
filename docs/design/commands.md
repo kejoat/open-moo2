@@ -113,6 +113,12 @@ TARGET`, `gift P O KIND AMOUNT` (second session, 24 more cases). `exchange P O G
 audiences between humans. The results also carry the generator states the scene picks its wordings with (#249). `audience_offers` gives the UI the usable
 entries and the lists of the pickers.
 
+**Requests of other empires (#270, 2026-12-19):** `AnswerEmpire{empire, accept, take}` (text form `answer P EMPIRE 0|1 TECH`) answers the
+question an empire came with after a turn; `take` is the technology the player chooses in an exchange (0 otherwise). Refusals: `not_possible`
+(the empire asks nothing, or does not offer that technology). Effects per message and the replies:
+[`../re/diplomacy-actions.md`](../re/diplomacy-actions.md) "Requests of other empires". The command makes the draws of the whole scene and
+clears the message byte; a statement is heard with `ReadReport` kind 3 instead.
+
 ## Order type 6: the empire (2026-12-19, issue #243)
 
 | Command | Original | Validation (refusal code) | Effect |

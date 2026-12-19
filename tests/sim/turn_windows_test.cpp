@@ -5,6 +5,7 @@
 #include "openmoo2/sim/turn_windows.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
 #include <memory>
 
@@ -166,20 +167,29 @@ TEST_CASE("turn windows: a breakthrough names the known applications of the fiel
     CHECK(t->reports_done == 1);
 }
 
-TEST_CASE("turn windows: statements of the empires in order, proposals and ignored empires not", "[sim][reports]") {
+TEST_CASE("turn windows: messages of the empires in order, those of ignored empires not", "[sim][reports]") {
     const TurnRules rules = classic_rules();
     auto t = quiet_state();
     t->players.w8(1, 0x657, 0x61);  // a proposal
     t->players.w8(2, 0x657, 3);
-    REQUIRE(next_empire_message(*t, kMe) == EmpireMessage{.empire = 2, .message = 3});
-    t->players.w8(kMe, 0xE60, 4);
+    REQUIRE(next_empire_message(*t, kMe) == EmpireMessage{.empire = 1, .message = 0x61});
+    t->players.w8(kMe, 0xE60, 6);
     CHECK(!next_empire_message(*t, kMe));
-    t->players.w8(kMe, 0xE60, 0);
+    t->players.w8(kMe, 0xE60, 2);
+    REQUIRE(next_empire_message(*t, kMe) == EmpireMessage{.empire = 2, .message = 3});
+    // A proposal wants an answer, a statement none.
     CHECK(apply_command(*t, rules, read(ReadReport::Kind::message, 1)).refusal == CommandRefusal::not_possible);
+    CHECK(apply_command(*t, rules, {.player = kMe, .order = AnswerEmpire{.empire = 2}}).refusal ==
+          CommandRefusal::not_possible);
     const int treaty = t->players.u8(2, 0x627);
     REQUIRE(apply_command(*t, rules, read(ReadReport::Kind::message, 2)).ok());
     CHECK(t->players.u8(2, 0x657) == 0);
     CHECK(t->players.u8(2, 0x627) == treaty);  // a greeting changes nothing
+    Rng scene(1);                              // the scene's music and, twice, the wording
+    (void)scene.rnd(3);
+    (void)scene.next_raw();
+    (void)scene.next_raw();
+    CHECK(t->rng.seed() == scene.seed());
     CHECK(!next_empire_message(*t, kMe));
 }
 
@@ -268,4 +278,90 @@ TEST_CASE("turn windows: the command's text form", "[sim][reports]") {
     CHECK(*back == c);
     CHECK(!parse_command("read 0 4 0"));
     CHECK(!parse_command("read 0"));
+}
+
+TEST_CASE("empire requests: an offered pact is signed or not", "[sim][reports][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    auto t = quiet_state();
+    t->players.w8(1, 0x657, 0x61);
+    const bool accept = GENERATE(true, false);
+    const CommandResult r =
+        apply_command(*t, rules, {.player = kMe, .order = AnswerEmpire{.empire = 1, .accept = accept}});
+    REQUIRE(r.ok());
+    CHECK(r.reply == 0);
+    CHECK(t->players.u8(1, 0x627) == (accept ? 1 : 0));
+    CHECK(t->players.u8(kMe, 0x627 + 1) == (accept ? 1 : 0));
+    CHECK(t->players.u8(1, 0x657) == 0);
+    CHECK(!next_empire_message(*t, kMe));
+    CHECK(t->reports_done == 1);
+}
+
+TEST_CASE("empire requests: a demand is paid or refused", "[sim][reports][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    auto t = quiet_state();
+    const auto money = [&](int p) { return t->players.u32(p, 0x32); };
+    const auto answer = [&](bool accept) {
+        return apply_command(*t, rules, {.player = kMe, .order = AnswerEmpire{.empire = 1, .accept = accept}});
+    };
+    t->players.w32(kMe, 0x32, 100);
+    t->players.w16(kMe, 0x777 + 2, 60);  // what it wants from the player
+    t->players.w16(1, 0x837, -1);        // no planet in mind
+    SECTION("paid") {
+        t->players.w8(1, 0x657, 0x69);
+        const CommandResult r = answer(true);
+        REQUIRE(r.ok());
+        CHECK(r.reply == 0x26);
+        CHECK(money(kMe) == 40);
+        CHECK(money(1) == 60);
+    }
+    SECTION("refused: only words") {
+        t->players.w8(1, 0x657, 0x69);
+        CHECK(answer(false).reply == 0x25);
+        CHECK(money(kMe) == 100);
+        CHECK(t->players.u8(1, 0x627) < 4);
+    }
+    SECTION("refused tribute: war at once") {
+        t->players.w8(1, 0x657, 0x6A);
+        CHECK(answer(false).reply == 0xB3);
+        CHECK(t->players.u8(1, 0x627) >= 4);
+    }
+    SECTION("refused tribute with a planet in mind: the war comes later") {
+        t->players.w8(1, 0x657, 0x6A);
+        t->players.w16(1, 0x837, 12);
+        t->players.w8(1, 0x887, 0x22);
+        CHECK(answer(false).reply == 0);
+        CHECK(t->players.i16(1, 0x7C7) == 12);
+        CHECK(t->players.u8(1, 0x7C9) == 0x22);
+        CHECK(t->players.u8(1, 0x627) < 4);
+    }
+}
+
+TEST_CASE("empire requests: the escape key's answer when nobody reads the windows", "[sim][reports][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    auto t = quiet_state();
+    t->players.w8(1, 0x657, 0x62);
+    t->players.w8(2, 0x657, 0x7D);
+    read_turn_windows(*t, rules, kMe);
+    CHECK(!next_empire_message(*t, kMe));
+    CHECK(t->players.u8(1, 0x627) == 0);
+}
+
+TEST_CASE("empire requests: an exchange needs a technology of the list", "[sim][reports][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    auto t = quiet_state();
+    t->players.w8(1, 0x657, 0x65);
+    const CommandResult r =
+        apply_command(*t, rules, {.player = kMe, .order = AnswerEmpire{.empire = 1, .accept = true, .take = 20}});
+    CHECK(r.refusal == CommandRefusal::not_possible);
+    CHECK(t->players.u8(1, 0x657) == 0x65);  // still waiting
+}
+
+TEST_CASE("empire requests: the order has a text form", "[sim][commands]") {
+    const Command c{.player = 2, .order = AnswerEmpire{.empire = 5, .accept = true, .take = 140}};
+    CHECK(to_text(c) == "answer 2 5 1 140");
+    const auto back = parse_command("answer 2 5 1 140");
+    REQUIRE(back.has_value());
+    CHECK(*back == c);
+    CHECK(!parse_command("answer 2 5 2 0").has_value());
+    CHECK(!parse_command("answer 2 5 1").has_value());
 }
