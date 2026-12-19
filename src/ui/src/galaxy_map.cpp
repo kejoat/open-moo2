@@ -9,6 +9,7 @@
 #include "map_star_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/pattern_line.hpp"
+#include "openmoo2/ui/map_distance_screen.hpp"
 #include "openmoo2/ui/map_zoom_screen.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 
@@ -76,8 +77,7 @@ constexpr std::uint8_t kStardateColours[3] = {14, 23, 15};  // slot 0, slots 1 a
 constexpr render::Point kStardateCentre{580, 29};           // centre x and top y of the stardate text
 constexpr std::int32_t kStarSpriteWidths[6] = {33, 29, 25, 23, 21, 17};
 
-// Patterns of the movement lines (docs/re/galaxy-map.md "Movement lines"): the viewer's own fleets, all others.
-constexpr render::LinePattern kOwnLinePattern = {110, 111, 114, 116, 116, 114, 111, 110};
+// Pattern of the movement lines (docs/re/galaxy-map.md "Movement lines") of fleets that are not the viewer's.
 constexpr render::LinePattern kForeignLinePattern = {73, 74, 77, 79, 79, 77, 74, 73};
 // Wormhole lines are solid, in palette index 4 (docs/re/galaxy-map.md "Wormhole lines").
 constexpr render::LinePattern kWormholePattern = {4, 4, 4, 4, 4, 4, 4, 4};
@@ -945,6 +945,12 @@ Transition GalaxyMapScreen::original_key(const InputEvent& event) {
                 return next_own_star(true);
             case 6:
                 return next_own_star(false);
+            case 9:
+                return original_keys_->distance
+                           ? Transition::push(std::make_unique<MapDistanceScreen>(*this, original_keys_->distance))
+                           : Transition::stay();
+            case 10:
+                return open(original_keys_->save);
             default:
                 return Transition::stay();
         }

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/map_marks.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -16,6 +17,9 @@ namespace openmoo2::ui {
 inline constexpr std::uint8_t kPlainText[2] = {1, 12};
 inline constexpr std::uint8_t kEmpireText[8][2] = {{74, 79}, {99, 104},  {111, 116}, {12, 22},
                                                    {63, 67}, {149, 154}, {46, 51},   {86, 91}};
+
+// Pattern of the viewer's own movement lines and of every other green line (docs/re/galaxy-map.md "Movement lines").
+inline constexpr render::LinePattern kOwnLinePattern = {110, 111, 114, 116, 116, 114, 111, 110};
 
 [[nodiscard]] std::size_t name_font(std::uint16_t scale) noexcept;
 [[nodiscard]] bool has_map_name(const sim::GalaxyView& view, std::size_t star) noexcept;

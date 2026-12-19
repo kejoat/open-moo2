@@ -23,10 +23,10 @@ sim::StarSight star_at(std::uint16_t x, std::uint16_t y, std::string name, sim::
             .y = y,
             .size = 2,
             .spectral = sim::StarClass::white,
-            .explored = true,
             .name = std::move(name),
             .name_tone = tone,
-            .owner_colour = colour};
+            .owner_colour = colour,
+            .explored = true};
 }
 
 sim::GalaxyView small_view(std::vector<sim::StarSight> stars) {

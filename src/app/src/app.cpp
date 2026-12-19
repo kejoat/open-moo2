@@ -112,6 +112,7 @@
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "original_map_keys.hpp"
 #include "planet_facts.hpp"
 #include "settings_effects.hpp"
 #include "turn_run.hpp"
@@ -784,8 +785,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         map->set_camera(&session.map_camera);  // zoom and scroll (docs/design/widescreen.md)
     } else {
         map->set_zoom(&session.map_zoom);
-        map->set_original_keys({.own_star = [&session](std::size_t star) { return has_own_colony(session, star); },
-                                .relocations = [&session] { return relocation_notice(session); }});
+        map->set_original_keys(original_map_keys(session));
     }
     map->set_values_source(map_values_source(session));
     // A click on a star opens its system popup; the popup opens the colony screen of an own colony (as the original:
