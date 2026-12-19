@@ -41,6 +41,8 @@ public:
     Transition handle(const InputEvent& /*event*/) override { return Transition::stay(); }
     Transition tick() override;
     void draw(Surface& surface) override { draw_growing_frame(surface, from_, box_, step_, seed_); }
+    // The box without the rest of the growth; this screen is of no use afterwards.
+    [[nodiscard]] std::unique_ptr<Screen> take_box() noexcept { return std::move(opened_); }
 
 private:
     render::Point from_;

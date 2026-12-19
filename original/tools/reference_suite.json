@@ -521,6 +521,17 @@
    }
   },
   {
+   "id": "ui-news",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "news: the studio*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_NEWS_CASES": "refs:ui-news/cases.txt"
+   }
+  },
+  {
    "id": "ui-fleet-panel",
    "why": "screens against DOSBox captures",
    "tests": [

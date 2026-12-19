@@ -62,7 +62,8 @@ Expected<std::shared_ptr<const InvaderRoomArt>, std::string> load_invader_room_a
     return std::shared_ptr<const InvaderRoomArt>{std::move(art)};
 }
 
-InvaderRoomScreen::InvaderRoomScreen(std::shared_ptr<const InvaderRoomArt> art) : art_(std::move(art)) {
+InvaderRoomScreen::InvaderRoomScreen(std::shared_ptr<const InvaderRoomArt> art, bool animated)
+    : art_(std::move(art)), animated_(animated) {
     draw_frame();
 }
 
@@ -81,6 +82,9 @@ Transition InvaderRoomScreen::handle(const InputEvent& event) {
 }
 
 Transition InvaderRoomScreen::tick() {
+    if (!animated_) {
+        return Transition::stay();
+    }
     // One picture per two ticks of the original's 18.2 Hz clock (the screen clock runs at 60 Hz).
     constexpr std::int32_t kClockPerScreenTick = 18207;
     constexpr std::int32_t kClockPerFrame = 2 * 60000;

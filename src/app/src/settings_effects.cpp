@@ -85,6 +85,13 @@ ui::Transition grow_open(const Session& session, render::Point from, render::Rec
     return ui::Transition::push(std::move(frame));
 }
 
+ui::Transition box_at_once(ui::Transition opened) {
+    if (auto* frame = dynamic_cast<ui::GrowingBoxScreen*>(opened.next.get())) {
+        opened.next = frame->take_box();
+    }
+    return opened;
+}
+
 void note_colony_opened(Session& session, std::uint16_t colony) {
     mark(session, [&](save::SaveFile& game) { save::note_colony_opened(game, colony, session.viewer); });
 }

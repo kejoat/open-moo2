@@ -37,7 +37,8 @@ struct InvaderRoomArt {
 
 class InvaderRoomScreen final : public Screen {
 public:
-    explicit InvaderRoomScreen(std::shared_ptr<const InvaderRoomArt> art);
+    // `animated` = the settings' animations are on; otherwise the room stays on its first picture.
+    explicit InvaderRoomScreen(std::shared_ptr<const InvaderRoomArt> art, bool animated = true);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "invader-room"; }
     Transition handle(const InputEvent& event) override;
@@ -50,6 +51,7 @@ private:
     void draw_frame();
 
     std::shared_ptr<const InvaderRoomArt> art_;
+    bool animated_ = true;
     render::Framebuffer8 picture_{kScreenSize};
     std::size_t frame_ = 0;
     std::int32_t clock_ = 0;

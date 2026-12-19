@@ -802,7 +802,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
                                 .reopen =
                                     [&session, galaxy, star] {
                                         refresh_map(session, *galaxy);
-                                        ui::Transition again = galaxy->open_star(star);
+                                        ui::Transition again = box_at_once(galaxy->open_star(star));
                                         return again.next ? ui::Transition::replace(std::move(again.next))
                                                           : ui::Transition::pop();
                                     }});
@@ -1241,7 +1241,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         refresh_map(session, map);
         map.set_selected_fleet(std::nullopt);
         const auto now = ship ? save::fleet_of_slot(*session.save, map.view(), *ship) : std::nullopt;
-        ui::Transition panel = now ? map.open_fleet(*now) : ui::Transition::stay();
+        ui::Transition panel = now ? box_at_once(map.open_fleet(*now)) : ui::Transition::stay();
         if (auto* box = dynamic_cast<ui::FleetPanel*>(panel.next.get())) {
             box->clear_marks();  // as in the original
             return ui::Transition::replace(std::move(panel.next));

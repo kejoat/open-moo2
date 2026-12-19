@@ -361,7 +361,8 @@ ui::Transition next_invader_notice(Session& session) {
             OPENMOO2_LOG_WARN("app", "{}", art.error());
             return ui::Transition::stay();
         }
-        return ui::Transition::push(std::make_unique<ui::InvaderRoomScreen>(std::move(*art)));
+        return ui::Transition::push(
+            std::make_unique<ui::InvaderRoomScreen>(std::move(*art), session.options.animations));
     }
     if (session.audio_sink == nullptr) {  // no clips without a sound sink
         return ui::Transition::stay();
