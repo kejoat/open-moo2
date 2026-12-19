@@ -91,8 +91,8 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
             const auto state = to_turn_state(save, "fleet panel");
             v.takes_orders = state && sim::ship_takes_orders(*state, v.ships.front().slot);
         }
-        const int goal = first.star_or_trip - (first.mode == 1 ? kTripBase : kOrderBase);
-        if ((first.mode == 1 || first.mode == 2) && goal >= 0 && goal <= save.star_count) {
+        const int goal = first.star_or_trip - (first.mode == kInTransit ? kTripBase : kOrderBase);
+        if ((first.mode == kInTransit || first.mode == kOrdered) && goal >= 0 && goal <= save.star_count) {
             v.to_extra_star = goal == save.star_count;
             v.transit_star = v.to_extra_star ? sim::kNoStar : static_cast<std::uint16_t>(goal);
         }
