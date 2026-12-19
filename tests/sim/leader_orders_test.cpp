@@ -1,0 +1,270 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The player's leader orders (docs/re/leaders-screen.md "Actions", #247) on a small hand-made state: what each step
+// changes, the travel times, the refusals and the text form. The parity with the original's saves is the data-gated
+// commands_parity_test.cpp.
+#include "openmoo2/sim/leader_orders.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/commands.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+TurnRules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+constexpr int kOfficer = 3, kOfficer2 = 4, kGovernor = 10, kGovernor2 = 11, kOffer = 12, kForeign = 20;
+
+void leader(TurnState& s, int lid, int kind, int status, int employer, int place, int timer = 0) {
+    s.leaders.w8(lid, 0x23, kind);
+    s.leaders.w16(lid, 0x32, 2);  // hire value
+    s.leaders.w16(lid, 0x35, place);
+    s.leaders.w8(lid, 0x37, timer);
+    s.leaders.w8(lid, 0x39, status);
+    s.leaders.w8(lid, 0x3A, employer);
+}
+
+// Empire 0 with colonies at the stars 0 (capital) and 1; the ships 0 (at home), 1 and 2 (at star 1), 3 (a support
+// ship at home) and 4 (foreign).
+TurnState state() {
+    TurnState s;
+    for (int c = 0; c < kColonySlotCount; ++c) {
+        s.colonies.w8(c, 0, 0xFF);
+    }
+    for (int st = 0; st < kStarSlotCount; ++st) {
+        for (int k = 0; k < 8; ++k) {
+            s.stars.w8(st, 0x42 + k, 0xFF);
+        }
+        for (int k = 0; k < 5; ++k) {
+            s.stars.w16(st, 0x4A + 2 * k, 0xFFFF);
+        }
+    }
+    for (int l = 0; l < kLeaderSlotCount; ++l) {
+        s.leaders.w8(l, 0x39, 0xFF);
+        s.leaders.w8(l, 0x3A, 0xFF);
+        s.leaders.w16(l, 0x35, 0xFFFF);
+    }
+    for (int sh = 0; sh < kShipSlotCount; ++sh) {
+        s.ships.w8(sh, 0x63, 0xFF);
+        s.ships.w8(sh, 0x64, 5);
+        s.ships.w16(sh, 0x74, 0xFFFF);
+    }
+    s.num_players = 2;
+    s.num_colonies = 0;
+    s.num_ships = 5;
+    s.num_stars = 3;
+    s.num_planets = 2;
+    s.players.w8(0, 0x28, 100);
+    s.players.w8(1, 0x28, 1);
+    s.players.w32(0, 0x32, 1000);
+    for (int p = 0; p < 2; ++p) {
+        s.players.w8(p, 0x5A1, 0xFF);
+    }
+    for (int st = 0; st < 3; ++st) {
+        s.stars.w16(st, 0x0F, 100 * (st + 1));
+        s.stars.w16(st, 0x11, 50);
+    }
+    s.stars.w8(0, 0x38, 1);
+    s.stars.w8(1, 0x38, 1);
+    for (int sh = 0; sh < 5; ++sh) {
+        const int star = sh == 1 || sh == 2 ? 1 : 0;
+        s.ships.w8(sh, 0x63, sh == 4 ? 1 : 0);
+        s.ships.w8(sh, 0x64, 0);
+        s.ships.w16(sh, 0x65, star);
+        s.ships.w16(sh, 0x67, 100 * (star + 1));
+        s.ships.w16(sh, 0x69, 50);
+    }
+    s.ships.w8(3, 0x11, 1);
+    leader(s, kOfficer, 0, 0, 0, 0xFFFF);
+    leader(s, kOfficer2, 0, 1, 0, 1, 3);
+    s.ships.w16(1, 0x74, kOfficer2);
+    leader(s, kGovernor, 1, 0, 0, 0xFFFF);
+    leader(s, kGovernor2, 1, 1, 0, 1, 2);
+    s.stars.w8(1, 0x42, kGovernor2);
+    leader(s, kOffer, 1, 4, 0, 0xFFFF, 7);
+    leader(s, kForeign, 0, 0, 1, 0xFFFF);
+    return s;
+}
+
+Command orders(std::vector<LeaderStep> steps) {
+    return {.player = 0, .order = LeaderOrders{.steps = std::move(steps)}};
+}
+
+LeaderStep assign(int lid, int target) {
+    return {LeaderAction::assign, static_cast<std::uint8_t>(lid), static_cast<std::uint16_t>(target)};
+}
+
+bool same_tables(const TurnState& a, const TurnState& b) {
+    return a.leaders.bytes() == b.leaders.bytes() && a.ships.bytes() == b.ships.bytes() &&
+           a.stars.bytes() == b.stars.bytes() && a.players.bytes() == b.players.bytes();
+}
+
+}  // namespace
+
+TEST_CASE("leader orders: hiring pays the price and the leader waits in the pool", "[leaders][commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = state();
+    const auto r = apply_command(s, rules, orders({{LeaderAction::hire, kOffer}}));
+    INFO(r.message);
+    REQUIRE(r.ok());
+    CHECK(r.bc > 0);
+    CHECK(s.players.u32(0, 0x32) == 1000U - static_cast<unsigned>(r.bc));
+    CHECK(s.leaders.u8(kOffer, 0x39) == 0);
+    CHECK(s.leaders.u8(kOffer, 0x37) == 0);
+
+    TurnState poor = state();
+    poor.players.w32(0, 0x32, r.bc - 1);
+    const TurnState before = poor;
+    const auto no = apply_command(poor, rules, orders({{LeaderAction::hire, kOffer}}));
+    CHECK(no.refusal == CommandRefusal::cannot_afford);
+    CHECK(no.bc == 1);
+    CHECK(same_tables(poor, before));
+}
+
+TEST_CASE("leader orders: travel times follow the state at opening", "[leaders][commands]") {
+    const TurnState s = state();
+    const LeaderVisit v = open_leader_visit(s, 0);
+    CHECK(leader_travel_turns(s, v, 0, kOfficer, 0) == 0);   // from the pool to a ship at the capital
+    CHECK(leader_travel_turns(s, v, 0, kOfficer, 1) == 5);   // elsewhere
+    CHECK(leader_travel_turns(s, v, 0, kOfficer2, 2) == 3);  // another ship at the place it travels to
+    CHECK(leader_travel_turns(s, v, 0, kOfficer2, 0) == 5);  // at work: the capital is not near
+    CHECK(leader_travel_turns(s, v, 0, kGovernor, 0) == 0);
+    CHECK(leader_travel_turns(s, v, 0, kGovernor, 1) == 5);
+    CHECK(leader_travel_turns(s, v, 0, kGovernor2, 1) == 2);
+    CHECK(leader_travel_turns(s, v, 0, kGovernor2, 0) == 5);
+}
+
+TEST_CASE("leader orders: assigning frees the old post and pools its holder", "[leaders][commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = state();
+    REQUIRE(apply_command(s, rules, orders({assign(kGovernor, 1), assign(kOfficer, 1)})).ok());
+    CHECK(s.leaders.u8(kGovernor, 0x39) == 1);
+    CHECK(s.leaders.i16(kGovernor, 0x35) == 1);
+    CHECK(s.leaders.u8(kGovernor, 0x37) == 5);
+    CHECK(s.stars.u8(1, 0x42) == kGovernor);
+    CHECK(s.leaders.u8(kGovernor2, 0x39) == 0);
+    CHECK(s.leaders.i16(kGovernor2, 0x35) == -1);
+    CHECK(s.ships.i16(1, 0x74) == kOfficer);
+    CHECK(s.leaders.u8(kOfficer2, 0x39) == 0);
+
+    // Away and back in one visit: nothing is lost.
+    TurnState back = state();
+    const TurnState before = back;
+    REQUIRE(apply_command(back, rules, orders({assign(kGovernor2, 0), assign(kGovernor2, 1)})).ok());
+    CHECK(back.leaders.bytes() == before.leaders.bytes());
+    CHECK(back.stars.bytes() == before.stars.bytes());
+}
+
+TEST_CASE("leader orders: the pool is left when the screen closes", "[leaders][commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState open = state();
+    REQUIRE(run_leader_steps(open, rules, 0, {{LeaderAction::pool, kGovernor2}}, false).ok());
+    CHECK(open.leaders.u8(kGovernor2, 0x39) == 2);
+    CHECK(open.leaders.u8(kGovernor2, 0x37) == 2);  // the timer stays until the screen closes
+    CHECK(open.stars.u8(1, 0x42) == 0xFF);
+
+    TurnState s = state();
+    REQUIRE(apply_command(s, rules, orders({{LeaderAction::pool, kGovernor2}, {LeaderAction::pool, kOfficer2}})).ok());
+    CHECK(s.leaders.u8(kGovernor2, 0x39) == 0);
+    CHECK(s.leaders.u8(kGovernor2, 0x37) == 0);
+    CHECK(s.leaders.i16(kGovernor2, 0x35) == -1);
+    CHECK(s.ships.i16(1, 0x74) == -1);
+}
+
+TEST_CASE("leader orders: dismissing frees the leader for other empires", "[leaders][commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = state();
+    REQUIRE(
+        apply_command(s, rules, orders({{LeaderAction::dismiss, kOfficer2}, {LeaderAction::dismiss, kOffer}})).ok());
+    for (const int lid : {kOfficer2, kOffer}) {
+        CHECK(s.leaders.u8(lid, 0x39) == 0xFF);
+        CHECK(s.leaders.u8(lid, 0x3A) == 0xFF);
+        CHECK(s.leaders.i16(lid, 0x35) == -1);
+    }
+    CHECK(s.ships.i16(1, 0x74) == -1);
+    CHECK(s.players.u32(0, 0x32) == 1000);
+}
+
+TEST_CASE("leader orders: impossible steps refuse the whole order", "[leaders][commands]") {
+    const TurnRules rules = classic_rules();
+    const auto refusal = [&](std::vector<LeaderStep> steps) {
+        TurnState s = state();
+        const TurnState before = s;
+        const auto r = apply_command(s, rules, orders(std::move(steps)));
+        CHECK(same_tables(s, before));
+        CHECK_FALSE(r.message.empty());
+        return r.refusal;
+    };
+    CHECK(refusal({}) == CommandRefusal::not_possible);
+    CHECK(refusal({{LeaderAction::pool, kForeign}}) == CommandRefusal::bad_leader);
+    CHECK(refusal({{LeaderAction::dismiss, 30}}) == CommandRefusal::bad_leader);
+    CHECK(refusal({{LeaderAction::hire, kOfficer}}) == CommandRefusal::not_possible);
+    CHECK(refusal({{LeaderAction::pool, kOffer}}) == CommandRefusal::not_possible);
+    CHECK(refusal({assign(kOffer, 0)}) == CommandRefusal::not_possible);
+    CHECK(refusal({assign(kOfficer, 3)}) == CommandRefusal::bad_ship);  // support ship
+    CHECK(refusal({assign(kOfficer, 4)}) == CommandRefusal::bad_ship);  // foreign
+    CHECK(refusal({assign(kOfficer, 9)}) == CommandRefusal::bad_ship);
+    CHECK(refusal({assign(kGovernor, 2)}) == CommandRefusal::bad_star);  // no colony there
+    CHECK(refusal({assign(kGovernor2, 1)}) == CommandRefusal::not_possible);
+    // A good step before the bad one leaves no trace either.
+    CHECK(refusal({{LeaderAction::hire, kOffer}, assign(kGovernor, 2)}) == CommandRefusal::bad_star);
+}
+
+TEST_CASE("leader orders: the answer to an offer after the turn", "[leaders][commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = state();
+    CHECK_FALSE(pending_leader_offer(s, 0).has_value());
+    CHECK(apply_command(s, rules, {.player = 0, .order = AnswerLeaderOffer{.accept = true}}).refusal ==
+          CommandRefusal::not_possible);
+    leader(s, 15, 1, 0xFF, 0, 0xFFFF);
+    s.players.w8(0, 0x5A1, 15);
+    CHECK(pending_leader_offer(s, 0) == 15);
+
+    TurnState no = s;
+    REQUIRE(apply_command(no, rules, {.player = 0, .order = AnswerLeaderOffer{.accept = false}}).ok());
+    CHECK(no.leaders.u8(15, 0x39) == 4);
+    CHECK(no.players.u8(0, 0x5A1) == 0xFF);
+    CHECK(no.players.u32(0, 0x32) == 1000);
+
+    TurnState yes = s;
+    const auto r = apply_command(yes, rules, {.player = 0, .order = AnswerLeaderOffer{.accept = true}});
+    REQUIRE(r.ok());
+    CHECK(yes.leaders.u8(15, 0x39) == 0);
+    CHECK(yes.players.u8(0, 0x5A1) == 0xFF);
+    CHECK(yes.players.u32(0, 0x32) == 1000U - static_cast<unsigned>(r.bc));
+
+    TurnState poor = s;
+    poor.players.w32(0, 0x32, 0);
+    CHECK(apply_command(poor, rules, {.player = 0, .order = AnswerLeaderOffer{.accept = true}}).refusal ==
+          CommandRefusal::cannot_afford);
+}
+
+TEST_CASE("leader orders: the text form round-trips and names what does not fit", "[leaders][commands]") {
+    const Command c =
+        orders({{LeaderAction::hire, 12}, {LeaderAction::pool, 3}, assign(10, 7), {LeaderAction::dismiss, 4}});
+    CHECK(to_text(c) == "leaders 0 hire 12 pool 3 assign 10 7 dismiss 4");
+    const Command offer{.player = 1, .order = AnswerLeaderOffer{.accept = true}};
+    CHECK(to_text(offer) == "leader-offer 1 1");
+    for (const Command& k : {c, offer}) {
+        const auto back = parse_command(to_text(k));
+        REQUIRE(back.has_value());
+        CHECK(*back == k);
+    }
+    CHECK(parse_command("leaders 0").error().find("at least one more") != std::string::npos);
+    CHECK(parse_command("leaders 0 fire 3").error().find("\"fire\"") != std::string::npos);
+    CHECK(parse_command("leaders 0 assign 3").error().find("needs 2") != std::string::npos);
+    CHECK(parse_command("leaders 0 hire 67").error().find("leader \"67\"") != std::string::npos);
+    CHECK(parse_command("leader-offer 0 2").error().find("answer \"2\"") != std::string::npos);
+}

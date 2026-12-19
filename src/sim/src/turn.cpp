@@ -13,6 +13,7 @@
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
+#include "turn_leaders.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -2469,6 +2470,35 @@ void star_marks(TurnState& ts, int star) {
     recalc_star_marks(ts.stars, ts.planets, ts.colonies, ts.players, star);
 }
 }  // namespace
+
+// The leader shell for the player's orders (leader_orders.cpp, #247).
+std::string run_leader_routine(TurnState& ts, const TurnRules& rules, const std::function<void(Leaders&)>& fn) {
+    sync_shells(ts);
+    TurnReport report;
+    const TurnHooks hooks;
+    Ctx c{ts, rules, hooks, report};
+    c.step = 1;
+    with_leaders(c, [&fn](Leaders& l) { fn(l); });
+    return report.ok ? std::string{} : report.error;
+}
+
+void recalculate_star(TurnState& ts, const TurnRules& rules, int star, int player) {
+    sync_shells(ts);
+    TurnReport report;
+    const TurnHooks hooks;
+    Ctx c{ts, rules, hooks, report};
+    c.step = 1;
+    with_ai(c, [star, player](Ai& ai) { ai.star_calculation(star, player); });
+}
+
+void recalculate_empire(TurnState& ts, const TurnRules& rules, int player) {
+    sync_shells(ts);
+    TurnReport report;
+    const TurnHooks hooks;
+    Ctx c{ts, rules, hooks, report};
+    c.step = 1;
+    with_ai(c, [player](Ai& ai) { ai.player_calculations(player); });
+}
 
 void apply_council_bodies(TurnState& ts, const TurnRules& rules, const std::vector<CouncilEffect>& effects) {
     sync_shells(ts);

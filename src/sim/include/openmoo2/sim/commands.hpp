@@ -9,7 +9,8 @@
 //
 // Order types so far: the colony production orders of the 1.31 build screen and BUY (docs/re/build-queue.md), colony
 // jobs (docs/re/colony-jobs.md), the research choice (docs/re/research.md 4.1) and ship move orders
-// (docs/re/fleet-movement.md, docs/re/planets-list.md "Sending ships").
+// (docs/re/fleet-movement.md, docs/re/planets-list.md "Sending ships"), diplomacy, the colonise answer and the leader
+// orders (leader_orders.hpp, docs/re/leaders-screen.md "Actions").
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -22,6 +23,7 @@
 #include "openmoo2/sim/audience_view.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/galaxy.hpp"
+#include "openmoo2/sim/leader_orders.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
@@ -231,7 +233,7 @@ struct Command {
     PlayerId player = 0;  // the empire that gives the order
     std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips, ProposeTreaty, BreakTreaty,
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
-                 SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters>
+                 SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };
@@ -271,6 +273,7 @@ enum class CommandRefusal : std::uint8_t {
     not_possible,        // diplomacy: the original's menu would show the entry dim (nothing to change, a war runs ...)
     bad_proposal,        // diplomacy: a proposal or break number the audience does not have
     not_allowed,         // the star may not be named by this empire now (not its only colony there)
+    bad_leader,          // no such leader in the empire's service or waiting for its answer
     bad_name,            // an empty name, one longer than kStarNameMax or with a character the fonts cannot print
     bad_tax_rate,        // not 0 to 50 in steps of 10
     bad_freighters,      // no freighters to scrap, or more than the empire can spare
@@ -369,6 +372,8 @@ struct MovePlan {
 //   colonise <player> <ship> <0|1>     settle <player> <star> <planet or -1>     found <player> <ship> <planet>
 //   name-star <player> <star> <name>
 //   tax <player> <percent>                      scrap-freighters <player> <count>
+//   leaders <player> {hire <leader> | pool <leader> | dismiss <leader> | assign <leader> <ship or star>} ...
+//   leader-offer <player> <answer 0|1>
 [[nodiscard]] std::string to_text(const Command& command);
 // Reads the text form; the error names the word and the value that do not fit.
 [[nodiscard]] Expected<Command, std::string> parse_command(std::string_view text);

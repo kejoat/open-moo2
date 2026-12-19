@@ -5,7 +5,10 @@
 // state's tables to the economy shell and the free-planet count of a colony's star.
 #include <algorithm>
 #include <cstdint>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "economy_internal.hpp"
 #include "openmoo2/sim/commands.hpp"
@@ -105,4 +108,12 @@ inline int free_planets_at_star(const EconomyState& st, int c) {
 // The orders of the galaxy map's right panel (commands_empire.cpp).
 [[nodiscard]] bool is_empire_order(const Command& command);
 [[nodiscard]] CommandResult apply_empire_command(TurnState& ts, const TurnRules& rules, const Command& command);
+
+// The leader orders (commands_leaders.cpp): they run on the turn loop's leader shell, not on the economy loan.
+[[nodiscard]] CommandResult apply_leader_orders(TurnState& ts, const TurnRules& rules, PlayerId player,
+                                                const LeaderOrders& order);
+[[nodiscard]] CommandResult apply_leader_answer(TurnState& ts, const TurnRules& rules, PlayerId player,
+                                                const AnswerLeaderOffer& order);
+[[nodiscard]] std::string leader_orders_text(PlayerId player, const LeaderOrders& order);
+[[nodiscard]] Expected<Command, std::string> parse_leader_command(const std::vector<std::string_view>& words);
 }  // namespace openmoo2::sim
