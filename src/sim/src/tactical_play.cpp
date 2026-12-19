@@ -184,9 +184,13 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                   .y = s16(dy),
                   .x2 = s16(x),
                   .y2 = s16(y),
+                  .centre = center_offsets(i).first,
+                  .centre2 = flag != 0 ? 0 : center_offsets(t).first,
+                  .bearing = flag != 0 ? bearing_xy(i, x, y) : bearing(i, t),
                   .shots = std::exchange(shots, {})});
         }
     };
+    tell({.kind = TacticalEvent::Kind::fire_begin, .ship = i, .target = t, .at_stack = flag != 0});
     pre_weapon_specials(i, t, flag);
     bool ok = false;
     if (flag == 1 || !c_.in_stasis(t)) {
@@ -218,9 +222,11 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                         if (flag != 0) {
                             if (on_screen(s16(x) / 20, s16(y) / 20) == 0) {
                                 snap_view(s16(x) / 20, s16(y) / 20);
+                                tell({.kind = TacticalEvent::Kind::view, .ship = i});
                             }
                         } else if (completely_on_screen(t) == 0) {
                             snap_view(S.u8(t, sf::grid_x), S.u8(t, sf::grid_y));
+                            tell({.kind = TacticalEvent::Kind::view, .ship = i});
                         }
                     }
                     if (kind != 0) {

@@ -2046,3 +2046,8 @@ address,name,comment
 0x000cf1e0,colony_garrison_box_run,"code: the colony screen's box with the troops. Static, verified with captures (#264)."
 0x000cf0d9,colony_garrison_box_draw,"code: draws colony_garrison_box_run's box. Static, verified with captures (#264)."
 0x000cd969,colony_conquered_ask,"code: the question what happens to conquered people; sets colony +0x12F to 0 or 3 and recalculates the colony. Verified with saves (#264)."
+0x000a761c,beam_weapon_look,"code: the look of a beam weapon on the tactical screen (kind, colours, length, speed, sound) and its one to three beams of a frame. Verified by the remake's frames (tactical-animations.md, #252)."
+0x000ab52e,beam_style_draw,"code: draws a mixed beam in one of four styles: thin bolt, wide bolt, whole line with a shaking end, broad ray. Verified (tactical-animations.md, #252)."
+0x000a9aed,shield_hit_draw,"code: a picture of a lit shield over a ship or planet, mirrored by the direction, with the ship lightened below it. Verified but for the light table (tactical-animations.md, #252)."
+0x000a9722,shield_pictures_load,"code: loads the shield pictures and builds the light tables (30 + 4 k percent). Static (#252)."
+0x0012e9a1,brighten_tables_build,"code: for each percentage a table palette colour -> closest colour with the lightness raised by that part; the search uses a list sorted by red that may be older than the palette. Static (#252)."

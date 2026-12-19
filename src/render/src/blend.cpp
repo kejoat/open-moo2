@@ -64,7 +64,88 @@ std::uint8_t closest_in(const formats::Vga6Palette& palette, const Order& order,
     return 0;
 }
 
+// The original's colour model with all parts in thousandths and the hue in degrees (-1: grey).
+struct Hls {
+    int h = -1;
+    int l = 0;
+    int s = 0;
+};
+constexpr int kWhole = 1000;
+constexpr int kMax6 = 0x3F;
+
+Hls to_hls(const formats::Vga6& c) {
+    const int r = c.r * kWhole / kMax6;
+    const int g = c.g * kWhole / kMax6;
+    const int b = c.b * kWhole / kMax6;
+    const int hi = std::max({r, g, b});
+    const int lo = std::min({r, g, b});
+    Hls out;
+    out.l = (hi + lo) / 2;
+    if (hi == lo) {
+        return out;
+    }
+    const int span = hi - lo;
+    out.s = out.l <= kWhole / 2 ? span * kWhole / (hi + lo) : span * kWhole / (2 * kWhole - hi - lo);
+    if (r == hi) {
+        out.h = (g - b) * kWhole / span;
+    } else if (g == hi) {
+        out.h = (b - r) * kWhole / span + 2 * kWhole;
+    } else {
+        out.h = (r - g) * kWhole / span + 4 * kWhole;
+    }
+    out.h *= 60;
+    if (out.h < 0) {
+        out.h += 360;  // the original adds degrees to thousandths here
+    }
+    out.h /= kWhole;
+    return out;
+}
+
+int hls_part(int m1, int m2, int h) {
+    if (h > 360) {
+        h -= 360;
+    } else if (h < 0) {
+        h += 360;
+    }
+    int v = m1;
+    if (h < 60) {
+        v = h * kWhole / 60 * (m2 - m1) / kWhole + m1;
+    } else if (h < 180) {
+        v = m2;
+    } else if (h < 240) {
+        v = (240 - h) * kWhole / 60 * (m2 - m1) / kWhole + m1;
+    }
+    return (v * kMax6 / kWhole) & 0xFF;
+}
+
+formats::Vga6 from_hls(const Hls& c) {
+    if (c.s == 0) {
+        const auto v = static_cast<std::uint8_t>(c.h == -1 ? c.l * kMax6 / kWhole : 0);
+        return {v, v, v};
+    }
+    const int m2 = c.l <= kWhole / 2 ? (c.s + kWhole) * c.l / kWhole : c.l + c.s - c.l * c.s / kWhole;
+    const int m1 = 2 * c.l - m2;
+    return {static_cast<std::uint8_t>(hls_part(m1, m2, c.h + 120)), static_cast<std::uint8_t>(hls_part(m1, m2, c.h)),
+            static_cast<std::uint8_t>(hls_part(m1, m2, c.h - 120))};
+}
+
 }  // namespace
+
+BrightenTables make_brighten_tables(const formats::Vga6Palette& palette,
+                                    const std::array<int, kBlendClasses>& percents) {
+    BrightenTables out{};
+    const Order order = red_order(palette);
+    for (std::size_t i = 0; i < palette.size(); ++i) {
+        const Hls base = to_hls(palette[i]);
+        for (std::size_t k = 0; k < kBlendClasses; ++k) {
+            Hls c = base;
+            c.l = std::min(kWhole, base.l + percents[k] * 10 * base.l / kWhole);
+            const formats::Vga6 rgb = from_hls(c);
+            out[k][i] = closest_in(palette, order, rgb.r, rgb.g, rgb.b);
+        }
+    }
+    return out;
+}
 
 std::uint8_t closest_colour(const formats::Vga6Palette& palette, int r, int g, int b) {
     return closest_in(palette, red_order(palette), r, g, b);

@@ -32,4 +32,10 @@ struct BlendTable {
 [[nodiscard]] BlendTable make_blend_table(const formats::Vga6Palette& palette,
                                           const std::array<formats::BlendColour, formats::kFontBlendCount>& colours);
 
+// The palette lightened by each of the percentages (`percents[k]`, 0..100): for every colour the closest one to the
+// same hue with the lightness raised by that part of itself. Ships behind a shield are drawn with them.
+using BrightenTables = std::array<std::array<std::uint8_t, 256>, kBlendClasses>;
+[[nodiscard]] BrightenTables make_brighten_tables(const formats::Vga6Palette& palette,
+                                                  const std::array<int, kBlendClasses>& percents);
+
 }  // namespace openmoo2::render

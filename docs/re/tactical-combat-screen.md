@@ -152,7 +152,8 @@ missiles and torpedoes `CMBTMISL.LBX` the same way (0x3c2dc). *Static.*
 
 **In the remake** a stack is drawn as one picture (the original draws 1..9 by its number), the OPTIONS button only asks for the self
 destruct (the original slides a panel with switches in), a scanned ship is shown in the panel (the original opens a box), and
-there are no flight, fire, explosion or boarding animations: ships jump, with a short pause between the computer's ships.
+flights, turns and beams are animated ([`tactical-animations.md`](tactical-animations.md)); missiles, fighters, explosions and
+boarding are not yet.
 
 ## What a played battle does after the start (from [`turn-sequence.md`](turn-sequence.md) section 3a)
 
@@ -197,7 +198,8 @@ waits: a memory read taken after the capture was 1..4 ticks off).
 
 ## Open points
 
-- The animations: flight, fire, missiles, fighters, explosions, boarding; cloaked ships; the number of pictures of a stack.
+- The animations of missiles, fighters, explosions and boarding ([`tactical-animations.md`](tactical-animations.md)); cloaked ships;
+  the number of pictures of a stack.
 - The options panel (switches for shields, legal cells, grid, missile warning, flight speed), the scan box and the shield outlines
   and colony lines of the portrait.
 - The mirrored facings and the monster pictures are checked only by the code.

@@ -63,6 +63,18 @@ enum class Effect : std::uint8_t {
     rifle_13,
     rifle_19,
     ground_hit,
+    // tactical battle: a beam got through to the hull, and the beam weapons by their entry (the rifles' entries are
+    // beams as well)
+    beam_hit_hull,
+    beam_2,
+    beam_5,
+    beam_11,
+    beam_14,
+    beam_15,
+    beam_18,
+    beam_21,
+    beam_22,
+    beam_23,
 };
 // What a screen asks for: an effect starts, the one started before fades, or every effect stops.
 struct EffectOrder {

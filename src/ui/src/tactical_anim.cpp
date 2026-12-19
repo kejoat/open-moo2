@@ -3,6 +3,8 @@
 #include "openmoo2/ui/tactical_anim.hpp"
 
 #include <algorithm>
+#include <array>
+#include <iterator>
 #include <utility>
 
 namespace openmoo2::ui {
@@ -14,7 +16,10 @@ namespace mf = sim::mf;
 
 constexpr int kNobody = 0xFF;  // a ship without a tractor target
 constexpr int kFacing = 0x23;  // combat ship record byte
-constexpr int kTurnWait = 1;   // a turning step stays for one timer tick
+constexpr int kTurnWait = 1;   // a turning step or a beam's frame stays for one timer tick
+// Shield pictures by hull class and by planet size.
+constexpr std::array<int, 6> kShieldSize{0, 1, 1, 2, 3, 3};
+constexpr std::array<int, 5> kPlanetShieldSize{4, 5, 6, 7, 7};
 
 // The ship is towed or tows another one.
 bool held(const sim::TacticalState& state, int ship) {
@@ -59,6 +64,7 @@ void TacticalPlayer::clear() {
     pending_.clear();
     background_.reset();
     before_turn_.reset();
+    before_fire_.reset();
     turning_ = -1;
 }
 
@@ -77,7 +83,7 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             x_ = event.x;
             y_ = event.y;
             held_ = held(state, event.ship);
-            pending_.push_back(audio::Effect::engine_start);
+            pending_.push_back({.effect = audio::Effect::engine_start});
             start_facing_ = state.combat.ships.u8(event.ship, kFacing);
             background_ = scene(state, event.ship, start_facing_);
             still_tick_ = tick_++;
@@ -130,8 +136,66 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             flying_ = -1;
             background_.reset();
             break;
-        case Kind::volley:
+        case Kind::fire_begin:
+            // The panel is drawn before the shots and shows the weapons as they were until the volley is over.
+            before_fire_ = std::make_shared<TacticalScene>(TacticalScene{make_setup_(state), state});
             break;
+        case Kind::view: {
+            before_fire_ = std::make_shared<TacticalScene>(TacticalScene{make_setup_(state), state});
+            TacticalFrame f;
+            f.scene = before_fire_;
+            f.tick = tick_++;
+            add(std::move(f));
+            break;
+        }
+        case Kind::volley:
+            record_volley(event, state);
+            break;
+    }
+}
+
+void TacticalPlayer::record_volley(const sim::TacticalEvent& event, const sim::TacticalState& state) {
+    const auto still = std::make_shared<TacticalScene>(TacticalScene{make_setup_(state), state});
+    TacticalVolley v;
+    v.event = event;
+    v.seed = state.combat.rng.seed();
+    v.view_x = state.view_x * kTacticalCell;
+    v.view_y = state.view_y * kTacticalCell;
+    const auto ship = [&](int slot) {
+        TacticalBeamShip out;
+        for (const TacticalShip& s : still->setup.ships) {
+            if (s.slot == slot) {
+                out = {.size = kShieldSize.at(static_cast<std::size_t>(std::clamp(s.hull, 0, 5))),
+                       .hull = s.hull,
+                       .owner = s.owner,
+                       .colour = still->setup.sides.contains(s.owner) ? still->setup.sides.at(s.owner) : 0,
+                       .picture = s.picture,
+                       .facing = s.facing};
+            }
+        }
+        if (slot == 0) {
+            out.size = kPlanetShieldSize.at(static_cast<std::size_t>(std::clamp(still->setup.planet_size, 0, 4)));
+        }
+        return out;
+    };
+    v.colours = beam_colours_;
+    v.balls = beam_balls_;
+    v.from = ship(event.ship);
+    if (!event.at_stack) {
+        v.to = ship(event.target);
+    }
+    for (TacticalBeamFrame& beams : plan_beams(v, beam_art_.get())) {
+        TacticalFrame f;
+        f.scene = still;
+        f.tick = tick_++;
+        f.panel = before_fire_;
+        f.wait = kTurnWait;
+        f.effects = std::exchange(pending_, {});
+        std::ranges::copy(beams.effects, std::back_inserter(f.effects));
+        beam_colours_ = beams.colours;
+        beam_balls_ = beams.balls;
+        f.beams = std::move(beams);
+        frames_.push_back(std::move(f));
     }
 }
 
@@ -171,6 +235,9 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
             draw_tactical_attackers(surface, *art.panel, scene.state, *frame.attackers, *art.combat, frame.mover.tick,
                                     frame.mover.slot);
         }
+    }
+    if (frame.beams) {
+        draw_beam_frame(surface, *art.map, art.panel, setup, *frame.beams);
     }
     surface.clear_clip();
 }

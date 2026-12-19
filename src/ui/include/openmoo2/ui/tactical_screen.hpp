@@ -110,6 +110,7 @@ struct TacticalFacing {
 [[nodiscard]] Expected<TacticalSetup, std::string> parse_tactical_setup(std::string_view text);
 [[nodiscard]] std::string format_tactical_setup(const TacticalSetup& setup);
 
+struct TacticalBeamArt;
 struct TacticalArt {
     formats::Vga6Palette palette{};  // FONTS.LBX palette 3 with the combat palette on top, the ship colours applied
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
@@ -120,6 +121,7 @@ struct TacticalArt {
     // Ship pictures by (colour, picture, step, animation frame, flip x, flip y, defender), made once. A defender's
     // picture uses the colours 96..127 instead of 32..63.
     std::map<std::array<std::int32_t, 7>, std::shared_ptr<const render::Sprite>> ships{};
+    std::shared_ptr<const TacticalBeamArt> beams{};  // of a battle that is played (TacticalSetup::all_pictures)
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Assets& assets,

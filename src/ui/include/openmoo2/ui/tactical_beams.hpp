@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The beams of the tactical screen (docs/re/tactical-animations.md "Beams"): the shots of one volley become a list of
+// frames, each with what is drawn over the map. Everything that flickers (the spread of a miss, the bolts' colours)
+// comes from a copy of the battle's random state, as in the original, which puts the state back afterwards.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "openmoo2/audio/game_audio.hpp"
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/picture.hpp"
+#include "openmoo2/render/blend.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/sim/tactical_events.hpp"
+#include "openmoo2/ui/assets.hpp"
+
+namespace openmoo2::ui {
+
+struct TacticalArt;
+struct TacticalPanelArt;
+struct TacticalSetup;
+class Surface;
+
+// Pictures and tables from the player's data.
+struct TacticalBeamArt {
+    std::map<int, std::vector<std::shared_ptr<const render::Sprite>>> pictures{};  // BEAMS.LBX entry -> its frames
+    std::vector<formats::Vga6> colours{};  // colour sets of 16 for the weapons that do not mix their own
+    // FIREPTS.LBX: where a ship's weapons sit in its picture: [colour][picture * 8 + point (0..3) * 2 + axis]
+    std::array<std::vector<std::int16_t>, 8> fire_points{};
+    std::array<formats::Vga6, 32> first_colours{};  // of the palette entries of the beams until one is fired
+    render::BlendTable glass{};                     // a shield over the map
+    render::BrightenTables brightened{};            // the ship behind it
+    [[nodiscard]] int frames(int entry) const;
+};
+// `palette`: the battle's palette.
+[[nodiscard]] Expected<std::shared_ptr<const TacticalBeamArt>, std::string> load_tactical_beam_art(
+    Assets& assets, const formats::Vga6Palette& palette);
+
+// One thing drawn over the map; the list of a frame is drawn in order.
+struct TacticalBeamOp {
+    enum class Kind : std::uint8_t {
+        picture,  // frame of an entry with its top-left corner at `at`
+        centred,  // the same with its middle there
+        line,     // from `at` to `to`, a colour for every pixel
+        dot,      // one pixel
+        shield,   // a shield picture over ship `ship`, which shines through it
+        number,   // damage done (`absorbed`: by the shield)
+    };
+    Kind kind = Kind::picture;
+    render::Point at{};
+    render::Point to{};
+    int entry = 0;
+    int frame = 0;
+    int ship = -1;     // shield
+    int facing = 0;    // shield: 0..15, where the shot comes from
+    int diameter = 0;  // shield
+    int value = 0;     // number
+    bool absorbed = false;
+    std::vector<std::uint8_t> colours{};  // line; dot: one
+};
+
+inline constexpr int kBeamColours = 144;  // palette entries 144..175: sixteen for each of the two beams on the screen
+struct TacticalBeamFrame {
+    std::vector<TacticalBeamOp> ops{};
+    std::array<formats::Vga6, 32> colours{};
+    std::vector<audio::EffectOrder> effects{};
+    int balls = 0;  // as TacticalVolley::balls, after this frame
+};
+
+// What the plan needs to know about a ship (or the planet slot) besides the event.
+struct TacticalBeamShip {
+    int size = 0;  // shield size 0..7: the hull's, or the planet's
+    int hull = 0;
+    int owner = 0;    // side; from 8 on no empire
+    int colour = 0;   // the owner's colour (the fire points' table)
+    int picture = 0;  // design picture number
+    int facing = 0;
+};
+struct TacticalVolley {
+    sim::TacticalEvent event{};
+    std::uint32_t seed = 0;  // the battle's random state when the volley is shown
+    int view_x = 0;          // pixels
+    int view_y = 0;
+    std::array<formats::Vga6, 32> colours{};  // that the beams before it left
+    int balls = 0;  // balls at the head of a beam drawn in this battle: the picture steps with each of them
+    TacticalBeamShip from{};
+    TacticalBeamShip to{};
+};
+// `art` may be null (tests without the player's data): the frames are counted as if it were there.
+[[nodiscard]] std::vector<TacticalBeamFrame> plan_beams(const TacticalVolley& volley, const TacticalBeamArt* art);
+
+void draw_beam_frame(Surface& surface, const TacticalArt& map, const TacticalPanelArt* panel,
+                     const TacticalSetup& setup, const TacticalBeamFrame& frame);
+
+}  // namespace openmoo2::ui

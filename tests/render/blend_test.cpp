@@ -98,3 +98,21 @@ TEST_CASE("sprite: the outlined bitmap holds the picture at its offset with a on
     CHECK(at(0, 0) == 0);     // corners stay blank
     CHECK(at(4, 3) == 0);
 }
+
+TEST_CASE("brighten tables: the lightness rises, the hue stays", "[render][blend]") {
+    formats::Vga6Palette palette{};
+    for (std::uint8_t v = 0; v < 64; ++v) {
+        palette[v] = {v, v, v};
+        palette[64U + v] = {v, 0, 0};
+    }
+    std::array<int, render::kBlendClasses> percents{};
+    percents[1] = 50;
+    percents[2] = 100;
+    const render::BrightenTables tables = render::make_brighten_tables(palette, percents);
+    CHECK(tables[1][20] >= 29);  // a grey half as light again
+    CHECK(tables[1][20] <= 30);
+    CHECK(tables[2][20] >= 39);
+    CHECK(tables[2][20] <= 40);
+    CHECK(tables[1][64 + 20] > 64 + 27);  // a red stays red
+    CHECK(tables[2][60] == 63);           // no lighter than white
+}

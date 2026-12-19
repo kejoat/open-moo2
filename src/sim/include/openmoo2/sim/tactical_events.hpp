@@ -32,6 +32,8 @@ struct TacticalEvent {
         turn_step,     // `ship` has turned to its next facing
         flight_step,   // `ship` has come to pixel (x, y) and looks to `facing`
         flight_end,    // `ship` has arrived
+        fire_begin,    // `ship` is about to fire: nothing of it is counted yet
+        view,          // the view has been moved to the target
         volley,        // `ship` at pixel (x, y) has fired `shots` at `target` (a stack: `at_stack`) at pixel (x2, y2)
     };
     Kind kind = Kind::flight_begin;
@@ -43,6 +45,9 @@ struct TacticalEvent {
     int y = 0;
     int x2 = 0;
     int y2 = 0;
+    int centre = 0;  // volley: from (x, y) and (x2, y2) to the middle of the picture, the same both ways
+    int centre2 = 0;
+    int bearing = 0;  // volley: where the target is as the firing ship sees it, in degrees
     int facing = 0;
     int from = 0;  // the facing before the whole turn (turn_step)
     std::vector<TacticalShot> shots{};

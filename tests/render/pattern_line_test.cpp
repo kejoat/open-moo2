@@ -68,3 +68,15 @@ TEST_CASE("movement line: the pattern direction follows the line's direction", "
     movement_line(up, {5, 9}, {5, 2}, kPat, 0, nullptr);
     CHECK(up.at({5, 2}) == 17);  // mirrored, phase 0: first entry of the reversed pattern
 }
+
+TEST_CASE("colour line: one colour a pixel from the upper end, none left over", "[render][line]") {
+    const std::vector<std::uint8_t> colours{21, 22, 23};
+    Framebuffer8 down({10, 10});
+    draw_colour_line(down, {4, 2}, {4, 7}, colours, nullptr);
+    CHECK(lit(down).size() == 3);
+    CHECK(down.at({4, 2}) == 21);
+    CHECK(down.at({4, 4}) == 23);
+    Framebuffer8 up({10, 10});
+    draw_colour_line(up, {4, 7}, {4, 2}, colours, nullptr);
+    CHECK(up.at({4, 2}) == 21);
+}
