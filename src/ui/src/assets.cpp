@@ -302,7 +302,7 @@ Expected<std::string, std::string> Assets::language_message(std::string_view arc
 }
 
 Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::load_strings(bool h) {
-    std::string_view archive = h ? kHStringArchive : "ESTRINGS.LBX";
+    std::string_view archive = h ? kHStringArchive : kEnglishEStrings;
     for (const LanguageArchives& l : kLanguages) {
         if (files_->archive(l.e)) {
             archive = h ? l.h : l.e;
@@ -340,6 +340,21 @@ Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::e_str
         e_strings_ = *t;
     }
     return e_strings_;
+}
+
+Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::english_e_strings() {
+    if (!english_e_strings_) {
+        auto bytes = files_->entry(kEnglishEStrings, 0);
+        if (!bytes) {
+            return Unexpected<std::string>{bytes.error()};
+        }
+        auto table = formats::parse_string_table(*bytes, std::format("{}:0", kEnglishEStrings));
+        if (!table) {
+            return Unexpected<std::string>{table.error().message};
+        }
+        english_e_strings_ = std::make_shared<const formats::StringTable>(std::move(*table));
+    }
+    return english_e_strings_;
 }
 
 Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::r_strings() {

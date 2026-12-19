@@ -80,6 +80,7 @@ struct HallArt {
     std::shared_ptr<const render::Sprite> background{};
     std::shared_ptr<const render::FontSet> fonts{};
     std::array<std::string, 5> difficulty{};
+    bool fit_words = false;  // races and difficulties in a font that fits the columns (every language but English)
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const HallArt>, std::string> load_hall_art(Assets& assets);

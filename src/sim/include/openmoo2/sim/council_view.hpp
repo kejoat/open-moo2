@@ -20,6 +20,7 @@ struct CouncilVoterView {
     int votes = 0;  // the weight of its vote
     int vote = -1;  // 0 abstained, 1 first candidate, 2 second candidate, -1 not cast yet (the human)
     std::string leader{};
+    std::string race_name{};  // as the empire's record has it: the messages print this, also for a custom race
 };
 
 struct CouncilView {
@@ -27,6 +28,7 @@ struct CouncilView {
     std::array<int, 2> candidate_race{};
     std::array<int, 2> candidate_votes{};  // the candidates' own weights
     std::array<std::string, 2> candidate_leader{};
+    std::array<std::string, 2> candidate_race_name{};
     std::vector<CouncilVoterView> voters{};  // in the original's order: most votes first, the human among them when
                                              // he is no candidate
     std::array<int, 2> tally{};              // the votes counted so far (the AI empires and the candidates)
@@ -36,7 +38,8 @@ struct CouncilView {
     int human_votes = 0;                     // his weight
     int human_race = 0;                      // his race number
     std::string human_leader{};              // his leader's name
-    std::int64_t stardate_x10 = 0;           // stardate x 10 of the meeting (the year in the ruling's message)
+    std::string human_race_name{};
+    std::int64_t stardate_x10 = 0;  // stardate x 10 of the meeting (the year in the ruling's message)
     bool human_is_candidate = false;
 };
 

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <format>
+#include <tuple>
 #include <utility>
 
 #include "openmoo2/core/game_format.hpp"
@@ -64,17 +65,20 @@ void text_right(Surface& surface, const render::FontSet& fonts, std::int32_t x, 
 
 // A row: the label on the left, dots up to the number, the number right-aligned (the original's leader line).
 void row(Surface& surface, const render::FontSet& fonts, std::int32_t y, const std::string& label, int value,
-         std::int32_t right = kRight) {
+         bool total = false) {
     const std::string number = std::format("{}", value);
     text_at(surface, fonts, kLeft, y, label);
     const render::TextStyle s = style(0xD0);
     const std::int32_t dot = std::max(1, render::text_width(fonts, s, "."));
     const std::int32_t from = kLeft + render::text_width(fonts, s, label) + kDotGap;
-    const std::int32_t to = right - render::text_width(fonts, s, number) - 5;
-    for (std::int32_t x = from; x < to; x += dot) {
+    const std::int32_t width = render::text_width(fonts, s, number);
+    const std::int32_t to = total ? kRight - 1 - width : kRight - width - 5;
+    std::int32_t x = from;
+    for (; x < to; x += dot) {
         dot_at(surface, fonts, x, y);
     }
-    text_right(surface, fonts, right, y, number);
+    // The total stands where its dots end, so its place depends on the label's width; the others are right-aligned.
+    text_at(surface, fonts, total ? x : kRight - width, y, number);
 }
 
 std::string with_number(const std::string& format, int n) {
@@ -367,8 +371,8 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
         row(surface, fonts, y, art.council, view.parts.council);
     }
     y += 23;
-    // The total: one pixel further right, with a rule of three rows over the number.
-    row(surface, fonts, y, art.total, view.parts.score, kRight + 1);
+    // The total, with a rule of three rows over the number.
+    row(surface, fonts, y, art.total, view.parts.score, true);
     const std::string total = std::format("{}", view.parts.score);
     const std::int32_t width = render::text_width(fonts, style(0xD0), total) + 3;
     const std::array<std::uint8_t, 3> rule{0xD1, 0xD2, 0xD1};
@@ -397,6 +401,7 @@ Expected<std::shared_ptr<const HallArt>, std::string> load_hall_art(Assets& asse
         return fail(fonts.error());
     }
     art->fonts = *fonts;
+    art->fit_words = assets.language() != 0;
     auto estrings = assets.e_strings();
     if (!estrings) {
         return fail(estrings.error());
@@ -407,6 +412,35 @@ Expected<std::shared_ptr<const HallArt>, std::string> load_hall_art(Assets& asse
     }
     return std::shared_ptr<const HallArt>{std::move(art)};
 }
+
+namespace {
+
+constexpr std::int32_t kWordSpacing = 2;
+constexpr std::int32_t kRaceWidth = 0x43;
+constexpr std::int32_t kDifficultyWidth = 0x56;
+
+std::string_view difficulty_word(const HallArt& art, const sim::HallEntry& e) {
+    return art.difficulty[std::min<std::size_t>(e.difficulty, art.difficulty.size() - 1)];
+}
+
+// The original's fit: the spacing shrinks to 1, then the next smaller font starts at the full spacing again, until the
+// text is narrower than `width`.
+render::TextStyle fitted_word(const render::FontSet& fonts, render::TextStyle s, std::string_view text,
+                              std::int32_t width) {
+    for (s.font = kFont;; --s.font) {
+        for (std::int32_t spacing = kWordSpacing; spacing >= 1; --spacing) {
+            s.hspace = spacing;
+            if (render::text_width(fonts, s, text) < width) {
+                return s;
+            }
+        }
+        if (s.font <= 1) {
+            return s;  // the smallest font at spacing 1, fitting or not
+        }
+    }
+}
+
+}  // namespace
 
 void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall) {
     surface.clear_clip();
@@ -421,14 +455,32 @@ void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall
         return;
     }
     const render::FontSet& fonts = *art.fonts;
+    // The two word columns: in the other languages one font for both, the smallest any row needs, and one spacing per
+    // column; the words stand on the line of the big font.
+    render::TextStyle race = style(0xEF);
+    race.colours = ramp(0xEF, 0xF4);
+    render::TextStyle level = race;
+    if (art.fit_words) {
+        std::size_t font = kFont;
+        race.hspace = level.hspace = kWordSpacing;
+        for (const sim::HallEntry& e : hall.entries) {
+            for (auto [column, text, width] : {std::tuple{&race, std::string_view{e.race_name}, kRaceWidth},
+                                               std::tuple{&level, difficulty_word(art, e), kDifficultyWidth}}) {
+                const render::TextStyle fitted = fitted_word(fonts, race, text, width);
+                font = std::min(font, fitted.font);
+                column->hspace = std::min(column->hspace, fitted.hspace);
+            }
+        }
+        race.font = level.font = font;
+    }
+    const std::int32_t word_y = 16 - fonts.faces[race.font].height;
     // The highest score first; rows 29 pixels apart.
     for (std::size_t i = 0; i < sim::kHallEntries; ++i) {
         const sim::HallEntry& e = hall.entries[sim::kHallEntries - 1 - i];
         const std::int32_t y = 135 + 29 * static_cast<std::int32_t>(i);
         text_at(surface, fonts, 164, y, e.leader, 0xEF, 0xF4);
-        text_at(surface, fonts, 292, y + 1, e.race_name, 0xEF, 0xF4);
-        const std::size_t d = std::min<std::size_t>(e.difficulty, art.difficulty.size() - 1);
-        text_at(surface, fonts, 364, y + 1, art.difficulty[d], 0xEF, 0xF4);
+        render::draw_text(surface.pixels(), fonts, race, {292, word_y + y}, e.race_name, nullptr);
+        render::draw_text(surface.pixels(), fonts, level, {364, word_y + y}, difficulty_word(art, e), nullptr);
         text_right(surface, fonts, 501, y, std::format("{}", e.score), 0xEF, 0xF4);
     }
 }

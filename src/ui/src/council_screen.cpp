@@ -150,20 +150,21 @@ const std::shared_ptr<const render::Sprite>& picked(const std::shared_ptr<const 
 struct Who {
     std::string leader;
     int race = 0;
+    std::string race_name{};
 };
 
 Who who_is(const sim::CouncilView& view, int empire) {
     for (std::size_t i = 0; i < 2; ++i) {
         if (view.candidate[i] == empire) {
-            return {view.candidate_leader[i], view.candidate_race[i]};
+            return {view.candidate_leader[i], view.candidate_race[i], view.candidate_race_name[i]};
         }
     }
     if (empire == view.human) {
-        return {view.human_leader, view.human_race};
+        return {view.human_leader, view.human_race, view.human_race_name};
     }
     for (const sim::CouncilVoterView& v : view.voters) {
         if (v.empire == empire) {
-            return {v.leader, v.race};
+            return {v.leader, v.race, v.race_name};
         }
     }
     return {};
@@ -275,10 +276,13 @@ std::string stage_text(const CouncilArt& art, const sim::CouncilView& view, cons
 
 std::string fill_council_text(const CouncilArt& art, const sim::CouncilView& view, const std::string& text,
                               const CouncilTextArgs& args) {
-    const auto race_name = [&](int empire) -> const std::string& {
-        static const std::string empty;
-        const std::size_t race = static_cast<std::size_t>(std::clamp(who_is(view, empire).race, 0, 12));
-        return race < art.race_names.size() ? art.race_names[race] : empty;
+    // The name in the empire's record, as the original prints it; the race's own name when the view has none.
+    const auto race_name = [&](int empire) {
+        const Who who = who_is(view, empire);
+        const std::size_t race = static_cast<std::size_t>(std::clamp(who.race, 0, 12));
+        return !who.race_name.empty()         ? who.race_name
+               : race < art.race_names.size() ? art.race_names[race]
+                                              : std::string{};
     };
     std::string out;
     for (const char c : text) {
