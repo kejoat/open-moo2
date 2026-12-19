@@ -52,11 +52,11 @@ on top of it every pass.
    the nebula's converted coordinates; clip = map window. Then the **star names** (section "Star names", verified)
    and the panel readouts (texts, see "Stardate readout" and "Panel values").
 6. **Black holes** (stars of spectral class 6): `BUFFER0.LBX` 184 + step, centred on the star (see below); clip = map
-   window; animated: 16 frames, a counter advances every pass and the frame is counter / 2 (static; two black
-   holes of one capture showed frames 2 and 3, so the holes are not in step; the remake draws frame 0 for now).
+   window; animated: 16 frames, one counter for all of them (*verified* 2026-12-19, #254: every capture with black holes
+   equals one of the 16 frames, all holes of a picture the same one).
    They are drawn whatever the position (the clip cuts them).
-7. Gate icons, the movement lines and "eta" texts of the viewer's fleets, the highlighted star name (not reproduced
-   yet). The fleet icons themselves come after the stars (step 9, section "Fleets").
+7. Gate marks (section "Marks at a star"), the movement lines and "eta" texts of the viewer's fleets, the glowing star
+   names (section "Marked names and icons"). The fleet icons themselves come after the stars (step 9, section "Fleets").
 8. **Stars** (classes 0..5) in star-table order: `BUFFER0.LBX` 148 + 6 * class + size + step (six sprites per class,
    sizes 33, 29, 25, 23, 21 and 17 pixels square; star size 0 = large .. 2 = small), frame 0, centred; only stars
    whose centre lies strictly inside the window border (21 < x < 527 and 21 < y < 421); clip = map window.
@@ -75,11 +75,15 @@ pixel: a zoomed-in view shows "ak" of a name whose star is left of the window).
 - **Which stars:** the name is shown when (a) the star has a **derived owner** (below) that is one of the empires 0..7,
   in the colour of that owner's empire colour (player race block +0x11, 0..7); or (b) the viewer has explored the star
   (bit n of star +0x33 for empire n): plain colour; otherwise nothing. Checked with save variants (colony of an unmet
-  empire, explored and unexplored stars, an unset owner byte; all as expected). Not reproduced: the highlighted
-  (mouse-over) variant, which brightens the colours and can show an extra line when several empires share a system,
-  and the viewer-is-all-seeing case (viewer player +0xE75 or +0x8BA non-zero: every star is named, the names of stars
-  the viewer has not explored in a different form; only static, hypothesis). An upper-case form is made for stars where
-  every colony belongs to another empire than empire 0 (static reading of the preparation routine, hypothesis).
+  empire, explored and unexplored stars, an unset owner byte; all as expected).
+- **Forms of a name** (verified 2026-12-19, #254, edited saves at three scales):
+
+| When | How the name looks |
+|---|---|
+| every colony at the star is an outpost | small letters, and every colour slot but the first one palette step darker (a plain name two steps) |
+| two or more empires the viewer knows have colonies there | one name in the colours of all of them, side by side in the order of the empires: each gets `colonies * ceil(width / all colonies)` columns (computed in tenths). No outline |
+| the viewer sees everything (player +0xE75 or +0x8BA) and has not explored the star | the plain name in round brackets |
+| the viewer has promised the star to another empire (star +0x67 + viewer = that empire) | a line under the name, as wide as the name, in a colour of that empire; at the scales 10 to 20 a second row one shade beside it |
 - **Derived owner** (verified 2026-12-15, issue #91): the original does **not** use the owner byte stored in the save
   (star +0x14, often 255 for colonised stars in edited saves); before drawing it recomputes the byte for every star
   (a routine with several callers; run at the load in the observed case): it counts the colonies per empire (planet of each of the five
@@ -210,8 +214,7 @@ elements at both ends and moves them to the middle afterwards, handling the smal
 `sim::sort_icons`; the order of a 19-icon capture (ten fleets at one star) comes out exactly, and the home-star icons
 of that capture match pixel for pixel (before, the list was kept in ship order).
 
-**Not reproduced.** The small icons the original draws beside stars for some flags of the star record (explored-star
-marks), the selection blink, and the lines selected through the fleet popup.
+The icon of the fleet whose panel is open blinks (section "Marked names and icons").
 
 ## Movement lines and "eta" texts (verified 2026-12-15, issue #113)
 
@@ -259,11 +262,36 @@ course of every fleet (`FleetSight::route_to`, `route_eta`) and the map screen m
 highlight and the pattern phase of the line. A hand-edited save must change the ship's owner at both +0x5D and +0x63: the
 original reads +0x63, the remake's loader reads +0x5D (identical in every real save).
 
+## Marks at a star (verified 2026-12-19, #254)
+
+Two kinds of buildings of the viewer mark their star with a small picture below it, at stars the viewer has explored: star +0x3F (bit of the empire) the first
+kind, +0x40 the second. The second kind stands left of the star, the first right of it, or left when it is alone. Gap to the star's centre 4 pixels; the lower
+edge is at half the star sprite's height, the left picture two pixels lower. There is one size for the largest star sprites and a small one for all others. They are drawn before the names and
+the stars. Edited saves with either kind and both, at the scales 10, 15 and 20: pixel-equal.
+
+## Marked names and icons (verified 2026-12-19, #254)
+
+The name of the star under the pointer, of the star whose box is open and of the star a trip line runs to glows; the icon of the fleet under the pointer and
+of the fleet whose panel is open plays its 8 frames. These are counters of the drawing itself:
+
+- one brightness for all plain and one-empire names: 0, 1, 2, 3, 2, 1, 0, -1, 0 ... and one step with **every** glowing name drawn, so two glowing names are never equally bright.
+  A plain name gets 9/5 of it added (at most colour 16), an empire's 3/2 (7/4 for empire colour 3), at most 8 above its colour;
+- a name in the colours of several empires has its own counter 0 to 3, added to every colour slot;
+- one frame counter per **icon picture**: an unmarked icon of the same picture sets it back to its first frame, so a marked icon plays only when no icon with this picture is drawn
+  after it in the same pass.
+
+The map goes on under the star box and the fleet panel (pointer marks, lines, black holes); under message boxes it stands still.
+
+**A message box stops the map in another layer order.** The picture under it is the one the background routine makes: there the wormhole and relocation lines lie *under*
+the nebulae, while in every live pass they lie over them. Seen in the captures of F10, of all Alt keys and of F4; the remake does the same.
+
+**How fast.** The original's map makes about 18.2 passes in a second and each moves the lines, names and icons one step; the remake moves them 10 times in a second.
+
 ## Relocation lines
 
 With the settings' switch on (default) a line runs from every star whose new ships the viewer sends elsewhere (star +0x54 + 2 x empire, 0xFFFF = none) to the
 target star, between the two star centres, with the moving pattern 110, 111, 112, 112 (twice); drawn after the nebulae's wormhole lines and before the star names. Only the viewer's own
-relocations are drawn. *Verified* 2026-12-19 (#259): three captures equal (two moments with the switch on, one with it off).
+relocations are drawn. How the player changes several at once: F4, section "Zoom, keys and clicks". *Verified* 2026-12-19 (#259): three captures equal (two moments with the switch on, one with it off).
 
 ## Wormhole lines (verified 2026-12-18, #222)
 
@@ -292,7 +320,7 @@ on x = 549 + 62 / 2 = 580 with the top of the glyph cell at y = 29. Checked with
 against raw DOSBox captures of two saves (stardate 3500.1 in five captures, 3503.3 in one): the box (x 546..616,
 y 24..42) is pixel-identical; the data-gated test no longer ignores it. The German comma is *verified*
 (captures of 2026-12-19, #240), the French one read from the code only (*static*). The main-loop code also has an option-dependent second stardate text at the top
-right (message 218, font 1, right edge x 639, y 0) that the captures never show: not reproduced.
+right (message 218, font 1, right edge x 639, y 0). It can never be seen: the panel is drawn over it in the same pass (#254), so it is not reproduced.
 The values in the five boxes below follow in the next section.
 
 ## Panel values (verified 2026-12-19, #240)
@@ -351,8 +379,9 @@ the display (turns and chance of [`research.md`](research.md)). The app asks aga
 **Right click** on any of them opens the original's help page (records 284 stardate, 286 money, 288 command points, 290 food, 291 freighters, 292 research,
 296 TURN), in the remake too (#258, [`help-areas.md`](help-areas.md)). What the boxes look like: section "The boxes behind the panel values".
 
-**Not reproduced:** while the event that stops all travel runs, the routine also writes H string 224 with a pulsing colour at the top right of the
-map (right edge x 526, y 24, font 3; *static*).
+**The label of the event that stops all travel** (*verified* 2026-12-19, three captures equal): while event slot 9 runs (state byte 2, 4 or 6) the routine writes H string 224
+at the top right of the map: right edge x 526, y 24, font 3, colours 73, 76 and 74, the last two brighter by 5/9 of the pulse of the red numbers. Two lines (73 and 76) stand above the
+text at y 21 and 22, two (76 and 73) below it.
 
 **TURN button:** the main screen draws `BUFFER0.LBX` 2 at (544, 441) over the frame; it differs from the frame picture in three pixels at its left edge. The
 remake draws it too. Known difference: behind the home name prompt of a new game the original has not drawn it yet (two captures), the remake has.
@@ -444,8 +473,23 @@ The order of the three star field offsets and the length of one picture of the f
 **Which star a click picks.** The first star in table order whose centre is at most 12, 10 or 8 pixels away (star size 0, 1, 2). A nearer star later in the table loses.
 
 **Keys.** C, P, F, L, R, I open the screens of the bottom bar, T ends the turn, G opens the game menu. F1 / F2 open the panel of the next / previous own fleet, F5 / F6 the box of the
-next / previous star with an own colony (the order with several fleets and colonies is static). F4 says that no relocation is set (H 210, verified) or one (H 209, static); with more the original lets the player change them on the map (static, not in the remake). F9 switches to a mode that measures the
-distance between two stars, F10 saves at once, Alt + F1 and following switch settings (static): these three are not in Classic. The original has no key for the ship design screen.
+next / previous star with an own colony. F4 changes relocations, F9 measures distances, F10 saves at once (then the box H 211), Alt + F1 to F8 switch settings. The original has no key for
+the ship design screen.
+
+- **Order** (verified 2026-12-19 with three own fleets and six own colonies). F1 goes **down** the list of fleets and F2 up; the list is in the order of the fleets' first ships, not of the
+  icons. F5 goes down the star table and F6 up. Both lists wrap. Before anything was opened the place is 0, so the first F1 or F5 shows the last one. A click on a fleet or a star sets
+  the place too. **With the panel of another empire's fleet open F1 and F2 walk that empire's fleets.**
+- **F4** with no relocation: H 210, with one: H 209. With two or more the pointer turns into a question ("to" pointer inside the map window, "no" pointer outside), and the next star clicked (not a
+  black hole) becomes the target of **all** of them, with a notice (H 221 and the star's name). A second F4 changes nothing. A right click or any other function key ends it, but the
+  pointer stays as it is until a full screen opens. Escape does nothing. A click on a screen button keeps the question although the pointer is normal afterwards: the next star click still
+  relocates (an error of the original; Classic does the same).
+- **Alt + function key**: a box with the setting's name (H 165 + k, k = 1 to 8) and ON or OFF (H 231 / 232). F1 turn summary, F2 wait at the end of a turn, F3 enemy moves, F5 select ships,
+  F6 animations, F7 select colonies, F8 relocation lines. Alt + F4 belongs to no setting: the box has no name and says ON.
+
+**F9, distances** (verified, five captures). The pointer asks "from", the click on a star sets it and the pointer asks "to"; from then on the last star the pointer touched is the other end. A dashed
+green line joins them and the text (H strings) stands 10 pixels right of the second star, or ends 5 pixels before the window's edge: font 2, colours 112, 114, 113, black outline. When a
+black hole blocks the way the text is red and in font 1. F9, Escape or a right click end it. The map lies under it in another order: wormhole and relocation lines, stars,
+gate marks, names, black holes, icons; no movement lines.
 
 **With a box open** (star box or fleet panel) the map stays usable:
 
@@ -455,7 +499,7 @@ distance between two stars, F10 saves at once, Alt + F1 and following switch set
 | a screen of the bottom bar, command summary, freighters, research, help windows | opens over it; afterwards the box is back, a fleet panel with no ship marked |
 | ZOOM, right click on the map | the map changes, the box stays at its old place with its marks |
 | F4 | the notice stands over the box, which stays visible |
-| TURN | the original keeps the star box open through the turn; **the remake closes it** (deviation) |
+| TURN | the turn runs and its reports come; afterwards the same star box, or the fleet's panel with no ship marked, is open again (verified 2026-12-19) |
 | empty space | nothing |
 
 **Remake.** Classic does all this. In Remake the zoom buttons and + / - move the camera of [`../design/widescreen.md`](../design/widescreen.md) at once, without a frame; star picking and the clicks with a box open are the same,

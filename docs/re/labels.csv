@@ -2077,3 +2077,8 @@ address,name,comment
 0x0012f498,gfx_to_greys,"code: (picture=EAX, reversed=EDX, count=EBX, colour list=ECX) : colour by brightness (r + g + b / 2) x count / 158 of the screen palette. Verified 2026-12-19 (officers in battle)."
 0x00072651,ship_is_own,"code: (ship) -> belongs to the current player; gate of the ship window outside battles. Static."
 0x00031f25,ship_window,"code: (record or campaign ship=EAX, -1 = the scanned one of a battle) the window with all data of one ship: opening, typing a name, closing (docs/re/ship-window.md). Verified 2026-12-19 with captures."
+0x000782ed,relocation_count,"code: () -> number of stars with a relocation of the viewer. F4 on the map chooses with it between two notices and the question for a new target. Verified 2026-12-19 (#242)."
+0x0019419c,map_relocating,"u8: 1 while the next star clicked on the map gets all relocations (F4). Verified 2026-12-19 (#242)."
+0x001919d0,map_last_star,"s16: the star F5 and F6 go on from; also set by a click on a star. Verified 2026-12-19 (#242)."
+0x0008440e,galaxy_map_draw_measuring,"code: () -> void; the layers of the map while F9 measures a distance: no movement lines, stars before the marks and names. Verified 2026-12-19 (#242)."
+0x00087cec,hyperspace_label_draw,"code: () -> void; the label with the pulsing colour at the top right of the map while event slot 9 runs. Verified 2026-12-19."
