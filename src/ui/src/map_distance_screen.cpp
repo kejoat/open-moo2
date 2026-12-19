@@ -15,6 +15,9 @@ constexpr std::int32_t kTextRightMargin = 5;  // the text ends this far left of 
 // Colour slots 0, 1, 2 and the others.
 constexpr std::uint8_t kDistanceText[3] = {112, 114, 113};
 constexpr std::uint8_t kBlockedText[3] = {76, 80, 78};
+// The line's pattern: 10 steps a second. The original's loop of this screen waits two timer ticks a pass (read in the
+// code only, not measured), so this is still our choice (docs/re/animation-speeds.md, open).
+constexpr std::uint32_t kTicksPerStep = 6;
 
 }  // namespace
 

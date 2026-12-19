@@ -30,7 +30,8 @@ public:
 private:
     GalaxyMapScreen& map_;
     render::Point pointer_;
-    std::uint32_t ticks_ = 0;
+    PassClock passes_{};
+    std::uint32_t pictures_ = 0;  // passes of the original since the screen opened
 };
 
 }  // namespace openmoo2::ui

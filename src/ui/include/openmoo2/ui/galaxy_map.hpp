@@ -28,6 +28,7 @@
 #include "openmoo2/ui/map_marks.hpp"
 #include "openmoo2/ui/map_values.hpp"
 #include "openmoo2/ui/map_zoom.hpp"
+#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -68,8 +69,7 @@ inline constexpr std::size_t kBlackHoleFrames = 16;  // frames of a black hole p
 // Screen ticks (60 per second) of one black hole frame: the original steps every second timer interrupt, about 9.1
 // frames a second (measured 2026-12-15: one frame every 0.1117 s), so 91 frames per 600 ticks.
 inline constexpr std::uint32_t kBlackHoleFramesPer600Ticks = 91;
-inline constexpr std::uint32_t kTicksPerStep = 6;  // screen ticks per step of the movement lines' pattern (our choice)
-                                                   // // icon pictures: colours 0..7, owner 8, monster owners 9..14
+// icon pictures: colours 0..7, owner 8, monster owners 9..14
 
 // BUFFER0.LBX entry of a fleet icon: colours 0..7 -> 205 + 4 * colour + (3 - step), owner 8 -> 237 + (3 - step),
 // monster owners 9..14 -> 241 + 4 * (owner - 9) + step (docs/re/galaxy-map.md "Fleets"); `step` = sprite step.
@@ -199,7 +199,8 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::galaxy_map(canvas_width()); }
     // Escape closes the map (and so ends the read-only game); a left click logs the galaxy point under the mouse.
     Transition handle(const InputEvent& event) override;
-    // The pattern of the movement lines moves one step every kTicksPerStep screen ticks.
+    // The pattern of the movement lines, the marks and the glow of the values move one step in every pass of the
+    // original (one timer tick, 18.2 a second; measured, docs/re/animation-speeds.md).
     Transition tick() override;
     void tick_below(std::optional<render::Point> pointer) override;
     void draw(Surface& surface) override;
@@ -415,7 +416,9 @@ private:
     const OverlaySettings* overlay_settings_ = nullptr;
     const bool* relocation_lines_ = nullptr;
     MapOverlays overlays_{};
-    std::uint32_t ticks_ = 0;
+    std::uint32_t ticks_ = 0;  // screen ticks (black hole frames)
+    PassClock passes_{};
+    std::uint32_t pass_count_ = 0;  // passes of the original since the screen opened
     std::shared_ptr<const GalaxyMapArt> art_;
 };
 

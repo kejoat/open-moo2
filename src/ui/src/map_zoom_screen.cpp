@@ -9,13 +9,11 @@
 namespace openmoo2::ui {
 namespace {
 
-// The original moves the pattern at every third picture: forward for the first twelve pictures, then back. How long a
-// picture stays depends on the machine; three screen ticks come close to what the captures show.
-constexpr std::uint32_t kTicksPerPicture = 3;
+// The original moves the pattern at every third picture: forward for the first twelve pictures, then back. A picture is
+// one pass of its loop, one timer tick (18.2 a second), as on the galaxy map.
 constexpr std::uint32_t kForward = 12;
 
-std::uint8_t pattern_phase(std::uint32_t ticks) noexcept {
-    const std::uint32_t pictures = ticks / kTicksPerPicture;
+std::uint8_t pattern_phase(std::uint32_t pictures) noexcept {
     if (pictures < kForward) {
         return static_cast<std::uint8_t>(pictures / 3);
     }
@@ -58,12 +56,14 @@ Transition MapZoomScreen::handle(const InputEvent& event) {
 }
 
 Transition MapZoomScreen::tick() {
-    ++ticks_;
+    if (passes_.tick()) {
+        ++pictures_;
+    }
     return map_.tick();
 }
 
 void MapZoomScreen::draw(Surface& surface) {
-    draw_zoom_frame(surface, frame(), pattern_phase(ticks_));
+    draw_zoom_frame(surface, frame(), pattern_phase(pictures_));
 }
 
 }  // namespace openmoo2::ui
