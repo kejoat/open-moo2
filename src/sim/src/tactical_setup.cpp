@@ -88,6 +88,7 @@ public:
 
     void run();
     void bombard(EconomyState& tables, BombRecord& rec);
+    [[nodiscard]] RecordTable one_ship(int ship);
 
 private:
     [[nodiscard]] RecordTable& R() { return cs_.ships; }
@@ -208,7 +209,7 @@ void Setup::internal_space(int i) {
     const int hull = S.u8(i, sf::hull_class);
     const auto& hi = c_.setup->hull_internal[static_cast<std::size_t>(std::min(hull, 8))];
     S.w16(i, sf::drive_max, S.u8(i, sf::drive) == 0 ? 0 : hi[1]);
-    if (bit_of(S, i, sf::specials, 0x1F) && !bit_of(S, i, sf::damaged_specials, 0x1F)) {
+    if (bit_of(S, i, sf::specials, 0x1B) && !bit_of(S, i, sf::damaged_specials, 0x1B)) {
         S.w16(i, sf::drive_max, S.i16(i, sf::drive_max) * 3);
     }
     S.w16(i, sf::computer_max, hi[0]);
@@ -979,6 +980,12 @@ void Setup::take_tables() {
     s_.stardate = c_.stardate;
 }
 
+RecordTable Setup::one_ship(int ship) {
+    take_tables();
+    load_ship(ship, 0);
+    return first_records(cs_.ships, 1);
+}
+
 int Setup::hull_order(int a, int b) const {
     const int x = t_.ships.u8(a, kShHull);
     const int y = t_.ships.u8(b, kShHull);
@@ -1223,6 +1230,13 @@ std::string tactical_bombardment(EconomyState& tables, const std::vector<int>& f
     TacticalSetup out;
     Setup(tables, fight, campaign, env, out).bombard(tables, rec);
     return out.unsupported;
+}
+
+RecordTable campaign_ship_record(const EconomyState& tables, int ship, const TacticalCampaign& campaign) {
+    const TacticalCampaignEnv env;
+    const BattleFight fight;
+    TacticalSetup out;
+    return Setup(tables, fight, campaign, env, out).one_ship(ship);
 }
 
 }  // namespace openmoo2::sim

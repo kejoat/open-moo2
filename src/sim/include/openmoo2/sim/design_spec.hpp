@@ -5,6 +5,7 @@
 // fuel and speed are not in it, they follow from the empire's technologies. Numbers are rows of the design tables.
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -36,6 +37,9 @@ struct DesignSpec {
 };
 
 // The spec as one word of a command line (docs/design/commands.md "design") and back; the error names the bad part.
+// A name as one word: every byte that is neither a letter nor a digit becomes %XX.
+[[nodiscard]] std::string name_to_text(std::string_view name);
+[[nodiscard]] std::optional<std::string> name_from_text(std::string_view text);
 [[nodiscard]] std::string design_to_text(const DesignSpec& spec);
 [[nodiscard]] Expected<DesignSpec, std::string> design_from_text(std::string_view text);
 

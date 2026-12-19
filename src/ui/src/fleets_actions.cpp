@@ -324,6 +324,11 @@ Transition FleetsScreen::handle(const InputEvent& event) {
             if (event.button == MouseButton::left) {
                 return click(event.pos);
             }
+            if (const std::int32_t k = own_fleet() ? cell_at(event.pos) : -1;
+                event.button == MouseButton::right && k >= 0 && hooks_.ship_window) {
+                return hooks_.ship_window(
+                    view_.ships[static_cast<std::size_t>(state_.icon)][static_cast<std::size_t>(k)].slot);
+            }
             if (event.button == MouseButton::right && state_.mode == FleetsMode::relocate) {
                 // Right click: a star's relocation ends, anywhere else the mode does.
                 const std::int32_t star = star_at(event.pos);

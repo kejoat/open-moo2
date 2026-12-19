@@ -35,6 +35,7 @@ struct ShipDetails {
     std::uint8_t shield = 0;  // shield type
     std::int32_t attack = 0;  // beam attack and beam defence with every bonus
     std::int32_t defence = 0;
+    std::int32_t evasion = 0;  // missile evasion in percent (the ship window)
     std::vector<Weapon> weapons{};
     std::vector<Special> specials{};
     std::int16_t officer = -1;          // leader record, -1 none

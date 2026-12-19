@@ -1,0 +1,611 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/ship_window.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <initializer_list>
+#include <utility>
+
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/ui/picture_remap.hpp"
+#include "openmoo2/ui/ship_design_screen.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+namespace sf = sim::sf;
+
+constexpr std::string_view kArchive = "COMBAT.LBX";
+constexpr std::size_t kEntryBox = 5, kEntryColours = 11;
+constexpr std::size_t kShipsPerColour = 50;
+constexpr std::size_t kOfficerOnMap = 0x15, kOfficerInBattle = 0x115;
+constexpr std::int32_t kX = 159, kY = 46;  // the inner corner of the box, the origin of every position below
+constexpr render::Point kNameAt{272, 50};
+constexpr render::Rect kNameWindow{0x10C, 0x32, 0x74, 0x0F};  // a click here does not close the box
+constexpr int kEmpires = 8, kGuardian = 9, kMonsters = 10;
+constexpr int kNoMarines = 0xFF;
+constexpr int kSpecialCount = 0x27;
+constexpr int kFacing = 0x23;
+constexpr std::size_t kNameBuilding = 295;  // + building number: the planetary shields are buildings
+constexpr std::int32_t kRowHeight = 11;
+
+// Messages of the language's message archives.
+namespace msg {
+constexpr int arc_first = 3, bonuses = 8, attack = 9, defence = 10, evasion = 11, marines = 12, departed = 13,
+              drive = 14, parsecs = 15, planet_structure = 16, speed = 17, indestructible = 20, computer = 21,
+              computer_attack = 22, computer_dead = 23, shield_blocks = 24, weapons = 25, ammo = 26, mods = 27,
+              ready = 28, none = 29, specials = 30, crew = 31, monster_body = 87, monster_strength = 88,
+              structure_of = 89, armour_of = 91;
+constexpr std::array kAll{arc_first,
+                          arc_first + 1,
+                          arc_first + 2,
+                          arc_first + 3,
+                          bonuses,
+                          attack,
+                          defence,
+                          evasion,
+                          marines,
+                          departed,
+                          drive,
+                          parsecs,
+                          speed,
+                          planet_structure,
+                          indestructible,
+                          computer,
+                          computer_attack,
+                          computer_dead,
+                          shield_blocks,
+                          weapons,
+                          ammo,
+                          mods,
+                          ready,
+                          none,
+                          specials,
+                          crew,
+                          crew + 1,
+                          crew + 2,
+                          crew + 3,
+                          crew + 4,
+                          monster_body,
+                          monster_strength,
+                          structure_of,
+                          armour_of};
+}  // namespace msg
+
+// The window's colours: those of a battle, or the closest ones of the screen it opens over.
+struct Colours {
+    std::array<std::uint8_t, 8> ramp{};  // 0x80 + 2 k, light to dark
+    std::uint8_t window = 0xC7;          // every second row of the inner windows
+    std::uint8_t damaged_dark = 0x48, damaged = 0x4A;
+};
+
+struct Canvas {
+    Surface& surface;
+    const render::FontSet& fonts;
+    const Colours& colours;
+
+    [[nodiscard]] render::TextStyle style(std::size_t font, std::uint8_t first, std::uint8_t second, std::uint8_t third,
+                                          std::uint8_t rest) const {
+        render::TextStyle s;
+        s.font = font;
+        s.colours.fill(rest);
+        s.colours[0] = first;
+        s.colours[1] = second;
+        s.colours[2] = third;
+        s.outline_style = 1;  // shadow to the lower right
+        s.outline_colour = 0;
+        s.outline_slot0 = std::uint8_t{1};
+        return s;
+    }
+    [[nodiscard]] render::TextStyle heading(std::size_t font = 2) const {
+        const auto& r = colours.ramp;
+        return style(font, r[2], r[6], r[5], r[6]);
+    }
+    [[nodiscard]] render::TextStyle body() const {
+        const auto& r = colours.ramp;
+        return style(1, r[0], r[4], r[2], r[4]);
+    }
+    [[nodiscard]] render::TextStyle red(std::size_t font) const {
+        return style(font, colours.damaged_dark, colours.damaged, colours.damaged, colours.damaged);
+    }
+    [[nodiscard]] static render::TextStyle row(render::TextStyle s) {
+        s.hspace = 1;
+        return s;
+    }
+
+    void print(const render::TextStyle& s, std::int32_t x, std::int32_t y, std::string_view text) const {
+        render::draw_text(surface.pixels(), fonts, s, {kX + x, kY + y}, text, nullptr);
+    }
+    void right(const render::TextStyle& s, std::int32_t x, std::int32_t y, std::string_view text) const {
+        print(s, x + 1 - render::text_width(fonts, s, text), y, text);
+    }
+    void centred(const render::TextStyle& s, std::int32_t x, std::int32_t y, std::string_view text) const {
+        print(s, x - render::text_width(fonts, s, text) / 2, y, text);
+    }
+    // A dark window, corners included: black rows and rows of the window colour in turn.
+    void window(std::int32_t x1, std::int32_t y1, std::int32_t x2, std::int32_t y2) const {
+        for (std::int32_t y = y1; y <= y2; ++y) {
+            surface.pixels().fill_rect({kX + x1, kY + y, x2 - x1 + 1, 1},
+                                       (y - y1) % 2 == 0 ? std::uint8_t{0} : colours.window);
+        }
+    }
+};
+
+std::string format(const TacticalTexts& texts, int message, std::initializer_list<FormatArg> args) {
+    const std::string text = texts.message(message);
+    return format_game_text(text, std::span<const FormatArg>{args.begin(), args.size()});
+}
+
+std::string hits(int now, int full) {
+    return std::format("({}/{})", now, full);
+}
+
+bool bit(const sim::RecordTable& t, int offset, int n) {
+    return ((t.u8(0, offset + (n >> 3)) >> (n & 7)) & 1) != 0;
+}
+
+// The outlines of the shield round a ship, from the inside: the steps of the colour ramp by shield type 1..5.
+std::vector<int> shield_steps(int type) {
+    switch (type) {
+        case 1:
+            return {2, 4};
+        case 2:
+            return {1, 2, 3, 5};
+        case 3:
+            return {0, 1, 3, 4, 5, 6};
+        case 4:
+            return {0, 1, 2, 3, 4, 5, 6, 7};
+        case 5:
+            return {0, 1, 2, 2, 3, 4, 4, 5, 6, 7};
+        default:
+            return {};
+    }
+}
+
+// The ship in its 98 x 98 picture: two or more outlines of colours that are taken away again leave a gap, then come
+// those of the shield.
+render::Sprite ship_picture(const render::Sprite& ship, render::Point at, int shield,
+                            const std::array<std::uint8_t, 8>& ramp) {
+    constexpr std::int32_t kSize = 98;
+    constexpr std::uint8_t kGapA = 1, kGapB = 2;
+    std::vector<std::uint8_t> passes;
+    if (shield != 0) {
+        passes = {kGapA, kGapB};
+        if (shield < 4) {
+            passes.insert(passes.end(), {kGapA, kGapB});
+        } else if (shield == 4) {
+            passes.push_back(kGapA);
+        }
+        for (const int step : shield_steps(shield)) {
+            passes.push_back(ramp[static_cast<std::size_t>(step)]);
+        }
+    }
+    render::Sprite out = render::make_outlined_sprite(ship, at, {kSize, kSize}, 0);
+    for (const std::uint8_t colour : passes) {
+        out = render::make_outlined_sprite(out, {0, 0}, {kSize, kSize}, colour);
+    }
+    if (shield != 0) {
+        for (std::uint8_t& value : out.bytes) {
+            value = value == kGapA || value == kGapB ? std::uint8_t{0} : value;
+        }
+    }
+    return out;
+}
+
+std::string arc_text(const TacticalTexts& texts, int arc) {
+    switch (arc) {
+        case 1:
+            return {};
+        case 2:
+            return " (" + texts.message(msg::arc_first + 1) + ")";
+        case 4:
+            return " (" + texts.message(msg::arc_first + 3) + ")";
+        case 8:
+            return " (" + texts.message(msg::arc_first + 2) + ")";
+        case 0xF:
+            return " (360)";
+        default:
+            return " ()";
+    }
+}
+
+std::string mods_text(const TacticalTexts& texts, int mods) {
+    if (mods == 0) {
+        return texts.message(msg::none);
+    }
+    constexpr int kMods = 15;
+    std::string out;
+    for (int k = 0; k < kMods; ++k) {
+        if (((mods >> k) & 1) != 0) {
+            out += (out.empty() ? "" : ", ") + texts.name(kDesignNameMod + static_cast<std::size_t>(k));
+        }
+    }
+    return out;
+}
+
+// The rounds a torpedo tube loads: one square each, red while it waits.
+void draw_reload(const Canvas& c, int reload, int left, std::int32_t y) {
+    for (int k = 0; k < reload; ++k) {
+        const bool waits = k < left;
+        const std::int32_t x = kX + 158 + 9 * k;
+        c.surface.pixels().fill_rect({x, kY + y, 7, 7}, waits ? std::uint8_t{0x49} : std::uint8_t{0x51});
+        c.surface.pixels().fill_rect({x + 1, kY + y + 1, 5, 5}, waits ? std::uint8_t{0x4B} : std::uint8_t{0x54});
+    }
+}
+
+void draw_weapons(const Canvas& c, const ShipWindowArt& art, const sim::ShipWindowView& v, std::int32_t y) {
+    const sim::RecordTable& r = v.record;
+    const render::TextStyle heading = c.heading();
+    c.print(heading, 5, y, art.texts.message(msg::weapons));
+    c.print(heading, 155, y, art.texts.message(msg::ammo));
+    c.print(heading, 205, y, art.texts.message(msg::mods));
+    y += 13;
+    c.window(5, y, 320, y + 89);
+    y += 3;
+    const render::TextStyle row = Canvas::row(c.body());
+    for (int k = 0; k < 8; ++k, y += kRowHeight) {
+        const int id = r.i16(0, sf::weapon(k, sf::w_id));
+        if (id <= 0) {
+            continue;
+        }
+        const int count = r.u8(0, sf::weapon(k, sf::w_count));
+        const int ammo = r.i16(0, sf::weapon(k, sf::w_ammo));
+        const std::size_t names = count == 1 ? kDesignNameWeapon : kDesignNameWeaponPlural;
+        c.print(row, 8, y,
+                std::format("{} {}{}", count, art.texts.name(names + static_cast<std::size_t>(id)),
+                            arc_text(art.texts, r.u8(0, sf::weapon(k, sf::w_arc)))));
+        const auto slot = static_cast<std::size_t>(k);
+        switch (v.weapon_kind[slot]) {
+            case 0:
+                c.print(row, 158, y, "-");
+                break;
+            case 1:
+            case 3:
+            case 4:
+                c.right(row, 166, y, std::to_string(ammo));
+                break;
+            case 2:
+                if (ammo != 0) {
+                    draw_reload(c, v.weapon_reload[slot], ammo, y);
+                } else if (v.weapon_reload[slot] > 0) {
+                    c.print(row, 158, y, art.texts.message(msg::ready));
+                }
+                break;
+            default:
+                break;
+        }
+        c.print(row, 208, y, mods_text(art.texts, r.u16(0, sf::weapon(k, sf::w_mods))));
+    }
+}
+
+void draw_specials(const Canvas& c, const ShipWindowArt& art, const sim::RecordTable& r, std::int32_t y) {
+    c.print(c.heading(), 5, y, art.texts.message(msg::specials));
+    c.window(5, y + 13, 320, y + 59);
+    y += 16;
+    int n = 0;
+    for (int id = 0; id < kSpecialCount; ++id) {
+        if (!bit(r, sf::specials, id)) {
+            continue;
+        }
+        const bool damaged = bit(r, sf::damaged_specials, id);
+        c.print(Canvas::row(damaged ? c.red(1) : c.body()), n % 2 == 0 ? 8 : 168, y + n / 2 * kRowHeight,
+                art.texts.name(kDesignNameSpecial + static_cast<std::size_t>(id)));
+        ++n;
+    }
+}
+
+void draw_bonuses(const Canvas& c, const ShipWindowArt& art, const sim::RecordTable& r) {
+    const TacticalTexts& t = art.texts;
+    const render::TextStyle heading = c.heading();
+    const render::TextStyle body = c.body();
+    const auto with_sign = [](int value) { return std::format("{}{}", value > 0 ? "+" : "", value); };
+    c.centred(heading, 167, 26, t.message(msg::bonuses));
+    c.window(106, 38, 219, 74);
+    c.print(body, 111, 41, t.message(msg::attack));
+    c.right(body, 214, 41, with_sign(r.i16(0, sf::beam_attack)));
+    c.print(body, 111, 53, t.message(msg::defence));
+    c.right(body, 214, 53, with_sign(r.i16(0, sf::beam_defence)));
+    c.print(body, 111, 65, t.message(msg::evasion));
+    c.right(body, 214, 65, std::format("{}%", r.i16(0, sf::missile_defence)));
+    // Without a crew line the marines stand in the small font, as the style of the line before is still set.
+    const bool has_crew = r.u8(0, sf::owner) < kGuardian;
+    if (const int level = r.u8(0, sf::crew_level); has_crew && level < 5) {
+        const std::string crew = t.message(msg::crew + level);
+        c.centred(heading, 166, 83, std::string_view{crew}.substr(0, crew.find('(')));
+    }
+    if (r.u8(0, sf::marines) != kNoMarines) {
+        const render::TextStyle& s = has_crew ? heading : body;
+        c.print(s, 111, 97, t.message(msg::marines));
+        c.right(s, 214, 97, std::to_string(r.u8(0, sf::marines)));
+    }
+}
+
+// Drive, hull, computer and shield of everything but the monsters.
+void draw_systems(const Canvas& c, const ShipWindowArt& art, const sim::ShipWindowView& v) {
+    const TacticalTexts& t = art.texts;
+    const sim::RecordTable& r = v.record;
+    const render::TextStyle heading = c.heading();
+    const render::TextStyle body = c.body();
+    c.print(heading, 5, 118, t.message(msg::drive));
+    if (!v.planet && r.u8(0, sf::drive) != 0) {
+        c.right(body, 160, 121, hits(r.i16(0, sf::drive_hp), r.i16(0, sf::drive_max)));
+    }
+    c.print(heading, 165, 118, t.name(kDesignNameArmour + static_cast<std::size_t>(r.u8(0, sf::armour_type))));
+    c.window(5, 130, 160, 153);
+    c.window(165, 130, 320, 153);
+    constexpr std::string_view kBullet = "^ ";
+    const auto line = [&](int value, int message) { return std::format("{}{}{}", kBullet, value, t.message(message)); };
+    c.print(body, 8, 132, line(v.drive_parsecs, msg::parsecs));
+    c.print(body, 8, 144, line(r.i16(0, sf::speed), msg::speed));
+    if (v.planet) {
+        c.print(body, 168, 132, line(v.best_armour_structure, msg::planet_structure));
+        c.print(body, 168 + render::text_width(c.fonts, body, kBullet), 144, t.message(msg::indestructible));
+    } else {
+        const int structure = r.i16(0, sf::structure_max);
+        c.print(body, 168, 132, format(t, msg::structure_of, {structure - r.i16(0, sf::structure_damage), structure}));
+        c.print(body, 168, 144, format(t, msg::armour_of, {int{r.i16(0, sf::armour)}, v.full_armour}));
+    }
+    c.print(heading, 5, 160, t.message(msg::computer));
+    c.right(body, 160, 163, hits(r.i16(0, sf::computer_hp), r.i16(0, sf::computer_max)));
+    const int shield = r.u8(0, sf::shield_type);
+    constexpr int kLastShipShield = 6;
+    c.print(heading, 165, 160,
+            t.name((shield > kLastShipShield ? kNameBuilding : kDesignNameShield) + static_cast<std::size_t>(shield)));
+    if (shield != 0 && shield <= kLastShipShield) {
+        c.right(body, 320, 163, hits(r.i16(0, sf::shield_hp), r.i16(0, sf::shield_hp_max)));
+    }
+    c.window(5, 172, 160, 185);
+    c.window(165, 172, 320, 185);
+    c.print(body, 8, 175,
+            r.i16(0, sf::computer_hp) > 0 ? format(t, msg::computer_attack, {v.computer_attack})
+                                          : t.message(msg::computer_dead));
+    c.print(body, 168, 175, format(t, msg::shield_blocks, {r.i16(0, sf::shield_max) + v.best_shield}));
+}
+
+void draw_monster_systems(const Canvas& c, const ShipWindowArt& art, const sim::RecordTable& r) {
+    const TacticalTexts& t = art.texts;
+    const render::TextStyle heading = c.heading();
+    const render::TextStyle body = c.body();
+    c.print(heading, 5, 118, t.message(msg::monster_body));
+    if (r.u8(0, sf::drive) != 0) {
+        c.right(body, 160, 121, hits(r.i16(0, sf::drive_hp), r.i16(0, sf::drive_max)));
+    }
+    c.print(heading, 165, 118, t.message(msg::monster_strength));
+    c.window(5, 130, 160, 140);
+    c.window(165, 130, 320, 140);
+    const int structure = r.i16(0, sf::structure_max);
+    c.print(body, 168, 132, format(t, msg::structure_of, {structure - r.i16(0, sf::structure_damage), structure}));
+    c.print(body, 8, 132, std::format("^ {}{}", r.i16(0, sf::speed), t.message(msg::speed)));
+}
+
+std::string name_of(const sim::RecordTable& record) {
+    std::string out;
+    for (int k = 0; k < sf::owner && record.u8(0, k) != 0; ++k) {
+        out.push_back(static_cast<char>(record.u8(0, k)));
+    }
+    return out;
+}
+
+Colours colours_for(const ShipWindowArt& art, const sim::ShipWindowView& v, const Surface& surface,
+                    PictureRemap& remap) {
+    remap = make_picture_remap(v.battle ? std::nullopt : art.colours, surface.palette());
+    Colours c;
+    for (std::size_t k = 0; k < c.ramp.size(); ++k) {
+        c.ramp[k] = remap[0x80 + 2 * k];
+    }
+    c.window = remap[c.window];
+    c.damaged_dark = remap[c.damaged_dark];
+    c.damaged = remap[c.damaged];
+    return c;
+}
+
+}  // namespace
+
+Expected<std::shared_ptr<const ShipWindowArt>, std::string> load_ship_window_art(
+    Assets& assets, const sim::ShipWindowView& view, std::shared_ptr<const render::Sprite> battle_picture) {
+    auto art = std::make_shared<ShipWindowArt>();
+    std::string error;
+    const auto keep = [&error](auto& to, auto&& from) {
+        if (from) {
+            to = std::move(*from);
+        } else if (error.empty()) {
+            error = std::format("ship window: {}", from.error());
+        }
+    };
+    keep(art->fonts, assets.fonts());
+    keep(art->texts.names, assets.tech_names());
+    for (const int n : msg::kAll) {
+        constexpr int kPerArchive = 0x50;  // the first archive holds 80 messages, the second the rest
+        keep(art->texts.messages[n],
+             assets.language_message(n < kPerArchive ? "KENTEXT.LBX" : "KENTEXT1.LBX",
+                                     static_cast<std::size_t>(n < kPerArchive ? n : n - kPerArchive)));
+    }
+    keep(art->box, assets.sprite(kArchive, kEntryBox));
+    std::shared_ptr<const formats::Picture> colours;
+    keep(colours, assets.picture(kArchive, kEntryColours));
+    if (colours) {
+        art->colours = colours->palette;
+    }
+    if (view.battle) {
+        art->ship = std::move(battle_picture);
+    } else {
+        keep(art->ship, assets.sprite("SHIPS.LBX", static_cast<std::size_t>(std::max(view.picture, 0)) +
+                                                       static_cast<std::size_t>(view.colour) * kShipsPerColour));
+    }
+    const int owner = view.record.u8(0, sf::owner);
+    if (view.officer_portrait >= 0 && owner < (view.battle ? kGuardian : kEmpires)) {
+        keep(art->portrait, assets.sprite("OFFICER.LBX", (view.battle ? kOfficerInBattle : kOfficerOnMap) +
+                                                             static_cast<std::size_t>(view.officer_portrait)));
+    } else if (owner < kEmpires) {
+        keep(art->portrait, assets.sprite("FLTICONS.LBX", static_cast<std::size_t>(view.race_picture)));
+    }
+    if (!error.empty()) {
+        return Unexpected<std::string>{error};
+    }
+    return std::shared_ptr<const ShipWindowArt>{std::move(art)};
+}
+
+void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::ShipWindowView& view,
+                      const std::optional<std::string>& typing, bool cursor) {
+    surface.clear_clip();
+    const sim::RecordTable& r = view.record;
+    const int owner = r.u8(0, sf::owner);
+    PictureRemap remap;
+    const Colours colours = colours_for(art, view, surface, remap);
+    const Canvas c{surface, *art.fonts, colours};
+
+    for (std::int32_t y = 0; y <= 387; ++y) {  // two rows of colour, one black
+        surface.pixels().fill_rect({kX, kY + y, 326, 1},
+                                   y % 3 == 2 ? std::uint8_t{0} : colours.ramp[view.battle ? 1 : 2]);
+    }
+    c.window(10, 26, 95, 105);
+    if (owner < kEmpires) {
+        c.window(236, 26, 308, 105);
+    }
+    if (art.ship) {
+        const int quarter = view.battle ? std::max((r.u8(0, kFacing) - 1) / 4, 0) : 0;
+        const render::Point at =
+            view.planet ? render::Point{16, 15} : render::Point{quarter == 1 || quarter == 2 ? 14 : 16, 11};
+        const int shield = view.battle ? 0 : r.u8(0, sf::shield_type);
+        surface.draw(ship_picture(*art.ship, at, shield, colours.ramp), {kX + 10, kY + 24});
+    }
+    if (art.portrait) {
+        if (view.officer_portrait < 0) {
+            surface.draw(remapped_sprite(*art.portrait, remap), {kX + 246, kY + 39});
+        } else {
+            surface.draw(*art.portrait,
+                         view.battle ? render::Point{kX + 235, kY + 25} : render::Point{kX + 236, kY + 22});
+        }
+    }
+    draw_bonuses(c, art, r);
+    if (r.u8(0, sf::departed) == 1) {
+        const std::string text = art.texts.message(msg::departed);
+        c.print(c.red(4), 5, 3, text);
+        c.right(c.red(4), 323, 3, text);
+    }
+    c.window(109, 3, 224, 19);
+    if (view.battle) {
+        c.centred(c.heading(4), 166, 4, name_of(r));
+    }
+    if (owner < kMonsters) {
+        draw_systems(c, art, view);
+        draw_weapons(c, art, view, 193);
+        draw_specials(c, art, r, 304);
+    } else {
+        draw_monster_systems(c, art, r);
+        draw_weapons(c, art, view, 160);
+        draw_specials(c, art, r, 271);
+    }
+    if (art.box) {
+        surface.draw(*art.box, {kX - 9, kY - 9});
+    }
+    if (!view.battle) {
+        render::TextStyle field = c.heading(4);
+        field.outline_style = 0;
+        const std::string text = typing ? *typing + (cursor ? "_" : "") : name_of(r);
+        render::draw_text(surface.pixels(), *art.fonts, field, kNameAt, text, nullptr);
+    }
+}
+
+ShipWindowScreen::ShipWindowScreen(sim::ShipWindowView view, std::shared_ptr<const ShipWindowArt> art, Rename rename)
+    : view_(std::move(view)), art_(std::move(art)), rename_(std::move(rename)), name_(name_of(view_.record)) {}
+
+void ShipWindowScreen::stop_typing(bool keep) {
+    if (!typing_) {
+        return;
+    }
+    const std::size_t first = typing_->find_first_not_of(' ');
+    if (keep && first != std::string::npos) {
+        const std::string name = typing_->substr(first, typing_->find_last_not_of(' ') - first + 1);
+        for (int k = 0; k <= static_cast<int>(sim::kShipNameMax); ++k) {
+            const auto at = static_cast<std::size_t>(k);
+            view_.record.w8(0, k, at < name.size() ? static_cast<unsigned char>(name[at]) : 0);
+        }
+    }
+    typing_.reset();
+}
+
+Transition ShipWindowScreen::close() {
+    stop_typing(true);
+    if (const std::string name = name_of(view_.record); rename_ && name != name_) {
+        rename_(name);
+    }
+    return Transition::pop();
+}
+
+void ShipWindowScreen::type(const InputEvent& e) {
+    char c = 0;
+    switch (e.key) {
+        case Key::enter:
+            stop_typing(true);
+            return;
+        case Key::escape:
+            stop_typing(false);
+            return;
+        case Key::backspace:
+            if (fresh_ || e.ctrl) {
+                typing_->clear();
+            } else if (!typing_->empty()) {
+                typing_->pop_back();
+            }
+            fresh_ = false;
+            return;
+        case Key::space:
+            c = ' ';
+            break;
+        case Key::character:
+            c = e.shift && e.character >= 'a' && e.character <= 'z' ? static_cast<char>(e.character - 'a' + 'A')
+                                                                    : e.character;
+            break;
+        default:
+            return;
+    }
+    fresh_ = false;
+    render::TextStyle field;
+    field.font = 4;
+    // The text so far must fit, the new character may stand out a little.
+    if (c >= ' ' && c <= '~' && c != '_' && typing_->size() < sim::kShipNameMax &&
+        render::text_width(*art_->fonts, field, *typing_) <= kShipNameField.w) {
+        typing_->push_back(c);
+    }
+}
+
+Transition ShipWindowScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::key_down) {
+        if (typing_) {
+            type(event);
+            return Transition::stay();
+        }
+        // The original's window has no keys; Escape closes every box of the remake.
+        return event.key == Key::escape ? close() : Transition::stay();
+    }
+    if (event.type != InputEvent::Type::mouse_down || event.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    if (rename_ && kShipNameField.contains(event.pos)) {
+        if (!typing_) {
+            typing_ = name_of(view_.record);
+            fresh_ = true;
+            ticks_ = 0;
+        }
+        return Transition::stay();
+    }
+    if (!view_.battle && kNameWindow.contains(event.pos)) {
+        return Transition::stay();
+    }
+    return close();
+}
+
+Transition ShipWindowScreen::tick() {
+    ++ticks_;
+    return Transition::stay();
+}
+
+void ShipWindowScreen::draw(Surface& surface) {
+    constexpr int kCursorTicks = 16;
+    draw_ship_window(surface, *art_, view_, typing_, (ticks_ / kCursorTicks) % 2 == 0);
+}
+
+}  // namespace openmoo2::ui

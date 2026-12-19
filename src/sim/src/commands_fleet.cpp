@@ -11,6 +11,7 @@
 #include "command_support.hpp"
 #include "movement_internal.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/design_spec.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/movement.hpp"
@@ -548,13 +549,55 @@ int send_new_ships(TurnState& ts, const TurnRules& rules, PlayerId player) {
     return sent;
 }
 
+namespace {
+
+CommandResult rename_ship(TurnState& ts, PlayerId player, const RenameShip& o) {
+    if (auto r = check_ships(ts, player, {o.ship}); !r.ok()) {
+        return r;
+    }
+    const std::size_t first = o.name.find_first_not_of(' ');
+    const std::size_t last = o.name.find_last_not_of(' ');
+    const std::string name = first == std::string::npos ? std::string{} : o.name.substr(first, last - first + 1);
+    if (name.empty() || name.size() > kShipNameMax || name.find('\0') != std::string::npos) {
+        return refuse(CommandRefusal::not_allowed,
+                      std::format("a ship name has 1 to {} characters, not {}", kShipNameMax, name.size()));
+    }
+    for (std::size_t k = 0; k <= kShipNameMax; ++k) {
+        ts.ships.w8(o.ship, static_cast<int>(k), k < name.size() ? static_cast<unsigned char>(name[k]) : 0);
+    }
+    return {};
+}
+
+Expected<Command, std::string> parse_rename(const std::vector<std::string_view>& words) {
+    const auto number = [](std::string_view w, int high) -> std::optional<int> {
+        int v = 0;
+        const auto [end, ec] = std::from_chars(w.data(), w.data() + w.size(), v);
+        return ec == std::errc{} && end == w.data() + w.size() && v >= 0 && v <= high ? std::optional{v} : std::nullopt;
+    };
+    const auto player = words.size() == 4 ? number(words[1], kPlayerSlotCount - 1) : std::nullopt;
+    const auto ship = words.size() == 4 ? number(words[2], kShipSlotCount - 1) : std::nullopt;
+    auto name = words.size() == 4 ? name_from_text(words[3]) : std::nullopt;
+    if (!player || !ship || !name) {
+        return Unexpected<std::string>{std::format(
+            "command \"rename-ship\" needs a player 0..{}, a ship 0..{} and a name (other characters than letters "
+            "and digits as %XX)",
+            kPlayerSlotCount - 1, kShipSlotCount - 1)};
+    }
+    Command out;
+    out.player = static_cast<PlayerId>(*player);
+    out.order = RenameShip{.ship = static_cast<std::uint16_t>(*ship), .name = std::move(*name)};
+    return out;
+}
+
+}  // namespace
+
 // ---- the glue of commands.cpp ----
 
 bool is_fleet_order(const Command& command) {
     return std::holds_alternative<ScrapShips>(command.order) || std::holds_alternative<RelocateShips>(command.order) ||
            std::holds_alternative<EngageStar>(command.order) ||
            std::holds_alternative<UnloadTransports>(command.order) ||
-           std::holds_alternative<PortalAttack>(command.order);
+           std::holds_alternative<PortalAttack>(command.order) || std::holds_alternative<RenameShip>(command.order);
 }
 
 CommandResult apply_fleet_command(TurnState& ts, const TurnRules& rules, const Command& command) {
@@ -572,6 +615,9 @@ CommandResult apply_fleet_command(TurnState& ts, const TurnRules& rules, const C
     }
     if (const auto* attack = std::get_if<PortalAttack>(&command.order)) {
         return portal_attack(ts, rules, command.player, *attack);
+    }
+    if (const auto* naming = std::get_if<RenameShip>(&command.order)) {
+        return rename_ship(ts, command.player, *naming);
     }
     return refuse(CommandRefusal::unsupported, "not a fleet order");
 }
@@ -592,10 +638,16 @@ std::string fleet_order_text(const Command& command) {
     if (const auto* attack = std::get_if<PortalAttack>(&command.order)) {
         return with_ships(std::format("portal-attack {}", command.player), attack->ships);
     }
+    if (const auto* naming = std::get_if<RenameShip>(&command.order)) {
+        return std::format("rename-ship {} {} {}", command.player, naming->ship, name_to_text(naming->name));
+    }
     return {};
 }
 
 std::optional<Expected<Command, std::string>> parse_fleet_order(const std::vector<std::string_view>& words) {
+    if (!words.empty() && words[0] == "rename-ship") {
+        return parse_rename(words);
+    }
     struct Form {
         std::string_view name;
         std::size_t numbers;  // after the player

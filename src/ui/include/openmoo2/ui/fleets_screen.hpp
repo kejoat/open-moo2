@@ -168,7 +168,8 @@ struct FleetsHooks {
     std::function<Transition(std::string text, std::function<Transition(bool yes)> answer)> ask{};
     std::function<Transition(std::vector<ScrapReport> reports)> reports{};
     std::function<Transition()> leaders{};
-    std::function<void(bool support, bool combat)> filters{};  // the player changed the filters
+    std::function<Transition(std::uint16_t ship)> ship_window{};  // a right click on an own ship
+    std::function<void(bool support, bool combat)> filters{};     // the player changed the filters
 };
 
 class FleetsScreen final : public Screen {

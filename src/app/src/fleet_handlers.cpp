@@ -6,8 +6,10 @@
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/fleet_details.hpp"
+#include "openmoo2/sim/ship_window.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/ship_window.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -104,6 +106,36 @@ void fill_panel_facts(Session& session, sim::FleetPanelView& view) {
     }
 }
 
+ui::Transition open_ship_window(Session& session, std::uint16_t ship, const std::vector<sim::LeaderStep>& steps,
+                                std::function<void()> renamed) {
+    if (!session.save || !session.assets || !session.rules) {
+        return ui::Transition::stay();
+    }
+    auto state = save::to_turn_state(*session.save, session.save_name);
+    if (!state) {
+        return failed_box(state.error().message);
+    }
+    const auto rules = session_turn_rules(session);
+    if (!steps.empty()) {
+        (void)sim::apply_command(*state, *rules,
+                                 sim::Command{.player = session.viewer, .order = sim::LeaderOrders{.steps = steps}});
+    }
+    sim::ShipWindowView view = sim::campaign_ship_window(*state, *rules, ship);
+    auto art = ui::load_ship_window_art(*session.assets, view);
+    if (!art) {
+        return failed_box(art.error());
+    }
+    auto rename = [&session, ship, renamed = std::move(renamed)](const std::string& name) {
+        const auto result = issue_command(
+            session, sim::Command{.player = session.viewer, .order = sim::RenameShip{.ship = ship, .name = name}});
+        if (result.ok() && renamed) {
+            renamed();
+        }
+    };
+    return ui::Transition::push(
+        std::make_unique<ui::ShipWindowScreen>(std::move(view), std::move(*art), std::move(rename)));
+}
+
 ui::FleetsHooks fleets_hooks(Session& session) {
     ui::FleetsHooks hooks;
     if (!session.rules) {
@@ -164,6 +196,7 @@ ui::FleetsHooks fleets_hooks(Session& session) {
     hooks.filters = [&session](bool support, bool combat) {
         session.fleet_filters = {.support = support, .combat = combat};
     };
+    hooks.ship_window = [&session](std::uint16_t ship) { return open_ship_window(session, ship); };
     hooks.leaders = [&session]() -> ui::Transition {
         auto screen = open_leaders_screen(session);
         if (!screen) {

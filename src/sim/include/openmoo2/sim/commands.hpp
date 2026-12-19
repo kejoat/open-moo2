@@ -299,7 +299,7 @@ struct Command {
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
                  SendColonists, SellBuilding, StoreDesign, ReadReport, ScrapShips, RelocateShips, EngageStar,
-                 UnloadTransports, PortalAttack, TreatConquered, ChoosePicksAgain>
+                 UnloadTransports, PortalAttack, TreatConquered, ChoosePicksAgain, RenameShip>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };

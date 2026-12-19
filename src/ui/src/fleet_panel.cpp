@@ -544,6 +544,13 @@ Transition FleetPanel::handle(const InputEvent& event) {
         const BoxPass pass = pass_of(event);
         return pass == BoxPass::none ? Transition::stay() : Transition::below(event, pass);
     }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right && view_.own() &&
+        hooks_.ship_window) {
+        if (const auto index = cell_at(event.pos)) {
+            hover(std::nullopt);
+            return hooks_.ship_window(*this, view_.ships[*index].slot);
+        }
+    }
     if (event.type == InputEvent::Type::mouse_move) {
         hover(!in_box(event.pos) ? star_under(event.pos) : std::nullopt);
         hover_ship_ = cell_at(event.pos);

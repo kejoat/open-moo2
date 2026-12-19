@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What the window with all data of one ship shows (docs/re/ship-window.md, issue #268): the ship's combat record and
+// the few values that come from its owner, its officer and the rule tables. A ship of the campaign gets the record a
+// battle would start with; in a battle the window shows the record as it is now.
+#include <array>
+#include <cstdint>
+
+#include "openmoo2/sim/combat.hpp"
+#include "openmoo2/sim/design_rules.hpp"
+#include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+namespace openmoo2::sim {
+
+struct ShipWindowView {
+    RecordTable record{kCombatShipRecord, 1};
+    bool battle = false;  // another layout of the pictures, and the name cannot be changed
+    bool planet = false;  // record 0 of a battle: the colony with its defences
+    int campaign_ship = -1;
+    int picture = 0;            // the ship picture's number in its block
+    int colour = 8;             // the block: the owner's colour, 8 = not an empire's
+    int race_picture = 0;       // the owner's race
+    int officer_portrait = -1;  // picture number, -1 = no officer aboard
+    int drive_parsecs = 0;
+    int computer_attack = 0;
+    int full_armour = 0;
+    int best_armour_structure = 0;       // planet: hit points of 100 units with the owner's best armour
+    int best_shield = 0;                 // planet: what the owner's best shield adds to the shield value
+    std::array<int, 8> weapon_kind{};    // per slot: 0 beam, 1 missile, 2 torpedo, 3 bomb, 4 fighter, 5 special
+    std::array<int, 8> weapon_reload{};  // rounds between two shots of a torpedo
+};
+
+// An empire's ship of the campaign (slot of the ship table). `state` is borrowed: it is the same afterwards. With
+// Tactical Combat off the ship is shown with its owner's best equipment, as the original refits it first.
+[[nodiscard]] ShipWindowView campaign_ship_window(TurnState& state, const TurnRules& rules, int ship);
+
+// Record `index` of a battle; 0 is the planet.
+[[nodiscard]] ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules& combat,
+                                                const DesignRules& design, int index);
+
+}  // namespace openmoo2::sim

@@ -170,6 +170,8 @@ struct LeadersHost {
     std::function<std::optional<sim::LeadersView>(const std::vector<sim::LeaderStep>& steps)> preview{};
     // Leaving the screen with at least one step: send them as one order.
     std::function<void(const std::vector<sim::LeaderStep>& steps)> commit{};
+    // A right click on a ship: the window with its data after the steps of this visit.
+    std::function<Transition(std::uint16_t ship, const std::vector<sim::LeaderStep>& steps)> ship_window{};
     Assets* assets = nullptr;  // for the popups; outlives the screen
 };
 

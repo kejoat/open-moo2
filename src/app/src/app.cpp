@@ -1310,6 +1310,16 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         return press_war_button(session, name, map, anchor, panel, button, current);
     };
     hooks.message = [&session](std::string text) { return warning_box(session, std::move(text)); };
+    hooks.ship_window = [&session, &map, name, current](ui::FleetPanel& panel, std::uint16_t ship) {
+        auto renamed = [&session, &map, &panel, name, current, ship] {
+            refresh_map(session, map);
+            map.set_selected_fleet(*current);
+            if (auto now = panel_view_of_ship(session, name, ship)) {
+                panel.show(std::move(*now));
+            }
+        };
+        return open_ship_window(session, ship, {}, std::move(renamed));
+    };
     hooks.order = [&session, &map, name, current](
                       const std::vector<std::uint16_t>& ships, std::size_t star,
                       const std::vector<std::uint16_t>& fleet,
@@ -2296,9 +2306,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     // sends them all.
     ui::LeadersHost host;
     host.assets = session.assets.get();
-    host.preview = [&session, rules, opened = session.save](
-                       const std::vector<sim::LeaderStep>& steps) -> std::optional<sim::LeadersView> {
-        auto next = save::to_leaders_view_after(*opened, session.viewer, *rules, steps, session.save_name);
+    auto opened = std::make_shared<std::shared_ptr<const save::SaveFile>>(session.save);
+    host.ship_window = [&session, opened](std::uint16_t ship, const std::vector<sim::LeaderStep>& steps) {
+        return open_ship_window(session, ship, steps, [&session, opened] { *opened = session.save; });
+    };
+    host.preview = [&session, rules,
+                    opened](const std::vector<sim::LeaderStep>& steps) -> std::optional<sim::LeadersView> {
+        auto next = save::to_leaders_view_after(**opened, session.viewer, *rules, steps, session.save_name);
         if (!next) {
             OPENMOO2_LOG_WARN("app", "leader order not possible: {}", next.error().message);
             return std::nullopt;

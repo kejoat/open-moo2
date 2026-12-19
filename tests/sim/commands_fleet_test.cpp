@@ -110,8 +110,8 @@ bool same_tables(const TurnState& a, const TurnState& b) {
 }  // namespace
 
 TEST_CASE("fleet orders: the text form round-trips and names what does not fit", "[commands][fleet-orders]") {
-    for (const std::string text :
-         {"scrap 0 1 2", "relocate 0 3 5", "relocate 0 -1 -1", "engage 1 7", "unload 0 4 9 10", "portal-attack 2 30"}) {
+    for (const std::string text : {"scrap 0 1 2", "relocate 0 3 5", "relocate 0 -1 -1", "engage 1 7", "unload 0 4 9 10",
+                                   "portal-attack 2 30", "rename-ship 0 1 New%20Name"}) {
         const auto command = parse_command(text);
         INFO(text);
         REQUIRE(command.has_value());
@@ -147,6 +147,19 @@ TEST_CASE("fleet orders: a refused order changes nothing", "[commands][fleet-ord
     CHECK(refused(order(UnloadTransports{0, {0}})) == CommandRefusal::bad_ship);
     CHECK(refused(order(UnloadTransports{7, {2}})) == CommandRefusal::unknown_colony);
     CHECK(refused(order(PortalAttack{{0}})) == CommandRefusal::not_possible);  // no portal
+    CHECK(refused(order(RenameShip{3, "Name"})) == CommandRefusal::bad_ship);  // another empire's
+    CHECK(refused(order(RenameShip{1, "   "})) == CommandRefusal::not_allowed);
+    CHECK(refused(order(RenameShip{1, "Sixteen letters!"})) == CommandRefusal::not_allowed);
+}
+
+TEST_CASE("fleet orders: a ship gets a new name", "[commands][fleet-orders]") {
+    TurnState s = fleet_state();
+    REQUIRE(apply_command(s, classic_rules(), order(RenameShip{1, " Old name "})).ok());
+    REQUIRE(apply_command(s, classic_rules(), order(RenameShip{1, " New "})).ok());
+    CHECK(s.ships.u32(1, 0) == 0x0077654E);  // "New" and the end
+    CHECK(s.ships.u32(1, 4) == 0);
+    CHECK(parse_command("rename-ship 0 1").error().find("needs a player") != std::string::npos);
+    CHECK(!parse_command("rename-ship 0 1 A%2").has_value());
 }
 
 TEST_CASE("fleet orders: scrapping pays a quarter of the cost at an own colony and frees the officer",
