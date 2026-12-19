@@ -23,7 +23,7 @@ reason. A test counts as ran when at least one run executed it; a skip in one ru
 covered by a pass in another. Exit codes: 0 everything ran and passed; 1 a test failed or crashed, or a test skipped that
 is not on the table's `allowed_skips` (each with a reason); 2 setup error (no test program, a reference missing, bad
 arguments). `--json`: keys `ran`, `passed`, `failed`, `skipped`, `unexpected_skips`, `assertions`, `seconds`, `runs`,
-`failures`, `skips` (with `allowed`), `problems`.
+`failures` (with `runs`, every run the test failed in), `skips` (with `allowed`), `problems`.
 
 ## The table `original/tools/reference_suite.json`
 

@@ -243,16 +243,19 @@ def combine(results: list[RunResult], table: dict) -> dict:
         for t in res.tests:
             per_test.setdefault(t.name, []).append(t)
     failed, passed, skipped = [], [], []
+    failed_runs: dict[str, list[str]] = {}
     for name, entries in per_test.items():
         fails = [e for e in entries if e.status == "failed"]
         if fails:
             failed.append(fails[0])
+            failed_runs[name] = [e.run for e in fails]
         elif any(e.status == "passed" for e in entries):
             passed.append(next(e for e in entries if e.status == "passed"))
         else:
             skipped.append(entries[0])
     unexpected = [t for t in skipped if allowed_skip(t.name, table) is None]
-    return {"failed": failed, "passed": passed, "skipped": skipped, "unexpected": unexpected}
+    return {"failed": failed, "passed": passed, "skipped": skipped, "unexpected": unexpected,
+            "failed_runs": failed_runs}
 
 
 def build_report(results: list[RunResult], combined: dict, table: dict, seconds: float) -> dict:
@@ -266,7 +269,8 @@ def build_report(results: list[RunResult], combined: dict, table: dict, seconds:
         "seconds": round(seconds, 1),
         "runs": [{"id": r.run_id, "seconds": round(r.seconds, 1), "tests": len(r.tests), "problem": r.problem}
                  for r in results],
-        "failures": [{"test": t.name, "run": t.run, "detail": t.detail} for t in combined["failed"]],
+        "failures": [{"test": t.name, "run": t.run, "runs": combined["failed_runs"][t.name], "detail": t.detail}
+                     for t in combined["failed"]],
         "skips": [{"test": t.name, "reason": t.detail, "allowed": allowed_skip(t.name, table)} for t in combined["skipped"]],
         "problems": [{"run": r.run_id, "problem": r.problem} for r in results if r.problem],
     }
@@ -286,7 +290,7 @@ def print_report(rep: dict, out=None) -> None:
         emit(f"PROBLEM in run {p['run']}: {p['problem']}")
     for f in rep["failures"]:
         first = " / ".join(ln.strip() for ln in f["detail"].splitlines()[:6])
-        emit(f"FAILED [{f['run']}] {f['test']}\n    {first[:600]}")
+        emit(f"FAILED [{', '.join(f['runs'])}] {f['test']}\n    {first[:600]}")
     for s in rep["skips"]:
         tag = f"allowed: {s['allowed']}" if s["allowed"] else "NOT ALLOWED"
         emit(f"SKIPPED ({tag}) {s['test']}\n    reason: {s['reason']}")

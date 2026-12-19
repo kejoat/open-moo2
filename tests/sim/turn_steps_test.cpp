@@ -155,8 +155,12 @@ std::string record_text(int empire, const MessageRecord& b) {
     o << empire << ":";
     const auto kind = static_cast<MessageKind>(b[0]);
     const bool beast = kind == MessageKind::warp_beast;
-    // spy_caught: the routine (0x101768) sets the kind and the bytes 2..5 only, the rest is what the stack held
-    const std::size_t end = beast ? 8 : kind == MessageKind::spy_caught ? 6 : b.size();
+    // The routines of two more kinds set their values only, the rest is what the stack held: bytes 2..5 of spy_caught
+    // (0x101768), 2..6 of retreat_losses (0xE72EC).
+    const std::size_t end = beast                                 ? 8
+                            : kind == MessageKind::spy_caught     ? 6
+                            : kind == MessageKind::retreat_losses ? 7
+                                                                  : b.size();
     const bool no_ship = beast && b[2] == 0xFF && b[3] == 0xFF;
     for (std::size_t i = 0; i < end; ++i) {
         o << " " << (no_ship && (i == 4 || i == 5) ? 0 : static_cast<int>(b[i]));

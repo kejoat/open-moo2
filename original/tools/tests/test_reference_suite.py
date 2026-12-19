@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 kejo.at
 """The table of original/tools/reference_suite.py must name every environment variable that a test in tests/ reads, so
 that a new data-gated test cannot go unnoticed by the run before a merge (#230). Plus unit tests of the helpers."""
+import io
 import re
 import sys
 import tempfile
@@ -84,6 +85,13 @@ class Helpers(unittest.TestCase):
         a = S.RunResult("a", tests=[S.TestResult("t", "passed", "", "a")])
         b = S.RunResult("b", tests=[S.TestResult("t", "failed", "boom", "b")])
         self.assertEqual([t.name for t in S.combine([a, b], {"allowed_skips": []})["failed"]], ["t"])
+
+    def test_every_failing_run_of_a_test_is_named(self):
+        runs = [S.RunResult(r, tests=[S.TestResult("t", "failed", "x", r, 0.0)]) for r in ("r1", "r2")]
+        combined = S.combine(runs, {"allowed_skips": []})
+        out = io.StringIO()
+        S.print_report(S.build_report(runs, combined, {"allowed_skips": []}, 1.0), out)
+        self.assertIn("FAILED [r1, r2] t", out.getvalue())
 
 
 if __name__ == "__main__":
