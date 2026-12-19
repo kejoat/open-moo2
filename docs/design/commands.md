@@ -109,8 +109,8 @@ diplomacy screen's buttons, RE'd and compared byte for byte with the original in
 (18 live cases). Results carry the reply message number, the answer and a counter-offer (`CommandResult::answer`, `reply`,
 `offer_*`); the UI asks `save::preview_command` first when it needs to know whether a counter-offer comes. Text forms:
 `propose P O KIND ACCEPT`, `break P O WHICH`, `war P O NOW`, `surrender P O`, `ignore P O`, `spy-mode P O MODE`, `demand P O KIND
-TARGET`, `gift P O KIND AMOUNT` (second session, 24 more cases). Gaps: exchange of technology, the hand-over of a system (demand
-7, gift 3), the recalculation after a gained technology, audiences between humans. `audience_offers` gives the UI the usable
+TARGET`, `gift P O KIND AMOUNT` (second session, 24 more cases). `exchange P O GIVE TAKE`. Not covered:
+audiences between humans. The results also carry the generator states the scene picks its wordings with (#249). `audience_offers` gives the UI the usable
 entries and the lists of the pickers.
 
 ## Order type 6: the empire (2026-12-19, issue #243)
