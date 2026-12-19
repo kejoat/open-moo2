@@ -287,3 +287,45 @@ TEST_CASE("galaxy map: a click on the research readout calls the research handle
     CHECK(map.handle(e).kind == ui::Transition::Kind::stay);
     CHECK(calls == 1);
 }
+
+TEST_CASE("research advisor: the same box over the scientist, 81 pixels further right, and no way out but a pick",
+          "[ui][research]") {
+    Box box("research-advisor");
+    box.view.slots[0] = slot_of(29, {{13, false, false}, {66, false, false}});
+    box.load();
+    auto art = std::make_shared<ui::ResearchBoxArt>(*box.art);
+    auto scientist = std::make_shared<ui::ResearchAdvisorArt>();
+    scientist->scientist.fill(77);
+    art->advisor = scientist;
+    art->cancel = nullptr;
+    ui::ResearchBoxScreen screen(art, box.view);
+    CHECK(screen.name() == "research-advisor");
+    CHECK(screen.opaque());
+    ui::Surface surface;
+    surface.pixels().fill(kBlank);
+    screen.draw(surface);
+    CHECK(at(surface, 20, 200) == 77);  // the scientist
+    CHECK(at(surface, 80 + ui::kResearchAdvisorDx, 5) == 31);
+    const render::Point o{ui::kResearchSlotOrigin[7].x + ui::kResearchAdvisorDx, ui::kResearchSlotOrigin[7].y};
+    CHECK(at(surface, o.x + 6, o.y) == 47);
+
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::escape;
+    CHECK(screen.handle(e).kind == ui::Transition::Kind::stay);
+    e = {};
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.button = ui::MouseButton::left;
+    e.pos = {ui::kResearchCancelRect.x + 5, ui::kResearchCancelRect.y + 5};
+    CHECK(screen.handle(e).kind == ui::Transition::Kind::stay);
+    int picked = -1;
+    screen.set_pick_handler([&](std::uint8_t, std::uint16_t app) {
+        picked = app;
+        return ui::Transition::pop();
+    });
+    const render::Point slot{ui::kResearchSlotOrigin[0].x + ui::kResearchAdvisorDx, ui::kResearchSlotOrigin[0].y};
+    const render::Rect second = ui::research_line_box(slot, 1);
+    e.pos = {second.x + 5, second.y + 5};
+    CHECK(screen.handle(e).kind == ui::Transition::Kind::pop);
+    CHECK(picked == 66);
+}

@@ -71,6 +71,7 @@ openmoo2_add_module(ui
         src/new_game_screens.cpp
         src/news_screen.cpp
         src/pointer.cpp
+        src/research_advisor.cpp
         src/research_screen.cpp
         src/rules_screen.cpp
         src/screen_stack.cpp

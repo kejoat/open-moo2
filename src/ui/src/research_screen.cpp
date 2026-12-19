@@ -77,8 +77,18 @@ formats::Vga6 research_pulse(std::uint32_t frame) noexcept {
 
 namespace {
 
-Expected<std::shared_ptr<ResearchBoxArt>, std::string> load_art(Assets& assets, const sim::ResearchBoxView& view,
-                                                                bool advisor) {
+ResearchColours shifted(ResearchColours colours, bool advisor) {
+    for (std::uint8_t& c : colours) {
+        c = static_cast<std::uint8_t>(c + (advisor ? kResearchAdvisorColours : 0));
+    }
+    return colours;
+}
+
+}  // namespace
+
+Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_art(
+    Assets& assets, const sim::ResearchBoxView& view, std::shared_ptr<const ResearchAdvisorArt> scientist) {
+    const bool advisor = scientist != nullptr;
     auto art = std::make_shared<ResearchBoxArt>();
     const std::size_t background = advisor ? kAdvisorBackgroundEntry : kBackgroundEntry;
     const std::size_t first_header = advisor ? kAdvisorFirstHeaderEntry : kFirstHeaderEntry;
@@ -169,56 +179,8 @@ Expected<std::shared_ptr<ResearchBoxArt>, std::string> load_art(Assets& assets, 
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
-    return art;
-}
-
-ResearchColours shifted(ResearchColours colours, bool advisor) {
-    for (std::uint8_t& c : colours) {
-        c = static_cast<std::uint8_t>(c + (advisor ? kResearchAdvisorColours : 0));
-    }
-    return colours;
-}
-
-}  // namespace
-
-Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_art(Assets& assets,
-                                                                                   const sim::ResearchBoxView& view) {
-    auto art = load_art(assets, view, false);
-    if (!art) {
-        return Unexpected<std::string>{art.error()};
-    }
-    return std::shared_ptr<const ResearchBoxArt>{std::move(*art)};
-}
-
-Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_advisor_art(Assets& assets,
-                                                                                       const sim::ResearchBoxView& view,
-                                                                                       int race) {
-    constexpr int kLateStartRace = 7;  // this race's scientist stands ready only in a later frame
-    constexpr std::size_t kLateStartFrame = 17;
-    auto art = load_art(assets, view, true);
-    if (!art) {
-        return Unexpected<std::string>{art.error()};
-    }
-    const std::string archive = std::format("SR_R{:X}_SC.LBX", race & 0xFF);
-    auto scientist = std::make_shared<render::Framebuffer8>(kScreenSize);
-    for (std::size_t f = 0; f <= (race == kLateStartRace ? kLateStartFrame : 0); ++f) {
-        auto frame = assets.sprite(archive, 0, f);
-        if (!frame) {
-            return Unexpected<std::string>{"research screen: " + frame.error()};
-        }
-        render::draw_sprite(*scientist, **frame, {0, 0}, nullptr);
-    }
-    auto colours = assets.picture("SCIENCE.LBX", 0);
-    if (!colours) {
-        return Unexpected<std::string>{"research screen: " + colours.error()};
-    }
-    for (const auto& picture : {*assets.picture(archive, 0), *colours}) {
-        if (picture->palette) {
-            (*art)->advisor_palettes.push_back(*picture->palette);
-        }
-    }
-    (*art)->advisor = std::move(scientist);
-    return std::shared_ptr<const ResearchBoxArt>{std::move(*art)};
+    art->advisor = std::move(scientist);
+    return std::shared_ptr<const ResearchBoxArt>{std::move(art)};
 }
 
 void draw_research_box(Surface& surface, const ResearchBoxArt& art, const ResearchBoxState& state) {
@@ -226,10 +188,7 @@ void draw_research_box(Surface& surface, const ResearchBoxArt& art, const Resear
     const bool advisor = art.advisor != nullptr;
     const std::int32_t dx = art.dx();
     if (advisor) {
-        surface.pixels() = *art.advisor;
-        for (const formats::PalettePart& part : art.advisor_palettes) {
-            surface.apply(part);
-        }
+        draw_research_scientist(surface, *art.advisor);
     }
     const auto origin = [dx](std::size_t p) {
         return render::Point{kResearchSlotOrigin[p].x + dx, kResearchSlotOrigin[p].y};
@@ -240,10 +199,6 @@ void draw_research_box(Surface& surface, const ResearchBoxArt& art, const Resear
         surface.apply(*art.palette);
     }
     if (art.background) {
-        if (advisor) {
-            // The panel's picture has a few empty pixels in this column: the original shows black there, not the room.
-            surface.pixels().fill_rect({632, 3, 1, 470}, 0);
-        }
         surface.draw(*art.background, {kResearchBoxAt.x + dx, kResearchBoxAt.y});
     }
     for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {

@@ -187,7 +187,7 @@ std::optional<MusicCue> cue_for_screen(std::string_view name) noexcept {
     if (name == "audience") {
         return MusicCue::diplomacy;
     }
-    if (name == "research-box") {
+    if (name == "research-box" || name == "research-advisor" || name == "science") {
         return MusicCue::science;
     }
     return std::nullopt;  // popups and boxes (star-system-popup, confirm-box, notice-box, settings): music goes on

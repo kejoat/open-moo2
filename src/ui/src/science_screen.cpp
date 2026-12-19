@@ -38,7 +38,9 @@ constexpr std::array<render::Point, 5> kCloseAt{{{373, 203}, {349, 179}, {320, 1
 
 constexpr std::int32_t kFadePasses = 5;
 constexpr std::int32_t kDissolveStep = 20, kFirstScatter = 6;
-constexpr std::size_t kStillFrame = 0, kStillMonitorFrame = 5;
+// The monitor shows its text from this picture on; without animations it is open from the start, and the scientist
+// stands still in the first picture.
+constexpr std::size_t kOpenMonitorFrame = 5;
 
 Expected<SpriteFrames, std::string> load_frames(Assets& assets, std::string_view archive, std::size_t entry) {
     auto picture = assets.picture(archive, entry);
@@ -166,7 +168,7 @@ ScienceScreen::ScienceScreen(std::shared_ptr<const ScienceArt> art, bool animati
 }
 
 void ScienceScreen::next_scientist_frame() {
-    if (!art_ || art_->scientist.empty() || (!animations_ && scientist_frame_ != kStillFrame)) {
+    if (!art_ || art_->scientist.empty() || (!animations_ && scientist_frame_ > 0)) {
         return;
     }
     render::draw_sprite(scientist_, *art_->scientist[scientist_frame_], {0, 0}, nullptr);
@@ -221,7 +223,7 @@ void ScienceScreen::pass() {
         stage_ = art_->apps.empty() ? Stage::done : Stage::show;
         next_ = true;
         app_ = std::numeric_limits<std::size_t>::max();  // the first application comes next
-        monitor_frame_ = animations_ ? 0 : kStillMonitorFrame;
+        monitor_frame_ = animations_ ? 0 : kOpenMonitorFrame;
     }
     if (stage_ == Stage::show) {
         app_visible_ = false;
@@ -249,7 +251,7 @@ void ScienceScreen::pass() {
             dissolve_ = std::max(dissolve_ - kDissolveStep, 0);
             scatter_ = std::max(scatter_ - 1, 1);
         }
-        text_ready_ = text_ready_ || monitor_frame_ >= kStillMonitorFrame;
+        text_ready_ = text_ready_ || monitor_frame_ >= kOpenMonitorFrame;
     } else if (stage_ == Stage::close) {
         app_visible_ = false;
         drawn_dissolve_ = 0;

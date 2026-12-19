@@ -5,12 +5,12 @@
 // find, the messages of other empires. Owner's PC only (the player's own data and saves). Runs when MOO2_LBX_DIR names
 // the data folder and OPENMOO2_TURN_WINDOW_CASES a local text file with one case per line:
 //
-//   <screen> <save.GAM> <capture.png> [clicks=x,y;x,y...] [wait=<ticks>] [ignore=x,y,w,h]...
+//   <screen> <save.GAM> <capture.png> [clicks=x,y;x,y...] [wait=<ticks>] [still] [ignore=x,y,w,h]...
 //
 // The save is one whose reports are not through; the clicks lead from the first window to the one of the capture
-// (`screen` = its name), `wait` ticks of 1/60 s before each of them. Neither the
-// picture of an animation nor the wording of a message is known from a capture, so every tick and every wording is
-// tried: one must equal the capture in every pixel except the `ignore` rectangles.
+// (`screen` = its name), `wait` ticks of 1/60 s before each of them; `still` = the GAME menu's animations are off.
+// Neither the picture of an animation nor the wording of a message is known from a capture, so every tick and every
+// wording is tried: one must equal the capture in every pixel except the `ignore` rectangles.
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -95,7 +95,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
     if (dir.empty() || cases_file.empty()) {
         SKIP("MOO2_LBX_DIR or OPENMOO2_TURN_WINDOW_CASES is not set");
     }
-    constexpr int kTicks = 450;              // longer than every animation
+    constexpr int kTicks = 1400;             // as long as the pictures of a scene take to come together again
     constexpr std::uint32_t kWordings = 20;  // a message has at most this many
     std::ifstream cases(content::from_utf8(cases_file));
     REQUIRE(cases);
@@ -115,8 +115,11 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
         std::vector<render::Point> clicks;
         std::vector<render::Rect> ignore;
         int before_click = 40;
+        bool animations = true;
         while (words >> word) {
-            if (word.rfind("wait=", 0) == 0) {
+            if (word == "still") {
+                animations = false;
+            } else if (word.rfind("wait=", 0) == 0) {
                 before_click = std::stoi(word.substr(5));
             } else if (word.rfind("clicks=", 0) == 0) {
                 std::stringstream list(word.substr(7));
@@ -145,6 +148,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
             app::Session session;
             session.rules = shared_rules;
             session.message_wording = wording;
+            session.options.animations = animations;
             auto map = app::open_galaxy_map(options, session);
             INFO((map ? std::string{} : map.error()));
             REQUIRE(map);

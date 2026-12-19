@@ -54,7 +54,8 @@ struct ScienceArt {
 class ScienceScreen final : public Screen {
 public:
     // `done` is asked for the transition once the last application was clicked away and the monitor has closed; null =
-    // the scene just closes. Without `animations` (the GAME menu's switch) nothing moves.
+    // the scene just closes. Without `animations` (the GAME menu's switch) the scientist and the
+    // monitor's opening, closing and text stand still.
     ScienceScreen(std::shared_ptr<const ScienceArt> art, bool animations, std::function<Transition()> done = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "science"; }
