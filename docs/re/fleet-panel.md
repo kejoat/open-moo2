@@ -66,8 +66,8 @@ The other three (*verified* 2026-12-19, save bytes equal; #248):
 | transport | the fleet orbits a star with an own colony and has transports | the marked transports land their marines (4 infantry each) in grid order until the barracks are full; each unloaded ship is gone (`UnloadTransports`). More than one own colony there: the planet choice with E 463 as title, a planet that does not fit E 571. No transport marked: H 0x20, the wrong text (option `fix.ui.no_transport_text` shows H 0xE3) |
 | attack | the star's portal byte +0x40 has the empire's bit, the first ship in table order is a warship and not already ordered there | asks with the number of marked ships; YES orders them through the portal to the extra star (`PortalAttack`); NO leaves the marks. Nothing marked: H 0xE6 (*static*) |
 
-Known gap: where a button meets the frame above it the original leaves black pixels in 4 to 5 rows; the remake draws the
-button's edge there (ignored by the capture test).
+Known gap: where a button meets the frame above it the original leaves black pixels in 4 to 5 rows (also below the last button); the remake shows
+the button's edge or the map there (ignored by the capture test).
 
 ## Texts and colours (*verified*)
 

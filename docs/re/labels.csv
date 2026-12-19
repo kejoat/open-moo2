@@ -2060,3 +2060,8 @@ address,name,comment
 0x0005aad4,custom_race_fields,"code: the fields of the custom race screen: 10 rows each from the box's top. Verified 2026-12-19 from memory (#261)."
 0x0005a3bc,custom_race_screen,"code: the click loop of the custom race screen; a refused ability drops its opposite all the same. Verified 2026-12-19 (#261)."
 0x000fe31f,probe_race_picks_again,"code: check 5 of the windows after a turn: +0x155 = 3 and +0x8DD = 0 -> 0x5B0AA. Verified 2026-12-19 (#261)."
+0x000782ed,relocation_count,"code: () -> number of stars with a relocation of the viewer. F4 on the map chooses with it between two notices and the question for a new target. Verified 2026-12-19 (#242)."
+0x0019419c,map_relocating,"u8: 1 while the next star clicked on the map gets all relocations (F4). Verified 2026-12-19 (#242)."
+0x001919d0,map_last_star,"s16: the star F5 and F6 go on from; also set by a click on a star. Verified 2026-12-19 (#242)."
+0x0008440e,galaxy_map_draw_measuring,"code: () -> void; the layers of the map while F9 measures a distance: no movement lines, stars before the marks and names. Verified 2026-12-19 (#242)."
+0x00087cec,hyperspace_label_draw,"code: () -> void; the label with the pulsing colour at the top right of the map while event slot 9 runs. Verified 2026-12-19."

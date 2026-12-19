@@ -190,8 +190,9 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
   candidates are the run from the start of the window's low red to the start of its high red (red 64 = the end). So the run
   can begin below the window and end before the last red inside it (with the planets list's palette 9 of 2486 picture
   colours of the boxes and planets get another colour than a plain window test would give). `ui::ColourFinder` does this.
-  **Open (2026-12-19):** a system of a radiated planet, a barren planet, an asteroid field and a gas giant gets a few other
-  dark colours in the original (152 pixels of the box, and the fill of a box over it).
+  **An asteroid field counts too (verified 2026-12-19, #263):** it adds the 22 colours of the planet picture its climate and size
+  bytes would give (`92 + 5 * climate + size`), although that picture is never drawn. Without them a few dark colours of the other planets
+  and of a box over the star box differ (152 pixels in one system).
 
 ## Hover texts and the pulse (issue #138, 2026-12-15, headless DOSBox 0.83.1, English 1.31, edited saves)
 

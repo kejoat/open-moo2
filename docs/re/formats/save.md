@@ -667,7 +667,7 @@ code; *hypothesis* = name from the use only. No live run was needed for this par
 turn harness had not already compared (the economy model reproduces every colony and player byte, #68 / #78).
 
 Unnamed bytes per record after this part: colony **10** (all constant 0: +0xE1, +0xE3..+0xE6, +0xF1, +0xF7..+0xF8,
-+0x12A..+0x12B; no routine found that reads them), star **27** (+0x17..+0x1E, +0x2B..+0x32, +0x3A, +0x65..+0x6E), ship **0**,
++0x12A..+0x12B; no routine found that reads them), star **27** (+0x17..+0x1E, +0x2B..+0x32, +0x3A, +0x65, +0x66), ship **0**,
 leader 1 (+52), player **958** (was 1245; list at the end of this part).
 
 ### Colony record (0x169)
@@ -726,9 +726,10 @@ the nebula flag; `savecmp.py` now has all of them.
 | +0x17 + n | 8 x i8 | `last_colony[n]` | orbit (0 .. 4) of the colony empire n looked at last here, -1 none; used when a click on a star opens the colony at once (**verified** 2026-12-19, #259) |
 | +0x54 + 2k | 8 x u16 | `relocate_to[k]` | the star that gets the new ships empire k builds at this star, 0xFFFF none; the map draws a line (#259) ([`../fleets-screen.md`](../fleets-screen.md) "Orders", verified 2026-12-19) |
 | +0x64 | u8 | `saved_special` | 0xFF at the prompt (galaxy generator) |
+| +0x67 + n | 8 x u8 | `promised_to[n]` | the empire that empire n has promised this star to, 0xFF none; the map underlines the name (**verified** 2026-12-19, #254) |
 | +0x6F / +0x70 | u8 | `nebula_flag`, `artifact_flag` | 1 = the star lies in a nebula; the second is set to 1 by the routine that places artifact planets (static, 125 of 4,914) |
 
-Still unnamed: +0x2B..+0x32 (8 zero bytes, probably a per-empire array), +0x3A, +0x65..+0x6E (0xFF / 0).
+Still unnamed: +0x2B..+0x32 (8 zero bytes, probably a per-empire array), +0x3A, +0x65, +0x66 (0xFF / 0).
 
 ### Ship record (0x81): the first 0x63 bytes are a design copy
 
