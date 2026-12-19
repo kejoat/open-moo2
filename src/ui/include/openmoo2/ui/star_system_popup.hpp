@@ -203,6 +203,7 @@ public:
         // A click on the ship icon of `owner` in the strip: the fleet panel, pushed.
         std::function<Transition(std::uint8_t owner)> open_fleet{};
         std::function<Transition()> reopen{};  // the box comes back after the screen that hid it
+        std::optional<std::size_t> star{};     // the star of the box: the map marks its name
     };
     void set_map_hooks(MapHooks hooks) { map_ = std::move(hooks); }
 
@@ -211,6 +212,11 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     Transition uncovered() override { return map_.reopen ? map_.reopen() : Transition::stay(); }
+    [[nodiscard]] std::optional<LiveBox> live_box() const override {
+        return map_.pass ? std::optional{LiveBox{.box = {origin_.x, origin_.y, kPopupSize.w, kPopupSize.h},
+                                                 .star = map_.star}}
+                         : std::nullopt;
+    }
     void draw(Surface& surface) override;
 
 private:

@@ -363,3 +363,39 @@ TEST_CASE("player view: a fleet is found again by one of its ships after the vie
     CHECK(sim::fleet_of_ship(after, 5) == std::optional<std::size_t>{2});
     CHECK_FALSE(sim::fleet_of_ship(after, 9));
 }
+
+TEST_CASE("player view: names of outposts, of shared, promised and foreign stars, gates (#254)", "[sim][view]") {
+    sim::GameState g;
+    g.empires = {{.colour = 4, .known = 0b011}, {.colour = 6, .known = 0b010}, {.colour = 2, .known = 0b100}};
+    g.galaxy.stars.push_back({.name = "Aa", .explored_by = 1, .colonies = {1}, .outposts_only = true});
+    g.galaxy.stars.push_back({.name = "Bb", .explored_by = 1, .colonies = {1, 2, 1}});
+    g.galaxy.stars.push_back({.name = "Cc", .explored_by = 2, .colonies = {0, 1}});
+    g.galaxy.stars.push_back({.name = "Dd", .explored_by = 2});
+    g.galaxy.stars[1].promised_to[0] = 2;
+    g.galaxy.stars[1].gate_first_empires = 0b001;
+    g.galaxy.stars[1].gate_second_empires = 0b010;
+    g.galaxy.stars[3].gate_first_empires = 0b001;
+
+    sim::GalaxyView v = sim::galaxy_view(g, 0);
+    CHECK(v.stars[0].outposts_only);
+    CHECK(v.stars[0].shares.empty());  // one empire only
+    CHECK(v.stars[0].promised_to_colour == 0xFF);
+    REQUIRE(v.stars[1].shares.size() == 2);  // the third empire is not known
+    CHECK(v.stars[1].shares[0].colour == 4);
+    CHECK(v.stars[1].shares[1].colour == 6);
+    CHECK(v.stars[1].shares[1].colonies == 2);
+    CHECK(v.stars[1].promised_to_colour == 2);
+    CHECK(v.stars[1].gate_first);
+    CHECK_FALSE(v.stars[1].gate_second);  // another empire's
+    CHECK_FALSE(v.stars[2].foreign_unexplored);
+    CHECK(v.stars[3].name_tone == sim::NameTone::hidden);
+    CHECK_FALSE(v.stars[3].gate_first);  // never explored
+
+    g.empires[0].all_seeing = true;
+    v = sim::galaxy_view(g, 0);
+    CHECK(v.stars[1].shares.size() == 3);
+    CHECK_FALSE(v.stars[1].foreign_unexplored);
+    CHECK(v.stars[2].foreign_unexplored);
+    CHECK(v.stars[3].foreign_unexplored);
+    CHECK(v.stars[3].name_tone == sim::NameTone::plain);
+}

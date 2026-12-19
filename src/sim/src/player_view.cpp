@@ -15,11 +15,12 @@ namespace openmoo2::sim {
 namespace {
 
 // The empire a star shows as its owner to `viewer` (docs/re/galaxy-map.md "Star names"): the viewer itself when it has
-// a colony there, else the empire with the most colonies among those it has met (lowest number on a tie), else none.
-// The original recomputes the star's owner byte this way before drawing; the byte in the save is not used.
+// a colony there, else the empire with the most colonies among those it has met (an all-seeing viewer: among all;
+// lowest number on a tie), else none. The original recomputes the star's owner byte this way before drawing; the byte
+// in the save is not used.
 std::uint8_t visible_owner(const Star& star, const Empire& viewer_empire, PlayerId viewer) noexcept {
     const auto counted = [&](std::size_t empire) {
-        return empire == viewer || ((viewer_empire.known >> empire) & 1U) != 0;
+        return empire == viewer || viewer_empire.all_seeing || ((viewer_empire.known >> empire) & 1U) != 0;
     };
     if (viewer < kMaxPlayers && star.colonies[viewer] > 0) {
         return static_cast<std::uint8_t>(viewer);
@@ -33,6 +34,32 @@ std::uint8_t visible_owner(const Star& star, const Empire& viewer_empire, Player
         }
     }
     return best;
+}
+
+// The small things of a star on the map (docs/re/galaxy-map.md "Star names" and "Marks at a star").
+void add_star_marks(StarSight& sight, const Star& star, const GameState& state, PlayerId viewer, bool all_seeing) {
+    const bool foreign = visible_owner(star, state.empires[viewer], viewer) != viewer;
+    if (all_seeing && foreign && !sight.explored) {
+        sight.foreign_unexplored = true;
+        if (sight.name_tone == NameTone::hidden) {
+            sight.name_tone = NameTone::plain;
+        }
+    }
+    sight.outposts_only = star.outposts_only;
+    const unsigned known = all_seeing ? 0xFFU : state.empires[viewer].known | (1U << viewer);
+    for (std::size_t n = 0; n < kMaxPlayers && n < state.empires.size(); ++n) {
+        if (star.colonies[n] != 0 && ((known >> n) & 1U) != 0) {
+            sight.shares.push_back({.colour = state.empires[n].colour, .colonies = star.colonies[n]});
+        }
+    }
+    if (sight.shares.size() < 2) {
+        sight.shares.clear();
+    }
+    if (star.promised_to[viewer] < state.empires.size()) {
+        sight.promised_to_colour = state.empires[star.promised_to[viewer]].colour;
+    }
+    sight.gate_first = sight.explored && ((star.gate_first_empires >> viewer) & 1U) != 0;
+    sight.gate_second = sight.explored && ((star.gate_second_empires >> viewer) & 1U) != 0;
 }
 
 // ---- Fleets (docs/re/galaxy-map.md "Fleets") ----
@@ -516,6 +543,9 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOption
             sight.owner_colour = state.empires[owner].colour;
         } else if (viewer < kMaxPlayers && ((s.explored_by >> viewer) & 1U) != 0) {
             sight.name_tone = NameTone::plain;
+        }
+        if (viewer < kMaxPlayers && viewer < state.empires.size()) {
+            add_star_marks(sight, s, state, viewer, me.all_seeing);
         }
         v.stars.push_back(std::move(sight));
     }

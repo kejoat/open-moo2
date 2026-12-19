@@ -68,6 +68,9 @@ private:
     // Number of the lowest visible screen: the highest opaque one.
     [[nodiscard]] std::size_t visible_base() const noexcept;
     void lay_out();
+    void tick_under_box();           // the screen below a live box goes on
+    void tell_boxes();               // every screen hears which live box is right above it
+    render::Point pointer_{-1, -1};  // canvas pixels
 
     enum class Phase : std::uint8_t { none, out, in };
     [[nodiscard]] std::int32_t fade_step() const noexcept;

@@ -73,6 +73,7 @@ void ScreenStack::handle(const InputEvent& event) {
     }
     InputEvent e = event;
     if (e.type != InputEvent::Type::key_down) {
+        pointer_ = e.pos;
         e.pos.x -= screens_.back()->frame_x();
     }
     // The help areas come before everything else a right click does (docs/re/help-areas.md).
@@ -87,6 +88,26 @@ void ScreenStack::handle(const InputEvent& event) {
         }
     }
     apply(screens_.back()->handle(e));
+}
+
+void ScreenStack::tell_boxes() {
+    for (std::size_t i = 0; i < screens_.size(); ++i) {
+        const Screen* above = i + 1 < screens_.size() ? screens_[i + 1].get() : nullptr;
+        screens_[i]->set_box_above(above != nullptr ? above->live_box() : std::nullopt,
+                                   above != nullptr && above->disables_map());
+    }
+}
+
+void ScreenStack::tick_under_box() {
+    if (screens_.size() < 2) {
+        return;
+    }
+    const Screen& top = *screens_.back();
+    if (const auto live = top.live_box()) {
+        tell_boxes();
+        const bool on_box = live->box.contains({pointer_.x - top.frame_x(), pointer_.y});
+        screens_[screens_.size() - 2]->tick_below(on_box ? std::nullopt : std::optional{pointer_});
+    }
 }
 
 void ScreenStack::request(Transition transition) {
@@ -129,6 +150,7 @@ void ScreenStack::tick() {
         return;
     }
     if (animation_speed_ == 100 || !screens_.back()->scales_with_animation_speed()) {
+        tick_under_box();
         apply(screens_.back()->tick());
         return;
     }
@@ -138,6 +160,7 @@ void ScreenStack::tick() {
     for (int n = 0; n < 8 && animation_credit_ >= 100 && !finished() && phase_ == Phase::none; ++n) {
         animation_credit_ -= 100;
         const std::size_t depth = screens_.size();
+        tick_under_box();
         apply(screens_.back()->tick());
         if (screens_.size() != depth) {
             animation_credit_ = 0;
@@ -152,6 +175,7 @@ void ScreenStack::draw(Surface& surface) {
         surface.fill(0);
         return;
     }
+    tell_boxes();
     for (std::size_t i = visible_base(); i < screens_.size(); ++i) {
         if (i + 1 == hidden_ && i + 1 < screens_.size()) {
             continue;

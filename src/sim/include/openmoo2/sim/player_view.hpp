@@ -20,6 +20,12 @@ namespace openmoo2::sim {
 // or in the colour of the empire that owns a colony there and is known to the viewer.
 enum class NameTone : std::uint8_t { hidden, plain, owner };
 
+// One empire's part of a star name: its colour number and how many colonies it has at the star.
+struct StarShare {
+    std::uint8_t colour = 0;
+    std::uint8_t colonies = 0;
+};
+
 struct StarSight {
     std::uint16_t x = 0;
     std::uint16_t y = 0;
@@ -35,6 +41,13 @@ struct StarSight {
     // The star the viewer's new ships of this star are sent to (docs/re/galaxy-map.md "Relocation lines"). kNoStar =
     // they stay.
     std::uint16_t relocation_to = 0xFFFF;
+    // The rest: docs/re/galaxy-map.md "Star names" and "Marks at a star".
+    bool foreign_unexplored = false;         // only an all-seeing viewer sees this name: it stands in brackets
+    bool outposts_only = false;              // small letters, a darker colour
+    std::vector<StarShare> shares{};         // empires the viewer knows with a colony there, when there are several
+    std::uint8_t promised_to_colour = 0xFF;  // the viewer has promised the star to the empire of this colour
+    bool gate_first = false;                 // the viewer has the first kind of gate there (picture 33)
+    bool gate_second = false;                // the second kind (picture 21)
 };
 
 // Where a fleet's icon goes (docs/re/galaxy-map.md "Fleets"). The numbers are the original's icon-slot numbers.

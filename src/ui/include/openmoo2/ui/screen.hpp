@@ -5,8 +5,10 @@
 // (docs/design/ui-screens.md). A screen reads the game through a player view and its own presentation state, draws
 // itself at the original's 640x480 coordinates and answers input with a Transition; it never changes the simulation
 // directly (later: player actions become simulation commands, ADR 0005).
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "openmoo2/ui/help_areas.hpp"
@@ -108,6 +110,23 @@ public:
     [[nodiscard]] virtual int pointer_cursor(render::Point /*at*/) const noexcept { return kPointerNormal; }
     // The sound of a left click at a screen pixel; the app plays it when the mouse button goes down.
     [[nodiscard]] virtual ClickSound click_sound(render::Point /*at*/) const { return ClickSound::field; }
+    // A box over which the screen below goes on moving and sees the pointer outside of the box (the star box and the
+    // fleet panel over the galaxy map; under every other box the original's map stands still).
+    struct LiveBox {
+        render::Rect box{};                 // in the box's own frame
+        std::optional<std::size_t> star{};  // the star it belongs to
+    };
+    [[nodiscard]] virtual std::optional<LiveBox> live_box() const { return std::nullopt; }
+    // A step of the clock while a live box is open above; `pointer` in canvas pixels, none when it is on the box.
+    virtual void tick_below(std::optional<render::Point> /*pointer*/) {}
+    // A box that puts its own fields in the place of the map's: the map below then shows no picture of its TURN button,
+    // only the frame's (docs/re/galaxy-map.md "With a box open").
+    [[nodiscard]] virtual bool disables_map() const noexcept { return false; }
+    // By the screen stack: what is right above this screen.
+    void set_box_above(std::optional<LiveBox> box, bool disabled) noexcept {
+        box_above_ = box;
+        disabled_ = disabled;
+    }
     // What a box does when the screen that hid it (Transition::below) has closed and it is on top again.
     virtual Transition uncovered() { return Transition::stay(); }
     // The parts of the screen with a help text (ui/help_areas.hpp): a right click on one opens it and the screen does
@@ -139,7 +158,13 @@ public:
 protected:
     virtual void canvas_changed() {}
 
+    [[nodiscard]] const std::optional<LiveBox>& box_above() const noexcept { return box_above_; }
+
+    [[nodiscard]] bool disabled_by_box() const noexcept { return disabled_; }
+
 private:
+    std::optional<LiveBox> box_above_{};
+    bool disabled_ = false;
     std::int32_t canvas_width_ = kScreenSize.w;
     std::int32_t frame_shift_ = 0;
 };
