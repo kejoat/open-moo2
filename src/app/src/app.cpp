@@ -28,6 +28,7 @@
 
 #include "battle_questions.hpp"
 #include "game_sound.hpp"
+#include "leader_offers.hpp"
 #include "map_boxes.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/game_menu.hpp"
@@ -1361,6 +1362,17 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
         return next_turn_report(session);
     }
+    const auto offer_answered = [&session, &map] {
+        if (session.save) {
+            if (auto now = save::to_game_state(*session.save, session.save_name)) {
+                map.set_view(sim::galaxy_view(*now, now->current_player, session_view_options(session)));
+            }
+        }
+        map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
+    };
+    if (auto offer = leader_offer_prompt(session, offer_answered)) {
+        return std::move(*offer);
+    }
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
         if (const auto question = sim::next_colonise_question(*state, session.viewer)) {
             return colonise_question(session, map, *question);
@@ -2044,12 +2056,14 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     return {};
 }
 
-Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& session) {
+Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& session,
+                                                                       std::optional<std::int16_t> star) {
     OPENMOO2_LOG_SCOPE("app::open_leaders_screen", "viewer={}", session.viewer);
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"leaders screen: no save, data or rule tables are loaded"};
     }
-    auto view = save::to_leaders_view(*session.save, session.viewer, session.rules->economy, session.rules->leaders);
+    const std::shared_ptr<const sim::TurnRules> rules = make_turn_rules(*session.rules, active_rule_options(session));
+    auto view = save::to_leaders_view_after(*session.save, session.viewer, *rules, {}, session.save_name);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
@@ -2057,7 +2071,29 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::LeadersScreen>(std::move(*view), std::move(*art))};
+    auto screen = std::make_unique<ui::LeadersScreen>(std::move(*view), std::move(*art));
+    if (star) {
+        screen->open_at_star(*star);
+    }
+    // One visit is one order (docs/design/commands.md "Leaders"): every step is shown on a copy of the game, RETURN
+    // sends them all.
+    ui::LeadersHost host;
+    host.assets = session.assets.get();
+    host.preview = [&session, rules, opened = session.save](
+                       const std::vector<sim::LeaderStep>& steps) -> std::optional<sim::LeadersView> {
+        auto next = save::to_leaders_view_after(*opened, session.viewer, *rules, steps, session.save_name);
+        if (!next) {
+            OPENMOO2_LOG_WARN("app", "leader order not possible: {}", next.error().message);
+            return std::nullopt;
+        }
+        return std::move(*next);
+    };
+    host.commit = [&session](const std::vector<sim::LeaderStep>& steps) {
+        (void)issue_command(session,
+                            sim::Command{.player = session.viewer, .order = sim::LeaderOrders{.steps = steps}});
+    };
+    screen->set_host(std::move(host));
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session& session) {
@@ -2856,6 +2892,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
     screen->set_jobs_handler([&session](std::uint16_t c, std::uint8_t pop, std::uint8_t job) {
         (void)issue_command(session, sim::Command{.player = session.viewer,
                                                   .order = sim::MoveColonists{.colony = c, .pop = pop, .job = job}});
+    });
+    // LEADERS: the colony leaders' page with the system of this colony.
+    screen->set_leaders_handler([&session](std::uint16_t star) -> ui::Transition {
+        auto leaders = open_leaders_screen(session, static_cast<std::int16_t>(star));
+        if (!leaders) {
+            OPENMOO2_LOG_WARN("app", "{}", leaders.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*leaders));
     });
     // Leaving the colony screen turns an empty slot 0 of the viewer's own colony into trade goods
     // (docs/re/build-queue.md).

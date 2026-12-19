@@ -119,8 +119,22 @@ entries and the lists of the pickers.
 | `SetTaxRate{percent}` (text form `tax P PERCENT`) | a rate of the tax box behind the money picture ([`../re/galaxy-map.md`](../re/galaxy-map.md) "The boxes behind the panel values") | the empire plays; `bad_tax_rate` (not 0, 10, 20, 30, 40 or 50) | player +0x31; the empire's colonies and sums are recalculated at once |
 | `ScrapFreighters{count}` (text form `scrap-freighters P COUNT`) | ACCEPT of the freighter box | the empire plays; `bad_freighters` (0, or more than the freighters that carry no colonists) | player +0x36 goes down, recalculation; nothing is paid back |
 
+## Order type 7: leaders (2026-12-19, issue #247)
+
+RE: [`../re/leaders-screen.md`](../re/leaders-screen.md) "Actions", [`../re/leaders.md`](../re/leaders.md) section 12. Code:
+`sim/leader_orders.*` (the rules), `sim/src/commands_leaders.cpp` (text form, dispatch).
+
+| Command | Original | Validation (refusal code) | Effect |
+|---|---|---|---|
+| `LeaderOrders{steps}`, a step = hire, pool, dismiss or assign with the leader record and, for assign, the ship slot or star; text `leaders P {hire L \| pool L \| dismiss L \| assign L TARGET}...` | one whole visit of the leaders screen, sent when it is left | the empire plays; the leader serves it or waits for its answer (`bad_leader`); hire: on offer (`not_possible`) and paid for (`cannot_afford`, `bc` = missing BC); pool, assign: in service; assign: an own combat ship in service (`bad_ship`) or a star with an own colony (`bad_star`) where he does not serve yet. One refused step refuses the whole visit | every step as on the screen, then what leaving the screen does (pooled leaders idle, the empire recalculated) |
+| `AnswerLeaderOffer{accept}`, text `leader-offer P 0\|1` | HIRE / REJECT of the popup after a turn | a leader waits (player +0x5A1), hire: paid for | hired for the cost, or on offer for 30 turns; +0x5A1 = 0xFF |
+
+**One command per visit**, because the original computes travel times and recalculations from the state at opening: a leader moved away
+and back in one visit travels 0 turns, in two visits 5. The screen keeps the list of steps, shows the view of a copy of the game after
+each (`save::to_leaders_view_after`) and sends the list on RETURN, Escape or any key that leaves the screen.
+
 Still to do: ship design and refit (design screen, build screen: ship record creation, refit price),
-espionage and leaders (their screens), the fleet panel's other orders (scrap, split, engage, transport, attack: #248).
+the fleet panel's other orders (scrap, split, engage, transport, attack: #248).
 
 Each new order type: RE of the exact effect and validation (verified / hypothesis), a struct in the variant with its
 text form, the checks and the effect in `commands.cpp` with rule tables, the UI wiring, unit tests, a data-gated case

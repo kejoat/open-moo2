@@ -4,7 +4,7 @@
 // What the leaders screen shows (docs/re/leaders-screen.md): the viewer's ship officers and colony leaders (the first
 // four of each kind in record order whose employer is the viewer and that are hired or offered), with the facts of
 // their panels, plus the stars of the small star map and the star line of the colony page. Plain records with the
-// original's field meanings; the save layer fills them. Read-only.
+// original's field meanings; the save layer fills them (after an order of the visit it fills them again).
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -37,7 +37,11 @@ struct LeaderRow {
     std::int32_t cost = 0;    // hire cost in BC
     std::int32_t upkeep = 0;  // BC per turn
     std::string name{};       // the record's name text
+    std::string title{};      // the record's title text, may be empty (printed after the name in questions)
     std::string place{};      // status 1: the ship's or the star's name
+    std::int16_t place_index = -1;  // status 1: the ship slot or the star
+    // Turns to every post: by star for a colony leader, by ship slot for a ship officer (0 = there at once).
+    std::vector<std::int8_t> travel{};
     std::vector<LeaderSkillLine> skills{};  // in the printing order: the kind's own skills first, then the common ones
 };
 
@@ -48,11 +52,22 @@ struct LeadersStar {
     std::int32_t leader_eta = 0;  // turns until it arrives (0 = there)
 };
 
+// The leader that offers to join after a turn, for the hire popup.
+struct LeaderOfferView {
+    LeaderRow row{};
+    std::size_t kind = 0;               // 0 ship officer, 1 colony leader
+    std::int32_t treasury = 0;          // BC
+    std::vector<std::uint8_t> gifts{};  // technology numbers of the record the leader brings along
+};
+
 struct LeadersView {
     PlayerId viewer = 0;
     std::array<std::vector<LeaderRow>, 2> rows{};  // 0 ship officers, 1 colony leaders
-    std::array<bool, 2> offer_waiting{};           // a leader of the kind is offered: HIRE is available
-    std::int16_t capital_star = kNoLeaderStar;     // the star the colony page opens on (the capital's)
+    // Every leader record of the viewer, listed or not (a fifth one moves up when one of the first four leaves).
+    std::vector<std::uint8_t> records{};
+    std::int32_t treasury = 0;                  // BC
+    std::array<bool, 2> offer_waiting{};        // a leader of the kind is offered: HIRE is available
+    std::int16_t capital_star = kNoLeaderStar;  // the star the colony page opens on (the capital's)
     std::vector<LeadersStar> stars{};
     // The system displays of the colony page: one per star the viewer has a colony at, and the capital's star.
     std::vector<StarSystemView> systems{};

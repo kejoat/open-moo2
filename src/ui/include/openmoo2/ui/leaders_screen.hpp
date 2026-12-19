@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The leaders screen, read-only (issue #151, milestone M3), Classic presentation: what the original draws, in its order
+// The leaders screen (issues #151, #154, #247), Classic presentation: what the original draws, in its order
 // (docs/re/leaders-screen.md): the viewer's ship officers or colony leaders as four panels (portrait, name, hire cost
-// or upkeep, status line, skills with their values), the two page tabs, the star map, the star line of the colony page
-// and the buttons. The screen changes nothing: HIRE, POOL, DISMISS and the assignment of a leader are drawn in their
-// state but not offered. The star system display and the ship icon grid are drawn since #154 (docs/re/leaders-screen.md
-// "Open" lists what is left).
+// or upkeep, status line, skills with their values), the two page tabs, the system display or the ship grid, the star
+// map and the buttons. Hire, pool, dismiss and assign are steps of one visit ("Actions" there): the host shows the
+// leaders after each step and sends the steps as one order when the player leaves. Without a host it only shows.
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -20,10 +20,12 @@
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/leader_orders.hpp"
 #include "openmoo2/sim/leader_rules.hpp"
 #include "openmoo2/sim/leaders_screen_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 
@@ -45,6 +47,12 @@ inline constexpr render::Point kLeaderHireAt{313, 441};
 inline constexpr render::Point kLeaderPoolAt{388, 441};
 inline constexpr render::Point kLeaderDismissAt{463, 441};
 inline constexpr render::Point kLeaderReturnAt{538, 441};
+inline constexpr render::Point kLeaderHireBarAt{300, 441};  // HIRE mode: the price bar over HIRE, POOL and DISMISS
+inline constexpr render::Point kLeaderCancelAt{460, 439};
+inline constexpr render::Point kLeaderScrollUpAt{613, 22};
+inline constexpr render::Point kLeaderScrollDownAt{613, 170};
+inline constexpr render::Rect kLeaderScrollBar{612, 45, 10, 121};
+inline constexpr int kPointerWho = 19;  // the pointer image while a mode waits for a leader
 inline constexpr render::Point kLeaderPrevAt{327, 205};
 inline constexpr render::Point kLeaderNextAt{568, 205};
 inline constexpr render::Point kLeaderStarLineAt{466, 210};  // centre x and top of the star line of the colony page
@@ -75,6 +83,15 @@ struct LeadersArt {
     std::shared_ptr<const render::Sprite> pool{};
     std::shared_ptr<const render::Sprite> dismiss{};
     std::shared_ptr<const render::Sprite> return_button{};
+    std::shared_ptr<const render::Sprite> scroll_up{};
+    std::shared_ptr<const render::Sprite> scroll_down{};
+    std::shared_ptr<const render::Sprite> cancel{};
+    std::shared_ptr<const render::Sprite> hire_bar{};
+    std::shared_ptr<const render::Sprite> pool_on{};  // the second frames: the mode is on
+    std::shared_ptr<const render::Sprite> dismiss_on{};
+    std::shared_ptr<const render::Sprite> scanned_box{};  // the ship under the pointer
+    std::shared_ptr<const render::Sprite> selected_box{};
+    std::shared_ptr<const render::Sprite> thumb{};
     std::shared_ptr<const render::Sprite> dull_hire{};
     std::shared_ptr<const render::Sprite> dull_pool{};
     std::shared_ptr<const render::Sprite> dull_dismiss{};
@@ -95,21 +112,28 @@ struct LeadersArt {
                                                                                         const sim::LeadersView& view,
                                                                                         const sim::LeaderRules& rules);
 
+// The mode of the three buttons: the next click on a leader hires, pools or dismisses it.
+enum class LeadersMode : std::uint8_t { none, hire, pool, dismiss };
+
 // What changes while the screen is open (presentation state, not simulation).
 struct LeadersState {
-    std::size_t page = 1;            // 0 ship officers, 1 colony leaders (the original starts on the colony page)
-    std::int16_t star = -1;          // the star the colony page shows
-    std::int32_t hover = -1;         // the panel under the pointer, -1 none
-    std::int16_t chosen = -1;        // the chosen star (its box flashes while it is also the displayed one), -1 none
-    std::int32_t scanned = -1;       // the star the pointer was last on (it keeps it when the pointer leaves), -1 none
-    std::int32_t fleet_icon = -1;    // the ship page: the fleet icon whose ships the grid shows, -1 none
-    std::int32_t first_row = 0;      // the ship page: first visible row of the grid
-    std::uint32_t fleet_flash = 0;   // frame of the shown fleet's blinking icon on the map
-    std::int32_t flash = 2;          // the chosen star box's colour step (the original's flash value, 2 on entering)
-    std::int32_t flash_incr = 0;     // passes since the last change of direction (0..24)
-    std::int32_t flash_dir = 1;      // +1 or -1
-    std::uint32_t system_frame = 0;  // the system display's planet rotation counter (the original's global counter)
-    PopupHover system_hover{};       // the planet under the pointer and the bracket frame
+    LeadersMode mode = LeadersMode::none;
+    std::int32_t selected = -1;       // the record of the selected leader, -1 none
+    std::int32_t selected_ship = -1;  // the ship slot chosen in the grid, -1 none
+    std::int32_t hover_ship = -1;     // the ship of the grid the pointer was on last (index in the fleet), -1 none
+    std::size_t page = 1;             // 0 ship officers, 1 colony leaders (the original starts on the colony page)
+    std::int16_t star = -1;           // the star the colony page shows
+    std::int32_t hover = -1;          // the panel under the pointer, -1 none
+    std::int16_t chosen = -1;         // the chosen star (its box flashes while it is also the displayed one), -1 none
+    std::int32_t scanned = -1;        // the star the pointer was last on (it keeps it when the pointer leaves), -1 none
+    std::int32_t fleet_icon = -1;     // the ship page: the fleet icon whose ships the grid shows, -1 none
+    std::int32_t first_row = 0;       // the ship page: first visible row of the grid
+    std::uint32_t fleet_flash = 0;    // frame of the shown fleet's blinking icon on the map
+    std::int32_t flash = 2;           // the chosen star box's colour step (the original's flash value, 2 on entering)
+    std::int32_t flash_incr = 0;      // passes since the last change of direction (0..24)
+    std::int32_t flash_dir = 1;       // +1 or -1
+    std::uint32_t system_frame = 0;   // the system display's planet rotation counter (the original's global counter)
+    PopupHover system_hover{};        // the planet under the pointer and the bracket frame
 };
 
 [[nodiscard]] LeadersState leaders_initial_state(const sim::LeadersView& view);
@@ -121,12 +145,44 @@ void leaders_advance_flash(LeadersState& state) noexcept;
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
 void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersState& state);
 
+// The marker centre of star `index` on the small map.
+[[nodiscard]] render::Point leaders_star_at(const sim::LeadersView& view, std::size_t index);
+
+// The texts of a leader: the rank word and the name; with ", the <title>" when the record has a title (`kind` 0 ship
+// officer, 1 colony leader).
+[[nodiscard]] std::string leader_rank_name(const LeadersTexts& texts, const sim::LeaderRow& row, std::size_t kind);
+[[nodiscard]] std::string leader_full_name(const LeadersTexts& texts, const sim::LeaderRow& row, std::size_t kind);
+
+// The skill lines of a panel or of the hire popup: icon, name and value, 17 pixels apart, the first text line at `at`.
+inline constexpr std::array<std::uint8_t, formats::kFontColourSlots> kLeaderTextNormal{0x3D, 0x44, 0x43, 0x44,
+                                                                                       0x44, 0x44, 0x44, 0x44};
+void draw_leader_skill_lines(Surface& surface, const render::FontSet& fonts, const LeadersTexts& texts,
+                             const sim::LeaderRules& rules,
+                             const std::array<std::shared_ptr<const render::Sprite>, 27>& icons,
+                             const std::vector<sim::LeaderSkillLine>& skills, render::Point at, std::int32_t width,
+                             const std::array<std::uint8_t, formats::kFontColourSlots>& colours);
+
+// Who carries out the steps of a visit.
+struct LeadersHost {
+    // The view after all steps of this visit, or nothing when the last one is not possible (logged by the host).
+    std::function<std::optional<sim::LeadersView>(const std::vector<sim::LeaderStep>& steps)> preview{};
+    // Leaving the screen with at least one step: send them as one order.
+    std::function<void(const std::vector<sim::LeaderStep>& steps)> commit{};
+    Assets* assets = nullptr;  // for the popups; outlives the screen
+};
+
 class LeadersScreen final : public Screen {
 public:
     LeadersScreen(sim::LeadersView view, std::shared_ptr<const LeadersArt> art);
 
+    void set_host(LeadersHost host) { host_ = std::move(host); }
+    // Opens on the colony page with the system of `star` (the LEADERS button of the colony screen).
+    void open_at_star(std::int16_t star);
+    [[nodiscard]] const std::vector<sim::LeaderStep>& steps() const noexcept { return steps_; }
+
     [[nodiscard]] std::string_view name() const noexcept override { return "leaders"; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     void draw(Surface& surface) override;
 
     [[nodiscard]] const LeadersState& state() const noexcept { return state_; }
@@ -142,9 +198,36 @@ public:
     }
 
 private:
+    [[nodiscard]] std::size_t page() const noexcept { return state_.page == 0 ? 0 : 1; }
+    [[nodiscard]] const sim::LeaderRow* row_of(std::int32_t record) const noexcept;
+    void track_pointer(render::Point at);
+    Transition click(render::Point at);
+    Transition key(const InputEvent& event);
+    Transition click_panel(std::int32_t record);
+    Transition click_ship(std::int32_t slot);
+    Transition press_hire();
+    Transition press_pool();
+    void toggle(LeadersMode mode) noexcept;
+    Transition hire(const sim::LeaderRow& row);
+    Transition pool(const sim::LeaderRow& row);
+    // Asks and assigns: `post` is a ship slot (ship page) or a star.
+    Transition assign(const sim::LeaderRow& row, std::int32_t post);
+    Transition locate(const sim::LeaderRow& row);
+    Transition leave();
+    void show_page(std::size_t page);
+    void cycle(std::int32_t direction);
+    void scroll(std::int32_t rows) noexcept;
+    bool run(const sim::LeaderStep& step);
+    [[nodiscard]] Transition ask(std::string text, std::function<Transition(bool)> follow_up) const;
+    [[nodiscard]] Transition notice(std::string text) const;
+    [[nodiscard]] Transition warning(std::string text) const;
+    [[nodiscard]] const std::vector<sim::FleetsShip>* shown_ships() const noexcept;
+
     sim::LeadersView view_;
     std::shared_ptr<const LeadersArt> art_;
     LeadersState state_{};
+    LeadersHost host_{};
+    std::vector<sim::LeaderStep> steps_{};
 };
 
 }  // namespace openmoo2::ui

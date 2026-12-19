@@ -10,6 +10,7 @@
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/leaders.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
@@ -22,6 +23,11 @@ constexpr int kEmployerOffset = 0x3A;
 constexpr int kKindOffset = 0x23;
 constexpr int kTimerOffset = 0x37;
 constexpr int kAssignedOffset = 0x35;
+constexpr int kPlayerTreasuryOffset = 0x32;
+constexpr int kPlayerOfferOffset = 0x5A1;
+constexpr int kGiftOffset = 0x2E;
+constexpr std::size_t kTitleOffset = 0x0F;
+constexpr std::size_t kTitleLength = 20;
 constexpr int kCommonSkillsOffset = 0x26;
 constexpr int kSpecialSkillsOffset = 0x2A;
 constexpr std::uint8_t kBlackHole = 6;
@@ -30,13 +36,54 @@ constexpr std::size_t kStarMarkOffset = 0x14;
 constexpr std::size_t kStarVisitedOffset = 0x33;
 constexpr std::size_t kEmpires = 8;
 
-std::string record_name(const sim::RecordTable& leaders, int lid) {
+std::string record_name(const sim::RecordTable& leaders, int lid, std::size_t offset = 0,
+                        std::size_t length = kLeaderNameLength) {
     const auto record = leaders.record(lid);
     std::string name;
-    for (std::size_t i = 0; i < kLeaderNameLength && i < record.size() && record[i] != 0; ++i) {
+    for (std::size_t i = offset; i < offset + length && i < record.size() && record[i] != 0; ++i) {
         name.push_back(static_cast<char>(record[i]));
     }
     return name;
+}
+
+// The facts of one leader's panel but its post.
+sim::LeaderRow leader_row(const sim::Economy& economy, const sim::RecordTable& leaders, const sim::Leaders& rules_view,
+                          const sim::LeaderRules& leader_rules, int me, int lid) {
+    sim::LeaderRow row;
+    row.record = static_cast<std::uint8_t>(lid);
+    row.status = static_cast<std::uint8_t>(leaders.i8(lid, kStatusOffset));
+    row.timer = static_cast<std::int8_t>(leaders.i8(lid, kTimerOffset));
+    row.level = static_cast<std::uint8_t>(economy.officer_level(lid));
+    row.cost = rules_view.officer_cost(me, lid);
+    row.upkeep = economy.officer_upkeep(me, lid);
+    row.name = record_name(leaders, lid);
+    row.title = record_name(leaders, lid, kTitleOffset, kTitleLength);
+    // The kind's own skills first, then the common ones, each in table order (docs/re/leaders-screen.md).
+    const auto common = leaders.u32(lid, kCommonSkillsOffset);
+    const auto special = leaders.u32(lid, kSpecialSkillsOffset);
+    const auto add = [&](int wanted_kind, std::uint32_t word) {
+        for (std::size_t i = 0; i < sim::kLeaderSkillCount; ++i) {
+            const auto& s = leader_rules.skills[i];
+            if (s[0] != wanted_kind || (static_cast<std::uint32_t>(s[1]) & word) == 0) {
+                continue;
+            }
+            const int divisor = std::max(s[3], 1);
+            const int steps = (row.level + 1 + divisor - 1) / divisor;
+            row.skills.push_back({static_cast<std::uint8_t>(i), steps * s[2] / 10});
+        }
+    };
+    add(leaders.u8(lid, kKindOffset) == 0 ? 1 : 2, special);
+    add(0, common);
+    return row;
+}
+
+sim::LeaderState leader_state_of(const sim::EconomyState& state) {
+    sim::LeaderState out;
+    out.leaders = state.leaders;
+    out.players = state.players;
+    out.ships = state.ships;
+    out.stars = state.stars;
+    return out;
 }
 
 }  // namespace
@@ -53,11 +100,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
         return Unexpected<SaveError>{block.error()};
     }
     const sim::Economy economy(*state, economy_rules);
-    sim::LeaderState leader_state;
-    leader_state.leaders = state->leaders;
-    leader_state.players = state->players;
-    leader_state.ships = state->ships;
-    leader_state.stars = state->stars;
+    sim::LeaderState leader_state = leader_state_of(*state);
     const sim::Leaders leader_rules_view(leader_state, leader_rules);
     sim::LeadersView view;
     view.viewer = viewer;
@@ -70,42 +113,21 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
         if (leaders.i8(lid, kEmployerOffset) != me || (status < 0 && status != 4)) {
             continue;
         }
+        view.records.push_back(static_cast<std::uint8_t>(lid));
         const int kind = leaders.u8(lid, kKindOffset);
         if (kind > 1 || view.rows[static_cast<std::size_t>(kind)].size() >= sim::kLeaderPanels) {
             continue;
         }
-        sim::LeaderRow row;
-        row.record = static_cast<std::uint8_t>(lid);
-        row.status = static_cast<std::uint8_t>(status);
-        row.timer = static_cast<std::int8_t>(leaders.i8(lid, kTimerOffset));
-        row.level = static_cast<std::uint8_t>(economy.officer_level(lid));
-        row.cost = leader_rules_view.officer_cost(me, lid);
-        row.upkeep = economy.officer_upkeep(me, lid);
-        row.name = record_name(leaders, lid);
+        sim::LeaderRow row = leader_row(economy, leaders, leader_rules_view, leader_rules, me, lid);
         if (status == 1) {
             const int at = leaders.i16(lid, kAssignedOffset);
+            row.place_index = static_cast<std::int16_t>(at);
             if (kind == 0 && at >= 0 && static_cast<std::size_t>(at) < save.ships.size()) {
                 row.place = save.ships[static_cast<std::size_t>(at)].name;
             } else if (kind == 1 && at >= 0 && static_cast<std::size_t>(at) < save.stars.size()) {
                 row.place = save.stars[static_cast<std::size_t>(at)].name;
             }
         }
-        // The kind's own skills first, then the common ones, each in table order (docs/re/leaders-screen.md).
-        const auto common = leaders.u32(lid, kCommonSkillsOffset);
-        const auto special = leaders.u32(lid, kSpecialSkillsOffset);
-        const auto add = [&](int wanted_kind, std::uint32_t word) {
-            for (std::size_t i = 0; i < sim::kLeaderSkillCount; ++i) {
-                const auto& s = leader_rules.skills[i];
-                if (s[0] != wanted_kind || (static_cast<std::uint32_t>(s[1]) & word) == 0) {
-                    continue;
-                }
-                const int divisor = std::max(s[3], 1);
-                const int steps = (row.level + 1 + divisor - 1) / divisor;
-                row.skills.push_back({static_cast<std::uint8_t>(i), steps * s[2] / 10});
-            }
-        };
-        add(kind == 0 ? 1 : 2, special);
-        add(0, common);
         view.rows[static_cast<std::size_t>(kind)].push_back(std::move(row));
     }
     for (std::size_t k = 0; k < 2; ++k) {
@@ -119,6 +141,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
     const std::size_t star_count = std::min<std::size_t>(save.star_count, save.stars.size());
     if (viewer < save.players.size()) {
         const auto& me_raw = save.players[viewer].raw;
+        view.treasury = static_cast<std::int32_t>(state->players.u32(me, kPlayerTreasuryOffset));
         const std::size_t capital = static_cast<std::size_t>(me_raw[kPlayerCapitalOffset]) |
                                     (static_cast<std::size_t>(me_raw[kPlayerCapitalOffset + 1]) << 8);
         if (capital < save.planets.size() && save.planets[capital].star < star_count) {
@@ -185,6 +208,70 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
         view.systems.push_back(std::move(*system));
     }
     return view;
+}
+
+Expected<sim::LeadersView, SaveError> to_leaders_view_after(const SaveFile& opened, sim::PlayerId viewer,
+                                                            const sim::TurnRules& rules,
+                                                            const std::vector<sim::LeaderStep>& steps,
+                                                            std::string_view name) {
+    auto state = to_turn_state(opened, name);
+    if (!state) {
+        return Unexpected<SaveError>{state.error()};
+    }
+    const sim::LeaderVisit visit = sim::open_leader_visit(*state, viewer);
+    SaveFile now = opened;
+    if (!steps.empty()) {
+        if (const auto result = sim::run_leader_steps(*state, rules, viewer, steps, false); !result.ok()) {
+            return Unexpected<SaveError>{SaveError{.message = result.message}};
+        }
+        if (auto err = apply_turn_state(now, *state, name)) {
+            return Unexpected<SaveError>{std::move(*err)};
+        }
+    }
+    auto view = to_leaders_view(now, viewer, rules.economy, rules.leaders, name);
+    if (!view) {
+        return view;
+    }
+    for (std::size_t kind = 0; kind < view->rows.size(); ++kind) {
+        const std::size_t posts = kind == 0 ? now.ships.size() : view->stars.size();
+        for (sim::LeaderRow& row : view->rows[kind]) {
+            row.travel.reserve(posts);
+            for (std::size_t post = 0; post < posts; ++post) {
+                row.travel.push_back(static_cast<std::int8_t>(
+                    sim::leader_travel_turns(*state, visit, viewer, row.record, static_cast<int>(post))));
+            }
+        }
+    }
+    return view;
+}
+
+Expected<std::optional<sim::LeaderOfferView>, SaveError> to_leader_offer_view(const SaveFile& save,
+                                                                              sim::PlayerId viewer,
+                                                                              const sim::EconomyRules& economy_rules,
+                                                                              const sim::LeaderRules& leader_rules,
+                                                                              std::string_view name) {
+    auto state = to_economy_state(save, name);
+    if (!state) {
+        return Unexpected<SaveError>{state.error()};
+    }
+    const int me = static_cast<int>(viewer);
+    const int lid = state->players.i8(me, kPlayerOfferOffset);
+    if (lid < 0 || lid >= kLeaderRecords || state->leaders.i8(lid, kEmployerOffset) != me) {
+        return std::optional<sim::LeaderOfferView>{};
+    }
+    const sim::Economy economy(*state, economy_rules);
+    sim::LeaderState leader_state = leader_state_of(*state);
+    const sim::Leaders rules_view(leader_state, leader_rules);
+    sim::LeaderOfferView offer;
+    offer.row = leader_row(economy, state->leaders, rules_view, leader_rules, me, lid);
+    offer.kind = state->leaders.u8(lid, kKindOffset) == 0 ? 0 : 1;
+    offer.treasury = static_cast<std::int32_t>(state->players.u32(me, kPlayerTreasuryOffset));
+    for (int k = 0; k < 3; ++k) {
+        if (const int tech = state->leaders.u8(lid, kGiftOffset + k); tech != 0) {
+            offer.gifts.push_back(static_cast<std::uint8_t>(tech));
+        }
+    }
+    return std::optional<sim::LeaderOfferView>{std::move(offer)};
 }
 
 }  // namespace openmoo2::save

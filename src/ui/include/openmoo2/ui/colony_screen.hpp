@@ -141,6 +141,9 @@ public:
     // index and the job (0 farmers, 1 workers, 2 scientists) of the drop.
     using Jobs = std::function<void(std::uint16_t colony, std::uint8_t pop, std::uint8_t job)>;
     void set_jobs_handler(Jobs jobs) { jobs_ = std::move(jobs); }
+    // LEADERS (drawn while no leader of the viewer serves at the star): opens the leaders screen on this star.
+    using Leaders = std::function<Transition(std::uint16_t star)>;
+    void set_leaders_handler(Leaders leaders) { leaders_ = std::move(leaders); }
     // The screen is leaving: the app applies the original's rule for an empty queue (issue #199).
     using Closed = std::function<void(std::uint16_t colony)>;
     void set_close_handler(Closed closed) { closed_ = std::move(closed); }
@@ -166,6 +169,7 @@ private:
     Buy buy_;
     Jobs jobs_{};
     Closed closed_{};
+    Leaders leaders_{};
     Refresh refresh_{};
     Opening opening_{};
     std::optional<std::uint8_t> carried_{};

@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The hire popup (docs/re/leaders-screen.md "Hire popup", issue #247): a leader's portrait, name and skills with the
+// price and the buttons REJECT and HIRE. The leaders screen opens it for a leader that waits for an answer; after a
+// turn the galaxy map opens it for a leader that offers to join, then the answer is followed by a closing line.
+#include <array>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/palette_entry.hpp"
+#include "openmoo2/sim/leader_rules.hpp"
+#include "openmoo2/sim/leaders_screen_view.hpp"
+#include "openmoo2/ui/leaders_screen.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+enum class LeaderOfferMode : std::uint8_t {
+    leaders_screen,  // a question; the answer closes the popup
+    after_turn,      // the answer shows a closing line first; without the money only that line
+};
+
+inline constexpr render::Rect kLeaderOfferRejectField{212, 334, 80, 24};
+inline constexpr render::Rect kLeaderOfferHireField{343, 334, 80, 24};
+
+struct LeaderOfferArt {
+    std::optional<formats::PalettePart> palette{};
+    std::shared_ptr<const render::Sprite> box{};  // MAINPUPS.LBX 0x30
+    std::array<std::shared_ptr<const render::Sprite>, 2> reject{};
+    std::array<std::shared_ptr<const render::Sprite>, 2> hire{};
+    std::shared_ptr<const render::Sprite> portrait{};
+    std::array<std::shared_ptr<const render::Sprite>, 27> skill_icons{};
+    std::shared_ptr<const render::FontSet> fonts{};
+    LeadersTexts texts{};
+    sim::LeaderRules rules{};
+};
+[[nodiscard]] Expected<std::shared_ptr<const LeaderOfferArt>, std::string> load_leader_offer_art(
+    Assets& assets, const sim::LeaderRow& row, const sim::LeaderRules& rules, LeaderOfferMode mode);
+
+enum class LeaderOfferState : std::uint8_t { question, rejected, too_expensive, hired };
+
+// `kind` 0 ship officer, 1 colony leader; `gifts` the sentence about the technologies the leader brings ("" = none).
+void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::size_t kind,
+                       LeaderOfferMode mode, LeaderOfferState state, std::string_view gifts);
+
+class LeaderOfferScreen final : public Screen {
+public:
+    // Called once when the popup closes: whether the player takes the leader.
+    using Answer = std::function<void(bool hire)>;
+    LeaderOfferScreen(std::shared_ptr<const LeaderOfferArt> art, sim::LeaderRow row, std::size_t kind,
+                      LeaderOfferMode mode, std::int32_t treasury, std::string gifts, Answer answer);
+    [[nodiscard]] std::string_view name() const noexcept override { return "leader-offer"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] LeaderOfferState state() const noexcept { return state_; }
+
+private:
+    Transition decide(bool hire);
+    Transition close(bool hire);
+    std::shared_ptr<const LeaderOfferArt> art_;
+    sim::LeaderRow row_;
+    std::size_t kind_;
+    LeaderOfferMode mode_;
+    std::string gifts_;
+    Answer answer_;
+    LeaderOfferState state_ = LeaderOfferState::question;
+};
+
+}  // namespace openmoo2::ui

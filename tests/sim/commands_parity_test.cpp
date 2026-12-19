@@ -36,6 +36,9 @@ namespace fs = std::filesystem;
 
 namespace {
 
+constexpr int kStarLeaders = 0x42;   // the leader of each empire at the star, 8 x u8
+constexpr int kPlayerOffer = 0x5A1;  // the leader that waits for an answer
+
 struct OrderCase {
     std::string name;
     fs::path start, before, after;
@@ -136,6 +139,7 @@ TEST_CASE("commands: the same orders on the same save give the original's record
         std::set<int> players;
         std::set<int> ordered_ships;
         std::set<int> empire_orders;  // players whose whole record is compared (tax rate, freighters)
+        bool leader_orders = false;
         for (const std::string& text : c.orders) {
             const auto command = sim::parse_command(text);
             REQUIRE(command.has_value());
@@ -147,6 +151,8 @@ TEST_CASE("commands: the same orders on the same save give the original's record
                 std::holds_alternative<sim::ScrapFreighters>(command->order)) {
                 empire_orders.insert(command->player);
             }
+            leader_orders = leader_orders || std::holds_alternative<sim::LeaderOrders>(command->order) ||
+                            std::holds_alternative<sim::AnswerLeaderOffer>(command->order);
             std::visit(
                 [&](const auto& o) {
                     if constexpr (requires { o.colony; }) {
@@ -179,6 +185,30 @@ TEST_CASE("commands: the same orders on the same save give the original's record
             CHECK(diff.empty());
         }
         CHECK(ours.ships.bytes() == before.ships.bytes());
+        // Leader orders: the whole leader and star tables and the orderer's whole record.
+        const auto check_leaders = [&](const sim::TurnState& want, const char* when) {
+            for (int lid = 0; lid < ours.leaders.count(); ++lid) {
+                const auto diff = record_diff(ours.leaders, want.leaders, lid);
+                INFO("leader " << lid << " differs " << when << " at " << joined(diff));
+                CHECK(diff.empty());
+            }
+            for (int star = 0; star < ours.stars.count(); ++star) {
+                const auto diff = record_diff(ours.stars, want.stars, star, kStarLeaders, kStarLeaders + 8);
+                INFO("star " << star << " differs " << when << " at " << joined(diff));
+                CHECK(diff.empty());
+            }
+            for (const int p : players) {
+                CHECK(ours.players.u8(p, kPlayerOffer) == want.players.u8(p, kPlayerOffer));
+            }
+        };
+        if (leader_orders) {
+            check_leaders(before, "right after the orders");
+            for (const int p : players) {
+                const auto diff = record_diff(ours.players, before.players, p);
+                INFO("player " << p << " differs right after the orders at " << joined(diff));
+                CHECK(diff.empty());
+            }
+        }
         // New ship records take the design copy and the name counters; the support design goes into design slot 5.
         // (The original's build screen also rewrites slot 5 when it opens, a side effect of the screen: compared only
         // when the orders themselves loaded a support design there.)
@@ -239,6 +269,9 @@ TEST_CASE("commands: the same orders on the same save give the original's record
                     CHECK(record.empty());
                 }
             }
+        }
+        if (leader_orders) {
+            check_leaders(after, "after the turn");
         }
         for (const int ship : ordered_ships) {
             // Mode, trip and position (+0x64..+0x6E): the crew experience (+0x72) grows by one in the original's turn

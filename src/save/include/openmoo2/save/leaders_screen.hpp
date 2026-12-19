@@ -4,11 +4,14 @@
 // From a parsed save to the leaders screen view (docs/re/leaders-screen.md): the viewer's first four ship officers and
 // first four colony leaders (hired or offered, record order) with the facts of their panels, the stars of the small
 // star map and the star line of the colony page. Only reads.
+#include <optional>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/leader_orders.hpp"
 #include "openmoo2/sim/leader_rules.hpp"
 #include "openmoo2/sim/leaders_screen_view.hpp"
 
@@ -23,5 +26,18 @@ inline constexpr std::size_t kStarLeaderOffset = 0x42;  // star: + empire = the 
                                                                     const sim::EconomyRules& economy,
                                                                     const sim::LeaderRules& leaders,
                                                                     std::string_view name = "<save>");
+
+// The same view after `steps` of a visit that began at `opened` (what the original shows while the screen is open: a
+// leader sent to the pool counts as unassigned until the player leaves), with the travel turns of every leader. Fails
+// with the rule's message when a step is not possible. `opened` is not changed.
+[[nodiscard]] Expected<sim::LeadersView, SaveError> to_leaders_view_after(const SaveFile& opened, sim::PlayerId viewer,
+                                                                          const sim::TurnRules& rules,
+                                                                          const std::vector<sim::LeaderStep>& steps,
+                                                                          std::string_view name = "<save>");
+
+// The leader that waits for the viewer's answer after a turn (player +0x5A1); an empty optional without one.
+[[nodiscard]] Expected<std::optional<sim::LeaderOfferView>, SaveError> to_leader_offer_view(
+    const SaveFile& save, sim::PlayerId viewer, const sim::EconomyRules& economy, const sim::LeaderRules& leaders,
+    std::string_view name = "<save>");
 
 }  // namespace openmoo2::save

@@ -4,13 +4,15 @@
 // saves, owner's PC only; docs/re/leaders-screen.md "Verification"). Runs when MOO2_LBX_DIR names the data folder and
 // OPENMOO2_LEADERS_SCREEN_CASES a local text file with one case per line:
 //
-//   <save.GAM> <capture.png> [key=<c>] [click=x,y] [hover=x,y] [star=<n>] [frame=<n>|search] [ignore=x,y,w,h]...
+//   <save.GAM> <capture.png> [key=<c>] [click=x,y] [rclick=x,y] [hover=x,y] [star=<n>] [frame=<n>|search]
+//   [ignore=x,y,w,h]...
 //
 // `frame=` sets the system display's rotation counter (a capture shows any value); `frame=search` tries 0..1599
 // (`frames=N`: 0..N-1) and keeps the best.
 //
 // The steps replay in order on a fresh screen: `key=` sends a key (`s` the ship officers page, `c` the colony page,
-// `x` escape), `click=` a left click, `hover=` moves the pointer. Every pixel of the
+// `x` escape), `click=` a left click, `rclick=` a right click, `hover=` moves the pointer;
+// questions and popups open on top and take the next steps. Every pixel of the
 // 640x480 screen is compared with the capture except the `ignore` rectangles (the mouse pointer of the capture, for
 // instance).
 #include <catch2/catch_test_macros.hpp>
@@ -28,7 +30,9 @@
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
+#include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 
@@ -46,6 +50,7 @@ bool inside(const std::vector<render::Rect>& rects, render::Point p) {
 struct Rules {
     sim::EconomyRules economy;
     sim::LeaderRules leaders;
+    sim::TurnRules turn;
 };
 
 Rules classic_rules() {
@@ -56,7 +61,9 @@ Rules classic_rules() {
     REQUIRE(economy.has_value());
     const auto leaders = sim::LeaderRules::from_rule_file(*file);
     REQUIRE(leaders.has_value());
-    return {*economy, *leaders};
+    const auto turn = sim::TurnRules::from_rule_file(*file);
+    REQUIRE(turn.has_value());
+    return {*economy, *leaders, *turn};
 }
 
 render::Point parse_point(const std::string& text) {
@@ -109,11 +116,12 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
                     e.character = c;
                 }
                 steps.push_back(e);
-            } else if (word.rfind("click=", 0) == 0) {
+            } else if (word.rfind("click=", 0) == 0 || word.rfind("rclick=", 0) == 0) {
                 e.type = ui::InputEvent::Type::mouse_move;
-                e.pos = parse_point(word.substr(6));
+                e.pos = parse_point(word.substr(word.find('=') + 1));
                 steps.push_back(e);
                 e.type = ui::InputEvent::Type::mouse_down;
+                e.button = word[0] == 'r' ? ui::MouseButton::right : ui::MouseButton::left;
                 steps.push_back(e);
             } else if (word.rfind("star=", 0) == 0) {
                 star = static_cast<std::int16_t>(std::stoi(word.substr(5)));
@@ -145,16 +153,27 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         REQUIRE(save);
         auto block = save::read_galaxy_block(*save, save_path);
         REQUIRE(block);
-        auto view = save::to_leaders_view(*save, block->current_player, rules.economy, rules.leaders, save_path);
+        auto view = save::to_leaders_view_after(*save, block->current_player, rules.turn, {}, save_path);
         REQUIRE(view);
         auto art = ui::load_leaders_art(assets, *view, rules.leaders);
         REQUIRE(art);
-        ui::LeadersScreen screen(*view, *art);
+        ui::ScreenStack stack;
+        auto owned = std::make_unique<ui::LeadersScreen>(*view, *art);
+        ui::LeadersScreen& screen = *owned;  // the cases never leave it
+        ui::LeadersHost host;
+        host.assets = &assets;
+        host.preview = [&](const std::vector<sim::LeaderStep>& done) -> std::optional<sim::LeadersView> {
+            auto next = save::to_leaders_view_after(*save, block->current_player, rules.turn, done, save_path);
+            return next ? std::optional<sim::LeadersView>{std::move(*next)} : std::nullopt;
+        };
+        screen.set_host(std::move(host));
+        stack.push(std::move(owned));
         if (star) {
             screen.show_star(*star);
         }
         for (const ui::InputEvent& e : steps) {
-            screen.handle(e);
+            stack.handle(e);
+            REQUIRE_FALSE(stack.finished());
         }
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
@@ -169,7 +188,7 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         const auto compare = [&](std::uint32_t f) {
             screen.set_system_frame(f);
             ui::Surface surface;
-            screen.draw(surface);
+            stack.draw(surface);
             const formats::Palette pal = surface.rgb_palette();
             int eq = 0;
             int bad = 0;
@@ -210,7 +229,7 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
             // The remake's picture of the case at its best frame, for looking at the differences by eye.
             screen.set_system_frame(best_frame);
             ui::Surface shown;
-            screen.draw(shown);
+            stack.draw(shown);
             const formats::Palette palette = shown.rgb_palette();
             std::vector<std::uint8_t> rgb;
             for (std::int32_t y = 0; y < 480; ++y) {

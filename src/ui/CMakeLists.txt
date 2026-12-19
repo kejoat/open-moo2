@@ -18,6 +18,8 @@ openmoo2_add_module(ui
         src/refit_popup.cpp
         src/turn_summary_screen.cpp
         src/wrapped_text.cpp
+        src/leader_offer_screen.cpp
+        src/leaders_input.cpp
         src/leaders_screen.cpp
         src/audience_screen.cpp
         src/races_screen.cpp

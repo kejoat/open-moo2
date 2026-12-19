@@ -1,6 +1,6 @@
 # The leaders screen: panels, pages, skill lines, star map
 
-Status 2026-12-16 (issues #151 and #154: part 2 adds the system display, the ship grid, the small fleet icons, the scanned star and the flash). How the 1.31 original builds its leaders screen (screen id 0x1D of the screen dispatcher; the
+Status 2026-12-19 (issues #151 and #154: the pictures; #247: every action of the player). How the 1.31 original builds its leaders screen (screen id 0x1D of the screen dispatcher; the
 screen of the LEADERS button of the main screen), in own words with own names (`labels.csv`). Sources: static reading of the
 1.31 EXE in Ghidra (a private copy of the shared project) and headless DOSBox Staging 0.83.1 captures of the English 1.31 install
 (instance ids 17, 18 and 21), compared pixel for pixel with the remake. Sibling screens: [`planets-list.md`](planets-list.md) (same
@@ -19,8 +19,7 @@ The viewer's leaders in two pages, selected by two tabs: **ship officers** (page
 the left (portrait, name, cost or upkeep, status line, one line per skill), on the right a box that shows the page's picture
 (page 1: the system display of a star, with a star line and two arrow buttons; page 0: the 5 x 3 grid of ship icons with a scroll
 bar), under it the small star map, and the buttons HIRE, POOL, DISMISS and RETURN. In the original the screen is where a player
-hires an offered leader, assigns a leader to a ship or a star, sends one back to the pool or dismisses one. **The remake is
-read-only**: it draws every button in its state and offers none of the actions that change the game (see "Actions").
+hires an offered leader, assigns a leader to a ship or a star, sends one back to the pool or dismisses one (see "Actions").
 
 ## Opening and leaving
 
@@ -183,9 +182,9 @@ icon rectangles.
   becomes the **displayed** star (its system is drawn); if it already was the **chosen** star the choice is dropped (chosen = none),
   else it becomes the chosen one (and the selected leader panel is cleared). *Static* (the saves of the captures had no such bit
   set, the click did nothing there; the remake sets the bit from the colonies).
-- **The two arrow buttons of the colony page do nothing** (*verified*: clicks on their centres changed nothing, and the screen's
-  field list registers no field for them on this page); they are part of the box picture. On the ship page the same two pictures
-  are fields that cycle the shown fleet (see "Ship page").
+- **The two arrow buttons of the colony page** show the previous / next star with a colony of the viewer (star byte +0x38, one bit per
+  empire), round the ends, and choose it (*verified* 2026-12-19; the earlier note "they do nothing" came from a save whose star
+  bytes +0x38 were empty). On the ship page the same two pictures cycle the shown fleet (see "Ship page").
 
 ## Flash
 
@@ -198,20 +197,22 @@ code); the remake follows it exactly (unit test), the colour of one capture (val
 ## Ship page (issue #154)
 
 The box picture 1 at (300, 12) holds the 5 x 3 cells and the scroll bar; its **thumb is part of the picture** while all ships fit
-(*verified*: no extra thumb is drawn for 3 ships; the thumb of a longer list is not measured).
+(*verified*: no extra thumb is drawn for 3 ships).
 
 - **Which ships:** the ships of the **shown fleet icon** (a fleet of the viewer on the small map: the first own icon in list order when
   the screen opens; the fleets screen's rule, [`fleets-screen.md`](fleets-screen.md) "Grid order": same order and the same pictures
   and colour palette part). Only ships of the viewer are listed (a foreign fleet would show nothing here).
 - **Cells:** cell `i` at x 302 + 62 (i mod 5), y 19 + 60 (i / 5); the ship picture centred in the 57 x 57 cell as in the fleets
   screen (`+ ((57 - w) / 2 + 1, (57 - h) / 2 + 2)`). Fifteen cells; with more ships a scroll bar (3 visible rows, the first row is set
-  by the bar). *Verified* (3 ships of three sizes, every pixel equal); more than 15 ships: **the remake shows the first 15 only**
-  (scrolling is not offered; the original's scroll buttons and thumb are the generic vertical scroll bar with 3 visible rows).
-- **Selection:** a click on a ship picture selects it (the selection box of the fleets screen) for assigning the selected leader
-  (see "Actions"); not offered.
+  by the bar). *Verified* (3 ships of three sizes, every pixel equal). With more ships the arrows (pictures 5 and 6, keys `-` and `+`)
+  scroll by one row.
+- **Selection:** the ship under the pointer has the box picture 14 (it stays when the pointer leaves), a chosen ship picture 15; a
+  click chooses the ship for the selected leader, or the other way round (see "Actions"). The name of the ship under the pointer
+  stands in the line under the box (font 4, centred at x 466, top 211).
 - **The two arrows** (327, 205) and (568, 205): the previous / next **fleet** of the viewer in the game's ship stack table (not the
   icon list order), wrapping: the first stack after the current one whose owner is the viewer and whose first ship has mode below 3
-  (`ship_icons_cycle`). Static; not offered (the remake does not know the stack table's order).
+  (`ship_icons_cycle`). Static. The remake cycles the viewer's fleets in the order of the icon list (the stack table is not part of
+  a save), so with three or more fleets the order may differ.
 - **The flashing icon** of the shown fleet on the small map: drawn over the others each pass (*static*); the remake steps its frame
   once per pass (the fleets screen's rule).
 - **Dull buttons, panels, tabs** as on the colony page.
@@ -249,36 +250,60 @@ Ignored regions: the capture's mouse pointer, the flashing star box (it shows an
 shows as grey (138, 138, 146) in the capture where the palette 0 of `FONTS.LBX` has white (the screen palette differs from palette
 0 in index 255; the cause is not known).
 
-## Actions (documented for later, issue #154; the remake offers none of them)
+## Actions (issue #247)
 
-All actions are in `leaders_screen_fields_check` (the screen's click handler) and run through the leader rules of
-[`leaders.md`](leaders.md); the screen only chooses what to call. The mode of the three buttons is a screen variable: none, POOL
-mode, DISMISS mode (a click on POOL or DISMISS toggles the mode; leaving it again is a second click).
+*Verified* = seen in the running original on 2026-12-19 (1.31 English, headless, hand-made save with four leaders of each kind: idle, at
+work, travelling, offered), with the changed bytes of the leader, star, ship and player records. The rules behind the steps:
+[`leaders.md`](leaders.md) section 12.
 
-1. **Click on a panel** (a hidden field per listed leader; the pointer on it scans the leader):
-   - a click on the selected panel again un-selects it;
-   - **HIRE** (the button, or a click on the panel of an offered leader, status 4, in no mode): calls the hire routine of the
-     leader rules (human hire: checks the treasury against the cost shown on the panel and the room for 8 leaders in total, then
-     `leader_commit`; the offer becomes status 0 for officers or 1 at the pool); afterwards the page is rebuilt;
-   - **POOL mode**: a click on a hired leader whose status is neither 0 nor 2 (not idle on the screen) sends him to the hiring pool
-     through limbo (`leader_to_limbo`, status 3 for some turns, then the pool); a click on an idle one only leaves the mode;
-     with a leader already selected the POOL button sends him at once;
-   - **DISMISS mode**: asks for confirmation in a box (the H string of the name question); on yes the leader is dismissed
-     (`leader_die` with the dismissal path of the rules) and the page is rebuilt;
-   - **no mode, ship page:** with a ship picture selected (see 3) the selected leader is assigned to that ship if he may
-     (`Leader_Can_Be_Assigned`: not already assigned there, status idle or working, the ship's owner is the viewer), via the
-     assignment routine of the rules (`leader_assign`); otherwise a box says why;
-   - **no mode, colony page:** needs a chosen star (see "Scanned star and the click on a star") where the viewer has a colony: the
-     selected leader is assigned to that star (`leader_assign` for colony leaders, a star can hold one leader per empire; the same
-     star again only un-selects). Otherwise boxes: "no star chosen" style messages (H strings).
-2. **HIRE button without a selection** takes the first offered leader of the page. **POOL / DISMISS** with nobody listed are dull.
-3. **Ship page:** a click on a ship picture toggles its selection (at most one is kept); the two arrows cycle the shown fleet (see
-   "Ship page"); the scroll bar's arrows and thumb scroll by rows.
-4. **RETURN / Escape** leave; leaving runs the housekeeping the original does (leaders in limbo go to the pool, the colony
-   calculations are redone because upkeep may have changed).
+**Buttons and modes.** HIRE, POOL and DISMISS switch a mode on (a second click switches it off); the next click on a leader carries it
+out. POOL and DISMISS show their second picture frame while on. HIRE covers the buttons with a bar (picture 17 with a text) and a
+CANCEL button (picture 13, key `x`); the pointer becomes the "who?" pointer (number 19) in every mode. A button without a leader to act
+on is dull (HIRE: nobody of the page is on offer). Keys: `h`, `p`, `d`. While a mode is on, tabs, arrows, map and grid do not react.
 
-What is missing for the remake: a **command** for hire, pool, dismiss and assign in the simulation's command path (the leader rules
-of `sim/leaders.*` already hold the state changes); the screen then only issues them.
+| Click | What happens | Marks |
+|---|---|---|
+| a leader on offer (no mode or HIRE mode) | not enough BC: notice H 0x123 (treasury, name, cost). Else the **hire popup**; HIRE there pays the cost at once, the leader is idle; REJECT changes nothing (he stays on offer) | verified |
+| another leader in HIRE mode | notice H 0x122 | verified |
+| POOL mode, leader at work | no question: off his post, "on the move" (status 2) until the screen is left, then idle; the mode ends | verified |
+| POOL mode, idle leader | only the mode ends | verified |
+| POOL mode, leader on offer | warning H 0x12B | verified |
+| DISMISS mode, any leader | question H 0x126; yes: he leaves the empire for the pool of free leaders (status and employer 0xFF) and the mode ends; no: mode and selection stay | verified |
+| a leader, then (or before) a ship or a star | assignment, see below | verified |
+| the selected leader again | un-selects him | verified |
+| right click on a portrait | "where is he": idle H 0x111, no post H 0x112, else the display moves to his star (H 0x116) or his ship's fleet (H 0x115); H 0x114 when the ship is in no listed fleet | static |
+
+**Assignment.** On the colony page the chosen star is the target (the star shown when the screen opens is chosen), so a click on a
+colony leader asks at once; a click on the leader of that star only selects nothing. On the ship page a ship and an officer are clicked
+in any order. Question H 0x119 (leader, place) when he arrives at once, H 0x118 (turns, leader, place) otherwise; in string-table language
+4 the leader comes before the turns. When the post is taken a **second question** names the leader who loses it: H 0x11B, or H 0x11A when
+he is still on his way. He becomes idle. Support ships take no officers: warning H 0x12C. *Verified*, except the language order (static).
+
+**Names in the texts:** rank word + name; in H 0x11A, 0x11B, 0x122, 0x123, 0x126 and on the hire popup followed by the joiner H 0x110 and
+the record's title (+0x0F) when it has one.
+
+**Leaving** (RETURN, Escape): leaders "on the move" become idle, then the empire is recalculated: the economy numbers of the player record
+change right there, not only in the next turn (*verified*: player +0xAC, +0xB2, +0xB4, +0xC2 after a hire).
+
+**Spies** are not handled on this screen; the original's only spy order is the strip of the race relations screen (*static*).
+
+### Hire popup
+
+`MAINPUPS.LBX` picture 0x30 centred on the screen; offsets from its corner: title (11, 12) 285 x 33 (rank, name, title), portrait (13, 55),
+skill lines from (95, 58) 195 wide, text (14, 149) 281 x 62, REJECT (44, 226), HIRE (175, 226). Buttons: pictures 0x3A, 0x3B on this screen,
+0x31, 0x32 after a turn. Text: H 0x124 (upkeep 1) or 0x125 (name, cost, upkeep).
+
+**After a turn** the same popup asks when a leader offers to join (player +0x5A1 = the record), after the research report and choice:
+text E 2 (rank and name, cost, upkeep, gift sentence). The gift sentence: E 0xD0, then per technology E 7 with its name, ", " between
+them; record 0x2F adds E 0xCF with the next government's name when the empire has the first stage of one (even number in +0x89F). The answer
+shows E 4 (hired) or E 6 (rejected), and the next click closes; with a treasury below the cost only E 5 is shown. Rejected = on offer for
+30 turns. +0x5A1 becomes 0xFF (*verified*: hired, rejected; the gift sentence and E 5 are static).
+
+### Remake
+
+`ui::LeadersScreen` runs the steps of a visit on a copy of the game (the travel times depend on the state at opening) and sends them as **one**
+command when the screen is left ([`../design/commands.md`](../design/commands.md)). `ui::LeaderOfferScreen` is the popup, `app/leader_offers.cpp`
+the offer after a turn. The LEADERS button of the colony screen opens the screen on the colony's star.
 
 ## Open
 
@@ -286,7 +311,6 @@ of `sim/leaders.*` already hold the state changes); the screen then only issues 
   (a planet whose frame phase is not the common counter's, hypothesis; to be measured).
 - The monster-sighting variant, the gate icons (no capture).
 - The small fleet icons' frames (see "Star map"); the movement lines of the ship page's map; the fleet icon of the ship page.
-- The ship grid beyond 15 ships (scrolling), the arrows' stack order, the selection of a ship.
-- The **initial star** of the colony page (the original: the star variable the opening screen left, the remake: the capital's);
-  a way to open the page on a star from the colony screen (previous screen 1) is not modelled.
-- Help texts of a skill (a right click on a skill line); the German monetary unit.
+- The arrows' stack order on the ship page.
+- The **initial star** of the colony page (the original: the star variable the opening screen left, the remake: the capital's).
+- Help texts of a skill (a right click on a skill line). The government name in the gift sentence of record 0x2F is not shown by the remake.

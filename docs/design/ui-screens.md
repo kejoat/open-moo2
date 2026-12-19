@@ -157,11 +157,15 @@ leaders in record order with level, cost, upkeep, place and skill lines, the sta
 cost and upkeep come from the C++ leader and economy rules); the 54-row skill table is the published rule table
 `leaders.skill` (`sim::LeaderRules::skills`: kind, mask, value, divisor, E string number of the name, print format); loader
 `load_leaders_art`, free draw function `draw_leaders` with the presentation state `LeadersState` (page, shown star, hovered panel,
-flash value). Opening: the galaxy map's LEADERS button (`set_leaders_handler`) or `--leaders`; it opens on the colony page. Keys: `s`
-ship officers page, `c` colony page, Escape and the RETURN button leave (Enter does nothing, as in the original); a click on a tab switches the page. HIRE, POOL, DISMISS, the
-assignment of a leader, the star arrows and the scroll bar are drawn in their state but do nothing (read-only). Data-gated test
+flash value). Opening: the galaxy map's LEADERS button (`set_leaders_handler`) or `--leaders`; it opens on the colony page; the colony
+screen's LEADERS button opens it on the colony's star (`open_at_star`). Keys: `s`
+ship officers page, `c` colony page, Escape and the RETURN button leave (Enter does nothing, as in the original); a click on a tab switches the page.
+**Orders (#247):** the clicks are in `leaders_input.cpp`; the app gives the screen a `LeadersHost` (`preview`: the view after the steps so
+far, `commit`: send them as one `LeaderOrders` when the screen is left, `assets` for the boxes); without a host the screen only shows.
+The hire popup is `ui::LeaderOfferScreen` (`leader_offer_screen.*`), also used for the offer after a turn (`app/leader_offers.cpp`, armed by
+the turn prompts of the map). Data-gated test
 `tests/ui/leaders_screen_data_test.cpp` (`OPENMOO2_LEADERS_SCREEN_CASES`: lines `<save> <capture.png> [key=c] [click=x,y]
-[hover=x,y] [ignore=x,y,w,h]`). The star system display, the ship icon grid, the small map's fleet icons and the star box flash are drawn (#154, #235); the rest is listed in `docs/re/leaders-screen.md` "Open".
+[rclick=x,y] [hover=x,y] [ignore=x,y,w,h]`; boxes and popups open on top as in the program).
 
 ## The diplomacy screen (#186)
 
