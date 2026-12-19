@@ -372,6 +372,7 @@ LeadersState leaders_initial_state(const sim::LeadersView& view) {
 Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets& assets, const sim::LeadersView& view,
                                                                           const sim::LeaderRules& rules) {
     auto art = std::make_shared<LeadersArt>();
+    art->running = assets.running_frames();
     art->rules = rules;
     std::string error;
     const auto fail = [&](const std::string& what) {
@@ -644,7 +645,11 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
 }
 
 LeadersScreen::LeadersScreen(sim::LeadersView view, std::shared_ptr<const LeadersArt> art)
-    : view_(std::move(view)), art_(std::move(art)), state_(leaders_initial_state(view_)) {}
+    : view_(std::move(view)), art_(std::move(art)), state_(leaders_initial_state(view_)) {
+    if (art_) {
+        state_.system_frame = art_->running->system;
+    }
+}
 
 ScreenHelp LeadersScreen::help() const {
     std::vector<int> skills;
@@ -675,7 +680,8 @@ Transition LeadersScreen::tick() {
     }
     ++state_.fleet_flash;
     if (state_.page == 1) {
-        state_.system_frame = (state_.system_frame + 1) % 32000;
+        art_->running->next_system();
+        state_.system_frame = art_->running->system;
         if (const auto found = art_->systems.find(static_cast<std::uint16_t>(state_.star));
             found != art_->systems.end()) {
             popup_advance_animation(*found->second, state_.system_hover);

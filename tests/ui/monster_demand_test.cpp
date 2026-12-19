@@ -57,6 +57,19 @@ TEST_CASE("monster demand: paying leads to the choice of another star", "[ui][ba
     CHECK(d.answer == 0);
 }
 
+TEST_CASE("monster demand: the stars' pictures go on from one dialog to the next (#277)", "[ui][battle]") {
+    const auto art = std::make_shared<ui::MonsterDemandArt>();
+    ui::MonsterDemandScreen::Model m;
+    m.map.map_scale = 10;
+    m.map.stars = {{.name = "a", .x = 100, .y = 100, .picture = 0}, {.name = "b", .x = 300, .y = 200, .picture = 0}};
+    const ui::MonsterDemandScreen first(art, m);
+    CHECK(art->running->map_stars[0] == 2);
+    const ui::MonsterDemandScreen second(art, m);
+    CHECK(art->running->map_stars[0] == 4);
+    const ui::MonsterDemandScreen third(art, m);
+    CHECK(art->running->map_stars[0] == ui::kMapStarFrames - 1);  // the last picture stays
+}
+
 TEST_CASE("monster demand: a refusal is possible in every state, without the money nothing else", "[ui][battle]") {
     Dialog poor(false);
     CHECK(click(poor.screen, kPay) == ui::Transition::Kind::stay);

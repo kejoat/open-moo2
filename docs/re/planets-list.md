@@ -324,7 +324,8 @@ Classic has the original's fields, the Remake takes a click on every icon that i
   it and the letter of the chosen kind glows: slot i shows colour slot `i + p`, kept in 1 .. 7, p = -1, 1, 3, 1, -1 ... one step a pass (p read from memory).
 - **Route line.** With a SEND button chosen, from `(cx + 6, cy - 1)` (outpost ships `cx + 7`), so it begins under the letter's box, to the centre of the
   scanned star: the original's patterned line (galaxy-map.md "Movement lines") with the colours E2 E3 E4 E5 E4 E3 E3 E2, one step a pass; only when the
-  rough distance (longer way + half of the shorter) is above 10. A pass takes about 110 ms (45 pictures of the warning box's lights in 4 s).
+  rough distance (longer way + half of the shorter) is above 10. A pass of the list has no fixed length
+  (it does not wait for the timer, measured 2026-12-19); the 110 ms noted before are the passes of the warning box ([`animation-speeds.md`](animation-speeds.md)).
   In the remake both move with the screen clock (`draw_small_map`); the data test's `look=any` accepts one of the looks.
 - **The scanned star twinkles** (*verified*, same captures): its marker steps through its five pictures, one a pass; all other stars show the first.
 

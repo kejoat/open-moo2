@@ -123,14 +123,14 @@ Transition TargetDialog::handle(const InputEvent& event) {
 
 Transition TargetDialog::tick() {
     if (passes_.tick()) {
-        frame_counter_ = (frame_counter_ + 1) % 32000;
+        art_->running->next_system();
         popup_advance_animation(*art_, hover_);
     }
     return Transition::stay();
 }
 
 void TargetDialog::draw(Surface& surface) {
-    draw_star_system_popup(surface, *art_, kArrivalReportOrigin, frame_counter_, hover_);
+    draw_star_system_popup(surface, *art_, kArrivalReportOrigin, art_->running->system, hover_);
 }
 
 // ---- the popup over a beaten colony

@@ -22,6 +22,7 @@
 #include "openmoo2/ui/list_map_box.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/running_frames.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -30,6 +31,7 @@ inline constexpr render::Rect kMonsterDemandMapBox{302, 156, 148, 94};
 inline constexpr std::array<render::Rect, 2> kMonsterDemandButtons{{{186, 313, 70, 22}, {381, 313, 70, 22}}};
 
 struct MonsterDemandArt {
+    std::shared_ptr<RunningFrames> running = std::make_shared<RunningFrames>();     // shared by every window
     std::shared_ptr<const render::Sprite> frame{};                                  // 640 x 480, over the galaxy map
     std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 2> buttons{};  // refuse, pay: up / pressed
     ListMapArt stars{};
@@ -71,8 +73,8 @@ private:
     State state_ = State::demand;
     std::optional<std::size_t> hovered_{};
     // The original draws the stars anew only when the state or the named star changes. Every star drawn moves its
-    // picture on by one frame until the last one, so the first stars of a new dialog are in other frames.
-    std::array<std::uint8_t, kListMapPictures> next_frame_{};
+    // picture on by one frame until the last one, and the pictures stay loaded (RunningFrames::map_stars): only the
+    // first stars of the first dialog of a session are in other frames.
     std::vector<std::uint8_t> star_frames_{};
 };
 
