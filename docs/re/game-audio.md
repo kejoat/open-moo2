@@ -68,8 +68,9 @@ creation calls with a constant: 41 on about 100 of them (area fields), 40 on the
 | 24, 30 | ship explosion (the hull class picks one of them); 24 also the bomb drop and its hits | *static*, which hull = hypothesis |
 | 63 | ship destroyed effect | *static* |
 | 38 (and 42) | beam hits a shield (42 when a flag is set); 38 also a hit on a reflecting defence | *static* |
-| 28, 29 | beam weapon fire; 28 also a hit on the ground combat screen, 30 there a lost tank | *static* |
+| 28, 29 | a beam hits a missile or fighter stack (28) or a ship behind its shield (29); 28 also a hit on the ground combat screen, 30 there a lost tank | *static* |
 | 1, 9, 12, 13, 19 | ground combat screen: the rifles of the technologies 101, 73, 145, 138, 128; each fades ten passes after its shot began (0x112C96, 10 timer ticks) | *static* (#229); `audio::Effect::rifle_<entry>` |
+| 12, 15, 1, 23, 9, 14, 11, 22, 19, 2, 21, 13 | beam weapons 1 to 12 in this order when they fire on the tactical screen; 5 the weapons 27, 40 and 43, 18 weapon 46; each fades at the end of its beam ([tactical-animations](tactical-animations.md)) | *verified* (the original's own code) |
 | 32 | missile launch; also bomb hit | *static* |
 | 31 | ship engine start; on the ground combat screen the engine of a walking tank, fades when it stops | *static* |
 | 55 | teleporting ship | *static* |
@@ -103,6 +104,6 @@ source exists.
 - Screens choose the music by their name (`audio::cue_for_screen`); popups keep the current music; the diplomacy screen
   gives the other empire's theme through `ui::Screen::music_theme`. A left click on any screen except a video plays the
   field click (entry 41); ending a turn plays entry 51 (hypothesis for the role).
-- Classic and Remake alike. Not done yet: per-field sounds (only the default click), combat effects (the tactical
-  screen has no animations yet), loading the archives lazily by entry (an archive is read whole on first use: about
+- Classic and Remake alike. Not done yet: per-field sounds (only the default click), the combat effects of
+  missiles, fighters, explosions and boarding, loading the archives lazily by entry (an archive is read whole on first use: about
   29 MB for the first music, 22 MB for the HD tracks).

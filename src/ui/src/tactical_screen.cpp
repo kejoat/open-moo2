@@ -12,6 +12,7 @@
 #include "openmoo2/formats/picture.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/tactical_anim.hpp"
+#include "openmoo2/ui/tactical_beams.hpp"
 #include "tactical_sprites.hpp"
 
 namespace openmoo2::ui {
@@ -376,6 +377,11 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
                 }
             }
         }
+        if (auto beams = load_tactical_beam_art(assets, art->palette)) {
+            art->beams = std::move(*beams);
+        } else {
+            fail(beams.error());
+        }
     }
     if (!error.empty()) {
         return Unexpected<std::string>{error};
@@ -654,6 +660,7 @@ void TacticalScreen::start() {
     if (r.animations) {
         player_ = std::make_unique<TacticalPlayer>(
             [this](const sim::TacticalState& state) { return tactical_setup_at(state, setup_.viewer, mouse_); });
+        player_->set_beam_art(art_ ? art_->beams : nullptr);
         battle_->on_event([this](const sim::TacticalEvent& event, const sim::TacticalState& state) {
             player_->record(event, state);
         });
@@ -707,8 +714,8 @@ void TacticalScreen::show_next_frame() {
     frame_shown_ = true;
     frame_until_ = frame.wait > 0 ? timer_ + frame.wait : -1;
     if (run_->sound) {
-        for (const audio::Effect effect : frame.effects) {
-            run_->sound({.effect = effect});
+        for (const audio::EffectOrder& order : frame.effects) {
+            run_->sound(order);
         }
     }
 }

@@ -44,6 +44,7 @@ DISPLAY_COPIES = (0x1255DF, 0x12567F, 0x125814)       # whole, masked and partia
 TIME_MARK, TIME_WAIT = 0x12C2A0, 0x12C2C6
 PLAY_SOUND, STOP_SOUNDS = 0x147D7, {0x112C96: 'fade', 0x112CD9: 'pitch'}
 PALETTE_REFRESH, ARCHIVE_OPEN = 0x131F7B, 0x17C576
+COLOUR_OUT = 0x132F27
 LOADERS = (0x126CEB, 0x12816C)                        # archive name EAX, entry EDX, buffer EBX -> picture
 SILENT = {0x145719: 'pointer', 0x12435C: 'pointer', 0x145850: 'pointer', 0x138C34: 'memory bank of the display',
           0x138C58: 'memory bank of the display', 0xFE8BE: 'music and frame update', 0x138C87: 'display page switch',
@@ -142,6 +143,7 @@ class Frames:
         for va, what in STOP_SOUNDS.items():
             o.replace(va + DC, lambda o, r, what=what: self.sounds.append([what, r['eax'], r['edx']]) or 0)
         o.replace(PALETTE_REFRESH + DC, self._palette_taken)
+        o.replace(COLOUR_OUT + DC, self._colour_out)
         o.replace(TIMER_READ + DC, lambda o, r: 0)
         for va, v in DRAW_STATE.items():
             o.w16(va + DD, v)
@@ -166,6 +168,10 @@ class Frames:
     def _palette_taken(self, o, r) -> None:
         for k in range(256):
             o.w8(PALETTE + DD + 4 * k, 0)
+
+    def _colour_out(self, o, r) -> None:
+        """One colour that goes straight to the display: index, red, green, blue."""
+        o.write(PALETTE + DD + 4 * (r['eax'] & 0xFF) + 1, bytes(r[k] & 0xFF for k in ('edx', 'ebx', 'ecx')))
 
     def _load(self, o, r) -> int:
         name = o.read(r['eax'], 16).split(b'\0')[0].decode('ascii').upper()

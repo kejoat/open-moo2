@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The plan of a volley (docs/re/tactical-animations.md "Beams") without the player's data. The frames themselves are
+// compared with the original's in tactical_anim_test.cpp.
+#include "openmoo2/ui/tactical_beams.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <vector>
+
+#include "openmoo2/audio/game_audio.hpp"
+
+using namespace openmoo2;
+using Kind = ui::TacticalBeamOp::Kind;
+
+namespace {
+
+constexpr int kRange = 260;
+constexpr int kRow = 200;
+
+ui::TacticalVolley volley(std::vector<sim::TacticalShot> shots) {
+    ui::TacticalVolley v;
+    v.event.kind = sim::TacticalEvent::Kind::volley;
+    v.event.ship = 1;
+    v.event.target = 2;
+    v.event.x = 100;
+    v.event.y = kRow;
+    v.event.x2 = 100 + kRange;
+    v.event.y2 = kRow;
+    v.event.shots = std::move(shots);
+    v.seed = 1234;
+    return v;
+}
+
+sim::TacticalShot hit(int weapon, int mods = 0) {
+    return {.weapon = weapon, .count = 1, .mods = mods, .damage = 7, .absorbed = 0, .hull_hit = true};
+}
+
+std::size_t count(const std::vector<ui::TacticalBeamFrame>& frames, Kind kind) {
+    std::size_t n = 0;
+    for (const auto& f : frames) {
+        n += static_cast<std::size_t>(std::ranges::count(f.ops, kind, &ui::TacticalBeamOp::kind));
+    }
+    return n;
+}
+
+std::size_t sounds(const std::vector<ui::TacticalBeamFrame>& frames, audio::Effect effect,
+                   audio::EffectOrder::Kind kind = audio::EffectOrder::Kind::play) {
+    std::size_t n = 0;
+    for (const auto& f : frames) {
+        n += static_cast<std::size_t>(std::ranges::count_if(
+            f.effects, [&](const audio::EffectOrder& o) { return o.effect == effect && o.kind == kind; }));
+    }
+    return n;
+}
+
+}  // namespace
+
+TEST_CASE("tactical beams: a hit has its beam, its sounds and its number", "[ui][tactical]") {
+    const auto frames = ui::plan_beams(volley({hit(3)}), nullptr);
+    REQUIRE(frames.size() > 9);
+    CHECK(frames.front().ops.size() == 1);  // the burst at the muzzle
+    CHECK(frames.front().ops.front().kind == Kind::centred);
+    CHECK(count(frames, Kind::line) > 0);
+    CHECK(count(frames, Kind::number) == 9);
+    CHECK(count(frames, Kind::shield) == 0);
+    CHECK(sounds(frames, audio::Effect::rifle_1) == 1);
+    CHECK(sounds(frames, audio::Effect::rifle_1, audio::EffectOrder::Kind::fade) == 1);
+    CHECK(sounds(frames, audio::Effect::beam_hit_hull) == 1);
+    CHECK(sounds(frames, audio::Effect::beam_hit_shield) == 0);
+}
+
+TEST_CASE("tactical beams: the shield takes a shot", "[ui][tactical]") {
+    const sim::TacticalShot shot{.weapon = 3, .count = 1, .absorbed = 5, .shield_hit = true};
+    const auto frames = ui::plan_beams(volley({shot}), nullptr);
+    CHECK(count(frames, Kind::shield) >= 10);  // ten pictures, the middle ones again while the beam is there
+    CHECK(sounds(frames, audio::Effect::beam_hit_shield) == 1);
+    for (const auto& f : frames) {
+        for (const auto& op : f.ops) {
+            CHECK((op.kind != Kind::number || op.absorbed));
+        }
+    }
+}
+
+TEST_CASE("tactical beams: a miss goes past without a number", "[ui][tactical]") {
+    const auto frames = ui::plan_beams(volley({{.weapon = 3, .count = 1}}), nullptr);
+    CHECK(count(frames, Kind::line) > 0);
+    CHECK(count(frames, Kind::picture) == 0);
+    CHECK(count(frames, Kind::number) == 0);
+}
+
+TEST_CASE("tactical beams: pulses, lists and beams that are thrown back", "[ui][tactical]") {
+    constexpr int kThreePulses = 0x80;
+    const auto one = ui::plan_beams(volley({hit(3)}), nullptr);
+    const auto pulses = ui::plan_beams(volley({hit(3, kThreePulses)}), nullptr);
+    CHECK(sounds(pulses, audio::Effect::rifle_1) == 3);
+    CHECK(pulses.size() > one.size());
+
+    const auto two = ui::plan_beams(volley({hit(3), hit(8)}), nullptr);
+    CHECK(sounds(two, audio::Effect::rifle_1) == 1);
+    CHECK(sounds(two, audio::Effect::beam_22) == 1);
+    CHECK(count(two, Kind::number) == 18);
+
+    sim::TacticalShot back = hit(3);
+    back.reflected = true;
+    CHECK(ui::plan_beams(volley({back}), nullptr).empty());
+    CHECK(ui::plan_beams(volley({back, hit(8)}), nullptr).size() == ui::plan_beams(volley({hit(8)}), nullptr).size());
+    CHECK(ui::plan_beams(volley({}), nullptr).empty());
+}
+
+TEST_CASE("tactical beams: every beam weapon ends, whatever the range", "[ui][tactical]") {
+    for (int weapon = 0; weapon <= 60; ++weapon) {
+        for (const int range : {0, 1, 19, 60, 333, 900}) {
+            for (const int mods : {0, 0x10, 0x20, 0x80, 0x1B0}) {
+                auto v = volley({hit(weapon, mods)});
+                v.event.x2 = v.event.x + range;
+                INFO("weapon " << weapon << ", range " << range << ", mods " << mods);
+                CHECK(ui::plan_beams(v, nullptr).size() < 100);
+            }
+        }
+    }
+}
+
+TEST_CASE("tactical beams: the ball steps on from volley to volley", "[ui][tactical]") {
+    auto v = volley({hit(43)});
+    const auto first = ui::plan_beams(v, nullptr);
+    REQUIRE(first.back().balls > 0);
+    v.balls = first.back().balls;
+    CHECK(ui::plan_beams(v, nullptr).back().balls == 2 * first.back().balls);
+}

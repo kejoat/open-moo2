@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The animations of the tactical screen (issue #252, docs/re/tactical-animations.md): flights and turns. The battle
-// tells what happens (sim/tactical_events.hpp) and is finished with it before anything is shown; this list keeps the
-// moments as frames, and the screen shows them one after the other. Nothing here reaches back into the battle.
+// The animations of the tactical screen (issue #252, docs/re/tactical-animations.md): flights, turns and beams. The
+// battle tells what happens (sim/tactical_events.hpp) and is finished with it before anything is shown; this list keeps
+// the moments as frames, and the screen shows them one after the other. Nothing here reaches back into the battle.
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -15,6 +16,7 @@
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/tactical_events.hpp"
+#include "openmoo2/ui/tactical_beams.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 
 namespace openmoo2::ui {
@@ -36,8 +38,9 @@ struct TacticalFrame {
     TacticalMover mover{};  // slot -1: no ship is drawn apart
     // Where the stacks aimed at the moving ship are; null: nothing is aimed at it.
     std::shared_ptr<const sim::RecordTable> attackers{};
+    std::optional<TacticalBeamFrame> beams{};  // drawn over everything on the map
     int wait = 0;  // timer ticks (18.2 a second) the frame stays; 0 = until the next picture of the display
-    std::vector<audio::Effect> effects{};  // sounds that start with the frame
+    std::vector<audio::EffectOrder> effects{};  // sounds that start with the frame
 };
 
 class TacticalPlayer {
@@ -48,6 +51,14 @@ public:
 
     // The listener for the battle (sim::TacticalBattle::on_event); the player must outlive it.
     void record(const sim::TacticalEvent& event, const sim::TacticalState& state);
+
+    // The beams' pictures and fire points; without them a volley has the same frames from the middle of the ships.
+    void set_beam_art(std::shared_ptr<const TacticalBeamArt> art) {
+        beam_art_ = std::move(art);
+        if (beam_art_) {
+            beam_colours_ = beam_art_->first_colours;
+        }
+    }
 
     // Off: nothing is recorded, the screen shows the result at once.
     void enable(bool on) { on_ = on; }
@@ -73,7 +84,12 @@ private:
                                                              int panel_facing);
     [[nodiscard]] static std::shared_ptr<const sim::RecordTable> attackers(const sim::TacticalState& state, int ship);
 
+    void record_volley(const sim::TacticalEvent& event, const sim::TacticalState& state);
+
     MakeSetup make_setup_;
+    std::shared_ptr<const TacticalBeamArt> beam_art_{};
+    std::array<formats::Vga6, 32> beam_colours_{};  // what the last volley left
+    int beam_balls_ = 0;
     bool on_ = true;
     std::int32_t tick_ = 0;
     std::deque<TacticalFrame> frames_{};
@@ -87,7 +103,8 @@ private:
     std::shared_ptr<const TacticalScene> background_{};
     int turning_ = -1;  // a ship that turns where it is, and what the panel showed before
     std::shared_ptr<const TacticalScene> before_turn_{};
-    std::vector<audio::Effect> pending_{};  // sounds for the next frame
+    std::shared_ptr<const TacticalScene> before_fire_{};  // what the panel shows during a volley
+    std::vector<audio::EffectOrder> pending_{};           // sounds for the next frame
 };
 
 // What is drawn besides the art of the map.

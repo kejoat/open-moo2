@@ -42,6 +42,9 @@ openmoo2_add_module(ui
         src/fleet_panel.cpp
         src/tactical_panel.cpp
         src/tactical_anim.cpp
+        src/tactical_beam_draw.cpp
+        src/tactical_beams.cpp
+        src/tactical_bolts.cpp
         src/tactical_screen.cpp
         src/colony_layout.cpp
         src/comfort_keys.cpp

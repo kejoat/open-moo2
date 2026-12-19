@@ -147,6 +147,7 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
         sim::TacticalBattle battle(state, classic().combat, classic().tactical, file->pictures);
         ui::TacticalPlayer player(
             [&](const sim::TacticalState& s) { return ui::tactical_setup_at(s, c.viewer, c.pointer); });
+        player.set_beam_art((*art)->beams);
         player.set_tick(c.tick);
         battle.on_event([&](const sim::TacticalEvent& e, const sim::TacticalState& s) { player.record(e, s); });
         using Access = sim::TacticalTestAccess;
@@ -227,6 +228,7 @@ Played play(std::string_view battle, bool animations, bool skip) {
     REQUIRE(file.has_value());
     auto run = std::make_unique<ui::TacticalRun>();
     run->state = file->state;
+    run->state.effects = 1;  // as in a played battle: volleys are shown
     run->pictures = file->pictures;
     run->combat = &classic().combat;
     run->rules = &classic().tactical;
@@ -281,6 +283,7 @@ TEST_CASE("tactical screen: a battle ends the same way with its animations on, o
         CHECK_FALSE(off.animated);
         CHECK(off.sounds == 0);
         CHECK(on.animated);
+        CHECK(on.sounds > 0);
         CHECK(on.ticks > skipped.ticks);
     }
 }

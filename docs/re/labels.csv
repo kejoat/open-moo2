@@ -2031,3 +2031,8 @@ address,name,comment
 0x0007670e,fleets_ship_data,"code: the ship data panel of the fleets screen. Verified 2026-12-19 (#248)."
 0x000785ec,fleets_relocate_all,"code: gives every relocation of the empire a new goal or none (F5, Alt+F5). Static."
 0x00031f25,ship_window,"code: the window with all data of one ship (right click on a cell of the fleet panel, the scan in battle). It opens and closes: verified 2026-12-19; content not ported."
+0x000a761c,beam_weapon_look,"code: the look of a beam weapon on the tactical screen (kind, colours, length, speed, sound) and its one to three beams of a frame. Verified by the remake's frames (tactical-animations.md, #252)."
+0x000ab52e,beam_style_draw,"code: draws a mixed beam in one of four styles: thin bolt, wide bolt, whole line with a shaking end, broad ray. Verified (tactical-animations.md, #252)."
+0x000a9aed,shield_hit_draw,"code: a picture of a lit shield over a ship or planet, mirrored by the direction, with the ship lightened below it. Verified but for the light table (tactical-animations.md, #252)."
+0x000a9722,shield_pictures_load,"code: loads the shield pictures and builds the light tables (30 + 4 k percent). Static (#252)."
+0x0012e9a1,brighten_tables_build,"code: for each percentage a table palette colour -> closest colour with the lightness raised by that part; the search uses a list sorted by red that may be older than the palette. Static (#252)."

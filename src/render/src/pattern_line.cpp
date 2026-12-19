@@ -82,14 +82,17 @@ bool clip_line(std::int32_t& x0, std::int32_t& y0, std::int32_t& x1, std::int32_
     return false;
 }
 
-// Writes the pixels in drawing order: pattern entry (phase++) & 7 each.
+// Writes the pixels in drawing order: colour (phase++) & mask each.
 class Pen {
 public:
-    Pen(Framebuffer8& fb, const LinePattern& pattern, std::int32_t phase, std::int32_t x, std::int32_t y) noexcept
-        : fb_(fb), pattern_(pattern), phase_(phase), x_(x), y_(y) {}
+    Pen(Framebuffer8& fb, std::span<const std::uint8_t> colours, std::int32_t mask, std::int32_t phase, std::int32_t x,
+        std::int32_t y) noexcept
+        : fb_(fb), colours_(colours), mask_(mask), phase_(phase), x_(x), y_(y) {}
 
     void plot() noexcept {
-        fb_.put({x_, y_}, pattern_[static_cast<std::size_t>(phase_ & 7)]);
+        if (const auto k = static_cast<std::size_t>(phase_ & mask_); k < colours_.size()) {
+            fb_.put({x_, y_}, colours_[k]);
+        }
         ++phase_;
     }
     // A run of `len` pixels along x (direction dir), then one row down, as the original's shallow case does.
@@ -116,7 +119,8 @@ public:
 
 private:
     Framebuffer8& fb_;
-    const LinePattern& pattern_;
+    std::span<const std::uint8_t> colours_;
+    std::int32_t mask_;
     std::int32_t phase_;
     std::int32_t x_;
     std::int32_t y_;
@@ -152,10 +156,8 @@ void run_length_line(std::int32_t major, std::int32_t minor, Run run) noexcept {
     run(last);
 }
 
-}  // namespace
-
-void draw_pattern_line(Framebuffer8& fb, Point a, Point b, const LinePattern& pattern, std::int32_t phase,
-                       const ClipRect* clip) noexcept {
+void draw_line(Framebuffer8& fb, Point a, Point b, std::span<const std::uint8_t> colours, std::int32_t mask,
+               std::int32_t phase, const ClipRect* clip) noexcept {
     std::int32_t x0 = a.x;
     std::int32_t y0 = a.y;
     std::int32_t x1 = b.x;
@@ -171,7 +173,7 @@ void draw_pattern_line(Framebuffer8& fb, Point a, Point b, const LinePattern& pa
     const std::int32_t dir = dx < 0 ? -1 : 1;
     dx = dx < 0 ? -dx : dx;
     const std::int32_t dy = y1 - y0;
-    Pen pen(fb, pattern, phase, x0, y0);
+    Pen pen(fb, colours, mask, phase, x0, y0);
     if (dx == 0) {
         for (std::int32_t i = 0; i <= dy; ++i) {
             pen.step(0, 1);
@@ -189,6 +191,19 @@ void draw_pattern_line(Framebuffer8& fb, Point a, Point b, const LinePattern& pa
     } else {
         run_length_line(dy, dx, [&](std::int32_t len) { pen.column_run(len, dir); });
     }
+}
+
+}  // namespace
+
+void draw_pattern_line(Framebuffer8& fb, Point a, Point b, const LinePattern& pattern, std::int32_t phase,
+                       const ClipRect* clip) noexcept {
+    draw_line(fb, a, b, pattern, 7, phase, clip);
+}
+
+void draw_colour_line(Framebuffer8& fb, Point a, Point b, std::span<const std::uint8_t> colours,
+                      const ClipRect* clip) noexcept {
+    constexpr std::int32_t kMask = 0x3FF;
+    draw_line(fb, a, b, colours, kMask, 0, clip);
 }
 
 void movement_line(Framebuffer8& fb, Point from, Point to, const LinePattern& pattern, std::int32_t counter,
