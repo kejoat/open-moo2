@@ -10,36 +10,38 @@ namespace {
 
 constexpr std::string_view kMap = "galaxy-map";
 
-constexpr std::array<std::string_view, 10> kMainScreens{
-    "galaxy-map", "colonies-list", "planets-list", "fleets",       "leaders",
-    "races",      "colony",        "fleet-panel",  "research-box", "star-system-popup"};
+constexpr std::array<std::string_view, 11> kMainScreens{
+    "galaxy-map",  "colonies-list", "planets-list",      "fleets", "leaders", "races", "colony",
+    "fleet-panel", "research-box",  "star-system-popup", "info"};
 
 // Screens where F1 has no effect: the list itself, the settings, their help boxes and what plays by itself.
 constexpr std::array<std::string_view, 5> kNoHelp{"video", "settings", "help-box", "key-help", "turn-battles"};
 
-constexpr std::array<std::string_view, 5> kWheelLists{"colonies-list", "planets-list", "fleets", "fleet-panel",
-                                                      "refit-ships"};
+constexpr std::array<std::string_view, 6> kWheelLists{"colonies-list", "planets-list", "fleets",
+                                                      "fleet-panel",   "refit-ships",  "info"};
 
 struct LetterKey {
     char letter;
     ComfortAction action;
 };
 // The first letters of the map's own buttons; S (science) opens the research box, which is a picture without a letter.
-constexpr std::array<LetterKey, 7> kMapLetters{{{'c', ComfortAction::colonies},
+constexpr std::array<LetterKey, 8> kMapLetters{{{'c', ComfortAction::colonies},
                                                 {'p', ComfortAction::planets},
                                                 {'f', ComfortAction::fleets},
                                                 {'l', ComfortAction::leaders},
                                                 {'r', ComfortAction::races},
+                                                {'i', ComfortAction::info},
                                                 {'s', ComfortAction::research},
                                                 {'t', ComfortAction::end_turn}}};
 
-constexpr std::array<KeyHelp, 16> kHelp{{
+constexpr std::array<KeyHelp, 17> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
     {"F  or  F4", "F  oder  F4", "Fleets", "Flotten", &ComfortFeatures::screen_keys},
     {"L  or  F6", "L  oder  F6", "Leaders", "Anführer", &ComfortFeatures::screen_keys},
     {"R  or  F7", "R  oder  F7", "Races", "Völker", &ComfortFeatures::screen_keys},
+    {"I", "I", "Information", "Informationen", &ComfortFeatures::screen_keys},
     {"S  or  F8", "S  oder  F8", "Research", "Forschung", &ComfortFeatures::screen_keys},
     {"D", "D", "Ship design", "Schiffsentwurf", nullptr},
     {"T", "T", "End the turn", "Runde beenden", &ComfortFeatures::screen_keys},
@@ -75,6 +77,8 @@ std::string_view screen_of(ComfortAction action) noexcept {
             return "leaders";
         case ComfortAction::races:
             return "races";
+        case ComfortAction::info:
+            return "info";
         case ComfortAction::research:
             return "research-box";
         default:

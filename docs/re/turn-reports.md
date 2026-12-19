@@ -137,11 +137,12 @@ draw of the original at that point.
 byte 1 priority (a full queue replaces the lowest priority), then kind specific bytes (+2 .. +7). The text of a record is
 built by 0xEEC98 from the **R strings** (`RSTRING?`, packed block): the message formats are R strings 70 .. 149 in a fixed order
 (own names: `rmsg_N`, N = the R string number). The turn summary screen (screen 0x28, `TURNSUM.LBX`: background, two button
-pictures, a 3 entry sheet) lists the records of the empire; a click on a row opens the screen the record is about.
+pictures, a 3 entry sheet) lists the records of the empire. The same list is a page of the information screen
+([`info-screen.md`](info-screen.md) "Turn summary"), where it can be read at any time; there a click on a record of kind 0 opens the colony.
 **When it opens by itself** (0xFE0EA, static): when a record qualifies: kinds 4, 5 and 7 always; kind 0 with subtype 4 (shortage)
 and 9 (rising) always, subtypes 0 .. 3 and 5 only while the switch at settings +0xC (0x191BE8) is 0, subtypes 6 .. 8 never;
 kind 9 when the first word is not -1 and the victim byte is set; kind 17 when the empire byte differs from the viewer and the
-switch is 0. Otherwise the list is only reachable with the button on the map.
+switch is 0. Otherwise the list is only reachable with the INFO button of the map.
 
 | Kind (+3 subtype) | R string | Meaning (own words) | Producer in the turn | Fields |
 |---|---|---|---|---|
@@ -158,8 +159,9 @@ switch is 0. Otherwise the list is only reachable with the button on the map.
 | 5 | 74 | ship lost out of supply range | supply recall (29) | ship, star, leader trailer |
 | 6 | 75, 76 | ship scrapped | | |
 | 7 | 79 (80) | colony or outpost lost, cause word (R 146 .. 149), "killed" trailer | colony destruction (0xDCDAC) | +2 planet, +4 cause, +6 leader |
-| **9** | **113 .. 116, 142 .. 145** | **ship lost in flight** (warp beast of the event kind 26): the beast lurks (no ship), ate your ship (names the star), or ate a ship of a race; the **officer trailer**: killed, escaped to the pool, escaped to another ship of the group | ship loss routine 0x100618 (event kind 26) | +2 ship (0xFFFF none), +4 star, +5 leader record, +6 fate 0 / 1 / 2, +7 the victim's own message |
-| 10 .. 0x16 | 117 .. 141 | spies, artemis nets, retreat losses, treaty changes, eels, artifacts, dismissed leader, other | other steps | not examined |
+| **9** | **114 .. 116, 143 .. 145** | **ship lost in flight** (warp beast of the event kind 26): the beast lurks (no ship), ate your ship (names the star), or ate a ship of a race; the **officer trailer**: killed, escaped to the pool, escaped to another ship of the group | ship loss routine 0x100618 (event kind 26) | +2 ship (0xFFFF none), +4 star, +5 leader record, +6 fate 0 / 1 / 2, +7 the victim's own message |
+| 3 | - | prints nothing | - | - |
+| 8, 10 .. 22 | 113, 117 .. 142 | hyperspace flux, spies, mines, retreat losses, treaty changes, monsters, artifacts, dismissed leader, other | other steps (not examined) | [`info-screen.md`](info-screen.md) "Turn summary" |
 
 Order inside the turn: records are appended when their step runs (step 22 colony step before 33 before 38 before 48), so the list
 shows the colony step's records first. The same message goes to every empire queue (the all-empires add), the victim's own
@@ -178,10 +180,10 @@ killed in transit (kind 0 / 5).
 | settlers arrived / killed / blockaded | message record 0 / 5 | record made by step 33 (effect `message`), shown as a box |
 | rising | message record 0 / 9 (two records) | the record for both empires with the original's text choice, shown as a box |
 | ship (and officer) lost to the warp beast | message record 9 | record for every empire (victim flag), the victim's box names the star and the officer's fate |
-| turn summary screen | list of the records | no list screen: one box per message that opens the summary (section 4); records of other kinds are not produced yet |
+| turn summary screen | list of the records | no window after the turn: one box per message that opens the summary (section 4); the list is a page of the information screen (#237) and knows every kind; the remake's turn does not produce records of the other kinds yet |
 
 The records are an effect `message` of the turn (`empire, kind, priority, bytes 2..7`), not part of the saved game: the original's
-queue lives in the save, the remake shows the reports right after the turn and forgets them.
+queue lives in the save, the remake keeps the records of the last turn for the information screen and does not save them.
 
 ## 6. Captures of the original (2026-12-18, 1.31 EN, headless instance 78)
 

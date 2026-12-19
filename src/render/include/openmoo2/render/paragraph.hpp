@@ -5,9 +5,10 @@
 // the subset the colonies list uses and the captures confirm pixel for pixel. A string is laid out in a box: lines
 // break at spaces and at newlines (code 10 or 13), code 27 + a digit switches to colour set 0, 1 or 2 for the text
 // after it, code 26 + a digit switches the alignment of the text after it (0 left, 1 right; a right-aligned part sits
-// at the end of its line). The squeeze printer makes a paragraph fit a box height: a font of the same family one size
-// smaller (without the outline) while it is too tall. Not modelled: tabs, centred and justified alignment, the other
-// command codes, the reduction of the space width (docs/re/colonies-list.md lists what is open).
+// at the end of its line). Code 8 is a place where a long word may break, with a hyphen. The squeeze printer makes a
+// paragraph fit a box height: a font of the same family one size smaller (without the outline) while it is too tall.
+// Not modelled: tabs, centred and justified alignment, the other command codes, the reduction of the space width
+// (docs/re/colonies-list.md lists what is open).
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -45,6 +46,7 @@ struct ParagraphRun {
 
 struct ParagraphLine {
     std::vector<ParagraphRun> runs{};
+    bool hyphenated = false;  // the line ends inside a word, at a soft hyphen
     friend bool operator==(const ParagraphLine&, const ParagraphLine&) = default;
 };
 

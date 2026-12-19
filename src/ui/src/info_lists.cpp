@@ -9,6 +9,10 @@
 
 namespace openmoo2::ui::info {
 
+bool sprite_hit(const InfoSprite& sprite, render::Point corner, render::Point at) {
+    return sprite && render::Rect{corner.x, corner.y, sprite->size.w, sprite->size.h}.contains(at);
+}
+
 void place_entries(std::vector<InfoListEntry>& entries, std::int32_t top, std::int32_t bottom, std::int32_t gap) {
     std::size_t page = 0;
     std::int32_t y = top;
@@ -49,6 +53,7 @@ namespace {
 // The lines of a paragraph as plain texts (with the blanks at their ends).
 struct Lines {
     std::vector<std::string> texts{};
+    std::vector<bool> hyphenated{};
     std::int32_t pitch = 0;
     std::int32_t height = 0;
 };
@@ -59,13 +64,14 @@ Lines lines_of(const render::FontSet& fonts, const render::TextStyle& style, std
     paragraph.font = style.font;
     paragraph.outline_style = 0;
     const render::ParagraphLayout layout = render::layout_paragraph(fonts, paragraph, text, width);
-    Lines out{.texts = {}, .pitch = layout.pitch, .height = layout.height()};
+    Lines out{.texts = {}, .hyphenated = {}, .pitch = layout.pitch, .height = layout.height()};
     for (const render::ParagraphLine& row : layout.lines) {
         std::string words;
         for (const render::ParagraphRun& run : row.runs) {
             words += run.text;
         }
         out.texts.push_back(std::move(words));
+        out.hyphenated.push_back(row.hyphenated);
     }
     return out;
 }
@@ -132,9 +138,11 @@ void print_justified(Surface& surface, const render::FontSet& fonts, const rende
         const Lines lines = lines_of(fonts, style, text.substr(from, to - from), width);
         for (std::size_t k = 0; k < lines.texts.size(); ++k) {
             const std::string_view words = lines.texts[k];
-            // The last line of a paragraph keeps its natural width; the others end one pixel past the width.
+            // The last line of a paragraph keeps its natural width; the others end one pixel past the width, or at it
+            // when a word was broken with a hyphen.
             const std::int32_t natural = render::text_width(fonts, style, words) - fonts.faces[style.font].hspace;
-            const std::vector<std::int32_t> shift = spread(words, k + 1 < lines.texts.size() ? width + 1 - natural : 0);
+            const std::int32_t end = lines.hyphenated[k] ? width : width + 1;
+            const std::vector<std::int32_t> shift = spread(words, k + 1 < lines.texts.size() ? end - natural : 0);
             std::int32_t x = at.x;
             for (std::size_t c = 0; c < words.size(); ++c) {
                 const std::string_view glyph = words.substr(c, 1);

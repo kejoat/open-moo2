@@ -471,18 +471,24 @@ void draw_technology_lists(Surface& surface, const ReportArt& art, const ReportS
     draw_report_list(surface, art, state);
 }
 
-bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at) {
+void turn_technology_page(const ReportArt& art, ReportState& state, int step) {
     int& page = state.page[state.tab];
     const std::vector<std::size_t> counts = counts_of(art.lists[state.tab]);
     const ReportPaging paging = page_report_groups(counts);
-    const int step = kArrowDown.contains(at) && page < paging.pages ? 1 : (kArrowUp.contains(at) && page > 1 ? -1 : 0);
-    if (step != 0) {  // the new page starts with its first entry chosen
-        page += step;
-        int first = 0;
-        for (std::size_t g = 0; g < counts.size() && paging.groups[g].page < page; ++g) {
-            first += static_cast<int>(counts[g]);
-        }
-        state.chosen[state.tab] = first;
+    if (page + step < 1 || page + step > paging.pages) {
+        return;
+    }
+    page += step;
+    int first = 0;
+    for (std::size_t g = 0; g < counts.size() && paging.groups[g].page < page; ++g) {
+        first += static_cast<int>(counts[g]);
+    }
+    state.chosen[state.tab] = first;
+}
+
+bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at) {
+    if (kArrowDown.contains(at) || kArrowUp.contains(at)) {
+        turn_technology_page(art, state, kArrowDown.contains(at) ? 1 : -1);
     }
     if (const int hit = entry_at(art, state, at); hit >= 0) {
         state.chosen[state.tab] = hit;

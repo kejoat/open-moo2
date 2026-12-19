@@ -62,7 +62,8 @@ A glyph has exactly `height` rows; each row is a byte sequence:
 
 Codes 1-4 switch between the three stored colour sets (1 = first, 2 and 4 = second, 3 = third); 13 and 20 start a new line (x back to the
 start, y + line feed); 21 and 0 end the string; 25 and 29 take the next byte as a column (x = start + value); others
-below 32 are printed as glyphs. Justified printing spreads the remaining width over the spaces.
+below 32 are printed as glyphs. Justified printing spreads the remaining width over
+the spaces and the gaps between characters (rule and order: [`../info-screen.md`](../info-screen.md) "Drawing").
 
 ## Outline styles (verified for style 1, others static)
 

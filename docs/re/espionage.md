@@ -21,8 +21,8 @@ Every player record holds eight bytes at **+0xE57 + o** (`spies[o]`, `o` = 0..7)
 | `spies[self]` | the **home pool**: spies not sent anywhere; they are also the counter-espionage guard of the empire. The mode bits of this slot are unused |
 
 The defence against an attacker is the **home pool only** (section 5); spies sitting at an empire do not defend. Other
-fields: `+0xE5F` (u8, hypothesis, no game effect): spy screen state, bits 0..3 = four page toggles (new game: all set), bits 4..6 = last page (new
-game: 4); `+0xE60` = ignore mask (bit `o` = races screen "ignore" for empire `o`, [`formats/save.md`](formats/save.md)); new game: `spies[self] = 0`,
+fields: `+0xE5F` (u8, no game effect, nothing to do with spies): state of the information screen, bits 0..3 = the four graphs, bits 4..6 = its page (new
+game: all graphs, page 4; [`info-screen.md`](info-screen.md)); `+0xE60` = ignore mask (bit `o` = races screen "ignore" for empire `o`, [`formats/save.md`](formats/save.md)); new game: `spies[self] = 0`,
 `+0xE5F = 0x4F`, `+0xE60 = 0` (0x12983). Globals: `0x1A4E78`: per empire two s16, **attack value** (+0) and **defence value** (+2), recomputed every
 turn for live empires (section 3); the empire count 0x191998; the difficulty byte 0x191CB0 (0 Tutor .. 4 Impossible); the stardate x10 0x18AFD8;
 a table behind the pointer 0x1A2204 with 0x3A bytes per empire, whose s16 at +10 (hypothesis: a colony or star statistic) the AI start-up test reads.
@@ -31,12 +31,12 @@ a table behind the pointer 0x1A2204 with 0x3A bytes per empire, whose s16 at +10
 the count), `add_spy(p, o)` 0x10294B (count + 1, **clears the mode bits**, refuses and returns 0 beyond 63), `return_spies(a, b)` 0x1019F0 (all
 spies of `a` at `b` join `a`'s pool, pool capped at 63). The variants for the current human player (0x102711, 0x102739, 0x1027D9, 0x10280D,
 0x10283D, 0x102872, 0x1028D5, 0x102912, 0x102982, 0x102994, a decrement 0x1028A2 that nothing calls) do the same on the player in global 0x19199C
-(*hypothesis*: used by the spy screen and the races screen).
+(*hypothesis*: used by the races screen).
 
 **Where spies appear and disappear**
 - **Production**: a spy item of a colony's queue adds one to the **owner's home pool** (`add_spy(owner, owner)`); if the pool holds 63 the add fails and
   the item's cost is refunded (economy.md). Upkeep: the low 6 bits of all eight slots are summed into the empire's `+0xBE` (economy.md).
-- **Human assignment** (spy screen 0x106CAC with five pages 0x107E95 / 0x108057 / 0x1089C6 / 0x108F98 / 0x109331 and the races screen buttons;
+- **Human assignment** (the races screen;
   rows built by 0x10BA3D, written back by 0x10C88D with `set_mode` / `set_count`): the player moves spies between the pool and the other races
   and picks the mode per race (*hypothesis* for the screen logic, *verified* for the mode bits, [`formats/save.md`](formats/save.md)).
 - **Lost contact** (verified (oracle), tail of the contact recalculation 0xEB192, range 0xEB3FB..0xEB4BA, after the espionage step): for every ordered
@@ -161,7 +161,7 @@ espionage step, reproduces the exact `(n, result)` sequence of the original's ca
 
 ## 13. Open
 
-- The screens (spy screen pages, races screen buttons) are only described by their writes, not modelled.
+- The races screen buttons are only described by their writes, not modelled.
 - What the s16 at +10 of the 0x1A2204 table is (the AI-start test), what `+0x806[c]` counts down (`hypothesis`: a spy ban after an incident).
 - Messages and news record kinds are numbered, their texts not documented (game texts).
 

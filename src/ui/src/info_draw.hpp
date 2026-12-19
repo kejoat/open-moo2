@@ -55,6 +55,8 @@ void print_centred(Surface& surface, const render::FontSet& fonts, const render:
 void line(Surface& surface, render::Point a, render::Point b, std::uint8_t colour);
 void draw(Surface& surface, const InfoSprite& sprite, render::Point at);
 
+[[nodiscard]] bool sprite_hit(const InfoSprite& sprite, render::Point corner, render::Point at);
+
 // Places the entries of a list: each takes its height and a gap; one that would end below `bottom` starts a page.
 void place_entries(std::vector<InfoListEntry>& entries, std::int32_t top, std::int32_t bottom, std::int32_t gap);
 // The entry at a point of the page of a list whose entries are `width` pixels wide from `x`, or -1.
@@ -86,6 +88,8 @@ void draw_reference_page(Surface& surface, const InfoArt& art, const InfoState& 
 inline constexpr std::int32_t kListX = 223;
 void hover_summary(const InfoArt& art, InfoState& state, render::Point at);
 void click_summary(const InfoArt& art, InfoState& state, render::Point at);
+void turn_summary_page(const InfoArt& art, InfoState& state, int step);
+void turn_category_page(const InfoArt& art, InfoState& state, int step);
 void hover_reference(const InfoArt& art, InfoState& state, render::Point at);
 void click_reference(const InfoArt& art, InfoState& state, render::Point at);
 // The message under the pointer, or -1.

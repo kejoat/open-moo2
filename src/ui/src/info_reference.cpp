@@ -55,10 +55,6 @@ std::string text_at(std::span<const std::uint8_t> bytes, std::size_t at, std::si
     return out;
 }
 
-bool sprite_hit(const InfoSprite& sprite, render::Point corner, render::Point at) {
-    return sprite && render::Rect{corner.x, corner.y, sprite->size.w, sprite->size.h}.contains(at);
-}
-
 const InfoListEntry* open_topic(const InfoArt& art, const InfoState& state) {
     const auto& topics = art.reference.topics;
     const bool open = state.topic >= 0 && static_cast<std::size_t>(state.topic) < topics.size();
@@ -186,6 +182,7 @@ std::string load_reference(Assets& assets, InfoArt& art) {
             }
             InfoListEntry entry;
             entry.text = text_at(*bytes, at, kListTitle);
+            std::erase(entry.text, '\b');  // a soft hyphen has no width in a list
             entry.height = kListPitch;
             entry.record = place->second;
             entries.push_back(std::move(entry));
@@ -245,6 +242,18 @@ void hover_reference(const InfoArt& art, InfoState& state, render::Point at) {
     }
 }
 
+// A new page starts with its first entry chosen.
+void turn_category_page(const InfoArt& art, InfoState& state, int step) {
+    const InfoReference::Category* category = open_category(art, state);
+    const int page = static_cast<int>(state.category_page) + step;
+    if (category == nullptr || page < 0 || page >= static_cast<int>(page_count(category->entries))) {
+        return;
+    }
+    state.category_page = static_cast<std::size_t>(page);
+    const auto first = std::ranges::find(category->entries, state.category_page, &InfoListEntry::page);
+    state.chosen_entry = static_cast<std::size_t>(first - category->entries.begin());
+}
+
 void click_reference(const InfoArt& art, InfoState& state, render::Point at) {
     const InfoReference::Category* category = open_category(art, state);
     const bool topic = open_topic(art, state) != nullptr;
@@ -258,16 +267,10 @@ void click_reference(const InfoArt& art, InfoState& state, render::Point at) {
         if (topic) {
             return;
         }
-        std::size_t page = state.category_page;
-        if (sprite_hit(art.arrows[0], kArrowUpAt, at) && page > 0) {
-            --page;
-        } else if (sprite_hit(art.arrows[1], kArrowDownAt, at) && page + 1 < page_count(category->entries)) {
-            ++page;
-        }
-        if (page != state.category_page) {  // a new page starts with its first entry
-            state.category_page = page;
-            const auto first = std::ranges::find(category->entries, page, &InfoListEntry::page);
-            state.chosen_entry = static_cast<std::size_t>(first - category->entries.begin());
+        if (sprite_hit(art.arrows[0], kArrowUpAt, at)) {
+            turn_category_page(art, state, -1);
+        } else if (sprite_hit(art.arrows[1], kArrowDownAt, at)) {
+            turn_category_page(art, state, 1);
         }
         return;
     }
