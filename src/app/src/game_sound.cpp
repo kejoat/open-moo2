@@ -6,6 +6,7 @@
 #include <format>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/audio/audio.hpp"
 #include "openmoo2/core/log.hpp"
@@ -14,7 +15,8 @@
 
 namespace openmoo2::app {
 namespace {
-constexpr std::size_t kLeadSeconds = 1;  // the real sink is kept filled this far ahead
+constexpr std::size_t kLeadSeconds = 1;       // the real sink is kept filled this far ahead
+constexpr std::uint64_t kFadesPerSecond = 2;  // a fading effect takes ten ticks of the 18.2 Hz timer in the original
 }  // namespace
 
 GameSound::GameSound(content::DataFiles* files, bool silent, int music_percent, int effects_percent)
@@ -157,7 +159,44 @@ bool GameSound::play_effect(std::uint8_t entry) {
         return false;
     }
     sink.queue(clip->data);
+    playing_[pick] = {entry, clip->data, {clip->rate, clip->channels}, ++effects_started_};
     return true;
+}
+
+// The whole sound is queued when it starts, so fading replaces the part not played yet by a shorter, falling one.
+void GameSound::fade_effect(std::uint8_t entry) {
+    std::size_t pick = kEffectChannels;
+    for (std::size_t c = 0; c < kEffectChannels; ++c) {
+        if (playing_[c].entry == entry && effect_sinks_[c]->queued_bytes() != 0 &&
+            (pick == kEffectChannels || playing_[c].number > playing_[pick].number)) {
+            pick = c;
+        }
+    }
+    if (pick == kEffectChannels) {
+        return;
+    }
+    const Playing& p = playing_[pick];
+    const std::size_t frame = std::max<std::size_t>(p.format.channels, 1);
+    std::size_t left = std::min(effect_sinks_[pick]->queued_bytes(), p.samples.size());
+    left -= left % frame;
+    const std::span<const std::uint8_t> rest = p.samples.last(left);
+    const auto fade = static_cast<std::size_t>(p.format.bytes_per_second() / kFadesPerSecond);
+    std::vector<std::uint8_t> falling(rest.begin(), rest.begin() + static_cast<std::ptrdiff_t>(std::min(left, fade)));
+    for (std::size_t i = 0; i < falling.size(); ++i) {
+        falling[i] = audio::scale_sample_u8(falling[i], static_cast<int>(100 - 100 * i / falling.size()));
+    }
+    effect_sinks_[pick]->close();
+    if (effect_sinks_[pick]->open(p.format)) {
+        effect_sinks_[pick]->queue(falling);
+    }
+    playing_[pick] = {};
+}
+
+void GameSound::stop_effects() {
+    for (std::size_t c = 0; c < kEffectChannels; ++c) {
+        effect_sinks_[c]->close();
+        playing_[c] = {};
+    }
 }
 
 }  // namespace openmoo2::app

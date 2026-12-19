@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The ground combat screen of an invasion (issue #229, docs/re/ground-combat-screen.md): the colony's backdrop and
-// buildings, the title line, the two summary boxes (items, bonuses, one column per troop class) and the troops of both
-// sides walking, firing and dying while the fight is replayed round by round from the generator state before it. The
-// replay is a pure copy of the sim's fight (`ground::fight_round` on copies of the two side blocks with an own
-// generator), so the screen can never change the game; the troops' movements use an own animation generator.
+// The ground combat screen of an invasion (issue #229, docs/re/ground-combat-screen.md): the colony's landscape with
+// its buildings, the title line, the two summary boxes (items, bonuses, one column per troop class) and the fight of
+// the troops (ground_model.hpp). The fight is replayed from the generator state before it on copies of the two side
+// blocks, so the screen can never change the game.
 // A click or key first fast-forwards the fight, a second one (or one after the fight) ends the screen.
 #include <array>
 #include <cstddef>
@@ -23,9 +22,9 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/colony_attack.hpp"
 #include "openmoo2/sim/ground.hpp"
-#include "openmoo2/sim/rng.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/ground_model.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -39,9 +38,9 @@ inline constexpr std::int32_t kGroundBoxW = 261;
 inline constexpr std::int32_t kGroundBoxH = 149;
 inline constexpr std::int32_t kGroundHeadingY = 50;
 inline constexpr std::int32_t kGroundItemPitch = 11;
-inline constexpr std::int32_t kGroundMaxUnits = 40;  // records per side
-inline constexpr std::int32_t kGroundStartUnits = 10;
-inline constexpr std::int32_t kGroundPassesPerRound = 6;  // a round every 6th pass (about 3 a second)
+// The colony's buildings never reach the front cells on this screen, so the troops stay below this row.
+inline constexpr std::int32_t kGroundHorizon = 381;
+inline constexpr std::int32_t kGroundOpeningPasses = 16;  // the first picture stands for that long before the fight
 
 // The class names, formats and titles as texts of the player's own data (E strings), formatted by the app.
 struct GroundTexts {
@@ -71,8 +70,10 @@ struct GroundLine {
 };
 
 struct GroundSideArt {
-    std::uint8_t colour = 0;  // the empire's colour number 0..7
-    bool alt_armour = false;  // the armour picture set of races whose player byte +0x12F is 3
+    std::uint8_t colour = 0;    // the empire's colour number 0..7
+    std::uint8_t race = 0;      // picture race (player byte +0x25) of the troop icons
+    bool alt_armour = false;    // player byte +0x12F is 3: the other armour pictures and icon
+    bool alt_infantry = false;  // player byte +0x1A7 is 3: the other infantry icon
 };
 
 struct GroundArt {
@@ -82,94 +83,37 @@ struct GroundArt {
     std::optional<formats::PalettePart> frame_palette{};
     // [side][class][state - 1] -> frames; state 1 death, 2 stand, 3 fire, 4 walk, 5 hit (class 0..3)
     std::array<std::array<std::array<std::vector<std::shared_ptr<const render::Sprite>>, 5>, 4>, 2> units{};
-    std::vector<std::shared_ptr<const render::Sprite>> explosion{};  // COLONY.LBX 7
+    std::vector<std::shared_ptr<const render::Sprite>> explosion{};               // COLONY.LBX 7
+    std::array<std::array<std::shared_ptr<const render::Sprite>, 4>, 2> icons{};  // RACEICON.LBX, [side][class]
+    BuildingSprites buildings{};
     std::array<std::uint8_t, 2> colour{};
+    bool alt_armour = false;  // the defender's
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const GroundArt>, std::string> load_ground_art(
-    Assets& assets, std::shared_ptr<const ColonyScreenArt> colony, const std::array<GroundSideArt, 2>& sides);
-
-// A unit record of the screen (the original's 25 bytes, own layout).
-struct GroundUnit {
-    std::int32_t x = 0;
-    std::int32_t y = 0;
-    std::int32_t frame = 0;
-    std::int32_t dy = 0;
-    std::uint8_t state = 0;  // 0 free, 1 dying, 2 standing, 3 firing, 4 walking, 5 hit
-    std::uint8_t cls = 0xFF;
-    bool targeted = false;
-    int target = -1;  // index in the other side's array
-};
-
-// The model: the replay of the fight and the troops, stepped one timer tick at a time (passes of the original).
-class GroundModel {
-public:
-    GroundModel(const sim::InvasionResult& replay, std::int32_t horizon);
-
-    // One pass of the original's loop (18.2 a second): the troops, then the round when due.
-    void pass();
-    // Fast forward: every following pass calculates a round until the fight is over.
-    void fast_forward() noexcept { fast_ = true; }
-    [[nodiscard]] bool fast() const noexcept { return fast_; }
-    [[nodiscard]] bool fight_over() const noexcept { return over_; }
-    [[nodiscard]] const sim::ground::Block& block(int side) const noexcept {
-        return blocks_.at(static_cast<std::size_t>(side));
-    }
-    [[nodiscard]] const std::vector<GroundUnit>& units(int side) const noexcept {
-        return units_.at(static_cast<std::size_t>(side));
-    }
-    [[nodiscard]] std::int64_t counter() const noexcept { return counter_; }
-    // The fight itself needs no help to be checked: the number of rounds and the final blocks.
-    [[nodiscard]] int rounds() const noexcept { return rounds_; }
-    // The boxes must be drawn again (a class count changed or the fight ended).
-    [[nodiscard]] bool summary_changed() const noexcept { return summary_changed_; }
-    void summary_drawn() noexcept { summary_changed_ = false; }
-
-private:
-    void round();
-    void unit_turn(int side, int index);
-    void next_action(int side, int index);
-    void add_unit(int side, std::uint8_t cls, bool initial);
-    [[nodiscard]] int troops_left(int side, int cls) const noexcept;
-    [[nodiscard]] int units_alive(int side, int cls) const noexcept;
-    void totals_check(int side);
-    void sort_units(int side);
-    [[nodiscard]] int pick_target(int side);
-    [[nodiscard]] static std::int32_t picture_height(int side, int cls) noexcept;
-
-    sim::Rng fight_;
-    sim::Rng anim_;
-    std::array<sim::ground::Block, 2> blocks_{};
-    std::array<std::vector<GroundUnit>, 2> units_{};
-    std::int32_t horizon_ = 461;
-    std::int64_t counter_ = 0;
-    int rounds_ = 0;
-    bool fast_ = false;
-    bool over_ = false;
-    bool summary_changed_ = true;
-    std::array<std::array<int, 4>, 2> shown_{};
-};
-
-// The y limit of the troops by the colony's buildings (docs/re/ground-combat-screen.md "Top line"); `occupied(cell)`
-// says whether a cell of the 6x6 building grid holds a building.
-[[nodiscard]] std::int32_t ground_horizon_y(const ColonyScreenArt& colony) noexcept;
+    Assets& assets, std::shared_ptr<const ColonyScreenArt> colony, const sim::ColonyView& view,
+    const std::array<GroundSideArt, 2>& sides);
 
 // The item lines of a side's summary box from its block: armour, shield, rifle by tech numbers (the name of tech
-// number t is entry 83 + t of the name list) and the race bonus lines.
+// number t is entry 83 + t of the name list), the race bonus lines and the officer whose skill helps the side.
 [[nodiscard]] std::vector<GroundLine> ground_item_lines(const sim::ground::Block& block,
                                                         const std::vector<std::string>& tech_names,
-                                                        const formats::StringTable& e_strings);
+                                                        const formats::StringTable& e_strings,
+                                                        const std::string& officer);
 
-// The static part: backdrop, boxes with headings, item lines, the columns.
+// The static part: backdrop, boxes with headings, item lines, the columns, the colony's buildings and the title.
 void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts& texts, const GroundModel& model,
                        const std::array<std::vector<GroundLine>, 2>& lines);
+// The troops, beams and explosions of the model's last pass.
+void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundModel& model);
 
 class GroundScreen final : public Screen {
 public:
     // `done` runs when the screen ends (the notice or the next screen of the invasion follows).
     using Done = std::function<Transition()>;
+    using Sound = std::function<void(const audio::EffectOrder&)>;
     GroundScreen(std::shared_ptr<const GroundArt> art, GroundTexts texts, std::array<std::vector<GroundLine>, 2> lines,
-                 const sim::InvasionResult& replay, Done done);
+                 const sim::InvasionResult& replay, Done done, Sound sound = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "ground-combat"; }
     Transition handle(const InputEvent& event) override;
@@ -183,6 +127,7 @@ private:
     std::array<std::vector<GroundLine>, 2> lines_;
     GroundModel model_;
     Done done_;
+    Sound sound_;
     std::int64_t ticks_ = 0;
     std::int64_t passes_done_ = 0;
     bool finished_ = false;

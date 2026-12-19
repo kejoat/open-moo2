@@ -43,6 +43,8 @@ public:
         log.push_back("effect " + std::to_string(entry));
         return true;
     }
+    void fade_effect(std::uint8_t entry) override { log.push_back("fade " + std::to_string(entry)); }
+    void stop_effects() override { log.emplace_back("stop effects"); }
     void tick() override {
         if (playing && !looping && --remaining <= 0) {
             playing = false;
@@ -87,6 +89,7 @@ TEST_CASE("game audio: screens choose the cue", "[audio]") {
     CHECK(audio::cue_for_screen("score") == MusicCue::background);
     CHECK(audio::cue_for_screen("hall-of-fame") == MusicCue::background);
     CHECK(audio::cue_for_screen("council") == MusicCue::council);
+    CHECK(audio::cue_for_screen("ground-combat") == MusicCue::ground_combat);
     CHECK_FALSE(audio::cue_for_screen("settings").has_value());
     CHECK_FALSE(audio::cue_for_screen("star-system-popup").has_value());
     CHECK_FALSE(audio::cue_for_screen("no-such-screen").has_value());
@@ -178,4 +181,18 @@ TEST_CASE("game audio: a track that cannot be played is no error", "[audio]") {
     CHECK(game.current_track() == 0);
     game.request_music(MusicCue::background);
     CHECK(rec.started.size() == 1);  // no retry storm
+}
+
+TEST_CASE("game audio: the orders of the ground combat screen name the original's sound entries", "[audio]") {
+    using Kind = audio::EffectOrder::Kind;
+    Recorder backend;
+    audio::GameAudio game(backend);
+    for (const Effect e : {Effect::rifle_1, Effect::rifle_9, Effect::rifle_12, Effect::rifle_13, Effect::rifle_19,
+                           Effect::ground_hit, Effect::explosion_large, Effect::engine_start}) {
+        game.order({.effect = e});
+    }
+    game.order({.effect = Effect::engine_start, .kind = Kind::fade});
+    game.order({.kind = Kind::stop_all});
+    CHECK(backend.log == std::vector<std::string>{"effect 1", "effect 9", "effect 12", "effect 13", "effect 19",
+                                                  "effect 28", "effect 30", "effect 31", "fade 31", "stop effects"});
 }

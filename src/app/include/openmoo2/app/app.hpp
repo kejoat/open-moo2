@@ -138,7 +138,7 @@ struct Session {
     // score screen and the end clips are not ported: without a hook the program only logs it and the turns go on.
     std::function<void(const GameEnd&)> game_over_hook{};
     // Sound effects that game actions asked for (a turn end): the main loop plays and clears them every frame (#206).
-    std::vector<audio::Effect> pending_effects{};
+    std::vector<audio::EffectOrder> pending_effects{};
     // The end of the game (issue #207): end_turn leaves the outcome here (and the score screens' numbers in
     // `end_scores`) for the screen that ended the turn, which shows the ending clips, the score screens and the hall of
     // fame (open_end_of_game) and clears it. Null = the game goes on.

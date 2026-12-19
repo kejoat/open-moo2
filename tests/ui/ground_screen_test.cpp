@@ -4,8 +4,11 @@
 // replays is the sim's own fight, round for round, and the troops never touch the game's generator.
 #include "openmoo2/ui/ground_screen.hpp"
 
+#include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
+#include <vector>
 
 #include "openmoo2/sim/ground.hpp"
 
@@ -17,6 +20,7 @@ namespace {
 sim::InvasionResult make_fight(std::uint32_t seed, int attackers, int defenders) {
     sim::InvasionResult r;
     r.seed = seed;
+    r.screen_seed = seed ^ 0x5A5AU;
     const auto put = [](sim::ground::Block& b, int cls, int count) {
         b[static_cast<std::size_t>(0xA + 2 * cls)] = static_cast<std::uint8_t>(count);
         b[static_cast<std::size_t>(0xB + 2 * cls)] = 0;
@@ -42,7 +46,7 @@ TEST_CASE("ground screen model: the replay equals the sim's fight, round for rou
             sim::ground::fight_round(rng, a, b);
             ++rounds;
         }
-        GroundModel model(fight, 381);
+        GroundModel model(fight, {});
         CHECK_FALSE(model.fight_over());
         model.fast_forward();
         model.pass();  // fast mode decides the whole fight within one pass
@@ -55,8 +59,8 @@ TEST_CASE("ground screen model: the replay equals the sim's fight, round for rou
 }
 
 TEST_CASE("ground screen model: a round every sixth pass", "[ui][ground]") {
-    GroundModel model(make_fight(7, 12, 12), 381);
-    for (int i = 0; i < 5; ++i) {
+    GroundModel model(make_fight(7, 12, 12), {});
+    for (int i = 0; i < 4; ++i) {  // the picture before the fade in was the first pass
         model.pass();
     }
     CHECK(model.rounds() == 0);
@@ -69,43 +73,57 @@ TEST_CASE("ground screen model: a round every sixth pass", "[ui][ground]") {
 }
 
 TEST_CASE("ground screen model: at most ten troops stand at the start, on both sides", "[ui][ground]") {
-    GroundModel model(make_fight(3, 25, 3), 381);
-    CHECK(model.units(0).size() == 10);
-    CHECK(model.units(1).size() == 3);
-    for (const GroundUnit& u : model.units(0)) {
-        CHECK(u.x >= 31);
-        CHECK(u.x <= 80);
-        CHECK(u.y >= 0x169);
-        CHECK(u.y <= 0x1AE);
+    GroundModel model(make_fight(3, 25, 3), {});
+    std::array<int, 2> drawn{};
+    for (const GroundDraw& d : model.picture()) {
+        REQUIRE(d.kind == GroundDraw::Kind::unit);
+        ++drawn[d.side];
+        if (d.side == 0) {
+            CHECK(d.at.x >= 31);
+            CHECK(d.at.x <= 80);
+        }
+        CHECK(d.at.y >= 345);
+        CHECK(d.at.y <= 446);
     }
+    CHECK(drawn == std::array<int, 2>{10, 3});
 }
 
 TEST_CASE("ground screen: a first click fast-forwards, the next one ends it", "[ui][ground]") {
     auto art = std::make_shared<GroundArt>();
     art->colony = std::make_shared<ColonyScreenArt>();
     bool done = false;
-    GroundScreen screen(art, GroundTexts{}, {}, make_fight(5, 12, 4), [&] {
-        done = true;
-        return Transition::pop();
-    });
+    int stops = 0;
+    GroundScreen screen(
+        art, GroundTexts{}, {}, make_fight(5, 12, 4),
+        [&] {
+            done = true;
+            return Transition::pop();
+        },
+        [&](const audio::EffectOrder& order) { stops += order.kind == audio::EffectOrder::Kind::stop_all ? 1 : 0; });
     InputEvent click;
     click.type = InputEvent::Type::mouse_down;
     CHECK(screen.handle(click).kind == Transition::Kind::stay);
     CHECK(screen.model().fast());
     CHECK_FALSE(done);
-    for (int i = 0; i < 4; ++i) {
-        screen.tick();  // a few ticks: the fight is decided
+    for (int i = 0; i < 52; ++i) {
+        screen.tick();  // the first picture stands for 16 timer ticks
+    }
+    CHECK_FALSE(screen.model().fight_over());
+    for (int i = 0; i < 8; ++i) {
+        screen.tick();
     }
     CHECK(screen.model().fight_over());
+    CHECK(stops == 0);
     CHECK(screen.handle(click).kind == Transition::Kind::pop);
     CHECK(done);
+    CHECK(stops == 1);  // nothing sounds on after the screen
 }
 
 TEST_CASE("ground screen model: the animation never reaches the fight's generator", "[ui][ground]") {
     // a slow and a fast replay of one fight end equal: the troops use an own generator
     const sim::InvasionResult fight = make_fight(99, 12, 4);
-    GroundModel slow(fight, 461);
-    GroundModel fast(fight, 381);
+    GroundModel slow(fight, {.horizon = 461});
+    GroundModel fast(fight, {});
     fast.fast_forward();
     fast.pass();
     while (!slow.fight_over()) {
@@ -114,4 +132,65 @@ TEST_CASE("ground screen model: the animation never reaches the fight's generato
     CHECK(slow.rounds() == fast.rounds());
     CHECK(slow.block(0) == fast.block(0));
     CHECK(slow.block(1) == fast.block(1));
+}
+
+TEST_CASE("ground screen model: the rifle sounds with the shot, the hit after five passes, then the rifle fades",
+          "[ui][ground]") {
+    using Kind = audio::EffectOrder::Kind;
+    struct Case {
+        std::uint8_t tech;
+        audio::Effect rifle;
+    };
+    for (const Case& c :
+         {Case{0x49, audio::Effect::rifle_9}, Case{0x65, audio::Effect::rifle_1}, Case{0x80, audio::Effect::rifle_19},
+          Case{0x8A, audio::Effect::rifle_13}, Case{0x91, audio::Effect::rifle_12}}) {
+        sim::InvasionResult fight = make_fight(11, 12, 6);
+        fight.attacker[0x2D] = c.tech;  // the defenders have no rifle: their shots make no sound of their own
+        GroundModel model(fight, {});
+        std::vector<int> starts, hits, fades;
+        for (int pass = 0; pass < 200 && !model.fight_over(); ++pass) {
+            model.pass();
+            for (const audio::EffectOrder& o : model.sounds()) {
+                if (o.effect == audio::Effect::ground_hit) {
+                    hits.push_back(pass);
+                } else {
+                    REQUIRE(o.effect == c.rifle);
+                    (o.kind == Kind::play ? starts : fades).push_back(pass);
+                }
+            }
+        }
+        REQUIRE_FALSE(starts.empty());
+        REQUIRE_FALSE(fades.empty());
+        REQUIRE_FALSE(hits.empty());
+        CHECK(fades.front() >= starts.front() + 10);
+        for (const int at : fades) {
+            CHECK(std::find(starts.begin(), starts.end(), at - 10) != starts.end());
+            CHECK(std::find(hits.begin(), hits.end(), at - 5) != hits.end());
+        }
+    }
+}
+
+TEST_CASE("ground screen model: a walking tank's engine starts and fades, a lost tank explodes", "[ui][ground]") {
+    using Kind = audio::EffectOrder::Kind;
+    sim::InvasionResult fight = make_fight(21, 30, 0);
+    fight.attacker[0x2D] = 0x65;
+    fight.defender[0xA] = 6;
+    const sim::ground::Troop troop{};
+    sim::ground::side_setup(fight.defender, troop, &troop);
+    REQUIRE(fight.defender[0x16] == 0);
+    GroundModel model(fight, {});
+    int engines = 0, faded = 0, explosions = 0;
+    for (int pass = 0; pass < 1500; ++pass) {
+        model.pass();
+        for (const audio::EffectOrder& o : model.sounds()) {
+            engines += o.effect == audio::Effect::engine_start && o.kind == Kind::play ? 1 : 0;
+            faded += o.effect == audio::Effect::engine_start && o.kind == Kind::fade ? 1 : 0;
+            explosions += o.effect == audio::Effect::explosion_large ? 1 : 0;
+        }
+        CHECK(engines - faded >= 0);
+        CHECK(engines - faded <= 6);
+    }
+    REQUIRE(model.fight_over());
+    CHECK(engines > 0);
+    CHECK(explosions > 0);
 }

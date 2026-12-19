@@ -42,6 +42,11 @@ struct ColonyLayout {
 
 [[nodiscard]] ColonyLayout build_colony_layout(const sim::ColonyView& view, const PlantSizeFn& plant_size = {});
 
+// The grid as the ground combat screen fills it (docs/re/ground-combat-screen.md section 4): at most 18 buildings and
+// houses, one after the other from the farthest cell forwards instead of at random. Only `cell` is filled.
+inline constexpr int kBattlefieldBuildings = 18;
+[[nodiscard]] ColonyLayout build_battlefield_layout(const sim::ColonyView& view);
+
 // The fixed back-to-front order in which the cells are drawn (36 pairs (a, b)).
 [[nodiscard]] const std::array<std::array<std::uint8_t, 2>, 36>& cell_draw_order() noexcept;
 

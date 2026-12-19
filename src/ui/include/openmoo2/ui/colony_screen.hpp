@@ -106,6 +106,10 @@ struct ProductionIcons {
 [[nodiscard]] Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen_art(
     Assets& assets, const sim::ColonyView& view);
 
+// The BLDG<n>.LBX sprites of a grid's buildings. Errors name the archive, the entry and the problem.
+using BuildingSprites = std::array<std::array<std::shared_ptr<const render::Sprite>, kGridSide>, kGridSide>;
+[[nodiscard]] Expected<BuildingSprites, std::string> load_building_sprites(Assets& assets, const ColonyLayout& layout);
+
 // The layers, separate so tests and the comparison with captures can call each alone. draw_colony_backdrop starts the
 // frame (black, palette, stars, backdrop); the rest draw on top, in the original's order.
 void draw_colony_backdrop(Surface& surface, const ColonyScreenArt& art);

@@ -323,7 +323,9 @@ private:
             worker_->reply(kNoBattleAnswer);
             return ui::Transition::stay();
         }
-        return ui::Transition::push(std::move(*screen));
+        // The ground combat screen opens with the picture fading out and in; it closes without a fade.
+        const bool fades = (*screen)->name() == "ground-combat";
+        return ui::Transition::push(std::move(*screen)).fading(fades, fades);
     }
 
     // The film before the battle at the extra star (docs/re/videos.md "Event clips", #229): the original plays it

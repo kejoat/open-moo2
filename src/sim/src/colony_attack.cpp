@@ -274,6 +274,7 @@ void ColonyAttack::invade(const std::vector<int>& fleet, int n, int colony, Inva
             }
         }
     }
+    out.screen_seed = s_.rng.seed();
 }
 
 // ---- 0xE87D2

@@ -1767,7 +1767,7 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
         return next.kind == ui::Transition::Kind::replace ? ui::Transition::push(std::move(next.next))
                                                           : std::move(next);
     }
-    auto sound = [&session](audio::Effect effect) { session.pending_effects.push_back(effect); };
+    auto sound = [&session](audio::Effect effect) { session.pending_effects.push_back({.effect = effect}); };
     OPENMOO2_LOG_INFO("app", "landing scene: colony {} on planet {} (climate {}, scenery {}), name prompt {}", colony,
                       planet, climate, p.scenery, colonised == 1 ? "yes" : "no");
     return ui::Transition::push(
@@ -1993,7 +1993,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     session.save = std::move(next);
     session.invader_prices = state->invaders.prices;
     ++session.revision;
-    session.pending_effects.push_back(audio::Effect::new_turn);
+    session.pending_effects.push_back({.effect = audio::Effect::new_turn});
     if (end.over) {
         OPENMOO2_LOG_WARN("app", "the game is over after this turn ({}; final score of empire {})", end.reason,
                           end.score_empire);
@@ -3433,8 +3433,8 @@ int run(const Options& cli_options) {
                 game_audio.request_music(*cue, top->music_theme());
             }
         }
-        for (const audio::Effect e : session.pending_effects) {
-            game_audio.effect(e);
+        for (const audio::EffectOrder& order : session.pending_effects) {
+            game_audio.order(order);
         }
         session.pending_effects.clear();
         game_audio.tick();

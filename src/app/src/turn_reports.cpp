@@ -69,17 +69,6 @@ std::string star_name(const Session& s, int star) {
                : std::string{};
 }
 
-std::string leader_name(const sim::TurnState& st, int record) {
-    if (record < 0 || record >= st.leaders.count()) {
-        return {};
-    }
-    std::string name;
-    for (int i = 0; i < 15 && st.leaders.u8(record, i) != 0; ++i) {
-        name.push_back(static_cast<char>(st.leaders.u8(record, i)));
-    }
-    return name;
-}
-
 std::string capitalised(std::string text) {
     if (!text.empty() && text[0] >= 'a' && text[0] <= 'z') {
         text[0] = static_cast<char>(text[0] - 'a' + 'A');
@@ -279,7 +268,7 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
             return star_name(session, st);
         };
         names.leader_record = [&](int r) -> std::optional<std::string> {
-            return r >= 0 && r < state.leaders.count() ? std::optional<std::string>{leader_name(state, r)}
+            return r >= 0 && r < state.leaders.count() ? std::optional<std::string>{leader_name(state.leaders, r)}
                                                        : std::nullopt;
         };
         names.field = [&](int f) { return f >= 0 && f < kResearchFieldCount ? tech(f) : std::nullopt; };

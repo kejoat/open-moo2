@@ -136,6 +136,25 @@ ProductionIcons production_icons(const sim::ColonyView& view, std::size_t kind) 
     return out;
 }
 
+Expected<BuildingSprites, std::string> load_building_sprites(Assets& assets, const ColonyLayout& layout) {
+    BuildingSprites out;
+    for (int a = 0; a < kGridSide; ++a) {
+        for (int b = 0; b < kGridSide; ++b) {
+            const std::uint8_t id = layout.cell[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)];
+            if (id == 0 || id > sim::kBuildingFlagCount) {
+                continue;
+            }
+            const auto [archive, entry] = building_entry(id, a, b);
+            auto sprite = assets.sprite(archive, entry);
+            if (!sprite) {
+                return Unexpected<std::string>{sprite.error()};
+            }
+            out[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)] = std::move(*sprite);
+        }
+    }
+    return out;
+}
+
 Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen_art(Assets& assets,
                                                                                      const sim::ColonyView& view) {
     auto art = std::make_shared<ColonyScreenArt>();
@@ -207,15 +226,10 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
             }
         }
     }
-    for (int a = 0; a < kGridSide; ++a) {
-        for (int b = 0; b < kGridSide; ++b) {
-            const std::uint8_t id = art->layout.cell[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)];
-            if (id == 0 || id > sim::kBuildingFlagCount) {
-                continue;
-            }
-            const auto [archive, entry] = building_entry(id, a, b);
-            art->buildings[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)] = load(archive, entry);
-        }
+    if (auto buildings = load_building_sprites(assets, art->layout)) {
+        art->buildings = std::move(*buildings);
+    } else {
+        fail(buildings.error());
     }
     for (std::size_t s = 0; s < art->layout.satellites.size(); ++s) {
         const int anim = satellite_anim(art->layout.satellites[s]);
