@@ -576,6 +576,28 @@
    }
   },
   {
+   "id": "ui-help",
+   "why": "the help boxes of a right click on every screen against DOSBox captures, English (#258)",
+   "tests": [
+    "help boxes: they equal*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HELP_CASES": "refs:ui-help/cases.txt"
+   }
+  },
+  {
+   "id": "ui-help-de",
+   "why": "the same boxes with the German data",
+   "tests": [
+    "help boxes: they equal*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_HELP_CASES": "refs:ui-help/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-ground",
    "why": "ground combat screen against DOSBox captures (#229)",
    "tests": [

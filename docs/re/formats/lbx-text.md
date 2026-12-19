@@ -190,7 +190,7 @@ Static, plus the printing path used in the running game. One record = 1403 bytes
 | 99 | s32 | next page: 0 = last page, -1 = the following record, else a record number; **at most 9 pages** per help entry (chains here are 1 to 6 pages) |
 | 103 | 1300 | help text of the page, NUL terminated; printed through the paragraph printer |
 
-The help box loads every page of the chain, sizes the box from the text height and the pictures, and shows the pages
+The help box ([`../help-areas.md`](../help-areas.md)) loads every page of the chain, sizes the box from the text height and the pictures, and shows the pages
 one after another with a title line per page (unless the title starts with 0x14). A plain text lookup of a help
 record reads only offset 103 on. Tool: `lbxtext.py help`, `lbxtext.help_pages`.
 

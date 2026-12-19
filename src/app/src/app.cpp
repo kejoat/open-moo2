@@ -1547,6 +1547,7 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
         auto question = std::make_unique<ui::ConfirmBoxScreen>(boxes.confirm, boxes.fonts,
                                                                colony_figures_text(session, boxes, star, planet),
                                                                nullptr, ui::kQuestionTextBase);
+        question->set_help(ui::help::whole_screen(ui::help::kNewColony, ui::HelpLook::map));
         question->set_follow_up([&self, pick, planet](bool yes) {
             if (yes) {
                 self.finish(pick(planet));

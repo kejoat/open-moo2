@@ -52,7 +52,9 @@ namespace help {
 inline constexpr std::int16_t kTurnSummary = 247;
 inline constexpr std::int16_t kRaceReport = 263;
 inline constexpr std::int16_t kPlayerAttacked = 558;
+inline constexpr std::int16_t kNewColony = 559;
 inline constexpr std::int16_t kPlanetChoice = 563;
+inline constexpr std::int16_t kNamePrompt = 675;  // a star's name over the map
 inline constexpr std::int16_t kBannerChoice = 676;
 inline constexpr std::int16_t kAudience = 694;  // the whole scene while an answer or a list is open
 

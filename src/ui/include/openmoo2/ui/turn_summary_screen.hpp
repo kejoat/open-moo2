@@ -44,6 +44,7 @@ public:
     TurnSummaryScreen(std::shared_ptr<const TurnSummaryArt> art, std::vector<std::string> rows, RowHandler open_row);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "turn-summary"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kTurnSummary); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;

@@ -121,6 +121,9 @@ public:
     // box, so the screen below sees no gap. Without it the box just closes.
     using FollowUp = std::function<Transition(bool yes)>;
     void set_follow_up(FollowUp follow_up) { follow_up_ = std::move(follow_up); }
+    // The help of a question that has one.
+    void set_help(ScreenHelp help) { help_ = std::move(help); }
+    [[nodiscard]] ScreenHelp help() const override { return help_; }
     [[nodiscard]] std::string_view name() const noexcept override { return "confirm-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -134,6 +137,7 @@ private:
     Answer answer_;
     std::uint8_t text_base_ = kConfirmTextBase;
     FollowUp follow_up_{};
+    ScreenHelp help_{};
 };
 
 // A notice with a CLOSE button (any click or key closes it).

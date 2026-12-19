@@ -90,8 +90,8 @@ choices use that range with whatever part is loaded: the part of the shown age p
   spacing after the last glyph, 2 for font 2), integer division. The strings are E strings (`ESTRINGS.LBX`), the players text is
   the number, a space and "Players".
 - **Interaction:** a **left click on a picture** (the 65 x 65 area) steps to the next value; after the last comes the first
-  (5 clicks bring the difficulty round, players go 5, 6, 7, 8, 2, 3 ...). Right clicks do nothing (verified for difficulty,
-  players, age). A left click on a switch (its picture rectangle) toggles it. Nothing else reacts.
+  (5 clicks bring the difficulty round, players go 5, 6, 7, 8, 2, 3 ...). A right click never changes a value, it opens the
+  help box ([`help-areas.md`](help-areas.md); verified for difficulty, players, age). A left click on a switch (its picture rectangle) toggles it. Nothing else reacts.
 - **Written when:** the settings block changes **at accept** (verified: toggling a switch or clicking a picture does not touch
   the block before accept). Cancel writes nothing. *Hypothesis:* the values the screen opens with are the last ones used in
   the same run (not tested beyond a fresh start, which shows the defaults above).
