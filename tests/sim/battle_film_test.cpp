@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The reward for beating the guardian of the special star (issue #260, docs/re/videos.md "Event clips").
+#include "openmoo2/sim/battle_film.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <filesystem>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+constexpr int kEmpire = 2;
+
+const TurnRules& rules() {
+    static const TurnRules r = [] {
+        const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                 content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        auto t = TurnRules::from_rule_file(*file);
+        REQUIRE(t.has_value());
+        return *t;
+    }();
+    return r;
+}
+
+EconomyState with_guardian() {
+    EconomyState s;
+    s.ships = RecordTable(0x81, 4);
+    s.stars = RecordTable(0x71, 2);
+    s.leaders = RecordTable(0x3B, 67);
+    s.num_ships = 4;
+    s.stars.w16(0, 0x0F, 250);
+    s.stars.w16(0, 0x11, 300);
+    s.ships.w8(0, 0x63, kEmpire);
+    s.ships.w8(2, 0x63, 9);
+    s.ships.w8(2, 0x64, 5);  // beaten
+    s.rng.set_seed(12345);
+    return s;
+}
+
+struct Log {
+    std::vector<std::pair<int, int>> gifts{};
+    std::vector<int> gained{};
+    int officers = 0;
+    GuardianRewardCalls calls() {
+        GuardianRewardCalls c;
+        c.officers = [this](int) { return officers; };
+        c.gifts = [this](int leader, int empire) { gifts.emplace_back(leader, empire); };
+        c.may_get_tech = [this](int, int app) { return std::ranges::find(gained, app) == gained.end(); };
+        c.gain_tech = [this](int, int app) { gained.push_back(app); };
+        return c;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("battle film: the guardian's ship and officer join the empire that beat it", "[sim][battles]") {
+    EconomyState s = with_guardian();
+    Log log;
+    const BattleFilm film = guardian_reward(s, kEmpire, "abcdefg", 4, rules().research, rules().design, log.calls());
+    CHECK(film.kind == BattleFilm::Kind::guardian_beaten);
+    CHECK(film.empire == kEmpire);
+    CHECK(film.officer);
+    CHECK(s.ships.u8(2, 0) == 'a');
+    CHECK(s.ships.u8(2, 0x63) == kEmpire);
+    CHECK(s.ships.u8(2, 0x5D) == kEmpire);
+    CHECK(s.ships.u8(2, 0x64) == 0);
+    CHECK(s.ships.u16(2, 0x65) == 0);
+    CHECK(s.ships.u16(2, 0x67) == 250);
+    CHECK(s.ships.u16(2, 0x69) == 300);
+    CHECK(s.ships.u16(2, 0x74) == kGuardianOfficer);
+    CHECK(s.leaders.u8(kGuardianOfficer, 0x39) == 1);
+    CHECK(s.leaders.u16(kGuardianOfficer, 0x35) == 2);
+    CHECK(s.leaders.u8(kGuardianOfficer, 0x3A) == kEmpire);
+    CHECK(log.gifts == std::vector<std::pair<int, int>>{{kGuardianOfficer, kEmpire}});
+    // The fixed technology, then three of its field, none twice.
+    REQUIRE(film.techs.size() == 4);
+    CHECK(film.techs.front() == 0x2F);
+    CHECK(film.techs == log.gained);
+    auto sorted = film.techs;
+    std::ranges::sort(sorted);
+    CHECK(std::ranges::adjacent_find(sorted) == sorted.end());
+    for (const int app : film.techs) {
+        CHECK(rules().research.app_field.at(static_cast<std::size_t>(app)) == 0x4A);
+    }
+}
+
+TEST_CASE("battle film: with four officers the ship comes without the guardian's", "[sim][battles]") {
+    EconomyState s = with_guardian();
+    Log log;
+    log.officers = 4;
+    const BattleFilm film = guardian_reward(s, kEmpire, "abcdefg", 4, rules().research, rules().design, log.calls());
+    CHECK_FALSE(film.officer);
+    CHECK(s.ships.u8(2, 0x63) == kEmpire);
+    CHECK(s.ships.u16(2, 0x74) == 0xFFFF);
+    CHECK(s.leaders.u8(kGuardianOfficer, 0x39) == 6);
+    CHECK(s.leaders.u16(kGuardianOfficer, 0x35) == 0xFFFF);
+    CHECK(s.leaders.u8(kGuardianOfficer, 0x3A) == 0xFF);
+    CHECK(log.gifts.empty());
+}
+
+TEST_CASE("battle film: an empire that knows every technology of the field gets none", "[sim][battles]") {
+    EconomyState s = with_guardian();
+    Log log;
+    auto calls = log.calls();
+    calls.may_get_tech = [](int, int) { return false; };
+    const auto seed = s.rng.seed();
+    CHECK(guardian_reward(s, kEmpire, "", 4, rules().research, rules().design, calls).techs.empty());
+    CHECK(s.rng.seed() == seed);
+}

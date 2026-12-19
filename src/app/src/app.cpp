@@ -2161,6 +2161,9 @@ Expected<PreparedTurn, std::string> prepare_turn(Session& session) {
             ts.invader_names[k] = ts.ship_names[at];
         }
     }
+    if (const std::size_t at = kFirstInvaderName + kNamesPerSize * ts.invader_names.size(); at < ts.ship_names.size()) {
+        ts.prize_ship_name = ts.ship_names[at];  // the list goes on with the ship of the special star's guardian
+    }
     ts.invaders.prices = session.invader_prices;
     return prepared;
 }
