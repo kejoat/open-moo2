@@ -2762,19 +2762,6 @@ ui::Transition send_order(Session& session, std::uint16_t ship, std::uint16_t st
                                                                      std::string_view{star_name}, eta}));
 }
 
-// The monsters of the planets list have the names of the game data, not those in their ship records: a save made with
-// another language shows them translated (verified for the guardian, English save in the German original).
-void name_guards(Session& session, sim::PlanetsListView& view) {
-    for (sim::PlanetsListPlanet& row : view.planets) {
-        if (!row.guarded) {
-            continue;
-        }
-        if (std::string name = monster_name(session, row.guard_owner); !name.empty()) {
-            row.colony_label = std::move(name);
-        }
-    }
-}
-
 ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {
     if (!session.save || !session.assets || ship >= session.save->ships.size()) {
         return ui::Transition::stay();
@@ -2825,7 +2812,7 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
     // ship).
     if (session.rules) {
         if (auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy)) {
-            name_guards(session, *view);
+            ui::name_planet_guards(*view, *session.assets);
             const std::string_view guard = sim::planet_guard(*view, star, planet);
             if (!guard.empty()) {
                 const std::string new_star =
@@ -2867,7 +2854,7 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
 Expected<sim::PlanetsListView, save::SaveError> planets_view(Session& session) {
     auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy);
     if (view) {
-        name_guards(session, *view);
+        ui::name_planet_guards(*view, *session.assets);
     }
     auto state = view && !view->ships.empty() ? planner_state(session) : std::nullopt;
     if (!state) {
