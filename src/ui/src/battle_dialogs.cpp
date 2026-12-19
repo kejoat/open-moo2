@@ -476,9 +476,10 @@ void ColonyPopup::drop_one() {
 }
 
 Transition ColonyPopup::tick() {
-    if (++ticks_ % kTicksPerPass != 0) {
+    if (!passes_.tick()) {
         return Transition::stay();
     }
+    ++pass_count_;
     for (PopupFlash& f : flashes_) {
         ++f.frame;
     }
@@ -486,7 +487,7 @@ Transition ColonyPopup::tick() {
     if (!model_.drop) {
         return Transition::stay();
     }
-    if (bombing_ == BombingState::falling && (ticks_ / kTicksPerPass) % kPassesPerHit == 0) {
+    if (bombing_ == BombingState::falling && pass_count_ % kPassesPerHit == 0) {
         drop_one();
     }
     while (bombing_ == BombingState::all) {
@@ -513,7 +514,9 @@ Transition AttackNoticeScreen::handle(const InputEvent& event) {
 }
 
 Transition AttackNoticeScreen::tick() {
-    ++ticks_;
+    if (lights_.tick()) {
+        ++light_passes_;
+    }
     return Transition::stay();
 }
 
@@ -530,8 +533,8 @@ void AttackNoticeScreen::draw(Surface& surface) {
     if (!art_ || !fonts_) {
         return;
     }
-    // The lights step 0..6 and back, one frame per pass (as on the other screens that show the box).
-    const std::size_t phase = ticks_ % (2 * (kWarningBoxFrames - 1));
+    // The lights step 0..6 and back, one frame per pass of the box's loop (two timer ticks, as on the other screens).
+    const std::size_t phase = light_passes_ % (2 * (kWarningBoxFrames - 1));
     const std::size_t frame = phase < kWarningBoxFrames ? phase : 2 * (kWarningBoxFrames - 1) - phase;
     draw_warning_box(surface, *art_, *fonts_, text_, frame);
 }

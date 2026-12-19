@@ -24,6 +24,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -199,7 +200,7 @@ private:
     std::shared_ptr<const render::FontSet> fonts_;
     std::string text_;
     std::size_t step_ = 0;
-    std::int32_t ticks_ = 0;
+    PassClock passes_{PassClock::kHalfTimerPasses};
     bool pressed_ = false;  // a click began here: the release of the click that opened the box does not close it
 };
 

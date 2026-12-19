@@ -456,8 +456,7 @@ Transition WarningBoxScreen::handle(const InputEvent& event) {
 }
 
 Transition WarningBoxScreen::tick() {
-    constexpr std::int32_t kTicksPerFrame = 6;
-    if (++ticks_ % kTicksPerFrame == 0) {
+    if (passes_.tick()) {  // one frame a pass of the box's loop: two timer ticks, 9.1 a second (measured, #277)
         step_ = (step_ + 1) % (2 * (kWarningBoxFrames - 1));
     }
     return Transition::stay();
