@@ -26,6 +26,7 @@
 #include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/leader_orders.hpp"
+#include "openmoo2/sim/picks_again.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
@@ -298,7 +299,7 @@ struct Command {
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
                  SendColonists, SellBuilding, StoreDesign, ReadReport, ScrapShips, RelocateShips, EngageStar,
-                 UnloadTransports, PortalAttack, TreatConquered>
+                 UnloadTransports, PortalAttack, TreatConquered, ChoosePicksAgain>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };
@@ -346,6 +347,7 @@ enum class CommandRefusal : std::uint8_t {
     bad_tax_rate,        // not 0 to 50 in steps of 10
     bad_freighters,      // no freighters to scrap, or more than the empire can spare
     bad_design,          // a ship design the design screen would not have allowed (named in the message)
+    bad_picks,           // race picks the screen of technology #62 does not offer
 };
 [[nodiscard]] std::string_view to_string(CommandRefusal refusal) noexcept;
 
@@ -456,6 +458,7 @@ struct MovePlan {
 //   read <player> <0 all, 1 breakthrough, 2 arrival, 3 message> <number>
 //   scrap <player> <ship> [<ship> ...]     relocate <player> <from star or -1 = all> <to star or -1 = none>
 //   engage <player> <star>     unload <player> <colony> <ship> [...]     portal-attack <player> <ship> [...]
+//   race-picks <player> <31 pick values>
 [[nodiscard]] std::string to_text(const Command& command);
 // Reads the text form; the error names the word and the value that do not fit.
 [[nodiscard]] Expected<Command, std::string> parse_command(std::string_view text);

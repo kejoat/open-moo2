@@ -172,14 +172,18 @@ abilities); the name field opens with the picture race's singular name (E string
 
 **Rules** (verified unless noted): picks left = 10 - the cost of everything taken; score in percent = 100 + 10 * picks left, shown
 as **0 at the lowest** (picks -9 gave 10 %; deeper gave 0 %). A box is *not affordable* (empty box, dim text) when its cost is more
-than the picks left (for a group option or a government: after giving back the cost of the one it would replace) and it is not taken.
+than the picks left (for a group option or a government: after giving back the cost of the one it would replace; for an ability its
+opposite's cost, for the rock-eater also the taken food option's) and it is not taken. It looks the same when it is a penalty beyond the
+limit of 10 (below), and every food option does while the rock-eater is taken (*verified* 2026-12-19, #261).
 A click is **accepted regardless** of the budget (verified: picks went to -17); the original keeps the screen open with negative
 picks. Stat groups and the government are choices of one: a click on another option of the group replaces it. The *clear* button takes
-everything back and sets the dictatorship (picks 10, score 200 %). Pairs drop each other: rich / poor home and free-research /
-random-research (verified); low / heavy gravity (*hypothesis*, not seen to fail). A second click on a taken stat option or ability drops
+everything back and sets the dictatorship (picks 10, score 200 %). Pairs drop each other: rich / poor home, free-research /
+random-research, machine-body / rock-eater, diplomacy-malus / -bonus (verified); low / heavy gravity (verified on the screen of the
+next section but one). A second click on a taken stat option or ability drops
 it (stat: *hypothesis*, abilities verified). **Accept checks and the rest** (issue #171, verified 2026-12-16): see "Custom race: checks, name and keys" below. **Not examined:** what the
-accept button writes into the settings block (no memory check), the pressed look of the two buttons, hot areas (rows of 13 / 16 pixels
-from the box's top, within 1 pixel). The screen redraws only after the next
+accept button writes into the settings block (no memory check), the pressed look of the two buttons.
+**Click areas** (*verified* 2026-12-19, read from the field table in memory): 10 rows from the box's top, from the box's left edge to
+x 204 / 392 / 594, so there are gaps between the rows. The screen redraws only after the next
 mouse event (captures right after a click showed the state before it).
 The remake: `sim::CustomRace` (`sim/custom_race.hpp`, tests `tests/sim/race_test.cpp`) and `ui::CustomRaceScreen`; the premade pick
 bytes of the picture are the start, the result's 31 bytes feed `sim::race_traits_from_picks` for the galaxy generator (the human's
@@ -195,7 +199,8 @@ changed number, and after the box closes the old state is back):
 1. **Penalty limit** (message 74): the options that give picks back (a negative cost: in any column: stat options, the government, abilities) may
    give back **10 picks in all**. A click that would take the sum beyond 10 is refused; exactly 10 is allowed (verified: a stat penalty of
    4, one of 3 and one of 3 were taken, a fourth penalty of 3 and a penalty ability of 6 were refused). A click that does not add a penalty
-   is never refused, whatever the budget (picks 23 or -9 do not matter).
+   is never refused, whatever the budget (picks 23 or -9 do not matter). A refused **ability** still drops its opposite: with 8 penalty
+   picks taken and the diplomacy bonus, a click on the diplomacy malus is refused and the bonus is gone afterwards (*verified* 2026-12-19).
 2. **RockEaters and food** (message 73): taking the rock-eater ability **empties the food group** (a taken food bonus or penalty goes, the
    picks follow), and while it is taken a click on any food option is refused.
 3. **Accept** with picks left below 0 is refused (message 75); with 0 or more it is accepted (picks left 10 and an **empty race name** are accepted too).
@@ -208,6 +213,44 @@ nine of them plus five narrow letters fit; 14 narrow letters fit, a 15th does no
 edited:** `C` clears (like the clear button), `A` accepts (with the same checks); others were not tried.
 
 The remake: `sim::CustomRace::click_*` return the refusal, `ui::CustomRaceScreen` shows the box (`ui::draw_warning_box`) and edits the name.
+
+## Race picks chosen again (technology #62, issue #261, verified 2026-12-19)
+
+An empire that gets technology #62 may add to its race **once**. For a human the screen opens among the windows after the turn
+([`turn-reports.md`](turn-reports.md) section 1, check 5: player byte +0x155 = 3 and +0x8DD = 0), after the choice of the next research
+field and before a leader's offer. Routines 0x5B0AA (the frame) and 0x5B649 (the screen); an AI takes its second block at once
+([`turn-sequence.md`](turn-sequence.md) step 16).
+
+**The picks in a player record** are not the values of the race table: a stat pick holds its **amount** (growth -50, 50, 100; food
+-1, 2, 4 halves; ...; rule table `newgame.pick_remap`, entry 3 x pick + value). The block at +0x89F (31 bytes) is in use, a second
+one at +0x8BE takes the new choice. Opening the screen copies the first block into the second, the government without its advanced
+form (`& 0xE`); ACCEPT writes the choice into the second block and sets +0x8DD ("chose again"). The government in use does not
+change. **The next turn** (step 4) copies the 30 picks into the first block and sets +0x8DE.
+
+**The screen** is the sheet of the custom race screen with these differences:
+
+- Picks left = 10 - costs **+ 4**, the score follows (100 % + 10 % a pick, lowest 0). The name bar stays empty.
+- A notice box (messages 77 and 78 of `KENTEXT.LBX` in one text, CLOSE) explains it first, over the sheet.
+- The clear button is only a picture. There is **no way back**: no cancel, no key; ACCEPT without a change is a choice, too.
+- **Open options.** With S = the picks left when the screen opened (it does not follow later clicks):
+  a stat option is open when it is a bonus at or above the owned option, or the owned penalty itself, and its price less the owned
+  option's is at most S; an ability when its price is at most S and it is a bonus the empire does not have or a penalty it has.
+  Never: the government, the four home world abilities, an owned bonus ability. Everything else looks closed and takes no click.
+  A lower bonus than the owned one opens while a higher one is taken.
+- **Looks** as on the custom race screen with the picks left here; a closed option always looks closed. All four boxes of the governments
+  are the empty ones, their texts are bright when affordable.
+- **A second click** on a taken option drops it: a bonus falls back to the **owned** option (the penalty comes back, too); the owned
+  penalty is bought off by a click on it. An owned penalty **ability** ignores a click; it goes when its opposite is taken, stays away
+  when the opposite is dropped again, and a click then takes it back.
+- The messages are the same (73, 74, 75). A food click beside the rock-eater is refused and still brings the **owned** food option back,
+  which then counts beside the rock-eater (verified: picks 8 to 4; kept as the original has it).
+
+*Verified* 2026-12-19 in 1.31 English and German (headless instance 94; three saves with the technology poked: none of the race's
+penalties / five picks of both signs): 25 pictures (15 English, 10 German) equal in every pixel but the pointer, the whole player record
+equal after ACCEPT and the picks of every empire equal after the next turn (three choices). Static only: an advanced government and a human in a network game.
+
+The remake: `sim::PicksAgain` (`sim/picks_again.hpp`; `picks_again_possible` = the choice is one that clicks can reach), the order
+`ChoosePicksAgain` ([`../design/commands.md`](../design/commands.md)), `ui::PicksAgainScreen`, opened by `race_picks_window`.
 
 ## Ruler name and banner colour (issue #142, made in the remake)
 

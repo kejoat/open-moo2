@@ -22,6 +22,7 @@
 #include "openmoo2/sim/leader_rules.hpp"
 #include "openmoo2/sim/movement_rules.hpp"
 #include "openmoo2/sim/new_game_rules.hpp"
+#include "openmoo2/sim/picks_again.hpp"
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/sim/research_rules.hpp"
 #include "openmoo2/sim/tactical.hpp"
@@ -64,6 +65,7 @@ struct GameRules {
     sim::DesignRules design{};
     sim::NewGameRules new_game{};
     sim::RaceRules race{};
+    sim::PicksAgainRules picks_again{};  // the race picks chosen again after technology #62
 };
 [[nodiscard]] Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& root,
                                                                std::string_view base = kClassicRuleSet,

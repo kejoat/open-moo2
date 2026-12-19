@@ -77,6 +77,7 @@ openmoo2_add_module(ui
         src/map_values.cpp
         src/new_game_screens.cpp
         src/news_screen.cpp
+        src/picks_again_screen.cpp
         src/pointer.cpp
         src/research_advisor.cpp
         src/research_screen.cpp

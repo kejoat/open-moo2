@@ -152,6 +152,24 @@ TEST_CASE("custom race: the penalty limit and the rock_eater food rule refuse a 
     CHECK(l.click_stat(rules, 1, 1) == CustomRace::Click::refused_rock_eater);
     CHECK(l.stat[1] == 0);
     CHECK(l.click_stat(rules, 0, 1) == CustomRace::Click::done);  // other groups still work
+    CHECK(l.stat_look(rules, 1, 0) == PickLook::disabled);
+    // machine_body and rock_eater, diplomacy malus and bonus exclude each other
+    (void)l.click_ability(rules, 8);
+    CHECK_FALSE(l.ability[9]);
+    (void)l.click_ability(rules, 9);
+    CHECK_FALSE(l.ability[8]);
+    // A refused penalty drops its opposite all the same; the box shows both.
+    CustomRace p;
+    (void)p.click_stat(rules, 0, 0);                         // -4
+    (void)p.click_stat(rules, 5, 0);                         // -2
+    (void)p.click_stat(rules, 6, 0);                         // -2
+    CHECK(p.ability_look(rules, 10) == PickLook::disabled);  // -6: beyond the limit
+    (void)p.click_ability(rules, 11);
+    CustomRace shown;
+    CHECK(p.click_ability(rules, 10, &shown) == CustomRace::Click::refused_penalties);
+    CHECK((shown.ability[10] && shown.ability[11]));
+    CHECK_FALSE(p.ability[10]);
+    CHECK_FALSE(p.ability[11]);
 }
 
 TEST_CASE("custom race: the pick bytes of a premade race round-trip", "[sim][race]") {

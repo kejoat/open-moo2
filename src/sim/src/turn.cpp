@@ -2034,8 +2034,13 @@ Expected<TurnRules, std::string> TurnRules::from_rule_file(const RuleFile& file)
     if (!tactical_setup) {
         return Unexpected{tactical_setup.error()};
     }
-    return TurnRules{*economy, *research, *diplomacy,   *espionage, *leaders, *events,  *council,  *movement,
-                     *ai,      *design,   combat->crew, *combat,    *small,   *endgame, *tactical, *tactical_setup};
+    auto picks_again = PicksAgainRules::from_rule_file(file);
+    if (!picks_again) {
+        return Unexpected{picks_again.error()};
+    }
+    return TurnRules{*economy, *research, *diplomacy, *espionage,      *leaders,     *events,
+                     *council, *movement, *ai,        *design,         combat->crew, *combat,
+                     *small,   *endgame,  *tactical,  *tactical_setup, *picks_again};
 }
 
 std::optional<int> run_tactical_battle(TurnState& ts, const TurnRules& rules, const TurnHooks& hooks,

@@ -13,6 +13,8 @@ namespace openmoo2::app {
 
 // Checks 3 and 4: the scene of a finished research field and the choice of the next one.
 [[nodiscard]] std::optional<ui::Transition> research_window(Session& session);
+// Check 5: the empire has technology #62 and chooses race picks again (race_picks_window.cpp, issue #261).
+[[nodiscard]] std::optional<ui::Transition> race_picks_window(Session& session);
 // Check 8: the report of a star where a ship arrived first.
 [[nodiscard]] std::optional<ui::Transition> arrival_window(Session& session);
 // Check 11: the ambassador of another empire says something.

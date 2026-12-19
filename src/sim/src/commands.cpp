@@ -835,6 +835,9 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
     if (const auto* design = std::get_if<StoreDesign>(&command.order)) {
         return cmd::store_design_order(state, rules, command.player, *design);
     }
+    if (const auto* picks = std::get_if<ChoosePicksAgain>(&command.order)) {
+        return apply_picks_again(state, rules, command.player, *picks);
+    }
     if (const auto* read = std::get_if<ReadReport>(&command.order)) {
         return apply_read_report(state, rules, command.player, *read);
     }
@@ -957,6 +960,8 @@ std::string_view to_string(CommandRefusal refusal) noexcept {
             return "bad-freighters";
         case CommandRefusal::bad_design:
             return "bad-design";
+        case CommandRefusal::bad_picks:
+            return "bad-picks";
     }
     return "?";
 }
@@ -1021,6 +1026,8 @@ std::string to_text(const Command& command) {
                 return std::format("scrap-freighters {} {}", command.player, order.count);
             } else if constexpr (std::is_same_v<T, StoreDesign>) {
                 return std::format("design {} {} {}", command.player, order.slot, design_to_text(order.design));
+            } else if constexpr (std::is_same_v<T, ChoosePicksAgain>) {
+                return picks_again_text(command.player, order);
             } else if constexpr (std::is_same_v<T, ReadReport>) {
                 return std::format("read {} {} {}", command.player, static_cast<int>(order.kind), order.number);
             } else if constexpr (std::is_same_v<T, SetSpyMode>) {
@@ -1092,6 +1099,9 @@ Expected<Command, std::string> parse_command(std::string_view text) {
     if (kind == "leaders" || kind == "leader-offer") {
         return parse_leader_command(words);
     }
+    if (kind == "race-picks") {
+        return parse_picks_again(words);
+    }
     const auto bad_count = [&](std::size_t want) {
         return Unexpected<std::string>{
             std::format("command \"{}\" needs {} words after the name, found {}", kind, want, words.size() - 1)};
@@ -1148,7 +1158,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
     } else {
         return Unexpected<std::string>{std::format(
             "unknown command \"{}\" (known: build-queue, buy, jobs, send, sell, research, move, colonise, settle, "
-            "found, name-star, design, read, "
+            "found, name-star, design, read, race-picks, "
             "propose, break, "
             "war, surrender, ignore, spy-mode, demand, gift, exchange, tax, scrap-freighters"
             ", leaders, leader-offer, scrap, relocate, engage, unload, portal-attack)",

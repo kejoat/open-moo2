@@ -133,6 +133,11 @@ inline int free_planets_at_star(const EconomyState& st, int c) {
 // (commands_diplomacy.cpp).
 [[nodiscard]] CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId player,
                                               const ReadReport& order);
+// The race picks chosen again (picks_again.cpp).
+[[nodiscard]] CommandResult apply_picks_again(TurnState& ts, const TurnRules& rules, PlayerId player,
+                                              const ChoosePicksAgain& order);
+[[nodiscard]] std::string picks_again_text(PlayerId player, const ChoosePicksAgain& order);
+[[nodiscard]] Expected<Command, std::string> parse_picks_again(const std::vector<std::string_view>& words);
 void hear_empire_message(TurnState& ts, const TurnRules& rules, int player, int empire, int message);
 
 // The fleet orders besides MoveShips (commands_fleet.cpp).

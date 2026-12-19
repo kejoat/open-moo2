@@ -21,7 +21,7 @@ English, crafted save); the others are *static*.
 | 2 | event announcements (0xFE514 / 0x2027E, once per turn: bit mask 0x1A350E) | the GNN screens of section 2 for every slot in state 4, 5 or 6 | verified (kinds 6, 9) | a text box |
 | 3 | first research choice (0xFD911): after stardate 3500.0, no target field, field 0 known | the advisor dialog ([`research-screen.md`](research-screen.md) section 8) | verified | yes (#257) |
 | 4 | finished research (0xFE2E8, player +0x30) | the scene of the finished field ([`breakthrough-scene.md`](breakthrough-scene.md)), then the advisor dialog; +0x30 is cleared after the choice | verified | yes (#257) |
-| 5 | free race picks (+0x155 = 3 and +0x8DD = 0, 0xFE31F) | the choice of new race picks | static | **no** |
+| 5 | technology #62 known (+0x155 = 3) and not used (+0x8DD = 0, 0xFE31F) | the race picks are chosen again ([`new-game.md`](new-game.md) "Race picks chosen again") | verified | yes (#261) |
 | 6 | leader offer (0xFE251, +0x5A1) | the hire popup ([`leaders-screen.md`](leaders-screen.md) "Hire popup") | verified | yes (#247) |
 | 7 | colonise questions (0xFDB01) | [`colonise-question.md`](colonise-question.md) | verified | yes |
 | 8 | arrival report (0xFD95A), last star first | the star popup of an arrival and the box of what was found there ([`colonise-question.md`](colonise-question.md) "The star report") | verified | yes (#257) |

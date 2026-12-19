@@ -286,6 +286,12 @@ TEST_CASE("commands: the same orders on the same save give the original's record
             CHECK(progress.empty());
             CHECK(buildings.empty());
         }
+        // The race picks in use and the ones chosen again, for every empire.
+        for (int p = 0; p < ours.num_players; ++p) {
+            const auto picks = record_diff(ours.players, after.players, p, 0x89F, 0x8DF);
+            INFO("player " << p << " race picks differ after the turn at " << joined(picks));
+            CHECK(picks.empty());
+        }
         for (const int p : empire_orders) {
             // Tax rate, treasury, freighters, command points and the outputs of the empire.
             auto diff = record_diff(ours.players, after.players, p, 0x31, 0x42);

@@ -11,11 +11,24 @@ constexpr std::size_t kRichHome = 5;
 constexpr std::size_t kPoorHome = 6;
 constexpr std::size_t kRandomResearch = 12;
 constexpr std::size_t kFreeResearch = 13;
+constexpr std::size_t kMachineBody = 8;
 constexpr std::size_t kRockEater = 9;
+constexpr std::size_t kDiplomacyMalus = 10;
+constexpr std::size_t kDiplomacyBonus = 11;
 constexpr std::size_t kFoodGroup = 1;  // stat groups: growth, food, industry, ...
 
-// The ability that cannot be taken together with `index`, or kAbilityOptions.
-std::size_t partner(std::size_t index) noexcept {
+int stat_cost(const RaceRules& r, std::size_t group, std::size_t option) noexcept {
+    return r.stat_cost[group][option];
+}
+
+// Whether an option of this cost would take the penalties beyond their limit.
+bool beyond_limit(const CustomRace& race, const RaceRules& rules, int cost) noexcept {
+    return cost < 0 && race.penalties(rules) - cost > kCustomRacePenaltyLimit;
+}
+
+}  // namespace
+
+std::size_t CustomRace::opposite(std::size_t index) noexcept {
     switch (index) {
         case kLightGravity:
             return kHeavyGravity;
@@ -25,6 +38,14 @@ std::size_t partner(std::size_t index) noexcept {
             return kPoorHome;
         case kPoorHome:
             return kRichHome;
+        case kMachineBody:
+            return kRockEater;
+        case kRockEater:
+            return kMachineBody;
+        case kDiplomacyMalus:
+            return kDiplomacyBonus;
+        case kDiplomacyBonus:
+            return kDiplomacyMalus;
         case kRandomResearch:
             return kFreeResearch;
         case kFreeResearch:
@@ -33,12 +54,6 @@ std::size_t partner(std::size_t index) noexcept {
             return kAbilityOptions;
     }
 }
-
-int stat_cost(const RaceRules& r, std::size_t group, std::size_t option) noexcept {
-    return r.stat_cost[group][option];
-}
-
-}  // namespace
 
 CustomRace CustomRace::from_picks(const std::array<std::int8_t, kPickBytes>& picks) noexcept {
     CustomRace c;
@@ -97,30 +112,43 @@ int CustomRace::score_percent(const RaceRules& rules) const noexcept {
     return score < 0 ? 0 : score;  // the screen shows 0 % for any deeper overspending (verified)
 }
 
-PickLook CustomRace::stat_look(const RaceRules& rules, std::size_t group, std::size_t option) const noexcept {
+PickLook CustomRace::stat_look(const RaceRules& rules, std::size_t group, std::size_t option,
+                               int bonus) const noexcept {
     if (stat[group] == option + 1) {
         return PickLook::selected;
     }
+    if (group == kFoodGroup && ability[kRockEater]) {
+        return PickLook::disabled;
+    }
     // Replacing the option taken in the group gives its cost back.
+    const int cost = stat_cost(rules, group, option);
     const int refund = stat[group] != 0 ? stat_cost(rules, group, stat[group] - 1U) : 0;
-    return stat_cost(rules, group, option) - refund > picks_left(rules) ? PickLook::disabled : PickLook::available;
+    return cost - refund > picks_left(rules) + bonus || beyond_limit(*this, rules, cost) ? PickLook::disabled
+                                                                                         : PickLook::available;
 }
 
-PickLook CustomRace::government_look(const RaceRules& rules, std::size_t index) const noexcept {
+PickLook CustomRace::government_look(const RaceRules& rules, std::size_t index, int bonus) const noexcept {
     if (government == index) {
         return PickLook::selected;
     }
+    const int cost = rules.government_cost[index];
     const int refund = rules.government_cost[government % kGovernments];
-    return rules.government_cost[index] - refund > picks_left(rules) ? PickLook::disabled : PickLook::available;
+    return cost - refund > picks_left(rules) + bonus || beyond_limit(*this, rules, cost) ? PickLook::disabled
+                                                                                         : PickLook::available;
 }
 
-PickLook CustomRace::ability_look(const RaceRules& rules, std::size_t index) const noexcept {
+PickLook CustomRace::ability_look(const RaceRules& rules, std::size_t index, int bonus) const noexcept {
     if (ability[index]) {
         return PickLook::selected;
     }
-    const std::size_t other = partner(index);
-    const int refund = other < kAbilityOptions && ability[other] ? rules.ability_cost[other] : 0;
-    return rules.ability_cost[index] - refund > picks_left(rules) ? PickLook::disabled : PickLook::available;
+    const int cost = rules.ability_cost[index];
+    const std::size_t other = opposite(index);
+    int refund = other < kAbilityOptions && ability[other] ? rules.ability_cost[other] : 0;
+    if (index == kRockEater && stat[kFoodGroup] != 0) {
+        refund += stat_cost(rules, kFoodGroup, stat[kFoodGroup] - 1U);
+    }
+    return cost - refund > picks_left(rules) + bonus || beyond_limit(*this, rules, cost) ? PickLook::disabled
+                                                                                         : PickLook::available;
 }
 
 int CustomRace::penalties(const RaceRules& rules) const noexcept {
@@ -186,15 +214,16 @@ CustomRace::Click CustomRace::click_ability(const RaceRules& rules, std::size_t 
         ability[index] = false;
         return Click::done;
     }
-    const std::size_t other = partner(index);
-    if (other < kAbilityOptions) {
+    ability[index] = true;
+    const Click result = keep_or_undo(*this, before, rules, applied);
+    // The original drops the opposite only now, also after a refusal.
+    if (const std::size_t other = opposite(index); other < kAbilityOptions) {
         ability[other] = false;
     }
-    ability[index] = true;
     if (index == kRockEater) {
         stat[kFoodGroup] = 0;
     }
-    return keep_or_undo(*this, before, rules, applied);
+    return result;
 }
 
 void CustomRace::clear() noexcept {

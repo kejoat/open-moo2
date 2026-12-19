@@ -35,18 +35,23 @@ struct CustomRace {
     // The score the screen shows in percent: 100 plus 10 for every pick left, never below 0.
     [[nodiscard]] int score_percent(const RaceRules& rules) const noexcept;
 
-    [[nodiscard]] PickLook stat_look(const RaceRules& rules, std::size_t group, std::size_t option) const noexcept;
-    [[nodiscard]] PickLook government_look(const RaceRules& rules, std::size_t index) const noexcept;
-    [[nodiscard]] PickLook ability_look(const RaceRules& rules, std::size_t index) const noexcept;
+    // An option looks closed when it costs more than the picks left (`bonus` = picks beyond the normal budget), when it
+    // would take the penalties beyond their limit, and a food option while the rock_eater ability is taken.
+    [[nodiscard]] PickLook stat_look(const RaceRules& rules, std::size_t group, std::size_t option,
+                                     int bonus = 0) const noexcept;
+    [[nodiscard]] PickLook government_look(const RaceRules& rules, std::size_t index, int bonus = 0) const noexcept;
+    [[nodiscard]] PickLook ability_look(const RaceRules& rules, std::size_t index, int bonus = 0) const noexcept;
+    // The ability that cannot be taken together with `index`, or kAbilityOptions.
+    [[nodiscard]] static std::size_t opposite(std::size_t index) noexcept;
 
     // A click: a stat option replaces the one taken in its group and is dropped by a second click; the government is a
     // choice of exactly one; an ability toggles, taking one of a pair (low / heavy gravity, rich / poor home,
-    // free_research / random_research) drops the other. A click is accepted whatever the budget says (verified: the
-    // screen lets the picks go negative; it only greys the options that cost more than the picks left). Two clicks are
-    // refused with a message and change nothing (verified 2026-12-16, docs/re/new-game.md "Accept checks"): one that
-    // would take the sum of the picks given back by the penalties (every taken option with a negative cost, of any
-    // column) beyond kCustomRacePenaltyLimit, and a click on a food group option while the rock_eater ability is taken.
-    // Taking the rock_eater ability empties the food group.
+    // machine_body / rock_eater, diplomacy malus / bonus, free_research / random_research) drops the other. A click is
+    // accepted whatever the budget says (verified: the screen lets the picks go negative; it only greys the options
+    // that cost more than the picks left). Two clicks are refused with a message and change nothing (verified
+    // 2026-12-16, docs/re/new-game.md "Accept checks"): one that would take the sum of the picks given back by the
+    // penalties (every taken option with a negative cost, of any column) beyond kCustomRacePenaltyLimit, and a click on
+    // a food group option while the rock_eater ability is taken. Taking the rock_eater ability empties the food group.
     enum class Click : std::uint8_t { done, refused_penalties, refused_rock_eater };
     // `applied` (optional) receives the state with the refused click applied: the original's screen shows it while
     // the message box is open (picks readout), then the kept state returns.
@@ -59,6 +64,8 @@ struct CustomRace {
     [[nodiscard]] int penalties(const RaceRules& rules) const noexcept;
     // Whether the race may be accepted: no picks overspent (verified: the accept button refuses otherwise).
     [[nodiscard]] bool acceptable(const RaceRules& rules) const noexcept { return picks_left(rules) >= 0; }
+
+    friend bool operator==(const CustomRace&, const CustomRace&) = default;
 };
 
 }  // namespace openmoo2::sim

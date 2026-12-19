@@ -43,6 +43,7 @@
 #include "openmoo2/sim/leaders.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/movement_rules.hpp"
+#include "openmoo2/sim/picks_again.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/tactical_rules.hpp"
 #include "openmoo2/sim/turn_message.hpp"
@@ -146,6 +147,7 @@ struct TurnRules {
     EndgameRules endgame;    // the bodies of the council's hand-over and absorption (spies cap)
     TacticalRules tactical;  // the tactical battle of a human with Tactical Combat on (step 25)
     TacticalSetupRules tactical_setup;
+    PicksAgainRules picks_again;  // the screen after technology #62
 
     [[nodiscard]] static Expected<TurnRules, std::string> from_rule_file(const RuleFile& file);
 };

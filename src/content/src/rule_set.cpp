@@ -189,6 +189,11 @@ Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& ro
         return Unexpected{race.error()};
     }
     out.race = *race;
+    auto picks_again = sim::PicksAgainRules::from_rule_file(*set);
+    if (!picks_again) {
+        return Unexpected{picks_again.error()};
+    }
+    out.picks_again = *picks_again;
     return out;
 }
 

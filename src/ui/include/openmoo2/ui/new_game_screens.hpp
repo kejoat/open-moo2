@@ -465,6 +465,18 @@ struct CustomRaceState {
 
 void draw_custom_race(Surface& surface, const CustomRaceArt& art, const CustomRaceState& state);
 
+// The sheet of options that the custom race screen and the one after technology #62 share (picks_again_screen.hpp):
+// background, headings, options, the two buttons and the counters. `look` gives the look of an option's text and of its
+// box.
+struct RaceOptionLook {
+    sim::PickLook text = sim::PickLook::available;
+    sim::PickLook box = sim::PickLook::available;
+};
+void draw_race_sheet(Surface& surface, const CustomRaceArt& art,
+                     const std::function<RaceOptionLook(const CustomOption&)>& look, int picks, int score);
+// The option under `at`: 10 rows from the top of its box, from the box to the cost; the original has gaps between them.
+[[nodiscard]] const CustomOption* custom_option_at(render::Point at);
+
 class CustomRaceScreen final : public Screen {
 public:
     // Called with the finished race (31 pick bytes) and its name.

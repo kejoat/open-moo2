@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The screen on which an empire chooses race picks again after technology #62 (issue #261, docs/re/new-game.md "Race
+// picks chosen again"): the sheet of the custom race screen with four more picks, without a name, without CLEAR and
+// without a way back. A notice box explains it first.
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/sim/picks_again.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+struct PicksAgainArt {
+    std::shared_ptr<const CustomRaceArt> sheet{};
+    std::shared_ptr<const NoticeBoxArt> notice{};
+    std::string introduction{};  // messages 77 and 78 of KENTEXT.LBX
+};
+[[nodiscard]] Expected<std::shared_ptr<const PicksAgainArt>, std::string> load_picks_again_art(
+    Assets& assets, const sim::RaceRules& rules);
+
+class PicksAgainScreen final : public Screen {
+public:
+    // ACCEPT with the 31 pick bytes (CustomRace::to_picks).
+    using Accept = std::function<Transition(const std::array<std::int8_t, sim::kPickBytes>& picks)>;
+    PicksAgainScreen(std::shared_ptr<const PicksAgainArt> art, const sim::CustomRace& owned, Accept accept);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "picks-again"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::custom_race(); }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] const sim::PicksAgain& state() const noexcept { return state_; }
+    [[nodiscard]] std::string_view warning() const noexcept { return warning_; }
+
+private:
+    [[nodiscard]] bool on_accept(render::Point at) const;
+    void warn(std::size_t message);
+
+    std::shared_ptr<const PicksAgainArt> art_;
+    Accept accept_;
+    sim::PicksAgain state_{};
+    std::unique_ptr<NoticeBoxScreen> introduction_;
+    std::string warning_{};    // the refusal box over the sheet, empty = closed
+    sim::PicksAgain shown_{};  // what the sheet below the refusal box shows
+    std::int32_t warning_frame_ = 0;
+    std::int32_t warning_step_ = 1;
+    bool pressed_ = false;
+};
+
+}  // namespace openmoo2::ui

@@ -1068,6 +1068,7 @@ static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules&
     r->combat = g.combat;
     r->tactical = g.tactical;
     r->tactical_setup = g.tactical_setup;
+    r->picks_again = g.picks_again;
     r->small = g.turn_small;
     r->endgame = g.endgame;
     sim::apply_rule_fixes(*r, options);  // the chosen fixes (#194); none = the original 1.31 rules
@@ -1464,6 +1465,9 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         return show(next_turn_report(session));  // the news of the turn, one box after the other
     }
     if (auto window = research_window(session)) {
+        return show(std::move(*window));
+    }
+    if (auto window = race_picks_window(session)) {
         return show(std::move(*window));
     }
     const auto offer_answered = [&session, &map, again] {
