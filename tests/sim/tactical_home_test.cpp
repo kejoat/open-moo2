@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <filesystem>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -202,4 +203,72 @@ TEST_CASE("extra star: ships there or on the way there do not count for an empir
     CHECK(strength(0, kStars) == 0);
     CHECK(strength(1, 500 + kStars - 1) > 0);
     CHECK(strength(1, 500 + kStars) == 0);
+}
+
+namespace {
+
+// A battle at a colony of empire 1 with an orbital base of kind 6 (#279): the screen's titles come from the texts.
+TacticalSetup colony_battle(const TacticalCampaignEnv& hooks) {
+    TacticalCampaign tc;
+    tc.combat = &rules().combat;
+    tc.tactical = &rules().tactical;
+    tc.design = &rules().design;
+    tc.setup = &rules().tactical_setup;
+    tc.num_stars = kStars;
+    tc.num_players = 2;
+    EconomyState s = world();
+    s.ships.w16(0, 0x65, 3);
+    constexpr int kOwner = 0, kPlanet = 2, kBuildings = 0x136, kStation6 = 40;
+    s.colonies.w8(0, kOwner, 1);
+    s.colonies.w16(0, kPlanet, 7);
+    s.colonies.w8(0, kBuildings + kStation6, 1);
+    s.num_colonies = 1;
+    BattleFight f;
+    f.attacker = 0;
+    f.defender = 1;
+    f.star = 3;
+    f.colony = 0;
+    f.fa = {0};
+    return tactical_setup(s, f, tc, hooks);
+}
+
+std::string record_name(const TacticalSetup& t, int i) {
+    std::string name;
+    for (int k = 0; k < 0x1E && t.state.combat.ships.u8(i, k) != 0; ++k) {
+        name += static_cast<char>(t.state.combat.ships.u8(i, k));
+    }
+    return name;
+}
+
+}  // namespace
+
+TEST_CASE("a battle at a colony names the planet and the orbital base from the given texts (#279)", "[sim][tactical]") {
+    const std::vector<std::string> planets{"p0", "p1", "p2", "p3", "p4", "p5", "p6", "Planet Seven"};
+    const std::vector<std::string> bases{"Base Six", "Base Seven", "Base Eight"};
+    TacticalCampaignEnv hooks;
+    set_screen_texts(hooks, planets, bases);
+    const TacticalSetup t = colony_battle(hooks);
+    REQUIRE(t.screen);
+    CHECK(record_name(t, 0) == "Planet Seven");
+    bool base = false;
+    for (int i = 1; i < t.state.combat.count; ++i) {
+        base = base || record_name(t, i) == "Base Six";
+    }
+    CHECK(base);
+    // Without texts both stay empty, as before the fix.
+    const TacticalSetup bare = colony_battle(TacticalCampaignEnv{});
+    CHECK(record_name(bare, 0).empty());
+}
+
+TEST_CASE("screen texts outside the lists are empty", "[sim][tactical]") {
+    const std::vector<std::string> planets{"a"};
+    const std::vector<std::string> bases{"x", "y", "z"};
+    TacticalCampaignEnv hooks;
+    set_screen_texts(hooks, planets, bases);
+    CHECK(hooks.planet_name(0) == "a");
+    CHECK(hooks.planet_name(1).empty());
+    CHECK(hooks.planet_name(-1).empty());
+    CHECK(hooks.base_name(8) == "z");
+    CHECK(hooks.base_name(9).empty());
+    CHECK(hooks.base_name(5).empty());
 }

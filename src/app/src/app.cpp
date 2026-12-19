@@ -1473,6 +1473,25 @@ std::string printed_planet_name(Session& session, std::uint16_t star, std::uint1
 
 namespace {
 
+// The texts the tactical screen of a battle inside a turn shows (#279): the name of every planet and the three kinds of
+// orbital base (technology names 548..550), all from the player's own data.
+void fill_battle_texts(Session& session, sim::TurnState& state) {
+    state.planet_names.clear();
+    state.base_names.clear();
+    if (!session.save || !session.assets) {
+        return;
+    }
+    const auto& planets = session.save->planets;
+    for (std::size_t p = 0; p < planets.size(); ++p) {
+        state.planet_names.push_back(planet_display_name(session, planets[p].star, static_cast<std::uint16_t>(p)));
+    }
+    if (auto tech = session.assets->tech_names()) {
+        for (const std::size_t k : {548U, 549U, 550U}) {
+            state.base_names.push_back(k < (*tech)->size() ? (**tech)[k] : std::string{});
+        }
+    }
+}
+
 ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.save) {
         return ui::Transition::stay();
@@ -2239,6 +2258,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     // The texts the AI's design routines copy into designs come from the player's own data (hull class names of the
     // six start designs; the sixth is also the colony ship's name).
     fill_ship_texts(session, *state);
+    fill_battle_texts(session, *state);
     if (session.files) {
         if (auto names = content::load_ship_names(*session.files)) {
             state->ship_names = std::move(*names);
