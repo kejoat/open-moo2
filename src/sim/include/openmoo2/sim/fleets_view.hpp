@@ -48,6 +48,15 @@ struct ShipDetails {
     friend bool operator==(const ShipDetails&, const ShipDetails&) = default;
 };
 
+// What an own ship adds to the figures of its fleet (sim/fleet_details.hpp): the trip planner's numbers.
+struct ShipTravel {
+    std::uint8_t speed = 0;      // parsecs a turn with the empire's best drive
+    std::uint8_t navigator = 0;  // what its officer adds to the whole fleet
+    std::uint16_t range = 0;     // parsecs from a colony
+    std::uint8_t command = 0;    // command points it uses
+    friend bool operator==(const ShipTravel&, const ShipTravel&) = default;
+};
+
 // One ship of a fleet as a grid cell shows it.
 struct FleetsShip {
     std::uint16_t slot = 0;     // the ship's slot in the ship table (what a move order names)
@@ -60,6 +69,7 @@ struct FleetsShip {
     std::int32_t max_hits = 0;  // maximum hit points; the damage bar is drawn when `hits` differs
     std::string name{};         // the ship's own name (monster fleets show the first ship's name as the title)
     std::optional<ShipDetails> details{};  // own ships, after fill_fleet_details
+    std::optional<ShipTravel> travel{};    // the same
 };
 
 // What the fleets screen knows about a star beyond its marker.
@@ -91,6 +101,18 @@ struct FleetsView {
     [[nodiscard]] std::int32_t next_fleet(std::int32_t icon, std::int32_t step,
                                           const std::function<bool(std::size_t icon)>& wanted) const;
 };
+
+// Ships that fly together, as the trip planner counts them: the empire's speed plus the best navigator, the shortest
+// range, and the sum of the command points. Nothing for an empty list or ships that are not the viewer's.
+struct FleetFigures {
+    std::int32_t speed = 0;
+    std::int32_t range = 0;
+    std::int32_t command = 0;
+    friend bool operator==(const FleetFigures&, const FleetFigures&) = default;
+};
+// Of the ships in `selected`, or of all when none is.
+[[nodiscard]] std::optional<FleetFigures> fleet_figures(const std::vector<FleetsShip>& ships,
+                                                        const std::vector<bool>& selected);
 
 // The grid order of the ships of one fleet: the original's library sort over the keys "hull class x 50 + picture" for
 // ordinary ships and -1, -2, -3 for colony ships, transports and outpost ships, highest key first; equal keys end in

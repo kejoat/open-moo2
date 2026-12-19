@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <limits>
 #include <optional>
 #include <tuple>
 #include <utility>
@@ -46,6 +47,7 @@ constexpr int kStealthRacial = 500;
 constexpr int kStealthSpecial = 500;
 constexpr int kNoScanner = -300;
 constexpr int kSameSpot = 1000;
+constexpr unsigned kFuelSpecial = 11;                  // half as much range again
 constexpr unsigned kScannerSpecial = 5;                // a working special of this number adds 2 to a ship's scan range
 constexpr unsigned kStealthSpecials[3] = {31, 6, 23};  // damaged-bit tests of the 1.31 stealth value (see docs)
 
@@ -391,6 +393,12 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
         for (const Ship* member : g.ships) {
             f.members.push_back(static_cast<std::uint16_t>(member - state.ships.data()));
         }
+        if (head.owner == viewer && viewer < state.empires.size()) {
+            f.range = std::numeric_limits<std::uint16_t>::max();
+            for (const Ship* member : g.ships) {
+                f.range = std::min(f.range, ship_range_parsecs(state.empires[viewer], *member));
+            }
+        }
         if (head.mode == kModeTransit) {
             f.spot = FleetSpot::in_transit;
         } else if (head.star_or_trip >= kTripBase) {
@@ -428,6 +436,8 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
             f.route_to = dest;
             if (head.star_or_trip < kOrderedBase) {
                 f.route_eta = head.trip_turns_left;
+            } else if (head.owner == viewer) {
+                f.order_eta = head.trip_turns_left;
             }
             if (line_visible(state, viewer, head, dest)) {
                 f.line_to = f.route_to;
@@ -524,6 +534,11 @@ int scan_range_parsecs(const Empire& empire) noexcept {
     return base_scan_range(empire);
 }
 
+std::uint16_t ship_range_parsecs(const Empire& empire, const Ship& ship) noexcept {
+    const int range = empire.fuel_range;
+    return static_cast<std::uint16_t>(bit_set(ship.specials, kFuelSpecial) ? (range * 3 + 1) / 2 : range);
+}
+
 std::vector<Arrival> own_arrivals(const GalaxyView& view) {
     std::vector<Arrival> out;
     for (const FleetSight& f : view.fleets) {
@@ -562,6 +577,20 @@ MapOverlayView map_overlay_view(const GameState& state, const GalaxyView& view) 
                                                static_cast<std::uint16_t>((range + c.range_bonus) * kUnitsPerParsec));
     }
     out.arrivals = own_arrivals(view);
+    out.ship_range = me.fuel_range;
+    const auto supplies = [&](const Star& star) {
+        for (std::size_t n = 0; n < star.colonies.size(); ++n) {
+            if (star.colonies[n] > 0 && (n == view.viewer || ((me.allies >> n) & 1U) != 0)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (std::size_t i = 0; i < state.galaxy.stars.size(); ++i) {
+        if (supplies(state.galaxy.stars[i])) {
+            out.supply.push_back(static_cast<std::uint16_t>(i));
+        }
+    }
     return out;
 }
 

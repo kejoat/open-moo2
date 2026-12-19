@@ -30,11 +30,14 @@ struct OverlaySettings {
     bool list_net = false;        // colonies list: net food, industry and research as numbers
     bool distances = false;       // planets list: the distance to the nearest own colony
     bool research_turns = false;  // research box: the turns until the project is done
+    bool order_turns = false;     // galaxy map: the turns of own fleets that are ordered to move but have not left yet
+    bool ship_range = false;      // galaxy map: how far the own ships can go
+    bool fleet_figures = false;   // fleets screen: speed, range and command points of the shown fleet
 
     // True when a layer of the galaxy map (or the growth line of the list) is on.
     [[nodiscard]] constexpr bool any() const noexcept {
         return scan_range || colony_badges || fleet_ships || arrivals || list_growth || unexplored || colony_state ||
-               production;
+               production || order_turns || ship_range;
     }
     friend bool operator==(const OverlaySettings&, const OverlaySettings&) = default;
 };
@@ -49,8 +52,8 @@ struct OverlayFlag {
     std::string_view help_german;
 };
 
-// The overlays added by #234; the first five have their own rows on the settings screen.
-inline constexpr std::array<OverlayFlag, 6> kMoreOverlayFlags{{
+// The overlays added by #234 and #170; the first five have their own rows on the settings screen.
+inline constexpr std::array<OverlayFlag, 9> kMoreOverlayFlags{{
     {"overlay_unexplored", &OverlaySettings::unexplored, "Map: unexplored stars", "Karte: unerforschte Sterne",
      "Galaxy map: a question mark at every star you have not explored.",
      "Sternenkarte: ein Fragezeichen an jedem unerforschten Stern."},
@@ -60,6 +63,15 @@ inline constexpr std::array<OverlayFlag, 6> kMoreOverlayFlags{{
     {"overlay_production", &OverlaySettings::production, "Map: production", "Karte: Produktion",
      "Galaxy map: how many turns the colonies of a star still build.",
      "Sternenkarte: wie viele Runden die Kolonien eines Sterns noch bauen."},
+    {"overlay_order_turns", &OverlaySettings::order_turns, "Map: turns of orders", "Karte: Flugzeit der Befehle",
+     "Galaxy map: how many turns a fleet will need that has its order but has not left yet.",
+     "Sternenkarte: wie viele Runden eine Flotte brauchen wird, die ihren Befehl hat, aber noch nicht unterwegs ist."},
+    {"overlay_ship_range", &OverlaySettings::ship_range, "Map: range of ships", "Karte: Reichweite der Schiffe",
+     "Galaxy map: how far your ships can go from your colonies and those of your allies.",
+     "Sternenkarte: wie weit deine Schiffe von deinen Kolonien und denen deiner Verbündeten aus fliegen können."},
+    {"overlay_fleet_figures", &OverlaySettings::fleet_figures, "Fleets: speed and cost", "Flotten: Tempo und Kosten",
+     "Fleets screen: speed, range and command points of the shown fleet or of the selected ships.",
+     "Flottenschirm: Tempo, Reichweite und Kommandopunkte der gezeigten Flotte oder der gewählten Schiffe."},
     {"overlay_research_turns", &OverlaySettings::research_turns, "Research: turns left", "Forschung: Restdauer",
      "Research box: about how many turns every project takes.",
      "Forschungsfenster: wie viele Runden jedes Projekt ungefähr dauert."},

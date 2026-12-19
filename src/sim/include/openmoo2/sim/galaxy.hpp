@@ -67,6 +67,8 @@ struct Empire {
     bool all_seeing = false;      // player +0x8BA != 0: the viewer sees every fleet
     bool galactic_lore =
         false;  // player +0xE75 != 0: set by hiring an officer with one of the two skills of leaders.md
+    std::uint16_t fuel_range = 0;  // player +0x324: how far its ships can go from a colony, in parsecs
+    std::uint8_t allies = 0;       // bit n set = allied with empire n (player +0x627 + n is 2)
 };
 
 inline constexpr std::size_t kSpecialBytes = 5;  // ship special bit fields (installed, damaged): bit n = special n

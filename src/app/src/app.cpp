@@ -1504,7 +1504,10 @@ void refresh_map(Session& session, ui::GalaxyMapScreen& map) {
         return;
     }
     if (auto now = save::to_game_state(*session.save, session.save_name)) {
-        map.set_view(sim::galaxy_view(*now, now->current_player, session_view_options(session)));
+        sim::GalaxyView view = sim::galaxy_view(*now, now->current_player, session_view_options(session));
+        sim::MapOverlayView overlay_data = sim::map_overlay_view(*now, view);
+        map.set_view(std::move(view));
+        map.renew_overlays(std::move(overlay_data));
     }
 }
 
@@ -2510,6 +2513,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& s
     }
     auto screen = std::make_unique<ui::FleetsScreen>(std::move(*view), std::move(*art), fleets_hooks(session));
     screen->set_filters(session.fleet_filters.support, session.fleet_filters.combat);
+    screen->set_overlays(&session.overlays, session.language);
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 

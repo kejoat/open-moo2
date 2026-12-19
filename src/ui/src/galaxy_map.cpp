@@ -226,6 +226,26 @@ void draw_relocation_lines(Surface& surface, const sim::GalaxyView& view, const 
     }
 }
 
+// The "eta" text of a fleet whose icon ends at `corner`; none for a negative number of turns.
+void draw_eta(Surface& surface, const GalaxyMapArt& art, const sim::FleetSight& f, render::Point corner,
+              std::size_t step, std::int16_t eta) {
+    if (eta < 0 || !art.fonts || art.eta_format.empty()) {
+        return;
+    }
+    render::TextStyle style;
+    style.font = step > 1 ? 0 : 1;
+    style.hspace = kNameSpacing;
+    const std::uint8_t* colours = kPlainText;
+    if (f.picture < 8) {
+        colours = kEmpireText[f.picture];
+    }
+    style.colours.fill(colours[1]);
+    style.colours[0] = colours[0];
+    const std::string text = format_eta(art.eta_format, eta);
+    const std::int32_t width = render::text_width(*art.fonts, style, text);
+    render::draw_text(surface.pixels(), *art.fonts, style, {corner.x - (width - 1), corner.y}, text, &*surface.clip());
+}
+
 // Movement lines and "eta" texts (docs/re/galaxy-map.md "Movement lines"), drawn after the stars and before the icons,
 // from the last fleet to the first. A line runs from the centre of the icon's size class to the destination star's
 // centre; own fleets get the green pattern, all others the red one. The text sits at the icon's bottom right corner,
@@ -252,22 +272,7 @@ void draw_fleet_lines(Surface& surface, const GalaxyMapArt& art, const sim::Gala
         const render::Point to = viewport.to_screen(dest.x, dest.y);
         const render::LinePattern& pattern = f.owner == view.viewer ? kOwnLinePattern : kForeignLinePattern;
         render::movement_line(surface.pixels(), from, to, pattern, viewport.animation, &*surface.clip());
-        if (eta < 0 || !art.fonts || art.eta_format.empty()) {
-            continue;
-        }
-        render::TextStyle style;
-        style.font = step > 1 ? 0 : 1;
-        style.hspace = kNameSpacing;
-        const std::uint8_t* colours = kPlainText;
-        if (f.picture < 8) {
-            colours = kEmpireText[f.picture];
-        }
-        style.colours.fill(colours[1]);
-        style.colours[0] = colours[0];
-        const std::string text = format_eta(art.eta_format, eta);
-        const std::int32_t width = render::text_width(*art.fonts, style, text);
-        const render::Point at{pos->x + icon.size.w - (width - 1), pos->y + icon.size.h};
-        render::draw_text(surface.pixels(), *art.fonts, style, at, text, &*surface.clip());
+        draw_eta(surface, art, f, {pos->x + icon.size.w, pos->y + icon.size.h}, step, eta);
     }
 }
 
@@ -388,6 +393,18 @@ void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
             if (const auto pos = fleet_icon_pos(art, view, viewport, f, icon)) {
                 overlay_text(surface, art, overlays.data.viewer_colour, small_font,
                              {pos->x + icon.size.w + 1, pos->y - 2}, "x" + std::to_string(f.ships), false);
+            }
+        }
+    }
+    if (on.order_turns) {
+        for (const sim::FleetSight& f : view.fleets) {
+            if (f.picture >= kFleetPictures || !art.fleet_icons[f.picture][step]) {
+                continue;
+            }
+            const render::Sprite& icon = *art.fleet_icons[f.picture][step];
+            if (const auto pos = fleet_icon_pos(art, view, viewport, f, icon)) {
+                // The icon waits at the upper left of its star: a little to the left, so that the number stays clear.
+                draw_eta(surface, art, f, {pos->x + icon.size.w - 4, pos->y + icon.size.h}, step, f.order_eta);
             }
         }
     }
@@ -560,6 +577,11 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
         for (std::size_t step = 0; step < kSpriteSteps; ++step) {
             art->line_anchors[step] = load(kBuffer0, kFirstFleetAnchorEntry + (kSpriteSteps - 1 - step));
         }
+    }
+    // With any own fleet too: an order can start the first trip while the map is open (the overlay `order_turns`).
+    const bool own_fleet =
+        std::ranges::any_of(view.fleets, [&](const sim::FleetSight& f) { return f.owner == view.viewer; });
+    if (any_line || own_fleet) {
         auto strings = assets.h_strings();
         if (!strings) {
             return Unexpected<std::string>{std::format("galaxy map: {}", strings.error())};
@@ -674,6 +696,7 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
         surface.set_clip(area);
         draw_overlays(surface, art, view, viewport, *overlays);
         draw_star_marks(surface, art, view, viewport, *overlays);
+        draw_ship_range(surface, view, viewport, *overlays);
     }
     surface.clear_clip();
     draw_stardate(surface, art, view);
@@ -1115,6 +1138,11 @@ Transition GalaxyMapScreen::tick() {
 
 void GalaxyMapScreen::set_overlays(const OverlaySettings* settings, sim::MapOverlayView data) {
     overlay_settings_ = settings;
+    overlays_.data = std::move(data);
+}
+
+void GalaxyMapScreen::renew_overlays(sim::MapOverlayView data) {
+    data.colonies = std::move(overlays_.data.colonies);  // these come from the colonies list
     overlays_.data = std::move(data);
 }
 

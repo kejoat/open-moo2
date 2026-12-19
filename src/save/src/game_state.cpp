@@ -33,6 +33,7 @@ std::uint16_t u16_at(const SaveFile& s, std::size_t file_offset) {
 
 // Largest galaxy of the original (72 stars): 1518 x 1200 galaxy units; the larger Remake galaxies (#163, more star
 // slots than the original's) reach 1.4 times that and show the whole map at the scales 14, 21, 28 and 42.
+constexpr std::uint8_t kTreatyAlliance = 2;      // player +0x627 + other empire
 constexpr std::size_t kColonyOutpostOffset = 6;  // colony byte +6: non-zero = an outpost
 constexpr std::uint16_t kMaxGalaxyWidth = 1518;
 constexpr std::uint16_t kMaxGalaxyHeight = 1200;
@@ -194,6 +195,13 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         empire.racial_stealth = raw[kPlayerRacialStealthOffset] == 1;
         empire.all_seeing = raw[kPlayerAllSeeingOffset] != 0;
         empire.galactic_lore = raw[kPlayerGalacticLoreOffset] != 0;
+        empire.fuel_range =
+            static_cast<std::uint16_t>(raw[kPlayerShipRangeOffset] | (raw[kPlayerShipRangeOffset + 1] << 8));
+        for (std::size_t n = 0; n < sim::kMaxPlayers; ++n) {
+            if (n != i && raw[kPlayerTreatyOffset + n] == kTreatyAlliance) {
+                empire.allies = static_cast<std::uint8_t>(empire.allies | (1U << n));
+            }
+        }
         g.empires.push_back(empire);
     }
     for (const Ship& s : save.ships) {

@@ -5,6 +5,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "openmoo2/sim/fleets_view.hpp"
+
 using namespace openmoo2;
 
 TEST_CASE("map overlay: own colonies and outposts per star and the scanner range of the best colony",
@@ -49,4 +51,53 @@ TEST_CASE("map overlay: arrivals group the viewer's fleets in transit by destina
     CHECK(a[1].star == 3);
     CHECK(a[1].turns == 2);
     CHECK(a[1].ships == 3);
+}
+
+TEST_CASE("map overlay: the range of the own ships and the stars it counts from", "[sim][overlay]") {
+    sim::GameState g;
+    g.empires = {{.colour = 3}, {.colour = 5}, {.colour = 1}};
+    g.empires[0].fuel_range = 5;
+    g.empires[0].allies = 0x04;  // empire 2
+    for (std::uint8_t owner = 0; owner < 3; ++owner) {
+        sim::Star star{.name = "A", .x = static_cast<std::uint16_t>(owner * 90), .y = 10};
+        star.colonies[owner] = 1;
+        g.galaxy.stars.push_back(star);
+    }
+    sim::Ship plain{.owner = 0, .mode = 2, .star_or_trip = 1001, .x = 0, .y = 10, .trip_turns_left = 3};
+    sim::Ship tanks = plain;
+    tanks.specials[1] = 0x08;  // special 11
+    g.ships = {tanks};
+    const sim::GalaxyView far = sim::galaxy_view(g, 0);
+    REQUIRE(far.fleets.size() == 1);
+    CHECK(far.fleets[0].range == 8);  // (5 * 3 + 1) / 2
+    CHECK(far.fleets[0].order_eta == 3);
+    CHECK(far.fleets[0].eta == -1);  // the original shows no turns before the fleet leaves
+    g.ships.push_back(plain);
+    CHECK(sim::galaxy_view(g, 0).fleets[0].range == 5);  // the shortest one counts
+    const sim::MapOverlayView o = sim::map_overlay_view(g, far);
+    CHECK(o.ship_range == 5);
+    CHECK(o.supply == std::vector<std::uint16_t>{0, 2});  // the own star and the ally's
+    // Another empire's fleet tells neither its orders nor its range.
+    g.empires[1].known = 0xFF;
+    g.empires[1].all_seeing = true;
+    const sim::GalaxyView other = sim::galaxy_view(g, 1);
+    for (const sim::FleetSight& f : other.fleets) {
+        CHECK(f.order_eta == -1);
+        CHECK(f.range == 0);
+    }
+}
+
+TEST_CASE("fleet figures: the planner's speed, the shortest range, the sum of the command points", "[sim][overlay]") {
+    std::vector<sim::FleetsShip> ships(4);
+    CHECK_FALSE(sim::fleet_figures({}, {}));
+    CHECK_FALSE(sim::fleet_figures(ships, {}));  // not the viewer's: nothing is known
+    ships[0].travel = sim::ShipTravel{.speed = 3, .navigator = 0, .range = 9, .command = 4};
+    ships[1].travel = sim::ShipTravel{.speed = 3, .navigator = 2, .range = 6, .command = 1};
+    ships[2].travel = sim::ShipTravel{.speed = 3, .navigator = 1, .range = 9, .command = 2};
+    CHECK(sim::fleet_figures(ships, {}) == sim::FleetFigures{.speed = 5, .range = 6, .command = 7});
+    CHECK(sim::fleet_figures(ships, {false, false, false, false}) ==
+          sim::FleetFigures{.speed = 5, .range = 6, .command = 7});
+    CHECK(sim::fleet_figures(ships, {true, false, true}) == sim::FleetFigures{.speed = 4, .range = 9, .command = 6});
+    ships[1].travel->speed = ships[0].travel->speed = 0;
+    CHECK(sim::fleet_figures(ships, {true, true})->speed == 0);  // no drive: the navigator cannot help
 }

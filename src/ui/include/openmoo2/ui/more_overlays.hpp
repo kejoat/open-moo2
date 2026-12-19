@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// Drawing of the second group of overlays (#170, docs/design/overlays.md): unexplored stars, growth and production on
-// the galaxy map, net output in the colonies list, distances in the planets list, turns in the research box. Each
-// function draws over the finished original picture and only what its switch asks for, so a screen that does not call
-// it keeps the original's pixels.
+// Drawing of the second group of overlays (#170, docs/design/overlays.md): unexplored stars, growth, production and the
+// ships' range on the galaxy map, net output in the colonies list, distances in the planets list, turns in the research
+// box. Each function draws over the finished original picture and only
+// what its switch asks for, so a screen that does not call it keeps the original's pixels.
 #include <cstdint>
 #include <vector>
 
@@ -22,6 +22,12 @@ namespace openmoo2::ui {
 // The map layers `unexplored`, `colony_state` and `production`; the surface's clip is the map window.
 void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
                      const MapViewport& viewport, const MapOverlays& overlays);
+
+// The map layer `ship_range`: one dotted outline around everything the viewer's ships can reach from a star of
+// MapOverlayView::supply. While the panel of an own fleet is open, it is the range of that fleet. Nothing without a
+// limit. Black holes in the way and wormholes are not in the outline.
+void draw_ship_range(Surface& surface, const sim::GalaxyView& view, const MapViewport& viewport,
+                     const MapOverlays& overlays);
 
 // Food, industry and research left after the upkeep, at the right end of each job column of the visible rows.
 void draw_net_output(Surface& surface, const render::FontSet& fonts, const sim::ColoniesListView& view,

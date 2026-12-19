@@ -119,6 +119,62 @@ void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     }
 }
 
+void draw_ship_range(Surface& surface, const sim::GalaxyView& view, const MapViewport& viewport,
+                     const MapOverlays& overlays) {
+    if (!overlays.settings.ship_range || !surface.clip()) {
+        return;
+    }
+    std::uint16_t parsecs = overlays.data.ship_range;
+    for (const sim::FleetSight& f : view.fleets) {
+        parsecs = f.selected && f.owner == view.viewer ? f.range : parsecs;
+    }
+    if (parsecs == 0 || parsecs >= sim::kUnlimitedRange) {
+        return;
+    }
+    const std::int32_t r = parsecs * sim::kUnitsPerParsec;
+    const std::uint8_t colour = ColourFinder(surface.palette()).closest({58, 46, 14});
+    const render::ClipRect clip = *surface.clip();
+    const auto& supply = overlays.data.supply;
+    // A point of one circle that lies inside another one is not part of the outline.
+    const auto covered = [&](std::size_t own, std::int32_t x, std::int32_t y) {
+        for (std::size_t k = 0; k < supply.size(); ++k) {
+            if (k != own && supply[k] < view.stars.size()) {
+                const std::int32_t dx = x - view.stars[supply[k]].x;
+                const std::int32_t dy = y - view.stars[supply[k]].y;
+                if (dx * dx + dy * dy < r * r) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    for (std::size_t k = 0; k < supply.size(); ++k) {
+        if (supply[k] >= view.stars.size()) {
+            continue;
+        }
+        const sim::StarSight& star = view.stars[supply[k]];
+        const auto plot = [&](std::int32_t dx, std::int32_t dy, bool along_x) {
+            const render::Point p = viewport.to_screen(star.x + dx, star.y + dy);
+            const bool inside = p.x >= clip.x1 && p.x <= clip.x2 && p.y >= clip.y1 && p.y <= clip.y2;
+            constexpr std::int32_t kDot = 2;  // two pixels on, two off
+            if (inside && (along_x ? p.x : p.y) / kDot % 2 == 0 && !covered(k, star.x + dx, star.y + dy)) {
+                surface.pixels().put(p, colour);
+            }
+        };
+        for (std::int32_t a = 0, b = r; a <= b; ++a) {
+            while (b > 0 && a * a + b * b > r * r) {
+                --b;
+            }
+            for (const std::int32_t x : {a, -a}) {
+                for (const std::int32_t y : {b, -b}) {
+                    plot(x, y, true);
+                    plot(y, x, false);
+                }
+            }
+        }
+    }
+}
+
 void draw_net_output(Surface& surface, const render::FontSet& fonts, const sim::ColoniesListView& view,
                      const ColoniesListState& state, const ColoniesListLayout& layout) {
     constexpr std::int32_t kDown = 19;  // in the lower right corner of the cell

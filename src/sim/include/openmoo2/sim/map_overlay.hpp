@@ -34,10 +34,18 @@ struct MapOverlayView {
     std::vector<Arrival> arrivals{};  // one per destination star, ordered by star index
     // Growth and production per star (star_colonies, from the colonies list); empty = not worked out.
     std::vector<StarColonies> colonies{};
+    std::vector<std::uint16_t> supply{};  // stars with a colony or an outpost of the viewer or of an ally
+    std::uint16_t ship_range = 0;         // how far the viewer's ships can go from one of them, in parsecs
 };
+
+inline constexpr std::uint16_t kUnlimitedRange = 255;  // parsecs: farther than any galaxy
 
 // Scanner range of an empire in parsecs without buildings (the visibility rule of the player view).
 [[nodiscard]] int scan_range_parsecs(const Empire& empire) noexcept;
+
+// How far a ship of the empire can go from a colony, in parsecs: half as much again with the range special (the rule
+// of the trip planner, Movement::ship_range).
+[[nodiscard]] std::uint16_t ship_range_parsecs(const Empire& empire, const Ship& ship) noexcept;
 
 // Arrivals of the viewer's fleets that are in transit (`FleetSight::eta` >= 0), grouped by destination star.
 [[nodiscard]] std::vector<Arrival> own_arrivals(const GalaxyView& view);

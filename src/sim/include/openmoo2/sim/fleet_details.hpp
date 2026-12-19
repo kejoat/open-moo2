@@ -11,6 +11,9 @@ namespace openmoo2::sim {
 // The data panel's values of one ship (slot of the ship table; an empire's ship).
 [[nodiscard]] ShipDetails ship_details(TurnState& state, const TurnRules& rules, int ship);
 
+// What the ship adds to its fleet's speed, range and command points.
+[[nodiscard]] ShipTravel ship_travel(TurnState& state, const TurnRules& rules, int ship);
+
 // Fills the hit points of every listed warship and the details of the viewer's ships. `state` is borrowed: its tables
 // are the same afterwards.
 void fill_fleet_details(FleetsView& view, TurnState& state, const TurnRules& rules);

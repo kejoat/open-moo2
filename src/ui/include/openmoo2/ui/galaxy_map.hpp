@@ -222,6 +222,8 @@ public:
     // The overlays to draw (Modern comfort settings, docs/design/overlays.md): `settings` is read at every drawing, so
     // the settings screen acts at once; `data` is the view's derived data. Null settings = none.
     void set_overlays(const OverlaySettings* settings, sim::MapOverlayView data);
+    // The figures again after an order, together with set_view.
+    void renew_overlays(sim::MapOverlayView data);
     // The settings' switch for the relocation lines, read at every drawing like the overlays. Null = on.
     void set_relocation_lines(const bool* lines) { relocation_lines_ = lines; }
     // New figures after an order changed a colony (the growth and production marks).

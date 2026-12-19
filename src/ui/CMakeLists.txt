@@ -46,6 +46,7 @@ openmoo2_add_module(ui
         src/comfort_keys.cpp
         src/comfort_layer.cpp
         src/key_help_screen.cpp
+        src/fleet_figures.cpp
         src/more_overlays.cpp
         src/colony_panel.cpp src/colony_send_box.cpp
         src/colony_screen.cpp

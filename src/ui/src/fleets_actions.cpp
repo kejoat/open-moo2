@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/ui/fleet_figures.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/help_areas.hpp"
 
@@ -662,6 +663,14 @@ void FleetsScreen::draw(Surface& surface) {
         refresh();
     }
     draw_fleets(surface, *art_, view_, state_);
+    if (overlays_ != nullptr && overlays_->fleet_figures && art_->texts.fonts) {
+        draw_fleet_figures(surface, *art_->texts.fonts, view_, state_, language_);
+    }
+}
+
+void FleetsScreen::set_overlays(const OverlaySettings* settings, Language language) {
+    overlays_ = settings;
+    language_ = language;
 }
 
 }  // namespace openmoo2::ui

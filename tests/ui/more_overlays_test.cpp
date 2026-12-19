@@ -9,6 +9,9 @@
 #include <cstdlib>
 #include <memory>
 
+#include "galaxy_fixture.hpp"
+#include "openmoo2/ui/fleet_figures.hpp"
+
 using namespace openmoo2;
 
 namespace {
@@ -179,4 +182,128 @@ TEST_CASE("more overlays: research turns only in slots with a figure", "[ui][ove
     CHECK(area.y >= slot.y);
     CHECK(area.x + area.w <= slot.x + slot.w);
     CHECK(area.y + area.h <= slot.y + slot.h);
+}
+
+TEST_CASE("more overlays: the range of the ships is one outline around all supply stars", "[ui][overlay]") {
+    sim::GalaxyView view;
+    view.viewer = 1;
+    view.stars.push_back({.x = 300, .y = 300, .size = 0, .spectral = sim::StarClass::yellow});
+    view.stars.push_back({.x = 360, .y = 300, .size = 0, .spectral = sim::StarClass::yellow});
+    const ui::MapViewport viewport = ui::MapViewport::whole_galaxy(15, 1);
+    ui::MapOverlays overlays;
+    overlays.settings.ship_range = true;
+    overlays.data.supply = {0, 1};
+    overlays.data.ship_range = 4;  // 120 galaxy units
+    const auto draw = [&](ui::Surface& s) {
+        prepare(s);
+        s.set_clip(ui::MapLayout{}.area());
+        ui::draw_ship_range(s, view, viewport, overlays);
+    };
+    ui::Surface plain;
+    prepare(plain);
+    ui::Surface both;
+    draw(both);
+    const render::Rect all = changed(plain, both);
+    const render::Point left = viewport.to_screen(300 - 120, 300);
+    const render::Point right = viewport.to_screen(360 + 120, 300);
+    CHECK(std::abs(all.x - left.x) <= 2);
+    CHECK(std::abs(all.x + all.w - 1 - right.x) <= 2);
+    // Nothing inside: the right end of the first circle lies in the second one.
+    const render::Point a = viewport.to_screen(300, 300);
+    const render::Point b = viewport.to_screen(360, 300);
+    for (std::int32_t x = a.x - 40; x <= b.x + 40; ++x) {
+        CHECK(both.pixels().at({x, a.y}) == plain.pixels().at({x, a.y}));
+    }
+    // An own fleet whose panel is open shows its own range, a foreign one does not.
+    view.fleets.push_back({.owner = 1, .range = 6, .selected = true});
+    ui::Surface fleet;
+    draw(fleet);
+    CHECK(changed(plain, fleet).w > all.w + 50);
+    view.fleets[0].owner = 2;
+    ui::Surface foreign;
+    draw(foreign);
+    CHECK(changed(both, foreign).w == 0);
+    // No limit, no line; switched off, no line.
+    overlays.data.ship_range = sim::kUnlimitedRange;
+    ui::Surface unlimited;
+    draw(unlimited);
+    CHECK(changed(plain, unlimited).w == 0);
+    overlays.data.ship_range = 4;
+    overlays.settings.ship_range = false;
+    ui::Surface off;
+    draw(off);
+    CHECK(changed(plain, off).w == 0);
+}
+
+TEST_CASE("more overlays: the figures of the shown fleet stand between the grid and the buttons", "[ui][overlay]") {
+    CHECK(ui::fleet_figures_text({.speed = 4, .range = 6, .command = 8}, Language::english) ==
+          "Speed 4   Range 6 pc   Command 8");
+    CHECK(ui::fleet_figures_text({.speed = 4, .range = 6, .command = 8}, Language::german) ==
+          "Tempo 4   Reichweite 6 pc   Kommando 8");
+    CHECK(ui::fleet_figures_text({.speed = 9, .range = 383, .command = 1}, Language::german) ==
+          "Tempo 9   Reichweite unbegrenzt   Kommando 1");
+    const render::FontSet fonts = block_font();
+    sim::FleetsView view;
+    view.viewer = 0;
+    view.icons.resize(1);
+    view.ships.resize(1);
+    view.ships[0].resize(1);
+    view.ships[0][0].travel = sim::ShipTravel{.speed = 2, .range = 4, .command = 1};
+    ui::FleetsState state;
+    ui::Surface plain;
+    prepare(plain);
+    const auto draw = [&](ui::Surface& s) {
+        prepare(s);
+        ui::draw_fleet_figures(s, fonts, view, state, Language::english);
+    };
+    ui::Surface none;
+    draw(none);  // no fleet shown
+    CHECK(changed(plain, none).w == 0);
+    state.icon = 0;
+    ui::Surface own;
+    draw(own);
+    const render::Rect line = changed(plain, own);
+    CHECK(line.x >= ui::kFleetsCellLeft);
+    CHECK(line.x + line.w <= ui::kFleetsCellLeft + ui::kFleetsGridColumns * ui::kFleetsCellStepX);
+    CHECK(line.y > ui::fleets_cell_at(ui::kFleetsGridShips - 1).y + ui::kFleetsCellSize - 5);
+    CHECK(line.y + line.h < ui::kFleetsAllAt.y);
+    view.icons[0].owner = 3;
+    ui::Surface foreign;
+    draw(foreign);
+    CHECK(changed(plain, foreign).w == 0);
+}
+
+TEST_CASE("more overlays: the turns of an order given while the map is open (#170)", "[ui][overlay]") {
+    const auto dir = test::make_galaxy_data("openmoo2-overlay-order");
+    auto strings = test::galaxy_h_strings();
+    strings[307] = "AB%d";  // the synthetic fonts have only these two letters
+    test::write_h_strings(dir, strings);
+    content::DataFiles files(dir);
+    ui::Assets assets(files);
+    sim::GalaxyView view;
+    view.width = 759;
+    view.height = 600;
+    view.viewer = 0;
+    view.stars.push_back({.x = 150, .y = 150, .size = 0, .spectral = sim::StarClass::yellow});
+    view.stars.push_back({.x = 600, .y = 450, .size = 0, .spectral = sim::StarClass::yellow});
+    view.fleets.push_back(
+        {.owner = 0, .picture = 0, .spot = sim::FleetSpot::in_transit, .x = 300, .y = 300, .selected = false});
+    auto art = ui::load_galaxy_map_art(assets, view);  // no fleet has a destination yet
+    REQUIRE(art);
+    CHECK_FALSE((*art)->eta_format.empty());
+    view.fleets[0].line_to = 1;
+    view.fleets[0].route_to = 1;
+    view.fleets[0].order_eta = 4;
+    const auto draw = [&](bool on) {
+        ui::MapOverlays overlays;
+        overlays.settings.order_turns = on;
+        overlays.settings.arrivals = true;  // another layer: the overlays are drawn in both pictures
+        auto s = std::make_unique<ui::Surface>();
+        ui::draw_galaxy_map(*s, **art, view, ui::MapViewport::whole_galaxy(15, 1), {}, &overlays);
+        return s;
+    };
+    const auto off = draw(false);
+    CHECK(changed(*off, *draw(true)).w > 0);
+    view.fleets[0].order_eta = -1;
+    CHECK(changed(*off, *draw(true)).w == 0);
 }

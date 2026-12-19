@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/sprite.hpp"
@@ -183,6 +184,8 @@ public:
     [[nodiscard]] const sim::FleetsView& view() const noexcept { return view_; }
     // The filters of the last visit: they outlast the screen (both on in a new game).
     void set_filters(bool support, bool combat);
+    // The figures of the shown fleet (OverlaySettings::fleet_figures), read at every drawing; null = none.
+    void set_overlays(const OverlaySettings* settings, Language language);
     [[nodiscard]] std::vector<std::uint16_t> selected_slots() const;
 
 private:
@@ -221,6 +224,8 @@ private:
     FleetsState state_{};
     std::uint64_t revision_ = 0;
     After after_ = After::nothing;
+    const OverlaySettings* overlays_ = nullptr;
+    Language language_ = Language::english;
     std::optional<bool> drag_{};  // the mark the held left button gives every ship it crosses
 };
 
