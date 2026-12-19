@@ -102,7 +102,10 @@ ship of the kind in the panel (the marks do not matter), at any time of the turn
 stay (no colony screen), so the new colony keeps its empty queue (+0x115 = 0xFFFF) and its notice (+0x123 = -39) until it is
 visited; the ship is only freed (mode 5; star word, done bits and +0x35 stay). Parity cases `panel-colony`, `panel-outpost` and
 `panel-own-outpost` (a colony on an own outpost keeps the record's slot and sets the building byte +0x14C): colony, planet, star and
-ship records equal byte for byte.
+ship records equal byte for byte. The founding also
+raises the colony count (save 0x25B) to the new colony's slot + 1: the turn's loops run up to this count, so a colony beyond it
+would get no turn at all. Checked by one more turn in both programs: equal except the colony's "screen opened" byte
+(2026-12-19, #255).
 
 ## In the remake
 

@@ -730,6 +730,7 @@ TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
         REQUIRE(colony != 0xFFFF);
         CHECK(s.colonies.i8(colony, 0) == kPlayer);
         CHECK(s.colonies.u8(colony, 6) == 0);
+        CHECK(s.num_colonies == colony + 1);  // else no turn would look at the colony
         CHECK(s.ships.u8(ship, 0x64) == 5);
         CHECK(s.ships.u16(ship, 0x24) == 0);
         CHECK(s.stars.u8(0, 0x14) == kPlayer);
@@ -743,6 +744,7 @@ TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
         const int colony = s.planets.u16(0, 0);
         REQUIRE(colony != 0xFFFF);
         CHECK(s.colonies.u8(colony, 6) == 1);
+        CHECK(s.num_colonies == colony + 1);
         CHECK(s.colonies.u8(colony, 0xA) == 0);
         CHECK(s.colonies.u16(colony, 0x115) == 0xFFFF);
         CHECK(s.colonies.u8(colony, 0x12F) == 4);
@@ -819,6 +821,7 @@ TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
         REQUIRE(colony != 0xFFFF);
         CHECK(s.colonies.u16(colony, 0x115) == 0xFFFF);  // the colony screen did not open: queue and notice as founded
         CHECK(s.colonies.u16(colony, 0x123) == 0xFFD9);
+        CHECK(s.num_colonies == colony + 1);
         CHECK(s.ships.u8(ship, 0x64) == 5);
         CHECK(s.colonise_done[0] == 0);
         CHECK(apply_command(s, rules, found).refusal == CommandRefusal::bad_ship);
@@ -857,6 +860,7 @@ TEST_CASE("commands: a finished colony base asks for its planet or is paid back"
         REQUIRE(r.ok());
         CHECK(r.bc == 0);
         CHECK(s.planets.u16(1, 0) != 0xFFFF);
+        CHECK(s.num_colonies == s.planets.u16(1, 0) + 1);
         CHECK(s.colonies.u8(kColony, kBase) == 0);
         CHECK(s.players.u32(kPlayer, 0x32) == 250);
         CHECK(!next_colonise_question(s, kPlayer));
