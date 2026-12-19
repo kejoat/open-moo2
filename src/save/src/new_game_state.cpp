@@ -56,7 +56,8 @@ constexpr int kPlColony = 0, kPlStar = 2, kPlOrbit = 3, kPlKind = 4, kPlSize = 5
 constexpr int kStName = 0, kStX = 0xF, kStY = 0x11, kStSize = 0x13, kStOwner = 0x14, kStPicture = 0x15, kStClass = 0x16,
               kStLanes = 0x1F, kStSpecial = 0x28, kStWormhole = 0x29, kStVisited = 0x33, kStGuard = 0x35,
               kStController = 0x37, kStColonised = 0x38, kStLeaders = 0x42, kStOrbit = 0x4A, kStWords = 0x54,
-              kStMarks = 0x64, kStNebula = 0x6F;
+              kStMarks = 0x64, kStNebula = 0x6F, kStArtifacts = 0x70;
+constexpr int kSpecialArtifacts = 10;
 constexpr int kStNameBytes = 15;
 
 // Ship record offsets.
@@ -248,7 +249,7 @@ private:
         return ms;
     }
 
-    // Star masks, controllers, the citizen counters and the reserved free ship slots of an advanced start.
+    // Star masks, owner marks, controllers, the citizen counters and the reserved free ship slots of an advanced start.
     void advanced_marks() {
         sim::Ai ai(es_, *in_.economy, *in_.ai);
         for (std::size_t s = 0; s < in_.galaxy.stars.size(); ++s) {
@@ -262,6 +263,15 @@ private:
             }
             es_.players.w16(p, kPCitizens, citizens);
             es_.players.w16(p, kPCitizensAll, citizens);
+        }
+        for (int c = 0; c < es_.num_colonies; ++c) {
+            const int star = es_.planets.u8(es_.colonies.u16(c, kCPlanet), kPlStar);
+            if (es_.colonies.u8(c, kCOwner) == 0) {
+                es_.stars.w8(star, kStOwner, 0);  // the map marks the human's own stars only
+            }
+            if (es_.stars.u8(star, kStSpecial) == kSpecialArtifacts) {
+                es_.stars.w8(star, kStArtifacts, 1);  // the artifacts of a settled star are used up
+            }
         }
         sim::TurnState ts;
         ts.players = es_.players;
@@ -333,7 +343,9 @@ private:
                 pl.w8(p, kPPicks + static_cast<int>(k), static_cast<std::uint8_t>(s.picks[k]));
                 pl.w8(p, kPPicksCopy + static_cast<int>(k), static_cast<std::uint8_t>(s.picks_copy[k]));
             }
-            for (int k = 0; k < 5; ++k) {
+            // One date per empire; the other start levels still write five, whatever the number of empires is.
+            const int stamps = in_.settings.tech_level == 2 ? players() : 5;
+            for (int k = 0; k < stamps; ++k) {
                 pl.w32(p, kPStamp + 4 * k, static_cast<std::uint32_t>(in_.new_game->start_stardate_x10));
             }
             pl.w8(p, kPNoPending, 0xFF);
@@ -413,8 +425,9 @@ private:
             }
             st.w8(s, kStNebula, gs.in_nebula);
             for (const std::int16_t planet : gs.orbits) {
-                if (planet >= 0 && g.planets[static_cast<std::size_t>(planet)].special == 10) {
-                    st.w8(s, kStNebula + 1, 1);  // the star has an artifact planet
+                if (in_.settings.tech_level != 2 && planet >= 0 &&
+                    g.planets[static_cast<std::size_t>(planet)].special == kSpecialArtifacts) {
+                    st.w8(s, kStArtifacts, 1);  // the star has an artifact planet (advanced start: advanced_marks)
                 }
             }
         }
@@ -645,6 +658,9 @@ private:
             make_colony(slot++, owner, planet);
         }
         es_.num_colonies = slot;
+        if (in_.settings.tech_level == 2) {
+            return;  // nobody has a colony ship at a star yet, so no slot is reserved
+        }
         // Reserved slots for the empires' later colonies (hypothesis: the original refills them every turn).
         for (int round = 0; round < kReserveRounds; ++round) {
             for (int p = 0; p < players(); ++p) {

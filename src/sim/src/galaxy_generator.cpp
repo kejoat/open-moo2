@@ -102,6 +102,7 @@ constexpr int BLACK_HOLE = 6;
 constexpr int KIND_ASTEROIDS = 1, KIND_GAS_GIANT = 2, KIND_PLANET = 3;
 constexpr int SPECIAL_WORMHOLE = 1, SPECIAL_HERO = 8, SPECIAL_MONSTER = 9, SPECIAL_ARTIFACTS = 10, SPECIAL_ORION = 11,
               SPECIAL_SPLINTER = 7;
+constexpr int LEADER_OFFERED = 4;  // leader state
 constexpr int CLIMATE_TERRAN = 8, CLIMATE_OCEAN = 5, CLIMATE_GAIA = 9;
 
 struct GenError : std::runtime_error {

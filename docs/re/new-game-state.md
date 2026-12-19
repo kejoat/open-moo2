@@ -56,6 +56,25 @@ runs at game start, writes the flat 208,000-byte file and parses it again (so ev
 The app marks the council winner as "none" (0xFFFF in memory, as the original's load routine does) and, with `--save-to`,
 writes the new game once at the start and after every turn end.
 
+## Start technologies (issue #283)
+
+Read from the original's routine (`player_init_tech`) and ported as `sim::start_technologies`. It runs per empire in player order
+**right after the AI personalities** (the stream of [`new-game-sim.md`](new-game-sim.md) goes on), and each empire's technologies are followed by
+its own designs before the next empire's turn:
+
+1. The first field of each of the eight chains can be researched, field 0 is done, its apps are known. Every other app except those of field 6 is
+   selectable when it is **legal** for the empire; a Random-research empire only gets apps of cost-50 fields and of field 23. Legal: not one of the
+   `newgame.excluded_apps` (morale buildings with government 6, pollution technologies for the pollution-proof, food technologies for the no-food
+   trait), with Tactical Combat off only apps with the flag, app 0x34 only with the race 13 option.
+2. Of field 6 only the form that follows the own **government** is selectable (`newgame.government_apps`); this is no draw.
+3. A field without a selectable app draws one: `rnd(apps of the field)`, again until the app is legal.
+4. The six start fields, with all their legal apps. An advanced start goes on to 25 fields: each is the choice a computer player would make
+   ([`research.md`](research.md) 4.2; the human counts as a computer player with objective 1 meanwhile). The chosen field is done, the next one of its chain
+   can be researched, the chosen app is known (a Free-research empire knows all legal apps); field 6 raises the government by one.
+
+The remake uses this for the **advanced start**. The pre-warp and average starts still take the older approximation (draws from the galaxy seed, a
+drawn app of field 6, no exclusions); their state is unchanged by #283.
+
 ## Rules found on the way (verified on 5 recorded games unless noted)
 
 - **App states at the start:** an app of field 0 is known (3); an app of field 6 (four apps) starts hidden for everybody and

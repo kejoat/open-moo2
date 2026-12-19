@@ -173,7 +173,11 @@ names per race), the leader skill roll tables (`skill_mask`, `skill_kind`, one e
 computer players (`pick_remap`), the race customisation of the hard levels (`race_custom`, `race_extra`: per race, level and
 variant a count and pairs "pick index, value"), the start fleet (`fleet_average` design slots, the advanced start's class caps
 and technology, the treasury formula numbers) the build date of the start ships and the AI personality of a computer player by race row and roll (`ai_race_roll`, 14 rows of
-10). The draw order and the budget rule stay in
+10). For the technologies of a new empire (#283): `start_fields`, `start_field_counts` (by start level), `government_apps` (the next
+form by government) and `excluded_apps` (technologies an empire never gets, by government 6 / pollution-proof / no food). For the
+colonies of a new game: `colony_building_cap` (by start level), `colony_buildings` (the ids in order), `colony_pop_*` (pops of an advanced
+start) and `freighter_base` / `freighter_step`; sources: the tables of the 1.31 program for the two building tables and the start fields, constants
+of its routines for the rest ([`../re/advanced-start.md`](../re/advanced-start.md) sections 6 to 8). The draw order and the budget rule stay in
 the code. Changing a table changes the opponents a seed produces ("modified rules").
 
 ## Where the program looks
