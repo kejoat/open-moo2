@@ -905,9 +905,14 @@ bool GalaxyMapScreen::ends_turn(const InputEvent& event) const {
            map_layout_.place(kTurnButton).contains(event.pos);
 }
 
-BoxPass GalaxyMapScreen::pass_for(const InputEvent& event) const {
+BoxPass GalaxyMapScreen::pass_for(const InputEvent& event) {
     if (zoom_request(event) != 0) {
         return BoxPass::aside;
+    }
+    if (event.type == InputEvent::Type::key_down && event.key == Key::function && event.number <= 2) {
+        // The panel is closed before the key comes to the map: next_fleet() cannot see whose fleet it was.
+        const auto shown = std::ranges::find(view_.fleets, true, &sim::FleetSight::selected);
+        walk_owner_ = shown != view_.fleets.end() ? std::optional<sim::PlayerId>{shown->owner} : std::nullopt;
     }
     if (event.type == InputEvent::Type::key_down) {
         const bool letter = event.key == Key::character && (event.character == 'g' || original_keys_);
@@ -945,14 +950,11 @@ BoxPass GalaxyMapScreen::pass_for(const InputEvent& event) const {
 Transition GalaxyMapScreen::next_fleet(bool forward) {
     // The original walks its list of fleets, which is in the order of their first ships, not the list of icons. With
     // the panel of another empire's fleet open it stays with that empire.
+    const sim::PlayerId owner = std::exchange(walk_owner_, std::nullopt).value_or(view_.viewer);
     std::vector<std::size_t> order;
-    sim::PlayerId owner = view_.viewer;
     for (std::size_t i = 0; i < view_.fleets.size(); ++i) {
         if (!view_.fleets[i].members.empty()) {
             order.push_back(i);
-        }
-        if (view_.fleets[i].selected) {
-            owner = view_.fleets[i].owner;
         }
     }
     const auto lowest = [this](std::size_t i) { return view_.fleets[i].members.front(); };
