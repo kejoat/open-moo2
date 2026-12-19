@@ -1115,5 +1115,5 @@
   "OPENMOO2_POPUP_DUMP": "writes pictures of a case",
   "MOO2_SMK_EXTRA_DIR": "a second folder of clips (other language); the game folder has them already"
  },
- "allowed_skips": []
+ "allowed_skips": [{"test": "the films of the battle step and the game after them are the original's", "reason": "its list of cases (#260, local/refs/orders/pending-260.txt) is pending; the coordinator makes it a run and removes this entry when the list is merged"}]
 }
