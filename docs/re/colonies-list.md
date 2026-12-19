@@ -101,10 +101,8 @@ Moving the pointer over a row's name, pop icons, queue text or BUY button select
 
 All ten rows react, also when the list is scrolled or sorted (*verified*).
 
-**Right click: help pages** (*verified*). The screen sets a list of 22 help regions (records 513..533 and 500 of the help
-text; table `ui::kColoniesListHelp`, the last region is the whole screen). A right click opens the help page of the first
-region that holds the pointer: a notice box (x 130) with the title in font 4 at (+20, +11), the text in font 2 at
-(+20, +42) and the page's picture with its right edge at +354, top +11. Any click closes it.
+**Right click: help boxes** (*verified*). The screen sets a list of 22 help areas (records 513..533 and 500, the last area is the
+whole screen): [`help-areas.md`](help-areas.md), also for the look of the box.
 
 **Never reached in the original** (*static*, tried live): the routine that shows a planet summary (picture and description
 at (229,135)) on a right click of a name, because the help region takes the click first, and the star fields of the small

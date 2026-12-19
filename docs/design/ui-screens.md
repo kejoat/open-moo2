@@ -107,7 +107,7 @@ squeeze; the subset verified in the capture). Opening: the galaxy map's COLONIES
 Escape and RETURN leave. Data-gated test `tests/ui/colonies_list_data_test.cpp` (`OPENMOO2_COLONIES_CASES`: lines
 `<save> <capture.png> [keys=...] [hover=x,y] [ignore=x,y,w,h]`). The rows, the map
 box (`ui/list_map_box.hpp`), morale faces and events (`ui/colony_marks.hpp`), colonists in hand (`app/colonist_orders.hpp`:
-questions, boxes, orders) and the help pages (`ui/help_regions.hpp`) follow the original since #251.
+questions, boxes, orders) and the help boxes ([`../re/help-areas.md`](../re/help-areas.md)) follow the original since #251.
 BUY on a row sends the buy command (#184, [`commands.md`](commands.md)); the screen asks the app for a new view
 (`ColoniesListScreen::Refresh`) whenever `Session::revision` changed, and keeps sort and scroll position.
 ## The research screen (#126)
