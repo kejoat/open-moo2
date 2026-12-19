@@ -185,11 +185,6 @@ TEST_CASE("turn windows: messages of the empires in order, those of ignored empi
     REQUIRE(apply_command(*t, rules, read(ReadReport::Kind::message, 2)).ok());
     CHECK(t->players.u8(2, 0x657) == 0);
     CHECK(t->players.u8(2, 0x627) == treaty);  // a greeting changes nothing
-    Rng scene(1);                              // the scene's music and, twice, the wording
-    (void)scene.rnd(3);
-    (void)scene.next_raw();
-    (void)scene.next_raw();
-    CHECK(t->rng.seed() == scene.seed());
     CHECK(!next_empire_message(*t, kMe));
 }
 

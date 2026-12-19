@@ -613,7 +613,8 @@ TEST_CASE("audience scene: a row shows what the hologram changed since the messa
     art.loop_changes[2][100] = {.first = 240, .last = 243};
     art.entrance_changes.resize(ui::kAudienceEntranceFrames);
     ui::AudienceState state;
-    state.room = 20;   // a click ended the entrance
+    state.room = 20;  // a click ended the entrance
+    state.cut = true;
     state.frame = 10;  // the entrance: no text yet
     CHECK(ui::audience_changes(art, state, 100).empty());
     state.frame = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) + 1;
@@ -629,9 +630,13 @@ TEST_CASE("audience scene: a row shows what the hologram changed since the messa
     CHECK(ui::audience_changes(art, state, 100).front() == render::ClipRect{160, 100, 175, 100});
     ++state.message_frames;
     CHECK(ui::audience_changes(art, state, 100).front() == render::ClipRect{156, 100, 175, 100});
-    // After a complete entrance the hologram starts with its second frame.
+    // A click during the entrance's last picture: the room is complete, the hologram starts with its first frame.
     state.room = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) - 1;
     art.entrance_changes.back()[100] = {.first = 120, .last = 123};
+    CHECK(ui::audience_changes(art, state, 100) ==
+          std::vector<render::ClipRect>{{120, 100, 123, 100}, {160, 100, 175, 100}, {240, 100, 243, 100}});
+    // After a complete entrance the hologram starts with its second frame.
+    state.cut = false;
     CHECK(ui::audience_changes(art, state, 100) ==
           std::vector<render::ClipRect>{{120, 100, 123, 100}, {168, 100, 175, 100}, {240, 100, 243, 100}});
 }
@@ -668,4 +673,18 @@ TEST_CASE("audience scene: a click during the entrance leaves the room as far as
     state.room = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) - 1;  // not cut
     ui::draw_audience(surface, *a, view(), state);
     CHECK(surface.pixels().at({0, 0}) == 137);
+}
+
+TEST_CASE("audience scene: a click during the entrance's last picture only ends the entrance", "[ui][audience]") {
+    auto v = view();
+    v.statement = true;
+    v.talks = false;
+    ui::AudienceScreen screen(v, std::make_shared<ui::AudienceArt>());
+    while (screen.state().frame + 1 < static_cast<std::int32_t>(ui::kAudienceEntranceFrames)) {
+        (void)screen.tick();
+    }
+    CHECK(screen.handle(click_at(400, 300)).kind == ui::Transition::Kind::stay);
+    CHECK(screen.state().cut);
+    CHECK(screen.state().room + 1 == static_cast<std::int32_t>(ui::kAudienceEntranceFrames));
+    CHECK(screen.handle(click_at(400, 300)).kind == ui::Transition::Kind::pop);
 }

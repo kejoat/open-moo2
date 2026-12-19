@@ -138,12 +138,11 @@ Transition AudienceScreen::answer_request(bool accept, std::uint16_t take) {
 }
 
 Transition AudienceScreen::request_event(const InputEvent& event) {
-    const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
     const bool pressed = event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down;
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
         pointer_ = event.pos;
     }
-    if (state_.frame < entrance - 1) {
+    if (entrance_runs()) {
         if (pressed) {
             skip_entrance();  // a click or key skips the entrance
         }
