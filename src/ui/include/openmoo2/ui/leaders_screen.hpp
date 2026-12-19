@@ -63,6 +63,7 @@ inline constexpr render::Point kLeaderScanLineAt{466,
 struct LeadersTexts {
     std::shared_ptr<const formats::StringTable> e{};
     std::shared_ptr<const formats::StringTable> h{};
+    std::string money_unit{"BC"};  // by the language of the data
 
     [[nodiscard]] std::string e_string(std::size_t number) const;
     [[nodiscard]] std::string h_string(std::size_t number) const;

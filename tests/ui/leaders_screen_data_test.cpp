@@ -114,8 +114,6 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
                 e.type = ui::InputEvent::Type::key_down;
                 if (c == 'u' || c == 'd') {
                     e.key = c == 'u' ? ui::Key::up : ui::Key::down;
-                } else if (c == 'x') {
-                    e.key = ui::Key::escape;
                 } else {
                     e.key = ui::Key::character;
                     e.character = c;

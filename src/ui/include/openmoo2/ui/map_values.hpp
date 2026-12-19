@@ -32,6 +32,11 @@ struct MapValueTexts {
     std::string turns{};
 };
 
+// The monetary unit of a text language (Assets::language): German "MC", every other "BC".
+[[nodiscard]] inline std::string money_unit(unsigned language) {
+    return language == 1 ? "MC" : "BC";
+}
+
 [[nodiscard]] Expected<MapValueTexts, std::string> load_map_value_texts(Assets& assets);
 
 // A number as the panel writes it: groups of three digits joined by `separator`, '-' in front when negative.

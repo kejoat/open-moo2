@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/ui/map_values.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -206,7 +207,7 @@ void draw_panel_text(Surface& surface, const LeadersArt& art, const sim::LeaderR
     if (!status.empty()) {
         const render::TextStyle style = fitted_style(fonts, status_colours, status, 2, 2, 74, 1, 4);
         const std::int32_t h = face_height(fonts, style.font);
-        const std::int32_t offset = std::max(0, 12 - (h + 12) / 2);
+        const std::int32_t offset = std::min(0, 12 - (h + 12) / 2);
         print_centered(surface, fonts, style, 8 + 83 / 2, top + 96 + 1 + offset, status);
     }
 
@@ -449,6 +450,7 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
     }
     if (auto e = assets.e_strings()) {
         art->texts.e = *e;
+        art->texts.money_unit = money_unit(assets.language());
     } else {
         fail(e.error());
     }
@@ -522,13 +524,11 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
                                 state.fleet_flash % kFleetsSmallFrames);
     }
 
-    const std::string unit =
-        "BC";  // the monetary unit of the English data (language 1 prints MC; docs/re/leaders-screen.md)
     if (art.fonts) {
         for (std::size_t s = 0; s < rows.size(); ++s) {
             const bool lit = static_cast<std::int32_t>(s) == state.hover ||
                              static_cast<std::int32_t>(rows[s].record) == state.selected;
-            draw_panel_text(surface, art, rows[s], s, page, lit, unit);
+            draw_panel_text(surface, art, rows[s], s, page, lit, art.texts.money_unit);
         }
     }
 

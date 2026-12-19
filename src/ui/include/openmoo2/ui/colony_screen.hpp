@@ -30,6 +30,8 @@ namespace openmoo2::ui {
 inline constexpr render::Rect kColonyPanel{0, 0, 640, 151};
 inline constexpr render::Point kReturnButtonAt{556, 459};
 inline constexpr render::Point kLeadersButtonAt{556, 427};
+inline constexpr render::Rect kOfficerField{550, 357, 74,
+                                            89};  // the portrait of the star's leader, instead of the button
 inline constexpr render::Point kChangeButtonAt{519, 123};
 // BUY (COLPUPS.LBX 2, 38 x 22, drawn while the item can be bought; the frame picture holds the dim one).
 inline constexpr render::Rect kColonyBuyField{590, 123, 38, 22};
@@ -151,7 +153,8 @@ public:
     // index and the job (0 farmers, 1 workers, 2 scientists) of the drop.
     using Jobs = std::function<void(std::uint16_t colony, std::uint8_t pop, std::uint8_t job)>;
     void set_jobs_handler(Jobs jobs) { jobs_ = std::move(jobs); }
-    // LEADERS (drawn while no leader of the viewer serves at the star): opens the leaders screen on this star.
+    // LEADERS (drawn while no leader of the viewer serves at the star), or the panel of that leader: opens the leaders
+    // screen on this star.
     using Leaders = std::function<Transition(std::uint16_t star)>;
     void set_leaders_handler(Leaders leaders) { leaders_ = std::move(leaders); }
     // The screen is leaving: the app applies the original's rule for an empty queue (issue #199).

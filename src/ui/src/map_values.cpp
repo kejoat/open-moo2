@@ -155,7 +155,7 @@ Expected<MapValueTexts, std::string> load_map_value_texts(Assets& assets) {
     }
     const unsigned language = assets.language();
     MapValueTexts out;
-    out.money_unit = language == 1 ? "MC" : "BC";
+    out.money_unit = money_unit(language);
     out.research_unit = std::string{kResearchUnits[language < kResearchUnits.size() ? language : 0]};
     out.thousands = language == 1 ? ' ' : ',';
     struct Wanted {
