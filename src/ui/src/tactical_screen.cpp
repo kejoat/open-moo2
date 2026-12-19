@@ -13,6 +13,7 @@
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/tactical_anim.hpp"
 #include "openmoo2/ui/tactical_beams.hpp"
+#include "openmoo2/ui/tactical_effects.hpp"
 #include "tactical_aura.hpp"
 #include "tactical_sprites.hpp"
 
@@ -23,8 +24,7 @@ constexpr std::string_view kCombatArchive = "COMBAT.LBX";
 constexpr std::string_view kShipArchive = "CMBTSHP.LBX";
 constexpr std::string_view kPlanetArchive = "CMBTPLNT.LBX";
 constexpr std::size_t kEntryPanel = 0;
-constexpr std::size_t kEntryPalette = 11;  // a 1 x 1 picture that carries the whole combat palette
-constexpr std::size_t kEntryRing = 32;     // 32 + size class: the ring round the selected ship (4 frames)
+constexpr std::size_t kEntryRing = 32;  // 32 + size class: the ring round the selected ship (4 frames)
 constexpr std::size_t kEntryNebula = 35;
 constexpr std::size_t kEntrySpace = 46;
 constexpr std::size_t kEntryStars = 47;
@@ -39,7 +39,7 @@ constexpr std::uint8_t kCellBoxColour = 177;
 constexpr std::string_view kMonsterArchive = "MONSTER.LBX";
 constexpr std::int32_t kMonsterPalettes = 5;     // palette picture of a monster side = side + 5
 constexpr std::int32_t kMonsterSide = 8;         // sides from here on are no empires
-constexpr std::int32_t kOtherEngine = 10;        // sides from here on: the engine frame is the same for all ships
+constexpr std::int32_t kOtherEngine = 10;        // ships built by sides from here on move in their own way
 constexpr std::int32_t kGuardianPicture = 0x2C;  // a picture number of a ship that stands for a monster picture
 constexpr std::int32_t kGuardianEntry = 0x19;
 constexpr std::int32_t kPictureW = 640;
@@ -92,7 +92,10 @@ std::array<std::int32_t, 7> ship_key(const TacticalShip& s, std::int32_t anim, b
 
 // A ship that has had its turn (or left) shows its engines off.
 std::int32_t ship_picture_frame(const TacticalShip& s, std::int32_t tick) {
-    return s.still ? 0 : tactical_engine_frame(tick, s.owner >= kOtherEngine ? 0 : s.slot);
+    if (s.still) {
+        return 0;
+    }
+    return s.monster ? tick / 2 % 4 : tactical_engine_frame(tick, s.slot);
 }
 
 }  // namespace
@@ -233,7 +236,8 @@ Expected<TacticalSetup, std::string> parse_tactical_setup(std::string_view text)
             setup.planet_type = v[0];
             setup.planet_size = v[1];
         } else if (key == "ship" && need(9)) {
-            setup.ships.push_back({v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8] != 0, false});
+            setup.ships.push_back(
+                {v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8] != 0, false, false, v[1] >= kOtherEngine});
         } else {
             return fail(std::format("unknown line '{}' or wrong number of values ({})", key, v.size()));
         }
@@ -299,12 +303,6 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
     } else {
         fail(palette.error());
     }
-    if (auto combat = assets.picture(kCombatArchive, kEntryPalette); combat && (*combat)->palette) {
-        put_part(art->palette, *(*combat)->palette, 0);
-    } else {
-        fail(combat ? "COMBAT.LBX:11 has no palette part" : combat.error());
-    }
-    art->palette[0] = {};  // black on the running original's screen; the combat palette has another colour there
     art->panel = load(kCombatArchive, kEntryPanel);
     art->layers[0] = load(kCombatArchive, setup.nebula ? kEntryNebula : kEntrySpace);
     art->layers[1] = load(kCombatArchive, kEntryStars);
@@ -383,6 +381,13 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
         } else {
             fail(beams.error());
         }
+        const bool monsters = std::ranges::any_of(
+            setup.ships, [](const TacticalShip& s) { return s.slot > 0 && s.colour == kMonsterColour; });
+        if (auto effects = load_tactical_effect_art(assets, art->palette, monsters)) {
+            art->effects = std::move(*effects);
+        } else {
+            fail(effects.error());
+        }
         if (const std::string wrong = load_tactical_auras(assets, *art); !wrong.empty()) {
             fail(wrong);
         }
@@ -418,7 +423,7 @@ void draw_tactical_mover(Surface& surface, const TacticalArt& art, const Tactica
             const render::Point o = tactical_ship_offset(s.hull, s.facing);
             draw_tactical_energy(surface, art, s,
                                  {mover.x - setup.view_x * kTacticalCell, mover.y - setup.view_y * kTacticalCell},
-                                 mover.tick, true);
+                                 mover.tick, setup.hidden == s.slot);
             surface.draw(*it->second,
                          {mover.x - setup.view_x * kTacticalCell + o.x, mover.y - setup.view_y * kTacticalCell + o.y});
         }
@@ -560,6 +565,7 @@ TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::in
         } else {
             t.colour = side_colour(builder);
         }
+        t.monster = i > 0 && builder >= kOtherEngine;
         constexpr int kDone = 4;
         t.still = (c.ships.u8(i, sim::sf::flag_48) & kDone) != 0 || c.ships.u8(i, sim::sf::departed) != 0;
         t.removed = c.ships.u8(i, sim::sf::removed) != 0;
@@ -672,6 +678,7 @@ void TacticalScreen::start() {
         player_ = std::make_unique<TacticalPlayer>(
             [this](const sim::TacticalState& state) { return tactical_setup_at(state, setup_.viewer, mouse_); });
         player_->set_beam_art(art_ ? art_->beams : nullptr);
+        player_->set_effect_art(art_ ? art_->effects : nullptr);
         battle_->on_event([this](const sim::TacticalEvent& event, const sim::TacticalState& state) {
             player_->record(event, state);
         });

@@ -44,6 +44,7 @@ std::shared_ptr<const TacticalScene> TacticalPlayer::scene(const sim::TacticalSt
     s->state.combat.ships.w8(hidden, kFacing, panel_facing);
     s->setup = make_setup_(s->state);
     s->setup.hidden = hidden;
+    s->setup.stacks_apart = true;
     return s;
 }
 
@@ -65,6 +66,7 @@ void TacticalPlayer::clear() {
     background_.reset();
     before_turn_.reset();
     before_fire_.reset();
+    blast_scene_.reset();
     turning_ = -1;
 }
 
@@ -151,38 +153,59 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
         case Kind::volley:
             record_volley(event, state);
             break;
+        case Kind::stacks_begin:
+        case Kind::launch:
+        case Kind::stacks_step:
+        case Kind::stack_field:
+        case Kind::stack_hit:
+            record_stacks(event, state);
+            break;
+        case Kind::break_up:
+            record_break_up(event, state);
+            break;
+        case Kind::blast:
+        case Kind::blast_step:
+        case Kind::blast_harm:
+            record_blast(event, state);
+            break;
     }
 }
 
-void TacticalPlayer::record_volley(const sim::TacticalEvent& event, const sim::TacticalState& state) {
-    const auto still = std::make_shared<TacticalScene>(TacticalScene{make_setup_(state), state});
+TacticalBeamShip TacticalPlayer::beam_ship(const TacticalScene& scene, int slot) {
+    TacticalBeamShip out;
+    for (const TacticalShip& s : scene.setup.ships) {
+        if (s.slot == slot) {
+            out = {.size = kShieldSize.at(static_cast<std::size_t>(std::clamp(s.hull, 0, 5))),
+                   .hull = s.hull,
+                   .owner = s.owner,
+                   .colour = scene.setup.sides.contains(s.owner) ? scene.setup.sides.at(s.owner) : 0,
+                   .picture = s.picture,
+                   .facing = s.facing};
+        }
+    }
+    if (slot == 0) {
+        out.size = kPlanetShieldSize.at(static_cast<std::size_t>(std::clamp(scene.setup.planet_size, 0, 4)));
+    }
+    return out;
+}
+
+TacticalVolley TacticalPlayer::volley_of(const sim::TacticalEvent& event, const sim::TacticalState& state) const {
     TacticalVolley v;
     v.event = event;
     v.seed = state.combat.rng.seed();
     v.view_x = state.view_x * kTacticalCell;
     v.view_y = state.view_y * kTacticalCell;
-    const auto ship = [&](int slot) {
-        TacticalBeamShip out;
-        for (const TacticalShip& s : still->setup.ships) {
-            if (s.slot == slot) {
-                out = {.size = kShieldSize.at(static_cast<std::size_t>(std::clamp(s.hull, 0, 5))),
-                       .hull = s.hull,
-                       .owner = s.owner,
-                       .colour = still->setup.sides.contains(s.owner) ? still->setup.sides.at(s.owner) : 0,
-                       .picture = s.picture,
-                       .facing = s.facing};
-            }
-        }
-        if (slot == 0) {
-            out.size = kPlanetShieldSize.at(static_cast<std::size_t>(std::clamp(still->setup.planet_size, 0, 4)));
-        }
-        return out;
-    };
     v.colours = beam_colours_;
     v.balls = beam_balls_;
-    v.from = ship(event.ship);
+    return v;
+}
+
+void TacticalPlayer::record_volley(const sim::TacticalEvent& event, const sim::TacticalState& state) {
+    const auto still = whole(state);
+    TacticalVolley v = volley_of(event, state);
+    v.from = beam_ship(*still, event.ship);
     if (!event.at_stack) {
-        v.to = ship(event.target);
+        v.to = beam_ship(*still, event.target);
     }
     for (TacticalBeamFrame& beams : plan_beams(v, beam_art_.get())) {
         TacticalFrame f;
@@ -207,12 +230,12 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
         return;
     }
     surface.set_clip(kTacticalMapClip);
-    draw_tactical_stacks(surface, *art.panel, state, *art.combat, setup.tick, setup.hidden);
+    draw_tactical_stacks(surface, *art.panel, state, *art.combat, setup.tick, setup.stacks_apart ? setup.hidden : -1);
     surface.clear_clip();
     const TacticalPanel panel = tactical_panel(in_panel != nullptr ? *in_panel : state, battle, *art.combat, art.design,
                                                art.panel->texts, shown, art.specials, target);
     draw_tactical_panel(
-        surface, *art.panel, panel, state, *art.combat, setup.tick,
+        surface, *art.panel, panel, in_panel != nullptr ? *in_panel : state, *art.combat, setup.tick,
         [&](int ship) -> std::shared_ptr<const render::Sprite> { return tactical_portrait(*art.map, setup, ship); });
 }
 
@@ -228,6 +251,13 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
     setup.tick = frame.tick;
     draw_tactical_state(surface, art, setup, scene.state, scene.state.current, nullptr, {},
                         frame.panel ? &frame.panel->state : nullptr);
+    if (frame.list_empty) {
+        for (std::int32_t y = kTacticalList.y1; y <= kTacticalList.y2; ++y) {
+            for (std::int32_t x = kTacticalList.x1; x <= kTacticalList.x2; ++x) {
+                surface.pixels().put({x, y}, 0);
+            }
+        }
+    }
     surface.set_clip(kTacticalMapClip);
     if (frame.mover.slot >= 0) {
         draw_tactical_mover(surface, *art.map, setup, frame.mover);
@@ -236,6 +266,7 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
                                     frame.mover.slot);
         }
     }
+    draw_tactical_effects(surface, *art.map, setup, frame.ops_tick, frame.ops);
     if (frame.beams) {
         draw_beam_frame(surface, *art.map, art.panel, setup, *frame.beams);
     }

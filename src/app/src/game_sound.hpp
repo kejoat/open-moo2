@@ -30,7 +30,7 @@ public:
     bool start_music(audio::TrackId track, bool loop) override;
     void stop_music() override;
     [[nodiscard]] bool music_playing() const override;
-    bool play_effect(std::uint8_t entry) override;
+    bool play_effect(std::uint8_t entry, int pitch) override;
     void fade_effect(std::uint8_t entry) override;
     void stop_effects() override;
     void tick() override;
