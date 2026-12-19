@@ -391,6 +391,17 @@
    }
   },
   {
+   "id": "battle-films",
+   "why": "turns with the films of the battle step: which film, and the save after the turn (#260)",
+   "tests": [
+    "the films of the battle step and the game after them*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_BATTLE_FILM_CASES": "refs:orders/films.txt"
+   }
+  },
+  {
    "id": "turn-draws",
    "why": "played turns with their windows (statements, finished fields, offers): the same random state and records as the original",
    "tests": [
@@ -1083,7 +1094,6 @@
   }
  ],
  "excluded": {
-  "OPENMOO2_BATTLE_FILM_CASES": "turns with the films of the battle step (#260): its list is still pending (local/refs/orders/pending-260.txt); the coordinator turns this entry into a run when the list is merged",
   "OPENMOO2_STACK_REPORT": "prints the stack depth after test cases that pushed it deeper (Windows); for looking at a stack overflow",
   "OPENMOO2_SCREEN_DUMP": "writes our picture and a difference map of a screen case; for looking at one failure",
   "OPENMOO2_BATTLE_DUMP": "writes a dump of a differing case; for looking at one failure",
@@ -1115,5 +1125,5 @@
   "OPENMOO2_POPUP_DUMP": "writes pictures of a case",
   "MOO2_SMK_EXTRA_DIR": "a second folder of clips (other language); the game folder has them already"
  },
- "allowed_skips": [{"test": "the films of the battle step and the game after them are the original's", "reason": "its list of cases (#260, local/refs/orders/pending-260.txt) is pending; the coordinator makes it a run and removes this entry when the list is merged"}]
+ "allowed_skips": []
 }
