@@ -78,7 +78,7 @@ Classic games keep a journal too (it is not a rule option).
 
 | Command | Original | Validation (refusal code) | Effect |
 |---|---|---|---|
-| `MoveColonists{colony, pop, job}` | two clicks on the colony screen: a population row (pick up) and a job row (drop); [`colony-jobs.md`](../re/colony-jobs.md) | own non-outpost colony; `bad_pop` (index, job above 2); `pop_locked` (kind 9 picked or sent anywhere but farming, kind 8 sent to another job); `no_food_here` (farming on a planet with +0xE0 = 0) | the colonist and the identical ones after it, plus every idle colonist, get the job and the working bit; the colony is recalculated |
+| `MoveColonists{colony, pop, job}` | two clicks on the colony screen: a population row (pick up) and a job row (drop); [`colony-jobs.md`](../re/colony-jobs.md) | own non-outpost colony; `bad_pop` (index, job above 2); `pop_locked` (kind 9 picked or sent anywhere but farming, kind 8 sent to another job); `no_food_here` (farming on a planet with +0xE0 = 0); `job_full` (42 in the row, no free field) | the colonist and the identical ones after it, plus every idle colonist, get the job and the working bit; the colony is recalculated. If only some can take it, the order is accepted and `CommandResult::rest` names the reason for the others, who go on as before |
 | `ChooseResearch{field, app}` | a line of the research box or of the choice dialog ([`research-screen.md`](../re/research-screen.md)) | the empire plays; `bad_field` (not the first researchable field of a column, the target field included), `bad_app` (not among the field's up to 4 selectable apps, the placeholder 0, or the repeatable field's one app) | target field (+0x321) and app (+0x322); the points collected stay |
 | `MoveShips{ships, star, colonise_planet}` | a ship icon of the fleet panel marked and a click on a star ([`fleet-movement.md`](../re/fleet-movement.md)); the planets list's SEND buttons | the empire plays; `no_ships`, `bad_star`, `bad_ship` (free slot, other empire, mode above 2, listed twice, not at one place, colonise order for several ships or a non-colony ship), `bad_planet` (not a planet of the star), `trip_refused` (the planner: range, black hole lane, no drive, hyperspace flux; its message names the reason and the range gap) | the planner's trip is stored in every ship (`set_destination`: mode 2, 1000 + star, speed, turns left); a colony ship's target-planet word becomes 0xFFFF, or the colonise order (+0x24 = 1, +0x1C = planet) is stored |
 
@@ -134,6 +134,14 @@ RE: [`../re/leaders-screen.md`](../re/leaders-screen.md) "Actions", [`../re/lead
 **One command per visit**, because the original computes travel times and recalculations from the state at opening: a leader moved away
 and back in one visit travels 0 turns, in two visits 5. The screen keeps the list of steps, shows the view of a copy of the game after
 each (`save::to_leaders_view_after`) and sends the list on RETURN, Escape or any key that leaves the screen.
+
+## Order type 8: selling a building (2026-12-19, issue #245)
+
+| Command | Original | Validation (refusal code) | Effect |
+|---|---|---|---|
+| `SellBuilding{colony, building}`, text `sell P COLONY BUILDING` | a click on a building of the colony screen and YES ([`../re/colony-screen.md`](../re/colony-screen.md) "Orders on the screen") | own non-outpost colony; `bad_item` (no id 1..48, or the capital); `item_not_available` (the colony has none); `already_sold` (one sale per colony and turn) | the building goes as after a battle, half of its cost is added to the treasury, the colony is recalculated; no draws |
+
+Code: `sim/src/colony_orders.cpp`. The colony screen gives `MoveColonists`, `SendColonists` and `SellBuilding` from `app/src/colony_actions.cpp`.
 
 Still to do: ship design and refit (design screen, build screen: ship record creation, refit price),
 the fleet panel's other orders (scrap, split, engage, transport, attack: #248).

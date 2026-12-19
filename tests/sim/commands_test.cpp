@@ -117,7 +117,7 @@ TEST_CASE("commands: the text form round-trips and names what does not fit", "[c
     }
     CHECK(parse_command("  buy   3   7 ").has_value());
     CHECK(parse_command("").error() == "empty command");
-    CHECK(parse_command("sell 0 1").error().find("unknown command \"sell\"") != std::string::npos);
+    CHECK(parse_command("swap 0 1").error().find("unknown command \"swap\"") != std::string::npos);
     CHECK(parse_command("buy 0").error().find("needs 2 words") != std::string::npos);
     CHECK(parse_command("buy 9 1").error().find("player \"9\"") != std::string::npos);
     CHECK(parse_command("buy 0 250").error().find("colony \"250\"") != std::string::npos);
