@@ -163,18 +163,32 @@ wording that fit best and requires every pixel to be equal except the pointer re
 | d1 | 2 loop frames | races 2, 12; peace + research + trade, war with attitude -100 | 9..16 differ |
 | d3 | 3 loop frames | race 6 (exchange technology usable, "propose" dim) and race 10 (restricted menu) | 20..31 differ |
 
-**Solved 2026-12-19 (#249):** the pixels above were missing parts of the message's black outline. The original copies to the screen
-only what it marked as changed: per row from the first to the last changed group of four pixels (0x138CEE marks a rectangle). The
-background is put back exactly from the first to the last pixel the hologram draws in the row: of an old outline the pixels after that last pixel stay, also
-inside a copied group (*verified* with captures: hologram's last pixel 468, old outline left from 469). A text marks
-the rectangle from the left edge of its box (x 80) and from its first row on, so
+**Solved 2026-12-19 (#249, #270):** the pixels above were missing parts of the message's black outline.
+
+### What is copied to the screen
+
+The scene is drawn to a work buffer; a second buffer holds the background, and only marked parts go to the screen (*static*, 0x124ECB, 0x138CEE,
+0x12CD2D; the results *verified* with the captures). One pass, about nine a second:
+
+1. The hologram's next picture is drawn to both buffers. Its pictures have holes: pixels that did not change are not drawn. Then the texts and the
+   pointer are drawn to the work buffer.
+2. Every drawing is marked **per row as one span** in groups of four pixels; marks in the same row grow together, the gap between them included. There
+   are two lists: "copy to the screen" and "take back from the background". A picture of the hologram goes only to the first one, but **the last
+   picture of the round (31) and of the entrance (37)** to both, like the texts and the pointer.
+3. The copy spans go to the screen. Then the take-back spans are restored from the background, and they become the first copy spans of the next pass.
+
+A text marks the rectangle from the left edge of its box (x 80) and from its first row on, the pointer 27 x 25 pixels at its place (the old and the
+new one). The outline reaches one row higher and is in no mark of its own, so for the row above the first line:
 
 - the outline left of x 80 never appears;
-- the outline's row above the first text line appears only where the hologram changed something while the message was shown;
+- the rest appears only where the hologram, an older text or the pointer marked something while the message was shown. A pointer that crosses the row
+  uncovers everything between itself and the hologram;
 - when a message replaces one that began higher, its whole outline row appears, because the old text's rows are restored and copied;
-- the outline row of an earlier, lower message stays until the hologram covers it.
+- the outline row of an earlier, lower message is never cleared as such: it stays until the hologram draws over a pixel or the round's last picture
+  takes its span back. Outside that span it stays for good.
 
-`ui::audience_changes` and `draw_message` follow these rules, and the table's captures are now equal in every pixel.
+`ui::audience_outline` (`src/ui/src/audience_outline.cpp`) replays these passes for a row. Not in the remake: the pointer's marks while playing
+(`AudienceState::pointer` is only filled for captures).
 
 **Replayed audiences (#249):** `tests/app/audience_play_data_test.cpp` (`OPENMOO2_AUDIENCE_PLAY_CASES`) opens an audience on a save, makes
 the clicks that were made in the original and compares every picture, the number of draws, the saved game right after the audience and

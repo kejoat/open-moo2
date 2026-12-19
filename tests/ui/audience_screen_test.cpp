@@ -5,8 +5,11 @@
 #include "openmoo2/ui/audience_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <initializer_list>
+#include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace openmoo2;
@@ -605,40 +608,93 @@ TEST_CASE("audience scene: the exchange lines stay as they are until a command b
     CHECK(first_line() == "dim");  // nor in a war
 }
 
-TEST_CASE("audience scene: a row shows what the hologram changed since the message appeared", "[ui][audience]") {
+namespace {
+
+ui::AudienceColumns columns(std::initializer_list<std::pair<int, int>> spans) {
+    ui::AudienceColumns out;
+    for (const auto& [first, last] : spans) {
+        for (int x = first; x <= last; ++x) {
+            out.set(static_cast<std::size_t>(x));
+        }
+    }
+    return out;
+}
+
+ui::AudienceRowChange drawn(int first, int last) {
+    return {.first = first, .last = last, .pixels = columns({{first, last}})};
+}
+
+}  // namespace
+
+TEST_CASE("audience scene: the outline above a message shows where its row was copied to the screen",
+          "[ui][audience]") {
+    constexpr auto kStart = static_cast<std::int32_t>(ui::kAudienceEntranceFrames);
     ui::AudienceArt art;
-    art.loop_changes.resize(3);
-    art.loop_changes[0][100] = {.first = 160, .last = 167};
-    art.loop_changes[1][100] = {.first = 168, .last = 175};
-    art.loop_changes[2][100] = {.first = 240, .last = 243};
+    art.loop_changes.resize(ui::kAudienceLoopPictures);
     art.entrance_changes.resize(ui::kAudienceEntranceFrames);
+    art.loop_changes[0][100] = drawn(160, 167);
+    art.loop_changes[1][100] = drawn(169, 174);
+    art.loop_changes[2][100] = {.first = 240, .last = 250, .pixels = columns({{240, 240}, {250, 250}})};  // with a hole
     ui::AudienceState state;
-    state.room = 20;  // a click ended the entrance
-    state.cut = true;
-    state.frame = 10;  // the entrance: no text yet
-    CHECK(ui::audience_changes(art, state, 100).empty());
-    state.frame = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) + 1;
-    CHECK(ui::audience_changes(art, state, 100) == std::vector<render::ClipRect>{{168, 100, 175, 100}});
-    CHECK(ui::audience_changes(art, state, 99).empty());
-    state.message_frames = 1;  // together with the picture before: neighbours are one part
-    CHECK(ui::audience_changes(art, state, 100) == std::vector<render::ClipRect>{{160, 100, 175, 100}});
+    state.room = 20;
+    state.cut = true;  // a click ended the entrance: the hologram starts with its first frame
+    state.frame = 10;
+    std::vector<ui::AudienceRowText> texts{{.first = 0, .last = 90, .outline = columns({{100, 400}})}};
+    const auto outline = [&] { return ui::audience_outline(art, state, 100, texts); };
+    CHECK(outline().none());  // the entrance: no text yet
+    state.frame = kStart;
+    CHECK(outline() == columns({{160, 167}}));
     ++state.frame;
-    ++state.message_frames;
-    CHECK(ui::audience_changes(art, state, 100) ==
-          std::vector<render::ClipRect>{{160, 100, 175, 100}, {240, 100, 243, 100}});
-    art.entrance_changes[20][100] = {.first = 156, .last = 159};  // the greeting comes with the entrance's last picture
-    CHECK(ui::audience_changes(art, state, 100).front() == render::ClipRect{160, 100, 175, 100});
-    ++state.message_frames;
-    CHECK(ui::audience_changes(art, state, 100).front() == render::ClipRect{156, 100, 175, 100});
-    // A click during the entrance's last picture: the room is complete, the hologram starts with its first frame.
-    state.room = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) - 1;
-    art.entrance_changes.back()[100] = {.first = 120, .last = 123};
-    CHECK(ui::audience_changes(art, state, 100) ==
-          std::vector<render::ClipRect>{{120, 100, 123, 100}, {160, 100, 175, 100}, {240, 100, 243, 100}});
-    // After a complete entrance the hologram starts with its second frame.
-    state.cut = false;
-    CHECK(ui::audience_changes(art, state, 100) ==
-          std::vector<render::ClipRect>{{120, 100, 123, 100}, {168, 100, 175, 100}, {240, 100, 243, 100}});
+    CHECK(outline() == columns({{160, 175}}));  // groups of four pixels are copied
+    ++state.frame;
+    CHECK(outline() == columns({{160, 175}, {240, 251}}));
+    CHECK(ui::audience_outline(art, state, 99, texts).none());
+
+    SECTION(
+        "a complete entrance: the hologram starts with its second frame, the entrance's last one was marked twice") {
+        state.cut = false;
+        state.room = kStart - 1;
+        art.entrance_changes.back()[100] = drawn(120, 123);
+        state.frame = kStart;
+        CHECK(outline() == columns({{120, 123}}));
+        ++state.frame;  // one span from the first to the last mark
+        CHECK(outline() == columns({{120, 175}}));
+    }
+    SECTION("the outline of a message that is gone stays in the holes of the hologram's pictures") {
+        texts = {{.first = 1, .last = 90, .outline = columns({{100, 400}})}, {.first = 0, .last = 0}};
+        CHECK(outline() == columns({{160, 175}, {241, 249}, {251, 251}}));
+    }
+    SECTION("a text that covers the row clears it, and the next one is copied as a whole") {
+        texts = {{.first = 1, .last = 90, .covers = true, .left = 80},
+                 {.first = 0, .last = 0, .outline = columns({{100, 400}})}};
+        CHECK(outline() == columns({{100, 400}}));
+    }
+    SECTION("the pointer marks its rectangle too") {
+        state.pointer = {{.age = 0, .at = {300, 90}}};
+        CHECK(outline() == columns({{160, 175}, {240, 327}}));
+        state.pointer = {{.age = 0, .at = {300, 101}}};
+        CHECK(outline() == columns({{160, 175}, {240, 251}}));
+    }
+    SECTION("the round's last frame takes the row back from the background, so an old outline goes there") {
+        art.loop_changes[31][100] = drawn(200, 243);
+        state.frame = kStart + 40;
+        texts = {{.first = 35, .last = 90, .outline = columns({{100, 400}})}, {.first = 0, .last = 34}};
+        CHECK(outline() == columns({{160, 175}, {244, 251}}));
+    }
+    SECTION("many rounds later nothing is different") {
+        art.loop_changes[31][100] = drawn(200, 243);
+        for (std::size_t n = 32; n < ui::kAudienceLoopPictures; ++n) {
+            art.loop_changes[n] = art.loop_changes[n - 31];
+        }
+        texts = {{.first = 10, .last = 5000, .outline = columns({{100, 400}})},
+                 {.first = 0, .last = 9, .outline = columns({{50, 90}, {210, 230}})}};
+        for (std::int32_t n = 100; n < 131; ++n) {
+            state.frame = kStart + n;
+            const auto near = outline();
+            state.frame += 31 * 40;
+            CHECK(outline() == near);
+        }
+    }
 }
 
 TEST_CASE("audience scene: a click during the entrance leaves the room as far as it was drawn", "[ui][audience]") {

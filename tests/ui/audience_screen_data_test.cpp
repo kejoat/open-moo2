@@ -16,6 +16,7 @@
 // every frame and every alternative wording and keeps the best: that one must equal the capture in every pixel except
 // the `ignore` rectangles (the capture's mouse pointer). `selected=`
 // is the highlighted menu entry (0 when absent).
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <format>
@@ -237,7 +238,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
 
         base.empty_room = !view->talks;
 
-        // The frame: judged by the pixels no text covers (right of the menu, between header and message).
+        // The frame: judged by the pixels no text covers (right of the menu, between header and message, and below it).
         ui::AudienceArt scene = **art;
         ui::Surface surface;
         std::int32_t best_frame = 0;
@@ -250,7 +251,8 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
             state.frame = frame;
             state.selected = selected;
             ui::draw_audience(surface, scene, *view, state);
-            const Counts n = compare(surface, png->rgb, ignore, 40, 410, 200);
+            Counts n = compare(surface, png->rgb, ignore, 40, 410, 200);
+            n.differ += compare(surface, png->rgb, ignore, 466, 480).differ;  // below every message
             if (n.differ < best_differ) {
                 best_differ = n.differ;
                 best_frame = frame;
@@ -301,15 +303,41 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
                     state.frame = frame + later;
                     state.selected = selected;
                     // How long this message and each of those before it are shown.
-                    const std::int32_t lengths = state.past.empty() ? 1 : kLoop;
-                    for (std::int32_t n = 0; n < kLoop * lengths && best.differ > 0; ++n) {
-                        state.message_frames = n / lengths;
+                    // The first message is there since the hologram started, so its time is no unknown.
+                    const std::int32_t since_start =
+                        state.frame - static_cast<std::int32_t>(ui::kAudienceEntranceFrames) + 1;
+                    // Samples are enough for the others: what stays of an outline changes a few times a round.
+                    const std::vector<std::int32_t> shown_for =
+                        state.past.empty() ? std::vector<std::int32_t>{std::max(since_start, 0)}
+                                           : std::vector<std::int32_t>{5, 10, 15, 20, 25, 30};
+                    const std::vector<std::int32_t> before_for =
+                        state.past.size() < 2 ? std::vector<std::int32_t>{0} : std::vector<std::int32_t>{5, 15, 25};
+                    for (std::size_t n = 0; n < shown_for.size() * before_for.size() && best.differ > 0; ++n) {
+                        state.message_frames = shown_for[n / before_for.size()];
+                        const std::int32_t length = before_for[n % before_for.size()];
                         std::int32_t ended = state.message_frames + 1;
                         for (auto past = state.past.rbegin(); past != state.past.rend(); ++past) {
                             past->first = ended;
-                            past->last = ended + n % lengths;
-                            ended += n % lengths + 1;
+                            past->last = ended + length;
+                            ended += length + 1;
                         }
+                        if (!state.past.empty()) {
+                            if (state.past.front().first > since_start) {
+                                continue;
+                            }
+                            state.past.front().last = since_start;
+                        }
+                        // After a click the capture tool moved the pointer between the top left corner and its place
+                        // near the bottom right one, over the rows above the message (here in one pass): while one of
+                        // the messages since the first click was shown, or the click of this capture came last.
+                        for (std::size_t k = 1; k <= state.past.size(); ++k) {
+                            const std::int32_t age = k < state.past.size()
+                                                         ? (state.past[k].first + state.past[k].last) / 2
+                                                         : state.message_frames / 2;
+                            state.pointer = {{.age = age, .at = {549, 411}}};
+                            try_state(state, slot);
+                        }
+                        state.pointer.clear();
                         try_state(state, slot);
                     }
                 }

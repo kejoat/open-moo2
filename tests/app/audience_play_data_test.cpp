@@ -264,8 +264,18 @@ struct Replay {
                 past->last = ended + length;
                 ended += length + 1;
             }
-            if (state.past.empty() && n % kLoop != 0) {
-                continue;
+            // The first message is there since the hologram started, so its time is no unknown.
+            const std::int32_t since_start = state.frame - kEntrance + 1;
+            if (state.past.empty()) {
+                if (n % (kLoop * kLoop) != 0) {
+                    continue;
+                }
+                state.message_frames = since_start;
+            } else {
+                if ((state.past.size() == 1 && n % kLoop != 0) || state.past.front().first > since_start) {
+                    continue;
+                }
+                state.past.front().last = since_start;
             }
             if (const int differ = differing(state, kMessageRows, 480); differ < message) {
                 message = differ;

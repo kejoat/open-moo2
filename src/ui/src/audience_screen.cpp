@@ -78,6 +78,9 @@ std::array<AudienceRowChange, kScreenSize.h> changed_rows(const render::Sprite& 
         const std::int32_t last = std::min(run.column + static_cast<std::int32_t>(run.count), kScreenSize.w) - 1;
         row.first = row.last < 0 ? run.column : std::min(row.first, run.column);
         row.last = std::max(row.last, last);
+        for (std::int32_t x = std::max<std::int32_t>(0, run.column); x <= last; ++x) {
+            row.pixels.set(static_cast<std::size_t>(x));
+        }
     }
     return rows;
 }
@@ -473,60 +476,6 @@ std::uint8_t audience_wordings(Assets& assets, std::size_t message) {
 
 namespace {
 
-using Columns = std::array<bool, kScreenSize.w>;
-
-// The columns of the row the loop frames `first` .. `last` before the shown one changed (0 = the shown one): exactly,
-// or in the groups of four pixels that are copied to the screen.
-enum class Width : std::uint8_t { exact, groups };
-Columns changed_columns(const AudienceArt& art, const AudienceState& state, std::int32_t first, std::int32_t last,
-                        std::int32_t row, Width width) {
-    Columns out{};
-    if (art.loop_changes.empty()) {
-        return out;
-    }
-    // After a complete entrance the hologram starts with its second frame (0x17BB2); its first one, which looks like
-    // the finished room but marks more as changed, is drawn only when a click ended the entrance.
-    const std::int32_t shown = state.frame - static_cast<std::int32_t>(kAudienceEntranceFrames);
-    const auto add = [&](std::int32_t n) {
-        const auto& rows = n > shown || (n == shown && !state.cut)
-                               ? art.entrance_changes.at(static_cast<std::size_t>(state.room))
-                               : art.loop_changes.at(audience_loop_picture(shown - n));
-        const AudienceRowChange& part = rows.at(static_cast<std::size_t>(row));
-        const bool groups = width == Width::groups && part.last >= 0;
-        const std::int32_t end = groups ? part.last / 4 * 4 + 3 : part.last;
-        for (std::int32_t x = groups ? part.first / 4 * 4 : part.first; x <= end; ++x) {
-            out.at(static_cast<std::size_t>(x)) = true;
-        }
-    };
-    const std::int32_t oldest = std::min(last, shown);
-    // One round has every frame but the very first one.
-    for (std::int32_t n = first; n <= std::min(oldest, first + static_cast<std::int32_t>(kAudienceLoopFrames)); ++n) {
-        add(n);
-    }
-    if (oldest == shown && first <= shown) {
-        add(shown);
-    }
-    if (last > shown && first <= shown + 1) {
-        add(shown + 1);  // the text of the greeting comes with the last picture of the entrance
-    }
-    return out;
-}
-
-std::vector<render::ClipRect> parts_of(const Columns& columns, std::int32_t row) {
-    std::vector<render::ClipRect> out;
-    for (std::int32_t x = 0; x < kScreenSize.w; ++x) {
-        if (!columns[static_cast<std::size_t>(x)]) {
-            continue;
-        }
-        if (!out.empty() && out.back().x2 == x - 1) {
-            ++out.back().x2;
-        } else {
-            out.push_back({x, row, x, row});
-        }
-    }
-    return out;
-}
-
 render::ParagraphLayout message_layout(const render::FontSet& fonts, const std::string& message) {
     render::ParagraphStyle ps;
     ps.font = kHeaderFont;
@@ -540,8 +489,8 @@ std::int32_t message_top(const render::ParagraphLayout& layout) {
     return kMessageCentreY - (layout.height() + 1) / 2;
 }
 
-void draw_message_line(Surface& surface, const render::FontSet& fonts, const render::ParagraphLayout& layout,
-                       std::size_t line, std::span<const render::ClipRect> parts) {
+void draw_message_line(render::Framebuffer8& fb, const render::FontSet& fonts, const render::ParagraphLayout& layout,
+                       std::size_t line, std::int32_t y, const render::ClipRect& part) {
     render::ParagraphLayout one = layout;
     one.lines = {layout.lines[line]};
     std::int32_t w = 0;
@@ -550,49 +499,84 @@ void draw_message_line(Surface& surface, const render::FontSet& fonts, const ren
         ts.hspace = layout.style.hspace;
         w += render::text_width(fonts, ts, run.text);
     }
-    const render::Point at{kMessageCentreX - w / 2,
-                           message_top(layout) + static_cast<std::int32_t>(line) * layout.pitch};
-    for (const render::ClipRect& part : parts) {
-        render::draw_paragraph(surface.pixels(), fonts, one, at, &part);
-    }
+    render::draw_paragraph(fb, fonts, one, {kMessageCentreX - w / 2, y}, &part);
 }
 
-// The message at the bottom: wrapped, every line centred, the block centred vertically. The original copies to the
-// screen only what it marked as changed, in groups of four pixels. A text marks the rectangle from the left edge of
-// its box and from its first row on, so the outline left of the box is missing, and the outline's row above the first
-// line shows only where the hologram changed while the message was shown.
+constexpr std::int32_t kMessageLeft = (kMessageCentreX - kMessageWidth / 2) / 4 * 4;
+
+// The outline of a message in the row above its first line.
+AudienceColumns outline_above(const render::FontSet& fonts, const render::ParagraphLayout& layout) {
+    AudienceColumns out;
+    constexpr std::uint8_t kBlank = 1;
+    render::Framebuffer8 strip({kScreenSize.w, 2}, kBlank);
+    draw_message_line(strip, fonts, layout, 0, 1, {0, 0, kScreenSize.w - 1, 0});
+    for (std::int32_t x = 0; x < kScreenSize.w; ++x) {
+        out[static_cast<std::size_t>(x)] = strip.at({x, 0}) != kBlank;
+    }
+    return out;
+}
+
+// The message at the bottom: wrapped, every line centred, the block centred vertically. The original marks the
+// rectangle from the left edge of its box and from its first row on, so the outline left of the box is missing, and the
+// row above the first line shows only what other things marked there (`audience_outline`).
 void draw_message(Surface& surface, const AudienceArt& art, const AudienceState& state) {
     const render::FontSet& fonts = *art.fonts;
-    const auto layout = message_layout(fonts, state.message.empty() ? art.message : state.message);
-    const std::int32_t top = message_top(layout);
+    struct Shown {
+        std::int32_t first = 0, last = 0, top = 0;
+        bool blank = false;
+        AudienceColumns outline{};
+    };
+    std::vector<Shown> shown;
+    const auto add = [&](const std::string& message, std::int32_t first, std::int32_t last) {
+        const auto layout = message_layout(fonts, message.empty() ? art.message : message);
+        Shown one{
+            .first = first, .last = last, .top = message_top(layout), .blank = message == " " || layout.lines.empty()};
+        if (!one.blank) {
+            one.outline = outline_above(fonts, layout);
+        }
+        shown.push_back(one);
+        return layout;
+    };
     for (const AudiencePastMessage& past : state.past) {
-        const auto old = message_layout(fonts, past.message.empty() ? art.message : past.message);
-        const std::int32_t row = message_top(old) - 1;
-        if (old.lines.empty() || (!layout.lines.empty() && top <= row)) {
-            continue;  // the new text covers the row
-        }
-        Columns left = changed_columns(art, state, 0, past.last, row, Width::groups);
-        const Columns since = changed_columns(art, state, 0, past.first - 1, row, Width::exact);
-        for (std::size_t x = 0; x < left.size(); ++x) {
-            left[x] = left[x] && !since[x];
-        }
-        draw_message_line(surface, fonts, old, 0, parts_of(left, row));
+        (void)add(past.message, past.first, past.last);
     }
-    std::vector<render::ClipRect> parts = state.empty_room
-                                              ? std::vector<render::ClipRect>{{0, top - 1, kScreenSize.w - 1, top - 1}}
-                                              : audience_changes(art, state, top - 1);
-    if (!state.past.empty() && state.past.back().first == state.message_frames + 1) {
-        // The message before this one was taken off the screen in the same step: all rows from its first one on
-        // changed.
-        const auto& before = state.past.back().message;
-        const auto old = message_layout(fonts, before.empty() ? art.message : before);
-        if (before != " " && !old.lines.empty() && message_top(old) < top) {
-            parts = {{(kMessageCentreX - kMessageWidth / 2) / 4 * 4, top - 1, kScreenSize.w - 1, top - 1}};
+    const auto layout = add(state.message, 0, state.message_frames);
+    const std::int32_t top = shown.back().blank ? kScreenSize.h : shown.back().top;
+    std::vector<std::int32_t> rows;
+    for (const Shown& one : shown) {
+        if (!one.blank && one.top - 1 < top && std::ranges::find(rows, one.top - 1) == rows.end()) {
+            rows.push_back(one.top - 1);
         }
     }
-    parts.push_back({(kMessageCentreX - kMessageWidth / 2) / 4 * 4, top, kScreenSize.w - 1, kScreenSize.h - 1});
+    for (const std::int32_t row : rows) {
+        AudienceColumns columns;
+        if (state.empty_room || state.still) {  // nothing moves: the whole screen was copied with the message
+            columns = row == top - 1 ? shown.back().outline : AudienceColumns{};
+        } else {
+            std::vector<AudienceRowText> texts;
+            for (const Shown& one : shown) {
+                const bool covers = !one.blank && one.top <= row;
+                const bool outlined = !one.blank && one.top - 1 == row;
+                texts.push_back({.first = one.first,
+                                 .last = one.last,
+                                 .covers = covers,
+                                 .left = kMessageLeft,
+                                 .outline = outlined ? one.outline : AudienceColumns{}});
+            }
+            columns = audience_outline(art, state, row, texts);
+        }
+        for (std::int32_t x = 0; x < kScreenSize.w; ++x) {
+            if (columns[static_cast<std::size_t>(x)]) {
+                surface.pixels().put({x, row}, 0);
+            }
+        }
+    }
+    if (shown.back().blank) {
+        return;
+    }
     for (std::size_t i = 0; i < layout.lines.size(); ++i) {
-        draw_message_line(surface, fonts, layout, i, parts);
+        draw_message_line(surface.pixels(), fonts, layout, i, top + static_cast<std::int32_t>(i) * layout.pitch,
+                          {kMessageLeft, top, kScreenSize.w - 1, kScreenSize.h - 1});
     }
 }
 
@@ -615,10 +599,6 @@ void draw_cut_room(render::Framebuffer8& out, const AudienceArt& art, std::size_
 }
 
 }  // namespace
-
-std::vector<render::ClipRect> audience_changes(const AudienceArt& art, const AudienceState& state, std::int32_t row) {
-    return parts_of(changed_columns(art, state, 0, state.message_frames, row, Width::groups), row);
-}
 
 void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view,
                    const AudienceState& state) {

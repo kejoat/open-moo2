@@ -8,12 +8,14 @@
 // handlers the app sets (docs/re/diplomacy-actions.md): the treaty and break submenus, the confirmations of war and
 // surrender, the counter-offer question and the reply message; without handlers only "good bye" works.
 #include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -48,10 +50,14 @@ struct AudienceMenuText {
     std::vector<std::string> entries{};
 };
 
-// What a frame changes in a screen row: the columns of the first and of the last pixel drawn (last < 0: nothing).
+using AudienceColumns = std::bitset<static_cast<std::size_t>(kScreenSize.w)>;  // columns of a screen row
+
+// What a frame draws in a screen row: the columns of the first and of the last pixel (last < 0: nothing), and all of
+// them (the hologram's pictures have holes).
 struct AudienceRowChange {
     std::int32_t first = 0;
     std::int32_t last = -1;
+    AudienceColumns pixels{};
 };
 
 struct AudienceArt {
@@ -125,8 +131,8 @@ enum class AudienceLevel : std::uint8_t {
 // How many wordings the player's data has for a message of the diplomacy texts (0 = the entry is missing or empty).
 [[nodiscard]] std::uint8_t audience_wordings(Assets& assets, std::size_t message);
 
-// A message shown before: it is gone, but the outline above its first line stays on the screen where the hologram has
-// not changed since (`audience_changes`). It was shown during the loop frames `first` .. `last` before the present one.
+// A message shown before: it is gone, but parts of the outline above its first line can stay on the screen
+// (`audience_outline`). It was shown during the loop frames `first` .. `last` before the present one.
 struct AudiencePastMessage {
     std::string message{};
     std::int32_t first = 0;
@@ -146,6 +152,12 @@ struct AudiencePastMessage {
                                                               std::string_view viewer_race, std::string_view other_race,
                                                               AudienceArt& art);
 
+// The pointer stood at `at` `age` loop frames before the present one.
+struct AudiencePointer {
+    std::int32_t age = 0;
+    render::Point at{};
+};
+
 // What changes while the scene is open (presentation state).
 struct AudienceState {
     std::int32_t frame = 0;  // 0 .. 37: the entrance; then 38 + n: n hologram frames since its start
@@ -155,6 +167,7 @@ struct AudienceState {
     bool empty_room = false;                  // the empire refuses to talk: the room as it starts, without a hologram
     std::int32_t message_frames = 0;          // how many loop frames came after the one the message appeared with
     std::vector<AudiencePastMessage> past{};  // the newest one last
+    std::vector<AudiencePointer> pointer{};   // passes over the messages' rows (only known for captures)
     std::int32_t selected = 0;                // the highlighted menu entry
     AudienceLevel level = AudienceLevel::main;
     std::string message{};        // replaces the greeting once the empire answered something
@@ -177,10 +190,21 @@ struct AudienceHandlers {
 [[nodiscard]] std::string fill_audience_text(std::string_view text, const sim::AudienceView& view,
                                              std::string_view viewer_race, std::string_view other_race);
 
-// The parts of a screen row the hologram changed since the message appeared: the original marks per row the first and
-// the last changed group of four pixels of every drawn frame and copies that to the screen.
-[[nodiscard]] std::vector<render::ClipRect> audience_changes(const AudienceArt& art, const AudienceState& state,
-                                                             std::int32_t row);
+// A message as one screen row sees it, shown from `last` to `first` loop frames before the present one: it covers the
+// row from the column `left` on, or has its outline there, the row above its first line.
+struct AudienceRowText {
+    std::int32_t first = 0;
+    std::int32_t last = 0;
+    bool covers = false;
+    std::int32_t left = 0;
+    AudienceColumns outline{};
+};
+
+// The columns of the row where the outline of the messages is on the screen (audience_outline.cpp): the original copies
+// per row only the span from the first to the last thing marked as changed, and clears old texts but not their outline.
+// `texts`: every message since the scene opened, the oldest first.
+[[nodiscard]] AudienceColumns audience_outline(const AudienceArt& art, const AudienceState& state, std::int32_t row,
+                                               std::span<const AudienceRowText> texts);
 
 void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view, const AudienceState& state);
 
