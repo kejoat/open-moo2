@@ -30,8 +30,6 @@ namespace openmoo2::ui {
 inline constexpr render::Rect kColonyPanel{0, 0, 640, 151};
 inline constexpr render::Point kReturnButtonAt{556, 459};
 inline constexpr render::Point kLeadersButtonAt{556, 427};
-inline constexpr render::Rect kOfficerField{550, 357, 74,
-                                            89};  // the portrait of the star's leader, instead of the button
 inline constexpr render::Point kChangeButtonAt{519, 123};
 // BUY (COLPUPS.LBX 2, 38 x 22, drawn while the item can be bought; the frame picture holds the dim one).
 inline constexpr render::Rect kColonyBuyField{590, 123, 38, 22};
