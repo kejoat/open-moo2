@@ -85,9 +85,8 @@ Nothing of it exists yet; the mod layer (ADR 0009, #158) is empty too. ADR 0013 
 2. **Window resolution and an own font for the editor**, although the game's other screens stay at 480 rows (ADR 0004,
    D1)? *Recommendation: yes, only for the editor and the campaign's own pictures; the font is a free one (open font
    licence), you approve it by name.*
-3. **Video:** (a) only pictures, scenes and Smacker, (b) in addition WebM with AV1 and Opus (two libraries: dav1d,
-   libopus), (c) in addition MPEG-1 with an own decoder. *Recommendation: start with (a), then (b) after the security
-   check; (c) only if you want no library.*
+3. **Video:** decided by the owner on 2026-12-19: own video files are deferred (#290). Sequences use only what the game
+   already has: its scenes and clips, played from the player's own data, with the author's texts. No new library.
 4. **Scope of 1.0:** everything, or a part? ADR 0013 has the scenario editor after 1.0. *Recommendation: steps 1 to 14
    of the plan in 1.0 (playing, editor on generated galaxies, first campaign); galaxies drawn star by star and own video
    after it.*

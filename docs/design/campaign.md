@@ -236,7 +236,10 @@ the question is how easy it is and what we carry for it.
 | MP4 with H.264 and AAC | everybody has it | system decoders differ per platform, others need patent licences | licence pools | a different path on Windows and Linux | no |
 | FFmpeg as a library | everything | - | LGPL duties | rejected before for size and risk ([`videos.md`](videos.md) section 3) | no |
 
-**Recommendation** (the owner decides): start without a new format (pictures, scenes, Smacker). Then add WebM with
+**Decided (owner, 2026-12-19):** own video files are deferred (#290); for now sequences use only the scenes and clips
+the game already has, with the author's texts. The comparison above and the proposal below stay for later.
+
+**Proposal for later:** start without a new format (pictures, scenes, Smacker). Then add WebM with
 exactly one profile: AV1, 8 bit, 4:2:0, at most 1920 x 1080 and 30 pictures per second; Opus, stereo, 48 kHz. Everything
 else is refused with a sentence that names the conversion. `openmoo2-tool campaign video-help` prints ready commands for
 FFmpeg and the settings for HandBrake; the editor shows the same text when somebody drops an MP4. The size is checked in
