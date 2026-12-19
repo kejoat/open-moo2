@@ -274,6 +274,10 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
                 out.reply = 0x8A;
             }
         }
+        // An empire that remembers too little kindness says so instead, and its memory of gifts starts anew.
+        Diplomacy::I message = out.reply;
+        dip.grumpy_reply(other, a, message);
+        out.reply = static_cast<std::int32_t>(message);
         dip.refusal_penalty(a, other);
         const int comp = (o.kind == 7 || o.kind == 8) ? 1 : (o.kind == 3 ? 3 : 0);
         const int off = dip::kRel0 + dip::kRelStep * comp;
@@ -937,10 +941,8 @@ bool shows_reply(const Command& command, const CommandResult& out) {
     if (std::holds_alternative<ExchangeTech>(command.order)) {
         return out.answer == 0;  // an agreed exchange has a fixed text
     }
-    if (std::holds_alternative<Demand>(command.order) || std::holds_alternative<OfferGift>(command.order)) {
-        return out.reply != 0;
-    }
-    return std::holds_alternative<ProposeTreaty>(command.order) || std::holds_alternative<BreakTreaty>(command.order);
+    return std::holds_alternative<ProposeTreaty>(command.order) || std::holds_alternative<BreakTreaty>(command.order) ||
+           std::holds_alternative<Demand>(command.order) || std::holds_alternative<OfferGift>(command.order);
 }
 
 // The empire an order of the audience is about; -1 for the orders of the races screen.

@@ -1,6 +1,6 @@
 # The audience scene (diplomacy: asking an empire for an audience)
 
-Status 2026-12-17 (issue #188). How the 1.31 original draws the audience with another empire, in own words with own names
+Status 2026-12-19 (issues #188, #249). How the 1.31 original draws the audience with another empire, in own words with own names
 (`labels.csv`). Sources: static reading of the 1.31 EXE in Ghidra (a private copy of the shared project) and headless DOSBox
 Staging 0.83.1 captures of the English 1.31 install (instance id 93), compared pixel for pixel with the remake (`tests/ui/
 audience_screen_data_test.cpp`). The screen that opens it and the rules behind it: [`diplomacy-screen.md`](diplomacy-screen.md),
@@ -16,7 +16,7 @@ The player asks an empire for an audience: the diplomacy screen's AUDIENCE butto
 portrait opens the scene (REPORT, DECLARE WAR and IGNORE are the same kind of mode, see `diplomacy-screen.md`). A full-screen
 picture of a hall shows the ambassador of the other empire as a translucent hologram; at the top the header, at the left the menu
 of what the viewer may do, at the bottom the ambassador's greeting. Since #190 the menu entries send commands (treaty proposals, ending treaties, war, surrender, demands and gifts with their pickers for empires, technologies and amounts;
-[`diplomacy-actions.md`](diplomacy-actions.md)); exchange of technology does nothing yet (and the system entries of the demand and gift menus are dim). "Good bye" and Escape leave,
+[`diplomacy-actions.md`](diplomacy-actions.md)), the exchange of technology and the system pickers included. "Good bye" and Escape leave,
 a click or a key skips the entrance.
 It opens with the AUDIENCE mode of the diplomacy screen (`--diplomacy`, then the button and the portrait) and with the start
 option `--audience N` (the empire number N, needs `--load`).
@@ -32,11 +32,13 @@ For the race `r` of the other empire (0..12, the player record's race byte +0x25
   alone is a delta); the entrance is the 38 frames played once, frame 37 is the finished room.
 - **`14 + 2 r`**: 480 x 480 (558 x 480 for race 11), 32 frames, flag 0x20: the hologram. **Drawn at (0, 0)** over the finished room
   (not centred), frames again drawn over each other from frame 0 up to the shown one (*verified*: the capture equals the composition
-  of the room's frame 37 and the hologram frames 0..k for one k; every other k differs in thousands of pixels). The loop shows
-  frames 0..31 and starts again with frame 0 on the empty room. The hologram's stripes are part of the pictures, no blending.
+  of the room's frame 37 and the hologram frames 0..k for one k; every other k differs in thousands of pixels). **The loop never shows frame 0 again** (*verified* 2026-12-19, static + captures):
+  after frame 31 the counter goes to frame 1, and the frames are drawn over what the round before left, not over the empty room.
+  Frame 0 is the only whole picture, so from the second round on a few pixels of the last frames stay. The remake keeps 32 pictures of
+  the first and 31 of the later rounds (`audience_loop_picture`). The hologram's stripes are part of the pictures, no blending.
 
 The text never covers the entrance: the header, menu and message appear when the room is finished (*verified (run)*: no text in
-the early captures). The original picks a random start frame of the loop (static: a random number in front of the loop); the remake
+the early captures). The loop starts with frame 0 or 1 (*static*: an argument of the loader, no random number); the remake
 starts with frame 0. The entrance's pace is **static** (2026-12-18): every picture is drawn after waiting until two ticks of the 18.2 Hz BIOS clock have passed since the start of its pass (start-of-pass routine and wait routine around the pass), so about 9.1 pictures a second; the remake counts the 60 Hz screen ticks against that clock (`AudienceScreen::tick`). The hologram loop's pace is the same in the remake (*hypothesis*: the original's loop runs in the menu loop's redraw callback; its own wait was not found); a live time measurement was not made.
 
 ## Texts (verified)
@@ -62,11 +64,14 @@ Texts: the header is JIMTEXT2 message 68 (race name code 0x86 and a title word);
 JIMTEXT messages 31..38 (propose, break, demand, gift, exchange technology, declare war, surrender, good bye); JIMTEXT messages
 are six languages interleaved (entry `6 n + language`). The greeting is an alternative of DIPLOMS? entry `0x80 + (attitude <
 -12)` (`DIPLOMSE` for English; E, G, F, S, I by language): the used slots are alternative wordings of the message and the original
-draws one with the game's generator (static). The placeholders the greetings use are **0x80 the viewer's leader name, 0x81 the
+draws one with the game's generator: **one draw per message shown** (*verified* 2026-12-19, the generator's steps counted in 19
+audiences); a fixed text (the exchange's answer, the pickers' prompts) draws nothing. The placeholders the greetings use are **0x80 the viewer's leader name, 0x81 the
 viewer's race name, 0x82 the other race's name, 0x83 the other leader's name** (race names are E strings `645 + race`; the leader
-names are the player records' names); *verified* in 8 different greeting wordings of the captures. The remake picks the wording
-without touching the game's generator (`pick`, the app uses stardate, viewer and empire so a turn keeps its wording).
-The wording the capture shows is not known, so the test tries every alternative.
+names are the player records' names); *verified* in 8 different greeting wordings of the captures. The greeting is the pick of
+the fourth draw after the state the audience opens with (*verified* with one save; the opening itself draws, see the exchange lines in
+`diplomacy-actions.md`); the remake looks that state up without touching the game's generator (`AudienceView::greeting_wording`).
+Every command hands the state in front of its message's draw to the scene (`CommandResult::reply_wording`, `offer_wording`,
+`farewell_wording`).
 
 ## The menu (verified, hypothesis where marked)
 
@@ -120,6 +125,10 @@ sentence from `JIMTEXT2` after them (*static*).
 Entry flags and the leaving flow of the original (static): "good bye" or a refusal fades the scene out, plays the farewell message and
 returns to the diplomacy screen, which draws again from the changed records. The remake pops to the diplomacy screen at once.
 
+**After a surrender** (*verified* 2026-12-19): the scene closes without a message. As soon as the galaxy map is open again, it presses TURN
+by itself (*static*: the map's loop, 0x86188, does so while the player's own byte +0xE72 names another empire). The turn hands the
+empire over, no human is left and the losing film plays. The remake: `GalaxyMapScreen::set_turn_demand`.
+
 ## Verification
 
 13 captures of three edited saves (`local/tmp/audience/`, the saves of the diplomacy screen work: d1, d2, d3) compared with
@@ -133,8 +142,17 @@ wording that fit best and requires every pixel to be equal except the pointer re
 | d1 | 2 loop frames | races 2, 12; peace + research + trade, war with attitude -100 | 9..16 differ |
 | d3 | 3 loop frames | race 6 (exchange technology usable, "propose" dim) and race 10 (restricted menu) | 20..31 differ |
 
-**Open:** in the loop frames 8 to 35 pixels in the **row right above the first message line** differ (the black upper outline of some
-glyph tops is missing in the capture while it is present for others; no rule found; not seen in the entrance frames, which have no
-text). Everything else in the 307,200 pixels is equal. Not covered by a capture: the refusal scene, the pointer-over-entry hot
-rectangles, races 1, 4, 5, 7, 8, 11 (the scene code is the same for every race), the German and other languages, the entrance
-pace and the loop's start frame, the farewell fade, the other menu entries' dialogs (#190), the network audience.
+**Solved 2026-12-19 (#249):** the pixels above were missing parts of the message's black outline. The original copies to the screen
+only what it marked as changed: per row the first and the last changed group of four pixels (0x138CEE marks a rectangle). A text marks
+the rectangle from the left edge of its box (x 80) and from its first row on, so
+
+- the outline left of x 80 never appears;
+- the outline's row above the first text line appears only in the groups the hologram changed while the message was shown;
+- when a message replaces one that began higher, its whole outline row appears, because the old text's rows are restored and copied;
+- the outline row of an earlier, lower message stays until the hologram covers it.
+
+`ui::audience_changes` and `draw_message` follow these rules, and the table's captures are now equal in every pixel.
+
+**Replayed audiences (#249):** `tests/app/audience_play_data_test.cpp` (`OPENMOO2_AUDIENCE_PLAY_CASES`) opens an audience on a save, makes
+the clicks that were made in the original and compares every picture, the number of draws, the saved game right after the audience and
+the saved game after the next turn. A capture of DOSBox can be torn at y 120 (it draws a picture in four parts): use the second capture.
