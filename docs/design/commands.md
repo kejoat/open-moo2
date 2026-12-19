@@ -157,6 +157,7 @@ numbers of the rule tables, empty slots at the end left out, every byte of the n
 (`sim::DesignEditor`) uses the same routines, so what BUILD offers the order takes. Checks: `tests/sim/design_editor_test.cpp`, the order
 cases against saves of the original and the stored records of the design cases ([`../re/ship-design-screen.md`](../re/ship-design-screen.md)
 "Verification").
+
 ## Order type 10: conquered people (2026-12-19, issue #264)
 
 | Command | Original | Validation (refusal code) | Effect |

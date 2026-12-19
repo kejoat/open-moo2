@@ -228,7 +228,7 @@ void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
     style.colours[0] = text_ramp(remap, text_base);
     style.outline_style = 0;
     // Standard printing of font 3 (spacing 2 after every glyph, the space included), lines centred in the box.
-    const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, kNoticeTextWidth);
+    const render::ParagraphLayout layout = render::fitted_paragraph(fonts, style, text, kNoticeTextWidth);
     const std::int32_t pitch = layout.pitch;
     // The box is sized for lines x pitch - 1 pixels of text.
     const std::int32_t text_height = static_cast<std::int32_t>(layout.lines.size()) * pitch - 1;
@@ -241,14 +241,15 @@ void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
     ts.outline_style = 0;
     for (const render::ParagraphLine& line : layout.lines) {
         for (const render::ParagraphRun& run : line.runs) {
-            widest = std::max(widest, render::text_width(fonts, ts, run.text));
+            widest = std::max(widest, run.x + render::text_width(fonts, ts, run.text));
         }
     }
     const std::int32_t left = geo.at.x + kNoticeTextInset + (kNoticeInner - widest + 1) / 2;
     for (std::size_t i = 0; i < layout.lines.size(); ++i) {
         for (const render::ParagraphRun& run : layout.lines[i].runs) {
             render::draw_text(surface.pixels(), fonts, ts,
-                              {left, geo.at.y + 33 + static_cast<std::int32_t>(i) * layout.pitch}, run.text, nullptr);
+                              {left + run.x, geo.at.y + 33 + static_cast<std::int32_t>(i) * layout.pitch}, run.text,
+                              nullptr);
         }
     }
 }

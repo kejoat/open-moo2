@@ -143,6 +143,12 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
                     carry.assign(left.begin() + static_cast<std::ptrdiff_t>(k), left.end());
                     left.resize(k - 1);
                     if (hyphen) {
+                        // Nothing after the soft hyphen fitted: the original's pen already stands behind the hyphen
+                        // when it prints it (0x1041BB).
+                        if (carry.empty()) {
+                            left.push_back(
+                                {.ch = kTab, .set = set, .stop = cur + face.advance[static_cast<std::uint8_t>('-')]});
+                        }
                         left.push_back({.ch = '-', .set = set});
                     }
                     break;
@@ -161,6 +167,24 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
         finish_line();
     }
     return out;
+}
+
+ParagraphLayout fitted_paragraph(const FontSet& fonts, const ParagraphStyle& style, std::string_view text,
+                                 std::int32_t width) {
+    ParagraphLayout layout = layout_paragraph(fonts, style, text, width);
+    const FontFace& face = fonts.faces[std::min<std::size_t>(style.font, formats::kFontCount - 1)];
+    const std::int32_t hsp = hspace_of(face, style);
+    std::int32_t widest = 0;
+    for (const ParagraphLine& line : layout.lines) {
+        if (!line.runs.empty()) {
+            std::int32_t end = line.runs.back().x - hsp;
+            for (const char c : line.runs.back().text) {
+                end += advance_of(face, hsp, c);
+            }
+            widest = std::max(widest, end);
+        }
+    }
+    return widest > 0 && widest < width ? layout_paragraph(fonts, style, text, widest) : layout;
 }
 
 ParagraphLayout squeeze_paragraph(const FontSet& fonts, const ParagraphStyle& style, std::string_view text,

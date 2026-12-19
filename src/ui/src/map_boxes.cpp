@@ -327,7 +327,7 @@ void SummaryBoxScreen::draw(Surface& surface) {
     style.colours[0] = notice_text_ramp(*art_, surface, text_base_);
     style.outline_style = 0;
     style.tabs = {kValueStop, kNameStop};
-    const render::ParagraphLayout layout = render::layout_paragraph(*fonts_, style, text_, kNoticeTextWidth);
+    const render::ParagraphLayout layout = render::fitted_paragraph(*fonts_, style, text_, kNoticeTextWidth);
     const NoticeLayout box = draw_notice_frame(surface, *art_, printed_height(layout));
     // The heading: font 5, smaller when it is wider than the box.
     render::TextStyle title;

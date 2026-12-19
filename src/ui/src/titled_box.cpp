@@ -56,7 +56,7 @@ void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
     body.font = kNoticeFont;
     body.colours.fill(notice_text_ramp(art, surface, text_base));
     body.outline_style = 0;
-    const render::ParagraphLayout layout = render::layout_paragraph(fonts, body, text, kNoticeTextWidth);
+    const render::ParagraphLayout layout = render::fitted_paragraph(fonts, body, text, kNoticeTextWidth);
     const std::size_t lines = rows.empty() ? layout.lines.size() : rows.size();
     const std::int32_t height = static_cast<std::int32_t>(lines) * layout.pitch - 1;
     const NoticeLayout geo = titled_box_layout(height, place);
