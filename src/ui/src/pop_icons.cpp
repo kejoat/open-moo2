@@ -40,7 +40,7 @@ std::vector<std::uint8_t> pops_in_row(const std::vector<sim::PopSight>& pops, st
         }
     }
     std::ranges::stable_sort(
-        row, {}, [&](std::uint8_t k) { return std::tuple{group_of(pops[k]), pops[k].conquered, pops[k].kind}; });
+        row, {}, [&](std::uint8_t k) { return std::tuple{group_of(pops[k]), pops[k].conquered, pops[k].empire}; });
     return row;
 }
 
@@ -57,7 +57,7 @@ std::optional<std::uint8_t> pop_under(const std::vector<std::uint8_t>& row, std:
 std::vector<std::uint8_t> pops_picked_up(const std::vector<sim::PopSight>& pops, std::uint8_t pop) {
     std::vector<std::uint8_t> out;
     for (std::size_t k = pop; k < pops.size(); ++k) {
-        if (pops[k].job == pops[pop].job && pops[k].kind == pops[pop].kind &&
+        if (pops[k].job == pops[pop].job && pops[k].empire == pops[pop].empire &&
             pops[k].conquered == pops[pop].conquered) {
             out.push_back(static_cast<std::uint8_t>(k));
         }
