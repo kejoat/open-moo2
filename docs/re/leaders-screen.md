@@ -197,18 +197,19 @@ code); the remake follows it exactly (unit test), the colour of one capture (val
 ## Ship page (issue #154)
 
 The box picture 1 at (300, 12) holds the 5 x 3 cells and the scroll bar; its **thumb is part of the picture** while all ships fit
-(*verified*: no extra thumb is drawn for 3 ships).
+(*verified*: no extra thumb is drawn for 3 ships); with 20 ships the thumb picture is drawn over it (*verified* in both positions).
 
 - **Which ships:** the ships of the **shown fleet icon** (a fleet of the viewer on the small map: the first own icon in list order when
   the screen opens; the fleets screen's rule, [`fleets-screen.md`](fleets-screen.md) "Grid order": same order and the same pictures
   and colour palette part). Only ships of the viewer are listed (a foreign fleet would show nothing here).
 - **Cells:** cell `i` at x 302 + 62 (i mod 5), y 19 + 60 (i / 5); the ship picture centred in the 57 x 57 cell as in the fleets
   screen (`+ ((57 - w) / 2 + 1, (57 - h) / 2 + 2)`). Fifteen cells; with more ships a scroll bar (3 visible rows, the first row is set
-  by the bar). *Verified* (3 ships of three sizes, every pixel equal). With more ships the arrows (pictures 5 and 6, keys `-` and `+`)
-  scroll by one row.
-- **Selection:** the ship under the pointer has the box picture 14 (it stays when the pointer leaves), a chosen ship picture 15; a
-  click chooses the ship for the selected leader, or the other way round (see "Actions"). The name of the ship under the pointer
-  stands in the line under the box (font 4, centred at x 466, top 211).
+  by the bar). *Verified* (3 ships of three sizes, and 20 ships, every pixel equal). With more ships the arrows (pictures 5 and 6,
+  keys `-` and `+`) scroll by one row (*verified*).
+- **Selection:** a chosen ship has the brighter cell picture 14 at the cell's corner (-1, -1); a click chooses the ship for the selected
+  leader, or the other way round (see "Actions"). The ship under the pointer gets no frame; its name (and its officer's name in
+  brackets) stands in the line between the arrows only while the pointer is on the cell (font 3, spacing 2, outline style 4, centred at
+  x 466, top 211). *Verified* (10 pictures; picture 15 was never seen).
 - **The two arrows** (327, 205) and (568, 205): the previous / next **fleet** of the viewer in the game's ship stack table (not the
   icon list order), wrapping: the first stack after the current one whose owner is the viewer and whose first ship has mode below 3
   (`ship_icons_cycle`). Static. The remake cycles the viewer's fleets in the order of the icon list (the stack table is not part of
@@ -259,7 +260,9 @@ work, travelling, offered), with the changed bytes of the leader, star, ship and
 **Buttons and modes.** HIRE, POOL and DISMISS switch a mode on (a second click switches it off); the next click on a leader carries it
 out. POOL and DISMISS show their second picture frame while on. HIRE covers the buttons with a bar (picture 17 with a text) and a
 CANCEL button (picture 13, key `x`); the pointer becomes the "who?" pointer (number 19) in every mode. A button without a leader to act
-on is dull (HIRE: nobody of the page is on offer). Keys: `h`, `p`, `d`. While a mode is on, tabs, arrows, map and grid do not react.
+on is dull (HIRE: nobody of the page is on offer). The bar shows the price and the upkeep of the leader under the pointer and is blank
+otherwise; while the hire popup is open the CANCEL button is drawn 2 pixels lower (*verified*). Opening a box ends the scan: no lit
+panel but the chosen leader's, no ship line. Keys: `h`, `p`, `d`. While a mode is on, tabs, arrows, map and grid do not react.
 
 | Click | What happens | Marks |
 |---|---|---|
@@ -271,7 +274,7 @@ on is dull (HIRE: nobody of the page is on offer). Keys: `h`, `p`, `d`. While a 
 | DISMISS mode, any leader | question H 0x126; yes: he leaves the empire for the pool of free leaders (status and employer 0xFF) and the mode ends; no: mode and selection stay | verified |
 | a leader, then (or before) a ship or a star | assignment, see below | verified |
 | the selected leader again | un-selects him | verified |
-| right click on a portrait | "where is he": idle H 0x111, no post H 0x112, else the display moves to his star (H 0x116) or his ship's fleet (H 0x115); H 0x114 when the ship is in no listed fleet | static |
+| right click on a portrait | "where is he": idle: red warning box H 0x111 (no post H 0x112, *static*), else the display moves to his star (green notice H 0x116; nothing happens when it is shown already) or his ship's fleet (H 0x115, *static*); warning H 0x114 when the ship is in no listed fleet (*static*) | colony page verified |
 
 **Assignment.** On the colony page the chosen star is the target (the star shown when the screen opens is chosen), so a click on a
 colony leader asks at once; a click on the leader of that star only selects nothing. On the ship page a ship and an officer are clicked
@@ -291,13 +294,14 @@ change right there, not only in the next turn (*verified*: player +0xAC, +0xB2, 
 
 `MAINPUPS.LBX` picture 0x30 centred on the screen; offsets from its corner: title (11, 12) 285 x 33 (rank, name, title), portrait (13, 55),
 skill lines from (95, 58) 195 wide, text (14, 149) 281 x 62, REJECT (44, 226), HIRE (175, 226). Buttons: pictures 0x3A, 0x3B on this screen,
-0x31, 0x32 after a turn. Text: H 0x124 (upkeep 1) or 0x125 (name, cost, upkeep).
+0x31, 0x32 after a turn; there the skill values stand 6 pixels further right, and each wrapped line but the last 2 pixels. Text: H 0x124 (upkeep 1) or 0x125 (name, cost, upkeep).
 
 **After a turn** the same popup asks when a leader offers to join (player +0x5A1 = the record), after the research report and choice:
 text E 2 (rank and name, cost, upkeep, gift sentence). The gift sentence: E 0xD0, then per technology E 7 with its name, ", " between
 them; record 0x2F adds E 0xCF with the next government's name when the empire has the first stage of one (even number in +0x89F). The answer
-shows E 4 (hired) or E 6 (rejected), and the next click closes; with a treasury below the cost only E 5 is shown. Rejected = on offer for
-30 turns. +0x5A1 becomes 0xFF (*verified*: hired, rejected; the gift sentence and E 5 are static).
+shows E 4 (hired) or E 6 (rejected), and the next click closes; with a treasury below the cost only E 5 is shown. HIRE is dull
+with E 5 and E 6: it is not drawn, the box picture holds the dull button. Rejected = on offer for
+30 turns. +0x5A1 becomes 0xFF (*verified*: hired for both kinds, rejected, too expensive; the gift sentence is static).
 
 ### Remake
 
@@ -307,6 +311,8 @@ the offer after a turn. The LEADERS button of the colony screen opens the screen
 
 ## Open
 
+- Under the notice of a right click on a portrait the original shows the new star's system half drawn (sun and markers, no orbits and
+  planets) until the notice is closed; the remake shows the finished system at once.
 - The planet rotation counter and the extra cases: one of six stars of the colony page differs in 175 pixels and one in 1 pixel
   (a planet whose frame phase is not the common counter's, hypothesis; to be measured).
 - The monster-sighting variant, the gate icons (no capture).

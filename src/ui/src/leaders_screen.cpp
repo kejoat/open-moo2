@@ -26,8 +26,7 @@ constexpr std::size_t kEntryPool = 10;
 constexpr std::size_t kEntryDismiss = 11;
 constexpr std::size_t kEntryReturn = 12;
 constexpr std::size_t kEntryCancel = 13;
-constexpr std::size_t kEntryScannedBox = 14;
-constexpr std::size_t kEntrySelectedBox = 15;
+constexpr std::size_t kEntrySelectedBox = 14;
 constexpr std::size_t kEntryThumb = 16;
 constexpr std::size_t kEntryHireBar = 17;
 constexpr std::size_t kEntryDullHire = 18;
@@ -415,7 +414,6 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
     art->hire_bar = load(kEntryHireBar);
     art->pool_on = load(kEntryPool, 1);
     art->dismiss_on = load(kEntryDismiss, 1);
-    art->scanned_box = load(kEntryScannedBox);
     art->selected_box = load(kEntrySelectedBox);
     art->thumb = load(kEntryThumb);
     art->dull_hire = load(kEntryDullHire);
@@ -507,11 +505,8 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
             const auto cell = static_cast<std::int32_t>(k - first);
             const render::Point at{kLeaderGridAt.x + (cell % kLeaderGridColumns) * kFleetsCellStepX,
                                    kLeaderGridAt.y + (cell / kLeaderGridColumns) * kFleetsCellStepY};
-            if (static_cast<std::int32_t>(k) == state.hover_ship) {
-                draw_sprite(surface, art.scanned_box, {at.x - 3, at.y - 1});
-            }
             if (ships[k].slot == state.selected_ship) {
-                draw_sprite(surface, art.selected_box, {at.x - 2, at.y + 1});
+                draw_sprite(surface, art.selected_box, {at.x - 1, at.y - 1});
             }
             fleets_draw_ship(surface, *art.fleets, ships[k], at);
         }
@@ -559,7 +554,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
                 }
             }
             const std::string line = star_text(art, ship);
-            const render::TextStyle style = fitted_style(*art.fonts, kNormal, line, 4, 2, 204, 1, 0);
+            const render::TextStyle style = fitted_style(*art.fonts, kNormal, line, 3, 2, 204, 1, 4);
             print_centered(surface, *art.fonts, style, kLeaderStarLineAt.x, kLeaderStarLineAt.y + 1, line);
         }
     }
@@ -610,7 +605,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
     }
     if (state.mode == LeadersMode::hire) {
         draw_sprite(surface, art.hire_bar, kLeaderHireBarAt);
-        draw_sprite(surface, art.cancel, kLeaderCancelAt);
+        draw_sprite(surface, art.cancel, {kLeaderCancelAt.x, kLeaderCancelAt.y + (state.popup_open ? 2 : 0)});
         if (art.fonts && state.hover >= 0 && static_cast<std::size_t>(state.hover) < rows.size()) {
             const sim::LeaderRow& row = rows[static_cast<std::size_t>(state.hover)];
             const std::array<FormatArg, 2> args{row.cost, row.upkeep};

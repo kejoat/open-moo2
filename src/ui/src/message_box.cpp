@@ -160,12 +160,9 @@ NoticeLayout draw_notice_frame(Surface& surface, const NoticeBoxArt& art, std::i
     NoticeLayout geo = notice_layout(text_height);
     geo.at = {geo.at.x + shift.x, geo.at.y + shift.y};
     geo.close_at = {geo.close_at.x + shift.x, geo.close_at.y + shift.y + close_shift};
-    // The interior is a three-row pattern of dark greys (the original fills it with three colour bytes of its screen
-    // group; the remake picks the closest colours of the screen palette to the ones captured over the colonies list).
+    // The interior is a three-row pattern of the colours 2, 3 and 4 of the box's palette (notice_box_frame 0xa6166).
     {
-        const ColourFinder finder(surface.palette());
-        const std::array<std::uint8_t, 3> pattern{finder.closest({5, 5, 5}), finder.closest({5, 5, 8}),
-                                                  finder.closest({9, 9, 9})};
+        const std::array<std::uint8_t, 3> pattern{remap[2], remap[3], remap[4]};
         const std::int32_t total = text_height + kNoticeExtra;
         for (std::int32_t y = geo.at.y + 5; y <= geo.at.y + total - 5; ++y) {
             for (std::int32_t x = geo.at.x + 5; x <= geo.at.x + 375; ++x) {

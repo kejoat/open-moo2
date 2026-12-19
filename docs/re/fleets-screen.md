@@ -54,8 +54,9 @@ star line, ship data panel, movement lines, scroll bar, grid cells (hover box, s
   galaxy map), only those the viewer sees. *Verified* (four saves, up to 83 ships of one fleet).
 - Order: table order, then a library `qsort` over the keys **hull class x 50 + picture** for ordinary ships (ship kind byte +0x11 = 0)
   and -1 for colony ships (kind 1), -2 for transports (2), -3 for outpost ships (4); highest key first, equal keys in the order the
-  library sort leaves them (the remake reuses `sim::watcom_qsort`; for fleets of 16 or more ships the original may differ in the
-  pivot of its sort for 4-byte records: *hypothesis*). *Verified* for fleets of up to 12 ships with several designs.
+  library sort leaves them (`sim::watcom_qsort` with `QsortRecord::four_bytes`: from 16 ships on the sort keeps the pivot of 4-byte
+  records as a copy instead of moving it to the front). *Verified* for fleets of up to 12 ships with several designs and for 20 equal
+  ships (2026-12-19, the ship an officer got by a click on a cell).
 - Ship kinds that are not listed: ships with mode 3 or more. The two radio buttons (support, combat) filter by ship kind (both on = all).
 - A fleet of more than 20 ships scrolls by rows of four; the scroll arrows and the thumb work only then.
 
