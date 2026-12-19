@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "auto_turn.hpp"
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/turn_note.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+// The star of a ship's place word: in orbit the star, 500 + star or 1000 + star under way.
+int star_of_place(int word) {
+    if (word >= 1000) {
+        return word - 1000;
+    }
+    return word >= 500 ? word - 500 : word;
+}
+
+ui::Transition show_note(Session& session, ui::GalaxyMapScreen& map) {
+    if (!session.save || !session.assets || session.viewer >= session.save->players.size()) {
+        return ui::Transition::stay();
+    }
+    const save::Player& me = session.save->players[session.viewer];
+    auto art =
+        ui::load_turn_note_art(*session.assets, me.race, me.raw[save::kPlayerColourOffset], map.view().stardate_x10);
+    if (!art) {
+        OPENMOO2_LOG_WARN("app", "{}", art.error());
+        return ui::Transition::stay();
+    }
+    return ui::Transition::push(std::make_unique<ui::TurnNoteScreen>(std::move(*art), [&map](bool go_on) {
+        if (go_on) {
+            // The turn replaces the map, so it starts from the map's own tick once the note is gone.
+            map.set_start_prompt([](ui::GalaxyMapScreen& self) { return self.press_turn(); });
+        }
+    }));
+}
+
+}  // namespace
+
+bool quiet_turn(const Session& session, const sim::GalaxyView& map) {
+    const auto turn = save::to_turn_state(*session.save, session.save_name);
+    if (!turn || session.viewer >= turn->interesting.size() || turn->interesting[session.viewer] != 0) {
+        return false;
+    }
+    constexpr std::size_t kStarColoniesByte = 0x38;  // bit per empire with a colony or outpost there
+    return std::ranges::none_of(map.fleets, [&](const sim::FleetSight& fleet) {
+        if (fleet.owner == session.viewer || fleet.members.empty() ||
+            fleet.members.front() >= session.save->ships.size()) {
+            return false;
+        }
+        const int star = star_of_place(session.save->ships[fleet.members.front()].star_or_trip);
+        return star >= 0 && star < static_cast<int>(session.save->stars.size()) &&
+               ((session.save->stars[static_cast<std::size_t>(star)].raw[kStarColoniesByte] >> session.viewer) & 1) !=
+                   0;
+    });
+}
+
+void arm_next_turn(Session& session, ui::Screen& map) {
+    auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map);
+    if (session.options.turn_wait || session.game_end || !session.save || galaxy == nullptr ||
+        galaxy->has_start_prompt() || !quiet_turn(session, galaxy->view())) {
+        return;
+    }
+    galaxy->set_start_prompt([&session](ui::GalaxyMapScreen& self) { return show_note(session, self); });
+}
+
+}  // namespace openmoo2::app

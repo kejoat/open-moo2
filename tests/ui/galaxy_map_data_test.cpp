@@ -6,6 +6,7 @@
 //
 //   <save.GAM> <capture.png> [view=scale,x,y] [parallax=x0,y0,x1,y1,x2,y2] [phase=n] [pulse=any]
 //                           [ignore=x,y,w,h]... [textonly=1] [relocation=0]
+//                           [note=1]
 //
 // phase: the animation counter 0..7 of the movement lines (a capture shows one phase; `phase=any` takes the best of the
 // eight, for captures whose phase was not recorded). pulse=any: the same for the glow of the red values. view/parallax:
@@ -14,6 +15,7 @@
 // the pixels the star names change (ours drawn with and without names) are compared, for captures with things not drawn
 // yet all over the map (the older captures with wormhole lines; the lines are drawn since #222). Otherwise every other
 // pixel of the 640x480 screen must be equal. relocation=0: the settings' switch for the relocation lines is off (#259).
+// note=1: the box between two turns that follow each other by themselves lies over the map (#259).
 #include <catch2/catch_test_macros.hpp>
 #include <fstream>
 #include <iterator>
@@ -29,6 +31,7 @@
 #include "openmoo2/save/map_values.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/turn_note.hpp"
 
 using namespace openmoo2;
 
@@ -90,6 +93,7 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
         std::string word;
         bool text_only = false;
         bool any_phase = false;
+        bool turn_note = false;
         bool any_pulse = false;
         while (words >> word) {
             const auto eq = word.find('=');
@@ -110,6 +114,8 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
                 viewport.animation = static_cast<std::uint8_t>(v[0] & 7);
             } else if (word == "pulse=any") {
                 any_pulse = true;
+            } else if (word == "note=1") {
+                turn_note = true;
             } else if (word == "relocation=0") {
                 viewport.relocation_lines = false;
             } else if (key == "textonly" && v.size() == 1) {
@@ -163,6 +169,12 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
         }
         ui::Surface surface;
         ui::draw_galaxy_map(surface, **art, view, viewport, parallax);
+        if (turn_note) {
+            const save::Player& me = save->players[view.viewer];
+            auto note = ui::load_turn_note_art(assets, me.race, me.raw[save::kPlayerColourOffset], view.stardate_x10);
+            REQUIRE(note);
+            ui::draw_turn_note(surface, **note);
+        }
         ui::Surface unnamed;
         if (text_only) {
             sim::GalaxyView hidden = view;

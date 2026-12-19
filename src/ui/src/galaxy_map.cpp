@@ -587,6 +587,10 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
     return std::shared_ptr<const GalaxyMapArt>{std::move(art)};
 }
 
+EmpireTextColours empire_text_colours(std::uint8_t colour) noexcept {
+    return {kEmpireText[colour & 7U][0], kEmpireText[colour & 7U][1]};
+}
+
 render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
                                   const MapViewport& viewport, const Parallax& parallax, const MapOverlays* overlays,
                                   const TripLine* trip, const WideFrame* wide_frame) {
@@ -630,8 +634,9 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
         draw_relocation_lines(surface, view, viewport);
     }
     draw_star_names(surface, art, view, viewport);
-    // Black holes before the stars, centred on their position. Each hole runs one frame ahead of the one before it in
-    // the star table (verified with three holes, docs/re/new-game.md); the first shows the animation counter's frame.
+    // Black holes before the stars, centred on their position. Each hole runs one frame ahead of the one before it
+    // in the star table (verified with three holes, docs/re/new-game.md); the first shows the animation counter's
+    // frame.
     std::size_t hole_ordinal = 0;
     for (const sim::StarSight& s : view.stars) {
         if (s.spectral != sim::StarClass::black_hole) {
