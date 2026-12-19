@@ -34,7 +34,7 @@ One music routine takes a track number and a follow-up code. Tracks 1-100 are en
 | After every video clip (intro, ending) | background (random 1-3) | yes | - | *static* 2026-12-17: the video player stops the music first and, as its last step, resets the track variable and starts the random background track (its last calls are the background routine); so the score screen and hall of fame after the ending clips play background music; the remake follows (the chain of the end screens reports the running stage's name, `score` and `hall-of-fame` ask for background) |
 | Tactical combat | random 4-6 | yes | background again on leaving | *static* |
 | Ship design screen | 8 | yes | background | *static* |
-| Ground combat (colony fight) | 10 | yes | background | *static* |
+| Ground combat (an invasion) | 10 | yes | background | *static*; `cue_for_screen("ground-combat")` (#229) |
 | Technology / science screen (tech chosen, tech stolen or captured) | HD 17 (117) | no | random background | *static* |
 | Random event screen | HD 18 (118) | yes | background after | *static* |
 | Galactic council screen | HD 19 (119) | yes | background after | *static* |
@@ -48,7 +48,7 @@ empire without a standard race). The theme starts when the diplomacy screen draw
 the whole conversation; leaving the screen starts background music again.
 
 The council screen asks for its cue (`council`, HD 19) and the everyday screens bring the background music back after it.
-Where the remake has no screen yet (events, Antaran room, ground combat) the cues exist in
+Where the remake has no screen yet (events, Antaran room) the cues exist in
 `audio::MusicCue` and are tested, but nothing asks for them.
 
 ## Sound effects
@@ -68,9 +68,10 @@ creation calls with a constant: 41 on about 100 of them (area fields), 40 on the
 | 24, 30 | ship explosion (the hull class picks one of them); 24 also the bomb drop and its hits | *static*, which hull = hypothesis |
 | 63 | ship destroyed effect | *static* |
 | 38 (and 42) | beam hits a shield (42 when a flag is set); 38 also a hit on a reflecting defence | *static* |
-| 28, 29 | beam weapon fire | *static* |
+| 28, 29 | beam weapon fire; 28 also a hit on the ground combat screen, 30 there a lost tank | *static* |
+| 1, 9, 12, 13, 19 | ground combat screen: the rifles of the technologies 101, 73, 145, 138, 128; each fades ten passes after its shot began (0x112C96, 10 timer ticks) | *static* (#229); `audio::Effect::rifle_<entry>` |
 | 32 | missile launch; also bomb hit | *static* |
-| 31 | ship engine start; also next-action pick of a ground unit | *static* |
+| 31 | ship engine start; on the ground combat screen the engine of a walking tank, fades when it stops | *static* |
 | 55 | teleporting ship | *static* |
 | 67 | boarding / capture resolution | *static* |
 | 52 | retreating ship | *static* |
@@ -92,6 +93,7 @@ source exists.
 - `audio::GameAudio` decides, `audio::AudioBackend` plays: `GameSound` (app) loads the entry from the player's data
   (`STREAM`, `STREAMHD`, `SOUND` archives; a missing archive or entry only logs at debug level), feeds a
   `VolumeSink` per voice and keeps the music one second ahead; four effect voices, a free one is taken first.
+- A screen gives its sounds as `audio::EffectOrder`: play, fade the newest one of an entry (over half a second), stop all.
 - Volumes: the music sink follows `music_volume`, the four effect sinks follow `effects_volume`, both live from the
   settings screen. Music volume 0 = off (the original's 5 % cut-off is not copied; the request is remembered and
   applied when the volume rises).
