@@ -284,8 +284,8 @@ French (2) (the language byte of the game). The string is first measured with a 
 (palette indices; slot 2 = 15), **outline style 4** with the outline colours 2 (and 1 for slot 0 pixels), centred
 on x = 549 + 62 / 2 = 580 with the top of the glyph cell at y = 29. Checked with the remake's `draw_stardate`
 against raw DOSBox captures of two saves (stardate 3500.1 in five captures, 3503.3 in one): the box (x 546..616,
-y 24..42) is pixel-identical; the data-gated test no longer ignores it. The German/French comma was read from the
-code only (*static*, hypothesis). The main-loop code also has an option-dependent second stardate text at the top
+y 24..42) is pixel-identical; the data-gated test no longer ignores it. The German comma is *verified*
+(captures of 2026-12-19, #240), the French one read from the code only (*static*). The main-loop code also has an option-dependent second stardate text at the top
 right (message 218, font 1, right edge x 639, y 0) that the captures never show: not reproduced.
 The values in the five boxes below follow in the next section.
 
@@ -348,7 +348,16 @@ the display (turns and chance of [`research.md`](research.md)). The app asks aga
 **Not reproduced:** while the event that stops all travel runs, the routine also writes H string 224 with a pulsing colour at the top right of the
 map (right edge x 526, y 24, font 3; *static*).
 
-@@CHECKS@@
+**TURN button:** the main screen draws `BUFFER0.LBX` 2 at (544, 441) over the frame; it differs from the frame picture in three pixels at its left edge. The
+remake draws it too.
+
+**Wide canvas** (Remake): values, click targets and the TURN picture move with the panel (`MapLayout`,
+[`../design/widescreen.md`](../design/widescreen.md)). The tooltips of the panel read the same `GalaxyView::values`.
+
+**Checks** (2026-12-19, `tests/ui/galaxy_map_data_test.cpp`, no panel or button rectangle is ignored any more): all captures of the reference suite,
+11 new English captures and 9 German ones of edited saves: every pixel of the panel equal. The new cases cover negative values in all boxes, eight-digit
+money, five-digit income and research, a breakthrough, no target, no points, and the chance line. The red values match at one step of the pulse per
+capture. Not seen in a capture: one turn left (H string 225), a field known already, the French, Spanish and Italian units.
 
 ## Verification (2026-12-13)
 
