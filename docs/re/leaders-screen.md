@@ -206,6 +206,8 @@ The box picture 1 at (300, 12) holds the 5 x 3 cells and the scroll bar; its **t
   screen (`+ ((57 - w) / 2 + 1, (57 - h) / 2 + 2)`). Fifteen cells; with more ships a scroll bar (3 visible rows, the first row is set
   by the bar). *Verified* (3 ships of three sizes, and 20 ships, every pixel equal). With more ships the arrows (pictures 5 and 6,
   keys `-` and `+`) scroll by one row (*verified*).
+- **Damage bars** (#268): below each ship picture at cell + (3, 52), 55 wide, the rule of the fleets screen. **Right click** on a ship
+  opens the window with all its data ([`ship-window.md`](ship-window.md)). *Verified* 2026-12-19.
 - **Selection:** a chosen ship has the brighter cell picture 14 at the cell's corner (-1, -1); a click chooses the ship for the selected
   leader, or the other way round (see "Actions"). The ship under the pointer gets no frame; its name (and its officer's name in
   brackets) stands in the line between the arrows only while the pointer is on the cell (font 3, spacing 2, outline style 4, centred at
