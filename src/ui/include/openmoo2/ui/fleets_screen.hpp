@@ -26,6 +26,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/fleets_panel.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/wide_fleets.hpp"
 
 namespace openmoo2::ui {
 
@@ -33,7 +34,7 @@ namespace openmoo2::ui {
 inline constexpr render::Rect kFleetsMapBox{15, 52, 305, 182};  // the small star map (the stars are clipped to it)
 inline constexpr std::int32_t kFleetsGridColumns = 4;
 inline constexpr std::int32_t kFleetsGridRows = 5;
-inline constexpr std::int32_t kFleetsGridShips = kFleetsGridColumns * kFleetsGridRows;
+inline constexpr std::int32_t kFleetsGridShips = kFleetsGridColumns * kFleetsGridRows;  // FleetsLayout: more when wide
 inline constexpr std::int32_t kFleetsCellLeft = 347;  // top-left of the first grid cell
 inline constexpr std::int32_t kFleetsCellTop = 53;
 inline constexpr std::int32_t kFleetsCellStepX = 62;
@@ -122,7 +123,7 @@ struct FleetsState {
 // The bar of a damaged warship (`width` x 5) with its top left corner at `at`: what is left in green, the rest in red.
 void draw_damage_bar(Surface& surface, const sim::FleetsShip& ship, render::Point at, std::int32_t width);
 [[nodiscard]] bool fleets_shows_own(const sim::FleetsView& view, const FleetsState& state);
-// The top-left corner of a grid cell (0..19).
+// The top-left corner of a grid cell (0..19) at 640 columns.
 [[nodiscard]] render::Point fleets_cell_at(std::int32_t cell);
 // The top-left corner of the 6 x 6 field of a star the pointer can hit; the lines end in its middle.
 [[nodiscard]] render::Point fleets_star_field(const sim::FleetsView& view, std::size_t index);
@@ -145,7 +146,9 @@ void fleets_draw_ship(Surface& surface, const FleetsArt& art, const sim::FleetsS
 // The palette part of the shown fleet's colour (a viewer's own fleet; colours 192..239).
 void fleets_apply_ship_palette(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, std::int32_t icon);
 
-void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, const FleetsState& state);
+// `wide_background`: the picture in the layout's width; null = the original's.
+void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, const FleetsState& state,
+                 const FleetsLayout& layout = {}, const render::Framebuffer8* wide_background = nullptr);
 
 // The screen itself is in fleets_actions.cpp.
 // What the screen needs from the app. Everything optional: without a handler the click does nothing.
@@ -174,6 +177,8 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "fleets"; }
     [[nodiscard]] ScreenHelp help() const override;
+    [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] const FleetsLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
@@ -191,6 +196,7 @@ public:
 private:
     enum class After : std::uint8_t { nothing, move, scrap };  // what the next new view follows
 
+    void canvas_changed() override;
     void refresh();
     void show_icon(std::int32_t icon);
     void next_fleet(std::int32_t step);
@@ -226,6 +232,8 @@ private:
     After after_ = After::nothing;
     const OverlaySettings* overlays_ = nullptr;
     Language language_ = Language::english;
+    FleetsLayout layout_{};
+    render::Framebuffer8 wide_background_{};
     std::optional<bool> drag_{};  // the mark the held left button gives every ship it crosses
 };
 

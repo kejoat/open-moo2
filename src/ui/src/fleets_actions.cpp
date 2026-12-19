@@ -28,17 +28,28 @@ constexpr int kPointerNo = 2, kPointerRelocateAll = 16, kPointerFrom = 17, kPoin
 constexpr render::Rect button(render::Point at, std::int32_t w, std::int32_t h) {
     return {at.x, at.y, w, h};
 }
-constexpr render::Rect kAllButton = button(kFleetsAllAt, 74, 28);
-constexpr render::Rect kRelocateButton = button(kFleetsRelocateAt, 89, 28);
-constexpr render::Rect kScrapButton = button(kFleetsScrapAt, 73, 28);
-constexpr render::Rect kLeadersButton = button(kFleetsLeadersAt, 73, 27);
-constexpr render::Rect kReturnButton = button(kFleetsReturnAt, 73, 27);
-constexpr render::Rect kSupportButton = button(kFleetsSupportAt, 61, 19);
-constexpr render::Rect kCombatButton = button(kFleetsCombatAt, 60, 19);
-constexpr render::Rect kUpButton = button(kFleetsUpAt, 13, 24);
-constexpr render::Rect kDownButton = button(kFleetsDownAt, 14, 25);
 constexpr render::Rect kPrevButton = button(kFleetsPrevAt, 32, 19);
 constexpr render::Rect kNextButton = button(kFleetsNextAt, 31, 19);
+constexpr render::Rect kAllButton = button(kFleetsAllAt, 74, 28);
+constexpr render::Rect kLeadersButton = button(kFleetsLeadersAt, 73, 27);
+
+// The buttons whose place depends on the width.
+struct Buttons {
+    render::Rect relocate, scrap, back, support, combat, up, down;
+    explicit Buttons(const FleetsLayout& l)
+        : relocate(moved(kFleetsRelocateAt, l.middle(), 89, 28)),
+          scrap(moved(kFleetsScrapAt, l.extra(), 73, 28)),
+          back(moved(kFleetsReturnAt, l.extra(), 73, 27)),
+          support(moved(kFleetsSupportAt, l.middle(), 61, 19)),
+          combat(moved(kFleetsCombatAt, l.middle(), 60, 19)),
+          up(moved(kFleetsUpAt, l.extra(), 13, 24)),
+          down(moved(kFleetsDownAt, l.extra(), 14, 25)) {}
+
+private:
+    static render::Rect moved(render::Point at, std::int32_t dx, std::int32_t w, std::int32_t h) {
+        return button({at.x + dx, at.y}, w, h);
+    }
+};
 
 constexpr std::uint32_t kLinePhases = 8;
 
@@ -48,10 +59,6 @@ std::size_t ships_in(const sim::FleetsView& view, const FleetsState& state) {
 
 bool passes(const sim::FleetsShip& ship, const FleetsState& state) {
     return ship.kind == 0 ? state.combat : state.support;
-}
-
-std::int32_t grid_rows(const sim::FleetsView& view, const FleetsState& state) {
-    return static_cast<std::int32_t>((fleets_listed(view, state).size() + kFleetsGridColumns - 1) / kFleetsGridColumns);
 }
 
 bool starts_with_vowel(std::string_view word) {
@@ -201,10 +208,16 @@ void FleetsScreen::toggle_filter(bool support) {
     plan_trip();
 }
 
+void FleetsScreen::canvas_changed() {
+    const std::int32_t top_ship = state_.first_row * layout_.columns;
+    layout_ = FleetsLayout::for_width(canvas_width());
+    state_.first_row = top_ship / layout_.columns;
+    scroll(0);
+}
+
 void FleetsScreen::scroll(std::int32_t rows) {
-    const std::int32_t row =
-        std::exchange(state_.first_row,
-                      std::clamp(state_.first_row + rows, 0, std::max(grid_rows(view_, state_) - kFleetsGridRows, 0)));
+    const std::int32_t last = std::max(layout_.rows_of(fleets_listed(view_, state_).size()) - kFleetsGridRows, 0);
+    const std::int32_t row = std::exchange(state_.first_row, std::clamp(state_.first_row + rows, 0, last));
     if (row != state_.first_row) {
         state_.hover_ship = -1;
     }
@@ -212,9 +225,9 @@ void FleetsScreen::scroll(std::int32_t rows) {
 
 std::int32_t FleetsScreen::cell_at(render::Point at) const {
     const std::vector<std::size_t> listed = fleets_listed(view_, state_);
-    for (std::int32_t cell = 0; cell < kFleetsGridShips; ++cell) {
-        const render::Point o = fleets_cell_at(cell);
-        const auto k = static_cast<std::size_t>(state_.first_row * kFleetsGridColumns + cell);
+    for (std::int32_t cell = 0; cell < layout_.ships(); ++cell) {
+        const render::Point o = layout_.cell_at(cell);
+        const auto k = static_cast<std::size_t>(state_.first_row * layout_.columns + cell);
         if (k < listed.size() && button(o, kFleetsCellSize + 1, kFleetsCellSize + 1).contains(at)) {
             return static_cast<std::int32_t>(listed[k]);
         }
@@ -279,7 +292,7 @@ Transition FleetsScreen::box(FleetsHooks::Box kind, std::string text) const {
 
 ScreenHelp FleetsScreen::help() const {
     const std::size_t count = fleets_listed(view_, state_).size();
-    return help::fleets(count - std::min(static_cast<std::size_t>(state_.first_row * kFleetsGridColumns), count));
+    return layout_.help(count - std::min(static_cast<std::size_t>(state_.first_row * layout_.columns), count));
 }
 
 Transition FleetsScreen::tick() {
@@ -346,7 +359,7 @@ Transition FleetsScreen::press(const InputEvent& event) {
         case 'a':
             return click(kFleetsAllAt);
         case 'r':
-            return click(kFleetsRelocateAt);
+            return click({kFleetsRelocateAt.x + layout_.middle(), kFleetsRelocateAt.y});
         case 'l':
             return open_leaders();
         case 'u':
@@ -374,13 +387,14 @@ Transition FleetsScreen::press(const InputEvent& event) {
 }
 
 Transition FleetsScreen::click(render::Point at) {
-    if (kReturnButton.contains(at)) {
+    const Buttons buttons(layout_);
+    if (buttons.back.contains(at)) {
         return Transition::pop();
     }
     if (kLeadersButton.contains(at)) {
         return open_leaders();
     }
-    if (kScrapButton.contains(at)) {
+    if (buttons.scrap.contains(at)) {
         return scrap();
     }
     if (kAllButton.contains(at)) {
@@ -392,18 +406,18 @@ Transition FleetsScreen::click(render::Point at) {
         }
         return Transition::stay();
     }
-    if (kRelocateButton.contains(at)) {
+    if (buttons.relocate.contains(at)) {
         if (state_.mode != FleetsMode::relocate_all) {
             set_mode(state_.mode == FleetsMode::relocate ? FleetsMode::orders : FleetsMode::relocate);
         }
         return Transition::stay();
     }
-    if (kSupportButton.contains(at) || kCombatButton.contains(at)) {
-        toggle_filter(kSupportButton.contains(at));
+    if (buttons.support.contains(at) || buttons.combat.contains(at)) {
+        toggle_filter(buttons.support.contains(at));
         return Transition::stay();
     }
-    if (kUpButton.contains(at) || kDownButton.contains(at)) {
-        scroll(kUpButton.contains(at) ? -1 : 1);
+    if (buttons.up.contains(at) || buttons.down.contains(at)) {
+        scroll(buttons.up.contains(at) ? -1 : 1);
         return Transition::stay();
     }
     if (kPrevButton.contains(at) || kNextButton.contains(at)) {
@@ -636,21 +650,22 @@ int FleetsScreen::pointer_cursor(render::Point at) const noexcept {
     if (state_.mode == FleetsMode::orders) {
         return kPointerNormal;
     }
-    constexpr render::Rect kRelocateField{447, 383, 71, 23};
-    constexpr render::Rect kBottomRow{345, 428, 281, 31};
+    const render::Rect relocate{447 + layout_.middle(), 383, 71, 23};
+    const render::Rect bottom_row{345, 428, 281 + layout_.extra(), 31};
     const bool from = state_.mode == FleetsMode::relocate && state_.relocate_from < 0;
     if (kFleetsMapBox.contains(at)) {
         return state_.mode == FleetsMode::relocate_all ? kPointerRelocateAll : from ? kPointerFrom : kPointerTo;
     }
-    if (kRelocateField.contains(at)) {
+    if (relocate.contains(at)) {
         return from ? kPointerFrom : kPointerNormal;
     }
-    return kBottomRow.contains(at) ? kPointerNormal : kPointerNo;
+    return bottom_row.contains(at) ? kPointerNormal : kPointerNo;
 }
 
 ClickSound FleetsScreen::click_sound(render::Point at) const {
-    for (const render::Rect& r : {kAllButton, kRelocateButton, kScrapButton, kLeadersButton, kReturnButton,
-                                  kSupportButton, kCombatButton, kUpButton, kDownButton, kPrevButton, kNextButton}) {
+    const Buttons b(layout_);
+    for (const render::Rect& r : {kAllButton, b.relocate, b.scrap, kLeadersButton, b.back, b.support, b.combat, b.up,
+                                  b.down, kPrevButton, kNextButton}) {
         if (r.contains(at)) {
             return ClickSound::button;
         }
@@ -662,9 +677,13 @@ void FleetsScreen::draw(Surface& surface) {
     if (after_ != After::scrap) {  // the reports of a scrapping show over the old list
         refresh();
     }
-    draw_fleets(surface, *art_, view_, state_);
+    const bool wide = layout_.extra() > 0 && surface.width() == layout_.width && art_->background;
+    if (wide && wide_background_.width() != layout_.width) {
+        wide_background_ = make_wide_fleets_picture(*art_->background, layout_);
+    }
+    draw_fleets(surface, *art_, view_, state_, layout_, wide ? &wide_background_ : nullptr);
     if (overlays_ != nullptr && overlays_->fleet_figures && art_->texts.fonts) {
-        draw_fleet_figures(surface, *art_->texts.fonts, view_, state_, language_);
+        draw_fleet_figures(surface, *art_->texts.fonts, view_, state_, language_, layout_);
     }
 }
 

@@ -9,7 +9,7 @@ out of scope (open-decisions D1). Remake only; Classic keeps 640x480 and its pix
 
 | Word | Meaning |
 |---|---|
-| surface | what the screens draw into (`ui::Surface`): 480 rows; 640 columns, or the canvas width while the map, the colonies list or the planets list is shown |
+| surface | what the screens draw into (`ui::Surface`): 480 rows; 640 columns, or the canvas width while the map, the colonies list, the planets list or the fleets screen is shown |
 | canvas width | how many columns the window has room for, 640..1280, always even (`render::widescreen_canvas_width`) |
 | stage | everything the window shows, in canvas pixels: the surface in the middle, the backdrop around it |
 | backdrop | the picture around a surface that does not fill the stage |
@@ -52,8 +52,8 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 
 ## Screens
 
-- A screen says with `Screen::wide()` that it can use the extra width: the galaxy map, the colonies list and
-  the planets list do. The screen stack sets
+- A screen says with `Screen::wide()` that it can use the extra width: the galaxy map, the colonies list, the
+  planets list and the fleets screen do. The screen stack sets
   `Screen::canvas_width()` before any input or drawing and calls `canvas_changed()` when it changes.
 - The **bottom visible screen** decides: if it is wide, the surface has the canvas width; if not, the surface is the
   640x480 one, drawn by exactly the code of before.
@@ -133,16 +133,31 @@ How `extra` = width - 640 is used:
   The warning box and the planet window stand in the middle.
 - Months left are not a column: the building column already says them.
 
-## Fleets screen and leaders screen
+## The fleets screen
 
-Not widened. What they would need:
+`ui::FleetsLayout` (`ui/wide_fleets.hpp`) holds the number of columns, every position, the cuts of the picture and the
+moved help areas. The extra width goes to the grid of ships:
 
-- **Fleets**: the left half is the map with its data panel, the right half the grid of four ships a row. A wider grid is the
-  gain (six to eight ships a row). The grid's cells are part of the background picture, so cells would be repeated from it;
-  `fleets_cell_at`, `cell_at`, the scroll steps and the thumb count four columns in `fleets_screen.cpp` and
-  `fleets_actions.cpp`; the bar with ALL, RELOCATE and SCRAP below the grid has to grow with it. About the work of one list.
-- **Leaders**: four fixed portrait panels at the left, the system display or a ship grid over the star map at the right.
-  There are never more than four leaders a page, so more columns would give air and a wider map only. Not recommended.
+| Canvas | Ships in a row | Ships seen at once |
+|---|---|---|
+| 640 | 4 | 20 |
+| 854 (16:9 at 1440p) | 7 | 35 |
+| 960 (1080p) | 9 | 45 |
+| 1120 | 11 | 55 |
+| 1280 | 14 | 70 |
+
+- The new cells are copies of the picture's own cells. What is left over (less than one cell) stands in equal parts left
+  and right of the grid as the metal plate of the same picture.
+- The map, the line below it, the data panel, ALL and LEADERS keep their size and place. RELOCATE, Support and Combat
+  stand in the middle below the grid, SCRAP, RETURN and the scroll bar at the right. The gaps between them are filled
+  with the plate, begun at another column each time so that its repetition is not seen.
+- A ship row counts as many ships as the grid has columns: scroll steps, the thumb, marking by dragging, clicks, help
+  areas, the pointer and the line of figures (overlay L4) all ask the layout. When the canvas width changes, the ship at
+  the top left stays in the top row.
+
+## The leaders screen
+
+Not widened yet.
 
 ## Tools
 
@@ -156,7 +171,7 @@ Runs with `--headless`, `--snap`, `--snap-at` or `--input-script` ignore the set
 
 ## Limits
 
-- The fleets and leaders screens, the colony screen, combat and all others do not use the extra width. Each would need a layout of its own.
+- The leaders screen, the colony screen, combat and all others do not use the extra width. Each would need a layout of its own.
 - The original's panel readouts are not drawn on the map yet; they will use `MapLayout` positions.
 - Nothing that is a rule depends on the visible area: the map is a view only.
 
@@ -169,7 +184,7 @@ list names the wheel and the arrow keys.
 1. Is `crisp` the right default, or should the program start with `off`?
 2. 1920x1080: strips above and below with square pixels (`crisp`, chosen) or a filled height (`fill`)?
 3. Scrolling when the pointer touches the window's edge: wanted? (Not built: it disturbs in a window.)
-4. Which screen next? Proposal: the fleets screen with a wider grid; the leaders screen stays.
+4. Which screen next? Proposal: none of the others before 1.0 (see "Limits").
 5. The added columns of the two lists follow the widescreen setting and have no switch of their own. Proposal: keep it so.
 6. Sorting by morale, growth, distance or owner: wanted? (Not built: the sort buttons are pictures of the game, new ones
    would have to be put together from them.)
