@@ -132,6 +132,15 @@ fleet strip, CLOSE), but **centred on the screen** (box top-left (147, 104), not
 name line. Data-gated test: `star_system_popup_data_test` word `arrival` (save after the answer + capture; the NO case differs in one
 pixel under the animated planets, the outpost case in none; the pointer rectangle is ignored).
 
+**What was found there** (*verified* 2026-12-19 for one find, the others *static*; 0xFD95A, kind of the find 0xFD875): the star's special
+byte (+0x28) decides. 4, 5, 6, 10 and 11 are specials that stay and are only shown. From 50 on it is `10 x find + empire`: the
+empire that came first took something; only this empire sees it, and reading the report clears the byte. A find opens a box over
+the popup first; a click closes the box, then the popup stays. Find 8 is a **leader** who waits at the star (leader status 5): with room among the
+officers or governors he joins for free when the report opens, otherwise he leaves. An empire that sees the whole galaxy (+0x8BA)
+gets no plain arrival reports, only its finds.
+The stars are reported from the highest number down.
+*Difference:* the remake tells about the leader in a plain notice box; the original draws a box with his portrait (0xC8209).
+
 ## The landing scene (*verified* 2026-12-17, pixel equal, #205)
 
 After YES for a colony ship the turn routine of the questions (`colonisation_after_arrival` 0xfdb01) sets the screen to the

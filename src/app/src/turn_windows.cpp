@@ -200,7 +200,8 @@ void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView&
     view.facts[0x8E] =
         std::format("{}{}{}", state.stardate / 10, session.assets->language() == 0 ? '.' : ',', state.stardate % 10);
     view.facts[0x90] = view.facts[0x95] = goods_text(session, state, empire);
-    constexpr std::array kWithAfterword{0x14, 0x16, 0x1D, 0x1F, 0x28, 0x2A, 0x31, 0x33, 0x3A, 0x3C, 0x48, 0x4A};
+    constexpr std::array kWithAfterword{0x14, 0x16, 0x1D, 0x1F, 0x28, 0x2A, 0x31,
+                                        0x33, 0x3A, 0x3C, 0x48, 0x4A, 0x8F, 0x91};
     for (const int message : kWithAfterword) {
         if (message == view.refusal_message) {
             view.afterword = words(kAfterword);

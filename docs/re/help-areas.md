@@ -205,7 +205,7 @@ of the list. The remake has them in `src/ui/src/help_areas.cpp`.
 
 247 0,0-639,479.
 
-**research choice** (table 0x17b718, setter 0x103a2d; the advisor dialog, not in the remake)
+**research choice** (table 0x17b718, setter 0x103a2d; the advisor dialog)
 
 254 0,0-163,479; 254 163,0-639,25; 254 163,449-639,479.
 
