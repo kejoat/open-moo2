@@ -403,7 +403,8 @@ struct NewGameChoices {
 // page, -1 the one of the last opening or of the save. Read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& session, int page = -1);
 // The leaders screen of the loaded save for its current player (colony leaders and ship officers); read-only.
-[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& session);
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(
+    Session& session, std::optional<std::int16_t> star = std::nullopt);
 // The fleets screen of the loaded save for its current player; read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& session);
 // The tactical combat screen of the battle set-up file `options.tactical` (docs/re/tactical-combat-screen.md);

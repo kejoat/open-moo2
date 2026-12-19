@@ -228,3 +228,22 @@ Verified (2026-12-17, 1.31 EN, AI lockstep of the no-contact series, `original/t
 officer an AI hires in the turn that ends with the save `oN-t48` is on the same ship with the same travel turns as in the
 original (ship and leader records equal; before, the leader stayed idle). C++: `Leaders::ai_assign` (`src/leaders_ai.cpp`),
 called by the turn loop in step 11 with the AI data pass's tables of step 5; unit test in `tests/sim/leaders_test.cpp`.
+
+## 12. The player's orders (issue #247)
+
+What the clicks of [`leaders-screen.md`](leaders-screen.md) "Actions" do to the records. *Verified* 2026-12-19 in the running original
+unless marked.
+
+| Order | Records |
+|---|---|
+| hire | treasury - cost; status 0, timer 0 (`commit`, section 4) |
+| pool | the ship's officer word (+0x74) or the star's slot (+0x42 + empire) = none, place -1, status **2**; leaving the screen turns every 2 into 0 |
+| dismiss | release (section 5): status and employer 0xFF, post cleared; an offered leader is sent away the same way |
+| assign | `assign` (section 5) with the travel turns below; the former holder of the post: status 0, place -1 |
+| answer to an offer after a turn | hired as above, or status 4 with timer 0; player +0x5A1 = 0xFF |
+
+**Travel turns** (to a ship 0x98E4B, to a colony 0x98F42) follow from the state **when the screen was opened**: a leader that was idle or
+on offer then needs **0** turns to the capital's star (or a ship there), **5** anywhere else; a leader that had a post then needs the turns that
+were left to go back there, 5 to any other place. So moving a leader away and back within one visit costs nothing.
+
+**Port:** `sim::run_leader_steps`, `sim::answer_leader_offer` (`sim/leader_orders.*`), commands `LeaderOrders` and `AnswerLeaderOffer`.

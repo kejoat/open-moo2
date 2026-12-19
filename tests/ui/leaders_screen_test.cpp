@@ -145,3 +145,29 @@ TEST_CASE("leaders screen: the pointer on a star scans it, a click on a colony s
     CHECK(screen.state().star == 2);
     CHECK(screen.state().chosen == -1);
 }
+
+TEST_CASE("leaders screen: the arrows go round the stars with a colony and choose them", "[ui][leaders]") {
+    sim::LeadersView view = two_leaders();
+    view.stars.resize(4);
+    view.has_colony = {true, false, true, false};
+    view.capital_star = 0;
+    ui::LeadersScreen screen(view, std::make_shared<ui::LeadersArt>());
+    screen.handle(key('.'));
+    CHECK(screen.state().star == 2);
+    CHECK(screen.state().chosen == 2);
+    screen.handle(key('.'));  // round the end
+    CHECK(screen.state().star == 0);
+    screen.handle(key(','));
+    CHECK(screen.state().star == 2);
+    screen.open_at_star(0);
+    CHECK(screen.state().chosen == 0);
+}
+
+TEST_CASE("leaders screen: without a host the buttons do nothing and leaving sends no order", "[ui][leaders]") {
+    ui::LeadersScreen screen = make_screen();
+    for (const char c : {'h', 'p', 'd'}) {
+        screen.handle(key(c));
+        CHECK(screen.state().mode == ui::LeadersMode::none);
+    }
+    CHECK(screen.steps().empty());
+}

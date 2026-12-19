@@ -447,6 +447,13 @@ Transition ColonyScreen::handle(const InputEvent& event) {
         kColonyBuyField.contains(event.pos)) {
         return buy_(view_.colony);
     }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && leaders_ && art_ &&
+        art_->leaders_button.sprite) {
+        const render::Size s = art_->leaders_button.sprite->size;
+        if (render::Rect{art_->leaders_button.at.x, art_->leaders_button.at.y, s.w, s.h}.contains(event.pos)) {
+            return leaders_(view_.star);
+        }
+    }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && change_ && art_ &&
         art_->change_button.sprite) {
         const render::Size s = art_->change_button.sprite->size;

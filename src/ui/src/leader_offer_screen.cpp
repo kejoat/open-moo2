@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/leader_offer_screen.hpp"
+
+#include <format>
+#include <utility>
+
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/picture_remap.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::string_view kPopups = "MAINPUPS.LBX";
+constexpr std::string_view kOfficer = "OFFICER.LBX";
+constexpr std::size_t kEntryBox = 0x30;
+constexpr std::size_t kEntryTurnButtons = 0x31;    // REJECT, HIRE after a turn
+constexpr std::size_t kEntryScreenButtons = 0x3A;  // the same on the leaders screen
+constexpr std::size_t kEntryPortrait = 21;
+constexpr std::size_t kEntrySkillIcons = 88;
+
+// E strings of the turn offer and H strings of the leaders screen's question.
+constexpr std::size_t kEOffer = 2, kEHired = 4, kETooExpensive = 5, kERejected = 6;
+constexpr std::size_t kHQuestionOne = 0x124, kHQuestion = 0x125;  // upkeep 1 / other
+
+// Offsets from the box's top-left corner.
+constexpr render::Point kPortraitAt{13, 55};
+constexpr render::Rect kTitleBox{11, 12, 285, 33};
+constexpr render::Rect kTextBox{14, 149, 281, 62};
+constexpr render::Point kSkillsAt{95, 58};
+constexpr std::int32_t kSkillsWidth = 195;
+constexpr render::Point kRejectAt{44, 226};
+constexpr render::Point kHireAt{175, 226};
+
+void draw_centred(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Rect box) {
+    render::ParagraphStyle style;
+    style.font = 3;
+    style.colours[0] = kLeaderTextNormal;
+    style.outline_style = 0;
+    const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, box.w);
+    const std::int32_t top = box.y + box.h / 2 - layout.height() / 2;
+    render::TextStyle ts;
+    ts.font = style.font;
+    ts.colours = style.colours[0];
+    ts.outline_style = 0;
+    for (std::size_t i = 0; i < layout.lines.size(); ++i) {
+        for (const render::ParagraphRun& run : layout.lines[i].runs) {
+            const std::int32_t w = render::text_width(fonts, ts, run.text);
+            render::draw_text(surface.pixels(), fonts, ts,
+                              {box.x + (box.w - w) / 2, top + static_cast<std::int32_t>(i) * layout.pitch}, run.text,
+                              nullptr);
+        }
+    }
+}
+
+std::string trimmed(std::string text) {
+    const auto first = text.find_first_not_of(' ');
+    return first == std::string::npos ? std::string{} : text.substr(first);
+}
+
+}  // namespace
+
+Expected<std::shared_ptr<const LeaderOfferArt>, std::string> load_leader_offer_art(Assets& assets,
+                                                                                   const sim::LeaderRow& row,
+                                                                                   const sim::LeaderRules& rules,
+                                                                                   LeaderOfferMode mode) {
+    auto art = std::make_shared<LeaderOfferArt>();
+    art->rules = rules;
+    std::string error;
+    const auto take = [&](auto&& loaded) {
+        using T = std::decay_t<decltype(*loaded)>;
+        if (!loaded) {
+            if (error.empty()) {
+                error = std::format("hire popup: {}", loaded.error());
+            }
+            return T{};
+        }
+        return *loaded;
+    };
+    if (auto picture = assets.picture(kPopups, kEntryBox)) {
+        art->palette = (*picture)->palette;
+    } else {
+        error = std::format("hire popup: {}", picture.error());
+    }
+    art->box = take(assets.sprite(kPopups, kEntryBox, 0));
+    const std::size_t buttons = mode == LeaderOfferMode::after_turn ? kEntryTurnButtons : kEntryScreenButtons;
+    for (std::size_t frame = 0; frame < 2; ++frame) {
+        art->reject[frame] = take(assets.sprite(kPopups, buttons, frame));
+        art->hire[frame] = take(assets.sprite(kPopups, buttons + 1, frame));
+    }
+    art->portrait = take(assets.sprite(kOfficer, kEntryPortrait + row.record, 0));
+    for (std::size_t i = 0; i < art->skill_icons.size(); ++i) {
+        art->skill_icons[i] = take(assets.sprite(kOfficer, kEntrySkillIcons + i, 0));
+    }
+    art->fonts = take(assets.fonts());
+    art->texts.e = take(assets.e_strings());
+    art->texts.h = take(assets.h_strings());
+    if (!error.empty()) {
+        return Unexpected<std::string>{error};
+    }
+    return std::shared_ptr<const LeaderOfferArt>{std::move(art)};
+}
+
+void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::size_t kind,
+                       LeaderOfferMode mode, LeaderOfferState state, std::string_view gifts) {
+    surface.clear_clip();
+    if (!art.box || !art.fonts) {
+        return;
+    }
+    const PictureRemap remap = make_picture_remap(art.palette, surface.palette());
+    const render::Point at{320 - art.box->size.w / 2, 240 - art.box->size.h / 2};
+    const auto put = [&](const std::shared_ptr<const render::Sprite>& sprite, render::Point offset) {
+        if (sprite) {
+            surface.draw(remapped_sprite(*sprite, remap), {at.x + offset.x, at.y + offset.y});
+        }
+    };
+    const auto box = [&](render::Rect r) { return render::Rect{at.x + r.x, at.y + r.y, r.w, r.h}; };
+    put(art.box, {0, 0});
+    if (art.portrait) {
+        surface.draw(*art.portrait, {at.x + kPortraitAt.x, at.y + kPortraitAt.y});
+    }
+    draw_leader_skill_lines(surface, *art.fonts, art.texts, art.rules, art.skill_icons, row.skills,
+                            {at.x + kSkillsAt.x, at.y + kSkillsAt.y}, kSkillsWidth, kLeaderTextNormal);
+
+    std::string text;
+    const std::string full = leader_full_name(art.texts, row, kind);
+    const std::string name = leader_rank_name(art.texts, row, kind);
+    if (mode == LeaderOfferMode::leaders_screen) {
+        const std::array<FormatArg, 3> args{std::string_view{full}, row.cost, row.upkeep};
+        text = format_game_text(art.texts.h_string(row.upkeep == 1 ? kHQuestionOne : kHQuestion), args);
+    } else if (state == LeaderOfferState::question) {
+        const std::array<FormatArg, 4> args{std::string_view{name}, row.cost, row.upkeep, gifts};
+        text = format_game_text(art.texts.e_string(kEOffer), args);
+    } else {
+        const std::array<FormatArg, 2> args{std::string_view{name}, row.cost};
+        text = format_game_text(art.texts.e_string(state == LeaderOfferState::rejected        ? kERejected
+                                                   : state == LeaderOfferState::too_expensive ? kETooExpensive
+                                                                                              : kEHired),
+                                args);
+    }
+    draw_centred(surface, *art.fonts, trimmed(std::move(text)), box(kTextBox));
+    draw_centred(surface, *art.fonts, full, box(kTitleBox));
+    put(art.reject[0], kRejectAt);
+    put(art.hire[0], kHireAt);
+}
+
+LeaderOfferScreen::LeaderOfferScreen(std::shared_ptr<const LeaderOfferArt> art, sim::LeaderRow row, std::size_t kind,
+                                     LeaderOfferMode mode, std::int32_t treasury, std::string gifts, Answer answer)
+    : art_(std::move(art)),
+      row_(std::move(row)),
+      kind_(kind),
+      mode_(mode),
+      gifts_(std::move(gifts)),
+      answer_(std::move(answer)) {
+    if (treasury < row_.cost) {
+        state_ = LeaderOfferState::too_expensive;
+    }
+}
+
+Transition LeaderOfferScreen::close(bool hire) {
+    if (answer_) {
+        answer_(hire);
+    }
+    return Transition::pop();
+}
+
+Transition LeaderOfferScreen::decide(bool hire) {
+    if (mode_ == LeaderOfferMode::leaders_screen) {
+        return close(hire);
+    }
+    state_ = hire ? LeaderOfferState::hired : LeaderOfferState::rejected;
+    return Transition::stay();
+}
+
+Transition LeaderOfferScreen::handle(const InputEvent& event) {
+    const bool click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
+    const bool key = event.type == InputEvent::Type::key_down;
+    if (state_ != LeaderOfferState::question) {
+        return click || key ? close(state_ == LeaderOfferState::hired) : Transition::stay();
+    }
+    if (click && kLeaderOfferHireField.contains(event.pos)) {
+        return decide(true);
+    }
+    if (click && kLeaderOfferRejectField.contains(event.pos)) {
+        return decide(false);
+    }
+    if (key && event.key == Key::character && (event.character == 'h' || event.character == 'H')) {
+        return decide(true);
+    }
+    if (key && (event.key == Key::escape ||
+                (event.key == Key::character && (event.character == 'r' || event.character == 'R')))) {
+        return decide(false);
+    }
+    return Transition::stay();
+}
+
+ClickSound LeaderOfferScreen::click_sound(render::Point at) const {
+    return kLeaderOfferHireField.contains(at) || kLeaderOfferRejectField.contains(at) ? ClickSound::button
+                                                                                      : ClickSound::none;
+}
+
+void LeaderOfferScreen::draw(Surface& surface) {
+    if (art_) {
+        draw_leader_offer(surface, *art_, row_, kind_, mode_, state_, gifts_);
+    }
+}
+
+}  // namespace openmoo2::ui

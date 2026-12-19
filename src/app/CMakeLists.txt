@@ -14,6 +14,7 @@ openmoo2_add_module(app
         src/options.cpp
         src/save_slots.cpp
         src/settings_store.cpp
+        src/leader_offers.cpp
         src/turn_reports.cpp
         src/turn_run.cpp
         src/wide_stage.cpp
