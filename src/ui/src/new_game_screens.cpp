@@ -224,6 +224,15 @@ Transition MainMenuScreen::handle(const InputEvent& e) {
         if (pressed && released && *pressed == *released && action_) {
             return action_(*released);
         }
+    } else if (e.type == InputEvent::Type::key_down && action_) {
+        // The original's hot keys.
+        static constexpr std::array<char, kMenuButtons> kHotKeys{'c', 'l', 'n', 'm', 'h', 'q'};
+        const char c = e.key == Key::escape ? 'q' : (e.key == Key::character ? e.character : '\0');
+        for (std::size_t b = 0; b < kMenuButtons; ++b) {
+            if (kHotKeys[b] == c && state_.enabled[b]) {
+                return action_(static_cast<MenuButton>(b));
+            }
+        }
     }
     return Transition::stay();
 }

@@ -78,9 +78,9 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
   without a choice gives no hidden order.
 - **Idle fleet**: ships of the player at a star without a move order, in the order of the stars. A garrison is listed
   too; the key is a jump, not a judgement.
-- **Quick save**: the file `QUICKSAVE` in the saves folder (`--auto-save-dir` replaces it), in the format of the
+- **Quick save**: the file `QUICKSAVE` in the save folder ([`save-games.md`](save-games.md); `--auto-save-dir` replaces it), in the format of the
   running game. **Quick load** reads the file completely before anything of the running game is dropped, and asks
-  first. It also works in the main menu. Headless runs write no quick save without `--auto-save-dir`, so a test never
+  first. It also works in the main menu. Headless runs write no quick save without `--save-dir` or `--auto-save-dir`, so a test never
   touches the player's files.
 - **Auto-save files**: before the new `AUTOSAVE` is written, the older ones move on to `AUTOSAVE2`, `AUTOSAVE3`, ... up
   to the chosen number. With 1 the file is simply replaced, as before. The original's own slot 10 stays as it is.

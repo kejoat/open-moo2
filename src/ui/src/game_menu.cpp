@@ -21,7 +21,7 @@ constexpr std::size_t kMenuPalette = 5;
 constexpr std::size_t kMenuBackdrop = 21;
 
 // GAME.LBX entries (docs/re/game-menu.md "Pictures").
-constexpr std::array<std::size_t, 4> kPanelEntry{0, 8, 11, 14};
+constexpr std::array<std::size_t, 4> kPanelEntry{0, 29, 11, 14};
 constexpr std::array<std::size_t, 6> kMainButtonEntry{1, 2, 3, 4, 5, 6};
 constexpr std::size_t kVolumeEntry = 7;
 constexpr std::size_t kCheckEntry = 9;
@@ -41,7 +41,6 @@ render::TextStyle text_style(std::size_t font, std::uint8_t shade, std::uint8_t 
     render::TextStyle s;
     s.font = font;
     s.colours = {shade, body, light, body, body, body, body, body};
-    s.hspace = 1;
     return s;
 }
 
@@ -89,7 +88,10 @@ void draw_main_page(const Painter& p, const GameMenuState& s) {
 }
 
 void draw_settings_page(const Painter& p, const GameMenuState& s) {
-    const render::TextStyle style = text_style(kNameFont, 0x55, 0x7E, 0x55);
+    render::TextStyle style = text_style(kNameFont, 0x55, 0x7E, 0x55);
+    style.outline_style = 4;
+    style.outline_slot0 = std::uint8_t{0x55};
+    style.hspace = 1;  // the font's own is 2
     for (std::size_t i = 0; i < kGameOptionCount; ++i) {
         const std::int32_t y = kOptionAt.y + static_cast<std::int32_t>(i) * kOptionPitch;
         p.picture(p.art.check[s.options.*(kGameOptionFields[i].field) ? 1 : 0], {kOptionAt.x, y});
@@ -129,9 +131,10 @@ void draw_name_edit(const Painter& p, const SaveNameEdit& e, const render::TextS
 void draw_list_page(const Painter& p, const GameMenuState& s) {
     const bool save = s.page == GameMenuPage::save;
     const auto& buttons = save ? p.art.save_buttons : p.art.load_buttons;
+    const auto& places = save ? kSaveButtonAt : kLoadButtonAt;
     for (std::size_t b = 0; b < buttons.size(); ++b) {
         if (s.pressed == kListButtons[b]) {
-            p.picture(buttons[b][1], kListButtonAt[b]);
+            p.picture(buttons[b][1], places[b]);
         }
     }
     if (s.lists.empty()) {

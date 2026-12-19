@@ -55,6 +55,7 @@ enum class Effect : std::uint8_t {
     retreat,
     colony_landing,    // the landers' descent (entry 58)
     colony_touchdown,  // a lander touches down (entry 57)
+    volume_sample,     // the sound slider of the game menu was let go (entry 33)
 };
 [[nodiscard]] std::uint8_t effect_entry(Effect e) noexcept;
 [[nodiscard]] std::string_view effect_name(Effect e) noexcept;

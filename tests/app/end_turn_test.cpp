@@ -160,7 +160,7 @@ TEST_CASE("app: the auto-save is written before every turn end whose stardate x 
     auto first = save::load_save_with_sidecar(dir / "SAVE10.GAM");
     REQUIRE(first.has_value());
     CHECK(first->save.header.stardate_x10 == 35000);  // the game before the turn
-    CHECK(first->save.header.description == "Auto-save");
+    CHECK(first->save.header.description == "(Auto Save)");
     fs::remove(dir / "SAVE10.GAM");
     fs::remove(dir / "SAVE10.GAM.openmoo2");
     REQUIRE(app::end_turn(g.session).empty());  // 35001: not due

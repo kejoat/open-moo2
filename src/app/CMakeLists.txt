@@ -7,6 +7,7 @@ openmoo2_add_module(app
         src/app.cpp
         src/battle_questions.cpp
         src/comforts.cpp
+        src/game_menu.cpp
         src/game_sound.cpp
         src/input_script.cpp
         src/new_game.cpp

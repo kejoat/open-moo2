@@ -29,6 +29,7 @@
 #include "battle_questions.hpp"
 #include "game_sound.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
@@ -696,6 +697,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     if (!session.assets) {
         session.assets = std::make_unique<ui::Assets>(*session.files);
     }
+    session.in_game = true;
     session.save = save;
     session.save_name = options.load;
     return build_galaxy_map(session, options.load);
@@ -768,6 +770,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     map->set_fleet_handler([&session, name](ui::GalaxyMapScreen& galaxy, std::size_t icon, render::Point anchor) {
         return open_fleet_panel(session, name, galaxy, icon, anchor);
     });
+    if (session.game_menu) {
+        map->set_game_handler([&session] { return session.game_menu(); });
+    }
     map->set_colonies_handler([&session]() -> ui::Transition {
         auto list = open_colonies_list(session);
         if (!list) {
@@ -1409,8 +1414,8 @@ ui::Transition new_colony_screen(Session& session, std::uint16_t colony, const s
 
 // The landing scene of the colony on `planet` (docs/re/colonise-question.md "The landing scene"): the scene, then,
 // when this colony is the only colonised body of the star, the star name prompt (ACCEPT sends NameStar), then the
-// colony screen with the notice of the new colony. The original's "animations" option (off: no scene, the prompt at
-// once) is not modelled: the remake always shows the scene, the original's default.
+// colony screen with the notice of the new colony. With the "animations" switch of the GAME menu off there is no scene:
+// the prompt comes at once.
 ui::Transition landing_scene(Session& session, std::uint16_t planet) {
     if (!session.save || !session.assets || planet >= session.save->planets.size()) {
         return ui::Transition::stay();
@@ -1474,6 +1479,11 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet) {
         return ui::Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
             *prompt_art, session.save->stars[star].name, std::move(accept), ui::kLandingPromptPlace));
     };
+    if (!session.options.animations) {
+        ui::Transition next = done();  // over the map: nothing to replace
+        return next.kind == ui::Transition::Kind::replace ? ui::Transition::push(std::move(next.next))
+                                                          : std::move(next);
+    }
     auto sound = [&session](audio::Effect effect) { session.pending_effects.push_back(effect); };
     OPENMOO2_LOG_INFO("app", "landing scene: colony {} on planet {} (climate {}, scenery {}), name prompt {}", colony,
                       planet, climate, p.scenery, colonised == 1 ? "yes" : "no");
@@ -2799,7 +2809,7 @@ int run(const Options& cli_options) {
             OPENMOO2_LOG_WARN("app", "no main menu after the end of the game: {}", menu.error());
             return ui::Transition::quit();
         }
-        return ui::Transition::replace(std::move(*menu));
+        return ui::Transition::restart(std::move(*menu));
     };
     session.game_mode =
         options.presentation == Presentation::classic ? save::SidecarMode::classic : save::SidecarMode::modern;
@@ -2839,6 +2849,26 @@ int run(const Options& cli_options) {
                 OPENMOO2_LOG_INFO("app", "rule choice remembered in '{}'", log::path_str(settings_file));
             }
         }
+    };
+    const auto store_settings = [&] {
+        if (!settings_file.empty()) {
+            if (const std::string err = save_settings(settings_file, stored); !err.empty()) {
+                report_error(err);
+            }
+        }
+    };
+    session.remember_options = [&](const GameOptions& values) {
+        stored.game = values;
+        store_settings();
+    };
+    GameMenuHost menu_host;  // filled below, once the sound and the settings screen exist
+    session.game_menu = [&options, &session, &menu_host]() -> ui::Transition {
+        auto menu = open_game_menu(options, session, menu_host);
+        if (!menu) {
+            OPENMOO2_LOG_WARN("app", "{}", menu.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*menu));
     };
     std::unique_ptr<ui::Screen> base;
     std::unique_ptr<ui::Screen> colony;    // --colony: the colony screen over the map
@@ -3139,6 +3169,30 @@ int run(const Options& cli_options) {
         stack.push(std::move(*screen));
         return true;
     };
+    menu_host.volumes = [&] { return std::pair{stored.music_volume, stored.effects_volume}; };
+    menu_host.set_volume = [&](bool effects, int percent, bool released) {
+        (effects ? stored.effects_volume : stored.music_volume) = percent;
+        (effects ? comfort.effects_volume : comfort.music_volume) = percent;
+        volume_sink.set_volume(comfort.effects_volume);
+        game_sound.set_volumes(comfort.music_volume, comfort.effects_volume);
+        game_audio.set_volumes(comfort.music_volume, comfort.effects_volume);
+        if (released) {
+            if (effects) {
+                game_audio.effect(audio::Effect::volume_sample);
+            }
+            store_settings();
+        }
+    };
+    if (!classic_mode) {
+        menu_host.remake_settings = [&]() -> ui::Transition {
+            auto screen = open_settings_screen(session, stored, on_settings);
+            if (!screen) {
+                OPENMOO2_LOG_WARN("app", "settings screen not opened: {}", screen.error());
+                return ui::Transition::stay();
+            }
+            return ui::Transition::push(std::move(*screen));
+        };
+    }
     Comforts comforts(options, session, stack, comfort);
     // Keys go through here: F10 opens the settings screen (also from an input script), the comforts take their keys
     // (Remake only), everything else goes to the stack.
@@ -3209,6 +3263,13 @@ int run(const Options& cli_options) {
         for (const platform::Event& e : window.poll_events()) {
             switch (e.type) {
                 case platform::EventType::quit:
+                    // The window was closed: no time for a question, so the game goes to the auto-save slot as when
+                    // the player leaves through the menu.
+                    if (!options.headless && session.in_game) {
+                        if (const std::string err = write_auto_save(session); !err.empty()) {
+                            report_error(std::format("the game could not be saved: {}", err));
+                        }
+                    }
                     running = false;
                     break;
                 case platform::EventType::key_down:

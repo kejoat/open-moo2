@@ -308,6 +308,9 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
         }
         session.pending_reports.push_back(done.text);
     }
+    if (!session.options.turn_summary) {
+        return;  // switched off in the GAME menu
+    }
     // The messages of the turn summary for the viewer, in the order the turn made them.
     auto r_strings = session.assets->r_strings();
     if (!r_strings) {
@@ -324,7 +327,7 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
         for (std::size_t i = 0; i < 6; ++i) {
             m.f[i] = static_cast<int>(e.v[3 + i]);
         }
-        if (!sim::message_opens_summary(m, viewer, false)) {
+        if (!sim::message_opens_summary(m, viewer, session.options.serious_reports)) {
             continue;
         }
         std::string text;

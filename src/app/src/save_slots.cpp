@@ -120,6 +120,7 @@ struct RunningGame {
           game_end(s.game_end),
           end_scores(s.end_scores),
           game_mode(s.game_mode),
+          in_game(s.in_game),
           sidecar(s.sidecar),
           rules_choice(s.rules_choice_pending),
           journal(s.journal),
@@ -140,6 +141,7 @@ struct RunningGame {
         s.game_end = std::move(game_end);
         s.end_scores = std::move(end_scores);
         s.game_mode = game_mode;
+        s.in_game = in_game;
         s.sidecar = std::move(sidecar);
         s.rules_choice_pending = rules_choice;
         s.journal = std::move(journal);
@@ -162,6 +164,7 @@ struct RunningGame {
     decltype(Session::game_end) game_end;
     decltype(Session::end_scores) end_scores;
     decltype(Session::game_mode) game_mode;
+    bool in_game;
     decltype(Session::sidecar) sidecar;
     decltype(Session::rules_choice_pending) rules_choice;
     decltype(Session::journal) journal;
@@ -403,7 +406,7 @@ std::string write_auto_save(const Session& session) {
         return "no game is running";
     }
     save::SaveFile copy = *session.save;
-    copy.header.description = "Auto-save";
+    copy.header.description = "(Auto Save)";  // as the original names it
     return write_slot(session, !session.auto_save_dir.empty() ? session.auto_save_dir : session.save_dir, kAutoSaveSlot,
                       std::move(copy));
 }

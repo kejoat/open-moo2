@@ -58,6 +58,7 @@ std::optional<ui::Key> named_key(std::string_view name) {
         {"page_down", ui::Key::page_down},
         {"home", ui::Key::home},
         {"end", ui::Key::end},
+        {"delete", ui::Key::del},
     };
     for (const Named& n : kNames) {
         if (n.name == name) {

@@ -34,7 +34,8 @@ inline constexpr std::array<int, kGameOptionCount> kOptionKeys{1, 2, 3, 0, 4, 5,
 inline constexpr render::Point kAcceptAt{97, 338};
 
 inline constexpr std::array<GameMenuButton, 2> kListButtons{GameMenuButton::confirm, GameMenuButton::cancel};
-inline constexpr std::array<render::Point, 2> kListButtonAt{{{37, 337}, {171, 338}}};
+inline constexpr std::array<render::Point, 2> kLoadButtonAt{{{37, 337}, {171, 338}}};
+inline constexpr std::array<render::Point, 2> kSaveButtonAt{{{37, 338}, {171, 338}}};
 inline constexpr std::int32_t kRowX = 29;
 inline constexpr std::int32_t kRowY = 24;
 inline constexpr std::int32_t kRowPitch = 31;

@@ -311,6 +311,8 @@ ComfortSettings SettingsScreen::defaults() const {
     d.language = values_.language;
     d.last_rules_classic = values_.last_rules_classic;
     d.last_rules_remake = values_.last_rules_remake;
+    d.save_dir = values_.save_dir;  // else the player's saves would seem to be gone
+    d.game = values_.game;          // those belong to the GAME menu's own page
     return d;
 }
 

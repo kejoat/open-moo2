@@ -70,6 +70,8 @@ TEST_CASE("platform keys become screen keys", "[app][input]") {
     CHECK_FALSE(a.alt);
     CHECK(app::key_event(0x40000052, 0).key == ui::Key::up);
     CHECK(app::key_event(0x4000007F, 0).key == ui::Key::other);
+    CHECK(app::key_event(0x7F, 0).key == ui::Key::del);
+    CHECK(app::key_event('-', 0).character == '-');
 }
 
 TEST_CASE("the 640x480 screen in the canvas: same picture in Classic, centred with bars in Modern", "[app][scene]") {
