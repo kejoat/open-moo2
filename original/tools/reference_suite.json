@@ -451,6 +451,17 @@
    }
   },
   {
+   "id": "ui-galaxy-map-de",
+   "why": "screens against DOSBox captures, German data (#240)",
+   "tests": [
+    "galaxy map: the static layers*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_GALAXY_CASES": "refs:ui-galaxy/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-ground",
    "why": "ground combat screen against DOSBox captures (#229)",
    "tests": [
