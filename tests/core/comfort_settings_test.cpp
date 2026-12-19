@@ -17,7 +17,7 @@ TEST_CASE("comfort settings: defaults are the original's behaviour", "[core][set
     CHECK_FALSE(d.skip_intro);
     CHECK_FALSE(d.auto_save_every_turn);
     CHECK_FALSE(d.video_letterbox);
-    CHECK_FALSE(d.ship_initiative);
+    CHECK_FALSE(d.game.ship_initiative);
 }
 
 TEST_CASE("comfort settings: the formatted file parses back to the same values", "[core][settings]") {
@@ -30,7 +30,7 @@ TEST_CASE("comfort settings: the formatted file parses back to the same values",
     s.skip_intro = true;
     s.auto_save_every_turn = true;
     s.video_letterbox = true;
-    s.ship_initiative = true;
+    s.game.ship_initiative = true;
     const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
     CHECK(p.warnings.empty());
     CHECK(p.settings == s);
@@ -76,11 +76,11 @@ TEST_CASE("comfort settings: Classic keeps the original's looks and rules, the u
     s.skip_intro = true;
     s.auto_save_every_turn = true;
     s.video_letterbox = true;
-    s.ship_initiative = true;
+    s.game.ship_initiative = true;
     const ComfortSettings c = effective_comfort_settings(s, true);
     CHECK(c.music_volume == 20);
     CHECK(c.skip_intro);
-    CHECK(c.ship_initiative);  // the original has this setting itself
+    CHECK(c.game.ship_initiative);  // the original has this setting itself
     CHECK(c.fade_speed == 100);
     CHECK(c.animation_speed == 100);
     CHECK_FALSE(c.auto_save_every_turn);

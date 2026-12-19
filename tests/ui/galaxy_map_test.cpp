@@ -112,6 +112,35 @@ TEST_CASE("galaxy map: missing pictures are errors naming the archive", "[ui][ga
     CHECK(art.error().find("STARBG.LBX") != std::string::npos);
 }
 
+TEST_CASE("galaxy map: in a running game Escape never leaves the map; G and the GAME button open the menu (#236, #242)",
+          "[ui][galaxy]") {
+    for (const bool escape_opens : {false, true}) {
+        ui::GalaxyMapScreen screen(sim::GalaxyView{}, ui::MapViewport::whole_galaxy(15, 1), nullptr);
+        int opened = 0;
+        screen.set_game_handler(
+            [&opened] {
+                ++opened;
+                return ui::Transition::stay();
+            },
+            escape_opens);
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = ui::Key::escape;
+        CHECK(screen.handle(e).kind == ui::Transition::Kind::stay);
+        CHECK(opened == (escape_opens ? 1 : 0));
+        e.key = ui::Key::character;
+        e.character = 'g';
+        screen.handle(e);
+        CHECK(opened == (escape_opens ? 2 : 1));
+        e = {};
+        e.type = ui::InputEvent::Type::mouse_down;
+        e.button = ui::MouseButton::left;
+        e.pos = {270, 12};
+        screen.handle(e);
+        CHECK(opened == (escape_opens ? 3 : 2));
+    }
+}
+
 TEST_CASE("galaxy map screen: Escape closes it, other input keeps it", "[ui][galaxy]") {
     ui::GalaxyMapScreen screen(sim::GalaxyView{}, ui::MapViewport::whole_galaxy(15, 1), nullptr);
     ui::InputEvent click;
