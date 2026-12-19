@@ -664,11 +664,14 @@ void apply_end_effect(Ctx& c, const EndEffect& e) {
                 return true;
             });
             break;
-        case EndEffectKind::leader_release:
-        case EndEffectKind::leader_to_pool:
-            with_movement(c, [&e](Movement& m) {
-                m.leader_release(e.v[0]);
-                return true;
+        case EndEffectKind::leader_release:  // 0x933F2: out of the game, the experience of the next level
+            with_leaders(c, [&e](Leaders& l) { l.release(e.v[0]); });
+            break;
+        case EndEffectKind::leader_to_pool:  // 0x944A3
+            with_ai(c, [&c, &e](Ai& ai) {
+                const AiFleetEnv env = fleet_env(c);
+                AiFleets fl(ai, c.ts.movement_shell, c.r.movement, c.r.leaders, c.ts.ai_fleet_data, env);
+                fl.officer_to_pool(e.v[0]);
             });
             break;
         case EndEffectKind::gain_tech:
@@ -716,6 +719,12 @@ void with_endgame(Ctx& c, Fn fn) {
     Endgame body(es, c.r.endgame);
     fn(body);
     swap();
+}
+
+// 0x8A4C4: the owner marks of all stars (+0x14: the empire the map shows there), as the original refreshes them when
+// ships move, colonies are founded and battles are over.
+void refresh_owner_marks(Ctx& c) {
+    with_endgame(c, [](Endgame& body) { body.ship_icons_update(); });
 }
 
 // The hand-overs and absorptions the council code lists.
@@ -1340,8 +1349,9 @@ void with_research_tables(Ctx& c, EconomyState& st, Fn fn) {
 // speed and range for most technologies, the star masks of every star for four of them; the colony recalculation of
 // the empire (0xE2D72) is an effect, as in the rest of the battle step. The research bookkeeping of the original runs
 // after the side effects, here before them (no draws in between with Tactical Combat off).
-void battle_gain_tech(Ctx& c, EconomyState& st, ColonyLoss& loss, int player, int app) {
+void battle_gain_tech(Ctx& c, Ai& ai, ColonyLoss& loss, int player, int app) {
     TurnState& ts = c.ts;
+    EconomyState& st = ai.state();
     bool ok = true;
     with_research_tables(c, st, [player, app, &ok](Research& r) { ok = r.gain_app(player, app); });
     if (!ok) {
@@ -1362,6 +1372,8 @@ void battle_gain_tech(Ctx& c, EconomyState& st, ColonyLoss& loss, int player, in
             for (int s = ts.num_stars - 1; s >= 0; --s) {
                 loss.star_masks(s);
             }
+        } else if (e.kind == ResearchEffectKind::recalc_colonies) {
+            ai.player_calculations(e.player);
         }
     }
     ts.research_shell.effects.clear();
@@ -1456,9 +1468,9 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
         with_research_tables(c, st, [player, app, &may](Research& r) { may = r.may_get(player, app); });
         return may;
     };
-    e.gain_tech = [&c, &st, &loss](int player, int app) {
+    e.gain_tech = [&c, &ai, &loss](int player, int app) {
         if (loss != nullptr) {
-            battle_gain_tech(c, st, *loss, player, app);
+            battle_gain_tech(c, ai, *loss, player, app);
         }
     };
     e.range_ok = [&c, &st](int star, int player, int range) {
@@ -1682,6 +1694,31 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
     return r;
 }
 
+// A pass that sends ships home (step 25 after the battles, the recall of step 29). The move order of a withdrawing
+// group with a colony or outpost ship (kind 1 or 4) also clears their target planet (0xA1C0D; the movement port only
+// reports it), as AiFleets::set_destination does.
+template <class Pass>
+void withdraw(Ctx& c, Pass pass) {
+    RecordTable& ships = c.ts.ships;
+    std::vector<std::pair<int, int>> waiting;  // (ship, mode before)
+    for (int i = 0; i < c.ts.num_ships; ++i) {
+        const int kind = ships.u8(i, kShKindByte);
+        if (kind == 1 || kind == 4) {
+            waiting.emplace_back(i, ships.u8(i, kShModeByte));
+        }
+    }
+    if (!with_movement(c, pass)) {
+        c.fail("movement", "a trip loop the original would not leave");
+    }
+    for (const auto& [i, before] : waiting) {
+        const int mode = ships.u8(i, kShModeByte);
+        if (mode != before && mode <= 2) {
+            ships.w16(i, kShColoniseWord, 0xFFFF);
+            ships.w16(i, kShColoniseFlag, 0);
+        }
+    }
+}
+
 void battle_step(Ctx& c) {
     TurnState& ts = c.ts;
     StarPresence presence;
@@ -1790,25 +1827,7 @@ void battle_step(Ctx& c) {
             presence.monsters[s] = bs.presence.nonplayer[s];
         }
     });
-    std::vector<int> withdrawing;
-    for (int i = 0; i < ts.num_ships; ++i) {
-        if (ts.ships.u8(i, kShModeByte) == 9) {
-            withdrawing.push_back(i);
-        }
-    }
-    if (!with_movement(c, [](Movement& m) { return m.retreat_pass(); })) {
-        c.fail("movement", "a trip loop the original would not leave");
-    }
-    // The move order of a withdrawing group with a colony or outpost ship (kind 1 or 4) also clears their target
-    // planet (0xA1C0D; the movement port only reports it), as AiFleets::set_destination does.
-    for (const int i : withdrawing) {
-        const int kind = ts.ships.u8(i, kShKindByte);
-        const int mode = ts.ships.u8(i, kShModeByte);
-        if ((kind == 1 || kind == 4) && mode <= 2) {
-            ts.ships.w16(i, kShColoniseWord, 0xFFFF);
-            ts.ships.w16(i, kShColoniseFlag, 0);
-        }
-    }
+    withdraw(c, [](Movement& m) { return m.retreat_pass(); });
     DiscoveryEffects fx;
     fx.join = [&c](int star, int empire) {
         bool ok = false;
@@ -1829,6 +1848,9 @@ void battle_step(Ctx& c) {
             lend_economy(back, ts);
             ts.rng = ts.economy_shell.rng;
             with_endgame(c, [empire](Endgame& body) { body.empire_eliminate(empire); });
+            constexpr int kNewsSlot = 29;  // event slot: empire, state 1 (news)
+            ts.events.w8(kNewsSlot, 0, empire);
+            ts.events.w8(kNewsSlot, 1, 1);
             ts.economy_shell.rng = ts.rng;
         };
         BattleSearch bs(ai.state(), ts.num_stars, ts.options.tactical_combat_off, ts.game_mode, be);
@@ -2075,6 +2097,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                             }
                             return true;
                         });
+                        refresh_owner_marks(c);
                     }
                     break;
                 }
@@ -2087,6 +2110,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     record_history(ts, c.r.economy);
                     break;
                 case kStepFleetMovementPass:
+                    refresh_owner_marks(c);
                     with_movement(c, [](Movement& m) {
                         m.movement_pass();
                         return true;
@@ -2105,6 +2129,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     break;
                 case kStepTurnBattleSearch:
                     battle_step(c);
+                    refresh_owner_marks(c);
                     break;
                 case kStepLeaderCrewTrainingStep:
                     crew_training(ts, c.r.small, c.r.leaders);
@@ -2135,9 +2160,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     star_controller_pass(ts, static_cast<int>(kBuildingRules[11].cost / 2));
                     break;
                 case kStepSupplyRecallPass:
-                    if (!with_movement(c, [](Movement& m) { return m.recall_pass(); })) {
-                        c.fail("movement", "a trip loop the original would not leave");
-                    }
+                    withdraw(c, [](Movement& m) { return m.recall_pass(); });
                     break;
                 case kStepDiplomacyPendingActions:
                     with_diplomacy(c, [](Diplomacy& d) { d.pending_actions(); });

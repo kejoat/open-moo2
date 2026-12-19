@@ -638,5 +638,5 @@ records equal the end state of the original's code (design names left out: the o
 An earlier measurement without the nebula pictures gave only 19 of 91 for the original's code and was misleading: without them fleets take
 other courses and every later draw differs.
 
-Not ported yet: the steps 4, 7 and 49 (no difference in any of these turns) and the messages of the steps
+The steps 4, 7 and 49 came later (#172, 2026-12-19, no difference in any of these turns); the messages of the steps are not compared
 ([`turn-sequence.md`](turn-sequence.md)).

@@ -186,7 +186,11 @@ std::size_t compare(TurnState& ours, TurnState& orig, std::size_t limit, std::os
     }
     if (ours.interesting != orig.interesting) {
         ++total;
-        out << "    the per-empire flags differ\n";
+        out << "    the per-empire flags differ:";
+        for (std::size_t p = 0; p < ours.interesting.size(); ++p) {
+            out << " " << int(ours.interesting[p]) << "/" << int(orig.interesting[p]);
+        }
+        out << "\n";
     }
     const auto invaders = [](const InvaderState& s) {
         std::ostringstream o;

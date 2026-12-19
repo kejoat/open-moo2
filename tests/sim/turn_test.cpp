@@ -212,6 +212,13 @@ TEST_CASE("turn: a whole turn advances the turn number of the history block", "[
     CHECK(t.history_index == 33);
 }
 
+namespace {
+// The empires of these states have no colony, so the end of step 25 would take them out of the game.
+void keep_empires(TurnHooks& hooks) {
+    hooks.replace[static_cast<std::size_t>(kStepTurnBattleSearch)] = [](TurnState&) {};
+}
+}  // namespace
+
 TEST_CASE("turn: the empire flags are cleared at step 18 and set by a negative income at step 31",
           "[sim][turn][history]") {
     const TurnRules rules = classic_rules();
@@ -221,6 +228,7 @@ TEST_CASE("turn: the empire flags are cleared at step 18 and set by a negative i
     t.players.w8(0, 0x584, 1);  // every empire knows itself (the contact recalculation of step 41 keeps its row)
     t.players.w8(1, 0x585, 1);
     TurnHooks hooks;
+    keep_empires(hooks);
     // The economy recomputes the income of an empire without colonies; the hook runs just before the flag test.
     hooks.after_player_research = [](TurnState& s, int p) {
         if (p == 1) {
@@ -250,7 +258,9 @@ TEST_CASE("turn: a technology completed at step 31 updates drive, speed and rang
     t.players.w8(0, 0x321, field);
     t.players.w8(0, 0x322, tech);
     t.players.w32(0, 0x1EB, 100'000);  // far above the cost: the completion is certain
-    REQUIRE(run_turn(t, rules).ok);
+    TurnHooks hooks;
+    keep_empires(hooks);
+    REQUIRE(run_turn(t, rules, hooks).ok);
     CHECK(t.players.u8(0, 0x117 + tech) == 3);
     CHECK(t.players.u8(0, 0x59F) == 2);
     CHECK(t.players.u8(0, 0x5A0) == rules.movement.drive_parsecs[second_drive]);
@@ -299,6 +309,7 @@ TEST_CASE("turn: a colony ship that arrives with a colonise order waits for the 
     t.ships.w16(0, 0x1C, 0);  // the planet of the order
     t.ships.w16(0, 0x24, 1);
     TurnHooks arrive;
+    keep_empires(arrive);
     arrive.replace[static_cast<std::size_t>(kStepFleetMovementPass)] = [](TurnState& s) { s.ships.w8(0, 0x64, 0); };
     arrive.replace[static_cast<std::size_t>(kStepSupplyRecallPass)] = [](TurnState&) {};
     REQUIRE(run_turn(t, rules, arrive).ok);

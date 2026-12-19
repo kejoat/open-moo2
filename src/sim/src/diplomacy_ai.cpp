@@ -346,8 +346,7 @@ void Diplomacy::war_planner() {
         for (int k = 0; k < n(); ++k) {
             if (!human(k) && u8(k, kElim) == 0 && i != k) {
                 if (u8(i, kOwn, k) == 1 && K(k) == 0 && stardate() % n() == k && s8(u8(i, kBond, k)) < 1) {
-                    const I pers = u8(i, kPers);
-                    I v = s16(table(r_.relation_bias, pers) * 3);
+                    I v = s16(table(r_.relation_bias, temper(i, k)) * 3);
                     const I draw = rnd(200);
                     v = v + draw + 0x7D + difficulty() * 0x19;
                     if (u8(i, kTreaty, k) == 1) {

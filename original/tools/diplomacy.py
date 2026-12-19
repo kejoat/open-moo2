@@ -135,7 +135,6 @@ class Dip:
     offer_globals: tuple = (0, 0)            # globals 0x193580 (word) and 0x193587 (byte) set by a successful offer
     war_talk: Callable | None = None         # (ai, human): message routine for an AI at war, 0x4F694; injected (not ported)
     wishes: Callable | None = None           # (ai, human): the AI's own wishes, 0x501CA; injected (not ported)
-    temper_call: Callable | None = None      # (ai) -> personality value of the war planner's call without a partner
     leader_bonus: Callable | None = None     # (player) -> diplomacy bonus of the best officer; injected (leader table)
     near_colony: Callable | None = None      # (a, b) -> (planet, far, value, pop) or None; injected (galaxy tables)
     research: tuple | None = None            # (research.Tables, research.AiTables): tech tables for the tech swap and the offers (#110)

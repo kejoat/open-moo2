@@ -267,7 +267,7 @@
     "turn loop: every step of a turn*"
    ],
    "env": {
-    "OPENMOO2_TURN_STEPS": "refs:turn-steps/contact"
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/contact-marks"
    }
   },
   {
@@ -308,6 +308,66 @@
    ],
    "env": {
     "OPENMOO2_TURN_STEPS": "refs:turn-steps/small"
+   }
+  },
+  {
+   "id": "turn-steps-roles-whole",
+   "why": "whole turns of saves changed for the steps 4, 7, 16 and 49 (turn_steps_ref.py --vary 1 --change roles, #172)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/roles-whole"
+   }
+  },
+  {
+   "id": "turn-steps-roles",
+   "why": "steps 4 to 16 of other states changed the same way",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/roles"
+   }
+  },
+  {
+   "id": "turn-steps-talks",
+   "why": "whole turns of saves with random treaties, wars and offers (--change talks)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/talks"
+   }
+  },
+  {
+   "id": "turn-steps-spies",
+   "why": "step 21 of saves with many spies (--change spies)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/spies"
+   }
+  },
+  {
+   "id": "turn-steps-falls",
+   "why": "whole turns in which empires fall, serve another one or hand stars over (--change falls)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/falls"
+   }
+  },
+  {
+   "id": "turn-steps-bases",
+   "why": "step 15 of saves with building 11 in colonies of computer empires (--change bases)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/bases"
    }
   },
   {

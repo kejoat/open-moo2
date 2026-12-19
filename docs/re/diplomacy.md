@@ -221,9 +221,10 @@ never humans (the human-target branches of the original are dead code in 1.31). 
 - **F** an AI `k` that a human is at war with (the human's own treaty value >= 4) is dropped (kind 0).
 - **G** `stardate mod empires = k`: score `3 x bias(i) + rnd(200) + 125 + 25 x difficulty`, +50 for a non-aggression pact, +100 for an
   alliance, +200 for a peace treaty, +50 trade, +50 research, +50 / +100 for tribute 1 / 2, minus the strength ratio of every human over
-  the AI when that is above 100; candidate when the AI's ratio over `k` reaches the score (16-bit arithmetic). The personality value comes
-  from a call that leaves its second argument at a stray register, so it is the plain personality except in a rare provoked case; the
-  oracle check injects it.
+  the AI when that is above 100; candidate when the AI's ratio over `k` reaches the score (16-bit arithmetic). The personality value is
+  `temper(i, k)` of section 5.2 (the second argument is the remainder of the division just made, which is `k`), so an AI of personality 4
+  that `k` provoked starts 270 lower and attacks far more readily. *Verified* 2026-12-19 (oracle, 1,200 random tables and whole turns; until
+  then the port used the plain personality, #172).
 - **H** difficulty 3 and 4: every AI that another AI is at war with is dropped.
 
 Then every certain target gets war at once (`declare_war`; a human would first get a message record); and only when the AI is at war with
@@ -356,7 +357,7 @@ control fails). Stand-ins: the colony value sum of an empire (0xE5B17), the star
 
 ## 7. Open points
 
-- Ported in part 3b: 0x53EDB, 0x544A1 and 0x5272D (6.9). The galaxy lookups the offers use (0xDBDB8 systems seen, 0xE5BE3 / 0xE4A09 a system to offer, 0xE5B17, 0xDCB47) are injected stand-ins in the check.
+- Ported in part 3b: 0x53EDB, 0x544A1 and 0x5272D (6.9). The galaxy lookups the offers use are injected stand-ins in that check; the C++ turn has the real ones (`diplomacy_galaxy.cpp`, *verified* 2026-12-19 inside whole turns of changed saves, `turn_steps_ref.py --change talks`, #172): 0xDBDB8 = systems where the one has a warship in orbit or on the way and the other a colony; 0xE5BE3 = a star the giver may hand over (0xE4A09, the ranges of allies count), sorted by the giver's population there, drawn among the upper or the lower half; 0xE5B17 = the sum of the population maxima of the colonies; 0xDCB47 = +5 per star where both have a colony, +1 per other star of the one in the supply range of the other.
   The original's C library sort runs segment-register moves that the emulator does not execute, so the check replaces it by the ported library sort (`galaxygen.watcom_qsort`, verified there against
   recorded games) on both sides.
 - Live wishes: reached once the contact bytes are set after the contact recomputation (6.9, #125); the offer assembly and the wish outcomes besides the research treaty wish are still checked in the emulator only.

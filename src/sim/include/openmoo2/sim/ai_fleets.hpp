@@ -123,8 +123,10 @@ public:
     // ---- helpers the battle search of turn step 25 uses (docs/re/turn-sequence.md section 9) ----
     [[nodiscard]] int target_colony_value(int c, int p) const { return colony_value(c, p); }
     void remove_campaign_ship(int slot) { remove_ship(slot); }
-    void officer_to_pool(int leader);  // 0x944A3 through the movement port
-    void officer_dismiss(int leader);  // 0x941C6 through the movement port
+    void officer_to_pool(int leader);               // 0x944A3 through the movement port
+    void officer_dismiss(int leader);               // 0x941C6 through the movement port
+    [[nodiscard]] int post_star(int leader) const;  // the star a governor is posted at, or -1
+    void governor_left(int leader, int star);       // his empire is recalculated without him
 
     // ---- what random events do to fleets (docs/re/events.md, issue #210) ----
     // 0xA16BF, roaming variant: a monster of owner `type` (10..14) appears some distance from `star` (draws) and flies
