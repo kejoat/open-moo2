@@ -252,11 +252,11 @@ Transition GameMenuScreen::edit_key(const InputEvent& e) {
             edit.touched = true;
             break;
         case Key::left:
-            edit.cursor -= edit.cursor > 0 ? 1 : 0;
+            edit.cursor -= edit.cursor > 0 ? 1U : 0U;
             edit.touched = true;
             break;
         case Key::right:
-            edit.cursor += edit.cursor < edit.text.size() ? 1 : 0;
+            edit.cursor += edit.cursor < edit.text.size() ? 1U : 0U;
             edit.touched = true;
             break;
         case Key::space:

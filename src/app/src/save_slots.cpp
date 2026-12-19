@@ -160,7 +160,6 @@ struct RunningGame {
     decltype(Session::pending_landing) landing;
     decltype(Session::pending_reports) reports;
     decltype(Session::pending_effects) effects;
-    decltype(Session::map_camera) map_camera;
     decltype(Session::game_end) game_end;
     decltype(Session::end_scores) end_scores;
     decltype(Session::game_mode) game_mode;
@@ -170,6 +169,7 @@ struct RunningGame {
     decltype(Session::journal) journal;
     decltype(Session::origin) origin;
     decltype(Session::origin_sha256) origin_sha256;
+    decltype(Session::map_camera) map_camera;
 };
 
 // Creates the folder of a save; an error text when the program cannot or must not write there.
