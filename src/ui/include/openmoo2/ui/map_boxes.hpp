@@ -113,11 +113,12 @@ private:
 
 // ---- text boxes over the map --------------------------------------------------------------------------------------
 
-// A notice box with a heading and lines that start at the left (the command summary).
+// A notice box with a heading and lines that start at the left (the command summary; on the colony screen the parts of
+// the output and the descriptions of buildings, `text_base` = kNoticeTextBase there).
 class SummaryBoxScreen final : public Screen {
 public:
     SummaryBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
-                     std::string title, std::string text);
+                     std::string title, std::string text, std::uint8_t text_base = kNoticeTextBaseMap);
     [[nodiscard]] std::string_view name() const noexcept override { return "summary-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -129,6 +130,7 @@ private:
     std::shared_ptr<const render::FontSet> fonts_;
     std::string title_;
     std::string text_;
+    std::uint8_t text_base_;
 };
 
 }  // namespace openmoo2::ui

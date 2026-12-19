@@ -24,6 +24,10 @@ namespace {
 constexpr int kMostInRow = 41;      // a row with more takes nobody
 constexpr int kColonySold = 0x167;  // u16: the stardate of the last sale
 constexpr int kCapitalBuilding = 9;
+// The colony's way with its conquered people.
+constexpr int kKillConquered = 0;
+constexpr int kIntegrate = 3;
+constexpr int kNotAsked = 4;
 
 CommandResult refuse(CommandRefusal why, std::string message) {
     return {.refusal = why, .message = std::move(message)};
@@ -93,6 +97,33 @@ std::int32_t building_refund(const TurnRules& rules, std::uint8_t building) {
     return building < rules.economy.building_cost.size() && building != kCapitalBuilding
                ? rules.economy.building_cost[building] / 2
                : 0;
+}
+
+bool conquered_choice_open(const EconomyState& st, int c) {
+    const int state = st.colonies.u8(c, cIntegrationState);
+    return state == kKillConquered || state == kNotAsked;
+}
+
+bool may_annihilate(const EconomyState& st, int player) {
+    const int government = st.players.u8(player, pGovernment);
+    return government != 4 && government != 5;
+}
+
+// 0xCD969
+CommandResult treat_conquered(EconomyState& st, const TurnRules& rules, PlayerId player, const TreatConquered& o) {
+    const int c = o.colony;
+    if (!conquered_choice_open(st, c)) {
+        return refuse(CommandRefusal::not_possible,
+                      std::format("colony {}: the conquered people become citizens already", c));
+    }
+    if (o.annihilate && !may_annihilate(st, player)) {
+        return refuse(CommandRefusal::not_possible,
+                      std::format("colony {}: the government of empire {} kills nobody", c, player));
+    }
+    st.colonies.w8(c, cIntegrationState, o.annihilate ? kKillConquered : kIntegrate);
+    Ai(st, rules.economy, rules.ai).colony_calculation(c);
+    return {.message = std::format("colony {}: the conquered people {}", c,
+                                   o.annihilate ? "are killed" : "become citizens")};
 }
 
 CommandResult cmd::check_new_job(const RecordTable& colonies, int c, int k, int job) {

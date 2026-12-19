@@ -8,6 +8,7 @@
 #include <ranges>
 
 #include "economy_internal.hpp"
+#include "openmoo2/sim/colony_breakdown.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -214,29 +215,7 @@ int Economy::job_output(int c, int job) const {
     const bool block = ((s_.stars.u8(star_of(c), 0x2A) >> own) & 1) != 0;
     const int gov = s_.players.i8(own, pGovernment);
     const bool morale_applies = gov / 2 != 3;
-    int officer = 0;
-    const int lid = colony_officer(c);
-    if (lid != -1) {
-        const int sa = s_.leaders.u8(lid, 0x2A);
-        const int sb = s_.leaders.u8(lid, 0x2B);
-        int strong = 0;
-        int weak = 0;
-        if (job == jobFood) {
-            strong = sa & 8;
-            weak = sa & 4;
-        } else if (job == jobIndustry) {
-            strong = sb & 2;
-            weak = sb & 1;
-        } else {
-            strong = sb & 0x20;
-            weak = sb & 0x10;
-        }
-        if (strong != 0) {
-            officer = (officer_level(lid) + 1) * 3;
-        } else if (weak != 0) {
-            officer = (officer_level(lid) + 1) * 2;
-        }
-    }
+    const int officer = job_officer_share(c, job);
     const int morale = s_.colonies.i8(c, cMorale);
     std::int64_t total = 0;
     const auto list = pops(c);
@@ -322,36 +301,7 @@ int Economy::mixed_race_penalty(int c) const {
 }
 
 void Economy::morale(int c) {
-    const int own = owner(c);
-    const int gov = s_.players.i8(own, pGovernment);
-    const int cls = gov / 2;
-    const int mixed = mixed_race_penalty(c);
-    int m = pick(r_.government_morale, gov);
-    if (cls != 3) {
-        int leader = 0;
-        const int lid = colony_officer(c);
-        if (lid != -1) {
-            const int sk = s_.leaders.u8(lid, 0x2B);
-            if ((sk & 0x80) != 0) {
-                leader = td(officer_level(lid) * 3 + 4, 2);
-            } else if ((sk & 0x40) != 0) {
-                leader = officer_level(lid) + 1;
-            }
-        }
-        m += (has_building(c, 20) ? 4 : 0) + (knows(own, techMoralePlus4) ? 4 : 0);
-        m += (has_building(c, 31) ? 6 : 0) + leader + mixed;
-        if (cls <= 1 && knows(own, techMoraleLowGov)) {
-            m += 2;
-        }
-        if (has_building(c, 22) || has_building(c, 2)) {
-            m += pick(r_.barracks_morale, gov);
-        }
-        const int cap = s_.players.i16(own, pCapitalPlanet);
-        if (cap == -1 || s_.colonies.u8(s_.planets.i16(cap, 0), cBuildings + 9) == 0) {
-            m += pick(r_.no_capital_morale, cls);
-        }
-    }
-    s_.colonies.w8(c, cMorale, m);
+    s_.colonies.w8(c, cMorale, morale_breakdown(c).total());
 }
 
 // Pop upkeep in half units: food (+0xEF, groups +0xFC..+0xFF, per race +0x104) or industry (+0xF0, groups
@@ -548,56 +498,7 @@ void Economy::industry_to_tax(int c) {
 }
 
 void Economy::bc_production(int c) {
-    auto& col = s_.colonies;
-    if (col.u8(c, cPops) == 0 || production_blackout(c)) {
-        col.w16(c, cBc, 0);
-        return;
-    }
-    const int own = owner(c);
-    const int lid = colony_officer(c);
-    int rate = s_.players.i8(own, pTaxPick) * 2 + 4;
-    int taxpayers = 0;
-    for (const std::uint32_t p : pops(c)) {
-        if ((p & 0xF) < 8) {
-            ++taxpayers;
-        }
-    }
-    if (is_ai(own)) {
-        rate += pick(r_.ai_tax_bonus, s_.difficulty);
-    }
-    const int tax = td(static_cast<std::int64_t>(taxpayers) * rate + 2, 4);
-    int mor = 0;
-    if (taxpayers > 0 && s_.players.i8(own, pGovernment) / 2 != 3) {
-        const int m = col.i8(c, cMorale) * tax;
-        mor = m >= 0 ? td(m + 10, 20) : -td(10 - m, 20);
-    }
-    const int sp = s_.planets.u8(planet_of(c), 0x0F);
-    const int special = sp == 4 ? 5 : (sp == 5 ? 10 : 0);
-    int trade = 0;
-    const int q0 = col.u16(c, cQueue0);
-    if (q0 == 0xFFDB || q0 == 0xFFFE || q0 == 0xFFFF) {
-        const int surplus = col.i16(c, cIndustry) - col.u8(c, cIndustryUpkeep);
-        if (surplus > 0) {
-            trade = s_.players.u8(own, pTradePick) != 0 ? surplus : td(surplus + 1, 2);
-        }
-    }
-    const int b = tax + special;
-    const int tech = knows(own, techTaxHalf) ? td(b, 2) : 0;
-    const int b29 = has_building(c, 29) ? b : 0;
-    const int b39 = has_building(c, 39) ? td(b, 2) : 0;
-    const int gov = s_.players.u8(own, pGovernment);
-    const int govb = gov == 4 ? td(b, 2) : (gov == 5 ? td(static_cast<std::int64_t>(b) * 3, 4) : 0);
-    int off = 0;
-    if (lid != -1) {
-        const int sk = s_.leaders.u8(lid, 0x2A);
-        if ((sk & 0x20) != 0) {
-            off = td(static_cast<std::int64_t>(b) * (officer_level(lid) + 1) * 3 + 10, 20);
-        } else if ((sk & 0x10) != 0) {
-            off = td(static_cast<std::int64_t>(officer_level(lid) + 1) * b + 5, 10);
-        }
-    }
-    const int total = tax + mor + special + trade + tech + b29 + b39 + govb + off + col.u16(c, cTax);
-    col.w16(c, cBc, total);
+    s_.colonies.w16(c, cBc, money_breakdown(c).total());
 }
 
 void Economy::bc_upkeep(int c) {

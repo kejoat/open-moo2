@@ -43,6 +43,12 @@ inline constexpr std::int32_t kPopRowWidth =
 inline constexpr std::int32_t kPopFieldWidth = 200;  // the mouse field of a row
 inline constexpr std::int32_t kProductionRowX = 128;
 inline constexpr std::int32_t kProductionRowWidth = 167;  // a row of more than 8 icons is squeezed (301 - 128 - 20 / 3)
+// The mouse fields of what the colony yields: morale, then the production rows; the title's field opens the choice about
+// conquered people again while they are killed.
+enum class ColonyNumber : std::uint8_t { morale, money, food, industry, research };
+inline constexpr std::array<render::Rect, 5> kColonyNumberFields{
+    {{310, 32, 201, 30}, {128, 32, 174, 30}, {128, 62, 174, 30}, {128, 92, 174, 30}, {128, 122, 174, 30}}};
+inline constexpr render::Rect kColonyTitleField{0, 0, 640, 20};
 // Production rows top to bottom: BC, food, industry, research (kinds 3, 0, 1, 2 of sim::ColonyView::production).
 inline constexpr std::array<std::size_t, sim::kProductionKinds> kProductionRowKind{3, 0, 1, 2};
 inline constexpr std::array<std::int32_t, sim::kProductionKinds> kProductionRowY{32, 64, 94, 124};
@@ -144,7 +150,7 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "colony"; }
     [[nodiscard]] ScreenHelp help() const override { return help::colony(); }
-    // RETURN (the button, Enter or Escape) goes back; BUY calls `buy`.
+    // RETURN (the button, Escape, or Enter unless set_enter_clicks) goes back; BUY calls `buy`.
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
 
@@ -167,6 +173,12 @@ public:
         // The button that asks for the colony to send the idle colonists to; `pointer` is where the mouse is.
         std::function<Transition(std::uint16_t colony, render::Point pointer)> transport{};
         std::function<Transition(std::uint16_t colony, std::uint8_t building, bool satellite)> sell{};
+        // The boxes that explain: a number of the panel, a building or satellite (right click), the garrison.
+        std::function<Transition(std::uint16_t colony, ColonyNumber number)> number{};
+        std::function<Transition(std::uint16_t colony, std::uint8_t building)> describe{};
+        std::function<Transition(std::uint16_t colony)> garrison{};
+        // The question about the conquered people, asked again from the title.
+        std::function<Transition(std::uint16_t colony)> conquered{};
         // LEADERS, or the portrait of the leader who serves at the star in its place.
         std::function<Transition(std::uint16_t colony)> leaders{};
         std::function<Transition(std::uint16_t colony, bool autobuild)> autobuild{};
@@ -176,6 +188,8 @@ public:
         std::function<Transition(std::uint16_t from, bool forward)> next{};
     };
     void set_actions(Actions actions) { actions_ = std::move(actions); }
+    // Enter clicks at the pointer, as everywhere in the original (Classic), instead of leaving the screen.
+    void set_enter_clicks(bool on) noexcept { enter_clicks_ = on; }
     // The screen is leaving: the app applies the original's rule for an empty queue (issue #199).
     using Closed = std::function<void(std::uint16_t colony)>;
     void set_close_handler(Closed closed) { closed_ = std::move(closed); }
@@ -200,7 +214,9 @@ private:
     Transition close();
     void leave();
     void renew();
+    Transition press(render::Point at);
     Transition click(render::Point at);
+    Transition right_click(render::Point at);
     Transition key(const InputEvent& event);
     // The screen lies under a box until its next tick: nothing is under the pointer and no colonist hangs at it.
     Transition covered(Transition next);
@@ -213,6 +229,7 @@ private:
     Refresh refresh_{};
     Opening opening_{};
     bool covered_ = false;
+    bool enter_clicks_ = false;
     Change change_;
     ColonyFrameState frame_{};
     std::uint64_t ticks_ = 0;

@@ -20,11 +20,9 @@ constexpr std::size_t kExplosionEntry = 7;
 constexpr std::size_t kTechNameBase = 83;  // the name of technology number t is entry 83 + t of the name list
 constexpr std::int32_t kItemNameX = 9;
 constexpr std::int32_t kItemValueRight = 255;
-constexpr std::int32_t kTroopLineCombatY = 176;
-constexpr std::int32_t kTroopLineHitsY = 167;
 constexpr std::int32_t kTroopLineCountY = 158;
+constexpr std::int32_t kTroopLinePitch = 9;  // below it the hits, then the strength
 constexpr std::int32_t kColumnSpan = 0x105;
-constexpr std::int32_t kTroopIconBottomY = 157;
 constexpr std::string_view kRaceIcons = "RACEICON.LBX";
 constexpr std::size_t kRaceIconStride = 13;
 
@@ -178,6 +176,28 @@ GroundTexts ground_texts(const formats::StringTable& e, const GroundFacts& facts
     return out;
 }
 
+Expected<GroundFrame, std::string> load_ground_frame(Assets& assets) {
+    auto picture = assets.picture(kGroundArchive, kFrameEntry);
+    auto sprite = assets.sprite(kGroundArchive, kFrameEntry, 0);
+    if (!picture || !sprite) {
+        return Unexpected<std::string>{!picture ? picture.error() : sprite.error()};
+    }
+    return GroundFrame{.sprite = std::move(*sprite), .palette = (*picture)->palette};
+}
+
+Expected<TroopIcons, std::string> load_troop_icons(Assets& assets, const GroundSideArt& side) {
+    const std::array<std::size_t, 4> entries{side.alt_armour ? 10U : 9U, side.alt_infantry ? 8U : 7U, 6U, 7U};
+    TroopIcons out;
+    for (std::size_t cls = 0; cls < entries.size(); ++cls) {
+        auto icon = assets.sprite(kRaceIcons, side.race * kRaceIconStride + entries[cls]);
+        if (!icon) {
+            return Unexpected<std::string>{icon.error()};
+        }
+        out[cls] = std::move(*icon);
+    }
+    return out;
+}
+
 Expected<std::shared_ptr<const GroundArt>, std::string> load_ground_art(Assets& assets,
                                                                         std::shared_ptr<const ColonyScreenArt> colony,
                                                                         const sim::ColonyView& view,
@@ -195,15 +215,11 @@ Expected<std::shared_ptr<const GroundArt>, std::string> load_ground_art(Assets& 
     } else {
         fail(fonts.error());
     }
-    if (auto pic = assets.picture(kGroundArchive, kFrameEntry)) {
-        art->frame_palette = (*pic)->palette;
-        if (auto s = assets.sprite(kGroundArchive, kFrameEntry, 0)) {
-            art->frame = *s;
-        } else {
-            fail(s.error());
-        }
+    if (auto frame = load_ground_frame(assets)) {
+        art->frame = std::move(frame->sprite);
+        art->frame_palette = std::move(frame->palette);
     } else {
-        fail(pic.error());
+        fail(frame.error());
     }
     const auto frames = [&](std::string_view archive, std::size_t entry, std::uint8_t colour) {
         std::vector<std::shared_ptr<const render::Sprite>> out;
@@ -243,14 +259,10 @@ Expected<std::shared_ptr<const GroundArt>, std::string> load_ground_art(Assets& 
         }
     }
     for (std::size_t side = 0; side < 2; ++side) {
-        const GroundSideArt& s = sides[side];
-        const std::array<std::size_t, 4> icons{s.alt_armour ? 10U : 9U, s.alt_infantry ? 8U : 7U, 6U, 7U};
-        for (std::size_t cls = 0; cls < icons.size(); ++cls) {
-            if (auto icon = assets.sprite(kRaceIcons, s.race * kRaceIconStride + icons[cls])) {
-                art->icons[side][cls] = *icon;
-            } else {
-                fail(icon.error());
-            }
+        if (auto icons = load_troop_icons(assets, sides[side])) {
+            art->icons[side] = std::move(*icons);
+        } else {
+            fail(icons.error());
         }
     }
     art->alt_armour = sides[1].alt_armour;
@@ -308,6 +320,30 @@ std::vector<GroundLine> ground_item_lines(const sim::ground::Block& block, const
 
 // ---- drawing ---------------------------------------------------------------------------------------------------
 
+void draw_troop_column(Surface& surface, const render::FontSet& fonts, std::uint8_t colour, const GroundTexts& texts,
+                       const TroopColumn& column, const std::shared_ptr<const render::Sprite>& icon, render::Point at) {
+    const sim::ground::Block& block = column.block;
+    const std::size_t cls = column.cls;
+    const render::TextStyle style = player_text_style(colour, kColumnFont);
+    if (icon) {
+        surface.draw(*icon, {at.x - icon->size.w / 2, at.y - 1 - icon->size.h});
+    }
+    const int slot = 2 * static_cast<int>(cls);
+    const int count = sim::ground::word(block, 0xA + slot);
+    const int hits = block[0x12 + cls];
+    const int strength =
+        static_cast<int>(static_cast<std::int16_t>(sim::ground::word(block, 2 + slot))) - s8(block[0x33]);
+    centred_text(surface, fonts, style, at.x, at.y + 2 * kTroopLinePitch,
+                 format_game_text(texts.combat_format, std::array<FormatArg, 1>{strength}));
+    centred_text(surface, fonts, style, at.x, at.y + kTroopLinePitch,
+                 format_game_text(hits < 2 ? texts.hit_one_format : texts.hit_many_format,
+                                  std::array<FormatArg, 1>{hits}));
+    centred_text(
+        surface, fonts, style, at.x, at.y,
+        format_game_text(texts.count_format,
+                         std::array<FormatArg, 2>{count, std::string_view{texts.class_names[column.side][cls]}}));
+}
+
 namespace {
 
 // What the summary boxes say: heading, items and bonuses, and a column for every class with troops left.
@@ -316,9 +352,6 @@ void draw_boxes_text(Surface& surface, const GroundArt& art, const GroundTexts& 
     const render::FontSet& fonts = *art.fonts;
     for (std::size_t side = 0; side < 2; ++side) {
         const render::TextStyle style = player_text_style(art.colour[side], kHeadingFont);
-        // The troop columns of both boxes are drawn in the attacker's colour (verified: the defence box's columns are
-        // red for a red attacker against an orange defender; whether it is the attacker's or the human's is open).
-        const render::TextStyle small = player_text_style(art.colour[0], kColumnFont);
         const std::int32_t x0 = kGroundBoxX[side];
         centred_text(surface, fonts, style, side == 0 ? 130 : 508, kGroundHeadingY, texts.heading[side]);
         std::int32_t y = kGroundHeadingY + kGroundItemPitch;
@@ -329,7 +362,9 @@ void draw_boxes_text(Surface& surface, const GroundArt& art, const GroundTexts& 
             render::draw_text(surface.pixels(), fonts, style, {x0 + kItemValueRight - w, y}, value, nullptr);
             y += kGroundItemPitch;
         }
-        // the troop columns: one for every class with troops left
+        // The troop columns, one for every class with troops left, of both boxes are drawn in the attacker's colour
+        // (verified: the defence box's columns are red for a red attacker against an orange defender; whether it is
+        // the attacker's or the human's is open).
         const auto& block = model.shown(static_cast<int>(side));
         std::array<int, 4> present{};
         int columns = 0;
@@ -339,25 +374,9 @@ void draw_boxes_text(Surface& surface, const GroundArt& art, const GroundTexts& 
             }
         }
         for (int c = 0; c < columns; ++c) {
-            const int cls = present[static_cast<std::size_t>(c)];
-            const std::int32_t centre = x0 + kColumnSpan / (columns + 1) * (c + 1);
-            if (const auto& icon = art.icons[side][static_cast<std::size_t>(cls)]) {
-                surface.draw(*icon, {centre - icon->size.w / 2, kTroopIconBottomY - icon->size.h});
-            }
-            const int count = sim::ground::word(block, 0xA + 2 * cls);
-            const int hits = block[static_cast<std::size_t>(0x12 + cls)];
-            const int strength =
-                static_cast<int>(static_cast<std::int16_t>(sim::ground::word(block, 2 + 2 * cls))) - s8(block[0x33]);
-            centred_text(surface, fonts, small, centre, kTroopLineCombatY,
-                         format_game_text(texts.combat_format, std::array<FormatArg, 1>{strength}));
-            centred_text(surface, fonts, small, centre, kTroopLineHitsY,
-                         format_game_text(hits == 1 ? texts.hit_one_format : texts.hit_many_format,
-                                          std::array<FormatArg, 1>{hits}));
-            centred_text(
-                surface, fonts, small, centre, kTroopLineCountY,
-                format_game_text(texts.count_format,
-                                 std::array<FormatArg, 2>{
-                                     count, std::string_view{texts.class_names[side][static_cast<std::size_t>(cls)]}}));
+            const auto cls = static_cast<std::size_t>(present[static_cast<std::size_t>(c)]);
+            draw_troop_column(surface, fonts, art.colour[0], texts, {block, side, cls}, art.icons[side][cls],
+                              {x0 + kColumnSpan / (columns + 1) * (c + 1), kTroopLineCountY});
         }
     }
 }

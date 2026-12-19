@@ -76,6 +76,15 @@ struct GroundSideArt {
     bool alt_infantry = false;  // player byte +0x1A7 is 3: the other infantry icon
 };
 
+// The picture of a summary box and the icons of the four troop classes (also for the garrison box).
+struct GroundFrame {
+    std::shared_ptr<const render::Sprite> sprite{};
+    std::optional<formats::PalettePart> palette{};
+};
+using TroopIcons = std::array<std::shared_ptr<const render::Sprite>, 4>;
+[[nodiscard]] Expected<GroundFrame, std::string> load_ground_frame(Assets& assets);
+[[nodiscard]] Expected<TroopIcons, std::string> load_troop_icons(Assets& assets, const GroundSideArt& side);
+
 struct GroundArt {
     std::shared_ptr<const ColonyScreenArt> colony{};
     std::shared_ptr<const render::FontSet> fonts{};
@@ -84,7 +93,7 @@ struct GroundArt {
     // [side][class][state - 1] -> frames; state 1 death, 2 stand, 3 fire, 4 walk, 5 hit (class 0..3)
     std::array<std::array<std::array<std::vector<std::shared_ptr<const render::Sprite>>, 5>, 4>, 2> units{};
     std::vector<std::shared_ptr<const render::Sprite>> explosion{};               // COLONY.LBX 7
-    std::array<std::array<std::shared_ptr<const render::Sprite>, 4>, 2> icons{};  // RACEICON.LBX, [side][class]
+    std::array<TroopIcons, 2> icons{};  // RACEICON.LBX, [side][class]
     BuildingSprites buildings{};
     std::array<std::uint8_t, 2> colour{};
     bool alt_armour = false;  // the defender's
@@ -104,6 +113,15 @@ struct GroundArt {
                                                         const std::vector<std::string>& tech_names,
                                                         const formats::StringTable& e_strings,
                                                         const std::string& officer);
+
+// One troop class of a summary box: the icon, and below it number, hits and strength centred at `at`.
+struct TroopColumn {
+    const sim::ground::Block& block;
+    std::size_t side = 0;  // whose class names
+    std::size_t cls = 0;
+};
+void draw_troop_column(Surface& surface, const render::FontSet& fonts, std::uint8_t colour, const GroundTexts& texts,
+                       const TroopColumn& column, const std::shared_ptr<const render::Sprite>& icon, render::Point at);
 
 // The static part: backdrop, boxes with headings, item lines, the columns, the colony's buildings and the title.
 void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts& texts, const GroundModel& model,

@@ -575,6 +575,9 @@ void ColonyScreen::renew() {
 }
 
 Transition ColonyScreen::key(const InputEvent& event) {
+    if (event.key == Key::enter && enter_clicks_) {
+        return frame_.pointer ? press(*frame_.pointer) : Transition::stay();
+    }
     if (event.key == Key::escape || event.key == Key::enter) {
         return close();
     }
@@ -607,17 +610,38 @@ Transition ColonyScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
         frame_.pointer = event.pos;
     }
-    // A right click does nothing yet: in the original it describes a building (help boxes, #258); it never drops
-    // the colonists in hand.
-    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && art_) {
-        covered_ = false;
-        renew();
-        return click(event.pos);
+    if (event.type != InputEvent::Type::mouse_down || !art_) {
+        return Transition::stay();
+    }
+    return event.button == MouseButton::left ? press(event.pos) : right_click(event.pos);
+}
+
+Transition ColonyScreen::press(render::Point at) {
+    covered_ = false;
+    renew();
+    return click(at);
+}
+
+// A building or satellite is described; the colonists in hand stay there.
+Transition ColonyScreen::right_click(render::Point at) {
+    if (!art_ || !actions_.describe) {
+        return Transition::stay();
+    }
+    const ColonyHover under = colony_hover_at(*art_, at);
+    if (under.kind == ColonyHover::Kind::satellite) {
+        return covered(actions_.describe(view_.colony, art_->layout.satellites[under.a]));
+    }
+    if (under.kind == ColonyHover::Kind::building) {
+        const std::uint8_t id = art_->layout.cell[under.a][under.b];
+        if (id != kGridFiller && std::ranges::find(kHouseIds, id) == kHouseIds.end()) {
+            return covered(actions_.describe(view_.colony, id));
+        }
     }
     return Transition::stay();
 }
 
-// The fields in the original's order: the system panel, the buttons, the population rows, the satellites, the grid.
+// The fields in the original's order: the title, the system panel, the buttons, the numbers, the population rows, the
+// garrison, the satellites, the grid.
 Transition ColonyScreen::click(render::Point at) {
     const std::uint16_t colony = view_.colony;
     const auto on = [&at](const auto& button) {
@@ -627,6 +651,9 @@ Transition ColonyScreen::click(render::Point at) {
     const ColonyPanelArt* panel = art_ ? art_->panel.get() : nullptr;
     if (!art_) {
         return Transition::stay();
+    }
+    if (panel != nullptr && !panel->view.settled && actions_.conquered && kColonyTitleField.contains(at)) {
+        return covered(actions_.conquered(colony));
     }
     for (std::size_t s = 0; panel != nullptr && s < sim::kOrbitSlots; ++s) {
         if (!panel->planet_field[s].contains(at)) {
@@ -668,6 +695,11 @@ Transition ColonyScreen::click(render::Point at) {
         leave();
         return covered(actions_.leaders(colony));
     }
+    for (std::size_t n = 0; n < kColonyNumberFields.size() && actions_.number; ++n) {
+        if (kColonyNumberFields[n].contains(at)) {
+            return covered(actions_.number(colony, static_cast<ColonyNumber>(n)));
+        }
+    }
     // The three population rows are click fields (x 310..509, 30 high from y 62).
     if (const std::int32_t row = (at.y - kPopRowY) / kPopRowPitch;
         at.x >= kPopRowX && at.x < kPopRowX + kPopFieldWidth && at.y >= kPopRowY && row < 3) {
@@ -685,10 +717,13 @@ Transition ColonyScreen::click(render::Point at) {
         frame_.carrying = picked.carrying;
         return covered(std::move(picked.next));
     }
+    const ColonyHover under = colony_hover_at(*art_, at);
+    if (under.kind == ColonyHover::Kind::garrison && actions_.garrison) {
+        return covered(actions_.garrison(colony));
+    }
     if (!actions_.sell) {
         return Transition::stay();
     }
-    const ColonyHover under = colony_hover_at(*art_, at);
     if (under.kind == ColonyHover::Kind::satellite) {
         return covered(actions_.sell(colony, art_->layout.satellites[under.a], true));
     }
