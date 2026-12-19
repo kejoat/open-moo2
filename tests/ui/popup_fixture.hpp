@@ -8,7 +8,7 @@
 //     c; 91 asteroids: 5 frames, pixel (100, 100) of colour 90 + frame; 92..142 planets: 31x31, 3 frames, a 6x6 block
 //     of palette value 1 at (10 + 2 f, 10) in frame f, palette part with colour 1 unique per entry and all others
 //     shared; 143..147 masks: 31 frames, the pixel (10, 10) = shading 5
-//   HESTRNGS.LBX: string 15 + c = "AA AA" (c = 0..6), 362 = "AB %s", 363 = "AB"
+//   HESTRNGS.LBX: string 15 + c = "AA AA" (c = 0..6), 362 = "AB %s", 363 = "AB", 364 = "WH %s", 365 = "WH"
 #include <filesystem>
 #include <string>
 #include <vector>

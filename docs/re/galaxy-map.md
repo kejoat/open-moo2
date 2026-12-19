@@ -289,7 +289,66 @@ code only (*static*, hypothesis). The main-loop code also has an option-dependen
 right (message 218, font 1, right edge x 639, y 0) that the captures never show: not reproduced.
 The values in the five boxes below follow in the next section.
 
-@@VALUES@@
+## Panel values (verified 2026-12-19, #240)
+
+The same routine writes the values of the player's empire over the five pictures. Remake: `sim::MapValues`,
+`save::to_map_values`, `ui::draw_map_values` (`src/ui/src/map_values.cpp`), for Classic and Remake alike.
+
+**Where the numbers come from.** The original shows the sums stored in the player record, also right after a load: saves
+with edited jobs and ship sizes still showed the old sums (*verified*). It recalculates them at the end of every turn
+and after every change on a screen. The remake reads the same fields: its turn ends with the whole colony pass and every command
+recalculates its colony and the sums of its empire at the places where the original does. Only the research estimate is calculated for
+the display (turns and chance of [`research.md`](research.md)). The app asks again as soon as the session has another save
+(load, turn, order), so no screen has to announce a change.
+
+| Box | Line | Fields (player record) | Text | Centre x | Top y |
+|---|---|---|---|---|---|
+| money | treasury | s32 +0x32 | `1,234 BC` | 579 | 96 |
+| | net income | s16 +0xB2 | `+12 BC` | 579 | 96 + font height |
+| command points | balance, total | s16 +0x3A - +0x3C, +0x3A | `+3` and `(6)`, 4 pixels apart | 581 (both together) | 181 |
+| food | balance | s16 +0xB0 | `+0` | 579 | 255 |
+| freighters | free, total | s16 +0x38, +0x36 | `+0` and `(40)`, 2 pixels apart | 581 (with two spare pixels) | 330 |
+| research | see below | +0x30, +0x321, +0xAC | | 579 | 403 |
+
+- A value of 0 or more gets a `+` (not the treasury). Money, food and research points are grouped by thousands with `,` (German:
+  a space); command points, freighters and turns are not.
+- Units are in the program, not in the text files: money `BC`, German `MC`; research `RP`, German `FP` (*verified*), French and Italian `PR`,
+  Spanish `PI` (*static*).
+- **Font fit** (`font_fit_style`): font 2 with spacing 2; while the text is not narrower than 67 pixels: spacing 1, then the next smaller font with
+  spacing 2, and so on down to font 1 (command points: font 0). If nothing fits, the last try stays and the text sticks out of the box.
+- **Colours**: slot 0 = 14, slot 2 = 15, the others 23; outline style 4 in colour 2 (1 for slot 0 pixels). In the fonts 0 and 1 slot 2 is 23 too. The total
+  of the command points has no outline, that of the freighters has one.
+- **Negative values are red**: 75 (slot 0), 76, 77, outline 73. They pulse: a counter runs from 0 to 8 and back, one step per map pass, and
+  counter x 4 / 7 is added to the slots 1 to 7. The totals in brackets stay grey. The remake steps the counter with the map's
+  animation clock (the original's rate depends on the machine).
+- Quirk: the treasury takes the colour slots of the font the *income* was fitted to (visible only when the two fonts differ).
+
+**Research box**, first rule that applies:
+
+1. a field was completed and the next one is not chosen yet (+0x30 not 0): H string 387 in font 0;
+2. no field is chosen (+0x321 = 0): H string 392, in the font that fits the freighters' total;
+3. the estimate is *never* (no points): `0 RP`;
+4. the field is known already (estimate 0): the chance at y 391, the points (not grouped) below (*static*);
+5. else from the bottom: the points at y 403, above them `~N turns` (H string 225 for one turn, 226 for more; the tilde is the glyph of `@`, 3 pixels
+   lower; the text is centred without it), above them the chance in percent, only when it is above 0.
+
+**Clicks** (mouse fields of 69 x 71 pixels at x 545; read in the code, *static* except the research box):
+
+| Box | y | Left click in the original | In the remake |
+|---|---|---|---|
+| money | 49-119 | tax rate box; a new rate recalculates the empire | missing: the box and a tax rate order |
+| command points | 122-192 | an overview of the command points over the map until the next click | missing: the view |
+| food | 197-267 | nothing (the field has no action) | nothing |
+| freighters | 270-340 | asks how many freighters to scrap; a notice (H string 223) when there are none | missing: the question and the order |
+| research | 344-415 | research box | done (`kResearchReadout`) |
+
+**Right click** on any of them opens the original's help page (records 284 stardate, 286 money, 288 command points, 290 food, 291 freighters, 292 research,
+296 TURN; hot spot table at data 0x179768, 10 bytes per entry: record, x1, y1, x2, y2). The remake has no help page window yet.
+
+**Not reproduced:** while the event that stops all travel runs, the routine also writes H string 224 with a pulsing colour at the top right of the
+map (right edge x 526, y 24, font 3; *static*).
+
+@@CHECKS@@
 
 ## Verification (2026-12-13)
 
@@ -310,7 +369,8 @@ twinkling and the black-hole animation timing, scrolling (starfield offsets othe
 
 ## Code labels (own names, `labels.csv`)
 
-galaxy_star_names_draw 0x88cb7, galaxy_star_name_prepare 0x85c8a, galaxy_star_name_print 0x87768, font_select 0x120bb5,
+galaxy_panel_readouts_draw 0x87bae, font_fit_style 0x8fda1, number_group_thousands 0x8e6de, text_pulse_colours 0x8f7df, galaxy_map_fields_add 0x81d73,
+tax_rate_box 0xcc20b, command_points_view 0x8bab9, freighters_scrap_box 0x8b519, galaxy_star_names_draw 0x88cb7, galaxy_star_name_prepare 0x85c8a, galaxy_star_name_print 0x87768, font_select 0x120bb5,
 font_text_width 0x12066f, galaxy_map_draw_background 0x84a95, galaxy_map_redraw 0x84555, galaxy_starfield_draw 0x8500f, galaxy_nebulae_draw
 0x84f8f, galaxy_black_holes_draw 0x83bf9, galaxy_stars_draw 0x85550, galaxy_star_draw_one 0x83b02,
 fleet_groups_build 0x5d41e, galaxy_map_hide_undetected 0x5d953, ship_has_working_special 0x5d393, grid_distance 0x134637,
