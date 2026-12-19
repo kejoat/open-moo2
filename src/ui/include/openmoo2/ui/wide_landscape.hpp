@@ -16,9 +16,12 @@
 
 namespace openmoo2::ui {
 
-inline constexpr std::int32_t kLandscapeRoom = 320;  // new columns at each side, enough for the widest canvas
 inline constexpr std::int32_t kLandscapeStepMin = 440;
 inline constexpr std::int32_t kLandscapeStepMax = 584;
+// New columns at each side: the build screen's landscape begins up to 415 columns from the canvas's edge. Not more than
+// the smallest step, or a copy would need columns the picture has not.
+inline constexpr std::int32_t kLandscapeRoom = 440;
+static_assert(kLandscapeRoom <= kLandscapeStepMin);
 
 // How the copies join: in row y the picture shows its own columns cut[y] - step .. cut[y] - 1.
 struct LandscapeJoin {

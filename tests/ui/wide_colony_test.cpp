@@ -169,11 +169,11 @@ TEST_CASE("wide landscape: a pattern that repeats goes on without a seam", "[ui]
     CHECK(join.step % 40 == 0);
     CHECK(join.step >= ui::kLandscapeStepMin);
     const render::Sprite wide = ui::continue_landscape(picture, palette);
-    REQUIRE(wide.size == render::Size{1280, 480});
+    REQUIRE(wide.size == render::Size{640 + 2 * ui::kLandscapeRoom, 480});
     const render::Framebuffer8 original = drawn(picture);
     const render::Framebuffer8 fb = drawn(wide);
     for (std::int32_t y = 0; y < 480; ++y) {
-        for (std::int32_t x = 0; x < 1280; ++x) {
+        for (std::int32_t x = 0; x < wide.size.w; ++x) {
             REQUIRE(fb.at({x, y}) == original.at({x % 40, y}));
         }
     }

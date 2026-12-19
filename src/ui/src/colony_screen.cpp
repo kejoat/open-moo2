@@ -4,8 +4,10 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <deque>
 #include <format>
 #include <map>
+#include <mutex>
 
 #include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -364,6 +366,56 @@ void place_colony_art(ColonyScreenArt& art, const ColonyPlaces& places) {
     art.places = places;
 }
 
+namespace {
+
+bool same_picture(const render::Sprite& a, const render::Sprite& b) {
+    const auto same_run = [](const render::SpriteRun& x, const render::SpriteRun& y) {
+        return x.row == y.row && x.skip_from == y.skip_from && x.column == y.column && x.offset == y.offset &&
+               x.count == y.count;
+    };
+    return a.size == b.size && a.coding == b.coding && a.bytes == b.bytes &&
+           std::ranges::equal(a.runs, b.runs, same_run);
+}
+
+}  // namespace
+
+std::shared_ptr<const render::Sprite> wide_colony_backdrop(const ColonyScreenArt& art) {
+    if (!art.backdrop) {
+        return {};
+    }
+    const std::array<const formats::PalettePart*, 2> parts{art.stars_palette ? &*art.stars_palette : nullptr,
+                                                           art.backdrop_palette ? &*art.backdrop_palette : nullptr};
+    const formats::Vga6Palette palette = formats::compose_palette(art.base_palette, parts);
+    struct Kept {
+        std::shared_ptr<const render::Sprite> from{};
+        formats::Vga6Palette palette{};
+        std::shared_ptr<const render::Sprite> picture{};
+    };
+    constexpr std::size_t kKept = 4;
+    static std::mutex lock;
+    static std::deque<Kept> kept;
+    const std::scoped_lock hold(lock);
+    for (auto it = kept.begin(); it != kept.end(); ++it) {
+        if (it->palette == palette && (it->from == art.backdrop || same_picture(*it->from, *art.backdrop))) {
+            std::rotate(kept.begin(), it, it + 1);  // the newest first
+            return kept.front().picture;
+        }
+    }
+    kept.push_front(
+        {art.backdrop, palette, std::make_shared<const render::Sprite>(continue_landscape(*art.backdrop, palette))});
+    if (kept.size() > kKept) {
+        kept.pop_back();
+    }
+    return kept.front().picture;
+}
+
+std::shared_ptr<const ColonyScreenArt> colony_landscape_art(const ColonyScreenArt& art, std::int32_t left) {
+    auto placed = std::make_shared<ColonyScreenArt>(art);
+    placed->places = ColonyPlaces::landscape_at(left);
+    placed->wide_backdrop = left > 0 ? wide_colony_backdrop(art) : nullptr;
+    return placed;
+}
+
 void draw_colony_backdrop(Surface& surface, const ColonyScreenArt& art) {
     surface.clear_clip();
     surface.fill(0);
@@ -644,12 +696,7 @@ void ColonyScreen::take(std::shared_ptr<const ColonyScreenArt> art) {
     }
     if (placed->backdrop) {
         if (wide_backdrop_.from != given_->backdrop) {  // one picture for every width: resizing changes no hill
-            const std::array<const formats::PalettePart*, 2> parts{
-                given_->stars_palette ? &*given_->stars_palette : nullptr,
-                given_->backdrop_palette ? &*given_->backdrop_palette : nullptr};
-            wide_backdrop_ = {given_->backdrop, places_.width,
-                              std::make_shared<const render::Sprite>(continue_landscape(
-                                  *given_->backdrop, formats::compose_palette(given_->base_palette, parts)))};
+            wide_backdrop_ = {given_->backdrop, places_.width, wide_colony_backdrop(*given_)};
         }
         placed->wide_backdrop = wide_backdrop_.picture;
     }

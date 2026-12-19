@@ -14,6 +14,7 @@
 #include "openmoo2/ui/design_info.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
+#include "openmoo2/ui/wide_landscape.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
 
 namespace openmoo2::ui {
@@ -173,8 +174,10 @@ void draw_landscape(Surface& surface, const ColonyScreenArt& colony) {
     if (colony.backdrop_palette) {
         surface.apply(*colony.backdrop_palette);
     }
-    if (colony.backdrop) {
-        surface.draw(*colony.backdrop, {0, 0});
+    if (colony.wide_backdrop) {
+        surface.draw(*colony.wide_backdrop, {colony.places.landscape_x() - kLandscapeRoom, 0});
+    } else if (colony.backdrop) {
+        surface.draw(*colony.backdrop, {colony.places.landscape_x(), 0});
     }
 }
 
@@ -824,26 +827,23 @@ void draw_buttons(Surface& surface, const BuildScreenArt& art, const sim::BuildS
 
 void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
                        const BuildQueueEditor& editor, const BuildScreenState& state, const BuildLayout& layout,
-                       const render::Sprite* wide_frame) {
-    const bool wide = layout.extra() > 0;
-    Surface landscape;  // of the original's size, for a wide canvas
-    Surface& ground = wide ? landscape : surface;
+                       const render::Sprite* wide_frame, const ColonyScreenArt* wide_ground) {
+    // On a wide canvas the colony's layers are the colony screen's own, at the landscape's place of this screen.
+    std::shared_ptr<const ColonyScreenArt> made;
+    if (wide_ground == nullptr && layout.extra() > 0) {
+        made = colony_landscape_art(*art.colony, layout.landscape_x());
+        wide_ground = made.get();
+    }
+    const ColonyScreenArt& colony = wide_ground != nullptr ? *wide_ground : *art.colony;
     // The colony screen's landscape layers first (backdrop and buildings; no stars, no satellites) in the colony's
     // palette ...
-    draw_landscape(ground, *art.colony);
-    ground.set_pointer_images(art.colony->pointer_images);
+    draw_landscape(surface, colony);
+    surface.set_pointer_images(colony.pointer_images);
     if (const auto& blends = state.redrawn ? art.frame_palette : art.opener_palette; blends) {
-        ground.blend_with(*blends);
+        surface.blend_with(*blends);
     }
-    draw_colony_roads(ground, *art.colony);
-    if (wide) {
-        const render::Framebuffer8 bare = ground.pixels();
-        draw_colony_buildings(ground, *art.colony);
-        surface.clear_clip();
-        place_wide_landscape(surface, ground, bare, layout);
-    } else {
-        draw_colony_buildings(surface, *art.colony);
-    }
+    draw_colony_roads(surface, colony);
+    draw_colony_buildings(surface, colony);
     // ... turned into an interlaced gray ramp, then the frame's own 256 colours replace the palette (they colour the
     // ramp), the queue box is darkened and the frame laid over it.
     interlaced_gray(surface);
@@ -882,6 +882,7 @@ BuildScreen::BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildS
 
 void BuildScreen::canvas_changed() {
     layout_ = BuildLayout::for_width(canvas_width());
+    ground_from_ = nullptr;
     wide_frame_ =
         layout_.extra() > 0 && art_ && art_->frame ? make_wide_build_frame(*art_->frame, layout_) : render::Sprite{};
 }
@@ -1342,8 +1343,13 @@ void BuildScreen::draw(Surface& surface) {
         // The popups hold a copy of the view they read (`popup_view_`) while they are open.
         state_.popup_open = popup_view_ && popup_view_.use_count() > 1;
         state_.redrawn = state_.redrawn || state_.popup_open;
+        if (layout_.extra() > 0 && art_->colony && ground_from_ != art_->colony) {  // the art or the canvas changed
+            ground_ = colony_landscape_art(*art_->colony, layout_.landscape_x());
+            ground_from_ = art_->colony;
+        }
         draw_build_screen(surface, *art_, view_, editor_, state_, layout_,
-                          wide_frame_.size.w > 0 ? &wide_frame_ : nullptr);
+                          wide_frame_.size.w > 0 ? &wide_frame_ : nullptr,
+                          layout_.extra() > 0 ? ground_.get() : nullptr);
     }
 }
 

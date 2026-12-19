@@ -7,14 +7,17 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "openmoo2/ui/build_screen.hpp"
+#include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/wide_landscape.hpp"
 
 using namespace openmoo2;
 
@@ -231,28 +234,52 @@ TEST_CASE("wide build: the frame fills the width, its holes stay open and the bu
     }
 }
 
-TEST_CASE("wide build: the landscape is continued by its mirror image without buildings", "[ui][build][wide]") {
-    ui::Surface landscape;
+TEST_CASE("wide build: the landscape is the colony screen's own, in the build screen's place", "[ui][build][wide]") {
+    // Ground below row 200 with hills that repeat every 97 columns; 0 = sky.
+    auto picture = std::make_shared<render::Sprite>();
+    picture->size = {640, 480};
+    picture->coding = render::Sprite::Coding::raw;
+    picture->bytes.assign(std::size_t{640} * 480, 0);
     for (std::int32_t x = 0; x < 640; ++x) {
-        landscape.pixels().fill_rect({x, 0, 1, 480}, static_cast<std::uint8_t>(x % 200));
+        for (std::int32_t y = 200 + std::abs(x % 97 - 48); y < 480; ++y) {
+            picture->bytes[static_cast<std::size_t>(y * 640 + x)] =
+                static_cast<std::uint8_t>(40 + (x * 7 + y * 3) % 90);
+        }
     }
-    const render::Framebuffer8 bare = landscape.pixels();
-    landscape.pixels().fill_rect({0, 100, 640, 10}, 222);  // "buildings" over the whole width
-    const auto l = ui::BuildLayout::for_width(1280);
-    ui::Surface wide;
-    wide.set_width(1280);
-    ui::place_wide_landscape(wide, landscape, bare, l);
-    const std::int32_t left = l.landscape_x();
-    const std::int32_t end = left + 640;
-    CHECK(wide.pixels().at({left, 50}) == 0);
-    CHECK(wide.pixels().at({left - 1, 50}) == 0);
-    CHECK(wide.pixels().at({left - 31, 50}) == 30);
-    CHECK(wide.pixels().at({0, 50}) == (left - 1) % 200);
-    CHECK(wide.pixels().at({end, 50}) == 639 % 200);
-    CHECK(wide.pixels().at({end + 10, 50}) == 629 % 200);
-    CHECK(wide.pixels().at({left, 105}) == 222);
-    CHECK(wide.pixels().at({left - 1, 105}) == 0);
-    CHECK(wide.pixels().at({end, 105}) == 639 % 200);
+    ui::ColonyScreenArt colony;
+    colony.backdrop = picture;
+    for (std::size_t i = 0; i < colony.base_palette.size(); ++i) {
+        colony.base_palette[i] = {static_cast<std::uint8_t>(i / 4), static_cast<std::uint8_t>(i / 4),
+                                  static_cast<std::uint8_t>(i / 4)};
+    }
+    const auto wide = ui::wide_colony_backdrop(colony);
+    REQUIRE(wide);
+    CHECK(wide->size == render::Size{640 + 2 * ui::kLandscapeRoom, 480});
+    CHECK(ui::wide_colony_backdrop(colony) == wide);  // kept, not made again
+    ui::ColonyScreenArt same = colony;
+    same.backdrop = std::make_shared<render::Sprite>(*picture);  // another object, the same picture
+    CHECK(ui::wide_colony_backdrop(same) == wide);
+    render::Framebuffer8 whole(wide->size, 0);
+    render::draw_sprite(whole, *wide, {0, 0}, nullptr);
+
+    for (const std::int32_t w : kWidths) {
+        CAPTURE(w);
+        const auto l = ui::BuildLayout::for_width(w);
+        const auto build = ui::colony_landscape_art(colony, l.landscape_x());
+        CHECK(build->wide_backdrop == wide);
+        ui::Surface surface;
+        surface.set_width(w);
+        ui::draw_colony_backdrop(surface, *build);
+        for (std::int32_t y = 0; y < 480; y += 7) {
+            for (std::int32_t x = 0; x < w; ++x) {
+                const std::int32_t from = x - l.landscape_x() + ui::kLandscapeRoom;
+                const std::uint8_t expected = from >= 0 && from < wide->size.w ? whole.at({from, y}) : 0;
+                REQUIRE(surface.pixels().at({x, y}) == expected);
+            }
+        }
+        // At 640 columns nothing is continued: the original's picture alone.
+        CHECK(ui::colony_landscape_art(colony, 0)->wide_backdrop == nullptr);
+    }
 }
 
 TEST_CASE("wide build: clicks, pressed buttons and help follow the layout", "[ui][build][wide]") {

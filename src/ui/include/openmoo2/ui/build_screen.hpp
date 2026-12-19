@@ -165,10 +165,11 @@ struct BuildScreenState {
                                                                const BuildQueueEditor& editor);
 
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
-// `wide_frame`: the frame in the layout's width; null = the original's.
+// `wide_frame`: the frame in the layout's width; null = the original's. `wide_ground`: the colony's layers for the
+// layout (colony_landscape_art); made here when it is null and the layout is wide.
 void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
                        const BuildQueueEditor& editor, const BuildScreenState& state, const BuildLayout& layout = {},
-                       const render::Sprite* wide_frame = nullptr);
+                       const render::Sprite* wide_frame = nullptr, const ColonyScreenArt* wide_ground = nullptr);
 
 class BuildScreen final : public Screen {
 public:
@@ -254,6 +255,8 @@ private:
     std::optional<std::size_t> pending_notice_{};
     BuildLayout layout_{};
     render::Sprite wide_frame_{};
+    std::shared_ptr<const ColonyScreenArt> ground_{};  // the colony's layers at this canvas, made from `ground_from_`
+    std::shared_ptr<const ColonyScreenArt> ground_from_{};
 };
 
 }  // namespace openmoo2::ui

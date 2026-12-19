@@ -209,22 +209,4 @@ render::Sprite make_wide_build_frame(const render::Sprite& frame, const BuildLay
     return out;
 }
 
-void place_wide_landscape(Surface& surface, const Surface& landscape, const render::Framebuffer8& bare,
-                          const BuildLayout& layout) {
-    const std::int32_t left = layout.landscape_x();
-    landscape.give_frame(surface, left);
-    const auto edge = static_cast<std::size_t>(left);
-    const auto end = static_cast<std::size_t>(left + kScreenSize.w);
-    for (std::int32_t y = 0; y < kScreenSize.h; ++y) {
-        const auto from = bare.row(y);
-        const auto to = surface.pixels().row(y);
-        for (std::size_t k = 0; k < edge; ++k) {
-            to[edge - 1 - k] = from[k];
-        }
-        for (std::size_t k = 0; end + k < to.size(); ++k) {
-            to[end + k] = from[from.size() - 1 - k];
-        }
-    }
-}
-
 }  // namespace openmoo2::ui
