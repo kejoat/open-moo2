@@ -3,28 +3,11 @@
 #include <algorithm>
 
 #include "openmoo2/sim/ship_design_screen_view.hpp"
+#include "ship_design_internal.hpp"
 
 namespace openmoo2::sim {
 namespace {
 
-// Template offsets (docs/re/ship-design.md section 1).
-constexpr int kTShield = 0x11;
-constexpr int kTDrive = 0x1B;
-constexpr int kTComputer = 0x2B;
-constexpr int kTArmour = 0x31;
-constexpr int kTWeaponId = 0x35;
-constexpr int kTWeaponCount = 0x45;
-constexpr int kTWeaponArc = 0x55;
-constexpr int kTWeaponMods = 0x5D;
-constexpr int kTWeaponCost = 0x6D;
-constexpr int kTWeaponSpace = 0x8D;
-constexpr int kTWeaponAmmo = 0xAD;
-constexpr int kTSpecialId = 0xB5;
-constexpr int kTHull = 0xE5;
-constexpr int kTPicture = 0xE7;
-constexpr int kTHullSpace = 0xE9;
-constexpr int kTSpaceUsed = 0xED;
-constexpr int kTCost = 0xF1;
 constexpr int kPlayerColour = 0x26;
 // Ship special ids the read-outs depend on (the special's table row).
 constexpr int kSpecialSpeed = 2;
@@ -96,10 +79,15 @@ ShipDesignView make_ship_design_view(const DesignRules& design, const CombatRule
     state.speed_flag = 1;  // the screen starts with the augmented-engine switch on
     ShipDesign sd(design, state);
     const RecordTable t = sd.initial_template(p, slot);
+    return dsg::view_of_template(design, combat, sd, state.players, p, slot, t);
+}
+
+ShipDesignView dsg::view_of_template(const DesignRules& design, const CombatRules& combat, ShipDesign& sd,
+                                     const RecordTable& players, int p, int slot, const RecordTable& t) {
     ShipDesignView v;
     v.viewer = static_cast<PlayerId>(p);
     v.slot = slot;
-    v.colour = state.players.u8(p, kPlayerColour);
+    v.colour = players.u8(p, kPlayerColour);
     for (int i = 0; i < 0x40 && t.u8(0, i) != 0; ++i) {
         v.name.push_back(static_cast<char>(t.u8(0, i)));
     }
@@ -159,23 +147,24 @@ ShipDesignView make_ship_design_view(const DesignRules& design, const CombatRule
     v.beam_defense = defence;
     v.missile_evasion = missile;
     for (int k = 0; k < kDesignScreenWeaponSlots; ++k) {
-        const int id = t.i16(0, kTWeaponId + 2 * k);
+        const int id = t.i16(0, kTWId + 2 * k);
         if (id <= 0) {
             continue;
         }
         DesignWeaponLine w;
+        w.slot = k;
         w.weapon = id;
-        w.count = t.i16(0, kTWeaponCount + 2 * k);
-        w.arc = t.u8(0, kTWeaponArc + k);
-        w.mods = t.u16(0, kTWeaponMods + 2 * k);
-        w.ammo = t.u8(0, kTWeaponAmmo + k);
+        w.count = t.i16(0, kTWCount + 2 * k);
+        w.arc = t.u8(0, kTWArc + k);
+        w.mods = t.u16(0, kTWMods + 2 * k);
+        w.ammo = t.u8(0, kTWAmmo + k);
         w.kind = cell(design.weapon, id, 1, kDesignWeapons);
         const auto each = [&](std::uint32_t total) {
             const int e = w.count == 0 ? 0 : static_cast<int>(static_cast<std::int32_t>(total) / w.count);
             return e < 2 ? 1 : e;
         };
-        w.cost_each = each(t.u32(0, kTWeaponCost + 4 * k));
-        w.space_each = each(t.u32(0, kTWeaponSpace + 4 * k));
+        w.cost_each = each(t.u32(0, kTWCost + 4 * k));
+        w.space_each = each(t.u32(0, kTWSpace + 4 * k));
         const DesignDamage d = design_weapon_damage(combat, id, w.mods);
         w.damage_low = d.low;
         w.damage_high = d.high;
@@ -184,7 +173,7 @@ ShipDesignView make_ship_design_view(const DesignRules& design, const CombatRule
         v.weapons.push_back(w);
     }
     for (int k = 0; k < kDesignScreenSpecialSlots; ++k) {
-        const int id = t.i16(0, kTSpecialId + 2 * k);
+        const int id = t.i16(0, kTSId + 2 * k);
         if (id > 0) {
             v.specials.push_back(id);
         }

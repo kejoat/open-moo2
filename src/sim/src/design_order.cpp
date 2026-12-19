@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// A finished ship design as an order (issue #246): its text form, the checks and the way into the player record.
+#include <algorithm>
+#include <charconv>
+#include <format>
+#include <vector>
+
+#include "openmoo2/sim/design_editor.hpp"
+#include "ship_design_internal.hpp"
+
+namespace openmoo2::sim {
+using namespace dsg;
+
+namespace {
+
+std::vector<std::string_view> split(std::string_view text, char mark) {
+    std::vector<std::string_view> out;
+    for (;;) {
+        const std::size_t at = text.find(mark);
+        out.push_back(text.substr(0, at));
+        if (at == std::string_view::npos) {
+            return out;
+        }
+        text.remove_prefix(at + 1);
+    }
+}
+
+bool read_number(std::string_view text, int max, int& out, int base = 10) {
+    const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), out, base);
+    return ec == std::errc{} && end == text.data() + text.size() && out >= 0 && out <= max;
+}
+
+bool plain_char(char c) {
+    return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+}
+
+std::uint8_t byte(int v) {
+    return static_cast<std::uint8_t>(v & 0xFF);
+}
+
+bool name_ok(const std::string& name) {
+    return !name.empty() && name.size() <= static_cast<std::size_t>(kDesignNameMax) && name.front() != ' ' &&
+           name.back() != ' ' && std::ranges::all_of(name, [](char c) {
+               const auto u = static_cast<unsigned char>(c);
+               return u >= 0x20 && u != 0x7F;
+           });
+}
+
+// The template of `spec` in slot `slot`: the slot's own one with the player's decisions written over it.
+RecordTable template_of(ShipDesign& sd, int player, int slot, const DesignSpec& spec) {
+    RecordTable t = sd.initial_template(player, slot);
+    for (int i = 0; i < kDHull; ++i) {
+        const auto k = static_cast<std::size_t>(i);
+        t.w8(0, i, k < spec.name.size() && i < kDesignNameMax ? static_cast<unsigned char>(spec.name[k]) : 0);
+    }
+    p16(t, kTHull, spec.hull);
+    p16(t, kTPicture, spec.picture);
+    p16(t, kTShield, spec.shield);
+    p16(t, kTComputer, spec.computer);
+    for (int j = 0; j < kSlots; ++j) {
+        const DesignWeaponSpec& w = spec.weapons[static_cast<std::size_t>(j)];
+        p16(t, kTWId + 2 * j, w.weapon);
+        p16(t, kTWCount + 2 * j, w.count);
+        t.w8(0, kTWArc + j, w.arc);
+        p16(t, kTWMods + 2 * j, w.mods);
+        t.w8(0, kTWAmmo + j, w.ammo);
+        p16(t, kTSId + 2 * j, spec.specials[static_cast<std::size_t>(j)]);
+    }
+    sd.update_calculated(player, t);
+    return t;
+}
+
+// Arcs and ammunition the weapon box can give a weapon of this kind.
+bool arc_and_ammo_ok(const DesignWeaponSpec& w, int kind) {
+    constexpr int kArcs = 0x1F;  // the five arcs of the box, exactly one
+    const bool arc =
+        kind == kKindBeam ? (w.arc & ~kArcs) == 0 && w.arc != 0 && (w.arc & (w.arc - 1)) == 0 : w.arc == kArcAllRound;
+    const bool ammo =
+        kind == kKindMissile ? std::ranges::find(kDesignRacks, w.ammo) != kDesignRacks.end() : w.ammo == 0;
+    return arc && ammo;
+}
+
+}  // namespace
+
+// hull:picture:shield:computer/weapon,count,arc,mods,ammo;.../special,.../name
+// Empty slots at the end are left out; a name byte that is neither a letter nor a digit is written as %XX.
+std::string design_to_text(const DesignSpec& spec) {
+    std::string out = std::format("{}:{}:{}:{}/", spec.hull, spec.picture, spec.shield, spec.computer);
+    std::size_t n = spec.weapons.size();
+    while (n > 0 && spec.weapons[n - 1] == DesignWeaponSpec{}) {
+        --n;
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        const DesignWeaponSpec& w = spec.weapons[i];
+        out += std::format("{}{},{},{},{},{}", i == 0 ? "" : ";", w.weapon, w.count, w.arc, w.mods, w.ammo);
+    }
+    out += '/';
+    n = spec.specials.size();
+    while (n > 0 && spec.specials[n - 1] == 0) {
+        --n;
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        out += std::format("{}{}", i == 0 ? "" : ",", spec.specials[i]);
+    }
+    out += '/';
+    for (const char c : spec.name) {
+        out += plain_char(c) ? std::string(1, c) : std::format("%{:02X}", static_cast<unsigned char>(c));
+    }
+    return out;
+}
+
+Expected<DesignSpec, std::string> design_from_text(std::string_view text) {
+    const auto bad = [&](std::string_view what) {
+        return Unexpected<std::string>{std::format("design \"{}\": {}", text, what)};
+    };
+    const auto parts = split(text, '/');
+    if (parts.size() != 4) {
+        return bad("expected four parts separated by \"/\"");
+    }
+    DesignSpec s;
+    const auto head = split(parts[0], ':');
+    std::array<int, 4> h{};
+    if (head.size() != h.size()) {
+        return bad("expected hull:picture:shield:computer");
+    }
+    for (std::size_t i = 0; i < h.size(); ++i) {
+        if (!read_number(head[i], 255, h[i])) {
+            return bad("hull, picture, shield and computer are numbers in 0..255");
+        }
+    }
+    s.hull = byte(h[0]);
+    s.picture = byte(h[1]);
+    s.shield = byte(h[2]);
+    s.computer = byte(h[3]);
+    if (!parts[1].empty()) {
+        const auto list = split(parts[1], ';');
+        if (list.size() > s.weapons.size()) {
+            return bad("more than 8 weapons");
+        }
+        for (std::size_t i = 0; i < list.size(); ++i) {
+            const auto f = split(list[i], ',');
+            std::array<int, 5> v{};
+            if (f.size() != v.size()) {
+                return bad("a weapon is weapon,count,arc,mods,ammo");
+            }
+            for (std::size_t k = 0; k < v.size(); ++k) {
+                if (!read_number(f[k], k == 3 ? 0xFFFF : 255, v[k])) {
+                    return bad("a weapon value is not a number in its range");
+                }
+            }
+            s.weapons[i] = {.weapon = byte(v[0]),
+                            .count = byte(v[1]),
+                            .arc = byte(v[2]),
+                            .mods = static_cast<std::uint16_t>(v[3]),
+                            .ammo = byte(v[4])};
+        }
+    }
+    if (!parts[2].empty()) {
+        const auto list = split(parts[2], ',');
+        if (list.size() > s.specials.size()) {
+            return bad("more than 8 special systems");
+        }
+        for (std::size_t i = 0; i < list.size(); ++i) {
+            int v = 0;
+            if (!read_number(list[i], 255, v)) {
+                return bad("a special system is a number in 0..255");
+            }
+            s.specials[i] = byte(v);
+        }
+    }
+    for (std::size_t i = 0; i < parts[3].size(); ++i) {
+        int c = static_cast<unsigned char>(parts[3][i]);
+        if (c == '%') {
+            if (i + 2 >= parts[3].size() || !read_number(parts[3].substr(i + 1, 2), 255, c, 16)) {
+                return bad("a % in the name needs two hexadecimal digits");
+            }
+            i += 2;
+        }
+        s.name.push_back(static_cast<char>(c));
+    }
+    return s;
+}
+
+DesignSpec dsg::spec_of_template(const RecordTable& t) {
+    DesignSpec s;
+    for (int i = 0; i < kDHull && t.u8(0, i) != 0; ++i) {
+        s.name.push_back(static_cast<char>(t.u8(0, i)));
+    }
+    s.hull = byte(g16(t, kTHull));
+    s.picture = byte(g16(t, kTPicture));
+    s.shield = byte(g16(t, kTShield));
+    s.computer = byte(g16(t, kTComputer));
+    for (int j = 0; j < kSlots; ++j) {
+        const auto i = static_cast<std::size_t>(j);
+        if (g16(t, kTWId + 2 * j) > 0) {
+            s.weapons[i] = {.weapon = byte(g16(t, kTWId + 2 * j)),
+                            .count = byte(g16(t, kTWCount + 2 * j)),
+                            .arc = byte(t.u8(0, kTWArc + j)),
+                            .mods = static_cast<std::uint16_t>(t.u16(0, kTWMods + 2 * j)),
+                            .ammo = byte(t.u8(0, kTWAmmo + j))};
+        }
+        s.specials[i] = byte(std::max(0, g16(t, kTSId + 2 * j)));
+    }
+    return s;
+}
+
+std::optional<std::string> check_design(const DesignRules& rules, DesignState state, int player, int slot,
+                                        const DesignSpec& spec, int hull) {
+    state.current = player;
+    state.speed_flag = 1;
+    ShipDesign sd(rules, state);
+    const auto known = [&](int tech) { return state.players.u8(player, kPlTechState + tech) == 3; };
+    const DesignSpec old = spec_of_template(sd.initial_template(player, slot));
+    if (!name_ok(spec.name) && spec.name != old.name) {
+        return std::format("the name must have 1 to {} printable characters and no blank at its ends", kDesignNameMax);
+    }
+    if (spec.hull > kDesignLargestHull || (hull >= 0 && spec.hull != hull)) {
+        return std::format("hull class {} is not allowed here", spec.hull);
+    }
+    const bool own_picture = spec.hull == old.hull && spec.picture == old.picture;
+    const int first = spec.hull == kDesignLargestHull ? kDesignLargestPicture : spec.hull * 8;
+    const int last = spec.hull == kDesignLargestHull ? kDesignLargestPicture : first + 7;
+    if (!own_picture && (spec.picture < first || spec.picture > last)) {
+        return std::format("picture {} does not belong to hull class {}", spec.picture, spec.hull);
+    }
+    if (spec.shield != 0 &&
+        (spec.shield >= kDesignShields || !known(rules.shield[static_cast<std::size_t>(spec.shield)][0]))) {
+        return std::format("shield type {} is not known", spec.shield);
+    }
+    if (spec.computer != 0 &&
+        (spec.computer >= kDesignComputers || !known(rules.computer[static_cast<std::size_t>(spec.computer)][0]))) {
+        return std::format("computer type {} is not known", spec.computer);
+    }
+    int once = 0;
+    for (std::size_t j = 0; j < spec.weapons.size(); ++j) {
+        const DesignWeaponSpec& w = spec.weapons[j];
+        if (w.weapon == 0) {
+            if (w != DesignWeaponSpec{}) {
+                return std::format("weapon slot {} is empty but has values", j + 1);
+            }
+            continue;
+        }
+        if (w.weapon > kWeaponOncePerDesign || w.count < 1 || w.count > kDesignWeaponCountMax) {
+            return std::format("weapon slot {}: no weapon {} or {} of them", j + 1, w.weapon, w.count);
+        }
+        once += w.weapon == kWeaponOncePerDesign ? 1 : 0;
+        const bool kept = std::ranges::any_of(old.weapons, [&](const DesignWeaponSpec& o) {
+            return o.weapon == w.weapon && o.arc == w.arc && o.mods == w.mods && o.ammo == w.ammo;
+        });
+        if (kept) {
+            continue;
+        }
+        const auto& row = rules.weapon[w.weapon];
+        if (!known(row[0])) {
+            return std::format("weapon slot {}: weapon {} is not known", j + 1, w.weapon);
+        }
+        if (!arc_and_ammo_ok(w, row[1])) {
+            return std::format("weapon slot {}: arc {} or ammunition {} does not go with weapon {}", j + 1, w.arc,
+                               w.ammo, w.weapon);
+        }
+        constexpr int kExclusivePair = 6;  // modifications 1 and 2
+        if ((w.mods & ~offered_mods(rules, sd, state.players, player, w.weapon)) != 0 ||
+            (w.mods & kExclusivePair) == kExclusivePair) {
+            return std::format("weapon slot {}: weapon {} cannot have the modifications {:#x}", j + 1, w.weapon,
+                               w.mods);
+        }
+    }
+    if (once > 1) {
+        return std::format("weapon {} fits a design only once", kWeaponOncePerDesign);
+    }
+    const RecordTable t = template_of(sd, player, slot, spec);
+    const auto kept_special = [&](int id) { return std::ranges::find(old.specials, id) != old.specials.end(); };
+    for (int k = 0; k < kSlots; ++k) {
+        const int id = spec.specials[static_cast<std::size_t>(k)];
+        if (id == 0) {
+            continue;
+        }
+        if (id >= kDesignSpecials - 1 ||
+            (!kept_special(id) && !known(rules.special[static_cast<std::size_t>(id)][0]))) {
+            return std::format("special system {} is not known", id);
+        }
+        if (std::ranges::count(spec.specials, static_cast<std::uint8_t>(id)) > 1) {
+            return std::format("special system {} is in the design twice", id);
+        }
+        const int other = excluding_special(rules, t, k, id);
+        if (other != 0 && !(kept_special(id) && kept_special(other))) {
+            return std::format("special systems {} and {} rule each other out", id, other);
+        }
+    }
+    if (g16(t, kTShield) != spec.shield) {
+        return std::format("shield type {} does not go with the special systems of the design", spec.shield);
+    }
+    if (!ShipDesign::build_button_exists(t)) {
+        return std::format("the design needs {} space, the hull has {}", g32(t, kTSpaceUsed), g32(t, kTHullSpace));
+    }
+    return std::nullopt;
+}
+
+void store_design(const DesignRules& rules, DesignState& state, int player, int slot, const DesignSpec& spec) {
+    state.current = player;
+    state.speed_flag = 1;
+    ShipDesign sd(rules, state);
+    RecordTable t = template_of(sd, player, slot, spec);
+    sd.update_player_design(player, slot, t);
+}
+
+}  // namespace openmoo2::sim

@@ -60,6 +60,7 @@ struct DesignRules {
     // The research chain the miniaturization level follows (research.rules).
     std::array<std::int32_t, kResearchFields> field_next{};
     std::array<std::int32_t, kResearchFields> field_tier{};
+    std::array<std::int32_t, kResearchFields> field_cost{};  // the weapon box sorts its list by it
     std::array<std::int32_t, kResearchApps> app_field{};
     std::array<std::int32_t, kResearchApps> app_kind{};
 

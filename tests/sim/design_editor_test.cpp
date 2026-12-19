@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The ship design orders and the working copy of the design screen (issue #246) on a small hand-made empire: the text
+// form, what the boxes offer, the checks of the orders and what they store. The comparison with the original is the
+// data-gated tests/ui/ship_design_data_test.cpp.
+#include "openmoo2/sim/design_editor.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/commands.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+constexpr int kHuman = 100;
+constexpr int kPlayerKind = 0x28;
+constexpr int kTechState = 0x117;
+constexpr int kKnown = 3;
+constexpr int kDesigns = 0x326;
+constexpr int kRecord = 99;
+constexpr int kAllRound = 0x10;
+
+TurnRules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+int weapon_tech(const DesignRules& rules, int weapon) {
+    return rules.weapon[static_cast<std::size_t>(weapon)][0];
+}
+
+// The first weapon of a kind (0 beam, 1 missile, ...).
+int weapon_of_kind(const DesignRules& rules, int kind) {
+    int found = 0;
+    for (int w = 1; w < 40 && found == 0; ++w) {
+        if (rules.weapon[static_cast<std::size_t>(w)][1] == kind && weapon_tech(rules, w) > 0) {
+            found = w;
+        }
+    }
+    INFO("weapon kind " << kind);
+    REQUIRE(found > 0);
+    return found;
+}
+
+struct Yard {
+    TurnRules rules = classic_rules();
+    TurnState state{};
+    int beam = 0;
+    int missile = 0;
+
+    Yard() {
+        state.num_players = 2;
+        state.players.w8(0, kPlayerKind, kHuman);
+        state.players.w8(1, kPlayerKind, 1);
+        beam = weapon_of_kind(rules.design, 0);
+        missile = weapon_of_kind(rules.design, 1);
+        learn(weapon_tech(rules.design, beam));
+        learn(weapon_tech(rules.design, missile));
+        learn(rules.design.shield[1][0]);
+        learn(rules.design.computer[1][0]);
+        learn(rules.design.special[1][0]);
+    }
+    void learn(int tech) { state.players.w8(0, kTechState + tech, kKnown); }
+    [[nodiscard]] DesignState design_state() const {
+        DesignState ds;
+        ds.num_players = state.num_players;
+        ds.stardate = 35000;
+        ds.players = state.players;
+        ds.ships = state.ships;
+        return ds;
+    }
+    [[nodiscard]] DesignEditor editor(int slot) const { return {rules.design, rules.combat, design_state(), 0, slot}; }
+    [[nodiscard]] DesignSpec plain() const {
+        DesignSpec s;
+        s.name = "Qtest 1";
+        s.hull = 2;
+        s.picture = 17;
+        s.weapons[0] = {.weapon = static_cast<std::uint8_t>(beam), .count = 1, .arc = 1, .mods = 0, .ammo = 0};
+        return s;
+    }
+    CommandResult store(int slot, const DesignSpec& spec, PlayerId player = 0) {
+        return apply_command(
+            state, rules,
+            {.player = player, .order = StoreDesign{.slot = static_cast<std::uint8_t>(slot), .design = spec}});
+    }
+};
+
+}  // namespace
+
+TEST_CASE("ship design order: the text form keeps every part and names what is wrong", "[sim][ship_design][commands]") {
+    DesignSpec spec;
+    spec.name = "A b/%:1";
+    spec.hull = 3;
+    spec.picture = 25;
+    spec.shield = 2;
+    spec.computer = 1;
+    spec.weapons[0] = {.weapon = 4, .count = 12, .arc = 1, .mods = 0x102, .ammo = 0};
+    spec.weapons[2] = {.weapon = 14, .count = 3, .arc = kAllRound, .mods = 0, .ammo = 5};
+    spec.specials[1] = 7;
+    const std::string text = design_to_text(spec);
+    CHECK(text == "3:25:2:1/4,12,1,258,0;0,0,0,0,0;14,3,16,0,5/0,7/A%20b%2F%25%3A1");
+    const auto back = design_from_text(text);
+    REQUIRE(back.has_value());
+    CHECK(*back == spec);
+
+    const Command store{.player = 1, .order = StoreDesign{.slot = 4, .design = spec}};
+    CHECK(to_text(store) == "design 1 4 " + text);
+    const auto parsed = parse_command(to_text(store));
+    REQUIRE(parsed.has_value());
+    CHECK(*parsed == store);
+
+    CHECK(design_from_text("1:2:3/x").error().find("four parts") != std::string::npos);
+    CHECK(design_from_text("1:2:3//n/").error().find("hull:picture:shield:computer") != std::string::npos);
+    CHECK(design_from_text("1:2:3:999///n").error().find("0..255") != std::string::npos);
+    CHECK(design_from_text("1:2:3:4/1,2,3//n").error().find("weapon,count,arc,mods,ammo") != std::string::npos);
+    CHECK(design_from_text("1:2:3:4//1,x/n").error().find("special system") != std::string::npos);
+    CHECK(design_from_text("1:2:3:4///%4").error().find("hexadecimal") != std::string::npos);
+    CHECK(design_from_text("1:2:3:4/;;;;;;;;//n").error().find("more than 8") != std::string::npos);
+}
+
+TEST_CASE("ship design editor: the boxes offer only what the empire knows", "[sim][ship_design]") {
+    const Yard e;
+    const DesignEditor d = e.editor(1);
+    std::vector<int> weapons;
+    for (const DesignWeaponOption& o : d.weapon_options(0, {})) {
+        weapons.push_back(o.weapon);
+        const int tech = weapon_tech(e.rules.design, o.weapon);
+        CHECK((o.weapon == 0 || e.state.players.u8(0, kTechState + tech) == kKnown));
+    }
+    CHECK(weapons.front() == 0);
+    CHECK(std::ranges::find(weapons, e.beam) != weapons.end());
+    CHECK(std::ranges::find(weapons, e.missile) != weapons.end());
+    const auto only_missiles =
+        d.weapon_options(0, {.beams = false, .missiles = true, .bombs = false, .specials = false});
+    CHECK(std::ranges::none_of(only_missiles, [&](const DesignWeaponOption& o) { return o.weapon == e.beam; }));
+    CHECK(std::ranges::any_of(only_missiles, [&](const DesignWeaponOption& o) { return o.weapon == e.missile; }));
+    CHECK(d.shield_options().size() == 2);  // none and the known one
+    CHECK(d.computer_options().size() == 2);
+    const auto specials = d.special_options(0);
+    CHECK(std::ranges::any_of(specials, [](const DesignSpecialOption& o) { return o.special == 1; }));
+    CHECK(d.weapon_known());
+    CHECK(d.special_known());
+}
+
+TEST_CASE("ship design editor: counts, boxes and CLEAR change space and cost, the hull sets the limit",
+          "[sim][ship_design]") {
+    const Yard e;
+    DesignEditor d = e.editor(1);
+    REQUIRE(d.set_hull(2));
+    d.store_weapon(0, d.weapon_choice(0, e.beam));
+    const ShipDesignView one = d.view();
+    REQUIRE(one.weapons.size() == 1);
+    CHECK(one.weapons[0].count == 1);
+    REQUIRE(d.add_weapon(0));
+    CHECK(d.view().weapons[0].count == 2);
+    CHECK(d.view().space_used > one.space_used);
+    int count = 2;
+    while (d.add_weapon(0)) {
+        ++count;
+    }
+    CHECK(d.view().weapons[0].count == count);
+    CHECK(d.view().space_used <= d.view().hull_space);
+    CHECK(d.view().can_build);
+    REQUIRE(d.remove_weapon(0));
+    CHECK(d.view().weapons[0].count == count - 1);
+    CHECK(d.pick_special(0, 1) == DesignPick::done);
+    CHECK(d.special_at(0) == 1);
+    CHECK(d.pick_special(1, 1) == DesignPick::taken);
+    CHECK(d.special_at(1) == 0);
+    d.clear();
+    CHECK(d.view().weapons.empty());
+    CHECK(d.view().specials.empty());
+    CHECK(d.view().hull == 2);
+    // The screen's design is one the order takes.
+    d.store_weapon(0, d.weapon_choice(0, e.beam));
+    d.set_name("Qdone");
+    CHECK_FALSE(check_design(e.rules.design, e.design_state(), 0, 1, d.spec()).has_value());
+}
+
+TEST_CASE("ship design editor: a name of the player's own stays when the picture changes", "[sim][ship_design]") {
+    const Yard e;
+    DesignEditor d = e.editor(1);
+    REQUIRE(d.set_hull(1));
+    d.set_name("Qmine");
+    CHECK(d.name_changed());
+    const int picture = d.view().picture;
+    d.step_picture(1);
+    CHECK(d.view().picture == picture + 1);
+    CHECK(d.name() == "Qmine");
+    d.step_picture(-1);
+    d.step_picture(-1);
+    CHECK(d.view().picture == picture + 7);  // round through the eight pictures of the hull class
+    d.set_name("   ");                       // an empty name is the stored one again
+    CHECK(d.name() == d.stored_name());
+    REQUIRE(d.set_hull(kDesignLargestHull));
+    CHECK(d.view().picture == kDesignLargestPicture);
+    d.step_picture(1);
+    CHECK(d.view().picture == kDesignLargestPicture);
+}
+
+TEST_CASE("ship design order: BUILD stores the design in its slot only, every rule has its refusal",
+          "[sim][ship_design][commands]") {
+    Yard e;
+    const RecordTable before = e.state.players;
+    const CommandResult r = e.store(2, e.plain());
+    INFO(r.message);
+    REQUIRE(r.ok());
+    const int at = kDesigns + 2 * kRecord;
+    CHECK(e.state.players.u8(0, at) == 'Q');
+    CHECK(e.state.players.u8(0, at + 0x10) == 2);
+    CHECK(e.state.players.u8(0, at + 0x1C) == e.beam);
+    CHECK(e.state.players.u8(0, at + 0x1E) == 1);
+    CHECK(e.state.players.u8(0, at + 0x5C) == 17);
+    CHECK(e.state.players.u16(0, at + 0x5E) > 0);
+    for (int k = 0; k < 6 * kRecord; ++k) {
+        if (k < 2 * kRecord || k >= 3 * kRecord) {
+            CHECK(e.state.players.u8(0, kDesigns + k) == before.u8(0, kDesigns + k));
+        }
+    }
+    CHECK(e.state.players.u32(0, 0x32) == before.u32(0, 0x32));  // a design costs nothing
+
+    const auto refused = [&](const DesignSpec& spec, std::string_view why, int slot = 2, PlayerId player = 0) {
+        const RecordTable was = e.state.players;
+        const CommandResult no = e.store(slot, spec, player);
+        INFO(no.message << " / expected: " << why);
+        CHECK_FALSE(no.ok());
+        CHECK(no.message.find(why) != std::string::npos);
+        CHECK(e.state.players.bytes() == was.bytes());
+    };
+    refused(e.plain(), "does not exist", 5);
+    refused(e.plain(), "not in the game", 2, 3);
+    DesignSpec s = e.plain();
+    s.name = "";
+    refused(s, "name");
+    s = e.plain();
+    s.name = "Sixteen letters!";
+    refused(s, "name");
+    s = e.plain();
+    s.hull = 6;
+    refused(s, "hull class 6");
+    s = e.plain();
+    s.picture = 9;
+    refused(s, "picture 9");
+    s = e.plain();
+    s.shield = 3;
+    refused(s, "shield type 3 is not known");
+    s = e.plain();
+    s.computer = 4;
+    refused(s, "computer type 4 is not known");
+    s = e.plain();
+    s.weapons[0].count = 0;
+    refused(s, "weapon slot 1");
+    s = e.plain();
+    s.weapons[0].arc = 3;
+    refused(s, "arc 3");
+    s = e.plain();
+    s.weapons[0].count = kDesignWeaponCountMax;
+    refused(s, "space");
+    s = e.plain();
+    s.weapons[0].mods = 6;
+    refused(s, "modifications");
+    s = e.plain();
+    for (int w = 1; w < 39; ++w) {
+        if (e.state.players.u8(0, kTechState + weapon_tech(e.rules.design, w)) != kKnown) {
+            s.weapons[0].weapon = static_cast<std::uint8_t>(w);
+            break;
+        }
+    }
+    refused(s, "is not known");
+    s = e.plain();
+    s.weapons[1] = {.weapon = static_cast<std::uint8_t>(e.missile), .count = 1, .arc = kAllRound, .mods = 0, .ammo = 7};
+    refused(s, "ammunition 7");
+    s = e.plain();
+    s.specials[0] = 1;
+    s.specials[3] = 1;
+    refused(s, "twice");
+    // The game designs the ships itself when Tactical Combat is off.
+    e.state.options.tactical_combat_off = 1;
+    refused(e.plain(), "Tactical Combat is off");
+}
+
+TEST_CASE("ship design order: a slot keeps parts the empire does not know any more", "[sim][ship_design][commands]") {
+    Yard e;
+    REQUIRE(e.store(0, e.plain()).ok());
+    e.state.players.w8(0, kTechState + weapon_tech(e.rules.design, e.beam), 0);
+    DesignSpec s = e.plain();
+    s.weapons[0].count = 2;
+    CHECK(e.store(0, s).ok());        // the same weapon, only more of it
+    CHECK_FALSE(e.store(1, s).ok());  // a new weapon for this slot
+}

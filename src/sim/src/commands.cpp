@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "command_design.hpp"
 #include "command_support.hpp"
 #include "economy_internal.hpp"
 #include "movement_internal.hpp"
@@ -152,8 +153,9 @@ CommandResult check_new_ship(const EconomyState& st, const Ai& ai, int c, int q)
 
 // A refit the two popups of the build screen would have allowed (docs/re/build-screen.md "REFIT"): both technologies
 // known, a ship of the empire in orbit at the colony's star (kind 0, not the special unit, built by the empire, hull
-// class the colony can build), and a named design slot of the same hull class.
-CommandResult check_refit(const EconomyState& st, const Ai& ai, PlayerId player, int c, const RefitOrder& r) {
+// class the colony can build), and a named design slot of the same hull class or a design made for the ship (#246).
+CommandResult check_refit(const TurnState& ts, const EconomyState& st, const DesignRules& design, const Ai& ai,
+                          PlayerId player, int c, const RefitOrder& r) {
     const auto bad = [&](const std::string& why) {
         return refuse(CommandRefusal::bad_refit,
                       std::format("colony {}: refit of ship {} to design slot {}: {}", c, r.ship, r.design_slot, why));
@@ -161,7 +163,7 @@ CommandResult check_refit(const EconomyState& st, const Ai& ai, PlayerId player,
     if (st.players.u8(player, kPlayerTechRefitA) != 3 || st.players.u8(player, kPlayerTechRefitB) != 3) {
         return bad("the technologies behind REFIT are not known");
     }
-    if (r.ship >= kShipSlotCount || r.design_slot >= 5) {
+    if (r.ship >= kShipSlotCount || (!r.design && r.design_slot >= 5)) {
         return bad("no such ship or design slot");
     }
     const int s = r.ship;
@@ -176,6 +178,10 @@ CommandResult check_refit(const EconomyState& st, const Ai& ai, PlayerId player,
     }
     if (ai.can_build(c, -(s + 100)) != 1) {
         return bad("the colony cannot build that hull class");
+    }
+    if (r.design) {
+        const auto why = cmd::check_refit_design(st.players, st.ships, ts, design, player, s, *r.design);
+        return why ? bad(*why) : CommandResult{};
     }
     const int base = kPlayerDesignBase + kDesignRecordBytes * r.design_slot;
     if (st.players.u8(player, base) == 0 ||
@@ -302,7 +308,7 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
         if (std::ranges::find(items, code) == items.end()) {
             continue;
         }
-        if (CommandResult bad = check_refit(st, ai, player, c, r); !bad.ok()) {
+        if (CommandResult bad = check_refit(ts, st, rules.design, ai, player, c, r); !bad.ok()) {
             return bad;
         }
         refits.push_back(r);
@@ -368,7 +374,10 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
                 officer_to_pool(st, st.ships.i16(r.ship, kShipOfficer));
                 st.ships.w16(r.ship, kShipOfficer, 0xFFFF);
             }
-            ai.refit_target_ship(player, r.ship, r.design_slot);
+            if (r.design) {
+                cmd::store_refit_design(st.players, st.ships, ts, rules.design, player, r.ship, *r.design);
+            }
+            ai.refit_target_ship(player, r.ship, r.design ? kDesignSlotLargest : r.design_slot);
         }
     }
     for (int k = 0; k < kQueueSlots; ++k) {
@@ -794,6 +803,9 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
     if (const auto* offer = std::get_if<AnswerLeaderOffer>(&command.order)) {
         return apply_leader_answer(state, rules, command.player, *offer);
     }
+    if (const auto* design = std::get_if<StoreDesign>(&command.order)) {
+        return cmd::store_design_order(state, rules, command.player, *design);
+    }
     if (is_diplomacy_order(command)) {
         return apply_diplomacy_command(state, rules, command);
     }
@@ -898,6 +910,8 @@ std::string_view to_string(CommandRefusal refusal) noexcept {
             return "bad-tax-rate";
         case CommandRefusal::bad_freighters:
             return "bad-freighters";
+        case CommandRefusal::bad_design:
+            return "bad-design";
     }
     return "?";
 }
@@ -913,6 +927,11 @@ std::string to_text(const Command& command) {
                     out += std::format(" {}", q);
                 }
                 for (const RefitOrder& r : order.refits) {
+                    if (r.design) {
+                        out += std::format(" refit-design {} {} {}", r.ship, r.officer_to_pool ? 1 : 0,
+                                           design_to_text(*r.design));
+                        continue;
+                    }
                     out += std::format(" refit {} {} {}", r.ship, r.design_slot, r.officer_to_pool ? 1 : 0);
                 }
                 return out;
@@ -948,6 +967,8 @@ std::string to_text(const Command& command) {
                 return std::format("tax {} {}", command.player, order.percent);
             } else if constexpr (std::is_same_v<T, ScrapFreighters>) {
                 return std::format("scrap-freighters {} {}", command.player, order.count);
+            } else if constexpr (std::is_same_v<T, StoreDesign>) {
+                return std::format("design {} {} {}", command.player, order.slot, design_to_text(order.design));
             } else if constexpr (std::is_same_v<T, SetSpyMode>) {
                 return std::format("spy-mode {} {} {}", command.player, order.other, order.mode);
             } else if constexpr (std::is_same_v<T, Demand>) {
@@ -1041,7 +1062,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() < 5) {
             return bad_count(4);
         }
-    } else if (kind == "colonise" || kind == "settle" || kind == "found") {
+    } else if (kind == "colonise" || kind == "design" || kind == "settle" || kind == "found") {
         if (words.size() != 4) {
             return bad_count(3);
         }
@@ -1064,7 +1085,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
     } else {
         return Unexpected<std::string>{std::format(
             "unknown command \"{}\" (known: build-queue, buy, jobs, send, research, move, colonise, settle, "
-            "found, name-star, "
+            "found, name-star, design, "
             "propose, break, "
             "war, surrender, ignore, spy-mode, demand, gift, exchange, tax, scrap-freighters"
             ", leaders, leader-offer)",
@@ -1190,6 +1211,16 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         out.order = SettleStar{.star = static_cast<std::uint8_t>(*star), .planet = static_cast<std::int16_t>(*planet)};
         return out;
     }
+    if (kind == "design") {
+        auto slot = number(words[2], "design slot", 0, 4);
+        auto design = design_from_text(words[3]);
+        if (!slot || !design) {
+            return Unexpected<std::string>{!slot ? slot.error() : design.error()};
+        }
+        out.player = static_cast<PlayerId>(*player);
+        out.order = StoreDesign{.slot = static_cast<std::uint8_t>(*slot), .design = std::move(*design)};
+        return out;
+    }
     if (kind == "name-star") {
         auto star = number(words[2], "star", 0, 254);
         if (!star) {
@@ -1274,6 +1305,19 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         order.items[static_cast<std::size_t>(k)] = static_cast<std::int16_t>(*q);
     }
     for (std::size_t w = 4 + kQueueSlots; w < words.size(); w += 4) {
+        if (words[w] == "refit-design") {
+            auto ship = number(words[w + 1], "refit ship", 0, 499);
+            auto officer = number(words[w + 2], "refit officer answer", 0, 1);
+            auto design = design_from_text(words[w + 3]);
+            if (!ship || !officer || !design) {
+                return Unexpected<std::string>{!ship ? ship.error() : !officer ? officer.error() : design.error()};
+            }
+            order.refits.push_back({.ship = static_cast<std::uint16_t>(*ship),
+                                    .design_slot = 0,
+                                    .officer_to_pool = *officer == 1,
+                                    .design = std::move(*design)});
+            continue;
+        }
         if (words[w] != "refit") {
             return Unexpected<std::string>{std::format("build-queue: expected \"refit\", found \"{}\"", words[w])};
         }
@@ -1285,7 +1329,8 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         }
         order.refits.push_back({.ship = static_cast<std::uint16_t>(*ship),
                                 .design_slot = static_cast<std::uint8_t>(*slot),
-                                .officer_to_pool = *officer == 1});
+                                .officer_to_pool = *officer == 1,
+                                .design = std::nullopt});
     }
     out.order = order;
     return out;
