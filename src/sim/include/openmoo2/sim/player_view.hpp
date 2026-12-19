@@ -68,6 +68,10 @@ struct FleetSight {
     // the selected one (its panel is open), docs/re/galaxy-map.md "Movement lines".
     std::uint16_t route_to = kNoStar;
     std::int16_t route_eta = -1;
+    // Only for the viewer's own fleets: the turns of a trip that is ordered but has not begun (-1 = none), and how far
+    // the ship with the shortest range can go from a colony, in parsecs.
+    std::int16_t order_eta = -1;
+    std::uint16_t range = 0;
     bool selected = false;  // set by the map screen while the fleet's panel is open
     // The ships of the fleet that the viewer sees, as indexes into `GameState::ships` (table order): the fleets screen
     // lists them (docs/re/fleets-screen.md).

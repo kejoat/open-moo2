@@ -10,6 +10,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/build_screen_view.hpp"
 #include "openmoo2/sim/command_summary.hpp"
+#include "openmoo2/sim/fleet_details.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -653,6 +654,20 @@ TEST_CASE("commands: a move order goes through the trip planner", "[commands]") 
         REQUIRE(stuck.has_value());
         CHECK(!stuck->ok);
         CHECK(stuck->no_drive);
+    }
+    SECTION("the figures of a ship are the planner's and leave the tables as they were (#170)") {
+        s.players.w8(kPlayer, 0x5A0, 4);
+        s.players.w16(kPlayer, 0x324, 5);
+        s.ships.w8(1, 0x10, 3);  // hull class
+        s.ships.w8(1, 0x80, 0);
+        const TurnState before = s;
+        const ShipTravel t = ship_travel(s, rules, 1);
+        CHECK(t.speed == 4);
+        CHECK(t.range == 5);
+        CHECK(t.command == 4);
+        CHECK(same_tables(s, before));
+        s.ships.w8(1, 0x80, 1);  // built in this turn
+        CHECK(ship_travel(s, rules, 1).command == 0);
     }
     SECTION("the colonise order is stored with the planet") {
         s.ships.w8(1, 0x11, 1);  // a colony ship

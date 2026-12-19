@@ -6,7 +6,7 @@ later: "Remake Recommended" = every overlay unless the owner removes one. Until 
 default** (the settings file and the settings screen switch them on). Code: `core/comfort_settings.hpp`
 (`OverlaySettings`), `sim/map_overlay.hpp` (data), `ui/galaxy_map.*` (map drawing), `ui/colonies_list_screen.*` (list
 drawing), `ui/settings_screen.*` (switches), `app/app.cpp` (wiring). Second group: `sim/star_colonies.*` (data),
-`ui/more_overlays.*` (drawing), `ui/settings_screen.*` (switches), `app/comforts.*` (wiring).
+`ui/more_overlays.*`, `ui/fleet_figures.*` (drawing), `ui/settings_screen.*` (switches), `app/comforts.*` (wiring).
 
 ## Decision: comfort settings, not rule options
 
@@ -40,11 +40,11 @@ and only when at least one is on (`MapOverlays` null or `any()` false = the code
 | M2 | Colony counts | A small number beside every own star: colonies, and "+n" for outposts | The map shows only the star's colour, not how developed it is | `ColonySite` per star | **now** (`overlay_colony_badges`) |
 | M3 | Fleet ship counts | "xN" beside the icon of every own fleet with two or more ships | One icon stands for any number of ships | `FleetSight::ships` | **now** (`overlay_fleet_ships`) |
 | M4 | Arrival turns | At every destination star of an own fleet in transit: the game's "eta" text with the turns until the first fleet arrives | The original puts the eta only beside the moving icon; many fleets make the destinations hard to read | `FleetSight::line_to`, `eta` (`sim::own_arrivals`) | **now** (`overlay_arrivals`) |
-| M5 | Fleet destination lines + eta for ordered fleets | A line and a turn count for fleets that are ordered but not yet moving | Shows what an order will do before the turn ends | the ships' speed (not in the sim state yet) | later |
+| M5 | Turns of ordered fleets | The game's "eta" text also beside an own fleet that has its order but has not left yet. The line to the destination is already there: the original draws it for moving and for ordered own fleets | Shows what an order will do before the turn ends | `FleetSight::order_eta` (the planned turns in the ship record) | **now** (`overlay_order_turns`) |
 | M6 | Colony growth markers | At the left of every own star: a green arrow up = a colony grows, a red arrow down = one shrinks (this wins), two yellow lines = all are full | Find trouble without opening every colony | `ColoniesListRow::growth`, `population`, `max_population` (`sim::star_colonies`) | **now** (`overlay_colony_state`) |
 | M7 | Unexplored star marker | A "?" at every star the viewer has not explored | Plan scouting | `NameTone::hidden` | **now** (`overlay_unexplored`) |
 | M8 | Production summary | Under the name of every own star: a pickaxe with the turns until the first item is done, and a red "!" when a colony builds nothing | Spot idle colonies | `ColoniesListRow` queue data (`sim::star_colonies`) | **now** (`overlay_production`) |
-| M9 | Supply / fuel range of ships | The range a selected fleet can reach and return from | Avoid stranding ships | ship range per hull and tech (the movement rules have it) | later |
+| M9 | Range of the ships | One dotted outline around everything the own ships can reach from the colonies and outposts of the empire and its allies; while the panel of an own fleet is open, the range of that fleet | Plan outposts and attacks without trying each star | `MapOverlayView::supply`, `ship_range`, `FleetSight::range` | **now** (`overlay_ship_range`) |
 
 ### Lists and other screens
 
@@ -53,7 +53,7 @@ and only when at least one is on (`MapOverlays` null or `any()` false = the code
 | L1 | Colonies list: population and growth | Under every colony name: population / maximum and the growth in the scan text's own "+Nk" form (the original shows both only for the selected colony) | Compare all colonies without selecting each | `ColoniesListRow::population`, `max_population`, `growth` | **now** (`overlay_list_growth`) |
 | L2 | Colonies list: net numbers | Net food, industry and research as figures next to the icon rows | The icons hide the exact value | `ProductionRow::total`, `spent` | **now** (`overlay_list_net`) |
 | L3 | Planets list: distance to the nearest own colony | An extra numeric column | Pick colony targets | star positions (`sim::own_colony_parsecs`) | **now** (`overlay_distances`) |
-| L4 | Fleets screen: total upkeep / speed | Extra figures per fleet | Judge a fleet at a glance | ship records | later |
+| L4 | Fleets screen: speed, range, command points | One line between the ship grid and the buttons, for the selected ships or, when none is selected, for the whole own fleet | Judge a fleet at a glance; see what a split would bring | `FleetsShip::travel`, `sim::fleet_figures` | **now** (`overlay_fleet_figures`) |
 | L5 | Research box: expected turns of every project | "about N turns" at the lower right of each slot | Plan research | `sim::research_turns` (the original's own estimate) | **now** (`overlay_research_turns`) |
 
 ## Design details of the implemented overlays
@@ -79,6 +79,18 @@ and only when at least one is on (`MapOverlays` null or `any()` false = the code
   are no colonies here. It is hidden while a warning box is open.
 - **L5** uses the present research points and the points already collected. A breakthrough is random once the points
   exceed the cost, so it is an expectation (*about*), not a promise.
+- **M5** uses the text and font of the original's own "eta" of a moving fleet, 4 pixels further left (the icon waits
+  at the upper left of the star). Nothing is planned again: the
+  number is the one the order stored in the ships.
+- **M9** counts as the trip planner does: true circles (not the octagon of the scanners) of range x 30 galaxy units,
+  half as much again when every ship of the open fleet has the special for a longer range (the shortest range counts).
+  Circles that overlap become one outline. No line without a limit. Two rules are not in the picture: a black hole can
+  block a lane inside the outline, and an explored wormhole can lead out of it; the fleet panel's readout stays the
+  judge for a single star.
+- **L4** shows the speed the trip planner uses (the empire's drive, plus the best navigator among the ships), the
+  shortest range and the sum of the command points (hull class + 1 for each ship; a ship built in this turn counts from
+  the next one, as in the command summary). There is no money figure per fleet: a ship costs money only when the empire
+  has too few command points, and that sum belongs to the empire, not to a fleet. Other empires' fleets show nothing.
 - The new-game map (before the first save) shows no overlays: it has no game state to derive them from; every map
   built from a loaded game or after a turn end has them.
 
@@ -92,7 +104,8 @@ drawing.
 
 `tests/core/comfort_settings_test.cpp` (keys, file round trip, Classic forced off), `tests/sim/map_overlay_test.cpp`
 (counts, ranges, arrivals), `tests/ui/galaxy_map_test.cpp` (octagon, off = identical pixels, only outline pixels
-change), `tests/sim/star_colonies_test.cpp` and `tests/ui/more_overlays_test.cpp` (second group),
+change), `tests/sim/star_colonies_test.cpp` and `tests/ui/more_overlays_test.cpp` (second group, range outline, fleet
+figures), `tests/sim/commands_test.cpp` (a ship's figures leave the game state as it was),
 `tests/ui/colonies_list_screen_test.cpp` (growth text), `tests/ui/settings_screen_test.cpp` (the rows).
 Screenshots: `openmoo2 --headless --data DIR --load SAVE --settings FILE --snap N out.png` with a settings file that
 switches overlays on.

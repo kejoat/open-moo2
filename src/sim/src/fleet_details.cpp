@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 
 #include "command_support.hpp"
 #include "movement_internal.hpp"
@@ -152,6 +153,53 @@ ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
     return d;
 }
 
+ShipTravel ship_travel(TurnState& ts, const TurnRules& rules, int ship) {
+    constexpr int kNewFlag = 0x80;  // built in this turn: not counted yet, as in the command summary
+    ShipTravel out;
+    const int owner = ts.ships.i8(ship, mov::kShOwner);
+    if (owner < 0 || owner >= ts.num_players) {
+        return out;
+    }
+    MovementState& m = ts.movement_shell;
+    const auto lend = [&] {
+        std::swap(m.players, ts.players);
+        std::swap(m.ships, ts.ships);
+        std::swap(m.leaders, ts.leaders);
+    };
+    lend();
+    {
+        const Movement mv(m, rules.movement, rules.leaders);
+        out.navigator = static_cast<std::uint8_t>(mv.officer_bonus(ship));
+        out.range = static_cast<std::uint16_t>(mv.ship_range(ship));
+    }
+    lend();
+    out.speed = static_cast<std::uint8_t>(ts.players.u8(owner, mov::kPlSpeed));
+    out.command = static_cast<std::uint8_t>(ts.ships.u8(ship, kNewFlag) != 0 ? 0 : ts.ships.u8(ship, kShHull) + 1);
+    return out;
+}
+
+std::optional<FleetFigures> fleet_figures(const std::vector<FleetsShip>& ships, const std::vector<bool>& selected) {
+    const bool all = std::ranges::find(selected, true) == selected.end();
+    std::optional<FleetFigures> out;
+    int navigator = 0;
+    for (std::size_t k = 0; k < ships.size(); ++k) {
+        if ((!all && (k >= selected.size() || !selected[k])) || !ships[k].travel) {
+            continue;
+        }
+        const ShipTravel& t = *ships[k].travel;
+        if (!out) {
+            out = FleetFigures{.speed = t.speed, .range = t.range, .command = 0};
+        }
+        navigator = std::max<int>(navigator, t.navigator);
+        out->range = std::min<std::int32_t>(out->range, t.range);
+        out->command += t.command;
+    }
+    if (out && out->speed > 0) {  // without a drive a navigator does not help
+        out->speed += navigator;
+    }
+    return out;
+}
+
 void fill_ship_hits(std::vector<FleetsShip>& ships, const TurnState& ts, const TurnRules& rules) {
     DesignState ds = design_state(ts);
     const ShipDesign designs(rules.design, ds);
@@ -168,6 +216,7 @@ void fill_fleet_details(FleetsView& view, TurnState& ts, const TurnRules& rules)
             fill_hits(ship, ts, rules, designs);
             if (ship.owner == view.viewer && ship.slot < ts.num_ships) {
                 ship.details = ship_details(ts, rules, ship.slot);
+                ship.travel = ship_travel(ts, rules, ship.slot);
             }
         }
     }
