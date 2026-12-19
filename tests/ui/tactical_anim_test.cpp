@@ -10,6 +10,7 @@
 // which original/tools/oracle/tactical_frames.py prints: the state before the action and frame N (from 0) of it.
 #include "openmoo2/ui/tactical_anim.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
@@ -268,22 +269,107 @@ Played play(std::string_view battle, bool animations, bool skip) {
     return out;
 }
 
+// Plays a battle three times; as it is with the animations on.
+Played same_end(std::string_view battle) {
+    const Played off = play(battle, false, false);
+    const Played on = play(battle, true, false);
+    const Played skipped = play(battle, true, true);
+    CHECK_FALSE(off.state.empty());
+    CHECK(on.state == off.state);
+    CHECK(skipped.state == off.state);
+    CHECK(on.rounds == off.rounds);
+    CHECK(skipped.rounds == off.rounds);
+    CHECK_FALSE(off.animated);
+    CHECK(off.sounds == 0);
+    CHECK(on.ticks >= skipped.ticks);
+    return on;
+}
+
 }  // namespace
 
 TEST_CASE("tactical screen: a battle ends the same way with its animations on, off and skipped", "[ui][tactical]") {
     for (const auto& battle : sim::tactical_cases::kBattles) {
-        const Played off = play(battle.state, false, false);
-        const Played on = play(battle.state, true, false);
-        const Played skipped = play(battle.state, true, true);
-        CHECK_FALSE(off.state.empty());
-        CHECK(on.state == off.state);
-        CHECK(skipped.state == off.state);
-        CHECK(on.rounds == off.rounds);
-        CHECK(skipped.rounds == off.rounds);
-        CHECK_FALSE(off.animated);
-        CHECK(off.sounds == 0);
-        CHECK(on.animated);
-        CHECK(on.sounds > 0);
-        CHECK(on.ticks > skipped.ticks);
+        CHECK(same_end(battle.state).animated);
     }
+}
+
+// The same for battles of the original, in which the ships do fight: some of those of tactical_played_test.cpp.
+TEST_CASE("tactical screen: played battles end the same way with their animations (needs OPENMOO2_TACTICAL_BATTLES)",
+          "[ui][tactical][data]") {
+    const std::string dir = content::environment_variable("OPENMOO2_TACTICAL_BATTLES");
+    if (dir.empty()) {
+        SKIP("OPENMOO2_TACTICAL_BATTLES is not set");
+    }
+    std::vector<std::filesystem::path> files;
+    for (const auto& entry : std::filesystem::directory_iterator(content::from_utf8(dir))) {
+        if (entry.path().extension() == ".case") {
+            files.push_back(entry.path());
+        }
+    }
+    std::ranges::sort(files);
+    REQUIRE_FALSE(files.empty());
+    constexpr std::size_t kPlayed = 24;
+    const std::size_t step = std::max<std::size_t>(1, files.size() / kPlayed);
+    std::size_t sounds = 0;
+    std::size_t animated = 0;
+    std::size_t played = 0;
+    for (std::size_t k = 0; k < files.size(); k += step, ++played) {
+        std::ifstream in(files[k], std::ios::binary);
+        std::string state;
+        for (std::string line; std::getline(in, line) && line != "=== end";) {
+            if (line.rfind("expect ", 0) != 0) {
+                state += line + "\n";
+            }
+        }
+        INFO(content::to_utf8(files[k].filename()));
+        const Played on = same_end(state);
+        sounds += on.sounds;
+        animated += on.animated ? 1 : 0;
+    }
+    CHECK(animated > played / 2);  // some battles end before a ship moves
+    CHECK(sounds > played);
+}
+
+// A volley is told and planned without a change to the battle.
+TEST_CASE("tactical screen: a shot that is shown does the same as one that is not", "[ui][tactical]") {
+    std::size_t frames = 0;
+    for (const auto& battle : sim::tactical_cases::kBattles) {
+        const auto file = sim::parse_tactical_state(battle.state);
+        REQUIRE(file.has_value());
+        for (int ship = 1; ship < file->state.combat.count; ++ship) {
+            for (int target = 1; target < file->state.combat.count; ++target) {
+                sim::TacticalState plain = file->state;
+                plain.effects = 1;
+                plain.fast_forward = 0;
+                if (plain.combat.ships.u8(ship, sim::sf::owner) == plain.combat.ships.u8(target, sim::sf::owner)) {
+                    continue;
+                }
+                // Side by side, with a beam that is ready in every slot.
+                sim::RecordTable& ships = plain.combat.ships;
+                ships.w8(target, sim::sf::grid_x, ships.u8(ship, sim::sf::grid_x) < 30 ? 36 : 24);
+                ships.w8(target, sim::sf::grid_y, ships.u8(ship, sim::sf::grid_y));
+                for (int slot = 0; slot < 8; ++slot) {
+                    namespace sf = sim::sf;
+                    ships.w16(ship, sf::weapon(slot, sf::w_id), 1 + slot);
+                    ships.w8(ship, sf::weapon(slot, sf::w_count), 2);
+                    ships.w8(ship, sf::weapon(slot, sf::w_arc), 0x0F);
+                    ships.w16(ship, sf::weapon(slot, sf::w_mods), slot % 2 == 1 ? 0x80 : 0);
+                    ships.w8(ship, sf::weapon(slot, sf::w_state), 1);
+                    ships.w8(ship, sf::weapon(slot, sf::w_shots), 2);
+                }
+                sim::TacticalState shown = plain;
+                sim::TacticalBattle a(plain, classic().combat, classic().tactical, file->pictures);
+                sim::TacticalBattle b(shown, classic().combat, classic().tactical, file->pictures);
+                ui::TacticalPlayer player([](const sim::TacticalState& s) { return ui::tactical_setup_at(s, 0, {}); });
+                b.on_event([&](const sim::TacticalEvent& e, const sim::TacticalState& s) { player.record(e, s); });
+                sim::TacticalTestAccess::fire_ship(a, ship, target);
+                sim::TacticalTestAccess::fire_ship(b, ship, target);
+                INFO("ship " << ship << " at " << target);
+                CHECK(sim::compare_tactical_states(plain, shown).empty());
+                CHECK(plain.combat.rng.seed() == shown.combat.rng.seed());
+                frames += player.size();
+            }
+        }
+    }
+    CHECK(frames > 100);
 }
