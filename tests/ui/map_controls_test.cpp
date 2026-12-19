@@ -378,10 +378,14 @@ TEST_CASE("galaxy map: F9 measures between two stars", "[ui][galaxy][keys]") {
 
 TEST_CASE("galaxy map: what a box over it hands down", "[ui][galaxy]") {
     auto map = screen();
-    CHECK(map->pass_for(press({121, 121})) == BoxPass::close);                        // a star
-    CHECK(map->pass_for(press({400, 300})) == BoxPass::none);                         // empty space
-    CHECK(map->pass_for(press({60, 446})) == BoxPass::hide);                          // COLONIES
-    CHECK(map->pass_for(press({580, 455})) == BoxPass::close);                        // TURN
+    CHECK(map->pass_for(press({121, 121})) == BoxPass::close);  // a star
+    CHECK(map->pass_for(press({400, 300})) == BoxPass::none);   // empty space
+    CHECK(map->pass_for(press({60, 446})) == BoxPass::hide);    // COLONIES
+    CHECK(map->pass_for(press({580, 455})) == BoxPass::close);  // TURN
+    CHECK(map->ends_turn(press({580, 455})));
+    CHECK_FALSE(map->ends_turn(press({580, 380})));
+    CHECK_FALSE(map->ends_turn(press({580, 455}, ui::MouseButton::right)));
+    CHECK_FALSE(map->ends_turn(letter('t')));                                         // not in Remake
     CHECK(map->pass_for(press({580, 80})) == BoxPass::close);                         // the tax box
     CHECK(map->pass_for(press({580, 155})) == BoxPass::hide);                         // the command summary
     CHECK(map->pass_for(press({580, 80}, ui::MouseButton::right)) == BoxPass::hide);  // its help window
@@ -391,6 +395,7 @@ TEST_CASE("galaxy map: what a box over it hands down", "[ui][galaxy]") {
     CHECK(map->pass_for(letter('c')) == BoxPass::none);
     map->set_original_keys({});
     CHECK(map->pass_for(letter('c')) == BoxPass::hide);
+    CHECK(map->ends_turn(letter('t')));
     CHECK(map->pass_for(function_key(1)) == BoxPass::close);
     CHECK(map->pass_for(function_key(4)) == BoxPass::keep);
 }
