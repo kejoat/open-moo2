@@ -249,11 +249,11 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                         if (flag != 0) {
                             if (on_screen(s16(x) / 20, s16(y) / 20) == 0) {
                                 snap_view(s16(x) / 20, s16(y) / 20);
-                                tell({.kind = TacticalEvent::Kind::view, .ship = i});
+                                tell({.kind = TacticalEvent::Kind::view, .ship = i, .target = t, .at_stack = true});
                             }
                         } else if (completely_on_screen(t) == 0) {
                             snap_view(S.u8(t, sf::grid_x), S.u8(t, sf::grid_y));
-                            tell({.kind = TacticalEvent::Kind::view, .ship = i});
+                            tell({.kind = TacticalEvent::Kind::view, .ship = i, .target = t});
                         }
                     }
                     if (kind != 0) {
@@ -1871,8 +1871,8 @@ void TacticalBattle::move_stacks(int side) {
                 arrived.emplace_back(k, K.i16(k, mf::target));
             }
         }
-        if (seen && effects_on()) {
-            tell({.kind = TacticalEvent::Kind::stacks_step});
+        if (effects_on()) {
+            tell({.kind = TacticalEvent::Kind::stacks_step, .visible = seen});
         }
         for (std::size_t c = 0; c < arrived.size() && !stopped(); ++c) {
             const auto [k, tgt] = arrived[c];
