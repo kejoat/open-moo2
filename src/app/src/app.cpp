@@ -697,7 +697,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.in_game = true;
     session.save = save;
     session.save_name = options.load;
-    return build_galaxy_map(session, options.load);
+    auto map = build_galaxy_map(session, options.load);
+    if (map) {
+        arm_loaded_reports(session, **map);
+    }
+    return map;
 }
 
 static std::span<const std::string> active_rule_options(const Session& session);
@@ -1791,6 +1795,17 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     }
     if (pending) {
         galaxy->set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
+    }
+}
+
+void arm_loaded_reports(Session& session, ui::Screen& map) {
+    constexpr std::size_t kReportsAt = save::kReportsDoneOffset - save::kTailOffset;
+    if (!session.save || session.viewer >= 8 || session.save->tail.size() <= kReportsAt) {
+        return;
+    }
+    const bool through = ((session.save->tail[kReportsAt] >> session.viewer) & 1) != 0;
+    if (session.save->header.stardate_x10 != 35000 && !through) {
+        arm_research_prompt(session, map);
     }
 }
 
@@ -3253,6 +3268,8 @@ int run(const Options& cli_options) {
             base = std::move(*after);
             if (options.turns > 0) {
                 arm_research_prompt(session, *base);
+            } else {
+                arm_loaded_reports(session, *base);
             }
         }
         if (options.colony >= 0) {
