@@ -3,7 +3,6 @@
 #include "openmoo2/ui/ground_screen.hpp"
 
 #include <algorithm>
-#include <cstdlib>
 #include <format>
 #include <string_view>
 #include <utility>
@@ -25,13 +24,14 @@ constexpr std::int32_t kTroopLineCombatY = 176;
 constexpr std::int32_t kTroopLineHitsY = 167;
 constexpr std::int32_t kTroopLineCountY = 158;
 constexpr std::int32_t kColumnSpan = 0x105;
-constexpr std::uint8_t kNoClass = 0xFF;
-constexpr std::int32_t kWalkOffsets[11] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0};
+constexpr std::int32_t kTroopIconBottomY = 157;
+constexpr std::string_view kRaceIcons = "RACEICON.LBX";
+constexpr std::size_t kRaceIconStride = 13;
 
 // COLGCBT.LBX entries of a unit class by state 1..5 (death, stand, fire, walk, hit): the attacker has one set, the
 // defender's infantry its own and its armour one of two sets.
 constexpr std::array<std::size_t, 5> kAttackerEntries{1, 4, 2, 0, 3};
-constexpr std::array<std::size_t, 5> kDefenderInfantryEntries{7, 9, 8, 5, 6};
+constexpr std::array<std::size_t, 5> kDefenderInfantryEntries{6, 9, 7, 5, 8};
 constexpr std::array<std::size_t, 5> kDefenderArmourEntries{0xB, 0xE, 0xC, 0xA, 0xD};
 constexpr std::array<std::size_t, 5> kDefenderArmourAltEntries{0x10, 0x13, 0x11, 0xF, 0x12};
 
@@ -148,31 +148,6 @@ void darken(Surface& surface, const render::Rect& r) {
     }
 }
 
-void line(Surface& surface, render::Point a, render::Point b, std::uint8_t colour) {
-    std::int32_t dx = std::abs(b.x - a.x);
-    std::int32_t dy = -std::abs(b.y - a.y);
-    const std::int32_t sx = a.x < b.x ? 1 : -1;
-    const std::int32_t sy = a.y < b.y ? 1 : -1;
-    std::int32_t err = dx + dy;
-    for (int guard = 0; guard < 2000; ++guard) {
-        if (a.x >= 0 && a.x < 640 && a.y >= 0 && a.y < 480) {
-            surface.pixels().put(a, colour);
-        }
-        if (a.x == b.x && a.y == b.y) {
-            break;
-        }
-        const std::int32_t e2 = 2 * err;
-        if (e2 >= dy) {
-            err += dy;
-            a.x += sx;
-        }
-        if (e2 <= dx) {
-            err += dx;
-            a.y += sy;
-        }
-    }
-}
-
 std::int32_t centred_text(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style,
                           std::int32_t centre, std::int32_t y, const std::string& text) {
     const std::int32_t w = render::text_width(fonts, style, text);
@@ -194,7 +169,6 @@ GroundTexts ground_texts(const formats::StringTable& e, const GroundFacts& facts
     out.hit_one_format = estring(e, kEHitOne);
     out.hit_many_format = estring(e, kEHitMany);
     for (std::size_t side = 0; side < 2; ++side) {
-        // The infantry name is verified for the default (byte not 3); the armour name's choice is a hypothesis.
         out.class_names[side] = {estring(e, facts.alt_armour_name[side] ? kEArmour : kEArmourAlt),
                                  estring(e, facts.alt_infantry_name[side] ? kEInfantry : kEInfantryAlt),
                                  estring(e, kEMilitia), estring(e, kERebels)};
@@ -204,6 +178,7 @@ GroundTexts ground_texts(const formats::StringTable& e, const GroundFacts& facts
 
 Expected<std::shared_ptr<const GroundArt>, std::string> load_ground_art(Assets& assets,
                                                                         std::shared_ptr<const ColonyScreenArt> colony,
+                                                                        const sim::ColonyView& view,
                                                                         const std::array<GroundSideArt, 2>& sides) {
     auto art = std::make_shared<GroundArt>();
     art->colony = std::move(colony);
@@ -265,6 +240,23 @@ Expected<std::shared_ptr<const GroundArt>, std::string> load_ground_art(Assets& 
             }
         }
     }
+    for (std::size_t side = 0; side < 2; ++side) {
+        const GroundSideArt& s = sides[side];
+        const std::array<std::size_t, 4> icons{s.alt_armour ? 10U : 9U, s.alt_infantry ? 8U : 7U, 6U, 7U};
+        for (std::size_t cls = 0; cls < icons.size(); ++cls) {
+            if (auto icon = assets.sprite(kRaceIcons, s.race * kRaceIconStride + icons[cls])) {
+                art->icons[side][cls] = *icon;
+            } else {
+                fail(icon.error());
+            }
+        }
+    }
+    art->alt_armour = sides[1].alt_armour;
+    if (auto buildings = load_building_sprites(assets, build_battlefield_layout(view))) {
+        art->buildings = std::move(*buildings);
+    } else {
+        fail(buildings.error());
+    }
     art->explosion = frames(kColonyArchive, kExplosionEntry, 2);
     if (!error.empty()) {
         return Unexpected<std::string>{error};
@@ -272,39 +264,24 @@ Expected<std::shared_ptr<const GroundArt>, std::string> load_ground_art(Assets& 
     return std::shared_ptr<const GroundArt>{std::move(art)};
 }
 
-std::int32_t ground_horizon_y(const ColonyScreenArt& colony) noexcept {
-    constexpr std::array<std::int32_t, 4> kY{461, 430, 404, 381};
-    const auto cell = [&](int index) {
-        return colony.buildings[static_cast<std::size_t>(index / kGridSide)]
-                               [static_cast<std::size_t>(index % kGridSide)] != nullptr;
-    };
-    int line_no = 3;
-    if (cell(0) || cell(6) || cell(1) || cell(7)) {
-        line_no = 1;
-    } else if (cell(12) || cell(2) || cell(13) || cell(8) || cell(14)) {
-        line_no = 2;
-    }
-    return kY[static_cast<std::size_t>(line_no)];
-}
-
 std::vector<GroundLine> ground_item_lines(const sim::ground::Block& block, const std::vector<std::string>& tech_names,
-                                          const formats::StringTable& e_strings) {
+                                          const formats::StringTable& e_strings, const std::string& officer) {
     std::vector<GroundLine> lines;
     const auto tech = [&](std::size_t number) {
         const std::size_t at = kTechNameBase + number;
         return at < tech_names.size() ? tech_names[at] : std::string{};
     };
     if (block[0x24] != 0) {
-        lines.push_back({tech(9), s8(block[0x24])});
+        lines.push_back({tech(9), block[0x24]});
     }
     if (block[0x29] != 0) {
-        lines.push_back({tech(block[0x29]), s8(block[0x2A])});
+        lines.push_back({tech(block[0x29]), block[0x2A]});
     }
     if (block[0x2B] != 0) {
-        lines.push_back({tech(block[0x2B]), s8(block[0x2C])});
+        lines.push_back({tech(block[0x2B]), block[0x2C]});
     }
     if (block[0x2D] != 0) {
-        lines.push_back({tech(block[0x2D]), s8(block[0x2E])});
+        lines.push_back({tech(block[0x2D]), block[0x2E]});
     }
     if (block[0x2F] != 0) {
         lines.push_back({estring(e_strings, kERaceBonus), s8(block[0x2F])});
@@ -313,247 +290,22 @@ std::vector<GroundLine> ground_item_lines(const sim::ground::Block& block, const
         lines.push_back({estring(e_strings, kELowGravity), s8(block[0x31])});
     }
     if (block[0x32] != 0) {
-        lines.push_back({estring(e_strings, kESubterranean), s8(block[0x32])});
+        lines.push_back({estring(e_strings, kESubterranean), block[0x32]});
+    }
+    if (s8(block[0x36]) > 0) {
+        lines.push_back({officer, static_cast<std::int16_t>(sim::ground::word(block, 0x34))});
     }
     return lines;
 }
 
-// ---- the model -------------------------------------------------------------------------------------------------
-
-GroundModel::GroundModel(const sim::InvasionResult& replay, std::int32_t horizon)
-    : fight_(replay.seed), anim_(replay.seed ^ 0x5A17C0DEU), horizon_(horizon) {
-    blocks_ = {replay.attacker, replay.defender};
-    for (int side = 0; side < 2; ++side) {
-        int made = 0;
-        for (std::uint8_t cls = 0; cls < 4 && made < kGroundStartUnits; ++cls) {
-            const int count = sim::ground::word(blocks_[static_cast<std::size_t>(side)], 0xA + 2 * cls);
-            for (int k = 0; k < count && made < kGroundStartUnits; ++k, ++made) {
-                add_unit(side, cls, true);
-            }
-        }
-        sort_units(side);
-    }
-    over_ = !(blocks_[0][0x16] < 4 && blocks_[1][0x16] < 4);
-}
-
-std::int32_t GroundModel::picture_height(int side, int cls) noexcept {
-    return side == 1 && cls == 0 ? 33 : 27;
-}
-
-int GroundModel::troops_left(int side, int cls) const noexcept {
-    return std::max(0, sim::ground::word(blocks_[static_cast<std::size_t>(side)], 0xA + 2 * cls));
-}
-
-int GroundModel::units_alive(int side, int cls) const noexcept {
-    int n = 0;
-    for (const GroundUnit& u : units_[static_cast<std::size_t>(side)]) {
-        n += u.state >= 2 && u.cls == cls ? 1 : 0;
-    }
-    return n;
-}
-
-void GroundModel::add_unit(int side, std::uint8_t cls, bool initial) {
-    auto& units = units_[static_cast<std::size_t>(side)];
-    if (std::cmp_greater_equal(units.size(), kGroundMaxUnits)) {
-        // reuse a free record
-        const auto free = std::find_if(units.begin(), units.end(), [](const GroundUnit& u) { return u.state == 0; });
-        if (free == units.end()) {
-            return;
-        }
-        units.erase(free);
-    }
-    GroundUnit u;
-    u.cls = cls;
-    if (initial) {
-        constexpr std::array<std::int32_t, 2> kCentre{50, 590};
-        u.x = kCentre[static_cast<std::size_t>(side)] + static_cast<std::int32_t>(anim_.rnd(50)) - 20;
-        u.y = std::min<std::int32_t>(0x168 + static_cast<std::int32_t>(anim_.rnd(85)), 0x1AE);
-        u.dy = static_cast<std::int32_t>(anim_.rnd(3)) - 2;
-        u.state = 2;
-    } else {
-        constexpr std::array<std::int32_t, 2> kEdge{-10, 640};
-        u.x = kEdge[static_cast<std::size_t>(side)];
-        u.y = 0x168 + static_cast<std::int32_t>(anim_.rnd(85));
-        u.state = 4;
-    }
-    units.push_back(u);
-}
-
-void GroundModel::sort_units(int side) {
-    auto& units = units_[static_cast<std::size_t>(side)];
-    std::stable_sort(units.begin(), units.end(), [](const GroundUnit& a, const GroundUnit& b) {
-        return a.y + (a.cls == kNoClass ? 0 : 27) < b.y + (b.cls == kNoClass ? 0 : 27);
-    });
-}
-
-int GroundModel::pick_target(int side) {
-    const auto& others = units_[static_cast<std::size_t>(1 - side)];
-    std::vector<int> candidates;
-    for (std::size_t i = 0; i < others.size(); ++i) {
-        if ((others[i].state == 5 || others[i].state == 1) && !others[i].targeted) {
-            candidates.push_back(static_cast<int>(i));
-        }
-    }
-    if (candidates.empty()) {
-        return -1;
-    }
-    return candidates.front();
-}
-
-void GroundModel::totals_check(int side) {
-    auto& units = units_[static_cast<std::size_t>(side)];
-    for (int cls = 0; cls < 4; ++cls) {
-        int alive = units_alive(side, cls);
-        const int left = troops_left(side, cls);
-        for (GroundUnit& u : units) {
-            if (alive <= left) {
-                break;
-            }
-            if (u.state >= 2 && u.cls == cls) {
-                u.state = 1;
-                u.frame = 0;
-                --alive;
-            }
-        }
-    }
-}
-
-void GroundModel::next_action(int side, int index) {
-    GroundUnit& u = units_[static_cast<std::size_t>(side)][static_cast<std::size_t>(index)];
-    u.frame = 0;
-    const bool both = blocks_[0][0x16] < 4 && blocks_[1][0x16] < 4;
-    switch (u.state) {
-        case 1:
-            u.state = 0;
-            u.cls = kNoClass;
-            break;
-        case 2:
-            u.state = both && anim_.rnd(2) == 1 ? 3 : 4;
-            break;
-        case 3:
-            u.state = anim_.rnd(2) == 1 ? 4 : 2;
-            break;
-        case 4: {
-            const auto pick = anim_.rnd(4);
-            u.state = pick == 1 ? 3 : pick == 2 ? 2 : 4;
-            u.dy = static_cast<std::int32_t>(anim_.rnd(3)) - 2;
-            break;
-        }
-        default:
-            u.state = 2;
-            break;
-    }
-    u.target = u.state == 3 ? pick_target(side) : -1;
-}
-
-void GroundModel::unit_turn(int side, int index) {
-    auto& units = units_[static_cast<std::size_t>(side)];
-    GroundUnit& u = units[static_cast<std::size_t>(index)];
-    if (u.state == 0) {
-        return;
-    }
-    auto& block = blocks_[static_cast<std::size_t>(side)];
-    if (u.state != 1 && block[0x19] == u.cls) {
-        u.state = 1;
-        u.frame = 0;
-        block[0x19] = 0xFF;
-        summary_changed_ = true;
-    } else if (u.state >= 2 && u.state != 5 && block[0x18] == u.cls) {
-        const int n = units_alive(side, u.cls);
-        if (n > 0 && anim_.rnd(static_cast<std::uint32_t>(n)) <= 1) {
-            u.state = 5;
-            u.frame = 0;
-        }
-        block[0x18] = 0xFF;
-    }
-    if (counter_ % 2 == 0) {
-        // frame counts are those of the pictures: death 17, stand 1, fire 12, walk 11, hit 16 (attacker); the model
-        // keeps its own per-state limits so it needs no pictures
-        constexpr std::array<std::array<int, 6>, 2> kFrames{{{0, 17, 1, 12, 11, 16}, {0, 17, 1, 12, 11, 18}}};
-        const int last = kFrames[static_cast<std::size_t>(side)][u.state] - 1;
-        if (u.state == 4) {
-            u.x += 1 - 2 * side;
-            u.y += kWalkOffsets[u.frame % 11] * (u.dy < 0 ? -1 : 1);
-            const bool limit = side == 0 ? u.x > 242 : u.x < 391;
-            if (limit || u.y + picture_height(side, u.cls) < horizon_ - 30 || u.y > 450) {
-                u.x -= 1 - 2 * side;
-                u.state = 2;
-                u.frame = 0;
-                return;
-            }
-        }
-        if (u.frame >= last) {
-            next_action(side, index);
-        } else {
-            ++u.frame;
-        }
-    }
-}
-
-void GroundModel::round() {
-    sim::ground::fight_round(fight_, blocks_[0], blocks_[1]);
-    ++rounds_;
-    summary_changed_ = true;
-    over_ = !(blocks_[0][0x16] < 4 && blocks_[1][0x16] < 4);
-}
-
-void GroundModel::pass() {
-    ++counter_;
-    for (int side = 0; side < 2; ++side) {
-        totals_check(side);
-        auto& units = units_[static_cast<std::size_t>(side)];
-        for (std::size_t i = 0; i < units.size(); ++i) {
-            unit_turn(side, static_cast<int>(i));
-        }
-        // reinforcements: a record for every troop without one, at most 10 a pass
-        int added = 0;
-        for (std::uint8_t cls = 0; cls < 4 && added < 10; ++cls) {
-            while (units_alive(side, cls) < troops_left(side, cls) && added < 10 &&
-                   std::cmp_less(units.size(), kGroundMaxUnits)) {
-                add_unit(side, cls, false);
-                ++added;
-            }
-        }
-        std::erase_if(units, [](const GroundUnit& u) { return u.state == 0 && u.cls == kNoClass; });
-        sort_units(side);
-    }
-    if (fast_) {
-        while (!over_) {
-            round();
-        }
-    } else if (!over_ && counter_ % kGroundPassesPerRound == 0) {
-        round();
-    }
-}
-
 // ---- drawing ---------------------------------------------------------------------------------------------------
 
-void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts& texts, const GroundModel& model,
-                       const std::array<std::vector<GroundLine>, 2>& lines) {
-    draw_colony_backdrop(surface, *art.colony);
-    if (art.frame_palette) {
-        surface.apply(*art.frame_palette);
-    }
-    for (std::size_t side = 0; side < 2; ++side) {
-        const std::int32_t x0 = kGroundBoxX[side];
-        // the original's rectangles: (2,41)-(259,184) and (379,41)-(637,184)
-        darken(surface,
-               side == 0 ? render::Rect{2, kGroundBoxY + 1, 258, 144} : render::Rect{379, kGroundBoxY + 1, 259, 144});
-        if (art.frame) {
-            surface.draw(*art.frame, {x0, kGroundBoxY});
-        }
-    }
-    // The original draws no buildings here (the capture shows three grey rocks only): open, see the docs.
-    if (!art.fonts) {
-        return;
-    }
+namespace {
+
+// What the summary boxes say: heading, items and bonuses, and a column for every class with troops left.
+void draw_boxes_text(Surface& surface, const GroundArt& art, const GroundTexts& texts, const GroundModel& model,
+                     const std::array<std::vector<GroundLine>, 2>& lines) {
     const render::FontSet& fonts = *art.fonts;
-    const render::TextStyle title_text = title_style(model.fight_over());
-    const bool over = model.fight_over();
-    const std::string& title = !over                      ? texts.title_fight
-                               : model.block(0)[0x16] < 4 ? texts.title_attacker_won
-                                                          : texts.title_attacker_lost;
-    centred_text(surface, fonts, title_text, kGroundTitleCentreX, kGroundTitleY, title);
     for (std::size_t side = 0; side < 2; ++side) {
         const render::TextStyle style = player_text_style(art.colour[side], kHeadingFont);
         // The troop columns of both boxes are drawn in the attacker's colour (verified: the defence box's columns are
@@ -570,7 +322,7 @@ void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts
             y += kGroundItemPitch;
         }
         // the troop columns: one for every class with troops left
-        const auto& block = model.block(static_cast<int>(side));
+        const auto& block = model.shown(static_cast<int>(side));
         std::array<int, 4> present{};
         int columns = 0;
         for (int cls = 0; cls < 4; ++cls) {
@@ -581,6 +333,9 @@ void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts
         for (int c = 0; c < columns; ++c) {
             const int cls = present[static_cast<std::size_t>(c)];
             const std::int32_t centre = x0 + kColumnSpan / (columns + 1) * (c + 1);
+            if (const auto& icon = art.icons[side][static_cast<std::size_t>(cls)]) {
+                surface.draw(*icon, {centre - icon->size.w / 2, kTroopIconBottomY - icon->size.h});
+            }
             const int count = sim::ground::word(block, 0xA + 2 * cls);
             const int hits = block[static_cast<std::size_t>(0x12 + cls)];
             const int strength =
@@ -599,56 +354,76 @@ void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts
     }
 }
 
-namespace {
+}  // namespace
 
-void draw_troops(Surface& surface, const GroundArt& art, const GroundModel& model) {
-    surface.set_clip({0, 0, 639, 479});
-    struct Item {
-        std::int32_t sort;
-        int side;
-        const GroundUnit* unit;
-    };
-    std::vector<Item> items;
-    for (int side = 0; side < 2; ++side) {
-        for (const GroundUnit& u : model.units(side)) {
-            if (u.state != 0 && u.cls < 4) {
-                items.push_back({u.y + (side == 1 && u.cls == 0 ? 33 : 27), side, &u});
-            }
+void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts& texts, const GroundModel& model,
+                       const std::array<std::vector<GroundLine>, 2>& lines) {
+    draw_colony_backdrop(surface, *art.colony);
+    if (art.frame_palette) {
+        surface.apply(*art.frame_palette);
+    }
+    for (std::size_t side = 0; side < 2; ++side) {
+        const std::int32_t x0 = kGroundBoxX[side];
+        // the original's rectangles: (2,41)-(259,184) and (379,41)-(637,184)
+        darken(surface,
+               side == 0 ? render::Rect{2, kGroundBoxY + 1, 258, 144} : render::Rect{379, kGroundBoxY + 1, 259, 144});
+        if (art.frame) {
+            surface.draw(*art.frame, {x0, kGroundBoxY});
         }
     }
-    std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.sort < b.sort; });
-    for (const Item& it : items) {
-        const GroundUnit& u = *it.unit;
-        const auto& frames = art.units[static_cast<std::size_t>(it.side)][u.cls][static_cast<std::size_t>(u.state - 1)];
-        if (frames.empty()) {
+    if (art.fonts) {
+        draw_boxes_text(surface, art, texts, model, lines);
+    }
+    surface.set_clip(kWholeScreen);
+    for (const auto& [a, b] : cell_draw_order()) {
+        if (const auto& building = art.buildings[a][b]) {
+            surface.draw(*building, {0, 0});
+        }
+    }
+    surface.clear_clip();
+    if (!art.fonts) {
+        return;
+    }
+    const std::string& title = !model.end_title()         ? texts.title_fight
+                               : model.block(0)[0x16] < 4 ? texts.title_attacker_won
+                                                          : texts.title_attacker_lost;
+    centred_text(surface, *art.fonts, title_style(model.end_title()), kGroundTitleCentreX, kGroundTitleY, title);
+}
+
+void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundModel& model) {
+    surface.set_clip(kWholeScreen);
+    for (const GroundDraw& d : model.picture()) {
+        if (d.kind == GroundDraw::Kind::beam) {
+            for (const BeamPixel& p : ground_beam_pixels(d.beam)) {
+                surface.pixels().put(p.at, p.colour);
+            }
             continue;
         }
-        const auto frame = std::min<std::size_t>(static_cast<std::size_t>(u.frame), frames.size() - 1);
-        const render::Size size = frames[frame]->size;
-        surface.draw(*frames[frame], {u.x - size.w / 2, u.y});
-        if (u.state == 3 && u.target >= 0 && u.frame >= 2 && u.frame <= 5) {
-            const auto& others = model.units(1 - it.side);
-            if (std::cmp_less(u.target, others.size())) {
-                const GroundUnit& t = others[static_cast<std::size_t>(u.target)];
-                line(surface, {u.x + (it.side == 0 ? 6 : -6), u.y + 10}, {t.x, t.y + 14},
-                     kFullRamp[art.colour[static_cast<std::size_t>(it.side)] & 7U][3]);
-            }
+        if (d.kind == GroundDraw::Kind::unit && (d.state == UnitState::none || d.cls < 0)) {
+            continue;
+        }
+        const auto& frames =
+            d.kind == GroundDraw::Kind::explosion
+                ? art.explosion
+                : art.units[d.side][static_cast<std::size_t>(d.cls)][static_cast<std::size_t>(d.state) - 1];
+        if (std::cmp_less(d.frame, frames.size())) {
+            surface.draw(*frames[static_cast<std::size_t>(d.frame)], d.at);
         }
     }
     surface.clear_clip();
 }
 
-}  // namespace
-
 // ---- the screen ------------------------------------------------------------------------------------------------
 
 GroundScreen::GroundScreen(std::shared_ptr<const GroundArt> art, GroundTexts texts,
-                           std::array<std::vector<GroundLine>, 2> lines, const sim::InvasionResult& replay, Done done)
+                           std::array<std::vector<GroundLine>, 2> lines, const sim::InvasionResult& replay, Done done,
+                           Sound sound)
     : art_(std::move(art)),
       texts_(std::move(texts)),
       lines_(std::move(lines)),
-      model_(replay, ground_horizon_y(*art_->colony)),
-      done_(std::move(done)) {}
+      model_(replay, {.horizon = kGroundHorizon, .alt_armour = art_->alt_armour}),
+      done_(std::move(done)),
+      sound_(std::move(sound)) {}
 
 Transition GroundScreen::handle(const InputEvent& event) {
     const bool press = event.type == InputEvent::Type::mouse_down || event.type == InputEvent::Type::key_down;
@@ -661,23 +436,31 @@ Transition GroundScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     finished_ = true;
+    if (sound_) {
+        sound_({.kind = audio::EffectOrder::Kind::stop_all});
+    }
     return done_ ? done_() : Transition::pop();
 }
 
 Transition GroundScreen::tick() {
     ++ticks_;
     // 18.2 passes a second of the original's timer against the 60 ticks of the screen clock
-    const std::int64_t due = ticks_ * kTimerTicksPer100Seconds / (kScreenTicksPerSecond * 100);
+    const std::int64_t due = ticks_ * kTimerTicksPer100Seconds / (kScreenTicksPerSecond * 100) - kGroundOpeningPasses;
     while (passes_done_ < due) {
         model_.pass();
         ++passes_done_;
+        if (sound_) {
+            for (const audio::EffectOrder& order : model_.sounds()) {
+                sound_(order);
+            }
+        }
     }
     return Transition::stay();
 }
 
 void GroundScreen::draw(Surface& surface) {
     draw_ground_scene(surface, *art_, texts_, model_, lines_);
-    draw_troops(surface, *art_, model_);
+    draw_ground_troops(surface, *art_, model_);
 }
 
 }  // namespace openmoo2::ui

@@ -233,8 +233,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> colony_screen(Session& sessio
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::ColonyPopup>(std::move(*art), std::move(model))};
 }
 
+constexpr std::size_t kPlayerRacePicture = 0x25;   // player byte: the race whose pictures the empire uses
 constexpr std::size_t kPlayerAltArmour = 0x12F;    // player byte: 3 = the race's other armour pictures and name
 constexpr std::size_t kPlayerAltInfantry = 0x1A7;  // the same for the infantry name
+
+constexpr std::size_t kBlockOfficer = 0x36;  // side block: the officer whose skill helps the side
 
 // The ground combat screen of the invasion (#229): the fight replayed from the sim's own blocks and generator state.
 Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session& session, const BattleQuestion& q,
@@ -266,19 +269,26 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
         facts.alt_armour_name[s] = player_byte(side, kPlayerAltArmour) == 3;
         facts.alt_infantry_name[s] = player_byte(side, kPlayerAltInfantry) == 3;
         sides[s] = {.colour = static_cast<std::uint8_t>(player_byte(side, save::kPlayerColourOffset) & 7),
-                    .alt_armour = facts.alt_armour_name[s]};
+                    .race = static_cast<std::uint8_t>(player_byte(side, kPlayerRacePicture)),
+                    .alt_armour = facts.alt_armour_name[s],
+                    .alt_infantry = facts.alt_infantry_name[s]};
     }
-    auto art = ui::load_ground_art(*session.assets, std::move(*colony_art), sides);
+    auto art = ui::load_ground_art(*session.assets, std::move(*colony_art), *view, sides);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    std::array<std::vector<ui::GroundLine>, 2> lines{ui::ground_item_lines(q.replay.attacker, **names, **e),
-                                                     ui::ground_item_lines(q.replay.defender, **names, **e)};
+    const auto lines_of = [&](const sim::ground::Block& block) {
+        return ui::ground_item_lines(block, **names, **e, leader_name(st.leaders, block[kBlockOfficer]));
+    };
+    std::array<std::vector<ui::GroundLine>, 2> lines{lines_of(q.replay.attacker), lines_of(q.replay.defender)};
+    OPENMOO2_LOG_DEBUG("app",
+                       "ground combat at colony {}: generator {:08x} before the fight, {:08x} when the screen opens",
+                       q.colony, q.replay.seed, q.replay.screen_seed);
     // The turn goes on only after the screen: the screen below it asks for the next event when it gets its turn again.
     reply(kNoBattleAnswer);
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::GroundScreen>(std::move(*art), ui::ground_texts(**e, facts),
-                                                                          std::move(lines), q.replay,
-                                                                          [] { return ui::Transition::pop(); })};
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::GroundScreen>(
+        std::move(*art), ui::ground_texts(**e, facts), std::move(lines), q.replay, [] { return ui::Transition::pop(); },
+        [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); })};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> invasion_notice(Session& session, const BattleQuestion& q,
@@ -478,6 +488,17 @@ std::string report_side_name(int side, bool english, const std::function<std::st
 std::string extra_star_name(std::string_view destination) {
     const std::size_t space = destination.rfind(' ');
     return std::string{space == std::string_view::npos ? destination : destination.substr(space + 1)};
+}
+
+std::string leader_name(const sim::RecordTable& leaders, int record) {
+    if (record < 0 || record >= leaders.count()) {
+        return {};
+    }
+    std::string name;
+    for (int i = 0; i < 15 && leaders.u8(record, i) != 0; ++i) {
+        name.push_back(static_cast<char>(leaders.u8(record, i)));
+    }
+    return name;
 }
 
 std::string treaty_warning(const sim::EconomyState& st, int attacker, int defender, const TreatyTexts& texts) {

@@ -56,6 +56,20 @@ enum class Effect : std::uint8_t {
     colony_landing,    // the landers' descent (entry 58)
     colony_touchdown,  // a lander touches down (entry 57)
     volume_sample,     // the sound slider of the game menu was let go (entry 33)
+    // ground combat screen: the five rifles by their entry, and the hit
+    rifle_1,
+    rifle_9,
+    rifle_12,
+    rifle_13,
+    rifle_19,
+    ground_hit,
+};
+// What a screen asks for: an effect starts, the one started before fades, or every effect stops.
+struct EffectOrder {
+    enum class Kind : std::uint8_t { play, fade, stop_all };
+    Effect effect = Effect::click;
+    Kind kind = Kind::play;
+    friend bool operator==(const EffectOrder&, const EffectOrder&) = default;
 };
 [[nodiscard]] std::uint8_t effect_entry(Effect e) noexcept;
 [[nodiscard]] std::string_view effect_name(Effect e) noexcept;
@@ -90,6 +104,9 @@ public:
     // True while a started track is still sounding (a looping track keeps sounding).
     [[nodiscard]] virtual bool music_playing() const = 0;
     virtual bool play_effect(std::uint8_t entry) = 0;
+    // The newest sound of the entry that still plays fades out within about half a second.
+    virtual void fade_effect(std::uint8_t /*entry*/) {}
+    virtual void stop_effects() {}
     // Called every screen tick: the backend feeds its sinks.
     virtual void tick() {}
 };
@@ -109,6 +126,7 @@ public:
     // background track is never restarted by `background`.
     void request_music(MusicCue cue, int theme = 0);
     void effect(Effect e);
+    void order(const EffectOrder& o);
     // Screen clock: starts the follow-up of a one-shot track and keeps the backend fed.
     void tick();
 

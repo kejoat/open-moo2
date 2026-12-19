@@ -47,6 +47,30 @@ public:
     Builder(const sim::ColonyView& view, const PlantSizeFn& plant_size)
         : view_(view), rng_(view.colony), plant_size_(plant_size) {}
 
+    ColonyLayout run_battlefield() {
+        ColonyLayout out;
+        int placed = 0;
+        const auto put = [&](int id) {
+            if (placed < kBattlefieldBuildings) {
+                const std::uint8_t picture =
+                    id == kHouse ? house_picture(house_count() + view_.colony) : static_cast<std::uint8_t>(id);
+                const auto& [a, b] = cell_draw_order()[static_cast<std::size_t>(placed++)];
+                at(a, b) = picture;
+            }
+        };
+        for (std::size_t id = 0; id < sim::kBuildingFlagCount; ++id) {
+            if (view_.buildings[id] && sim::kBuildingRules[id].kind != sim::kSatelliteKind) {
+                put(static_cast<int>(id));
+            }
+        }
+        for (int h = 0; h < view_.population / 3 + 1; ++h) {
+            put(kHouse);
+        }
+        sort();
+        out.cell = cell_;
+        return out;
+    }
+
     ColonyLayout run() {
         ColonyLayout out;
         int placed = 0;
@@ -91,6 +115,11 @@ private:
 
     [[nodiscard]] static int kind_of(int id) { return sim::kBuildingRules[static_cast<std::size_t>(id)].kind; }
 
+    // The houses take the four pictures in turn, beginning with the colony's number.
+    [[nodiscard]] static std::uint8_t house_picture(int number) {
+        return kHouseIds[static_cast<std::size_t>(number % 4 + 1) % 4];
+    }
+
     [[nodiscard]] int house_count() const {
         int n = 0;
         for (const auto& row : cell_) {
@@ -124,7 +153,7 @@ private:
     }
 
     void insert(int id, int placed) {
-        int idx = (house_count() + view_.colony) % 4;
+        const int number = house_count() + view_.colony;
         Pos pos;
         if (placed >= kMaxBuildings) {
             pos = replacement(id);
@@ -147,7 +176,7 @@ private:
         if (id >= 0) {
             at(pos.a, pos.b) = static_cast<std::uint8_t>(id);
         } else if (id == kHouse) {
-            at(pos.a, pos.b) = kHouseIds[static_cast<std::size_t>(++idx) % 4];
+            at(pos.a, pos.b) = house_picture(number);
         } else {
             at(pos.a, pos.b) = kGridFiller;
         }
@@ -371,6 +400,11 @@ private:
 
 ColonyLayout build_colony_layout(const sim::ColonyView& view, const PlantSizeFn& plant_size) {
     return Builder(view, plant_size).run();
+}
+
+ColonyLayout build_battlefield_layout(const sim::ColonyView& view) {
+    static const PlantSizeFn no_plants;
+    return Builder(view, no_plants).run_battlefield();
 }
 
 const std::array<std::array<std::uint8_t, 2>, 36>& cell_draw_order() noexcept {

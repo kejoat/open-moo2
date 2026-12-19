@@ -37,6 +37,7 @@ openmoo2_add_module(ui
         src/galaxy_map.cpp
         src/game_menu.cpp
         src/game_menu_screen.cpp
+        src/ground_model.cpp
         src/ground_screen.cpp
         src/map_camera.cpp
         src/map_layout.cpp

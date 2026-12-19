@@ -58,6 +58,9 @@ using ConfirmedAttacks = std::set<std::pair<int, int>>;
     Session& session, const BattleQuestion& q, std::shared_ptr<const save::SaveFile> snapshot,
     std::shared_ptr<ConfirmedAttacks> confirmed, std::function<void(BattleAnswer)> reply);
 
+// The name in a leader record; empty for a number outside the table.
+[[nodiscard]] std::string leader_name(const sim::RecordTable& leaders, int record);
+
 // The lines of the question before an attack on a partner of a treaty; empty = no treaty, no question.
 struct TreatyTexts {
     std::string heading{}, trade{}, research{}, tribute{}, question{};

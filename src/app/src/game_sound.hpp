@@ -31,6 +31,8 @@ public:
     void stop_music() override;
     [[nodiscard]] bool music_playing() const override;
     bool play_effect(std::uint8_t entry) override;
+    void fade_effect(std::uint8_t entry) override;
+    void stop_effects() override;
     void tick() override;
 
 private:
@@ -41,6 +43,15 @@ private:
     std::unique_ptr<audio::VolumeSink> music_sink_;
     std::array<std::unique_ptr<audio::VolumeSink>, kEffectChannels> effect_sinks_{};
     std::size_t next_effect_ = 0;
+    // What each effect channel plays: a view into the archive kept by files_.
+    struct Playing {
+        std::uint8_t entry = 0;
+        std::span<const std::uint8_t> samples{};
+        audio::PcmFormat format{};
+        std::uint64_t number = 0;  // counts the started effects
+    };
+    std::array<Playing, kEffectChannels> playing_{};
+    std::uint64_t effects_started_ = 0;
 
     // The running track: a view into the archive kept by files_.
     std::span<const std::uint8_t> samples_{};

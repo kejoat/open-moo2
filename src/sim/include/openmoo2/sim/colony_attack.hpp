@@ -37,7 +37,8 @@ using BombRecord = std::array<std::uint8_t, 0x49>;
 struct InvasionResult {
     ground::Block attacker{};
     ground::Block defender{};
-    std::uint32_t seed = 0;
+    std::uint32_t seed = 0;         // generator state before the fight
+    std::uint32_t screen_seed = 0;  // and after the invasion: the ground combat screen places its troops with it
     std::array<int, 4> techs{};
     int tech_count = 0;
     int planet = -1;
