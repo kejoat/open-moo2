@@ -197,6 +197,18 @@ TEST_CASE("leader orders: dismissing frees the leader for other empires", "[lead
     CHECK(s.players.u32(0, 0x32) == 1000);
 }
 
+TEST_CASE("leader orders: a visit without an order recalculates the empire", "[leaders][commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = state();
+    const auto leaders = s.leaders.bytes();
+    const auto treasury = s.players.u32(0, 0x32);
+    s.players.w16(0, 0xAC, 777);  // the sum the empire's calculation writes
+    REQUIRE(apply_command(s, rules, orders({})).ok());
+    CHECK(s.players.i16(0, 0xAC) != 777);
+    CHECK(s.leaders.bytes() == leaders);
+    CHECK(s.players.u32(0, 0x32) == treasury);
+}
+
 TEST_CASE("leader orders: impossible steps refuse the whole order", "[leaders][commands]") {
     const TurnRules rules = classic_rules();
     const auto refusal = [&](std::vector<LeaderStep> steps) {
@@ -207,7 +219,6 @@ TEST_CASE("leader orders: impossible steps refuse the whole order", "[leaders][c
         CHECK_FALSE(r.message.empty());
         return r.refusal;
     };
-    CHECK(refusal({}) == CommandRefusal::not_possible);
     CHECK(refusal({{LeaderAction::pool, kForeign}}) == CommandRefusal::bad_leader);
     CHECK(refusal({{LeaderAction::dismiss, 30}}) == CommandRefusal::bad_leader);
     CHECK(refusal({{LeaderAction::hire, kOfficer}}) == CommandRefusal::not_possible);
@@ -262,7 +273,11 @@ TEST_CASE("leader orders: the text form round-trips and names what does not fit"
         REQUIRE(back.has_value());
         CHECK(*back == k);
     }
-    CHECK(parse_command("leaders 0").error().find("at least one more") != std::string::npos);
+    const auto look = parse_command("leaders 0");  // a visit without an order: only the empire is recalculated
+    REQUIRE(look.has_value());
+    CHECK(to_text(*look) == "leaders 0");
+    CHECK(parse_command("leaders").error().find("needs more words") != std::string::npos);
+    CHECK(parse_command("leader-offer 0").error().find("needs more words") != std::string::npos);
     CHECK(parse_command("leaders 0 fire 3").error().find("\"fire\"") != std::string::npos);
     CHECK(parse_command("leaders 0 assign 3").error().find("needs 2") != std::string::npos);
     CHECK(parse_command("leaders 0 hire 67").error().find("leader \"67\"") != std::string::npos);

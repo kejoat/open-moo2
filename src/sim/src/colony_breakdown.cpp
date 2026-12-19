@@ -37,9 +37,9 @@ MoraleBreakdown Economy::morale_breakdown(int c) const {
     m.building31 = has_building(c, 31) ? 6 : 0;
     m.low_government_tech = cls <= 1 && knows(own, techMoraleLowGov) ? 2 : 0;
     if (has_building(c, 22)) {
-        m.marine_barracks = pick(r_.barracks_morale, gov);
+        m.building22 = pick(r_.barracks_morale, gov);
     } else if (has_building(c, 2)) {
-        m.armour_barracks = pick(r_.barracks_morale, gov);
+        m.building2 = pick(r_.barracks_morale, gov);
     } else {
         m.no_barracks = cls <= 1;
     }

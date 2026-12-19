@@ -16,16 +16,16 @@ struct MoraleBreakdown {
     bool no_barracks = false;  // the government's value is the one without barracks
     int no_capital = 0;
     int mixed_races = 0;
-    int armour_barracks = 0;  // building 2, only without 22
-    int marine_barracks = 0;  // building 22
+    int building2 = 0;   // building 2, only without 22
+    int building22 = 0;  // building 22
     int low_government_tech = 0;
     int building20 = 0;
     int tech = 0;
     int building31 = 0;
     int leader = 0;
     [[nodiscard]] int total() const noexcept {
-        return government + no_capital + mixed_races + armour_barracks + marine_barracks + low_government_tech +
-               building20 + tech + building31 + leader;
+        return government + no_capital + mixed_races + building2 + building22 + low_government_tech + building20 +
+               tech + building31 + leader;
     }
 };
 

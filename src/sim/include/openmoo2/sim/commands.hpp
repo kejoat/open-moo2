@@ -284,7 +284,8 @@ struct StoreDesign {
 };
 
 // What happens to the conquered people of a colony (docs/re/colony-screen.md "Conquered people"): they are killed, one
-// per turn, or become citizens over the turns. Asked once per conquest; killing can be ended later, never started again.
+// per turn, or become citizens over the turns. Asked once per conquest; killing can be ended later, never started
+// again.
 struct TreatConquered {
     std::uint16_t colony = 0;
     bool annihilate = false;

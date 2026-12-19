@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The colony screen of the running game and what its clicks do (issues #244, #245): colonists picked up, put down and
-// sent away, buildings sold, the choice about conquered people (issue #264), the way to the other colonies and the leaders.
+// sent away, buildings sold, the choice about conquered people (issue #264), the way to the other colonies and the
+// leaders.
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -177,25 +178,33 @@ void show_half_sent(Visit& v, std::uint16_t to, std::uint8_t sent) {
     }
 }
 
-// The picture under the report of colonists who left: the colony's new numbers. The planets keep their old ones with
-// `old_system`; the button of the box with the colonies is still there unless that box was used (captures M2, V4, X0).
-void show_report_picture(Visit& v, bool old_system) {
+// The picture under the report of colonists who left: the colony's new numbers. Without a question before it the
+// planets keep their old ones and the panel its picture for idle colonists; the button of the box with the colonies is
+// still there. After that box the button is gone, and the satellites are not drawn (captures M2, V4, D2).
+enum class TripWas : std::uint8_t { sent_at_once, asked, chosen_in_box };
+void show_report_picture(Visit& v, TripWas trip) {
     if (!v.art || !v.art->panel) {
         return;
     }
-    const auto before = v.art->panel;
+    const auto before = v.art;
     if (std::string error; !load_visit(v, error)) {
         return;  // the next refresh reports it
     }
     sim::ColonyPanelView numbers = v.art->panel->view;
-    if (old_system) {
-        numbers.planets = before->view.planets;
+    if (trip == TripWas::sent_at_once) {
+        numbers.planets = before->panel->view.planets;
     }
     if (auto loaded = ui::load_colony_screen_art(*v.session.assets, v.view, &numbers, &*v.layout)) {
         auto art = std::make_shared<ui::ColonyScreenArt>(**loaded);
-        if (art->panel) {
+        if (trip == TripWas::sent_at_once) {
+            art->frame = before->frame;
+        }
+        if (trip == TripWas::chosen_in_box) {
+            art->satellites.clear();
+            art->satellite_slot.clear();
+        } else if (art->panel) {
             auto panel = std::make_shared<ui::ColonyPanelArt>(*art->panel);
-            panel->transport_button = before->transport_button;
+            panel->transport_button = before->panel->transport_button;
             art->panel = std::move(panel);
         }
         v.art = std::move(art);
@@ -265,8 +274,10 @@ ui::Transition put_down(const VisitPtr& visit, std::uint16_t to, std::int8_t job
                                  Visit& w = *visit;
                                  w.hold = false;
                                  hold_colonists(w, left ? std::optional{left->pop} : std::nullopt);
-                                 if (to != w.colony && !chosen && !*refused && w.seen != w.session.revision) {
-                                     show_report_picture(w, !asked);
+                                 if (to != w.colony && !*refused && w.seen != w.session.revision) {
+                                     show_report_picture(w, chosen  ? TripWas::chosen_in_box
+                                                            : asked ? TripWas::asked
+                                                                    : TripWas::sent_at_once);
                                  }
                              },
                          .refused =
@@ -383,16 +394,15 @@ ui::Transition ask_conquered(const VisitPtr& visit) {
     return question(v, v.text(kEAnnihilateQuestion), [visit](bool yes) { return treat_conquered(visit, yes); });
 }
 
-// The screen opens with the question while nobody has answered it and somebody conquered lives here (the original counts
-// androids as well).
+// The screen opens with the question while nobody has answered it and somebody conquered lives here (the original
+// counts androids as well).
 bool question_on_entry(const Visit& v) {
     const auto& raw = v.session.save->colonies[v.colony].raw;
     if (raw[kColonyConquered] != kConqueredNotAsked) {
         return false;
     }
-    return std::ranges::any_of(v.view.pops, [](const sim::PopSight& p) {
-        return p.conquered || p.empire == sim::kAndroidEmpire;
-    });
+    return std::ranges::any_of(v.view.pops,
+                               [](const sim::PopSight& p) { return p.conquered || p.empire == sim::kAndroidEmpire; });
 }
 
 // ---- leaving ----

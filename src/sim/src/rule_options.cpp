@@ -14,7 +14,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 45> kRegistry{{
+constexpr std::array<RuleOptionDef, 46> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -146,6 +146,15 @@ constexpr std::array<RuleOptionDef, 45> kRegistry{{
      "1.31: Ein fortgeschrittener Start kann gute Planeten nahe der Heimat übergehen, und findet ein Reich keinen "
      "weiteren Planeten, behalten andere eine Kolonie mehr oder verlieren eine. Fix: Alle Reiche starten mit "
      "gleich vielen. Ändert fortgeschrittene Starts."},
+    {"fix.popup.colony_numbers", F, true, true, "Numbers explained on the colony screen",
+     "Erklärte Zahlen im Kolonieschirm",
+     "1.31: the box that explains a colony's research can show a total that is too high on a planet with a special, "
+     "and "
+     "the boxes print small parts without their zeros (0.05 as .5). Fix: the right total and the right parts. The game "
+     "itself counts right.",
+     "1.31: Die Box, die die Forschung einer Kolonie erklärt, kann auf einem Planeten mit Besonderheit eine zu hohe "
+     "Summe zeigen, und die Boxen drucken kleine Anteile ohne ihre Nullen (0,05 als .5). Fix: richtige Summe und "
+     "richtige Anteile. Das Spiel selbst rechnet richtig."},
     {"fix.popup.colony_ship_count", F, true, true, "Colony ship count in the fleet tooltip",
      "Kolonieschiffzahl im Flotten-Tooltip",
      "1.31: the plural colony ship line of the fleet tooltip prints a leftover number from the text buffer instead of "

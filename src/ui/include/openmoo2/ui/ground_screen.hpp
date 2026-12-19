@@ -92,8 +92,8 @@ struct GroundArt {
     std::optional<formats::PalettePart> frame_palette{};
     // [side][class][state - 1] -> frames; state 1 death, 2 stand, 3 fire, 4 walk, 5 hit (class 0..3)
     std::array<std::array<std::array<std::vector<std::shared_ptr<const render::Sprite>>, 5>, 4>, 2> units{};
-    std::vector<std::shared_ptr<const render::Sprite>> explosion{};               // COLONY.LBX 7
-    std::array<TroopIcons, 2> icons{};  // RACEICON.LBX, [side][class]
+    std::vector<std::shared_ptr<const render::Sprite>> explosion{};  // COLONY.LBX 7
+    std::array<TroopIcons, 2> icons{};                               // RACEICON.LBX, [side][class]
     BuildingSprites buildings{};
     std::array<std::uint8_t, 2> colour{};
     bool alt_armour = false;  // the defender's

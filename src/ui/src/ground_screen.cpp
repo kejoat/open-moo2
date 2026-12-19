@@ -335,9 +335,9 @@ void draw_troop_column(Surface& surface, const render::FontSet& fonts, std::uint
         static_cast<int>(static_cast<std::int16_t>(sim::ground::word(block, 2 + slot))) - s8(block[0x33]);
     centred_text(surface, fonts, style, at.x, at.y + 2 * kTroopLinePitch,
                  format_game_text(texts.combat_format, std::array<FormatArg, 1>{strength}));
-    centred_text(surface, fonts, style, at.x, at.y + kTroopLinePitch,
-                 format_game_text(hits < 2 ? texts.hit_one_format : texts.hit_many_format,
-                                  std::array<FormatArg, 1>{hits}));
+    centred_text(
+        surface, fonts, style, at.x, at.y + kTroopLinePitch,
+        format_game_text(hits < 2 ? texts.hit_one_format : texts.hit_many_format, std::array<FormatArg, 1>{hits}));
     centred_text(
         surface, fonts, style, at.x, at.y,
         format_game_text(texts.count_format,

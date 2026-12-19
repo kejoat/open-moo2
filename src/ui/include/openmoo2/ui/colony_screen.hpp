@@ -43,8 +43,8 @@ inline constexpr std::int32_t kPopRowWidth =
 inline constexpr std::int32_t kPopFieldWidth = 200;  // the mouse field of a row
 inline constexpr std::int32_t kProductionRowX = 128;
 inline constexpr std::int32_t kProductionRowWidth = 167;  // a row of more than 8 icons is squeezed (301 - 128 - 20 / 3)
-// The mouse fields of what the colony yields: morale, then the production rows; the title's field opens the choice about
-// conquered people again while they are killed.
+// The mouse fields of what the colony yields: morale, then the production rows; the title's field opens the choice
+// about conquered people again while they are killed.
 enum class ColonyNumber : std::uint8_t { morale, money, food, industry, research };
 inline constexpr std::array<render::Rect, 5> kColonyNumberFields{
     {{310, 32, 201, 30}, {128, 32, 174, 30}, {128, 62, 174, 30}, {128, 92, 174, 30}, {128, 122, 174, 30}}};

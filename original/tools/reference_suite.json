@@ -499,6 +499,17 @@
    }
   },
   {
+   "id": "ui-colony-boxes",
+   "why": "the running screen, its boxes and the steps to them against DOSBox captures",
+   "tests": [
+    "colony boxes*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_COLONY_BOX_CASES": "refs:ui-colony/steps.txt"
+   }
+  },
+  {
    "id": "ui-colonies",
    "why": "screens against DOSBox captures",
    "tests": [

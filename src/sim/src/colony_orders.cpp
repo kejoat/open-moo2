@@ -122,8 +122,8 @@ CommandResult treat_conquered(EconomyState& st, const TurnRules& rules, PlayerId
     }
     st.colonies.w8(c, cIntegrationState, o.annihilate ? kKillConquered : kIntegrate);
     Ai(st, rules.economy, rules.ai).colony_calculation(c);
-    return {.message = std::format("colony {}: the conquered people {}", c,
-                                   o.annihilate ? "are killed" : "become citizens")};
+    return {.message =
+                std::format("colony {}: the conquered people {}", c, o.annihilate ? "are killed" : "become citizens")};
 }
 
 CommandResult cmd::check_new_job(const RecordTable& colonies, int c, int k, int job) {
