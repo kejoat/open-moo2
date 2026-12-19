@@ -243,10 +243,12 @@ TEST_CASE("commands: the same orders on the same save give the original's record
     }
 }
 
-// The colonise question (docs/re/colonise-question.md, issue #204): one turn from START (a ship with a colonise order
-// on its way), then the answer as a command; the records the original's flow changes must equal its save taken after
-// the answer. Case file OPENMOO2_COLONISE_CASES, one case per line: NAME START.GAM AFTER.GAM <command text>
-// (paths relative to the file; the original's AFTER save is taken with the generator pinned to the START's state).
+// The ways to found a colony (docs/re/colonise-question.md, issues #204 and #255): one turn from START (a ship with a
+// colonise order on its way or waiting, a colony base nearly finished), then the answers as commands; every record the
+// commands change must equal the original's save taken after the answers. Case file OPENMOO2_COLONISE_CASES, one case
+// per line: NAME START.GAM AFTER.GAM <command text>[; <text>...] (paths relative to the file; the original's AFTER save
+// is taken with the generator pinned to the START's state). The word "now" in place of the first command leaves the
+// turn out (the fleet panel's buttons).
 TEST_CASE("commands: the colonise answer gives the original's records", "[commands][data]") {
     const std::string cases_file = content::environment_variable("OPENMOO2_COLONISE_CASES");
     if (cases_file.empty()) {
@@ -264,42 +266,62 @@ TEST_CASE("commands: the colonise answer gives the original's records", "[comman
         std::istringstream words(line);
         std::string name, start, after;
         words >> name >> start >> after;
-        std::string text;
-        std::getline(words, text);
         if (name.empty() || name[0] == '#') {
             continue;
         }
         INFO("case " << name);
         const fs::path dir = fs::path(cases_file).parent_path();
         sim::TurnState ours = state_of(dir / start);
-        REQUIRE(sim::run_turn(ours, *rules).ok);
-        const auto command = sim::parse_command(text);
-        REQUIRE(command.has_value());
-        const auto question = sim::colonise_questions(ours, command->player);
-        REQUIRE(question.size() == 1);
-        const sim::CommandResult r = sim::apply_command(ours, *rules, *command);
-        INFO(text << ": " << r.message);
-        REQUIRE(r.ok());
-        const sim::TurnState want = state_of(dir / after);
-        const auto ship = std::get<sim::ColoniseShip>(command->order).ship;
-        auto ship_diff = record_diff(ours.ships, want.ships, ship);
-        std::erase_if(ship_diff,
-                      [](const std::string& d) { return d.starts_with("+0x72 ") || d.starts_with("+0x80 "); });
-        CHECK(ship_diff.empty());
-        const int planet = question.front().planet;
-        CHECK(ours.planets.u16(planet, 0) == want.planets.u16(planet, 0));
-        if (const int colony = want.planets.u16(planet, 0); colony != 0xFFFF) {
-            const auto diff = record_diff(ours.colonies, want.colonies, colony);
-            INFO("new colony " << colony << " differs at " << joined(diff));
-            CHECK(diff.empty());
+        bool turn = true;
+        std::vector<sim::Command> commands;
+        for (std::string text; std::getline(words, text, ';');) {
+            text.erase(0, text.find_first_not_of(' '));
+            if (text == "now") {
+                turn = false;
+                continue;
+            }
+            const auto command = sim::parse_command(text);
+            INFO("command " << text);
+            REQUIRE(command.has_value());
+            commands.push_back(*command);
         }
-        // (+0x35, the mask of stars with ships present, is not compared: the original's refresh sets it for a ship that
-        // stays in orbit, the turn port leaves it for a later step; a gap outside this order.)
-        auto star = record_diff(ours.stars, want.stars, question.front().star, 0x14, 0x35);
-        const auto star_rest = record_diff(ours.stars, want.stars, question.front().star, 0x36, 0x40);
-        star.insert(star.end(), star_rest.begin(), star_rest.end());
-        INFO("star differs at " << joined(star));
-        CHECK(star.empty());
+        REQUIRE(!commands.empty());
+        if (turn) {
+            REQUIRE(sim::run_turn(ours, *rules).ok);
+        }
+        const sim::TurnState before = ours;
+        for (const sim::Command& command : commands) {
+            const sim::CommandResult r = sim::apply_command(ours, *rules, command);
+            INFO(sim::to_text(command) << ": " << r.message);
+            REQUIRE(r.ok());
+        }
+        const sim::TurnState want = state_of(dir / after);
+        const auto same = [&](std::string_view what, const sim::RecordTable& was, const sim::RecordTable& a,
+                              const sim::RecordTable& b, int count, int from, int to) {
+            for (int i = 0; i < count; ++i) {
+                if (record_diff(was, a, i, from, to).empty()) {
+                    continue;  // the commands did not touch it
+                }
+                auto diff = record_diff(a, b, i, from, to);
+                if (what == "ship") {
+                    std::erase_if(diff, [](const std::string& d) { return d.starts_with("+0x72 "); });
+                }
+                INFO(what << " " << i << " differs at " << joined(diff));
+                CHECK(diff.empty());
+            }
+        };
+        same("ship", before.ships, ours.ships, want.ships, ours.num_ships, 0, -1);
+        same("planet", before.planets, ours.planets, want.planets, ours.num_planets, 0, -1);
+        same("colony", before.colonies, ours.colonies, want.colonies, sim::kColonySlotCount, 0, -1);
+        same("star", before.stars, ours.stars, want.stars, ours.num_stars, 0x14, 0x40);
+        for (int p = 0; p < ours.num_players; ++p) {
+            CHECK(ours.players.u32(p, 0x32) == want.players.u32(p, 0x32));
+        }
+        CHECK(ours.colonise_done == want.colonise_done);
+        if (ours.players.u8(0, 0x5A1) ==
+            0xFF) {  // else a leader's offer is still open, which the original had answered
+            CHECK((ours.reports_done & 1) == (want.reports_done & 1));
+        }
         ++checked;
     }
     CHECK(checked > 0);

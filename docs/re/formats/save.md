@@ -494,7 +494,7 @@ block exactly (0x32898 + 1000 = 208,000), which proves there is no gap. *Static*
 | 0x31BE2 | 0x22 | galaxy scalars and nebulae (#61) |
 | 0x31C04 | 12 | history block: u16 step (2), u16 recorded turns (= turn number, cap 350), u16 x 4 per-graph maxima (start at 1) |
 | 0x31C10 | 2 + 50 x 19 | report count, report queue (empty in every save: cleared by the turn) |
-| 0x31FC8 | 18 | `reports_done` u8, `interesting[8]` u8, `colonize_check[9]` u8 (per empire flags) |
+| 0x31FC8 | 18 | `reports_done` u8, `interesting[8]` u8, `colonize_check[9]` u8 (`reports_done`: bit = empire whose reports of this turn are through; `colonize_check` at 0x31FD1: one bit per star whose colonise question is answered in this turn; both cleared each turn) |
 | 0x31FDA | 36 x 9 | **event slots** (below) |
 | 0x3211E | 100 x 18 | message queue records (below) |
 | 0x32826 | 3 x 8 | per empire: first message index, capacity, count (below) |
@@ -715,7 +715,7 @@ the nebula flag; `savecmp.py` now has all of them.
 | +0x2A | u8 | `blockade_mask` | bit = empire whose ships block the star (cleared and rebuilt each turn; economy: blockaded colonies) (static) |
 | +0x33 | u8 | `visited_mask` | bit = empire that has explored the star; set by arrival and colonisation; **a superset of `colonized_mask` in 4,914 of 4,914 records**; the galaxy map draws the plain name for it |
 | +0x34 | u8 | `arrival_mask` | bit = empire whose ship arrived this turn (cleared at the start of the movement pass; not exact in 550 of 4,914 records, stale between turns) (static) |
-| +0x35 | u8 | `guard_present_mask` | bit = empire with a ship of kind 1 or 4 (`ship_kind`) in orbit; set when such a ship is built or arrives, cleared when it leaves (static) |
+| +0x35 | u8 | `colonise_declined_mask` | bit = empire that is not asked to colonise for ships waiting here; set by declining the question and when a colony or outpost ship is completed here, cleared when one arrives (verified 2026-12-19, [`../colonise-question.md`](../colonise-question.md)) |
 | +0x36 | u8 | `hold_mask` | bit = human empire that has already been told about a ship at the star; cleared when a ship is built there and when the star is looked at (static, hypothesis) |
 | +0x37 | u8 | `controller` | the empire that alone has a ship of kind 1 or 4 at the star or a colony with building id 11 there; 8 during the scan, 0xFF = none or contested (4,638 of 4,914 are 0xFF) |
 | +0x38 | u8 | `colonized_mask` | bit = empire with a colony at the star; **verified on 4,914 of 4,914** |

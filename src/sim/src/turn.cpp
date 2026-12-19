@@ -7,6 +7,7 @@
 #include <optional>
 #include <utility>
 
+#include "command_support.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
@@ -1984,6 +1985,8 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                 }
                 case kStepReportsClear:
                     ts.interesting.fill(0);
+                    ts.reports_done = 0;
+                    ts.colonise_done.fill(0);
                     break;
                 case kStepHistoryRecord:
                     record_history(ts, c.r.economy);
@@ -2210,7 +2213,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
     ts.economy_shell.job_memory = JobMemory{};
     if (rep.ok) {
         ++ts.stardate;
-        update_reports_done(ts);
+        finish_turn_reports(ts, rules);
         sync_shells(ts);
     }
     return rep;
@@ -2229,9 +2232,34 @@ void update_reports_done(TurnState& ts) {
         // remake has no research choice screen yet and its new games start without a target, which would keep the
         // bit 0 forever and make the original refuse the save's random state.
         const bool pending = ts.players.u8(p, 0x30) != 0 || ts.players.u8(p, 0x5A1) != 0xFF ||
-                             (ts.players.u8(p, 0x155) == 3 && ts.players.u8(p, 0x8DD) == 0);
+                             (ts.players.u8(p, 0x155) == 3 && ts.players.u8(p, 0x8DD) == 0) ||
+                             mark_settled_stars(ts, p);
         if (!pending) {
             ts.reports_done = static_cast<std::uint8_t>(ts.reports_done | bit);
+        }
+    }
+}
+
+void finish_turn_reports(TurnState& ts, const TurnRules& rules) {
+    update_reports_done(ts);
+    if (ts.stardate == 35000) {
+        return;
+    }
+    constexpr int kShipOwnerByte = 0x63, kShipNewFlag = 0x80;
+    for (int p = 0; p < ts.num_players && p < 8; ++p) {
+        if (ts.players.u8(p, kCtl) != kHumanCtl || mark_settled_stars(ts, p)) {
+            continue;
+        }
+        bool any = false;
+        for (int s = ts.num_ships - 1; s >= 0; --s) {
+            if (ts.ships.i8(s, kShipOwnerByte) == p && ts.ships.u8(s, kShipNewFlag) != 0) {
+                ts.ships.w8(s, kShipNewFlag, 0);
+                any = true;
+            }
+        }
+        if (any) {
+            cmd::EconomyLoan loan(ts);
+            Ai(ts.economy_shell, rules.economy, rules.ai).player_calculations(p);
         }
     }
 }

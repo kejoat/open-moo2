@@ -103,6 +103,9 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     for (std::size_t k = 0; k < t.interesting.size(); ++k) {
         t.interesting[k] = tail_u8(save, kInterestingOffset + k);
     }
+    for (std::size_t k = 0; k < kColoniseDoneBytes; ++k) {
+        t.colonise_done[k] = tail_u8(save, kColoniseDoneOffset + k);
+    }
     for (int p = 0; p < t.num_players; ++p) {
         if (t.players.u8(p, 0x28) == 100) {
             t.council.current = p;
@@ -209,6 +212,11 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
     for (std::size_t k = 0; k < after.interesting.size(); ++k) {
         if (after.interesting[k] != before->interesting[k]) {
             put(kInterestingOffset + k, after.interesting[k], 1);
+        }
+    }
+    for (std::size_t k = 0; k < kColoniseDoneBytes; ++k) {
+        if (after.colonise_done[k] != before->colonise_done[k]) {
+            put(kColoniseDoneOffset + k, after.colonise_done[k], 1);
         }
     }
     save = std::move(work);

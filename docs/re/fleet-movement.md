@@ -61,7 +61,7 @@ Run once per turn for ship slots 0 .. `ship_count`-1 in this order:
 **Arrival** (0xffdda): mode 0, `star_or_trip` = the star, the ship stands on the star's position, `ai_task` = 0, the star's
 `hold` mark (+0x36) is cleared. For empires 0..7: if the star's special is 11 (the one-shot special star) and nobody has
 visited it, the first-visit effect runs (listed in the model as `special_star`); a ship of kind 1 or 4 clears its empire's
-bit in the star's +0x35 mask; the empire's bit is set in the star's `visited` (+0x33) and `arrived` (+0x34) masks when it was
+bit in the star's +0x35 mask (the colonise question comes again); the empire's bit is set in the star's `visited` (+0x33) and `arrived` (+0x34) masks when it was
 not visited yet; the empire's "moved" flag (0x1A3124) is set; for the human empire (`control` 100) the star byte +0x66 is
 cleared. A ship of owner 13 gets its +0x61 word set to 0. Arrival order is the ship slot order; there is no interception
 or blocking in the movement code itself (battles are searched afterwards, see combat.md).

@@ -30,7 +30,7 @@ std::int32_t nearest_ship(const PlanetsListView& view, std::uint8_t kind, std::s
     std::int32_t best_cost = 0;
     for (std::size_t i = 0; i < view.ships.size(); ++i) {
         const PlanetsListShip& ship = view.ships[i];
-        if (ship.kind != kind || star >= ship.eta.size() || ship.eta[star] == 255) {
+        if (ship.kind != kind || ship.passed_over || star >= ship.eta.size() || ship.eta[star] == 255) {
             continue;
         }
         const std::int32_t cost = ship.eta[star] + ship.weight;
@@ -55,7 +55,9 @@ std::string_view planet_guard(const PlanetsListView& view, std::uint16_t star, s
 }
 
 bool star_reachable(const PlanetsListView& view, std::uint8_t kind, std::size_t star) noexcept {
-    return nearest_ship(view, kind, star, -1) >= 0;
+    return std::ranges::any_of(view.ships, [&](const PlanetsListShip& ship) {
+        return ship.kind == kind && star < ship.eta.size() && ship.eta[star] != 255;
+    });
 }
 
 bool star_blocked_by_black_hole(const PlanetsListView& view, std::uint8_t kind, std::size_t star) noexcept {

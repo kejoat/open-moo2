@@ -546,7 +546,7 @@ address,name,comment
 0x001a314c,report_queue,data: 50 x 19 bytes of turn report records (queue is emptied at the turn start); save file 0x31C12. Live 2026-12-15 (#77).
 0x001a350d,reports_done,"data: u8 flag; save file 0x31FC8, followed by u8[8] interesting-this-turn flags (0x1a3124) and u8[9] colonize-check flags (0x1a3504). Live 2026-12-15 (#77)."
 0x001a3124,interesting_flags,data: u8[8] per empire flag that something worth a message happened this turn; save file 0x31FC9. Cleared by reports_clear (step 18); set by ship_arrive_at_star, by the shortfall test at the end of turn_player_economy_step (s16 +0xB0 or +0x38 negative) and by two colony routines (0xe7343, 0xe7cdb). Live 2026-12-15 (#77); setters read statically and parity-checked 2026-12-16 (#177).
-0x001a3504,colonize_check_flags,data: u8[9] per empire flags of the colonize check; save file 0x31FD1. Live 2026-12-15 (#77).
+0x001a3504,colonize_check_flags,data: u8[9] one bit per star whose colonise question is answered in this turn; save file 0x31FD1. Live 2026-12-15 (#77) and 2026-12-19 (#255).
 0x001a2414,message_queue,"data: 100 x 18 bytes of per-empire message records (empire e uses msg_first[e] .. +msg_count[e], capacity msg_capacity[e] = 20 each for 5 empires); save file 0x3211E. Live 2026-12-15 (#77)."
 0x001a240c,msg_first,"data: u8[8] first message index per empire; save file 0x32826 (msg_capacity 0x1a2b24 at 0x3282E, msg_count 0x1a2b1c at 0x32836). Live 2026-12-15 (#77)."
 0x001a2b24,msg_capacity,data: u8[8] message capacity per empire (100 divided by the number of empires); save file 0x3282E. Live 2026-12-15 (#77).

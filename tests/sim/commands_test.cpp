@@ -683,8 +683,9 @@ TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
         s.stars.w16(0, 0x4A + 2 * k, k == 0 ? 0 : 0xFFFF);
     }
     s.stars.w8(0, 0x14, 0xFF);
-    s.stars.w8(0, 0x37, 0xFF);
-    s.stars.w8(0, 0x34, 1);                     // the arrival mark of empire 0
+    s.stars.w8(0, 0x37, kPlayer);  // the turn's controller pass: the empire may settle here
+    s.stars.w8(0, 0x34, 1);        // the arrival mark of empire 0
+    s.stardate = 35010;
     s.colonies.w8(s.num_colonies, 1, kPlayer);  // a reserved colony slot
     const int ship = 2;
     s.ships.w8(ship, 0x11, 1);
@@ -696,15 +697,30 @@ TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
     const auto answer = [&](bool yes) {
         return Command{.player = kPlayer, .order = ColoniseShip{.ship = ship, .accept = yes}};
     };
-    SECTION("the question lists the ship, and a parked ship without the arrival mark has none") {
-        const auto q = colonise_questions(s, kPlayer);
-        REQUIRE(q.size() == 1);
-        CHECK(q[0].ship == ship);
-        CHECK(q[0].planet == 0);
-        CHECK(!q[0].outpost);
-        s.stars.w8(0, 0x34, 0);
-        CHECK(colonise_questions(s, kPlayer).empty());
+    SECTION("the ship asks whether the star was explored before or not; a declined star or one of another empire not") {
+        for (const int arrival_mark : {1, 0}) {
+            s.stars.w8(0, 0x34, arrival_mark);
+            const auto q = next_colonise_question(s, kPlayer);
+            REQUIRE(q);
+            CHECK(q->ship == ship);
+            CHECK(q->planet == 0);
+            CHECK(!q->outpost);
+        }
+        s.stars.w8(0, 0x35, 1);
+        CHECK(!next_colonise_question(s, kPlayer));
         CHECK(apply_command(s, rules, answer(true)).refusal == CommandRefusal::bad_ship);
+        s.stars.w8(0, 0x35, 0);
+        s.stars.w8(0, 0x37, 0xFF);
+        CHECK(!next_colonise_question(s, kPlayer));
+    }
+    SECTION("a ship completed in this turn does not ask, and it counts as an old one once nothing asks") {
+        s.ships.w8(ship, 0x80, 1);
+        s.players.w8(kPlayer, 0x28, 100);
+        s.players.w8(kPlayer, 0x5A1, 0xFF);  // no leader offers itself
+        CHECK(!next_colonise_question(s, kPlayer));
+        finish_turn_reports(s, rules);
+        CHECK(s.ships.u8(ship, 0x80) == 0);
+        CHECK((s.reports_done & 1) != 0);
     }
     SECTION("YES with a colony ship founds the colony and frees the ship") {
         const auto r = apply_command(s, rules, answer(true));
@@ -718,11 +734,11 @@ TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
         CHECK(s.ships.u16(ship, 0x24) == 0);
         CHECK(s.stars.u8(0, 0x14) == kPlayer);
         CHECK((s.stars.u8(0, 0x34) & 1) == 0);
-        CHECK(colonise_questions(s, kPlayer).empty());
+        CHECK(!next_colonise_question(s, kPlayer));
     }
     SECTION("YES with an outpost ship founds a bare outpost record") {
         s.ships.w8(ship, 0x11, 4);
-        REQUIRE(colonise_questions(s, kPlayer).front().outpost);
+        REQUIRE(next_colonise_question(s, kPlayer).value().outpost);
         REQUIRE(apply_command(s, rules, answer(true)).ok());
         const int colony = s.planets.u16(0, 0);
         REQUIRE(colony != 0xFFFF);
@@ -740,18 +756,119 @@ TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
         CHECK(s.ships.u16(ship, 0x1C) == 0xFFFF);
         CHECK(s.ships.u16(ship, 0x24) == 0);
         CHECK((s.stars.u8(0, 0x34) & 1) == 0);
-        CHECK(colonise_questions(s, kPlayer).empty());
+        CHECK((s.stars.u8(0, 0x35) & 1) != 0);
+        CHECK((s.colonise_done[0] & 1) != 0);
+        CHECK(!next_colonise_question(s, kPlayer));
     }
     SECTION("a refused answer changes nothing") {
-        s.planets.w16(0, 0, 3);  // somebody settled the planet meanwhile
+        s.planets.w16(0, 0, 3);  // somebody settled the planet meanwhile: the planet choice opens instead
         const TurnState before = s;
-        CHECK(apply_command(s, rules, answer(true)).refusal == CommandRefusal::bad_planet);
+        REQUIRE(next_colonise_question(s, kPlayer));
+        CHECK(next_colonise_question(s, kPlayer)->planet == kNoColonisePlanet);
+        CHECK(apply_command(s, rules, answer(true)).refusal == CommandRefusal::bad_ship);
         CHECK(same_tables(s, before));
     }
     SECTION("the text form round-trips") {
         const auto parsed = parse_command(to_text(answer(true)));
         REQUIRE(parsed);
         CHECK(*parsed == answer(true));
+        for (const Command& c : {Command{.player = 1, .order = SettleStar{.star = 7, .planet = -1}},
+                                 Command{.player = 1, .order = SettleStar{.star = 7, .planet = 31}},
+                                 Command{.player = 1, .order = FoundByShip{.ship = 12, .planet = 31}}}) {
+            const auto back = parse_command(to_text(c));
+            REQUIRE(back);
+            CHECK(*back == c);
+        }
+        CHECK(!parse_command("settle 0 7"));
+        CHECK(!parse_command("found 0 7 -1"));
+    }
+    SECTION("a turn whose reports are through asks nothing more (a loaded save)") {
+        s.reports_done = 1;
+        CHECK(!next_colonise_question(s, kPlayer));
+    }
+    SECTION("a ship without an order opens the planet choice; the choice checks the planet") {
+        s.ships.w16(ship, 0x24, 0);
+        const auto q = next_colonise_question(s, kPlayer);
+        REQUIRE(q);
+        CHECK(q->ship == ship);
+        CHECK(q->planet == kNoColonisePlanet);
+        const auto settle = [](int planet) {
+            return Command{.player = kPlayer,
+                           .order = SettleStar{.star = 0, .planet = static_cast<std::int16_t>(planet)}};
+        };
+        CHECK(apply_command(s, rules, answer(true)).refusal == CommandRefusal::bad_ship);
+        CHECK(apply_command(s, rules, settle(1)).refusal == CommandRefusal::bad_planet);  // not at this star
+        s.planets.w8(0, 4, 2);                                                            // a gas giant or asteroids
+        CHECK(apply_command(s, rules, settle(0)).refusal == CommandRefusal::bad_planet);
+        s.planets.w8(0, 4, 3);
+        const auto r = apply_command(s, rules, settle(0));
+        INFO(r.message);
+        REQUIRE(r.ok());
+        CHECK(s.planets.u16(0, 0) != 0xFFFF);
+        CHECK(s.ships.u8(ship, 0x64) == 5);
+        CHECK((s.colonise_done[0] & 1) != 0);  // no free planet is left
+    }
+    SECTION("the fleet panel founds at once, whatever was declined, and only where the empire rules alone") {
+        s.stars.w8(0, 0x35, 1);
+        const Command found{.player = kPlayer, .order = FoundByShip{.ship = ship, .planet = 0}};
+        s.stars.w8(0, 0x37, 1);
+        CHECK(apply_command(s, rules, found).refusal == CommandRefusal::bad_star);
+        s.stars.w8(0, 0x37, kPlayer);
+        REQUIRE(apply_command(s, rules, found).ok());
+        const int colony = s.planets.u16(0, 0);
+        REQUIRE(colony != 0xFFFF);
+        CHECK(s.colonies.u16(colony, 0x115) == 0xFFFF);  // the colony screen did not open: queue and notice as founded
+        CHECK(s.colonies.u16(colony, 0x123) == 0xFFD9);
+        CHECK(s.ships.u8(ship, 0x64) == 5);
+        CHECK(s.colonise_done[0] == 0);
+        CHECK(apply_command(s, rules, found).refusal == CommandRefusal::bad_ship);
+    }
+}
+
+TEST_CASE("commands: a finished colony base asks for its planet or is paid back", "[commands]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = small_state();  // star 0: the empire's colony on planet 0 and the free planet 1
+    constexpr int kBase = 0x136 + 11;
+    s.stars.w8(0, 0x37, kPlayer);
+    s.stars.w8(0, 0x35, 1);  // declining for ships does not concern a base
+    s.num_planets = 2;
+    s.stardate = 35010;
+    s.planets.w8(1, 4, 3);
+    s.players.w32(kPlayer, 0x32, 250);
+    s.colonies.w8(s.num_colonies, 1, kPlayer);  // a reserved colony slot
+    CHECK(!next_colonise_question(s, kPlayer));
+    s.colonies.w8(kColony, kBase, 1);
+    const auto q = next_colonise_question(s, kPlayer);
+    REQUIRE(q);
+    CHECK(q->ship == kNoColoniseShip);
+    CHECK(q->planet == kNoColonisePlanet);
+    CHECK(q->star == 0);
+    CHECK(!q->outpost);
+    const auto settle = [&](int planet) {
+        return apply_command(
+            s, rules,
+            Command{.player = kPlayer, .order = SettleStar{.star = 0, .planet = static_cast<std::int16_t>(planet)}});
+    };
+    SECTION("an inhabited planet is refused, a free one gets the colony and the base is used up") {
+        CHECK(settle(0).refusal == CommandRefusal::bad_planet);
+        CHECK(s.colonies.u8(kColony, kBase) == 1);
+        const auto r = settle(1);
+        INFO(r.message);
+        REQUIRE(r.ok());
+        CHECK(r.bc == 0);
+        CHECK(s.planets.u16(1, 0) != 0xFFFF);
+        CHECK(s.colonies.u8(kColony, kBase) == 0);
+        CHECK(s.players.u32(kPlayer, 0x32) == 250);
+        CHECK(!next_colonise_question(s, kPlayer));
+    }
+    SECTION("closing the choice pays half of the cost back") {
+        const auto r = settle(-1);
+        REQUIRE(r.ok());
+        CHECK(r.bc == kColonyBaseRefund);
+        CHECK(s.players.u32(kPlayer, 0x32) == 350);
+        CHECK(s.colonies.u8(kColony, kBase) == 0);
+        CHECK(s.planets.u16(1, 0) == 0xFFFF);
+        CHECK(!next_colonise_question(s, kPlayer));
     }
 }
 

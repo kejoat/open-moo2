@@ -1,20 +1,66 @@
-# The colonise and outpost question (issue #204)
+# Founding colonies: the questions after a turn, the colony base, the fleet panel (issues #204, #255)
 
-Status 2026-12-17. What the 1.31 original asks after a colony ship or outpost ship has arrived with a colonise order (planets
-list SEND, [`planets-list.md`](planets-list.md)), and what the answers leave behind. Source: headless DOSBox captures and saves of
-the English 1.31 install (colony ship from a real order; the outpost ship from the same save with the ship kind byte set to 4),
-compared with the remake (`tests/sim/commands_parity_test.cpp`, `tests/ui/build_screen_data_test.cpp` case `colonise`).
-*Verified* = seen in the running original; no game texts here, texts are numbers of the R string table (`RSTRING<language>.LBX`).
+Status 2026-12-19. How an empire of a player founds colonies and outposts in the 1.31 original, and what the answers leave
+behind. Sources: headless DOSBox captures and saves of the English 1.31 install, and the code of the question routine
+(`colonisation_after_arrival` 0xfdb01), compared with the remake (`tests/sim/commands_parity_test.cpp`,
+`tests/ui/build_screen_data_test.cpp` case `colonise`). *Verified* = seen in the running original, *static* = read in the code; no
+game texts here, texts are numbers of the string tables (R = `RSTRING`, E = `ESTRINGS`, H = `HSTRINGS`).
 
-## When it appears (*verified*)
+## Which star asks, and when
 
-Not at the arrival itself: after the turn in which the ship arrives, at the refresh of the map, a question box opens over the galaxy
-map. A ship that already sat at the star when the order was given never arrives and is never asked (three turns later it still had
-the order). Condition in the remake (`sim::colonise_questions`): ship of the viewer in orbit (mode 0) at the star of the order's
-planet, ship kind 1 (colony ship) or 4 (outpost ship), colonise flag (+0x24) = 1, and the star's arrival mask (+0x34) holds the
-viewer's bit. The turn itself founds nothing (the remake used to count the question as YES).
+Not at the arrival itself: after the turn, in the chain of reports (event reports, research, leader offers, **founding**, star
+report of a star seen for the first time, officer, turn summary, messages). The routine walks the stars from the **highest number
+down** and takes the first one for which all of this holds (*static*; order and conditions seen live in three games 2026-12-19):
 
-## The box (*verified*, pixel equal over the galaxy map)
+| Condition | Byte |
+|---|---|
+| the empire may settle there: it alone controls the star's space | star +0x37 = empire (set by the turn's controller pass) |
+| the star is not done in this turn | bit star of the 9 bytes at save 0x31FD1 (cleared each turn together with the reports byte 0x31FC8) |
+| a **colony base** is finished at one of the empire's colonies there (outermost orbit first), or | colony +0x141 (building byte 11) |
+| a **colony ship** (kind 1) or **outpost ship** (kind 4) waits there: own, at the star, mode 0..4, not completed in this turn, | ship +0x11, +0x63, +0x65, +0x64, +0x80 = 0 |
+| ... and the player has not declined for this star | star +0x35, bit of the empire |
+
+A base goes first, then an outpost ship, then a colony ship. The mark +0x35 is set by declining (below) and when a colony or
+outpost ship is completed at the star; it is cleared for an empire when a ship of kind 1 or 4 of it **arrives**. So the question
+comes at every arrival, also at a star explored long ago, and not for a ship that was built there. The star's arrival mask +0x34
+plays **no** role (it only calls for the star report); the remake used it until #255, so ships sent to an explored star never
+asked (*verified*: the original asks at a star whose +0x34 bit is clear).
+
+The byte 0x31FC8 (one bit per human empire) says that the reports of the turn are through. A loaded save with the bit set does
+not ask although a base or a ship waits; it asks after the next turn (*verified* 2026-12-19 with a base pending).
+
+When nothing asks any more, the ships of the empire lose their "completed in this turn" mark (+0x80) and the empire's sums are
+computed again (*static*, 0xfe793; the saves agree).
+
+**With or without a preselected planet:** a ship whose colonise order (+0x24 = 1, +0x1C = planet; planets list SEND) names a planet
+that is still free asks for this planet ("The box" below). Everything else (no order, the ordered planet taken by now, every colony
+base) opens the planet choice.
+
+## The planet choice (*verified* 2026-12-19)
+
+The star system popup centred on the screen as for the arrival's star report (top-left (147, 104)), with a title by the founder:
+E 462 colony ship, 461 colony base, 459 outpost ship, the star's name as argument. The pointer over a body shows its facts as in the
+star system popup.
+
+* Click on a body. For a colony it must be a planet (kind 3) without a colony; an **own outpost** there is allowed and becomes the
+  colony. For an outpost any body where nothing stands. Any other body: notice box E 0x236 over the choice, which stays open.
+* A good planet for a **colony** opens the question with the figures: the confirmation box over the choice. First line E 0xD1 with
+  the planet's name, centred; then one line each: food per farmer E 0x65 (whole) or 0x64 (with the half), industry per worker E 0x6B,
+  research per scientist E 0x73, maintenance E 0x6C and worker penalty E 0x78 (both only when they are not 0), maximum population
+  E 0x6E. The name stands at the left and the value at the right edge of the column (the strings carry the alignment marks as
+  arguments). The text is squeezed when it is higher than the box (smaller line distance, then a smaller font). YES founds, NO goes
+  back to the choice. An **outpost** is founded at once without a question.
+* CLOSE: with a finished base the question R 174 with the amount 100 (half the cost of a colony base) over the bare map: YES gives the
+  base up for 100 BC, NO opens the choice again. Without a base the box closes at once; the answer counts as NO (below).
+
+The figures are estimates of the question routine, not of the economy (0xE5430, *static*, one question compared): food = the
+planet's food value (a planet without food counts 1 when the player byte +0x134 is 3 = known), plus the race's half step trait, for aquatic races
+tundra and swamp counted as terran, ocean and terran as gaia, at least one half; industry = the mineral value + 1 with player byte
++0x183 = 3 + the race's trait, at least 1; research = 3 + the race's trait + 1 with player byte +0x16B = 3, + 2 or 5 for the two planet specials;
+maintenance = the climate's percent (0 for tolerant races); worker penalty -25 or -50 percent by the planet's and the race's
+gravity; maximum population from the economy routine. Unlike the colony screen it leaves out governments, leaders and buildings.
+
+## The box for an ordered planet (*verified*, pixel equal over the galaxy map)
 
 The question box of `CONFIRM.LBX` (the one of the colony screens' questions: box at (161,117), YES at (235,302), NO at (345,302)).
 Text: R string **175** (colony ship) or **176** (outpost ship) with the planet's name (star name and place numeral, "I" shown as the
@@ -36,17 +82,39 @@ darker orange (202,101,8). Keys as in the other question boxes (Y / N, Enter, Es
   +0x12F = 4, everything else 0; planet colony word = the slot; star: owner mark +0x14 and controller +0x37 = the empire if they
   were 0xFF, colonised mask +0x38 gets the bit, visited +0x33 stays; ship freed as above. Then the star report popup of the arrival
   (the arrival mask is consumed). `Ai::found_outpost` writes exactly this record (parity case `outpost-yes`, equal to the save).
-* **NO** (*verified* 2026-12-17): the box closes and the star report popup of the arrival follows; the ship stays in orbit (mode 0)
-  and its colonise order is cleared (+0x1C = 0xFFFF, +0x24 = 0); nothing else changes (parity case `colony-no`, except the star's
-  +0x35 "ships present" mask, which the original's refresh sets and the remake's turn leaves to a later step).
+* **NO**, or CLOSE in the planet choice (*verified* 2026-12-17 and 2026-12-19): the ship stays in orbit (mode 0), the colonise
+  orders of both waiting ships are cleared (+0x1C = 0xFFFF, +0x24 = 0), every finished base of the empire at the star is given back
+  for 100 BC each, the star gets the empire's bit in +0x35 and its done bit; then the star report of a first arrival (parity cases
+  `colony-no`, `base-giveup`).
+* **YES with a base** (*verified* 2026-12-19): as with a colony ship (landing scene, colony screen); the builder's building byte goes
+  back to 0. Afterwards the screen of the **base's builder colony** opened by itself when its queue was empty (seen once; the
+  general "idle colony" step of the map, not part of the question).
+* **Several founders at one star:** after a YES the star is looked at again. When it has no free planet (or own outpost) left, the
+  remaining bases are paid back and the star is done; otherwise the next founder asks.
+
+No answer draws a random number (*verified*: the generator's state is the same before and after a YES, a give-up and a founding from
+the fleet panel).
+
+## The fleet panel's buttons (*verified* 2026-12-19)
+
+The colonise and outpost buttons ([`fleet-panel.md`](fleet-panel.md)) open the same planet choice and question for the first
+ship of the kind in the panel (the marks do not matter), at any time of the turn. An outpost is founded without a question or a scene. Differences: the landing scene ends on the **galaxy map** with the panel of the ships that
+stay (no colony screen), so the new colony keeps its empty queue (+0x115 = 0xFFFF) and its notice (+0x123 = -39) until it is
+visited; the ship is only freed (mode 5; star word, done bits and +0x35 stay). Parity cases `panel-colony`, `panel-outpost` and
+`panel-own-outpost` (a colony on an own outpost keeps the record's slot and sets the building byte +0x14C): colony, planet, star and
+ship records equal byte for byte.
 
 ## In the remake
 
-`ColoniseShip{ship, accept}` (text form `colonise P SHIP 1|0`, [`../design/commands.md`](../design/commands.md)): YES founds as above,
-NO clears the order; both consume the star's arrival bit once no other ship of the empire waits there. The app opens the box after
-a turn (before the research box), answers send the command and the map view is rebuilt; further questions follow on the next tick.
-NO and an outpost YES now end with the star report (`Session::pending_star_report`, shown by the map's next prompt; further questions
-or the research box follow when it is closed). A colony YES opens the landing scene, the star name prompt and the colony screen first (below), the report after it.
+The simulation (`src/sim/src/commands_colonise.cpp`) finds the question with `next_colonise_question` and answers it with three
+commands ([`../design/commands.md`](../design/commands.md)): `ColoniseShip{ship, accept}` for an ordered planet, `SettleStar{star,
+planet}` for the planet choice (planet -1 = close) and `FoundByShip{ship, planet}` for the fleet panel. `colony_outlook` gives the
+figures. The done bits are part of the turn state and of the save. The app opens the boxes after a turn (before the research box):
+`colonise_question`, `star_choice` and `settle_from_panel` in `app.cpp`, `ui::PlanetChoiceScreen` for the choice. A colony opens the
+landing scene, the star name prompt and the colony screen (below); the star report of a first arrival comes last
+(`Session::pending_star_report`). Computer players do not use any of this: their ships found colonies in the turn itself
+([`ai-fleet-planner.md`](ai-fleet-planner.md)). The troop choice (E 463) and the artificial planet (E 460), which the original builds with the same
+popup, are not part of it.
 
 ## The star report (*verified* 2026-12-17, pixel equal)
 

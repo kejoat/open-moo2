@@ -159,8 +159,10 @@ void Ai::star_masks(int star) {
 void Ai::found_colony(int planet, int owner) {
     auto& col = s_.colonies;
     auto& pl = s_.planets;
-    int c = 0;
-    while (c < kColonySlotCount && col.i8(c, 1) != owner) {
+    // An outpost that stands on the planet becomes the colony: it keeps its slot and gets a marine barracks.
+    const int outpost = s16(pl.u16(planet, kPlColony));
+    int c = outpost == -1 ? 0 : outpost;
+    while (outpost == -1 && c < kColonySlotCount && col.i8(c, 1) != owner) {
         ++c;
     }
     if (c >= kColonySlotCount) {
@@ -203,6 +205,9 @@ void Ai::found_colony(int planet, int owner) {
         pl.w8(planet, kPlSpecial, 0);
         s_.stars.w8(star, kStSpecial, 0);
     }
+    if (outpost != -1) {
+        col.w8(c, kColonyFlagBase + 22, 1);
+    }
     colony_calculation(c);
     col.w16(c, 0x123, 0xFFD9);
     col.w16(c, 0x115, 0xFFFF);
@@ -236,6 +241,7 @@ void Ai::found_outpost(int planet, int owner) {
         col.w16(c, off, 0xFFFF);
     }
     col.w8(c, 0x12F, 4);
+    col.w8(c, 0xE2, pl.u8(planet, 8));  // the climate stays in the bare record
     const int star = pl.u8(planet, kPlStar);
     s_.stars.w8(star, kStColonised, s_.stars.u8(star, kStColonised) | (1 << (owner & 7)));
     star_masks(star);

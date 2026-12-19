@@ -22,34 +22,23 @@ bool has_kind(const std::vector<sim::FleetsShip>& ships, std::uint8_t kind) {
     return std::ranges::any_of(ships, [&](const sim::FleetsShip& s) { return s.kind == kind; });
 }
 
-// Whether the viewer has a colony on a planet of the star (the original's "own star" test of the colonise buttons).
-bool viewer_has_colony_at(const SaveFile& save, const Star& star, sim::PlayerId viewer) {
-    for (const std::uint16_t number : star.orbit) {
-        if (number >= save.planets.size()) {
-            continue;
-        }
-        const std::uint16_t colony = save.planets[number].colony;
-        if (colony != kNoColony && colony < save.colonies.size() && save.colonies[colony].used() &&
-            save.colonies[colony].owner == viewer) {
-            return true;
-        }
-    }
-    return false;
-}
+// The one empire that may settle at the star now (the turn's controller pass): the original's test of the two buttons.
+constexpr std::size_t kStarControllerOffset = 0x37;
+constexpr std::size_t kColonyOutpostByte = 6;
 
-// A planet of the star nobody lives on (hypothesis for the original's colonisable test, docs/re/fleet-panel.md).
-bool has_free_planet(const SaveFile& save, const Star& star) {
-    for (const std::uint16_t number : star.orbit) {
+// A body of the star a new outpost (any kind of body) or colony (a planet, also under an outpost) can go to.
+bool has_target(const SaveFile& save, const Star& star, bool outpost) {
+    return std::ranges::any_of(star.orbit, [&](std::uint16_t number) {
         if (number >= save.planets.size()) {
-            continue;
+            return false;
         }
         const Planet& p = save.planets[number];
-        if (p.kind == kPlanetKindPlanet &&
-            (p.colony == kNoColony || p.colony >= save.colonies.size() || !save.colonies[p.colony].used())) {
-            return true;
+        if (p.colony == kNoColony) {
+            return outpost || p.kind == kPlanetKindPlanet;
         }
-    }
-    return false;
+        return !outpost && p.kind == kPlanetKindPlanet && p.colony < save.colonies.size() &&
+               save.colonies[p.colony].raw[kColonyOutpostByte] != 0;
+    });
 }
 
 sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleets, std::size_t icon) {
@@ -75,9 +64,9 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
     }
     if (v.own() && v.star != sim::kNoStar && v.star < save.stars.size()) {
         const Star& star = save.stars[v.star];
-        const bool mine = viewer_has_colony_at(save, star, v.viewer);
-        v.colonize = mine && has_kind(v.ships, kColonyShip) && has_free_planet(save, star);
-        v.outpost = mine && has_kind(v.ships, kOutpostShip) && has_free_planet(save, star);
+        const bool mine = star.raw[kStarControllerOffset] == v.viewer;
+        v.colonize = mine && has_kind(v.ships, kColonyShip) && has_target(save, star, false);
+        v.outpost = mine && has_kind(v.ships, kOutpostShip) && has_target(save, star, true);
     }
     return v;
 }

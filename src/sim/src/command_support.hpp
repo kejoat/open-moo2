@@ -93,4 +93,11 @@ inline int free_planets_at_star(const EconomyState& st, int c) {
 // The diplomacy orders (commands_diplomacy.cpp): they work on the player table and the generator, not on the economy.
 [[nodiscard]] bool is_diplomacy_order(const Command& command);
 [[nodiscard]] CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, const Command& command);
+// Founding colonies and outposts (commands_colonise.cpp).
+[[nodiscard]] CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, PlayerId player,
+                                                   const ColoniseShip& order);
+[[nodiscard]] CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, PlayerId player,
+                                                   const SettleStar& order);
+[[nodiscard]] CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, PlayerId player,
+                                                   const FoundByShip& order);
 }  // namespace openmoo2::sim

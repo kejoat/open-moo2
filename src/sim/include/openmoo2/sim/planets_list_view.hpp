@@ -66,6 +66,7 @@ struct PlanetsListShip {
     std::int16_t colonise_planet = -1;  // planet number of its colonise order, -1 none
     std::int16_t weight = 0;            // 0 in orbit, 1000 with a move order, 2000 on the way: picks the nearest
     bool free = false;                  // may be sent without cancelling an order (the SEND buttons' test)
+    bool passed_over = false;  // has a course and the list was filtered since: no planet's nearest ship any more
     std::string name{};
     std::vector<std::uint8_t> eta{};      // per star: turns of the trip, 255 = the planner refuses
     std::vector<std::uint8_t> blocked{};  // per star: the refusal is a black hole on the lane

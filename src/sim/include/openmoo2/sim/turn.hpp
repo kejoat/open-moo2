@@ -258,8 +258,11 @@ struct TurnState {
     // ship and a shortfall of an empire at step 31 set them).
     std::array<std::uint8_t, 8> interesting{};
     // Save 0x31FC8: bit k set once the report probe of the human empire k found nothing to show (after the first
-    // turn; see `update_reports_done`). The original never clears it during play.
+    // turn; see `update_reports_done`); step 18 clears it.
     std::uint8_t reports_done = 0;
+    // Save 0x31FD1..0x31FD9: one bit per star, set when the star has no colonise question left in this turn (step 18
+    // clears them). The save has room for 72 stars; the bits of higher stars live in memory only.
+    std::array<std::uint8_t, 32> colonise_done{};
     // History block (save 0x31C06..0x31C0F): the next write position of the graph arrays (the "turn number", wraps at
     // 350) and the four graph scales (population, buildings, ships, known technology).
     std::uint16_t history_index = 0;
@@ -273,9 +276,18 @@ void record_history(TurnState& state, const EconomyRules& economy);
 
 // The report probe the original's map screen runs for the human empires after a turn: when nothing is pending
 // (stardate not 3500.0, no pending leader offer, no empire flag +0x30, no pending
-// report of kind +0x155) the empire's bit in `reports_done` is set. The other probe checks (star, ship and queue
-// based) are not ported: the remake produces no such reports. Public for the unit test.
+// report of kind +0x155, no colonise question) the empire's bit in `reports_done` is set. The other probe checks are
+// not ported: the remake produces no such reports. Public for the unit test.
 void update_reports_done(TurnState& state);
+
+// Marks the stars without a colonise question on the way to the first star that has one (commands_colonise.cpp);
+// returns whether a star asks.
+bool mark_settled_stars(TurnState& state, int player);
+
+// The end of the reports of a turn: `update_reports_done`, and once no star asks a human empire any more, the ships it
+// completed in this turn lose their "new" flag and the empire is calculated again with their command points
+// (0xFE793). Runs after a turn and after every answer of a colonise question.
+void finish_turn_reports(TurnState& state, const TurnRules& rules);
 
 struct StepRun {
     int step = 0;

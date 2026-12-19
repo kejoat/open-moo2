@@ -676,106 +676,7 @@ CommandResult move_ships(TurnState& ts, const TurnRules& rules, PlayerId player,
     return result;
 }
 
-// ---- the colonise question (docs/re/colonise-question.md) ----
-
-constexpr int kStarArrived = 0x34;  // bit n: empire n has ships that arrived this turn (consumed by the star report)
-constexpr int kStarMarkOwner = 0x14;
-constexpr int kStarController = 0x37;
-
-bool question_pending(const TurnState& ts, PlayerId player, int ship, ColoniseQuestion* out) {
-    if (ship < 0 || ship >= ts.num_ships || ts.ships.u8(ship, mov::kShMode) != 0 ||
-        ts.ships.u8(ship, mov::kShOwner) != player || ts.ships.u16(ship, kShipColoniseFlag) != 1) {
-        return false;
-    }
-    const int kind = ts.ships.u8(ship, mov::kShKind);
-    const int planet = ts.ships.u16(ship, kShipColoniseWord);
-    if ((kind != kShipKindColony && kind != kShipKindOutpost) || planet >= ts.num_planets) {
-        return false;
-    }
-    const int star = ts.planets.u8(planet, 2);
-    if (star >= ts.num_stars || ts.ships.u16(ship, kShipStarWord) != star ||
-        (ts.stars.u8(star, kStarArrived) & (1 << (player & 7))) == 0) {
-        return false;
-    }
-    if (out != nullptr) {
-        *out = {.ship = static_cast<std::uint16_t>(ship),
-                .planet = static_cast<std::uint16_t>(planet),
-                .star = static_cast<std::uint8_t>(star),
-                .outpost = kind == kShipKindOutpost};
-    }
-    return true;
-}
-
-CommandResult colonise_ship(TurnState& ts, const TurnRules& rules, PlayerId player, const ColoniseShip& o) {
-    if (static_cast<int>(player) >= ts.num_players || ts.players.u8(player, kEliminated) != 0) {
-        return refuse(CommandRefusal::unknown_player,
-                      std::format("empire {} is not in the game ({} empires)", player, ts.num_players));
-    }
-    ColoniseQuestion q;
-    if (!question_pending(ts, player, o.ship, &q)) {
-        return refuse(CommandRefusal::bad_ship,
-                      std::format("ship {} has no colonise question to answer (not in orbit at the ordered star after "
-                                  "an arrival, or no colonise order)",
-                                  o.ship));
-    }
-    if (o.accept && (ts.planets.u16(q.planet, 0) != 0xFFFF || ts.planets.u8(q.planet, cmd::kPlanetKind) != 3)) {
-        return refuse(CommandRefusal::bad_planet, std::format("planet {} is not free any more", q.planet));
-    }
-    if (o.accept) {
-        bool slot = false;
-        for (int c = 0; c < kColonySlotCount; ++c) {
-            slot = slot || ts.colonies.i8(c, 1) == static_cast<int>(player);
-        }
-        if (!slot) {
-            return refuse(CommandRefusal::unsupported,
-                          std::format("no colony slot is reserved for empire {} (founding needs one)", player));
-        }
-    }
-    {
-        EconomyLoan loan(ts);
-        EconomyState& st = ts.economy_shell;
-        if (o.accept) {
-            Ai ai(st, rules.economy, rules.ai);
-            if (q.outpost) {
-                ai.found_outpost(q.planet, player);
-            } else {
-                ai.found_colony(q.planet, player);
-            }
-            if (st.stars.u8(q.star, kStarMarkOwner) == 0xFF) {
-                st.stars.w8(q.star, kStarMarkOwner, player);
-            }
-            if (st.stars.u8(q.star, kStarController) == 0xFF) {
-                st.stars.w8(q.star, kStarController, player);
-            }
-            if (!q.outpost) {
-                // What the question flow leaves behind in the colony (compared with a live run): the colony screen
-                // that opens on the new colony is closed with an empty queue (trade goods, no "last completed" item).
-                if (const int colony = st.planets.u16(q.planet, 0); colony != 0xFFFF) {
-                    st.colonies.w16(colony, 0x115, 0xFFFE);
-                    st.colonies.w16(colony, 0x123, 0xFFFF);
-                }
-            }
-            st.ships.w16(o.ship, kShipStarWord, 0xFFFF);
-            st.ships.w8(o.ship, mov::kShMode, mov::kModeFree);
-        }
-        st.ships.w16(o.ship, kShipColoniseWord, 0xFFFF);
-        st.ships.w16(o.ship, kShipColoniseFlag, 0);
-    }
-    // The arrival mark is consumed once no other ship of the empire waits for its answer at the star.
-    bool more = false;
-    for (int i = 0; i < ts.num_ships && !more; ++i) {
-        more = question_pending(ts, player, i, nullptr) && ts.ships.u16(i, kShipStarWord) == q.star;
-    }
-    if (!more) {
-        ts.stars.w8(q.star, kStarArrived, ts.stars.u8(q.star, kStarArrived) & ~(1 << (player & 7)));
-    }
-    return {
-        .refusal = CommandRefusal::none,
-        .message = std::format("ship {} {} planet {}", o.ship,
-                               o.accept ? (q.outpost ? "founded an outpost on" : "colonised") : "declined", q.planet),
-        .bc = 0,
-        .production = 0};
-}
+// ---- the star name prompt (docs/re/colonise-question.md) ----
 
 constexpr int kStarName = 0x00;   // 15 bytes, NUL terminated
 constexpr int kStarOrbit = 0x4A;  // five s16 planet numbers, -1 = empty orbit
@@ -829,16 +730,6 @@ CommandResult name_star(TurnState& ts, PlayerId player, const NameStar& o) {
 }
 
 }  // namespace
-
-std::vector<ColoniseQuestion> colonise_questions(const TurnState& ts, PlayerId player) {
-    std::vector<ColoniseQuestion> out;
-    for (int i = 0; i < ts.num_ships; ++i) {
-        if (ColoniseQuestion q; question_pending(ts, player, i, &q)) {
-            out.push_back(q);
-        }
-    }
-    return out;
-}
 
 std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerId player,
                                   const std::vector<std::uint16_t>& slots, std::uint8_t star) {
@@ -897,7 +788,13 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
         return move_ships(state, rules, command.player, *move);
     }
     if (const auto* colonise = std::get_if<ColoniseShip>(&command.order)) {
-        return colonise_ship(state, rules, command.player, *colonise);
+        return apply_colonise_command(state, rules, command.player, *colonise);
+    }
+    if (const auto* settle = std::get_if<SettleStar>(&command.order)) {
+        return apply_colonise_command(state, rules, command.player, *settle);
+    }
+    if (const auto* by_ship = std::get_if<FoundByShip>(&command.order)) {
+        return apply_colonise_command(state, rules, command.player, *by_ship);
     }
     if (const auto* naming = std::get_if<NameStar>(&command.order)) {
         return name_star(state, command.player, *naming);
@@ -1032,6 +929,10 @@ std::string to_text(const Command& command) {
                 return std::format("ignore {} {}", command.player, order.other);
             } else if constexpr (std::is_same_v<T, ColoniseShip>) {
                 return std::format("colonise {} {} {}", command.player, order.ship, order.accept ? 1 : 0);
+            } else if constexpr (std::is_same_v<T, SettleStar>) {
+                return std::format("settle {} {} {}", command.player, order.star, order.planet);
+            } else if constexpr (std::is_same_v<T, FoundByShip>) {
+                return std::format("found {} {} {}", command.player, order.ship, order.planet);
             } else if constexpr (std::is_same_v<T, NameStar>) {
                 return std::format("name-star {} {} {}", command.player, order.star, order.name);
             } else if constexpr (std::is_same_v<T, SetSpyMode>) {
@@ -1116,7 +1017,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() < 5) {
             return bad_count(4);
         }
-    } else if (kind == "colonise") {
+    } else if (kind == "colonise" || kind == "settle" || kind == "found") {
         if (words.size() != 4) {
             return bad_count(3);
         }
@@ -1138,7 +1039,8 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         }
     } else {
         return Unexpected<std::string>{
-            std::format("unknown command \"{}\" (known: build-queue, buy, jobs, research, move, colonise, name-star, "
+            std::format("unknown command \"{}\" (known: build-queue, buy, jobs, research, move, colonise, settle, "
+                        "found, name-star, "
                         "propose, break, "
                         "war, surrender, ignore, spy-mode, demand, gift, exchange)",
                         kind)};
@@ -1227,6 +1129,27 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         }
         out.player = static_cast<PlayerId>(*player);
         out.order = ColoniseShip{.ship = static_cast<std::uint16_t>(*ship), .accept = *yes == 1};
+        return out;
+    }
+    if (kind == "found") {
+        auto ship = number(words[2], "ship slot", 0, 499);
+        auto planet = number(words[3], "planet", 0, 1274);
+        if (!ship || !planet) {
+            return Unexpected<std::string>{!ship ? ship.error() : planet.error()};
+        }
+        out.player = static_cast<PlayerId>(*player);
+        out.order =
+            FoundByShip{.ship = static_cast<std::uint16_t>(*ship), .planet = static_cast<std::int16_t>(*planet)};
+        return out;
+    }
+    if (kind == "settle") {
+        auto star = number(words[2], "star", 0, 254);
+        auto planet = number(words[3], "planet", -1, 1274);
+        if (!star || !planet) {
+            return Unexpected<std::string>{!star ? star.error() : planet.error()};
+        }
+        out.player = static_cast<PlayerId>(*player);
+        out.order = SettleStar{.star = static_cast<std::uint8_t>(*star), .planet = static_cast<std::int16_t>(*planet)};
         return out;
     }
     if (kind == "name-star") {

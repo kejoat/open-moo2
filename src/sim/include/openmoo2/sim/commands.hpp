@@ -20,6 +20,7 @@
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/audience_view.hpp"
+#include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/turn.hpp"
 
@@ -93,14 +94,31 @@ struct MoveShips {
     friend bool operator==(const MoveShips&, const MoveShips&) = default;
 };
 
-// The answer to the question the original asks when a colony ship or outpost ship has arrived with a colonise order
-// (docs/re/colonise-question.md): YES founds the colony (colony ship) or the outpost (outpost ship) on the ordered
-// planet and frees the ship; NO clears the ship's colonise order (planet word 0xFFFF, flag 0) and leaves it in orbit.
-// Either way the star's arrival mark of the empire is consumed (the original shows the star report next).
+// The answer to the question the original asks after a turn at a star where a colony ship or outpost ship waits with a
+// colonise order (docs/re/colonise-question.md): YES founds the colony (colony ship) or the outpost (outpost ship) on
+// the ordered planet and frees the ship; NO clears the ship's colonise order and leaves it in orbit. `ship` must be the
+// one of `next_colonise_question`.
 struct ColoniseShip {
     std::uint16_t ship = 0;
     bool accept = false;
     friend bool operator==(const ColoniseShip&, const ColoniseShip&) = default;
+};
+
+// The answer to the planet choice of a star (`next_colonise_question` without a planet: a finished colony base, or a
+// ship without an order for a free planet): the chosen planet, or -1 for a closed box, which leaves a ship in orbit and
+// gives every finished base of the empire at the star back for half of its cost.
+struct SettleStar {
+    std::uint8_t star = 0;
+    std::int16_t planet = -1;
+    friend bool operator==(const SettleStar&, const SettleStar&) = default;
+};
+
+// The colonise and outpost buttons of the fleet panel (docs/re/fleet-panel.md): a colony or outpost ship in orbit of a
+// star the empire may settle founds on `planet` at once, without an order and between turns.
+struct FoundByShip {
+    std::uint16_t ship = 0;
+    std::int16_t planet = -1;
+    friend bool operator==(const FoundByShip&, const FoundByShip&) = default;
 };
 
 // The star name prompt that follows the landing scene of a colony ship (docs/re/colonise-question.md "The star name
@@ -197,7 +215,7 @@ struct Command {
     PlayerId player = 0;  // the empire that gives the order
     std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips, ProposeTreaty, BreakTreaty,
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
-                 NameStar>
+                 SettleStar, FoundByShip, NameStar>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };
@@ -273,17 +291,35 @@ struct CommandResult {
 // sums as the original's screens do). A refused command leaves `state` unchanged. Never draws random numbers.
 [[nodiscard]] CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command);
 
-// A question the original asks the player after a turn: a ship of the empire in orbit that arrived this turn (the
-// star's arrival mark of the empire is set) with a colonise order for a free planet of that star.
+// What the original asks the player after a turn at one star (docs/re/colonise-question.md): found the colony (or the
+// outpost) on the ordered planet, or choose a planet of the star for the finished colony base or the waiting ship.
+inline constexpr std::uint16_t kNoColoniseShip = 0xFFFF;
+inline constexpr std::uint16_t kNoColonisePlanet = 0xFFFF;
+inline constexpr int kColonyBaseRefund = static_cast<int>(kBuildingRules[11].cost / 2);  // a base given up
 struct ColoniseQuestion {
-    std::uint16_t ship = 0;
-    std::uint16_t planet = 0;
+    std::uint16_t ship = kNoColoniseShip;      // the ship that asks; none: a finished colony base asks
+    std::uint16_t planet = kNoColonisePlanet;  // the ordered planet (answer: ColoniseShip); none: choose (SettleStar)
     std::uint8_t star = 0;
-    bool outpost = false;  // outpost ship (kind 4) instead of colony ship (kind 1)
+    bool outpost = false;  // outpost ship (kind 4) instead of colony ship (kind 1) or base
     friend bool operator==(const ColoniseQuestion&, const ColoniseQuestion&) = default;
 };
-// The questions the empire has to answer now, in ship slot order. Changes nothing.
-[[nodiscard]] std::vector<ColoniseQuestion> colonise_questions(const TurnState& state, PlayerId player);
+// The question the empire has to answer now (one star at a time, highest star number first); nullopt when there is
+// none. Changes nothing.
+[[nodiscard]] std::optional<ColoniseQuestion> next_colonise_question(const TurnState& state, PlayerId player);
+
+// The figures of the question that follows the choice of a planet for a colony (0xE5430): what a colonist of the empire
+// makes there without buildings, the penalties and the largest population.
+struct ColonyOutlook {
+    std::int32_t food_half = 0;  // per farmer, in half units
+    std::int32_t industry = 0;   // per worker
+    std::int32_t research = 0;   // per scientist
+    std::int32_t maintenance_percent = 0;
+    std::int32_t worker_percent = 0;  // gravity: 0, -25 or -50
+    std::int32_t max_population = 0;
+    friend bool operator==(const ColonyOutlook&, const ColonyOutlook&) = default;
+};
+[[nodiscard]] ColonyOutlook colony_outlook(const EconomyState& state, const EconomyRules& rules, int planet,
+                                           int player);
 
 // True for the orders of the diplomacy screen and the audience (they draw from the generator and may change designs).
 [[nodiscard]] bool is_diplomacy_order(const Command& command);
@@ -309,6 +345,8 @@ struct MovePlan {
 //   build-queue <player> <colony> <autobuild 0|1> <code> x7     buy <player> <colony>
 //   jobs <player> <colony> <pop> <job 0..2>     research <player> <field> <app>
 //   move <player> <star> <colonise planet or -1> <ship> [<ship> ...]
+//   colonise <player> <ship> <0|1>     settle <player> <star> <planet or -1>     found <player> <ship> <planet>
+//   name-star <player> <star> <name>
 [[nodiscard]] std::string to_text(const Command& command);
 // Reads the text form; the error names the word and the value that do not fit.
 [[nodiscard]] Expected<Command, std::string> parse_command(std::string_view text);
