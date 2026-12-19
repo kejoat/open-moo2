@@ -14,7 +14,11 @@ openmoo2_add_module(app
         src/comforts.cpp
         src/game_menu.cpp
         src/game_sound.cpp
+        src/first_start.cpp
         src/home_star.cpp
+        src/import_flow.cpp
+        src/import_screen.cpp
+        src/import_texts.cpp
         src/input_script.cpp
         src/map_boxes.cpp
         src/original_map_keys.cpp

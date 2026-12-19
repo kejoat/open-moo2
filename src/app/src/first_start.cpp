@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/first_start.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <fstream>
+#include <thread>
+
+#include "openmoo2/app/import_flow.hpp"
+#include "openmoo2/app/import_screen.hpp"
+#include "openmoo2/app/input_script.hpp"
+#include "openmoo2/content/error.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/formats/png.hpp"
+#include "openmoo2/platform/dialogs.hpp"
+#include "openmoo2/platform/platform.hpp"
+#include "openmoo2/platform/window.hpp"
+#include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/tick_pacer.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+ui::InputEvent translate_key(std::uint32_t keycode, std::uint8_t modifiers) noexcept {
+    namespace k = platform::keys;
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.shift = (modifiers & platform::kModShift) != 0;
+    e.ctrl = (modifiers & platform::kModCtrl) != 0;
+    e.alt = (modifiers & platform::kModAlt) != 0;
+    if ((keycode >= 'a' && keycode <= 'z') || (keycode >= '0' && keycode <= '9')) {
+        e.key = ui::Key::character;
+        e.character = static_cast<char>(keycode);
+        return e;
+    }
+    switch (keycode) {
+        case k::escape:
+            e.key = ui::Key::escape;
+            break;
+        case k::enter:
+            e.key = ui::Key::enter;
+            break;
+        case k::backspace:
+            e.key = ui::Key::backspace;
+            break;
+        case k::tab:
+            e.key = ui::Key::tab;
+            break;
+        case k::space:
+            e.key = ui::Key::space;
+            break;
+        case k::left:
+            e.key = ui::Key::left;
+            break;
+        case k::right:
+            e.key = ui::Key::right;
+            break;
+        case k::up:
+            e.key = ui::Key::up;
+            break;
+        case k::down:
+            e.key = ui::Key::down;
+            break;
+        case k::page_up:
+            e.key = ui::Key::page_up;
+            break;
+        case k::page_down:
+            e.key = ui::Key::page_down;
+            break;
+        case k::home:
+            e.key = ui::Key::home;
+            break;
+        case k::end:
+            e.key = ui::Key::end;
+            break;
+        case k::del:
+            e.key = ui::Key::del;
+            break;
+        default:
+            e.key = ui::Key::other;
+            break;
+    }
+    return e;
+}
+
+bool write_picture(const ui::Surface& surface, const std::string& path) {
+    const formats::Palette pal = surface.rgb_palette();
+    std::vector<std::uint8_t> rgb;
+    rgb.reserve(surface.pixels().pixels().size() * 3);
+    for (const std::uint8_t i : surface.pixels().pixels()) {
+        rgb.push_back(pal.colors[i].r);
+        rgb.push_back(pal.colors[i].g);
+        rgb.push_back(pal.colors[i].b);
+    }
+    const auto png = formats::encode_png_rgb(static_cast<std::uint32_t>(surface.pixels().width()),
+                                             static_cast<std::uint32_t>(surface.pixels().height()), rgb);
+    std::ofstream out(content::from_utf8(path), std::ios::binary);
+    out.write(reinterpret_cast<const char*>(png.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+              static_cast<std::streamsize>(png.size()));
+    if (!out) {
+        OPENMOO2_LOG_ERROR("app", "cannot write the screenshot '{}'", path);
+        return false;
+    }
+    OPENMOO2_LOG_INFO("app", "screenshot written: {}", path);
+    return true;
+}
+
+}  // namespace
+
+bool first_start_wanted(const Options& o, content::DataState state, bool data_dir_from_env) {
+    if (o.import_screen) {
+        return true;
+    }
+    // A plain start by a person only: scripted, headless and direct entry runs go their own way.
+    if (o.headless || o.frames > 0 || !o.input_script.empty() || !o.snap_at.empty() || !o.snap.empty() ||
+        !o.load.empty() || !o.tactical.empty() || o.settings_screen || o.show_help || o.show_version) {
+        return false;
+    }
+    if (!o.data_dir.empty() || data_dir_from_env) {
+        return false;  // the player named the folder
+    }
+    return state != content::DataState::usable;
+}
+
+std::filesystem::path first_start_data_dir(const Options& o) {
+    return o.data_dir.empty() ? content::default_data_dir() : content::from_utf8(o.data_dir);
+}
+
+FirstStart run_first_start(const Options& options, Language language) {
+    std::filesystem::path data_dir;
+    try {
+        data_dir = first_start_data_dir(options);
+    } catch (const content::ImportError& e) {
+        OPENMOO2_LOG_WARN("app", "no import screen: {}", e.what());
+        return FirstStart::not_needed;
+    }
+    const content::DataState state = content::data_state(data_dir, options.data_dir.empty());
+    if (!first_start_wanted(options, state, !content::environment_variable("OPENMOO2_DATA_DIR").empty())) {
+        return FirstStart::not_needed;
+    }
+    OPENMOO2_LOG_INFO("app", "import screen: data folder '{}' is {}", content::to_utf8(data_dir),
+                      state == content::DataState::usable       ? "usable (asked for)"
+                      : state == content::DataState::unfinished ? "unfinished"
+                                                                : "empty");
+
+    platform::Platform platform({.app_name = "OpenMOO2", .headless = options.headless});
+    platform::Window window({.title = "OpenMOO2",
+                             .size = options.window_size,
+                             .base_size = render::kClassicSize,
+                             .resizable = true,
+                             .fullscreen = options.fullscreen,
+                             .vsync = options.vsync && !options.headless});
+    platform::FileDialog dialog;
+    FlowConfig config;
+    config.data_dir = data_dir;
+    config.language = language;
+    if (!options.import_sources.empty()) {
+        // Named on the command line: no search of its own, and no drives.
+        std::vector<content::Candidate> given;
+        for (const std::string& s : options.import_sources) {
+            const std::filesystem::path p = content::from_utf8(s);
+            given.push_back({content::is_disc_image_path(p)      ? content::SourceKind::disc_image
+                             : content::is_patch_archive_path(p) ? content::SourceKind::patch_archive
+                                                                 : content::SourceKind::folder,
+                             p, "given on the command line"});
+        }
+        config.finder = [given] { return given; };
+    }
+    ImportFlow flow(std::move(config));
+    flow.search();
+
+    ImportScreenHost host;
+    if (!options.headless) {  // a dialog on a test machine would wait for nobody
+        host.choose_folder = [&] { dialog.open_folder(window, {}); };
+        host.choose_image = [&] {
+            dialog.open_file(window,
+                             language == Language::german ? "Disc-Abbilder und Patches" : "Disc images and patches",
+                             "iso;cue;bin;img;ccd;mds;mdf;zip", {});
+        };
+        host.poll_dialog = [&]() -> std::optional<std::filesystem::path> {
+            if (auto answer = dialog.take()) {
+                if (!answer->error.empty()) {
+                    OPENMOO2_LOG_WARN("app", "file dialog: {}", answer->error);
+                }
+                return answer->path;
+            }
+            return std::nullopt;
+        };
+    }
+    ImportScreen screen(flow, language, std::move(host));
+
+    InputScript script;
+    if (!options.input_script.empty()) {
+        auto loaded = load_input_script(options.input_script);
+        if (!loaded) {
+            OPENMOO2_LOG_ERROR("app", "{}", loaded.error());
+            return FirstStart::quit;
+        }
+        script = std::move(*loaded);
+    }
+    std::int64_t frame_limit = options.frames;
+    if (frame_limit == 0 && (!script.events.empty() || !options.snap_at.empty())) {
+        std::int64_t last = script.events.empty() ? 0 : script.events.back().tick;
+        for (const auto& s : options.snap_at) {
+            last = std::max(last, s.first);
+        }
+        frame_limit = last + 1;
+    }
+
+    ui::Surface surface;
+    render::Framebuffer8 canvas;
+    const render::ScalingSettings scaling{.mode = render::AspectMode::fit, .fixed_size = render::kClassicSize};
+    render::Presentation p = window.layout(scaling);
+    using Clock = std::chrono::steady_clock;
+    ui::TickPacer pacer{std::chrono::nanoseconds{1'000'000'000 / 60}};
+    std::size_t next_event = 0;
+    std::int64_t frame = 0;
+    bool running = true;
+    const auto deliver = [&](const ui::InputEvent& e) {
+        const ui::Transition t = screen.handle(e);
+        if (t.kind == ui::Transition::Kind::quit) {
+            running = false;
+        }
+    };
+    while (running && (frame_limit == 0 || frame < frame_limit)) {
+        for (const platform::Event& e : window.poll_events()) {
+            switch (e.type) {
+                case platform::EventType::quit:
+                    running = false;
+                    break;
+                case platform::EventType::key_down:
+                    if (e.key == platform::keys::f11) {
+                        window.toggle_fullscreen();
+                    } else {
+                        deliver(translate_key(e.key, e.modifiers));
+                    }
+                    break;
+                case platform::EventType::mouse_move:
+                case platform::EventType::mouse_down:
+                case platform::EventType::mouse_up:
+                case platform::EventType::mouse_wheel: {
+                    ui::InputEvent m;
+                    m.type = e.type == platform::EventType::mouse_move   ? ui::InputEvent::Type::mouse_move
+                             : e.type == platform::EventType::mouse_down ? ui::InputEvent::Type::mouse_down
+                             : e.type == platform::EventType::mouse_up   ? ui::InputEvent::Type::mouse_up
+                                                                         : ui::InputEvent::Type::mouse_wheel;
+                    m.pos = render::window_to_logical(p, e.pos);
+                    m.wheel = e.wheel;
+                    m.button = e.type == platform::EventType::mouse_wheel ? ui::MouseButton::middle
+                               : e.button == 3                            ? ui::MouseButton::right
+                               : e.button == 2                            ? ui::MouseButton::middle
+                                                                          : ui::MouseButton::left;
+                    deliver(m);
+                    break;
+                }
+                case platform::EventType::resized:
+                    break;
+            }
+        }
+        while (next_event < script.events.size() && script.events[next_event].tick <= frame) {
+            deliver(script.events[next_event++].event);
+        }
+        if (!running) {
+            break;
+        }
+        int ticks = options.headless ? 1 : pacer.due(Clock::now(), &screen);
+        for (; ticks > 0 && running; --ticks) {
+            if (screen.tick().kind == ui::Transition::Kind::quit) {
+                running = false;
+            }
+        }
+        p = window.layout(scaling);
+        screen.draw(surface);
+        window.set_system_pointer_visible(true);
+        if (canvas.size() != p.logical) {
+            canvas.resize(p.logical);
+        }
+        canvas.blit(surface.pixels(), {0, 0});
+        window.present(canvas, surface.rgb_palette(), p);
+        for (const auto& [tick, path] : options.snap_at) {
+            if (tick == frame) {
+                (void)write_picture(surface, path);
+            }
+        }
+        ++frame;
+        if (options.headless) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }
+    if (!options.snap.empty()) {
+        (void)write_picture(surface, options.snap);
+    }
+    if (screen.started()) {
+        OPENMOO2_LOG_INFO("app", "import screen: the game was imported, starting it");
+        return FirstStart::imported;
+    }
+    OPENMOO2_LOG_INFO("app", "import screen closed without a game");
+    return FirstStart::quit;
+}
+
+}  // namespace openmoo2::app

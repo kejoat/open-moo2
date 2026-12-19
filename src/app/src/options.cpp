@@ -86,6 +86,13 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             }
         } else if (a == "--settings-screen") {
             o.settings_screen = true;
+        } else if (a == "--import-screen") {
+            o.import_screen = true;
+        } else if (a == "--import-source") {
+            o.import_sources.emplace_back(value());
+            if (result.error.empty() && o.import_sources.back().empty()) {
+                result.error = "--import-source needs a folder, disc image or patch archive";
+            }
         } else if (a == "--help" || a == "-h") {
             o.show_help = true;
         } else if (a == "--version") {
@@ -350,6 +357,10 @@ std::string_view usage_text() noexcept {
            "  --language L     language of the game's own windows (Rules window, settings): en or de\n"
            "                   (default: the language setting of the settings file, else en)\n"
            "  --settings-screen  open the settings screen at the start (Modern; F10 opens it in the game)\n"
+           "  --import-screen  open the import screen of the first start (it also opens by itself when the program\n"
+           "                   finds no game data; never in headless or scripted runs)\n"
+           "  --import-source P  with --import-screen: list this folder, disc image or patch (repeatable) and do not\n"
+           "                   search by itself\n"
            "  --mute           no sound\n"
            "  --headless       dummy video driver, no sound, software renderer (tests)\n"
            "  --frames N       exit after N frames (smoke tests)\n"

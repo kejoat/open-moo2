@@ -34,6 +34,7 @@
 #include "map_boxes.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/first_start.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -48,6 +49,7 @@
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/content/warnings.hpp"
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -3452,6 +3454,17 @@ int run(const Options& cli_options) {
     const bool classic_mode = cli_options.presentation == Presentation::classic;
     ComfortSettings comfort = effective_comfort_settings(stored, classic_mode);
     Options options = cli_options;
+    // First start (#292): without game data the import screen comes first (never in headless or scripted runs).
+    {
+        const bool chosen = options.language.has_value() || comfort.language_chosen;
+        const Language language = options.language.value_or(
+            chosen                                                               ? comfort.language
+            : content::ui_language_from_environment() == content::UiLanguage::de ? Language::german
+                                                                                 : Language::english);
+        if (run_first_start(options, language) == FirstStart::quit) {
+            return 0;
+        }
+    }
     options.skip_intro = options.skip_intro || comfort.skip_intro;
     options.video_letterbox = options.video_letterbox || (comfort.video_letterbox && !classic_mode);
     const auto turn_dir = [&options](const ComfortSettings& c) {

@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The import screen (issue #292): the first thing a new player sees. It needs nothing of the game (no picture, no font:
+// the game's own files are what it fetches), so it has its own simple look and the program's own small font. English
+// and German, mouse and keys, the same in Remake and Classic. Logic and texts: import_flow.hpp, import_texts.hpp.
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <optional>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/app/import_flow.hpp"
+#include "openmoo2/app/import_texts.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::app {
+
+// What the screen needs from its surroundings; every function may be empty (tests).
+struct ImportScreenHost {
+    std::function<void()>
+        choose_folder{};                   // opens the system dialog for a folder; the answer comes through poll_dialog
+    std::function<void()> choose_image{};  // the same for a disc image (or a patch archive)
+    std::function<std::optional<std::filesystem::path>()> poll_dialog{};  // the chosen path once, else nothing
+    std::function<ui::Transition()> start_game{};  // after a successful import; empty = the screen ends (started())
+};
+
+enum class ImportButton : std::uint8_t { folder, image, drive, remove, import_now, quit, start, back, cancel };
+
+// Where things stand on the 640x480 picture; the tests check that the German texts fit these boxes.
+namespace import_layout {
+inline constexpr render::Rect kList{16, 114, 432, 132};
+inline constexpr std::int32_t kRowHeight = 26;
+inline constexpr std::int32_t kRows = 5;  // rows that fit into kList
+inline constexpr render::Rect kDetail{16, 258, 608, 130};
+inline constexpr std::int32_t kBodyScale = 1;
+inline constexpr std::int32_t kHeadScale = 2;
+inline constexpr std::int32_t kBodyLine = 13;     // pixels per line of body text
+inline constexpr std::int32_t kDetailLines = 10;  // lines of body text that fit into kDetail
+inline constexpr render::Size kSideButton{176, 30};
+inline constexpr render::Size kMainButton{200, 36};
+inline constexpr std::int32_t kButtonPad = 8;  // space left and right of a label inside a button
+[[nodiscard]] render::Rect button_rect(ImportButton button) noexcept;
+}  // namespace import_layout
+
+class ImportScreen final : public ui::Screen {
+public:
+    ImportScreen(ImportFlow& flow, Language language, ImportScreenHost host);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "import"; }
+    ui::Transition handle(const ui::InputEvent& event) override;
+    ui::Transition tick() override;
+    void draw(ui::Surface& surface) override;
+    [[nodiscard]] ui::ClickSound click_sound(render::Point) const override { return ui::ClickSound::none; }
+
+    // The player pressed "Start the game" (or Enter on that page) and no start_game function took over.
+    [[nodiscard]] bool started() const noexcept { return started_; }
+    // The buttons that are shown (and enabled) on the current page, for tests and the drawing.
+    struct ShownButton {
+        ImportButton id{};
+        render::Rect rect{};
+        std::string label{};
+        bool enabled = true;
+    };
+    [[nodiscard]] std::vector<ShownButton> buttons() const;
+    // The text the detail box shows at the moment, as it is wrapped.
+    [[nodiscard]] std::vector<std::string> detail_lines() const;
+
+private:
+    ui::Transition press(ImportButton button);
+    [[nodiscard]] std::string detail_text() const;
+
+    ImportFlow& flow_;
+    Language language_;
+    ImportScreenHost host_;
+    FlowSnapshot view_{};
+    std::optional<ImportButton> hover_{};
+    std::size_t first_row_ = 0;  // first visible list row
+    std::int32_t clock_ = 0;
+    bool started_ = false;
+};
+
+}  // namespace openmoo2::app

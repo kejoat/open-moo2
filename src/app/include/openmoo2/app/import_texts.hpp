@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The words of the import screen (issue #292), English and German, and the plain sentences that say what was found in a
+// source, what is missing and what that means. The screen draws them with the program's own font
+// (render/plain_font.hpp), so they use ASCII and the German umlauts only. No text of the game itself is used or copied
+// here; names of editions and files come from the edition table at run time.
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/app/import_flow.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
+
+namespace openmoo2::app {
+
+struct ImportLabels {
+    std::string_view title;
+    std::string_view intro;       // what this screen is for
+    std::string_view list_head;   // above the list of sources
+    std::string_view add_folder;  // button labels; the hot key is the letter named in *_key
+    std::string_view add_image;
+    std::string_view add_drive;
+    std::string_view remove;
+    std::string_view import_now;
+    std::string_view quit;
+    std::string_view start_game;
+    std::string_view back;
+    std::string_view cancel;
+    char folder_key;
+    char image_key;
+    char drive_key;
+    std::string_view empty_searching;  // the list while the program looks for installed copies
+    std::string_view empty_none;       // nothing found and nothing added yet
+    std::string_view hint_keys;        // one line of keys at the bottom
+    std::string_view importing_title;
+    std::string_view done_title;
+    std::string_view failed_title;
+    std::string_view dialog_folder_title;
+    std::string_view dialog_image_filter;
+};
+
+[[nodiscard]] const ImportLabels& import_labels(Language language) noexcept;
+
+enum class Tone : unsigned char { good, caution, bad };
+
+// How the entry is marked in the list.
+[[nodiscard]] Tone entry_tone(const content::SourceCheck& check) noexcept;
+// One short word for the list row ("ready", "incomplete", "not recognised", "cannot be read").
+[[nodiscard]] std::string entry_status(const content::SourceCheck& check, Language language);
+// A few sentences in plain words: what was found, what is missing, what it means for the player.
+[[nodiscard]] std::string describe_entry(const content::SourceCheck& check, Language language);
+// The sentence for a notice of the flow (empty for none).
+[[nodiscard]] std::string describe_notice(FlowNotice notice, Language language);
+// The importing page: what happens right now.
+[[nodiscard]] std::string describe_progress(const FlowSnapshot& snapshot, Language language);
+// The success page.
+[[nodiscard]] std::string describe_result(const FlowSnapshot& snapshot, Language language);
+// The failure page: the importer's message names the file and the reason.
+[[nodiscard]] std::string describe_failure(const FlowSnapshot& snapshot, Language language);
+// Names of the text sets of a data folder ("en", "de" ...) as words.
+[[nodiscard]] std::string language_names(const std::vector<std::string>& codes, Language language);
+
+}  // namespace openmoo2::app
