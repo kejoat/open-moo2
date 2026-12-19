@@ -464,6 +464,19 @@ chain that is not the current target, with up to 4 selectable applications (chec
 with its values in `data/rules/classic-1.31/research.rules`; 80 generated worlds (about 2,900 operations) and 338 local
 saves (turn, AI choice, human list) equal the model; a changed rule value fails (negative control).
 
+## Research box and build screen (#253, #208, [`docs/re/research-screen.md`](../docs/re/research-screen.md), [`docs/re/build-screen.md`](../docs/re/build-screen.md))
+
+*Verified 2026-12-19* (1.31 EN and DE, headless DOSBox, pixel and save comparison with the remake unless marked). **Landscape of the build
+screen:** it uses the blend tables of the screen before it (the colony palette, or those of COLSUM.LBX entry 0 when it was opened from the
+colonies list); after any window drawn over it the tables of COLBLDG.LBX entry 0. That is the cause of the 498 differing pixels
+in #208; the gray ramp always comes from the colony palette. Pixels that stay off by one ramp step after a palette change point to a lookup
+table that was not rebuilt. **Lists:** the ship list ends at y 308, the building list at y 469; a list takes the next smaller font while a
+name is wider than 138 / 171 pixels. Long single texts are squeezed in three steps: blanks, then the letter gap, then the smaller font (the
+routine family around 0x102f10; remake `render::squeezed_style`). Pointer pictures 16 (REPEAT BUILD) and 17 (DESIGN); the pointer table of a
+picked queue slot is set but never seen. **Research box:** the highlight pulse is 8 steps of two 18.2 Hz ticks with the red values
+9 17 25 33 39 31 23 15. A screen that opens a colony makes the original recompute the colony's stored industry, which only matters for
+edited saves. Player view in the skill `moo2`.
+
 ## Colony screen (#75, [`docs/re/colony-screen.md`](../docs/re/colony-screen.md))
 
 *Verified 2026-12-15 in headless DOSBox (1.31 English) with a throw-away compositor, pixel-exact on two saves:* opened
@@ -635,8 +648,8 @@ transport prints a wrong text. Fleets in flight: with player +0x172 == 3 (techno
 
 *Verified 2026-12-19* (1.31 EN, headless DOSBox 0.83.1, start save of the 36-star galaxy) unless marked static. **Keys of the map:**
 C, P, F, L, R, I open the colonies list, planets list, fleets screen, leaders screen, races screen and information screen; G opens the
-game menu; T ends the turn; F1 and F2 open the fleet panel of an own fleet at a star (the cycling order is a hypothesis); F4 shows a
-notice when no relocation is set, F5 / F6 own stars, F9 distance mode (F10 and Alt+F1.. static). S, Enter, Space, D, F3 and the minus
+game menu; T ends the turn; F1 and F2 open the fleet panel of an own fleet at a star (order: see the rest paragraph below); F4 shows a
+notice when no relocation is set, F5 / F6 own stars, F9 distance mode (F10 and Alt+F1.. were static here and are verified below). S, Enter, Space, D, F3 and the minus
 key do nothing. **Escape does nothing on the map**, and a right click on the map, a star or a fleet icon does nothing (the right
 click has help areas, see "Help boxes"). The map stays usable with the star box or the fleet panel open (an older note "modal" was
 wrong). **Zoom:** the ZOOM bar has a + half and a - half; + (or the key) shows a frame that follows the pointer, a click on the map
@@ -653,7 +666,8 @@ sizes in the save were edited; places, fonts, colours, the fit rule, the red pul
 thousands separator and the stardate comma are in the doc; the TURN picture is BUFFER0.LBX 2 at (544,441); help hot spots are records
 284-296 (static). **Fleets in flight:** with player +0x172 == 3 (technology 0x5B) orders work everywhere (routine 0xFF6BE; near-star
 bits +0x3C / +0x3B at 5 / 2 parsecs are static). The relocation lines are drawn on the map too (0x85320, green dashed, static). After
-sending all ships the fleet panel stays open, unmarked, with the trip text. A harness note: an imported original save opens the Rules
+sending all ships the fleet panel stays open, unmarked, with the trip text. **The rest of the map (#242, #254, #263, *verified 2026-12-19*, 1.31 EN, headless DOSBox 0.83.1; details in the galaxy-map, star-system-popup and fleet-panel docs):** F1 and F5 go down their lists, F2 and F6 up; the fleet list is 0x18A248 (order of the first ships), place 0 at the start; with a foreign empire's panel open F1 / F2 walk that empire's fleets (0x82DFF). F4: flag 0x19419C; with two or more relocations a click on a star sends all of them there and a right click cancels, after F4 a click on a screen button does not cancel; Alt+F4 has no setting. F9 measures parsecs between two stars and shows a blocking black hole; F10 saves at once (slot 10); Alt+F1..F8 switch the settings. The star box and the fleet panel that are open at the end of a turn are open again afterwards. The two short-range communication technologies (0xB0 / 0xB4) give orders to ships in flight within 5 / 2 parsecs of a star with a base. **Star names:** only outposts = lower-case first letter, darker shade; several known empires at the star = split colours without outline; unexplored and all-seeing view = brackets; a promise to an empire = underline. Star record +0x67 + n holds the empire that empire n has promised the star to (0xFF = none). The glow of names and the frames of icons are counters of the drawing (one step per marked name / per icon of a picture, pass rate about 18.2 per second). **Star box palette:** an asteroid field adds the 22 colours of picture 92 + 5 x climate + size to the median cut (#263). **Message boxes** freeze the map in the order of the background routine (0x84A95): wormhole and relocation lines lie under the nebulae; F9 draws with 0x8440E; event slot 9 in state 2 / 4 / 6 shows the label with height 224 (0x87CEC). *Not a game bug:* the original crashes at the end of a turn in a crafted save whose colonies got other owners without their other fields.
+A harness note: an imported original save opens the Rules
 window first in the remake; scripts need a click on ACCEPT (at width 854: 637 458).
 
 ## Game menu and settings dialog (#233, #236, [`docs/re/game-menu.md`](../docs/re/game-menu.md))
@@ -693,7 +707,7 @@ summed and smoothed 10 times. Texts: INFO.LBX entries, BILLTEXT 5-27, E strings 
 soft hyphen (seen only in German descriptions); technology descriptions wrap at 173 pixels; justified text deals the rest pixels
 out one by one in rounds. Palette entry 191 pulses on this screen.
 
-## Help boxes on a right click (#258, `docs/re/help-areas.md` once merged)
+## Help boxes on a right click (#258, `docs/re/help-areas.md`)
 
 *Static, hits verified in DOSBox 2026-12-19:* a screen activates a list of s16 records (record, x1, y1, x2, y2; both corners inside) with
 0x1196b8 (EAX table, EDX count) and clears it with 0x1196f7; pointer 0x1a8838, count 0x17c4da, switch 0x17c4d8. The mouse input
@@ -720,6 +734,7 @@ capture result, retreat. A star +0x34 (arrived) is **not** what the colonise que
 contact brings an ambassador's audience that waits for a click (a multi-turn run "hangs" there). The research box of a creative race
 lights the whole field and the title is clickable. A deficit sale of buildings shows lines in the turn summary. After a turn the
 original opens the colony screen of every colony with an empty queue.
+**Third round (#227, 2026-12-19, 1.31 EN, German data for the German checks):** *Verified in the original:* a pending leader offer (player +0x5A1 = record, employer = the player) is shown when a save with it is loaded, also when nothing else is pending; after a turn the ambassador scenes come in this order: war declared because of an attack (message 0x50), then other empires' messages (e.g. 0x03), then the summary; **refusing a demand for tribute (message 0x6A) is a declaration of war the same turn**, refusing a demand for a technology only brings a threat, the empires' questions (0x69, 0x6A, 0x7C) and treaty offers need an answer. A colonies list with a negative income keeps all six lines of its box in the blue-grey (also at -10); the original's build list writes the short name of a ship just added at once, and the design view prints two weapons side by side (two columns); a leader offer's text breaks later ("... for 0 BC / now and ..."). In the German original the leader titles come from the German leader data file. Trade and research treaties over one turn (original) agree with the model once governments 6 and 7 use 100 % (see "Turn sequence"). Without findings (equal in both programs): settlers to another star, mineral events 11 and 12 on a home planet (also with the job memory switch on or off, 14 cases), a finished field with the choice of the next one, held weapons in a battle by hand (a held weapon skips the next volley, then fires), turns 13 to 17 from the original's saves, a turn with and without a tribute treaty. *Not tested:* the weapon arc part of the combat fix, treaties over several turns in the original (the remake: trade and research run from -6 to the limit in about 8 turns), government 7.
 
 ## Diplomacy (#90, [`docs/re/diplomacy.md`](../docs/re/diplomacy.md))
 
@@ -806,7 +821,7 @@ current field excluded); sabotage picks a building weighted by its cost (one bui
 relation. Open: the spy and races screen logic, two inputs of the AI start test (*hypothesis*).
 
 ## Turn sequence (#134, [`docs/re/turn-sequence.md`](../docs/re/turn-sequence.md))
-  **Live role checks (#172, verified 2026-12-17, 1.31 English, start save, values poked, one turn, memory read back; `docs/re/turn-sequence.md` 3c):** `treaty_values_step` growth (flag set: target words recomputed from half the smaller counter times the government percent, value moves by a fifth of the target), `diplomacy_war_memory_update` (the three per-empire arrays are reset to -1/0/0 every turn; a real war target never showed, the helper returns -1 while world flag 0x1a21c8 is 0), `star_blockade_pass` set branch (ship of a war partner in orbit at a colony star: mask +0x2A and per-empire byte +0x2B, relation event kind 0x11 / message 3), `ships_drive_upgrade` (a differing drive byte +0x13 is reset to the owner's best known drive). Poked treaty bytes of pairs without contact are cleared by a later step. Still hypothesis: colony_ground_*, event_messages, bombard_*, frame_stack_pop, council_speech_pick.
+  **Live role checks (#172, verified 2026-12-17, 1.31 English, start save, values poked, one turn, memory read back; `docs/re/turn-sequence.md` 3c):** `treaty_values_step` growth (flag set: target words recomputed from half the smaller counter times the government percent, value moves by a fifth of the target; the percent table has entries for the governments 0..5 only, **governments 6 and 7 use 100 %**, i.e. the plain base: verified 2026-12-19, one turn of a trade + research treaty with an empire of government 6 compared with the remake, #271), `diplomacy_war_memory_update` (the three per-empire arrays are reset to -1/0/0 every turn; a real war target never showed, the helper returns -1 while world flag 0x1a21c8 is 0), `star_blockade_pass` set branch (ship of a war partner in orbit at a colony star: mask +0x2A and per-empire byte +0x2B, relation event kind 0x11 / message 3), `ships_drive_upgrade` (a differing drive byte +0x13 is reset to the owner's best known drive). Poked treaty bytes of pairs without contact are cleared by a later step. Still hypothesis: colony_ground_*, event_messages, bombard_*, frame_stack_pop, council_speech_pick.
 
 *Verified 2026-12-15* on 10 recorded turns from 8 saves (2-5 empires): the end-of-turn routine makes 51 calls in a
 fixed order; the doc lists each step with its routine label, condition, per-empire order, RNG use and model file, and
@@ -940,6 +955,7 @@ down), out and in between options and race selection, out only for menu / option
 race, name and banner screens; the home star name prompt reuses the ruler dialog's pictures over the standing map (limit: text
 width at most 112 pixels and fewer than 14 characters; fixed palette colours). Open: what enables Continue / Load, the AI
 races' draw and the start fleets' numbers (#145), the prompt's Enter / Escape / empty name.
+**Race picks again** (#261, *verified 2026-12-19*, 1.31 EN): technology 62 opens the race pick sheet right after the turn that finishes it: ten picks to spend, the second pick block (+0x8BE, byte k at +0x8BE + k) takes the choice and is in use from the next turn (step 4, see the turn sequence); leaving the screen is not possible without choosing but accepting with picks left is (they are lost); details in [`docs/re/new-game.md`](../docs/re/new-game.md).
 
 ## Fleet movement and ship design (#132, #131)
 
@@ -1004,10 +1020,21 @@ over the frame's holes are never cleared, so remains of an earlier box show thro
 takes max(hull cost / 2 after the government's discount, 2 x (new cost - ship's cost)), the queue max(hull cost / 4, the same
 difference); the ship record takes the new design (mode 4, cost field = price) at the click, not when the item is finished.
 The text field (0x11cef5, shared): the first Backspace empties it, Enter keeps, Escape restores; letters typed ahead of the loop skip
-the width check (static). CANCEL of the build screen with a queued refit asks a question (the loss of the ships on YES is static).
+the width check (static). CANCEL of the build screen with a queued refit asks a question; a refit taken out of the queue, or CANCEL + YES, loses the ship (ship mode 5, star 0xFFFF; *verified 2026-12-19*, saves byte-equal, #253).
 *Static:* a save with **all** technologies known hangs the original when the weapon box opens (list buffer for 40 weapons). The German
 edition's technology descriptions are in the German data file of the same kind. New game with Tactical Combat on: the human gets five
 designs in the slots and equipped scouts (#256, verified from a save the original wrote).
+
+## The window with all data of a ship (#268, `docs/re/ship-window.md`)
+
+*Verified 2026-12-19* (1.31 EN and DE, pixel by pixel: 36 campaign cases of 12 ships with Tactical Combat on and off, the fleets screen, 13
+battle scans). Routines 0x31F25 / 0x30631 draw it; it opens by a right click on an own ship in the fleet panel, the fleets screen or the
+leaders screen's ship list, and in a battle by SCAN plus a click on any ship, base or the planet. **Special 0x1B (not 0x1F) triples the
+drive's hit points** (routine 0x36470; the remake had the wrong number, so every battle with that special was wrong; verified with changed
+records). **Battle portrait** (0x2D1ED): one shield outline per side by strength (masks COMBAT.LBX entries 0x0C..0x1F, 85 x 80), message 0x47 without speed, planet lines. **Other facts seen on the way:** officers in a battle are converted to 32 greys by
+(r + g + b/2) x 32 / 158 of the screen palette; palette colours 76 and 223 pulse in a battle; the scanned ship of the fleets screen has no
+animation (every ship picture has one frame; the older note was wrong); the leaders screen's ship box draws damage bars at cell + (3, 52),
+55 wide; the fleet panel's scroll bar is a black track with round ends, thumb from 102 x first / (rows - 1).
 
 ## Galaxy generator (#70, [`docs/re/galaxy-generator.md`](../docs/re/galaxy-generator.md))
 
@@ -1152,6 +1179,8 @@ and their moments, the fade as a picture sequence, rebels, byte +0x33, the colon
 ended differently from Classic because the port did not fill the move grid again after the screen rebuild (0x2c601); with that step
 Classic gives the original's generator state, so Q9 holds. **Job memory (Q12)** confirmed in the running game: with a deficit sale of two research buildings the
 research booked is 152 (150 with current values). Open: the messages when attacked (#226).
+**Animations of the tactical screen** (#252, *verified 2026-12-19* by frame comparison with the original's code run in an emulator; [`docs/re/tactical-animations.md`](../docs/re/tactical-animations.md)): flights, turns, beams and their sounds. The combat record's weapon slot byte +8 is a state (1 = ready), +9 the shots left (a test case that puts the count into +8 makes the ship not fire). A picture that is drawn without setting its frame goes on by itself with every draw (balls of weapons 27/40/43), so its frame depends on all earlier draws of the battle. The closest-colour search uses a list sorted by red that is rebuilt only when the palette is loaded in a certain way, so tables built at the start of a battle depend on the screen before it. *Original bug candidate (hypothesis):* the shield draws one frame with the picture "whole ship covered" when no beam is left (entry -1 of a list).
+**Monster's demand for money** (#262, *verified 2026-12-19*, 1.31 EN; [`docs/re/turn-sequence.md`](../docs/re/turn-sequence.md) section 9): when side 12 (the monster) is about to attack a human's colony, the battle search (0xE9D62, at 0xEA110) first opens a dialog (0xCC735) that asks for 500 BC; the answer is a star or -1 (= attack). With a star the dragon ship (owner 12, +0x65 = star, lowest index wins) gets a trip and a go order (0xFF799 / 0xFFD08), the treasury loses 500 and presence bit 0x10 is cleared (0xE9CD3). *Static only:* with less than 500 BC the dialog goes to a refusal state; the dialog's picture comes from MAINPUPS.LBX.
 
 ## Project state (2026-12-16)
 
