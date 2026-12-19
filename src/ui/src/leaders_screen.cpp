@@ -239,12 +239,11 @@ void draw_panel_text(Surface& surface, const LeadersArt& art, const sim::LeaderR
 
 // The scroll thumb of the ship grid (the bar picture's own thumb fills the track while three rows are enough): the same
 // colour steps as the fleets screen's.
-void draw_thumb(Surface& surface, const LeadersArt& art, std::int32_t rows, std::int32_t first_row, std::int32_t dx) {
+void draw_thumb(Surface& surface, const LeadersArt& art, const ScrollBar& scroll, std::int32_t dx) {
     render::Rect bar = kLeaderScrollBar;
     bar.x += dx;
-    const std::int32_t h = rows <= kLeaderGridRows ? bar.h : (kLeaderGridRows - 1 + bar.h * kLeaderGridRows) / rows;
-    const std::int32_t free_rows = rows - kLeaderGridRows;
-    const std::int32_t offset = free_rows <= 0 ? 0 : first_row >= free_rows ? bar.h - h : first_row * (bar.h / rows);
+    const std::int32_t h = scroll.height();
+    const std::int32_t offset = scroll.top();
     std::int32_t colour = 166;
     for (std::int32_t k = 0; k < 12; ++k) {
         for (std::int32_t y = bar.y + offset + 1; y <= std::min(bar.y + offset + h, bar.y + bar.h); ++y) {
@@ -537,7 +536,9 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
         }
         const std::int32_t rows_needed = layout.rows_of(ships.size());
         if (rows_needed > kLeaderGridRows) {
-            draw_thumb(surface, art, rows_needed, state.first_row, right);
+            ScrollBar bar = state.bar;
+            bar.follow(rows_needed, state.first_row);
+            draw_thumb(surface, art, bar, right);
         }
     }
     draw_map(surface, art, view, layout);

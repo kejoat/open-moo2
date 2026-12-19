@@ -27,6 +27,7 @@
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/scroll_bar.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/wide_leaders.hpp"
 
@@ -53,7 +54,8 @@ inline constexpr render::Point kLeaderCancelAt{460, 439};
 inline constexpr render::Point kLeaderScrollUpAt{613, 22};
 inline constexpr render::Point kLeaderScrollDownAt{613, 170};
 inline constexpr render::Rect kLeaderScrollBar{612, 45, 10, 121};
-inline constexpr int kPointerWho = 19;  // the pointer image while a mode waits for a leader
+inline constexpr render::Rect kLeaderBarField{612, 45, 11, 122};  // its mouse field
+inline constexpr int kPointerWho = 19;                            // the pointer image while a mode waits for a leader
 inline constexpr render::Point kLeaderPrevAt{327, 205};
 inline constexpr render::Point kLeaderNextAt{568, 205};
 inline constexpr render::Point kLeaderStarLineAt{466, 210};  // centre x and top of the star line of the colony page
@@ -131,12 +133,13 @@ struct LeadersState {
     std::int32_t scanned = -1;        // the star the pointer was last on (it keeps it when the pointer leaves), -1 none
     std::int32_t fleet_icon = -1;     // the ship page: the fleet icon whose ships the grid shows, -1 none
     std::int32_t first_row = 0;       // the ship page: first visible row of the grid
-    std::uint32_t fleet_flash = 0;    // frame of the shown fleet's blinking icon on the map
-    std::int32_t flash = 2;           // the chosen star box's colour step (the original's flash value, 2 on entering)
-    std::int32_t flash_incr = 0;      // passes since the last change of direction (0..24)
-    std::int32_t flash_dir = 1;       // +1 or -1
-    std::uint32_t system_frame = 0;   // the system display's planet rotation counter (the original's global counter)
-    PopupHover system_hover{};        // the planet under the pointer and the bracket frame
+    ScrollBar bar{.visible = kLeaderGridRows, .track = kLeaderScrollBar.h};
+    std::uint32_t fleet_flash = 0;   // frame of the shown fleet's blinking icon on the map
+    std::int32_t flash = 2;          // the chosen star box's colour step (the original's flash value, 2 on entering)
+    std::int32_t flash_incr = 0;     // passes since the last change of direction (0..24)
+    std::int32_t flash_dir = 1;      // +1 or -1
+    std::uint32_t system_frame = 0;  // the system display's planet rotation counter (the original's global counter)
+    PopupHover system_hover{};       // the planet under the pointer and the bracket frame
 };
 
 [[nodiscard]] LeadersState leaders_initial_state(const sim::LeadersView& view);
@@ -229,6 +232,7 @@ private:
     void show_page(std::size_t page);
     void cycle(std::int32_t direction);
     void scroll(std::int32_t rows) noexcept;
+    bool hold_bar(const InputEvent& event);
     bool run(const sim::LeaderStep& step);
     void end_scan() noexcept;
     [[nodiscard]] Transition ask(std::string text, std::function<Transition(bool)> follow_up);
@@ -239,6 +243,7 @@ private:
     sim::LeadersView view_;
     std::shared_ptr<const LeadersArt> art_;
     LeadersState state_{};
+    BarHold bar_hold_{};
     LeadersHost host_{};
     std::vector<sim::LeaderStep> steps_{};
     LeadersLayout layout_{};

@@ -124,8 +124,19 @@ draw function `draw_research_box(Surface&, art, state)` (the capture comparison 
 Escape and the CANCEL button pop. `openmoo2 --load SAVE --research` opens it directly. The data-gated test reads
 `OPENMOO2_RESEARCH_CASES` (lines `<save> <capture.png> [hover=<slot>,<line>] [ignore=x,y,w,h]...`).
 **Hook for the research commands:** `ResearchBoxScreen::set_pick_handler` (send the research command with field and app;
-the app installs it: a click on a line sends the command and closes the box). Not done: the advisor dialog (opaque, the same slots at x + 81 with the
-advisor picture), the detail screen of a header click, the help box of a technology, the pressed button frames.
+the app installs it: a click on a line sends the command and closes the box). The same screen is the advisor dialog (`ui/research_advisor.hpp`: opaque, the
+slots at x + 81, the scientist beside them), shows the field list of a header click (`ui/research_list.hpp`) and the pressed button
+frames, and opens the help of a technology on a right click (`ui/research_help.hpp`, #274). Case words of the data test:
+`help=x,y` (a right click), `list=<slot>,<page>`, `advisor`.
+
+### Scroll bars
+
+`ui/scroll_bar.hpp` (#275) holds the arithmetic of the original's two kinds of bar (`ScrollBar`, `row_at_height`; RE:
+[`../re/planets-list.md`](../re/planets-list.md) "Scroll bar") and `BarHold`, which says when the left button holds one: from a press on the
+bar's field to the release, also when the pointer leaves the field in between (then nothing moves). While a bar is held the rows and
+cells of the screen do not react. Every list with a bar uses it: planets, colonies, the colony screen's box with the colonies,
+fleets, fleet panel, the leaders' ship page, the refit list and the design boxes (these with their own hold). The wide layouts pass their
+shift.
 
 ## The new-game flow (#135)
 

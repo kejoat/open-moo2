@@ -222,6 +222,11 @@ TEST_CASE("wide leaders: the ship page is clicked where it is drawn", "[ui][lead
         CHECK(screen.state().hover_ship == l.columns);
         stack.handle(press({ui::kLeaderScrollUpAt.x + dx + 3, ui::kLeaderScrollUpAt.y + 5}));
         CHECK(screen.state().first_row == 0);
+        stack.handle(press({ui::kLeaderBarField.x + dx + 5, 166}));
+        const std::int32_t end = screen.state().first_row;
+        CHECK(end == l.rows_of(100) - 3);
+        stack.handle(move({ui::kLeaderBarField.x + dx + 5, 45}));
+        CHECK(screen.state().first_row == 0);
 
         if (width > 640) {
             stack.handle(press({ui::kLeaderReturnAt.x + 45, 450}));  // where RETURN was

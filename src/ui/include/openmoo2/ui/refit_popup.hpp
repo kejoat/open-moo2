@@ -24,6 +24,7 @@
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/scroll_bar.hpp"
 
 namespace openmoo2::ui {
 
@@ -44,6 +45,7 @@ inline constexpr std::int32_t kRefitBarX1 = 468;  // the bar's thumb x range
 inline constexpr std::int32_t kRefitBarX2 = 478;
 inline constexpr std::int32_t kRefitBarTop = 69;
 inline constexpr std::int32_t kRefitBarSpan = 335;
+inline constexpr render::Rect kRefitBarField{468, 69, 12, 337};  // its mouse field
 inline constexpr render::Point kRefitInfoAt{168, 248};
 inline constexpr std::int32_t kRefitInfoWidth = 305;
 inline constexpr std::int32_t kRefitInfoHeight = 169;
@@ -123,6 +125,7 @@ private:
     std::shared_ptr<const RefitPopupArt> art_;
     Chosen chosen_;
     RefitShipState state_{};
+    BarHold bar_hold_{};
     std::optional<std::pair<std::size_t, bool>> pending_{};  // the answer to the question about the ship's leader
 };
 

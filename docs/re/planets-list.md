@@ -174,6 +174,15 @@ first row, `L` = 407 track length. Rules (*verified* for the thumb picture; the 
   (the list does not move for the first few places, *verified*: 21 planets, a star whose first planet is the fourth);
   for a far place `P` jumps by more than half a thumb and `F` becomes the recomputed row (50 planets, place 12: `P = 299`,
   `F = 9`, *verified* from the record in memory).
+- **Clicks and dragging** (#275, *verified* with captures of five screens): while the left button is held with the pointer over the bar's field
+  (here 16 x 408 from (418, 37)), every pass sets `P` to the pointer's height above the track's end, and the bar pass above moves the
+  list when `P` is more than half a thumb away from `C`. So the thumb's centre follows the pointer at once, the rows in jumps. Out of
+  the field nothing moves until the pointer is back over it; the release ends it. No row reacts meanwhile. In the original a button pressed
+  elsewhere and then moved onto the bar takes it as well; the remake wants the press on the bar.
+- **Where this bar is used**: field corner, track length and visible rows: planets (418, 37), 407, 8; fleets (605, 86), 234, 5; the
+  leaders' ship page (612, 45), 121, 3; fleet panel box + (192, 66), 102, 3; the special and weapon boxes of the ship design. The second
+  kind, whose lower thumb end follows the pointer, is in [`colonies-list.md`](colonies-list.md) "Scroll position". The field list of
+  the research dialog has arrows only, the box for loading and saving has neither.
 - **Keys** (*verified* by pressing them): the digits `1` to `5` switch the five restrictions top to bottom; `-` scrolls up
   one row and `+` one row down (the thumb moves as the arrow clicks do); the data also holds the letters `C` and `O` (the SEND
   buttons) and Escape (RETURN), *static*. The sort buttons have no key. The remake accepts the digits, up / down /
@@ -368,7 +377,7 @@ the light shade of 0xA6..0xA8 is 0xE0, of 0xA0..0xA2 0x34.
 
 Not examined or not drawn: the undo of an order and the second-ship confirmation (the choice, trip times, questions and message boxes are built, #146, #204), the animation phases
 of the map markers and of the route line, the exact marker box position and glyph colours, the outpost ship's row icon, the
-icons of other empire colours, dragging the scroll thumb, the event that blocks the SEND buttons (hyperspace flux), the
+icons of other empire colours, the event that blocks the SEND buttons (hyperspace flux), the
 officer's navigation bonus and nebulae in the trip times, the original's mouse field of the PLANETS button, the
 space-width reduction of the fitted font.
 

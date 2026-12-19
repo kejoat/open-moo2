@@ -52,7 +52,8 @@ public:
     void refill(int rows, int chosen);
     void up();
     void down();
-    void drag_to(int from_bottom);  // the bar's centre, counted from the bottom of the track
+    // The bar's centre, counted from the bottom of the track; the list follows once it moved more than half its height.
+    void drag_to(int from_bottom);
     [[nodiscard]] int first() const noexcept { return first_; }
     [[nodiscard]] int rows() const noexcept { return rows_; }
     [[nodiscard]] bool scrolls() const noexcept { return rows_ > kVisible; }
@@ -66,6 +67,7 @@ private:
     int track_ = 1;
     int height_ = 1;
     int pos_ = 0;
+    int committed_ = 0;  // the bar's place when the list last followed it
     int first_ = 0;
 };
 

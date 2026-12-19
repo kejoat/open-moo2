@@ -954,8 +954,16 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
         }
         return Transition::stay();
     }
-    if (mouse && !state_.summary) {
+    const bool on_bar = bar_hold_.takes(event, kListBarField, layout_.extra());
+    if (mouse && !state_.summary && !bar_hold_.held()) {
         hover(event.pos);
+    }
+    // The thumb's lower end goes to the pointer that holds the bar.
+    if (on_bar && state_.order.size() >= kListRows) {
+        show_from(static_cast<std::size_t>(row_at_height(event.pos.y - kListBarField.y, kListBarHeight,
+                                                         static_cast<std::int32_t>(state_.order.size()),
+                                                         static_cast<std::int32_t>(kListRows))));
+        return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         Transition next = click(event.pos);

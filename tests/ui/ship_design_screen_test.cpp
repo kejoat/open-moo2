@@ -286,6 +286,12 @@ TEST_CASE("design list scrolling: short lists stay, long ones end at their last 
     CHECK(longer.first() == 14);
     longer.drag_to(120);
     CHECK(longer.first() == 0);
+    const int top = longer.bar_top();
+    longer.drag_to(80);  // the bar is 50 high: the list follows after half of that
+    CHECK(longer.first() == 0);
+    CHECK(longer.bar_top() > top);
+    longer.drag_to(60);
+    CHECK(longer.first() == 7);
 }
 
 TEST_CASE("ship design screen: a missing name table or string gives an empty text, not a crash", "[ui][ship_design]") {

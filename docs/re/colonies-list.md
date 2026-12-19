@@ -85,8 +85,15 @@ and the box with the colonies on the colony screen (six rows) shares it, each co
 a list that fits its window sets it back to the end (*verified* 2026-12-19, #264). The up arrow does `first = max(first - 1, 0)`, the down arrow
 `first + 1` while another colony follows the last visible row; the hotkeys are `+` (up) and `-` (down), *verified* with
 captures (two `+` at the top change nothing, one `-` gives `first = 1`, the thumb moves with it), and clicks on the arrows
-do the same (*verified* 2026-12-19). Choosing a sort order sets `first = 0` (verified). A drag on the thumb is the generic scroll field of the UI
-library (not examined). Which colony is *selected* (below) is independent of `first`.
+do the same (*verified* 2026-12-19). Choosing a sort order sets `first = 0` (verified).
+
+**Clicks and dragging** (#275, *verified* 2026-12-19): while the left button is held over the field (621, 40), 6 x 272, the value is
+`(311 - y) * n / 271` rows below the window, so `first = n - 10 - value`, kept within 0 .. n - 10: the thumb's **lower end** follows the
+pointer, one row at a time, and a click anywhere on the bar jumps there. No row reacts meanwhile. The box with the colonies on the colony
+screen works the same way (field (449, 75), 15 x 165, height 164, six rows), and so does the list of ships to refit
+([`build-screen.md`](build-screen.md)). The other kind of bar: [`planets-list.md`](planets-list.md) "Scroll bar".
+
+Which colony is *selected* (below) is independent of `first`.
 
 ## Selected colony
 
@@ -221,7 +228,7 @@ it was the target of a refused transport, not by the remake.
 
 - A list with the refusals for a blockade, an event and 25 transports was not seen (*static*).
 - After the report box the original once selected the colony whose row lies under the YES button (y 313), once not.
-- The space-width squeeze, dragging the scroll thumb, the original's mouse field of the COLONIES button.
+- The space-width squeeze, the original's mouse field of the COLONIES button.
 
 ## Code labels (own names, `labels.csv`)
 

@@ -162,6 +162,13 @@ Transition ColonySendBox::handle(const InputEvent& event) {
         return Transition::stay();
     }
     pointer_ = event.pos;
+    if (bar_hold_.takes(event, kSendBarField) && rows_.size() > kSendRows) {
+        const std::int32_t row =
+            row_at_height(event.pos.y - kSendBarField.y, kTrackLength, static_cast<std::int32_t>(rows_.size()),
+                          static_cast<std::int32_t>(kSendRows));
+        scroll(std::int64_t{row} - static_cast<std::int64_t>(first_));
+        return Transition::stay();
+    }
     if (event.type != InputEvent::Type::mouse_down || event.button != MouseButton::left || !art_) {
         return Transition::stay();
     }
@@ -172,12 +179,6 @@ Transition ColonySendBox::handle(const InputEvent& event) {
         scroll(-1);
     } else if (inside(art_->down, kSendDownAt, event.pos)) {
         scroll(1);
-    } else if (kSendTrack.contains(event.pos) && rows_.size() > kSendRows) {
-        // The middle of the bar goes to the pointer.
-        const std::int64_t row =
-            std::int64_t{event.pos.y - kSendTrack.y} * static_cast<std::int64_t>(rows_.size()) / kTrackLength -
-            static_cast<std::int64_t>(kSendRows / 2);
-        scroll(row - static_cast<std::int64_t>(first_));
     }
     for (std::size_t r = 0; r < kSendRows && first_ + r < rows_.size(); ++r) {
         render::Rect field = kSendRowField;

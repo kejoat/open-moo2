@@ -27,12 +27,15 @@
 #include "openmoo2/sim/fleet_panel_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/scroll_bar.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
 
 inline constexpr std::size_t kPanelSmallMax = 9;  // more ships need the large box with a scroll bar
 inline constexpr std::int32_t kPanelColumns = 3;
+inline constexpr std::int32_t kPanelRows = 3;     // of the large box
+inline constexpr std::int32_t kPanelTrack = 102;  // the length of its scroll track
 inline constexpr std::int32_t kPanelCellPitchX = 58;
 inline constexpr std::int32_t kPanelCellPitchY = 56;
 inline constexpr render::Point kPanelCellAt{15, 38};  // first cell, relative to the box
@@ -55,6 +58,7 @@ struct FleetPanelLayout {
     [[nodiscard]] render::Rect scroll_up() const noexcept;  // large box only
     [[nodiscard]] render::Rect scroll_down() const noexcept;
     [[nodiscard]] render::Point scroll_bar_at() const noexcept;
+    [[nodiscard]] render::Rect scroll_field() const noexcept;  // the bar's mouse field
 };
 
 // Where the box goes: the star popup's quadrant rule on the fleet's star position, pushed against the map window's
@@ -99,7 +103,8 @@ enum class TripLineKind : std::uint8_t { none, green, red };
 
 struct PanelState {
     std::vector<bool> marked{};
-    std::int32_t first_row = 0;   // large box: first visible grid row
+    std::int32_t first_row = 0;  // large box: first visible grid row
+    ScrollBar bar{.visible = kPanelRows, .track = kPanelTrack};
     std::int32_t total_rows = 0;  // rows of ships (large box scrolls when above 3)
 };
 
@@ -179,12 +184,15 @@ private:
     [[nodiscard]] std::optional<std::size_t> star_under(render::Point at) const;
     [[nodiscard]] std::optional<std::size_t> cell_at(render::Point p) const;  // the ship whose cell is at the point
     bool move_map(const InputEvent& event);
+    void scroll(std::int32_t rows);
+    bool hold_bar(const InputEvent& event);
     sim::FleetPanelView view_;
     std::shared_ptr<const FleetPanelArt> art_;
     render::Point anchor_{};
     FleetPanelHooks hooks_{};
     FleetPanelLayout layout_{};
     PanelState state_{};
+    BarHold bar_hold_{};
     std::optional<render::Point> place_{};
     bool all_marked_ = false;  // what ALL did last: it marks and unmarks in turn
     std::optional<std::size_t> hover_star_{};
