@@ -473,12 +473,11 @@ std::vector<EdgeRoad> colony_edge_roads(const ColonyLayout& layout) {
     for (const std::uint16_t road : layout.roads) {
         for (const End& e : kEnds) {
             if (e.road == road) {
-                out.push_back({.entry = e.entry,
-                               .x = static_cast<std::int16_t>(corner(e.to[0], e.to[1], 0) -
-                                                              corner(e.from[0], e.from[1], 0)),
-                               .y = static_cast<std::int16_t>(corner(e.to[0], e.to[1], 1) -
-                                                              corner(e.from[0], e.from[1], 1)),
-                               .right = e.right});
+                out.push_back(
+                    {.entry = e.entry,
+                     .x = static_cast<std::int16_t>(corner(e.to[0], e.to[1], 0) - corner(e.from[0], e.from[1], 0)),
+                     .y = static_cast<std::int16_t>(corner(e.to[0], e.to[1], 1) - corner(e.from[0], e.from[1], 1)),
+                     .right = e.right});
             }
         }
     }

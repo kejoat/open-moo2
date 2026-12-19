@@ -9,7 +9,7 @@ out of scope (open-decisions D1). Remake only; Classic keeps 640x480 and its pix
 
 | Word | Meaning |
 |---|---|
-| surface | what the screens draw into (`ui::Surface`): 480 rows; 640 columns, or the canvas width while the map, the colonies list, the planets list, the fleets screen, the leaders screen or the build screen is shown |
+| surface | what the screens draw into (`ui::Surface`): 480 rows; 640 columns, or the canvas width while the map, the colonies list, the planets list, the fleets screen, the leaders screen, the build screen or the colony screen is shown |
 | canvas width | how many columns the window has room for, 640..1280, always even (`render::widescreen_canvas_width`) |
 | stage | everything the window shows, in canvas pixels: the surface in the middle, the backdrop around it |
 | backdrop | the picture around a surface that does not fill the stage |
@@ -53,7 +53,7 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 ## Screens
 
 - A screen says with `Screen::wide()` that it can use the extra width: the galaxy map, the colonies list, the
-  planets list, the fleets screen, the leaders screen and the build screen do. The screen stack sets
+  planets list, the fleets screen, the leaders screen, the build screen and the colony screen do. The screen stack sets
   `Screen::canvas_width()` before any input or drawing and calls `canvas_changed()` when it changes.
 - The **bottom visible screen** decides: if it is wide, the surface has the canvas width; if not, the surface is the
   640x480 one, drawn by exactly the code of before.
@@ -214,22 +214,57 @@ frame and the moved help areas. The extra width is shared by the three panels:
 
 ## The colony screen
 
-Not widened: it stays centred. Its landscape could be continued as on the build screen, but here it is seen in full
-colours. What it would need:
+`ui::ColonyPlaces` (`ui/wide_colony.hpp`) holds how much wider the groups of the panel are, by how much every other part
+moves, the cuts of the frame and the moved help areas. The pictures are loaded for 640 columns; the screen moves them to their places
+(`place_colony_art`) when the canvas or the colony changes, so drawing, clicks, carried colonists and hover read the same positions.
 
-- Its landscape is one 640 x 480 picture for each kind of planet, the roads are such pictures too, and
-  both are irregular. There is nothing in them that could be repeated, and a mirror image would be plain to see. What can be
-  done with the game's own pictures:
-  1. The stars behind the landscape and the panel at the top go over the whole canvas, the landscape stays in the middle
-     and ends in a shadow at both sides, like the backdrop.
-  2. The panel has four groups (system, production, colonists, building). With 214 more columns the rows of production
-     and of colonists could use their full step of 20 and 30 pixels for more units before they are squeezed. The cuts
-     would lie between the groups; the two frames of the panel (with and without idle colonists) need the same ones.
-  3. The garrison goes to the left edge, the officer and the two buttons to the right edge, beside the landscape.
+The panel reaches over the whole canvas. How its groups share the extra columns, and how many icons stand in a row before
+they are squeezed:
 
-  The work is larger than for a list: about 25 positions in `colony_screen.cpp`, `colony_panel.cpp`, `colony_layout.cpp`
-  and `colony_send_box.cpp`, the boxes over the panel and the fields for carrying colonists. The gain is small: only
-  colonies with many colonists have squeezed rows.
+| Canvas | Planets of the star | Production (icons) | Colonists (icons) | Item in production |
+|---|---|---|---|---|
+| 640 | 82 | 167 (8) | 190 (6) | 112 |
+| 854 (16:9 at 1440p) | + 26 | + 75 (12) | + 113 (10) | as at 640 |
+| 960 (1080p) | + 40 | + 112 (13) | + 168 (11) | as at 640 |
+| 1066 | + 53 | + 149 (15) | + 224 (13) | as at 640 |
+| 1280 | + 56 | + 233 (20) | + 351 (18) | as at 640 |
+
+- The **colony** with its roads, plants, buildings and satellites stands in the middle, as large as in the original. The garrison
+  stands at the left edge (more units one by one before a number takes their place), the officer, LEADERS and RETURN at
+  the right edge, the button for idle colonists below the colonists.
+- **Frame**: the rails and the lines are continued where they have one shade for a while, so no step is seen.
+- **Boxes** stand in the middle, the garrison box above the garrison. The box with the colonies is a wide screen itself:
+  it keeps its size, but the colonists hang at the pointer on the whole canvas.
+- **Ends of roads and buildings**: the pictures of the outermost corners and of the cells (0, 5) and (5, 0) are cut off at the
+  original's edges. The missing end is taken from the picture of the same road or building one place further along
+  (`colony_edge_roads`, `colony_edge_cells`).
+
+### The landscape
+
+Each kind of planet has three pictures of 640 columns, seen here in full colours. `continue_landscape`
+(`ui/wide_landscape.hpp`) makes one picture of 1280 columns from them at run time, and every canvas shows its middle:
+
+1. At both sides the **same picture goes on, moved sideways** by 440 to 584 columns. A place keeps its row, so distance, size
+   and light stay right.
+2. The copies are joined **along the winding cut** on which the two differ least, searched in the columns both have (80 to 200,
+   from the sky to the bottom edge). Of all steps the one with the best cut is taken; a longer one is preferred,
+   so that a landmark comes back as far away as possible.
+3. The copy **takes over the shade** of the ground at the cut and finds back to its own within 128 columns. Where the two sides
+   are different things (water and rock), it does not. Only colours of the picture itself are used.
+
+The sky stays a hole; the stars behind it begin again every 640 columns. Nothing is stretched, blurred or stored, and changing the size of
+the window changes no hill. The original's pixels stay except in those outer columns where a copy begins before the edge.
+
+Tried with several planets, looked at in full size and not taken:
+
+| Way | Why not |
+|---|---|
+| ground that fades into darkness | a small picture in a black frame; the steps of the 256 colours are seen |
+| mirror image | the axis is plain to see in full colours |
+| the copy turned around, with the same search | the best cut is always the mirror's axis |
+| another picture of the same kind of planet | other ground, other sea level, other colours: an island in foreign land |
+
+What is left to see: on a bare planet a landmark (a bright hill) can be seen twice, about 500 columns apart.
 
 ## Tools
 
@@ -243,7 +278,7 @@ Runs with `--headless`, `--snap`, `--snap-at` or `--input-script` ignore the set
 
 ## Limits
 
-- The colony screen, combat and all others do not use the extra width. Each would need a layout of its own.
+- Combat and all others do not use the extra width. Each would need a layout of its own.
 - The original's panel readouts are not drawn on the map yet; they will use `MapLayout` positions.
 - Nothing that is a rule depends on the visible area: the map is a view only.
 
@@ -256,7 +291,7 @@ list names the wheel and the arrow keys.
 1. Is `crisp` the right default, or should the program start with `off`?
 2. 1920x1080: strips above and below with square pixels (`crisp`, chosen) or a filled height (`fill`)?
 3. Scrolling when the pointer touches the window's edge: wanted? (Not built: it disturbs in a window.)
-4. Which screen next? Proposal: none; the colony screen stays centred, because little would be gained.
+4. Which screen next? Proposal: tactical combat, with a larger view of the field.
 5. The added columns of the two lists follow the widescreen setting and have no switch of their own. Proposal: keep it so.
 6. Sorting by morale, growth, distance or owner: wanted? (Not built: the sort buttons are pictures of the game, new ones
    would have to be put together from them.)

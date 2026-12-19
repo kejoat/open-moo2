@@ -612,3 +612,126 @@ TEST_CASE("colony send box: opens at the end, scrolls and gives the chosen colon
     CHECK(send.handle(press(ui::kSendCancelAt)).kind == ui::Transition::Kind::pop);
     CHECK_FALSE(chosen);
 }
+
+TEST_CASE("wide colony: every click reaches the part that is drawn there", "[ui][colony][wide]") {
+    for (const std::int32_t w : {704, 854, 1066, 1280}) {
+        CAPTURE(w);
+        Clicked t("openmoo2-colony-wide-clicks");
+        t.screen->set_canvas_width(w);
+        REQUIRE(t.screen->wide());
+        const ui::ColonyPlaces p = t.screen->places();
+        REQUIRE(p == ui::ColonyPlaces::for_width(w));
+        const auto at = [&](render::Point from, std::int32_t by) {
+            (void)t.click({from.x + by, from.y});
+            return t.logged();
+        };
+        // Both ends of the fields that get wider.
+        CHECK(at({310, 40}, p.colonists_x()) == "number0 ");
+        CHECK(at({510, 40}, p.right_x()) == "number0 ");
+        CHECK(at({128, 40}, p.production_x()) == "number1 ");
+        CHECK(at({301, 130}, p.colonists_x()) == "number4 ");
+        CHECK(at({ui::kColonyBuyField.x, ui::kColonyBuyField.y}, p.right_x()) == "buy ");
+        CHECK(at(ui::kChangeButtonAt, p.right_x()) == "change ");
+        CHECK(at({ui::kAutobuildField.x, ui::kAutobuildField.y}, p.right_x()) == "auto ");
+        CHECK(at(ui::kLeadersButtonAt, p.right_x()) == "leave leaders ");
+        (void)t.screen->handle(typed('a'));
+        CHECK(t.logged() == "auto ");
+        // A planet of the system at the left edge, the ground in the middle.
+        const render::Rect planet = t.art->panel->planet_field[1];
+        CHECK(at({planet.x, planet.y}, 0) == "leave go7 ");
+        for (std::int32_t y = 200; y < 480; y += 20) {
+            for (std::int32_t x = 0; x < 640; x += 20) {
+                const auto cell = ui::building_cell_at(t.art->layout, x, y);
+                const std::uint8_t id = cell ? t.art->layout.cell[cell->first][cell->second] : 0;
+                if (id == 1 || id == 5) {
+                    (void)t.screen->handle(press({x + p.landscape_x(), y}, ui::MouseButton::right));
+                    REQUIRE(t.logged() == "describe" + std::to_string(id) + " ");
+                }
+            }
+        }
+        // Colonists: picked up from the first place, put down at the far end of a row.
+        (void)t.click({kFirstFarmer.x + p.colonists_x(), kFirstFarmer.y});
+        CHECK(t.logged().starts_with("pick"));
+        REQUIRE(t.screen->carrying());
+        (void)t.click({509 + p.right_x(), kScientistRow.y});
+        CHECK(t.logged() == "drop2 ");
+        CHECK(t.click({560 + p.right_x(), 464}).kind == ui::Transition::Kind::pop);
+    }
+}
+
+TEST_CASE("wide colony: the parts are drawn at their places, the rows use their full step", "[ui][colony][wide]") {
+    content::DataFiles files(test::make_colony_panel_data("openmoo2-colony-wide-drawn"));
+    ui::Assets assets(files);
+    sim::ColonyView view = colony();
+    view.pops.assign(9, pop(0, 0));
+    view.production[2] = {.total = 9, .spent = 0, .net = 0};
+    const sim::ColonyPanelView numbers = panel();
+    const auto art = ui::load_colony_screen_art(assets, view, &numbers);
+    REQUIRE(art);
+    for (const std::int32_t w : {704, 854, 1066, 1280}) {
+        CAPTURE(w);
+        ui::ColonyScreen screen(view, *art);
+        screen.set_canvas_width(w);
+        const ui::ColonyPlaces& p = screen.places();
+        ui::Surface s;
+        s.set_width(w);
+        screen.draw(s);
+        const auto& px = s.pixels();
+        const std::int32_t pop_step = std::min(30, (190 + p.colonists) / 9);
+        for (std::int32_t k = 0; k < 9; ++k) {
+            CHECK(px.at({310 + p.colonists_x() + pop_step * k, 62}) == 114);
+        }
+        CHECK(px.at({128 + p.production_x() + std::min(20, (167 + p.production) / 9) * 8, 124}) == 42);
+        CHECK(px.at({ui::kChangeButtonAt.x + p.right_x(), ui::kChangeButtonAt.y}) == 82);
+        CHECK(px.at({ui::kReturnButtonAt.x + p.right_x(), ui::kReturnButtonAt.y}) == 83);
+        CHECK(px.at({w - 1, 0}) == 80);  // the frame reaches both edges
+        // The pointer over the last colonist names him.
+        const auto hover = [&](render::Point at) {
+            ui::ColonyScreenArt placed = **art;
+            ui::place_colony_art(placed, p);
+            return ui::colony_hover_at(placed, at);
+        };
+        CHECK(hover({310 + p.colonists_x() + pop_step * 8, 63}).kind == ui::ColonyHover::Kind::pop);
+        CHECK(hover({310 + p.colonists_x() - 1, 63}).kind == ui::ColonyHover::Kind::none);
+        // Back at 640 columns it is the original's picture again.
+        screen.set_canvas_width(640);
+        ui::Surface back;
+        screen.draw(back);
+        ui::Surface original;
+        ui::draw_colony_screen(original, **art);
+        CHECK(std::ranges::equal(back.pixels().pixels(), original.pixels().pixels()));
+    }
+}
+
+TEST_CASE("wide colony: the box with the colonies stands in the middle, the colonists hang anywhere",
+          "[ui][colony][wide]") {
+    Clicked t("openmoo2-colony-wide-send");
+    const std::vector<ui::SendRow> rows{{.colony = 4, .name = "C", .pops = {pop(0, 1)}}};
+    (void)t.click(kFirstFarmer);
+    REQUIRE(t.screen->carrying());
+    const auto art = ui::load_colony_send_art(t.assets, rows, t.art->panel);
+    REQUIRE(art);
+    for (const std::int32_t w : {704, 854, 1066, 1280}) {
+        CAPTURE(w);
+        std::optional<std::uint16_t> chosen;
+        ui::ColonySendBox send(*art, rows, [&](std::uint16_t c) {
+            chosen = c;
+            return ui::Transition::stay();
+        });
+        send.set_canvas_width(w);
+        const std::int32_t left = ui::ColonyPlaces::for_width(w).send_box_x();
+        ui::InputEvent move;
+        move.type = ui::InputEvent::Type::mouse_move;
+        move.pos = {w - 3, 300};
+        (void)send.handle(move);
+        ui::Surface s;
+        s.set_width(w);
+        send.draw(s);
+        CHECK(s.pixels().at({w - 3, 300}) == 50);  // the mark of the carried colonists at the canvas' edge
+        CHECK(send.help().record_at({left + 400, 295}) == ui::help::colony_send().record_at({400, 295}));
+        (void)send.handle(press({left + ui::kSendRowField.x, ui::kSendRowField.y}));
+        CHECK(chosen == 4);
+        CHECK(send.handle(press({left + ui::kSendCancelAt.x, ui::kSendCancelAt.y})).kind ==
+              ui::Transition::Kind::pop);
+    }
+}
