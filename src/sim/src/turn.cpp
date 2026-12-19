@@ -2426,10 +2426,9 @@ void update_reports_done(TurnState& ts) {
         if ((ts.reports_done & bit) != 0 || ts.players.u8(p, kCtl) != kHumanCtl) {
             continue;
         }
-        // The research-target check of the original (state 3 of tech 0 and no target chosen) is left out: the
-        // remake has no research choice screen yet and its new games start without a target, which would keep the
-        // bit 0 forever and make the original refuse the save's random state.
-        const bool pending = ts.players.u8(p, 0x30) != 0 || ts.players.u8(p, 0x5A1) != 0xFF ||
+        // An empire without a target field has to choose one (0xFD911: only while field 0 counts as known).
+        const bool no_field = ts.players.u8(p, 0x321) == 0 && ts.players.u8(p, 0xC4) == 3;
+        const bool pending = no_field || ts.players.u8(p, 0x30) != 0 || ts.players.u8(p, 0x5A1) != 0xFF ||
                              (ts.players.u8(p, 0x155) == 3 && ts.players.u8(p, 0x8DD) == 0) ||
                              turn_window_waits(ts, static_cast<PlayerId>(p)) || mark_settled_stars(ts, p);
         if (!pending) {

@@ -54,6 +54,7 @@ bool asks(app::Session& session, app::Options& options, bool loaded, const std::
     state->players.w8(me, 0x24, 0);
     state->players.w8(me, kBreakthrough, 0);
     state->players.w8(me, kTargetField, 29);
+    state->players.w8(me, 0xC4, 3);  // field 0 is known in every real game
     state->players.w8(me, 0x155, 0);
     state->players.w8(me, 0x8BA, 0);
     state->players.w16(me, 0xE60, 0);

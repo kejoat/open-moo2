@@ -33,6 +33,8 @@ namespace {
 using Window = std::optional<ui::Transition>;
 using Read = sim::ReadReport::Kind;
 
+constexpr std::size_t kFirstFieldStateByte = 0xC4;  // field 0 is known in every real game
+constexpr std::uint8_t kFieldKnown = 3;
 constexpr std::int64_t kFirstStardate = 35000;  // the original shows nothing at the start of a game
 constexpr std::size_t kRaceByte = 0x25, kTargetFieldByte = 0x321;
 constexpr std::size_t kFirstApplicationName = 83, kFirstBuildingName = 295;
@@ -72,7 +74,9 @@ std::uint8_t player_byte(const Session& session, std::size_t player, std::size_t
 
 bool needs_first_field(const Session& session) {
     return session.save && session.save->header.stardate_x10 != kFirstStardate &&
-           session.viewer < session.save->players.size() && player_byte(session, session.viewer, kTargetFieldByte) == 0;
+           session.viewer < session.save->players.size() &&
+           player_byte(session, session.viewer, kTargetFieldByte) == 0 &&
+           player_byte(session, session.viewer, kFirstFieldStateByte) == kFieldKnown;
 }
 
 // The advisor dialog; null (with the reason in the log) when there is nothing to choose. `breakthrough`: the choice

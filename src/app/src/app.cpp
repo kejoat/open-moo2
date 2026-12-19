@@ -2033,9 +2033,7 @@ void arm_loaded_reports(Session& session, ui::Screen& map) {
         return;
     }
     const bool through = ((session.save->tail[kReportsAt] >> session.viewer) & 1) != 0;
-    // The turn marks the reports as through although an empire without a research field still has to choose one
-    // (update_reports_done): turn_windows_wait knows about it.
-    if (session.save->header.stardate_x10 != 35000 && (!through || turn_windows_wait(session))) {
+    if (session.save->header.stardate_x10 != 35000 && !through) {
         arm_research_prompt(session, map);
     }
 }
