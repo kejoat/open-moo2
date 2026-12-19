@@ -155,7 +155,9 @@ viewer and the switch is 0; the others while the switch is 0. The shown mask (sa
 opens, and a loaded game counts as shown, so a saved game never opens it again (*verified*).
 
 **Producers** (every row compared with recorded turns of the original where "records" says so: 1471 turns, 2952 records equal byte by
-byte except the two unset bytes of kind 9 without a ship, `tests/sim/turn_steps_test.cpp`, 2026-12-19):
+byte except the bytes the original leaves unset: two of kind 9 without a ship, and +6 .. +17 of kind 15, whose routine 0x101768 fills
++2 .. +5 only, so that the saved queue holds stack contents there; the remake writes 0. No text reads them.
+`tests/sim/turn_steps_test.cpp`, 2026-12-19):
 
 | Kind (+3 subtype) | R string | Meaning (own words) | Producer in the turn | Fields |
 |---|---|---|---|---|

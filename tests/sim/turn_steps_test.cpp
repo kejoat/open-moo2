@@ -153,8 +153,11 @@ void take_over(TurnState& ts, TurnState& orig) {
 std::string record_text(int empire, const MessageRecord& b) {
     std::ostringstream o;
     o << empire << ":";
-    const std::size_t end = b[0] == static_cast<std::uint8_t>(MessageKind::warp_beast) ? 8 : b.size();
-    const bool no_ship = end == 8 && b[2] == 0xFF && b[3] == 0xFF;
+    const auto kind = static_cast<MessageKind>(b[0]);
+    const bool beast = kind == MessageKind::warp_beast;
+    // spy_caught: the routine (0x101768) sets the kind and the bytes 2..5 only, the rest is what the stack held
+    const std::size_t end = beast ? 8 : kind == MessageKind::spy_caught ? 6 : b.size();
+    const bool no_ship = beast && b[2] == 0xFF && b[3] == 0xFF;
     for (std::size_t i = 0; i < end; ++i) {
         o << " " << (no_ship && (i == 4 || i == 5) ? 0 : static_cast<int>(b[i]));
     }
