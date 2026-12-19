@@ -41,7 +41,7 @@ never undefined behaviour), so every field can be compared with the model byte f
 | `src/economy_turn.cpp` | the turn step: pop growth, integration, ground forces, empty colonies (`apply_colony_changes`) |
 | `src/economy_production.cpp` | the production step: cost, progress, completion of the first queue item |
 | `sim/economy_rules.hpp` | the numeric rule values, read from `data/rules/classic-1.31/economy.rules` ([`../tools/rule-tables.md`](../tools/rule-tables.md)) |
-| `save/economy_state.hpp` | `to_economy_state(SaveFile)`: the tables, counts, difficulty and generator state of a save, with the load fix-ups; `apply_economy_state(SaveFile&, state)` writes a computed state back (#118) |
+| `save/economy_state.hpp` | `to_economy_state(SaveFile)`: the tables, counts, difficulty and generator state of a save; `apply_load_fixups(SaveFile&)`: the load fix-ups, once when an original save is opened; `apply_economy_state(SaveFile&, state)` writes a computed state back (#118) |
 
 Not modelled (listed in `EconomyState::effects` / `notes`, as in the model): ship completion, the automatic builder, queue
 editing, the effects of a completed building, messages.
@@ -411,7 +411,9 @@ planner also buys items, which sets the carry before the step, and changes jobs)
   the same colony right after a change, without another colony in between, would reuse stale per-pop values (static;
   the whole pass never does this).
 - The load routine moves a non-zero u16 at player +0x2E into the u32 research store +0x1EB and sets player bytes
-  +0x897.. to 0xFF (both modelled in `Game.from_save`).
+  +0x897.. to 0xFF (both modelled in `Game.from_save`; in the remake `save::apply_load_fixups`, run once when the program opens an
+  original save). **Player view, verified 2026-12-19:** a war or peace agreed for the next turn is lost when the game is saved and loaded
+  before that turn; without a load it happens (two saves with a pending war / peace, each turned with and without a load).
 - A save can hold derived values older than its inputs (one of 103 local saves: written right after a diplomatic
   action); any consumer must recompute instead of trusting the stored sums.
 

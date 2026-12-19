@@ -7,7 +7,7 @@
 namespace openmoo2::save {
 
 Expected<sim::ResearchState, SaveError> to_research_state(const SaveFile& save, std::string_view name) {
-    auto eco = to_economy_state(save, name);  // validates the file and applies the load fix-ups of the player table
+    auto eco = to_economy_state(save, name);  // validates the file
     if (!eco) {
         return Unexpected{eco.error()};
     }

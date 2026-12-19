@@ -639,6 +639,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     for (const std::string& warning : save_read->warnings) {
         OPENMOO2_LOG_WARN("app", "{}", warning);
     }
+    if (!save_read->remake) {
+        save::apply_load_fixups(save_read->save);
+    }
     // The mode the program runs in (set by the caller from the command line). An original save plays on in Classic;
     // Remake mode imports it into the Remake format (#203, open-decisions A6).
     const bool import_run =
