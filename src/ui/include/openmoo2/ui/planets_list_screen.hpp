@@ -168,6 +168,13 @@ struct PlanetsListWide {
     const std::vector<std::int16_t>* parsecs = nullptr;
 };
 
+// The name of a monster by its owner number (9 = the guardian of the special star, 10..14 the others) from the game
+// data; empty for another owner or without the texts.
+[[nodiscard]] std::string monster_name(Assets& assets, int owner);
+// The monsters of the list get the names of the game data instead of those in their ship records, like the original:
+// a save made with another language shows them translated (verified for the guardian with an English save).
+void name_planet_guards(sim::PlanetsListView& view, Assets& assets);
+
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
 void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::PlanetsListView& view,
                        const PlanetsListState& state, const PlanetsListWide& wide = {});

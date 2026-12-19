@@ -10,6 +10,7 @@
 #include "openmoo2/sim/ship_window.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/ship_window.hpp"
 
 namespace openmoo2::app {
@@ -66,15 +67,7 @@ ui::Transition question_box(Session& session, std::string text, std::function<ui
 }
 
 std::string monster_name(Session& session, int owner) {
-    // Owner 9 is the guardian of the special star, 10..14 the other monsters.
-    constexpr std::array<std::size_t, 6> kNames{659, 173, 246, 272, 281, 324};
-    const auto at = static_cast<std::size_t>(owner - 9);
-    auto e = session.assets->e_strings();
-    if (owner < 9 || at >= kNames.size() || !e) {
-        return {};
-    }
-    const auto name = (*e)->at(kNames[at]);
-    return name ? std::string{*name} : std::string{};
+    return ui::monster_name(*session.assets, owner);
 }
 
 Expected<sim::FleetsView, std::string> fleets_view_of(Session& session) {

@@ -134,6 +134,7 @@ TEST_CASE("planets list: the screen equals DOSBox captures of the original (need
         REQUIRE(block);
         auto view = save::to_planets_list_view(*save, block->current_player, rules, save_path);
         REQUIRE(view);
+        ui::name_planet_guards(*view, assets);
         auto art = ui::load_planets_list_art(assets, *view);
         REQUIRE(art);
         ui::PlanetsListScreen screen(*view, *art);
@@ -298,6 +299,7 @@ TEST_CASE("planets list: the notice box after an order equals DOSBox captures (n
         REQUIRE(block);
         auto view = save::to_planets_list_view(*save, block->current_player, rules, save_path);
         REQUIRE(view);
+        ui::name_planet_guards(*view, assets);
         auto art = ui::load_planets_list_art(assets, *view);
         REQUIRE(art);
         ui::PlanetsListScreen screen(*view, *art);
