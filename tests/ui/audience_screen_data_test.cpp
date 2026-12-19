@@ -262,9 +262,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         }
         // The wording: every alternative of the greeting entry.
         const std::size_t number = view->talks ? 0x80 + (view->dislikes ? 1 : 0) : view->refusal_message;
-        auto entry_bytes = files.entry("DIPLOMSE.LBX", number);
-        REQUIRE(entry_bytes);
-        auto entry = formats::parse_diplomacy(*entry_bytes);
+        auto entry = ui::load_diplomacy_message(assets, static_cast<int>(number));  // the data's language (#272)
         REQUIRE(entry);
         auto estrings = assets.e_strings();
         REQUIRE(estrings);
