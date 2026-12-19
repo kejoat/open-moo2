@@ -302,7 +302,7 @@ TEST_CASE("turn small: the artifact special pays its technologies through the ca
     int artifacts_for = -1;
     std::pair<int, int> joined{-1, -1};
     DiscoveryEffects fx;
-    fx.artifacts = [&artifacts_for](int e) { artifacts_for = e; };
+    fx.artifacts = [&artifacts_for](int, int e) { artifacts_for = e; };
     fx.join = [&joined](int star, int e) {
         joined = {star, e};
         return true;

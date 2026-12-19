@@ -173,7 +173,9 @@ TEST_CASE("saves: a damaged file is named as such and leaves the running game al
     Game g = running_game("openmoo2-slots-damaged", save::SidecarMode::modern);
     g.session.journal = {"35001 test"};
     g.session.pending_reports = {"still to show"};
-    g.session.turn_messages.emplace(2);
+    g.session.pending_summary = true;
+    g.session.pending_invaders.emplace();
+    g.session.council_winner = 2;
     fs::create_directories(g.root);
     std::ofstream(g.root / "SAVE2.GAM", std::ios::binary) << "not a save";
     std::ofstream(g.root / "SAVE4.omsave", std::ios::binary) << "OMOO2SAV broken";
@@ -191,8 +193,9 @@ TEST_CASE("saves: a damaged file is named as such and leaves the running game al
     CHECK(state_of(g.session) == before);
     CHECK(g.session.journal == std::vector<std::string>{"35001 test"});
     CHECK(g.session.pending_reports == std::vector<std::string>{"still to show"});
-    REQUIRE(g.session.turn_messages.has_value());
-    CHECK(g.session.turn_messages->size() == 2);
+    CHECK(g.session.pending_summary);
+    CHECK(g.session.pending_invaders.has_value());
+    CHECK(g.session.council_winner == 2);
     CHECK(g.session.game_mode == save::SidecarMode::modern);
 }
 
@@ -260,7 +263,9 @@ TEST_CASE("saves: nothing of the last game goes on after a load", "[app][saves][
         s.pending_star_report = 3;
         s.pending_landing = 4;
         s.pending_reports = {"a report"};
-        s.turn_messages.emplace(1);
+        s.pending_summary = true;
+        s.pending_invaders.emplace();
+        s.council_winner = 1;
         s.info_state_of = "the game before";
         s.game_end.emplace();
         s.end_scores.resize(2);
@@ -288,7 +293,9 @@ TEST_CASE("saves: nothing of the last game goes on after a load", "[app][saves][
             CHECK(s.pending_star_report == fresh.pending_star_report);
             CHECK(s.pending_landing == fresh.pending_landing);
             CHECK(s.pending_reports == fresh.pending_reports);
-            CHECK(s.turn_messages == fresh.turn_messages);
+            CHECK(s.pending_summary == fresh.pending_summary);
+            CHECK(s.pending_invaders.has_value() == fresh.pending_invaders.has_value());
+            CHECK(s.council_winner == fresh.council_winner);
             CHECK(s.info_state_of == fresh.info_state_of);
             CHECK(s.game_end.has_value() == fresh.game_end.has_value());
             CHECK(s.end_scores.size() == fresh.end_scores.size());

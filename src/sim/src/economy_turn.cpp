@@ -137,6 +137,8 @@ void Economy::apply_pop_growth(int c) {
             if (count == 1) {
                 col.w8(c, cIntegrationState, 4);
                 s_.effects.push_back({EffectKind::pop_removed, c, 0});
+                s_.messages.emplace_back(own, colony_message(ColonyNote::annihilated, planet_of(c))
+                                                  .b(4, static_cast<int>(pop_word(c, pick) & kPopRace)));
             }
             remove_pop(c, pick);
         }
@@ -191,6 +193,13 @@ void Economy::apply_pop_growth(int c) {
     }
     if (starved) {
         s_.effects.push_back({EffectKind::starvation, c, 0});
+        const int food = s16(col.u8(c, cFoodUpkeep) - col.i16(c, cFood) - col.i16(c, cFoodReceived));
+        const int industry = s16(col.u8(c, cIndustryUpkeep) - col.i16(c, cIndustry));
+        if (food > 0 || industry > 0) {
+            s_.messages.emplace_back(own, colony_message(ColonyNote::starvation, planet_of(c))
+                                              .b(4, std::max(food, 0))
+                                              .b(5, std::max(industry, 0)));
+        }
     }
     // growth order: the owner first, the other races shuffled (one draw per entry, also the last)
     std::vector<int> order(static_cast<std::size_t>(npl));
@@ -270,6 +279,8 @@ void Economy::apply_integration(int c) {
             if (count == 1) {
                 col.w8(c, cIntegrationState, 4);
                 s_.effects.push_back({EffectKind::pop_integrated, c, 0});
+                s_.messages.emplace_back(own, colony_message(ColonyNote::assimilated, planet_of(c))
+                                                  .b(4, static_cast<int>(pop_word(c, pick_k) & kPopRace)));
             }
             set_pop_word(c, pick_k, with_origin(pop_word(c, pick_k) & ~kPopFlagged, own));
         }

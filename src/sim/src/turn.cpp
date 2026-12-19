@@ -98,7 +98,8 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {45, "diplomacy_turn_end", K::ported, ""},
     {46, "council_trigger", K::partial, "the trigger test is ported; the session is a hook (council_session)"},
     {47, "leader_offer_roll", K::ported, "one roll per empire, empire 0 first"},
-    {48, "event_messages", K::not_ported, "messages only"},
+    {48, "event_messages", K::ported,
+     "the summary's records of the running events; the 1 April one is the front end's"},
     {49, "leader_stranded_marks", K::ported, "looks for leaders at marked stars and changes nothing (#172)"},
     {50, "history_record", K::ported, "graph arrays, scales and the turn number of the history block"},
     {51, "mouse_field_table_set", K::ui_only, "UI only"},
@@ -138,12 +139,7 @@ struct Ctx {
                     "): " + port + ": " + what;
     }
     void effect(const char* source, std::vector<std::int64_t> v) { ts.effects.push_back({step, source, std::move(v)}); }
-    // A message of the turn summary for one empire (effect "message": empire, kind, priority, bytes 2..7).
-    void message(int empire, const Message& m) {
-        std::vector<std::int64_t> v{empire, m.kind, m.priority};
-        v.insert(v.end(), m.f.begin(), m.f.end());
-        effect("message", std::move(v));
-    }
+    void message(int empire, const Message& m) { push_message(ts, empire, m); }
     void message_all(const Message& m) {
         for (int e = ts.num_players - 1; e >= 0; --e) {
             message(e, m);
@@ -265,6 +261,18 @@ void with_diplomacy(Ctx& c, Fn fn) {
     }
     ts.diplomacy.effects.clear();
     ts.diplomacy.hooks = saved;
+    for (const auto& [empire, m] : ts.diplomacy.messages) {
+        c.message(empire, m);
+    }
+    ts.diplomacy.messages.clear();
+}
+
+// The losses of a retreat as a record: star, reason, ships and leaders lost.
+void movement_message(Ctx& c, const MovementEffect& e) {
+    if (e.kind == MovementEffectKind::message && e.v.size() == 5) {
+        c.message(e.v[0],
+                  make_message(MessageKind::retreat_losses).b(2, e.v[1]).b(3, e.v[2]).w(4, e.v[3]).b(6, e.v[4]));
+    }
 }
 
 // ---- espionage ----
@@ -308,6 +316,16 @@ void with_espionage(Ctx& c, Fn fn) {
         std::vector<std::int64_t> row{static_cast<std::int64_t>(fx.kind)};
         row.insert(row.end(), fx.v.begin(), fx.v.end());
         c.effect("espionage", std::move(row));
+        // Both kinds carry the empire and then the record's bytes.
+        if ((fx.kind == EspEffectKind::message || fx.kind == EspEffectKind::message_leader) && fx.v.size() >= 2) {
+            const std::size_t first = fx.kind == EspEffectKind::message ? 3 : 2;  // message: with the priority byte
+            Message m;
+            m.kind = static_cast<int>(fx.v[1]);
+            for (std::size_t i = first; i < fx.v.size() && i - first < m.f.size(); ++i) {
+                m.f[i - first] = static_cast<int>(fx.v[i]) & 0xFF;
+            }
+            c.message(static_cast<int>(fx.v[0]), m);
+        }
     }
     ts.espionage.effects.clear();
 }
@@ -376,6 +394,10 @@ void economy_effects(Ctx& c) {
         c.effect("economy", {static_cast<std::int64_t>(x.kind), x.colony, x.value});
     }
     st.effects.clear();
+    for (const auto& [empire, m] : st.messages) {
+        c.message(empire, m);
+    }
+    st.messages.clear();
     for (auto& n : st.notes) {
         ts.notes.push_back(std::move(n));
     }
@@ -521,6 +543,9 @@ void fleet_pass(Ctx& c, Ai& ai) {
     fl.fleet_pass();
     for (const auto& e : fl.effects) {
         c.effect("ai_fleets", {static_cast<std::int64_t>(e.kind), e.a, e.b});
+        if (e.kind == AiFleetEffectKind::monster_born || e.kind == AiFleetEffectKind::monster_left) {
+            c.message_all(make_message(static_cast<MessageKind>(e.kind)).b(2, e.a));
+        }
     }
 }
 
@@ -554,6 +579,7 @@ bool with_movement(Ctx& c, Fn fn) {
         std::vector<std::int64_t> row{static_cast<std::int64_t>(e.kind)};
         row.insert(row.end(), e.v.begin(), e.v.end());
         c.effect("movement", std::move(row));
+        movement_message(c, e);
     }
     m.effects.clear();
     ts.interesting = m.moved;
@@ -1122,8 +1148,8 @@ void apply_event_effect(Ctx& c, const EventEffect& e) {
                 fl.lose_ship_in_flight(v(0));
                 const AiFleets::FlightLoss& l = fl.last_flight_loss();
                 for (int emp = c.ts.num_players - 1; emp >= 0; --emp) {
-                    c.message(emp, beast_message(l.ship == -1 ? 0xFFFF : l.ship, l.star, l.leader & 0xFF, l.fate,
-                                                 emp == v(0)));
+                    c.message(emp, beast_message(l.ship == -1 ? 0xFFFF : l.ship, l.star, l.leader & 0xFF,
+                                                 l.leader == -1 ? 0 : l.fate, emp == v(0)));
                 }
             });
             break;
@@ -1202,6 +1228,7 @@ void deficit_sale(Ctx& c, int p) {
         };
         h.message = [&c](int player, const std::array<int, 4>& m) {
             c.effect("deficit", {player, m[0], m[1], m[2], m[3]});
+            c.message(player, make_message(static_cast<MessageKind>(m[0])).w(2, m[1]).w(4, m[2]).w(6, m[3]));
         };
         ai.cover_deficit(p, h);
     });
@@ -1246,6 +1273,11 @@ void player_economy_step(Ctx& c) {
             // the gain: with Tactical Combat on, an AI designs its five warship classes (the draws of step 31).
             with_research_designs(c, check);
         }
+        if (ts.players.i16(p, kNetIncome) < 0 && static_cast<std::int32_t>(ts.players.u32(p, kTreasury)) < 50) {
+            c.message(p, make_message(MessageKind::treasury)
+                             .w(2, static_cast<int>(ts.players.u32(p, kTreasury) & 0xFFFF))
+                             .w(4, ts.players.i16(p, kNetIncome)));
+        }
         // Flag the empire when its net income or its freighter capacity is negative (save 0x31FC9 + p).
         if (p < static_cast<int>(ts.interesting.size()) &&
             (ts.players.i16(p, 0xB0) < 0 || ts.players.i16(p, 0x38) < 0)) {
@@ -1261,6 +1293,36 @@ void player_economy_step(Ctx& c) {
         const int owner = ts.ships.i8(s, kShipOwnerByte);
         if (owner >= 0 && owner < 8 && owner < ts.players.count() && is_ai(ts, owner)) {
             ts.ships.w8(s, kShipNewFlag, 0);
+        }
+    }
+}
+
+// What the running events put into the turn summary (0xEF827, step 48): the flux and an anomaly to every empire, a
+// plague, a population boom and a comet to the colony's owner, colonies and stars from the last to the first.
+void event_messages(Ctx& c) {
+    const TurnState& ts = c.ts;
+    const auto running = [&ts](int slot) {
+        const int state = ts.events.u8(slot, 1);
+        return state == 2 || state == 4 || state == 6;
+    };
+    if (running(9)) {
+        c.message_all(make_message(MessageKind::flux));
+    }
+    for (int k = ts.num_colonies - 1; k >= 0; --k) {
+        const int owner = ts.colonies.i8(k, 0);
+        if (owner < 0) {
+            continue;
+        }
+        for (const auto& [slot, note] :
+             {std::pair{16, ColonyNote::plague}, std::pair{17, ColonyNote::boom}, std::pair{2, ColonyNote::comet}}) {
+            if (running(slot) && ts.events.i16(slot, 3) == k) {
+                c.message(owner, colony_message(note, ts.colonies.u8(k, 2)));
+            }
+        }
+    }
+    for (int s = ts.num_stars - 1; s >= 0; --s) {
+        if (running(25) && ts.events.i16(25, 3) == s) {
+            c.message_all(make_message(MessageKind::anomaly).b(2, s));
         }
     }
 }
@@ -1327,6 +1389,7 @@ void with_movement_tables(Ctx& c, EconomyState& st, Fn fn) {
         std::vector<std::int64_t> row{static_cast<std::int64_t>(e.kind)};
         row.insert(row.end(), e.v.begin(), e.v.end());
         c.effect("movement", std::move(row));
+        movement_message(c, e);
     }
     m.effects.clear();
 }
@@ -1515,11 +1578,12 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
     }
     e.message = [&c](int planet, int cause, int leader, int outpost, int owner) {
         c.effect("battles", {11, planet, cause, leader, outpost, owner});
+        c.message(owner, make_message(MessageKind::colony_lost).w(2, planet).w(4, cause).w(6, leader).b(8, outpost));
     };
-    e.rising = [&c](int colony, int rebels, int fighters, bool won, int owner, int lost) {
+    e.rising = [&c, &st](int colony, int rebels, int fighters, bool won, int owner, int lost) {
         c.effect("ground", {colony, rebels, fighters, won ? 1 : 0});
         // Both empires get the record (the colony's owner and the rebels' empire); the planet is a byte.
-        const int planet = c.ts.colonies.i16(colony, 2) & 0xFF;
+        const int planet = st.colonies.i16(colony, 2) & 0xFF;  // the step works on the lent tables
         const Message m = rising_message(planet, rebels, fighters, lost);
         c.message(owner, m);
         c.message(rebels, m);
@@ -1835,10 +1899,15 @@ void battle_step(Ctx& c) {
         with_ai(c, [&](Ai& ai) { ok = ai.join_colony(star, empire); });
         return ok;
     };
-    fx.artifacts = [&c](int empire) {
+    fx.artifacts = [&c](int star, int empire) {
         // The original updates the empire's ship designs inside every gain (an AI's designing draws numbers there),
         // so the update runs inside every gain, not at the research check of step 31 (#192).
-        with_research_designs(c, [empire](Research& r) { r.artifact_technologies(empire); });
+        std::array<int, 2> techs{};
+        with_research_designs(c, [empire, &techs](Research& r) { techs = r.artifact_technologies(empire); });
+        // quirk: with two technologies of which the second finds nothing left, the original says nothing at all
+        if (techs[0] != 0) {
+            c.message(empire, make_message(MessageKind::artifacts).b(2, star).b(3, techs[0]).b(4, techs[1]));
+        }
     };
     star_discoveries(ts, c.r.small, presence, fx);
     with_ai(c, [&c, &ts](Ai& ai) {
@@ -2307,7 +2376,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     with_diplomacy(c, [](Diplomacy& d) { d.ai_messages(); });
                     break;
                 case kStepDiplomacyTurnEnd:
-                    with_diplomacy(c, [](Diplomacy& d) { d.turn_start(); });
+                    with_diplomacy(c, [&ts](Diplomacy& d) { d.turn_start(ts.current_player); });
                     break;
                 case kStepCouncilTrigger:
                     council_trigger(c);
@@ -2318,6 +2387,9 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                             l.offer_roll(p);
                         }
                     });
+                    break;
+                case kStepEventMessages:
+                    event_messages(c);
                     break;
                 default:
                     break;  // UI steps and explicit hook points without a hook: nothing to do

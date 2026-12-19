@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// A film of an event in a framed window over the screen below (docs/re/videos.md "Event clips", issue #225): the
+// original's way to show a small clip during the game. A key or the left button ends it.
+#include <memory>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/video.hpp"
+
+namespace openmoo2::ui {
+
+[[nodiscard]] Expected<std::shared_ptr<const render::Sprite>, std::string> load_event_clip_frame(Assets& assets);
+
+class EventClipScreen final : public Screen {
+public:
+    EventClipScreen(std::shared_ptr<const render::Sprite> frame, std::unique_ptr<VideoPlayer> player);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "event-clip"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    [[nodiscard]] bool scales_with_animation_speed() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] const VideoPlayer* player() const noexcept { return player_.get(); }
+
+private:
+    std::shared_ptr<const render::Sprite> frame_;
+    std::unique_ptr<VideoPlayer> player_;
+};
+
+}  // namespace openmoo2::ui

@@ -13,11 +13,9 @@
 #include <vector>
 
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_message.hpp"
 
 namespace openmoo2::sim {
-
-inline constexpr std::size_t kMessageRecordBytes = 18;
-using MessageRecord = std::array<std::uint8_t, kMessageRecordBytes>;
 
 struct SummaryValue {
     enum class Kind : std::uint8_t {

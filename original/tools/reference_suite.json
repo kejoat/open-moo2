@@ -466,6 +466,17 @@
    }
   },
   {
+   "id": "ui-turn-summary",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "turn summary and invaders' room*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_TURN_SUMMARY_CASES": "refs:ui-turn-summary/cases.txt"
+   }
+  },
+  {
    "id": "ui-build",
    "why": "screens against DOSBox captures",
    "tests": [

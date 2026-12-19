@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The turn summary window (docs/re/turn-reports.md section 4, issue #225): the list of what the turn tells the player,
+// in pages over the galaxy map. The row last under the pointer is drawn brighter; a click on a row opens what it is
+// about.
+#include <array>
+#include <cstddef>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+struct TurnSummaryArt {
+    std::shared_ptr<const render::Sprite> window{};                     // TURNSUM.LBX 0
+    std::array<std::shared_ptr<const render::Sprite>, 2> arrow_up{};    // 1: normal, pressed
+    std::array<std::shared_ptr<const render::Sprite>, 2> arrow_down{};  // 2
+    std::array<std::shared_ptr<const render::Sprite>, 2> close{};       // 3
+    std::shared_ptr<const render::FontSet> fonts{};
+};
+[[nodiscard]] Expected<std::shared_ptr<const TurnSummaryArt>, std::string> load_turn_summary_art(Assets& assets);
+
+struct SummaryRowPlace {
+    int page = 0;
+    std::int32_t y = 0;
+    std::int32_t height = 0;  // of the field, without the gap to the next row
+};
+// The pages of rows with these numbers of text lines.
+[[nodiscard]] std::vector<SummaryRowPlace> place_summary_rows(const std::vector<std::size_t>& line_counts);
+
+class TurnSummaryScreen final : public Screen {
+public:
+    // `open_row` answers a click on a row (a stay when the row opens nothing).
+    using RowHandler = std::function<Transition(std::size_t row)>;
+    TurnSummaryScreen(std::shared_ptr<const TurnSummaryArt> art, std::vector<std::string> rows, RowHandler open_row);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "turn-summary"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] int page() const noexcept { return page_; }
+    [[nodiscard]] int pages() const noexcept { return places_.empty() ? 1 : places_.back().page + 1; }
+    [[nodiscard]] std::size_t chosen() const noexcept { return chosen_; }
+
+private:
+    [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const;
+    void turn_page(int step);
+
+    std::shared_ptr<const TurnSummaryArt> art_;
+    std::vector<std::string> rows_;
+    RowHandler open_row_;
+    std::vector<SummaryRowPlace> places_{};
+    int page_ = 0;
+    std::size_t chosen_ = 0;
+};
+
+}  // namespace openmoo2::ui

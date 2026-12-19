@@ -83,7 +83,8 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
 
     t.diplomacy.mode = tail_u16(save, kCouncilSessionOffset);
     t.council.session = tail_u16(save, kCouncilSessionOffset);
-    t.council.winner = tail_s16(save, kCouncilWinnerOffset);
+    // The winner is not in the save; the original's load sets it to "none" (docs/re/council.md section 1).
+    t.council.winner = -1;
     t.council.next_turn = tail_s16(save, kCouncilNextOffset);
     t.history_index = tail_u16(save, kHistoryIndexOffset);
     for (std::size_t g = 0; g < t.history_scale.size(); ++g) {
@@ -170,9 +171,6 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
     }
     if (after.council.session != before->council.session) {
         put(kCouncilSessionOffset, static_cast<std::uint32_t>(after.council.session), 2);
-    }
-    if (after.council.winner != before->council.winner) {
-        put(kCouncilWinnerOffset, static_cast<std::uint32_t>(after.council.winner), 2);
     }
     if (after.council.next_turn != before->council.next_turn) {
         put(kCouncilNextOffset, static_cast<std::uint32_t>(after.council.next_turn), 2);

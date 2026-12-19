@@ -122,68 +122,96 @@ the recordings as "after step 51" ([`turn-sequence.md`](turn-sequence.md) sectio
 (0x201F9) clears the slot table every 20 stardates when no slot is free.
 **Sound:** the news music (`STREAM.LBX`, three tracks, one at random) starts when the screens open (hypothesis).
 
-## 3. Invader wave (0xFE552, static)
+## 3. Invader wave (0xFE552)
 
-The turn after a wave was deployed (stardate - 1 equals the stardate of the last deployment, [`rule-tables.md`](rule-tables.md))
-and once per empire: the probe finds the invader ship in flight (owner 8, mode 1) with the most trip turns left and its
-destination star. If the star has a colony of the empire (colonised mask) and `rnd(10) >= 5` it shows a popup that names the
-star ("the wave heads for you"), otherwise a general warning popup (two routines, 0x14AAC and 0xC65E3). The `rnd(10)` is a
-draw of the original at that point.
+The first thing a player sees after the turn in which a wave was launched (stardate - 1 equals the stardate of the last launch, save
+0x3288D, [`rule-tables.md`](rule-tables.md)), once per empire: the probe takes the invader ship in flight (owner 8, mode 1) with the
+most trip turns left and its destination star. Only when that star has a colony of the viewer (colonised mask, star +0x38) it draws
+`rnd(10)`; at 4 or less their **room** appears, in every other case the **film**. *Verified* 2026-12-19 in the running original with
+five edited saves (a wave launched at stardate 35001 for the home star, five generator states): two rooms, three films, the same as
+the remake draws from the same states.
+
+- **Room** (0x14AAC): `ANTAROOM.LBX` entry 0 = palette, entry 1 = a 640x480 animation of 55 pictures that are drawn over each other, one
+  every two ticks of the 18.2 Hz clock; after the last one it goes on with picture 25. At the bottom stands one line of `ANTARMSG.LBX`:
+  entry language x 8 + block + `rnd(4)` - 1, block 0 when the wave was launched before stardate 35000, otherwise 4. Font 4, colours
+  `FA FE FF FB FC FD FE FF`, centred at x 330 in a box 550 wide, the last row of the line at the fixed height y 455, rows above it
+  when the line wraps. A key or a click closes it.
+- **Film** (0xC65E3): the clip `ANATKFIN` (288x208) unscaled in the middle of the screen (176, 136) inside a window frame over the galaxy map
+  (`MAINPUPS.LBX` 0x53 at the centre + (3, 1)); the map keeps its colours. The other event films of [`videos.md`](videos.md) go through
+  the same window (*static*).
 
 ## 4. The message queue and the turn summary
 
 **Queue:** 100 records of 18 bytes split between the human and AI empires (capacity 100 / empire count each, save 0x3211E,
 [`formats/save.md`](formats/save.md)), add routine 0xEF629 (one empire) / 0xEF6BE (all empires). Record: byte 0 kind,
-byte 1 priority (a full queue replaces the lowest priority), then kind specific bytes (+2 .. +7). The text of a record is
-built by 0xEEC98 from the **R strings** (`RSTRING?`, packed block): the message formats are R strings 70 .. 149 in a fixed order
-(own names: `rmsg_N`, N = the R string number). The turn summary screen (screen 0x28, `TURNSUM.LBX`: background, two button
-pictures, a 3 entry sheet) lists the records of the empire. The same list is a page of the information screen
-([`info-screen.md`](info-screen.md) "Turn summary"), where it can be read at any time; there a click on a record of kind 0 opens the colony.
-**When it opens by itself** (0xFE0EA, static): when a record qualifies: kinds 4, 5 and 7 always; kind 0 with subtype 4 (shortage)
-and 9 (rising) always, subtypes 0 .. 3 and 5 only while the switch at settings +0xC (0x191BE8) is 0, subtypes 6 .. 8 never;
-kind 9 when the first word is not -1 and the victim byte is set; kind 17 when the empire byte differs from the viewer and the
-switch is 0. Otherwise the list is only reachable with the INFO button of the map.
+byte 1 priority (always 0 in practice; a full queue gives up its lowest priority only for a higher one), then bytes of the kind
+(2 .. 9; the rest is 0). The text of a record is built by 0xEEC98 from the **R strings** (`RSTRING?`, packed block): the message formats
+are R strings 70 .. 149 in a fixed order (own names: `rmsg_N`, N = the R string number).
+
+**When the list opens by itself** (0xFE0EA, static): when a record qualifies: kinds 4, 5 and 7 always; kind 0 with subtype 4
+(shortage) and 9 (rising) always, the other subtypes only while the switch at settings +0xC (0x191BE8) is 0, subtypes 6 .. 8 never;
+kinds 8 and 16 never; kind 9 when the first word is not -1 and the victim byte is set; kind 17 when the first empire differs from the
+viewer and the switch is 0; the others while the switch is 0. The shown mask (save 0x3283E, one bit per empire) is set when the list
+opens, and a loaded game counts as shown, so a saved game never opens it again (*verified*).
+
+**Producers** (every row compared with recorded turns of the original where "records" says so: 1471 turns, 2952 records equal byte by
+byte except the two unset bytes of kind 9 without a ship, `tests/sim/turn_steps_test.cpp`, 2026-12-19):
 
 | Kind (+3 subtype) | R string | Meaning (own words) | Producer in the turn | Fields |
 |---|---|---|---|---|
-| 0 / 0 | 81 | building scrapped for money | colony step (22) | +4 building, +6 BC |
-| 0 / 1 | 82 (+ 83 .. 89 for ship, refit, spy, android, freighters; 90, 91 next in queue) | production finished | colony step | +4 item |
-| 0 / 2, 3 | 92, 93 | the last conquered pops of a race annihilated / assimilated | colony step | +4 race, +5 |
-| 0 / 4 | 94 .. 96 | starvation: food and / or industry short | colony step | +4 food, +5 industry |
-| **0 / 5** | **97, 98, 99, 100, 101** | **settlers arrived** (singular / plural), **all killed by a blockade**, **killed by the population limit** (singular / plural) | pop transports (step 33, 0xFF212) | +2 colony, +4 arrived, +5 killed by limit, +6 blockade (bit of the star's mask) |
-| 0 / 6, 7, 8 | 102, 103, 104 | plague, boom, comet continue | event messages (step 48, 0xEF827) | +2 colony |
-| **0 / 9** | **105 .. 110** | **rising**: own rebels liberated the colony (losses in the fight) or died; a foreign rebel force liberated one of your colonies; you suppressed rebels | ground pass (step 38, 0xED260), once for the colony's owner and once for the rebel empire | +4 rebel empire, +5 rebels, +6 their losses |
-| 0 / 10, 11 | 111, 112 | an android build blocked / replaced a pop | colony step | |
-| 1, 2 | 71, 72 | two empires allied / at war | diplomacy | +2, +4 empires |
-| 4 | 73 | treasury low: amount and income | player economy (step 31) | +2, +4 |
-| 5 | 74 | ship lost out of supply range | supply recall (29) | ship, star, leader trailer |
-| 6 | 75, 76 | ship scrapped | | |
-| 7 | 79 (80) | colony or outpost lost, cause word (R 146 .. 149), "killed" trailer | colony destruction (0xDCDAC) | +2 planet, +4 cause, +6 leader |
-| **9** | **114 .. 116, 143 .. 145** | **ship lost in flight** (warp beast of the event kind 26): the beast lurks (no ship), ate your ship (names the star), or ate a ship of a race; the **officer trailer**: killed, escaped to the pool, escaped to another ship of the group | ship loss routine 0x100618 (event kind 26) | +2 ship (0xFFFF none), +4 star, +5 leader record, +6 fate 0 / 1 / 2, +7 the victim's own message |
-| 3 | - | prints nothing | - | - |
-| 8, 10 .. 22 | 113, 117 .. 142 | hyperspace flux, spies, mines, retreat losses, treaty changes, monsters, artifacts, dismissed leader, other | other steps (not examined) | [`info-screen.md`](info-screen.md) "Turn summary" |
+| 0 / 0 | 81 | building scrapped for money, or a finished "new colony in this system" item without a free planet | colony step (22), the first small step | +2 planet, +4 building (16 bit), +6 BC |
+| 0 / 1 | 82 (+ 83 .. 89 for ship, refit, spy, android, freighters; 90, 91 next in queue) | production finished | colony step | +2 planet, +4 item, +6 next item, +8 a refit, +9 the queue goes on |
+| 0 / 2, 3 | 92, 93 | the last conquered pops of a race annihilated / assimilated | colony step | +2 planet, +4 race |
+| 0 / 4 | 94 .. 96 | starvation: food and / or industry short | colony step | +2 planet, +4 food, +5 industry |
+| **0 / 5** | **97, 98, 99, 100, 101** | **settlers arrived** (singular / plural), **all killed by a blockade**, **killed by the population limit** (singular / plural) | pop transports (step 33, 0xFF212) | +2 planet, +4 arrived, +5 killed by limit, +6 blockade (bit of the star's mask) |
+| 0 / 6, 7, 8 | 102, 103, 104 | plague, boom, comet continue | event messages (step 48, 0xEF827), to the colony's owner | +2 planet |
+| **0 / 9** | **105 .. 110** | **rising**: own rebels liberated the colony (losses in the fight) or died; a foreign rebel force liberated one of your colonies; you suppressed rebels | ground pass (step 38, 0xED260), once for the colony's owner and once for the rebel empire | +2 planet, +4 rebel empire, +5 rebels, +6 their losses |
+| 0 / 10, 11 | 111, 112 | an android build found no room / replaced a pop | colony step | +2 planet, +4 race of the replaced pop |
+| 1, 2, 5, 12, 13 | 71, 72, 74, 120, 121 | alliance, war, ship lost out of supply range, two more | **no routine of 1.31 sends them** (static: all calls of both add routines) | |
+| 4 | 73 | treasury below 50 BC with a negative income | player economy (step 31) | +2 treasury, +4 income |
+| 6 | 75, 76 | ship scrapped for money at a star / in flight | money recovery of the colony step | +2 star, +4 BC, +6 ship |
+| 7 | 79 (80) | colony or outpost (R 77 / 78) lost, cause word (R 146 .. 149), the leader died too | colony destruction (0xDCDAC), all steps that destroy colonies | +2 planet, +4 cause, +6 leader or -1, +8 outpost |
+| 8 | 113 | the hyperspace flux goes on | event messages, all empires | |
+| **9** | **114 .. 116, 142 .. 145** | **ship lost in flight** (warp beast): the beast lurks (no ship), ate your ship (names the star), or ate a ship of a race; the **officer trailer**: killed, escaped to the pool, escaped to another ship of the group | ship loss routine 0x100618 (event kind 26) | +2 ship (0xFFFF none, then +4 / +5 are not set), +4 star, +5 leader record, +6 fate 0 / 1 / 2, +7 the victim's own message |
+| 10, 11 | 117; 118, 119 | spies sent against a race lost; defending spies lost | espionage (step 4) | +2 race; +2 count |
+| 14 | 122, 123, reason 139 .. 141, 142 | ships (and leaders) lost in a retreat | ship movement | +2 star, +3 reason, +4 ships, +6 leaders |
+| 15 | 126, 127 (124, 125) | a spy was caught: the leader's part only for his own empire; whether someone else was framed | espionage | +2, +3 empires, +4 leader, +5 the empire told in full |
+| 16 | 128 | an anomaly still rages at a star | event messages, all empires | +2 star |
+| 17 | 129 .. 133 | a treaty between two empires changed since the last turn | diplomacy turn start (0x1FEF5), to everyone who knows one of the two | +2 text 0 .. 3, +3, +4 empires |
+| 18, 19 | 134, 135 | a monster was born / has left | monster step, all empires | +2 star |
+| 20 | 136 | technologies found in ancient artifacts | first small step | +2 star, +3, +4 technologies |
+| 21 | 137 | a joke: only at stardate 3502.4 when the computer's date is 1 April | event messages, all empires | |
+| 22 | 138 | a leader dismissed for lack of money | money recovery | +2 leader |
+
+Quirks (all *static*): the text for an expired peace never appears, because its test compares an address instead of the counter;
+an artifact find of two technologies of which the second finds nothing left sends no record at all.
 
 Order inside the turn: records are appended when their step runs (step 22 colony step before 33 before 38 before 48), so the list
-shows the colony step's records first. The same message goes to every empire queue (the all-empires add), the victim's own
-variant has the flag byte +7 set.
+shows the colony step's records first.
 
-Pop losses by blockade, rebels and ship losses are the cases of this issue; the "lost transports" of the issue title are the settlers
-killed in transit (kind 0 / 5).
+### The list window (verified 2026-12-19, pixel by pixel)
+
+Over the galaxy map: `TURNSUM.LBX` entry 0 at (84, 51), the arrows (entries 1, 2) at (441, 95) and (441, 353), CLOSE (entry 3) at (242, 374).
+A row is a diamond (the character `^` of font 4) at x 105 and the text from x 118, wrapped at 320 pixels, lines 17 apart. The first row
+of a page starts at y 103. A row is as high as its printed lines x 17 rounded down to whole tens (10, 30, 50, 60 ...), then 8 pixels
+follow; a row that would end below y 373 opens the next page. One row is bright (colours `6E 75 74 73 74 74 75 76`, the others
+`6E 72 71 71 71 72 72 73`): first the first one, then the one the pointer touched last; it stays bright when the pointer leaves the list.
+The arrows turn whole pages. A click on a row of kind 0 opens the screen of that colony, and the list comes back on the same page
+afterwards; on the other kinds nothing happens. CLOSE, ESC and a click outside the window close the list.
 
 ## 5. What the remake shows
 
-| Case | Original | Remake (after #225) |
+| Case | Original | Remake |
 |---|---|---|
-| research box, colonise question, arrival report, leader offer | probe chain 3 .. 8 | shown (the order 3, 7, 8 is kept; 6 is not run after a turn) |
+| order after the turn | landing and star reports, the probe chain of section 1, the research box, the list | landing, star report, wave, news, colonise questions, research box, list |
 | event announcements | GNN screens, 2 pages per event, draws `rnd(4)` | **the story of every announced slot as a notice box** over the map, slot order, text entry and draws as in section 2 (`sim::collect_news`, `app/turn_reports.cpp`); no studio, no intro page (its line is chosen and drawn, not shown), no picture, no music; placeholders filled: colony, star, two numbers with plural endings, race of the subject and the second empire with "the" / "your"; the other codes (research field, leaders, technologies, richness) are dropped |
-| invader wave popup | yes | not shown (the popup's text is not decoded); the `rnd(10)` draw is not made |
-| settlers arrived / killed / blockaded | message record 0 / 5 | record made by step 33 (effect `message`), shown as a box |
-| rising | message record 0 / 9 (two records) | the record for both empires with the original's text choice, shown as a box |
-| ship (and officer) lost to the warp beast | message record 9 | record for every empire (victim flag), the victim's box names the star and the officer's fate |
-| turn summary screen | list of the records | no window after the turn: one box per message that opens the summary (section 4); the list is a page of the information screen (#237) and knows every kind; the remake's turn does not produce records of the other kinds yet |
+| invader wave | room or film, `rnd(10)` and `rnd(4)` | the same (`sim::invader_notice`, `ui::InvaderRoomScreen`, `ui::EventClipScreen`); without a sound output (`--mute`) no film, like all films |
+| all records of section 4 | queue and list | the same records; the queue is written into the saved game like the original's (`save/message_queue.hpp`), the list is `ui::TurnSummaryScreen` |
+| switches of section 4 (settings +0: the list never opens by itself, +0xC: fewer records open it) | yes | the same, on the settings page of the GAME menu (#236); the information screen lists every record (#237) |
+| map behind the list and the wave's film | without the picture of the TURN button that the main screen draws over the frame | drawn with it: three pixels at (544, 443) differ, the only ones outside the pointer |
 
-The records are an effect `message` of the turn (`empire, kind, priority, bytes 2..7`), not part of the saved game: the original's
-queue lives in the save, the remake keeps the records of the last turn for the information screen and does not save them.
+The turn creates a record as an effect `message` (`empire, kind, priority, bytes 2 .. 9`); the front end adds the 1 April record and stores
+all of them in the save's queue.
 
 ## 6. Captures of the original (2026-12-18, 1.31 EN, headless instance 78)
 
@@ -193,16 +221,6 @@ Results: the intro page appears first with a line of the archive; a click shows 
 the monitor; with three events the second intro page uses the "elsewhere" lines (entries 4 .. 7); the order is the slot order;
 a last click returns to the galaxy map with the date advanced. The kind 6 story names the amount and "your" for the human
 (placeholder pair 0x8F, 0x90); kind 9 shows variant 3 (new) with the monitor picture of entry 11.
-
-### The turn summary screen (verified 2026-12-18)
-
-Provoked by a save whose treasury is negative (-50 BC): the turn scraps two buildings of the home colony and the summary opens by
-itself. Layout (640x480 capture): the window is the 380 x 350 picture `TURNSUM.LBX` entry 0 at (85, 50) with the title in the top bar;
-the rows are green text with a diamond bullet at x = 118, the text of a row wraps after about 313 pixels, lines 17 pixels apart and
-4 more pixels between two rows (first row at y = 103); a scroll arrow (entries 1 and 2, 11 x 15, two frames each) at the right
-edge of the window top and bottom, and a CLOSE button (entry 3, 65 x 19) centred at the bottom. The first record of the list was the
-building listed first by the colony step; a second record of the same kind followed. The remake does not draw this screen yet
-(open: #225 follow-up); the boxes of section 5 carry the same texts.
 
 ### Story placeholders checked against the running original (verified 2026-12-18)
 
@@ -255,7 +273,14 @@ Static (decompiled routines of the per-battle caller, the popup, the report buil
   Pixel positions of every text equal the captured box (title, names, headings, two rows, result); frame pattern colours and the CLOSE
   button were compared by eye only. The sim hook is `TurnHooks::battle_summary` (`CombatSummary`, filled in `Combat::strategic_combat`
   where the end message is made; `BattleEnv::auto_battle_done`).
-- **Not shown** (logged as a warning, nothing guessed): a report whose side is a non-player (the original prints literals of its
-  program, not in the player's data) and both notices at the extra star (its name is such a literal too).
+- **Sides that are no empires** (0x40CC3, *verified* 2026-12-19 for the invaders and the guardian): the report names them with words of the
+  program. The remake takes the same words from the player's data: E strings 659 (9), 173, 246, 272, 281, 324 (10 .. 14) and, for the
+  invaders (8), the middle one of the three words of E 0x1FF in English (the race name E 658 has one letter more than the
+  original's word). In the other languages the original prints its English words; the remake uses the translated race names E 658 ff.
+  (deliberate). The extra star has no name in a save; both notices take it from the last word of H string 0x68 (the original: a word
+  of its program, the same in English and German).
+- When nobody is attacked: monsters and invaders that already stand at a star (mode 0) do not attack at the end of a turn, ships that
+  arrive do. A dragon that arrives at a colony first asks for money (a dialog with its picture, 500 BC in the test); refusing starts the
+  attack. *verified* 2026-12-19.
 - Order at the human's end: target dialogs -> popup -> (fight) -> report -> the other reports of the turn. The box 0x3FDAA is what
   shows the report; it has no further visible output (*hypothesis*: the same routine only clears the screen after it).

@@ -190,6 +190,7 @@ void controller_pass(TurnState& ts, int base_refund) {
                 owner, kPlTreasury,
                 static_cast<std::int64_t>(static_cast<std::int32_t>(ts.players.u32(owner, kPlTreasury))) + base_refund);
             ts.effects.push_back({ts.step, "turn", {1, owner, c, base_refund}});
+            push_message(ts, owner, colony_message(ColonyNote::scrapped, planet).w(4, kColonyBaseId).w(6, base_refund));
         }
     }
 }
@@ -275,7 +276,7 @@ void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence
                 ts.stars.w8(s, kStSpecial, r.discovery_marker[4] + e);
                 ts.stars.w8(s, kStArtifactDone, 1);
                 if (effects.artifacts) {
-                    effects.artifacts(e);
+                    effects.artifacts(s, e);
                 } else {
                     ts.notes.emplace_back("star " + std::to_string(s) + ": the artifact technologies are off");
                 }

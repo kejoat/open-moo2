@@ -26,6 +26,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_reports.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -147,6 +148,44 @@ void take_over(TurnState& ts, TurnState& orig) {
     ts.invaders = orig.invaders;
 }
 
+// A record of the turn summary as "empire: bytes". The original leaves old bytes of its stack in the warp beast's
+// record: behind its flag, and as star and officer when the beast ate no ship. They are not compared.
+std::string record_text(int empire, const MessageRecord& b) {
+    std::ostringstream o;
+    o << empire << ":";
+    const std::size_t end = b[0] == static_cast<std::uint8_t>(MessageKind::warp_beast) ? 8 : b.size();
+    const bool no_ship = end == 8 && b[2] == 0xFF && b[3] == 0xFF;
+    for (std::size_t i = 0; i < end; ++i) {
+        o << " " << (no_ship && (i == 4 || i == 5) ? 0 : static_cast<int>(b[i]));
+    }
+    return o.str();
+}
+
+// The records the original added in a step: "message" and six words, the 18 bytes and the empire in the last one.
+std::vector<std::string> recorded_messages(const RefStep& step) {
+    std::vector<std::string> out;
+    for (const auto& call : step.calls) {
+        std::istringstream ls(call);
+        std::string name;
+        ls >> name;
+        if (name != "message") {
+            continue;
+        }
+        std::array<std::uint8_t, kMessageRecordBytes + 6> raw{};
+        for (std::size_t w = 0; w < 6; ++w) {
+            long long v = 0;
+            ls >> v;
+            for (std::size_t k = 0; k < 4; ++k) {
+                raw[4 * w + k] = static_cast<std::uint8_t>(static_cast<std::uint64_t>(v) >> (8 * k));
+            }
+        }
+        MessageRecord b{};
+        std::copy_n(raw.begin(), b.size(), b.begin());
+        out.push_back(record_text(static_cast<std::int8_t>(raw[20]), b));
+    }
+    return out;
+}
+
 // The nebula pictures of the reference run, one per line: x y width height and the cells in hex. No file: none.
 std::vector<MovementNebula> read_nebulae(const fs::path& path) {
     std::vector<MovementNebula> out;
@@ -236,6 +275,7 @@ TEST_CASE("turn loop: every step of a turn equals the original's", "[turn][steps
     REQUIRE_FALSE(cases.empty());
 
     int equal_turns = 0;
+    std::size_t compared_records = 0;
     std::map<int, int> step_runs;
     std::map<int, int> step_differs;
     for (const auto& path : cases) {
@@ -290,7 +330,27 @@ TEST_CASE("turn loop: every step of a turn equals the original's", "[turn][steps
             std::ostringstream out;
             const std::size_t diff = compare(s, orig, verbose ? 100000 : 8, out);
             ++step_runs[run.step];
-            if (diff != 0 || got != want.draws || s.rng.seed() != want.state) {
+            std::vector<std::string> records;
+            for (const auto& e : s.effects) {
+                if (const auto m = message_of(e); m && e.step == run.step) {
+                    records.push_back(record_text(m->first, message_bytes(m->second)));
+                }
+            }
+            const std::vector<std::string> original_records = recorded_messages(want);
+            compared_records += original_records.size();
+            const bool same_records = records == original_records;
+            if (!same_records) {
+                out << "    summary records: C++ " << records.size() << ", original " << original_records.size()
+                    << "\n";
+                for (std::size_t i = 0; i < std::max(records.size(), original_records.size()); ++i) {
+                    const std::string a = i < records.size() ? records[i] : "-";
+                    const std::string b = i < original_records.size() ? original_records[i] : "-";
+                    if (a != b) {
+                        out << "      " << a << "   original " << b << "\n";
+                    }
+                }
+            }
+            if (!same_records || diff != 0 || got != want.draws || s.rng.seed() != want.state) {
                 ++step_differs[run.step];
                 wrong.push_back(run.step);
                 std::size_t first = 0;
@@ -336,6 +396,7 @@ TEST_CASE("turn loop: every step of a turn equals the original's", "[turn][steps
         CHECK(same);
     }
     std::cout << "turns with every step equal: " << equal_turns << " of " << cases.size() << "\n";
+    std::cout << "summary records compared: " << compared_records << "\n";
     for (const auto& [step, n] : step_differs) {
         std::cout << "  step " << step << ": differs in " << n << " of " << step_runs[step] << "\n";
     }

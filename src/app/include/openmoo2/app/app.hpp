@@ -31,6 +31,7 @@
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/sim/score_view.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/map_camera.hpp"
@@ -166,12 +167,15 @@ struct Session {
     // The planet of a colony just founded by a colony ship (YES of the colonise question): the landing scene, the star
     // name prompt and the colony screen follow on the map's next prompt (docs/re/colonise-question.md, #205).
     std::optional<std::uint16_t> pending_landing{};
-    // The texts of the turn's reports (random event news, messages of the turn summary) not shown yet, in the
-    // original's order (app/src/turn_reports.cpp, docs/re/turn-reports.md, #225).
+    // The texts of the turn's news (random events) not shown yet, in the original's order, and whether the turn summary
+    // opens after them (app/src/turn_reports.cpp, docs/re/turn-reports.md, #225).
     std::vector<std::string> pending_reports{};
-    // The viewer's messages of the last turn end for the information screen's turn summary; without one the save's own
-    // queue counts (the remake's turn does not write that queue).
-    std::optional<std::vector<sim::MessageRecord>> turn_messages{};
+    // The turn summary opens when the player is back on the map (the records are in the save's queue).
+    bool pending_summary = false;
+    // The announcement of an invader wave, shown before the news: their room or the clip.
+    std::optional<sim::InvaderNotice> pending_invaders{};
+    // The empire whose election the human accepted, -1 = none: in the original's memory only, not in a save.
+    int council_winner = -1;
     // Another game starts (loaded or new): nothing of the last one goes on. Its notices still to show, its orders for
     // the council, its end, its journal and settings are gone; only the invaders' tables stay, as in the original
     // (`invader_prices`).
@@ -181,7 +185,9 @@ struct Session {
         pending_star_report.reset();
         pending_landing.reset();
         pending_reports.clear();
-        turn_messages.reset();
+        pending_summary = false;
+        pending_invaders.reset();
+        council_winner = -1;
         info_state_of.clear();
         pending_effects.clear();
         game_end.reset();

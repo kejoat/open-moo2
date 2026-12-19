@@ -75,10 +75,10 @@ struct StarPresence {
 
 // What specials 7 and 10 do beyond the marker (they need the colony and research ports, which live in the turn loop):
 // `join(star, empire)` founds the joining colony (false: no planet with the planet special 7, a note is made),
-// `artifacts(empire)` gives the artifact technologies. Empty functions leave the marker only.
+// `artifacts(star, empire)` gives the artifact technologies. Empty functions leave the marker only.
 struct DiscoveryEffects {
     std::function<bool(int star, int empire)> join{};
-    std::function<void(int empire)> artifacts{};
+    std::function<void(int star, int empire)> artifacts{};
 };
 
 // Step 25, after the battles: for every star, last first, a claimed marker of the last turn is cleared (with the

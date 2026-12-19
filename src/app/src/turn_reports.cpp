@@ -2,7 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/app/turn_reports.hpp"
 
+#include <algorithm>
 #include <array>
+#include <ctime>
 #include <format>
 
 #include "battle_questions.hpp"
@@ -10,13 +12,19 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/save/colonies_list.hpp"
+#include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/event_clip_screen.hpp"
 #include "openmoo2/ui/info_screen.hpp"
+#include "openmoo2/ui/invader_room_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/planet_words.hpp"
+#include "openmoo2/ui/turn_summary_screen.hpp"
+#include "openmoo2/ui/video.hpp"
 
 namespace openmoo2::app {
 
@@ -25,6 +33,19 @@ namespace {
 // JIMTEXT2 messages " the " and "your" (entry = 6 x number + language).
 constexpr std::size_t kTextThe = 0x3D, kTextYour = 0x3E;
 constexpr int kResearchFieldCount = 83, kApplicationCount = 212;
+// The turn into this stardate brings a message of its own when the computer's date is 1 April.
+constexpr std::int64_t kJokeStardate = 35024;
+
+bool first_of_april() {
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+#ifdef _WIN32
+    const bool ok = localtime_s(&local, &now) == 0;
+#else
+    const bool ok = localtime_r(&now, &local) != nullptr;
+#endif
+    return ok && local.tm_mon == 3 && local.tm_mday == 1;
+}
 
 std::string event_archive(unsigned language) {
     constexpr std::array<char, 6> letters{'E', 'G', 'F', 'S', 'I', 'E'};
@@ -229,6 +250,8 @@ StoryValues story_values(const sim::StoryArgs& g, int viewer, const StoryNames& 
 
 void collect_turn_reports(Session& session, sim::TurnState& state) {
     session.pending_reports.clear();
+    session.pending_invaders = sim::invader_notice(state.ships, state.num_ships, state.stars, state.stardate,
+                                                   state.invaders.last_attack, session.viewer, state.rng);
     if (!session.files || !session.assets || !session.save) {
         return;
     }
@@ -303,36 +326,104 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
         }
         session.pending_reports.push_back(done.text);
     }
-    // The messages of the turn summary for the viewer, in the order the turn made them. All are kept for the
-    // information screen; the switches of the GAME menu's settings page only decide which are shown now.
-    session.turn_messages.emplace();
-    std::vector<sim::SummaryMessage> shown;
+}
+
+void store_turn_messages(Session& session, save::SaveFile& next, const sim::TurnState& state) {
+    std::vector<std::pair<int, sim::Message>> messages;
     for (const sim::TurnEffect& e : state.effects) {
-        if (e.source != "message" || e.v.size() != 9 || e.v[0] != viewer) {
-            continue;
-        }
-        sim::Message m;
-        m.kind = static_cast<int>(e.v[1]);
-        m.priority = static_cast<int>(e.v[2]);
-        for (std::size_t i = 0; i < 6; ++i) {
-            m.f[i] = static_cast<int>(e.v[3 + i]);
-        }
-        const sim::MessageRecord record = sim::message_bytes(m);
-        session.turn_messages->push_back(record);
-        if (session.options.turn_summary && sim::message_opens_summary(m, viewer, session.options.serious_reports)) {
-            shown.push_back(sim::summary_message(state, viewer, record, session.assets->language() == 4));
+        if (auto message = sim::message_of(e)) {
+            messages.push_back(*message);
         }
     }
-    auto texts = ui::summary_texts(*session.assets, shown);
+    if (state.stardate == kJokeStardate && first_of_april()) {
+        for (int empire = state.num_players; empire-- > 0;) {
+            messages.emplace_back(empire, sim::make_message(sim::MessageKind::joke));
+        }
+    }
+    save::write_queued_messages(next, messages);
+    // The player's two switches: the list never opens by itself, or for serious messages only.
+    const auto mine = save::queued_messages(next, session.viewer);
+    session.pending_summary =
+        session.options.turn_summary && std::ranges::any_of(mine, [&](const sim::MessageRecord& record) {
+            return sim::message_opens_summary(sim::message_from_bytes(record), session.viewer,
+                                              session.options.serious_reports);
+        });
+}
+
+constexpr std::string_view kWaveClip = "ANATKFIN";
+
+ui::Transition next_invader_notice(Session& session) {
+    if (!session.pending_invaders || !session.assets || !session.files) {
+        return ui::Transition::stay();
+    }
+    const sim::InvaderNotice notice = *session.pending_invaders;
+    session.pending_invaders.reset();
+    if (notice.room) {
+        auto art = ui::load_invader_room_art(*session.assets, notice.line);
+        if (!art) {
+            OPENMOO2_LOG_WARN("app", "{}", art.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::make_unique<ui::InvaderRoomScreen>(std::move(*art)));
+    }
+    if (session.audio_sink == nullptr) {  // no clips without a sound sink
+        return ui::Transition::stay();
+    }
+    auto frame = ui::load_event_clip_frame(*session.assets);
+    auto clip = make_video_loader(*session.files, *session.audio_sink)(kWaveClip);
+    if (!frame || !clip) {
+        OPENMOO2_LOG_WARN("app", "the film of a wave is skipped: {}", !frame ? frame.error() : clip.error());
+        return ui::Transition::stay();
+    }
+    return ui::Transition::push(std::make_unique<ui::EventClipScreen>(std::move(*frame), std::move(*clip)));
+}
+
+ui::Transition next_turn_summary(Session& session) {
+    if (!session.pending_summary || !session.save || !session.assets) {
+        return ui::Transition::stay();
+    }
+    session.pending_summary = false;
+    auto art = ui::load_turn_summary_art(*session.assets);
+    auto state = save::to_turn_state(*session.save, session.save_name);
+    if (!art || !state) {
+        OPENMOO2_LOG_WARN("app", "turn summary: {}", !art ? art.error() : state.error().message);
+        return ui::Transition::stay();
+    }
+    // One translation names the spy's side before the ruler.
+    const bool spy_word_first = session.assets->language() == 4;
+    std::vector<sim::SummaryMessage> messages;
+    for (const sim::MessageRecord& record : save::queued_messages(*session.save, session.viewer)) {
+        messages.push_back(sim::summary_message(*state, session.viewer, record, spy_word_first));
+    }
+    auto texts = ui::summary_texts(*session.assets, messages);
     if (!texts) {
         OPENMOO2_LOG_WARN("app", "turn summary: {}", texts.error());
-        return;
+        return ui::Transition::stay();
     }
-    for (std::string& text : *texts) {
-        if (!text.empty()) {
-            session.pending_reports.push_back(std::move(text));
+    std::vector<std::string> rows;
+    std::vector<int> colonies;  // per row: the viewer's colony it is about, or -1
+    for (std::size_t i = 0; i < messages.size(); ++i) {
+        if (!(*texts)[i].empty()) {
+            rows.push_back(std::move((*texts)[i]));
+            colonies.push_back(messages[i].colony);
         }
     }
+    auto shown = std::make_shared<save::SaveFile>(*session.save);
+    save::set_messages_shown(*shown, session.viewer);
+    session.save = std::move(shown);
+    OPENMOO2_LOG_INFO("app", "turn summary: {} records", rows.size());
+    return ui::Transition::push(std::make_unique<ui::TurnSummaryScreen>(
+        *art, std::move(rows), [&session, colonies = std::move(colonies)](std::size_t row) -> ui::Transition {
+            if (row >= colonies.size() || colonies[row] < 0) {
+                return ui::Transition::stay();
+            }
+            auto screen = open_colony_screen(session, static_cast<std::uint16_t>(colonies[row]));
+            if (!screen) {
+                OPENMOO2_LOG_WARN("app", "{}", screen.error());
+                return ui::Transition::stay();
+            }
+            return ui::Transition::push(std::move(*screen));
+        }));
 }
 
 ui::Transition next_turn_report(Session& session) {

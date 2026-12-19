@@ -5,8 +5,11 @@
 #include "openmoo2/sim/turn_reports.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <utility>
+#include <vector>
 
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2::sim;
 
@@ -156,6 +159,37 @@ TEST_CASE("news: a monster's told target is cleared, a quiet running monster say
     CHECK(ev.u16(20, 3) == 0xFFFF);
 }
 
+TEST_CASE("messages: a record travels through the turn's effects") {
+    TurnState ts;
+    ts.step = 31;
+    const Message m = make_message(MessageKind::colony_lost).w(2, 300).w(4, 2).w(6, -1).b(8, 1);
+    push_message(ts, 3, m);
+    REQUIRE(ts.effects.size() == 1);
+    const auto back = message_of(ts.effects[0]);
+    REQUIRE(back.has_value());
+    CHECK(back->first == 3);
+    CHECK(back->second == m);
+    CHECK_FALSE(message_of({31, "deficit", {1, 2, 3}}).has_value());
+}
+
+TEST_CASE("messages: which kinds open the summary") {
+    const auto opens = [](MessageKind k, bool quiet) {
+        return message_opens_summary(make_message(k).b(3, 1), 0, quiet);
+    };
+    CHECK(opens(MessageKind::treasury, true));
+    CHECK(opens(MessageKind::colony_lost, true));
+    CHECK_FALSE(opens(MessageKind::flux, false));
+    CHECK_FALSE(opens(MessageKind::anomaly, false));
+    CHECK(opens(MessageKind::treaty, false));
+    CHECK_FALSE(message_opens_summary(make_message(MessageKind::treaty).b(3, 2), 2, false));  // the viewer's own
+    CHECK(opens(MessageKind::monster_born, false));
+    CHECK_FALSE(opens(MessageKind::monster_born, true));
+    CHECK_FALSE(message_opens_summary(colony_message(ColonyNote::plague, 1), 0, false));
+    CHECK(message_opens_summary(colony_message(ColonyNote::no_room, 1), 0, false));
+    CHECK(message_opens_summary(colony_message(ColonyNote::starvation, 1), 0, true));
+    CHECK_FALSE(message_opens_summary(colony_message(ColonyNote::produced, 1), 0, true));
+}
+
 TEST_CASE("messages: when the summary opens by itself, and the byte round trip") {
     CHECK(message_opens_summary(rising_message(1, 1, 1, 1), 0, true));
     CHECK_FALSE(message_opens_summary(settlers_message(1, 1, 0, false), 0, true));
@@ -164,4 +198,43 @@ TEST_CASE("messages: when the summary opens by itself, and the byte round trip")
     CHECK_FALSE(message_opens_summary(beast_message(3, 1, 0xFF, 0, false), 0, true));
     const Message m = beast_message(0x123, 9, 4, 1, true);
     CHECK(message_from_bytes(message_bytes(m)) == m);
+}
+
+TEST_CASE("messages: the wave notice comes the turn after the launch, the room only for an own star") {
+    RecordTable ships{0x81, 3};
+    RecordTable stars{0x71, 4};
+    const auto invader = [&ships](int s, int star, int way) {
+        ships.w8(s, 0x63, 8);
+        ships.w8(s, 0x64, 1);
+        ships.w16(s, 0x65, 500 + star);
+        ships.w8(s, 0x6D, way);
+    };
+    invader(0, 1, 4);
+    invader(2, 3, 9);  // the longest way decides
+    stars.w8(3, 0x38, 1 << 2);
+    Rng rng{1};
+    CHECK_FALSE(invader_notice(ships, 3, stars, 35010, 35010, 2, rng).has_value());
+    CHECK_FALSE(invader_notice(ships, 3, stars, 35012, 35010, 2, rng).has_value());
+    const auto other = invader_notice(ships, 3, stars, 35011, 35010, 0, rng);
+    REQUIRE(other.has_value());
+    CHECK_FALSE(other->room);
+    CHECK(rng.seed() == 1);  // no draw for an empire the wave does not head for
+    int rooms = 0;
+    for (std::uint32_t seed = 1; seed <= 400; ++seed) {
+        Rng r{seed * 7919};
+        const auto late = invader_notice(ships, 3, stars, 35011, 35010, 2, r);
+        Rng r2{seed * 7919};
+        const auto early = invader_notice(ships, 3, stars, 34001, 34000, 2, r2);
+        REQUIRE(late.has_value());
+        REQUIRE(early.has_value());
+        REQUIRE(late->room == early->room);
+        if (late->room) {
+            ++rooms;
+            CHECK(late->line >= 4);
+            CHECK(late->line <= 7);
+            CHECK(early->line == late->line - 4);
+        }
+    }
+    CHECK(rooms > 110);  // four of ten
+    CHECK(rooms < 210);
 }

@@ -379,6 +379,8 @@ std::pair<bool, bool> Economy::complete_troop(int c, int q) {
                 ok = false;
             } else {
                 s_.effects.push_back({EffectKind::pop_replaced, c, 0});
+                s_.messages.emplace_back(own, colony_message(ColonyNote::pop_replaced, planet_of(c))
+                                                  .b(4, static_cast<int>(pop_word(c, pick_k) & kPopRace)));
                 remove_pop(c, pick_k);
             }
         }
@@ -387,6 +389,7 @@ std::pair<bool, bool> Economy::complete_troop(int c, int q) {
     }
     if (!ok) {
         s_.effects.push_back({EffectKind::no_room, c, 0});
+        s_.messages.emplace_back(own, colony_message(ColonyNote::no_room, planet_of(c)));
         return {true, replaced};
     }
     const int job = q == 0xFFFA ? 2 : (q == 0xFFFB ? 1 : 0);
@@ -784,6 +787,10 @@ void Economy::apply_production(int c, bool spy_added) {
     }
     if (cost <= progress) {
         const int qs = col.i16(c, cQueue0);
+        Message done = colony_message(ColonyNote::produced, planet_of(c)).w(4, qs);
+        if (qs < -99 && s_.ships.u8(-(qs + 100), kShipMode) == kShipModeRefit) {
+            done.b(8, 1);
+        }
         if (col.i16(c, cQueue1) == -1) {
             col.w16(c, cBuilt, q);
         }
@@ -838,7 +845,9 @@ void Economy::apply_production(int c, bool spy_added) {
         }
         if (col.i16(c, cQueue0) == -1 && col.u8(c, cAutobuild) != 0) {
             s_.effects.push_back({EffectKind::autobuild, c, 0});
+            done.b(9, 1);
         }
+        s_.messages.emplace_back(own, done.w(6, col.i16(c, cQueue0)));
     }
     col.w16(c, cProgress, progress < 0x7FFF ? progress : 0x7FFF);
 }

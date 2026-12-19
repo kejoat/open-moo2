@@ -432,8 +432,8 @@ slot 10, file `SAVE10.GAM`; the option byte is the player's setting, default on)
 has no save-folder setting yet, so it writes only with `--auto-save-dir DIR` and otherwise logs that one is due. The
 **end-of-game checks** (`Council::end_check`: no human left, at most one empire left, Antares, council winner; also
 clears the per-empire "message shown" bytes) run after the loop; a hit is logged as a warning and offered to
-`Session::game_over_hook`; the **score screen and the end clips are not ported**, so the game goes on. The load routine's reset of the council winner to "none" is applied when a game is opened
-(the save's word at 0x3283E is 0 and was read as empire 0). The new-game map has the TURN button, but a new game has no turn
+`Session::game_over_hook`; the **score screen and the end clips are not ported**, so the game goes on. The council winner is not in a save (the load routine sets it to "none"; the byte at
+0x3283E, once taken for it, is the shown mask of the turn summary, *verified* 2026-12-19): the session carries it between turns. The new-game map has the TURN button, but a new game has no turn
 state yet (the set-up ends at the galaxy view, issues #149 and #171): the click logs that and does nothing; the hook to
 replace is the handler set in `start_new_game`.
 

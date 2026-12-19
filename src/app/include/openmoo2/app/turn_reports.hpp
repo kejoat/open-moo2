@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The reports after a turn end (docs/re/turn-reports.md, issue #225): the news of the random events and the messages of
-// the turn summary, built from the turn's state with the texts of the player's own data and shown as notice boxes.
+// The reports after a turn end (docs/re/turn-reports.md, issue #225): the news of the random events as notice boxes and
+// the turn summary, with the texts of the player's own data.
 #include <functional>
 #include <optional>
 #include <string>
@@ -20,6 +20,17 @@ namespace openmoo2::app {
 // back: the news draws from the generator like the original's screens do). Missing texts are logged, the item is left
 // out.
 void collect_turn_reports(Session& session, sim::TurnState& state);
+
+// Puts the records of the turn summary into the message queue of `next`, the save the turn ends in, and notes in the
+// session whether the summary opens by itself.
+void store_turn_messages(Session& session, save::SaveFile& next, const sim::TurnState& state);
+
+// The announcement of an invader wave when one is pending (a stay otherwise).
+ui::Transition next_invader_notice(Session& session);
+
+// The turn summary when it is pending (a stay otherwise): the records of the session's save; a click on a record about
+// one of the viewer's colonies opens its screen.
+ui::Transition next_turn_summary(Session& session);
 
 // The next pending report as a notice box over the map, or a stay when none is left (the caller arms the map's prompt
 // again so the next one follows when the box closes).

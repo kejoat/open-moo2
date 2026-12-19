@@ -229,13 +229,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     if (!built) {
         return Unexpected<std::string>{built.error().message};
     }
-    // No council winner yet: the original's load routine and its new game both set the winner word to "none"
-    // (docs/re/council.md section 1; the file holds 0 there), or the end-of-game checks would read it as empire 0.
-    constexpr std::size_t kWinnerAt = save::kCouncilWinnerOffset - save::kTailOffset;
-    if (kWinnerAt + 1 < built->tail.size()) {
-        built->tail[kWinnerAt] = 0xFF;
-        built->tail[kWinnerAt + 1] = 0xFF;
-    }
     session.in_game = true;
     session.save = std::make_shared<const save::SaveFile>(std::move(*built));
     session.save_name = "new game";

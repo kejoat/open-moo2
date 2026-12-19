@@ -19,6 +19,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
@@ -44,6 +45,7 @@
 #include "openmoo2/sim/movement_rules.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/tactical_rules.hpp"
+#include "openmoo2/sim/turn_message.hpp"
 #include "openmoo2/sim/turn_small.hpp"
 
 namespace openmoo2::sim {
@@ -289,6 +291,11 @@ bool mark_settled_stars(TurnState& state, int player);
 // (0xFE793). Runs after a turn and after every answer of a colonise question.
 void finish_turn_reports(TurnState& state, const TurnRules& rules);
 
+// The records of the turn summary travel in the effects (source "message": empire, kind, priority, bytes 2..9).
+void push_message(TurnState& state, int empire, const Message& m);
+// The empire and the record of such an effect, nothing for any other effect.
+[[nodiscard]] std::optional<std::pair<int, Message>> message_of(const TurnEffect& effect);
+
 struct StepRun {
     int step = 0;
     const char* label = "";
@@ -370,12 +377,13 @@ struct TurnHooks {
     std::function<void(TurnState&, const StepRun&)> after_step{};
 };
 
-// Runs what the original's technology gain routine does besides changing the player record (0xE4204): the effects that
-// `Research::gain_app` listed (design lists, star marks, the empire's colonies and sums). `state.players` must hold the
-// empire table; the generator is used by the design lists of an AI empire.
 // The state of the hyperspace flux event (event slot 9) for the rules that ask for it; every step of the turn and the
 // movement commands set it.
 void update_flux_state(TurnState& state);
+
+// Runs what the original's technology gain routine does besides changing the player record (0xE4204): the effects that
+// `Research::gain_app` listed (design lists, star marks, the empire's colonies and sums). `state.players` must hold the
+// empire table; the generator is used by the design lists of an AI empire.
 void apply_tech_gain_effects(TurnState& state, const TurnRules& rules, const std::vector<ResearchEffect>& effects);
 
 // Runs the bodies behind the council's `star_handover` and `absorb` effects (docs/re/council.md sections 5 and 9b): the

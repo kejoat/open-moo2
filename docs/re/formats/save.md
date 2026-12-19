@@ -605,10 +605,10 @@ exceeds them (4th maximum 2 -> 3 at turn 29).
 ### Message queue (0x3211E) and report queue
 
 100 records of 18 bytes shared by the human empires: with five empires each gets 20 (first index 0, 20, 40, 60, 80;
-capacity 20; count at 0x32836). A record starts with `kind` (u8, 0 .. 22, [`../info-screen.md`](../info-screen.md) "Turn summary") and `priority` (u8; a full queue
-replaces the lowest priority); kind 0 messages carry a subtype in byte +3 and a planet / colony number in +2 (samples
-`00 00 28 04 01 00 ...` and the food shortage `00 00 58 04 04 00 ...` of #40); the other bytes are 0. The records are
-what the turn summary page of the information screen lists. The report queue (50 x 19 bytes, 0x31C12) is emptied at every turn start, so it
+capacity 20; count at 0x32836). A record starts with `kind` (u8, 0 .. 22) and `priority` (u8; a full queue
+replaces the lowest priority); bytes +2 .. +9 depend on the kind, kind 0 has the planet in +2 and a subtype in +3 (all kinds:
+[`../turn-reports.md`](../turn-reports.md) section 4); the other bytes are 0. The records are what the turn summary lists. A bit of
+`msgs_shown_mask` is set when the empire has seen its list, which a loaded game takes as given (*verified*, 2026-12-19). The report queue (50 x 19 bytes, 0x31C12) is emptied at every turn start, so it
 is empty in any save written from the map; its record layout stays open.
 
 ### Player record map (static access sites, #77)
