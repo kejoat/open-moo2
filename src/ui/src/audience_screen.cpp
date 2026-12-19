@@ -98,6 +98,10 @@ std::string fill_audience_text(std::string_view text, const sim::AudienceView& v
             out += c;
             continue;
         }
+        if (const auto fact = view.facts.find(code); fact != view.facts.end()) {
+            out += fact->second;
+            continue;
+        }
         switch (code) {
             case 0x80:
                 out += view.viewer_leader;
@@ -294,7 +298,9 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     if (!header || !heading) {
         return fail(!header ? header.error() : heading.error());
     }
-    art->header = fill_audience_text(*header, view, viewer_race, other_race);
+    sim::AudienceView header_view = view;
+    header_view.facts.clear();  // the header comes from another text file, whose codes mean other things
+    art->header = fill_audience_text(*header, header_view, viewer_race, other_race);
     art->heading = *heading;
     for (std::size_t i = 0; i < std::min(view.entry_count, sim::kAudienceEntries); ++i) {
         auto entry = message("JIMTEXT.LBX", view.messages[i]);
@@ -399,7 +405,8 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
         return fail(entry.error().message);
     }
     if (entry->used_slots > 0) {
-        art->message = fill_audience_text(entry->slots[view.pick % entry->used_slots], view, viewer_race, other_race);
+        art->message = fill_audience_text(entry->slots[view.pick % entry->used_slots], view, viewer_race, other_race) +
+                       view.afterword;
     }
     // The replies the proposals and answers can have: the messages 0x42 and 0x82..0xAB, one wording each.
     for (std::size_t n = 0x42; n <= 0xAB; ++n) {
@@ -1052,6 +1059,16 @@ void AudienceScreen::choose(std::size_t entry) {
 
 Transition AudienceScreen::handle(const InputEvent& event) {
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
+    if (view_.statement) {
+        if (event.type != InputEvent::Type::key_down && event.type != InputEvent::Type::mouse_down) {
+            return Transition::stay();
+        }
+        if (state_.frame >= entrance - 1) {
+            return Transition::pop();
+        }
+        state_.frame = entrance - 1;  // a click or key skips the entrance
+        return Transition::stay();
+    }
     if (closing_ && (event.type == InputEvent::Type::key_down ||
                      (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left))) {
         return Transition::pop();  // the audience was announced to be over

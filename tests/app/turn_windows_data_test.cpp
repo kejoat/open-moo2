@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Data-gated comparison of the windows after a turn (issue #257, docs/re/turn-reports.md section 1) with DOSBox
+// captures of the original: the scene of a finished research field, the advisor dialog, the arrival report with its
+// find, the messages of other empires. Owner's PC only (the player's own data and saves). Runs when MOO2_LBX_DIR names
+// the data folder and OPENMOO2_TURN_WINDOW_CASES a local text file with one case per line:
+//
+//   <screen> <save.GAM> <capture.png> [clicks=x,y;x,y...] [wait=<ticks>] [ignore=x,y,w,h]...
+//
+// The save is one whose reports are not through; the clicks lead from the first window to the one of the capture
+// (`screen` = its name), `wait` ticks of 1/60 s before each of them. Neither the
+// picture of an animation nor the wording of a message is known from a capture, so every tick and every wording is
+// tried: one must equal the capture in every pixel except the `ignore` rectangles.
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <limits>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "../ui/diff_dump.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/formats/png.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+std::vector<int> numbers(const std::string& text) {
+    std::vector<int> out;
+    std::stringstream in(text);
+    std::string part;
+    while (std::getline(in, part, ',')) {
+        out.push_back(std::stoi(part));
+    }
+    return out;
+}
+
+formats::RgbImage read_capture(const std::string& path) {
+    std::ifstream in(content::from_utf8(path), std::ios::binary);
+    const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), {}};
+    auto png = formats::decode_png(bytes);
+    INFO(path);
+    REQUIRE(png);
+    REQUIRE(png->width == 640);
+    REQUIRE(png->height == 480);
+    return std::move(*png);
+}
+
+int differing(const ui::Surface& surface, const formats::RgbImage& capture, const std::vector<render::Rect>& ignore,
+              int stop_at, std::string& where) {
+    int count = 0;
+    where.clear();
+    const formats::Palette pal = surface.rgb_palette();
+    for (std::int32_t y = 0; y < 480 && count < stop_at; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
+            const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+            if (capture.rgb[at] == c.r && capture.rgb[at + 1] == c.g && capture.rgb[at + 2] == c.b) {
+                continue;
+            }
+            bool skip = false;
+            for (const render::Rect& r : ignore) {
+                skip = skip || r.contains({x, y});
+            }
+            if (!skip && count++ < 8) {
+                where += " " + std::to_string(x) + "," + std::to_string(y);
+            }
+        }
+    }
+    return count;
+}
+
+void click(ui::ScreenStack& stack, std::int32_t x, std::int32_t y) {
+    ui::InputEvent e;
+    e.button = ui::MouseButton::left;
+    e.pos = {x, y};
+    for (const auto type :
+         {ui::InputEvent::Type::mouse_move, ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+        e.type = type;
+        stack.handle(e);
+    }
+}
+
+}  // namespace
+
+TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[app][reports][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases_file = content::environment_variable("OPENMOO2_TURN_WINDOW_CASES");
+    if (dir.empty() || cases_file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_TURN_WINDOW_CASES is not set");
+    }
+    constexpr int kTicks = 450;              // longer than every animation
+    constexpr std::uint32_t kWordings = 20;  // a message has at most this many
+    std::ifstream cases(content::from_utf8(cases_file));
+    REQUIRE(cases);
+    auto rules = content::load_game_rules(std::filesystem::path{OPENMOO2_SOURCE_DIR} / "data" / "rules");
+    REQUIRE(rules);
+    const auto shared_rules = std::make_shared<const content::GameRules>(std::move(*rules));
+    int checked = 0;
+    std::string line;
+    while (std::getline(cases, line)) {
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
+        INFO(line);
+        std::stringstream words(line);
+        std::string screen, save_path, capture_path, word;
+        words >> screen >> save_path >> capture_path;
+        std::vector<render::Point> clicks;
+        std::vector<render::Rect> ignore;
+        int before_click = 40;
+        while (words >> word) {
+            if (word.rfind("wait=", 0) == 0) {
+                before_click = std::stoi(word.substr(5));
+            } else if (word.rfind("clicks=", 0) == 0) {
+                std::stringstream list(word.substr(7));
+                std::string at;
+                while (std::getline(list, at, ';')) {
+                    const std::vector<int> v = numbers(at);
+                    REQUIRE(v.size() == 2);
+                    clicks.push_back({v[0], v[1]});
+                }
+            } else {
+                REQUIRE(word.rfind("ignore=", 0) == 0);
+                const std::vector<int> v = numbers(word.substr(7));
+                REQUIRE(v.size() == 4);
+                ignore.push_back({v[0], v[1], v[2], v[3]});
+            }
+        }
+        const formats::RgbImage capture = read_capture(capture_path);
+        ui::Surface best_surface;
+        int best = std::numeric_limits<int>::max();
+        std::string best_where;
+        bool reached = false;
+        for (std::uint32_t wording = 0; best > 0 && wording < (screen == "audience" ? kWordings : 1); ++wording) {
+            app::Options options;
+            options.load = save_path;
+            options.data_dir = dir;
+            app::Session session;
+            session.rules = shared_rules;
+            session.message_wording = wording;
+            auto map = app::open_galaxy_map(options, session);
+            INFO((map ? std::string{} : map.error()));
+            REQUIRE(map);
+            ui::ScreenStack stack;
+            stack.set_fade_speed(0);
+            stack.push(std::move(*map));
+            const auto wait = [&stack](int ticks) {
+                for (int t = 0; t < ticks; ++t) {
+                    stack.tick();
+                }
+            };
+            wait(2);
+            for (const render::Point at : clicks) {
+                wait(before_click);
+                click(stack, at.x, at.y);
+                wait(2);
+            }
+            // The window may need a while to come (the monitor of the scene closes first).
+            for (int t = 0; t < kTicks && !stack.empty() && stack.top()->name() != screen; ++t) {
+                stack.tick();
+            }
+            for (int t = 0; best > 0 && t < kTicks && !stack.empty() && stack.top()->name() == screen; ++t) {
+                reached = true;
+                ui::Surface now;
+                stack.draw(now);
+                std::string where;
+                if (const int n = differing(now, capture, ignore, best, where); n < best) {
+                    best = n;
+                    best_where = where;
+                    best_surface = std::move(now);
+                }
+                stack.tick();
+            }
+        }
+        CHECK(reached);
+        INFO(best << " pixels differ, first" << best_where);
+        CHECK(best == 0);
+        if (reached && best != 0) {
+            test::dump_screen_case(capture_path, best_surface, best_surface.rgb_palette(), capture);
+        }
+        ++checked;
+    }
+    CHECK(checked > 0);
+}

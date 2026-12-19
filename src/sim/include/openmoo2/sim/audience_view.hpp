@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -84,7 +85,13 @@ struct AudienceView {
     std::vector<AudienceStarDot> star_dots{};  // by star number; empty = no map (the pickers list the stars)
     std::vector<std::string> star_names{};     // the stars' names, by number (the system pickers list them)
     std::vector<std::string> empire_names{};   // the leader names of the empires, by number (the pickers list them)
-    std::uint32_t pick = 0;                    // chooses the wording of the greeting among the alternatives
+    // The empire came by itself after a turn (docs/re/turn-reports.md "Messages of other empires"): `refusal_message`
+    // is what it says, there is no menu and the next click ends the scene. `facts`: the texts for the placeholder codes
+    // above 0x83 of that message.
+    bool statement = false;
+    std::map<std::uint8_t, std::string> facts{};
+    std::string afterword{};  // a text the original puts behind some messages
+    std::uint32_t pick = 0;   // chooses the wording of the greeting among the alternatives
     friend bool operator==(const AudienceView&, const AudienceView&) = default;
 };
 

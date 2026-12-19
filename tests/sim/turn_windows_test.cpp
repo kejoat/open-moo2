@@ -102,6 +102,36 @@ TEST_CASE("turn windows: the find shown for every value of the star's special by
     CHECK(shown(91) == 10);
 }
 
+TEST_CASE("turn windows: a leader who waits at a star joins with the report, or leaves when the empire has enough",
+          "[sim][reports]") {
+    constexpr int kStar = 1, kWaiting = 5, kStatus = 0x39, kPlace = 0x35, kEmployer = 0x3A, kKind = 0x23;
+    const TurnRules rules = classic_rules();
+    for (const int officers : {0, 4}) {
+        INFO(officers);
+        auto t = quiet_state();
+        for (int l = 0; l < t->leaders.count(); ++l) {
+            t->leaders.w8(l, kStatus, 0xFF);
+            t->leaders.w8(l, kEmployer, 0xFF);
+            t->leaders.w16(l, kPlace, 0xFFFF);
+        }
+        for (int l = 0; l < officers; ++l) {
+            t->leaders.w8(10 + l, kStatus, 0);
+            t->leaders.w8(10 + l, kEmployer, kMe);
+        }
+        t->leaders.w8(3, kKind, 0);
+        t->leaders.w8(3, kStatus, kWaiting);
+        t->leaders.w16(3, kPlace, kStar);
+        t->stars.w8(kStar, 0x34, 1);
+        t->stars.w8(kStar, 0x28, 80);
+        REQUIRE(next_arrival_report(*t, kMe) == ArrivalReport{.star = kStar, .special = 8, .leader = 3});
+        REQUIRE(apply_command(*t, rules, read(ReadReport::Kind::arrival, kStar)).ok());
+        CHECK(t->leaders.u8(3, kEmployer) == (officers == 0 ? kMe : 0xFF));
+        CHECK(t->leaders.u8(3, kStatus) == (officers == 0 ? 0 : 0xFF));
+        CHECK(t->stars.u8(kStar, 0x28) == 0);
+        CHECK(!next_arrival_report(*t, kMe));
+    }
+}
+
 TEST_CASE("turn windows: an empire that sees the galaxy only hears of its own finds", "[sim][reports]") {
     const TurnRules rules = classic_rules();
     auto t = quiet_state();

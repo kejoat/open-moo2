@@ -165,9 +165,10 @@ struct Session {
     // What follows the end of the game: the main menu (set by run(); empty = the end screens just close).
     std::function<ui::Transition()> main_menu{};
     std::uint16_t viewer = 0;  // the player the screens show the game for
-    // The star whose arrival report the original shows next (after any answer of the colonise question; after a colony
-    // YES only once the colony screen is left, docs/re/colonise-question.md): consumed by the map's next prompt.
-    std::optional<std::uint16_t> pending_star_report{};
+    // The colony without a project whose screen opened last among the windows after a turn.
+    std::optional<std::uint16_t> idle_colony_shown{};
+    // Which wording of a message of another empire is shown; unset = it follows the date (the tests try them all).
+    std::optional<std::uint32_t> message_wording{};
     // The planet of a colony just founded by a colony ship (YES of the colonise question): the landing scene, the star
     // name prompt and the colony screen follow on the map's next prompt (docs/re/colonise-question.md, #205).
     std::optional<std::uint16_t> pending_landing{};
@@ -187,7 +188,7 @@ struct Session {
     void forget_game() {
         report_tab = std::make_shared<std::size_t>(0);
         council_plan.reset();
-        pending_star_report.reset();
+        idle_colony_shown.reset();
         pending_landing.reset();
         pending_reports.clear();
         pending_news.clear();
@@ -262,9 +263,10 @@ struct Session {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& session,
                                                                                   const std::string& name);
 
-// After a turn: when the viewer has no research target (or a finished one) the original asks for a choice before the
-// map is usable (docs/re/research.md 4.1). Arms the map's start prompt to open the research choice box, whose pick
-// sends the research command. Does nothing for other screens or when a target is set.
+// After a turn: arms the map's start prompt with the windows the original shows before the map is usable (news, the
+// scene of a finished field and the choice of the next one, offers, questions, reports, messages, the turn summary and
+// the colonies without a project; docs/re/turn-reports.md section 1). Does nothing for other screens or when nothing
+// waits.
 void arm_research_prompt(Session& session, ui::Screen& map);
 // The same for a game that was just loaded: as in the original only when the save says that the reports of its turn are
 // not through yet (save 0x31FC8; so it is in the automatic save, which is written before them).

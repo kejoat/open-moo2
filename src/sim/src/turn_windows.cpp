@@ -8,6 +8,8 @@
 #include <utility>
 
 #include "command_support.hpp"
+#include "openmoo2/sim/leaders.hpp"
+#include "turn_leaders.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -23,6 +25,8 @@ constexpr int kIgnored = 0xE60;
 constexpr int kStarSpecial = 0x28;
 constexpr int kStarArrived = 0x34;
 constexpr int kFirstMarker = 50;  // star special 10 x find + empire: the empire that came first took something
+constexpr int kFoundLeader = 8;
+constexpr int kLeaderStatus = 0x39, kLeaderPlace = 0x35, kMarooned = 5;
 constexpr int kColonyOutpost = 6;
 constexpr int kColonyQueue = 0x115;
 
@@ -102,8 +106,14 @@ std::optional<ArrivalReport> next_arrival_report(const TurnState& ts, PlayerId p
     const bool sees_all = ts.players.u8(player, kSeesAll) != 0;
     for (int s = ts.num_stars - 1; s >= 0; --s) {
         if (marked_for(ts, s, player) || (!sees_all && arrived(ts, s, player))) {
-            return ArrivalReport{.star = static_cast<std::uint8_t>(s),
-                                 .special = found_special(ts.stars.i8(s, kStarSpecial), player)};
+            ArrivalReport out{.star = static_cast<std::uint8_t>(s),
+                              .special = found_special(ts.stars.i8(s, kStarSpecial), player)};
+            for (int l = 0; l < ts.leaders.count() && out.special == kFoundLeader && out.leader < 0; ++l) {
+                if (ts.leaders.u8(l, kLeaderStatus) == kMarooned && ts.leaders.i16(l, kLeaderPlace) == s) {
+                    out.leader = static_cast<std::int16_t>(l);
+                }
+            }
+            return out;
         }
     }
     return std::nullopt;
@@ -158,6 +168,14 @@ CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId 
             if (o.number >= ts.num_stars || (!arrived(ts, o.number, player) && !marked_for(ts, o.number, player))) {
                 return refuse(CommandRefusal::bad_star,
                               std::format("star {} has no arrival report for empire {}", o.number, player));
+            }
+            if (marked_for(ts, o.number, player) &&
+                found_special(ts.stars.i8(o.number, kStarSpecial), player) == kFoundLeader) {
+                const std::string error = run_leader_routine(
+                    ts, rules, [&](Leaders& leaders) { (void)leaders.rescue_marooned(o.number, player); });
+                if (!error.empty()) {
+                    return refuse(CommandRefusal::not_possible, error);
+                }
             }
             read_arrival(ts, o.number, player);
             done = std::format("the report of star {} is read", o.number);

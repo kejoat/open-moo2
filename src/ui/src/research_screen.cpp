@@ -240,6 +240,10 @@ void draw_research_box(Surface& surface, const ResearchBoxArt& art, const Resear
         surface.apply(*art.palette);
     }
     if (art.background) {
+        if (advisor) {
+            // The panel's picture has a few empty pixels in this column: the original shows black there, not the room.
+            surface.pixels().fill_rect({632, 3, 1, 470}, 0);
+        }
         surface.draw(*art.background, {kResearchBoxAt.x + dx, kResearchBoxAt.y});
     }
     for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {

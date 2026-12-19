@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <limits>
 #include <utility>
 
 #include "openmoo2/render/paragraph.hpp"
@@ -28,6 +29,7 @@ constexpr std::array<std::uint8_t, formats::kFontColourSlots> kPanelColours{0xF0
 constexpr std::array<std::uint8_t, formats::kFontColourSlots> kCaptionColours{0xF2, 0xF5, 0xF4, 0xF4,
                                                                               0xF4, 0xF4, 0xF5, 0xF6};
 constexpr std::int32_t kCaptionX = 145, kCaptionY = 420, kCaptionWidth = 380;
+constexpr std::int32_t kCentreSlack = 3;  // the original's paragraph routine centres this many pixels more to the right
 constexpr unsigned kCaptionOutline = 4;
 
 // The closing monitor: its text shrinks with the frames 4 .. 0 (percent and place by frame).
@@ -69,12 +71,35 @@ std::int32_t draw_centred(render::Framebuffer8& fb, const render::FontSet& fonts
     std::int32_t y = at.y;
     for (const render::ParagraphLine& line : layout.lines) {
         for (const render::ParagraphRun& run : line.runs) {
-            render::draw_text(fb, fonts, style, {at.x + (width - render::text_width(fonts, style, run.text)) / 2, y},
+            render::draw_text(fb, fonts, style,
+                              {at.x + (width - render::text_width(fonts, style, run.text) + kCentreSlack) / 2, y},
                               run.text, nullptr);
         }
         y += pitch.value_or(layout.pitch);
     }
     return y - at.y;
+}
+
+// The sentence at the bottom: an outlined paragraph with every line centred.
+void draw_caption(render::Framebuffer8& fb, const render::FontSet& fonts, std::string_view text) {
+    render::ParagraphStyle paragraph;
+    paragraph.font = kCaptionFont;
+    paragraph.colours[0] = kCaptionColours;
+    paragraph.outline_style = kCaptionOutline;
+    paragraph.outline_colour = 0;
+    const render::ParagraphLayout layout = render::layout_paragraph(fonts, paragraph, text, kCaptionWidth);
+    std::int32_t y = kCaptionY;
+    for (const render::ParagraphLine& line : layout.lines) {
+        render::ParagraphLayout one = layout;
+        one.lines = {line};
+        std::int32_t width = 0;
+        for (const render::ParagraphRun& run : line.runs) {
+            width += render::text_width(
+                fonts, {.font = kCaptionFont, .colours = kCaptionColours, .hspace = layout.style.hspace}, run.text);
+        }
+        render::draw_paragraph(fb, fonts, one, {kCaptionX + (kCaptionWidth - width + kCentreSlack) / 2, y}, nullptr);
+        y += layout.pitch;
+    }
 }
 
 }  // namespace
@@ -158,7 +183,7 @@ void ScienceScreen::make_panel() {
     const std::int32_t height =
         draw_centred(panel_, *art_->fonts, title, {kPanelTextX, kPanelTextY}, kPanelTextWidth, app.title);
     render::TextStyle text{.font = kTextFont, .colours = kPanelColours};
-    draw_centred(panel_, *art_->fonts, text, {kPanelTextX, kPanelTextY + height}, kPanelTextWidth, app.text,
+    draw_centred(panel_, *art_->fonts, text, {kPanelTextX, kPanelTextY + height - 1}, kPanelTextWidth, app.text,
                  art_->fonts->faces[kTextFont].height + 1);
 }
 
@@ -170,62 +195,72 @@ void ScienceScreen::show_app(std::size_t app) {
     scatter_ = kFirstScatter;
 }
 
-// One pass of the original's loop: every picture that moves shows its next frame.
+// The pictures that always move: the scientist, the room's tube and the monitor (after its last frame it goes on at its
+// loop frame).
+void ScienceScreen::advance() {
+    next_scientist_frame();
+    drawn_room_ = room_frame_;
+    room_frame_ = (room_frame_ + 1) % art_->room.size();
+    drawn_monitor_ = monitor_frame_;
+    monitor_frame_ = monitor_frame_ + 1 < art_->monitor.size() ? monitor_frame_ + 1 : art_->monitor_loop;
+    monitor_visible_ = true;
+}
+
+// One pass of the original's loop (one clock tick): every picture that moves shows its next frame.
 void ScienceScreen::pass() {
     ++passes_;
     if (!art_ || art_->room.empty() || art_->monitor.empty()) {
         return;
     }
-    const auto step = [](std::size_t& next, std::size_t& drawn, std::size_t count, std::size_t loop) {
-        drawn = next;
-        next = next + 1 < count ? next + 1 : loop;
-    };
     if (stage_ == Stage::room) {
-        step(room_frame_, drawn_room_, art_->room.size(), 0);
-        if (--fade_ > 0) {
+        if (fade_-- > 0) {
+            drawn_room_ = room_frame_;
+            room_frame_ = (room_frame_ + 1) % art_->room.size();
             return;
         }
-        if (art_->apps.empty()) {
-            stage_ = Stage::done;
-            return;
-        }
-        stage_ = Stage::show;
-        if (!animations_) {
-            monitor_frame_ = kStillMonitorFrame;
-        }
-        show_app(0);
-        return;
+        stage_ = art_->apps.empty() ? Stage::done : Stage::show;
+        next_ = true;
+        app_ = std::numeric_limits<std::size_t>::max();  // the first application comes next
+        monitor_frame_ = animations_ ? 0 : kStillMonitorFrame;
     }
-    if (stage_ == Stage::show && next_) {
-        next_ = false;
-        if (app_ + 1 < art_->apps.size()) {
+    if (stage_ == Stage::show) {
+        app_visible_ = false;
+        if (!next_) {
+            advance();
+            app_visible_ = true;
+            drawn_app_ = app_frame_;
+            app_frame_ = (app_frame_ + 1) % art_->apps[app_].frames.size();
+        } else if (app_ + 1 < art_->apps.size()) {
+            // The original draws this pass twice, before and after it has loaded the application's pictures.
+            advance();
             show_app(app_ + 1);
+            advance();
         } else {
             stage_ = animations_ ? Stage::close : Stage::done;
-            monitor_frame_ = drawn_monitor_ + 1;
+            monitor_frame_ = art_->monitor.size();
         }
+        next_ = false;
     }
-    next_scientist_frame();
-    step(room_frame_, drawn_room_, art_->room.size(), 0);
     if (stage_ == Stage::show) {
-        const ScienceApp& app = art_->apps[app_];
-        step(app_frame_, drawn_app_, app.frames.size(), 0);
-        step(monitor_frame_, drawn_monitor_, art_->monitor.size(), art_->monitor_loop);
-        app_visible_ = true;
-        monitor_visible_ = true;
-        if (text_visible_ && dissolve_ > 0) {
-            dissolve_ -= kDissolveStep;
+        text_visible_ = text_ready_;
+        if (text_ready_) {
+            drawn_dissolve_ = dissolve_;
+            drawn_scatter_ = scatter_;
+            dissolve_ = std::max(dissolve_ - kDissolveStep, 0);
             scatter_ = std::max(scatter_ - 1, 1);
         }
-        text_visible_ = text_visible_ || monitor_frame_ >= kStillMonitorFrame;
+        text_ready_ = text_ready_ || monitor_frame_ >= kStillMonitorFrame;
     } else if (stage_ == Stage::close) {
         app_visible_ = false;
-        dissolve_ = 0;
+        drawn_dissolve_ = 0;
         if (monitor_frame_ == 0) {
             stage_ = Stage::done;
             return;
         }
         drawn_monitor_ = --monitor_frame_;
+        next_scientist_frame();
+        drawn_room_ = room_frame_;
+        room_frame_ = (room_frame_ + 1) % art_->room.size();
     }
 }
 
@@ -304,11 +339,11 @@ void ScienceScreen::draw(Surface& surface) {
                     continue;
                 }
                 std::int32_t to = x;
-                if (dissolve_ > 0) {
+                if (drawn_dissolve_ > 0) {
                     random = random * 1664525U + 1013904223U;
                     const auto r = static_cast<std::int32_t>(random >> 16);
-                    if (r % 100 < dissolve_) {
-                        const std::int32_t far = (r / 100) % (scatter_ + 1);
+                    if (r % 100 < drawn_dissolve_) {
+                        const std::int32_t far = (r / 100) % (drawn_scatter_ + 1);
                         to = std::clamp((r & 0x4000) != 0 ? x + far : x - far, 0, kPanel.w - 1);
                     }
                 }
@@ -317,12 +352,7 @@ void ScienceScreen::draw(Surface& surface) {
         }
     }
     if (stage_ == Stage::show) {
-        const render::TextStyle caption{.font = kCaptionFont,
-                                        .colours = kCaptionColours,
-                                        .outline_style = kCaptionOutline,
-                                        .outline_colour = 0,
-                                        .outline_slot0 = kCaptionColours[0]};
-        draw_centred(fb, *art_->fonts, caption, {kCaptionX, kCaptionY}, kCaptionWidth, art_->caption);
+        draw_caption(fb, *art_->fonts, art_->caption);
     }
 }
 

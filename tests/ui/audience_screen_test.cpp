@@ -504,3 +504,16 @@ TEST_CASE("audience scene: the counter-offer names its item (BC, tribute, techno
     CHECK(text_for(4, 0, 2, 0, 0) == "pay drive now");
     CHECK(text_for(2, 0, 0, 1, 0) == "pay star-b system now");
 }
+
+TEST_CASE("audience scene: the statement of an empire that comes by itself", "[ui][audience][reports]") {
+    sim::AudienceView v = view();
+    v.statement = true;
+    v.refusal_message = 1;
+    v.facts = {{0x87, "third"}, {0x82, "fact"}};
+    CHECK(ui::fill_audience_text("\x87 \x82 \x83", v, "Mrr", "Psi") == "third fact Speaker");
+    ui::AudienceScreen screen(v, art());
+    // Moving the pointer does nothing, the first click skips the entrance, the next one ends the scene: no menu.
+    CHECK(screen.handle(move_to(320, 300)).kind == ui::Transition::Kind::stay);
+    CHECK(screen.handle(click_at(320, 300)).kind == ui::Transition::Kind::stay);
+    CHECK(screen.handle(click_at(320, 300)).kind == ui::Transition::Kind::pop);
+}

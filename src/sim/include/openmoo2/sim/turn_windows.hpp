@@ -32,6 +32,7 @@ struct ArrivalReport {
     // The picture and text in the box over the system display, 0 = none: 4 and 5, 6, 10, 11 = the star's own special,
     // 2, 3, 7, 8 = what the first visitor took (markers 50..89 of star byte +0x28). 8 is an officer who joins.
     std::uint8_t special = 0;
+    std::int16_t leader = -1;  // special 8: the leader who waits there; reading the report hires or frees him
     friend bool operator==(const ArrivalReport&, const ArrivalReport&) = default;
 };
 [[nodiscard]] std::optional<ArrivalReport> next_arrival_report(const TurnState& state, PlayerId player);

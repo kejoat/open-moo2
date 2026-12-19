@@ -48,6 +48,8 @@ void draw_find_box(Surface& surface, const FindBoxArt& art, render::Point popup_
     const render::Point at{popup_origin.x + kBoxAt.x, popup_origin.y + kBoxAt.y};
     surface.clear_clip();
     if (art.frame) {
+        // The box is black inside its border.
+        surface.pixels().fill_rect({at.x + 1, at.y + 1, art.frame->size.w - 2, art.frame->size.h - 3}, 0);
         surface.draw(*art.frame, at);
     }
     if (art.picture) {
@@ -82,6 +84,12 @@ ArrivalReportScreen::ArrivalReportScreen(std::shared_ptr<const StarSystemPopupAr
     : popup_(std::move(popup), kArrivalReportOrigin, std::move(open_colony)), find_(std::move(find)) {}
 
 Transition ArrivalReportScreen::handle(const InputEvent& event) {
+    if (first_) {
+        if (first_->handle(event).kind == Transition::Kind::pop) {
+            first_.reset();
+        }
+        return Transition::stay();
+    }
     if (!find_) {
         return popup_.handle(event);
     }
@@ -93,8 +101,18 @@ Transition ArrivalReportScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+Transition ArrivalReportScreen::tick() {
+    if (first_ && first_->tick().kind == Transition::Kind::pop) {
+        first_.reset();
+    }
+    return first_ ? Transition::stay() : popup_.tick();
+}
+
 void ArrivalReportScreen::draw(Surface& surface) {
     popup_.draw(surface);
+    if (first_) {
+        first_->draw(surface);
+    }
     if (find_) {
         draw_find_box(surface, *find_, kArrivalReportOrigin);
     }

@@ -113,7 +113,7 @@ struct RunningGame {
           council_plan(s.council_plan),
           invader_prices(s.invader_prices),
           viewer(s.viewer),
-          star_report(s.pending_star_report),
+          idle_shown(s.idle_colony_shown),
           landing(s.pending_landing),
           reports(s.pending_reports),
           news(s.pending_news),
@@ -139,7 +139,7 @@ struct RunningGame {
         s.council_plan = std::move(council_plan);
         s.invader_prices = invader_prices;
         s.viewer = viewer;
-        s.pending_star_report = star_report;
+        s.idle_colony_shown = idle_shown;
         s.pending_landing = landing;
         s.pending_reports = std::move(reports);
         s.pending_news = std::move(news);
@@ -166,7 +166,7 @@ struct RunningGame {
     decltype(Session::council_plan) council_plan;
     decltype(Session::invader_prices) invader_prices;
     decltype(Session::viewer) viewer;
-    decltype(Session::pending_star_report) star_report;
+    decltype(Session::idle_colony_shown) idle_shown;
     decltype(Session::pending_landing) landing;
     decltype(Session::pending_reports) reports;
     decltype(Session::pending_news) news;

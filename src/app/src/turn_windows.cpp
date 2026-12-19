@@ -1,0 +1,355 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "turn_windows.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <memory>
+#include <string>
+#include <utility>
+
+#include "battle_questions.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/formats/text.hpp"
+#include "openmoo2/save/races_screen.hpp"
+#include "openmoo2/save/research_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/research_view.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
+#include "openmoo2/ui/arrival_report_screen.hpp"
+#include "openmoo2/ui/audience_screen.hpp"
+#include "openmoo2/ui/map_boxes.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/research_screen.hpp"
+#include "openmoo2/ui/science_screen.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+using Window = std::optional<ui::Transition>;
+using Read = sim::ReadReport::Kind;
+
+constexpr std::int64_t kFirstStardate = 35000;  // the original shows nothing at the start of a game
+constexpr std::size_t kRaceByte = 0x25, kTargetFieldByte = 0x321;
+constexpr std::size_t kFirstApplicationName = 83, kFirstBuildingName = 295;
+constexpr std::size_t kEStringArrival = 456;  // "<ships> arrive at the <star> system"
+constexpr std::size_t kEStringLeaderJoins = 0x248, kEStringLeaderLeaves = 0x249;
+constexpr std::size_t kEStringTreaty = 0x275;  // + treaty number
+// JIMTEXT2: the words for a trade and a research treaty, the afterword, a system and a tribute as goods.
+constexpr std::size_t kWordTrade = 73, kWordResearch = 74, kAfterword = 69, kGoodsSystem = 58, kGoodsTribute = 72;
+constexpr std::string_view kWords = "JIMTEXT2.LBX";
+
+Window skip(const char* what, const std::string& why) {
+    OPENMOO2_LOG_WARN("app", "{} not shown: {}", what, why);
+    return std::nullopt;
+}
+
+bool read(Session& session, Read kind, std::uint8_t number = 0) {
+    return issue_command(session, sim::Command{.player = session.viewer,
+                                               .order = sim::ReadReport{.kind = kind, .number = number}})
+        .ok();
+}
+
+// The state of the game while the reports of the viewer's turn are not through yet.
+std::optional<sim::TurnState> open_reports(const Session& session) {
+    if (!session.save || !session.assets || !session.rules || session.viewer >= 8) {
+        return std::nullopt;
+    }
+    auto state = save::to_turn_state(*session.save, session.save_name);
+    if (!state || state->stardate == kFirstStardate || ((state->reports_done >> session.viewer) & 1) != 0) {
+        return std::nullopt;
+    }
+    return std::move(*state);
+}
+
+std::uint8_t player_byte(const Session& session, std::size_t player, std::size_t at) {
+    return player < session.save->players.size() ? session.save->players[player].raw[at] : std::uint8_t{0};
+}
+
+bool needs_first_field(const Session& session) {
+    return session.save && session.save->header.stardate_x10 != kFirstStardate &&
+           session.viewer < session.save->players.size() && player_byte(session, session.viewer, kTargetFieldByte) == 0;
+}
+
+// The advisor dialog; null (with the reason in the log) when there is nothing to choose. `breakthrough`: the choice
+// answers a finished field.
+std::unique_ptr<ui::Screen> advisor(Session& session, bool breakthrough) {
+    const auto none = [](const std::string& why) {
+        OPENMOO2_LOG_WARN("app", "choice of a research field not shown: {}", why);
+        return nullptr;
+    };
+    auto state = save::to_research_state(*session.save);
+    if (!state) {
+        return none(state.error().message);
+    }
+    auto view = sim::research_box_view(*state, session.viewer, session.rules->research, false);
+    if (!view) {
+        return none(view.error());
+    }
+    bool any = false;
+    for (const sim::ResearchSlot& slot : view->slots) {
+        any = any || slot.present;
+    }
+    if (!any) {
+        return none("no field is left");
+    }
+    auto art = ui::load_research_advisor_art(*session.assets, *view, player_byte(session, session.viewer, kRaceByte));
+    if (!art) {
+        return none(art.error());
+    }
+    const ui::ResearchTurns turns = sim::research_turns(*state, session.viewer, *view);
+    auto screen = std::make_unique<ui::ResearchBoxScreen>(std::move(*art), std::move(*view));
+    screen->set_overlays(&session.overlays, turns, session.language);
+    screen->set_pick_handler([&session, breakthrough](std::uint8_t field, std::uint16_t app) -> ui::Transition {
+        const sim::CommandResult r = issue_command(
+            session, sim::Command{.player = session.viewer, .order = sim::ChooseResearch{.field = field, .app = app}});
+        if (!r.ok()) {
+            return ui::Transition::stay();
+        }
+        if (breakthrough) {
+            (void)read(session, Read::breakthrough);
+        }
+        return ui::Transition::pop();
+    });
+    return screen;
+}
+
+// What an empire gives with its message (codes 0x90 and 0x95), as the original writes it.
+std::string goods_text(Session& session, const sim::TurnState& state, int empire) {
+    const auto word = [&](std::size_t n, char code, const std::string& with) {
+        auto text = session.assets->language_message(kWords, n);
+        std::string out;
+        for (const char c : text ? *text : std::string{}) {
+            out += c == code ? with : std::string(static_cast<unsigned char>(c) < 0x80 ? 1 : 0, c);
+        }
+        return out;
+    };
+    const int viewer = session.viewer;
+    if (const int tribute = state.players.u8(empire, 0x75F + viewer); tribute != 0) {
+        return word(kGoodsTribute, '\x82', std::to_string(5 * tribute));
+    }
+    if (const std::size_t tech = state.players.u8(empire, 0x767 + viewer); tech != 0) {
+        auto names = session.assets->tech_names();
+        return names && kFirstApplicationName + tech < (*names)->size() ? (**names)[kFirstApplicationName + tech]
+                                                                        : std::string{};
+    }
+    if (const int bc = state.players.i16(empire, 0x777 + 2 * viewer); bc != 0) {
+        return std::format("{} BC", bc);
+    }
+    const int star = state.players.i16(empire, 0x7B7 + 2 * viewer);
+    return star >= 0 && static_cast<std::size_t>(star) < session.save->stars.size()
+               ? word(kGoodsSystem, '\x81', session.save->stars[static_cast<std::size_t>(star)].name)
+               : std::string{};
+}
+
+// The texts for the placeholder codes of a statement (docs/re/formats/lbx-text.md "Diplomacy decoder").
+void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView& view) {
+    const int empire = view.empire, viewer = view.viewer;
+    const auto byte = [&](int at) { return static_cast<int>(state.players.u8(empire, at + viewer)); };
+    const auto words = [&](std::size_t n) {
+        auto text = session.assets->language_message(kWords, n);
+        return text ? *text : std::string{};
+    };
+    const auto treaty = [&](int n) {
+        auto e = session.assets->e_strings();
+        auto text = e ? (*e)->at(kEStringTreaty + static_cast<std::size_t>(n))
+                      : decltype((*e)->at(0)){Unexpected{formats::TextError{}}};
+        return text ? std::string{*text} : std::string{};
+    };
+    const auto race = [&](std::size_t n) {
+        return n < session.save->players.size() ? session.save->players[n].race : std::string{};
+    };
+    const auto article = [&](const std::string& of) -> std::string {
+        if (session.assets->language() != 0) {
+            return {};
+        }
+        return !of.empty() && std::string_view{"AEIOUaeiou"}.find(of.front()) != std::string_view::npos ? "an" : "a";
+    };
+    const int star = state.players.i16(empire, 0x67F + 2 * viewer);
+    const std::string star_name = star >= 0 && static_cast<std::size_t>(star) < session.save->stars.size()
+                                      ? session.save->stars[static_cast<std::size_t>(star)].name
+                                      : std::string{};
+    const auto third = static_cast<std::size_t>(static_cast<std::uint8_t>(byte(0x787)));
+    view.facts[0x81] = race(static_cast<std::size_t>(viewer));
+    view.facts[0x82] = race(static_cast<std::size_t>(empire));
+    view.facts[0x84] = article(view.facts[0x81]);
+    view.facts[0x85] = article(view.facts[0x82]);
+    view.facts[0x86] = view.facts[0x93] = star_name;
+    view.facts[0x87] = view.facts[0x88] = view.facts[0x91] = race(third);
+    view.facts[0x8B] = third < session.save->players.size() ? session.save->players[third].leader : std::string{};
+    const int held = byte(0x627);
+    view.facts[0x8A] = held == 1 || held == 2 ? treaty(held)
+                       : byte(0x62F) != 0     ? words(kWordTrade)
+                       : byte(0x637) != 0     ? words(kWordResearch)
+                                              : std::string{};
+    const int ended = byte(0x6DF);
+    view.facts[0x92] = ended == 7 ? words(kWordTrade) : ended == 8 ? words(kWordResearch) : treaty(ended);
+    const int building = state.players.i16(empire, 0x66F + 2 * viewer);
+    if (auto names = session.assets->tech_names(); names && building >= 0) {
+        const std::size_t n = kFirstBuildingName + static_cast<std::size_t>(building);
+        view.facts[0x8D] = n < (*names)->size() ? (**names)[n] : std::string{};
+    }
+    view.facts[0x8E] =
+        std::format("{}{}{}", state.stardate / 10, session.assets->language() == 0 ? '.' : ',', state.stardate % 10);
+    view.facts[0x90] = view.facts[0x95] = goods_text(session, state, empire);
+    constexpr std::array kWithAfterword{0x14, 0x16, 0x1D, 0x1F, 0x28, 0x2A, 0x31, 0x33, 0x3A, 0x3C, 0x48, 0x4A};
+    for (const int message : kWithAfterword) {
+        if (message == view.refusal_message) {
+            view.afterword = words(kAfterword);
+        }
+    }
+}
+
+}  // namespace
+
+Window research_window(Session& session) {
+    const auto state = open_reports(session);
+    const auto finished =
+        state ? sim::next_breakthrough(*state, session.rules->research, session.viewer) : std::nullopt;
+    const bool breakthrough = finished.has_value();
+    if (!session.assets || !session.rules || (!breakthrough && !needs_first_field(session))) {
+        return std::nullopt;
+    }
+    // The choice of the next field; without one the breakthrough is read all the same.
+    auto choose = [&session, breakthrough]() -> std::unique_ptr<ui::Screen> {
+        auto screen = advisor(session, breakthrough);
+        if (!screen && breakthrough) {
+            (void)read(session, Read::breakthrough);
+        }
+        return screen;
+    };
+    if (breakthrough && !finished->apps.empty()) {
+        auto art = ui::load_science_art(*session.assets, player_byte(session, session.viewer, kRaceByte),
+                                        finished->field, finished->apps);
+        if (art) {
+            OPENMOO2_LOG_INFO("app", "empire {} has finished research field {} ({} applications)", session.viewer,
+                              finished->field, finished->apps.size());
+            return ui::Transition::push(
+                std::make_unique<ui::ScienceScreen>(*art, session.options.animations, [choose]() -> ui::Transition {
+                    auto next = choose();
+                    return next ? ui::Transition::replace(std::move(next)) : ui::Transition::pop();
+                }));
+        }
+        (void)skip("finished research field", art.error());
+    }
+    auto screen = choose();
+    return screen ? Window{ui::Transition::push(std::move(screen))} : std::nullopt;
+}
+
+Window arrival_window(Session& session) {
+    const auto state = open_reports(session);
+    const auto report = state ? sim::next_arrival_report(*state, session.viewer) : std::nullopt;
+    if (!report || report->star >= session.save->stars.size()) {
+        return std::nullopt;
+    }
+    constexpr const char* kWhat = "arrival report";
+    auto e = session.assets->e_strings();
+    const auto text = [&](std::size_t n, const std::string& name) {
+        auto format = e ? (*e)->at(n) : decltype((*e)->at(n)){Unexpected{formats::TextError{}}};
+        return format_game_text(format ? std::string{*format} : std::string{},
+                                std::array<FormatArg, 1>{std::string_view{name}});
+    };
+    auto popup = system_box_art(session, *session.save, report->star, session.viewer,
+                                {.title_override = text(kEStringArrival, session.save->stars[report->star].name)});
+    std::shared_ptr<const ui::FindBoxArt> find;
+    if (report->special != 0 && report->leader < 0) {
+        if (auto art = ui::load_find_box_art(*session.assets, report->special)) {
+            find = *art;
+        } else {
+            OPENMOO2_LOG_WARN("app", "{}: {}", kWhat, art.error());
+        }
+    }
+    if (!read(session, Read::arrival, report->star)) {
+        return skip(kWhat, std::format("star {}", report->star));
+    }
+    if (!popup) {
+        return skip(kWhat, popup.error());
+    }
+    auto screen = std::make_unique<ui::ArrivalReportScreen>(
+        std::move(*popup), std::move(find), [&session](std::uint16_t colony) -> ui::Transition {
+            auto next = open_colony_screen(session, colony);
+            return next ? ui::Transition::replace(std::move(*next)) : ui::Transition::stay();
+        });
+    if (report->leader >= 0) {
+        // The leader who waited there joined, or left because the empire has enough of his kind.
+        constexpr int kEmployer = 0x3A;
+        auto now = save::to_turn_state(*session.save, session.save_name);
+        auto art = ui::load_notice_box_art(*session.assets);
+        auto fonts = session.assets->fonts();
+        if (now && art && fonts) {
+            const bool joined = now->leaders.u8(report->leader, kEmployer) == session.viewer;
+            screen->set_first(std::make_unique<ui::NoticeBoxScreen>(
+                *art, *fonts,
+                text(joined ? kEStringLeaderJoins : kEStringLeaderLeaves, leader_name(now->leaders, report->leader)),
+                ui::kNoticeTextBaseMap));
+        }
+    }
+    return ui::Transition::push(std::move(screen));
+}
+
+Window message_window(Session& session) {
+    const auto state = open_reports(session);
+    const auto message = state ? sim::next_empire_message(*state, session.viewer) : std::nullopt;
+    if (!message) {
+        return std::nullopt;
+    }
+    constexpr const char* kWhat = "message of an empire";
+    // The original draws the wording from the game's generator; here it follows the date and the empire.
+    const auto by_date = static_cast<std::uint32_t>(state->stardate * 7 + std::int64_t{session.viewer} * 3 +
+                                                    std::int64_t{message->empire});
+    const std::uint32_t pick = session.message_wording.value_or(by_date);
+    auto view = save::to_audience_view(*session.save, session.viewer, message->empire, session.rules->diplomacy,
+                                       session.rules->research, pick);
+    Expected<std::shared_ptr<const ui::AudienceArt>, std::string> art = Unexpected<std::string>{"no view"};
+    if (view) {
+        view->statement = true;
+        view->talks = false;
+        view->refusal_message = message->message;
+        add_facts(session, *state, *view);
+        art = ui::load_audience_art(*session.assets, *view);
+    }
+    OPENMOO2_LOG_INFO("app", "empire {} has message {} for empire {}", message->empire, message->message,
+                      session.viewer);
+    if (!read(session, Read::message, message->empire)) {
+        return skip(kWhat, std::format("empire {}", message->empire));
+    }
+    if (!art) {
+        return skip(kWhat, view ? art.error() : view.error().message);
+    }
+    return ui::Transition::push(std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art)));
+}
+
+Window idle_colony_window(Session& session) {
+    const auto state = open_reports(session);
+    const auto colony = state ? sim::next_idle_colony(*state, session.viewer) : std::nullopt;
+    if (!colony) {
+        return std::nullopt;
+    }
+    // Leaving the colony screen fills an empty queue; a colony that is still empty would come again for ever.
+    if (session.idle_colony_shown == *colony) {
+        return skip("colony without a project", std::format("the queue of colony {} stays empty", *colony));
+    }
+    session.idle_colony_shown = *colony;
+    auto screen = open_colony_screen(session, *colony);
+    if (!screen) {
+        return skip("colony without a project", screen.error());
+    }
+    return ui::Transition::push(std::move(*screen));
+}
+
+bool turn_windows_wait(const Session& session) {
+    return needs_first_field(session) || open_reports(session).has_value();
+}
+
+void finish_turn_windows(Session& session) {
+    session.idle_colony_shown.reset();
+    if (open_reports(session)) {
+        (void)read(session, Read::all);
+    }
+}
+
+}  // namespace openmoo2::app

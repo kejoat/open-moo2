@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The windows after a turn that show the game's state (docs/re/turn-reports.md section 1, issue #257). Each function
+// returns the window that waits, or nothing; the map asks them in the original's order (turn_prompt in app.cpp) until
+// none is left. Reading a window is a command (sim::ReadReport), sent when the window opens.
+#include <optional>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::app {
+
+// Checks 3 and 4: the scene of a finished research field and the choice of the next one.
+[[nodiscard]] std::optional<ui::Transition> research_window(Session& session);
+// Check 8: the report of a star where a ship arrived first.
+[[nodiscard]] std::optional<ui::Transition> arrival_window(Session& session);
+// Check 11: the ambassador of another empire says something.
+[[nodiscard]] std::optional<ui::Transition> message_window(Session& session);
+// Check 13: the colony screen of a colony with nothing to build.
+[[nodiscard]] std::optional<ui::Transition> idle_colony_window(Session& session);
+
+// True while the reports of the viewer's turn are not through (save 0x31FC8) or a research field has to be chosen.
+[[nodiscard]] bool turn_windows_wait(const Session& session);
+// Nothing is left to show: the reports of this turn are through.
+void finish_turn_windows(Session& session);
+
+}  // namespace openmoo2::app

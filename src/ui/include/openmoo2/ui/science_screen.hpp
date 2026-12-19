@@ -69,6 +69,7 @@ public:
 private:
     enum class Stage : std::uint8_t { room, show, close, done };
     void pass();
+    void advance();
     void next_scientist_frame();
     void show_app(std::size_t app);
     void make_panel();
@@ -82,10 +83,12 @@ private:
     std::size_t scientist_frame_ = 0, room_frame_ = 0, monitor_frame_ = 0, app_frame_ = 0;  // the next to draw
     std::size_t drawn_room_ = 0, drawn_monitor_ = 0, drawn_app_ = 0;                        // the ones on the screen
     bool app_visible_ = false, monitor_visible_ = false, text_visible_ = false;
+    bool text_ready_ = false;  // the monitor is open: the text shows from the next pass on
     std::size_t app_ = 0;
     std::int32_t dissolve_ = 0;  // percent of the panel's pixels that are still scattered
     std::int32_t scatter_ = 0;   // how far, in pixels (a power of two less one)
-    std::int32_t fade_ = 0;      // passes of the room's fade-in that are left
+    std::int32_t drawn_dissolve_ = 0, drawn_scatter_ = 0;
+    std::int32_t fade_ = 0;  // passes of the room's fade-in that are left
     std::uint32_t passes_ = 0;
     std::int32_t clock_ = 0;
     bool next_ = false;

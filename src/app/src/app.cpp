@@ -114,6 +114,7 @@
 #include "planet_facts.hpp"
 #include "settings_effects.hpp"
 #include "turn_run.hpp"
+#include "turn_windows.hpp"
 #include "wide_stage.hpp"
 
 namespace openmoo2::app {
@@ -1361,14 +1362,12 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
 // The answer is a ColoniseShip command; afterwards the next prompt of the turn (another question, the research box)
 // opens over the same map.
 ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, const sim::ColoniseQuestion& q);
-ui::Transition arrival_report(Session& session, std::uint16_t star);
 ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_to_map = false);
 ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map);
 
 constexpr std::size_t kRStringColoniseQuestion = 175;  // "colonise the preselected planet of <star>?"
 constexpr std::size_t kRStringOutpostQuestion = 176;
-constexpr std::size_t kRStringGiveUpBase = 174;     // "give the colony base up for <n> BC?"
-constexpr std::size_t kEStringArrivalReport = 456;  // "<ships> arrive at the <star> system"
+constexpr std::size_t kRStringGiveUpBase = 174;  // "give the colony base up for <n> BC?"
 constexpr std::size_t kHStringPrime =
     0xA0;  // the word shown instead of the numeral "I"   // "build an outpost on the preselected planet of <star>?"
 
@@ -1408,36 +1407,36 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.save) {
         return ui::Transition::stay();
     }
+    // The next window follows when this one is closed.
+    const auto again = [&session, &map] {
+        map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
+    };
+    const auto show = [&](ui::Transition window) {
+        again();
+        return window;
+    };
     if (session.pending_landing) {
         const std::uint16_t planet = *session.pending_landing;
         session.pending_landing.reset();
-        // The arrival's star report (and further questions) follow when the colony screen is left.
-        map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
-        return landing_scene(session, planet);
+        return show(landing_scene(session, planet));
     }
-    if (session.pending_star_report) {
-        const std::uint16_t star = *session.pending_star_report;
-        session.pending_star_report.reset();
-        // Further questions (or the research box) follow when the report is closed.
-        map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
-        return arrival_report(session, star);
-    }
+    // From here the original's order (docs/re/turn-reports.md section 1).
     if (session.pending_invaders) {
-        map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
-        return next_invader_notice(session);
+        return show(next_invader_notice(session));
     }
     if (!session.pending_reports.empty() || !session.pending_news.empty()) {
-        // The news of the turn, one box after the other.
-        map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
-        return next_turn_report(session);
+        return show(next_turn_report(session));  // the news of the turn, one box after the other
     }
-    const auto offer_answered = [&session, &map] {
+    if (auto window = research_window(session)) {
+        return show(std::move(*window));
+    }
+    const auto offer_answered = [&session, &map, again] {
         if (session.save) {
             if (auto now = save::to_game_state(*session.save, session.save_name)) {
                 map.set_view(sim::galaxy_view(*now, now->current_player, session_view_options(session)));
             }
         }
-        map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
+        again();
     };
     if (auto offer = leader_offer_prompt(session, offer_answered)) {
         return std::move(*offer);
@@ -1447,39 +1446,20 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
             return colonise_question(session, map, *question);
         }
     }
-    auto research = save::to_research_state(*session.save);
-    if (!research || !sim::research_needs_choice(*research, session.viewer)) {
-        return next_turn_summary(session);
+    if (auto window = arrival_window(session)) {
+        return show(std::move(*window));
+    }
+    if (auto window = message_window(session)) {
+        return show(std::move(*window));
     }
     if (session.pending_summary) {
-        map.set_start_prompt([&session](ui::GalaxyMapScreen&) { return next_turn_summary(session); });
+        return show(next_turn_summary(session));
     }
-    OPENMOO2_LOG_INFO("app", "empire {} has no research target: the choice box opens over the map", session.viewer);
-    auto box = open_research_screen(session);
-    if (!box) {
-        OPENMOO2_LOG_WARN("app", "{}", box.error());
-        return ui::Transition::stay();
+    if (auto window = idle_colony_window(session)) {
+        return show(std::move(*window));
     }
-    return ui::Transition::push(std::move(*box));
-}
-
-// The star report of an arrival: the system popup with the title "<ships> arrive at the <star> system" (E string 455),
-// centred on the screen.
-ui::Transition arrival_report(Session& session, std::uint16_t star) {
-    if (!session.save || !session.assets || star >= session.save->stars.size()) {
-        return ui::Transition::stay();
-    }
-    auto estrings = session.assets->e_strings();
-    if (!estrings) {
-        OPENMOO2_LOG_WARN("app", "arrival report: {}", estrings.error());
-        return ui::Transition::stay();
-    }
-    auto format = (*estrings)->at(kEStringArrivalReport);
-    ui::PopupOptions options;
-    options.title_override =
-        format_game_text(format ? std::string{*format} : std::string{},
-                         std::array<FormatArg, 1>{std::string_view{session.save->stars[star].name}});
-    return star_popup(session, star, ui::kArrivalReportOrigin, std::move(options));
+    finish_turn_windows(session);
+    return ui::Transition::stay();
 }
 
 // The map below the boxes shows the game after a command.
@@ -1673,22 +1653,15 @@ ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, con
     const std::string question =
         format_game_text(boxes->r(q.outpost ? kRStringOutpostQuestion : kRStringColoniseQuestion),
                          std::array<FormatArg, 1>{std::string_view{planet_name}});
-    // The star report of the arrival follows only at a star the empire saw for the first time.
-    constexpr std::size_t kStarArrivalByte = 0x34;
-    const bool report = q.star < session.save->stars.size() &&
-                        ((session.save->stars[q.star].raw[kStarArrivalByte] >> (session.viewer & 7)) & 1) != 0;
-    auto answer = [&session, &map, q, report](bool yes) {
+    auto answer = [&session, &map, q](bool yes) {
         const auto r = issue_command(
             session, sim::Command{.player = session.viewer, .order = sim::ColoniseShip{.ship = q.ship, .accept = yes}});
         refresh_map(session, map);
         if (!r.ok()) {
             return;
         }
-        // A colony YES shows the landing scene, the star name prompt and the colony screen first (the report follows
-        // when the colony screen is left, verified 2026-12-17).
-        if (report) {
-            session.pending_star_report = q.star;
-        }
+        // A colony YES shows the landing scene, the star name prompt and the colony screen first (a report of the
+        // arrival follows when the colony screen is left, verified 2026-12-17).
         if (yes && !q.outpost) {
             session.pending_landing = q.planet;
         }
@@ -1887,11 +1860,7 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
         pending = pending || sim::next_colonise_question(*state, session.viewer).has_value();
     }
-    if (!pending) {
-        auto research = save::to_research_state(*session.save);
-        pending = research && sim::research_needs_choice(*research, session.viewer);
-    }
-    if (pending) {
+    if (pending || turn_windows_wait(session)) {
         galaxy->set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
     }
 }

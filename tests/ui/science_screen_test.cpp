@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The scene of a finished research field and the arrival report without game data: what clicks do and how the scene
+// ends (docs/re/breakthrough-scene.md). Comparison with captures: tests/app/turn_windows_data_test.cpp.
+#include "openmoo2/ui/science_screen.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+
+#include "openmoo2/ui/arrival_report_screen.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+ui::SpriteFrames frames(std::size_t count) {
+    return ui::SpriteFrames(count, std::make_shared<const render::Sprite>());
+}
+
+std::shared_ptr<const ui::ScienceArt> art(std::size_t apps) {
+    auto a = std::make_shared<ui::ScienceArt>();
+    a->scientist = frames(35);
+    a->room = frames(13);
+    a->monitor = frames(15);
+    a->monitor_loop = 5;
+    for (std::size_t i = 0; i < apps; ++i) {
+        ui::ScienceApp app;
+        app.frames = frames(30);
+        a->apps.push_back(std::move(app));
+    }
+    return a;
+}
+
+ui::InputEvent click() {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.button = ui::MouseButton::left;
+    return e;
+}
+
+// Ticks until the scene ends, at most `most`; -1 = it does not.
+int ticks_to_end(ui::ScienceScreen& screen, int most) {
+    for (int t = 0; t < most; ++t) {
+        if (screen.tick().kind != ui::Transition::Kind::stay) {
+            return t;
+        }
+    }
+    return -1;
+}
+
+}  // namespace
+
+TEST_CASE("science scene: one application after the other, then the monitor closes", "[ui][reports]") {
+    ui::ScienceScreen screen(art(2), true);
+    // A click while the room comes up is lost.
+    (void)screen.handle(click());
+    CHECK(ticks_to_end(screen, 300) == -1);
+    CHECK(screen.app() == 0);
+    (void)screen.handle(click());
+    CHECK(ticks_to_end(screen, 300) == -1);
+    CHECK(screen.app() == 1);
+    (void)screen.handle(click());
+    const int closing = ticks_to_end(screen, 300);
+    CHECK(closing > 40);  // 15 pictures of the monitor at 18.2 a second
+    CHECK(closing < 60);
+}
+
+TEST_CASE("science scene: without animations the last click ends it at once", "[ui][reports]") {
+    ui::ScienceScreen screen(art(1), false);
+    CHECK(ticks_to_end(screen, 60) == -1);
+    (void)screen.handle(click());
+    const int end = ticks_to_end(screen, 60);
+    CHECK(end >= 0);
+    CHECK(end < 10);
+}
+
+TEST_CASE("science scene: no known application, no scene", "[ui][reports]") {
+    ui::ScienceScreen screen(art(0), true);
+    CHECK(ticks_to_end(screen, 60) >= 0);
+}
+
+TEST_CASE("arrival report: the box of the find goes first, then the report", "[ui][reports]") {
+    auto popup = std::make_shared<ui::StarSystemPopupArt>();
+    ui::ArrivalReportScreen with_find(popup, std::make_shared<ui::FindBoxArt>(), nullptr);
+    CHECK(with_find.handle(click()).kind == ui::Transition::Kind::stay);
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    CHECK(with_find.handle(escape).kind == ui::Transition::Kind::pop);
+    ui::ArrivalReportScreen nothing(popup, nullptr, nullptr);
+    CHECK(nothing.handle(escape).kind == ui::Transition::Kind::pop);
+}

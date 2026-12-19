@@ -32,15 +32,19 @@ public:
     // `find` null = nothing was found.
     ArrivalReportScreen(std::shared_ptr<const StarSystemPopupArt> popup, std::shared_ptr<const FindBoxArt> find,
                         StarSystemPopup::OpenColony open_colony);
+    // A box over the report that comes first (the leader who was found there).
+    void set_first(std::unique_ptr<Screen> box) { first_ = std::move(box); }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "arrival-report"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     void draw(Surface& surface) override;
 
 private:
     StarSystemPopup popup_;
     std::shared_ptr<const FindBoxArt> find_;
+    std::unique_ptr<Screen> first_{};
 };
 
 }  // namespace openmoo2::ui
