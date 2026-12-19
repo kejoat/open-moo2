@@ -801,6 +801,12 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
     if (const auto* naming = std::get_if<NameStar>(&command.order)) {
         return name_star(state, command.player, *naming);
     }
+    if (const auto* leaders = std::get_if<LeaderOrders>(&command.order)) {
+        return apply_leader_orders(state, rules, command.player, *leaders);
+    }
+    if (const auto* offer = std::get_if<AnswerLeaderOffer>(&command.order)) {
+        return apply_leader_answer(state, rules, command.player, *offer);
+    }
     if (is_diplomacy_order(command)) {
         return apply_diplomacy_command(state, rules, command);
     }
@@ -892,6 +898,8 @@ std::string_view to_string(CommandRefusal refusal) noexcept {
             return "bad-proposal";
         case CommandRefusal::not_allowed:
             return "not-allowed";
+        case CommandRefusal::bad_leader:
+            return "bad-leader";
         case CommandRefusal::bad_name:
             return "bad-name";
     }
@@ -943,6 +951,10 @@ std::string to_text(const Command& command) {
                 return std::format("demand {} {} {} {}", command.player, order.other, order.kind, order.target);
             } else if constexpr (std::is_same_v<T, OfferGift>) {
                 return std::format("gift {} {} {} {}", command.player, order.other, order.kind, order.amount);
+            } else if constexpr (std::is_same_v<T, LeaderOrders>) {
+                return leader_orders_text(command.player, order);
+            } else if constexpr (std::is_same_v<T, AnswerLeaderOffer>) {
+                return std::format("leader-offer {} {}", command.player, order.accept ? 1 : 0);
             } else if constexpr (std::is_same_v<T, ExchangeTech>) {
                 return std::format("exchange {} {} {} {}", command.player, order.other, order.give, order.take);
             } else {
@@ -994,6 +1006,9 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         return Unexpected<std::string>{"empty command"};
     }
     const std::string_view kind = words.front();
+    if (kind == "leaders" || kind == "leader-offer") {
+        return parse_leader_command(words);
+    }
     const auto bad_count = [&](std::size_t want) {
         return Unexpected<std::string>{
             std::format("command \"{}\" needs {} words after the name, found {}", kind, want, words.size() - 1)};
@@ -1043,7 +1058,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         return Unexpected<std::string>{
             std::format("unknown command \"{}\" (known: build-queue, buy, jobs, research, move, colonise, settle, "
                         "found, name-star, "
-                        "propose, break, "
+                        "propose, break, leaders, leader-offer, "
                         "war, surrender, ignore, spy-mode, demand, gift, exchange)",
                         kind)};
     }
