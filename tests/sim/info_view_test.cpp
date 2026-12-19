@@ -153,7 +153,10 @@ TEST_CASE("history graph: the sum of the chosen graphs in the units of the scale
     CHECK(history_curves(v, {}).heights[0] == std::vector<std::uint32_t>{0, 0, 0, 0});
     SECTION("a full history starts at the next write position") {
         v.stardate = 35400;
-        v.history_index = 3;  // holds the last 10: the curve ends with the three values before it
+        v.history_index = 3;  // the oldest value; the curve ends with the three values before it
+        for (std::size_t t = 0; t < 4; ++t) {
+            v.graph_empires[0].history[0][t] = 200;
+        }
         const HistoryCurves full = history_curves(v, {true, false, false, false});
         REQUIRE(full.heights[0].size() == kHistoryTurns);
         CHECK(full.heights[0].front() > 0);

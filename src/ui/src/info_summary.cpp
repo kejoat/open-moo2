@@ -191,13 +191,18 @@ void hover_summary(const InfoArt& art, InfoState& state, render::Point at) {
     }
 }
 
+void turn_summary_page(const InfoArt& art, InfoState& state, int step) {
+    const int page = static_cast<int>(state.summary_page) + step;
+    if (page >= 0 && page < static_cast<int>(page_count(art.summary.messages))) {
+        state.summary_page = static_cast<std::size_t>(page);
+    }
+}
+
 void click_summary(const InfoArt& art, InfoState& state, render::Point at) {
-    const render::Size size = art.arrows[0] ? art.arrows[0]->size : render::Size{0, 0};
-    if (render::Rect{kArrowUpAt.x, kArrowUpAt.y, size.w, size.h}.contains(at) && state.summary_page > 0) {
-        --state.summary_page;
-    } else if (render::Rect{kArrowDownAt.x, kArrowDownAt.y, size.w, size.h}.contains(at) &&
-               state.summary_page + 1 < page_count(art.summary.messages)) {
-        ++state.summary_page;
+    if (sprite_hit(art.arrows[0], kArrowUpAt, at)) {
+        turn_summary_page(art, state, -1);
+    } else if (sprite_hit(art.arrows[1], kArrowDownAt, at)) {
+        turn_summary_page(art, state, 1);
     }
 }
 

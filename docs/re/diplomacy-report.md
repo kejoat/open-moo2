@@ -137,7 +137,10 @@ detail box (`tests/ui/report_screen_data_test.cpp`, cases with `select=` and `pa
   the name (font 4, centred in 176 pixels from x 434, text top y 72, glyph slots as above); the description (`HELP.LBX` record = application number, text from
   offset 103, font 2, left-aligned from (436, 268), lines 13 apart, a box of 173 pixels: a line of 173 fits, one of 174 does not (captures of 2026-12-19), a blank advances by the font's space, a double blank is
   two spaces). The name is TECHNAME 83 + application, the category headings BILLTEX2 messages.
-- Not drawn / not understood: the arrows' enabled look, a tab without any entry (the box would stay empty).
+- **Arrows:** filled (entries 4 and 5) while there is a page in that direction, outlined (2 and 3) otherwise; a page turn chooses the first entry of the new page (captures of the same
+  lists on the information screen, 2026-12-19, [`info-screen.md`](info-screen.md)).
+- **A name wider than the name band** is printed in two lines.
+- Not understood: a tab without any entry (the box would stay empty).
 
 ## Open
 

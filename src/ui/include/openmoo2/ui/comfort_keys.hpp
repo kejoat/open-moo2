@@ -21,6 +21,7 @@ enum class ComfortAction : std::uint8_t {
     fleets,
     leaders,
     races,
+    info,
     research,
     end_turn,
     next_colony,  // the next colony that builds nothing

@@ -374,6 +374,28 @@
    }
   },
   {
+   "id": "ui-info",
+   "why": "screens against DOSBox captures",
+   "tests": [
+    "information screen: every page*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_INFO_CASES": "refs:ui-info/cases.txt"
+   }
+  },
+  {
+   "id": "ui-info-de",
+   "why": "the same screen with the German data",
+   "tests": [
+    "information screen: every page*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_INFO_CASES": "refs:ui-info/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-build",
    "why": "screens against DOSBox captures",
    "tests": [

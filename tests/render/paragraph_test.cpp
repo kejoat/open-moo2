@@ -150,3 +150,19 @@ TEST_CASE("paragraph: a right-aligned run ends at the box edge", "[render][parag
     // B: 4 wide + spacing 2 = 6; ends one pixel past the box: x = 10 + 50 + 1 - (6 - 2) = 57
     CHECK(fb.at({57, 0}) == 10);
 }
+
+TEST_CASE("paragraph: a soft hyphen shows only where the word breaks", "[render][paragraph]") {
+    const auto fonts = test_fonts();
+    const std::string text =
+        "ABC\x08"
+        "DEF";
+    CHECK(texts_of(render::layout_paragraph(fonts, style(), text, 100)) == std::vector<std::string>{"ABCDEF"});
+    CHECK(texts_of(render::layout_paragraph(fonts, style(), text, 20)) == std::vector<std::string>{"ABC-", "DEF"});
+    CHECK(render::layout_paragraph(fonts, style(), text, 20).lines[0].hyphenated);
+    CHECK_FALSE(render::layout_paragraph(fonts, style(), text, 20).lines[1].hyphenated);
+    // A later blank is the better place.
+    CHECK(texts_of(render::layout_paragraph(fonts, style(),
+                                            "A\x08"
+                                            "B CDEF",
+                                            24)) == std::vector<std::string>{"AB", "CDEF"});
+}

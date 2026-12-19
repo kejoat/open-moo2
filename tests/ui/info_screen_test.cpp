@@ -188,3 +188,23 @@ TEST_CASE("technology list: turning a page chooses its first entry", "[ui][info]
     CHECK(state.page[0] == 1);
     CHECK(state.chosen[0] == 0);
 }
+
+TEST_CASE("information screen: the wheel turns the pages of the lists", "[ui][info]") {
+    const auto wheel = [](int by) {
+        ui::InputEvent e = at(ui::InputEvent::Type::mouse_wheel, 300, 100);
+        e.wheel = by;
+        return e;
+    };
+    ui::InfoScreen summary(view_on(ui::InfoPage::summary), hand_made_art());
+    summary.handle(wheel(-1));
+    CHECK(summary.state().summary_page == 1);
+    CHECK(summary.state().chosen_messages == std::vector<int>{0, 2});  // the one under the pointer
+    summary.handle(wheel(1));
+    CHECK(summary.state().summary_page == 0);
+    ui::InfoScreen reference(view_on(ui::InfoPage::reference), hand_made_art());
+    reference.handle(wheel(-1));  // the two lists of the main page have no pages
+    CHECK(reference.state().category_page == 0);
+    reference.handle(click(300, 107));
+    reference.handle(wheel(-1));
+    CHECK(reference.state().category_page == 1);
+}

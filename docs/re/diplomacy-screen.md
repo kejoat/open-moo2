@@ -163,8 +163,8 @@ The original also reacts to the pointer over the portraits while a button mode i
   `DeclareWar{at_once = false}`).
 - **IGNORE**: the mode and a portrait click toggle bit `o` of the viewer's ignore mask (+0xE60) *verified (run)* in #67; the
   AI's proposals of an ignored empire are not shown (static, the message routine tests it).
-- The three buttons ESPIONAGE / SABOTAGE / HIDE of a panel set the spy mode; the spy count of a panel is edited on the spy screen
-  (screen id 9), not here.
+- The three buttons ESPIONAGE / SABOTAGE / HIDE of a panel set the spy mode; where the spy count of a panel is
+  edited is open (the routine once taken for a spy screen is the information screen, [`info-screen.md`](info-screen.md)).
 
 ## The audience flow (static, with captures; the scene itself: [`diplomacy-audience.md`](diplomacy-audience.md))
 

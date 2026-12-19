@@ -319,6 +319,8 @@ void Comforts::open(ui::ComfortAction action) {
                 return open_leaders_screen(session_);
             case ui::ComfortAction::races:
                 return open_diplomacy_screen(session_);
+            case ui::ComfortAction::info:
+                return open_info_screen(session_);
             case ui::ComfortAction::research:
                 return open_research_screen(session_);
             default:

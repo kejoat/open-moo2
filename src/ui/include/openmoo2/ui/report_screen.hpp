@@ -99,6 +99,8 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
                                                 const std::array<bool, 256>& viewer_knows, ReportArt& art);
 void draw_technology_lists(Surface& surface, const ReportArt& art, const ReportState& state);
 // A left click on a tab, an arrow or an entry; true when a tab was clicked.
+// One page forwards or back (`step` 1 or -1) when there is one; the new page starts with its first entry chosen.
+void turn_technology_page(const ReportArt& art, ReportState& state, int step);
 bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at);
 // The pulsing colour of the chosen entry at `step` of `period` steps.
 void apply_list_pulse(Surface& surface, int step, int period);

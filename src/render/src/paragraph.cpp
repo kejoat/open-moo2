@@ -7,6 +7,7 @@
 namespace openmoo2::render {
 namespace {
 
+constexpr char kSoftHyphen = 8;  // a word may break here, with a hyphen
 constexpr char kAlignCode = 26;
 constexpr char kColourCode = 27;
 constexpr std::int32_t kMinSqueezeSpacing = 2;
@@ -17,7 +18,7 @@ struct Cell {
 };
 
 std::int32_t advance_of(const FontFace& face, std::int32_t hspace, char c) noexcept {
-    return face.advance[static_cast<std::uint8_t>(c)] + hspace;
+    return c == kSoftHyphen ? 0 : face.advance[static_cast<std::uint8_t>(c)] + hspace;
 }
 
 std::int32_t hspace_of(const FontFace& face, const ParagraphStyle& style) noexcept {
@@ -58,8 +59,10 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
     bool right_mode = false;
     std::uint8_t set = 0;
 
-    const auto finish_line = [&]() {
+    const auto finish_line = [&](bool hyphenated = false) {
+        std::erase_if(left, [](const Cell& c) { return c.ch == kSoftHyphen; });
         ParagraphLine line;
+        line.hyphenated = hyphenated;
         line.runs = runs_of(left, false, [&](char ch) { return advance_of(face, hsp, ch); });
         std::int32_t w = 0;
         for (const Cell& c : right) {
@@ -96,6 +99,10 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
             finish_line();
             continue;
         }
+        if (c == kSoftHyphen && !right_mode && cur + face.advance[static_cast<std::uint8_t>('-')] <= width) {
+            left.push_back({c, set});
+            continue;
+        }
         if (static_cast<unsigned char>(c) < 32) {
             continue;
         }
@@ -111,14 +118,19 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
                 continue;
             }
             std::vector<Cell> carry;
+            bool hyphen = false;
             for (std::size_t k = left.size(); k > 0; --k) {
-                if (left[k - 1].ch == ' ') {
+                hyphen = left[k - 1].ch == kSoftHyphen;
+                if (hyphen || left[k - 1].ch == ' ') {
                     carry.assign(left.begin() + static_cast<std::ptrdiff_t>(k), left.end());
                     left.resize(k - 1);
+                    if (hyphen) {
+                        left.push_back({'-', set});
+                    }
                     break;
                 }
             }
-            finish_line();
+            finish_line(hyphen);
             left = std::move(carry);
             for (const Cell& k : left) {
                 cur += advance_of(face, hsp, k.ch);

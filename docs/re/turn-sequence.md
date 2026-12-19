@@ -53,7 +53,7 @@ means the role was read from the code only.
 | # | site | routine | label | runs when | order | draws seen | draw routines | static | model | note |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | `0x136c7` | `0x1191ca` | `screen_callback_assign` | game mode <= 1 |  | 0 |  | 0 |  | installs the progress callback |
-| 2 | `0x136cc` | `0xeeb3a` | `turn_progress_slices` |  | players ascending | 0 |  | 0 |  | hypothesis: share of the progress bar per living empire |
+| 2 | `0x136cc` | `0xeeb3a` | `turn_progress_slices` |  | players ascending | 0 |  | 0 |  | shares out the 100 records of the message queue: first record and capacity per living empire (the name is older than this finding) |
 | 3 | `0x136e3` | `0x63d92` | `fn_invader_turn` | race 13 option on and no custom-game flag |  | 0..n | attack roll `rnd(200)`, victim, stars, places | 5 | `invaders.py`, C++ `invaders.cpp` | verified (oracle, #192; section 8) |
 | 4 | `0x136e8` | `0xdcbb0` | `player_picks_restore` |  | players descending | 0 |  | 0 |  | hypothesis: copies the 31 race pick bytes from +0x8BE to +0x89F once (flag +0x8DE) |
 | 5 | `0x136ed` | `0xd3d34` | `ai_compute_data` |  | colonies, stars, empires | 8..100 | `ai_empire_ratings` n=2 | 1 |  | AI data pass; 100 draws rnd(2) through ai_empire_ratings |
@@ -270,7 +270,7 @@ reason; every `labels.csv` comment says which.
 | `star_controller_pass` | **verified.** Controller byte 7 poked at all 36 stars: afterwards the five home stars carry their empire (0 to 4), every other star 0xFF |
 | `star_blockade_pass` | clear branch **verified** (mask 0x3F at all stars reads 0 after a quiet turn); set branch and relation event **verified** (2026-12-17): a kind-0 ship of empire 1 in orbit at a star where empire 0 has a colony (colonized mask bit poked), treaty byte 5 between them: star mask +0x2A = 0x01, per-empire byte +0x2B = 0x02, the AI side got event kind 0x11 and message 3. Same pair with treaty 0 would not block (static: only treaty 4 to 6) |
 | `leader_stranded_marks` | clear branch **verified** (special 0x50 at a star without a leader reads 0); the kept case with a leader in state 5 not tested |
-| `turn_progress_slices` | values **verified** (start table 0, 20, 40, 60, 80, length 20 each, 5 empires, unchanged by the turn); that they feed the progress bar is hypothesis |
+| `turn_progress_slices` | values **verified** (start table 0, 20, 40, 60, 80, length 20 each, 5 empires, unchanged by the turn): the first record and the capacity of each empire in the message queue (save 0x32826, 0x3282E) |
 | `ship_slots_reserve` | effect **verified** in 4 before/after pairs and the rule **verified** in part 5 (below): the ships table of 3 turn pairs is byte-equal |
 | `combat_fx_particles` | role **verified**: draws only around shots and explosions (section 3a, hand-played battle) |
 | `v150_leader_offer_shuffle` | **verified** (section 3b): random order of the empires for the leader offers, bytes read in the running 1.50 |
@@ -373,7 +373,7 @@ sides meet in the first round (with 10 they start about 300 move points apart).
   battle against a colony, an exact draw replay of a 1.50 played battle (section 3b: the hook loses about 0.5 percent).
 - Answered in part 4: why big fights are shorter in 1.40b23 / 1.50 (a bankrupt test empire, no cap, section 3b), the 1.50 leader
   offer shuffle (verified), the extra growth rolls (only for over-populated colonies; the 1.50 growth code was not read to the end).
-- The roles marked *hypothesis*: 4 of the 25 remain after 2026-12-18 (`event_messages`, `frame_stack_pop`, `council_speech_pick`, and the progress-bar use of `turn_progress_slices`); section 3c lists each with its reason (no observable effect).
+- The roles marked *hypothesis*: 3 of the 25 remain after 2026-12-19 (`event_messages`, `frame_stack_pop`, `council_speech_pick`); section 3c lists each with its reason (no observable effect).
 - Council live poke: the code is at linear = Ghidra VA + 0x224000 (0x23A93C for the stars test jl, the same bytes in 1.40b23);
   0x210bb3 of older notes is a stale copy.
 - Harness calls (hl click/snap via wsl) block for seconds while the game runs; a turn's ~2400 ring entries are written in well

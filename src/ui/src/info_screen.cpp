@@ -397,6 +397,17 @@ Transition InfoScreen::click(render::Point at) {
     return Transition::stay();
 }
 
+// The wheel turns the pages like a click on an arrow.
+void InfoScreen::scroll(bool up) {
+    if (state_.page == InfoPage::technology) {
+        turn_technology_page(art_->technology, state_.technology, up ? -1 : 1);
+    } else if (state_.page == InfoPage::summary) {
+        info::turn_summary_page(*art_, state_, up ? -1 : 1);
+    } else if (state_.page == InfoPage::reference) {
+        info::turn_category_page(*art_, state_, up ? -1 : 1);
+    }
+}
+
 void InfoScreen::hover(render::Point at) {
     if (state_.page == InfoPage::technology) {
         if (const int hit = entry_at(art_->technology, state_.technology, at); hit >= 0) {
@@ -415,6 +426,11 @@ Transition InfoScreen::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::mouse_move) {
         hover(event.pos);
+    }
+    if (event.type == InputEvent::Type::mouse_wheel) {
+        scroll(event.wheel > 0);
+        hover(event.pos);  // another entry is under the pointer now
+        return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         if (kReturnField.contains(event.pos)) {

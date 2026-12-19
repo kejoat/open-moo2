@@ -58,6 +58,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 |---|---|
 | F1 | the list of keys |
 | C / F2, P / F3, F / F4, L / F6, R / F7, S / F8 | colonies, planets, fleets, leaders, races, research |
+| I | the information screen |
 | D | ship design (from before, always) |
 | T | end the turn |
 | Tab | the build screen of the next colony that builds nothing |

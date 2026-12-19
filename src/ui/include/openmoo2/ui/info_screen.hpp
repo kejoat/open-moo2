@@ -140,6 +140,7 @@ public:
 private:
     Transition click(render::Point at);
     void hover(render::Point at);
+    void scroll(bool up);
     Transition leave();
 
     sim::InfoView view_;
