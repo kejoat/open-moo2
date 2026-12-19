@@ -6,7 +6,12 @@
 #include <cstdint>
 
 #include "economy_internal.hpp"
+#include "openmoo2/sim/combat_rules.hpp"
+#include "openmoo2/sim/design_rules.hpp"
+#include "openmoo2/sim/design_spec.hpp"
 #include "openmoo2/sim/record_table.hpp"
+#include "openmoo2/sim/ship_design.hpp"
+#include "openmoo2/sim/ship_design_screen_view.hpp"
 
 namespace openmoo2::sim::dsg {
 
@@ -48,5 +53,21 @@ inline void p16(RecordTable& t, int o, std::int64_t v) noexcept {
 inline void p32(RecordTable& t, int o, std::int64_t v) noexcept {
     t.w32(0, o, v);
 }
+
+// Weapon kinds of design.weapon.
+inline constexpr int kKindBeam = 0, kKindMissile = 1, kKindTorpedo = 2, kKindBomb = 3;
+inline constexpr int kArcForward = 1, kArcAllRound = 0x10;
+inline constexpr int kWeaponOncePerDesign = 0x27;  // the weapon box offers it for one slot only
+
+// The screen's numbers of a template (ship_design_screen.cpp).
+[[nodiscard]] ShipDesignView view_of_template(const DesignRules& design, const CombatRules& combat, ShipDesign& sd,
+                                              const RecordTable& players, int p, int slot, const RecordTable& t);
+// The player's decisions in a template.
+[[nodiscard]] DesignSpec spec_of_template(const RecordTable& t);
+// The modifications the weapon box offers for a weapon (design_editor.cpp): a bit mask.
+[[nodiscard]] int offered_mods(const DesignRules& rules, const ShipDesign& sd, const RecordTable& players, int p,
+                               int weapon);
+// A system in another slot of the template that rules `special` out, 0 = none.
+[[nodiscard]] int excluding_special(const DesignRules& rules, const RecordTable& t, int slot, int special);
 
 }  // namespace openmoo2::sim::dsg

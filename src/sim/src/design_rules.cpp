@@ -54,6 +54,7 @@ Expected<DesignRules, std::string> DesignRules::from_rule_file(const RuleFile& f
     }
     r.field_next = research->field_next;
     r.field_tier = research->field_tier;
+    r.field_cost = research->field_cost;
     r.app_field = research->app_field;
     r.app_kind = research->app_kind;
     return r;

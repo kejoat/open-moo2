@@ -223,6 +223,9 @@ TEST_CASE("commands: the same orders on the same save give the original's record
         // (The original's build screen also rewrites slot 5 when it opens, a side effect of the screen: compared only
         // when the orders themselves loaded a support design there.)
         for (const int p : players) {
+            const auto slots = record_diff(ours.players, before.players, p, 0x326, 0x515);
+            INFO("player " << p << " design slots 0..4 differ at " << joined(slots));
+            CHECK(slots.empty());
             if (record_diff(start.players, ours.players, p, 0x515, 0x578).empty()) {
                 continue;
             }

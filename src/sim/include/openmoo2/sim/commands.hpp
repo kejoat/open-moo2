@@ -22,6 +22,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/audience_view.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/design_spec.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/leader_orders.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -48,6 +49,9 @@ struct RefitOrder {
     std::uint16_t ship = 0;
     std::uint8_t design_slot = 0;
     bool officer_to_pool = false;
+    // A design made for this ship alone on the design screen (#246): it goes through the empire's sixth design record,
+    // `design_slot` is ignored then.
+    std::optional<DesignSpec> design{};
     friend bool operator==(const RefitOrder&, const RefitOrder&) = default;
 };
 
@@ -259,12 +263,20 @@ struct SellBuilding {
     friend bool operator==(const SellBuilding&, const SellBuilding&) = default;
 };
 
+// BUILD of the ship design screen (docs/re/ship-design-screen.md "Editing", #246): the design goes into the empire's
+// slot 0..4. Everything in it must be something the screen would have offered (sim/design_editor.hpp `check_design`).
+struct StoreDesign {
+    std::uint8_t slot = 0;
+    DesignSpec design{};
+    friend bool operator==(const StoreDesign&, const StoreDesign&) = default;
+};
+
 struct Command {
     PlayerId player = 0;  // the empire that gives the order
     std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips, ProposeTreaty, BreakTreaty,
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
-                 SendColonists, SellBuilding>
+                 SendColonists, SellBuilding, StoreDesign>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };
@@ -311,6 +323,7 @@ enum class CommandRefusal : std::uint8_t {
     bad_name,            // an empty name, one longer than kStarNameMax or with a character the fonts cannot print
     bad_tax_rate,        // not 0 to 50 in steps of 10
     bad_freighters,      // no freighters to scrap, or more than the empire can spare
+    bad_design,          // a ship design the design screen would not have allowed (named in the message)
 };
 [[nodiscard]] std::string_view to_string(CommandRefusal refusal) noexcept;
 

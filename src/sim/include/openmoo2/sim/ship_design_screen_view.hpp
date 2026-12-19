@@ -24,6 +24,7 @@ inline constexpr int kDesignScreenSpecialSlots = 8;
 
 // One weapon line of the table (a weapon slot of the template that holds a weapon, in slot order).
 struct DesignWeaponLine {
+    int slot = 0;    // slot of the template 0..7 = line of the table
     int weapon = 0;  // weapon id (row of the weapon table)
     int count = 0;
     int arc = 0;   // arc bits: 1 forward, 2 extended forward, 4 and 8 the same to the back, 0x10 all round
@@ -64,6 +65,7 @@ struct ShipDesignView {
     int missile_evasion = 0;
     std::vector<DesignWeaponLine> weapons{};
     std::vector<int> specials{};  // special system ids in slot order (name entry 344 + id, description id)
+    bool refit = false;           // the cost is a refit price (DesignEditor::refit)
 };
 
 // The weapon's damage range with its modifiers applied (docs/re/ship-design-screen.md "Weapon lines").

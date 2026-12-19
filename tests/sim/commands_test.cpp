@@ -366,6 +366,31 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
         s.ships.w8(4, 0x64, 6);  // already waiting in a queue
         CHECK(apply_command(s, rules, refit_queue(4, 0)).refusal == CommandRefusal::bad_refit);
         s.ships.w8(4, 0x64, 0);
+        // A design made on the design screen for this ship goes with the order (#246) instead of a slot's one.
+        {
+            TurnState own = s;
+            Command c = refit_queue(4, 0);
+            auto& refit = std::get<SetBuildQueue>(c.order).refits[0];
+            refit.design = DesignSpec{};
+            refit.design->name = "Own";
+            refit.design->hull = 1;
+            refit.design->picture = 9;
+            CHECK(to_text(c) == "build-queue 0 0 0 -104 -1 -1 -1 -1 -1 -1 refit-design 4 0 1:9:0:0///Own");
+            const auto back = parse_command(to_text(c));
+            REQUIRE(back.has_value());
+            CHECK(*back == c);
+            REQUIRE(apply_command(own, rules, c).ok());
+            CHECK(own.ships.u8(4, 0x64) == 4);
+            CHECK(own.ships.u8(4, 0x00) == 'O');
+            CHECK(own.ships.u8(4, 0x5C) == 9);
+            CHECK(own.players.u8(kPlayer, 0x515) == 'O');
+            CHECK(own.players.u8(kPlayer, 0x326) == 'R');  // the five slots stay
+            refit.design->hull = 2;                        // a refit keeps the hull class
+            refit.design->picture = 17;
+            const TurnState was = s;
+            CHECK(apply_command(s, rules, c).refusal == CommandRefusal::bad_refit);
+            CHECK(same_tables(s, was));
+        }
         REQUIRE(apply_command(s, rules, refit_queue(4, 0)).ok());
         CHECK(queue_of(s)[0] == -104);
         CHECK(s.ships.u8(4, 0x64) == 4);  // being refitted
