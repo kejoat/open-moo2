@@ -478,10 +478,15 @@
     "map": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "kind", "title", "galaxy", "empires", "goals", "links"],
+      "required": ["id", "kind", "title", "goals", "links"],
+      "oneOf": [
+        { "required": ["galaxy", "empires"], "not": { "required": ["map_of"] } },
+        { "required": ["map_of"], "not": { "anyOf": [{ "required": ["galaxy"] }, { "required": ["empires"] }, { "required": ["places"] }] } }
+      ],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "kind": { "const": "map" },
+        "map_of": { "$ref": "#/$defs/id", "description": "Uses galaxy, empires and places of this other map station." },
         "title": { "$ref": "#/$defs/textKey" },
         "at": { "$ref": "#/$defs/at" },
         "galaxy": { "$ref": "#/$defs/galaxy" },

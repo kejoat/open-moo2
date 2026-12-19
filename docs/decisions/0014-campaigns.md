@@ -38,7 +38,8 @@ Nothing of it exists yet; the mod layer (ADR 0009, #158) is empty too. ADR 0013 
 ## Proposed decision
 
 1. A campaign is a directed chart without loops: **map, sequence, choice, ending**, joined by ordered links with
-   conditions. Remake only.
+   conditions. Two stations may use the same map, so a story can come back to a place without a loop in the chart. Remake
+   only.
 2. **Goals, defeats and events are data** with one vocabulary of conditions and one of effects. The simulation evaluates
    them once before the first and once after each turn, in a fixed order, with whole numbers and an own random stream.
    No scripts are needed; a campaign may name script mods it needs.

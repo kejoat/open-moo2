@@ -91,6 +91,9 @@ Campaign ── package (id, version, authors, licence, languages)
   link for `lost` the player tries again.
 - **No loops.** The chart has a direction, every run ends. Trying again and replaying are functions of the game, not
   links. This also keeps the checks of the editor simple and complete.
+- **The same map twice.** Two stations may name the same map (`map_of`: the id of the other station), each with its own
+  goals, texts, links and limits for what comes along. So a story can return to a place, for example after a lost battle
+  and a map in between, and the chart still has no loop. The first story (#289) needs this for its last act.
 - **Variables:** flags (yes / no) and counters (whole numbers with limits). They live through the whole run; maps,
   choices and sequences read and change them.
 - **The run** is a small record: station, way so far, variables, results and statistics per map, the bag (section 6),
