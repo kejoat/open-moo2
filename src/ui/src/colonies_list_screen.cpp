@@ -12,6 +12,7 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/colony_marks.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/help_regions.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/pointer.hpp"
@@ -459,7 +460,9 @@ void draw_carried(Surface& surface, const ColoniesListArt& art, const sim::Colon
         return;
     }
     surface.set_clip(kWholeScreen);
-    draw_sprite(surface, art.carry_cursor, state.pointer);
+    if (state.box == ColoniesListState::Box::none) {
+        draw_sprite(surface, art.carry_cursor, state.pointer);
+    }
     render::Point at{state.pointer.x + 5, state.pointer.y - 10};
     for (const sim::PopSight& p : row->view.pops) {
         if (p.employed) {
@@ -656,7 +659,7 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
         draw_sprite(surface, on ? art.sort_selected[i] : art.sort_normal[i], {kListSortX[i], kListSortY});
     }
     draw_sprite(surface, art.return_button, kListReturnAt);
-    if (state.carried && !state.box_open) {
+    if (state.carried && state.box != ColoniesListState::Box::message) {
         draw_carried(surface, art, view, state);
     }
 }
@@ -753,7 +756,7 @@ std::optional<std::uint8_t> ColoniesListScreen::pop_at(std::size_t row, std::uin
 // selects the viewer's colony there.
 void ColoniesListScreen::hover(render::Point at) {
     state_.scanned_pop = -1;
-    if (const auto star = list_map_star_under(view_, at)) {
+    if (const auto star = hidden_features_ ? list_map_star_under(view_, at) : std::nullopt) {
         state_.scanned_star = static_cast<std::int32_t>(*star);
         if (const std::int32_t colony = view_.stars[*star].colony; colony != sim::kMapStarKeepsColony) {
             state_.selected = colony;
@@ -781,8 +784,14 @@ void ColoniesListScreen::hover(render::Point at) {
 Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
     const std::uint16_t colony = row_at(row)->colony;
     const auto put_down = [&](std::int8_t job) {
-        return colonists_.drop(*state_.carried, colony, job,
-                               [this](std::optional<CarriedColonists> left) { carry(left); });
+        return colonists_.drop(*state_.carried, colony, job, [this](std::optional<CarriedColonists> left) {
+            if (state_.box != ColoniesListState::Box::none) {
+                state_.box = ColoniesListState::Box::message;
+            }
+            state_.carried = left;
+            refresh();
+            carry(left);
+        });
     };
     if (list_name_field(row).contains(at)) {
         if (state_.carried && colonists_.drop) {
@@ -845,7 +854,7 @@ Transition ColoniesListScreen::click(render::Point at) {
         }
     }
     // A star of the small map: the list scrolls until the viewer's colony there is its first row.
-    if (const auto star = list_map_star_under(view_, at)) {
+    if (const auto star = hidden_features_ ? list_map_star_under(view_, at) : std::nullopt) {
         const auto place = std::ranges::find(state_.order, view_.stars[*star].colony, [&](std::size_t row) {
             return static_cast<std::int32_t>(view_.rows[row].colony);
         });
@@ -872,7 +881,7 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
     if (mouse) {
         state_.pointer = event.pos;
     }
-    state_.box_open = false;
+    state_.box = ColoniesListState::Box::none;
     // The planet summary stays until the next click or key, which does nothing else.
     if (state_.summary && (event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down)) {
         state_.summary = false;
@@ -915,14 +924,22 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         Transition next = click(event.pos);
-        state_.box_open = next.kind == Transition::Kind::push;
+        // A plain notice leaves the carried colonists as they are.
+        if (next.kind == Transition::Kind::push && next.next && next.next->name() != "notice-box") {
+            state_.box =
+                next.next->name() == "confirm-box" ? ColoniesListState::Box::question : ColoniesListState::Box::message;
+        }
         return next;
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right) {
-        for (std::size_t row = 0; row < kListRows; ++row) {
+        for (std::size_t row = 0; hidden_features_ && row < kListRows; ++row) {
             if (row_at(row) != nullptr && list_name_field(row).contains(event.pos)) {
                 state_.summary = true;
+                return Transition::stay();
             }
+        }
+        if (const auto record = help_record_at(kColoniesListHelp, event.pos); record && help_) {
+            return help_(*record);
         }
     }
     return Transition::stay();

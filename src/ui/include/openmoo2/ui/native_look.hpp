@@ -209,6 +209,8 @@ struct HelpBoxArt {
     std::shared_ptr<const render::FontSet> fonts{};
 };
 
+[[nodiscard]] Expected<std::shared_ptr<const HelpBoxArt>, std::string> load_help_box_art(Assets& assets);
+
 // The metal look (palette 0).
 struct MetalArt {
     formats::Vga6Palette palette{};
@@ -293,6 +295,7 @@ private:
 // are kHelpBoxPitch apart, kHelpBoxTextWidth wide and look like kHelpBoxText.
 inline constexpr std::int32_t kHelpBoxPitch = 13;
 inline constexpr std::int32_t kHelpBoxTextWidth = 344;
+inline constexpr std::int32_t kHelpBoxExtra = 8;  // the text block is this much higher than its lines
 inline constexpr TextLook kHelpBoxText{.font = 2, .shade = {0, 14, 0}, .body = {18, 36, 14}};
 render::Point draw_help_box(Surface& surface, const NativePainter& painter, const NoticeBoxArt& art,
                             std::string_view title, std::size_t lines);

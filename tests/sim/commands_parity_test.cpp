@@ -7,7 +7,7 @@
 // the saves are the player's own data and never in the repository.
 //
 // Case file: blocks of
-//   case NAME START.GAM BEFORE.GAM AFTER.GAM      (paths relative to the case file)
+//   case NAME START.GAM BEFORE.GAM AFTER.GAM      (paths relative to the case file; AFTER "-" = no turn was played)
 //   order <command text>                         (one or more, in the order given in the original)
 //   answer <command text>                        (optional: given after the turn, like a question the turn asks)
 //   name colony|outpost|transport TEXT           (optional: the texts of the player's data the support designs carry)
@@ -63,7 +63,9 @@ std::vector<OrderCase> read_cases(const fs::path& file) {
             words >> c.name >> a >> b >> d;
             c.start = file.parent_path() / a;
             c.before = file.parent_path() / b;
-            c.after = file.parent_path() / d;
+            if (d != "-") {
+                c.after = file.parent_path() / d;
+            }
             out.push_back(std::move(c));
         } else if (kind == "order" && !out.empty()) {
             out.back().orders.push_back(line.substr(line.find("order") + 6));
@@ -177,6 +179,10 @@ TEST_CASE("commands: the same orders on the same save give the original's record
         }
         for (const int p : players) {
             CHECK(ours.players.u32(p, 0x32) == before.players.u32(p, 0x32));
+            // The freighters and the colonists under way (send orders).
+            const auto transports = record_diff(ours.players, before.players, p, 0x36, 0xA6);
+            INFO("player " << p << " freighters and transports differ at " << joined(transports));
+            CHECK(transports.empty());
         }
         for (const int p : empire_orders) {
             const auto diff = record_diff(ours.players, before.players, p);
@@ -232,6 +238,10 @@ TEST_CASE("commands: the same orders on the same save give the original's record
             }
         }
         std::cout << std::format("order case {}: {} orders, records equal after the orders\n", c.name, c.orders.size());
+
+        if (c.after.empty()) {
+            continue;
+        }
 
         // One turn from the same generator state: the ordered colonies' production and the treasuries.
         ours.rng.set_seed(before.rng.seed());

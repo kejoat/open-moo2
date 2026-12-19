@@ -7,6 +7,23 @@
 #include "openmoo2/content/paths.hpp"
 
 namespace openmoo2::ui {
+namespace {
+
+// Entry 0 of the help archives: a header, then one record per page (docs/re/formats/lbx-text.md "Help records").
+constexpr std::size_t kHelpTableHeader = 4;
+constexpr std::size_t kHelpRecordSize = 1403;
+constexpr std::size_t kHelpTextOffset = 103;
+constexpr std::size_t kHelpTitleLength = 80;
+
+std::string help_field(std::span<const std::uint8_t> raw, std::size_t at, std::size_t length) {
+    std::string s;
+    for (std::size_t i = at; i < at + length && raw[i] != 0; ++i) {
+        s.push_back(static_cast<char>(raw[i]));
+    }
+    return s;
+}
+
+}  // namespace
 
 Expected<std::shared_ptr<const formats::Picture>, std::string> Assets::picture(std::string_view archive,
                                                                                std::size_t entry) {
@@ -193,37 +210,52 @@ Expected<std::string, std::string> Assets::help_text(std::size_t record) {
     return std::move(help->text);
 }
 
-Expected<Assets::HelpRecord, std::string> Assets::help_record(std::size_t record) {
-    constexpr std::size_t kHeader = 4;
-    constexpr std::size_t kRecordSize = 1403;
-    constexpr std::size_t kTitleSize = 80;
-    constexpr std::size_t kNextOffset = 99;
-    constexpr std::size_t kTextOffset = 103;
+Expected<std::span<const std::uint8_t>, std::string> Assets::help_bytes(std::size_t record) {
     const auto bytes = help_entry(0);
     if (!bytes) {
         return Unexpected<std::string>{bytes.error()};
     }
-    const std::size_t start = kHeader + record * kRecordSize;
-    if (start + kRecordSize > bytes->size()) {
+    const std::size_t start = kHelpTableHeader + record * kHelpRecordSize;
+    if (start + kHelpRecordSize > bytes->size()) {
         return Unexpected<std::string>{
             std::format("help record {} lies outside entry 0 of the help archive ({} bytes)", record, bytes->size())};
     }
-    const auto string_at = [&bytes](std::size_t at, std::size_t size) {
-        std::string s;
-        for (std::size_t i = at; i < at + size && (*bytes)[i] != 0; ++i) {
-            s.push_back(static_cast<char>((*bytes)[i]));
-        }
-        return s;
-    };
+    return bytes->subspan(start, kHelpRecordSize);
+}
+
+Expected<Assets::HelpRecord, std::string> Assets::help_record(std::size_t record) {
+    constexpr std::size_t kNextOffset = 99;
+    const auto raw = help_bytes(record);
+    if (!raw) {
+        return Unexpected<std::string>{raw.error()};
+    }
     HelpRecord out;
-    out.title = string_at(start, kTitleSize);
-    out.text = string_at(start + kTextOffset, kRecordSize - kTextOffset);
+    out.title = help_field(*raw, 0, kHelpTitleLength);
+    out.text = help_field(*raw, kHelpTextOffset, kHelpRecordSize - kHelpTextOffset);
     std::uint32_t next = 0;
     for (std::size_t k = 0; k < 4; ++k) {
-        next |= std::uint32_t{(*bytes)[start + kNextOffset + k]} << (8U * k);
+        next |= std::uint32_t{(*raw)[kNextOffset + k]} << (8U * k);
     }
     out.next = next == 0xFFFFFFFFU ? record + 1 : next;
     return out;
+}
+
+Expected<Assets::HelpPage, std::string> Assets::help_page(std::size_t record) {
+    constexpr std::size_t kArchiveOffset = 80, kArchiveLength = 14, kEntryOffset = 94, kFrameOffset = 96;
+    constexpr char kNoTitle = 0x14;
+    auto help = help_record(record);
+    const auto raw = help_bytes(record);
+    if (!help || !raw) {
+        return Unexpected<std::string>{!help ? help.error() : raw.error()};
+    }
+    HelpPage page{.title = std::move(help->title), .text = std::move(help->text)};
+    if (page.title.starts_with(kNoTitle)) {
+        page.title.clear();
+    }
+    page.archive = help_field(*raw, kArchiveOffset, kArchiveLength);
+    page.entry = (*raw)[kEntryOffset] | (static_cast<std::size_t>((*raw)[kEntryOffset + 1]) << 8U);
+    page.frame = (*raw)[kFrameOffset];
+    return page;
 }
 
 Expected<std::string, std::string> Assets::main_text(std::size_t entry) {

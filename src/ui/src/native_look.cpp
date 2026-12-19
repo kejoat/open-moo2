@@ -52,7 +52,6 @@ constexpr std::size_t kButtonFont = 4;
 constexpr std::int32_t kHelpTitleDown = 12;  // from the top of the box
 constexpr std::int32_t kHelpTextDown = 44;
 constexpr std::int32_t kHelpTextX = 20;
-constexpr std::int32_t kHelpTextExtra = 8;
 
 // Loads pictures and keeps the first error.
 class PartLoader {
@@ -542,6 +541,15 @@ std::optional<std::size_t> ButtonRow::handle(const InputEvent& e) {
 
 // ---- loading ----------------------------------------------------------------------------------------------------
 
+Expected<std::shared_ptr<const HelpBoxArt>, std::string> load_help_box_art(Assets& assets) {
+    PartLoader l(assets);
+    auto art = l.help(l.fonts());
+    if (!art) {
+        return Unexpected<std::string>{l.error()};
+    }
+    return art;
+}
+
 Expected<std::shared_ptr<const MetalArt>, std::string> load_metal_art(Assets& assets) {
     PartLoader l(assets);
     auto art = std::make_shared<MetalArt>();
@@ -764,7 +772,7 @@ render::Point draw_help_box(Surface& surface, const NativePainter& painter, cons
     TextLook look = kHelpBoxText;
     look.font = 4;
     const NoticeLayout box =
-        draw_notice_frame(surface, art, static_cast<std::int32_t>(lines) * kHelpBoxPitch + kHelpTextExtra);
+        draw_notice_frame(surface, art, static_cast<std::int32_t>(lines) * kHelpBoxPitch + kHelpBoxExtra);
     painter.text(look, {box.at.x + kHelpTextX, box.at.y + kHelpTitleDown}, title);
     return {box.at.x + kHelpTextX, box.at.y + kHelpTextDown};
 }

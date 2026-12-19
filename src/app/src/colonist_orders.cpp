@@ -207,8 +207,32 @@ private:
         return ui::Transition::push(std::move(box));
     }
 
-    // Gives the order for the colonists that go; then the refusal and the report, as far as they apply.
+    // The refusal, as far as there is one, then the order and the report.
     ui::Transition finish(std::string why, bool refused) {
+        const auto sent = static_cast<std::int32_t>(at_);
+        if (!refused) {
+            return settle();
+        }
+        if (why.empty()) {
+            (void)settle();
+            return ui::Transition::push(boxes_->plain(kNoReason));
+        }
+        if (sent > 0) {
+            append(why, boxes_->text(kSentAlready, sent));
+        }
+        auto refusal = std::make_unique<ui::TitledBoxScreen>(boxes_->notice, boxes_->fonts, boxes_->text(kRefusalTitle),
+                                                             std::move(why));
+        if (sent > 0) {
+            // The list below shows the colonies as they were until the box is closed, as in the original.
+            refusal->set_follow_up([self = shared_from_this()] { return self->settle(); });
+        } else {
+            (void)settle();
+        }
+        return ui::Transition::push(std::move(refusal));
+    }
+
+    // Gives the order for the colonists that go and opens the report; who does not go stays in hand.
+    ui::Transition settle() {
         const auto sent = static_cast<std::int32_t>(at_);
         std::string report;
         if (sent > 0) {
@@ -231,7 +255,6 @@ private:
                 append(report, boxes_->text(kJobsChanged));
             }
         }
-        // Who did not go stays in hand.
         std::optional<ui::CarriedColonists> left;
         if (sent < plan_.waiting) {
             if (const auto pop =
@@ -240,30 +263,11 @@ private:
             }
         }
         done_(left);
-
-        std::unique_ptr<ui::Screen> report_box;
-        if (!report.empty()) {
-            report_box = std::make_unique<ui::TitledBoxScreen>(boxes_->notice, boxes_->fonts,
-                                                               boxes_->text(kReportTitle), std::move(report));
+        if (report.empty()) {
+            return ui::Transition::stay();
         }
-        if (!refused) {
-            return report_box ? ui::Transition::push(std::move(report_box)) : ui::Transition::stay();
-        }
-        if (why.empty()) {
-            // No reason to tell: the plain notice. The report of colonists sent before does not get lost.
-            return ui::Transition::push(report_box ? std::move(report_box) : boxes_->plain(kNoReason));
-        }
-        if (sent > 0) {
-            append(why, boxes_->text(kSentAlready, sent));
-        }
-        auto refusal = std::make_unique<ui::TitledBoxScreen>(boxes_->notice, boxes_->fonts, boxes_->text(kRefusalTitle),
-                                                             std::move(why));
-        if (report_box) {
-            // A std::function needs a target that can be copied.
-            auto next = std::make_shared<std::unique_ptr<ui::Screen>>(std::move(report_box));
-            refusal->set_follow_up([next] { return ui::Transition::push(std::move(*next)); });
-        }
-        return ui::Transition::push(std::move(refusal));
+        return ui::Transition::push(std::make_unique<ui::TitledBoxScreen>(
+            boxes_->notice, boxes_->fonts, boxes_->text(kReportTitle), std::move(report)));
     }
 
     // The parts of a message stand on lines of their own.

@@ -112,6 +112,7 @@ TEST_CASE("colonies list: the screen equals DOSBox captures of the original (nee
         auto art = ui::load_colonies_list_art(assets, *view);
         REQUIRE(art);
         ui::ColoniesListScreen screen(*view, *art, nullptr);
+        screen.set_hidden_features(right.has_value());
         for (const char c : keys) {
             ui::InputEvent e;
             e.type = ui::InputEvent::Type::key_down;

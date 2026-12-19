@@ -568,13 +568,32 @@ TEST_CASE("colonies list screen: colonists are picked up in a job cell and put d
     CHECK(noticed == 0);
 }
 
-TEST_CASE("colonies list screen: a right click on a name shows the planet until the next click (#251)",
+TEST_CASE("colonies list screen: a right click opens the help page of the place (#251)", "[ui][colonies]") {
+    std::vector<std::size_t> pages;
+    ui::ColoniesListScreen screen(twelve_colonies(), test_art(), nullptr);
+    screen.set_help_handler([&](std::size_t record) {
+        pages.push_back(record);
+        return ui::Transition::stay();
+    });
+    screen.handle(right_click(50, 50));
+    screen.handle(right_click(300, 200));
+    screen.handle(right_click(570, 458));
+    screen.handle(right_click(150, 460));
+    screen.handle(right_click(30, 470));  // beside everything: the page of the screen
+    CHECK(pages == std::vector<std::size_t>{515, 517, 500, 528, 513});
+    CHECK_FALSE(screen.state().summary);
+}
+
+TEST_CASE("colonies list screen: in the Remake a right click on a name shows the planet until the next click (#251)",
           "[ui][colonies]") {
     int opened = 0;
     ui::ColoniesListScreen screen(twelve_colonies(), test_art(), [&](std::uint16_t) {
         ++opened;
         return ui::Transition::stay();
     });
+    screen.handle(right_click(50, 50 + 31 * 3));
+    CHECK_FALSE(screen.state().summary);  // Classic, as the original
+    screen.set_hidden_features(true);
     screen.handle(right_click(50, 50 + 31 * 3));
     CHECK(screen.state().summary);
     CHECK(screen.state().selected == 105);
@@ -587,7 +606,7 @@ TEST_CASE("colonies list screen: a right click on a name shows the planet until 
     CHECK_FALSE(screen.state().summary);
 }
 
-TEST_CASE("colonies list screen: the stars of the small map select and scroll (#251)", "[ui][colonies]") {
+TEST_CASE("colonies list screen: in the Remake the stars of the small map select and scroll (#251)", "[ui][colonies]") {
     sim::ColoniesListView view = twelve_colonies();
     view.map_scale = 10;
     view.stars = {{.name = "A", .x = 100, .y = 100, .picture = 0, .colony = 101},
@@ -596,6 +615,9 @@ TEST_CASE("colonies list screen: the stars of the small map select and scroll (#
     const render::Rect a = ui::list_map_star_field(view, 0);
     const render::Rect b = ui::list_map_star_field(view, 1);
     CHECK(ui::kListMapBox.contains(ui::list_map_star_at(view, 0)));
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, a.x, a.y));
+    CHECK(screen.state().selected == 100);  // Classic: they do nothing, as in the original
+    screen.set_hidden_features(true);
     screen.handle(mouse(ui::InputEvent::Type::mouse_move, a.x, a.y));
     CHECK(screen.state().selected == 101);
     CHECK(screen.state().scanned_star == 0);

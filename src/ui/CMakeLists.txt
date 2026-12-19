@@ -10,6 +10,7 @@ openmoo2_add_module(ui
         src/backdrop.cpp
         src/colonies_list_screen.cpp
         src/colony_marks.cpp
+        src/help_regions.cpp
         src/list_map_box.cpp
         src/planet_summary.cpp
         src/pop_icons.cpp
