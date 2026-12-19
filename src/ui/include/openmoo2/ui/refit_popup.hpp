@@ -77,8 +77,9 @@ struct RefitPopupArt {
 [[nodiscard]] std::size_t refit_ship_entry(std::uint8_t colour, std::uint8_t picture) noexcept;
 
 struct RefitShipState {
-    std::size_t first = 0;  // index of the first ship shown (a multiple of 5)
-    int hover = -1;         // index into the view's ship list (the pointer is over its cell), -1 none
+    std::size_t first = 0;    // index of the first ship shown (a multiple of 5)
+    int hover = -1;           // index into the view's ship list (the pointer is over its cell), -1 none
+    std::uint32_t frame = 0;  // screen ticks (60 Hz) since the popup opened: the outline of the cell pulses
     bool cancel_hover = false;
 };
 struct RefitDesignState {
@@ -88,6 +89,9 @@ struct RefitDesignState {
 };
 
 // Draws a popup over what is on the surface (the build screen); separate from the screens for tests and captures.
+// The colour of the outline around the cell under the pointer: it goes up and down between (19, 16, 9) and (32, 40,
+// 21).
+[[nodiscard]] formats::Vga6 refit_pulse(std::uint32_t frame) noexcept;
 void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim::BuildScreenView& view,
                            const RefitShipState& state);
 void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const sim::BuildScreenView& view,

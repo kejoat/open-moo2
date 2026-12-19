@@ -5,8 +5,7 @@
 // presentation: the colony's landscape under the COLBLDG frame, the building list at the left, the ship list at the
 // right, the seven queue slots at the bottom, the selection panel at the top (title, cost lines, description) and the
 // buttons. The screen edits a working copy of the queue (BuildQueueEditor); OK sends it as a SetBuildQueue command,
-// CANCEL drops it. Not drawn yet: the animated item preview in the grid box at the top (the mouse pointer is the app's
-// overlay).
+// CANCEL drops it.
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -15,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
@@ -33,7 +33,9 @@ namespace openmoo2::ui {
 // Positions of the 640 x 480 screen, the original's coordinates.
 inline constexpr std::int32_t kBuildListTop = 20;
 inline constexpr std::int32_t kBuildListPitch = 19;
-inline constexpr std::int32_t kBuildListBottom = 469;  // the pitch shrinks so that a long list ends here
+// The pitch shrinks so that a long list ends here: the buildings, the ships.
+inline constexpr std::int32_t kBuildListBottom = 469;
+inline constexpr std::int32_t kBuildShipListBottom = 308;
 inline constexpr std::int32_t kBuildLeftX = 13;
 inline constexpr std::int32_t kBuildLeftWidth = 171;
 inline constexpr std::int32_t kBuildRightX = 485;
@@ -75,6 +77,10 @@ struct BuildScreenTexts {
     [[nodiscard]] std::string item_name(const sim::BuildScreenView& view, std::int16_t code) const;
     // The text of a queue slot: like item_name, a ship being refitted reads "refit ship <name>".
     [[nodiscard]] std::string queue_name(const sim::BuildScreenView& view, std::int16_t code) const;
+    // The same for slot `slot` of an edited queue: a new ship item reads as the ship record it becomes (the support
+    // ships' short names, a number behind the name when the combat is strategic).
+    [[nodiscard]] std::string queue_name(const sim::BuildScreenView& view, const BuildQueueEditor::Queue& queue,
+                                         std::size_t slot) const;
     // The planet name of the title: the star's name and the numeral, "I" shown as the word of H string 160.
     [[nodiscard]] std::string planet_name(const sim::BuildScreenView& view) const;
 };
@@ -93,13 +99,20 @@ struct RefitPopupArt;
 struct BuildScreenArt {
     std::shared_ptr<const ColonyScreenArt> colony{};  // the landscape layers under the frame
     std::optional<formats::PalettePart> frame_palette{};
+    // The palette of the screen this one was opened from, when it is not the colony screen: until the landscape is
+    // drawn again its blend tables are still in use (BuildScreenState::redrawn).
+    std::optional<formats::PalettePart> opener_palette{};
     std::shared_ptr<const render::Sprite> frame{};  // COLBLDG.LBX 0
     std::shared_ptr<const render::Sprite> cancel{};
+    std::shared_ptr<const render::Sprite> cancel_pressed{};
     std::shared_ptr<const render::Sprite> auto_build{};  // two frames: off, on
     std::shared_ptr<const render::Sprite> auto_build_on{};
     std::shared_ptr<const render::Sprite> ok{};
+    std::shared_ptr<const render::Sprite> ok_pressed{};
     std::shared_ptr<const render::Sprite> refit{};
+    std::shared_ptr<const render::Sprite> refit_pressed{};
     std::shared_ptr<const render::Sprite> design{};
+    std::shared_ptr<const render::Sprite> design_pressed{};
     std::shared_ptr<const render::Sprite> repeat{};
     std::shared_ptr<const render::Sprite> repeat_on{};
     std::shared_ptr<const render::Sprite> trade_goods_picture{};  // COLONY2.LBX 7
@@ -111,14 +124,21 @@ struct BuildScreenArt {
     std::shared_ptr<const ConfirmBoxArt> confirm{};
     std::shared_ptr<const NoticeBoxArt> notice{};
     std::map<std::int16_t, std::shared_ptr<const render::Sprite>> item_buildings{};  // by queue code (-3 = housing)
-    std::map<std::size_t, std::shared_ptr<const render::Sprite>> ship_icons{};       // SHIPS.LBX entries, remapped gray
+    // Pictures centred in the item window: the satellites and the three special pops.
+    std::map<std::int16_t, std::shared_ptr<const render::Sprite>> item_pictures{};
+    std::map<std::size_t, std::shared_ptr<const render::Sprite>> ship_icons{};  // SHIPS.LBX entries, remapped gray
     std::shared_ptr<const RefitPopupArt> refit_popups{};  // the REFIT popups (loaded when the screen has the buttons)
 };
 
 // Loads the art and the texts for `view` over the colony `colony_view` (its landscape). Errors name the archive, the
-// entry and the problem.
+// entry and the problem. `from_colonies_list`: the screen opens from that list and not from the colony screen
+// (BuildScreenArt::opener_palette).
 [[nodiscard]] Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_art(
-    Assets& assets, const sim::ColonyView& colony_view, const sim::BuildScreenView& view);
+    Assets& assets, const sim::ColonyView& colony_view, const sim::BuildScreenView& view,
+    bool from_colonies_list = false);
+
+// The buttons of the screen: pressed on the mouse button, they act when it is let go on them.
+enum class BuildButton : std::uint8_t { none, ok, cancel, autobuild, repeat, refit, design };
 
 // What changes while the screen is open (presentation state).
 struct BuildScreenState {
@@ -128,6 +148,12 @@ struct BuildScreenState {
     // A REFIT popup is open over the screen: REFIT and DESIGN show as the frame's dimmed pictures (verified 2026-12-18
     // in the original, both popups; #224).
     bool popup_open = false;
+    int queue_slot = -1;  // the queue slot under the pointer, -1 none: a click on the picked item would delete it
+    BuildButton pressed = BuildButton::none;  // held down with the pointer on it
+    // A window was open over the screen since it opened: the original then drew the landscape again with the blend
+    // tables of this screen's palette, not the colony's, so a few translucent pixels look different from then on.
+    bool redrawn = false;
+    std::uint32_t frame = 0;  // screen ticks (60 Hz): the design under the pointer blinks in DESIGN mode
 };
 
 // The sorted building list of the screen: trade goods, housing, then the ids sorted by name.
@@ -169,6 +195,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
 
     void set_refit_design(OpenRefitDesign open) { open_refit_design_ = std::move(open); }
     // A design was stored while the screen was open: the lists, prices and pictures of `view` replace the old ones, the
@@ -181,6 +208,16 @@ public:
 
 private:
     Transition on_ok();
+    Transition release_button(BuildButton button);
+    Transition click_ship_list(const sim::BuildListEntry& entry);
+    Transition click_queue(int slot);
+    void hover(render::Point at);
+    [[nodiscard]] BuildButton button_at(render::Point at) const noexcept;
+    [[nodiscard]] bool refit_item(std::int16_t code) const noexcept;
+    [[nodiscard]] std::size_t unbuildable_notice(std::int16_t code) const noexcept;
+    Transition open_over(std::unique_ptr<Screen> window);
+    void uncover() noexcept;
+    Transition ask(std::size_t e_string, std::function<void(bool)> answer);
     Transition open_refit();
     Transition refit_chosen(std::size_t ship, bool officer_to_pool);
     Transition design_chosen(std::size_t ship, bool officer_to_pool, int slot);
@@ -190,10 +227,9 @@ private:
     Transition notice(BuildNotice notice);
     bool finish(bool commit);  // false: the command was refused, the screen stays open
     // CANCEL, Escape and a right click: first leave a mode (design / repeat / picked slot), then the screen.
-    void cancel();
+    Transition cancel();
 
     sim::BuildScreenView view_;
-    std::vector<std::int16_t> committed_refits_{};  // refit items that were in the queue when the screen opened
     std::shared_ptr<const sim::BuildScreenView> popup_view_{};  // the view the REFIT popups read (a copy)
     std::shared_ptr<const BuildScreenArt> art_;
     Commit commit_;
@@ -204,7 +240,9 @@ private:
     bool drop_endless_ = false;
     BuildQueueEditor editor_;
 
+    bool covered_ = false;  // a window opened over this screen
     BuildScreenState state_{};
+    BuildButton held_ = BuildButton::none;  // the button the mouse went down on
     bool leaving_ = false;
     std::optional<std::size_t> pending_notice_{};
 };

@@ -35,6 +35,10 @@ constexpr int kDesignRecordBytes = 99;
 constexpr int kDesignHullClass = 0x10;  // inside a design record; docs/re/ship-design.md
 constexpr int kDesignNameLength = 0x1E;
 constexpr int kColonyTransportBuilding = 0x14C;  // colony byte: the transport's enabling building
+constexpr int kColonyPopulation = 0x0A;
+constexpr int kPlanetGravity = 6;
+constexpr int kPlayerShipNumbers = 0x578;  // 6 u16 by hull class
+constexpr int kLargestDesignSlot = 5;
 constexpr int kTechDone = 3;
 
 }  // namespace
@@ -79,9 +83,12 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
     v.autobuild = st.colonies.u8(c, cAutobuild) != 0;
     v.bought = static_cast<std::uint16_t>(st.colonies.u16(c, cCarry));
     v.treasury = static_cast<std::int32_t>(st.players.u32(viewer, pTreasury));
+    v.population = static_cast<std::uint8_t>(st.colonies.u8(c, kColonyPopulation));
+    v.max_population = Economy(st, rules.economy).max_population(planet, owner);
     v.industry = static_cast<std::int16_t>(st.colonies.i16(c, cIndustry));
     v.industry_upkeep = static_cast<std::int16_t>(st.colonies.u8(c, cIndustryUpkeep));
     v.progress = static_cast<std::int16_t>(st.colonies.i16(c, cProgress));
+    v.gravity = static_cast<std::uint8_t>(st.planets.u8(planet, kPlanetGravity));
     v.blockaded = ((st.stars.u8(v.star, kStarBlockade) >> viewer) & 1) != 0;
     v.free_planets = free_planets_at_star(st, c);
     v.free_ship_records = free_ship_records(st, viewer);
@@ -108,6 +115,8 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
     const bool designs =
         st.players.i16(owner, kPlayerDesignCount) > 0 && st.players.u8(owner, kPlayerShipyardFlag) != 0;
     v.design_buttons = !tactical_off;
+    v.titan_known = flag(kPlayerTechTitan);
+    v.largest_hull_known = flag(kPlayerTechLargestHull);
     v.refit_known = flag(kPlayerTechRefitA) && flag(kPlayerTechRefitB);
     if (designs) {
         if (flag(kPlayerTechColonyShip)) {
@@ -152,6 +161,52 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
     for (const int code : {-4, -5, -6, -7}) {
         if (ai.can_build(c, code) != 0) {
             add(code);
+        }
+    }
+
+    // The ship records the items of the ship list turn into. The support designs go through the empire's sixth design
+    // slot, as at the click in the original; its bytes are put back here.
+    {
+        v.numbered_ships = tactical_off;
+        for (std::size_t h = 0; h < v.ship_numbers.size(); ++h) {
+            v.ship_numbers[h] =
+                static_cast<std::uint16_t>(st.players.u16(owner, kPlayerShipNumbers + 2 * static_cast<int>(h)));
+        }
+        const auto slot_bytes = [&](int slot) {
+            std::array<std::uint8_t, 99> out{};
+            for (int i = 0; i < kDesignRecordBytes; ++i) {
+                out[static_cast<std::size_t>(i)] =
+                    static_cast<std::uint8_t>(st.players.u8(owner, kPlayerDesignBase + kDesignRecordBytes * slot + i));
+            }
+            return out;
+        };
+        const auto keep = [&](int code, int slot) {
+            QueueShip s;
+            s.code = static_cast<std::int16_t>(code);
+            s.design = slot_bytes(slot);
+            s.picture = s.design[0x5C];
+            s.colour = static_cast<std::uint8_t>(st.players.u8(owner, 0x26));
+            v.new_ships.push_back(s);
+        };
+        for (int k = 0; k < 5; ++k) {
+            keep(-50 - k, k);
+        }
+        keep(kQueueLargestHull, kLargestDesignSlot);
+        const auto before = slot_bytes(kLargestDesignSlot);
+        AiDesignEnv tables;
+        tables.design = &rules.design;
+        tables.crew = &rules.crew;
+        ai.set_design_env(&tables);
+        constexpr std::array<std::pair<int, int>, 3> kSupportKinds{
+            {{kQueueColonyShip, 1}, {kQueueTransport, 2}, {kQueueOutpostShip, 4}}};
+        for (const auto& [code, kind] : kSupportKinds) {
+            ai.load_support_design(owner, kind);
+            keep(code, kLargestDesignSlot);
+        }
+        ai.set_design_env(nullptr);
+        for (int i = 0; i < kDesignRecordBytes; ++i) {
+            st.players.w8(owner, kPlayerDesignBase + kDesignRecordBytes * kLargestDesignSlot + i,
+                          before[static_cast<std::size_t>(i)]);
         }
     }
 

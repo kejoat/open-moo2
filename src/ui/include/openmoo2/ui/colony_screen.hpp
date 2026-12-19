@@ -63,8 +63,9 @@ struct PlacedSprite {
 
 // Everything the colony screen draws for one colony, loaded once (Assets); positions are already worked out.
 struct ColonyScreenArt {
-    formats::Vga6Palette base_palette{};                  // FONTS.LBX palette 1
-    std::optional<formats::PalettePart> stars_palette{};  // colour 0 only
+    formats::Vga6Palette base_palette{};                            // FONTS.LBX palette 1
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the same palette entry: the mouse pointers
+    std::optional<formats::PalettePart> stars_palette{};            // colour 0 only
     std::optional<formats::PalettePart> backdrop_palette{};
     std::optional<formats::PalettePart> frame_palette{};
     std::shared_ptr<const render::Sprite> stars{};     // COLONY2.LBX 49

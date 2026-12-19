@@ -24,6 +24,7 @@ constexpr std::size_t kTechHullName = 542;
 constexpr std::size_t kEOfficerQuestion = 0x212;
 constexpr std::size_t kECapturedShip = 0x23D;
 constexpr std::size_t kENoYard = 0x23E;
+constexpr std::uint8_t kPulseColour = 0xFF;
 constexpr std::size_t kESpecialUnit = 0x23F;
 constexpr std::size_t kEGotoDesign = 0x320;
 constexpr std::size_t kEPickDesign = 0x321;
@@ -206,6 +207,15 @@ void draw_scroll_bar(Surface& surface, std::size_t count, std::size_t first) {
 
 }  // namespace
 
+formats::Vga6 refit_pulse(std::uint32_t frame) noexcept {
+    // The green part steps by 2 from 17 to 39 and back (both ends twice), once per two timer ticks of 1/18.2 s.
+    constexpr int kSteps = 12;
+    const auto step = static_cast<int>(std::uint64_t{frame} * 910 / 6000 % (2 * kSteps));
+    const int above = 1 + 2 * (step < kSteps ? step : 2 * kSteps - 1 - step);
+    return {static_cast<std::uint8_t>(19 + above * 13 / 24), static_cast<std::uint8_t>(16 + above),
+            static_cast<std::uint8_t>(9 + above * 12 / 24)};
+}
+
 void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim::BuildScreenView& view,
                            const RefitShipState& state) {
     surface.clear_clip();
@@ -246,6 +256,15 @@ void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim
     }
     if (state.hover >= 0 && static_cast<std::size_t>(state.hover) < view.refit_ships.size() &&
         static_cast<std::size_t>(state.hover) >= state.first) {
+        formats::Vga6Palette palette = surface.palette();
+        palette[kPulseColour] = refit_pulse(state.frame);
+        surface.set_palette(palette);
+        const render::Rect cell = refit_cell_rect(state.hover - static_cast<int>(state.first));
+        render::Framebuffer8& fb = surface.pixels();
+        fb.fill_rect({cell.x, cell.y, cell.w, 1}, kPulseColour);
+        fb.fill_rect({cell.x, cell.y + cell.h - 1, cell.w, 1}, kPulseColour);
+        fb.fill_rect({cell.x, cell.y, 1, cell.h}, kPulseColour);
+        fb.fill_rect({cell.x + cell.w - 1, cell.y, 1, cell.h}, kPulseColour);
         const sim::RefitShip& s = view.refit_ships[static_cast<std::size_t>(state.hover)];
         DesignInfoHeader header;
         std::string crew = art.texts.h_string(kHCrewFirst + std::min<std::size_t>(s.crew_level, 4));
@@ -416,6 +435,7 @@ Transition RefitShipScreen::handle(const InputEvent& event) {
 }
 
 Transition RefitShipScreen::tick() {
+    ++state_.frame;
     if (pending_) {
         const auto [index, pool] = *pending_;
         pending_.reset();

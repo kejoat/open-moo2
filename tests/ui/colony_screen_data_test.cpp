@@ -6,10 +6,9 @@
 //
 //   <save.GAM> <colony slot> <capture.png> [pointer=x,y] [carrying] [ignore=x,y,w,h]...
 //
-// The whole picture is compared pixel for pixel. Not compared: the pixels under the landscape's translucent values
-// (blend_cover.hpp), the pointer picture at `pointer` (which also chooses the hovered thing; with `carrying` the idle
-// colonists hang there) and the `ignore` rectangles. The blinking parts depend on the moment of the capture: every
-// phase of the original's clock is tried and the best one counts.
+// The whole picture is compared pixel for pixel. Not compared: the pointer picture at `pointer` (which also chooses the
+// hovered thing; with `carrying` the idle colonists hang there) and the `ignore` rectangles. The blinking parts depend
+// on the moment of the capture: every phase of the original's clock is tried and the best one counts.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -22,7 +21,6 @@
 #include <string>
 #include <vector>
 
-#include "blend_cover.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -115,7 +113,7 @@ TEST_CASE("colony screen: the picture equals DOSBox captures of the original (ne
         REQUIRE(png);
         REQUIRE(png->width == 640);
         REQUIRE(png->height == 480);
-        std::vector<char> skip = ui::blend_cover(**art);
+        std::vector<char> skip = std::vector<char>(640U * 480U, 0);
         for (const render::Rect& r : ignore) {
             for (std::int32_t y = std::max(0, r.y); y < std::min(480, r.y + r.h); ++y) {
                 for (std::int32_t x = std::max(0, r.x); x < std::min(640, r.x + r.w); ++x) {

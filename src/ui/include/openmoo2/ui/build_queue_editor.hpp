@@ -6,6 +6,7 @@
 // no texts, no game access: the screen asks it, and OK sends the result as a SetBuildQueue command.
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "openmoo2/sim/build_screen_view.hpp"
@@ -19,7 +20,7 @@ enum class BuildNotice : std::uint8_t {
     queue_full,        // no empty slot left
     bought_locked,     // the first item was bought this turn and cannot be changed
     enough_bases,      // building 11 queued for every free planet already
-    not_buildable,     // the colony cannot build the item now
+    not_buildable,     // the colony cannot build the item now (a design slot needs a yard or a technology)
     no_free_ship,      // the empire has no free ship record for another new ship item
     no_refit,          // REFIT before the technologies behind it are researched
     refit_queue_full,  // no empty slot for a refit (a different text than the other items)
@@ -51,9 +52,16 @@ public:
     void stop_repeat() noexcept { repeat_mode_ = false; }
     void toggle_autobuild() { autobuild_ = !autobuild_; }
     void drop_pick() noexcept { picked_ = -1; }
-    // A refit the popups chose: its item goes into the queue like any other (repeat mode applies); the order goes
-    // with the command while the item stays in the queue.
+    // NO at the question of a special pop: nothing is added, but what the click would have ended ends (the picked slot
+    // is put down; repeat mode still adds its marker, the original's behaviour).
+    void decline_add();
+    // A refit the popups chose: its item goes into the queue like any other (repeat mode applies). The order goes with
+    // the command even when the item is taken out again: the ship is lost then.
     BuildNotice add_refit(const sim::RefitOrder& refit);
+    [[nodiscard]] bool refits_in_queue() const noexcept;  // a refit ordered on this screen is in the queue now
+    // The slot a click on `slot` would take out of the queue (the item, when it is the repeat marker's), or -1: the
+    // picked slot itself, or the other one of an item and its marker.
+    [[nodiscard]] int removal_at(int slot) const noexcept;
 
     // Items that never finish because another item stands behind them: trade goods, housing and repeat markers
     // before a real item (the original asks whether to delete them on OK). The first such slot, or -1.
@@ -62,6 +70,8 @@ public:
     void delete_markers_before_items();
 
     [[nodiscard]] sim::SetBuildQueue command() const;
+    // CANCEL: nothing to send, or (after a refit was ordered) the queue as it was and the refits, whose ships are lost.
+    [[nodiscard]] std::optional<sim::SetBuildQueue> cancel_command() const;
 
 private:
     [[nodiscard]] bool ship_record_left() const noexcept;
@@ -76,7 +86,9 @@ private:
     std::vector<sim::BuildListEntry> ships_{};
     int free_planets_ = 0;
     Queue queue_{};
+    Queue old_queue_{};  // as the screen opened
     bool autobuild_ = false;
+    bool old_autobuild_ = false;
     std::uint16_t colony_ = 0;
     std::uint16_t bought_ = 0;
     int free_ship_records_ = 0;

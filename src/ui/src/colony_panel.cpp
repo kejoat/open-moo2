@@ -170,9 +170,27 @@ void draw_centred_paragraph(Surface& surface, const render::FontSet& fonts, cons
     }
 }
 
+void draw_sprite(Surface& surface, const ColonyPanelSprite& s) {
+    if (s.sprite) {
+        surface.draw(*s.sprite, s.at);
+    }
+}
+
+// The place of a colonist in the original's drawing order; the race table lists the natives' number first.
+std::array<int, 3> order_key(const sim::PopSight& p) {
+    return {static_cast<int>(p.kind), p.conquered ? 1 : 0, p.empire == sim::kNativeEmpire ? -1 : p.empire};
+}
+
+bool is_satellite(std::int16_t id) {
+    return colony_satellite_picture(static_cast<std::uint8_t>(id)).has_value();
+}
+
+}  // namespace
+
 // The sprite with its pixels centred above `at` (the last row is the one before it). The translucent values (the
 // building's shadow) are left out, also when the size is measured.
-void draw_product_building(Surface& surface, const render::Sprite& sprite, render::Point at) {
+void draw_product_building(Surface& surface, const render::Sprite& sprite, render::Point at,
+                           const render::ClipRect& window) {
     std::int32_t x1 = 0x7FFFFFFF;
     std::int32_t x2 = -1;
     std::int32_t y2 = -1;
@@ -192,30 +210,12 @@ void draw_product_building(Surface& surface, const render::Sprite& sprite, rende
             const std::uint8_t v = sprite.bytes[run.offset + i];
             const std::int32_t x = ox + run.column + static_cast<std::int32_t>(i);
             const std::int32_t y = oy + run.row;
-            if (v != 0 && v < 0xF0 && x >= kProductWindow.x1 && x <= kProductWindow.x2 && y >= kProductWindow.y1 &&
-                y <= kProductWindow.y2) {
+            if (v != 0 && v < 0xF0 && x >= window.x1 && x <= window.x2 && y >= window.y1 && y <= window.y2) {
                 surface.pixels().put({x, y}, v);
             }
         }
     }
 }
-
-void draw_sprite(Surface& surface, const ColonyPanelSprite& s) {
-    if (s.sprite) {
-        surface.draw(*s.sprite, s.at);
-    }
-}
-
-// The place of a colonist in the original's drawing order; the race table lists the natives' number first.
-std::array<int, 3> order_key(const sim::PopSight& p) {
-    return {static_cast<int>(p.kind), p.conquered ? 1 : 0, p.empire == sim::kNativeEmpire ? -1 : p.empire};
-}
-
-bool is_satellite(std::int16_t id) {
-    return colony_satellite_picture(static_cast<std::uint8_t>(id)).has_value();
-}
-
-}  // namespace
 
 render::Rect GarrisonGroup::field() const noexcept {
     const std::int32_t h = sprite ? sprite->size.h : 0;
@@ -657,7 +657,7 @@ void draw_colony_product(Surface& surface, const ColonyPanelArt& art) {
     surface.set_clip(kProductWindow);
     draw_sprite(surface, art.product);
     if (art.product_building) {
-        draw_product_building(surface, *art.product_building, kProductBuildingBottom);
+        draw_product_building(surface, *art.product_building, kProductBuildingBottom, kProductWindow);
     }
     surface.set_clip(kWholeScreen);
     for (const ColonyPanelSprite& part : art.progress) {

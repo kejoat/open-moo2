@@ -13,6 +13,9 @@ bool is_building(int q) {
 bool takes_record(int q) {  // a new ship item (the design screen entry -13 is no item)
     return (q <= -50 && q >= -99) || q == -11 || q == -12 || q == -16 || q == -17;
 }
+std::int16_t code_of(const sim::RefitOrder& r) {
+    return static_cast<std::int16_t>(-(static_cast<int>(r.ship) + 100));
+}
 int holds_record(const std::array<std::int16_t, sim::kQueueSlots>& queue, const std::vector<std::int16_t>& committed) {
     return static_cast<int>(std::ranges::count_if(
         queue, [&](std::int16_t q) { return q <= -100 && std::ranges::find(committed, q) != committed.end(); }));
@@ -24,7 +27,9 @@ BuildQueueEditor::BuildQueueEditor(const sim::BuildScreenView& view)
     : ships_(view.ships),
       free_planets_(view.free_planets),
       queue_(view.queue),
+      old_queue_(view.queue),
       autobuild_(view.autobuild),
+      old_autobuild_(view.autobuild),
       colony_(view.colony),
       bought_(view.bought),
       free_ship_records_(view.free_ship_records),
@@ -57,7 +62,8 @@ int BuildQueueEditor::first_empty() const noexcept {
 bool BuildQueueEditor::ship_record_left() const noexcept {
     // The original takes the record at the click: the free ones, plus the ones of dropped ships, minus the new items.
     const int wanted = static_cast<int>(std::ranges::count_if(queue_, [](std::int16_t q) { return takes_record(q); }));
-    const int released = committed_ships_ - holds_record(queue_, committed_codes_);
+    const auto lost = std::ranges::count_if(refits_, [&](const sim::RefitOrder& r) { return !in_queue(code_of(r)); });
+    const int released = committed_ships_ - holds_record(queue_, committed_codes_) + static_cast<int>(lost);
     return wanted + 1 <= free_ship_records_ + released;
 }
 
@@ -205,18 +211,12 @@ BuildNotice BuildQueueEditor::click_slot(int slot) {
         picked_ = -1;
         return BuildNotice::bought_locked;
     }
-    if (from == slot) {
-        remove_slot(slot);
+    if (removal_at(slot) >= 0) {
+        remove_slot(slot);  // clicking an item and its own marker deletes the pair
     } else {
-        const auto f = static_cast<std::size_t>(from);
-        const bool marker_pair =
-            (queue_[f] == sim::kQueueRepeat && from > 0 && from - 1 == slot) ||
-            (from + 1 < sim::kQueueSlots && queue_[f + 1] == sim::kQueueRepeat && from + 1 == slot);
-        if (marker_pair) {
-            remove_slot(slot);  // clicking an item and its own marker deletes the pair
-        } else {
-            move_before(from, slot);
-        }
+        move_before(from, slot);
+    }
+    if (from != slot) {
         defragment();
     }
     picked_ = -1;
@@ -253,7 +253,7 @@ void BuildQueueEditor::delete_markers_before_items() {
 }
 
 BuildNotice BuildQueueEditor::add_refit(const sim::RefitOrder& refit) {
-    const auto code = static_cast<std::int16_t>(-(static_cast<int>(refit.ship) + 100));
+    const std::int16_t code = code_of(refit);
     if (first_empty() < 0) {
         repeat_mode_ = false;
         return BuildNotice::refit_queue_full;
@@ -265,14 +265,47 @@ BuildNotice BuildQueueEditor::add_refit(const sim::RefitOrder& refit) {
     return n;
 }
 
-sim::SetBuildQueue BuildQueueEditor::command() const {
-    sim::SetBuildQueue order{.colony = colony_, .items = queue_, .autobuild = autobuild_, .refits = {}};
-    for (const sim::RefitOrder& r : refits_) {
-        if (in_queue(static_cast<std::int16_t>(-(static_cast<int>(r.ship) + 100)))) {
-            order.refits.push_back(r);
-        }
+int BuildQueueEditor::removal_at(int slot) const noexcept {
+    if (picked_ < 0 || slot < 0 || slot >= sim::kQueueSlots || (bought_first() && (slot == 0 || picked_ == 0))) {
+        return -1;
     }
-    return order;
+    const auto marker = [&](int k) {
+        return k > 0 && k < sim::kQueueSlots && queue_[static_cast<std::size_t>(k)] == sim::kQueueRepeat;
+    };
+    const bool removes =
+        slot == picked_ || (slot == picked_ - 1 && marker(picked_)) || (slot == picked_ + 1 && marker(picked_ + 1));
+    if (!removes) {
+        return -1;
+    }
+    return marker(slot) ? slot - 1 : slot;
+}
+
+bool BuildQueueEditor::refits_in_queue() const noexcept {
+    return std::ranges::any_of(refits_, [&](const sim::RefitOrder& r) { return in_queue(code_of(r)); });
+}
+
+void BuildQueueEditor::decline_add() {
+    if (!repeat_mode_) {
+        picked_ = -1;
+        return;
+    }
+    repeat_mode_ = false;
+    const int slot = first_empty();
+    // The original puts the marker behind anything; only behind an item it means something.
+    if (slot > 0 && !marker_code(queue_[static_cast<std::size_t>(slot - 1)])) {
+        queue_[static_cast<std::size_t>(slot)] = sim::kQueueRepeat;
+    }
+}
+
+sim::SetBuildQueue BuildQueueEditor::command() const {
+    return {.colony = colony_, .items = queue_, .autobuild = autobuild_, .refits = refits_};
+}
+
+std::optional<sim::SetBuildQueue> BuildQueueEditor::cancel_command() const {
+    if (refits_.empty()) {
+        return std::nullopt;
+    }
+    return sim::SetBuildQueue{.colony = colony_, .items = old_queue_, .autobuild = old_autobuild_, .refits = refits_};
 }
 
 }  // namespace openmoo2::ui

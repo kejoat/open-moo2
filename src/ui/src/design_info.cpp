@@ -54,8 +54,8 @@ std::string label_of(const std::string& format) {
 
 }  // namespace
 
-std::vector<DesignInfoLine> design_info_lines(const BuildScreenTexts& texts, const std::array<std::uint8_t, 99>& d,
-                                              const DesignInfoHeader* header) {
+std::vector<DesignInfoLine> design_info_lines(const render::FontSet& fonts, const BuildScreenTexts& texts,
+                                              const std::array<std::uint8_t, 99>& d, const DesignInfoHeader* header) {
     std::vector<DesignInfoLine> lines;
     const auto blank = [&] { lines.emplace_back(); };
     const auto row = [&](std::size_t format, const std::string& value) {
@@ -71,8 +71,26 @@ std::vector<DesignInfoLine> design_info_lines(const BuildScreenTexts& texts, con
     row(kEInfoComputer, name_of(texts, kInfoNameComputer + d[kDesignComputer]));
     row(kEInfoArmour, name_of(texts, kInfoNameArmour + d[kDesignArmour]));
     row(kEInfoDrive, name_of(texts, kInfoNameDrive + d[kDesignDrive]));
-    // The weapons, one per line (the original puts two short ones on a line; not modelled).
-    std::vector<std::string> weapons;
+    // The weapons: count, modifications that go before the name, name. Two short ones share a line; the long ones
+    // follow, one per line. The blank line and the heading are there without weapons too.
+    const auto narrow = [&](const std::string& text, std::int32_t limit) {
+        render::TextStyle ts;
+        ts.font = kInfoFont;
+        return render::text_width(fonts, ts, text) < limit;
+    };
+    std::vector<std::string> narrow_texts;
+    std::vector<std::string> wide_texts;
+    const auto two_columns = [&] {
+        for (std::size_t i = 0; i < narrow_texts.size(); ++i) {
+            if (i % 2 == 0) {
+                blank();
+            }
+            lines.back().pieces.emplace_back(kTabFirst + kTabPitch * static_cast<std::int32_t>(i % 2), narrow_texts[i]);
+        }
+        for (const std::string& text : wide_texts) {
+            lines.push_back({{{kTabFirst, text}}});
+        }
+    };
     for (int k = 0; k < 8; ++k) {
         const auto at = static_cast<std::size_t>(kDesignWeapons + 8 * k);
         const int id = d[at] | (d[at + 1] << 8);
@@ -80,32 +98,35 @@ std::vector<DesignInfoLine> design_info_lines(const BuildScreenTexts& texts, con
         if (id == 0) {
             continue;
         }
-        const std::string weapon =
-            name_of(texts, (count < 2 ? kInfoNameWeapon : kInfoNameWeaponPlural) + static_cast<std::size_t>(id));
-        weapons.push_back(std::format("{} {}", count, weapon));
-    }
-    if (!weapons.empty()) {
-        blank();
-        lines.push_back({{{0, label_of(texts.e_string(kEInfoWeapons))}}});
-        for (std::size_t i = 0; i < weapons.size(); ++i) {
-            lines.push_back({{{kTabFirst, weapons[i]}}});
+        std::string weapon;
+        const int mods = d[at + 5] | (d[at + 6] << 8);
+        for (const int bit : {1, 2}) {
+            if (((mods >> bit) & 1) != 0) {
+                weapon += name_of(texts, kInfoNameMod + static_cast<std::size_t>(bit)) + " ";
+            }
         }
+        weapon += name_of(texts, (count < 2 ? kInfoNameWeapon : kInfoNameWeaponPlural) + static_cast<std::size_t>(id));
+        (narrow(weapon, kNarrowWeapon) ? narrow_texts : wide_texts).push_back(std::format("{} {}", count, weapon));
     }
-    std::vector<std::string> specials;
+    blank();
+    lines.push_back({{{0, label_of(texts.e_string(kEInfoWeapons))}}});
+    two_columns();
+    if (!wide_texts.empty() && narrow_texts.size() % 2 == 1) {
+        blank();  // the original ends the odd line a second time
+    }
+    narrow_texts.clear();
+    wide_texts.clear();
     for (int bit = 0; bit < 39; ++bit) {
         if ((d[static_cast<std::size_t>(kDesignSpecials + bit / 8)] >> (bit % 8)) & 1) {
-            specials.push_back(name_of(texts, kInfoNameSpecial + static_cast<std::size_t>(bit)));
+            const std::string name = name_of(texts, kInfoNameSpecial + static_cast<std::size_t>(bit));
+            (narrow(name, kNarrowSpecial) ? narrow_texts : wide_texts).push_back(name);
         }
     }
-    if (!specials.empty()) {
+    if (!narrow_texts.empty() || !wide_texts.empty()) {
         blank();
         lines.push_back({{{0, label_of(texts.e_string(kEInfoSpecials))}}});
-        for (std::size_t i = 0; i < specials.size(); ++i) {
-            lines.push_back({{{kTabFirst, specials[i]}}});
-        }
+        two_columns();
     }
-    static_cast<void>(kNarrowWeapon);
-    static_cast<void>(kNarrowSpecial);
     return lines;
 }
 
@@ -119,7 +140,7 @@ void draw_design_info(Surface& surface, const render::FontSet& fonts, const Buil
     ts.outline_colour = 0;
     const std::int32_t pitch = fonts.faces[kInfoFont].height + fonts.faces[kInfoFont].vspace;
     std::int32_t y = at.y;
-    for (const DesignInfoLine& line : design_info_lines(texts, design, header)) {
+    for (const DesignInfoLine& line : design_info_lines(fonts, texts, design, header)) {
         for (const auto& [x, text] : line.pieces) {
             render::draw_text(surface.pixels(), fonts, ts, {at.x + x, y}, text, nullptr);
         }

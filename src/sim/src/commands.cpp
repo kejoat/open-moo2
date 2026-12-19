@@ -301,16 +301,19 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
         }
     }
     Ai ai(st, rules.economy, rules.ai);
-    // A refit counts only when its item stands in the new queue (the screen drops the entry with the item).
+    // A refit whose item is not in the new queue was ordered and taken out again (or left with CANCEL): the original
+    // had changed the ship at the choice already and loses it then (docs/re/build-screen.md "REFIT").
     std::vector<RefitOrder> refits;
+    std::vector<RefitOrder> lost_refits;
     std::vector<std::int16_t> refit_codes;
     for (const RefitOrder& r : order.refits) {
         const auto code = static_cast<std::int16_t>(-(static_cast<int>(r.ship) + 100));
-        if (std::ranges::find(items, code) == items.end()) {
-            continue;
-        }
         if (CommandResult bad = check_refit(ts, st, rules.design, ai, player, c, r); !bad.ok()) {
             return bad;
+        }
+        if (std::ranges::find(items, code) == items.end()) {
+            lost_refits.push_back(r);
+            continue;
         }
         refits.push_back(r);
         refit_codes.push_back(code);
@@ -322,7 +325,7 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
     const auto new_ships =
         static_cast<int>(std::ranges::count_if(items, [](std::int16_t q) { return is_new_ship(q); }));
     if (new_ships > 0) {
-        const int available = static_cast<int>(released.size()) + free_ship_records(st, player);
+        const int available = static_cast<int>(released.size() + lost_refits.size()) + free_ship_records(st, player);
         if (available < new_ships) {
             return refuse(CommandRefusal::no_free_ship,
                           std::format("colony {}: {} new ships need ship records, empire {} has {} free", c, new_ships,
@@ -331,15 +334,16 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
     }
     // The build screen's commit: dropped ships are released (an officer goes back to the pool), the new ships take
     // their records, the seven slots and the flag are written, then the colony and its empire recalculated.
-    for (const int ship : released) {
+    const auto release = [&st](int ship) {
         if (st.ships.i16(ship, kShipOfficer) != -1) {
             officer_to_pool(st, st.ships.i16(ship, kShipOfficer));
             st.ships.w16(ship, kShipOfficer, 0xFFFF);
         }
         st.ships.w8(ship, kShipMode, kShipModeFree);
         st.ships.w16(ship, kShipDestination, 0xFFFF);
-    }
-    if (new_ships > 0 || !refits.empty()) {
+    };
+    std::ranges::for_each(released, release);
+    if (new_ships > 0 || !refits.empty() || !lost_refits.empty()) {
         AiDesignEnv texts;
         texts.design = &rules.design;
         texts.crew = &rules.crew;
@@ -354,6 +358,20 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
         texts.current_player = ts.current_player;
         texts.stardate = static_cast<int>(ts.stardate);
         ai.set_design_env(&texts);
+        const auto apply_refit = [&](const RefitOrder& r) {
+            if (r.officer_to_pool && st.ships.i16(r.ship, kShipOfficer) != -1) {
+                officer_to_pool(st, st.ships.i16(r.ship, kShipOfficer));
+                st.ships.w16(r.ship, kShipOfficer, 0xFFFF);
+            }
+            if (r.design) {
+                cmd::store_refit_design(st.players, st.ships, ts, rules.design, player, r.ship, *r.design);
+            }
+            ai.refit_target_ship(player, r.ship, r.design ? kDesignSlotLargest : r.design_slot);
+        };
+        for (const RefitOrder& r : lost_refits) {
+            apply_refit(r);
+            release(r.ship);
+        }
         for (std::int16_t& q : items) {
             if (!is_new_ship(q)) {
                 continue;
@@ -370,16 +388,7 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
             q = static_cast<std::int16_t>(-(ship + 100));
         }
         // Inside the block: the design routines keep a pointer to `texts`.
-        for (const RefitOrder& r : refits) {
-            if (r.officer_to_pool && st.ships.i16(r.ship, kShipOfficer) != -1) {
-                officer_to_pool(st, st.ships.i16(r.ship, kShipOfficer));
-                st.ships.w16(r.ship, kShipOfficer, 0xFFFF);
-            }
-            if (r.design) {
-                cmd::store_refit_design(st.players, st.ships, ts, rules.design, player, r.ship, *r.design);
-            }
-            ai.refit_target_ship(player, r.ship, r.design ? kDesignSlotLargest : r.design_slot);
-        }
+        std::ranges::for_each(refits, apply_refit);
     }
     for (int k = 0; k < kQueueSlots; ++k) {
         const std::size_t i = static_cast<std::size_t>(k);

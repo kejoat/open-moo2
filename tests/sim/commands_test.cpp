@@ -392,6 +392,18 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
             CHECK(apply_command(s, rules, c).refusal == CommandRefusal::bad_refit);
             CHECK(same_tables(s, was));
         }
+        {
+            // A refit that was ordered and taken out of the queue again: the ship is refitted and lost.
+            TurnState lost = s;
+            Command c = refit_queue(4, 0);
+            std::get<SetBuildQueue>(c.order).items[0] = kQueueTradeGoods;
+            REQUIRE(apply_command(lost, rules, c).ok());
+            CHECK(queue_of(lost)[0] == kQueueTradeGoods);
+            CHECK(lost.ships.u8(4, 0x64) == 5);  // the record is free
+            CHECK(lost.ships.u16(4, 0x65) == 0xFFFF);
+            CHECK(lost.ships.u8(4, 0x00) == 'R');
+            CHECK(lost.players.u8(kPlayer, 0x515) == 'R');
+        }
         REQUIRE(apply_command(s, rules, refit_queue(4, 0)).ok());
         CHECK(queue_of(s)[0] == -104);
         CHECK(s.ships.u8(4, 0x64) == 4);  // being refitted

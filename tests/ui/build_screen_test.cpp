@@ -51,6 +51,14 @@ ui::InputEvent click(std::int32_t x, std::int32_t y, ui::MouseButton b = ui::Mou
     return e;
 }
 
+// A button: it acts when the mouse button is let go on it.
+ui::Transition press(ui::Screen& screen, std::int32_t x, std::int32_t y) {
+    CHECK(screen.handle(click(x, y)).kind == ui::Transition::Kind::stay);
+    ui::InputEvent up = click(x, y);
+    up.type = ui::InputEvent::Type::mouse_up;
+    return screen.handle(up);
+}
+
 }  // namespace
 
 TEST_CASE("build screen: the build time is cost / industry + 1, once when the industry covers the cost",
@@ -94,7 +102,7 @@ TEST_CASE("build screen: OK sends the working copy, CANCEL and a right click sen
     ok.handle(click(490, 20 + 19 * 2));
     CHECK(ok.editor().in_queue(sim::kQueueSpy));
     CHECK(sent == 0);
-    const auto t = ok.handle(click(570, 455));  // OK
+    const auto t = press(ok, 570, 455);  // OK
     CHECK(t.kind == ui::Transition::Kind::stay);
     CHECK(sent == 1);
     CHECK(last.colony == 4);
@@ -107,7 +115,7 @@ TEST_CASE("build screen: OK sends the working copy, CANCEL and a right click sen
         return std::nullopt;
     });
     cancel.handle(click(20, 20 + 19 * 2));
-    cancel.handle(click(500, 455));  // CANCEL
+    press(cancel, 500, 455);  // CANCEL
     CHECK(cancel.tick().kind == ui::Transition::Kind::pop);
     ui::BuildScreen right(view(), synthetic_art(), [&](const sim::SetBuildQueue&) -> std::optional<std::size_t> {
         ++cancelled;
@@ -140,7 +148,7 @@ TEST_CASE("build screen: Escape first leaves a picked slot or a mode, then the s
     screen.handle(escape);
     CHECK(screen.editor().picked() == -1);
     CHECK(screen.tick().kind == ui::Transition::Kind::stay);
-    screen.handle(click(550, 420));  // REPEAT BUILD: a mode
+    press(screen, 550, 420);  // REPEAT BUILD: a mode
     REQUIRE(screen.editor().repeat_mode());
     screen.handle(click(100, 100, ui::MouseButton::right));
     CHECK(!screen.editor().repeat_mode());
@@ -189,7 +197,7 @@ TEST_CASE("build screen: DESIGN then a design slot opens the design screen, noth
         opened.push_back(slot);
         return ui::Transition::stay();
     });
-    screen.handle(click(570, 385));  // DESIGN
+    press(screen, 570, 385);  // DESIGN
     CHECK(screen.design_mode());
     screen.handle(click(490, 21));          // freighters: nothing
     screen.handle(click(20, 20 + 19 * 2));  // the building list is ignored
@@ -202,7 +210,7 @@ TEST_CASE("build screen: DESIGN then a design slot opens the design screen, noth
     CHECK(!screen.design_mode());
     // Without Tactical Combat the buttons do not exist.
     ui::BuildScreen plain(view(), art, nullptr);
-    plain.handle(click(570, 385));
+    press(plain, 570, 385);
     CHECK(!plain.design_mode());
 }
 
@@ -212,9 +220,9 @@ TEST_CASE("build screen: queue slot clicks pick, move and delete; the toggles se
     CHECK(screen.editor().picked() == 0);
     screen.handle(click(300, 345));  // the same slot again: deleted
     CHECK(screen.editor().queue()[0] == sim::kQueueEmpty);
-    screen.handle(click(550, 350));  // AUTO BUILD
+    press(screen, 550, 350);  // AUTO BUILD
     CHECK(screen.editor().autobuild());
-    screen.handle(click(550, 420));  // REPEAT BUILD
+    press(screen, 550, 420);  // REPEAT BUILD
     CHECK(screen.editor().repeat_mode());
 }
 
@@ -228,6 +236,44 @@ TEST_CASE("build screen: hovering an item selects it for the panel", "[ui][build
     move.pos = {300, 100};
     screen.handle(move);
     CHECK(screen.state().hover_code == ui::BuildScreenState::kNoHover);
+}
+
+TEST_CASE("build screen: a held button shows pressed only under the pointer and acts when it is let go on it",
+          "[ui][build]") {
+    ui::BuildScreen screen(view(), synthetic_art(), nullptr);
+    ui::InputEvent e = click(550, 350);  // AUTO BUILD
+    screen.handle(e);
+    CHECK(screen.state().pressed == ui::BuildButton::autobuild);
+    CHECK(!screen.editor().autobuild());
+    e.type = ui::InputEvent::Type::mouse_move;
+    e.pos = {300, 200};
+    screen.handle(e);
+    CHECK(screen.state().pressed == ui::BuildButton::none);
+    e.type = ui::InputEvent::Type::mouse_up;
+    screen.handle(e);
+    CHECK(!screen.editor().autobuild());
+}
+
+TEST_CASE("build screen: an android the planet has no room for is asked for first", "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.ships = {{sim::kQueueSpecialPopFirst, false}};
+    v.population = 8;
+    v.max_population = 10;
+    auto art = std::const_pointer_cast<ui::BuildScreenArt>(synthetic_art());
+    art->confirm = std::make_shared<ui::ConfirmBoxArt>();
+    ui::BuildScreen screen(v, art, nullptr);
+    CHECK(screen.handle(click(500, 25)).kind == ui::Transition::Kind::stay);  // 8 of 10: room for one
+    REQUIRE(screen.editor().queue()[1] == sim::kQueueSpecialPopFirst);
+    ui::Transition ask = screen.handle(click(500, 25));
+    REQUIRE(ask.kind == ui::Transition::Kind::push);
+    CHECK(ask.next->handle(click(360, 310)).kind == ui::Transition::Kind::pop);  // NO
+    CHECK(screen.editor().queue()[2] == sim::kQueueEmpty);
+    CHECK(!screen.state().redrawn);
+    ask = screen.handle(click(500, 25));
+    CHECK(screen.state().redrawn);  // a window was open over the screen
+    REQUIRE(ask.kind == ui::Transition::Kind::push);
+    ask.next->handle(click(250, 310));  // YES
+    CHECK(screen.editor().queue()[2] == sim::kQueueSpecialPopFirst);
 }
 
 TEST_CASE("boxes: the notice box is sized for its text; the question box answers", "[ui][build]") {
@@ -313,7 +359,7 @@ TEST_CASE("build screen: REFIT without a design of the hull class goes to the de
         build = std::move(chosen);
         return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(nullptr, nullptr, ""));
     });
-    ui::Transition popup = screen.handle(click(500, 385));
+    ui::Transition popup = press(screen, 500, 385);
     REQUIRE(popup.kind == ui::Transition::Kind::push);
     const ui::Transition next = popup.next->handle(click(ui::kRefitShipCentre.x, ui::kRefitShipCentre.y));
     CHECK(next.kind == ui::Transition::Kind::replace);
@@ -329,7 +375,15 @@ TEST_CASE("build screen: REFIT without a design of the hull class goes to the de
     design.set_name("Anew");
     build(design);
     CHECK(screen.editor().in_queue(-107));
-    (void)screen.handle(click(590, 455));  // OK
+    art->confirm = std::make_shared<ui::ConfirmBoxArt>();
+    // CANCEL asks while a new refit stands in the queue; NO keeps the screen.
+    ui::Transition ask = press(screen, 520, 455);
+    REQUIRE(ask.kind == ui::Transition::Kind::push);
+    CHECK(ask.next->handle(click(360, 310)).kind == ui::Transition::Kind::pop);
+    CHECK(screen.editor().in_queue(-107));
+    CHECK(sent.empty());
+    art->confirm = nullptr;         // OK would ask about the trade goods at the head
+    (void)press(screen, 590, 455);  // OK
     REQUIRE(sent.size() == 1);
     CHECK(sent[0].ship == 7);
     REQUIRE(sent[0].design.has_value());

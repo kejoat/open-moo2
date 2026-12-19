@@ -24,6 +24,7 @@ inline constexpr std::size_t kInfoNameShield = 391;
 inline constexpr std::size_t kInfoNameWeapon = 397;
 inline constexpr std::size_t kInfoNameComputer = 443;
 inline constexpr std::size_t kInfoNameDrive = 449;
+inline constexpr std::size_t kInfoNameMod = 481;  // + modification bit: the short name
 inline constexpr std::size_t kInfoNameWeaponPlural = 496;
 
 // A first line (and the blank line after it) above the data: a ship's name and crew.
@@ -37,7 +38,7 @@ struct DesignInfoLine {
 };
 
 // The lines for a design record. `header` may be null.
-[[nodiscard]] std::vector<DesignInfoLine> design_info_lines(const BuildScreenTexts& texts,
+[[nodiscard]] std::vector<DesignInfoLine> design_info_lines(const render::FontSet& fonts, const BuildScreenTexts& texts,
                                                             const std::array<std::uint8_t, 99>& design,
                                                             const DesignInfoHeader* header);
 

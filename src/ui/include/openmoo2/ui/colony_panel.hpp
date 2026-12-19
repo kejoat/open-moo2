@@ -131,6 +131,11 @@ void darken_area(Surface& surface, const render::Rect& area);
 // blink phase.
 void draw_darkened(Surface& surface, const render::Sprite& sprite, render::Point at);
 
+// Draws a building with the bottom centre of its pixels at `at` (one row below the last one), without its translucent
+// pixels, cut at `window`: the item a colony builds, here and on the build screen.
+void draw_product_building(Surface& surface, const render::Sprite& sprite, render::Point at,
+                           const render::ClipRect& window);
+
 // The parts, each drawn over what is there, in the original's places.
 void draw_colony_system_panel(Surface& surface, const ColonyPanelArt& art);
 void draw_colony_garrison(Surface& surface, const ColonyPanelArt& art);

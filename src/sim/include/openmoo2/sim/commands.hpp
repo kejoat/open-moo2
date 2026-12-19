@@ -58,8 +58,8 @@ struct RefitOrder {
 };
 
 // The build screen's OK: the colony's whole queue (empty slots are closed up) and its automatic-build flag (+0x129).
-// `refits` lists the ships whose refit item stands in the queue and is new (the original changes the ship record at the
-// click; the remake does it here, so CANCEL leaves everything alone).
+// `refits` lists the ships the player ordered to be refitted on the screen. The original changes the ship record at the
+// click, so a ship whose item is not in `items` (taken out again, or CANCEL) is refitted and then lost.
 struct SetBuildQueue {
     std::uint16_t colony = 0;
     std::array<std::int16_t, kQueueSlots> items{kQueueEmpty, kQueueEmpty, kQueueEmpty, kQueueEmpty,

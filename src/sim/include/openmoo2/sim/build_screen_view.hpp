@@ -83,12 +83,15 @@ struct BuildScreenView {
     std::string planet_numeral{};   // "I" .. "V" (the screen shows the word for "I" instead on its title)
     std::array<std::int16_t, kQueueSlots> queue{};
     bool autobuild = false;
-    std::uint16_t bought = 0;   // colony +0x12C: production bought this turn
-    std::int32_t treasury = 0;  // the viewer's BC
-    std::int16_t industry = 0;  // colony +0xE9
+    std::uint16_t bought = 0;         // colony +0x12C: production bought this turn
+    std::int32_t treasury = 0;        // the viewer's BC
+    std::uint8_t population = 0;      // colonists of the colony
+    std::int32_t max_population = 0;  // the limit of its planet: a special pop beyond it asks first
+    std::int16_t industry = 0;        // colony +0xE9
     std::int16_t industry_upkeep = 0;
     std::int16_t progress = 0;  // colony +0x125
     bool blockaded = false;
+    std::uint8_t gravity = 1;  // of the planet: 0 low, 1 normal, 2 heavy
     // Building ids 1..48 (except 11) the build check allows, in id order (the screen sorts them by name), with trade
     // goods and housing added by the screen.
     std::vector<std::int16_t> building_ids{};
@@ -104,7 +107,14 @@ struct BuildScreenView {
     std::vector<BuildItemFacts> facts{};                             // every code of the lists and of the queue
     bool design_buttons = false;                                     // REFIT and DESIGN exist (tactical combat on)
     bool refit_known = false;  // both technologies behind REFIT (player +0xDA, +0xDB) are researched
+    bool titan_known = false;  // hull classes 4 and 5: the notices of a design the colony cannot build
+    bool largest_hull_known = false;
     std::vector<QueueShip> queue_ships{};
+    // What a new ship item becomes at once in the original: a ship record. By code of the ship list (the design slots,
+    // the largest-hull item, the three support ships, whose names the screen takes from the player's data).
+    std::vector<QueueShip> new_ships{};
+    bool numbered_ships = false;                  // Tactical Combat off: a new ship's name carries a number ...
+    std::array<std::uint16_t, 6> ship_numbers{};  // ... the next one by hull class
     std::vector<RefitShip> refit_ships{};
     std::array<RefitDesign, 5> refit_designs{};
     std::uint8_t viewer_colour = 0;

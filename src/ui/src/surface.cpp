@@ -53,6 +53,16 @@ const render::BlendTable* Surface::blend_table() {
     return &*table_;
 }
 
+void Surface::blend_with(const formats::PalettePart& part) {
+    if (!blend_colours_) {
+        return;
+    }
+    const formats::Vga6Palette kept = palette_;
+    apply(part);
+    table_ = render::make_blend_table(palette_, *blend_colours_);
+    palette_ = kept;
+}
+
 formats::Palette Surface::rgb_palette() const noexcept {
     return formats::to_palette(palette_);
 }

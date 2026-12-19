@@ -2877,7 +2877,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
     };
     auto buy = [&session](std::uint16_t c) { return buy_flow(session, c); };
     auto open_build = [&session](std::uint16_t c) -> ui::Transition {
-        auto screen = open_build_screen(session, c);
+        auto screen = open_build_screen(session, c, true);
         if (!screen) {
             OPENMOO2_LOG_WARN("app", "{}", screen.error());
             return ui::Transition::stay();
@@ -3020,7 +3020,8 @@ struct BuildScreenParts {
     std::shared_ptr<const ui::BuildScreenArt> art{};
 };
 
-Expected<BuildScreenParts, std::string> load_build_screen(Session& session, std::uint16_t colony) {
+Expected<BuildScreenParts, std::string> load_build_screen(Session& session, std::uint16_t colony,
+                                                          bool from_colonies_list = false) {
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"build screen: no save, data or rule tables are loaded"};
     }
@@ -3034,7 +3035,7 @@ Expected<BuildScreenParts, std::string> load_build_screen(Session& session, std:
     if (!colony_view) {
         return Unexpected<std::string>{colony_view.error().message};
     }
-    auto art = ui::load_build_screen_art(*session.assets, *colony_view, *view);
+    auto art = ui::load_build_screen_art(*session.assets, *colony_view, *view, from_colonies_list);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
@@ -3043,9 +3044,10 @@ Expected<BuildScreenParts, std::string> load_build_screen(Session& session, std:
 
 }  // namespace
 
-Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& session, std::uint16_t colony) {
+Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& session, std::uint16_t colony,
+                                                                     bool from_colonies_list) {
     OPENMOO2_LOG_SCOPE("app::open_build_screen", "colony={}", colony);
-    auto loaded = load_build_screen(session, colony);
+    auto loaded = load_build_screen(session, colony, from_colonies_list);
     if (!loaded) {
         return Unexpected<std::string>{loaded.error()};
     }

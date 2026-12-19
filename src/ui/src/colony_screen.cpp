@@ -201,6 +201,7 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
         return Unexpected<std::string>{std::format("colony screen: {}", palette.error())};
     }
     art->base_palette = (*palette)->colours;
+    art->pointer_images = *palette;
     if (auto blends = assets.blend_colours()) {
         art->blend_colours = *blends;
     } else {
@@ -316,6 +317,7 @@ void draw_colony_backdrop(Surface& surface, const ColonyScreenArt& art) {
     surface.clear_clip();
     surface.fill(0);
     surface.set_palette(art.base_palette);
+    surface.set_pointer_images(art.pointer_images);
     surface.set_blend_colours(art.blend_colours);
     // The palette parts of the pictures apply when they are drawn: the stars give colour 0, the landscape 0..79.
     if (art.stars_palette) {
@@ -349,11 +351,11 @@ const render::BlendTable& skip_blend_table() {
     return table;
 }
 
+// The thing under the pointer: its ground pad as ever, its own pixels darkened.
 void draw_hoverable(Surface& surface, const PlacedSprite& s, bool darkened) {
+    surface.draw(*s.sprite, s.at);
     if (darkened) {
         draw_darkened(surface, *s.sprite, s.at);
-    } else {
-        surface.draw(*s.sprite, s.at);
     }
 }
 

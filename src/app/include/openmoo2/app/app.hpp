@@ -365,7 +365,8 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
 // The build screen (behind CHANGE, issue #193) of colony slot `colony` of the loaded save. OK sends SetBuildQueue
 // through issue_command(); the hot key B commits and then runs the checked buy of buy_flow().
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& session,
-                                                                                   std::uint16_t colony);
+                                                                                   std::uint16_t colony,
+                                                                                   bool from_colonies_list = false);
 
 // BUY of colony slot `colony` as the original's screens do it (docs/re/build-screen.md "Buy"): a notice box with the
 // reason when the colony cannot buy, else a question box that sends the BuyProduction command on YES. Returns the box

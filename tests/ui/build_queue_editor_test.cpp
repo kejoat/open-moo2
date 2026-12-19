@@ -149,7 +149,7 @@ TEST_CASE("build queue editor: a new ship item needs a free ship record (the not
     CHECK(f.click_ship(sim::kQueueColonyShip) == ui::BuildNotice::none);
 }
 
-TEST_CASE("build queue editor: a refit takes a slot, needs no ship record and goes with the command while queued",
+TEST_CASE("build queue editor: a refit takes a slot and no new ship record; taken out again its ship is lost",
           "[ui][build]") {
     sim::BuildScreenView v = view_with({kTG, kE, kE, kE, kE, kE, kE});
     v.free_ship_records = 0;
@@ -161,11 +161,38 @@ TEST_CASE("build queue editor: a refit takes a slot, needs no ship record and go
     CHECK(e.command().refits[0] == refit);
     // A new ship still has no record to take, the refit did not use one.
     CHECK(e.click_ship(sim::kQueueColonyShip) == ui::BuildNotice::no_free_ship);
-    // Taking the item out of the queue drops the order.
+    CHECK(e.refits_in_queue());
+    // Taking the item out of the queue keeps the order: the ship is refitted and lost, its record is free then.
+    CHECK(e.removal_at(1) == -1);
     e.click_slot(1);
+    CHECK(e.removal_at(1) == 1);
     e.click_slot(1);
     CHECK(e.queue() == Queue{kTG, kE, kE, kE, kE, kE, kE});
-    CHECK(e.command().refits.empty());
+    CHECK_FALSE(e.refits_in_queue());
+    REQUIRE(e.command().refits.size() == 1);
+    CHECK(e.click_ship(sim::kQueueColonyShip) == ui::BuildNotice::none);
+    // CANCEL sends the old queue with the lost refit.
+    const auto cancel = e.cancel_command();
+    REQUIRE(cancel.has_value());
+    CHECK(cancel->items == Queue{kTG, kE, kE, kE, kE, kE, kE});
+    CHECK(cancel->refits.size() == 1);
+    CHECK_FALSE(ui::BuildQueueEditor(v).cancel_command().has_value());
+}
+
+TEST_CASE("build queue editor: the other half of a repeated item, and NO at the question of a special pop",
+          "[ui][build]") {
+    ui::BuildQueueEditor e(view_with({kSpy, sim::kQueueRepeat, kTG, kE, kE, kE, kE}));
+    e.click_slot(0);
+    CHECK(e.removal_at(0) == 0);
+    CHECK(e.removal_at(1) == 0);
+    CHECK(e.removal_at(2) == -1);
+    e.decline_add();
+    CHECK(e.picked() == -1);
+    ui::BuildQueueEditor r(view_with({kSpy, kE, kE, kE, kE, kE, kE}));
+    r.start_repeat();
+    r.decline_add();
+    CHECK_FALSE(r.repeat_mode());
+    CHECK(r.queue() == Queue{kSpy, sim::kQueueRepeat, kE, kE, kE, kE, kE});
 }
 
 TEST_CASE("build queue editor: a refit with a full queue answers with its own notice", "[ui][build]") {

@@ -77,6 +77,9 @@ public:
         table_.reset();
     }
     [[nodiscard]] const render::BlendTable* blend_table();
+    // Builds the blend tables from the palette with `part` in it although the palette itself stays; they hold until the
+    // palette changes. The original does this where it draws with one palette and shows the result in another.
+    void blend_with(const formats::PalettePart& part);
 
     // Draws with the original's rules and the current clip (render/sprite.hpp).
     void draw(const render::Sprite& sprite, render::Point at) noexcept;

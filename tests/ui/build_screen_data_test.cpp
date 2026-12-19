@@ -10,7 +10,13 @@
 //   colonise <save.GAM> <colony slot> <capture.png> rtext=<R string number> planet=<name, _ for blanks> [ignore=...]...
 //   refit1 <save.GAM> <colony slot> <capture.png> [first=n] [hover=ship index] [ignore=...]...   (REFIT popup 1)
 //   refit2 <save.GAM> <colony slot> <capture.png> ship=<ship index> [hover=row] [ignore=...]...   (REFIT popup 2)
+//   play <save.GAM> <colony slot> <capture.png> <events> [frames=n] [from=list] [ignore=...]...
 //   clicks <save.GAM> <colony slot> <expected command text> <x,y;x,y;...>
+//
+// The `play` case opens the screen, plays the events into it and compares the whole picture with the pointer on it.
+// Events, separated by ';': x,y = a click, m:x,y = the pointer moves, d:x,y / u:x,y = the left button goes down / up,
+// r:x,y = right click, esc = the key. `frames` = the picture may be one of the next n ticks (a pulsing outline);
+// `from=list` = opened from the colonies list, not from the colony screen.
 //
 // The `clicks` case plays the clicks into the build screen (the question of OK is answered YES) and compares the
 // command it sends with the one the original's saved result equals (commands_parity_test.cpp, docs/design/commands.md).
@@ -30,7 +36,6 @@
 #include <string>
 #include <vector>
 
-#include "blend_cover.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -44,7 +49,9 @@
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 
@@ -96,6 +103,49 @@ Compare compare(const ui::Surface& surface, const formats::RgbImage& png, const 
         }
     }
     return out;
+}
+
+// Plays the events of a `play` case; returns where the pointer is at the end.
+render::Point play(ui::ScreenStack& stack, const std::string& events) {
+    using Type = ui::InputEvent::Type;
+    render::Point at{0, 0};
+    const auto send = [&](Type type, ui::MouseButton button = ui::MouseButton::left) {
+        ui::InputEvent e;
+        e.type = type;
+        e.pos = at;
+        e.button = button;
+        stack.handle(e);
+        stack.tick();
+    };
+    std::stringstream list(events);
+    std::string step;
+    while (std::getline(list, step, ';')) {
+        if (step == "esc") {
+            ui::InputEvent e;
+            e.type = Type::key_down;
+            e.key = ui::Key::escape;
+            stack.handle(e);
+            stack.tick();
+            continue;
+        }
+        const char what = step.size() > 1 && step[1] == ':' ? step[0] : 'c';
+        const auto v = numbers_of(what == 'c' ? step : step.substr(2));
+        REQUIRE(v.size() == 2);
+        at = {v[0], v[1]};
+        send(Type::mouse_move);
+        if (what == 'c' || what == 'd') {
+            send(Type::mouse_down);
+        }
+        if (what == 'c' || what == 'u') {
+            send(Type::mouse_up);
+        }
+        if (what == 'r') {
+            send(Type::mouse_down, ui::MouseButton::right);
+            send(Type::mouse_up, ui::MouseButton::right);
+        }
+        send(Type::mouse_move);
+    }
+    return at;
 }
 
 void dump(const ui::Surface& surface, const std::string& name) {
@@ -188,8 +238,13 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
                 e.type = ui::InputEvent::Type::mouse_down;
                 e.pos = {v[0], v[1]};
                 ui::Transition t = screen.handle(e);
+                if (t.kind == ui::Transition::Kind::stay) {
+                    e.type = ui::InputEvent::Type::mouse_up;  // the buttons act when they are let go
+                    t = screen.handle(e);
+                }
                 if (t.kind == ui::Transition::Kind::push && t.next) {
                     // The question box: YES.
+                    e.type = ui::InputEvent::Type::mouse_down;
                     e.pos = {260, 312};
                     const ui::Transition answer = t.next->handle(e);
                     CHECK(answer.kind == ui::Transition::Kind::pop);
@@ -210,6 +265,12 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
         std::size_t rtext = 0;
         std::string planet_name;
         std::optional<std::int16_t> committed;  // the colony's own first queue item (the "turns left" line)
+        int frames = 1;
+        bool from_list = false;
+        std::string events;
+        if (kind == "play") {
+            words >> events;
+        }
         std::size_t ship_index = 0;
         std::size_t first_ship_slot = 0;
         std::string word;
@@ -218,6 +279,10 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
                 queue = numbers_of(word.substr(6));
             } else if (word.rfind("hover=", 0) == 0) {
                 hover = std::stoi(word.substr(6));
+            } else if (word.rfind("frames=", 0) == 0) {
+                frames = std::stoi(word.substr(7));
+            } else if (word == "from=list") {
+                from_list = true;
             } else if (word.rfind("auto=", 0) == 0) {
                 autobuild = word.substr(5) == "1";
             } else if (word.rfind("committed=", 0) == 0) {
@@ -253,7 +318,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
 
         ui::Surface surface;
         std::optional<render::Rect> only;
-        std::vector<char> skip;  // translucent landscape pixels (tests/ui/blend_cover.hpp)
+        std::vector<char> skip;  // pixels to leave out (none now)
         if (kind == "colonise") {
             // The colonise / outpost question (docs/re/colonise-question.md) over a screen: the box's inside is
             // compared (its corners show the screen behind).
@@ -282,6 +347,30 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
                 format_game_text(std::string{(*e_strings)->at(0x234).value()}, std::array<FormatArg, 1>{missing});
             ui::draw_notice_box(surface, **notice_art, **fonts, text);
             only = render::Rect{130, 183, 380, 117};
+        } else if (kind == "play") {
+            auto view = save::to_build_screen_view(*save, *rules, block->current_player,
+                                                   static_cast<std::uint16_t>(colony), save_path);
+            REQUIRE(view);
+            auto colony_view =
+                save::to_colony_view(*save, static_cast<std::uint16_t>(colony), block->current_player, save_path);
+            REQUIRE(colony_view);
+            auto art = ui::load_build_screen_art(assets, *colony_view, *view, from_list);
+            REQUIRE(art);
+            ui::ScreenStack stack;
+            stack.set_fade_speed(0);
+            stack.push(std::make_unique<ui::BuildScreen>(
+                *view, *art, [](const sim::SetBuildQueue&) -> std::optional<std::size_t> { return std::nullopt; }));
+            const render::Point pointer = play(stack, events);
+            REQUIRE(stack.top() != nullptr);
+            for (int k = 0; k < frames; ++k) {
+                stack.draw(surface);
+                REQUIRE(surface.pointer_images());
+                ui::draw_pointer(surface.pixels(), *surface.pointer_images(), stack.pointer_cursor(pointer), pointer);
+                if (compare(surface, *png, ignore, nullptr, skip).differ == 0) {
+                    break;
+                }
+                stack.tick();
+            }
         } else {
             auto view = save::to_build_screen_view(*save, *rules, block->current_player,
                                                    static_cast<std::uint16_t>(colony), save_path);
@@ -307,8 +396,15 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
                 state.hover_code = *hover;
             }
             ui::draw_build_screen(surface, **art, *view, editor, state);
-            if (kind == "screen") {
-                skip = ui::blend_cover(*(*art)->colony);
+            if (kind == "screen" && compare(surface, *png, ignore, nullptr, skip).differ != 0) {
+                // The capture may be one of a screen opened from the colonies list, or from after a window over it.
+                auto listed = ui::load_build_screen_art(assets, *colony_view, *view, true);
+                REQUIRE(listed);
+                ui::draw_build_screen(surface, **listed, *view, editor, state);
+                if (compare(surface, *png, ignore, nullptr, skip).differ != 0) {
+                    state.redrawn = true;
+                    ui::draw_build_screen(surface, **art, *view, editor, state);
+                }
             }
             if (kind == "refit1" || kind == "refit2") {
                 auto popup_art = ui::load_refit_popup_art(assets, *view);

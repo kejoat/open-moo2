@@ -14,19 +14,20 @@ std::vector<WrappedLine> wrap_text(const render::FontSet& fonts, const render::T
     const std::int32_t gap = style.hspace.value_or(face.hspace);
     std::vector<std::string> words;
     for (std::size_t i = 0; i < text.size();) {
-        while (i < text.size() && (text[i] == ' ' || text[i] == '\n')) {
-            ++i;
-        }
-        const std::size_t start = i;
-        while (i < text.size() && text[i] != ' ' && text[i] != '\n') {
-            ++i;
-        }
-        if (i > start) {
-            words.emplace_back(text.substr(start, i - start));
-        }
+        // A second blank makes an empty word: it is a gap of its own, also when the line is widened.
+        const std::size_t end = std::min(text.find_first_of(" \n", i), text.size());
+        words.emplace_back(text.substr(i, end - i));
+        i = end + 1;
+    }
+    while (!words.empty() && words.back().empty()) {
+        words.pop_back();
     }
     std::vector<WrappedLine> lines;
     for (std::size_t first = 0; first < words.size();) {
+        if (words[first].empty()) {  // no blanks at the start of a line
+            ++first;
+            continue;
+        }
         WrappedLine line;
         line.width = render::text_width(fonts, style, words[first]);
         line.words.push_back(words[first]);
@@ -38,6 +39,10 @@ std::vector<WrappedLine> wrap_text(const render::FontSet& fonts, const render::T
             }
             line.width = next;
             line.words.push_back(words[++last]);
+        }
+        while (line.words.back().empty()) {  // nor at its end
+            line.words.pop_back();
+            line.width -= space;
         }
         line.last = last + 1 >= words.size();
         lines.push_back(std::move(line));
