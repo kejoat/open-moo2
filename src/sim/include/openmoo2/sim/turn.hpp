@@ -355,6 +355,11 @@ struct TurnHooks {
     // Called by run_tactical_battle after the set-up (phase 0) and after the round loop (phase 1; tests compare them).
     // False stops the battle there (it is then fought by the auto-resolve, as a path that is not ported).
     std::function<bool(TurnState&, const TacticalSetup&, int phase)> tactical_probe{};
+    // Tests only. The recorder of the battle cases (battle_search_ref.py) has stand-ins for four calls of step 25 that
+    // leave the battles: the owner marks of the stars (0x8A4C4), the recalculation of an empire (0xE2D72) and the
+    // elimination of an empire with its news (0xE45FF, 0x233AB). True leaves them out here too. The whole turns of
+    // turn_steps_ref.py compare them (issue #172).
+    bool battles_alone = false;
     // Plays the round loop of a battle run_tactical_battle has set up (a screen that shows the battle and lets the
     // human press AUTO; issue #187 part 5) in place of TacticalBattle::play: it leaves the end state in `setup.state`
     // and returns the winner check (> 0 the attacker won, < 0 the defender, 666 nobody left). Empty = the battle did

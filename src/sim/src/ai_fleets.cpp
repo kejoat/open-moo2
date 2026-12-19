@@ -151,7 +151,9 @@ void AiFleets::governor_left(int leader, int star) {
     if (star >= 0) {  // the movement port works on a copy of the stars
         st().stars.w8(star, kStarGovernors + employer, 0xFF);
     }
-    ai_.player_calculations(employer);  // 0xE2D72
+    if (env_.recalculate) {
+        ai_.player_calculations(employer);  // 0xE2D72
+    }
 }
 
 std::uint32_t AiFleets::rd32(const std::vector<std::uint8_t>& t, std::size_t off) {

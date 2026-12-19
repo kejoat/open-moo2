@@ -588,6 +588,13 @@ turn equal in the C++ loop):
 | `falls` | empires without a colony, servants of another empire, stars marked for a hand-over (steps 23, 25) | 182 |
 | `bases` | building 11 in colonies of computer empires (step 15) | 182 |
 
+Control: with the steps 4 and 7 switched off the `roles` set fails in exactly these steps (81 and 91 of its 91 turns).
+
+Until 2026-12-19 the recorder had a stand-in for the owner marks of the stars (0x8A4C4). Two of the 91 turns with contact therefore held a
+mark the game does not have; the next saves DOSBox wrote have the new value in both. The battle cases of step 25
+(`battle_search_ref.py`) still have stand-ins for the marks, the recalculation of an empire and the elimination; their test leaves the four
+routines out of the C++ turn as well (`TurnHooks::battles_alone`, 808 of 808 equal), and the whole turns above compare them.
+
 ### Turn number, history block and empire flags (issue #177)
 
 The u16 at save 0x31C06 that the test of #174 called the turn number is the **write position of the history graph

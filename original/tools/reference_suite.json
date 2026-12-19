@@ -261,6 +261,16 @@
    }
   },
   {
+   "id": "rng",
+   "why": "every draw of the running original over many turns (rng_record.py in DOSBox, 2026-12-19)",
+   "tests": [
+    "rng parity*"
+   ],
+   "env": {
+    "OPENMOO2_RNG_RECORDING": "refs:rng/turns.txt"
+   }
+  },
+  {
    "id": "turn-steps-contact",
    "why": "",
    "tests": [
@@ -779,13 +789,7 @@
   "OPENMOO2_REPORT_DUMP": "writes pictures of a case",
   "OPENMOO2_SCORE_DUMP": "writes pictures of a case",
   "OPENMOO2_POPUP_DUMP": "writes pictures of a case",
-  "MOO2_SMK_EXTRA_DIR": "a second folder of clips (other language); the game folder has them already",
-  "OPENMOO2_RNG_RECORDING": "needs a recording made in the running original with original/tools/rng_record.py (DOSBox); none is kept, see allowed_skips"
+  "MOO2_SMK_EXTRA_DIR": "a second folder of clips (other language); the game folder has them already"
  },
- "allowed_skips": [
-  {
-   "test": "rng parity: recorded draws of the original",
-   "reason": "needs a recording of the running original (rng_record.py, DOSBox); not made yet"
-  }
- ]
+ "allowed_skips": []
 }
