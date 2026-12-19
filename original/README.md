@@ -494,6 +494,14 @@ on the garrison a box opens. **Transport of colonists** (#251, verified 2026-12-
 colonist, conquered, freighters, 25 transports (the first three seen live, the rest static). Leaving the colonies list with
 colonists in hand leaves outdated production in the save (+0xE9). Star byte +0x38 (colony bits per empire) decides whether the
 star box lists buildings: edited saves must set it. Facts box of a planet and guard panel: [`docs/re/star-system-popup.md`](../docs/re/star-system-popup.md).
+**Boxes and rest (#264, verified 2026-12-19, 1.31 EN):** the boxes opened by a click on a number or the morale row, the garrison box and
+the descriptions (addresses 0xDDEFB, 0xE08C8, 0xDEB1D, 0xDF518, 0xE03C3, 0xDDA36, 0xCF1E0, 0xCF0D9, 0xCD969; layout in
+[`docs/re/colony-screen.md`](../docs/re/colony-screen.md) "Boxes"). Colony +0x12F: 4 = nobody asked about the conquered, 3 = citizens,
+0 = being killed. The scroll position (0x17B15A first row, 0x17B15C rows below the window) is shared by the colonies list (10 rows) and the
+colony screen's colonist box (6 rows) for as long as the program runs. Paragraph printer: a hyphen at a 0x08 break stands one hyphen width
+further right when not even the first character after it fitted (0x1041BB); the notice box (0xA5EBF) measures in 339 pixels, then prints in
+the width of the widest line. Leaving the leaders screen recalculates the empire, also without an order. An edited save keeps stored numbers
+that do not match its edited population; the original recalculates a colony when somebody is picked up (see the skill dos-game-re).
 
 ## Planets list (#133, [`docs/re/planets-list.md`](../docs/re/planets-list.md))
 
@@ -569,7 +577,13 @@ random number. **Colony count** (save 0x25B) = highest used slot + 1; a founding
 growth, production or income): the remake lacked this until 2026-12-19. A colony whose build queue is empty opens its colony screen
 by itself after the turn's questions (a general step for idle colonies, not part of founding). Order of all turn windows (probe
 0xFE63E, static + recorded): wave notice, news, first research, pending research, race picks, leader offer, colonise question,
-arrival reports, leader marks, spy reports, ambassador, summary, empty queues.
+arrival reports, leader marks, spy reports, ambassador, summary, empty queues. **Turn windows (#257, verified 2026-12-19, 1.31 EN):** the
+probe's order of checks was recorded in four, eight, eleven and thirteen steps ([`docs/re/turn-reports.md`](../docs/re/turn-reports.md)
+section 1); marks seen: +0x30 = breakthrough, star +0x34 bit and +0x28 >= 50 = a find, +0x657 = message for the viewer, +0x5A1 = leader
+offer, 0x31FC8 = reports bit. A mouse button still held from TURN counts as a click in the breakthrough scene. The German original
+replaces all leader titles (leader +0x0F, 20 bytes) of an English save when it loads one. *Only seen in the remake's port, not checked in
+the original:* TURN clears breakthrough, arrival bits, finds and messages that were not seen; leader offers stay. *Static:* scene text
+dissolve and message wording draw from the game's generator.
 
 ## Leaders screen (#151, [`docs/re/leaders-screen.md`](../docs/re/leaders-screen.md))
 
@@ -654,9 +668,20 @@ is entries 20-25 over MAINMENU.LBX 21 (palette 5). Saving: no overwrite question
 Backspace clears the old name; 30 characters / 200 pixels; an untouched empty slot gets "ruler, race, n colonies". Quit (H 0xBB) writes
 slot 10 and leaves; new game (H 0xBA) does not save. *Static:* the menu slides in 14 steps (step n = height x n / 100); volume =
 position x 100 / 155, below 6 = off; sound 0x21 when the sound bar is let go; settings byte +9 = news broadcast, +0xC = serious
-reports; the switches live in MOX.SET and are not taken from a save. Settings switch 3 does not animate help boxes: it makes the star
-system box and the fleet box over the map grow when they open (static, also the row's own help text; 0x70875, 0x831b1, 0x83669,
-0x8a6c2, 0x8a97a, 0x8b2de, 0x8b7a5, 0xc702e). Option "animations" off = no landing scene (+0x06).
+reports. **The switches (#259, verified 2026-12-19 unless marked; 1.31 EN, headless):** the block sits at VA 0x191BDC (the save's settings block
+at 0x2E, flags +0..+0xD; in DOSBox linear = data VA + 0x21E000, code VA + 0x224000); page switch 0 and 1 = +0, +1, switches 2..12 =
++3..+0xD, +2 = random events. The older note "the switches live in MOX.SET and are not taken from a save" is not confirmed and was
+dropped (the block is part of the save). +1 off: turns run on by themselves and stop at a report or box, at the mark 0x1A3124 + empire
+(save 0x31FC9), at a foreign fleet at or on its way to a star with an own colony, and on a key or mouse press. +3: no reader with an
+effect (static; the original's "show enemy moves" does nothing). +4 (growing frame, colours from the game's generator; state restored)
+does not animate help boxes: it makes the star system box and the fleet box over the map grow when they open (static, also the row's
+own help text; 0x70875, 0x831b1, 0x83669, 0x8a6c2, 0x8a97a, 0x8b2de, 0x8b7a5, 0xc702e). +5 = ship choice (marks), +7 = star byte +0x17
+(colony screen at once), +8 = star +0x54 (relocation lines, also on the map), +0xA = build screen. +6 off = animations: audience and council
+chamber stand still and answer at once, the ceremony figures are not shown, the studio is still, and the landing scene is dropped.
++9 off = titled box instead of the news studio (text 0x1D of the news archive): the generator is one step behind (the opening line's
+rnd(4) is not drawn), so the rest of a game differs from a run with the studio. The studio does not redraw the pixel row above its text
+after the first page (the original's drawing slip). Player +0xE5F: bits 0..3 graphs, bits 4..6 page of the information screen. Seen,
+not part of the switches: with a hyperspace flux running the original prints two red words in the upper right corner of the map.
 
 ## Information screen (#237, [`docs/re/info-screen.md`](../docs/re/info-screen.md))
 
@@ -675,7 +700,16 @@ out one by one in rounds. Palette entry 191 pulses on this screen.
 (0x11cef5) asks 0x119732 on every right button press **before** the screen's own right click; the first hit wins, record -1 is
 skipped. *Verified (pixel equal):* all chained records show in one box, titles font 4, texts font 2, 339 wide, block height = lines x
 (height + spacing) - spacing + 1, place x 130 centred in 480 (on the map x 84 centred in 400 from y 21). Open: after a custom race
-the banner colour screen has other colours in its lower palette half than after a premade race (capture only).
+the banner colour screen has other colours in its lower palette half than after a premade race (capture only). **More (verified,
+2026-12-19):** every notice box fills its rows mod 3 with the box palette's colours 2, 3, 4 through the picture remap table 0x1b479c;
+tables in help texts use the code 7, `X`, a number and a full stop to set the column (printed line by line); the areas 383 and 385 of the
+ship design lists begin below the lines of the list (y1 = min(y2, y1 + 15 + 14 x lines)); weapon box areas 392..399 at 0x6f5c1, and the
+loops of the design boxes open the rest by the field under the pointer (weapon 688 beside the box, 690 the empty row; special systems 687
+CANCEL, 689 beside, 691 empty row; shield 681..683, 692; computer 684..686, 693); a component row opens the text box of its technology;
+the home star prompt is record 675 (whole screen). The help boxes never animate (the older table row for settings switch 3 was wrong).
+Small differences seen behind the boxes and not yet in the remake: one category heading of the German research box is spaced a pixel
+differently; on the fleets screen the original shows the fleet's text in the strip under the map after the pointer rested on an empty
+place of the ship grid.
 
 ## Behaviour of the original's screens seen while testing (#227, 2026-12-19, 1.31 EN)
 
