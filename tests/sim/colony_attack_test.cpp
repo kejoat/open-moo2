@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <string>
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
@@ -249,6 +250,49 @@ TEST_CASE("colony attack: the bombing a human watches starts from the state befo
     attack.run({0}, 1, kColony, presence, kStar);
     CHECK(stages == std::vector<int>{1, 2});
     CHECK(s.colonies.u8(kColony, 0xA) == 2);
+}
+
+// The clips of #260: only a human who owns (monster) or chooses (destroy) the colony sees them.
+namespace {
+std::vector<std::string> clips_of_bombing(EconomyState& s, int attacker_ship_owner, int defender_control) {
+    s.players.w8(1, 0x28, static_cast<std::uint8_t>(defender_control));
+    ship(s, 0, attacker_ship_owner, 0, 1);
+    ColonyAttackEnv env;
+    env.tactical_bombardment = [&s](const std::vector<int>&, int, BombRecord& rec) {
+        rec[3] = static_cast<std::uint8_t>(s.rng.rnd(1) + 3);
+    };
+    env.human_choice = [](const ColonyChoice&) { return 2; };
+    std::vector<std::string> clips;
+    env.screen = [&clips](const char* what, int, int) { clips.emplace_back(what); };
+    const CampaignCombatEnv combat;
+    ColonyAttack attack(s, attack_rules(), env, combat, 6, 0);
+    BattlePresence presence;
+    presence.player.resize(6);
+    presence.nonplayer.resize(6);
+    presence.needs.resize(6);
+    attack.run({0}, 1, kColony, presence, kStar);
+    return clips;
+}
+}  // namespace
+
+TEST_CASE("colony attack: the destroy film is asked for only when a human destroys the planet", "[sim][colony]") {
+    EconomyState human = world(3);
+    human.players.w8(0, 0x28, 0x64);
+    const auto yes = clips_of_bombing(human, 0, 0);
+    CHECK(std::ranges::count(yes, "planet_destroyed_clip") == 1);
+    EconomyState computer = world(3);  // both empires are computer-controlled: no choice, no film
+    const auto no = clips_of_bombing(computer, 0, 0);
+    CHECK(std::ranges::count(no, "planet_destroyed_clip") == 0);
+}
+
+TEST_CASE("colony attack: the monster film is asked for only when it bombs a human colony", "[sim][colony]") {
+    EconomyState human = world(3);
+    const auto yes = clips_of_bombing(human, 10, 0x64);
+    CHECK(std::ranges::count(yes, "monster_clip") <= 1);
+    CHECK(std::ranges::count(yes, "planet_destroyed_clip") == 0);
+    EconomyState computer = world(3);
+    const auto no = clips_of_bombing(computer, 10, 0);
+    CHECK(std::ranges::count(no, "monster_clip") == 0);
 }
 
 TEST_CASE("colony popup: its contents and buttons", "[sim][colony]") {
