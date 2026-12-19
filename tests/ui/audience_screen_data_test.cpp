@@ -206,21 +206,25 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
                 return result;
             };
             screen.set_handlers(handlers);
-            ui::InputEvent key;
-            key.type = ui::InputEvent::Type::key_down;
-            key.key = ui::Key::space;
-            screen.handle(key);
-            for (int t = 0; t < ui::AudienceScreen::kTicksPerFrame; ++t) {
+            // The captures show the finished room, so nothing may end the entrance early (that leaves it half built).
+            const auto entrance = static_cast<std::int32_t>(ui::kAudienceEntranceFrames);
+            for (int t = 0; t < 2 * entrance * ui::AudienceScreen::kTicksPerFrame && screen.state().frame < entrance;
+                 ++t) {
                 screen.tick();
             }
+            REQUIRE(screen.state().frame >= entrance);
+            REQUIRE(screen.state().room == entrance - 1);
             for (const int entry : clicks) {
                 ui::InputEvent click;
                 click.type = ui::InputEvent::Type::mouse_down;
                 click.button = ui::MouseButton::left;
                 click.pos = {60, 139 + 21 * entry + 4};
                 screen.handle(click);
+                ui::Surface shown;
+                screen.draw(shown);  // the screen notes the message before when it draws the new one
             }
             base = screen.state();
+            base.message_frames = 0;  // how long the message was shown is searched below
             WARN("state level " << int(base.level) << " map " << base.map_pick << " dots " << view->star_dots.size()
                                 << " gift systems " << view->offers.gift_systems.size());
         }
@@ -238,6 +242,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         ui::Surface surface;
         std::int32_t best_frame = 0;
         int best_differ = std::numeric_limits<int>::max();
+        std::vector<std::int32_t> frames;  // all that fit equally well: some cases leave out most of the hologram
         // menus and questions only show once the entrance is over
         for (std::int32_t frame = (still || !clicks.empty() || !exchange.empty()) ? 38 : 0;
              frame < 38 + static_cast<std::int32_t>(ui::kAudienceLoopPictures); ++frame) {
@@ -249,6 +254,10 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
             if (n.differ < best_differ) {
                 best_differ = n.differ;
                 best_frame = frame;
+                frames.clear();
+            }
+            if (n.differ == best_differ) {
+                frames.push_back(frame);
             }
         }
         // The wording: every alternative of the greeting entry.
@@ -264,26 +273,44 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         Counts best{0, std::numeric_limits<int>::max(), {-1, -1}};
         std::size_t best_slot = 0;
         ui::AudienceState best_state = base;
-        for (std::size_t slot = 0; slot < entry->used_slots; ++slot) {
-            scene.message = ui::fill_audience_text(entry->slots[slot], *view, viewer_race, other_race);
-            // The same picture returns every round of the loop, but the message's outline also depends on the pictures
-            // before it: the capture may be of the first round, the second or a later one.
-            constexpr auto kRound = static_cast<std::int32_t>(ui::kAudienceLoopFrames) - 1;
-            for (const std::int32_t later : {0, kRound, 3 * kRound}) {
-                if (later > 0 && best_frame < static_cast<std::int32_t>(ui::kAudienceEntranceFrames)) {
-                    break;  // the entrance is shown once
+        constexpr auto kLoop = static_cast<std::int32_t>(ui::kAudienceLoopFrames);
+        const auto try_state = [&](const ui::AudienceState& state, std::size_t slot) {
+            ui::draw_audience(surface, scene, *view, state);
+            // Only the message's rows depend on what is searched here: the whole picture is compared when they fit
+            // better.
+            if (best.differ == std::numeric_limits<int>::max() ||
+                compare(surface, png->rgb, ignore, 410, 480).differ < best.differ) {
+                const Counts n = compare(surface, png->rgb, ignore);
+                if (n.differ < best.differ) {
+                    best = n;
+                    best_slot = slot;
+                    best_state = state;
                 }
-                ui::AudienceState state = base;
-                state.frame = best_frame + later;
-                state.selected = selected;
-                for (; state.message_frames < static_cast<std::int32_t>(ui::kAudienceLoopFrames) && best.differ > 0;
-                     ++state.message_frames) {  // how long the message is shown
-                    ui::draw_audience(surface, scene, *view, state);
-                    const Counts n = compare(surface, png->rgb, ignore);
-                    if (n.differ < best.differ) {
-                        best = n;
-                        best_slot = slot;
-                        best_state = state;
+            }
+        };
+        for (std::size_t slot = 0; slot < entry->used_slots && best.differ > 0; ++slot) {
+            scene.message = ui::fill_audience_text(entry->slots[slot], *view, viewer_race, other_race);
+            // The same picture returns every round of the loop, but the outline of the message and of those before it
+            // also depends on the pictures before: the capture may be of the first round, the second or a later one.
+            for (const std::int32_t later : {0, kLoop - 1, 3 * (kLoop - 1)}) {
+                for (const std::int32_t frame : frames) {
+                    if (later > 0 && frame < static_cast<std::int32_t>(ui::kAudienceEntranceFrames)) {
+                        continue;  // the entrance is shown once
+                    }
+                    ui::AudienceState state = base;
+                    state.frame = frame + later;
+                    state.selected = selected;
+                    // How long this message and each of those before it are shown.
+                    const std::int32_t lengths = state.past.empty() ? 1 : kLoop;
+                    for (std::int32_t n = 0; n < kLoop * lengths && best.differ > 0; ++n) {
+                        state.message_frames = n / lengths;
+                        std::int32_t ended = state.message_frames + 1;
+                        for (auto past = state.past.rbegin(); past != state.past.rend(); ++past) {
+                            past->first = ended;
+                            past->last = ended + n % lengths;
+                            ended += n % lengths + 1;
+                        }
+                        try_state(state, slot);
                     }
                 }
             }
@@ -372,9 +399,9 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         }
         CHECK(best.differ == 0);
         CHECK(best.equal > 90000);  // (cases that ignore the hologram compare about 97000 pixels)
-        WARN(capture_path << ": race " << int(view->race) << " colour " << int(view->colour) << ", frame " << best_frame
-                          << ", wording " << best_slot << ": " << best.equal << " pixels equal, " << best.differ
-                          << " differ, first at " << best.first.x << "," << best.first.y);
+        WARN(capture_path << ": race " << int(view->race) << " colour " << int(view->colour) << ", frame "
+                          << best_state.frame << ", wording " << best_slot << ": " << best.equal << " pixels equal, "
+                          << best.differ << " differ, first at " << best.first.x << "," << best.first.y);
         ++checked;
     }
     CHECK(checked > 0);
