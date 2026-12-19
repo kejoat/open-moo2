@@ -120,7 +120,8 @@ render::Point FleetPanelLayout::scroll_bar_at() const noexcept {
     return {box.x + 189, box.y + 66};
 }
 
-FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Point anchor) {
+FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Point anchor,
+                                    std::optional<std::int32_t> last_width) {
     FleetPanelLayout l;
     l.large = view.ships.size() > kPanelSmallMax;
     const auto rows = static_cast<std::int32_t>((view.ships.size() + kPanelColumns - 1) / kPanelColumns);
@@ -145,7 +146,13 @@ FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Poi
     const std::int32_t w = l.large ? kLargeWidth : kSmallWidth;
     const std::int32_t h = kPanelNameHeight + l.grid_h + kPanelBottomHeight +
                            static_cast<std::int32_t>(l.buttons.size()) * kPanelButtonHeight;
-    const std::int32_t right = kMapRight - w - (l.large ? 0 : 2);
+    std::int32_t right = kMapRight - w - (l.large ? 0 : 2);
+    if (last_width) {
+        right = kMapRight - *last_width;
+        if (right + w > kMapRight) {
+            right = kMapRight - w;
+        }
+    }
     const std::int32_t bottom = kMapBottom - h;
     // On the dividing lines themselves the original takes the top left corner.
     const bool to_right = anchor.x < 253 && anchor.y != 200;
@@ -322,6 +329,18 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
     if (large) {
         surface.pixels().fill_rect(track, 0);  // black, the pictures leave it open
     }
+    // The original blacks out two rows at the top and two at the bottom of every button before it draws the pictures
+    // (the last row of the frame piece above and the first of the button; the last of the button and the one below):
+    // the map's stars do not show there where a picture is transparent. The round corners are not reproduced.
+    for (std::size_t k = 0; k < layout.buttons.size(); ++k) {
+        const render::Rect b = layout.button(k);
+        for (const std::int32_t y : {b.y - 1, b.y, b.y + b.h - 1, b.y + b.h}) {
+            // Not in the last two rows of the map window: a panel at the lower edge keeps them (verified).
+            if (y >= kMapTop && y < kMapBottom - 1) {
+                surface.pixels().fill_rect({b.x + 4, y, b.w - 3, 1}, 0);
+            }
+        }
+    }
     draw_sprite(surface, large ? art.name_large : art.name_small, {box.x, box.y});
     surface.set_clip({0, std::max(box.y + kPanelNameHeight, kMapTop), window.x2,
                       std::min(box.y + kPanelNameHeight + layout.grid_h - 1, kMapBottom)});
@@ -403,7 +422,11 @@ FleetPanel::FleetPanel(sim::FleetPanelView view, std::shared_ptr<const FleetPane
 
 void FleetPanel::set_view(sim::FleetPanelView view) {
     view_ = std::move(view);
-    layout_ = fleet_panel_layout(view_, anchor_);
+    layout_ = fleet_panel_layout(view_, anchor_,
+                                 hooks_.last_width ? std::optional<std::int32_t>{*hooks_.last_width} : std::nullopt);
+    if (hooks_.last_width) {
+        *hooks_.last_width = layout_.box.w;  // the next panel takes this width
+    }
     set_place(place_.value_or(place()));
     state_.marked.assign(view_.ships.size(), takes_orders());  // ships that can be sent start marked
     all_marked_ = view_.own();
@@ -492,7 +515,15 @@ BoxPass FleetPanel::pass_of(const InputEvent& event) const {
 }
 
 Transition FleetPanel::uncovered() {
-    return hooks_.reopen ? hooks_.reopen() : Transition::stay();
+    if (!hooks_.reopen) {
+        return Transition::stay();
+    }
+    // The panel that comes back stands where it stood: the original keeps it, it is not placed anew.
+    Transition back = hooks_.reopen();
+    if (auto* again = dynamic_cast<FleetPanel*>(back.next.get())) {
+        again->set_place(place());
+    }
+    return back;
 }
 
 std::optional<std::size_t> FleetPanel::cell_at(render::Point p) const {

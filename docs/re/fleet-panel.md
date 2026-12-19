@@ -19,8 +19,7 @@ fleet's course, see `galaxy-map.md` "Movement lines" (selected fleet).
 A left click on a fleet icon of the map opens the panel (the original's fleet box), and so do F1 / F2 and the ship icon in the strip of the star box. The viewer's own ships start **marked**
 (blue background); foreign fleets show the ships without marks, ALL and orders. CLOSE or Escape closes it. *Verified.*
 With no ship marked, or with a foreign fleet, a click on a star opens that star's box instead (*verified* 2026-12-19, #242). What other clicks do while the panel is open: `galaxy-map.md` "With a box open".
-A difference, not in the remake yet: on the right side the panel's left edge is 527 less the width the **last** panel left behind: 200 at first, then 198 (small) or 217 (large). So the first
-small panel of a session stands at x 327 and the later ones at 329; the remake always takes 327 (*verified* 2026-12-19 in the running game's memory and with captures).
+**Place on the right side** (*verified* 2026-12-19, #285): the left edge is 527 less the width the **last** panel left behind (200 before any, then 198 for a small and 217 for a large box; the program keeps it for its whole run, also over a new game), and a box that would then pass 527 is pushed in to 527 less its own width. So the first small panel stands at x 327, every later one at 329, a large one always at 310, and a small one after a large one at 310. The panel that comes back after another screen (COLONIES and back) stays where it stood. Classic copies this (`FleetPanelHooks::last_width`, kept in the session); `fix.ui.panel_place` (bug B13, recommended) keeps the first place, 327 / 310, and is the Remake's choice. *Checked* with captures of a second and a fourth panel in a row (F1 walks the fleets): equal at x 329 except the button corners (below).
 ALL marks every ship and unmarks every ship in turn (*verified*: with every ship marked the first click unmarks them).
 
 **Place** (*verified*): the box keeps its top-left corner as long as it is open, also when it gets shorter after an order and when it comes back
@@ -72,9 +71,7 @@ The other three (*verified* 2026-12-19, save bytes equal; #248):
 | transport | the fleet orbits a star with an own colony and has transports | the marked transports land their marines (4 infantry each) in grid order until the barracks are full; each unloaded ship is gone (`UnloadTransports`). More than one own colony there: the planet choice with E 463 as title, a planet that does not fit E 571. No transport marked: H 0x20, the wrong text (option `fix.ui.no_transport_text` shows H 0xE3) |
 | attack | the star's portal byte +0x40 has the empire's bit, the first ship in table order is a warship and not already ordered there | asks with the number of marked ships; YES orders them through the portal to the extra star (`PortalAttack`); NO leaves the marks. Nothing marked: H 0xE6 (*static*) |
 
-Known gap: the original leaves the two rows between the frame and the first button, between two buttons and below the last one black (below the last
-one not when the panel stands at the lower edge of the map window), with a few more pixels in the buttons' corners. The remake shows the map there
-(ignored by the capture test).
+Black rows (*verified* 2026-12-19, #285): before it draws the pictures the original blacks out, for every button, the last row of the frame piece above it and its own first row, and its own last row and the one below it (four rows, from 4 pixels in from the button's left edge to 1 pixel past its right edge), so the map's stars do not show there. At the lower edge of the map window (rows 420 and 421, below the last button of a panel that stands at the bottom) the captures differ: black with F1 walking the fleets and with foreign panels, not black with own panels opened by a click (*not understood*); the remake leaves them as the map has them and the capture tests mask those two rows. Not reproduced: the round corners of the buttons, where the original has a few more black pixels (about 12 per button corner, e.g. columns 4 to 8, rows 1 to 4 of the button's top left); those spots stay masked in the capture tests as small rectangles.
 
 ## Texts and colours (*verified*)
 
@@ -134,10 +131,8 @@ by `MoveShips`. Check: the order case "reroute" (every byte of the ship records 
 
 ## Not done / open
 
-- With a large box and six buttons the original is black in the gaps between the box and the buttons (rows 228..233 and 257..261 of one capture);
-  the remake shows the map through them.
+- The black pixels at the round corners of the buttons ("Black rows" above).
 - The colonise and outpost buttons also look at the destination of an ordered fleet, so the outpost button shows for the extra star
   (*verified* once); not reproduced.
-- In the one or two rows between the box and its first button the original hides the map's stars and icons.
 - The selected fleet's icon blinking on the map.
 - The relocation lines on the galaxy map (*static*, `0x85320`).

@@ -1300,6 +1300,9 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         return ui::Transition::stay();
     }
     ui::FleetPanelHooks hooks;
+    if (!rule_option_on(session, "fix.ui.panel_place")) {
+        hooks.last_width = session.panel_width;  // the original's place on the right side
+    }
     for (const sim::StarSight& s : map.view().stars) {
         hooks.stars.push_back({s.name, s.explored});
     }
