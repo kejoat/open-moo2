@@ -1,6 +1,6 @@
 # The advanced start: extra colonies of the galaxy generator (issue #149)
 
-Status 2026-12-15. How the 1.31 original makes the extra colonies of the advanced start (tech level 2 of the options
+Status 2026-12-19 (colony set-up, jobs and fleets: #283). How the 1.31 original makes the extra colonies of the advanced start (tech level 2 of the options
 screen) while it builds the galaxy, in own words with own names ([`labels.csv`](labels.csv)); no listings, no game texts.
 Model: `Generator.advanced_colonies` and `settle_colony_stars` in [`original/tools/galaxygen.py`](../../original/tools/galaxygen.py);
 C++: `advanced_colonies` in `src/sim/src/galaxy_generator.cpp`, numbers in `data/rules/classic-1.31/galaxy.rules`
@@ -178,6 +178,15 @@ empire still have the jobs of the colony set-up, or none calculated, when this r
   model counts it as "no owner"; if that byte held an empire number the bonus would differ; no recorded game showed that.
 - The route when the choosing aborts (the quirk with the list index as planet number) was not met in the recorded games
   (always every empire got its planets); the model follows the routine.
+
+- Read from the program but not met in the recorded games: the write before the pop list in section 7, a budget that ends with a technology-186 ship class, an
+  empire without any station or barracks building.
+
+## Verification of sections 5 to 8 (2026-12-19, issue #283)
+
+13 advanced starts (four saves, nine memory tables of the runs below; one with Tactical Combat on): all colony, planet, ship and leader bytes equal, the
+empire and star tables equal but for the fields listed in [`new-game-state.md`](new-game-state.md). Data-gated test `tests/save/new_game_state_parity_test.cpp`.
+The recorded draws show the order: personalities, technologies and designs, galaxy, colony step, monsters, wormholes, leader offers, stranded leaders.
 
 ## Verification runs (2026-12-15)
 

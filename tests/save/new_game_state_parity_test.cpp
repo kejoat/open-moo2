@@ -65,6 +65,39 @@ void compare_designs(const save::SaveFile& ref, const save::SaveFile& mine) {
     }
 }
 
+// An advanced start equals the original's tables byte for byte (issue #283) but for fields the remake leaves out on
+// purpose or cannot know (docs/re/new-game-state.md): star names, the start attitudes of the empires and, at stars the
+// human does not own, the owner mark the map writes.
+void compare_advanced_start(const save::SaveFile& ref, const save::SaveFile& mine) {
+    if (ref.header.raw[0x107] != 2) {
+        return;
+    }
+    const auto same = [](const char* table, const auto& a, const auto& b, auto&& skipped) {
+        REQUIRE(a.size() == b.size());
+        std::size_t bad = 0;
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            for (std::size_t k = 0; k < a[i].raw.size(); ++k) {
+                const int want = a[i].raw[k];
+                const int got = b[i].raw[k];
+                if (want != got && !skipped(i, k) && bad++ < 5) {
+                    FAIL_CHECK(table << " " << i << ", byte " << k << ": expected " << want << ", got " << got);
+                }
+            }
+        }
+        CHECK(bad == 0);
+    };
+    const auto none = [](std::size_t, std::size_t) { return false; };
+    CHECK(mine.ship_count == ref.ship_count);
+    same("colony", ref.colonies, mine.colonies, none);
+    same("planet", ref.planets, mine.planets, none);
+    same("ship", ref.ships, mine.ships, none);
+    same("empire", ref.players, mine.players, [](std::size_t, std::size_t k) { return k >= 0x617 && k < 0x627; });
+    same("star", ref.stars, mine.stars, [&](std::size_t i, std::size_t k) {
+        return k < 0x0F || (k == 0x14 && ref.stars[i].raw[k] != 0 && mine.stars[i].raw[k] != 0);
+    });
+    CHECK(ref.star_gap == mine.star_gap);  // the leader table
+}
+
 }  // namespace
 
 TEST_CASE("new game state: built from the settings of recorded new games (needs OPENMOO2_NEWGAME_SAVES, MOO2_LBX_DIR)",
@@ -163,6 +196,7 @@ TEST_CASE("new game state: built from the settings of recorded new games (needs 
         const auto bytes = save::serialize_save(*built, path);
         REQUIRE(bytes.has_value());
         compare_designs(*ref, *built);
+        compare_advanced_start(*ref, *built);
         const std::filesystem::path out =
             std::filesystem::path(out_dir) / (std::filesystem::path(path).stem().string() + ".mine.GAM");
         std::ofstream o(out, std::ios::binary);

@@ -114,7 +114,7 @@ program). Written by `newgame_gen.py`.
 
 - The home star **order** of the average start is the order the home colonies are made in the galaxy step (ascending star
   index): verified in 9 games; the C++ takes it from the generated galaxy (`home_stars`).
-- The command points at the time of the advanced start come from the economy; the remake's own economy values for them at
-  game start are not checked yet (the parity test feeds the original's).
+- The command points at the time of the advanced start come from the economy; with the buildings of the new colonies (#283) the
+  remake's own totals equal the original's in 13 recorded games.
 - Network games and the custom race (the race screen for it does not exist) are not covered.
 - Other languages and the 1.40b / 1.50 builds were not examined.

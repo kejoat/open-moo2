@@ -1,6 +1,6 @@
 # The game state of a new game (issue #182)
 
-Status 2026-12-16. How the remake turns a finished new-game set-up (human choices, computer players' races and AI
+Status 2026-12-19. How the remake turns a finished new-game set-up (human choices, computer players' races and AI
 personalities, galaxy, start fleets) into the **same record tables a loaded save has**, so that `sim::run_turn` can end
 turns on it and the writer can save it. Own words and own names ([`labels.csv`](labels.csv)); no listings, no game texts
 (names of races, rulers, stars, ships, leaders and monsters come from the player's data at run time). Companions:
@@ -10,6 +10,9 @@ turns on it and the writer can save it. Own words and own names ([`labels.csv`](
 [`original/tools/newgame_state_cmp.py`](../../original/tools/newgame_state_cmp.py).
 
 ## What is built, in this order
+
+An **advanced start** runs the same parts in the original's order instead (technologies and designs per empire, colonies with buildings, leader offers, contacts, first
+jobs, exploration, freighters, fleets; `Builder::advanced_start`, rules in [`advanced-start.md`](advanced-start.md) sections 5 to 8). The list is the pre-warp and average start.
 
 `build_new_game_save` works on the record tables as bytes (`sim::EconomyState`), runs the sim ports that the original also
 runs at game start, writes the flat 208,000-byte file and parses it again (so every named field of the `SaveFile` equals its raw bytes):
@@ -102,8 +105,15 @@ advanced start (0x2468ACE0), 8 players small advanced start (0x5A5A5A5A); human 
 | Save | Differing bytes of 208,000 | Region summary |
 |---|---|---|
 | average, 5 players (two games), 7 players | 266 / 271 / 295 | planets 0, leaders 0, tail 0 (one save 32 bytes: a popup the harness had open), ships 10-14, stars 6-7 |
-| advanced, 5 players | 1,893 | colonies 494, players 585, ships 622 (11 of 16 records) |
-| advanced, 8 players | 2,304 | colonies 523, players 882, ships 712 (11 of 25 records) |
+| advanced, 5 players | 90 (1,893 before #283) | colonies, planets, ships and leaders 0, stars 12, players 10, header 68 |
+| advanced, 8 players | 113 (2,304 before #283) | colonies, planets, ships and leaders 0, stars 6, players 38, header 69 |
+
+**Advanced starts (2026-12-19, issue #283), verified on 13 games** (2 to 8 players, all sizes but the largest, difficulties 0 to 4, one with Tactical
+Combat on): four saves (90 / 113 / 91 / 97 differing bytes, before 1,843 / 2,218 / 2,274 / 1,792) and the memory tables of nine more new games
+recorded for [`advanced-start.md`](advanced-start.md). **Colonies with their jobs and buildings, planets, ships, leaders, technologies, designs, contacts, command points and the explored
+stars are equal in every byte.** Left are the header and tail rows below, the star names (+0x00..+0x0E), the start attitudes at player
++0x617..+0x626 and, in the memory tables only (taken at the name prompt, not on the map), the owner mark +0x14 of stars the human does not own. The
+data-gated parity test checks exactly this.
 
 Every remaining difference and its reason:
 
@@ -116,17 +126,20 @@ Every remaining difference and its reason:
 | colony pop list / +8, +0xB, +0xE9..+0xF9 | 20-40 | the AI job planner gives workers where the original has scientists in 3 of 5 colonies (the empire-wide research / industry balance sees another state); the derived economy bytes follow |
 | star +0..+5 | 6-7 | the special star's name (not in any data file the remake reads) and the human's renamed home star |
 | player +0xAA, +0xAC, +0xAE, +0xB2 | 3-5 players | follow from the job split |
-| player apps (+0x119 .. +0x1EA, 4-70 per empire) | | the hidden-app picks are random: the original makes them at a generator position the remake does not know (a search of the first positions after the galaxy seed, with the field-6 picks of the first two empires as filter, found none) |
-| player designs with Tactical Combat on | pictures, names, some weapon arcs and counts | random draws of the original's design routine at a generator position the remake does not know |
-| player +0x617..+0x625 | 0-9 per empire | three bytes per race with values -24, -12, 12, 24 (set at the start; role unknown): left 0 |
-| advanced start: colonies, buildings, pops | | the extra colonies start with pop = max pop - 1 (right for 9 of 15) and **no buildings**; the original adds buildings (up to 7) and bonus pops on special planets (natives), not modelled |
-| advanced start: command points, fleets | 11 ships instead of 16 | the budget of the start fleets is the lowest command point total; without the extra colonies' buildings it is smaller |
-| advanced start: planet +0xB, +0x10; stars +0x14, +0x28, +0x33, +0x35, +0x37, +0x3B | | food of colonised planets (a soil building), the start exploration (visited bits), vanishing star specials |
-| advanced start: leaders +0x39, +0x3A | 16-18 | the initial offers use the generator position the remake does not know |
+| player apps (+0x119 .. +0x1EA, 4-70 per empire) | | the remake draws the hidden apps from the galaxy seed and leaves out the exclusions; the original's place in the stream is known since #283 ("Start technologies"), not used for these start levels yet |
+| player designs with Tactical Combat on | pictures, names, some weapon arcs and counts | drawn right after the technologies of each empire in the original (#283); not used for these start levels yet |
+| player +0x617..+0x626 | 0-32 per game | the start attitude of every empire to every other, twice (+0x617 and +0x61F), from the race-pair table of the program (`tbl_race_pair_relations`, values -24, -12, 12, 24): left 0 |
+
+**Measured for pre-warp and average starts (2026-12-19, trial build, not in the program; issue #282):** with every start level sent through the original's order
+(`start_technologies`, `set_up_start_colony`, `set_first_jobs`, contacts) the eight recorded pre-warp and average games differ in 98 to 188 bytes instead of 197
+to 361: ships, planets and leaders 0 (also with Tactical Combat on), in the colony table only the reserved slots (+1), in the empire table only the start attitudes. It also settles two
+rules the present builder has wrong for them: the capital depends on the government (6 and 7 have none), not on the Random-research trait, and the artifact
+mark +0x70 belongs only to stars with a colony.
 
 ## Unknown fields (honest list)
 
-Written as zero or as the constant seen in every recorded game (hypothesis): the popup-box and history constants of the
+For the advanced start the positions of all draws are known (technologies and designs before the galaxy, leader offers inside it, the
+fleets' designs after it); what follows about draws is about the other two start levels. Written as zero or as the constant seen in every recorded game (hypothesis): the popup-box and history constants of the
 tail, header +0x10C/+0x10E/+0x110, player +0x59F/+0x5A2/+0x5C4 (8), +0xE5F (0x4F), +0x7C7, +0x7C8, +0x7CB (0xFF), the
 per-empire arrays +0x7E4, +0x7F6, +0x837, +0x897 (0xFF), `kPNoPending`-style marks (+0x59E, +0x5A1 = 0xFF), colony +0x12F = 4
 and +0x130 = 3 (integration state, infantry), star +0x64/+0x65/+0x67... marks. The set-up routine's own random draws after the

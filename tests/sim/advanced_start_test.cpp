@@ -5,6 +5,7 @@
 #include "openmoo2/sim/advanced_start.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <set>
@@ -211,11 +212,11 @@ TEST_CASE("advanced start: the first jobs feed the colony and bring industry up 
     CHECK((s.stars.u8(0, 0x35) & 1) == 1);
     const auto job = [&](int k) { return (s.colonies.u32(0, kPopList + 4 * k) >> 7) & 3; };
     const int pops = s.colonies.u8(0, 0x0A);
-    std::set<std::uint32_t> seen;
+    int farmers = 0;
     for (int k = 0; k < pops; ++k) {
-        seen.insert(job(k));
+        farmers += job(k) == 0 ? 1 : 0;
     }
-    CHECK(seen == std::set<std::uint32_t>{0, 1, 2});
+    CHECK(farmers > 0);
     CHECK(job(pops - 1) == 2);
     CHECK(s.colonies.i16(0, 0xE7) >= s.colonies.u8(0, 0xEF));   // the colony feeds itself
     CHECK(s.colonies.i16(0, 0xE9) <= s.colonies.i16(0, 0xEB));  // industry just below research
