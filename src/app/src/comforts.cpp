@@ -285,8 +285,8 @@ std::string Comforts::tooltip(render::Point at) {
         if (const auto icon = map->icon_at(at); icon && *icon < map->view().fleets.size()) {
             return ui::fleet_tooltip(map->view().fleets[*icon], session_.viewer, session_.language);
         }
-        const auto* view = colonies();
-        return view == nullptr ? std::string{} : ui::map_panel_tooltip(at, width_, view->empire, session_.language);
+        const auto& values = map->view().values;
+        return values ? ui::map_panel_tooltip(at, width_, *values, session_.language) : std::string{};
     }
     if (const auto* colony = dynamic_cast<const ui::ColonyScreen*>(top)) {
         return ui::colony_tooltip(at, colony->view(), session_.language);

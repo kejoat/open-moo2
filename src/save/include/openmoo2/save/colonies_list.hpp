@@ -15,8 +15,6 @@ namespace openmoo2::save {
 // Offsets inside the player record that the readout reads.
 inline constexpr std::size_t kPlayerReserveOffset = 0x32;  // s32
 inline constexpr std::size_t kPlayerFreightersOffset = 0x38;
-inline constexpr std::size_t kPlayerCommandPointsOffset = 0x3A;
-inline constexpr std::size_t kPlayerCommandUsedOffset = 0x3C;
 inline constexpr std::size_t kPlayerResearchOffset = 0xAC;
 inline constexpr std::size_t kPlayerPopulationOffset = 0xA6;
 inline constexpr std::size_t kPlayerFoodOffset = 0xB0;

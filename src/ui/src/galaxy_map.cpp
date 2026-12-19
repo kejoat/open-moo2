@@ -600,7 +600,7 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
         draw_wide_frame(surface.pixels(), wide_frame != nullptr ? *wide_frame : make_wide_frame(*art.frame, layout));
     }
     if (art.turn_button) {
-        surface.draw(*art.turn_button, kTurnPictureAt);
+        surface.draw(*art.turn_button, {kTurnPictureAt.x + layout.shift(kTurnPictureAt), kTurnPictureAt.y});
     }
     // Nebulae: top-left corner at their galaxy coordinates.
     const std::size_t step = viewport.sprite_step();
@@ -655,7 +655,8 @@ void draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     surface.clear_clip();
     draw_stardate(surface, art, view);
     if (view.values && art.fonts) {
-        draw_map_values(surface, *art.fonts, art.value_texts, *view.values, viewport.value_pulse);
+        draw_map_values(surface, *art.fonts, art.value_texts, *view.values, viewport.value_pulse,
+                        layout.shift({kValueBoxes[0].x, kValueBoxes[0].y}));
     }
 }
 

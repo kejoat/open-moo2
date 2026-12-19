@@ -10,16 +10,11 @@
 
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/map_layout.hpp"
+#include "openmoo2/ui/map_values.hpp"
 
 namespace openmoo2::ui {
 namespace {
-
-// The pictures of the map's panel, counted from the right border, because a wider canvas moves them.
-constexpr std::int32_t kPanelFromRight = 95;
-constexpr std::int32_t kPanelTop = 50;
-constexpr std::int32_t kPanelPitch = 74;
-constexpr std::int32_t kPanelSide = 70;
-constexpr std::int32_t kPanelPictures = 5;
 
 // The job rows of the colony screen: its mouse fields (docs/re/colony-jobs.md).
 constexpr render::Rect kColonyJobs{310, 62, 200, 90};
@@ -70,33 +65,30 @@ std::string production_line(const sim::ColonyView& view, std::size_t kind, Langu
     }
 }
 
-std::string map_panel_tooltip(render::Point at, std::int32_t width, const sim::EmpireReadout& empire,
-                              Language language) {
-    const std::int32_t left = width - kPanelFromRight;
-    const std::int32_t down = at.y - kPanelTop;
-    if (at.x < left || at.x >= left + kPanelSide || down < 0 || down % kPanelPitch >= kPanelSide) {
+std::string map_panel_tooltip(render::Point at, std::int32_t width, const sim::MapValues& v, Language language) {
+    const MapLayout layout = MapLayout::for_width(width);
+    const auto box = std::ranges::find_if(kValueBoxes, [&](render::Rect r) { return layout.place(r).contains(at); });
+    if (box == kValueBoxes.end()) {
         return {};
     }
     const bool de = language == Language::german;
-    switch (down / kPanelPitch) {
-        case 0:
-            return de ? std::format("Staatskasse: {} BC\n{:+} BC pro Runde", empire.reserve, empire.income)
-                      : std::format("Treasury: {} BC\n{:+} BC a turn", empire.reserve, empire.income);
-        case 1:
-            return de ? std::format("Kommandopunkte: {} von {} belegt", empire.command_used, empire.command_points)
-                      : std::format("Command points: {} of {} used", empire.command_used, empire.command_points);
-        case 2:
-            return de ? std::format("Nahrung: {:+} pro Runde", empire.food)
-                      : std::format("Food: {:+} a turn", empire.food);
-        case 3:
-            return de ? std::format("Frachtschiffe: {}", empire.freighters)
-                      : std::format("Freighters: {}", empire.freighters);
-        case kPanelPictures - 1:
-            return de ? std::format("Forschung: {} Punkte pro Runde\nKlick: Projekt wählen", empire.research)
-                      : std::format("Research: {} points a turn\nClick: choose a project", empire.research);
-        default:
-            return {};
+    switch (static_cast<ValueBox>(box - kValueBoxes.begin())) {
+        case ValueBox::money:
+            return de ? std::format("Staatskasse: {} BC\n{:+} BC pro Runde", v.treasury, v.income)
+                      : std::format("Treasury: {} BC\n{:+} BC a turn", v.treasury, v.income);
+        case ValueBox::command:
+            return de ? std::format("Kommandopunkte: {} von {} belegt", v.command_used, v.command_points)
+                      : std::format("Command points: {} of {} used", v.command_used, v.command_points);
+        case ValueBox::food:
+            return de ? std::format("Nahrung: {:+} pro Runde", v.food) : std::format("Food: {:+} a turn", v.food);
+        case ValueBox::freighters:
+            return de ? std::format("Frachtschiffe: {} von {} frei", v.freighters_free, v.freighters)
+                      : std::format("Freighters: {} of {} free", v.freighters_free, v.freighters);
+        case ValueBox::research:
+            return de ? std::format("Forschung: {} Punkte pro Runde\nKlick: Projekt wählen", v.research)
+                      : std::format("Research: {} points a turn\nClick: choose a project", v.research);
     }
+    return {};
 }
 
 std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, Language language) {

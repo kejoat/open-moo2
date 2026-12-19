@@ -6,6 +6,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <limits>
+#include <memory>
+
+#include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/map_layout.hpp"
 
 using namespace openmoo2;
 
@@ -177,4 +181,32 @@ TEST_CASE("map values: the research box shows what the choice allows", "[ui][gal
     CHECK(top(v) == 403);
     v.research_pending = true;
     CHECK(top(v) == 403);
+}
+
+TEST_CASE("map values: the panel of a wide canvas is the panel of 640 columns moved to the right",
+          "[ui][galaxy][values]") {
+    ui::GalaxyMapArt art;
+    art.fonts = std::make_shared<const render::FontSet>(block_fonts());
+    art.value_texts = words();
+    sim::GalaxyView view;
+    view.values = plain();
+    const ui::MapViewport viewport = ui::MapViewport::whole_galaxy(15, 1);
+    ui::Surface narrow;
+    ui::draw_galaxy_map(narrow, art, view, viewport);
+    ui::Surface wide;
+    wide.set_width(854);
+    ui::draw_galaxy_map(wide, art, view, viewport);
+    int drawn_pixels = 0;
+    int moved_wrong = 0;
+    for (std::int32_t y = 24; y < 420; ++y) {
+        for (std::int32_t x = 535; x < 625; ++x) {
+            const std::uint8_t colour = narrow.pixels().at({x, y});
+            drawn_pixels += colour != 0 ? 1 : 0;
+            moved_wrong += wide.pixels().at({x + 214, y}) != colour ? 1 : 0;
+        }
+    }
+    CHECK(drawn_pixels > 0);
+    CHECK(moved_wrong == 0);
+    // The click targets of the panel move with it.
+    CHECK(ui::MapLayout::for_width(854).place(ui::kResearchReadout).x == ui::kResearchReadout.x + 214);
 }
