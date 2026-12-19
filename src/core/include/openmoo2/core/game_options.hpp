@@ -23,7 +23,7 @@ struct GameOptions {
     bool drop_endless_items = false;  // trade goods and housing leave a build list that gets something else to build
     bool auto_save = true;            // the game before every 4th turn end goes to slot 10
     bool serious_reports = false;     // the turn summary opens for serious messages only
-    bool ship_initiative = false;     // ships act in the order of their initiative in a battle
+    bool ship_initiative = false;     // tactical battles: both sides act in one turn, in falling initiative (#228)
     int last_slot = 0;                // the save slot used last (1 .. 10), 0 = none
 
     friend bool operator==(const GameOptions&, const GameOptions&) = default;
@@ -49,7 +49,7 @@ inline constexpr std::array<GameOptionField, kGameOptionCount> kGameOptionFields
     {"game_drop_endless_items", &GameOptions::drop_endless_items},
     {"game_auto_save", &GameOptions::auto_save},
     {"game_serious_reports", &GameOptions::serious_reports},
-    {"game_ship_initiative", &GameOptions::ship_initiative},
+    {"ship_initiative", &GameOptions::ship_initiative},
 }};
 
 }  // namespace openmoo2

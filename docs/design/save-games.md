@@ -62,6 +62,6 @@ The screens are `ui/game_menu.hpp` (no knowledge of files) and `app/game_menu.hp
 
 ## The switches of the settings page
 
-Stored in `settings.ini` as `game_*`. Working now: automatic saving, animations (the menu's slide, the landing scene), turn summary, serious
+Stored in `settings.ini` as `game_*`. Working now: ship initiative (file key `ship_initiative`, #228), automatic saving, animations (the menu's slide, the landing scene), turn summary, serious
 reports only. The others are stored and shown but have no effect yet: waiting after the turn, enemy moves, help animation, chosen ships, opening a
-colony at once, relocation lines, news broadcast, endless build orders, ship initiative.
+colony at once, relocation lines, news broadcast, endless build orders.

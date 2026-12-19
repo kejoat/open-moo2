@@ -238,11 +238,26 @@ TEST_CASE("settings: every switch of the comforts and of the further overlays ha
     CHECK(f.last == fresh);
 }
 
-TEST_CASE("settings: ship initiative has a row (#228)", "[ui][settings]") {
+TEST_CASE("settings: Defaults keeps the save folder and the switches of the GAME menu (#236)", "[ui][settings]") {
     Fixture f;
-    CHECK_FALSE(f.screen.values().ship_initiative);
-    f.click(middle(ui::settings_line_rect(f.line_of("Ship initiative"))));
-    CHECK(f.last.ship_initiative);
+    CHECK(std::ranges::none_of(ui::settings_rows(),
+                               [](const ui::SettingRow& r) { return r.label.en == "Ship initiative"; }));
+    ComfortSettings v;
+    v.save_dir = "somewhere";
+    v.game.ship_initiative = true;
+    v.music_volume = 10;
+    ComfortSettings last;
+    ui::SettingsScreen screen(nullptr, v, [&](const ComfortSettings& now, bool) { last = now; });
+    ui::InputEvent e;
+    e.button = ui::MouseButton::left;
+    e.pos = middle(ui::settings_button_rect(0));
+    e.type = ui::InputEvent::Type::mouse_down;
+    screen.handle(e);
+    e.type = ui::InputEvent::Type::mouse_up;
+    screen.handle(e);
+    CHECK(last.music_volume == 100);
+    CHECK(last.save_dir == "somewhere");
+    CHECK(last.game.ship_initiative);
 }
 
 TEST_CASE("settings: the number of auto-save files stays in its range", "[ui][settings][comforts]") {

@@ -125,10 +125,6 @@ std::vector<SettingRow> make_rows() {
                                   &ComfortSettings::comforts, f.member));
     }
 
-    rows.push_back(switch_row(G::game, {"Ship initiative", "Schiffsinitiative"},
-        {"Tactical battles: the ships of both sides act in one order, the fastest first. Off = one side after the other.",
-         "Taktische Kämpfe: Die Schiffe beider Seiten ziehen in einer Reihenfolge, die schnellsten zuerst. Aus = eine Seite nach der anderen."},
-        &ComfortSettings::ship_initiative));
     rows.push_back(switch_row(G::game, {"Save every turn", "Jede Runde speichern"},
         {"Before every end of turn the game is saved in a slot of its own, beside the original's automatic save.",
          "Vor jedem Rundenende wird in einen eigenen Platz gespeichert, zusätzlich zum automatischen Spielstand des "
