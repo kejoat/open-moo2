@@ -355,7 +355,8 @@ are exact (all pixels of rows and pops equal in six captures).
 *Verified* = the boxes of eight colonies under three governments (English) and two (German) compared pixel for pixel, 2026-12-19.
 
 **Text box** (0xA5EBF): the box of the turn summary in the colours of the colony screen; title font 5 centred at box x + 190, y + 11; text font 3 from
-(x + 20, y + 42), 339 wide. It grows to 339 rows of text. Any click or key closes it.
+(x + 20, y + 42), measured in 339 pixels and then printed in the width of the widest line (the breaks stay, a hyphen at the end of a line can stand
+further right, [`formats/lbx-text.md`](formats/lbx-text.md)). It grows to 339 rows of text. Any click or key closes it.
 
 **Where the numbers come from:** a click on a number's field lists its parts, title in R (string table R) as below. A line is
 tab, value, tab, words; the tab stops are 15 and 65 pixels from the text's left edge, the list ends with an empty line and the total. Only parts that

@@ -160,6 +160,17 @@ TEST_CASE("paragraph: a soft hyphen shows only where the word breaks", "[render]
     CHECK(texts_of(render::layout_paragraph(fonts, style(), text, 20)) == std::vector<std::string>{"ABC-", "DEF"});
     CHECK(render::layout_paragraph(fonts, style(), text, 20).lines[0].hyphenated);
     CHECK_FALSE(render::layout_paragraph(fonts, style(), text, 20).lines[1].hyphenated);
+    // Nothing after the soft hyphen fits: the hyphen stands behind its own width.
+    render::FontSet wide = fonts;
+    wide.faces[2].advance['-'] = 2;
+    const auto shifted = render::layout_paragraph(wide, style(), text, 21).lines[0];
+    REQUIRE(shifted.runs.size() == 2);
+    CHECK(shifted.runs[1].x == 18 + 2);
+    // The notice boxes print in the width of the widest line: there D no longer fits behind the soft hyphen.
+    CHECK(render::layout_paragraph(wide, style(), text, 22).lines[0].runs.size() == 1);
+    CHECK(render::fitted_paragraph(wide, style(), text, 22).lines[0].runs.size() == 2);
+    CHECK(render::fitted_paragraph(wide, style(), "ABC DEF", 22).lines ==
+          render::layout_paragraph(wide, style(), "ABC DEF", 22).lines);
     // A later blank is the better place.
     CHECK(texts_of(render::layout_paragraph(fonts, style(),
                                             "A\x08"

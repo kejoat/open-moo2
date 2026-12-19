@@ -69,6 +69,11 @@ struct ParagraphLayout {
 [[nodiscard]] ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& style, std::string_view text,
                                                std::int32_t width);
 
+// As the notice boxes print (0xA5EBF): measured in `width`, then laid out again in the width of the widest line. The
+// lines stay, but a hyphen at the end of one can move.
+[[nodiscard]] ParagraphLayout fitted_paragraph(const FontSet& fonts, const ParagraphStyle& style, std::string_view text,
+                                               std::int32_t width);
+
 // The squeeze printer's choice: the layout in `width` x `max_height`; while the paragraph is taller than that it
 // reduces the horizontal spacing down to 2 and then takes the next smaller font (outline off, that font's own spacing).
 [[nodiscard]] ParagraphLayout squeeze_paragraph(const FontSet& fonts, const ParagraphStyle& style,

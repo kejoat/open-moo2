@@ -205,7 +205,8 @@ font renderer (the font renderer only knows 13 and 20 as "new line" for single s
   only); every other byte below 0x20 is skipped.
 - Width: sum of the glyph widths of the current font plus the letter spacing per glyph. A glyph that would pass the
   maximum width (a space never does) breaks the line at the last candidate; a break at 0x08 appends a hyphen to the
-  line; without a candidate the line breaks inside the word. Trailing spaces are removed (one character always stays).
+  line (when not even the first character after the 0x08 fitted, the hyphen stands one hyphen width further right: the pen restored at the break,
+  0x1041BB, already includes it; *verified* with a capture of a German building description, #264); without a candidate the line breaks inside the word. Trailing spaces are removed (one character always stays).
 - Alignment values 0 left, 1 centred, 2 right, 3 justified (the last line of a justified paragraph is printed left). A
   measure-only mode only records the widest line.
 - Printing stops when the next line would pass the bottom of the screen; the height used is remembered.
