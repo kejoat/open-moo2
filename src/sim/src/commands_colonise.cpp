@@ -23,7 +23,6 @@ constexpr int kStarMarkOwner = 0x14;
 constexpr int kStarArrived = 0x34;     // bit n: the star report of empire n's arrival is still to be shown
 constexpr int kStarDeclined = 0x35;    // bit n: no question for the ships of empire n that wait here
 constexpr int kStarController = 0x37;  // the one empire that may settle here now (the turn's controller pass)
-constexpr int kColonyPlanet = 2;
 constexpr int kColonyOutpost = 6;
 constexpr int kColonyQueue = 0x115;
 constexpr int kColonyNotice = 0x123;
