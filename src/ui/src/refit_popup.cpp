@@ -350,6 +350,16 @@ void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const s
 
 // ---- the screens -----------------------------------------------------------------------------------------------
 
+namespace {
+
+// A box over a popup stands where the popup stands (wide canvas).
+Transition push_over(const Screen& popup, std::unique_ptr<Screen> box) {
+    box->set_frame_shift(popup.frame_shift());
+    return Transition::push(std::move(box));
+}
+
+}  // namespace
+
 RefitShipScreen::RefitShipScreen(std::shared_ptr<const sim::BuildScreenView> view,
                                  std::shared_ptr<const RefitPopupArt> art, Chosen chosen)
     : view_(std::move(view)), art_(std::move(art)), chosen_(std::move(chosen)) {}
@@ -360,8 +370,8 @@ void RefitShipScreen::draw(Surface& surface) {
 
 Transition RefitShipScreen::handle(const InputEvent& event) {
     const auto notice = [&](std::size_t number) {
-        return Transition::push(
-            std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, art_->texts.e_string(number)));
+        return push_over(*this,
+                         std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, art_->texts.e_string(number)));
     };
     const auto cancel_rect = [&] {
         return art_->cancel[0]
@@ -434,8 +444,9 @@ Transition RefitShipScreen::handle(const InputEvent& event) {
         if (s.officer >= 0 && art_->confirm) {
             const std::string text = format_game_text(art_->texts.e_string(kEOfficerQuestion),
                                                       std::array<FormatArg, 1>{std::string_view{s.officer_name}});
-            return Transition::push(std::make_unique<ConfirmBoxScreen>(
-                art_->confirm, art_->fonts, text, [this, index](bool yes) { pending_ = {index, yes}; }));
+            return push_over(*this,
+                             std::make_unique<ConfirmBoxScreen>(art_->confirm, art_->fonts, text,
+                                                                [this, index](bool yes) { pending_ = {index, yes}; }));
         }
         return chosen_(index, false);
     }
@@ -513,8 +524,8 @@ Transition RefitDesignScreen::handle(const InputEvent& event) {
         if (d.hull == ship.hull) {
             return chosen_(row);
         }
-        return Transition::push(
-            std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, art_->texts.e_string(kEWrongSize)));
+        return push_over(
+            *this, std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, art_->texts.e_string(kEWrongSize)));
     }
     return Transition::stay();
 }

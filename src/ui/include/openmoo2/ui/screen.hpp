@@ -161,6 +161,7 @@ public:
     }
     // Moves the frame of a popup from the middle of a wide canvas, e.g. beside the star it belongs to.
     void set_frame_shift(std::int32_t shift) noexcept { frame_shift_ = shift; }
+    [[nodiscard]] std::int32_t frame_shift() const noexcept { return frame_shift_; }
     // Canvas column of this screen's column 0.
     [[nodiscard]] std::int32_t frame_x() const noexcept { return wide() ? 0 : frame_left(canvas_width_, frame_shift_); }
 
