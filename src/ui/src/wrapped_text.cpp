@@ -3,8 +3,26 @@
 #include "openmoo2/ui/wrapped_text.hpp"
 
 #include <algorithm>
+#include <string>
 
 namespace openmoo2::ui {
+
+namespace {
+
+// A word may break at code 8 (a soft hyphen of the German texts), with a hyphen; it has no width otherwise (#272).
+constexpr char kSoftHyphen = 8;
+
+std::string without_soft_hyphens(std::string_view word) {
+    std::string out;
+    for (const char c : word) {
+        if (c != kSoftHyphen) {
+            out.push_back(c);
+        }
+    }
+    return out;
+}
+
+}  // namespace
 
 std::vector<WrappedLine> wrap_text(const render::FontSet& fonts, const render::TextStyle& style, std::string_view text,
                                    std::int32_t width) {
@@ -29,14 +47,30 @@ std::vector<WrappedLine> wrap_text(const render::FontSet& fonts, const render::T
             continue;
         }
         WrappedLine line;
+        words[first] = without_soft_hyphens(words[first]);
         line.width = render::text_width(fonts, style, words[first]);
         line.words.push_back(words[first]);
         std::size_t last = first;
         while (last + 1 < words.size()) {
-            const std::int32_t next = line.width + space + render::text_width(fonts, style, words[last + 1]);
+            const std::string plain = without_soft_hyphens(words[last + 1]);
+            const std::int32_t next = line.width + space + render::text_width(fonts, style, plain);
             if (next - gap > width) {
+                // The longest start of the word that fits with a hyphen ends the line; the rest opens the next one.
+                const std::string& word = words[last + 1];
+                for (std::size_t at = word.rfind(kSoftHyphen); at != std::string::npos && at > 0;
+                     at = word.rfind(kSoftHyphen, at - 1)) {
+                    const std::string piece = without_soft_hyphens(word.substr(0, at)) + "-";
+                    const std::int32_t with_piece = line.width + space + render::text_width(fonts, style, piece);
+                    if (with_piece - gap <= width) {
+                        line.width = with_piece;
+                        line.words.push_back(piece);
+                        words[last + 1] = word.substr(at + 1);
+                        break;
+                    }
+                }
                 break;
             }
+            words[last + 1] = plain;
             line.width = next;
             line.words.push_back(words[++last]);
         }
