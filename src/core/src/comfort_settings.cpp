@@ -60,6 +60,7 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
     s.voice_volume = stored.voice_volume;
     s.skip_intro = stored.skip_intro;
     s.language = stored.language;
+    s.language_chosen = stored.language_chosen;
     s.last_rules_classic = stored.last_rules_classic;
     s.last_rules_remake = stored.last_rules_remake;
     s.widescreen = Widescreen::off;
@@ -129,10 +130,14 @@ ComfortParse parse_comfort_settings(std::string_view text) {
             const std::string v = lower(value);
             if (v == "en" || v == "english") {
                 s.language = Language::english;
+                s.language_chosen = true;
             } else if (v == "de" || v == "german" || v == "deutsch") {
                 s.language = Language::german;
+                s.language_chosen = true;
+            } else if (v == "auto") {
+                s.language_chosen = false;
             } else {
-                warn("en or de");
+                warn("auto, en or de");
             }
         } else if (key == "last_rules_classic") {
             rules(s.last_rules_classic);
@@ -256,7 +261,7 @@ std::string format_comfort_settings(const ComfortSettings& s) {
         "# OpenMOO2 comfort settings (never part of a save, never a rule). Edit here or in the game (F10, Modern).\n"
         "# Unknown or invalid lines are reported in the log and ignored.\n"
         "\n"
-        "# Language of the game's own windows (Rules window, settings): en or de.\n"
+        "# Language of the game's own windows (Rules window, settings): en, de, or auto = as the game data.\n"
         "language = {}\n"
         "\n"
         "# Volumes in percent, 0 (silent) to 100. Videos play with the effects volume until music and voices play.\n"
@@ -290,8 +295,11 @@ std::string format_comfort_settings(const ComfortSettings& s) {
         "# Colonies list: population / maximum and growth under every colony name.\n"
         "overlay_list_growth = {}\n"
         "{}{}{}",
-        s.language == Language::german ? "de" : "en", s.music_volume, s.effects_volume, s.voice_volume, s.fade_speed,
-        s.animation_speed, b(s.skip_intro), b(s.auto_save_every_turn), b(s.video_letterbox),
+        !s.language_chosen               ? "auto"
+        : s.language == Language::german ? "de"
+                                         : "en",
+        s.music_volume, s.effects_volume, s.voice_volume, s.fade_speed, s.animation_speed, b(s.skip_intro),
+        b(s.auto_save_every_turn), b(s.video_letterbox),
         s.widescreen == Widescreen::off     ? "off"
         : s.widescreen == Widescreen::crisp ? "crisp"
                                             : "fill",

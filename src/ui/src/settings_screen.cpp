@@ -305,6 +305,7 @@ SettingsScreen::SettingsScreen(std::shared_ptr<const MetalArt> art, ComfortSetti
 ComfortSettings SettingsScreen::defaults() const {
     ComfortSettings d = default_comfort_settings();
     d.language = values_.language;
+    d.language_chosen = values_.language_chosen;
     d.last_rules_classic = values_.last_rules_classic;
     d.last_rules_remake = values_.last_rules_remake;
     d.save_dir = values_.save_dir;  // else the player's saves would seem to be gone

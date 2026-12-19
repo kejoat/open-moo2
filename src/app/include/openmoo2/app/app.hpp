@@ -226,6 +226,7 @@ struct Session {
     // `language`, `last_rules_*`). `remember_rules` is called when the Rules window is accepted: it stores the choice
     // in the settings (and writes the file when there is one). Unset in tests: nothing is remembered.
     Language language = Language::english;
+    bool language_chosen = false;  // else open_assets() takes the language of the data
     std::optional<std::vector<std::string>> last_rules_classic{};
     std::optional<std::vector<std::string>> last_rules_remake{};
     std::function<void(bool classic, const std::vector<std::string>&)> remember_rules{};
@@ -279,6 +280,9 @@ struct Session {
 void arm_research_prompt(Session& session, ui::Screen& map);
 // The same for a game that was just loaded: as in the original only when the save says that the reports of its turn are
 // not through yet (save 0x31FC8; so it is in the automatic save, which is written before them).
+// Opens the pictures and texts of `session.files`; a session whose player chose no language then speaks the data's
+// (German data: German, any other: English).
+void open_assets(Session& session);
 void arm_loaded_reports(Session& session, ui::Screen& map);
 
 // Ends the turn of the loaded game (issue #174): runs sim::run_turn with the session's rule tables on the state of

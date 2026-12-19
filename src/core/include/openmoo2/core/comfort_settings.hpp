@@ -94,6 +94,8 @@ enum class Widescreen : unsigned char { off, crisp, fill };
 
 struct ComfortSettings {
     Language language = Language::english;
+    // False = `auto`: nobody chose a language yet, the own windows follow the language of the game data.
+    bool language_chosen = false;
     // Volumes in percent, 0 (silent) .. 100 (as recorded).
     int music_volume = 100;
     int effects_volume = 100;

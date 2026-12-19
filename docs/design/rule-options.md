@@ -123,7 +123,7 @@ the wheel scrolls by 3 rows, the scroll bar has arrows and a thumb to drag (#197
 box, beside the options it goes back.
 
 **Language and umlauts (#194)**: the window's own texts (and the registry's `name_de` / `help_de`) are UTF-8 in the
-source. The language is the comfort setting `language = en|de` (settings file, default `en`) or `--language en|de` on
+source. The language is the comfort setting `language = auto|en|de` (settings file, default `auto` = that of the game data) or `--language en|de` on
 the command line (the command line is never written back). The game's fonts have no umlaut glyphs (the German
 edition's language font puts them on ASCII symbol codes, `docs/re/formats/lbx-text.md`, and the remake's own texts
 never use those), so the window draws them the way the font allows: `render::with_composed_umlauts` fills the Latin-1
