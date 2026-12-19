@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/tactical_anim.hpp"
+
+#include <algorithm>
+#include <utility>
+
+namespace openmoo2::ui {
+namespace {
+
+using Kind = sim::TacticalEvent::Kind;
+namespace sf = sim::sf;
+namespace mf = sim::mf;
+
+constexpr int kNobody = 0xFF;  // a ship without a tractor target
+constexpr int kFacing = 0x23;  // combat ship record byte
+constexpr int kTurnWait = 1;   // a turning step stays for one timer tick
+
+// The ship is towed or tows another one.
+bool held(const sim::TacticalState& state, int ship) {
+    const sim::RecordTable& S = state.combat.ships;
+    if (S.u8(ship, sf::tractor_target) != kNobody) {
+        return true;
+    }
+    for (int k = 0; k < state.combat.count; ++k) {
+        if (S.u8(k, sf::tractor_target) == ship && S.u8(k, sf::removed) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+std::shared_ptr<const TacticalScene> TacticalPlayer::scene(const sim::TacticalState& state, int hidden,
+                                                           int panel_facing) {
+    auto s = std::make_shared<TacticalScene>();
+    s->state = state;
+    s->state.combat.ships.w8(hidden, kFacing, panel_facing);
+    s->setup = make_setup_(s->state);
+    s->setup.hidden = hidden;
+    return s;
+}
+
+std::shared_ptr<const sim::RecordTable> TacticalPlayer::attackers(const sim::TacticalState& state, int ship) {
+    const sim::RecordTable& K = state.combat.stacks;
+    for (int m = 0; m < std::min(sim::kTacticalStacks, K.count()); ++m) {
+        if (K.i16(m, mf::weapon) > 0 && K.i16(m, mf::target) == ship) {
+            return std::make_shared<const sim::RecordTable>(K);
+        }
+    }
+    return nullptr;
+}
+
+void TacticalPlayer::clear() {
+    if (!frames_.empty()) {
+        frames_.clear();
+    }
+    pending_.clear();
+    background_.reset();
+    before_turn_.reset();
+    turning_ = -1;
+}
+
+void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::TacticalState& state) {
+    if (!on_) {
+        return;
+    }
+    const auto add = [&](TacticalFrame frame) {
+        frame.effects = std::exchange(pending_, {});
+        frames_.push_back(std::move(frame));
+    };
+    switch (event.kind) {
+        case Kind::flight_begin:
+            flying_ = event.ship;
+            turning_ = -1;
+            x_ = event.x;
+            y_ = event.y;
+            held_ = held(state, event.ship);
+            pending_.push_back(audio::Effect::engine_start);
+            start_facing_ = state.combat.ships.u8(event.ship, kFacing);
+            background_ = scene(state, event.ship, start_facing_);
+            still_tick_ = tick_++;
+            break;
+        case Kind::turn_begin:
+            turning_ = event.ship;
+            before_turn_ = scene(state, event.ship, state.combat.ships.u8(event.ship, kFacing));
+            break;
+        case Kind::turn_step: {
+            if (!event.visible) {
+                break;
+            }
+            const bool flying = flying_ == event.ship;
+            const int x = flying ? x_ : state.combat.ships.u8(event.ship, sf::grid_x) * kTacticalCell;
+            const int y = flying ? y_ : state.combat.ships.u8(event.ship, sf::grid_y) * kTacticalCell;
+            // A whole picture without the ship, then the ship with the next picture of its engine.
+            TacticalFrame f;
+            f.scene = scene(state, event.ship, flying ? start_facing_ : event.from);
+            f.tick = tick_++;
+            if (flying) {  // the original draws over the still background with the ships of its tick
+                f.under = background_;
+                f.under_tick = still_tick_;
+                f.panel = background_;
+            } else if (turning_ == event.ship) {
+                f.panel = before_turn_;
+            }
+            f.mover = {event.ship, x, y, event.facing, tick_};
+            f.attackers = attackers(state, event.ship);
+            f.wait = kTurnWait;
+            add(std::move(f));
+            break;
+        }
+        case Kind::flight_step: {
+            x_ = event.x;
+            y_ = event.y;
+            TacticalFrame f;
+            if (held_ || !background_) {
+                background_ = scene(state, event.ship, start_facing_);
+                still_tick_ = tick_++;
+            }
+            f.scene = background_;
+            f.tick = still_tick_;
+            f.mover = {event.ship, x_, y_, event.facing, tick_};
+            f.attackers = attackers(state, event.ship);
+            add(std::move(f));
+            ++tick_;
+            break;
+        }
+        case Kind::flight_end:
+            flying_ = -1;
+            background_.reset();
+            break;
+        case Kind::volley:
+            break;
+    }
+}
+
+void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const TacticalSetup& setup,
+                         const sim::TacticalState& state, int shown, const sim::TacticalBattle* battle,
+                         TacticalTarget target, const sim::TacticalState* in_panel) {
+    draw_tactical(surface, *art.map, setup);
+    if (art.panel == nullptr || art.combat == nullptr) {
+        return;
+    }
+    surface.set_clip(kTacticalMapClip);
+    draw_tactical_stacks(surface, *art.panel, state, *art.combat, setup.tick, setup.hidden);
+    surface.clear_clip();
+    const TacticalPanel panel = tactical_panel(in_panel != nullptr ? *in_panel : state, battle, *art.combat, art.design,
+                                               art.panel->texts, shown, art.specials, target);
+    draw_tactical_panel(
+        surface, *art.panel, panel, state, *art.combat, setup.tick,
+        [&](int ship) -> std::shared_ptr<const render::Sprite> { return tactical_portrait(*art.map, setup, ship); });
+}
+
+void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const TacticalFrame& frame) {
+    const TacticalScene& scene = *frame.scene;
+    TacticalSetup setup = scene.setup;
+    if (frame.under) {
+        TacticalSetup under = frame.under->setup;
+        under.tick = frame.under_tick;
+        draw_tactical_state(surface, art, under, frame.under->state, frame.under->state.current, nullptr, {});
+        setup.over_picture = true;
+    }
+    setup.tick = frame.tick;
+    draw_tactical_state(surface, art, setup, scene.state, scene.state.current, nullptr, {},
+                        frame.panel ? &frame.panel->state : nullptr);
+    surface.set_clip(kTacticalMapClip);
+    if (frame.mover.slot >= 0) {
+        draw_tactical_mover(surface, *art.map, setup, frame.mover);
+        if (frame.attackers && art.panel != nullptr && art.combat != nullptr) {
+            draw_tactical_attackers(surface, *art.panel, scene.state, *frame.attackers, *art.combat, frame.mover.tick,
+                                    frame.mover.slot);
+        }
+    }
+    surface.clear_clip();
+}
+
+}  // namespace openmoo2::ui

@@ -367,6 +367,7 @@ private:
         run->colony_hits = setup.colony_hits;  // works on the turn's tables, which wait for the battle's end
         run->max_rounds = kMaxRounds;
         run->in_turn = true;
+        run->sound = [&s = session_](const audio::EffectOrder& order) { s.pending_effects.push_back(order); };
         run->close_after = 2 * ui::ScreenStack::kTicksPerSecond;
         run->on_end = [w = worker_](const ui::TacticalRun& r, int result, int rounds, std::string_view unsupported) {
             if (!unsupported.empty() || result == 0) {

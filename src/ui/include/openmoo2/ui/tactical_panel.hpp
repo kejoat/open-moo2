@@ -151,9 +151,13 @@ struct TacticalTarget {
                                            const sim::CombatRules& rules, const sim::DesignRules* design,
                                            const TacticalTexts& texts, int ship, bool specials, TacticalTarget target);
 
-// The missile and fighter stacks over the map (clip: the map).
+// The missile and fighter stacks over the map (clip: the map). `without`: the record whose attackers are left out.
 void draw_tactical_stacks(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
-                          const sim::CombatRules& rules, std::int32_t tick);
+                          const sim::CombatRules& rules, std::int32_t tick, int without = -1);
+// The stacks aimed at `target` from their own table (a flying ship takes them along), over a view at (view_x, view_y).
+void draw_tactical_attackers(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
+                             const sim::RecordTable& stacks, const sim::CombatRules& rules, std::int32_t tick,
+                             int target);
 // The panel's contents over the panel picture. `portrait(ship)` gives the picture of a record for the portrait window.
 using TacticalPortrait = std::function<std::shared_ptr<const render::Sprite>(int ship)>;
 void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,

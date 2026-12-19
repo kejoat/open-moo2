@@ -10,6 +10,8 @@
 #include <utility>
 
 #include "openmoo2/formats/picture.hpp"
+#include "openmoo2/ui/landing_screen.hpp"
+#include "openmoo2/ui/tactical_anim.hpp"
 #include "tactical_sprites.hpp"
 
 namespace openmoo2::ui {
@@ -381,17 +383,48 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
     return std::shared_ptr<const TacticalArt>{std::move(art)};
 }
 
+std::shared_ptr<const render::Sprite> tactical_portrait(const TacticalArt& art, const TacticalSetup& setup, int ship) {
+    if (ship == 0) {
+        return art.planet;
+    }
+    for (const TacticalShip& s : setup.ships) {
+        if (s.slot == ship) {
+            const auto it = art.ships.find(ship_key(s, 0, s.owner != setup.attacker));
+            return it == art.ships.end() ? nullptr : it->second;
+        }
+    }
+    return nullptr;
+}
+
+void draw_tactical_mover(Surface& surface, const TacticalArt& art, const TacticalSetup& setup,
+                         const TacticalMover& mover) {
+    for (TacticalShip s : setup.ships) {
+        if (s.slot != mover.slot || s.slot == 0) {
+            continue;
+        }
+        s.facing = mover.facing;
+        const auto key = ship_key(s, ship_picture_frame(s, mover.tick), s.owner != setup.attacker);
+        if (const auto it = art.ships.find(key); it != art.ships.end() && it->second) {
+            const render::Point o = tactical_ship_offset(s.hull, s.facing);
+            surface.draw(*it->second,
+                         {mover.x - setup.view_x * kTacticalCell + o.x, mover.y - setup.view_y * kTacticalCell + o.y});
+        }
+    }
+}
+
 void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup& setup) {
     surface.clear_clip();
     surface.set_palette(art.palette);
     surface.set_pointer_images(art.pointer_images);
-    surface.fill(kClearColour);
+    if (!setup.over_picture) {
+        surface.fill(kClearColour);
+    }
     surface.set_clip(kTacticalMapClip);
 
     // Three layers, each at its offset and the three wrapped copies (-640, -480): the nebula or space, the stars and
     // the small stars move at different speeds when the view scrolls.
     for (std::size_t k = 0; k < kTacticalLayerCount; ++k) {
-        if (!art.layers[k]) {
+        if (!art.layers[k] || setup.over_picture) {
             continue;
         }
         const std::int32_t x = setup.layers[2 * k];
@@ -405,7 +438,7 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
     const auto cell_x = [&](std::int32_t x) { return (x - setup.view_x) * kTacticalCell; };
     const auto cell_y = [&](std::int32_t y) { return (y - setup.view_y) * kTacticalCell; };
     for (const TacticalShip& s : setup.ships) {
-        if (s.removed) {
+        if (s.removed || s.slot == setup.hidden) {
             continue;
         }
         if (s.slot == 0) {
@@ -424,7 +457,7 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
     }
 
     // The ring round the selected ship of the viewer.
-    if (setup.selected > 0) {
+    if (setup.selected > 0 && setup.selected != setup.hidden) {
         for (const TacticalShip& s : setup.ships) {
             if (s.slot != setup.selected || s.removed || s.owner != setup.viewer) {
                 continue;
@@ -598,8 +631,12 @@ bool TacticalScreen::playable() const noexcept {
     return run_ && run_->combat != nullptr && run_->rules != nullptr && !ended_;
 }
 
+bool TacticalScreen::animating() const noexcept {
+    return player_ && !player_->empty();
+}
+
 bool TacticalScreen::waiting() const {
-    return battle_ && !ended_ && battle_->waiting();
+    return battle_ && !ended_ && !animating() && battle_->waiting();
 }
 
 bool TacticalScreen::auto_on() const noexcept {
@@ -614,29 +651,65 @@ void TacticalScreen::start() {
     TacticalRun& r = *run_;
     battle_ = std::make_unique<sim::TacticalBattle>(r.state, *r.combat, *r.rules, r.pictures, r.options);
     battle_->on_colony_hits(r.colony_hits);
+    if (r.animations) {
+        player_ = std::make_unique<TacticalPlayer>(
+            [this](const sim::TacticalState& state) { return tactical_setup_at(state, setup_.viewer, mouse_); });
+        battle_->on_event([this](const sim::TacticalEvent& event, const sim::TacticalState& state) {
+            player_->record(event, state);
+        });
+    }
     if (r.wait_for_auto) {
         r.state.auto_attacker = 1;
         r.state.auto_defender = 1;
     }
 }
 
-// The drawn set-up follows the state; the screen's own words (tick, pointer box) stay.
+TacticalSetup tactical_setup_at(const sim::TacticalState& s, std::int32_t viewer, std::optional<render::Point> mouse) {
+    TacticalSetup next = tactical_setup_from_state(s, viewer);
+    const bool known = s.current >= 0 && s.current < s.combat.count;
+    if (!known || !mouse || mouse->y > kTacticalMapClip.y2 || s.combat.ships.u8(s.current, sim::sf::owner) != viewer) {
+        return next;
+    }
+    if (const TacticalPick p = tactical_pick(s, *mouse); p.what == TacticalPick::What::move) {
+        next.hover_x = p.x - s.view_x;
+        next.hover_y = p.y - s.view_y;
+        next.hover_size = static_cast<std::int32_t>(ring_size(s.combat.ships.u8(s.current, sim::sf::hull_class))) + 1;
+    }
+    return next;
+}
+
+// The drawn set-up follows the state.
 void TacticalScreen::update() {
     const sim::TacticalState& s = run_->state;
-    std::int32_t viewer = setup_.viewer;
     if (waiting()) {
-        viewer = s.combat.ships.u8(s.current, sim::sf::owner);  // two players at one computer take turns
+        setup_.viewer = s.combat.ships.u8(s.current, sim::sf::owner);  // two players at one computer take turns
     }
-    TacticalSetup next = tactical_setup_from_state(s, viewer);
-    next.tick = setup_.tick;
-    setup_ = std::move(next);
-    if (!mouse_ || !waiting() || mouse_->y > kTacticalMapClip.y2) {
+    const std::int32_t tick = setup_.tick;
+    setup_ = tactical_setup_at(s, setup_.viewer, waiting() ? mouse_ : std::nullopt);
+    setup_.tick = tick;
+}
+
+// Shows the next frame of the animations when the one on the screen has had its time.
+void TacticalScreen::show_next_frame() {
+    if (frame_shown_) {
+        if (frame_until_ >= 0 && timer_ < frame_until_) {
+            return;
+        }
+        player_->pop();
+        frame_shown_ = false;
+    }
+    if (player_->empty()) {
+        setup_.tick = player_->tick();
+        update();
         return;
     }
-    if (const TacticalPick p = tactical_pick(s, *mouse_); p.what == TacticalPick::What::move) {
-        setup_.hover_x = p.x - s.view_x;
-        setup_.hover_y = p.y - s.view_y;
-        setup_.hover_size = static_cast<std::int32_t>(ring_size(s.combat.ships.u8(s.current, sim::sf::hull_class))) + 1;
+    const TacticalFrame& frame = player_->front();
+    frame_shown_ = true;
+    frame_until_ = frame.wait > 0 ? timer_ + frame.wait : -1;
+    if (run_->sound) {
+        for (const audio::Effect effect : frame.effects) {
+            run_->sound({.effect = effect});
+        }
     }
 }
 
@@ -659,6 +732,14 @@ void TacticalScreen::advance() {
         }
         start();
     }
+    if (animating()) {
+        show_next_frame();
+        return;
+    }
+    if (player_) {
+        player_->enable(!fast_);
+        player_->set_tick(setup_.tick);
+    }
     if (battle_->waiting()) {
         fast_ = false;
         wait_ = 0;
@@ -666,8 +747,8 @@ void TacticalScreen::advance() {
         update();
         return;
     }
-    const bool whole_round = auto_on();
-    if (!fast_ && ++wait_ < (whole_round ? kTacticalTicksPerRound : kTacticalTicksPerShip)) {
+    const bool whole_round = auto_on() && (!player_ || fast_);
+    if (!fast_ && !player_ && ++wait_ < (whole_round ? kTacticalTicksPerRound : kTacticalTicksPerShip)) {
         return;
     }
     wait_ = 0;
@@ -683,7 +764,7 @@ void TacticalScreen::advance() {
         }
         // A step that shows nothing (a ship that cannot act, the start of a side's turn) needs no pause.
         const bool seen = ships != c.ships.bytes() || stacks != c.stacks.bytes();
-        if (step == sim::TacticalBattle::Step::waiting || (seen && !whole_round && !fast_)) {
+        if (step == sim::TacticalBattle::Step::waiting || animating() || (seen && !whole_round && !fast_)) {
             break;
         }
     }
@@ -692,11 +773,18 @@ void TacticalScreen::advance() {
 }
 
 Transition TacticalScreen::tick() {
-    ++setup_.tick;
-    if (playable()) {
+    ++ticks_;
+    const auto timer = static_cast<std::int32_t>(ticks_ * kTimerTicksPer100Seconds / (kScreenTicksPerSecond * 100));
+    if (timer != timer_ && !animating()) {
+        ++setup_.tick;  // the screen is drawn once per timer tick while nothing happens
+    }
+    timer_ = timer;
+    if (animating() && !playable()) {
+        show_next_frame();  // the last animations of a battle that has ended
+    } else if (playable()) {
         advance();
     }
-    if (ended_ && run_ && run_->in_turn && ++since_end_ >= run_->close_after) {
+    if (ended_ && !animating() && run_ && run_->in_turn && ++since_end_ >= run_->close_after) {
         return Transition::pop();  // the turn goes on
     }
     return Transition::stay();
@@ -704,7 +792,8 @@ Transition TacticalScreen::tick() {
 
 // The view moves while the pointer is at the edge of the screen, faster after a moment (0x49a41).
 void TacticalScreen::scroll_at_edge() {
-    constexpr std::int32_t kTicksPerPass = 4, kEdge = 5;
+    constexpr std::int64_t kTicksPerPass = 4;
+    constexpr std::int32_t kEdge = 5;
     const sim::TacticalState& s = run_->state;
     int dx = 0;
     int dy = 0;
@@ -722,7 +811,7 @@ void TacticalScreen::scroll_at_edge() {
         scrolled_ = 0;
         return;
     }
-    if (setup_.tick % kTicksPerPass != 0) {
+    if (ticks_ % kTicksPerPass != 0) {
         return;
     }
     ++scrolled_;
@@ -754,6 +843,10 @@ Transition TacticalScreen::ask(int message, const sim::TacticalOrder& order) {
 Transition TacticalScreen::order(const sim::TacticalOrder& order) {
     if (!waiting()) {
         return Transition::stay();
+    }
+    if (player_) {
+        player_->enable(true);
+        player_->set_tick(setup_.tick);
     }
     const sim::TacticalRefusal refusal = battle_->order(order);
     finish_if_over();
@@ -966,8 +1059,8 @@ int TacticalScreen::pointer_cursor(render::Point at) const noexcept {
     if (!playable() || !battle_ || at.y >= kTacticalPanelAt.y) {
         return kPointerNormal;
     }
-    if (!battle_->waiting()) {
-        return kClock + static_cast<int>(wrap(setup_.tick / 8, 4));
+    if (animating() || !battle_->waiting()) {
+        return kClock + static_cast<int>(wrap(timer_, 4));
     }
     using What = TacticalPick::What;
     const sim::TacticalState& s = run_->state;
@@ -1029,28 +1122,18 @@ ScreenHelp TacticalScreen::help() const {
 }
 
 void TacticalScreen::draw(Surface& surface) {
-    draw_tactical(surface, *art_, setup_);
     if (!run_ || !run_->panel || run_->combat == nullptr) {
+        draw_tactical(surface, *art_, setup_);
         return;
     }
     const TacticalRun& r = *run_;
-    surface.set_clip(kTacticalMapClip);
-    draw_tactical_stacks(surface, *r.panel, r.state, *r.combat, setup_.tick);
-    surface.clear_clip();
+    const TacticalFrameArt art{art_.get(), r.panel.get(), r.combat, r.design, specials_};
+    if (animating()) {
+        draw_tactical_frame(surface, art, player_->front());
+        return;
+    }
     const int shown = r.state.scan != 0 && scanned_ >= 0 ? scanned_ : r.state.current;
-    const TacticalPanel panel =
-        tactical_panel(r.state, battle_.get(), *r.combat, r.design, r.panel->texts, shown, specials_, target());
-    draw_tactical_panel(surface, *r.panel, panel, r.state, *r.combat, setup_.tick,
-                        [this](int ship) -> std::shared_ptr<const render::Sprite> {
-                            for (const TacticalShip& s : setup_.ships) {
-                                if (s.slot != ship || ship == 0) {
-                                    continue;
-                                }
-                                const auto it = art_->ships.find(ship_key(s, 0, s.owner != setup_.attacker));
-                                return it == art_->ships.end() ? nullptr : it->second;
-                            }
-                            return ship == 0 ? art_->planet : nullptr;
-                        });
+    draw_tactical_state(surface, art, setup_, r.state, shown, battle_.get(), target());
 }
 
 }  // namespace openmoo2::ui

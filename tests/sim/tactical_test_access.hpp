@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Single ship actions of a tactical battle for the tests (friend of sim::TacticalBattle).
+#include <utility>
+
+#include "openmoo2/sim/tactical.hpp"
+
+namespace openmoo2::sim {
+
+class TacticalTestAccess {
+public:
+    static void lose_defences(TacticalBattle& tb, int n) { tb.lose_defences(n); }
+    static bool sphere_safe(TacticalBattle& tb, int i) { return tb.sphere_safe(i); }
+    static bool stacks_incoming(TacticalBattle& tb, int i) { return tb.stacks_incoming(i); }
+    // ship i, dx pixels beside its place, fires its defence at stack m
+    static void point_defence(TacticalBattle& tb, int i, int dx, int m) {
+        const auto [ox, oy] = tb.center_offsets(i);
+        tb.point_defence(i, tb.ships().u8(i, sf::grid_x) * 20 + ox + dx, tb.ships().u8(i, sf::grid_y) * 20 + oy, m);
+    }
+    static std::pair<int, int> planet_damage(TacticalBattle& tb, int dmg, int flags) {
+        return tb.planet_damage(dmg, 0, flags);
+    }
+    static int move_ship(TacticalBattle& tb, int i, int x, int y) { return tb.move_ship(i, x, y); }
+    static void turn_to_face(TacticalBattle& tb, int i, int x, int y) { tb.turn_to_face(i, x, y); }
+    static int fire_ship(TacticalBattle& tb, int i, int t) {
+        const auto at = [&tb](int k, int field) { return tb.ships().u8(k, field) * 20; };
+        return tb.fire_ship(i, at(i, sf::grid_x), at(i, sf::grid_y), t, at(t, sf::grid_x), at(t, sf::grid_y), 0);
+    }
+};
+
+}  // namespace openmoo2::sim
