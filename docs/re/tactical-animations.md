@@ -121,7 +121,34 @@ of the stardate. The units are drawn from stack 299 down to 0. Every unit drawn 
 unit n has frame (start + n) modulo the number of frames (4; weapon 19: 6). The start is 0, but (tick + stack) modulo 3 for a stack that is
 aimed at the current ship and for weapon 19. *Verified* for missiles and torpedoes.
 
-## A ship breaks up (`tactical_destroy_animation`, 0xaec7b)
+## Fighters (`tactical_fighter_attack_fx`, 0x3e1a4)
+
+Fighter stacks (weapons 28 to 31) launch and fly like missiles. A stack of fighters is drawn as number / 4 units (at most 9) in the
+same places as missiles; the picture of a unit goes on with the screen tick when the stack is aimed at the current ship. **In
+flight the units tremble:** in every picture whose screen tick is a multiple of 3 each unit is moved by rnd(3) - 2 pixels in both
+directions, from a generator that is seeded with the time of day (hundredths of a second) + the unit's number + the stack's number and
+put back afterwards. *Verified* with the time of day 0 (the emulator's); the remake uses its own tick counter there.
+
+When a stack of fighters arrives at its target (ship or stack) the attack is shown, if the effects are on and the faster speed
+option is not (the rules run the same either way):
+
+- If the target is not completely on the screen the view goes there first: one whole picture of its own. *Verified.*
+- **Beams:** the stack is left out of the picture and its units are drawn over it where the stack is, without trembling. Each
+  frame stays one tick. In every frame one beam leaves each unit (from 2 pixels up and to the left of its place) for the middle of
+  the target, always in the first of the two beam slots; the weapon is the best defensive beam weapon of the stack's side, the
+  one the rules use for the fighters' shot. It is the ordinary beam of that weapon (see "Beams") but *bare*: no flash at the
+  muzzle, no explosion and no shield light at the target, nothing ends it short of the target, at least 2 frames
+  (not 3) and, for a weapon without mixed colours, at most 20 pixels long at speed 5. The sound of the weapon starts with the
+  first frame of every unit. Every frame's beams put the random state back, so each frame draws its pixels from the same state.
+  Frames are drawn until the beams are over, one empty frame included. *Verified* for the weapons 1, 3, 6, 10 as the fighters'
+  beam, with 3 to 12 units, at the faster and slower speed of the beams.
+- **Damage:** then the damage numbers of the hit rise as for a stack that hits a ship (nine frames, to the right of the ship, the
+  stack drawn again with its trembling). Nothing is shown for a hit that did nothing. A stack that hits a stack of missiles has its
+  own, smaller number there: *not built*.
+- A stack that has attacked flies on to its launcher in a later turn when it has no attack left; nothing is shown when it arrives
+  there. *Verified* (the bombers with one attack).
+
+`tactical_destroy_animation`, 0xaec7b)
 
 Pictures of `CMBTSFX.LBX` 3 (hull class 0), 4 (1, 2) or 5 (3 to 5), one tick each, every second one with the fast speed option. The ship is
 drawn for the first half of them. One more full frame follows without a wait. *Verified* for class 0.
@@ -174,6 +201,9 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
 - Missiles, torpedoes, break-ups and blasts (2026-12-19): 23 actions with the weapons
   13 to 20, 36 and 44, with hits, kills by structure and by drive, several kills, the field, monsters and the fast speed option: 510 of 528
   frames have no differing pixel, the other 18 differ in 2 to 27 pixels of the ship below a lit shield (see "Open").
+- Fighters (2026-12-19): 9 actions (weapons 29, 30, 31 with 3 to 12 units, targets on and off the screen, the fighters' beam weapons 1, 3,
+  6 and 10, the return flight of a bomber): 306 of 306 frames have no differing pixel. One more with a point defence beam at the
+  stack differs in the random pixels of that beam (about 350 pixels) and in a radar dot of the target, see "Open".
 - `tactical screen: shown missiles and explosions do the same as others`: 2 x 24 volleys for each battle of the test table, told and not
   told, end in the same state with the same random state.
 - `tactical screen: a battle ends the same way with its animations on, off and skipped`: the whole end state and the number of rounds
@@ -181,8 +211,11 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
 
 ## Open
 
-- **Not built yet:** the attacks of fighters, boarding, the other special effects, the options panel. Ships and stacks jump or vanish
-  there as before.
+- **Not built yet:** the message box after a boarding (a capture stack that arrives, the BOARD order: a text box and a sound; the box
+  waits for a click, so it cannot be recorded from the emulator's frames), the attack of fighters on a stack of missiles, the other
+  special effects. Ships and stacks jump or vanish there as before.
+- **A point defence beam at a stack of fighters** (and so every beam at a stack) draws other random pixels than the original's in the
+  bolt (350 pixels of 33 frames compared); its place and frames are equal. Probably the random state it starts from.
 - **Beams that are thrown back** to the firing ship are not shown (the rules count them).
 - **The light of the ship below a shield** differs in a few pixels: the original makes its table with a list of the colours sorted by
   red that still belongs to the screen shown before the battle, so the result depends on that screen. *Static*, matched to 93 %
