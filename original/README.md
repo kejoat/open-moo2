@@ -475,11 +475,25 @@ exit), so the picture is a pure function of the save; a quirk swaps a house jitt
 = colony bytes +0x136 + id (ids 0..48). Pop icons by race and job, production icons in four rows; growth
 accumulators are 10 entries (u16 at +0xB4, s16 at +0xC8). **Side effect:** leaving the screen compacts the build
 queue and turns an empty first slot into the default item, so merely viewing changes the save (a read-only view in
-the remake must not). Open: roads/vegetation, the left system panel, texts, popups. **Blending and rows (#93, #94,
+the remake must not). **Blending and rows (#93, #94,
 verified 2026-12-15 against captures):** picture colours 0xF0..0xFF are blend classes, mixed with the pixel below
 through tables the original builds at start-up from the palette (ported: `render/blend`); building and satellite pads
 are such translucent pixels. The food and industry rows show the net value (a deficit and pollution have their own
 icons); the population row squeezes its icons into 190 pixels, the production rows into 167.
+**Orders and keys (#245, verified 2026-12-19, 1.31 EN, headless; captures equal except the blinking marker and the pointer):**
+colonists in hand (pick up, put down, refusals), sending them inside the star or to another star through the system panel
+and the box with the colonies, selling a building or a satellite: the records are equal right after the order and the
+production and treasury after one turn. Keys: `<` next colony, `>` previous, `a` auto build, `b` BUY, `l` LEADERS, Escape =
+RETURN; `c` does nothing (a hidden cheat field comes first). Enter is a click at the pointer (nothing over the landscape,
+LEADERS over that button; on the colonies list it opens the row under the pointer). RETURN from a colony opened from a star's
+box shows that box again. After a trip without a question the planets still show their old population, all other numbers are
+new. *Static:* one sale per colony and turn (u16 colony +0x167 = stardate of the last sale), 42 colonists per row (farmers only
+while fields are free; the first one refused stops the drop), a right click on a building or satellite shows its description,
+on the garrison a box opens. **Transport of colonists** (#251, verified 2026-12-19): player +0x40 = count, +0x42 = 25 records of
+4 bytes, +0x36 freighters, 5 freighters per colonist, at most 15 turns; checks in order: owner, blockade, event, outpost, last
+colonist, conquered, freighters, 25 transports (the first three seen live, the rest static). Leaving the colonies list with
+colonists in hand leaves outdated production in the save (+0xE9). Star byte +0x38 (colony bits per empire) decides whether the
+star box lists buildings: edited saves must set it. Facts box of a planet and guard panel: [`docs/re/star-system-popup.md`](../docs/re/star-system-popup.md).
 
 ## Planets list (#133, [`docs/re/planets-list.md`](../docs/re/planets-list.md))
 
@@ -505,7 +519,11 @@ copies, box compared with captures): a colony or outpost ship sent to a monster-
 the monster; a second ship for the same planet and a re-routed ship ask too; these texts name the star, not the planet. When
 two ships cost the same, the one that already has the order for that planet is taken. A hyperspace flux darkens the SEND
 buttons, so its message could not be triggered. Not modelled: animation phases of the map markers, outpost ship row icon
-(hypothesis: same picture).
+(hypothesis: same picture). **Send choice after the last free ship got its course** (#255, verified 2026-12-19): both SEND buttons
+are drawn dark and take no click, but the choice stays: a row click still shows trip times and asks to re-route (sorting keeps it;
+a restriction that replaces the list ends it; reopening starts without a choice). After every row click with a ship to send the
+buttons are set as on opening: colony ships first, else outpost ships; a click on a ship icon undoes the order. The trip time
+counts nebulae (3 turns instead of 2).
 
 **Fleets between stars** (*verified 2026-12-18*): a click on the icon, also of a foreign fleet in view, opens the normal fleet
 panel (title with the owner's race, foreign ships unmarked, no orders). The status line names the destination and the turns
@@ -525,6 +543,33 @@ options switch "animations" (settings block +0x06, default on) skips the scene w
 Notice and question boxes take their text colour ramp from a base per box kind (0xA0/0xC0/0xE0) plus 3 x a group of the
 screen under the box (planets list and galaxy map: group 0 -> 0xA0; colony screens: 0xA6). The closest-colour search
 sorts only palette entries 0..254 by red; a red value no entry has starts at the entry of the next lower red.
+**Box fill and place** (#243, #251, #258, *verified 2026-12-19*): the fill of every notice box is made of rows mod 3 in the box
+palette's colours 2, 3 and 4 (TEXTBOX.LBX picture 0) mapped through the picture remap table, not a fixed colour. A notice box over
+the galaxy map is centred in the map area (shifted by -46, -19 against the full-screen box). Question box: top = 215 - height / 2,
+height = (lines - 1) x pitch + 15 in fonts 4, 3 and 2. Text of a half unit of food shows ".1" (the remainder printed as a digit,
+original-bugs.md Q18).
+
+## Founding colonies (#255, [`docs/re/colonise-question.md`](../docs/re/colonise-question.md))
+
+*Verified 2026-12-19* (1.31 EN, headless DOSBox, saves compared byte for byte; new games with seed 777, Classic and Remake, 81 turns
+each) unless marked static. **When the question comes:** not from the star's arrival mask +0x34, but from the controller byte +0x37
+(= the empire), the star's done bit (save 0x31FD1, 9 bytes), a finished base (colony +0x141) or a waiting ship (kind 1 or 4,
++0x65 = star, mode <= 4, +0x80 = 0), with the star's "declined" bit in +0x35 clear. Stars are asked from the highest number down;
+base before outpost ship before colony ship. +0x35 is set by NO / CLOSE and when a kind 1 / 4 ship is completed there, cleared
+when one arrives. A loaded save with report byte 0x31FC8 set and a base pending asks nothing until after the next turn; the
+original asks right after loading when that byte is clear (automatic saves), and the officer offer comes then too. A finished
+base that was not placed stays pending in the save. **Dialogues:** planet choice, figures question (from a separate estimate, static
+0xE5430, without government, leaders or buildings), wrong-body notice, and a give-up question that pays 100 BC (NO there opens the
+choice again); giving a base up books +100 BC, clears the base byte, sets the done and declined bits and clears the order words of
+the waiting ship. YES with a base asks no star name when the star has other colonies and then opens the builder colony's screen.
+The fleet panel's COLONISE does the same choice and question (the first ship of the kind in panel order founds, marks do not matter);
+afterwards the map and the panel of the remaining ships come back (no colony screen). Outposts are founded at once without the
+figures question or the scene. A colony on an own outpost keeps the record's slot and sets building byte +0x14C. No founding draws a
+random number. **Colony count** (save 0x25B) = highest used slot + 1; a founding raises it, and a colony beyond it gets no turn (no
+growth, production or income): the remake lacked this until 2026-12-19. A colony whose build queue is empty opens its colony screen
+by itself after the turn's questions (a general step for idle colonies, not part of founding). Order of all turn windows (probe
+0xFE63E, static + recorded): wave notice, news, first research, pending research, race picks, leader offer, colonise question,
+arrival reports, leader marks, spy reports, ambassador, summary, empty queues.
 
 ## Leaders screen (#151, [`docs/re/leaders-screen.md`](../docs/re/leaders-screen.md))
 
@@ -537,8 +582,16 @@ is 0..4; only the first four in record order show. Status 4 = offered (age count
 portrait); a leader on the way shows its arrival turns on the portrait. Skill lines: own-kind rows first, then common rows,
 value `((level + 1 + div - 1) / div) * value / 10`, print format per row (the 54-row table is `leaders.skill`). The code sets
 text colour slot 0 for the cost lines and back afterwards, so on hover only the name changes slot (verified). Right-aligned
-text starts at `x + 1 - width`. The star map is the planets list's routine in its own box. Enter does nothing (verified);
-a click on the tab fields did not switch pages in headless runs. **The remake is read-only.**
+text starts at `x + 1 - width`. The star map is the planets list's routine in its own box. Enter does nothing (verified).
+**Actions** (#247, *verified 2026-12-19*, 1.31 EN): player +0x5A1 (s8) = leader record waiting for the player's answer (0xFF =
+none), set in the turn and cleared by the popup. Leader status 2 ("on the move") exists only while the leaders screen is open;
+leaving turns it into 0. Travel turns: from the pool or an offer 0 to the capital's star (or to a ship there), else 5; going back
+to the post held at opening = the turns left then. The star arrows of the colony page follow star byte +0x38 (a bit per empire; the
+earlier "do nothing" was a save without these bits). Hire popup: MAINPUPS.LBX 0x30 with buttons 0x31 / 0x32 after a turn and
+0x3A / 0x3B on the leaders screen; OFFICER.LBX 13 = CANCEL, 14 = chosen ship cell, 16 = scroll thumb, 17 = bar of the HIRE mode;
+mouse pointer 19 = the "who?" pointer. On the colony screen the portrait of the star's leader is the LEADERS button's field. On load
+the game replaces leader titles by those of its own language data; the monetary unit comes by language (German MC, else BC).
+The Watcom qsort keeps the pivot as a copy from 16 elements on (4-byte records), which decides the order of equal ships.
 
 ## Fleets screen (#153, [`docs/re/fleets-screen.md`](../docs/re/fleets-screen.md))
 
@@ -550,8 +603,89 @@ the viewer sees, sorted by key hull class x 50 + picture (colony -1, transport -
 (`sim::watcom_qsort`; for 16 or more ships the pivot may differ: hypothesis). Map marker colour = the empire with the most
 colonies at the star (recomputed, not the file's mark byte). Icon slots 0, 1, 2, 5 verified (3, 4 static); the shown fleet's
 icon blinks with the drawing passes. Selecting toggles a cell, ALL selects every ship, SCRAP is lit with a selection; the
-scanned ship stays when the pointer leaves. Thumb height `(4 + 234 * 5) / rows`. **The remake is read-only**; not drawn: data
-panel, name line, movement lines, damage bars.
+scanned ship stays when the pointer leaves. Thumb height `(4 + 234 * 5) / rows`. **Orders** (#248, *verified 2026-12-19*, saves compared after the order and after the next
+turn): move of some ships, scrap (with an officer; a ship built by another empire gives technologies; away from home), unload,
+engage and portal attack, relocation set and applied (in and out of range, after loading). Ship +0x5D = builder, +0x63 = owner.
+Scrap value = cost / 4 per ship, only at a star with an own colony; technologies: one random unknown one of the components, each
+further one 25 % minus 5 % per taken one, technology 0 takes part in the draw (0xEDD73, 0x72B33). Relocation star per empire =
+star record +0x54 + 2 x empire (0xFFFF = none); new ships are sent in 0xFE793 (also after a load), which clears ship +0x80. The
+fleet arrows (fleets and leaders screens) go by the first ship in the ship table, round the ends; the first fleet shown is the first
+own icon of the icon list. Fleet panel: it never closes after an order, keeps its place and shows, after a move, the fleet of the
+ship whose rank in the ship table equals the grid place of the first unmarked ship (an original bug); another empire's warship
+shows only its hull. A right click on an own ship's cell opens a window with all its data. The transport button without a marked
+transport prints a wrong text. Fleets in flight: with player +0x172 == 3 (technology 0x5B) orders work everywhere (routine
+0xFF6BE; near-star rule static: 5 or 2 parsecs). Details: [`docs/re/fleets-screen.md`](../docs/re/fleets-screen.md),
+[`docs/re/fleet-panel.md`](../docs/re/fleet-panel.md).
+
+## Galaxy map input and the right panel (#240, #242, #243, [`docs/re/galaxy-map.md`](../docs/re/galaxy-map.md))
+
+*Verified 2026-12-19* (1.31 EN, headless DOSBox 0.83.1, start save of the 36-star galaxy) unless marked static. **Keys of the map:**
+C, P, F, L, R, I open the colonies list, planets list, fleets screen, leaders screen, races screen and information screen; G opens the
+game menu; T ends the turn; F1 and F2 open the fleet panel of an own fleet at a star (the cycling order is a hypothesis); F4 shows a
+notice when no relocation is set, F5 / F6 own stars, F9 distance mode (F10 and Alt+F1.. static). S, Enter, Space, D, F3 and the minus
+key do nothing. **Escape does nothing on the map**, and a right click on the map, a star or a fleet icon does nothing (the right
+click has help areas, see "Help boxes"). The map stays usable with the star box or the fleet panel open (an older note "modal" was
+wrong). **Zoom:** the ZOOM bar has a + half and a - half; + (or the key) shows a frame that follows the pointer, a click on the map
+zooms into that area, - shows the whole galaxy again; while zoomed, edge hover and arrow keys do not scroll. Frame size w = new x
+506 / old, h = new x 400 / old; the jump back tests 535 / 419, then 526 - w / 420 - h; corner += (frame - 21) x old / 10; zoom out:
+corner - window / 4; star fields move by the old corner. A star pick takes the first star in table order within 12 / 10 / 8 pixels by
+star size. Star names in brackets for unexplored stars show in the original's captures.
+**Boxes of the right panel** (five mouse fields): the money box opens the tax box (0 to 50 percent in steps of 10, takes effect at
+once, no cancel; static: tax box 0xcc20b), the command box a summary (command points: start, bases, total, used per ship kind,
+maintenance; static 0x8bab9), the freighter box a notice without freighters or the scrap box (0x8b519; its + and - keys work the
+wrong way round and the text is wrong when all are in use: original-bugs.md U14), the research box the research choice box. **Values
+(#240):** after loading a save the original shows the **stored** sums of the player record (not recalculated), also when jobs or ship
+sizes in the save were edited; places, fonts, colours, the fit rule, the red pulse (counter 0..8 x 4/7), German MC / FP, the space as
+thousands separator and the stardate comma are in the doc; the TURN picture is BUFFER0.LBX 2 at (544,441); help hot spots are records
+284-296 (static). **Fleets in flight:** with player +0x172 == 3 (technology 0x5B) orders work everywhere (routine 0xFF6BE; near-star
+bits +0x3C / +0x3B at 5 / 2 parsecs are static). The relocation lines are drawn on the map too (0x85320, green dashed, static). After
+sending all ships the fleet panel stays open, unmarked, with the trip text. A harness note: an imported original save opens the Rules
+window first in the remake; scripts need a click on ACCEPT (at width 854: 637 458).
+
+## Game menu and settings dialog (#233, #236, [`docs/re/game-menu.md`](../docs/re/game-menu.md))
+
+*Verified 2026-12-18/19* (1.31 EN, headless): the game menu is GAME.LBX panels 0 / 8 / 11 / 14 at (144,25), 279 x 378, buttons 1-6,
+volume bar 7, switch 9; the settings dialog uses panels 0, 8, 29-31, 9 = switch, 10 = ACCEPT, 7 = lit volume bar, palette 0 (the German
+edition's GAME.LBX pictures are identical, English lettering). Rows are 17 apart in font 2 with letter spacing 1, body colour
+(63,34,0), black outline, shade outline (15,5,0). A right click on an option opens a help box (TEXTBOX.LBX, green text, title font 4;
+Escape or a left click outside leaves). Buttons show orange lettering while held and act on the release. G opens the menu on the map;
+on the menu a right click opens help boxes and never closes it; without saves Continue and Load are grey. The main-menu load list
+is entries 20-25 over MAINMENU.LBX 21 (palette 5). Saving: no overwrite question; a click on a used slot loads at once; the first
+Backspace clears the old name; 30 characters / 200 pixels; an untouched empty slot gets "ruler, race, n colonies". Quit (H 0xBB) writes
+slot 10 and leaves; new game (H 0xBA) does not save. *Static:* the menu slides in 14 steps (step n = height x n / 100); volume =
+position x 100 / 155, below 6 = off; sound 0x21 when the sound bar is let go; settings byte +9 = news broadcast, +0xC = serious
+reports; the switches live in MOX.SET and are not taken from a save. Settings switch 3 does not animate help boxes: it makes the star
+system box and the fleet box over the map grow when they open (static, also the row's own help text; 0x70875, 0x831b1, 0x83669,
+0x8a6c2, 0x8a97a, 0x8b2de, 0x8b7a5, 0xc702e). Option "animations" off = no landing scene (+0x06).
+
+## Information screen (#237, [`docs/re/info-screen.md`](../docs/re/info-screen.md))
+
+*Verified 2026-12-19 by captures* unless marked: routine 0x106CAC is the **information screen**, not a spy screen; byte +0xE5F: bits 0-3
+= graph switches, bits 4-6 = page (new game 0x4F). Player fields: income +0xAE s16; maintenance sum +0xB4 s32 with parts +0xB8..+0xC2
+(buildings, freighters, ships, spies, tribute, officers); "heard of" +0x58D + empire; omniscience pick +0x8BA, officer ability +0xE75
+(static). The history arrays are 350 bytes each at +0xB9B (population), +0xCF9 (buildings), +0x8DF (ships), +0xA3D (technology), shown
+summed and smoothed 10 times. Texts: INFO.LBX entries, BILLTEXT 5-27, E strings 660-675, HELP entry 15 = topics. Byte 8 in texts is a
+soft hyphen (seen only in German descriptions); technology descriptions wrap at 173 pixels; justified text deals the rest pixels
+out one by one in rounds. Palette entry 191 pulses on this screen.
+
+## Help boxes on a right click (#258, `docs/re/help-areas.md` once merged)
+
+*Static, hits verified in DOSBox 2026-12-19:* a screen activates a list of s16 records (record, x1, y1, x2, y2; both corners inside) with
+0x1196b8 (EAX table, EDX count) and clears it with 0x1196f7; pointer 0x1a8838, count 0x17c4da, switch 0x17c4d8. The mouse input
+(0x11cef5) asks 0x119732 on every right button press **before** the screen's own right click; the first hit wins, record -1 is
+skipped. *Verified (pixel equal):* all chained records show in one box, titles font 4, texts font 2, 339 wide, block height = lines x
+(height + spacing) - spacing + 1, place x 130 centred in 480 (on the map x 84 centred in 400 from y 21). Open: after a custom race
+the banner colour screen has other colours in its lower palette half than after a premade race (capture only).
+
+## Behaviour of the original's screens seen while testing (#227, 2026-12-19, 1.31 EN)
+
+On the races screen Escape closes it (also while a race is to be picked) but it is ignored in an audience; a REPORT, AUDIENCE or WAR
+button stays lit afterwards in the remake only. Equal in the original and the remake after 5 and 16 turns with the same clicks (saves
+equal except display bytes and the hired leader): weapon on / hold / off, specials tab, battle entry, moves, AI shots, raid result,
+capture result, retreat. A star +0x34 (arrived) is **not** what the colonise question tests (see "Founding colonies"). The first
+contact brings an ambassador's audience that waits for a click (a multi-turn run "hangs" there). The research box of a creative race
+lights the whole field and the title is clickable. A deficit sale of buildings shows lines in the turn summary. After a turn the
+original opens the colony screen of every colony with an empty queue.
 
 ## Diplomacy (#90, [`docs/re/diplomacy.md`](../docs/re/diplomacy.md))
 
@@ -686,6 +820,31 @@ bytes, stardate and the council/event tail globals included; an unchanged state 
 synthetic save with random bytes can hold colony owners outside the empires, which indexed past the turn code's tables, so
 `to_turn_state` refuses it. Gaps: unported steps stay hook points, no nebula slow-down, the original's auto-save cadence and
 the end-of-game checks are not wired.
+**More steps (#172, *verified 2026-12-17/19* with the routine oracle: 1.31 English code, saves of AI-played games changed at random,
+compared after every step):** step 2 (0xEEB3A) divides the 100 places of the message list among the living empires (first 0x1A240C,
+capacity 0x1A2B24, used 0x1A2B1C); step 4 (0xDCBB0) moves new race picks (second block +0x8BF, 30 bytes) into the picks in use
+(+0x8A0) once (+0x8DD chose again, +0x8DE in use); step 7 (0x1FD80) picks per living AI and human in contact and range (+0x584,
++0x595 = 1, no flux event) the best human colony to attack from the staging star +0x59E (0xDBC5C, limit 100, only difficulty >= 2)
+into +0x837 planet, +0x847 value, +0x857 ratio, else -1 / 0 / 0; step 18 clears the report count 0x1A3502, the 9 bytes at
+0x1A3504, 0x1A350D..F and the eight flags at 0x1A3124; step 24 only marks the memory pool; step 48 (0xEF827) = messages of running
+events; step 49 (0x92C87) changes no byte in 1.31. The war planner's bias of an AI is temper(i, k) (provoked personality 4 -> value 6
+= -70 x 3), not the plain personality. An empire without a (non-outpost) colony leaves the game at the end of step 25 (event slot 29
+= news); an AI that gives up (0xE4D06) serves another AI (event slot 34) and step 23 absorbs it: colonies and outposts, ships,
+technologies, money and spies go to the master; its officers are released (0x933F2), and a governor going back to the pool
+recalculates his empire (0xE2D72). The recall of ships (step 29) clears the colonise target of colony and outpost ships, as the
+withdrawal after battles does. Technologies taken with a colony recalculate the conqueror's colonies at once. The owner marks of
+stars (+0x14) are refreshed at the start of step 20, at the end of step 25, after battles and AI colonies. Star offers count the
+range of allies (0xFF5F8); "systems seen" 0xDBDB8 = own warships in orbit or under way at systems with a colony of the other. The
+council speech (0x16BFC) draws rnd(14) until an unused speech. Undefined value: the defence planner 0xD9A7E uses an unset stack
+table (original-bugs.md U13).
+**Turn summary and notices** (#225, *verified 2026-12-19*; [`docs/re/turn-reports.md`](../docs/re/turn-reports.md) sections 3, 4, 5, 7):
+save 0x3283E is the **shown mask** of the turn summary (a bit per empire), not the council winner (that one is not in a save; the
+loader sets "none"). Records, producers, the list window's geometry, hover and paging are in the doc. Wave notice: the room
+(ANTAROOM / ANTARMSG) or the film (ANATKFIN in frame MAINPUPS 0x53). Message kinds 1, 2, 5, 12 and 13 have texts but no sender
+(static); the expired-peace text never appears. The battle report's names of sides 8..14 are literals of the program (English in
+every language; verified for 8 and 9). A row height that does not follow lines x pitch: the original divides a measured height by a
+step (integer division); captures with 1, 2, 3 and 4 lines were needed. Kinds 0-22 of the message queue are fully read in
+[`docs/re/info-screen.md`](../docs/re/info-screen.md).
 
 ## Computer empires' turn and the lockstep check (#192, [`docs/re/ai-fleet-planner.md`](../docs/re/ai-fleet-planner.md))
 
@@ -798,8 +957,23 @@ and no BUILD button. Palette = font palette entry 5 plus the hull picture's own 
 for the panels and 2 from the weapon table on. Numbers: structure triples and armour points with their specials, shield
 strength times 3/2 with one special, beam defence and missile evasion from the speed and evasion specials (a speed special is
 counted twice in the beam figure). The plus button is lit iff the count still fits, minus iff count >= 2. All names come from the
-player's data (no texts in docs). The remake is read-only for now (`--ship-design`, key D on the map); editing is open (hull
-list clicks, count buttons, replacement boxes, name field, CLEAR/BUILD/CANCEL, refit mode).
+player's data (no texts in docs). **Editing** (#246, #256, *verified 2026-12-18/19*, 1.31 EN, 140 click chains compared with the remake; details in the doc's
+"Editing"): the screen's working copy is a template of 0x125 bytes (bytes from 0xF5 on are list marks only); the stored record is
+99 bytes at player +0x326 + 99 x slot, slot 5 (+0x515) is the scratch record of a refit. **No hull size is ever refused**: the routine
+that should decide (0x6a3e5) answers only 1 or "refit" (0xF4), so the messages about orbital bases and construction techniques are
+dead text in 1.31. The special systems box does not check the space (the weapon box dims and BUILD stays dark instead). The bracket
+number of the weapon box shows only 1 or 0 (wrong division); part boxes centre columns with widths of other headings; the scroll bar
+of a list is placed with the old height when the row count changes (all harmless, all ported). Weapon filters and the mark "name
+changed by the player" live in the program's data, not in the save: they survive closing the screen and loading, until the program
+ends; a filter switch that hides the chosen weapon chooses "none" (ACCEPT then empties the slot). Box pictures with palette index 0
+over the frame's holes are never cleared, so remains of an earlier box show through after a second box. **Refit prices:** the screen
+takes max(hull cost / 2 after the government's discount, 2 x (new cost - ship's cost)), the queue max(hull cost / 4, the same
+difference); the ship record takes the new design (mode 4, cost field = price) at the click, not when the item is finished.
+The text field (0x11cef5, shared): the first Backspace empties it, Enter keeps, Escape restores; letters typed ahead of the loop skip
+the width check (static). CANCEL of the build screen with a queued refit asks a question (the loss of the ships on YES is static).
+*Static:* a save with **all** technologies known hangs the original when the weapon box opens (list buffer for 40 weapons). The German
+edition's technology descriptions are in the German data file of the same kind. New game with Tactical Combat on: the human gets five
+designs in the slots and equipped scouts (#256, verified from a save the original wrote).
 
 ## Galaxy generator (#70, [`docs/re/galaxy-generator.md`](../docs/re/galaxy-generator.md))
 
@@ -914,7 +1088,36 @@ retreat happens at the ship's next turn. With Tactical Combat on a bombardment i
 (0x42781; with it off the hull is armed with the best known weapons), and defence buildings it destroys stay destroyed, also when
 only the estimate was shown. The computer's side modes (0x191B4C) are never cleared between battles, so a battle can
 depend on the one before. The loop at 0x4B9E1 that gives every ship its speed back has no limit and hangs for a ship without
-combat speed. Open: monsters and the initiative option (#228), the ground combat screen (#229), the messages when attacked (#226).
+combat speed. **Monsters and initiative** (#228, oracle 2026-12-19; [`docs/re/tactical-ai.md`](../docs/re/tactical-ai.md) 18 and 19): the break-up of
+a monster (first owner >= 10, 0xaec7b) has no blast and no draw, clears the web damage and removes the unit; the guardian (side 9)
+explodes normally. Side 11 (0x29790): after each shot of its own turn a target of sides 0..8 without marines changes sides and stays
+in the battle. Initiative (byte 0x191be9 -> word 0x175853): one list of both sides through the Watcom qsort, the web step of the first
+then the second side, a second pass only for special 34, no vortex step, the end-of-turn update only for player 0's ships. The
+screen rebuild 0x2c601 is a rule routine (it fills the move grid again): a stand-in for it hid a gap in the port. The fighters' weapon
+tables (0x191242, 0x191254) are never cleared; a monster's side number reads behind them. A click on the planet selects it only
+while a colony defence stands (0x45507, static). **Beam effect at stacks** (0xa8197, verified in the running original, effects on):
+for a stack as target it takes the units hit by each beam record off the stack's count (+0x0f) and calls 0x3bc80 when none is left;
+units leave the stack after all slots of the shot sequence, or before a slot that is no beam. With effects off (or in fast forward)
+nothing is lost (static, oracle): original-bugs.md Q17. Run for real in the oracle, every other no-op routine changed only the
+screen word 0x1918f4 apart from the AUTO switch (a sample, not a proof). Auto-resolve battery hits at record -1 = the 12 bytes
+before the table (a memory block header): lost, no draw (oracle). Unfinished oracle battles: endless loop L10. AUTO still shows the
+report windows of raids and captures and waits for the player (verified). **1.40b23 option state** (static): area 0x1784dd (+1 Post
+Warp, +2 Cluster), tech table 0x178802 (5 tactical + 23), appliers 0x1690cf / 0x1690f9, hook 0x1278a; Cluster = setting large + size
+class 3 (71 stars), extent 1011 x 800, scale 15, whole scale 20. Byte 0x19935c = 1 when Tactical Combat is ON (copy of the options
+screen, the inverse of 0x191cb4). The colony food text is right; only the research breakdown counts specials 10 / 11 twice
+(static; economy.md).
+**Ground combat screen** (#229, *verified 2026-12-19*, 1.31 EN and DE, 102 frames of four English fights and ten German ones equal the
+remake, 0 pixels differ; [`docs/re/ground-combat-screen.md`](../docs/re/ground-combat-screen.md)): the screen is fully deterministic
+from the generator state before the fight, the generator state when the screen opens, the two side blocks and the pass counter (a
+16-bit tick count the popup before it keeps running); the first placement and the first pass use the opening state, everything later
+the state before the fight, and the screen puts the generator back after every picture. The "three rocks" of the field are houses:
+the colony grid in mode 1 (buildings in number order, then population / 3 + 1 houses, at most 18). The officer line shows rank word
+and name. Title font 3 (fight) / 4 (after), headings font 2, the darkened rectangles go through blend class 0. *Static only:* sounds
+and their moments, the fade as a picture sequence, rebels, byte +0x33, the colony leader line, the horizon lines 0-2, help.
+**A doubtful fix** (#227, 2026-12-19): in one battle (a patched save run twice) the original equalled the run **with the damage-quirk fix
+on**, not Classic's "off" (original-bugs Q9 / issue-15 notes; one of 36 battles differs; hypothesis: the quirk is not the original's
+behaviour in every case). **Job memory (Q12)** confirmed in the running game: with a deficit sale of two research buildings the
+research booked is 152 (150 with current values). Open: the messages when attacked (#226).
 
 ## Project state (2026-12-16)
 
