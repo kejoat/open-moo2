@@ -5,8 +5,6 @@
 #include <algorithm>
 #include <string>
 
-#include "openmoo2/render/pattern_line.hpp"
-
 namespace openmoo2::ui {
 namespace {
 

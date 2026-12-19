@@ -7,9 +7,9 @@
 //   case <save.GAM> <capture.png> [step]...
 //
 // Steps: `click:x,y`, `rclick:x,y`, `down:x,y` (the button stays down), `move:x,y`, `k:X` a key (a character, esc or
-// f1..f9), `tick:N`, `ignore:x,y,w,h` (the capture's mouse pointer), `until:N` after the last step (the capture shows
-// an unknown phase of the animations: up to N ticks until the screen is equal). The whole screen is compared; the game
-// runs in Classic without options. OPENMOO2_SCREEN_DUMP: diff_dump.hpp.
+// f1..f10, alt+f1..), `tick:N`, `ignore:x,y,w,h` (the capture's mouse pointer), `until:N` after the last step (the
+// capture shows an unknown phase of the animations: up to N ticks until the screen is equal). The whole screen is
+// compared; the game runs in Classic without options. OPENMOO2_SCREEN_DUMP: diff_dump.hpp.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 
+#include "../test_tmp.hpp"
 #include "../ui/diff_dump.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -49,10 +50,12 @@ void run_step(ui::ScreenStack& stack, const std::string& step) {
     ui::InputEvent e;
     if (name == "k") {
         e.type = ui::InputEvent::Type::key_down;
-        const bool function = value.size() == 2 && value[0] == 'f';
+        e.alt = value.starts_with("alt+");
+        const std::string key = e.alt ? value.substr(4) : value;
+        const bool function = key.size() > 1 && key[0] == 'f';
         e.key = value == "esc" ? ui::Key::escape : (function ? ui::Key::function : ui::Key::character);
         e.character = value.size() > 1 ? '\0' : value.at(0);
-        e.number = function ? static_cast<std::uint8_t>(value[1] - '0') : std::uint8_t{0};
+        e.number = function ? static_cast<std::uint8_t>(std::stoi(key.substr(1))) : std::uint8_t{0};
         stack.handle(e);
         return;
     }
@@ -94,6 +97,8 @@ TEST_CASE("map boxes: the screen equals DOSBox captures of the original (needs M
     REQUIRE(rules.has_value());
     const auto shared_rules = std::make_shared<content::GameRules>(std::move(*rules));
     int checked = 0;
+    const fs::path folder = test::unique_root("openmoo2-map-boxes");
+    fs::create_directories(folder);
     for (std::string line; std::getline(cases, line);) {
         std::stringstream words(line);
         std::string word;
@@ -111,6 +116,7 @@ TEST_CASE("map boxes: the screen equals DOSBox captures of the original (needs M
         session.rules = shared_rules;
         session.game_mode = save::SidecarMode::classic;
         session.program_mode = save::SidecarMode::classic;
+        session.save_dir = folder;  // F10 saves there
         auto map = app::open_galaxy_map(options, session);
         INFO((map ? std::string{} : map.error()));
         REQUIRE(map.has_value());

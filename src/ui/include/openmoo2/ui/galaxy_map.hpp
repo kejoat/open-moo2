@@ -174,6 +174,12 @@ struct TripLine {
     bool green = true;
 };
 
+// What the line between two stars says (docs/re/galaxy-map.md "Distances").
+struct StarDistance {
+    std::string text{};
+    bool blocked = false;  // by a black hole: the text is red
+};
+
 // A surface of more than 640 columns shows a wider map window (MapLayout); `wide_frame` is then the continued frame
 // picture for that width (null = it is made anew for this drawing).
 // Returns the style of the last text of the right panel (draw_map_values).
@@ -213,6 +219,7 @@ public:
     bool navigate(const InputEvent& event);
 
     [[nodiscard]] const MapViewport& viewport() const noexcept { return viewport_; }
+    [[nodiscard]] const GalaxyMapArt* art() const noexcept { return art_.get(); }
     // What a box over the map does with a click or key that is not its own (docs/re/galaxy-map.md "With a box open").
     [[nodiscard]] BoxPass pass_for(const InputEvent& event) const;
     // Opens the star's box as a click on it does.
@@ -223,6 +230,8 @@ public:
     struct OriginalKeys {
         std::function<bool(std::size_t star)> own_star{};  // the player has a colony there
         std::function<Transition()> relocations{};
+        std::function<StarDistance(std::size_t from, std::size_t to)> distance{};  // F9 measures it
+        std::function<Transition()> save{};                                        // F10
     };
     void set_original_keys(OriginalKeys keys) { original_keys_ = std::move(keys); }
 
