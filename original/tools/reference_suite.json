@@ -1083,6 +1083,7 @@
   }
  ],
  "excluded": {
+  "OPENMOO2_BATTLE_FILM_CASES": "turns with the films of the battle step (#260): its list is still pending (local/refs/orders/pending-260.txt); the coordinator turns this entry into a run when the list is merged",
   "OPENMOO2_STACK_REPORT": "prints the stack depth after test cases that pushed it deeper (Windows); for looking at a stack overflow",
   "OPENMOO2_SCREEN_DUMP": "writes our picture and a difference map of a screen case; for looking at one failure",
   "OPENMOO2_BATTLE_DUMP": "writes a dump of a differing case; for looking at one failure",
