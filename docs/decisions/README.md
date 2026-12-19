@@ -29,6 +29,7 @@ stays with its status updated.
 | [0011](0011-logging-and-crash-reports.md) | Logging and crash reports as in a4 | accepted (owner, 2026-12-13) |
 | [0012](0012-testing-and-parity.md) | Fidelity, clean room, parity evidence (32-bit oracle, turn comparison, pixel audit) | accepted (owner, 2026-12-13) |
 | [0013](0013-scope-and-phases.md) | Scope of 1.0, later versions, milestones alongside the RE phases | accepted (owner, 2026-12-15; map generator options, QoL overlays, larger galaxies and network play in 1.0; binary `openmoo2`) |
+| [0014](0014-campaigns.md) | Single-player campaigns: a chart of stations as data evaluated by the simulation, shared package format, editor inside the game | proposed (issues #287, #288) |
 
 ADRs 0003-0013 are drafts from the remake planning research (issue #12,
 [`../design/remake-planning.md`](../design/remake-planning.md)); they become *accepted (owner)* only by the owner's

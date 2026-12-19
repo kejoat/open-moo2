@@ -1,0 +1,454 @@
+# Single-player campaigns (issue #287)
+
+Status 2026-12-19: **design, nothing is implemented**. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
+The editor has a page of its own: [`campaign-editor.md`](campaign-editor.md) (#288). The story of the first campaign is
+#289. Format files: [`campaign-format/campaign.schema.json`](campaign-format/campaign.schema.json) and a complete small
+[example](campaign-format/example/campaign.json).
+
+In short:
+
+- A campaign is a **flow chart of stations**: maps, sequences, choices and endings, joined by links with conditions.
+- One small **vocabulary of conditions** serves goals, failures, events and links; one **vocabulary of effects** serves
+  starts, events and rewards. Both are data. The simulation evaluates them at the end of every turn.
+- Every change an author causes goes through the **command layer**, so a campaign game is as deterministic, testable and
+  replayable as any other.
+- A campaign is a **zip file with JSON, texts, pictures, sound and video**. It names things of the game by number;
+  names, portraits and scenes come from the player's own data at run time.
+- Remake mode only. Classic stays the original.
+
+## 1. What other games teach us
+
+"Read" = the page was read on 2026-12-19, "snippet" = only a search result's text, "known" = general knowledge, not
+looked up again.
+
+| Idea | Known from | Why it helps here | Decision |
+|---|---|---|---|
+| Choice of one of three bonuses before a map | Heroes of Might and Magic III ([editor page](https://heroes.thelazy.net/index.php/Campaign_Editor), read) | cheap to make, gives every replay a reason | take (a choice station, or `bring` with "choose") |
+| Heroes keep experience, skills and items; the **receiving** map says what it accepts | the same editor (read) | the map that has to stay balanced sets the limits; branches can join without special cases | take, as the core rule of section 6 |
+| A scenario opens when others are finished, the player picks the order | the same editor, "world map" campaigns (read) | open chapters | later: a hub station |
+| Video, music and text before and after each scenario | the same editor (read) | this is what the owner asked for | take, more general: a list of steps |
+| A percentage of the gold is taken along; a bonus for finishing early | Battle for Wesnoth ([reference](https://wiki.wesnoth.org/DirectActionsWML), read) | one number balances money; early finishers are not punished for the turns they did not farm | take: percentage, cap **and** lower bound; early turns count in the score |
+| The whole fleet travels from mission to mission | Homeworld (reviews and player posts, snippets) | the strongest feeling of "my ships" in a space game; the known weakness is that a poor fleet makes the next mission hopeless | take, always with the lower bound `at_least` |
+| Variables that live through the whole campaign | Age of Empires II DE ([release notes](https://www.ageofempires.com/news/), snippet) | added there years later because authors needed it | take from the start |
+| Next mission chosen by conditions; optional side missions; text files | FreeSpace 2 / FRED ([format](https://wiki.hard-light.net/index.php/.fc2), snippet) | proves the model for a community of twenty-five years; the prefix-notation conditions are what frightens newcomers away | take the model, not the notation |
+| Events as readable sentences with fields to click | Warcraft III World Editor (known) | non-programmers made thousands of maps with it | take, the heart of the editor |
+| Staged steps from the object list to the goal | OpenRCT2 scenario editor (known, also noted in the a4 project) | a newcomer always knows what comes next | take as the "guide" of the simple view |
+| Finished missions can be played again, with what was available then | StarCraft II (snippet) | medals without starting over | take |
+| Bonus goals that give something for later maps | StarCraft II (snippet) | optional goals matter only when they change something | take: effects of a goal may set flags and give things |
+| Losing a mission leads to another mission | Wing Commander (known) | a defeat becomes part of the story | take: the link `lost` |
+| The epilogue is put together from the player's decisions | Fallout (known) | many endings for the price of a few paragraphs | take |
+| Short, focused maps | players and reviewers of 4X campaigns say that every map repeats the slow opening and that large maps drag ([review](https://www.gameskinny.com/reviews/age-of-wonders-4-review-fantastic-fantasy/), snippet) | the biggest risk of a campaign in this genre | take: maps may start advanced; a map ends when its required goals are met; the templates are small galaxies with 60 to 120 turns |
+| Hard turn limits | XCOM 2 divided its players with them (snippets) | pressure is good, a surprise is not | take with care: limits are shown from the start, have a value per difficulty, and the templates prefer "bonus when early" |
+| The game adapts its strength to the player's fleet | Homeworld (known) | punishes good play, hard to understand | no: three difficulty levels instead |
+| A shop with upgrades between missions | StarCraft II, Homeworld 3 (known) | needs a new economy of its own | no; a choice station covers the simple case |
+| Upload and rating inside the game | many (known) | needs a service | not now, see #158 |
+
+## 2. How a player experiences it
+
+1. **Menu.** NEW GAME in the Remake asks first: *free game* or *campaign* (the main menu's picture stays the
+   original's). The campaign screen lists what is installed: cover, title, author, length, languages, medals so far.
+   Buttons: start, continue, restart from a station, details. Files are added by putting them into the `campaigns`
+   folder or dropping them on the window.
+2. **Start.** Difficulty (easy, normal, hard, each in one sentence); then, if the author leaves it open, race, ruler
+   name and banner with the original's screens. A campaign that fixes the race shows who the player is.
+3. **Sequence.** Picture, scene or video, always with text. A click or key shows the next step, Escape leaves the whole
+   sequence (a hint says so for two seconds at the first one). Nothing is lost by skipping: the journal keeps every text
+   and can show every sequence again.
+4. **Briefing box** over the new map: picture, situation, goals with "must" and "may", what ends in defeat, what came
+   along. Buttons BACK, NEXT, START. If the map lets the player choose what to bring, that page comes first.
+5. **Playing.** The turn is the normal one. The key O (or the button GOALS of the tracker) opens the goals window: the
+   briefing again, goals with progress ("2 of 3 systems, held 4 of 5 turns"), the journal. In a widescreen window a
+   small tracker lists the open goals beside the map; it can be switched off. Progress is announced once, after the
+   other reports of the turn.
+6. **End of a map.** When the last required goal is met: *Continue* or *Play on* (for optional goals; the result is
+   safe, a later defeat does not take it away). A short result: turns, goals, medal, what goes along. On a defeat with a
+   link `lost` the story goes on and says so; otherwise: try again (same start), load, or go back to an earlier station.
+7. **Choice.** Two to six options with text and picture. An option whose condition is not met is shown dimmed with the
+   reason, unless the author hides it.
+8. **Ending.** Sequence, epilogue, then the **score card** (section 9) and the local best list of this campaign.
+9. **Afterwards.** The way through the chart is shown with unseen stations as question marks: the invitation to play
+   again.
+
+A **recap** appears when a saved campaign game is loaded: where we are, the last three entries of the journal, the open
+goals. It can be switched off.
+
+## 3. The model
+
+```
+Campaign ── package (id, version, authors, licence, languages)
+   │        rules (preset + options), difficulty, player, variables
+   └── stations ("nodes"), each with a title and a position in the chart
+        ├── sequence   steps                                   ─ links ─>
+        ├── map        galaxy, empires, places, what to bring,
+        │              briefing, goals, failures, events       ─ links by result ─>
+        ├── choice     options with conditions and effects     ─ one link per option ─>
+        └── ending     victory or defeat, epilogue, score card
+```
+
+- **Links** are an ordered list. The first link whose result (`on`) and condition (`when`) fit is taken; a link without
+  either always fits. Several links may lead to one station, that is how branches **join**.
+- **Results of a map:** `won`, `lost` and any name the author gives in the effect `end_map` ("peace", "fled"). Without a
+  link for `lost` the player tries again.
+- **No loops.** The chart has a direction, every run ends. Trying again and replaying are functions of the game, not
+  links. This also keeps the checks of the editor simple and complete.
+- **Variables:** flags (yes / no) and counters (whole numbers with limits). They live through the whole run; maps,
+  choices and sequences read and change them.
+- **The run** is a small record: station, way so far, variables, results and statistics per map, the bag (section 6),
+  difficulty. Moving on is a pure function of the run, the campaign and what happened; it draws no random numbers.
+
+## 4. Goals, failures, conditions
+
+A **goal** is a condition with extras: `need` (required or optional), `hold_turns` (true at that many turn ends in a
+row), `until_turn` (last chance; afterwards the goal has failed, and a failed required goal loses the map), `hidden`
+(shown only when reached or revealed), `points`, effects when it is reached. A **failure** is a condition (with
+`hold_turns`) that loses the map. The elimination of the player always does.
+
+Every number may be one value or one per difficulty: `{"easy": 120, "normal": 100, "hard": 80}`.
+
+If `text` is left out, the game writes the sentence itself in the player's language ("Hold 3 systems for 5 turns, until
+turn 100"). So a goal is never without words, and translations of simple goals are free.
+
+Conditions are combined with `all`, `any` and `not` (four levels at most). `who` is the id of an empire of this map.
+
+**What the simulation can answer today.** "Today" = the value is in the state at the end of a turn and existing code
+reads it; the check itself is not written yet. "New" = something has to be recorded or built first.
+
+| Condition | Meaning | State |
+|---|---|---|
+| `turn_reached` | turn number | today (stardate) |
+| `owns_star`, `owns_systems` | a place / at least N systems are under the empire's control | today (owner marks of the stars, as the council counts them) |
+| `colonies`, `population` | at least N | today |
+| `building` | building N stands, in at least `count` colonies or at a place | today |
+| `treasury`, `income` | BC in store / per turn | today |
+| `technology` | technology N is known | today |
+| `ships_at` | at least N ships (of a hull class or larger) in orbit of a place | today |
+| `fleet_strength` | sum of the ship strengths the computer players use | today |
+| `leader` | leader N serves the empire | today |
+| `contact`, `treaty`, `war` | between two empires | today |
+| `eliminated` | an empire is out of the game | today |
+| `explored` | the empire has seen the place | today |
+| `won_council`, `beat_guardian`, `beat_invaders` | the marks of the final score | today |
+| `flag`, `counter`, `goal`, `difficulty` | state of the campaign itself | new, trivial |
+| `battle_won` | this empire won a battle at a place | new: the result of each battle must reach the mission state (the battle step knows it) |
+| `ships_lost`, `ships_destroyed` | counted over the map | new: the same |
+| `group_alive`, `group_at` | a named group of ships lives / has arrived (convoys, the flagship) | new: ship slots are used again, so a group needs marks that the removal of a ship clears |
+| `chance` | N percent | new: an own generator (section 10) |
+
+Not planned as conditions: anything inside a tactical battle, and what other empires think (it could not be shown to the
+player).
+
+Common goals as sentences: hold N systems; settle a place; defend a place until turn T; destroy an empire; make an
+alliance; research something first; build something; bring the convoy home; survive until turn T; collect an amount; win
+the council.
+
+## 5. Events and effects
+
+An **event** (`triggers` in the file) is a condition with effects. It happens once, or at most every N turns with
+`repeat_every`. `at_start` is the list of effects applied before turn 1.
+
+| Effect | What it does | State |
+|---|---|---|
+| `message`, `scene` | a text from the author or an empire; a whole sequence in the middle of a map | new window, existing screens |
+| `show_goal`, `end_goal`, `set_flag`, `add` | goals and variables | new, trivial |
+| `end_map` | ends the map with a result | new, trivial |
+| `order` | gives an order **for a computer empire** (send the fleet of a place somewhere, attack a star, stay) | existing commands; the computer player may change its mind next turn unless the order says for how many turns it holds (new) |
+| `set_treaty`, `declare_war`, `change_relation` | relations between two empires | state exists, commands partly (a human's side) |
+| `lock_treaty` | a treaty or war that nobody can end for N turns | new, small rule at the places where treaties end |
+| `give_money`, `give_technology`, `give_leader`, `give_building` | presents (or losses, with a negative amount) | the simulation's routines exist inside the turn; they need a command |
+| `create_ships`, `create_colony`, `hand_over_star`, `remove_group` | reinforcements, secession, rescue | partly (the events and the council have such routines); needs commands, free slots and a design |
+| `reveal_star` | marks a place as explored | state exists, needs a command |
+| `spawn_monster`, `game_event` | the game's own monsters and random events, on purpose | routines exist, need an entry point |
+| `allow`, `forbid` | a technology, building or hull class is (not) available on this map | new: a list that the research and build checks read |
+
+**Rules for evaluating** (one place, one order, so that two programs always agree):
+
+1. Once before turn 1 (`at_start`, then step 3 to 5) and once after each whole turn, before the game's own end check.
+2. Never after a single order: a goal reached by a click counts at the end of the turn. The goals window may show it as
+   "reached at the end of this turn".
+3. Update counters and the "held N turns" counts from the state.
+4. Events in file order, one pass. Effects are visible to the events after it. An event happens at most once per
+   evaluation.
+5. Goals in file order, then failures. If both a win and a defeat are due, **the win counts**.
+6. The original's own victories (last empire, council, the invaders' home) do not end a campaign map; with
+   `usual_victory: wins_map` they win it. Council and invaders can be switched off per map.
+
+**Commands.** An effect becomes a command with the issuer *campaign* instead of an empire. It runs through
+`sim::apply_command`, is validated (a present to an eliminated empire is refused and logged, never a crash), changes
+nothing when refused and appears in the journal. Effects that an empire could order itself use that empire's normal
+commands. A replay computes the campaign commands again and compares them with the journal: a built-in test of
+determinism.
+
+## 6. What is taken along
+
+Every map that ends fills the **bag** with everything that can travel; the **next map says what it takes** (`bring`). So
+a map is balanced in one place, whatever the way to it was.
+
+| Thing | Limits an author can set |
+|---|---|
+| Money | percentage, cap, lower bound |
+| Technologies | all up to a research cost (a map with a fixed list gives it with `at_start`) |
+| Leaders | how many; the player chooses. Level and experience stay |
+| Ships | how many, largest hull class; the player chooses. Name, design, crew experience stay, damage is repaired. `at_least`: the author's reserve design fills up to this number |
+| Ship designs | yes / no |
+| Race picks | yes / no (for campaigns in which the race develops) |
+| Relations to empires of the same race | yes / no |
+| Flags and counters | always |
+
+Nothing is said = nothing comes along (a fresh start). The lower bounds prevent the known trap that one bad map ruins
+the run. What was left behind stays in the bag for a later map. Things of the wrong size are adapted: a technology that
+the map forbids is not brought, a ship is.
+
+## 7. Sequences
+
+A sequence is a list of steps; each has text, and may have voice, music, a duration and a condition.
+
+| Step | Source | State |
+|---|---|---|
+| `picture` | an own PNG or a picture of the game by number; slow zoom or pan; text below | new, small |
+| `text` | text alone on the star field, for dates and epilogues | new, small |
+| `game_scene` | the audience room of race N with its ambassador speaking the author's text; the invaders' room; the news; the council; an advisor | the screens exist; they need an entry point that takes a foreign text and no game |
+| `game_video` | a clip of the player's data by our own name; skipped with a note in the log when the data lacks it | exists (`VideoSequenceScreen`) |
+| `video` | a file of the campaign | section 8 |
+
+- **Subtitles** are a text of the language file with time marks, `[0:04.0] First line.`; the editor reads `.srt` files.
+  On by default, they can be switched off in the settings.
+- **Voice** is optional. The station names `media/opening-1.wav`; a file `media/opening-1.de.wav` is taken instead when
+  the language is German. With neither the text stands alone.
+- Scenes of the game are drawn at 640 x 480 and scaled like its screens; own pictures may be up to 1920 x 1080.
+- Skipping never changes the game: variables are set by the station (`then`), not by a step.
+
+## 8. Video: format and decoder
+
+What authors have is an MP4 from a phone, an editing program or a tool. Whatever we choose, one conversion is needed;
+the question is how easy it is and what we carry for it.
+
+| Format | How an author makes it | Decoder | Licence | Weight and risk | Verdict |
+|---|---|---|---|---|---|
+| **No video**: pictures with slow movement, voice, music, text | any picture program | none | - | none | **first**, covers most stories |
+| **Smacker 2** (what the game's clips use) | a free Windows tool of the format's owner; FFmpeg can only read it ([codec table](https://ffmpeg.org/general.html), read) | ours, exists and is fuzzed | own code | nothing new; 256 colours, large files | **take now**, as a by-product |
+| **WebM with AV1 and Opus** | FFmpeg, HandBrake (lists both encoders, snippet), most editing programs through one export or conversion | dav1d (BSD-2, snippet) + libopus (BSD-3, known) + an own small reader for the container | permissive, fits AGPL and the commercial licence; AV1 patents: the alliance's royalty-free licence | two libraries, roughly 2 to 3 MB per platform (estimate), assembler in the build; a decoder written for hostile web content but not without faults ([CVE-2024-1580](https://security-tracker.debian.org/tracker/CVE-2024-1580), very large frames, fixed in 1.4.0), so updates must be followed | **recommended** for real video |
+| WebM with VP9 | the same tools | libvpx (BSD, known) | permissive | large library, faults that were attacked in the wild ([CVE-2023-5217](https://nvd.nist.gov/vuln/detail/CVE-2023-5217), in its encoder, which we would not build) | no advantage over AV1 |
+| **MPEG-1 with MP2** | one FFmpeg command, hardly any other modern tool | own decoder (estimate 1500 to 2500 lines), or pl_mpeg (MIT, about 3000 lines; its page says it ignores invalid data silently and has "bugs, probably", read) | own or MIT; the patents have expired | smallest surface, frozen format; files three to five times larger for the same quality | **fallback**, if the owner wants no library |
+| Theora with Vorbis | FFmpeg | libtheora, libvorbis (BSD, snippet) | permissive | three old C libraries, few changes | no |
+| MP4 with H.264 and AAC | everybody has it | system decoders differ per platform, others need patent licences | licence pools | a different path on Windows and Linux | no |
+| FFmpeg as a library | everything | - | LGPL duties | rejected before for size and risk ([`videos.md`](videos.md) section 3) | no |
+
+**Recommendation** (the owner decides): start without a new format (pictures, scenes, Smacker). Then add WebM with
+exactly one profile: AV1, 8 bit, 4:2:0, at most 1920 x 1080 and 30 pictures per second; Opus, stereo, 48 kHz. Everything
+else is refused with a sentence that names the conversion. `openmoo2-tool campaign video-help` prints ready commands for
+FFmpeg and the settings for HandBrake; the editor shows the same text when somebody drops an MP4. The size is checked in
+the container and again in the decoder's frame-size limit **before** anything is allocated. Both libraries need the
+usual security check and the owner's approval.
+
+Own video is shown in true colours in a window-sized picture, not through the 256-colour canvas; the presentation path
+needs a layer for that (as for own PNG pictures).
+
+## 9. Statistics and the score card
+
+Per map and as a sum: turns used (and turns including failed attempts), attempts, goals required / optional, systems won
+and lost, ships built, lost and destroyed, battles won and lost, colonies founded, people at the end, technologies,
+leaders, playing time. Turns, systems, people and technologies are known today; ships and battles need the counters of
+section 4; playing time is measured by the program, outside the simulation, and is never compared or scored.
+
+**Points** = points of the reached goals + 2 for every turn below the silver mark of the map (at most 100) + the points
+of the ending; then easy x 80 %, normal x 100 %, hard x 130 % of the **lowest** difficulty used, whole numbers. Attempts
+cost nothing: trying again is not a fault, but the card shows them.
+
+**Medals** per map: bronze = won, silver = within `silver_turns`, gold = within `gold_turns` **and** all optional goals
+that were shown. **The card**: title and ending; the way through the chart; a table with one row per map; the sums; the
+rank (one of five names the author may change); fleet and leaders that made the whole way; the unseen stations as a
+number. Buttons: save as a picture, best list, again.
+
+The campaign's points have their own local list per campaign. The original's hall of fame stays what it is: a game of a
+campaign starts with gifts and would spoil it.
+
+## 10. Saves, determinism, difficulty, replay
+
+**Saves.** A save in the middle of a campaign is a normal Remake save ([`remake-save.md`](remake-save.md)) with three
+more sections. They are critical (upper-case tag): a program that does not know campaigns must refuse the file instead
+of playing on without the goals.
+
+| Section | Content |
+|---|---|
+| `CAMP` (text) | id, version and SHA-256 of the campaign; station, way, variables, difficulty, results and statistics, seed of the run |
+| `MISN` (text) | this map: state and held turns of every goal, which events happened, places, marks of ship groups, counters, locks, forbidden things, state of the mission generator |
+| `CDEF` (binary) | `campaign.json`, the galaxy files and the texts the run started with (at most 4 MiB), and the bag |
+
+With `CDEF` a run never breaks when the campaign is updated or removed: it is played to the end as it was started; only
+pictures, sound and video come from the installed package and are left out when missing. After an update the campaign
+screen offers to start again from any reached station with the new version.
+
+Between two maps there is no game to save. The program writes the run after each station into its own small file (same
+container, `.omrun`, sections `META CAMP CDEF SUMS`) with a snapshot per station; "restart from a station" reads it.
+Auto-saves and quick saves work as always. Games of a campaign are marked in the load list with title and map.
+
+**Determinism.** Conditions read the simulation state only: no clock, no language, no window size. Numbers are whole.
+Random choices (`chance`) use a generator of their own (seeded from the run's seed and the station id, its state in
+`MISN`), so an event never moves the game's own random stream, and the parity tests do not see the campaign code:
+without a campaign the turn loop makes one test and calls nothing. Same start + same commands = same result, also in
+hotseat or over a network later.
+
+**Difficulty.** Three levels; each names one of the game's five levels and picks the values "per difficulty". It may
+change between maps (default). Rule options are fixed by the author for the whole campaign, because goals are balanced
+for them; the start screen shows them.
+
+**Replay.** From the chart of a finished or running campaign every reached map can be played (a) **as an exercise**:
+with the bag of that time, only a better medal is kept, or (b) **as a new way**: a second run that branches off there.
+The first run is never changed.
+
+## 11. Texts and languages
+
+- `campaign.json` holds **keys**; the words are in `text/en.json`, `text/de.json` and so on: flat lists of key and text
+  (UTF-8, at most 4000 characters each).
+- Order of search: the player's language, the default language of the campaign, the key itself. Missing texts are shown
+  by the editor.
+- Placeholders are filled at run time from the player's data and the game: `{race:5}`, `{leader:12}`, `{technology:40}`,
+  `{building:7}`, `{star:12}` (a name of the game's own star list), `{place:gate}`, `{empire:rival}`, `{ruler}`,
+  `{player_race}`, `{counter:trust}`. An unknown one is shown as it is and reported by the checks. A place of another
+  map is written `{place:first/gate}` and known only after that map was started.
+- Conditions on words (plural, gender) are left out on purpose in the first version; the advice for authors is to write
+  around them.
+- Line breaks are free, a line `---` starts a new page. There is no other markup, so nothing has to be escaped or
+  trusted.
+- Own texts are drawn with the game's fonts where they fit its screens, composed umlauts included; characters those
+  fonts cannot show are drawn with the font of the editor (see [`campaign-editor.md`](campaign-editor.md)).
+
+## 12. The file format
+
+Text based, versioned, easy to compare and to keep in Git. JSON because the mod format of ADR 0009 uses it, its strict
+parser exists in a4 and every tool knows it.
+
+```
+two-maps.omcampaign            (a zip file; a plain folder works the same for authors)
+├── campaign.json              everything except words and media
+├── text/en.json, text/de.json
+├── galaxies/first.json        only for hand-made galaxies
+└── media/gate.png, opening-1.en.wav, intro.webm
+```
+
+The [schema](campaign-format/campaign.schema.json) describes the structure; the
+[example](campaign-format/example/campaign.json) has six stations: an opening, a map with a required, an optional and a
+losing condition, a choice, a second map that takes ships and leaders along, and two endings. A goal from it:
+
+```json
+{
+  "id": "hold", "need": "required", "points": 100,
+  "when": { "is": "owns_systems", "who": "player", "count": 3 },
+  "hold_turns": 5,
+  "until_turn": { "easy": 120, "normal": 100, "hard": 80 }
+}
+```
+
+- **Version:** `format_version` major.minor. A newer minor version is read with a warning, unknown keys are kept by the
+  editor; a newer major version is refused with a sentence. Old versions are converted step by step, as for saves.
+- **Strict:** an unknown key or id, a duplicate key, a link to nowhere or a missing required field is an error with
+  file, line and station.
+- Order in the file is the order of evaluation; the editor writes keys in a fixed order, so a change is a small
+  difference.
+
+**How a map is defined**
+
+| Source | Content | Remark |
+|---|---|---|
+| `generated` | size, age, technology level, options of #169, seed; changes through `at_start` | small and quick. With `seed: random` every run differs, then no goal may name a star. With a fixed seed the editor also stores a **fingerprint** (hash of star positions, classes and planets); if a later program makes another galaxy from the seed, the game says so instead of placing a goal at a wrong star, and the editor offers to freeze the map |
+| `hand_made` | a file with stars, planets, lanes, nebulae, owners, colonies, ships, leaders, technologies, all as numbers | also the result of **freeze** in the editor: the generated galaxy written down. Star names are numbers of the game's list or own texts |
+| a saved game | is **converted** into a hand-made galaxy with a start state, never packed | a save contains names and texts of the player's copy. The converter replaces what it recognises by numbers and drops what it does not; a `.omsave` inside a package is refused |
+
+The start state (who owns what, knows what, is at war with whom) is the list of effects `at_start` for generated maps
+and the file for hand-made ones.
+
+**Names and pictures of the game are never contained, only named:** race 0 to 12, leader record, technology, building,
+hull class, star name number, ship picture, room, clip. A missing number (other edition, mod) gives a neutral picture
+and the number as text, never a stop.
+
+## 13. Packages, limits, strangers' files
+
+A campaign is the first kind of package of the mod system (#158): same archive rules, same reader, same folder rules, a
+manifest with the same fields (`package` in `campaign.json`). `needs_mods` names data mods with version; they are
+switched on for the run and recorded in the save as usual. **Scripts:** a campaign has none. Who needs one ships a
+script mod (#159) and names it in `needs_mods`; the player is told before the start. Conditions and effects must be
+enough for an ordinary campaign: what many authors would script becomes a new condition or effect instead.
+
+| Limit | Value |
+|---|---|
+| Package | 512 MiB, 2000 files, compression ratio at most 100 for files over 64 KiB |
+| Paths | fixed folders and endings, lower case, no `..`, no absolute paths, no links, no names that differ only in case |
+| `campaign.json`, each text file, each galaxy | 1 MiB |
+| Stations, variables, links per station | 200, 256, 16 |
+| Goals, failures, events, places per map | 12, 12, 200, 64 |
+| Conditions | 4 levels, 16 per group, 1000 per map |
+| Effects | 64 per event, 256 per evaluation, then the rest is dropped and logged |
+| PNG | 1920 x 1080, 8 bit, checked at the header |
+| Sound | WAV 16 bit, at most 48 kHz stereo, 10 minutes |
+| Video | 1920 x 1080, 30 pictures per second, 15 minutes |
+
+- **Nothing is unpacked** to the disk; files are read from the archive in memory, each up to its limit. (The zip reader
+  in `formats` exists; its limits are those of the official patches and become parameters.)
+- **Nothing in a package is run**, no address is opened, no path outside the package is read. Web links in the author's
+  texts are plain text.
+- Parsers (JSON, texts, galaxy, package, container of the video) are fuzzed with and without valid structure, as the
+  save and the zip reader. The whole evaluation is fuzzed too: random valid campaigns on a synthetic game for 50 turns
+  must never crash or leave the allowed ranges.
+- **Files of the original** in a package are refused (hash list of known files, LBX and save signatures), as for mods.
+- Errors are sentences with file, station and value. A campaign with an error cannot be started; one with a warning can.
+
+## 14. What has to be built, by layer
+
+| Layer | New |
+|---|---|
+| `core` / `mods` | strict JSON reader (copy of a4's), package reader with limits |
+| `sim` | `mission.hpp`: conditions, effects, evaluation, mission state; commands of the issuer *campaign*; battle and loss counters; ship group marks; treaty locks; allowed and forbidden things; given opponents instead of drawn ones; a galaxy from a file |
+| `campaign` (new, beside `content` and `save`) | the campaign model, checks, the run (a pure state machine), the bag, points. No SDL, no pictures: fully testable |
+| `save` | sections `CAMP`, `MISN`, `CDEF`, the `.omrun` file |
+| `ui` | campaign list, briefing box, goals window and tracker, choice, picture and text steps, result, score card, chart of the run; entry points for scenes with foreign texts |
+| `app` | the flow from station to station, the place in `end_turn` (after `sim::run_turn`, before `check_game_end`), map end |
+| `cli` | `openmoo2-tool campaign check|pack|info|video-help` with `--json`; `check` is the same code as in the editor |
+| `editor`, `editor_ui` (new) | [`campaign-editor.md`](campaign-editor.md) |
+
+**What the simulation lacks today**, in the order it matters: (1) a mission state and its evaluation at the end of a
+turn; (2) ending a map without the original's end check; (3) opponents chosen by the author (`draw_players` always draws
+them); (4) gifts and reinforcements from outside; (5) counters for battles and losses, marks for ship groups; (6) locks
+for treaties and orders that a computer player keeps; (7) lists of forbidden technologies and buildings; (8) a galaxy
+that does not come from the generator; a map with the human alone (the generator makes 2 to 8 empires).
+
+## 15. Plan of work
+
+Each step gives something that can be played or shown. S = up to a day, M = a few days, L = a week or more of agent
+work.
+
+| # | Step | What can be played afterwards | Size | Needs |
+|---|---|---|---|---|
+| 1 | **Two maps from start to score card**: JSON reader, reduced format (map, ending), generated maps with a seed, conditions marked "today", goals and elimination, plain briefing and result boxes, `CAMP` / `MISN` / `CDEF` in the save, simple card | the example without choice and bag, started from NEW GAME; save and load in the middle | L | - |
+| 2 | **Briefing, goals window, tracker, recap** in the look of the game | the same, as it should feel | M | 1 |
+| 3 | **Branches**: choices, flags, counters, link `lost`, epilogue by condition, chart of the run, `.omrun`, restart from a station | a story with three endings | M | 1 |
+| 4 | **Sequences**: picture, text, audience and other scenes, clips of the game, Smacker files, skipping, journal | the owner's "race appears, speaks, OK, map starts" | M | 1 |
+| 5 | **Given opponents and `at_start`**: races, banners, relations, money, technologies, explored places | maps that begin in the middle of a story | M | 1 |
+| 6 | **Events**: the rest of the effects, reinforcements, battle and loss counters, ship groups, locks, forbidden things | convoys, betrayals, defence until relief arrives | L | 5 |
+| 7 | **The bag**: money, technologies, leaders, ships, choice by the player, lower bounds | a fleet that makes the whole way | M | 5 |
+| 8 | **Packages**: `.omcampaign`, campaign list, limits, checks as a tool, fuzzing | campaigns of other people | M | 1, shares code with #158 |
+| 9 | **Editor, first part**: chart, texts, checks, undo, backups, play from here, guided start, pack | anybody can build a story from generated maps; goals as a list | L | 3, 8, the owner's choice of the look |
+| 10 | **Editor, second part**: goals and events as sentences | the same without reading a manual | M | 6, 9 |
+| 11 | **Editor, third part**: sequence page with preview, languages side by side, own pictures and sound | finished looking campaigns | M | 4, 9 |
+| 12 | **Score card, medals, replay, best list**, picture of the card | the end of the run as a reward | M | 3, 6 |
+| 13 | **Editor, fourth part**: map page with empires and places on the generated galaxy, freeze, from a saved game | goals at stars picked on the map | L | 5, 9 |
+| 14 | **The first campaign** (#289) built with the editor; what is missing on the way is added | the story | L | 2 to 12, its script |
+| 15 | **Hand-made galaxies** drawn star by star | free maps | L | 13 |
+| 16 | **Video** (WebM) | own films | M | 4, the owner's decision |
+
+1 to 4 are the core; 5, 6, 7 and 8 can run side by side after it. The story agent can write its first two maps as files
+after step 4.
+
+## 16. Tests
+
+- Unit tests of every condition and effect on a synthetic game, each with its refusal; the evaluation order; all links
+  of the model.
+- The example campaign runs headless in CI without game data as far as the model goes, and completely on the owner's PC
+  with an input script, from NEW GAME to the card, with save and load after each station; the same commands twice give
+  the same file.
+- Without a campaign the turn loop gives the same bytes as before (the existing parity tests).
+- `check_game_texts.py` runs over the first campaign's files: ids and placeholders only.
+- An independent test agent plays every step in the running program (project rule 12).
+
+## 17. Open decisions
+
+Collected with recommendations in ADR [0014](../decisions/0014-campaigns.md).

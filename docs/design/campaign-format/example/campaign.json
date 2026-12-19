@@ -1,0 +1,155 @@
+{
+  "format": "openmoo2-campaign",
+  "format_version": "1.0",
+  "package": {
+    "id": "example.two-maps",
+    "version": "1.0.0",
+    "title": "title",
+    "summary": "summary",
+    "authors": [{ "name": "OpenMOO2 project", "role": "author" }],
+    "licence": "CC-BY-4.0",
+    "languages": ["en", "de"],
+    "default_language": "en",
+    "needs_game": "1.0.0"
+  },
+  "start": "opening",
+  "player": { "race": 3, "banner": 2, "ruler": "ask" },
+  "difficulty": { "game_levels": { "easy": 1, "normal": 2, "hard": 3 }, "change": "between_maps" },
+  "rules": { "preset": "recommended", "options": ["opt.galaxy.no_space_monsters"] },
+  "variables": [
+    { "id": "envoy_safe", "type": "flag" },
+    { "id": "trust", "type": "counter", "min": 0, "max": 10, "start": 5 }
+  ],
+  "nodes": [
+    {
+      "id": "opening",
+      "kind": "sequence",
+      "title": "opening.title",
+      "at": [0, 1],
+      "steps": [
+        { "show": "picture", "picture": { "own": "media/gate.png" }, "text": "opening.1", "move": "closer" },
+        { "show": "game_scene", "scene": "audience", "race": 5, "text": "opening.2" }
+      ],
+      "links": [{ "to": "first" }]
+    },
+    {
+      "id": "first",
+      "kind": "map",
+      "title": "first.title",
+      "at": [1, 1],
+      "galaxy": { "source": "generated", "seed": 1207, "size": 0, "age": 1, "tech_level": 0 },
+      "empires": [
+        { "id": "player", "control": "human" },
+        { "id": "rival", "control": "computer", "race": 5, "banner": 4 }
+      ],
+      "places": [{ "id": "gate", "star": 7 }],
+      "at_start": [{ "do": "reveal_star", "who": "player", "place": "gate" }],
+      "briefing": { "pages": [{ "text": "first.briefing", "picture": { "own": "media/gate.png" } }] },
+      "goals": [
+        {
+          "id": "hold",
+          "need": "required",
+          "points": 100,
+          "when": { "is": "owns_systems", "who": "player", "count": 3 },
+          "hold_turns": 5,
+          "until_turn": { "easy": 120, "normal": 100, "hard": 80 }
+        },
+        {
+          "id": "settle_gate",
+          "need": "optional",
+          "points": 40,
+          "text": "first.goal.gate",
+          "when": { "is": "owns_star", "who": "player", "place": "gate" },
+          "then": [{ "do": "set_flag", "variable": "envoy_safe", "value": true }]
+        }
+      ],
+      "failures": [
+        {
+          "id": "rival_at_gate",
+          "when": { "is": "owns_star", "who": "rival", "place": "gate" },
+          "hold_turns": 10
+        }
+      ],
+      "triggers": [
+        {
+          "id": "warning",
+          "when": { "is": "turn_reached", "turn": 20 },
+          "then": [{ "do": "message", "from": "rival", "text": "first.warning" }]
+        }
+      ],
+      "medals": { "gold_turns": 50, "silver_turns": 75 },
+      "links": [{ "on": "won", "to": "offer" }, { "on": "lost", "to": "alone" }]
+    },
+    {
+      "id": "offer",
+      "kind": "choice",
+      "title": "offer.title",
+      "text": "offer.text",
+      "at": [2, 1],
+      "options": [
+        {
+          "id": "accept",
+          "text": "offer.accept",
+          "then": [{ "do": "add", "variable": "trust", "value": 3 }],
+          "to": "second"
+        },
+        {
+          "id": "refuse",
+          "text": "offer.refuse",
+          "needs": { "is": "flag", "variable": "envoy_safe" },
+          "needs_text": "offer.refuse.locked",
+          "to": "alone"
+        }
+      ]
+    },
+    {
+      "id": "second",
+      "kind": "map",
+      "title": "second.title",
+      "at": [3, 0],
+      "galaxy": { "source": "generated", "seed": "random", "size": 1, "age": 2, "tech_level": 1 },
+      "empires": [
+        { "id": "player", "control": "human" },
+        { "id": "friend", "control": "computer", "race": 5, "banner": 4 },
+        { "id": "enemy", "control": "computer", "race": 8, "banner": 0 }
+      ],
+      "bring": {
+        "money": { "percent": 50, "max": 300 },
+        "technologies": { "max_cost": 400 },
+        "leaders": { "choose": 2 },
+        "ships": { "choose": 4, "max_hull": 1, "at_least": 1 }
+      },
+      "briefing": { "pages": [{ "text": "second.briefing" }] },
+      "goals": [
+        {
+          "id": "defeat",
+          "need": "required",
+          "points": 200,
+          "when": { "is": "eliminated", "who": "enemy" }
+        }
+      ],
+      "failures": [{ "id": "friend_lost", "when": { "is": "eliminated", "who": "friend" } }],
+      "links": [{ "on": "won", "to": "together" }]
+    },
+    {
+      "id": "together",
+      "kind": "ending",
+      "title": "together.title",
+      "at": [4, 0],
+      "result": "victory",
+      "epilogue": [
+        { "when": { "is": "counter", "variable": "trust", "at_least": 8 }, "text": "together.trusted" },
+        { "when": { "is": "flag", "variable": "envoy_safe" }, "text": "together.envoy" },
+        { "text": "together.silence" }
+      ]
+    },
+    {
+      "id": "alone",
+      "kind": "ending",
+      "title": "alone.title",
+      "at": [4, 2],
+      "result": "defeat",
+      "epilogue": [{ "text": "alone.text" }]
+    }
+  ]
+}
