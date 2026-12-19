@@ -99,6 +99,8 @@ public:
     // Shows or hides the system mouse pointer over the window (hidden while the game draws the original's own pointer).
     void set_system_pointer_visible(bool visible);
     [[nodiscard]] const std::string& renderer_name() const noexcept;
+    // The SDL_Window for the file dialogs (opaque to everybody else).
+    [[nodiscard]] void* native_handle() const noexcept;
 
 private:
     // The uploaded picture enlarged by the next whole number; null when the renderer cannot do it.

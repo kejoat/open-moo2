@@ -251,6 +251,10 @@ SDL_Texture* Window::enlarge(const render::Presentation& p) {
     return ok ? impl_->enlarged.get() : nullptr;
 }
 
+void* Window::native_handle() const noexcept {
+    return impl_->window.get();
+}
+
 void Window::set_system_pointer_visible(bool visible) {
     if (visible == impl_->pointer_visible) {
         return;

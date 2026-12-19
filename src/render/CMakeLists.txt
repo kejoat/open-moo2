@@ -9,6 +9,7 @@ openmoo2_add_module(render
         src/paragraph.cpp
         src/scaling.cpp
         src/pattern_line.cpp
+        src/plain_font.cpp
         src/sprite.cpp
         src/text.cpp
         src/test_pattern.cpp
