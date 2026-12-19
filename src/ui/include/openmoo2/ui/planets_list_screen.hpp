@@ -126,11 +126,10 @@ struct PlanetsListState {
 // The centre of a star's marker on the small map (galaxy coordinates scaled into the map box).
 [[nodiscard]] render::Point map_star_at(const sim::PlanetsListView& view, std::size_t index);
 
-// Sets the SEND buttons and the send choice the way the original does when the screen opens or the list changes.
+// Sets the SEND buttons and the send choice the way the original does when the screen opens and after every click on a
+// row that has a ship to send. Without a free ship both are dark and take no click, but the choice stays until the list
+// is opened again, so the next row asks whether to re-route a ship that has a course.
 void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListView& view);
-// The SEND buttons after an order: a button without a ship to send goes dark and takes no click, but the send choice
-// stays until the list is opened again, so the next row asks whether to re-route a ship that has a course.
-void planets_list_update_buttons(PlanetsListState& state, const sim::PlanetsListView& view);
 
 // One drawing pass of the original's generic vertical scroll bar: a position that moved more than half a thumb since
 // the last recomputation, or that had to be clamped to the track, makes the first row follow from the position (so a
@@ -159,6 +158,7 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "planets-list"; }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     void draw(Surface& surface) override;
 
     [[nodiscard]] const PlanetsListState& state() const noexcept { return state_; }
@@ -191,6 +191,7 @@ private:
     PlanetsListState state_{};
     Send send_{};
     Refresh refresh_{};
+    bool check_buttons_ = false;  // a row was clicked: the SEND buttons are set again once the list is on top
     const OverlaySettings* overlays_ = nullptr;
     std::vector<std::int16_t> parsecs_{};
 };

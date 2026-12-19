@@ -1132,9 +1132,8 @@ ui::GalaxyMapScreen::ValuesSource map_values_source(Session& session) {
     };
 }
 
-// The trip planner's answer for ships and a star (the fleet panel's hover readout); the nebula pictures come from the
-// data files as for the order itself.
-std::optional<sim::MovePlan> plan_ships(Session& session, const std::vector<std::uint16_t>& ships, std::size_t star) {
+// The running game for the trip planner; the nebula pictures come from the data files as for the order itself.
+std::optional<sim::TurnState> planner_state(const Session& session) {
     if (!session.save || !session.rules) {
         return std::nullopt;
     }
@@ -1148,6 +1147,16 @@ std::optional<sim::MovePlan> plan_ships(Session& session, const std::vector<std:
                 state->movement_shell.nebulae = std::move(*nebulae);
             }
         }
+    }
+    return std::move(*state);
+}
+
+// The trip planner's answer for ships and a star (the fleet panel's hover readout).
+std::optional<sim::MovePlan> plan_ships(const Session& session, const std::vector<std::uint16_t>& ships,
+                                        std::size_t star) {
+    auto state = planner_state(session);
+    if (!state) {
+        return std::nullopt;
     }
     return sim::plan_move(*state, *make_turn_rules(*session.rules), session.viewer, ships,
                           static_cast<std::uint8_t>(star));
@@ -2543,6 +2552,27 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
     return (*ask)(0);
 }
 
+// The planets list's trip times come from the planner that also moves the ships: the message after an order names the
+// same turns as the line under the map (nebulae, officers and rival zones count).
+Expected<sim::PlanetsListView, save::SaveError> planets_view(const Session& session) {
+    auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy);
+    auto state = view && !view->ships.empty() ? planner_state(session) : std::nullopt;
+    if (!state) {
+        return view;
+    }
+    const auto rules = make_turn_rules(*session.rules);
+    for (sim::PlanetsListShip& ship : view->ships) {
+        for (std::size_t s = 0; s < ship.eta.size(); ++s) {
+            const auto plan = sim::plan_move(*state, *rules, session.viewer, {ship.slot}, static_cast<std::uint8_t>(s));
+            if (plan && !plan->refused) {
+                ship.eta[s] = plan->ok ? static_cast<std::uint8_t>(std::min<int>(plan->eta, 254)) : 255;
+                ship.blocked[s] = plan->blocked ? 1 : 0;
+            }
+        }
+    }
+    return view;
+}
+
 }  // namespace
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& session) {
@@ -2550,7 +2580,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"planets list: no save, data or rule tables are loaded"};
     }
-    auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy);
+    auto view = planets_view(session);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
@@ -2570,7 +2600,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
             return std::nullopt;
         }
         seen = session.revision;
-        auto fresh = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy);
+        auto fresh = planets_view(session);
         if (!fresh) {
             OPENMOO2_LOG_WARN("app", "planets list: {}", fresh.error().message);
             return std::nullopt;

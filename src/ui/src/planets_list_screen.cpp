@@ -499,31 +499,22 @@ std::int32_t planets_thumb_height(std::size_t count) noexcept {
 }
 
 void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListView& view) {
-    // The state the original's button check leaves on opening (docs/re/planets-list.md "Buttons"): a colony ship on
-    // hand lights and chooses its button, else an outpost ship does; nothing to send with an empty list.
+    // The original's button check (docs/re/planets-list.md "Buttons"): a free colony ship lights and chooses its
+    // button, else a free outpost ship does; with neither (or an empty list) both are dark and the choice stays as it
+    // was.
     state.colony_button = 0;
     state.outpost_button = 0;
-    if (!state.list.order.empty()) {
-        if (view.colony_ship) {
-            state.colony_button = 2;
-            state.outpost_button = view.outpost_ship ? 1 : 0;
-        } else if (view.outpost_ship) {
-            state.outpost_button = 2;
-        }
+    if (state.list.order.empty()) {
+        return;
     }
-    state.send_choice = state.colony_button == 2 ? 0 : state.outpost_button == 2 ? 1 : -1;
-}
-
-void planets_list_update_buttons(PlanetsListState& state, const sim::PlanetsListView& view) {
-    const auto update = [&](std::uint8_t& button, bool ship, std::int8_t choice) {
-        if (!ship) {
-            button = 0;
-        } else if (button == 0) {
-            button = state.send_choice == choice ? 2 : 1;
-        }
-    };
-    update(state.colony_button, view.colony_ship, 0);
-    update(state.outpost_button, view.outpost_ship, 1);
+    if (view.colony_ship) {
+        state.send_choice = 0;
+        state.colony_button = 2;
+        state.outpost_button = view.outpost_ship ? 1 : 0;
+    } else if (view.outpost_ship) {
+        state.send_choice = 1;
+        state.outpost_button = 2;
+    }
 }
 
 void planets_list_bar_frame(PlanetsListState& state) {
@@ -977,6 +968,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                 view_.planets[state_.list.order[state_.first + static_cast<std::size_t>(state_.hover_row)]];
             const std::int32_t ship = sim::nearest_ship(view_, send_kind(state_.send_choice), row.star, row.planet);
             if (ship >= 0) {
+                check_buttons_ = true;  // also when the player says NO
                 Transition next = send_(view_.ships[static_cast<std::size_t>(ship)].slot, row.star, row.planet);
                 if (next.kind != Transition::Kind::stay) {
                     return next;
@@ -997,15 +989,24 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
     return Transition::stay();
 }
 
-void PlanetsListScreen::draw(Surface& surface) {
+Transition PlanetsListScreen::tick() {
+    // Only the screen on top ticks: while a question or a message is open the list stays as it was, as in the original.
     if (refresh_) {
         if (auto fresh = refresh_()) {
             view_ = std::move(fresh->view);
             art_ = std::move(fresh->art);
-            planets_list_update_buttons(state_, view_);
+            check_buttons_ = true;
             state_.refiltered = false;
         }
     }
+    if (check_buttons_) {
+        planets_list_reset_buttons(state_, view_);
+        check_buttons_ = false;
+    }
+    return Transition::stay();
+}
+
+void PlanetsListScreen::draw(Surface& surface) {
     draw_planets_list(surface, *art_, view_, state_);
     if (overlays_ != nullptr && overlays_->distances && art_->fonts && !state_.warning_open) {
         draw_distances(surface, *art_->fonts, view_, state_, parsecs_);
