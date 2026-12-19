@@ -369,18 +369,56 @@ TEST_CASE("import screen: Escape stops a running import's page, quit and close e
     CHECK(screen.click_sound({0, 0}) == ui::ClickSound::none);
 }
 
-TEST_CASE("import screen: the importing page draws a bar", "[app][first-start]") {
+TEST_CASE("import screen: the importing page shows the stage, the count and a bar", "[app][first-start]") {
     const fs::path root = fx::scratch("screen-busy");
     const c::EditionTable table = fx::fake_table();
-    fx::make_game(root / "game");
-    app::ImportFlow flow(config_for(root, table, {{c::SourceKind::folder, root / "game", "test"}}));
-    app::ImportScreen screen(flow, Language::english, {});
-    // A snapshot cannot be set from outside: look at the page through a flow that is importing a slow scratch.
-    flow.search();
-    settle(flow, screen);
-    ui::Surface surface;
-    screen.draw(surface);
-    CHECK(surface.palette()[0].r == 4);  // the screen sets its own palette: no game data needed
+    for (const Language language : kLanguages) {
+        app::ImportFlow flow(config_for(root, table, {}, language));
+        app::ImportScreen screen(flow, language, {});
+        app::FlowSnapshot busy;
+        busy.phase = app::FlowPhase::importing;
+        busy.busy = "C:\\Games\\Some Game";
+        busy.stage = "copy";
+        busy.done = 12;
+        busy.total = 47;
+        flow.set_state_for_test(busy);
+        (void)screen.tick();
+        // Only the Stop button is there; Escape stops.
+        const auto shown = screen.buttons();
+        REQUIRE(shown.size() == 1);
+        CHECK(shown[0].id == app::ImportButton::cancel);
+        std::string text;
+        for (const std::string& l : screen.detail_lines()) {
+            text += l + " ";
+        }
+        CHECK(text.find("12 / 47") != std::string::npos);
+        picture(screen, "6-importing", language);
+        // The bar is drawn in proportion: about a quarter of it is filled.
+        ui::Surface surface;
+        screen.draw(surface);
+        const render::Rect bar{16, 84, 608, 26};
+        std::int32_t filled = 0;
+        for (std::int32_t x = bar.x + 2; x < bar.x + bar.w - 2; ++x) {
+            filled += surface.pixels().at({x, bar.y + bar.h / 2}) == 13 ? 1 : 0;  // the bar colour
+        }
+        CHECK(filled == (bar.w - 4) * 12 / 47);
+        // No count yet (hashing a disc image): a block moves instead.
+        busy.total = 0;
+        busy.stage = "extract";
+        flow.set_state_for_test(busy);
+        (void)screen.tick();
+        ui::Surface later;
+        screen.draw(later);
+        for (int i = 0; i < 30; ++i) {
+            (void)screen.tick();
+        }
+        ui::Surface moved;
+        screen.draw(moved);
+        CHECK_FALSE(std::ranges::equal(later.pixels().pixels(), moved.pixels().pixels()));
+        CHECK(surface.palette()[0].r == 4);  // the screen sets its own palette: no game data needed
+        // Escape asks the flow to stop (the importer's next file ends the import).
+        CHECK(screen.handle(key(ui::Key::escape)).kind == ui::Transition::Kind::stay);
+    }
 }
 
 TEST_CASE("import screen: every text fits its box in both languages", "[app][first-start]") {
@@ -465,13 +503,13 @@ TEST_CASE("import screen: every text fits its box in both languages", "[app][fir
             c::classic_texts_warning_text(language == Language::german ? c::UiLanguage::de : c::UiLanguage::en, "1.30");
         const auto result_lines =
             render::plain_wrap(app::describe_result(done, language), layout::kDetail.w - 16, layout::kBodyScale);
-        CHECK(static_cast<std::int32_t>(result_lines.size()) <= (216 - 12) / layout::kBodyLine);
+        CHECK(static_cast<std::int32_t>(result_lines.size()) <= (layout::kPageBox.h - 12) / layout::kBodyLine);
         app::FlowSnapshot failed;
         failed.phase = app::FlowPhase::failed;
         failed.error = "cannot write '" + long_path + "\\FONTS.LBX': there is not enough space on the disk";
         const auto failure_lines =
             render::plain_wrap(app::describe_failure(failed, language), layout::kDetail.w - 16, layout::kBodyScale);
-        CHECK(static_cast<std::int32_t>(failure_lines.size()) <= (216 - 12) / layout::kBodyLine);
+        CHECK(static_cast<std::int32_t>(failure_lines.size()) <= (layout::kPageBox.h - 12) / layout::kBodyLine);
         for (const app::FlowNotice n : {app::FlowNotice::no_drive, app::FlowNotice::already_listed,
                                         app::FlowNotice::nothing_to_import, app::FlowNotice::cancelled}) {
             CHECK(static_cast<std::int32_t>(

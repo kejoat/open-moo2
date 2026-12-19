@@ -303,6 +303,11 @@ void ImportFlow::back_to_list() {
     }
 }
 
+void ImportFlow::set_state_for_test(FlowSnapshot state) {
+    const std::scoped_lock lock(mutex_);
+    state_ = std::move(state);
+}
+
 FlowSnapshot ImportFlow::snapshot() const {
     const std::scoped_lock lock(mutex_);
     return state_;

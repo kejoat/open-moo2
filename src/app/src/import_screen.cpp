@@ -397,7 +397,7 @@ void ImportScreen::draw(ui::Surface& surface) {
         }
     } else if (view_.phase == FlowPhase::importing) {
         // The bar: filled by the files done, or a moving block while the number of files is not known yet.
-        const Rect bar{16, 150, 608, 26};
+        const Rect bar{16, 84, 608, 26};
         frame(surface, bar, kPanel, kBorder);
         if (view_.total > 0) {
             const std::int32_t w = static_cast<std::int32_t>(
@@ -410,15 +410,14 @@ void ImportScreen::draw(ui::Surface& surface) {
             fb.fill_rect({bar.x + 2 + (at < span ? at : 2 * span - at), bar.y + 2, 80, bar.h - 4}, kBar);
         }
         if (!view_.busy.empty()) {
-            text({16, 112}, render::plain_ellipsis_middle(view_.busy, 608, 2), 2, kText);
+            text({16, 52}, render::plain_ellipsis_middle(view_.busy, 608, kBodyScale), kBodyScale, kDim);
         }
     }
 
     // The explanation in plain words.
-    Rect box = kDetail;
-    if (view_.phase != FlowPhase::choose) {
-        box = {16, 196, 608, 216};
-    }
+    const Rect box = view_.phase == FlowPhase::choose      ? kDetail
+                     : view_.phase == FlowPhase::importing ? kProgressBox
+                                                           : kPageBox;
     frame(surface, box, kPanel, kBorder);
     const Rect inner{box.x + 2, box.y + 2, box.w - 4, box.h - 4};
     const std::vector<std::string> lines = detail_lines();

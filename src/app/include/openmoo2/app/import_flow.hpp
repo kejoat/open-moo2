@@ -97,6 +97,8 @@ public:
     [[nodiscard]] bool can_import() const;
     // Waits until the worker has nothing left to do (tests).
     void wait_idle() const;
+    // Replaces what the screen sees (tests and pictures of states that pass too fast to catch, e.g. importing).
+    void set_state_for_test(FlowSnapshot state);
 
 private:
     void post(std::function<void()> task);
