@@ -597,6 +597,22 @@ TEST_CASE("colonies list screen: in the Remake a right click on a name shows the
     screen.handle(right_click(50, 50 + 31 * 3));
     CHECK(screen.state().summary);
     CHECK(screen.state().selected == 105);
+    // the net figures of the overlay do not print over the summary
+    ui::Surface plain;
+    screen.draw(plain);
+    OverlaySettings overlays;
+    overlays.list_net = true;
+    screen.set_overlays(&overlays);
+    ui::Surface with_overlay;
+    screen.draw(with_overlay);
+    bool same = true;
+    for (std::int32_t y = 0; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            same = same && plain.pixels().at({x, y}) == with_overlay.pixels().at({x, y});
+        }
+    }
+    CHECK(same);
+    screen.set_overlays(nullptr);
     screen.handle(mouse(ui::InputEvent::Type::mouse_move, 50, 50));
     CHECK(screen.state().selected == 105);
     screen.handle(mouse(ui::InputEvent::Type::mouse_down, 50, 50));

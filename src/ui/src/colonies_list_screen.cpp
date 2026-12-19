@@ -412,7 +412,7 @@ Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list
     } else {
         fail(map.error());
     }
-    if (auto summary = load_planet_summary_art(assets, view)) {
+    if (auto summary = load_planet_note_art(assets, view)) {
         art->summary = std::move(*summary);
     } else {
         fail(summary.error());
@@ -550,7 +550,7 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
                 }
                 const render::Point icon_at{kListPopX[job] + pitch * static_cast<std::int32_t>(i), y};
                 const render::BlendTable* blends = surface.blend_table();
-                if (state.pop_lit && state.scanned_pop == pops[i] && state.selected == row.colony &&
+                if (state.pop_lit && state.pointed_colonist == pops[i] && state.selected == row.colony &&
                     blends != nullptr) {
                     render::Sprite dark = *icon->second;
                     for (std::uint8_t& value : dark.bytes) {
@@ -651,8 +651,8 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
         }
     }
     if (state.summary && selected != nullptr && art.fonts && art.texts.e) {
-        draw_planet_summary(surface, art.summary, *art.fonts, list_style(1, false), *selected,
-                            planet_summary_text(*art.texts.e, *selected, view.race_name));
+        draw_planet_note(surface, art.summary, *art.fonts, list_style(1, false), *selected,
+                            planet_note_text(*art.texts.e, *selected, view.race_name));
     }
 
     if (art.fonts) {
@@ -734,7 +734,7 @@ void ColoniesListScreen::carry(std::optional<CarriedColonists> colonists) {
         without = colonists_.pick_up(*colonists);
     }
     state_.carried = without && without->art ? colonists : std::nullopt;
-    state_.scanned_pop = -1;
+    state_.pointed_colonist = -1;
     show(state_.carried ? std::move(*without) : real_);
 }
 
@@ -765,7 +765,7 @@ std::optional<std::uint8_t> ColoniesListScreen::pop_at(std::size_t row, std::uin
 // The pointer over a row selects its colony, over a colonist marks it, over a star of the small map names the star and
 // selects the viewer's colony there.
 void ColoniesListScreen::hover(render::Point at) {
-    state_.scanned_pop = -1;
+    state_.pointed_colonist = -1;
     if (const auto star = hidden_features_ ? list_map_star_under(view_, at) : std::nullopt) {
         state_.scanned_star = static_cast<std::int32_t>(*star);
         if (const std::int32_t colony = view_.stars[*star].colony; colony != sim::kMapStarKeepsColony) {
@@ -785,7 +785,7 @@ void ColoniesListScreen::hover(render::Point at) {
     state_.scanned_star = r->star;
     for (std::uint8_t job = 0; job < sim::kJobCount; ++job) {
         if (list_job_field(row, job).contains(at)) {
-            state_.scanned_pop = pop_at(row, job, at.x).value_or(-1);
+            state_.pointed_colonist = pop_at(row, job, at.x).value_or(-1);
         }
     }
 }
@@ -970,7 +970,7 @@ int ColoniesListScreen::pointer_cursor(render::Point /*at*/) const noexcept {
 void ColoniesListScreen::draw(Surface& surface) {
     refresh();
     draw_colonies_list(surface, *art_, view_, state_, overlays_);
-    if (overlays_ != nullptr && overlays_->list_net && art_->fonts) {
+    if (!state_.summary && overlays_ != nullptr && overlays_->list_net && art_->fonts) {
         draw_net_output(surface, *art_->fonts, view_, state_);
     }
 }

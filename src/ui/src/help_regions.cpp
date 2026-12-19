@@ -47,7 +47,7 @@ public:
         const render::ParagraphLayout layout = render::layout_paragraph(*fonts_, body, text_, kNoticeTextWidth);
         const std::int32_t height = static_cast<std::int32_t>(layout.lines.size()) * layout.pitch + kTextExtra;
         const NoticeLayout geo = notice_layout(height);
-        draw_notice_frame(surface, *art_, height, geo);
+        draw_notice_frame_at(surface, *art_, geo);
         render::TextStyle style;
         style.font = kTitleFont;
         style.colours = body.colours[0];

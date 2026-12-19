@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-#include "openmoo2/ui/planet_summary.hpp"
+#include "openmoo2/ui/planet_note.hpp"
 
 #include <algorithm>
 #include <array>
@@ -35,8 +35,8 @@ std::size_t planet_entry(const sim::PlanetFacts& p) {
 
 }  // namespace
 
-Expected<PlanetSummaryArt, std::string> load_planet_summary_art(Assets& assets, const sim::ColoniesListView& view) {
-    PlanetSummaryArt art;
+Expected<PlanetNoteArt, std::string> load_planet_note_art(Assets& assets, const sim::ColoniesListView& view) {
+    PlanetNoteArt art;
     auto frame = assets.sprite(kFrameArchive, kFrameEntry, 0);
     if (!frame) {
         return Unexpected<std::string>{frame.error()};
@@ -57,7 +57,7 @@ Expected<PlanetSummaryArt, std::string> load_planet_summary_art(Assets& assets, 
     return art;
 }
 
-std::string planet_summary_text(const formats::StringTable& strings, const sim::ColoniesListRow& row,
+std::string planet_note_text(const formats::StringTable& strings, const sim::ColoniesListRow& row,
                                 const std::string& race_name) {
     const auto e = [&](std::size_t number) {
         auto s = strings.at(number);
@@ -93,10 +93,10 @@ std::string planet_summary_text(const formats::StringTable& strings, const sim::
     return out;
 }
 
-void draw_planet_summary(Surface& surface, const PlanetSummaryArt& art, const render::FontSet& fonts,
+void draw_planet_note(Surface& surface, const PlanetNoteArt& art, const render::FontSet& fonts,
                          const render::ParagraphStyle& style, const sim::ColoniesListRow& row,
                          const std::string& text) {
-    constexpr render::Point at = kPlanetSummaryAt;
+    constexpr render::Point at = kPlanetNoteAt;
     surface.clear_clip();
     surface.pixels().fill_rect({at.x + 5, at.y + 2, 0xB0 - 5 + 1, 0xC3 - 2 + 1}, kBackColour);
     if (const auto planet = art.planets.find(planet_entry(row.planet));

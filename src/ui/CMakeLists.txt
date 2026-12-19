@@ -12,7 +12,7 @@ openmoo2_add_module(ui
         src/colony_marks.cpp
         src/help_regions.cpp
         src/list_map_box.cpp
-        src/planet_summary.cpp
+        src/planet_note.cpp
         src/pop_icons.cpp
         src/titled_box.cpp
         src/build_queue_editor.cpp

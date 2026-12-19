@@ -26,7 +26,7 @@ struct PlanetFacts {
 };
 
 // What the box of a right click on a colony's name adds to the row (docs/re/colonies-list.md "Planet summary").
-struct PlanetSummary {
+struct PlanetNote {
     std::uint8_t food_x2 = 0;  // per farmer, in halves (colony +0xDD)
     std::uint8_t industry = 0;
     std::uint8_t research = 0;
@@ -59,7 +59,7 @@ struct ColoniesListRow {
     std::int8_t morale = 0;   // colony +7, in steps of 5 %
     bool grows_food = true;   // colony +0xE0 is not 0: otherwise a text stands in the farmers' column
     std::int16_t event = -1;  // the event running at the colony or its star, -1 none (shown with the name)
-    PlanetSummary summary{};
+    PlanetNote summary{};
 };
 
 // A star of the small map in the bottom bar (docs/re/colonies-list.md "Star map box").

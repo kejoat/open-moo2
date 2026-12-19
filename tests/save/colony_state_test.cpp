@@ -2,13 +2,13 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The colony and star system views of a save (synthetic saves, no game data).
 #include "openmoo2/save/colony_state.hpp"
-#include "openmoo2/save/game_state.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/colony_panel.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;

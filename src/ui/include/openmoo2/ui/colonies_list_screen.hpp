@@ -27,7 +27,7 @@
 #include "openmoo2/sim/colonies_list_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/list_map_box.hpp"
-#include "openmoo2/ui/planet_summary.hpp"
+#include "openmoo2/ui/planet_note.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -106,7 +106,7 @@ struct ColoniesListArt {
     std::array<std::shared_ptr<const render::Sprite>, 2> faces{};               // COLONY2.LBX 43 good, 44 bad morale
     std::shared_ptr<const render::Sprite> carry_cursor{};                       // COLONY2.LBX 52
     ListMapArt map{};
-    PlanetSummaryArt summary{};
+    PlanetNoteArt summary{};
     std::shared_ptr<const render::FontSet> fonts{};
     ColoniesListTexts texts{};
     bool german = false;  // the German program places the text of a colony without farming elsewhere
@@ -131,7 +131,7 @@ struct ColoniesListState {
     ColoniesSort sort = ColoniesSort::name;
     std::int32_t selected = -1;      // colony slot of the selected (hovered) colony, -1 none
     std::int32_t scanned_star = -1;  // the star the small map names, -1 none
-    std::int32_t scanned_pop = -1;   // the colonist of the selected colony under the pointer, -1 none
+    std::int32_t pointed_colonist = -1;   // the colonist of the selected colony under the pointer, -1 none
     bool pop_lit = false;            // the phase in which that colonist is drawn darker
     bool summary = false;            // the planet summary of the selected colony is open
     std::optional<CarriedColonists> carried{};

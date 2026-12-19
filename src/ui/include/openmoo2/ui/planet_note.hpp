@@ -18,9 +18,9 @@
 
 namespace openmoo2::ui {
 
-inline constexpr render::Point kPlanetSummaryAt{229, 135};
+inline constexpr render::Point kPlanetNoteAt{229, 135};
 
-struct PlanetSummaryArt {
+struct PlanetNoteArt {
     struct Planet {
         std::optional<formats::PalettePart> palette{};
         std::shared_ptr<const render::Sprite> picture{};
@@ -28,14 +28,14 @@ struct PlanetSummaryArt {
     std::shared_ptr<const render::Sprite> frame{};  // COLONY2.LBX 51
     std::map<std::size_t, Planet> planets{};        // the planets of the rows, by climate * 5 + size
 };
-[[nodiscard]] Expected<PlanetSummaryArt, std::string> load_planet_summary_art(Assets& assets,
+[[nodiscard]] Expected<PlanetNoteArt, std::string> load_planet_note_art(Assets& assets,
                                                                               const sim::ColoniesListView& view);
 
 // The text of a colony of the viewer, with the E strings `strings` formats and words.
-[[nodiscard]] std::string planet_summary_text(const formats::StringTable& strings, const sim::ColoniesListRow& row,
+[[nodiscard]] std::string planet_note_text(const formats::StringTable& strings, const sim::ColoniesListRow& row,
                                               const std::string& race_name);
 
-void draw_planet_summary(Surface& surface, const PlanetSummaryArt& art, const render::FontSet& fonts,
+void draw_planet_note(Surface& surface, const PlanetNoteArt& art, const render::FontSet& fonts,
                          const render::ParagraphStyle& style, const sim::ColoniesListRow& row, const std::string& text);
 
 }  // namespace openmoo2::ui

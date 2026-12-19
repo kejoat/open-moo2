@@ -144,7 +144,7 @@ CommandResult refuse(CommandRefusal why, std::string message) {
     return {.refusal = why, .message = std::move(message)};
 }
 
-CommandResult check_order(const TurnState& ts, PlayerId player, const SendColonists& o) {
+CommandResult validate_send(const TurnState& ts, PlayerId player, const SendColonists& o) {
     if (static_cast<int>(player) >= ts.num_players || ts.players.u8(player, kEliminated) != 0) {
         return refuse(CommandRefusal::unknown_player,
                       std::format("empire {} is not in the game ({} empires)", player, ts.num_players));
@@ -279,7 +279,7 @@ std::string_view reason(SettleRefusal r) {
 SettlePlan plan_send_colonists(const TurnState& state, const TurnRules& rules, PlayerId player,
                                const SendColonists& order) {
     SettlePlan plan;
-    plan.pick_up = check_order(state, player, order);
+    plan.pick_up = validate_send(state, player, order);
     if (plan.pick_up.ok()) {
         TurnState copy = state;
         run(copy, rules, player, order, 0, plan);
@@ -309,7 +309,7 @@ CommandResult lift_colonists(TurnState& state, const TurnRules& rules, PlayerId 
 }
 
 CommandResult send_colonists(TurnState& state, const TurnRules& rules, PlayerId player, const SendColonists& order) {
-    if (CommandResult r = check_order(state, player, order); !r.ok()) {
+    if (CommandResult r = validate_send(state, player, order); !r.ok()) {
         return r;
     }
     if (order.count == 0) {
