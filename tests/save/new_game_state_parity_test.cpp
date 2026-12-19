@@ -18,6 +18,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/advanced_start.hpp"
 #include "openmoo2/ui/assets.hpp"
 
 using namespace openmoo2;
@@ -123,7 +124,7 @@ TEST_CASE("new game state: built from the settings of recorded new games (needs 
         in.settings = s;
         in.seed = seed;
         in.start = sim::new_game_start(rules->new_game, s, race, banner, seed, ng->picks);
-        const sim::GalaxySettings gs = sim::make_galaxy_settings(s, in.start.traits, seed);
+        const sim::GalaxySettings gs = sim::new_game_galaxy_settings(s, in.start, rules->leaders, seed);
         const auto galaxy = sim::generate_galaxy(rules->galaxy, *inputs, gs);
         REQUIRE(galaxy.has_value());
         in.galaxy = *galaxy;
@@ -155,6 +156,8 @@ TEST_CASE("new game state: built from the settings of recorded new games (needs 
         in.economy = &rules->economy;
         in.leaders = &rules->leaders;
         in.ai = &rules->ai;
+        in.movement = &rules->movement;
+        in.turn_small = &rules->turn_small;
         const auto built = save::build_new_game_save(in, path);
         REQUIRE(built.has_value());
         const auto bytes = save::serialize_save(*built, path);

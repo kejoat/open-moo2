@@ -12,12 +12,16 @@
 #include <optional>
 
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/sim/advanced_start.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/leaders.hpp"
+#include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/rng.hpp"
 #include "openmoo2/sim/ship_design.hpp"
+#include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_small.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -29,7 +33,7 @@ constexpr int kPName = 1, kPRaceName = 0x15, kPEliminated = 0x24, kPRace = 0x25,
               kPControl = 0x28, kPHome = 0x29, kPTreasury = 0x32, kPStamp = 0x229, kPMix = 0x205, kPTheme = 0x206,
               kPNoPending = 0x59E, kPPendingOffer = 0x5A1, kPPicks = 0x89F, kPPicksCopy = 0x8BE, kPFixup = 0x897,
               kPDesigns = 0x326, kPCommandPoints = 0x3A, kPTech = 0x117, kPArea = 0xC4, kPTarget = 0x321,
-              kPTargetApp = 0x322;
+              kPTargetApp = 0x322, kPCitizens = 0x5A2, kPCitizensAll = 0x5C4;
 constexpr int kDesignSize = static_cast<int>(sim::kDesignBytes);  // bytes of one design slot
 constexpr int kNameField = 20;  // text fields of the player record: 20 bytes, at most 19 characters
 constexpr std::int32_t kStartTreasury = 50;
@@ -60,10 +64,8 @@ constexpr int kShKind = 0x11, kShOwner = 0x63, kShMode = 0x64, kShStar = 0x65, k
 
 // Leader record offsets (docs/re/formats/save.md "Leaders").
 constexpr int kLKind = 0x23, kLCommon = 0x26, kLSpecial = 0x2A, kLTrait = 0x2E, kLRating = 0x32, kLAssigned = 0x35,
-              kLStatus = 0x39;
-
-// The six start fields of the research set-up (docs/re/research.md section 2).
-constexpr std::array<int, 6> kStartFields{29, 55, 22, 57, 28, 23};
+              kLStatus = 0x39, kLEmployer = 0x3A;
+constexpr int kLOffered = 4, kLStranded = 5;  // leader states
 
 // The technologies of the post-warp start (opt.newgame.post_warp_start, numeric ids): the first five only with
 // Tactical Combat on. Then the states of four research fields (3 done, 2 can be researched).
@@ -147,20 +149,20 @@ public:
         rng_.set_seed(in_.seed);  // the generator ends on the galaxy seed: the draws after the galaxy continue from it
         players_identity();
         galaxy_tables();
+        if (in_.settings.tech_level == 2) {
+            if (auto err = advanced_start()) {
+                return Unexpected{*err};
+            }
+            return flatten();
+        }
         research_start();
         designs();
         colonies();
         leaders();
-        const bool advanced = in_.settings.tech_level == 2;
-        if (!advanced) {
-            ships();  // the home fleets exist before the first job planning (their upkeep is in the balance)
-        }
+        ships();  // the home fleets exist before the first job planning (their upkeep is in the balance)
         economy();
         colony_jobs();
         economy();
-        if (advanced) {
-            ships();  // the budget of the advanced fleets needs the command points of the colonies
-        }
         star_marks();
         economy();
         if (in_.post_warp_start && in_.settings.tech_level == 1) {
@@ -172,9 +174,110 @@ public:
     }
 
 private:
+    // The advanced start in the original's order, so that every step draws from the place in the random stream where
+    // the original does (docs/re/advanced-start.md).
+    std::optional<SaveError> advanced_start() {
+        rng_.set_seed(in_.start.rng_after);  // the empires' technologies and designs follow their personalities
+        for (int p = 0; p < players(); ++p) {
+            if (!advanced_technologies(p)) {
+                return fail(SaveErrorCode::value_out_of_range, name_, kPlayerOffset,
+                            std::format("no technology could be chosen for empire {}", p));
+            }
+            designs_of(p);
+        }
+        colonies();
+        rng_.set_seed(in_.galaxy.rng_after);  // the fleets' designs follow the galaxy and the leader offers
+        leaders();
+        clear_ships();
+        monsters();
+        sim::MovementState shell = movement_shell();
+        sim::contact_recalc(shell, sim::Movement(shell, *in_.movement, *in_.leaders));
+        es_.players = shell.players;
+        for (int c = es_.num_colonies - 1; c >= 0; --c) {
+            sim::set_first_jobs(es_, *in_.economy, c);
+        }
+        shell = movement_shell();
+        sim::Movement movement(shell, *in_.movement, *in_.leaders);
+        movement.update_empires();
+        es_.players = shell.players;
+        economy();  // the command points of every empire: the lowest is the budget of all start fleets
+        for (int p = players() - 1; p >= 0; --p) {
+            sim::explore_start_range(shell, movement, p);
+            sim::set_start_freighters(es_.players, *in_.new_game, p);
+        }
+        shell.give_back_stars(es_.stars);
+        start_fleets();
+        economy();
+        advanced_marks();
+        return std::nullopt;
+    }
+
+    [[nodiscard]] sim::ResearchState research_shell() const {
+        sim::ResearchState rs;
+        rs.players = es_.players;
+        rs.num_players = players();
+        rs.options.tactical_combat_off = in_.settings.tactical_combat ? 0 : 1;
+        rs.options.invader_attacks = in_.settings.antarans ? 1 : 0;
+        rs.options.civilization_level = in_.settings.tech_level;
+        rs.options.difficulty = in_.settings.difficulty;
+        rs.options.stardate_x10 = in_.new_game->start_stardate_x10;
+        rs.rng = rng_;
+        return rs;
+    }
+
+    bool advanced_technologies(int p) {
+        sim::ResearchState rs = research_shell();
+        const int fields = in_.new_game->start_field_counts[in_.settings.tech_level];
+        const bool ok = sim::start_technologies(rs, *in_.research, *in_.new_game, p, fields);
+        es_.players = rs.players;
+        rng_ = rs.rng;
+        return ok;
+    }
+
+    [[nodiscard]] sim::MovementState movement_shell() const {
+        sim::MovementState ms;
+        ms.players = es_.players;
+        ms.ships = es_.ships;
+        ms.take_stars(es_.stars, true);
+        ms.colonies = es_.colonies;
+        ms.planets = es_.planets;
+        ms.num_ships = es_.num_ships;
+        ms.num_stars = static_cast<int>(in_.galaxy.stars.size());
+        ms.num_players = players();
+        ms.num_colonies = es_.num_colonies;
+        return ms;
+    }
+
+    // Star masks, controllers, the citizen counters and the reserved free ship slots of an advanced start.
+    void advanced_marks() {
+        sim::Ai ai(es_, *in_.economy, *in_.ai);
+        for (std::size_t s = 0; s < in_.galaxy.stars.size(); ++s) {
+            ai.star_masks(static_cast<int>(s));
+        }
+        for (int p = 0; p < players(); ++p) {
+            es_.stars.w8(es_.planets.u8(es_.players.u16(p, kPHome), kPlStar), kStController, p);
+            int citizens = 0;
+            for (int c = 0; c < es_.num_colonies; ++c) {
+                citizens += es_.colonies.u8(c, kCOwner) == p ? es_.colonies.u8(c, kCPop) : 0;
+            }
+            es_.players.w16(p, kPCitizens, citizens);
+            es_.players.w16(p, kPCitizensAll, citizens);
+        }
+        sim::TurnState ts;
+        ts.players = es_.players;
+        ts.colonies = es_.colonies;
+        ts.ships = es_.ships;
+        ts.num_players = players();
+        ts.num_colonies = es_.num_colonies;
+        ts.num_ships = es_.num_ships;
+        ts.stardate = in_.new_game->start_stardate_x10;
+        sim::ship_slots_reserve(ts, *in_.turn_small, 0);
+        es_.ships = ts.ships;
+    }
+
     [[nodiscard]] std::optional<SaveError> check() const {
         if (in_.new_game == nullptr || in_.research == nullptr || in_.design == nullptr || in_.economy == nullptr ||
-            in_.leaders == nullptr || in_.ai == nullptr) {
+            in_.leaders == nullptr || in_.ai == nullptr || in_.movement == nullptr || in_.turn_small == nullptr) {
             return fail(SaveErrorCode::value_out_of_range, name_, 0, "a rule table pointer is not set");
         }
         const std::size_t players = in_.settings.players;
@@ -345,15 +448,7 @@ private:
 
     // ---- research -----------------------------------------------------------------------------------------------
     void research_start() {
-        sim::ResearchState rs;
-        rs.players = es_.players;
-        rs.num_players = players();
-        rs.options.tactical_combat_off = in_.settings.tactical_combat ? 0 : 1;
-        rs.options.invader_attacks = in_.settings.antarans ? 1 : 0;
-        rs.options.civilization_level = in_.settings.tech_level;
-        rs.options.difficulty = in_.settings.difficulty;
-        rs.options.stardate_x10 = in_.new_game->start_stardate_x10;
-        rs.rng = rng_;
+        sim::ResearchState rs = research_shell();
         sim::Research research(rs, *in_.research);
         const sim::ResearchRules& r = *in_.research;
         for (int p = 0; p < players(); ++p) {
@@ -384,21 +479,10 @@ private:
             for (int f = 1; f < sim::kResearchFields; ++f) {
                 reveal(rs, r, p, f);
             }
-            const int count = in_.settings.tech_level == 0 ? 1 : (in_.settings.tech_level == 1 ? 6 : 25);
-            for (int k = 0; k < count; ++k) {
-                int field = 0;
-                if (k < static_cast<int>(kStartFields.size())) {
-                    field = kStartFields[static_cast<std::size_t>(k)];
-                    rs.players.w8(p, kPTarget, field);
-                } else {
-                    const std::optional<int> app = research.ai_choose_target_app(p);
-                    if (!app) {
-                        break;
-                    }
-                    field = r.app_field[static_cast<std::size_t>(*app)];
-                    rs.players.w8(p, kPTarget, field);
-                    rs.players.w8(p, kPTargetApp, *app);
-                }
+            const int count = in_.new_game->start_field_counts[in_.settings.tech_level];
+            for (int k = 0; k < count && k < static_cast<int>(in_.new_game->start_fields.size()); ++k) {
+                const int field = in_.new_game->start_fields[static_cast<std::size_t>(k)];
+                rs.players.w8(p, kPTarget, field);
                 if (!research.complete_field(p, field, 0)) {
                     break;
                 }
@@ -414,15 +498,7 @@ private:
     // opt.newgame.post_warp_start: what 1.40b23 does at the end of a new game with its extra start level, an average
     // start whose empires also know every technology up to 250 research points (docs/re/fixes-140b23.md).
     void post_warp() {
-        sim::ResearchState rs;
-        rs.players = es_.players;
-        rs.num_players = players();
-        rs.options.tactical_combat_off = in_.settings.tactical_combat ? 0 : 1;
-        rs.options.invader_attacks = in_.settings.antarans ? 1 : 0;
-        rs.options.civilization_level = in_.settings.tech_level;
-        rs.options.difficulty = in_.settings.difficulty;
-        rs.options.stardate_x10 = in_.new_game->start_stardate_x10;
-        rs.rng = rng_;
+        sim::ResearchState rs = research_shell();
         sim::Research research(rs, *in_.research);
         const auto learn = [&](const auto& techs) {
             for (int p = 0; p < players(); ++p) {
@@ -499,23 +575,27 @@ private:
     }
 
     void designs() {
+        for (int p = 0; p < players(); ++p) {
+            designs_of(p);
+        }
+    }
+
+    void designs_of(int p) {
         sim::DesignState ds = design_state();
         sim::ShipDesign sd(*in_.design, ds);
-        for (int p = 0; p < players(); ++p) {
-            sd.init_player_ship_designs(p, in_.hull_names, in_.settings.tech_level == 2, in_.settings.difficulty);
-            if (in_.settings.tech_level == 1) {
-                colony_ship_design(ds, sd, p);
-            }
-            // The supply range (parsecs of the best known fuel cell) and the AI choices made at the start.
-            ds.players.w16(p, 0x324,
-                           static_cast<std::uint32_t>(in_.design->fuel[static_cast<std::size_t>(sd.best_fuel(p))][1]));
-            ds.players.w8(p, 0x59F, 1);
-            ds.players.w8(p, 0x5A0, ds.players.u8(p, kPPicks + 29) == 1 ? 4 : 2);  // ship speed (fast ships pick)
-            ds.players.w8(p, 0x5A2, 8);
-            ds.players.w8(p, 0x5C4, 8);
-            ds.players.w8(p, 0x584 + p, 1);  // an empire knows itself
-            ds.players.w8(p, 0x595 + p, 1);
+        sd.init_player_ship_designs(p, in_.hull_names, in_.settings.tech_level == 2, in_.settings.difficulty);
+        if (in_.settings.tech_level == 1) {
+            colony_ship_design(ds, sd, p);
         }
+        // The supply range (parsecs of the best known fuel cell) and the AI choices made at the start.
+        ds.players.w16(p, 0x324,
+                       static_cast<std::uint32_t>(in_.design->fuel[static_cast<std::size_t>(sd.best_fuel(p))][1]));
+        ds.players.w8(p, 0x59F, 1);
+        ds.players.w8(p, 0x5A0, ds.players.u8(p, kPPicks + 29) == 1 ? 4 : 2);  // ship speed (fast ships pick)
+        ds.players.w8(p, kPCitizens, kStartPop);
+        ds.players.w8(p, kPCitizensAll, kStartPop);
+        ds.players.w8(p, 0x584 + p, 1);  // an empire knows itself
+        ds.players.w8(p, 0x595 + p, 1);
         es_.players = ds.players;
         rng_ = ds.rng;
     }
@@ -588,28 +668,23 @@ private:
         pl.w16(planet, kPlColony, c);
         const bool is_home = in_.galaxy.home_planets[static_cast<std::size_t>(owner)] == planet;
         const auto& pp = es_.players;
-        int pops = kStartPop;
-        if (!is_home) {
-            // A colony of the advanced start starts at the population its planet can hold for the race (hypothesis,
-            // checked on 36 colonies of two recorded games).
-            sim::Economy eco(es_, *in_.economy);
-            pops = std::clamp(eco.max_population(planet, owner) - 1, 1, kMaxPopSlots);
-        }
-        co.w8(c, kCPop, pops);
-        std::uint32_t word =
-            0x200U | static_cast<std::uint32_t>(owner & 0xF) | (static_cast<std::uint32_t>(owner & 7) << 4);
-        if (pl.u8(planet, kPlFood) == 0 || pp.u8(owner, 0x8B1) != 0 || pp.u8(owner, 0x8B0) != 0) {
-            word |= 0x80;
-        }
-        for (int k = 0; k < pops && k < kMaxPopSlots; ++k) {
-            co.w32(c, kCPopList + 4 * k, word);
-        }
         for (int s = 0; s < 7; ++s) {
             co.w16(c, kCQueue + 2 * s, 0xFFFF);
         }
         co.w16(c, kCLast, 0xFFFF);
         co.w8(c, kCIntegration, 4);
-        if (is_home) {
+        if (in_.settings.tech_level == 2) {
+            sim::set_up_start_colony(es_, *in_.economy, *in_.ai, *in_.new_game, c, is_home, 2);
+        } else {
+            co.w8(c, kCPop, kStartPop);
+            std::uint32_t word =
+                0x200U | static_cast<std::uint32_t>(owner & 0xF) | (static_cast<std::uint32_t>(owner & 7) << 4);
+            if (pl.u8(planet, kPlFood) == 0 || pp.u8(owner, 0x8B1) != 0 || pp.u8(owner, 0x8B0) != 0) {
+                word |= 0x80;
+            }
+            for (int k = 0; k < kStartPop; ++k) {
+                co.w32(c, kCPopList + 4 * k, word);
+            }
             co.w16(c, kCInfantry, kStartInfantry);
             for (const int id : kStartBuildings) {
                 if (id == 9 && pp.u8(owner, 0x8B4) == 1) {
@@ -664,8 +739,8 @@ private:
         le.w8(0x41, kLTrait, d.tech_a);
         le.w8(0x41, kLTrait + 1, d.tech_b);
         for (std::size_t i = 0; i < in_.galaxy.leaders.size() && i < kLeaderCount; ++i) {
-            if (in_.galaxy.leaders[i] == 5) {
-                le.w8(static_cast<int>(i), kLStatus, 5);
+            if (in_.galaxy.leaders[i] == kLStranded) {
+                le.w8(static_cast<int>(i), kLStatus, kLStranded);
             }
         }
         for (const auto& [leader, star] : in_.galaxy.stranded) {
@@ -674,16 +749,24 @@ private:
         for (std::size_t i = 0; i < kLeaderCount; ++i) {
             le.w16(static_cast<int>(i), kLRating, hire_value(static_cast<int>(i)));
         }
-        if (in_.settings.tech_level == 2) {
-            sim::LeaderState ls;
-            ls.leaders = es_.leaders;
-            ls.players = es_.players;
-            ls.num_players = players();
-            ls.rng = rng_;
-            sim::Leaders(ls, *in_.leaders).initial_offers();
-            es_.leaders = ls.leaders;
-            rng_ = ls.rng;
+        // Advanced start: the leaders offered to the empires, and those that waited at a star the start colonised go
+        // back to the pool.
+        for (const auto& [leader, empire] : in_.galaxy.offers) {
+            le.w8(leader, kLStatus, kLOffered);
+            le.w8(leader, kLEmployer, empire);
         }
+        sim::LeaderState ls;
+        ls.leaders = es_.leaders;
+        ls.players = es_.players;
+        ls.num_players = players();
+        for (int i = static_cast<int>(kLeaderCount) - 1; i >= 0; --i) {
+            const bool waits = std::any_of(in_.galaxy.stranded.begin(), in_.galaxy.stranded.end(),
+                                           [i](const auto& entry) { return entry.first == i; });
+            if (le.u8(i, kLStatus) == kLStranded && !waits) {
+                sim::Leaders(ls, *in_.leaders).release(i);
+            }
+        }
+        es_.leaders = ls.leaders;
     }
 
     // The hire value (+0x32): the points of the skills that fit the leader's kind, plus 1, 3 or 4 for every extra
@@ -723,18 +806,39 @@ private:
     }
 
     // ---- ships --------------------------------------------------------------------------------------------------
+    // Average start: the home fleets first, then the monsters and the guardian. Advanced start: the other way round,
+    // the fleets once the command points are known.
     void ships() {
-        const sim::GeneratedGalaxy& g = in_.galaxy;
+        clear_ships();
+        start_fleets();
+        monsters();
+        reserve_ship_slots(es_.num_ships);
+    }
+
+    void clear_ships() {
         auto& sh = es_.ships;
         for (int i = 0; i < static_cast<int>(kShipSlots); ++i) {
             sh.w8(i, kShMode, kShipFreeMode);
             sh.w16(i, kShStar, 0xFFFF);  // free slots: no destination, no officer
             sh.w16(i, 0x74, 0xFFFF);
         }
+        es_.num_ships = 0;
+    }
+
+    void monsters() {
+        for (const auto& [star, owner] : in_.galaxy.monster_list) {
+            if (es_.num_ships < static_cast<int>(kShipSlots)) {
+                write_monster(es_.num_ships++, star, owner);
+            }
+        }
+    }
+
+    void start_fleets() {
+        auto& sh = es_.ships;
         sim::FleetInputs fi;
         fi.tech_level = in_.settings.tech_level;
-        fi.homes = sim::home_stars(g);
-        fi.monsters = g.monster_ships;
+        fi.homes = sim::home_stars(in_.galaxy);
+        fi.monsters = in_.galaxy.monster_ships;
         for (int p = 0; p < players(); ++p) {
             std::array<std::uint8_t, 6> hulls{};
             for (int d = 0; d < 6; ++d) {
@@ -745,9 +849,7 @@ private:
             fi.command_points.push_back(es_.players.i16(p, kPCommandPoints));
             fi.cap_tech_known.push_back(es_.players.u8(p, kPTech + in_.new_game->advanced_tech) == 3);
         }
-        const auto start = sim::start_ships(*in_.new_game, fi);
-        int next = 0;
-        const auto write_start = [&](const sim::StartShip& s) {
+        for (const sim::StartShip& s : sim::start_ships(*in_.new_game, fi)) {
             if (in_.settings.tech_level == 2) {
                 refresh_designs(s.owner);
             }
@@ -770,43 +872,16 @@ private:
                 const int counter = 0x578 + 2 * hull;
                 es_.players.w16(s.owner, counter, es_.players.u16(s.owner, counter) + 1);
             }
-            next = std::max<int>(next, s.slot + 1);
-        };
-        // Average start: the home fleets first, then the monsters and the guardian. Advanced start: the other way.
-        for (const auto& s : start) {
-            if (in_.settings.tech_level != 2) {
-                write_start(s);
-            }
+            es_.num_ships = std::max<int>(es_.num_ships, s.slot + 1);
         }
-        for (const auto& [star, owner] : g.monster_list) {
-            if (next < static_cast<int>(kShipSlots)) {
-                write_monster(next++, star, owner);
-            }
-        }
-        for (const auto& s : start) {
-            if (in_.settings.tech_level == 2) {
-                write_start(s);
-            }
-        }
-        es_.num_ships = next;
-        reserve_ship_slots(next);
     }
 
     // The free ship slots are reserved for the empires (hypothesis: the original refills them every turn): two slots
     // of the monster owner code 8, then a run for the human, then rounds of the other empires with the human once in
-    // every `run` rounds. The length of the run is 7 for each star the human colonised (docs/re/new-game-state.md).
+    // every `run` rounds. An advanced start runs the routine of the turn instead (advanced_marks).
     void reserve_ship_slots(int first) {
+        constexpr int run = 7;
         auto& sh = es_.ships;
-        std::vector<int> stars;
-        for (int c = 0; c < es_.num_colonies; ++c) {
-            if (es_.colonies.u8(c, kCOwner) == 0) {
-                const int star = es_.planets.u8(es_.colonies.u16(c, kCPlanet), kPlStar);
-                if (std::find(stars.begin(), stars.end(), star) == stars.end()) {
-                    stars.push_back(star);
-                }
-            }
-        }
-        const int run = 7 * std::max<int>(1, static_cast<int>(stars.size()));
         int slot = first;
         const auto give = [&](int owner) {
             if (slot < static_cast<int>(kShipSlots)) {

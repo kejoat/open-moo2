@@ -61,6 +61,31 @@ def build(o) -> str:
     value("newgame.advanced_tech", "technology number whose knowledge (state 3) lifts the advanced start cap", 186)
     value("newgame.advanced_treasury_add", "advanced start treasury = (race pick 5 + this) x the next value", 2)
     value("newgame.advanced_treasury_unit", "see above (BC per point)", 100)
+    # technologies of a new empire (issue #283); the field table is data, the rest are constants of the routines
+    mat("newgame.start_fields", "research fields every empire knows first, in this order, with all their technologies",
+        [[o.r16(0x17911C + 2 * k) for k in range(6)]])
+    mat("newgame.start_field_counts", "known fields at the start: pre-warp, average, advanced; those after the start fields "
+        "are chosen like a computer player chooses", [[1, 6, 25]])
+    mat("newgame.government_apps", "columns = government 0..6: the technology of the next government form it may research "
+        "(0 = none)", [[42, 0, 92, 0, 65, 0, 77]])
+    mat("newgame.excluded_apps", "technologies an empire never gets (0 = unused): row 0 with government 6, row 1 with the "
+        "pollution-proof trait, row 2 with the no-food trait",
+        [[86, 141, 195, 0, 0, 0], [19, 50, 113, 142, 0, 0], [6, 29, 68, 87, 162, 178]])
+    # colonies of a new game (issue #283)
+    mat("newgame.colony_building_cap", "most buildings a new colony gets from the list below: pre-warp, average, advanced",
+        [[o.r8(0x13A3A + k) for k in range(3)]])
+    order = []
+    while o.r16(0x1758AC + 2 * len(order)) != 0:
+        order.append(o.r16(0x1758AC + 2 * len(order)))
+    mat("newgame.colony_buildings", "building ids in the order a new colony gets them", [order])
+    value("newgame.colony_pop_base", "advanced start: pops of a colony = (this + race pick 1) x limit x the second / the "
+          "third value; the limit is what the planet holds for the race", 300)
+    value("newgame.colony_pop_factor", "second value", 6)
+    value("newgame.colony_pop_divisor", "third value", 3000)
+    value("newgame.colony_pop_small_limit", "a limit up to this: the mean of that result and the limit", 8)
+    value("newgame.colony_pop_home", "fewest pops of a home colony", 8)
+    value("newgame.freighter_base", "advanced start: freighter capacity before what capacity and food lack", 10)
+    value("newgame.freighter_step", "the capacity is rounded up to a multiple of this", 5)
     # skill table: 54 entries of 18 bytes at 0x175215 (index u32, mask u32, kind u8, ...)
     mat("newgame.skill_mask", "leader skill bit masks, one per skill table entry 0..53 (two entries form a pair in the roll)",
         [[o.r32(0x175219 + 18 * k) for k in range(54)]])

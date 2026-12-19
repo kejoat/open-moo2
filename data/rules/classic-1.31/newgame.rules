@@ -46,6 +46,53 @@ value newgame.advanced_treasury_add 2
 # see above (BC per point)
 value newgame.advanced_treasury_unit 100
 
+# research fields every empire knows first, in this order, with all their technologies
+table newgame.start_fields 1 6
+  29 55 22 57 28 23
+
+# known fields at the start: pre-warp, average, advanced; those after the start fields are chosen like a computer player chooses
+table newgame.start_field_counts 1 3
+  1 6 25
+
+# columns = government 0..6: the technology of the next government form it may research (0 = none)
+table newgame.government_apps 1 7
+  42 0 92 0 65 0 77
+
+# technologies an empire never gets (0 = unused): row 0 with government 6, row 1 with the pollution-proof trait, row 2 with the no-food trait
+table newgame.excluded_apps 3 6
+  86 141 195 0 0 0
+  19 50 113 142 0 0
+  6 29 68 87 162 178
+
+# most buildings a new colony gets from the list below: pre-warp, average, advanced
+table newgame.colony_building_cap 1 3
+  3 5 9
+
+# building ids in the order a new colony gets them
+table newgame.colony_buildings 1 42
+  41 8 40 21 22 15 7 20 37 4 31 33 34 39 2 12 13 32 35 10 43 16 28 25 18 19 24 26 47 27 6 5 23 36 29 30 46 14 45 3 42 38
+
+# advanced start: pops of a colony = (this + race pick 1) x limit x the second / the third value; the limit is what the planet holds for the race
+value newgame.colony_pop_base 300
+
+# second value
+value newgame.colony_pop_factor 6
+
+# third value
+value newgame.colony_pop_divisor 3000
+
+# a limit up to this: the mean of that result and the limit
+value newgame.colony_pop_small_limit 8
+
+# fewest pops of a home colony
+value newgame.colony_pop_home 8
+
+# advanced start: freighter capacity before what capacity and food lack
+value newgame.freighter_base 10
+
+# the capacity is rounded up to a multiple of this
+value newgame.freighter_step 5
+
 # leader skill bit masks, one per skill table entry 0..53 (two entries form a pair in the roll)
 table newgame.skill_mask 1 54
   1 2 4 8 16 32 1 2 1 2 64 128 4 8 4 8 16 32 16 32 64 128 64 128 256 512 1024 2048 256 512 256 512 1024 2048 1024 2048 4096 8192 4096 8192 4096 8192 16384 32768 16384 32768 65536 131072 65536 131072 262144 524288 16384 32768
