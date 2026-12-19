@@ -1173,24 +1173,23 @@ std::optional<Transition> PlanetsListScreen::icon_clicked(render::Point at) {
 }
 
 Transition PlanetsListScreen::tick() {
-    if (++ticks_ % kTicksPerPass == 0) {
-        // One pass of the original: the route line moves on, the letters of the ships glow up and down
-        // and the scanned star twinkles.
+    if (passes_.tick()) {
+        // One pass: the route line moves on, the letters of the ships glow up and down and the scanned star twinkles.
         state_.route_phase = (state_.route_phase + 1) % 8;
         state_.star_frame = (state_.star_frame + 1) % kPlanetsMapStarFrames;
         state_.letter_phase += 2 * state_.letter_step;
         if (state_.letter_phase > 2 || state_.letter_phase < 1) {
             state_.letter_step = -state_.letter_step;
         }
-        if (state_.warning_open) {
-            // The lights of the warning box run to and fro between 0 and 6.
-            if (state_.warning_frame == 0) {
-                state_.warning_step = 1;
-            } else if (state_.warning_frame == static_cast<std::int32_t>(kWarningBoxFrames) - 1) {
-                state_.warning_step = -1;
-            }
-            state_.warning_frame += state_.warning_step;
+    }
+    if (box_passes_.tick() && state_.warning_open) {
+        // The lights of the warning box run to and fro between 0 and 6.
+        if (state_.warning_frame == 0) {
+            state_.warning_step = 1;
+        } else if (state_.warning_frame == static_cast<std::int32_t>(kWarningBoxFrames) - 1) {
+            state_.warning_step = -1;
         }
+        state_.warning_frame += state_.warning_step;
     }
     // Only the screen on top ticks: while a question or a message is open the list stays as it was, as in the original.
     if (refresh_) {

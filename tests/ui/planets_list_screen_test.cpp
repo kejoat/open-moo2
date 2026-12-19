@@ -170,15 +170,24 @@ TEST_CASE("planets list: a click on a map star scans it, hovering it does not", 
 TEST_CASE("planets list: the small map moves one step a pass of the original (#235)", "[ui][planets]") {
     ui::PlanetsListScreen screen(crowd(12), std::make_shared<ui::PlanetsListArt>());
     std::vector<std::int32_t> letters;
-    for (int pass = 0; pass < 10; ++pass) {
-        for (int t = 0; t < 7; ++t) {
-            (void)screen.tick();
+    int passes = 0;
+    int t = 0;
+    for (; t < 60 && passes < 10; ++t) {  // a pass is one timer tick, 18.2 a second (#277)
+        const std::int32_t before = screen.state().letter_phase;
+        (void)screen.tick();
+        if (screen.state().letter_phase != before) {
+            ++passes;
+            letters.push_back(screen.state().letter_phase);
         }
-        letters.push_back(screen.state().letter_phase);
     }
     CHECK(letters == std::vector<std::int32_t>{3, 1, -1, 1, 3, 1, -1, 1, 3, 1});
     CHECK(screen.state().route_phase == 2);
     CHECK(screen.state().star_frame == 0);
+    // Ten seconds of the screen clock: 182 passes.
+    for (; t < 600; ++t) {
+        (void)screen.tick();
+    }
+    CHECK(screen.state().route_phase == 182 % 8);
 }
 
 TEST_CASE("planets list: a star picked on the map stays scanned until another row is touched (#235)", "[ui][planets]") {

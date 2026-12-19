@@ -24,6 +24,7 @@
 #include "openmoo2/sim/planets_list_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/scroll_bar.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
@@ -224,8 +225,11 @@ protected:
     void canvas_changed() override { layout_ = PlanetsListLayout::for_width(canvas_width()); }
 
 private:
-    static constexpr std::uint32_t kTicksPerPass = 7;  // a pass of the original: about 110 ms (measured)
-    std::uint32_t ticks_ = 0;
+    // The original's list does not wait in its loop (5.7 passes a timer tick at the measured speed of the computer):
+    // the list moves once a timer tick, our choice (docs/re/animation-speeds.md). The warning box waits two ticks a
+    // pass.
+    PassClock passes_{};
+    PassClock box_passes_{PassClock::kHalfTimerPasses};
     Transition handle_input(const InputEvent& event);
     Transition handle_event(const InputEvent& event);
     void scan_hovered_row();
