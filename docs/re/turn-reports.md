@@ -25,12 +25,12 @@ English, crafted save); the others are *static*.
 | 6 | leader offer (0xFE251, +0x5A1) | the hire popup ([`leaders-screen.md`](leaders-screen.md) "Hire popup") | verified | yes (#247) |
 | 7 | colonise questions (0xFDB01) | [`colonise-question.md`](colonise-question.md) | verified | yes |
 | 8 | arrival report (0xFD95A), last star first | the star popup of an arrival and the box of what was found there ([`colonise-question.md`](colonise-question.md) "The star report") | verified | yes (#257) |
-| 9 | leader marks (0x949A7) | a leader that lost its ship or got a new post: a notice for the officer | static, not examined | **no** |
-| 10 | spy report queue (0xFE359) | the spy results of [`espionage.md`](espionage.md) (50 x 19 byte records at save 0x31C12) | static | **no** window |
+| 9 | new level of a leader (0x949A7, leader +0x38) | the popup of [section 8](#8-leader-spy-and-conquered-people-notices-269): portrait, skills, full name and one sentence; the same popup tells of a leader found at a star | level verified, found at a star *hypothesis* | yes (#269) |
+| 10 | spy report queue (0xFE359) | the spy results of [`espionage.md`](espionage.md) (50 x 19 byte records at save 0x31C12): own theft = the laboratory scene, the others a notice box (section 8) | verified | yes (#269) |
 | 11 | messages of other empires (0xFE408), lowest empire first | the audience scene with a statement or a request ([`diplomacy-audience.md`](diplomacy-audience.md) "Statements", "An empire asks") | verified | yes (#257, #270) |
 | 12 | **turn summary** (0xFE0EA) | the message list of section 4 when a record qualifies | verified | yes (#225) |
 | 13 | empty build queues (0xFDF93), last colony first | the colony screen of every colony that is no outpost and has nothing to build | verified | yes (#257) |
-| 14 | finished outposts (0xFE02C) | not examined | static | **no** |
+| 14 | conquered people (0xFE02C), colony +0x12F = 4 and a pop with bit 0x400 | the colony screen of the last such colony, which asks about the people (#264) | verified | yes (#269) |
 
 **One window alone is enough:** every check leaves the bit 0 until its window was seen, so a window opens after a quiet turn too, and
 again after loading a game that was saved before it was seen (*verified* 2026-12-19 for the leader offer by the first picture after
@@ -48,6 +48,7 @@ when its screen is closed does not open a second time in a row.
 | 2 | event announcements | `rnd(4)` per opening line, `rnd(4)` for a story with variants (section 2) | the same |
 | 3, 4 | scene of a finished field, advisor dialog | **none**: the dissolve of the text draws, but puts the state back | - |
 | 6 | leader offer, rejected | none | - |
+| 9, 10, 14 | leader notice, spy report, colony with conquered people | none beyond the dissolve of the scene (*hypothesis* from the recording of a stolen technology) | - |
 | 11 | statement of an empire | `rnd(3)`, `rnd(w)`, `rnd(w)`; the last one is the wording shown ([`diplomacy-audience.md`](diplomacy-audience.md) "Statements") | the order `ReadReport` of the message |
 | 11 | request of an empire | `rnd(3)` and one wording each for the message, the greeting and the question, one more for a reply ("An empire asks" there) | the order `AnswerEmpire` |
 | 12 | turn summary | none | - |
@@ -336,3 +337,34 @@ Static (decompiled routines of the per-battle caller, the popup, the report buil
   attack. *verified* 2026-12-19. The dialog: [`turn-sequence.md`](turn-sequence.md) section 9 (#262).
 - Order at the human's end: target dialogs -> popup -> (fight) -> report -> the other reports of the turn. The box 0x3FDAA is what
   shows the report; it has no further visible output (*hypothesis*: the same routine only clears the screen after it).
+
+## 8. Leader, spy and conquered-people notices (#269)
+
+Checks 9, 10 and 14 of section 1. *Verified* = seen in the running original 2026-12-19 (1.31 English, crafted saves, headless instance); the picture cases are
+`leader-notice`, `science` and `notice-box` lines of the turn-window cases.
+
+**Check 9, a leader's new level** (0x949A7; the table of section 1 called it "leader marks"). The marked leader is the lowest record of the empire with status 0
+(in the pool), or status 1 with a place (on a ship or at a colony), whose byte +0x38 (`level_changed`, [`leaders.md`](leaders.md)) is not 0; the byte is cleared
+after the popup (0xC8209). The popup has three modes (word 0x17B1C8): 0 new level (E string 1), 1 a leader found at a star who joins (E 0x248), 2 a leader found at a
+star for whom there is no room (E 0x249). All three show the same box, `MAINPUPS.LBX` entry 0x33 (309 x 223, the hire popup without the button row), centred on the
+screen: the portrait at (13, 55), the skill lines of the hire popup (their values 6 pixels further right, as after a turn), the full name in the top row and the
+sentence in the lower one with the leader's rank name. A click or a key closes it. *Verified*: mode 0 for a colony leader and for a ship officer. Modes 1 and 2
+are *hypothesis* (same routine; the remake shows the popup over the arrival report of the star where the leader waited, where it used to show a notice box).
+
+**Check 10, the spy reports** (0xFE359, list at save 0x31C10, [`formats/save.md`](formats/save.md)). Every record is told twice by the turn (once for each side
+of a deed, 0xFD846). A record is shown to the empire in its +1 (s16) once and marked with 0xFFFF; the list is emptied at the start of the next turn. Fields:
++0 kind (1 told to the spy's empire, 2 to the victim), +3 0 theft / 1 sabotage; kind 1: +4 the empire that is blamed (s8, -1 none), +5 the victim; kind 2: +4 the
+empire that the report names as the culprit (s16, it may be a framed one); +6 the technology (u16) of a theft or the planet of a sabotage, +7 the building. The text
+is built by 0xFD69F from R strings 169 .. 173: 169 own theft (only used as a box when the scene cannot be shown), 170 own sabotage, 171 the blamed empire (appended to
+the sabotage text), 172 a theft from the viewer, 173 a sabotage at the viewer; their arguments are the names of the race, the technology (a name of the technology list
+after the 83 research fields: number + 83), the building (list index 295 + number) and the planet. *Verified*: an own theft is **not** a box but the laboratory scene
+of [`breakthrough-scene.md`](breakthrough-scene.md) with the stolen technology and the caption `BILLTEXT.LBX` message 2 (code 0x83 the technology, 0x87 the race of
+the victim); the others are the notice box over the galaxy map. No random number is drawn for them that stays (the scene's dissolve restores the state).
+
+**Check 14, conquered people** (0xFE02C; the table called it "finished outposts"). The last colony of the empire with colony byte +0x12F = 4 (nobody was asked) and
+a pop with bit 0x400 gets its colony screen, which opens with the question about the people ([`colony-screen.md`](colony-screen.md), #264; governments that kill
+nobody are not asked, their people become citizens at once). *Verified* that the screen opens. A colony whose question stays open when the player leaves its
+screen is not shown a second time in a row (as with the empty queues of check 13).
+
+**Not captured (*hypothesis*, listed in the issue):** a leader found at a star in the running original (modes 1 and 2), the order of the three checks among
+themselves and with the messages (taken from the probe's code: 8, 9, 10, 11).

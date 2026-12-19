@@ -15,6 +15,7 @@ namespace {
 constexpr std::string_view kPopups = "MAINPUPS.LBX";
 constexpr std::string_view kOfficer = "OFFICER.LBX";
 constexpr std::size_t kEntryBox = 0x30;
+constexpr std::size_t kEntryNoticeBox = 0x33;      // the same without the button row
 constexpr std::size_t kEntryTurnButtons = 0x31;    // REJECT, HIRE after a turn
 constexpr std::size_t kEntryScreenButtons = 0x3A;  // the same on the leaders screen
 constexpr std::size_t kEntryPortrait = 21;
@@ -86,14 +87,15 @@ Expected<std::shared_ptr<const LeaderOfferArt>, std::string> load_leader_offer_a
         }
         return *loaded;
     };
-    if (auto picture = assets.picture(kPopups, kEntryBox)) {
+    const std::size_t box = mode == LeaderOfferMode::notice ? kEntryNoticeBox : kEntryBox;
+    if (auto picture = assets.picture(kPopups, box)) {
         art->palette = (*picture)->palette;
     } else {
         error = std::format("hire popup: {}", picture.error());
     }
-    art->box = take(assets.sprite(kPopups, kEntryBox, 0));
+    art->box = take(assets.sprite(kPopups, box, 0));
     const std::size_t buttons = mode == LeaderOfferMode::after_turn ? kEntryTurnButtons : kEntryScreenButtons;
-    for (std::size_t frame = 0; frame < 2; ++frame) {
+    for (std::size_t frame = 0; frame < 2 && mode != LeaderOfferMode::notice; ++frame) {
         art->reject[frame] = take(assets.sprite(kPopups, buttons, frame));
         art->hire[frame] = take(assets.sprite(kPopups, buttons + 1, frame));
     }
@@ -179,6 +181,26 @@ void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::L
     if (state != LeaderOfferState::rejected && state != LeaderOfferState::too_expensive) {
         put(art.hire[0], kHireAt);
     }
+}
+
+void draw_leader_card(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::string_view title,
+                      std::string_view text) {
+    surface.clear_clip();
+    if (!art.box || !art.fonts) {
+        return;
+    }
+    const PictureRemap remap = make_picture_remap(art.palette, surface.palette());
+    const render::Point at{320 - art.box->size.w / 2, 240 - art.box->size.h / 2};
+    surface.draw(remapped_sprite(*art.box, remap), at);
+    if (art.portrait) {
+        surface.draw(*art.portrait, {at.x + kPortraitAt.x, at.y + kPortraitAt.y});
+    }
+    draw_leader_skill_lines(surface, *art.fonts, art.texts, art.rules, art.skill_icons, row.skills,
+                            {at.x + kSkillsAt.x, at.y + kSkillsAt.y}, kSkillsWidthAfterTurn, kLeaderTextNormal,
+                            true);  // no % sign (captures)
+    const auto box = [&](render::Rect r) { return render::Rect{at.x + r.x, at.y + r.y, r.w, r.h}; };
+    draw_centred(surface, *art.fonts, text, box(kTextBox));
+    draw_centred(surface, *art.fonts, title, box(kTitleBox));
 }
 
 LeaderOfferScreen::LeaderOfferScreen(std::shared_ptr<const LeaderOfferArt> art, sim::LeaderRow row, std::size_t kind,

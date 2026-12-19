@@ -318,6 +318,12 @@ void with_espionage(Ctx& c, Fn fn) {
         std::vector<std::int64_t> row{static_cast<std::int64_t>(fx.kind)};
         row.insert(row.end(), fx.v.begin(), fx.v.end());
         c.effect("espionage", std::move(row));
+        if (fx.kind == EspEffectKind::news && ts.spy_reports.size() < kSpyReportSlots) {  // 0xFD846
+            auto& record = ts.spy_reports.emplace_back();
+            for (std::size_t k = 0; k < std::min(fx.v.size(), record.size()); ++k) {
+                record[k] = static_cast<std::uint8_t>(fx.v[k]);
+            }
+        }
         // Both kinds carry the empire and then the record's bytes.
         if ((fx.kind == EspEffectKind::message || fx.kind == EspEffectKind::message_leader) && fx.v.size() >= 2) {
             const std::size_t first = fx.kind == EspEffectKind::message ? 3 : 2;  // message: with the priority byte
@@ -2261,6 +2267,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     ts.interesting.fill(0);
                     ts.reports_done = 0;
                     ts.colonise_done.fill(0);
+                    ts.spy_reports.clear();
                     break;
                 case kStepHistoryRecord:
                     record_history(ts, c.r.economy);

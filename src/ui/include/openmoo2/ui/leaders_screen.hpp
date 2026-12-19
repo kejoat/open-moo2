@@ -172,7 +172,8 @@ void draw_leader_skill_lines(Surface& surface, const render::FontSet& fonts, con
                              const sim::LeaderRules& rules,
                              const std::array<std::shared_ptr<const render::Sprite>, 27>& icons,
                              const std::vector<sim::LeaderSkillLine>& skills, render::Point at, std::int32_t width,
-                             const std::array<std::uint8_t, formats::kFontColourSlots>& colours);
+                             const std::array<std::uint8_t, formats::kFontColourSlots>& colours,
+                             bool without_percent = false);
 
 // Who carries out the steps of a visit.
 struct LeadersHost {

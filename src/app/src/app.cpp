@@ -1551,6 +1551,12 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     if (auto window = arrival_window(session)) {
         return show(std::move(*window));
     }
+    if (auto window = leader_window(session)) {
+        return show(std::move(*window));
+    }
+    if (auto window = spy_window(session)) {
+        return show(std::move(*window));
+    }
     if (auto window = message_window(session)) {
         return show(std::move(*window));
     }
@@ -1558,6 +1564,9 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         return show(next_turn_summary(session));
     }
     if (auto window = idle_colony_window(session)) {
+        return show(std::move(*window));
+    }
+    if (auto window = conquered_window(session)) {
         return show(std::move(*window));
     }
     finish_turn_windows(session);

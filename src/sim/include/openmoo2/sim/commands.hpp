@@ -165,12 +165,13 @@ struct NameStar {
 // A window the original shows after a turn was read (docs/re/turn-reports.md section 1, `sim/turn_windows.hpp`); the
 // original changes the game when it closes. `breakthrough`: the research flag goes; `arrival`: the mark of the star
 // `number` goes; `message`: what the empire `number` said is done (a war, the end of the treaties, a gift) and
-// forgotten; `all`: nothing is left to show, the reports of this turn are through.
+// forgotten; `leader`: the mark of the leader `number`, who reached a new level, goes; `spies`: the record `number` of
+// the spies' reports counts as shown; `all`: nothing is left to show, the reports of this turn are through.
 // `wordings` (message only): how many wordings the player's data has for the message. The scene draws its tune and the
 // wording from the game's generator (`draw_message_scene`), so the number belongs to the order: a replay and the other
 // computers of a network game draw the same whatever language they use. 0 = nothing is drawn.
 struct ReadReport {
-    enum class Kind : std::uint8_t { all, breakthrough, arrival, message };
+    enum class Kind : std::uint8_t { all, breakthrough, arrival, message, leader, spies };
     Kind kind = Kind::all;
     std::uint8_t number = 0;
     std::uint8_t wordings = 0;

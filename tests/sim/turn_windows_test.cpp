@@ -4,6 +4,7 @@
 // comes next, what reading it changes and when the reports of the turn are through. Synthetic states, no game data.
 #include "openmoo2/sim/turn_windows.hpp"
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
@@ -231,6 +232,147 @@ TEST_CASE("turn windows: colonies without a project from the last to the first, 
     CHECK(next_idle_colony(*t, kMe) == std::uint16_t{0});
 }
 
+TEST_CASE("turn windows: a leader who reached a new level, lowest record first, only the viewer's", "[sim][reports]") {
+    constexpr int kLevel = 0x38, kStatus = 0x39, kPlace = 0x35, kEmployer = 0x3A;
+    const TurnRules rules = classic_rules();
+    auto t = quiet_state();
+    for (int l = 0; l < t->leaders.count(); ++l) {
+        t->leaders.w8(l, kEmployer, 0xFF);
+        t->leaders.w8(l, kStatus, 0xFF);
+        t->leaders.w16(l, kPlace, 0xFFFF);
+    }
+    CHECK(!next_leader_level(*t, kMe));
+    const auto mark = [&t](int leader, int employer, int status, int place) {
+        t->leaders.w8(leader, kEmployer, employer);
+        t->leaders.w8(leader, kStatus, status);
+        t->leaders.w16(leader, kPlace, place);
+        t->leaders.w8(leader, kLevel, 1);
+    };
+    mark(2, 1, 0, 0xFFFF);    // another empire's leader
+    mark(4, kMe, 1, 0xFFFF);  // on the way, no ship yet: not here
+    CHECK(!next_leader_level(*t, kMe));
+    mark(9, kMe, 1, 3);       // at work on a ship
+    mark(6, kMe, 0, 0xFFFF);  // in the officer pool
+    update_reports_done(*t);
+    CHECK(t->reports_done == 0);
+    CHECK(turn_window_waits(*t, kMe));
+    REQUIRE(next_leader_level(*t, kMe) == std::uint8_t{6});
+    CHECK(apply_command(*t, rules, read(ReadReport::Kind::leader, 2)).refusal == CommandRefusal::not_possible);
+    REQUIRE(apply_command(*t, rules, read(ReadReport::Kind::leader, 6)).ok());
+    CHECK(t->leaders.u8(6, kLevel) == 0);
+    REQUIRE(next_leader_level(*t, kMe) == std::uint8_t{9});
+    CHECK(apply_command(*t, rules, read(ReadReport::Kind::leader, 6)).refusal == CommandRefusal::not_possible);
+    REQUIRE(apply_command(*t, rules, read(ReadReport::Kind::leader, 9)).ok());
+    CHECK(!next_leader_level(*t, kMe));
+    CHECK(t->leaders.u8(2, kLevel) == 1);  // the other empire's mark stays
+    CHECK(t->reports_done == 1);
+}
+
+TEST_CASE("turn windows: the spies' reports, each for the empire that is told, once", "[sim][reports]") {
+    const TurnRules rules = classic_rules();
+    auto t = quiet_state();
+    CHECK(!next_spy_deed(*t, kMe));
+    // Layout: kind (1 told to the spy's empire, 2 to the victim), empire told (s16), 0 theft / 1 sabotage, then the
+    // fields of `next_spy_deed`.
+    const auto record = [](int kind, int told, int sabotage, int x, int y, int z, int w) {
+        return std::array<std::uint8_t, kSpyReportBytes>{
+            static_cast<std::uint8_t>(kind),     static_cast<std::uint8_t>(told), 0,
+            static_cast<std::uint8_t>(sabotage), static_cast<std::uint8_t>(x),    static_cast<std::uint8_t>(y),
+            static_cast<std::uint8_t>(z),        static_cast<std::uint8_t>(w)};
+    };
+    t->spy_reports.push_back(record(1, 1, 0, 0xFF, 2, 69, 0));   // for empire 1
+    t->spy_reports.push_back(record(1, 0, 0, 0xFF, 2, 109, 1));  // own theft, tech 365
+    t->spy_reports.push_back(record(2, 0, 1, 2, 0, 9, 20));      // sabotage told to the victim, culprit 2
+    t->spy_reports.push_back(record(1, 0, 1, 1, 2, 9, 20));      // own sabotage, empire 1 framed, victim 2
+    update_reports_done(*t);
+    CHECK(t->reports_done == 0);
+    CHECK(turn_window_waits(*t, kMe));
+    CHECK(next_spy_deed(*t, 1)->record == 0);
+
+    auto deed = next_spy_deed(*t, kMe);
+    REQUIRE(deed);
+    CHECK(*deed == SpyDeed{.record = 1, .own = true, .sabotage = false, .other = 2, .framed = -1, .tech = 365});
+    CHECK(apply_command(*t, rules, read(ReadReport::Kind::spies, 0)).refusal == CommandRefusal::not_possible);
+    CHECK(apply_command(*t, rules, read(ReadReport::Kind::spies, 9)).refusal == CommandRefusal::not_possible);
+    REQUIRE(apply_command(*t, rules, read(ReadReport::Kind::spies, 1)).ok());
+    CHECK(t->spy_reports[1][1] == 0xFF);
+    CHECK(t->spy_reports[1][2] == 0xFF);
+    CHECK(apply_command(*t, rules, read(ReadReport::Kind::spies, 1)).refusal == CommandRefusal::not_possible);
+
+    deed = next_spy_deed(*t, kMe);
+    REQUIRE(deed);
+    CHECK(*deed ==
+          SpyDeed{.record = 2, .own = false, .sabotage = true, .other = 2, .framed = -1, .planet = 9, .building = 20});
+    REQUIRE(apply_command(*t, rules, read(ReadReport::Kind::spies, 2)).ok());
+    deed = next_spy_deed(*t, kMe);
+    REQUIRE(deed);
+    CHECK(*deed ==
+          SpyDeed{.record = 3, .own = true, .sabotage = true, .other = 2, .framed = 1, .planet = 9, .building = 20});
+    REQUIRE(apply_command(*t, rules, read(ReadReport::Kind::spies, 3)).ok());
+    CHECK(!next_spy_deed(*t, kMe));
+    CHECK(t->reports_done == 1);
+    CHECK(next_spy_deed(*t, 1)->record == 0);  // the other empire still has its report
+}
+
+TEST_CASE("turn windows: colonies with conquered people nobody was asked about, last colony first", "[sim][reports]") {
+    constexpr int kOwner = 0, kPops = 0x0A, kPopList = 0x0C, kState = 0x12F, kNobodyAsked = 4;
+    const TurnRules rules = classic_rules();
+    auto t = quiet_state();
+    t->num_colonies = 4;
+    for (int c = 0; c < 4; ++c) {
+        t->colonies.w8(c, kOwner, kMe);
+        t->colonies.w16(c, 0x115, 0xFFFE);  // something to build: no idle colony
+        t->colonies.w8(c, kPops, 2);
+        t->colonies.w32(c, kPopList + 4, 0x400);  // the second pop is conquered
+        t->colonies.w8(c, kState, kNobodyAsked);
+    }
+    t->colonies.w8(3, kOwner, 1);         // another empire's colony
+    t->colonies.w8(2, kState, 0);         // the question was answered
+    t->colonies.w32(1, kPopList + 4, 0);  // nobody is conquered here
+    CHECK(next_conquered_colony(*t, kMe) == std::uint16_t{0});
+    t->colonies.w32(1, kPopList + 4, 0x400);
+    CHECK(next_conquered_colony(*t, kMe) == std::uint16_t{1});
+    CHECK(turn_window_waits(*t, kMe));
+    t->colonies.w8(1, kPops, 1);  // the conquered pop is not counted any more
+    CHECK(next_conquered_colony(*t, kMe) == std::uint16_t{0});
+    t->colonies.w8(1, kPops, 2);
+    REQUIRE(apply_command(*t, rules, {.player = kMe, .order = TreatConquered{.colony = 1}}).ok());
+    CHECK(next_conquered_colony(*t, kMe) == std::uint16_t{0});
+    REQUIRE(apply_command(*t, rules, {.player = kMe, .order = TreatConquered{.colony = 0}}).ok());
+    CHECK(!next_conquered_colony(*t, kMe));
+}
+
+TEST_CASE("turn windows: reading the windows for the empire leaves nothing that waits", "[sim][reports]") {
+    constexpr int kLevel = 0x38, kStatus = 0x39, kPlace = 0x35, kEmployer = 0x3A;
+    const TurnRules rules = classic_rules();
+    auto t = quiet_state();
+    for (int l = 0; l < t->leaders.count(); ++l) {
+        t->leaders.w8(l, kEmployer, 0xFF);
+        t->leaders.w8(l, kStatus, 0xFF);
+        t->leaders.w16(l, kPlace, 0xFFFF);
+    }
+    t->leaders.w8(5, kEmployer, kMe);
+    t->leaders.w8(5, kStatus, 0);
+    t->leaders.w8(5, kLevel, 2);
+    std::array<std::uint8_t, kSpyReportBytes> deed{1, 0, 0, 0, 0xFF, 2, 69, 0};
+    t->spy_reports.assign(3, deed);
+    t->num_colonies = 1;
+    t->colonies.w8(0, 0, kMe);
+    t->colonies.w16(0, 0x115, 0xFFFF);  // idle as well
+    t->colonies.w8(0, 0x0A, 1);
+    t->colonies.w32(0, 0x0C, 0x400);
+    t->colonies.w8(0, 0x12F, 4);
+    REQUIRE(turn_window_waits(*t, kMe));
+    read_turn_windows(*t, rules, kMe);
+    CHECK(!turn_window_waits(*t, kMe));
+    CHECK(!next_leader_level(*t, kMe));
+    CHECK(!next_spy_deed(*t, kMe));
+    CHECK(!next_conquered_colony(*t, kMe));
+    CHECK(!next_idle_colony(*t, kMe));
+    CHECK(t->reports_done == 1);
+    CHECK(t->spy_reports.size() == 3);  // the list stays until the next turn, only the empire's marks are gone
+}
+
 TEST_CASE("turn windows: a statement draws its tune and twice its wording, before what it announces",
           "[sim][reports]") {
     // Recorded in the original: a message with ten wordings opened with this state of the generator.
@@ -271,7 +413,12 @@ TEST_CASE("turn windows: the command's text form", "[sim][reports]") {
     const auto back = parse_command(to_text(c));
     REQUIRE(back);
     CHECK(*back == c);
-    CHECK(!parse_command("read 0 4 0"));
+    for (const auto kind : {ReadReport::Kind::leader, ReadReport::Kind::spies}) {
+        const auto same = parse_command(to_text(read(kind, 7)));
+        REQUIRE(same);
+        CHECK(*same == read(kind, 7));
+    }
+    CHECK(!parse_command("read 0 6 0"));
     CHECK(!parse_command("read 0"));
 }
 

@@ -3,6 +3,7 @@
 #include "openmoo2/save/leaders_screen.hpp"
 
 #include <algorithm>
+#include <format>
 #include <optional>
 
 #include "openmoo2/save/colony_state.hpp"
@@ -269,6 +270,28 @@ Expected<sim::LeadersView, SaveError> to_leaders_view_after(const SaveFile& open
     return view;
 }
 
+namespace {
+
+// The panel of leader `lid` for a hire popup or a notice with the leader's portrait.
+sim::LeaderOfferView offer_view(sim::EconomyState& state, const sim::EconomyRules& economy_rules,
+                                const sim::LeaderRules& leader_rules, int me, int lid) {
+    const sim::Economy economy(state, economy_rules);
+    sim::LeaderState leader_state = leader_state_of(state);
+    const sim::Leaders rules_view(leader_state, leader_rules);
+    sim::LeaderOfferView offer;
+    offer.row = leader_row(economy, state.leaders, rules_view, leader_rules, me, lid);
+    offer.kind = state.leaders.u8(lid, kKindOffset) == 0 ? 0 : 1;
+    offer.treasury = static_cast<std::int32_t>(state.players.u32(me, kPlayerTreasuryOffset));
+    for (int k = 0; k < 3; ++k) {
+        if (const int tech = state.leaders.u8(lid, kGiftOffset + k); tech != 0) {
+            offer.gifts.push_back(static_cast<std::uint8_t>(tech));
+        }
+    }
+    return offer;
+}
+
+}  // namespace
+
 Expected<std::optional<sim::LeaderOfferView>, SaveError> to_leader_offer_view(const SaveFile& save,
                                                                               sim::PlayerId viewer,
                                                                               const sim::EconomyRules& economy_rules,
@@ -283,19 +306,24 @@ Expected<std::optional<sim::LeaderOfferView>, SaveError> to_leader_offer_view(co
     if (lid < 0 || lid >= kLeaderRecords || state->leaders.i8(lid, kEmployerOffset) != me) {
         return std::optional<sim::LeaderOfferView>{};
     }
-    const sim::Economy economy(*state, economy_rules);
-    sim::LeaderState leader_state = leader_state_of(*state);
-    const sim::Leaders rules_view(leader_state, leader_rules);
-    sim::LeaderOfferView offer;
-    offer.row = leader_row(economy, state->leaders, rules_view, leader_rules, me, lid);
-    offer.kind = state->leaders.u8(lid, kKindOffset) == 0 ? 0 : 1;
-    offer.treasury = static_cast<std::int32_t>(state->players.u32(me, kPlayerTreasuryOffset));
-    for (int k = 0; k < 3; ++k) {
-        if (const int tech = state->leaders.u8(lid, kGiftOffset + k); tech != 0) {
-            offer.gifts.push_back(static_cast<std::uint8_t>(tech));
-        }
+    return std::optional<sim::LeaderOfferView>{offer_view(*state, economy_rules, leader_rules, me, lid)};
+}
+
+Expected<sim::LeaderOfferView, SaveError> to_leader_notice_view(const SaveFile& save, sim::PlayerId viewer, int leader,
+                                                                const sim::EconomyRules& economy_rules,
+                                                                const sim::LeaderRules& leader_rules,
+                                                                std::string_view name) {
+    auto state = to_economy_state(save, name);
+    if (!state) {
+        return Unexpected<SaveError>{state.error()};
     }
-    return std::optional<sim::LeaderOfferView>{std::move(offer)};
+    if (leader < 0 || leader >= kLeaderRecords) {
+        return Unexpected<SaveError>{SaveError{
+            .code = SaveErrorCode::unknown_field,
+            .file = std::string{name},
+            .message = std::format("{}: leader {} is not a record (0..{})", name, leader, kLeaderRecords - 1)}};
+    }
+    return offer_view(*state, economy_rules, leader_rules, static_cast<int>(viewer), leader);
 }
 
 }  // namespace openmoo2::save

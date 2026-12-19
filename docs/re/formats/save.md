@@ -494,7 +494,7 @@ block exactly (0x32898 + 1000 = 208,000), which proves there is no gap. *Static*
 | 0x31BD8 | 5 x 2 | popup box order |
 | 0x31BE2 | 0x22 | galaxy scalars and nebulae (#61) |
 | 0x31C04 | 12 | history block: u16 step (2), u16 recorded turns (= turn number, cap 350), u16 x 4 per-graph maxima (start at 1) |
-| 0x31C10 | 2 + 50 x 19 | report count, report queue (empty in every save: cleared by the turn) |
+| 0x31C10 | 2 + 50 x 19 | spy report count and records (cleared at the turn start; see "Spy reports" below) |
 | 0x31FC8 | 18 | `reports_done` u8, `interesting[8]` u8, `colonize_check[9]` u8 (`reports_done`: bit = empire whose reports of this turn are through; `colonize_check` at 0x31FD1: one bit per star whose colonise question is answered in this turn; both cleared each turn) |
 | 0x31FDA | 36 x 9 | **event slots** (below) |
 | 0x3211E | 100 x 18 | message queue records (below) |
@@ -609,8 +609,7 @@ exceeds them (4th maximum 2 -> 3 at turn 29).
 capacity 20; count at 0x32836). A record starts with `kind` (u8, 0 .. 22) and `priority` (u8; a full queue
 replaces the lowest priority); bytes +2 .. +9 depend on the kind, kind 0 has the planet in +2 and a subtype in +3 (all kinds:
 [`../turn-reports.md`](../turn-reports.md) section 4); the other bytes are 0. The records are what the turn summary lists. A bit of
-`msgs_shown_mask` is set when the empire has seen its list, which a loaded game takes as given (*verified*, 2026-12-19). The report queue (50 x 19 bytes, 0x31C12) is emptied at every turn start, so it
-is empty in any save written from the map; its record layout stays open.
+`msgs_shown_mask` is set when the empire has seen its list, which a loaded game takes as given (*verified*, 2026-12-19). The spy report list (50 x 19 bytes, 0x31C12) is emptied at every turn start; its records are described under "Spy reports" in part 4.
 
 ### Player record map (static access sites, #77)
 
@@ -791,9 +790,7 @@ above, 0x89C..0x89E, 0x8BE..0x8DE, 0xE5F (0x4F at the start: graphs and page of 
 
 ### Event effects and the report record
 
-Not finished in this part: the 36 event kinds are described in part 4 (kinds named from the effect routines); the report queue
-(50 x 19 bytes at 0x31C12) is still empty in every save (it is cleared at every turn start), so its layout can only come from the
-routine that appends a report, which was not analysed here.
+Not finished in this part: the 36 event kinds are described in part 4 (kinds named from the effect routines).
 
 ## Open from the verification plan
 
@@ -804,3 +801,11 @@ game: [`../new-game-state.md`](../new-game-state.md), issue #182.)
 Done: steps 1, 2 and 4 for colony, player, ship table, designs, BUY, tax, leaders, diplomacy and the tail tables (above). Open:
 the second research-target byte, the leader skill bit names, the history arrays' meaning, the per-turn counters at colony +0x12E, the preset specials bit field of
 designs, the remaining weapon `mods` bits, and step 5 (1.50 line).
+
+### Spy reports (0x31C10, #269)
+
+`u16` count at 0x31C10, then up to 50 records of 19 bytes at 0x31C12. They are **not empty in every save**: 12 of 37653 saves of the original that were written while
+the reports of a turn were still open hold some (*verified* 2026-12-19). The turn appends two records for every successful spy deed (one for each side) and empties
+the list at the start of the next turn. Record: +0 kind (1 told to the spy's own empire, 2 told to the victim), +1 `s16` empire that is told (0xFFFF once the empire has seen
+it), +3 0 theft / 1 sabotage; kind 1: +4 `s8` the empire that is blamed (-1 none), +5 victim; kind 2: +4 `s16` the empire named as culprit; +6 theft: `u16` technology,
+sabotage: planet (u8), +7 sabotage: building number; the other bytes are 0 or stale stack bytes. The windows: [`../turn-reports.md`](../turn-reports.md) section 8.

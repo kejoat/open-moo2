@@ -15,8 +15,7 @@ namespace {
 
 constexpr std::string_view kScience = "SCIENCE.LBX";
 constexpr std::size_t kEntryPalette = 0, kEntryMonitor = 1, kEntryRoom = 2;
-constexpr std::size_t kCaptionMessage = 1;  // BILLTEXT.LBX, code 0x89 = the field's name
-constexpr char kFieldCode = '\x89';
+constexpr char kFieldCode = '\x89', kTechnologyCode = '\x83', kRaceCode = '\x87';
 constexpr int kLastAppNumber = 0x1FF;
 
 // The text panel of the monitor: its place, the paragraph's width and the colours per slot.
@@ -107,12 +106,13 @@ void draw_caption(render::Framebuffer8& fb, const render::FontSet& fonts, std::s
 }  // namespace
 
 Expected<std::shared_ptr<const ScienceArt>, std::string> load_science_art(Assets& assets, int race, int field,
-                                                                          const std::vector<std::uint16_t>& apps) {
+                                                                          const std::vector<std::uint16_t>& apps,
+                                                                          const ScienceCaption& words) {
     auto art = std::make_shared<ScienceArt>();
     const auto fail = [](const std::string& what) {
         return Unexpected<std::string>{"scene of a finished research field: " + what};
     };
-    const std::string scientist = std::format("SR_R{:X}_SC.LBX", race & 0xFF);
+    const std::string scientist = std::format("SR_R{:X}_{}.LBX", race & 0xFF, words.spy ? "SP" : "SC");
     auto scientist_frames = load_frames(assets, scientist, 0);
     auto room = load_frames(assets, kScience, kEntryRoom);
     auto monitor = load_frames(assets, kScience, kEntryMonitor);
@@ -143,14 +143,18 @@ Expected<std::shared_ptr<const ScienceArt>, std::string> load_science_art(Assets
                              .text = std::move(help->text)});
     }
     auto names = assets.tech_names();
-    auto caption = assets.language_message("BILLTEXT.LBX", kCaptionMessage);
+    auto caption = assets.language_message("BILLTEXT.LBX", words.message);
     auto fonts = assets.fonts();
     auto blends = assets.blend_colours();
     if (!names || !caption || !fonts || !blends) {
         return fail(!names ? names.error() : !caption ? caption.error() : !fonts ? fonts.error() : blends.error());
     }
     for (const char c : *caption) {
-        if (c != kFieldCode) {
+        if (c == kTechnologyCode) {
+            art->caption += words.technology;
+        } else if (c == kRaceCode) {
+            art->caption += words.race;
+        } else if (c != kFieldCode) {
             art->caption += c;
         } else if (field >= 0 && static_cast<std::size_t>(field) < (*names)->size()) {
             art->caption += (**names)[static_cast<std::size_t>(field)];

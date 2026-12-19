@@ -17,10 +17,17 @@ namespace openmoo2::app {
 [[nodiscard]] std::optional<ui::Transition> race_picks_window(Session& session);
 // Check 8: the report of a star where a ship arrived first.
 [[nodiscard]] std::optional<ui::Transition> arrival_window(Session& session);
+// Check 9: a leader of the empire has reached a new level.
+[[nodiscard]] std::optional<ui::Transition> leader_window(Session& session);
+// Check 10: what the spies did (a theft of the empire's own spy is a scene of the laboratory).
+[[nodiscard]] std::optional<ui::Transition> spy_window(Session& session);
 // Check 11: the ambassador of another empire says something.
 [[nodiscard]] std::optional<ui::Transition> message_window(Session& session);
 // Check 13: the colony screen of a colony with nothing to build.
 [[nodiscard]] std::optional<ui::Transition> idle_colony_window(Session& session);
+
+// Check 14: the colony screen of a colony with conquered people nobody has decided about.
+[[nodiscard]] std::optional<ui::Transition> conquered_window(Session& session);
 
 // True while the reports of the viewer's turn are not through (save 0x31FC8) or a research field has to be chosen.
 [[nodiscard]] bool turn_windows_wait(const Session& session);
