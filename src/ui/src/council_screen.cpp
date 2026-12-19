@@ -29,6 +29,7 @@ constexpr std::size_t kMenuLaidOutRows = 3;
 // the exact right edge between them is a guess); a pointer outside every zone leaves the
 // highlighted row as it was.
 constexpr std::int32_t kZoneTop = 417, kZoneLeft = 217, kZoneRight = 401;
+constexpr std::int32_t kTextZoneMargin = 4;  // rows above a text its Remake zone starts
 constexpr std::size_t kFirstText = 0x0B, kLastText = 0x1C;
 constexpr std::size_t kJimNoVotes = 0x0B, kJimOneVote = 0x0C, kJimVotes = 0x0D, kJimTotal = 0x0E;
 constexpr std::size_t kEStringRaceName = 645;  // + race number
@@ -97,11 +98,14 @@ std::int32_t first_row_top() {
 }
 
 // The row whose click zone holds the point, -1 when it is in none (the answer menu's empty third row has no zone).
-std::int32_t menu_zone_row(render::Point at, std::size_t rows) {
-    if (at.x < kZoneLeft || at.x > kZoneRight || at.y < kZoneTop) {
+// `on_text` (Remake): the zones lie on the rows' text, as wide as it, and not eight pixels below it.
+std::int32_t menu_zone_row(render::Point at, std::size_t rows, bool on_text) {
+    const std::int32_t top = on_text ? first_row_top() - kTextZoneMargin : kZoneTop;
+    const std::int32_t left = on_text ? kMenuX : kZoneLeft;
+    if (at.x < left || at.x > kZoneRight || at.y < top) {
         return -1;
     }
-    const std::int32_t row = (at.y - kZoneTop) / kMenuPitch;
+    const std::int32_t row = (at.y - top) / kMenuPitch;
     return row < static_cast<std::int32_t>(rows) ? row : -1;
 }
 
@@ -649,7 +653,7 @@ Transition CouncilScreen::handle(const InputEvent& event) {
     const bool menu = !rows.empty();
     if (event.type == InputEvent::Type::mouse_move && menu) {
         // Only a pointer inside a row's zone changes the highlighted row.
-        const std::int32_t row = menu_zone_row(event.pos, rows.size());
+        const std::int32_t row = menu_zone_row(event.pos, rows.size(), zones_on_text_);
         if (row >= 0) {
             state_.hover = row;
         }
@@ -668,7 +672,7 @@ Transition CouncilScreen::handle(const InputEvent& event) {
         }
         if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
             // A click outside every zone does nothing (verified 2026-12-18).
-            const std::int32_t row = menu_zone_row(event.pos, rows.size());
+            const std::int32_t row = menu_zone_row(event.pos, rows.size(), zones_on_text_);
             if (row >= 0) {
                 state_.hover = row;
                 return choose(static_cast<std::size_t>(row));

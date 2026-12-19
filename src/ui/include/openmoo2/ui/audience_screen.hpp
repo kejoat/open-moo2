@@ -147,6 +147,8 @@ public:
     void set_handlers(AudienceHandlers handlers) { handlers_ = std::move(handlers); }
     // The settings' animations are off: the menu is there at once and nothing moves.
     void stand_still();
+    // Escape leaves the audience (Remake, the default); the original ignores the key once the menu is there.
+    void set_escape_leaves(bool on) noexcept { escape_leaves_ = on; }
     // True after the audience's end was announced (war, surrender or a lost relation): the next click or key leaves.
     [[nodiscard]] bool closing() const noexcept { return closing_; }
 
@@ -172,6 +174,7 @@ private:
     AudienceState state_{};
     std::int32_t ticks_ = 0;  // the clock fraction since the last picture, in thousandths of an 18.2 Hz tick
     AudienceHandlers handlers_{};
+    bool escape_leaves_ = true;
     decltype(sim::Command::order) last_order_{};  // the order whose reply is shown (demands and gifts write directly)
     std::optional<sim::Command> pending_{};       // the proposal a counter-offer is about
     int shown_message_ = 0;  // the number of the message on screen (a repeat becomes the plain refusal)

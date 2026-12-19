@@ -29,7 +29,7 @@ action (see "Behaviour of the original" and "Open").
   is read from captures; the click at (420, 446) opened it) *verified (run)*. The map's screen id 0 is the previous screen;
   leaving writes id 0 back.
 - **RETURN** leaves to the map (the original's reaction to the Escape key was not examined; the remake also leaves on Escape like
-  its other screens). Leaving writes the three spy mode buttons of every listed panel back to
+  its other screens). In an **audience** Escape does nothing in the original (*verified* 2026-12-19, #235); Classic does the same, the Remake leaves. Leaving writes the three spy mode buttons of every listed panel back to
   the spy bytes (`spy_mode` of the viewer, [`formats/save.md`](formats/save.md) "Spy settings per race") *verified* (earlier run,
   #67) and the ignore mask stays as toggled.
 - The remake opens the screen with the RACES button of the map and with the start option `--diplomacy` (`--races` is the same;
@@ -161,6 +161,8 @@ The original also reacts to the pointer over the portraits while a button mode i
   at the next turn change); on yes, and only while the treaty byte is below 4, `war_pending[o]` (+0x897 + o) is set to 0, the war
   begins at the turn end (diplomacy.md section 4.6) *verified (run)* in #67, and again byte for byte in #190 (the remake's
   `DeclareWar{at_once = false}`).
+- **Modes end with a click** (*verified* 2026-12-19, #235): a click on a portrait acts and puts the button out; a click on another button while one is lit
+  only puts it out, the second button needs a click of its own. **An audience with an ignored empire ends the ignoring** (*verified*).
 - **IGNORE**: the mode and a portrait click toggle bit `o` of the viewer's ignore mask (+0xE60) *verified (run)* in #67; the
   AI's proposals of an ignored empire are not shown (static, the message routine tests it).
 - The three buttons ESPIONAGE / SABOTAGE / HIDE of a panel set the spy mode; where the spy count of a panel is

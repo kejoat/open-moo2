@@ -1088,7 +1088,7 @@ Transition AudienceScreen::handle(const InputEvent& event) {
             state_.frame = entrance - 1;  // a key skips the entrance
             return Transition::stay();
         }
-        if (event.key == Key::escape) {
+        if (event.key == Key::escape && escape_leaves_) {
             if (state_.level != AudienceLevel::main && state_.level != AudienceLevel::counter) {
                 state_.money_pick = false;
                 state_.map_pick = false;

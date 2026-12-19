@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <format>
 
+#include "home_star.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -97,16 +98,6 @@ Expected<save::NewGameStateInput, std::string> state_input(Session& session, con
     in.leaders = &session.rules->leaders;
     in.ai = &session.rules->ai;
     return in;
-}
-
-// The renamed home star of the human also goes into the session's save (copy: the session only holds a const save).
-void rename_star(Session& session, std::size_t star, const std::string& name) {
-    if (!session.save || star >= session.save->stars.size()) {
-        return;
-    }
-    auto next = std::make_shared<save::SaveFile>(*session.save);
-    next->stars[star].name = name.substr(0, 14);
-    session.save = std::move(next);
 }
 
 std::uint32_t clock_seed() {
@@ -282,19 +273,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         return Unexpected<std::string>{built_map.error()};
     }
     // The home star name prompt opens over the map at once (docs/re/new-game.md).
-    auto prompt_art = ui::load_home_prompt_art(*session.assets);
-    if (!prompt_art) {
-        OPENMOO2_LOG_WARN("app", "{}", prompt_art.error());
-    } else if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(built_map->get())) {
-        map->set_start_prompt(
-            [prompt = std::move(*prompt_art), home_name, &session, own_star](ui::GalaxyMapScreen& self) {
-                return ui::Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
-                    prompt, home_name, [&self, &session, own_star](const std::string& name) -> ui::Transition {
-                        self.rename_own_star(name);
-                        rename_star(session, own_star, name);
-                        return ui::Transition::pop();
-                    }));
-            });
+    if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(built_map->get())) {
+        ask_home_star_name(session, *map, own_star, home_name);
     }
     // A new game starts without a research target: the question comes right after the first turn (the TURN button of
     // build_galaxy_map arms it).

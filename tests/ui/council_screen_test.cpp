@@ -198,6 +198,29 @@ TEST_CASE("council screen: the click zones of the menus (verified against the or
     CHECK(screen.state().stage == ui::CouncilStage::refused);
 }
 
+TEST_CASE("council screen: in the Remake the menu rows answer on their text", "[ui][council]") {
+    Fixture f;
+    sim::CouncilOutcome win;
+    win.winner = 1;
+    auto screen = f.make(win);
+    screen.set_zones_on_text(true);
+    for (int i = 0; i < 4; ++i) {
+        screen.handle(click());
+    }
+    REQUIRE(screen.state().stage == ui::CouncilStage::vote_menu);
+    using T = ui::InputEvent::Type;
+    // The rows' texts start at y 409, 430 and 451, x 214.
+    screen.handle(at(T::mouse_move, 214, 430));
+    CHECK(screen.state().hover == 1);
+    screen.handle(at(T::mouse_move, 250, 451));
+    CHECK(screen.state().hover == 2);
+    screen.handle(at(T::mouse_move, 250, 400));  // the head line above the rows
+    CHECK(screen.state().hover == 2);
+    screen.handle(at(T::mouse_down, 250, 409));
+    CHECK(screen.state().stage == ui::CouncilStage::vote_cast);
+    CHECK(screen.state().vote == 0);
+}
+
 TEST_CASE("council screen: the refusal reply's second sentence names the other candidate", "[ui][council]") {
     ui::CouncilArt art;
     art.text.assign(0x1C - 0x0B + 1, "");

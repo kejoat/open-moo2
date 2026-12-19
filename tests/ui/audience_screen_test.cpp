@@ -116,6 +116,9 @@ TEST_CASE("audience scene: a click or key skips the entrance, escape leaves", "[
     ui::InputEvent escape;
     escape.type = ui::InputEvent::Type::key_down;
     escape.key = ui::Key::escape;
+    screen.set_escape_leaves(false);  // the original ignores the key
+    CHECK(screen.handle(escape).kind == ui::Transition::Kind::stay);
+    screen.set_escape_leaves(true);
     CHECK(screen.handle(escape).kind == ui::Transition::Kind::pop);
 }
 

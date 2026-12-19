@@ -419,11 +419,10 @@ Transition RacesScreen::handle(const InputEvent& event) {
                 }
             }
         }
-        // The four buttons choose a mode (a second click leaves it).
+        // The four buttons choose a mode; while one is on, a click on any of them only leaves it.
         for (std::size_t b = 0; b < kRacesButtons.size(); ++b) {
             if (kRacesButtons[b].contains(event.pos)) {
-                const auto mode = static_cast<RacesMode>(b + 1);
-                state_.mode = state_.mode == mode ? RacesMode::none : mode;
+                state_.mode = state_.mode == RacesMode::none ? static_cast<RacesMode>(b + 1) : RacesMode::none;
                 return Transition::stay();
             }
         }
@@ -436,6 +435,7 @@ Transition RacesScreen::handle(const InputEvent& event) {
             for (std::size_t k = 0; handler && k < std::min(view_.rows.size(), kPanels.size()); ++k) {
                 const sim::RaceRow& row = view_.rows[k];
                 if (row.contact && !row.eliminated && races_portrait_rect(k).contains(event.pos)) {
+                    state_.mode = RacesMode::none;  // the original starts the screen again after every action
                     return handler(row);
                 }
             }
