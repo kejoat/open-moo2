@@ -354,7 +354,7 @@ void draw_stars(Surface& surface, const PlanetsListArt& art, const sim::PlanetsL
         const render::Point c = moved(map_star_at(view, i), dx);
         const auto& frames = art.map_stars[std::min<std::size_t>(view.stars[i].marker, art.map_stars.size() - 1)];
         const bool scanned = static_cast<std::int32_t>(i) == state.scanned_star;
-        draw_sprite(surface, frames[scanned ? state.star_frame % kMapStarFrames : 0], {c.x - 2, c.y - 2});
+        draw_sprite(surface, frames[scanned ? state.star_frame % kPlanetsMapStarFrames : 0], {c.x - 2, c.y - 2});
     }
 }
 
@@ -857,7 +857,7 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
     art->track = load(kEntryTrack);
     art->return_button = load(kEntryReturn);
     for (std::size_t i = 0; i < art->map_stars.size(); ++i) {
-        for (std::size_t f = 0; f < kMapStarFrames; ++f) {
+        for (std::size_t f = 0; f < kPlanetsMapStarFrames; ++f) {
             art->map_stars[i][f] = load(kEntryStars + i, f);
         }
     }
@@ -1200,7 +1200,7 @@ Transition PlanetsListScreen::tick() {
         // One pass of the original: the route line moves on, the letters of the ships glow up and down
         // and the scanned star twinkles.
         state_.route_phase = (state_.route_phase + 1) % 8;
-        state_.star_frame = (state_.star_frame + 1) % kMapStarFrames;
+        state_.star_frame = (state_.star_frame + 1) % kPlanetsMapStarFrames;
         state_.letter_phase += 2 * state_.letter_step;
         if (state_.letter_phase > 2 || state_.letter_phase < 1) {
             state_.letter_step = -state_.letter_step;

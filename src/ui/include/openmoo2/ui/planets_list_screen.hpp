@@ -69,7 +69,7 @@ struct PlanetsListTexts {
     [[nodiscard]] std::string h_string(std::size_t number) const;
 };
 
-inline constexpr std::size_t kMapStarFrames = 5;  // the twinkle of a star on the small map
+inline constexpr std::size_t kPlanetsMapStarFrames = 5;  // the twinkle of a star on the small map
 
 struct PlanetsListArt {
     std::optional<formats::PalettePart> palette{};  // part of the background picture: all 256 colours
@@ -85,7 +85,7 @@ struct PlanetsListArt {
     std::shared_ptr<const render::Sprite> down{};
     std::shared_ptr<const render::Sprite> track{};
     std::shared_ptr<const render::Sprite> return_button{};
-    std::array<std::array<std::shared_ptr<const render::Sprite>, kMapStarFrames>, 11>
+    std::array<std::array<std::shared_ptr<const render::Sprite>, kPlanetsMapStarFrames>, 11>
         map_stars{};                                                         // 5 x 5 markers by class
     std::array<std::shared_ptr<const render::Sprite>, 8> ship_icons{};       // PLNTSUM 76..83: the row's ship icons
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> planets{};  // by climate * 5 + size
