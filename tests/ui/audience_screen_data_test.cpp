@@ -263,30 +263,37 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         const std::string other_race{(*estrings)->at(645 + view->race).value()};
         Counts best{0, std::numeric_limits<int>::max(), {-1, -1}};
         std::size_t best_slot = 0;
+        ui::AudienceState best_state = base;
         for (std::size_t slot = 0; slot < entry->used_slots; ++slot) {
             scene.message = ui::fill_audience_text(entry->slots[slot], *view, viewer_race, other_race);
-            ui::AudienceState state = base;
-            state.frame = best_frame;
-            state.selected = selected;
-            for (; state.message_frames < static_cast<std::int32_t>(ui::kAudienceLoopFrames) && best.differ > 0;
-                 ++state.message_frames) {  // how long the message is shown
-                ui::draw_audience(surface, scene, *view, state);
-                const Counts n = compare(surface, png->rgb, ignore);
-                if (n.differ < best.differ) {
-                    best = n;
-                    best_slot = slot;
+            // The same picture returns every round of the loop, but the message's outline also depends on the pictures
+            // before it: the capture may be of the first round, the second or a later one.
+            constexpr auto kRound = static_cast<std::int32_t>(ui::kAudienceLoopFrames) - 1;
+            for (const std::int32_t later : {0, kRound, 3 * kRound}) {
+                if (later > 0 && best_frame < static_cast<std::int32_t>(ui::kAudienceEntranceFrames)) {
+                    break;  // the entrance is shown once
+                }
+                ui::AudienceState state = base;
+                state.frame = best_frame + later;
+                state.selected = selected;
+                for (; state.message_frames < static_cast<std::int32_t>(ui::kAudienceLoopFrames) && best.differ > 0;
+                     ++state.message_frames) {  // how long the message is shown
+                    ui::draw_audience(surface, scene, *view, state);
+                    const Counts n = compare(surface, png->rgb, ignore);
+                    if (n.differ < best.differ) {
+                        best = n;
+                        best_slot = slot;
+                        best_state = state;
+                    }
                 }
             }
         }
-        INFO(save_path << " vs " << capture_path << ": frame " << best_frame << ", wording " << best_slot << ": "
+        INFO(save_path << " vs " << capture_path << ": frame " << best_state.frame << ", wording " << best_slot << ": "
                        << best.equal << " equal, " << best.differ << " differ (first at " << best.first.x << ","
                        << best.first.y << ")");
         if (best.differ > 0) {  // where: the 32 x 32 blocks with differences
             scene.message = ui::fill_audience_text(entry->slots[best_slot], *view, viewer_race, other_race);
-            ui::AudienceState state = base;
-            state.frame = best_frame;
-            state.selected = selected;
-            ui::draw_audience(surface, scene, *view, state);
+            ui::draw_audience(surface, scene, *view, best_state);
             const formats::Palette pal = surface.rgb_palette();
             test::dump_screen_case(capture_path, surface, pal, *png);
             std::map<std::pair<int, int>, int> blocks;
@@ -328,10 +335,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
             std::istringstream in(map_rect);
             in >> x0 >> c1 >> y0 >> c2 >> w >> c3 >> h;
             scene.message = ui::fill_audience_text(entry->slots[best_slot], *view, viewer_race, other_race);
-            ui::AudienceState state = base;
-            state.frame = best_frame;
-            state.selected = selected;
-            ui::draw_audience(surface, scene, *view, state);
+            ui::draw_audience(surface, scene, *view, best_state);
             const formats::Palette pal = surface.rgb_palette();
             for (int y = y0; y < y0 + h; ++y) {
                 std::string row;
@@ -356,10 +360,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
             std::istringstream in(rgb_at);
             in >> x0 >> c1 >> y0 >> c2 >> n;
             scene.message = ui::fill_audience_text(entry->slots[best_slot], *view, viewer_race, other_race);
-            ui::AudienceState state = base;
-            state.frame = best_frame;
-            state.selected = selected;
-            ui::draw_audience(surface, scene, *view, state);
+            ui::draw_audience(surface, scene, *view, best_state);
             const formats::Palette pal = surface.rgb_palette();
             for (int x = x0; x < x0 + n; ++x) {
                 const formats::Rgb c = pal.colors[surface.pixels().at({x, y0})];
