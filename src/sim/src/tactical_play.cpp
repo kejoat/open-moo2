@@ -2216,17 +2216,17 @@ void TacticalBattle::fighter_attack(int m, int t, int x, int y, int facing) {
             tell({.kind = TacticalEvent::Kind::view, .ship = tt});
         }
         if (s_.super_fast == 0) {  // the original shows the attack only at the usual speed
-        tell({.kind = TacticalEvent::Kind::fighter_attack,
-              .ship = tt,
-              .target = m,
-              .at_stack = at_stack,
-              .x = K.i16(m, mf::x),
-              .y = K.i16(m, mf::y),
-              .x2 = s16(x),
-              .y2 = s16(y),
-              .weapon = c_.fighter_beam_weapon(K.i16(m, mf::owner)),
-              .damage = damage,
-              .absorbed = absorbed});
+            tell({.kind = TacticalEvent::Kind::fighter_attack,
+                  .ship = tt,
+                  .target = m,
+                  .at_stack = at_stack,
+                  .x = K.i16(m, mf::x),
+                  .y = K.i16(m, mf::y),
+                  .x2 = s16(x),
+                  .y2 = s16(y),
+                  .weapon = c_.fighter_beam_weapon(K.i16(m, mf::owner)),
+                  .damage = damage,
+                  .absorbed = absorbed});
         }
     }
 }
