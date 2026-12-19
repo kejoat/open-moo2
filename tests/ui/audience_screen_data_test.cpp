@@ -14,7 +14,7 @@
 // opening), `clicks` are the menu entries clicked one after the other (the state of a submenu or question).
 // The picture frame the capture shows and the wording of the greeting are not known from the capture, so the test tries
 // every frame and every alternative wording and keeps the best: that one must equal the capture in every pixel except
-// the `ignore` rectangles and the few unexplained pixels above the message (the capture's mouse pointer). `selected=`
+// the `ignore` rectangles (the capture's mouse pointer). `selected=`
 // is the highlighted menu entry (0 when absent).
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -178,7 +178,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         auto block = save::read_galaxy_block(*save, save_path);
         REQUIRE(block);
         auto view =
-            save::to_audience_view(*save, block->current_player, empire, game->diplomacy, game->research, 0, save_path);
+            save::to_audience_view(*save, block->current_player, empire, game->diplomacy, game->research, save_path);
         REQUIRE(view);
         {
             const auto rule_file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
@@ -265,11 +265,14 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
             ui::AudienceState state = base;
             state.frame = best_frame;
             state.selected = selected;
-            ui::draw_audience(surface, scene, *view, state);
-            const Counts n = compare(surface, png->rgb, ignore);
-            if (n.differ < best.differ) {
-                best = n;
-                best_slot = slot;
+            for (; state.message_frames < static_cast<std::int32_t>(ui::kAudienceLoopFrames) && best.differ > 0;
+                 ++state.message_frames) {  // how long the message is shown
+                ui::draw_audience(surface, scene, *view, state);
+                const Counts n = compare(surface, png->rgb, ignore);
+                if (n.differ < best.differ) {
+                    best = n;
+                    best_slot = slot;
+                }
             }
         }
         INFO(save_path << " vs " << capture_path << ": frame " << best_frame << ", wording " << best_slot << ": "
@@ -363,9 +366,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
                                          int(png->rgb[at]), int(png->rgb[at + 1]), int(png->rgb[at + 2]));
             }
         }
-        // Open (docs/re/diplomacy-audience.md "Open"): a few pixels (8 to 35 in the captures) in the row right above
-        // the first message line stay unequal; everything else equals the capture.
-        CHECK(best.differ <= 40);
+        CHECK(best.differ == 0);
         CHECK(best.equal > 90000);  // (cases that ignore the hologram compare about 97000 pixels)
         WARN(capture_path << ": race " << int(view->race) << " colour " << int(view->colour) << ", frame " << best_frame
                           << ", wording " << best_slot << ": " << best.equal << " pixels equal, " << best.differ

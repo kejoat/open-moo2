@@ -2446,14 +2446,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         return Unexpected<std::string>{"audience scene: no save, data or rule tables are loaded"};
     }
     const auto& rules = *session.rules;
-    // The original draws the wording of the greeting from the game's generator; the read-only scene must not disturb
-    // it, so the wording follows the stardate and the pair (a different one every turn, the same one while it is
-    // shown).
-    auto turn = save::to_turn_state(*session.save);
-    const std::int64_t stardate = turn ? turn->stardate : 0;
-    const auto pick = static_cast<std::uint32_t>(stardate * 7 + static_cast<std::int64_t>(session.viewer) * 3 +
-                                                 static_cast<std::int64_t>(empire));
-    auto view = save::to_audience_view(*session.save, session.viewer, empire, rules.diplomacy, rules.research, pick);
+    auto view = save::to_audience_view(*session.save, session.viewer, empire, rules.diplomacy, rules.research);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
@@ -2482,9 +2475,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         }
         return *result;
     };
-    handlers.refresh = [&session, empire, pick]() -> std::optional<sim::AudienceView> {
+    handlers.refresh = [&session, empire]() -> std::optional<sim::AudienceView> {
         auto fresh = save::to_audience_view(*session.save, session.viewer, empire, session.rules->diplomacy,
-                                            session.rules->research, pick);
+                                            session.rules->research);
         if (!fresh ||
             save::add_system_offers(*fresh, *session.save, *make_turn_rules(*session.rules), session.save_name)) {
             return std::nullopt;
