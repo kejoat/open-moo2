@@ -74,7 +74,7 @@ TacticalCamera::Span TacticalCamera::ship_at(const sim::TacticalState& state, in
     std::size_t size = 2;
     if (c.colony_slot >= 0 && c.colony_slot < c.colony_tab.count()) {
         const int planet = c.colony_tab.u16(c.colony_slot, kOfColony);
-        size = planet < state.planets.count() ? state.planets.u8(planet, kSize) : size;
+        size = planet < state.planets.count() ? static_cast<std::size_t>(state.planets.u8(planet, kSize)) : size;
     }
     out.size = kPlanet.at(std::min(size, kPlanet.size() - 1));
     return out;
