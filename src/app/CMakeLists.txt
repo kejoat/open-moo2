@@ -6,6 +6,7 @@ openmoo2_add_module(app
     SOURCES
         src/app.cpp
         src/battle_questions.cpp
+        src/colonist_orders.cpp
         src/comforts.cpp
         src/game_menu.cpp
         src/game_sound.cpp

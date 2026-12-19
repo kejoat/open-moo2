@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The colonies list screen, read-only (issue #114, milestone M3), Classic presentation: what the original draws, in its
-// order, verified against DOSBox captures (docs/re/colonies-list.md): the background picture (which carries the column
-// headings, the panels and the dimmed BUY buttons), per row the colony's pop icons by job, its name and its queue
-// item, the scroll thumb, the sort buttons, RETURN, the selected colony's scan text and production icon rows, and the
-// empire readout. Not drawn yet: the star map box, morale faces, colony events, the planet summary of a right click.
-// BUY on a row and a click on the queue text (the build screen) work; the colonist moves of the original are not
-// offered.
+// The colonies list screen (issues #114, #251), Classic presentation: what the original draws, in its order
+// (docs/re/colonies-list.md): the background picture (which carries the column headings, the panels and the dimmed BUY
+// buttons), per row the colony's pop icons by job, its name and its queue item, the scroll thumb, the sort buttons,
+// RETURN, the selected colony's scan text, production icon rows and morale faces, the small star map and the empire
+// readout. A click on a name opens the colony, on the queue text the build screen; BUY buys; a click on a colonist
+// picks it and its like up, the next click on a job cell or a name puts them down there, also in another colony; a
+// right click on a name shows the planet's facts.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -26,6 +26,8 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/sim/colonies_list_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/list_map_box.hpp"
+#include "openmoo2/ui/planet_summary.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -50,6 +52,11 @@ inline constexpr std::array<std::int32_t, 3> kListPopLimit{236, 378, 512};  // s
 
 enum class ColoniesSort : std::uint8_t { name, population, food, industry, science, producing, bc };
 inline constexpr std::size_t kSortCount = 7;
+
+// The mouse fields of visible row `row` (0..9), inclusive corners as in the original.
+[[nodiscard]] render::Rect list_name_field(std::size_t row) noexcept;
+[[nodiscard]] render::Rect list_queue_field(std::size_t row) noexcept;
+[[nodiscard]] render::Rect list_job_field(std::size_t row, std::uint8_t job) noexcept;
 
 // Texts the screen needs from the player's data: string numbers of the E table, tech names.
 struct ColoniesListTexts {
@@ -96,20 +103,41 @@ struct ColoniesListArt {
     std::array<std::shared_ptr<const render::Sprite>, kListRows> buy_locked{};  // frame 1: bought this turn
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> race_icons{};  // RACEICON.LBX entries used by the rows
     std::array<std::shared_ptr<const render::Sprite>, 16> wee_icons{};          // COLONY2.LBX 27..42
+    std::array<std::shared_ptr<const render::Sprite>, 2> faces{};               // COLONY2.LBX 43 good, 44 bad morale
+    std::shared_ptr<const render::Sprite> carry_cursor{};                       // COLONY2.LBX 52
+    ListMapArt map{};
+    PlanetSummaryArt summary{};
     std::shared_ptr<const render::FontSet> fonts{};
     ColoniesListTexts texts{};
+    bool german = false;  // the German program places the text of a colony without farming elsewhere
 };
 
 // Loads the art for `view`. Errors name the archive, the entry and the problem.
 [[nodiscard]] Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list_art(
     Assets& assets, const sim::ColoniesListView& view);
 
+// Colonists that were picked up with a click and not put down yet: the colony and the clicked colonist (index in the
+// colony's list); its identical ones after it belong to them (pops_picked_up).
+struct CarriedColonists {
+    std::uint16_t colony = 0;
+    std::uint8_t pop = 0;
+    friend bool operator==(const CarriedColonists&, const CarriedColonists&) = default;
+};
+
 // What changes while the screen is open (presentation state, not simulation).
 struct ColoniesListState {
     std::vector<std::size_t> order{};  // row indices, best first
     std::size_t first = 0;             // index into `order` of the first visible row
     ColoniesSort sort = ColoniesSort::name;
-    std::int32_t selected = -1;  // colony slot of the selected (hovered) colony, -1 none
+    std::int32_t selected = -1;      // colony slot of the selected (hovered) colony, -1 none
+    std::int32_t scanned_star = -1;  // the star the small map names, -1 none
+    std::int32_t scanned_pop = -1;   // the colonist of the selected colony under the pointer, -1 none
+    bool pop_lit = false;            // the phase in which that colonist is drawn darker
+    bool summary = false;            // the planet summary of the selected colony is open
+    std::optional<CarriedColonists> carried{};
+    bool box_open = false;    // a question or message lies over the list: the carried colonists are not drawn
+    render::Point pointer{};  // where the carried colonists are drawn
+    std::uint32_t pass = 0;   // drawing passes: the scanned star and the line to it move with them
 };
 
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
@@ -133,12 +161,25 @@ public:
         std::shared_ptr<const ColoniesListArt> art{};
     };
     using Refresh = std::function<std::optional<Update>()>;
+    // Carried colonists: `pick_up` answers with the list as it is while they do not work (their colony produces less);
+    // nullopt = they cannot be picked up. `drop` puts them down in colony `to` (its own one too) with `job`, or
+    // sim::kKeepJob for a click on a name, and calls `done` with those that are still carried afterwards. `notice`
+    // shows a notice with an E string.
+    struct ColonistHandlers {
+        using Done = std::function<void(std::optional<CarriedColonists>)>;
+        std::function<std::optional<Update>(CarriedColonists)> pick_up{};
+        std::function<Transition(CarriedColonists, std::uint16_t to, std::int8_t job, Done done)> drop{};
+        std::function<Transition(std::size_t e_string)> notice{};
+    };
+    void set_colonist_handlers(ColonistHandlers handlers) { colonists_ = std::move(handlers); }
     ColoniesListScreen(sim::ColoniesListView view, std::shared_ptr<const ColoniesListArt> art, OpenColony open_colony,
                        Buy buy = {}, Refresh refresh = {}, OpenBuild open_build = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "colonies-list"; }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
 
     [[nodiscard]] const ColoniesListState& state() const noexcept { return state_; }
     [[nodiscard]] const sim::ColoniesListView& view() const noexcept { return view_; }
@@ -149,14 +190,24 @@ private:
     void sort_by(ColoniesSort sort);
     void scroll(std::int32_t rows);
     void refresh();
+    void show(Update update);
+    void carry(std::optional<CarriedColonists> colonists);
+    void hover(render::Point at);
+    Transition click(render::Point at);
+    Transition click_row(std::size_t row, render::Point at);
+    [[nodiscard]] const sim::ColoniesListRow* row_at(std::size_t row) const;
+    [[nodiscard]] std::optional<std::uint8_t> pop_at(std::size_t row, std::uint8_t job, std::int32_t x) const;
 
-    sim::ColoniesListView view_;
+    sim::ColoniesListView view_;  // what is drawn: the game's list, or the one without the carried colonists' work
     std::shared_ptr<const ColoniesListArt> art_;
+    Update real_{};
     OpenColony open_colony_;
     Buy buy_;
     Refresh refresh_;
     OpenBuild open_build_;
+    ColonistHandlers colonists_{};
     ColoniesListState state_{};
+    std::uint32_t ticks_ = 0;
     const OverlaySettings* overlays_ = nullptr;
 };
 

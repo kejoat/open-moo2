@@ -30,6 +30,7 @@
 #include "game_sound.hpp"
 #include "leader_offers.hpp"
 #include "map_boxes.hpp"
+#include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/input_script.hpp"
@@ -2712,6 +2713,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
     auto screen = std::make_unique<ui::ColoniesListScreen>(std::move(*view), std::move(*art), std::move(open),
                                                            std::move(buy), std::move(refresh), std::move(open_build));
     screen->set_overlays(&session.overlays);
+    screen->set_colonist_handlers(colonist_handlers(session));
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
@@ -2742,6 +2744,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
         return r.ok() ? ui::Transition::pop() : ui::Transition::stay();
     });
     return std::unique_ptr<ui::Screen>{std::move(box)};
+}
+
+std::unique_ptr<sim::TurnRules> session_turn_rules(const Session& session) {
+    return make_turn_rules(*session.rules, active_rule_options(session));
 }
 
 ui::Transition buy_flow(Session& session, std::uint16_t colony) {

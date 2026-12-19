@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The small star map in the bottom bar of the colonies list (docs/re/colonies-list.md "Star map box"): every star of
+// the galaxy as a 3 x 3 picture in its owner's colour, and the line to the colony carried colonists would go to.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/sim/colonies_list_view.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/surface.hpp"
+
+namespace openmoo2::ui {
+
+inline constexpr render::Rect kListMapBox{380, 349, 128, 91};
+inline constexpr render::Point kListMapNameAt{444, 431};  // centre column and top of the star name
+inline constexpr std::size_t kListMapPictures = 11;       // sim::ListMapStar::picture
+inline constexpr std::size_t kListMapFrames = 8;
+
+struct ListMapArt {
+    std::array<std::array<std::shared_ptr<const render::Sprite>, kListMapFrames>, kListMapPictures> stars{};
+};
+[[nodiscard]] Expected<ListMapArt, std::string> load_list_map_art(Assets& assets);
+
+// The middle of a star's picture.
+[[nodiscard]] render::Point list_map_star_at(const sim::ColoniesListView& view, std::size_t star);
+// The star's mouse field; its scale differs a little from the picture's, as in the original.
+[[nodiscard]] render::Rect list_map_star_field(const sim::ColoniesListView& view, std::size_t star);
+[[nodiscard]] std::optional<std::size_t> list_map_star_under(const sim::ColoniesListView& view, render::Point at);
+
+// `scanned` = the star the box names (-1 none); it runs through its frames, `pass` counts them.
+void draw_list_map(Surface& surface, const ListMapArt& art, const sim::ColoniesListView& view, std::int32_t scanned,
+                   std::uint32_t pass);
+
+// The moving line between two stars of the box.
+void draw_list_map_line(Surface& surface, const sim::ColoniesListView& view, std::size_t from, std::size_t to,
+                        std::uint32_t pass);
+
+}  // namespace openmoo2::ui

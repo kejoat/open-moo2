@@ -8,6 +8,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/ui/colony_marks.hpp"
+#include "openmoo2/ui/list_map_box.hpp"
+#include "openmoo2/ui/pointer.hpp"
+#include "openmoo2/ui/pop_icons.hpp"
 
 using namespace openmoo2;
 
@@ -432,4 +437,204 @@ TEST_CASE("colonies list screen: the wheel scrolls by rows and selects the row u
     wheel.wheel = -50;
     screen.handle(wheel);
     CHECK(screen.state().first == 2);
+}
+
+namespace {
+
+ui::InputEvent right_click(std::int32_t x, std::int32_t y) {
+    ui::InputEvent e = mouse(ui::InputEvent::Type::mouse_down, x, y);
+    e.button = ui::MouseButton::right;
+    return e;
+}
+
+// Twelve colonies whose third visible row (slot 104) has three farmers, a conquered one and a worker.
+sim::ColoniesListView colonies_with_people() {
+    sim::ColoniesListView view = twelve_colonies();
+    view.rows[4].view.pops = {{.race = 0, .job = 0},
+                              {.race = 0, .job = 0},
+                              {.race = 0, .job = 1},
+                              {.race = 0, .job = 0, .conquered = true},
+                              {.race = 0, .job = 0}};
+    return view;
+}
+
+}  // namespace
+
+TEST_CASE("colonies list screen: every visible row reacts, also after scrolling and sorting (#251)", "[ui][colonies]") {
+    std::vector<std::uint16_t> opened;
+    std::vector<std::uint16_t> built;
+    std::vector<std::uint16_t> bought;
+    ui::ColoniesListScreen screen(
+        twelve_colonies(), test_art(),
+        [&](std::uint16_t c) {
+            opened.push_back(c);
+            return ui::Transition::stay();
+        },
+        [&](std::uint16_t c) {
+            bought.push_back(c);
+            return ui::Transition::stay();
+        },
+        {},
+        [&](std::uint16_t c) {
+            built.push_back(c);
+            return ui::Transition::stay();
+        });
+    const auto click_all = [&] {
+        opened.clear();
+        built.clear();
+        bought.clear();
+        for (std::int32_t r = 0; r < 10; ++r) {
+            screen.handle(mouse(ui::InputEvent::Type::mouse_down, 50, 50 + 31 * r));
+            screen.handle(mouse(ui::InputEvent::Type::mouse_down, 550, 50 + 31 * r));
+            screen.handle(mouse(ui::InputEvent::Type::mouse_down, 605, 45 + 31 * r));
+        }
+    };
+    click_all();  // opened at the end: the colonies 3 to 12
+    CHECK(opened == std::vector<std::uint16_t>{102, 103, 104, 105, 106, 107, 108, 109, 110, 111});
+    CHECK(built == opened);
+    CHECK(bought == opened);
+    screen.handle(key('p'));  // by population: the last colony first, from the top
+    click_all();
+    CHECK(opened == std::vector<std::uint16_t>{111, 100, 101, 102, 103, 104, 105, 106, 107, 108});
+    CHECK(built == opened);
+    screen.handle(key('-'));  // one row down
+    click_all();
+    CHECK(opened.front() == 100);
+    CHECK(opened.back() == 109);
+    screen.handle(key('+'));
+    CHECK(screen.state().first == 0);
+}
+
+TEST_CASE("colonies list screen: colonists are picked up in a job cell and put down in another one (#251)",
+          "[ui][colonies]") {
+    struct Drop {
+        ui::CarriedColonists carried;
+        std::uint16_t to = 0;
+        std::int8_t job = 0;
+        bool operator==(const Drop&) const = default;
+    };
+    std::vector<Drop> drops;
+    std::optional<ui::CarriedColonists> left;
+    std::size_t noticed = 0;
+    const auto art = test_art();
+    ui::ColoniesListScreen screen(colonies_with_people(), art, [](std::uint16_t) { return ui::Transition::pop(); });
+    screen.set_colonist_handlers(
+        {.pick_up = [&](ui::CarriedColonists c) -> std::optional<ui::ColoniesListScreen::Update> {
+             sim::ColoniesListView view = colonies_with_people();
+             auto& pops = view.rows[c.colony - 100U].view.pops;
+             for (const std::uint8_t k : ui::pops_picked_up(pops, c.pop)) {
+                 pops[k].employed = false;
+             }
+             return ui::ColoniesListScreen::Update{.view = std::move(view), .art = art};
+         },
+         .drop =
+             [&](ui::CarriedColonists c, std::uint16_t to, std::int8_t job,
+                 const ui::ColoniesListScreen::ColonistHandlers::Done& done) {
+                 drops.push_back({c, to, job});
+                 done(left);
+                 return ui::Transition::stay();
+             },
+         .notice =
+             [&](std::size_t number) {
+                 noticed = number;
+                 return ui::Transition::stay();
+             }});
+    // Row 2 = colony 104: its second farmer, the one under the pointer and the identical ones after it.
+    CHECK(screen.pointer_cursor({135, 110}) == ui::kPointerNormal);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 135, 110));
+    REQUIRE(screen.state().carried);
+    CHECK(*screen.state().carried == ui::CarriedColonists{.colony = 104, .pop = 1});
+    CHECK(screen.pointer_cursor({135, 110}) == ui::kPointerNone);
+    // A drop on the workers of the same colony.
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 300, 110));
+    REQUIRE(drops.size() == 1);
+    CHECK(drops[0] == Drop{{.colony = 104, .pop = 1}, 104, 1});
+    CHECK_FALSE(screen.state().carried);
+    // Again, to the scientists of another row; one colonist stays in hand.
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 105, 110));
+    CHECK(*screen.state().carried == ui::CarriedColonists{.colony = 104, .pop = 0});
+    left = ui::CarriedColonists{.colony = 104, .pop = 0};
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 400, 50));
+    CHECK(drops[1] == Drop{{.colony = 104, .pop = 0}, 102, 2});
+    CHECK(screen.state().carried == left);
+    // A click on a name sends them there with their job instead of opening the colony.
+    left.reset();
+    CHECK(screen.handle(mouse(ui::InputEvent::Type::mouse_down, 50, 50 + 31 * 5)).kind == ui::Transition::Kind::stay);
+    CHECK(drops[2] == Drop{{.colony = 104, .pop = 0}, 107, sim::kKeepJob});
+    CHECK_FALSE(screen.state().carried);
+    // An empty job cell gives nothing to pick up.
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 400, 110));
+    CHECK_FALSE(screen.state().carried);
+    CHECK(noticed == 0);
+}
+
+TEST_CASE("colonies list screen: a right click on a name shows the planet until the next click (#251)",
+          "[ui][colonies]") {
+    int opened = 0;
+    ui::ColoniesListScreen screen(twelve_colonies(), test_art(), [&](std::uint16_t) {
+        ++opened;
+        return ui::Transition::stay();
+    });
+    screen.handle(right_click(50, 50 + 31 * 3));
+    CHECK(screen.state().summary);
+    CHECK(screen.state().selected == 105);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, 50, 50));
+    CHECK(screen.state().selected == 105);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 50, 50));
+    CHECK_FALSE(screen.state().summary);
+    CHECK(opened == 0);
+    screen.handle(right_click(300, 50));  // a job cell
+    CHECK_FALSE(screen.state().summary);
+}
+
+TEST_CASE("colonies list screen: the stars of the small map select and scroll (#251)", "[ui][colonies]") {
+    sim::ColoniesListView view = twelve_colonies();
+    view.map_scale = 10;
+    view.stars = {{.name = "A", .x = 100, .y = 100, .picture = 0, .colony = 101},
+                  {.name = "B", .x = 300, .y = 200, .picture = 8, .colony = sim::kMapStarKeepsColony}};
+    ui::ColoniesListScreen screen(view, test_art(), nullptr);
+    const render::Rect a = ui::list_map_star_field(view, 0);
+    const render::Rect b = ui::list_map_star_field(view, 1);
+    CHECK(ui::kListMapBox.contains(ui::list_map_star_at(view, 0)));
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, a.x, a.y));
+    CHECK(screen.state().selected == 101);
+    CHECK(screen.state().scanned_star == 0);
+    CHECK(screen.state().first == 2);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, b.x + 4, b.y + 4));
+    CHECK(screen.state().selected == 101);
+    CHECK(screen.state().scanned_star == 1);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, a.x + 2, a.y + 2));
+    CHECK(screen.state().first == 1);  // colony 101 is the first visible row
+}
+
+TEST_CASE("pop icons: the order of a row and the colonist under the pointer (#251)", "[ui][colonies]") {
+    const std::vector<sim::PopSight> pops = {{.race = 3, .job = 0, .conquered = true, .empire = 3},
+                                             {.race = 0, .job = 0, .empire = 8},
+                                             {.race = 0, .job = 0, .empire = 9},
+                                             {.race = 2, .job = 0, .empire = 2},
+                                             {.race = 1, .job = 0, .empire = 1},
+                                             {.race = 1, .job = 1, .empire = 1}};
+    const std::vector<std::uint8_t> row = ui::pops_in_row(pops, 0);
+    CHECK(row == std::vector<std::uint8_t>{4, 3, 0, 2, 1});
+    CHECK(ui::pop_icon_entry(pops[4]) == 13 + 1);
+    CHECK(ui::pop_icon_entry(pops[5]) == 13 + 3);
+    CHECK(ui::pop_icon_entry(pops[0]) == 3 * 13 + 12);
+    CHECK(ui::pop_icon_entry(pops[1]) == 169);
+    CHECK(ui::pop_icon_entry(pops[2]) == 170);
+    CHECK(ui::pop_under(row, 101, 20, 101) == 4);
+    CHECK(ui::pop_under(row, 101, 20, 121) == 4);
+    CHECK(ui::pop_under(row, 101, 20, 122) == 3);
+    CHECK(ui::pop_under(row, 101, 20, 400) == 1);
+    CHECK_FALSE(ui::pop_under({}, 101, 20, 101));
+}
+
+TEST_CASE("morale faces: one face per two steps, none for the governments without morale (#251)", "[ui][colonies]") {
+    CHECK(ui::morale_faces(6, 2).count == 3);
+    CHECK(ui::morale_faces(6, 2).good);
+    CHECK(ui::morale_faces(-5, 2).count == 2);
+    CHECK_FALSE(ui::morale_faces(-5, 2).good);
+    CHECK(ui::morale_faces(100, 0).count == 20);
+    CHECK(ui::morale_faces(10, 6).count == 0);
+    CHECK(ui::squeezed_step(106, 366, 30, 3) == 30);
+    CHECK(ui::squeezed_step(106, 366, 30, 20) == 12);
 }

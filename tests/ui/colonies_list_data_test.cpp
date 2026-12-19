@@ -4,11 +4,12 @@
 // saves, owner's PC only; docs/re/colonies-list.md "Verification"). Runs when MOO2_LBX_DIR names the data folder and
 // OPENMOO2_COLONIES_CASES a local text file with one case per line:
 //
-//   <save.GAM> <capture.png> [keys=<chars>] [hover=x,y] [ignore=x,y,w,h]...
+//   <save.GAM> <capture.png> [keys=<chars>] [hover=x,y] [right=x,y] [ticks=n] [ignore=x,y,w,h]...
 //
 // `keys` are replayed on a fresh list: n p f i s r b choose the sort order, '<' scrolls up one row, '>' down one;
-// `hover` moves the pointer there last. Every pixel of the 640x480 screen is compared with the capture except the star
-// map box (not drawn yet) and the `ignore` rectangles (the mouse pointer of the capture, for instance).
+// `hover` moves the pointer there last, `right` clicks there with the right button (the planet summary), `ticks` lets
+// the time run (the moving star of the small map). Every pixel of the 640x480 screen is compared with the capture
+// except the `ignore` rectangles (the mouse pointer of the capture, for instance).
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -29,9 +30,6 @@ using namespace openmoo2;
 
 namespace {
 
-// Not drawn yet: the star map box of the bottom bar.
-constexpr render::Rect kMapBox{377, 346, 136, 95};
-
 bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     for (const render::Rect& r : rects) {
         if (r.contains(p)) {
@@ -39,6 +37,10 @@ bool inside(const std::vector<render::Rect>& rects, render::Point p) {
         }
     }
     return false;
+}
+
+render::Point point_of(const std::string& text) {
+    return {std::stoi(text.substr(0, text.find(','))), std::stoi(text.substr(text.find(',') + 1))};
 }
 
 sim::EconomyRules classic_rules() {
@@ -74,16 +76,21 @@ TEST_CASE("colonies list: the screen equals DOSBox captures of the original (nee
         std::string save_path;
         std::string capture_path;
         words >> save_path >> capture_path;
-        std::vector<render::Rect> ignore{kMapBox};
+        std::vector<render::Rect> ignore;
         std::string keys;
         std::optional<render::Point> hover;
+        std::optional<render::Point> right;
+        int ticks = 0;
         std::string word;
         while (words >> word) {
             if (word.rfind("keys=", 0) == 0) {
                 keys = word.substr(5);
             } else if (word.rfind("hover=", 0) == 0) {
-                const auto comma = word.find(',');
-                hover = render::Point{std::stoi(word.substr(6, comma - 6)), std::stoi(word.substr(comma + 1))};
+                hover = point_of(word.substr(6));
+            } else if (word.rfind("right=", 0) == 0) {
+                right = point_of(word.substr(6));
+            } else if (word.rfind("ticks=", 0) == 0) {
+                ticks = std::stoi(word.substr(6));
             } else {
                 REQUIRE(word.rfind("ignore=", 0) == 0);
                 std::stringstream numbers(word.substr(7));
@@ -121,6 +128,16 @@ TEST_CASE("colonies list: the screen equals DOSBox captures of the original (nee
             e.type = ui::InputEvent::Type::mouse_move;
             e.pos = *hover;
             screen.handle(e);
+        }
+        if (right) {
+            ui::InputEvent e;
+            e.type = ui::InputEvent::Type::mouse_down;
+            e.button = ui::MouseButton::right;
+            e.pos = *right;
+            screen.handle(e);
+        }
+        for (int t = 0; t < ticks; ++t) {
+            screen.tick();
         }
         ui::Surface surface;
         screen.draw(surface);

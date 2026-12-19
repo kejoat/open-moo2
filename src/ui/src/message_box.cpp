@@ -217,7 +217,6 @@ NoticeLayout draw_notice_frame_at(Surface& surface, const NoticeBoxArt& art, con
     if (art.close[0]) {
         surface.draw(remapped_sprite(*art.close[0], remap), geo.close_at);
     }
-    return geo;
 }
 
 void draw_notice_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view text,

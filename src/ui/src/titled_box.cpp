@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/titled_box.hpp"
+
+#include <algorithm>
+#include <utility>
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::int32_t kMapBoxX = 84;
+constexpr std::int32_t kMapTop = 21, kMapHeight = 400, kLeastTop = 5;
+constexpr render::Point kTitleAt{190, 11};  // centre column and top, from the box's corner
+constexpr std::int32_t kTitleWidth = 380;
+constexpr render::Point kBodyAt{20, 42};
+constexpr std::size_t kTitleFont = 5, kSmallestTitleFont = 3;
+constexpr std::int32_t kTitleSpacing = 2;
+
+// The largest font and spacing in which the title is narrower than the box.
+render::TextStyle fitted_title(const render::FontSet& fonts, std::string_view title) {
+    render::TextStyle style;
+    style.font = kTitleFont;
+    style.hspace = kTitleSpacing;
+    while (render::text_width(fonts, style, title) >= kTitleWidth) {
+        if (*style.hspace > 1) {
+            style.hspace = *style.hspace - 1;
+        } else if (style.font > kSmallestTitleFont) {
+            --style.font;
+            style.hspace = kTitleSpacing;
+        } else {
+            break;
+        }
+    }
+    return style;
+}
+
+}  // namespace
+
+NoticeLayout titled_box_layout(std::int32_t text_height, BoxPlace place) noexcept {
+    NoticeLayout geo = notice_layout(text_height);
+    if (place == BoxPlace::map) {
+        const std::int32_t top = std::max(kLeastTop, (kMapHeight - (text_height + kNoticeExtra)) / 2 + kMapTop);
+        geo.close_at.x += kMapBoxX - geo.at.x;
+        geo.close_at.y += top - geo.at.y;
+        geo.at = {kMapBoxX, top};
+    }
+    return geo;
+}
+
+void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view title,
+                     std::string_view text, std::uint8_t text_base, BoxPlace place) {
+    render::ParagraphStyle body;
+    body.font = kNoticeFont;
+    body.colours.fill(notice_text_ramp(art, surface, text_base));
+    body.outline_style = 0;
+    const render::ParagraphLayout layout = render::layout_paragraph(fonts, body, text, kNoticeTextWidth);
+    const std::int32_t height = static_cast<std::int32_t>(layout.lines.size()) * layout.pitch - 1;
+    const NoticeLayout geo = titled_box_layout(height, place);
+    draw_notice_frame_at(surface, art, geo);
+    render::TextStyle style = fitted_title(fonts, title);
+    style.colours = body.colours[0];
+    render::draw_text(surface.pixels(), fonts, style,
+                      {geo.at.x + kTitleAt.x - render::text_width(fonts, style, title) / 2, geo.at.y + kTitleAt.y},
+                      title, nullptr);
+    render::draw_paragraph(surface.pixels(), fonts, layout, {geo.at.x + kBodyAt.x, geo.at.y + kBodyAt.y}, nullptr);
+}
+
+TitledBoxScreen::TitledBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
+                                 std::string title, std::string text, std::uint8_t text_base, BoxPlace place)
+    : art_(std::move(art)),
+      fonts_(std::move(fonts)),
+      title_(std::move(title)),
+      text_(std::move(text)),
+      text_base_(text_base),
+      place_(place) {}
+
+Transition TitledBoxScreen::handle(const InputEvent& event) {
+    if (event.type != InputEvent::Type::key_down && event.type != InputEvent::Type::mouse_down) {
+        return Transition::stay();
+    }
+    if (follow_up_) {
+        Transition next = follow_up_();
+        if (next.kind == Transition::Kind::push && next.next) {
+            return Transition::replace(std::move(next.next));
+        }
+    }
+    return Transition::pop();
+}
+
+void TitledBoxScreen::draw(Surface& surface) {
+    if (art_ && fonts_) {
+        draw_titled_box(surface, *art_, *fonts_, title_, text_, text_base_, place_);
+    }
+}
+
+}  // namespace openmoo2::ui

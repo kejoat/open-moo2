@@ -9,9 +9,13 @@
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/ui/colony_marks.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/planet_words.hpp"
+#include "openmoo2/ui/pointer.hpp"
+#include "openmoo2/ui/pop_icons.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -19,13 +23,14 @@ namespace {
 constexpr std::string_view kColsum = "COLSUM.LBX";
 constexpr std::string_view kColony2 = "COLONY2.LBX";
 constexpr std::string_view kRaceIcons = "RACEICON.LBX";
-constexpr std::size_t kRaceIconStride = 13;
 constexpr std::size_t kWeeBase = 27;  // COLONY2.LBX: the small production icons are the big set's numbers + 27
 
 // E string numbers (docs/re/colonies-list.md "Texts"): printf formats and words of the list.
 constexpr std::size_t kFmtPlain = 0x46;
 constexpr std::size_t kFmtScan = 0x4A;
 constexpr std::size_t kFmtName = 0x51;
+constexpr std::size_t kFmtEvent = 0x55;
+constexpr std::size_t kCannotPickUp = 0x17E;
 constexpr std::size_t kFmtItemTurns = 0x27;
 constexpr std::size_t kFmtAutoTurns = 0x5C;
 constexpr std::size_t kFmtAutoOnly = 0x5D;
@@ -114,6 +119,41 @@ std::int32_t squeezed_pitch(std::int32_t pitch, std::int32_t width, std::int32_t
     return std::min(pitch, std::max(1, width / std::max(1, count)));
 }
 
+// The step of the colonists of a job column.
+std::int32_t pop_pitch(std::uint8_t job, std::size_t count) {
+    return squeezed_pitch(30, kListPopLimit[job] - 10 - kListPopX[job] - 10, static_cast<std::int32_t>(count));
+}
+
+constexpr std::uint32_t kTicksPerPass = 4;
+constexpr std::uint32_t kTicksPerBlink = 18;  // 0.3 s
+constexpr render::Point kMoraleAt{106, 422};
+constexpr std::int32_t kMoraleLimit = 366;
+constexpr std::uint8_t kDarkClass = 2;  // blend class of the colonist under the pointer
+
+// The word of an event (E string) and whether it is a good one.
+struct EventWord {
+    std::size_t string = 0;
+    bool good = false;
+};
+EventWord event_word(std::int16_t event) {
+    switch (event) {
+        case 2:
+            return {0xF0, false};
+        case 14:
+            return {0x19E, false};
+        case 16:
+            return {0x19F, false};
+        case 17:
+            return {0xCE, true};
+        case 24:
+            return {0x18E, false};
+        case 25:
+            return {0xB6, false};
+        default:
+            return {};
+    }
+}
+
 int stricmp_ascii(std::string_view a, std::string_view b) {
     const std::size_t n = std::min(a.size(), b.size());
     for (std::size_t i = 0; i < n; ++i) {
@@ -140,6 +180,23 @@ std::string strip_colour_codes(std::string_view text) {
 }
 
 }  // namespace
+
+render::Rect list_name_field(std::size_t row) noexcept {
+    render::Rect r = kListNameField;
+    r.y += kListRowPitch * static_cast<std::int32_t>(row);
+    return r;
+}
+
+render::Rect list_queue_field(std::size_t row) noexcept {
+    render::Rect r = kListQueueField;
+    r.y += kListRowPitch * static_cast<std::int32_t>(row);
+    return r;
+}
+
+render::Rect list_job_field(std::size_t row, std::uint8_t job) noexcept {
+    return {kListPopX[job], kListFieldTop - 1 + kListRowPitch * static_cast<std::int32_t>(row),
+            kListPopLimit[job] - 1 - kListPopX[job], 31};
+}
 
 std::string ColoniesListTexts::e_string(std::size_t number) const {
     if (!e) {
@@ -184,6 +241,12 @@ std::string colonies_list_queue_text(const ColoniesListTexts& texts, const sim::
 }
 
 std::string colonies_list_name_text(const ColoniesListTexts& texts, const sim::ColoniesListRow& row) {
+    if (const EventWord event = event_word(row.event); event.string != 0) {
+        const std::string word = texts.e_string(event.string);
+        return format_game_text(texts.e_string(kFmtEvent),
+                                std::array<FormatArg, 3>{std::string_view{row.planet_name}, event.good ? kSet1 : kSet2,
+                                                         std::string_view{word}});
+    }
     const std::string_view before = row.blockaded ? kSet2 : std::string_view{};
     const std::string after = row.blockaded ? texts.e_string(kBlockadeText) : std::string{};
     return format_game_text(
@@ -331,13 +394,25 @@ Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list
     }
     for (const sim::ColoniesListRow& row : view.rows) {
         for (const sim::PopSight& p : row.view.pops) {
-            const std::size_t entry = static_cast<std::size_t>(p.race) * kRaceIconStride +
-                                      (p.conquered ? 12U : static_cast<std::size_t>(2 * p.job + 1));
+            const std::size_t entry = pop_icon_entry(p);
             if (!art->race_icons.contains(entry)) {
                 art->race_icons[entry] = load(kRaceIcons, entry);
             }
         }
     }
+    art->faces = {load(kColony2, 43), load(kColony2, 44)};
+    art->carry_cursor = load(kColony2, 52);
+    if (auto map = load_list_map_art(assets)) {
+        art->map = std::move(*map);
+    } else {
+        fail(map.error());
+    }
+    if (auto summary = load_planet_summary_art(assets, view)) {
+        art->summary = std::move(*summary);
+    } else {
+        fail(summary.error());
+    }
+    art->german = assets.language() == 1;
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
     } else {
@@ -374,6 +449,28 @@ void draw_text_box(Surface& surface, const ColoniesListArt& art, const render::P
     }
     const auto& clip = surface.clip();
     render::draw_paragraph(surface.pixels(), *art.fonts, layout, origin, clip ? &*clip : nullptr);
+}
+
+// The colonists under the pointer while they are carried: the cursor picture and one icon per colonist beside it.
+void draw_carried(Surface& surface, const ColoniesListArt& art, const sim::ColoniesListView& view,
+                  const ColoniesListState& state) {
+    const auto row = std::ranges::find(view.rows, state.carried->colony, &sim::ColoniesListRow::colony);
+    if (row == view.rows.end()) {
+        return;
+    }
+    surface.set_clip(kWholeScreen);
+    draw_sprite(surface, art.carry_cursor, state.pointer);
+    render::Point at{state.pointer.x + 5, state.pointer.y - 10};
+    for (const sim::PopSight& p : row->view.pops) {
+        if (p.employed) {
+            continue;
+        }
+        if (const auto icon = art.race_icons.find(pop_icon_entry(p)); icon != art.race_icons.end()) {
+            draw_sprite(surface, icon->second, at);
+        }
+        at.x += 20;
+    }
+    surface.clear_clip();
 }
 
 // The scroll thumb and the corner dots of its track (docs/re/colonies-list.md "Scroll bar").
@@ -431,28 +528,38 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
         const sim::ColoniesListRow& row = view.rows[state.order[at]];
         const auto y = kListRowTop + kListRowPitch * static_cast<std::int32_t>(r);
         for (std::uint8_t job = 0; job < sim::kJobCount; ++job) {
-            std::vector<const sim::PopSight*> pops;
-            for (const sim::PopSight& p : row.view.pops) {
-                if (p.job == job && p.employed) {
-                    pops.push_back(&p);
-                }
+            if (job == 0 && !row.grows_food && art.fonts) {
+                const render::Rect box{kListPopX[0], y + (art.german ? -1 : 5), kListPopLimit[0] - 10 - kListPopX[0],
+                                       art.german ? 34 : 28};
+                draw_no_farming_text(surface, *art.fonts, list_style(3, false), art.texts.e_string(kNoFarmingText),
+                                     box);
             }
-            const std::int32_t x0 = kListPopX[job];
-            const std::int32_t width = kListPopLimit[job] - 10 - x0 - 10;
-            const std::int32_t pitch = squeezed_pitch(30, width, static_cast<std::int32_t>(pops.size()));
+            const std::vector<std::uint8_t> pops = pops_in_row(row.view.pops, job);
+            const std::int32_t pitch = pop_pitch(job, pops.size());
             for (std::size_t i = 0; i < pops.size(); ++i) {
-                const std::size_t entry = static_cast<std::size_t>(pops[i]->race) * kRaceIconStride +
-                                          (pops[i]->conquered ? 12U : static_cast<std::size_t>(2 * job + 1));
-                const auto icon = art.race_icons.find(entry);
-                if (icon != art.race_icons.end()) {
-                    draw_sprite(surface, icon->second, {x0 + pitch * static_cast<std::int32_t>(i), y});
+                const auto icon = art.race_icons.find(pop_icon_entry(row.view.pops[pops[i]]));
+                if (icon == art.race_icons.end() || !icon->second) {
+                    continue;
+                }
+                const render::Point icon_at{kListPopX[job] + pitch * static_cast<std::int32_t>(i), y};
+                const render::BlendTable* blends = surface.blend_table();
+                if (state.pop_lit && state.scanned_pop == pops[i] && state.selected == row.colony &&
+                    blends != nullptr) {
+                    render::Sprite dark = *icon->second;
+                    for (std::uint8_t& value : dark.bytes) {
+                        value = value == 0 ? value : blends->apply(kDarkClass, value);
+                    }
+                    surface.draw(dark, icon_at);
+                } else {
+                    surface.draw(*icon->second, icon_at);
                 }
             }
         }
         if (art.fonts) {
             const bool selected = static_cast<std::int32_t>(row.colony) == state.selected;
-            const auto layout = render::squeeze_paragraph(*art.fonts, list_style(2, selected),
-                                                          colonies_list_name_text(art.texts, row), 89, 23);
+            const auto layout =
+                render::squeeze_paragraph(*art.fonts, list_style(2, selected), colonies_list_name_text(art.texts, row),
+                                          row.event >= 0 ? 87 : 89, 23);
             draw_text_box(surface, art, layout, {12, y + (23 - layout.height()) / 2});
             if (overlays != nullptr && overlays->list_growth) {
                 // Under the name; the colour switch of a negative growth is the game's own red.
@@ -478,7 +585,9 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
         }
     }
 
-    // The selected colony: scan text and the small production icon rows.
+    draw_list_map(surface, art.map, view, state.scanned_star, state.pass);
+
+    // The selected colony: scan text, the small production icon rows and the morale faces.
     const sim::ColoniesListRow* selected = nullptr;
     for (const sim::ColoniesListRow& row : view.rows) {
         if (static_cast<std::int32_t>(row.colony) == state.selected) {
@@ -506,6 +615,31 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
                             {0x6A + pitch * static_cast<std::int32_t>(i), 349 + 18 * static_cast<std::int32_t>(kind)});
             }
         }
+        const MoraleFaces faces = morale_faces(selected->morale, view.government);
+        if (const auto& face = art.faces[faces.good ? 0 : 1]) {
+            draw_morale_faces(surface, *face, faces.count, kMoraleAt, kMoraleLimit);
+        }
+    }
+    if (state.scanned_star >= 0 && static_cast<std::size_t>(state.scanned_star) < view.stars.size() && art.fonts) {
+        render::TextStyle style;
+        style.font = 1;
+        style.colours = kNormal;
+        style.outline_style = 1;
+        style.outline_colour = 0x50;
+        const std::string& name = view.stars[static_cast<std::size_t>(state.scanned_star)].name;
+        render::draw_text(surface.pixels(), *art.fonts, style,
+                          {kListMapNameAt.x - render::text_width(*art.fonts, style, name) / 2, kListMapNameAt.y}, name,
+                          nullptr);
+    }
+    if (state.carried && selected != nullptr) {
+        if (const auto from = std::ranges::find(view.rows, state.carried->colony, &sim::ColoniesListRow::colony);
+            from != view.rows.end()) {
+            draw_list_map_line(surface, view, from->star, selected->star, state.pass);
+        }
+    }
+    if (state.summary && selected != nullptr && art.fonts && art.texts.e) {
+        draw_planet_summary(surface, art.summary, *art.fonts, list_style(1, false), *selected,
+                            planet_summary_text(*art.texts.e, *selected, view.race_name));
     }
 
     if (art.fonts) {
@@ -522,6 +656,9 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
         draw_sprite(surface, on ? art.sort_selected[i] : art.sort_normal[i], {kListSortX[i], kListSortY});
     }
     draw_sprite(surface, art.return_button, kListReturnAt);
+    if (state.carried && !state.box_open) {
+        draw_carried(surface, art, view, state);
+    }
 }
 
 ColoniesListScreen::ColoniesListScreen(sim::ColoniesListView view, std::shared_ptr<const ColoniesListArt> art,
@@ -537,7 +674,9 @@ ColoniesListScreen::ColoniesListScreen(sim::ColoniesListView view, std::shared_p
     // The original selects the first colony of the sorted list when it opens.
     if (!state_.order.empty()) {
         state_.selected = view_.rows[state_.order.front()].colony;
+        state_.scanned_star = view_.rows[state_.order.front()].star;
     }
+    real_ = {.view = view_, .art = art_};
 }
 
 void ColoniesListScreen::sort_by(ColoniesSort sort) {
@@ -546,8 +685,23 @@ void ColoniesListScreen::sort_by(ColoniesSort sort) {
     state_.first = 0;  // the original scrolls back to the top when the order changes
 }
 
-// The game changed: take the new rows, keep the sort order, the scroll position and the selected colony (the original
-// draws the list from the game's tables on every pass).
+// Takes new rows: the order, the scroll position and the selected colony stay (the original draws the list from the
+// game's tables on every pass and sorts it only when a button is pressed).
+void ColoniesListScreen::show(Update update) {
+    const bool same = std::ranges::equal(view_.rows, update.view.rows, {}, &sim::ColoniesListRow::colony,
+                                         &sim::ColoniesListRow::colony);
+    view_ = std::move(update.view);
+    art_ = std::move(update.art);
+    if (!same) {
+        state_.order = colonies_list_order(view_, art_->texts);
+        if (state_.sort != ColoniesSort::name) {
+            colonies_list_sort(state_.order, view_, art_->texts, state_.sort);
+        }
+        const std::size_t n = state_.order.size();
+        state_.first = n < kListRows ? 0 : std::min(state_.first, n - kListRows);
+    }
+}
+
 void ColoniesListScreen::refresh() {
     if (!refresh_) {
         return;
@@ -556,14 +710,19 @@ void ColoniesListScreen::refresh() {
     if (!update || !update->art) {
         return;
     }
-    view_ = std::move(update->view);
-    art_ = std::move(update->art);
-    state_.order = colonies_list_order(view_, art_->texts);
-    if (state_.sort != ColoniesSort::name) {
-        colonies_list_sort(state_.order, view_, art_->texts, state_.sort);
+    real_ = std::move(*update);
+    carry(state_.carried);  // the carried colonists stay in hand while BUY changes the game
+}
+
+// Takes colonists in hand, or none: the list shows their colony without their work.
+void ColoniesListScreen::carry(std::optional<CarriedColonists> colonists) {
+    std::optional<Update> without;
+    if (colonists && colonists_.pick_up) {
+        without = colonists_.pick_up(*colonists);
     }
-    const std::size_t n = state_.order.size();
-    state_.first = n < kListRows ? 0 : std::min(state_.first, n - kListRows);
+    state_.carried = without && without->art ? colonists : std::nullopt;
+    state_.scanned_pop = -1;
+    show(state_.carried ? std::move(*without) : real_);
 }
 
 void ColoniesListScreen::scroll(std::int32_t rows) {
@@ -576,12 +735,153 @@ void ColoniesListScreen::scroll(std::int32_t rows) {
     state_.first = static_cast<std::size_t>(next);
 }
 
+const sim::ColoniesListRow* ColoniesListScreen::row_at(std::size_t row) const {
+    const std::size_t at = state_.first + row;
+    return row < kListRows && at < state_.order.size() ? &view_.rows[state_.order[at]] : nullptr;
+}
+
+std::optional<std::uint8_t> ColoniesListScreen::pop_at(std::size_t row, std::uint8_t job, std::int32_t x) const {
+    const sim::ColoniesListRow* r = row_at(row);
+    if (r == nullptr) {
+        return std::nullopt;
+    }
+    const std::vector<std::uint8_t> pops = pops_in_row(r->view.pops, job);
+    return pop_under(pops, kListPopX[job], pop_pitch(job, pops.size()), x);
+}
+
+// The pointer over a row selects its colony, over a colonist marks it, over a star of the small map names the star and
+// selects the viewer's colony there.
+void ColoniesListScreen::hover(render::Point at) {
+    state_.scanned_pop = -1;
+    if (const auto star = list_map_star_under(view_, at)) {
+        state_.scanned_star = static_cast<std::int32_t>(*star);
+        if (const std::int32_t colony = view_.stars[*star].colony; colony != sim::kMapStarKeepsColony) {
+            state_.selected = colony;
+        }
+        return;
+    }
+    if (at.x < kListNameField.x || at.x >= kListQueueField.x + kListQueueField.w + 22 || at.y < kListFieldTop) {
+        return;
+    }
+    const auto row = static_cast<std::size_t>((at.y - kListFieldTop) / kListFieldHeight);
+    const sim::ColoniesListRow* r = row_at(row);
+    if (r == nullptr) {
+        return;
+    }
+    state_.selected = r->colony;
+    state_.scanned_star = r->star;
+    for (std::uint8_t job = 0; job < sim::kJobCount; ++job) {
+        if (list_job_field(row, job).contains(at)) {
+            state_.scanned_pop = pop_at(row, job, at.x).value_or(-1);
+        }
+    }
+}
+
+// A click on visible row `row`: the name, a job cell, the queue text or BUY.
+Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
+    const std::uint16_t colony = row_at(row)->colony;
+    const auto put_down = [&](std::int8_t job) {
+        return colonists_.drop(*state_.carried, colony, job,
+                               [this](std::optional<CarriedColonists> left) { carry(left); });
+    };
+    if (list_name_field(row).contains(at)) {
+        if (state_.carried && colonists_.drop) {
+            return put_down(sim::kKeepJob);
+        }
+        return open_colony_ ? open_colony_(colony) : Transition::stay();
+    }
+    // BUY: every row's button is a mouse field, also a dimmed one (the original then explains the refusal).
+    if (const auto& button = art_->buy[row];
+        buy_ && button && render::Rect{kListBuyX, kListBuyY[row], button->size.w, button->size.h}.contains(at)) {
+        Transition next = buy_(colony);
+        refresh();
+        return next;
+    }
+    // The queue text opens the build screen (docs/re/build-screen.md "Opening"); carried colonists go back to work.
+    if (open_build_ && list_queue_field(row).contains(at)) {
+        carry(std::nullopt);
+        return open_build_(colony);
+    }
+    for (std::uint8_t job = 0; job < sim::kJobCount; ++job) {
+        if (!list_job_field(row, job).contains(at)) {
+            continue;
+        }
+        if (state_.carried && colonists_.drop) {
+            return put_down(static_cast<std::int8_t>(job));
+        }
+        const auto pop = pop_at(row, job, at.x);
+        if (!pop || !colonists_.pick_up) {
+            break;
+        }
+        constexpr std::uint8_t kStaysKind = 9;
+        if (row_at(row)->view.pops[*pop].empire == kStaysKind) {
+            return colonists_.notice ? colonists_.notice(kCannotPickUp) : Transition::stay();
+        }
+        carry(CarriedColonists{.colony = colony, .pop = *pop});
+        break;
+    }
+    return Transition::stay();
+}
+
+Transition ColoniesListScreen::click(render::Point at) {
+    const auto hit = [&](const std::shared_ptr<const render::Sprite>& s, render::Point corner) {
+        return s && render::Rect{corner.x, corner.y, s->size.w, s->size.h}.contains(at);
+    };
+    if (hit(art_->return_button, kListReturnAt)) {
+        return Transition::pop();
+    }
+    if (hit(art_->scroll_up, kListScrollUpAt)) {
+        scroll(-1);
+        return Transition::stay();
+    }
+    if (hit(art_->scroll_down, kListScrollDownAt)) {
+        scroll(1);
+        return Transition::stay();
+    }
+    for (std::size_t i = 0; i < kSortCount; ++i) {
+        if (hit(art_->sort_normal[i], {kListSortX[i], kListSortY})) {
+            sort_by(static_cast<ColoniesSort>(i));
+            return Transition::stay();
+        }
+    }
+    // A star of the small map: the list scrolls until the viewer's colony there is its first row.
+    if (const auto star = list_map_star_under(view_, at)) {
+        const auto place = std::ranges::find(state_.order, view_.stars[*star].colony, [&](std::size_t row) {
+            return static_cast<std::int32_t>(view_.rows[row].colony);
+        });
+        if (const std::size_t n = state_.order.size(); place != state_.order.end() && n >= kListRows) {
+            state_.first = std::min(static_cast<std::size_t>(place - state_.order.begin()), n - kListRows);
+        }
+        return Transition::stay();
+    }
+    for (std::size_t row = 0; row < kListRows && row_at(row) != nullptr; ++row) {
+        if (at.x >= kListNameField.x && at.y >= kListFieldTop - 1 + kListRowPitch * static_cast<std::int32_t>(row) &&
+            at.y < kListFieldTop + kListRowPitch * static_cast<std::int32_t>(row + 1)) {
+            Transition next = click_row(row, at);
+            if (next.kind != Transition::Kind::stay || list_name_field(row).contains(at)) {
+                return next;
+            }
+            break;
+        }
+    }
+    return Transition::stay();
+}
+
 Transition ColoniesListScreen::handle(const InputEvent& event) {
+    const bool mouse = event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down;
+    if (mouse) {
+        state_.pointer = event.pos;
+    }
+    state_.box_open = false;
+    // The planet summary stays until the next click or key, which does nothing else.
+    if (state_.summary && (event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down)) {
+        state_.summary = false;
+        return Transition::stay();
+    }
     if (event.type == InputEvent::Type::mouse_wheel) {
         scroll(-event.wheel);
-        InputEvent move = event;  // another colony is under the pointer now
-        move.type = InputEvent::Type::mouse_move;
-        return handle(move);
+        hover(event.pos);  // another colony is under the pointer now
+        return Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape) {
@@ -604,59 +904,39 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
                     sort_by(static_cast<ColoniesSort>(i));
                 }
             }
+            if (event.character == '+' || event.character == '-') {
+                scroll(event.character == '+' ? -1 : 1);
+            }
         }
         return Transition::stay();
     }
-    const auto rect_of = [](const std::shared_ptr<const render::Sprite>& s, render::Point at) {
-        return s ? render::Rect{at.x, at.y, s->size.w, s->size.h} : render::Rect{};
-    };
-    // The row under the pointer (name, pop icons, queue item or BUY): hovering selects its colony.
-    std::optional<std::size_t> hover_row;
-    if (event.pos.x >= kListNameField.x && event.pos.x < kListQueueField.x + kListQueueField.w + 22 &&
-        event.pos.y >= kListFieldTop) {
-        const std::int32_t row = (event.pos.y - kListFieldTop) / kListFieldHeight;
-        if (row >= 0 && row < static_cast<std::int32_t>(kListRows) &&
-            state_.first + static_cast<std::size_t>(row) < state_.order.size()) {
-            hover_row = state_.first + static_cast<std::size_t>(row);
-        }
-    }
-    if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
-        if (hover_row) {
-            state_.selected = view_.rows[state_.order[*hover_row]].colony;
-        }
+    if (mouse && !state_.summary) {
+        hover(event.pos);
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
-        if (rect_of(art_->return_button, kListReturnAt).contains(event.pos)) {
-            return Transition::pop();
-        }
-        if (rect_of(art_->scroll_up, kListScrollUpAt).contains(event.pos)) {
-            scroll(-1);
-        } else if (rect_of(art_->scroll_down, kListScrollDownAt).contains(event.pos)) {
-            scroll(1);
-        }
-        for (std::size_t i = 0; i < kSortCount; ++i) {
-            if (rect_of(art_->sort_normal[i], {kListSortX[i], kListSortY}).contains(event.pos)) {
-                sort_by(static_cast<ColoniesSort>(i));
+        Transition next = click(event.pos);
+        state_.box_open = next.kind == Transition::Kind::push;
+        return next;
+    }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right) {
+        for (std::size_t row = 0; row < kListRows; ++row) {
+            if (row_at(row) != nullptr && list_name_field(row).contains(event.pos)) {
+                state_.summary = true;
             }
-        }
-        if (hover_row && kListNameField.contains(event.pos) && open_colony_) {
-            return open_colony_(view_.rows[state_.order[*hover_row]].colony);
-        }
-        // BUY: every row's button is a mouse field, also a dimmed one (the original then explains the refusal).
-        if (hover_row && buy_) {
-            const std::size_t r = *hover_row - state_.first;
-            if (rect_of(art_->buy[r], {kListBuyX, kListBuyY[r]}).contains(event.pos)) {
-                Transition next = buy_(view_.rows[state_.order[*hover_row]].colony);
-                refresh();
-                return next;
-            }
-        }
-        // The queue text opens the build screen (docs/re/build-screen.md "Opening").
-        if (hover_row && kListQueueField.contains(event.pos) && open_build_) {
-            return open_build_(view_.rows[state_.order[*hover_row]].colony);
         }
     }
     return Transition::stay();
+}
+
+Transition ColoniesListScreen::tick() {
+    ++ticks_;
+    state_.pass = ticks_ / kTicksPerPass;
+    state_.pop_lit = (ticks_ / kTicksPerBlink) % 2 == 1;
+    return Transition::stay();
+}
+
+int ColoniesListScreen::pointer_cursor(render::Point /*at*/) const noexcept {
+    return state_.carried ? kPointerNone : kPointerNormal;
 }
 
 void ColoniesListScreen::draw(Surface& surface) {
