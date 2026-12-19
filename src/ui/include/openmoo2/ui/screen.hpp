@@ -9,6 +9,7 @@
 #include <memory>
 #include <string_view>
 
+#include "openmoo2/ui/help_areas.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -89,6 +90,9 @@ public:
     [[nodiscard]] virtual int pointer_cursor(render::Point /*at*/) const noexcept { return kPointerNormal; }
     // The sound of a left click at a screen pixel; the app plays it when the mouse button goes down.
     [[nodiscard]] virtual ClickSound click_sound(render::Point /*at*/) const { return ClickSound::field; }
+    // The parts of the screen with a help text (ui/help_areas.hpp): a right click on one opens it and the screen does
+    // not get the click. Coordinates as in handle().
+    [[nodiscard]] virtual ScreenHelp help() const { return {}; }
     // Draws the screen at the original's coordinates. Must not fail: everything it needs is loaded before the screen
     // is created (a factory returns Expected).
     virtual void draw(Surface& surface) = 0;

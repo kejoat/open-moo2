@@ -140,6 +140,7 @@ public:
     ColonyScreen(sim::ColonyView view, std::shared_ptr<const ColonyScreenArt> art, Buy buy = {}, Change change = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "colony"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::colony(); }
     // RETURN (the button, Enter or Escape) goes back; BUY calls `buy`.
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;

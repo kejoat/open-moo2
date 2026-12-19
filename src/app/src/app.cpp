@@ -92,7 +92,7 @@
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
-#include "openmoo2/ui/help_regions.hpp"
+#include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
@@ -3508,6 +3508,9 @@ int run(const Options& cli_options) {
     ui::ScreenStack stack;
     stack.set_fade_speed(comfort.fade_speed);
     stack.set_animation_speed(comfort.animation_speed);
+    stack.set_help_opener([&session](std::size_t record, ui::HelpLook look) {
+        return session.assets ? ui::open_help_window(*session.assets, record, look) : nullptr;
+    });
     stack.push(std::move(base));
     if (session.game_end) {
         // A scripted run (--turns) that ended the game: the end screens come up at once.

@@ -113,6 +113,7 @@ public:
                  std::shared_ptr<std::size_t> remembered = nullptr);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "report"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kRaceReport); }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
     Transition tick() override;

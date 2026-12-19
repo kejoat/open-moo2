@@ -197,6 +197,7 @@ public:
     void set_planet_facts(PlanetFacts facts) { planet_facts_ = std::move(facts); }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "star-system-popup"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::map_popup(canvas_width(), frame_x()); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
@@ -221,6 +222,7 @@ public:
     PlanetChoiceScreen(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin, Pick pick, Close close);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "planet-choice"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kPlanetChoice, HelpLook::map); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;

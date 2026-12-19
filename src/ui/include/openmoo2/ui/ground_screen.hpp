@@ -120,6 +120,7 @@ public:
                  const sim::InvasionResult& replay, Done done, Sound sound = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "ground-combat"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::ground_combat(); }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;

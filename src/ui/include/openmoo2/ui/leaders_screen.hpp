@@ -183,6 +183,7 @@ public:
     [[nodiscard]] const std::vector<sim::LeaderStep>& steps() const noexcept { return steps_; }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "leaders"; }
+    [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     void draw(Surface& surface) override;

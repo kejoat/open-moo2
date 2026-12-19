@@ -75,6 +75,17 @@ void ScreenStack::handle(const InputEvent& event) {
     if (e.type != InputEvent::Type::key_down) {
         e.pos.x -= screens_.back()->frame_x();
     }
+    // The help areas come before everything else a right click does (docs/re/help-areas.md).
+    if (help_ && e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right) {
+        const ScreenHelp areas = screens_.back()->help();
+        if (const auto record = areas.record_at(e.pos)) {
+            if (auto box = help_(*record, areas.look)) {
+                OPENMOO2_LOG_DEBUG("ui", "help record {} of screen '{}'", *record, screens_.back()->name());
+                push(std::move(box));
+                return;
+            }
+        }
+    }
     apply(screens_.back()->handle(e));
 }
 

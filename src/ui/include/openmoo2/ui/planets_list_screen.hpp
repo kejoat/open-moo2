@@ -157,6 +157,7 @@ public:
     PlanetsListScreen(sim::PlanetsListView view, std::shared_ptr<const PlanetsListArt> art);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "planets-list"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::planets(); }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;

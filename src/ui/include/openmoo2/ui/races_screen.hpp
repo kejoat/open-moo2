@@ -90,6 +90,7 @@ public:
     RacesScreen(sim::RacesView view, std::shared_ptr<const RacesArt> art);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "races"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::races(); }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
 

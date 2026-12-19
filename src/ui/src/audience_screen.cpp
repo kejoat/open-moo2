@@ -518,6 +518,52 @@ bool AudienceScreen::entry_enabled(std::size_t i) const {
     return state_.level == AudienceLevel::main ? view_.enabled[i] : level_entry_enabled(view_, state_.level, i);
 }
 
+ScreenHelp AudienceScreen::help() const {
+    if (state_.frame < static_cast<std::int32_t>(kAudienceEntranceFrames)) {
+        return {};
+    }
+    constexpr std::array<std::int16_t, 8> kFull{567, 568, 569, 570, 571, 572, 573, 574};
+    constexpr std::array<std::int16_t, 4> kRestricted{578, 572, 573, 574};
+    constexpr std::array<std::int16_t, 6> kTreaty{576, 577, 578, 579, 580, 613};
+    constexpr std::array<std::int16_t, 6> kBreak{582, 583, 584, 585, 586, 613};
+    constexpr std::array<std::int16_t, 10> kDemand{588, 589, 590, 591, 592, 593, 594, 595, 596, 613};
+    constexpr std::array<std::int16_t, 6> kGift{598, 599, 600, 601, 602, 613};
+    const auto menu = [this](std::span<const std::int16_t> records) {
+        return help::audience(records, entry_top(state_, 0), kEntryPitch, art_->fonts->faces[kHeaderFont].height);
+    };
+    switch (state_.level) {
+        case AudienceLevel::main:
+            if (!view_.talks) {
+                break;
+            }
+            return view_.entry_count == kRestricted.size() ? menu(kRestricted) : menu(kFull);
+        case AudienceLevel::treaty:
+            return menu(kTreaty);
+        case AudienceLevel::break_treaty:
+            return menu(kBreak);
+        case AudienceLevel::demand:
+            return menu(kDemand);
+        case AudienceLevel::gift:
+            return menu(kGift);
+        case AudienceLevel::confirm_war:
+            return help::whole_screen(614);
+        case AudienceLevel::confirm_surrender:
+            return help::whole_screen(612);
+        case AudienceLevel::pick:
+            if (state_.map_pick) {
+                return help::whole_screen(pick_is_demand_ ? 609 : 616);
+            }
+            if (state_.money_pick) {
+                return help::whole_screen(615);
+            }
+            break;
+        case AudienceLevel::counter:
+        case AudienceLevel::exchange_ask:
+            break;
+    }
+    return help::whole_screen(help::kAudience);
+}
+
 // The first usable entry of the shown menu is highlighted.
 void AudienceScreen::reset_menu() {
     state_.selected = 0;

@@ -91,6 +91,10 @@ public:
                      std::size_t first = 0);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "ship-design"; }
+    [[nodiscard]] ScreenHelp help() const override {
+        const sim::ShipDesignView& v = views_[state_.shown];
+        return help::ship_design(v.weapons.size(), v.specials.size());
+    }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
 

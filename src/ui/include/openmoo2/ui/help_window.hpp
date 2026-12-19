@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The original's help box (docs/re/help-areas.md "The box"): a record of the player's help archive with the records it
+// is chained to, one below the other, each with a title, a text and sometimes the picture of the button it explains.
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/help_areas.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+inline constexpr std::size_t kHelpMaxPages = 9;
+
+struct HelpPage {
+    std::string title{};  // empty = no title row
+    std::string text{};
+    std::shared_ptr<const render::Sprite> picture{};
+    render::Rect shown{};  // the part of the picture that has pixels
+};
+
+struct HelpWindowArt {
+    std::shared_ptr<const NoticeBoxArt> box{};
+    std::shared_ptr<const render::FontSet> fonts{};
+    std::vector<HelpPage> pages{};
+};
+
+// How many records the player's help archive has.
+[[nodiscard]] std::size_t help_record_count(Assets& assets);
+// The pages that record `record` opens. Errors name the record; a picture that cannot be read is left out.
+[[nodiscard]] Expected<std::vector<HelpPage>, std::string> load_help_pages(Assets& assets, std::size_t record);
+[[nodiscard]] Expected<std::shared_ptr<const HelpWindowArt>, std::string> load_help_window(Assets& assets,
+                                                                                           std::size_t record);
+
+void draw_help_window(Surface& surface, const HelpWindowArt& art, HelpLook look);
+
+// Any click or key closes it.
+class HelpWindow final : public Screen {
+public:
+    HelpWindow(std::shared_ptr<const HelpWindowArt> art, HelpLook look) : art_(std::move(art)), look_(look) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "help-box"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] render::Rect box() const;  // where the box stands in the 640x480 frame
+
+private:
+    std::shared_ptr<const HelpWindowArt> art_;
+    HelpLook look_;
+};
+
+// The box for ScreenStack::set_help_opener; null (and a line in the log) when the record cannot be read.
+[[nodiscard]] std::unique_ptr<Screen> open_help_window(Assets& assets, std::size_t record, HelpLook look);
+
+}  // namespace openmoo2::ui

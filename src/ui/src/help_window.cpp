@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/help_window.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <format>
+#include <span>
+
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/native_look.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+// A record of the help archive (docs/re/formats/lbx-text.md).
+constexpr std::size_t kTableHeader = 4;
+constexpr std::size_t kRecordSize = 1403;
+constexpr std::size_t kTitleSize = 80;
+constexpr std::size_t kArchiveAt = 80;
+constexpr std::size_t kArchiveSize = 14;
+constexpr std::size_t kPictureAt = 94;
+constexpr std::size_t kFrameAt = 96;
+constexpr std::size_t kNextAt = 99;
+constexpr std::size_t kTextAt = 103;
+constexpr char kNoTitle = 0x14;
+constexpr std::uint32_t kNextRecord = 0xFFFFFFFF;
+
+// The inside of the box, from its top left corner.
+constexpr std::int32_t kTextLeft = 20;
+constexpr std::int32_t kTitleTop = 11;
+constexpr std::int32_t kFirstText = 42;  // the first text never starts higher
+constexpr std::int32_t kTextWidth = 339;
+constexpr std::int32_t kPictureRight = 354;
+constexpr std::int32_t kPictureGap = 6;
+constexpr std::int32_t kAfterTitle = 4;
+constexpr std::int32_t kAfterText = 8;
+constexpr std::size_t kTitleFont = 4;
+constexpr std::size_t kTextFont = 2;
+
+// Over the galaxy map the box stands in the middle of the map, at least five rows from the top.
+constexpr std::int32_t kMapBoxX = 84;
+constexpr std::int32_t kMapBoxTop = 21;
+constexpr std::int32_t kMapHeight = 400;
+constexpr std::int32_t kMapBoxMinY = 5;
+
+std::string text_at(std::span<const std::uint8_t> bytes, std::size_t at, std::size_t length) {
+    std::string out;
+    for (std::size_t k = at; k < bytes.size() && k < at + length && bytes[k] != 0; ++k) {
+        out.push_back(static_cast<char>(bytes[k]));
+    }
+    return out;
+}
+
+render::Rect shown_part(const render::Sprite& sprite) {
+    const PixelImage image = to_pixels(sprite);
+    std::int32_t x1 = image.size.w;
+    std::int32_t y1 = image.size.h;
+    std::int32_t x2 = -1;
+    std::int32_t y2 = -1;
+    for (std::int32_t y = 0; y < image.size.h; ++y) {
+        for (std::int32_t x = 0; x < image.size.w; ++x) {
+            if (image.at(x, y) != PixelImage::kClear) {
+                x1 = std::min(x1, x);
+                y1 = std::min(y1, y);
+                x2 = std::max(x2, x);
+                y2 = std::max(y2, y);
+            }
+        }
+    }
+    return x2 < 0 ? render::Rect{} : render::Rect{x1, y1, x2 - x1 + 1, y2 - y1 + 1};
+}
+
+void load_picture(Assets& assets, std::span<const std::uint8_t> record, HelpPage& page) {
+    std::string archive = text_at(record, kArchiveAt, kArchiveSize);
+    if (archive.empty()) {
+        return;
+    }
+    std::ranges::transform(archive, archive.begin(),
+                           [](char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c; });
+    if (archive.find('.') == std::string::npos) {
+        archive += ".LBX";
+    }
+    const std::size_t entry = record[kPictureAt] | (std::size_t{record[kPictureAt + 1]} << 8U);
+    if (auto sprite = assets.sprite(archive, entry, record[kFrameAt])) {
+        page.picture = *sprite;
+        page.shown = shown_part(**sprite);
+    } else {
+        OPENMOO2_LOG_WARN("ui", "help box without its picture: {}", sprite.error());
+    }
+}
+
+struct PagePlace {
+    std::int32_t title_y = 0;
+    std::int32_t text_y = 0;
+    render::ParagraphLayout title{};
+    render::ParagraphLayout text{};
+};
+
+// The height of a paragraph: every line with its feed, without the spacing's last row.
+// The last line counts with one row of its spacing.
+std::int32_t height_of(const render::FontSet& fonts, const render::ParagraphLayout& layout) {
+    const std::int32_t spacing = fonts.faces[layout.style.font].vspace;
+    return static_cast<std::int32_t>(layout.lines.size()) * layout.pitch - spacing + 1;
+}
+
+struct BoxLayout {
+    std::vector<PagePlace> places{};
+    std::int32_t body = 0;
+};
+
+// The pages one below the other; the title is as high as its picture, the first text starts at a fixed row.
+BoxLayout lay_out(const HelpWindowArt& art) {
+    render::ParagraphStyle title;
+    title.font = kTitleFont;
+    title.outline_style = 0;
+    render::ParagraphStyle text = title;
+    text.font = kTextFont;
+    BoxLayout out;
+    std::int32_t y = kTitleTop;
+    for (const HelpPage& page : art.pages) {
+        PagePlace place;
+        place.title_y = y;
+        const std::int32_t width = page.picture ? kTextWidth - (page.shown.w + kPictureGap) : kTextWidth;
+        std::int32_t row = page.picture ? page.shown.h : 0;
+        if (!page.title.empty()) {
+            place.title = layout_paragraph(*art.fonts, title, page.title, width);
+            row = std::max(row, height_of(*art.fonts, place.title));
+        }
+        y += row + kAfterTitle;
+        if (out.places.empty()) {
+            y = std::max(y, kFirstText);
+        }
+        place.text_y = y;
+        place.text = layout_paragraph(*art.fonts, text, page.text, kTextWidth);
+        y += height_of(*art.fonts, place.text) + kAfterText;
+        out.places.push_back(std::move(place));
+    }
+    out.body = y - kFirstText;
+    return out;
+}
+
+// How far the box stands from the middle of the screen.
+render::Point shift_of(std::int32_t body, HelpLook look) {
+    if (look != HelpLook::map) {
+        return {};
+    }
+    const render::Point at = notice_layout(body).at;
+    const std::int32_t top = std::max((kMapHeight - (body + kNoticeExtra)) / 2 + kMapBoxTop, kMapBoxMinY);
+    return {kMapBoxX - at.x, top - at.y};
+}
+
+}  // namespace
+
+std::size_t help_record_count(Assets& assets) {
+    const auto bytes = assets.help_entry(0);
+    return bytes && bytes->size() > kTableHeader ? (bytes->size() - kTableHeader) / kRecordSize : 0;
+}
+
+Expected<std::vector<HelpPage>, std::string> load_help_pages(Assets& assets, std::size_t record) {
+    const auto bytes = assets.help_entry(0);
+    if (!bytes) {
+        return Unexpected<std::string>{bytes.error()};
+    }
+    const std::size_t count = help_record_count(assets);
+    if (record >= count) {
+        return Unexpected<std::string>{std::format("help record {} of {} does not exist", record, count)};
+    }
+    std::vector<HelpPage> pages;
+    while (pages.size() < kHelpMaxPages && record < count) {
+        const auto raw = bytes->subspan(kTableHeader + record * kRecordSize, kRecordSize);
+        HelpPage page;
+        page.title = text_at(raw, 0, kTitleSize);
+        if (page.title.starts_with(kNoTitle)) {
+            page.title.clear();
+        }
+        page.text = text_at(raw, kTextAt, kRecordSize - kTextAt);
+        load_picture(assets, raw, page);
+        pages.push_back(std::move(page));
+        std::uint32_t next = 0;
+        for (std::size_t k = 4; k-- > 0;) {
+            next = (next << 8U) | raw[kNextAt + k];
+        }
+        if (next == 0) {
+            break;
+        }
+        record = next == kNextRecord ? record + 1 : next;
+    }
+    return pages;
+}
+
+Expected<std::shared_ptr<const HelpWindowArt>, std::string> load_help_window(Assets& assets, std::size_t record) {
+    auto art = std::make_shared<HelpWindowArt>();
+    auto pages = load_help_pages(assets, record);
+    auto box = load_notice_box_art(assets);
+    auto fonts = assets.fonts();
+    for (const std::string& error : {pages ? std::string{} : pages.error(), box ? std::string{} : box.error(),
+                                     fonts ? std::string{} : fonts.error()}) {
+        if (!error.empty()) {
+            return Unexpected<std::string>{error};
+        }
+    }
+    art->pages = std::move(*pages);
+    art->box = std::move(*box);
+    art->fonts = std::move(*fonts);
+    return std::shared_ptr<const HelpWindowArt>{std::move(art)};
+}
+
+void draw_help_window(Surface& surface, const HelpWindowArt& art, HelpLook look) {
+    const std::uint8_t group = look == HelpLook::main_menu     ? 1
+                               : look == HelpLook::colony      ? 2
+                               : look == HelpLook::information ? 3
+                                                               : 0;
+    const auto ramp = notice_text_ramp(*art.box, surface, box_text_base(kNoticeKindBase, group));
+    BoxLayout layout = lay_out(art);
+    const render::Point box = draw_notice_frame(surface, *art.box, layout.body, 0, shift_of(layout.body, look)).at;
+    for (std::size_t k = 0; k < layout.places.size(); ++k) {
+        PagePlace& place = layout.places[k];
+        const HelpPage& page = art.pages[k];
+        place.title.style.colours[0] = ramp;
+        place.text.style.colours[0] = ramp;
+        draw_paragraph(surface.pixels(), *art.fonts, place.title, {box.x + kTextLeft, box.y + place.title_y}, nullptr);
+        draw_paragraph(surface.pixels(), *art.fonts, place.text, {box.x + kTextLeft, box.y + place.text_y}, nullptr);
+        if (page.picture) {
+            surface.draw(*page.picture,
+                         {box.x + kPictureRight - (page.shown.x + page.shown.w), box.y + place.title_y - page.shown.y});
+        }
+    }
+}
+
+render::Rect HelpWindow::box() const {
+    const std::int32_t body = lay_out(*art_).body;
+    const render::Point at = notice_layout(body).at;
+    const render::Point shift = shift_of(body, look_);
+    return {at.x + shift.x, at.y + shift.y, kNoticeBoxWidth, body + kNoticeExtra};
+}
+
+Transition HelpWindow::handle(const InputEvent& event) {
+    const bool used = event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down;
+    return used ? Transition::pop() : Transition::stay();
+}
+
+void HelpWindow::draw(Surface& surface) {
+    if (art_ && art_->box && art_->fonts) {
+        draw_help_window(surface, *art_, look_);
+    }
+}
+
+std::unique_ptr<Screen> open_help_window(Assets& assets, std::size_t record, HelpLook look) {
+    auto art = load_help_window(assets, record);
+    if (!art) {
+        OPENMOO2_LOG_WARN("ui", "no help box: {}", art.error());
+        return nullptr;
+    }
+    return std::make_unique<HelpWindow>(std::move(*art), look);
+}
+
+}  // namespace openmoo2::ui

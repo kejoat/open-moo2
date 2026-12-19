@@ -1009,6 +1009,25 @@ TacticalTarget TacticalScreen::target() const {
     return t;
 }
 
+ScreenHelp TacticalScreen::help() const {
+    if (!run_ || !run_->panel || run_->combat == nullptr) {
+        return {};
+    }
+    const TacticalRun& r = *run_;
+    const int shown = r.state.scan != 0 && scanned_ >= 0 ? scanned_ : r.state.current;
+    const TacticalPanel panel =
+        tactical_panel(r.state, battle_.get(), *r.combat, r.design, r.panel->texts, shown, specials_, target());
+    std::vector<std::int16_t> lines;
+    for (const TacticalPanelLine& line : panel.lines) {
+        const auto row = static_cast<std::size_t>(
+            specials_ ? line.slot : r.state.combat.ships.i16(shown, sim::sf::weapon(line.slot, sim::sf::w_id)));
+        const int tech =
+            r.design == nullptr ? 0 : (specials_ ? r.design->special.at(row)[0] : r.design->weapon.at(row)[0]);
+        lines.push_back(static_cast<std::int16_t>(tech == 0 ? -1 : tech));
+    }
+    return help::battle(lines, r.state.step_word == 1);
+}
+
 void TacticalScreen::draw(Surface& surface) {
     draw_tactical(surface, *art_, setup_);
     if (!run_ || !run_->panel || run_->combat == nullptr) {

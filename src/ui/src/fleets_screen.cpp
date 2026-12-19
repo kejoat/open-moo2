@@ -329,6 +329,11 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
 FleetsScreen::FleetsScreen(sim::FleetsView view, std::shared_ptr<const FleetsArt> art)
     : view_(std::move(view)), art_(std::move(art)), state_(fleets_initial_state(view_)) {}
 
+ScreenHelp FleetsScreen::help() const {
+    const auto first = static_cast<std::size_t>(state_.first_row * kFleetsGridColumns);
+    return help::fleets(ships_in(view_, state_) - std::min(first, ships_in(view_, state_)));
+}
+
 Transition FleetsScreen::tick() {
     state_.flash_frame = (state_.flash_frame + 1) % kFleetsSmallFrames;
     return Transition::stay();

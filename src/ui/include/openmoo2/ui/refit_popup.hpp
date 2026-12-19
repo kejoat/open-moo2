@@ -107,6 +107,7 @@ public:
     RefitShipScreen(std::shared_ptr<const sim::BuildScreenView> view, std::shared_ptr<const RefitPopupArt> art,
                     Chosen chosen);
     [[nodiscard]] std::string_view name() const noexcept override { return "refit-ships"; }
+    [[nodiscard]] ScreenHelp help() const override { return help::refit(); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
