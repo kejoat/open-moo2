@@ -561,6 +561,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
             return attacked_notice(session, q, *snapshot, std::move(reply));
         case BattleQuestion::Kind::report:
             return report_screen(session, q, *snapshot, std::move(reply));
+        case BattleQuestion::Kind::monster:
+            return monster_demand_screen(session, q, *snapshot, std::move(reply));
     }
     return Unexpected<std::string>{"battle question: unknown kind"};
 }

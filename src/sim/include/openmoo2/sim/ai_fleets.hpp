@@ -124,6 +124,7 @@ public:
     // ---- helpers the battle search of turn step 25 uses (docs/re/turn-sequence.md section 9) ----
     [[nodiscard]] int target_colony_value(int c, int p) const { return colony_value(c, p); }
     void remove_campaign_ship(int slot) { remove_ship(slot); }
+    void send_campaign_ship(int slot, int star) { move_to({slot}, star); }
     void officer_to_pool(int leader);               // 0x944A3 through the movement port
     void officer_dismiss(int leader);               // 0x941C6 through the movement port
     [[nodiscard]] int post_star(int leader) const;  // the star a governor is posted at, or -1

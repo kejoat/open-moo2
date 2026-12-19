@@ -181,3 +181,41 @@ TEST_CASE("battles: empires without a colony are eliminated, the last attacker b
     CHECK(s.players.u8(0, 0x204) == 0xFF);
     CHECK(s.players.u8(1, 0x204) == 0xFF);
 }
+
+TEST_CASE("battles: a paid monster leaves the human's colony; without money or another star it attacks",
+          "[sim][battles]") {
+    struct Try {
+        int treasury, answer;
+        bool paid;
+    };
+    for (const Try t : {Try{500, 5, true}, Try{499, 5, false}, Try{900, kStar, false}, Try{900, -1, false}}) {
+        EconomyState s = two_empires(false);
+        s.players.w8(1, 0x28, 100);  // the owner of the colony is the human
+        s.players.w32(1, 0x32, static_cast<std::uint32_t>(t.treasury));
+        warship(s, 0, kPayingMonsterSide, kStar);
+        warship(s, 1, kPayingMonsterSide, kStar);
+        std::vector<std::pair<int, int>> sent;
+        int asked = 0, fights = 0;
+        BattleEnv env;
+        env.monster_popup = [&](int human, int star) {
+            ++asked;
+            CHECK(human == 1);
+            CHECK(star == kStar);
+            return t.answer;
+        };
+        env.send_ship = [&](int ship, int star) { sent.emplace_back(ship, star); };
+        const auto fight = [&fights](const BattleFight&) {
+            ++fights;
+            return -1;
+        };
+        env.strategic = fight;
+        env.tactical = fight;
+        BattleSearch bs(s, 8, 1, 0, env);
+        bs.run();
+        INFO("treasury " << t.treasury << ", answer " << t.answer);
+        CHECK(asked == 1);
+        CHECK(fights == (t.paid ? 0 : 1));
+        CHECK(sent == (t.paid ? std::vector<std::pair<int, int>>{{0, t.answer}} : std::vector<std::pair<int, int>>{}));
+        CHECK(s.players.u32(1, 0x32) == static_cast<std::uint32_t>(t.paid ? t.treasury - 500 : t.treasury));
+    }
+}

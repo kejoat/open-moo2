@@ -5,19 +5,23 @@
 // find, the messages of other empires. Owner's PC only (the player's own data and saves). Runs when MOO2_LBX_DIR names
 // the data folder and OPENMOO2_TURN_WINDOW_CASES a local text file with one case per line:
 //
-//   <screen> <save.GAM> <capture.png> [clicks=x,y;x,y...] [wait=<ticks>] [still] [ignore=x,y,w,h]...
+//   <screen> <save.GAM> <capture.png> [clicks=x,y;x,y...] [hover=x,y] [wait=<ticks>] [still] [ignore=x,y,w,h]...
 //
 // The save is one whose reports are not through; the clicks lead from the first window to the one of the capture
 // (`screen` = its name), `wait` ticks of 1/60 s before each of them; `still` = the GAME menu's animations are off.
 // Neither the picture of an animation nor the wording of a message is known from a capture, so every tick and every
 // wording is tried: one must equal the capture in every pixel except the `ignore` rectangles.
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
+#include <thread>
 #include <vector>
 
 #include "../ui/diff_dump.hpp"
@@ -87,6 +91,16 @@ void click(ui::ScreenStack& stack, std::int32_t x, std::int32_t y) {
     }
 }
 
+// A turn runs in its own thread while the map stays on top: give it real time before the next click, however busy the
+// machine is. Most clicks run no turn, so the wait ends when nothing has happened for a moment.
+void wait_for_turn(ui::ScreenStack& stack) {
+    const std::string_view before = stack.empty() ? std::string_view{} : stack.top()->name();
+    for (int ms = 0; before == "galaxy-map" && ms < 3000 && !stack.empty() && stack.top()->name() == before; ++ms) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        stack.tick();
+    }
+}
+
 }  // namespace
 
 TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[app][reports][data]") {
@@ -113,6 +127,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
         words >> screen >> save_path >> capture_path;
         std::vector<render::Point> clicks;
         std::vector<render::Rect> ignore;
+        std::optional<render::Point> hover;  // where the pointer stands in the capture
         int before_click = 40;
         bool animations = true;
         while (words >> word) {
@@ -128,6 +143,10 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
                     REQUIRE(v.size() == 2);
                     clicks.push_back({v[0], v[1]});
                 }
+            } else if (word.rfind("hover=", 0) == 0) {
+                const std::vector<int> v = numbers(word.substr(6));
+                REQUIRE(v.size() == 2);
+                hover = render::Point{v[0], v[1]};
             } else {
                 REQUIRE(word.rfind("ignore=", 0) == 0);
                 const std::vector<int> v = numbers(word.substr(7));
@@ -162,10 +181,17 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
             wait(before_click);
             click(stack, at.x, at.y);
             wait(2);
+            wait_for_turn(stack);
         }
         // The window may need a while to come (the monitor of the scene closes first).
         for (int t = 0; t < kTicks && !stack.empty() && stack.top()->name() != screen; ++t) {
             stack.tick();
+        }
+        if (hover) {
+            ui::InputEvent e;
+            e.type = ui::InputEvent::Type::mouse_move;
+            e.pos = *hover;
+            stack.handle(e);
         }
         for (int t = 0; best > 0 && t < kTicks && !stack.empty() && stack.top()->name() == screen; ++t) {
             reached = true;

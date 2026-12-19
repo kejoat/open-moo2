@@ -541,7 +541,7 @@ constexpr int kAttackerStartX = 18, kAttackerKilledX = 80, kNameX = 120, kDefend
               kDefenderKilledCountX = 312;
 constexpr std::size_t kReportFont = 3;
 constexpr std::size_t kReportTitleFont = 5;
-constexpr std::int32_t kReportTextTop = 42;  // the first line's origin below the box top
+constexpr std::int32_t kReportTextTop = 42;   // the first line's origin below the box top
 constexpr std::int32_t kReportTitleTop = 11;  // the title's origin below the box top
 constexpr std::int32_t kReportTitleSpacing = 2;
 constexpr std::int32_t kReportBoxCentre = 320;
