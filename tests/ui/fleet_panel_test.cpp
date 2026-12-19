@@ -78,6 +78,39 @@ TEST_CASE("fleet panel: the box grows with the rows and the buttons and sits at 
     CHECK(ui::fleet_panel_layout(view_with(3), {253, 100}).box.y == 22);
 }
 
+// #285: the original puts the box on the right side at 527 less the width of the panel shown before (200 before the
+// first), then pushes it in when it would pass the border; fix.ui.panel_place keeps the first place.
+TEST_CASE("fleet panel: on the right side the place follows the width of the panel before", "[ui][fleet-panel]") {
+    const render::Point top_left{100, 100};
+    const auto at = [&](std::size_t ships, std::int32_t last) {
+        return ui::fleet_panel_layout(view_with(ships), top_left, last).box.x;
+    };
+    CHECK(at(3, 200) == 327);   // the first panel of a run
+    CHECK(at(3, 198) == 329);   // after a small one
+    CHECK(at(10, 200) == 310);  // the large box is pushed in
+    CHECK(at(10, 198) == 310);
+    CHECK(at(10, 217) == 310);
+    CHECK(at(3, 217) == 310);                                                  // a small box after a large one
+    CHECK(ui::fleet_panel_layout(view_with(3), {400, 100}, 198).box.x == 22);  // the left side takes no width
+
+    auto memory = std::make_shared<std::int32_t>(ui::kPanelFirstWidth);
+    ui::FleetPanelHooks hooks;
+    hooks.last_width = memory;
+    ui::FleetPanel first(view_with(3), test_art(), top_left, hooks);
+    CHECK(first.place().x == 327);
+    CHECK(*memory == 198);
+    ui::FleetPanel second(view_with(3), test_art(), top_left, hooks);
+    CHECK(second.place().x == 329);
+    ui::FleetPanel large(view_with(10), test_art(), top_left, hooks);
+    CHECK(large.place().x == 310);
+    CHECK(*memory == 217);
+    ui::FleetPanel after_large(view_with(3), test_art(), top_left, hooks);
+    CHECK(after_large.place().x == 310);
+    // the fixed place: no memory
+    ui::FleetPanel fixed(view_with(3), test_art(), top_left, {});
+    CHECK(fixed.place().x == 327);
+}
+
 TEST_CASE("fleet panel: cells are laid out three to a row", "[ui][fleet-panel]") {
     const auto l = ui::fleet_panel_layout(view_with(6), {100, 100});
     CHECK(l.cell(1).x - l.cell(0).x == 58);

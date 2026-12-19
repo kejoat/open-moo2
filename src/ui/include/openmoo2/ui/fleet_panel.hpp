@@ -61,9 +61,16 @@ struct FleetPanelLayout {
     [[nodiscard]] render::Rect scroll_field() const noexcept;  // the bar's mouse field
 };
 
+// What the original keeps from panel to panel: the width of the last one (200 before any). Its place on the right side
+// takes that width, not its own (docs/re/fleet-panel.md "Opening and closing").
+inline constexpr std::int32_t kPanelFirstWidth = 200;
+
 // Where the box goes: the star popup's quadrant rule on the corner of the fleet's icon less 21, pushed against the map
-// window's borders (x 22 / 527 - width, y 22 / 421 - height).
-[[nodiscard]] FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Point anchor);
+// window's borders (x 22 / 527 - width, y 22 / 421 - height). `last_width` (Classic with the original's behaviour): on
+// the right side the left edge is 527 less the width of the panel shown before, then pushed in when the box would
+// pass the border; without it the edge is 527 less the box's own width (less 2 for the small box).
+[[nodiscard]] FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Point anchor,
+                                                  std::optional<std::int32_t> last_width = std::nullopt);
 
 struct FleetPanelArt {
     std::shared_ptr<const render::Sprite> name_small, name_large, grid_small, grid_large, bottom_small, bottom_large;
@@ -147,6 +154,9 @@ struct FleetPanelHooks {
     // A right click on an own ship: the window with its data (ui/ship_window.hpp).
     std::function<Transition(FleetPanel& panel, std::uint16_t ship)> ship_window{};
     std::vector<PanelStar> stars{};
+    // The width of the last panel, shared by the panels of a session (`kPanelFirstWidth` at first); set = the
+    // original's place on the right side, none = the fixed place (fix.ui.panel_place).
+    std::shared_ptr<std::int32_t> last_width{};
 };
 
 class FleetPanel final : public Screen {

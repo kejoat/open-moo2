@@ -162,13 +162,22 @@ TEST_CASE("fleet panel: the panel equals DOSBox captures of the original (needs 
         if (panel) {
             panel->draw(surface);
             // Known gaps (docs/re/fleet-panel.md "Open points"): the title's outline differs in about 25 pixels and
-            // the original leaves black pixels where a button meets the frame above it.
+            // the original has black pixels at the round corners of the buttons.
             const ui::FleetPanelLayout& l = static_cast<ui::FleetPanel&>(*panel).layout();
             ignore.push_back({l.box.x + 50, l.box.y + 11, 100, 18});
+            // The rows at the buttons are reproduced; the round corners of the buttons are not (a few pixels each,
+            // docs/re/fleet-panel.md "Black rows").
             for (std::size_t k = 0; k < l.buttons.size(); ++k) {
                 const render::Rect b = l.button(k);
-                ignore.push_back({b.x, b.y - 4, b.w, 9});
-                ignore.push_back({b.x, b.y + b.h - 5, b.w, 9});
+                ignore.push_back({b.x + 3, b.y, 12, 6});
+                ignore.push_back({b.x + b.w - 14, b.y - 1, 16, 7});
+                ignore.push_back({b.x + 3, b.y + b.h - 6, 12, 7});
+                ignore.push_back({b.x + b.w - 14, b.y + b.h - 6, 16, 7});
+            }
+            // A panel at the lower edge: the last two rows of the map window are black in some captures and not in
+            // others (not yet understood, docs/re/fleet-panel.md "Black rows").
+            if (l.box.y + l.box.h >= 421) {
+                ignore.push_back({l.box.x, 420, l.box.w + 4, 2});
             }
         }
         const formats::Palette pal = surface.rgb_palette();

@@ -171,6 +171,9 @@ struct Session {
     // long as the program runs (sim::InvaderPrices). With fix.invaders.tables_in_save they are saved in the sidecar /
     // Remake save, restored on load and reset by a new game.
     std::optional<sim::InvaderPrices> invader_prices{};
+    // The width of the fleet panel shown last (the original starts with 200 and keeps it for the program's run, as the
+    // invaders' tables): the next panel on the right side stands at 527 less that width (fix.ui.panel_place off).
+    std::shared_ptr<std::int32_t> panel_width = std::make_shared<std::int32_t>(200);
     // What follows the end of the game: the main menu (set by run(); empty = the end screens just close).
     std::function<ui::Transition()> main_menu{};
     std::uint16_t viewer = 0;  // the player the screens show the game for

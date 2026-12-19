@@ -43,6 +43,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.no_last_race_button_multiplayer",
                                                      "fix.ui.no_transport_text",
                                                      "fix.ui.panel_after_order",
+                                                     "fix.ui.panel_place",
                                                      "fix.ui.race_selection_custom_button",
                                                      "fix.ui.redraw_bounds_checks"};
     // Remake "Recommended" = every fix; those that change the results of play are not
@@ -78,6 +79,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.no_last_race_button_multiplayer",
                                                      "fix.ui.no_transport_text",
                                                      "fix.ui.panel_after_order",
+                                                     "fix.ui.panel_place",
                                                      "fix.ui.race_selection_custom_button",
                                                      "fix.ui.redraw_bounds_checks"};
     // ... and the one rule change the owner wants on (open-decisions 0.1 item 3).
