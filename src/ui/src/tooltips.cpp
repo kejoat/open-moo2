@@ -130,11 +130,15 @@ std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, La
     return text;
 }
 
-std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Language language) {
-    if (kColonyJobs.contains(at)) {
+std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Language language,
+                           const ColonyPlaces& places) {
+    if (render::Rect{kColonyJobs.x + places.colonists_x(), kColonyJobs.y, kColonyJobs.w + places.colonists,
+                     kColonyJobs.h}
+            .contains(at)) {
         return job_line(view, static_cast<std::size_t>((at.y - kColonyJobs.y) / kColonyRowHeight), language);
     }
-    if (at.x < kProductionRowX || at.x >= kProductionRowX + kProductionRowWidth) {
+    const std::int32_t left = kProductionRowX + places.production_x();
+    if (at.x < left || at.x >= left + kProductionRowWidth + places.production) {
         return {};
     }
     for (std::size_t row = 0; row < sim::kProductionKinds; ++row) {

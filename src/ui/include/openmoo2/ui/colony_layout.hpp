@@ -54,6 +54,26 @@ inline constexpr int kBattlefieldBuildings = 18;
 [[nodiscard]] std::optional<std::pair<std::uint8_t, std::uint8_t>> building_cell_at(const ColonyLayout& layout, int x,
                                                                                     int y) noexcept;
 
+// The original's pictures end at the edges of its 640 columns, and with them the roads round the outermost corners and
+// the buildings of the cells (0, 5) and (5, 0). On a wide canvas the missing end is taken from the same thing one place
+// further along the ground's front edge: a picture moved by (x, y), shown only beside the 640 columns.
+struct EdgeRoad {
+    std::uint16_t entry = 0;  // COLROADS.LBX
+    std::int16_t x = 0;
+    std::int16_t y = 0;
+    bool right = false;  // beyond the right edge
+};
+[[nodiscard]] std::vector<EdgeRoad> colony_edge_roads(const ColonyLayout& layout);
+struct EdgeCell {
+    std::uint8_t a = 0;  // the cell whose building is cut off
+    std::uint8_t b = 0;
+    std::uint8_t from_a = 0;  // the cell whose picture has the rest
+    std::uint8_t from_b = 0;
+    std::int16_t x = 0;
+    std::int16_t y = 0;
+};
+[[nodiscard]] std::array<EdgeCell, 2> colony_edge_cells() noexcept;  // the left and the right one
+
 // The fixed back-to-front order in which the cells are drawn (36 pairs (a, b)).
 [[nodiscard]] const std::array<std::array<std::uint8_t, 2>, 36>& cell_draw_order() noexcept;
 

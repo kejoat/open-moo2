@@ -50,9 +50,10 @@ struct ColonySendArt {
 [[nodiscard]] Expected<std::shared_ptr<const ColonySendArt>, std::string> load_colony_send_art(
     Assets& assets, const std::vector<SendRow>& rows, std::shared_ptr<const ColonyPanelArt> panel);
 
-// `first` = the row shown at the top; the carried colonists hang at `pointer`.
+// `first` = the row shown at the top; the carried colonists hang at `pointer`. `left` = the box's column on a wide
+// canvas.
 void draw_colony_send_box(Surface& surface, const ColonySendArt& art, const std::vector<SendRow>& rows,
-                          std::size_t first, std::optional<render::Point> pointer);
+                          std::size_t first, std::optional<render::Point> pointer, std::int32_t left = 0);
 
 class ColonySendBox final : public Screen {
 public:
@@ -62,13 +63,16 @@ public:
                   std::optional<render::Point> pointer = {}, std::shared_ptr<ColonyScroll> scroll = {});
     [[nodiscard]] std::string_view name() const noexcept override { return "colony-send-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
-    [[nodiscard]] ScreenHelp help() const override { return help::colony_send(); }
+    // Wide, because the colonists hang at the pointer wherever it is; the box itself keeps its size.
+    [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
     [[nodiscard]] std::size_t first() const noexcept { return first_; }
 
 private:
+    [[nodiscard]] std::int32_t left() const;
     void scroll(std::int64_t rows);
     std::shared_ptr<const ColonySendArt> art_;
     std::vector<SendRow> rows_;

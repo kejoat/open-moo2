@@ -96,4 +96,9 @@ private:
     std::optional<render::BlendTable> table_;  // built when first needed after a palette or colour change
 };
 
+// The clip rectangle of everything that is there, as kWholeScreen on a 640 column surface.
+[[nodiscard]] inline render::ClipRect whole_surface(const Surface& surface) noexcept {
+    return {0, 0, surface.width() - 1, kScreenSize.h - 1};
+}
+
 }  // namespace openmoo2::ui

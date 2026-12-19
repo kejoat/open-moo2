@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "openmoo2/ui/pointer.hpp"
+#include "openmoo2/ui/wide_colony.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -39,14 +40,14 @@ std::vector<std::size_t> row_order(const std::vector<sim::PopSight>& pops) {
     return order;
 }
 
-void draw_scroll_bar(Surface& surface, std::size_t count, std::size_t first) {
+void draw_scroll_bar(Surface& surface, std::size_t count, std::size_t first, std::int32_t left) {
     auto& fb = surface.pixels();
-    constexpr std::int32_t kLeft = kSendTrack.x;
-    constexpr std::int32_t kRight = kSendTrack.x + kSendTrack.w - 1;
+    const std::int32_t track = kSendTrack.x + left;
+    const std::int32_t right = track + kSendTrack.w - 1;
     constexpr std::int32_t kTop = kSendTrack.y;
     constexpr std::int32_t kBottom = kSendTrack.y + kSendTrack.h - 1;
     if (count < kSendRows) {
-        fb.fill_rect(kSendTrack, 0x50);
+        fb.fill_rect({track, kSendTrack.y, kSendTrack.w, kSendTrack.h}, 0x50);
         return;
     }
     const auto n = static_cast<std::int32_t>(count);
@@ -54,12 +55,12 @@ void draw_scroll_bar(Surface& surface, std::size_t count, std::size_t first) {
     const std::int32_t top = f * kTrackLength / n + kTop;
     const std::int32_t bottom = (f + static_cast<std::int32_t>(kSendRows)) * kTrackLength / n + kTop;
     // The original's order: top, left, right, bottom edge (the corners show the later line).
-    fb.fill_rect({kLeft, top, kSendTrack.w, bottom - top + 1}, 0xE5);
-    fb.fill_rect({kLeft, top, kSendTrack.w, 1}, 0xE6);
-    fb.fill_rect({kLeft, top, 1, bottom - top + 1}, 0xE6);
-    fb.fill_rect({kRight, top, 1, bottom - top + 1}, 0xE4);
-    fb.fill_rect({kLeft, bottom, kSendTrack.w, 1}, 0xE4);
-    for (const render::Point p : {render::Point{kLeft, kTop}, {kRight, kTop}, {kLeft, kBottom}, {kRight, kBottom}}) {
+    fb.fill_rect({track, top, kSendTrack.w, bottom - top + 1}, 0xE5);
+    fb.fill_rect({track, top, kSendTrack.w, 1}, 0xE6);
+    fb.fill_rect({track, top, 1, bottom - top + 1}, 0xE6);
+    fb.fill_rect({right, top, 1, bottom - top + 1}, 0xE4);
+    fb.fill_rect({track, bottom, kSendTrack.w, 1}, 0xE4);
+    for (const render::Point p : {render::Point{track, kTop}, {right, kTop}, {track, kBottom}, {right, kBottom}}) {
         fb.put(p, 0x50);
     }
 }
@@ -104,24 +105,24 @@ Expected<std::shared_ptr<const ColonySendArt>, std::string> load_colony_send_art
 }
 
 void draw_colony_send_box(Surface& surface, const ColonySendArt& art, const std::vector<SendRow>& rows,
-                          std::size_t first, std::optional<render::Point> pointer) {
+                          std::size_t first, std::optional<render::Point> pointer, std::int32_t left) {
     surface.clear_clip();
     if (art.box) {
-        surface.draw(*art.box, {0, 0});
+        surface.draw(*art.box, {left, 0});
     }
     for (std::size_t r = 0; r < kSendRows && first + r < rows.size(); ++r) {
         const std::int32_t y = kRowTop + kSendRowPitch * static_cast<std::int32_t>(r);
         if (art.panel) {
-            draw_colony_label(surface, *art.panel, rows[first + r].name, rows[first + r].alarm, {kNameX, y}, kNameWidth,
-                              kNameHeight);
+            draw_colony_label(surface, *art.panel, rows[first + r].name, rows[first + r].alarm, {left + kNameX, y},
+                              kNameWidth, kNameHeight);
         }
         for (const ColonyPanelSprite& s : art.pops[first + r]) {
             if (s.sprite) {
-                surface.draw(*s.sprite, {s.at.x, y + s.at.y});
+                surface.draw(*s.sprite, {left + s.at.x, y + s.at.y});
             }
         }
     }
-    draw_scroll_bar(surface, rows.size(), first);
+    draw_scroll_bar(surface, rows.size(), first, left);
     if (pointer && art.panel) {
         draw_colony_carried(surface, *art.panel, *pointer);
     }
@@ -140,6 +141,19 @@ int ColonySendBox::pointer_cursor(render::Point /*at*/) const noexcept {
     return kPointerNone;
 }
 
+std::int32_t ColonySendBox::left() const {
+    return ColonyPlaces::for_width(canvas_width()).send_box_x();
+}
+
+ScreenHelp ColonySendBox::help() const {
+    ScreenHelp out = help::colony_send();
+    for (HelpArea& a : out.areas) {
+        a.x1 = static_cast<std::int16_t>(a.x1 + left());
+        a.x2 = static_cast<std::int16_t>(a.x2 + left());
+    }
+    return out;
+}
+
 void ColonySendBox::scroll(std::int64_t rows) {
     const auto last =
         std::max<std::int64_t>(0, static_cast<std::int64_t>(rows_.size()) - static_cast<std::int64_t>(kSendRows));
@@ -147,7 +161,9 @@ void ColonySendBox::scroll(std::int64_t rows) {
     shared_->keep(rows_.size(), kSendRows, first_);
 }
 
-Transition ColonySendBox::handle(const InputEvent& event) {
+Transition ColonySendBox::handle(const InputEvent& input) {
+    InputEvent event = input;  // in the box's own columns
+    event.pos.x -= left();
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape) {
             return Transition::pop();
@@ -161,7 +177,7 @@ Transition ColonySendBox::handle(const InputEvent& event) {
         scroll(-event.wheel);
         return Transition::stay();
     }
-    pointer_ = event.pos;
+    pointer_ = input.pos;
     if (bar_hold_.takes(event, kSendBarField) && rows_.size() > kSendRows) {
         const std::int32_t row =
             row_at_height(event.pos.y - kSendBarField.y, kTrackLength, static_cast<std::int32_t>(rows_.size()),
@@ -194,7 +210,7 @@ Transition ColonySendBox::handle(const InputEvent& event) {
 
 void ColonySendBox::draw(Surface& surface) {
     if (art_) {
-        draw_colony_send_box(surface, *art_, rows_, first_, pointer_);
+        draw_colony_send_box(surface, *art_, rows_, first_, pointer_, left());
     }
 }
 

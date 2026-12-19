@@ -192,7 +192,7 @@ std::string Comforts::tooltip(render::Point at) {
         return values ? ui::map_panel_tooltip(at, width_, *values, session_.language) : std::string{};
     }
     if (const auto* colony = dynamic_cast<const ui::ColonyScreen*>(top)) {
-        return ui::colony_tooltip(at, colony->view(), session_.language);
+        return ui::colony_tooltip(at, colony->view(), session_.language, colony->places());
     }
     if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top)) {
         return ui::colonies_list_tooltip(at, list->state(), list->view(), session_.language, list->layout());

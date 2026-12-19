@@ -9,6 +9,7 @@
 
 #include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/wide_landscape.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -57,6 +58,15 @@ std::pair<std::string, std::size_t> building_entry(std::uint8_t id, int a, int b
 // 510 and pitch 30, so 190 pixels over the count (verified for 8 icons = pitch 23).
 std::int32_t squeezed_pitch(std::int32_t pitch, std::int32_t width, std::int32_t count) {
     return std::min(pitch, std::max(1, width / std::max(1, count)));
+}
+
+std::int32_t pop_pitch(const ColonyPlaces& places, std::size_t in_row) {
+    return squeezed_pitch(kPopRowPitch, kPopRowWidth + places.colonists, static_cast<std::int32_t>(in_row));
+}
+
+// The field of a part of the panel that moves by `left` and is `growth` wider.
+render::Rect moved(const render::Rect& field, std::int32_t left, std::int32_t growth = 0) {
+    return {field.x + left, field.y, field.w + growth, field.h};
 }
 
 // The colonists at work in one job, in drawing order.
@@ -252,6 +262,16 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
     } else {
         fail(buildings.error());
     }
+    for (const EdgeRoad& end : colony_edge_roads(art->layout)) {
+        art->edge_roads.push_back({{load(kRoads, end.entry), {end.x, end.y}}, end.right});
+    }
+    for (std::size_t k = 0; k < art->edge_buildings.size(); ++k) {
+        const EdgeCell cell = colony_edge_cells()[k];
+        if (const std::uint8_t id = art->layout.cell[cell.a][cell.b]; art->buildings[cell.a][cell.b]) {
+            const auto [archive, entry] = building_entry(id, cell.from_a, cell.from_b);
+            art->edge_buildings[k] = {{load(archive, entry), {cell.x, cell.y}}, k == 1};
+        }
+    }
     for (std::size_t s = 0; s < art->layout.satellites.size(); ++s) {
         const auto picture = colony_satellite_picture(art->layout.satellites[s]);
         if (!picture) {
@@ -266,17 +286,16 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
     // Population rows: one row per job, the employed pops in the original's order.
     for (std::uint8_t job = 0; job < sim::kJobCount; ++job) {
         const std::vector<std::uint8_t> row = population_row(view, job);
-        const std::int32_t pitch = squeezed_pitch(kPopRowPitch, kPopRowWidth, static_cast<std::int32_t>(row.size()));
         for (std::size_t i = 0; i < row.size(); ++i) {
             art->pop_index.push_back(row[i]);
-            art->pops.push_back({load(kRaceIcons, colonist_picture(view.pops[row[i]])),
-                                 {kPopRowX + pitch * static_cast<std::int32_t>(i), kPopRowY + kPopRowPitch * job}});
+            art->pops.push_back(
+                {load(kRaceIcons, colonist_picture(view.pops[row[i]])), {kPopRowX, kPopRowY + kPopRowPitch * job}});
         }
     }
     // Production rows.
     for (std::size_t r = 0; r < sim::kProductionKinds; ++r) {
         const ProductionIcons icons = production_icons(view, kProductionRowKind[r]);
-        const std::int32_t pitch = squeezed_pitch(kProductionPitch, kProductionRowWidth, icons.squeeze_count);
+        art->production_count[r] = icons.squeeze_count;
         for (std::size_t i = 0; i < icons.slots.size(); ++i) {
             const IconSlot& slot = icons.slots[i];
             if (slot.style == IconStyle::gap) {
@@ -284,14 +303,14 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
             }
             const std::size_t first = slot.style == IconStyle::produced ? kFirstUnitIcon : kFirstImportIcon;
             const std::size_t entry = first + (slot.ten ? kTenIconStep : 0) + slot.kind;
-            render::Point at{kProductionRowX + pitch * static_cast<std::int32_t>(i), kProductionRowY[r]};
             std::shared_ptr<const render::Sprite> sprite = load(kColony2, entry);
             if (slot.style == IconStyle::shortage && sprite) {
                 // The shortage picture: the shipped-in icon at (1,1) of a 30 x 30 bitmap, outlined in colour 0xED.
                 sprite = std::make_shared<const render::Sprite>(render::make_outlined_sprite(
                     *sprite, {1, 1}, {kShortageCanvas, kShortageCanvas}, kShortageOutline));
             }
-            art->production.push_back({std::move(sprite), at});
+            art->production.push_back({std::move(sprite), {kProductionRowX, kProductionRowY[r]}});
+            art->production_slot.push_back({static_cast<std::uint8_t>(r), static_cast<std::int32_t>(i)});
         }
     }
     art->government = {load(kColony2, kGovernmentEntry + view.government), kGovernmentIconAt};
@@ -310,7 +329,39 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
+    place_colony_art(*art, {});
     return std::shared_ptr<const ColonyScreenArt>{std::move(art)};
+}
+
+void place_colony_art(ColonyScreenArt& art, const ColonyPlaces& places) {
+    for (PlacedSprite& s : art.satellites) {
+        s.at.x += places.landscape_x() - art.places.landscape_x();
+    }
+    for (PlacedSprite* s : {&art.change_button, &art.return_button, &art.leaders_button}) {
+        s->at.x += places.right_x() - art.places.right_x();
+    }
+    art.government.at.x += places.colonists_x() - art.places.colonists_x();
+    for (std::size_t k = 0; k < art.pops.size();) {
+        const std::int32_t y = art.pops[k].at.y;
+        const auto in_row = static_cast<std::size_t>(
+            std::ranges::count_if(art.pops, [y](const PlacedSprite& s) { return s.at.y == y; }));
+        const std::int32_t pitch = pop_pitch(places, in_row);
+        for (std::size_t i = 0; i < in_row; ++i, ++k) {
+            art.pops[k].at.x = kPopRowX + places.colonists_x() + pitch * static_cast<std::int32_t>(i);
+        }
+    }
+    for (std::size_t k = 0; k < art.production.size(); ++k) {
+        const auto& [row, slot] = art.production_slot[k];
+        const std::int32_t pitch =
+            squeezed_pitch(kProductionPitch, kProductionRowWidth + places.production, art.production_count[row]);
+        art.production[k].at.x = kProductionRowX + places.production_x() + pitch * slot;
+    }
+    if (art.panel) {
+        auto panel = std::make_shared<ColonyPanelArt>(*art.panel);
+        place_colony_panel(*panel, places);
+        art.panel = std::move(panel);
+    }
+    art.places = places;
 }
 
 void draw_colony_backdrop(Surface& surface, const ColonyScreenArt& art) {
@@ -324,13 +375,18 @@ void draw_colony_backdrop(Surface& surface, const ColonyScreenArt& art) {
         surface.apply(*art.stars_palette);
     }
     if (art.stars) {
-        surface.draw(*art.stars, {0, 0});
+        const std::int32_t middle = art.places.landscape_x();
+        for (std::int32_t x = middle > 0 ? middle - kScreenSize.w : 0; x < surface.width(); x += kScreenSize.w) {
+            surface.draw(*art.stars, {x, 0});  // dots: no seam is seen where the picture begins again
+        }
     }
     if (art.backdrop_palette) {
         surface.apply(*art.backdrop_palette);
     }
-    if (art.backdrop) {
-        surface.draw(*art.backdrop, {0, 0});
+    if (art.wide_backdrop) {
+        surface.draw(*art.wide_backdrop, {art.places.landscape_x() - kLandscapeRoom, 0});
+    } else if (art.backdrop) {
+        surface.draw(*art.backdrop, {art.places.landscape_x(), 0});
     }
 }
 
@@ -359,33 +415,50 @@ void draw_hoverable(Surface& surface, const PlacedSprite& s, bool darkened) {
     }
 }
 
+// Draws the part of a road or building that lies beside the original's 640 columns.
+void draw_edge_part(Surface& surface, const ColonyScreenArt& art, const ColonyScreenArt::EdgePart& edge,
+                    bool darkened) {
+    const std::int32_t left = art.places.landscape_x();
+    if (left == 0 || !edge.part.sprite) {
+        return;
+    }
+    surface.set_clip(edge.right ? render::ClipRect{left + kScreenSize.w, 0, surface.width() - 1, kScreenSize.h - 1}
+                                : render::ClipRect{0, 0, left - 1, kScreenSize.h - 1});
+    draw_hoverable(surface, {edge.part.sprite, {edge.part.at.x + left, edge.part.at.y}}, darkened);
+    surface.set_clip(whole_surface(surface));
+}
+
 // The plants of one cell: the original draws them twice while no building is under the pointer, first with the
 // translucent shadows, then once more without them, so a shadow darkens the ground but not the cell's other plant.
-void draw_plants(Surface& surface, const std::vector<PlacedSprite>& plants) {
+void draw_plants(Surface& surface, const std::vector<PlacedSprite>& plants, std::int32_t left) {
     for (const PlacedSprite& plant : plants) {
-        surface.draw(*plant.sprite, plant.at);
+        surface.draw(*plant.sprite, {plant.at.x + left, plant.at.y});
     }
     const render::ClipRect* clip = surface.clip() ? &*surface.clip() : nullptr;
     for (const PlacedSprite& plant : plants) {
-        render::draw_sprite(surface.pixels(), *plant.sprite, plant.at, clip, &skip_blend_table());
+        render::draw_sprite(surface.pixels(), *plant.sprite, {plant.at.x + left, plant.at.y}, clip,
+                            &skip_blend_table());
     }
 }
 
 }  // namespace
 
 void draw_colony_roads(Surface& surface, const ColonyScreenArt& art) {
-    surface.set_clip(kWholeScreen);
+    surface.set_clip(whole_surface(surface));
     for (const auto& road : art.roads) {
         if (road) {
-            surface.draw(*road, {0, 0});
+            surface.draw(*road, {art.places.landscape_x(), 0});
         }
+    }
+    for (const ColonyScreenArt::EdgePart& end : art.edge_roads) {
+        draw_edge_part(surface, art, end, false);
     }
 }
 
 void draw_colony_panel(Surface& surface, const ColonyScreenArt& art) {
     surface.clear_clip();
     // The frame's holes show the landscape darkened to half its brightness.
-    darken_area(surface, kColonyPanel);
+    darken_area(surface, {kColonyPanel.x, kColonyPanel.y, surface.width(), kColonyPanel.h});
     if (art.frame_palette) {
         surface.apply(*art.frame_palette);
     }
@@ -395,18 +468,24 @@ void draw_colony_panel(Surface& surface, const ColonyScreenArt& art) {
 }
 
 void draw_colony_buildings(Surface& surface, const ColonyScreenArt& art, const ColonyHover& darkened) {
-    surface.set_clip(kWholeScreen);
+    surface.set_clip(whole_surface(surface));
     for (const auto& [a, b] : cell_draw_order()) {
-        draw_plants(surface, art.plants[a][b]);
+        draw_plants(surface, art.plants[a][b], art.places.landscape_x());
         const auto& sprite = art.buildings[a][b];
         if (sprite) {
-            draw_hoverable(surface, {sprite, {0, 0}}, darkened == ColonyHover{ColonyHover::Kind::building, a, b});
+            const bool dark = darkened == ColonyHover{ColonyHover::Kind::building, a, b};
+            draw_hoverable(surface, {sprite, {art.places.landscape_x(), 0}}, dark);
+            if (a == 0 && b == kGridSide - 1) {
+                draw_edge_part(surface, art, art.edge_buildings[0], dark);
+            } else if (a == kGridSide - 1 && b == 0) {
+                draw_edge_part(surface, art, art.edge_buildings[1], dark);
+            }
         }
     }
 }
 
 void draw_colony_satellites(Surface& surface, const ColonyScreenArt& art, const ColonyHover& darkened) {
-    surface.set_clip(kWholeScreen);
+    surface.set_clip(whole_surface(surface));
     for (std::size_t k = 0; k < art.satellites.size(); ++k) {
         if (const PlacedSprite& s = art.satellites[k]; s.sprite) {
             draw_hoverable(surface, s, darkened == ColonyHover{ColonyHover::Kind::satellite, art.satellite_slot[k], 0});
@@ -439,7 +518,8 @@ ColonyHover colony_hover_at(const ColonyScreenArt& art, render::Point at) {
     for (std::size_t k = 0; k < art.pops.size() && art.panel; ++k) {
         // The icons of a row overlap when it is squeezed: the last one whose picture starts left of the pointer.
         const PlacedSprite& s = art.pops[k];
-        if (at.y < s.at.y || at.y >= s.at.y + kPopRowPitch || at.x < s.at.x || at.x >= kPopRowX + kPopFieldWidth) {
+        if (at.y < s.at.y || at.y >= s.at.y + kPopRowPitch || at.x < s.at.x ||
+            at.x >= kPopRowX + art.places.colonists_x() + kPopFieldWidth + art.places.colonists) {
             continue;
         }
         const bool last = k + 1 == art.pops.size() || art.pops[k + 1].at.y != s.at.y;
@@ -460,7 +540,7 @@ ColonyHover colony_hover_at(const ColonyScreenArt& art, render::Point at) {
             return {ColonyHover::Kind::satellite, art.satellite_slot[k], 0};
         }
     }
-    if (const auto cell = building_cell_at(art.layout, at.x, at.y)) {
+    if (const auto cell = building_cell_at(art.layout, at.x - art.places.landscape_x(), at.y)) {
         return {ColonyHover::Kind::building, cell->first, cell->second};
     }
     return {};
@@ -538,7 +618,43 @@ void draw_colony_screen(Surface& surface, const ColonyScreenArt& art, const Colo
 }
 
 ColonyScreen::ColonyScreen(sim::ColonyView view, std::shared_ptr<const ColonyScreenArt> art, Buy buy, Change change)
-    : view_(std::move(view)), art_(std::move(art)), buy_(std::move(buy)), change_(std::move(change)) {}
+    : view_(std::move(view)), buy_(std::move(buy)), change_(std::move(change)) {
+    take(std::move(art));
+}
+
+void ColonyScreen::canvas_changed() {
+    places_ = ColonyPlaces::for_width(canvas_width());
+    take(given_);
+}
+
+void ColonyScreen::take(std::shared_ptr<const ColonyScreenArt> art) {
+    given_ = std::move(art);
+    if (!given_ || places_.extra() == 0) {
+        art_ = given_;
+        return;
+    }
+    auto placed = std::make_shared<ColonyScreenArt>(*given_);
+    place_colony_art(*placed, places_);
+    if (placed->frame) {
+        if (wide_frame_.from != given_->frame || wide_frame_.width != places_.width) {
+            wide_frame_ = {given_->frame, places_.width,
+                           std::make_shared<const render::Sprite>(make_wide_colony_frame(*given_->frame, places_))};
+        }
+        placed->frame = wide_frame_.picture;
+    }
+    if (placed->backdrop) {
+        if (wide_backdrop_.from != given_->backdrop) {  // one picture for every width: resizing changes no hill
+            const std::array<const formats::PalettePart*, 2> parts{
+                given_->stars_palette ? &*given_->stars_palette : nullptr,
+                given_->backdrop_palette ? &*given_->backdrop_palette : nullptr};
+            wide_backdrop_ = {given_->backdrop, places_.width,
+                              std::make_shared<const render::Sprite>(continue_landscape(
+                                  *given_->backdrop, formats::compose_palette(given_->base_palette, parts)))};
+        }
+        placed->wide_backdrop = wide_backdrop_.picture;
+    }
+    art_ = std::move(placed);
+}
 
 bool ColonyScreen::idle() const noexcept {
     return std::ranges::any_of(view_.pops, [](const sim::PopSight& p) { return !p.employed; });
@@ -570,7 +686,7 @@ void ColonyScreen::renew() {
     if (refresh_) {
         if (auto fresh = refresh_()) {
             view_ = std::move(fresh->view);
-            art_ = std::move(fresh->art);
+            take(std::move(fresh->art));
         }
     }
     frame_.carrying = frame_.carrying && idle();
@@ -597,10 +713,10 @@ Transition ColonyScreen::key(const InputEvent& event) {
         return covered(buy_(view_.colony));
     }
     if (event.character == 'a') {
-        return click({kAutobuildField.x, kAutobuildField.y});
+        return click({kAutobuildField.x + places_.right_x(), kAutobuildField.y});
     }
     if (leaders.size() == 1 && event.character == leaders[0]) {
-        return click(kLeadersButtonAt);
+        return click({kLeadersButtonAt.x + places_.right_x(), kLeadersButtonAt.y});
     }
     return Transition::stay();
 }
@@ -654,7 +770,8 @@ Transition ColonyScreen::click(render::Point at) {
     if (!art_) {
         return Transition::stay();
     }
-    if (panel != nullptr && !panel->view.settled && actions_.conquered && kColonyTitleField.contains(at)) {
+    if (panel != nullptr && !panel->view.settled && actions_.conquered &&
+        moved(kColonyTitleField, 0, places_.extra()).contains(at)) {
         return covered(actions_.conquered(colony));
     }
     for (std::size_t s = 0; panel != nullptr && s < sim::kOrbitSlots; ++s) {
@@ -680,7 +797,7 @@ Transition ColonyScreen::click(render::Point at) {
         frame_.choosing = true;
         return covered(actions_.transport(colony, at));
     }
-    if (buy_ && kColonyBuyField.contains(at)) {
+    if (buy_ && moved(kColonyBuyField, places_.right_x()).contains(at)) {
         return covered(buy_(colony));
     }
     if (change_ && on(art_->change_button)) {
@@ -689,22 +806,26 @@ Transition ColonyScreen::click(render::Point at) {
         }
         return covered(change_(colony));
     }
-    if (panel != nullptr && kAutobuildField.contains(at) && actions_.autobuild) {
+    if (panel != nullptr && moved(kAutobuildField, places_.right_x()).contains(at) && actions_.autobuild) {
         return covered(actions_.autobuild(colony, !panel->view.autobuild));
     }
-    const bool portrait = view_.officer_assigned && kOfficerField.contains(at);
+    const bool portrait = view_.officer_assigned && moved(kOfficerField, places_.right_x()).contains(at);
     if ((on(art_->leaders_button) || portrait) && actions_.leaders) {
         leave();
         return covered(actions_.leaders(colony));
     }
     for (std::size_t n = 0; n < kColonyNumberFields.size() && actions_.number; ++n) {
-        if (kColonyNumberFields[n].contains(at)) {
+        const bool morale = static_cast<ColonyNumber>(n) == ColonyNumber::morale;
+        if (moved(kColonyNumberFields[n], morale ? places_.colonists_x() : places_.production_x(),
+                  morale ? places_.colonists : places_.production)
+                .contains(at)) {
             return covered(actions_.number(colony, static_cast<ColonyNumber>(n)));
         }
     }
     // The three population rows are click fields (x 310..509, 30 high from y 62).
+    const std::int32_t pops_x = kPopRowX + places_.colonists_x();
     if (const std::int32_t row = (at.y - kPopRowY) / kPopRowPitch;
-        at.x >= kPopRowX && at.x < kPopRowX + kPopFieldWidth && at.y >= kPopRowY && row < 3) {
+        at.x >= pops_x && at.x < pops_x + kPopFieldWidth + places_.colonists && at.y >= kPopRowY && row < 3) {
         if (frame_.carrying) {
             return actions_.drop ? covered(actions_.drop(colony, static_cast<std::int8_t>(row))) : Transition::stay();
         }
@@ -713,15 +834,19 @@ Transition ColonyScreen::click(render::Point at) {
         if (in_row.empty() || !actions_.pick_up) {
             return Transition::stay();
         }
-        const std::int32_t pitch = squeezed_pitch(kPopRowPitch, kPopRowWidth, static_cast<std::int32_t>(in_row.size()));
-        const auto slot = std::min<std::size_t>(in_row.size() - 1, static_cast<std::size_t>((at.x - kPopRowX) / pitch));
+        const std::int32_t pitch = pop_pitch(places_, in_row.size());
+        const auto slot = std::min<std::size_t>(in_row.size() - 1, static_cast<std::size_t>((at.x - pops_x) / pitch));
         Actions::Picked picked = actions_.pick_up(colony, in_row[slot]);
         frame_.carrying = picked.carrying;
         return covered(std::move(picked.next));
     }
     const ColonyHover under = colony_hover_at(*art_, at);
     if (under.kind == ColonyHover::Kind::garrison && actions_.garrison) {
-        return covered(actions_.garrison(colony));
+        Transition next = actions_.garrison(colony);
+        if (next.next) {
+            next.next->set_frame_shift(places_.garrison_box_shift());
+        }
+        return covered(std::move(next));
     }
     if (!actions_.sell) {
         return Transition::stay();

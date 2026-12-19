@@ -23,6 +23,7 @@
 #include "openmoo2/ui/colony_layout.hpp"
 #include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/wide_colony.hpp"
 
 namespace openmoo2::ui {
 
@@ -63,6 +64,7 @@ struct PlacedSprite {
 
 // Everything the colony screen draws for one colony, loaded once (Assets); positions are already worked out.
 struct ColonyScreenArt {
+    ColonyPlaces places{};                                          // what the positions below are for
     formats::Vga6Palette base_palette{};                            // FONTS.LBX palette 1
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the same palette entry: the mouse pointers
     std::optional<formats::PalettePart> stars_palette{};            // colour 0 only
@@ -71,15 +73,31 @@ struct ColonyScreenArt {
     std::shared_ptr<const render::Sprite> stars{};     // COLONY2.LBX 49
     std::shared_ptr<const render::Sprite> backdrop{};  // PLANETS.LBX type * 3 + scenery
     std::shared_ptr<const render::Sprite> frame{};     // COLPUPS.LBX 5, or 6 while a pop is unemployed
+    // The landscape continued at both sides (ui/wide_landscape.hpp), drawn in its place on a wide canvas.
+    std::shared_ptr<const render::Sprite> wide_backdrop{};
     ColonyLayout layout{};
     // BLDG<n>.LBX entry of each non-empty cell: a full-screen sprite drawn at (0,0) that already holds its place.
     std::array<std::array<std::shared_ptr<const render::Sprite>, kGridSide>, kGridSide> buildings{};
     std::vector<std::shared_ptr<const render::Sprite>> roads{};  // COLROADS.LBX segments in drawing order, at (0,0)
+    // What the pictures of the outermost roads and buildings leave out beside the 640 columns (colony_edge_roads,
+    // colony_edge_cells); `at` counts from the landscape's corner.
+    struct EdgePart {
+        PlacedSprite part{};
+        bool right = false;
+    };
+    std::vector<EdgePart> edge_roads{};
+    std::array<EdgePart, 2> edge_buildings{};
     // COLVEGGI.LBX plants per cell (drawn bottom-centred: `at` is the top-left corner), before the cell's building.
     std::array<std::array<std::vector<PlacedSprite>, kGridSide>, kGridSide> plants{};
     std::vector<PlacedSprite> satellites{};
     std::vector<PlacedSprite> pops{};        // RACEICON.LBX icons of the employed pops, row by job
     std::vector<PlacedSprite> production{};  // COLONY2.LBX unit / ten icons of the four rows
+    struct RowSlot {
+        std::uint8_t row = 0;
+        std::int32_t slot = 0;
+    };
+    std::vector<RowSlot> production_slot{};                              // the place of each entry of `production`
+    std::array<std::int32_t, sim::kProductionKinds> production_count{};  // what each row is squeezed for
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};  // FONTS.LBX entry 0
     PlacedSprite government{};
     PlacedSprite change_button{};
@@ -122,6 +140,9 @@ struct ProductionIcons {
     Assets& assets, const sim::ColonyView& view, const sim::ColonyPanelView* panel = nullptr,
     const ColonyLayout* layout = nullptr);
 
+// Moves everything but the two wide pictures to its place on a canvas of another width.
+void place_colony_art(ColonyScreenArt& art, const ColonyPlaces& places);
+
 // The BLDG<n>.LBX sprites of a grid's buildings. Errors name the archive, the entry and the problem.
 using BuildingSprites = std::array<std::array<std::shared_ptr<const render::Sprite>, kGridSide>, kGridSide>;
 [[nodiscard]] Expected<BuildingSprites, std::string> load_building_sprites(Assets& assets, const ColonyLayout& layout);
@@ -150,7 +171,9 @@ public:
     ColonyScreen(sim::ColonyView view, std::shared_ptr<const ColonyScreenArt> art, Buy buy = {}, Change change = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "colony"; }
-    [[nodiscard]] ScreenHelp help() const override { return help::colony(); }
+    [[nodiscard]] ScreenHelp help() const override { return places().help(); }
+    [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] const ColonyPlaces& places() const noexcept { return places_; }
     // RETURN (the button, Escape, or Enter unless set_enter_clicks) goes back; BUY calls `buy`.
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
@@ -212,6 +235,9 @@ public:
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
 
 private:
+    void canvas_changed() override;
+    // Takes over pictures made for 640 columns.
+    void take(std::shared_ptr<const ColonyScreenArt> art);
     Transition close();
     void leave();
     void renew();
@@ -223,7 +249,17 @@ private:
     Transition covered(Transition next);
     [[nodiscard]] bool idle() const noexcept;
     sim::ColonyView view_;
-    std::shared_ptr<const ColonyScreenArt> art_;
+    ColonyPlaces places_{};
+    std::shared_ptr<const ColonyScreenArt> given_;  // as the app made it
+    std::shared_ptr<const ColonyScreenArt> art_;    // the same, placed for the canvas
+    // The wide pictures, kept as long as they are made from the same ones.
+    struct WidePicture {
+        std::shared_ptr<const render::Sprite> from{};
+        std::int32_t width = 0;
+        std::shared_ptr<const render::Sprite> picture{};
+    };
+    WidePicture wide_backdrop_{};
+    WidePicture wide_frame_{};
     Buy buy_;
     Actions actions_{};
     Closed closed_{};

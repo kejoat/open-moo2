@@ -204,33 +204,8 @@ render::Sprite make_wide_build_frame(const render::Sprite& frame, const BuildLay
         fill_plate(*picture, on_black, kPlateRight + layout.ships_x() + half, layout.right - half);
     }
 
-    render::Sprite out;
-    out.size = a.size();
+    render::Sprite out = make_holed_sprite(a, b);
     out.translucent = frame.translucent;
-    for (std::int32_t y = 0; y < a.height(); ++y) {
-        const auto row = a.row(y);
-        const auto other = b.row(y);
-        std::size_t x = 0;
-        while (x < row.size()) {
-            const std::size_t skip = x;
-            while (x < row.size() && row[x] != other[x]) {
-                ++x;
-            }
-            const std::size_t start = x;
-            while (x < row.size() && row[x] == other[x]) {
-                ++x;
-            }
-            if (x > start) {
-                out.runs.push_back({.row = y,
-                                    .skip_from = static_cast<std::int32_t>(skip),
-                                    .column = static_cast<std::int32_t>(start),
-                                    .offset = static_cast<std::uint32_t>(out.bytes.size()),
-                                    .count = static_cast<std::uint32_t>(x - start)});
-                const auto run = row.subspan(start, x - start);
-                out.bytes.insert(out.bytes.end(), run.begin(), run.end());
-            }
-        }
-    }
     return out;
 }
 

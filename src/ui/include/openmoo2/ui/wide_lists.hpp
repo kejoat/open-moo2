@@ -43,6 +43,8 @@ struct PictureBand {
 // The same from a 640x480 picture that is already put together.
 [[nodiscard]] render::Framebuffer8 make_wide_picture(const render::Framebuffer8& original,
                                                      std::span<const PictureBand> bands, std::int32_t width);
+// A picture with holes from itself drawn over colour 0 and over colour 1: what differs is a hole.
+[[nodiscard]] render::Sprite make_holed_sprite(const render::Framebuffer8& on_zero, const render::Framebuffer8& on_one);
 
 // ---- the colonies list ------------------------------------------------------------------------------------------
 

@@ -455,4 +455,43 @@ std::optional<std::pair<std::uint8_t, std::uint8_t>> building_cell_at(const Colo
     });
 }
 
+std::vector<EdgeRoad> colony_edge_roads(const ColonyLayout& layout) {
+    // Two corners (a, b) of the ground lie next to an edge or beyond it: (0, 5) and (0, 6) at the left, (6, 0) at the
+    // right. Every segment that ends there, and the parallel one that ends one corner further inside.
+    struct End {
+        std::uint16_t road, entry;
+        std::array<int, 2> to, from;
+        bool right;
+    };
+    static constexpr std::array<End, 6> kEnds{{{4, 3, {0, 5}, {0, 4}, false},
+                                               {5, 4, {0, 6}, {0, 5}, false},
+                                               {47, 46, {0, 5}, {0, 4}, false},
+                                               {48, 47, {0, 6}, {0, 5}, false},
+                                               {36, 30, {6, 0}, {5, 0}, true},
+                                               {77, 70, {6, 0}, {5, 0}, true}}};
+    std::vector<EdgeRoad> out;
+    for (const std::uint16_t road : layout.roads) {
+        for (const End& e : kEnds) {
+            if (e.road == road) {
+                out.push_back({.entry = e.entry,
+                               .x = static_cast<std::int16_t>(corner(e.to[0], e.to[1], 0) -
+                                                              corner(e.from[0], e.from[1], 0)),
+                               .y = static_cast<std::int16_t>(corner(e.to[0], e.to[1], 1) -
+                                                              corner(e.from[0], e.from[1], 1)),
+                               .right = e.right});
+            }
+        }
+    }
+    return out;
+}
+
+std::array<EdgeCell, 2> colony_edge_cells() noexcept {
+    const auto centre = [](int a, int b, int axis) { return (corner(a, b, axis) + corner(a + 1, b + 1, axis)) / 2; };
+    const auto move = [&](int a, int b, int from_a, int from_b, int axis) {
+        return static_cast<std::int16_t>(centre(a, b, axis) - centre(from_a, from_b, axis));
+    };
+    return {{{.a = 0, .b = 5, .from_a = 0, .from_b = 4, .x = move(0, 5, 0, 4, 0), .y = move(0, 5, 0, 4, 1)},
+             {.a = 5, .b = 0, .from_a = 4, .from_b = 0, .x = move(5, 0, 4, 0, 0), .y = move(5, 0, 4, 0, 1)}}};
+}
+
 }  // namespace openmoo2::ui
