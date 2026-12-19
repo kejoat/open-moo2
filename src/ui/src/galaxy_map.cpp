@@ -1242,10 +1242,12 @@ void GalaxyMapScreen::mark_pointer(std::optional<render::Point> pointer) {
 
 void GalaxyMapScreen::run_clock(std::optional<render::Point> pointer) {
     mark_pointer(pointer);
-    if (++ticks_ % kTicksPerStep == 0) {
+    ++ticks_;
+    if (passes_.tick()) {
+        ++pass_count_;
         viewport_.marks.pass(view_, trip_ ? std::optional{trip_->star} : std::nullopt);
         viewport_.animation = static_cast<std::uint8_t>((viewport_.animation + 1) & 7U);
-        viewport_.value_pulse = value_pulse(ticks_ / kTicksPerStep);
+        viewport_.value_pulse = value_pulse(pass_count_);
     }
     viewport_.black_hole_frame =
         static_cast<std::uint8_t>(ticks_ * kBlackHoleFramesPer600Ticks / 600U % kBlackHoleFrames);

@@ -515,3 +515,14 @@ TEST_CASE("galaxy map overlays: off = the original's pixels, the scanner outline
     CHECK(changed > 100);  // only the outline's pixels changed
     CHECK(changed < 400);
 }
+
+TEST_CASE("galaxy map screen: the lines move one step in every timer tick of the original, 18.2 a second (#277)",
+          "[ui][galaxy]") {
+    ui::GalaxyMapScreen screen(sim::GalaxyView{}, ui::MapViewport::whole_galaxy(15, 1), nullptr);
+    for (int t = 0; t < 600; ++t) {  // ten seconds of the screen clock
+        (void)screen.tick();
+    }
+    CHECK(screen.viewport().animation == 182 % 8);
+    // The black holes keep their own measured pace: 91 frames in 600 ticks, 16 frames a picture.
+    CHECK(screen.viewport().black_hole_frame == 91 % 16);
+}
