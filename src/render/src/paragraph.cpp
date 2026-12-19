@@ -3,6 +3,7 @@
 #include "openmoo2/render/paragraph.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace openmoo2::render {
 namespace {
@@ -12,9 +13,12 @@ constexpr char kAlignCode = 26;
 constexpr char kColourCode = 27;
 constexpr std::int32_t kMinSqueezeSpacing = 2;
 
+constexpr char kTab = 9;
+
 struct Cell {
     char ch = 0;
     std::uint8_t set = 0;
+    std::int32_t stop = 0;  // of a tab: where the next character goes
 };
 
 std::int32_t advance_of(const FontFace& face, std::int32_t hspace, char c) noexcept {
@@ -31,8 +35,14 @@ template <typename AdvanceFn>
 std::vector<ParagraphRun> runs_of(const std::vector<Cell>& cells, bool right, AdvanceFn advance) {
     std::vector<ParagraphRun> runs;
     std::int32_t x = 0;
+    bool jumped = false;
     for (const Cell& c : cells) {
-        if (runs.empty() || runs.back().colour_set != c.set) {
+        if (c.ch == kTab) {
+            x = c.stop;
+            jumped = true;
+            continue;
+        }
+        if (std::exchange(jumped, false) || runs.empty() || runs.back().colour_set != c.set) {
             runs.push_back({.text = {}, .colour_set = c.set, .right = right, .x = x});
         }
         runs.back().text.push_back(c.ch);
@@ -100,14 +110,22 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
             continue;
         }
         if (c == kSoftHyphen && !right_mode && cur + face.advance[static_cast<std::uint8_t>('-')] <= width) {
-            left.push_back({c, set});
+            left.push_back({.ch = c, .set = set});
+            continue;
+        }
+        if (c == kTab && !right_mode) {
+            const auto stop = std::ranges::find_if(style.tabs, [cur](std::int32_t at) { return at > cur; });
+            if (stop != style.tabs.end()) {
+                left.push_back({.ch = kTab, .set = set, .stop = *stop});
+                cur = *stop;
+            }
             continue;
         }
         if (static_cast<unsigned char>(c) < 32) {
             continue;
         }
         if (right_mode) {
-            right.push_back({c, set});
+            right.push_back({.ch = c, .set = set});
             continue;
         }
         const std::int32_t glyph = face.advance[static_cast<std::uint8_t>(c)];
@@ -119,13 +137,13 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
             }
             std::vector<Cell> carry;
             bool hyphen = false;
-            for (std::size_t k = left.size(); k > 0; --k) {
+            for (std::size_t k = left.size(); k > 0 && left[k - 1].ch != kTab; --k) {
                 hyphen = left[k - 1].ch == kSoftHyphen;
                 if (hyphen || left[k - 1].ch == ' ') {
                     carry.assign(left.begin() + static_cast<std::ptrdiff_t>(k), left.end());
                     left.resize(k - 1);
                     if (hyphen) {
-                        left.push_back({'-', set});
+                        left.push_back({.ch = '-', .set = set});
                     }
                     break;
                 }
@@ -136,7 +154,7 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
                 cur += advance_of(face, hsp, k.ch);
             }
         }
-        left.push_back({c, set});
+        left.push_back({.ch = c, .set = set});
         cur += advance_of(face, hsp, c);
     }
     if (!left.empty() || !right.empty() || out.lines.empty()) {

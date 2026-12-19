@@ -283,13 +283,21 @@ struct StoreDesign {
     friend bool operator==(const StoreDesign&, const StoreDesign&) = default;
 };
 
+// What happens to the conquered people of a colony (docs/re/colony-screen.md "Conquered people"): they are killed, one
+// per turn, or become citizens over the turns. Asked once per conquest; killing can be ended later, never started again.
+struct TreatConquered {
+    std::uint16_t colony = 0;
+    bool annihilate = false;
+    friend bool operator==(const TreatConquered&, const TreatConquered&) = default;
+};
+
 struct Command {
     PlayerId player = 0;  // the empire that gives the order
     std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips, ProposeTreaty, BreakTreaty,
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
                  SendColonists, SellBuilding, StoreDesign, ReadReport, ScrapShips, RelocateShips, EngageStar,
-                 UnloadTransports, PortalAttack>
+                 UnloadTransports, PortalAttack, TreatConquered>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };

@@ -122,6 +122,10 @@ struct ColonyAttackRules {
     const LeaderRules* leaders = nullptr;  // the skill masks (mind control)
 };
 
+// 0xED713: the side block of a colony's own troops, as the garrison box of the colony screen shows them.
+[[nodiscard]] ground::Block garrison_block(const EconomyState& state, const Economy& economy, const CombatRules& rules,
+                                           int colony);
+
 // The colony routines a battle calls (see the file comment).
 class ColonyLoss {
 public:

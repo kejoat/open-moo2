@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The garrison box of the colony screen (docs/re/colony-screen.md "Garrison box"): a click on the troops shows their
+// items and bonuses and one column for tanks, infantry and militia each, as the summary boxes of the ground combat
+// screen do. Any click or key closes it.
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/palette_entry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/ground.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/ground_screen.hpp"
+#include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/surface.hpp"
+
+namespace openmoo2::ui {
+
+inline constexpr std::size_t kGarrisonColumns = 3;
+
+struct GarrisonBoxArt {
+    std::shared_ptr<const render::FontSet> fonts{};
+    std::shared_ptr<const render::Sprite> frame{};
+    std::optional<formats::PalettePart> palette{};
+    std::array<std::shared_ptr<const render::Sprite>, kGarrisonColumns> icons{};
+    std::uint8_t colour = 0;
+};
+
+[[nodiscard]] Expected<std::shared_ptr<const GarrisonBoxArt>, std::string> load_garrison_box(Assets& assets,
+                                                                                             const GroundSideArt& side);
+
+class GarrisonBox final : public Screen {
+public:
+    // `block` is the colony's side block (sim::garrison_block), `texts` side 1 holds its class names.
+    GarrisonBox(std::shared_ptr<const GarrisonBoxArt> art, GroundTexts texts, std::vector<GroundLine> lines,
+                const sim::ground::Block& block);
+    [[nodiscard]] std::string_view name() const noexcept override { return "garrison-box"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+
+private:
+    std::shared_ptr<const GarrisonBoxArt> art_;
+    GroundTexts texts_;
+    std::vector<GroundLine> lines_;
+    sim::ground::Block block_;
+};
+
+}  // namespace openmoo2::ui

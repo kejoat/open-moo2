@@ -863,6 +863,9 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
             } else if constexpr (std::is_same_v<T, SellBuilding>) {
                 CommandResult checked = check_colony(st, command.player, order.colony);
                 return checked.ok() ? sell_building(state, st, rules, command.player, order) : checked;
+            } else if constexpr (std::is_same_v<T, TreatConquered>) {
+                CommandResult checked = check_colony(st, command.player, order.colony);
+                return checked.ok() ? treat_conquered(st, rules, command.player, order) : checked;
             } else {
                 return refuse(CommandRefusal::unsupported, "order handled before the economy loan");
             }
@@ -986,6 +989,8 @@ std::string to_text(const Command& command) {
                 return std::format("jobs {} {} {} {}", command.player, order.colony, order.pop, order.job);
             } else if constexpr (std::is_same_v<T, SellBuilding>) {
                 return std::format("sell {} {} {}", command.player, order.colony, order.building);
+            } else if constexpr (std::is_same_v<T, TreatConquered>) {
+                return std::format("conquered {} {} {}", command.player, order.colony, order.annihilate ? 1 : 0);
             } else if constexpr (std::is_same_v<T, SendColonists>) {
                 return std::format("send {} {} {} {} {} {}", command.player, order.from, order.pop, order.to, order.job,
                                    order.count);
@@ -1104,7 +1109,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() != 5) {
             return bad_count(4);
         }
-    } else if (kind == "sell") {
+    } else if (kind == "sell" || kind == "conquered") {
         if (words.size() != 4) {
             return bad_count(3);
         }
@@ -1353,6 +1358,14 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         }
         out.order = SellBuilding{.colony = static_cast<std::uint16_t>(*colony),
                                  .building = static_cast<std::uint8_t>(*building)};
+        return out;
+    }
+    if (kind == "conquered") {
+        auto annihilate = number(words[3], "annihilate", 0, 1);
+        if (!annihilate) {
+            return Unexpected<std::string>{annihilate.error()};
+        }
+        out.order = TreatConquered{.colony = static_cast<std::uint16_t>(*colony), .annihilate = *annihilate == 1};
         return out;
     }
     if (kind == "send") {

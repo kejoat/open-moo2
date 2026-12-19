@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The parts of a colony's output (the original's calculations with a text buffer: 0xDDB25 morale, 0xE03F1 money,
+// 0xDE664 food, 0xDEE1B industry, 0xDFF74 research, 0xDE280 the colonists of a job). The morale and money fields are
+// the totals of these parts; the jobs' fields come from economy.cpp, and a test compares the two.
+#include "openmoo2/sim/colony_breakdown.hpp"
+
+#include <ranges>
+
+#include "economy_internal.hpp"
+#include "openmoo2/sim/economy.hpp"
+
+namespace openmoo2::sim {
+using namespace econ;
+
+MoraleBreakdown Economy::morale_breakdown(int c) const {
+    const int own = owner(c);
+    const int gov = s_.players.i8(own, pGovernment);
+    const int cls = gov / 2;
+    MoraleBreakdown m;
+    m.government = pick(r_.government_morale, gov);
+    if (cls == 3) {
+        m.none = true;
+        return m;
+    }
+    if (const int lid = colony_officer(c); lid != -1) {
+        const int sk = s_.leaders.u8(lid, 0x2B);
+        if ((sk & 0x80) != 0) {
+            m.leader = td(officer_level(lid) * 3 + 4, 2);
+        } else if ((sk & 0x40) != 0) {
+            m.leader = officer_level(lid) + 1;
+        }
+    }
+    m.mixed_races = mixed_race_penalty(c);
+    m.building20 = has_building(c, 20) ? 4 : 0;
+    m.tech = knows(own, techMoralePlus4) ? 4 : 0;
+    m.building31 = has_building(c, 31) ? 6 : 0;
+    m.low_government_tech = cls <= 1 && knows(own, techMoraleLowGov) ? 2 : 0;
+    if (has_building(c, 22)) {
+        m.marine_barracks = pick(r_.barracks_morale, gov);
+    } else if (has_building(c, 2)) {
+        m.armour_barracks = pick(r_.barracks_morale, gov);
+    } else {
+        m.no_barracks = cls <= 1;
+    }
+    const int cap = s_.players.i16(own, pCapitalPlanet);
+    if (cap == -1 || s_.colonies.u8(s_.planets.i16(cap, 0), cBuildings + 9) == 0) {
+        m.no_capital = pick(r_.no_capital_morale, cls);
+    }
+    return m;
+}
+
+MoneyBreakdown Economy::money_breakdown(int c) const {
+    const auto& col = s_.colonies;
+    MoneyBreakdown m;
+    if (col.u8(c, cPops) == 0 || production_blackout(c)) {
+        return m;
+    }
+    const int own = owner(c);
+    const int lid = colony_officer(c);
+    int rate = s_.players.i8(own, pTaxPick) * 2 + 4;
+    int taxpayers = 0;
+    for (const std::uint32_t p : pops(c)) {
+        if ((p & 0xF) < 8) {
+            ++taxpayers;
+        }
+    }
+    if (is_ai(own)) {
+        rate += pick(r_.ai_tax_bonus, s_.difficulty);
+    }
+    m.tax = td(static_cast<std::int64_t>(taxpayers) * rate + 2, 4);
+    if (taxpayers > 0 && s_.players.i8(own, pGovernment) / 2 != 3) {
+        const int v = col.i8(c, cMorale) * m.tax;
+        m.morale = v >= 0 ? td(v + 10, 20) : -td(10 - v, 20);
+    }
+    const int sp = s_.planets.u8(planet_of(c), 0x0F);
+    m.special = sp == 4 ? 5 : (sp == 5 ? 10 : 0);
+    const int q0 = col.u16(c, cQueue0);
+    if (q0 == 0xFFDB || q0 == 0xFFFE || q0 == 0xFFFF) {
+        const int surplus = col.i16(c, cIndustry) - col.u8(c, cIndustryUpkeep);
+        if (surplus > 0) {
+            m.trade = s_.players.u8(own, pTradePick) != 0 ? surplus : td(surplus + 1, 2);
+        }
+    }
+    const int b = m.tax + m.special;
+    m.tech = knows(own, techTaxHalf) ? td(b, 2) : 0;
+    m.building29 = has_building(c, 29) ? b : 0;
+    m.building39 = has_building(c, 39) ? td(b, 2) : 0;
+    const int gov = s_.players.u8(own, pGovernment);
+    m.government = gov == 4 ? td(b, 2) : (gov == 5 ? td(static_cast<std::int64_t>(b) * 3, 4) : 0);
+    if (lid != -1) {
+        const int sk = s_.leaders.u8(lid, 0x2A);
+        if ((sk & 0x20) != 0) {
+            m.leader = td(static_cast<std::int64_t>(b) * (officer_level(lid) + 1) * 3 + 10, 20);
+        } else if ((sk & 0x10) != 0) {
+            m.leader = td(static_cast<std::int64_t>(officer_level(lid) + 1) * b + 5, 10);
+        }
+    }
+    m.industry_tax = col.u16(c, cTax);
+    return m;
+}
+
+// The leader's share of a job in parts of 20 (0 without a leader for it).
+int Economy::job_officer_share(int c, int job) const {
+    const int lid = colony_officer(c);
+    if (lid == -1) {
+        return 0;
+    }
+    const int skills = s_.leaders.u8(lid, 0x2A) | (s_.leaders.u8(lid, 0x2B) << 8);
+    const int strong = job == jobFood ? 8 : (job == jobIndustry ? 0x200 : 0x2000);
+    if ((skills & strong) != 0) {
+        return (officer_level(lid) + 1) * 3;
+    }
+    return (skills & (strong >> 1)) != 0 ? (officer_level(lid) + 1) * 2 : 0;
+}
+
+// What one colonist's base value is made of, added to the sums (0xDE03E, 0xDEC95, 0xDFDC6 and the race parts).
+void Economy::add_base_parts(JobBreakdown& out, int c, int job, int race) const {
+    const int own = owner(c);
+    const auto add = [](std::vector<std::pair<int, int>>& list, int id, int value) {
+        for (auto& [known, sum] : list) {
+            if (known == id) {
+                sum += value;
+                return;
+            }
+        }
+        list.emplace_back(id, value);
+    };
+    const int planet = planet_of(c);
+    const int pick_value = race < 8 ? s_.players.i8(race, job == jobFood       ? pFoodPick
+                                                          : job == jobIndustry ? pIndustryPick
+                                                                               : pResearchPick)
+                                    : 0;
+    if (race < 8) {
+        out.races[static_cast<std::size_t>(race)] += pick_value;
+    } else if (race == 8) {
+        out.androids += job == jobFood ? 6 : 3;
+    } else if (race == 9 && job == jobFood) {
+        out.natives += 4;
+    }
+    if (job == jobFood) {
+        const int ground = s_.planets.u8(planet, 0x0B) * 2;
+        out.base += ground;
+        if (ground == 0) {
+            add(out.techs, techFoodOnBarren, 2);
+        }
+        if (has_building(c, 46)) {
+            add(out.buildings, 46, 4);
+        }
+        if (has_building(c, 4)) {
+            add(out.buildings, 4, 2);
+        }
+        out.water_dwellers += race < 8 ? race_base(c, job, race) - s_.colonies.u8(c, cFoodPerFarmer) - pick_value : 0;
+    } else if (job == jobIndustry) {
+        out.base += pick(r_.mineral_industry, s_.planets.u8(planet, 0x0A));
+        for (const auto& [id, value] : {std::pair{36, 2}, std::pair{12, 3}, std::pair{7, 1}, std::pair{4, 1}}) {
+            if (has_building(c, id)) {
+                add(out.buildings, id, value);
+            }
+        }
+        if (knows(own, techIndustryPlus1)) {
+            add(out.techs, techIndustryPlus1, 1);
+        }
+    } else {
+        out.base += 3;
+        for (const auto& [id, value] : {std::pair{35, 1}, std::pair{30, 2}, std::pair{19, 3}, std::pair{4, 1}}) {
+            if (has_building(c, id)) {
+                add(out.buildings, id, value);
+            }
+        }
+        const int special = s_.planets.u8(planet, 0x0F);
+        out.special += special == 10 ? 2 : (special == 11 ? 5 : 0);
+        out.empire_tech += race == own && knows(race, techResearchPlus1) ? 1 : 0;
+    }
+}
+
+JobBreakdown Economy::job_breakdown(int c, int job, bool special_counts_twice) const {
+    const auto& col = s_.colonies;
+    JobBreakdown out;
+    out.parts = job == jobFood ? 40 : 20;
+    if (col.u8(c, cPops) == 0 || production_blackout(c)) {
+        return out;
+    }
+    const int own = owner(c);
+    const int gov = s_.players.i8(own, pGovernment);
+    const int officer = job_officer_share(c, job);
+    int gov_share = 0;
+    if (job == jobResearch) {
+        gov_share = gov == 0 ? -10 : (gov == 1 ? -5 : (gov == 4 ? 10 : (gov == 5 ? 15 : 0)));
+    } else {
+        gov_share = gov == 6 ? 10 : (gov == 7 ? 20 : 0);
+    }
+    std::int64_t sum = 0;
+    const auto list = pops(c);
+    const bool idle_job = job == jobFood && col.u8(c, cFoodPerFarmer) == 0;
+    for (const std::uint32_t p : std::views::reverse(list)) {
+        if (idle_job || ((p >> 8) & 2) == 0 || ((p >> 7) & 3) != static_cast<std::uint32_t>(job)) {
+            continue;
+        }
+        const int race = static_cast<int>(p & 0xF);
+        const int special_before = out.special;
+        add_base_parts(out, c, job, race);
+        const int base = s16(pop_base(c, job, race));
+        const int gravity = (gravity_factor(c, race, 0x256) - 4) * base * 5;
+        const int conquered = ((p >> 8) & 4) != 0 ? -5 * base : 0;
+        const int morale = gov / 2 != 3 && (job == jobIndustry || race != 8) ? base * col.i8(c, cMorale) : 0;
+        const int blockade = job != jobResearch && blockaded(c) ? -10 * base : 0;
+        out.gravity += gravity;
+        out.conquered += conquered;
+        out.morale += morale;
+        out.blockade += blockade;
+        out.government += gov_share * base;
+        out.leader += officer * base;
+        const int parts = 20 * base + gravity + conquered + morale + blockade + (gov_share + officer) * base +
+                          (is_ai(own) ? pick(r_.ai_production_bonus, s_.difficulty) : 0) +
+                          (special_counts_twice ? out.special - special_before : 0);
+        sum += parts > 0 ? parts : 0;
+    }
+    out.total = s16(td(sum + out.parts / 2, out.parts));
+
+    const auto whole = [&](int id, int value) {
+        if (value != 0 && has_building(c, id)) {
+            out.whole.emplace_back(id, value);
+            out.total += value;
+        }
+    };
+    if (job == jobFood) {
+        whole(21, 2);
+        whole(43, 4);
+        out.replicated = col.u8(c, cReplicated);
+        out.total += out.replicated;
+    } else if (job == jobIndustry) {
+        whole(33, col.u8(c, cPops));
+        whole(7, 5);
+        whole(36, 10);
+        whole(12, 15);
+        out.deep_mining = has_building(c, 34) ? pick(r_.deep_mining_bonus, s_.planets.u8(planet_of(c), 0x0A)) : 0;
+        out.pollution = col.u16(c, cPollution);
+        out.replicated = col.u8(c, cReplicated);
+        out.taxed = col.u16(c, cTax);
+        out.total += out.deep_mining - out.pollution - 2 * out.replicated - out.taxed;
+    } else {
+        whole(35, 5);
+        whole(30, 10);
+        whole(19, 15);
+        whole(6, 30);
+    }
+    return out;
+}
+
+}  // namespace openmoo2::sim

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The colony screen of the running game and what its clicks do (issues #244, #245): colonists picked up, put down and
-// sent away, buildings sold, the way to the other colonies and the leaders.
+// sent away, buildings sold, the choice about conquered people (issue #264), the way to the other colonies and the leaders.
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "colony_boxes.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/core/game_format.hpp"
@@ -21,6 +22,7 @@
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_panel.hpp"
 #include "openmoo2/save/colony_state.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/colonist_transport.hpp"
 #include "openmoo2/sim/colony_orders.hpp"
@@ -35,6 +37,7 @@ namespace openmoo2::app {
 namespace {
 
 // E strings of the boxes (docs/re/colony-screen.md "Orders on the screen").
+constexpr std::size_t kEAnnihilateQuestion = 0xB4;
 constexpr std::size_t kESellQuestion = 0x107;
 constexpr std::size_t kENativeStays = 0x17E;
 constexpr std::size_t kENoColony = 0x210;
@@ -45,6 +48,8 @@ constexpr std::size_t kColonyPlanet = 0x02;
 constexpr std::size_t kColonyOutpost = 0x06;
 constexpr std::size_t kColonyQueue = 0x115;
 constexpr std::size_t kColonyAutobuild = 0x129;
+constexpr std::size_t kColonyConquered = 0x12F;
+constexpr std::uint8_t kConqueredNotAsked = 4;
 constexpr std::uint32_t kNativeKind = 9;
 constexpr std::uint8_t kRuin = 8;  // what stands in the grid where a building was sold
 
@@ -356,6 +361,40 @@ ui::Transition sell(const VisitPtr& visit, std::uint8_t building, bool satellite
                     });
 }
 
+// ---- conquered people ----
+
+ui::Transition treat_conquered(const VisitPtr& visit, bool annihilate) {
+    (void)order(*visit, sim::TreatConquered{.colony = visit->colony, .annihilate = annihilate});
+    visit->stale = true;
+    return ui::Transition::stay();
+}
+
+// Governments that kill nobody are not asked: their conquered people become citizens.
+ui::Transition ask_conquered(const VisitPtr& visit) {
+    const Visit& v = *visit;
+    auto state = save::to_economy_state(*v.session.save, v.session.save_name);
+    if (!state) {
+        OPENMOO2_LOG_WARN("app", "conquered people: {}", state.error().message);
+        return ui::Transition::stay();
+    }
+    if (!sim::may_annihilate(*state, v.session.viewer)) {
+        return treat_conquered(visit, false);
+    }
+    return question(v, v.text(kEAnnihilateQuestion), [visit](bool yes) { return treat_conquered(visit, yes); });
+}
+
+// The screen opens with the question while nobody has answered it and somebody conquered lives here (the original counts
+// androids as well).
+bool question_on_entry(const Visit& v) {
+    const auto& raw = v.session.save->colonies[v.colony].raw;
+    if (raw[kColonyConquered] != kConqueredNotAsked) {
+        return false;
+    }
+    return std::ranges::any_of(v.view.pops, [](const sim::PopSight& p) {
+        return p.conquered || p.empire == sim::kAndroidEmpire;
+    });
+}
+
 // ---- leaving ----
 
 // Leaving the colony: the colonists in hand work on, and an empty slot 0 of the viewer's own colony turns into trade
@@ -428,7 +467,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
     auto screen = std::make_unique<ui::ColonyScreen>(visit->view, visit->art, std::move(buy), std::move(change));
     ui::ColonyScreen::Actions actions;
     // Orders only for the viewer's own colony.
-    if (session.save->colonies[colony].raw[kColonyOwner] == session.viewer) {
+    const bool own = session.save->colonies[colony].raw[kColonyOwner] == session.viewer;
+    if (own) {
         actions.pick_up = [visit](std::uint16_t, std::uint8_t pop) { return pick_up(*visit, pop); };
         actions.drop = [visit](std::uint16_t, std::int8_t job) { return put_down(visit, visit->colony, job, false); };
         actions.send = [visit](std::uint16_t, std::optional<std::uint16_t> to) { return send_to(visit, to, false); };
@@ -437,8 +477,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
             return sell(visit, building, satellite);
         };
         actions.autobuild = [visit](std::uint16_t, bool on) { return set_autobuild(*visit, on); };
+        actions.conquered = [visit](std::uint16_t) { return ask_conquered(visit); };
         actions.leaders = [visit](std::uint16_t) { return leaders(*visit); };
     }
+    const auto shown = [visit]() {
+        return ColonyOnScreen{
+            .session = visit->session, .game = visit->game(), .colony = visit->colony, .panel = *visit->art->panel};
+    };
+    actions.number = [shown](std::uint16_t, ui::ColonyNumber n) { return colony_number_box(shown(), n); };
+    actions.describe = [shown](std::uint16_t, std::uint8_t building) { return building_box(shown(), building); };
+    actions.garrison = [shown](std::uint16_t) { return garrison_box(shown()); };
     actions.go_to = [&session](std::uint16_t, std::uint16_t to) {
         return open_or_stay(open_colony_screen(session, to), true);
     };
@@ -447,6 +495,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
         return to == from ? ui::Transition::stay() : open_or_stay(open_colony_screen(session, to), true);
     };
     screen->set_actions(std::move(actions));
+    screen->set_enter_clicks(session.game_mode == save::SidecarMode::classic);
+    if (own && question_on_entry(*visit)) {
+        screen->set_opening([visit] { return ask_conquered(visit); });
+    }
     screen->set_close_handler([visit](std::uint16_t) { tidy_up(*visit); });
     // The screen is rebuilt from the game after every command.
     screen->set_refresh([visit]() -> std::optional<ui::ColonyScreen::Update> {

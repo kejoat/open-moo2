@@ -33,6 +33,8 @@ constexpr std::int32_t kBoxTextX = 20;  // from the left edge of a text box
 constexpr std::int32_t kBoxTitleCentre = 190;
 constexpr std::int32_t kBoxTitleTop = 11;
 constexpr std::int32_t kBoxTextTop = 42;
+constexpr std::int32_t kValueStop = 15;  // the tab stops of the tables: a number and what it is for
+constexpr std::int32_t kNameStop = 65;
 constexpr std::size_t kTitleFont = 5;
 constexpr std::int32_t kTitleSpacing = 2;
 constexpr std::int32_t kTitleWidthMost = 380;
@@ -304,8 +306,13 @@ void FreighterBoxScreen::draw(Surface& surface) {
 // ---- text boxes over the map --------------------------------------------------------------------------------------
 
 SummaryBoxScreen::SummaryBoxScreen(std::shared_ptr<const NoticeBoxArt> art,
-                                   std::shared_ptr<const render::FontSet> fonts, std::string title, std::string text)
-    : art_(std::move(art)), fonts_(std::move(fonts)), title_(std::move(title)), text_(std::move(text)) {}
+                                   std::shared_ptr<const render::FontSet> fonts, std::string title, std::string text,
+                                   std::uint8_t text_base)
+    : art_(std::move(art)),
+      fonts_(std::move(fonts)),
+      title_(std::move(title)),
+      text_(std::move(text)),
+      text_base_(text_base) {}
 
 Transition SummaryBoxScreen::handle(const InputEvent& event) {
     return closes(event) && !is_right_click(event) ? Transition::pop() : Transition::stay();
@@ -317,15 +324,16 @@ void SummaryBoxScreen::draw(Surface& surface) {
     }
     render::ParagraphStyle style;
     style.font = kNoticeFont;
-    style.colours[0] = notice_text_ramp(*art_, surface, kNoticeTextBaseMap);
+    style.colours[0] = notice_text_ramp(*art_, surface, text_base_);
     style.outline_style = 0;
+    style.tabs = {kValueStop, kNameStop};
     const render::ParagraphLayout layout = render::layout_paragraph(*fonts_, style, text_, kNoticeTextWidth);
     const NoticeLayout box = draw_notice_frame(surface, *art_, printed_height(layout));
     // The heading: font 5, smaller when it is wider than the box.
     render::TextStyle title;
     title.font = kTitleFont;
     title.hspace = kTitleSpacing;
-    title.colours = notice_title_ramp(*art_, surface, kNoticeTextBaseMap);
+    title.colours = notice_title_ramp(*art_, surface, text_base_);
     while (title.font > 0 && render::text_width(*fonts_, title, title_) > kTitleWidthMost) {
         --title.font;
     }

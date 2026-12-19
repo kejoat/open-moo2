@@ -7,7 +7,8 @@
 // after it, code 26 + a digit switches the alignment of the text after it (0 left, 1 right; a right-aligned part sits
 // at the end of its line). Code 8 is a place where a long word may break, with a hyphen. The squeeze printer makes a
 // paragraph fit a box height: a font of the same family one size smaller (without the outline) while it is too tall.
-// Not modelled: tabs, centred and justified alignment, the other command codes, the reduction of the space width
+// A tab goes on at the next of the style's tab stops.
+// Not modelled: the codes that set the tab stops, centred and justified alignment, the other command codes, the reduction of the space width
 // (docs/re/colonies-list.md lists what is open).
 #include <array>
 #include <cstddef>
@@ -32,6 +33,7 @@ struct ParagraphStyle {
     unsigned outline_style = 1;  // formats::style_passes; 0 = none
     std::uint8_t outline_colour = 0x50;
     std::optional<std::int32_t> hspace{};  // replaces the font's horizontal spacing
+    std::vector<std::int32_t> tabs{};      // the tab stops, from the left edge
 };
 
 // One piece of a line in one colour set; `right` pieces end at the right edge of the box, `x` is the offset from the

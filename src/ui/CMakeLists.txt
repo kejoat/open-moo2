@@ -54,6 +54,7 @@ openmoo2_add_module(ui
         src/game_menu_screen.cpp
         src/ground_model.cpp
         src/ground_screen.cpp
+        src/garrison_box.cpp
         src/map_camera.cpp
         src/map_layout.cpp
         src/map_zoom.cpp

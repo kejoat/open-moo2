@@ -833,10 +833,14 @@ void ColonyLoss::invasion_info(const std::vector<int>& fleet, int n, int c, grou
     defender_side(c, a, b);
 }
 
-void ColonyLoss::defender_side(int c, ground::Block& a, ground::Block& b) const {
-    const auto& col = s_.colonies;
+namespace {
+
+// The troops of a colony with their items, the militia and the governor; not yet the strengths of the classes.
+ground::Block colony_troops(const EconomyState& s, const Economy& econ, const CombatRules& rules, int c) {
+    const auto& col = s.colonies;
+    ground::Block b{};
     bset16(b, 0, col.i8(c, kCoOwner));
-    bset16(b, 0x22, bget16(a, 0));
+    bset16(b, 0x22, -1);
     bset16(b, 0x1A, c);
     bset16(b, 0xA, col.u16(c, kCoTanks));
     bset16(b, 0xC, col.u16(c, kCoInfantry));
@@ -849,23 +853,45 @@ void ColonyLoss::defender_side(int c, ground::Block& a, ground::Block& b) const 
         }
     }
     bset16(b, 0xE, free_pops / 5);
-    const ground::Troop tb = ground::troop_block(*r_.combat, s_.players, s_.difficulty, bget16(a, 0x22), 1);
+    const ground::Troop tb = ground::troop_block(rules, s.players, s.difficulty, bget16(b, 0), 1);
     std::copy(tb.begin(), tb.end(), b.begin() + 0x24);
     // the colony's governor (0xEC2AF); its byte takes the colony record's byte +4 (the original's quirk)
-    if (const int lid = econ_.colony_officer(c); lid != -1) {
-        const auto skills = s_.leaders.u32(lid, kLdSkills);
+    if (const int lid = econ.colony_officer(c); lid != -1) {
+        const auto skills = s.leaders.u32(lid, kLdSkills);
         if ((skills & 8U) != 0) {
-            bset16(b, 0x34, (econ_.officer_level(lid) + 1) * 3);
+            bset16(b, 0x34, (econ.officer_level(lid) + 1) * 3);
         } else if ((skills & 4U) != 0) {
-            bset16(b, 0x34, (econ_.officer_level(lid) + 1) * 2);
+            bset16(b, 0x34, (econ.officer_level(lid) + 1) * 2);
         }
         if (bget16(b, 0x34) > 0) {
             b[0x36] = static_cast<std::uint8_t>(col.u8(c, kCoOfficerByte));
         }
     }
-    ground::Troop own{}, other{};
-    std::copy(a.begin() + 0x24, a.begin() + 0x24 + ground::kTroop, own.begin());
-    std::copy(b.begin() + 0x24, b.begin() + 0x24 + ground::kTroop, other.begin());
+    return b;
+}
+
+ground::Troop troop_of(const ground::Block& b) {
+    ground::Troop t{};
+    std::copy(b.begin() + 0x24, b.begin() + 0x24 + ground::kTroop, t.begin());
+    return t;
+}
+
+}  // namespace
+
+// 0xED713
+ground::Block garrison_block(const EconomyState& state, const Economy& economy, const CombatRules& rules, int colony) {
+    ground::Block b = colony_troops(state, economy, rules, colony);
+    ground::side_setup(b, troop_of(b), nullptr);
+    return b;
+}
+
+void ColonyLoss::defender_side(int c, ground::Block& a, ground::Block& b) const {
+    const int ships = bget16(b, 0x20);
+    b = colony_troops(s_, econ_, *r_.combat, c);
+    bset16(b, 0x20, ships);
+    bset16(b, 0x22, bget16(a, 0));
+    const ground::Troop own = troop_of(a);
+    const ground::Troop other = troop_of(b);
     ground::side_setup(a, own, &other);
     ground::side_setup(b, other, &own);
 }
