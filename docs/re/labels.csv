@@ -1590,7 +1590,7 @@ address,name,comment
 0x000bcba0,colony_pop_under_pointer,"code: (job row=EAX) -> s16; the pop index under the pointer in a job row (last icon when right of them), -1 none. Static + verified by clicks (#184)."
 0x00016f00,audience_scene_redraw,"code: () -> void; one redraw of the audience scene: the header in the empire's colour (switch on the colour byte: 0xF3 0xF0 0xFD 0xE3 0xF5 0xEB 0xF4 0xF1), the menu or the refusal text, the message at the bottom. Static + captures (#188)."
 0x00017b51,audience_room_load,"code: () -> void; loads DIPLOMAT.LBX picture 13 + 2 race (the room, 38 frames) for the audience. Static (#188)."
-0x00017bb2,audience_hologram_load,"code: (flag) -> void; loads DIPLOMAT.LBX picture 14 + 2 race (the hologram loop) and sets a random start frame. Static (#188)."
+0x00017bb2,audience_hologram_load,"code: (flag) -> void; loads DIPLOMAT.LBX picture 14 + 2 race (the hologram loop); it starts with frame 1 after a complete entrance (flag 0), with frame 0 after a click (flag 1). Verified with captures 2026-12-19 (#249)."
 0x00017227,audience_menu_restricted,"code: () -> void; the audience menu of an empire with the race pick +0x8B2: four entries (peace treaty only at war, declare war only without war, surrender, good bye). Static + captures (#188)."
 0x0012cd2d,animation_file_frame_draw,"code: () -> void; draws the current frame of a file animation at (0,0) with the RLE run blitter and advances the counter (loops by the 0x20 flag rule). Static (#188)."
 0x0012d6b2,animation_file_set_random_frame,"code: (flag) -> void; sets a file animation's frame counter to a random frame (capped to the last). Static (#188)."

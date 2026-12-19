@@ -63,8 +63,10 @@ struct AudienceArt {
     // With the settings' animations off (docs/re/game-menu.md "Animations"): the room as it starts to build up and the
     // hologram's first frame over it.
     render::Framebuffer8 still{};
-    std::vector<std::array<AudienceRowChange, kScreenSize.h>> loop_changes{};  // what each loop frame draws
-    std::array<AudienceRowChange, kScreenSize.h> entrance_change{};            // what the entrance's last frame draws
+    std::vector<std::array<AudienceRowChange, kScreenSize.h>> loop_changes{};      // what each loop frame draws
+    std::vector<std::array<AudienceRowChange, kScreenSize.h>> entrance_changes{};  // what each entrance frame draws
+    // For every pixel the first loop picture whose hologram covers it (255: none, the room stays visible).
+    std::vector<std::uint8_t> hologram_since{};
     std::shared_ptr<const render::FontSet> fonts{};
     std::optional<std::array<formats::BlendColour, formats::kFontBlendCount>>
         blend_colours{};    // the map picker's dimming
@@ -126,8 +128,9 @@ struct AudiencePastMessage {
 
 // What changes while the scene is open (presentation state).
 struct AudienceState {
-    std::int32_t frame = 0;                   // 0 .. 37: the entrance; then 38 + n: n hologram frames since its start
-    bool still = false;                       // no entrance and no movement: AudienceArt::still
+    std::int32_t frame = 0;  // 0 .. 37: the entrance; then 38 + n: n hologram frames since its start
+    std::int32_t room = kAudienceEntranceFrames - 1;  // the last frame the entrance drew: a click ends it early
+    bool still = false;                               // no entrance and no movement: AudienceArt::still
     bool empty_room = false;                  // the empire refuses to talk: the room as it starts, without a hologram
     std::int32_t message_frames = 0;          // how many loop frames came after the one the message appeared with
     std::vector<AudiencePastMessage> past{};  // the newest one last
@@ -186,6 +189,7 @@ public:
     [[nodiscard]] bool closing() const noexcept { return state_.closing; }
 
 private:
+    void skip_entrance();
     void choose(std::size_t entry);
     void propose(std::uint8_t kind);
     void open_pick(bool demand, std::uint8_t kind);

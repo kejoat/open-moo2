@@ -6,13 +6,20 @@
 // only); runs when MOO2_LBX_DIR names the data folder and OPENMOO2_AUDIENCE_PLAY_CASES a local text file with blocks of
 //
 // clang-format off
-//   case NAME START.GAM EMPIRE         the audience with EMPIRE opens
+//   case NAME START.GAM EMPIRE         the audience with EMPIRE opens (9: none, only the game is loaded)
 //   pin                                the generator gets START's state again (as it was set in the running original)
+//   skip N                             the generator makes N steps (a capture whose generator is not known)
 //   draws N                            the generator made N steps since `pin` (counted in the running original)
 //   click X,Y                          a click; `move X,Y` only moves the pointer
 //   picture FILE.png [x,y,w,h]...      the screen equals the capture except in the rectangles (the capture's pointer)
 //   closed                             the audience is over
 //   records BEFORE.GAM                 the saved game equals the original's save
+//   endturn                            one turn (nothing is compared)
+//   order TEXT                         an order in its text form
+//   audience EMPIRE                    the audience with EMPIRE opens (after `case ... 9`)
+//   cut N                              the next scene's entrance ends with its picture N (a click of the player)
+//   message                            the scene of the next empire that comes by itself after the turn (#270)
+//   equals AFTER.GAM                   the windows are through: the saved game equals the original's
 //   turn AFTER.GAM                     one turn with BEFORE's generator: the saved game equals the original's again
 //   lost                               the empire surrendered: the map presses TURN by itself, the turn ends the game
 // clang-format on
@@ -37,6 +44,7 @@
 #include <string>
 #include <vector>
 
+#include "../../src/app/src/turn_windows.hpp"
 #include "../ui/diff_dump.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -136,6 +144,7 @@ struct Replay {
     std::unique_ptr<ui::Screen> screen;
     std::uint32_t start_seed = 0;
     bool closed = false;
+    std::int32_t cut = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) - 1;
     int pictures = 0;
     int saves = 0;
 
@@ -151,6 +160,25 @@ struct Replay {
         closed = closed || popped;
         ui::Surface surface;
         screen->draw(surface);  // as in the program: every state is seen once
+    }
+
+    // The entrance runs to its end, or to the room picture where the original's player clicked.
+    void open(std::unique_ptr<ui::Screen> scene) {
+        screen = std::move(scene);
+        closed = false;
+        const auto* audience = dynamic_cast<const ui::AudienceScreen*>(screen.get());
+        REQUIRE(audience != nullptr);
+        while (!audience->state().empty_room && audience->state().frame < cut) {
+            (void)screen->tick();
+        }
+        cut = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) - 1;
+        ui::InputEvent key;
+        key.type = ui::InputEvent::Type::key_down;
+        key.key = ui::Key::space;
+        (void)screen->handle(key);
+        for (int t = 0; t < ui::AudienceScreen::kTicksPerFrame; ++t) {
+            (void)screen->tick();
+        }
     }
 
     void picture(const std::string& name, const std::vector<render::Rect>& ignore) {
@@ -214,19 +242,25 @@ struct Replay {
         // The message's rows: its outline depends on the time it is shown and on the messages before.
         const std::int32_t picture_frame = best_state.frame;
         int message = std::numeric_limits<int>::max();
-        for (std::int32_t n = 0; n < 3 * kLoop * kLoop && message > 0; ++n) {
+        constexpr auto kSearch = 3 * kLoop * kLoop;
+        for (std::int32_t k = 0; k < 2 * kSearch && message > 0; ++k) {
             ui::AudienceState state = audience->state();
+            const std::int32_t n = k % kSearch;
+            const bool old = k >= kSearch;  // the messages before the last one were shown for a whole round
             // In the first round, the second (its first 32 pictures may look the same) or a later one.
             const std::int32_t round = n / (kLoop * kLoop);
             state.frame = picture_frame + (round == 0 ? 0 : (round == 1 ? kLoop - 1 : 3 * (kLoop - 1)));
             state.message_frames = n / kLoop % kLoop;
-            // The messages before: each of them shown for the same time.
+            // The messages before: each of them shown for the same time, or the older ones for longer.
             std::int32_t ended = state.message_frames + 1;
-            for (auto past = state.past.rbegin(); past != state.past.rend(); ++past, ended += n % kLoop + 1) {
+            std::int32_t length = n % kLoop;
+            for (auto past = state.past.rbegin(); past != state.past.rend(); ++past) {
                 past->first = ended;
-                past->last = ended + n % kLoop;
+                past->last = ended + length;
+                ended += length + 1;
+                length = old ? kLoop : length;
             }
-            if (state.past.empty() && n % kLoop != 0) {
+            if ((state.past.empty() && n % kLoop != 0) || (old && state.past.size() < 2)) {
                 continue;
             }
             if (const int differ = differing(state, kMessageRows, 480); differ < message) {
@@ -235,8 +269,8 @@ struct Replay {
             }
         }
         const int best = above + message;
-        (void)differing(best_state, 0, 480);
         if (best > 0) {
+            (void)differing(best_state, 0, 480);
             test::dump_screen_case(name, surface, surface.rgb_palette(), *png);
         }
         INFO(name << ": " << best << " pixels differ, the first at " << first.x << "," << first.y << "; loop frame "
@@ -253,6 +287,10 @@ struct Replay {
         const std::string diff = differences(bytes_of(file(name)), *ours);
         INFO(name << " (original / ours): " << diff);
         CHECK(diff.empty());
+        if (const std::string dump = content::environment_variable("OPENMOO2_SCREEN_DUMP"); !dump.empty()) {
+            std::ofstream(content::from_utf8(dump) / file(name).filename(), std::ios::binary)
+                .write(reinterpret_cast<const char*>(ours->data()), static_cast<std::streamsize>(ours->size()));
+        }
         ++saves;
         auto want = save::read_save_file(file(name));
         REQUIRE(want.has_value());
@@ -319,16 +357,11 @@ TEST_CASE("audience play: the same clicks give the original's pictures and saves
             REQUIRE(map.has_value());
             play->map = std::move(*map);
             play->start_seed = play->session.save->header.rng_seed;
-            auto screen = app::open_audience_screen(play->session, empire);
-            INFO((screen ? std::string{} : screen.error()));
-            REQUIRE(screen.has_value());
-            play->screen = std::move(*screen);
-            ui::InputEvent key;  // the entrance is skipped
-            key.type = ui::InputEvent::Type::key_down;
-            key.key = ui::Key::space;
-            (void)play->screen->handle(key);
-            for (int t = 0; t < ui::AudienceScreen::kTicksPerFrame; ++t) {
-                (void)play->screen->tick();
+            if (empire < 8) {
+                auto screen = app::open_audience_screen(play->session, empire);
+                INFO((screen ? std::string{} : screen.error()));
+                REQUIRE(screen.has_value());
+                play->open(std::move(*screen));
             }
             continue;
         }
@@ -338,6 +371,12 @@ TEST_CASE("audience play: the same clicks give the original's pictures and saves
         INFO("case " << name << ": " << line);
         if (what == "pin") {
             set_generator(play->session, play->start_seed);
+        } else if (what == "skip") {
+            sim::Rng rng(play->session.save->header.rng_seed);
+            for (int k = std::stoi(value); k > 0; --k) {
+                (void)rng.next_raw();
+            }
+            set_generator(play->session, rng.seed());
         } else if (what == "draws") {
             sim::Rng rng(play->start_seed);
             int steps = 0;
@@ -358,6 +397,27 @@ TEST_CASE("audience play: the same clicks give the original's pictures and saves
                 ignore.push_back({v[0], v[1], v[2], v[3]});
             }
             play->picture(value, ignore);
+        } else if (what == "cut") {
+            play->cut = std::stoi(value);
+        } else if (what == "audience") {
+            auto screen = app::open_audience_screen(play->session, static_cast<std::size_t>(std::stoi(value)));
+            REQUIRE(screen.has_value());
+            play->open(std::move(*screen));
+        } else if (what == "message") {  // the next empire that comes by itself
+            auto window = app::message_window(play->session);
+            REQUIRE(window.has_value());
+            play->open(std::move(window->next));
+        } else if (what == "order") {  // an order of another window that the original's player answered first
+            const auto command = sim::parse_command(line.substr(line.find(value)));
+            REQUIRE(command.has_value());
+            CHECK(app::issue_command(play->session, *command).ok());
+        } else if (what == "endturn") {
+            const std::string error = app::end_turn(play->session);
+            INFO(error);
+            REQUIRE(error.empty());
+        } else if (what == "equals") {
+            app::finish_turn_windows(play->session);
+            (void)play->compare_save(value);
         } else if (what == "closed") {
             CHECK(play->closed);
         } else if (what == "records") {
