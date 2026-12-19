@@ -1932,7 +1932,7 @@ address,name,comment
 0x000ee4a1,message_formats_load,"code: () -> void; loads the R strings 70 .. 149 (formats of the turn messages). Static (#237)."
 0x000eebf8,message_first,"code: (player) -> first record of the player in the message queue. Static (#237)."
 0x000eec02,message_count,"code: (player) -> number of the player's records. Static (#237)."
-0x000eec98,message_text,"code: (buffer, record, viewer) -> void; the text of a message record (kinds 0 .. 22). Verified by captures for every kind (#237, docs/re/info-screen.md)."
+0x000eec98,message_record_text,"code: (buffer, record, viewer) -> void; the text of a message record (kinds 0 .. 22). Verified by captures for every kind (#237, docs/re/info-screen.md)."
 0x000ef6f0,message_colony,"code: (record) -> colony to open when the record is clicked, or -1. Static (#237)."
 0x0010709a,info_chart_draw,"code: the income chart of the information screen: bars, legend, net income. Verified by captures (#237)."
 0x00107214,info_chart_pictures,"code: builds the seven bar pictures from column, cap and base and recolours them. Verified by captures (#237)."
