@@ -326,7 +326,8 @@ Window message_window(Session& session) {
     if (!art) {
         return skip(kWhat, view ? art.error() : view.error().message);
     }
-    return ui::Transition::push(std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art)));
+    return ui::Transition::push(std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art)))
+        .fading(true, false);
 }
 
 Window idle_colony_window(Session& session) {

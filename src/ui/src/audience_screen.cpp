@@ -550,9 +550,9 @@ void draw_message(Surface& surface, const AudienceArt& art, const AudienceState&
         }
         draw_message_line(surface, fonts, old, 0, parts_of(left, row));
     }
-    std::vector<render::ClipRect> parts =
-        state.empty_room ? std::vector<render::ClipRect>{{0, top - 1, kScreenSize.w - 1, top - 1}}
-                         : audience_changes(art, state, top - 1);
+    std::vector<render::ClipRect> parts = state.empty_room
+                                              ? std::vector<render::ClipRect>{{0, top - 1, kScreenSize.w - 1, top - 1}}
+                                              : audience_changes(art, state, top - 1);
     if (!state.past.empty() && state.past.back().first == state.message_frames + 1) {
         // The message before this one was taken off the screen in the same step: all rows from its first one on
         // changed.
@@ -1225,6 +1225,12 @@ void AudienceScreen::choose(std::size_t entry) {
 }
 
 Transition AudienceScreen::handle(const InputEvent& event) {
+    Transition result = react(event);
+    result.fade_out = result.kind == Transition::Kind::pop;  // the original fades the scene out when it ends
+    return result;
+}
+
+Transition AudienceScreen::react(const InputEvent& event) {
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
     if (view_.statement || state_.empty_room) {
         if (event.type != InputEvent::Type::key_down && event.type != InputEvent::Type::mouse_down) {

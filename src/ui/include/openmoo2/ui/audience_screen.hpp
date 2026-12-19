@@ -199,6 +199,7 @@ private:
     void send_and_show(const sim::Command& command, bool ends);
     void show_reply(const sim::CommandResult& result);
     void show_message(int number, std::uint32_t wording, const sim::CommandResult* offer = nullptr);
+    Transition react(const InputEvent& event);
     void reset_menu();
     void select_under_pointer();
     void track_message();
