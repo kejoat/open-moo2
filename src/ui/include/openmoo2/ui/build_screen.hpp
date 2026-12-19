@@ -21,6 +21,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/sim/build_screen_view.hpp"
 #include "openmoo2/sim/colony_view.hpp"
+#include "openmoo2/sim/design_editor.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/build_queue_editor.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
@@ -153,6 +154,9 @@ public:
     // DESIGN, then a design slot of the ship list: the ship design screen opens on that slot (0..4) over this screen,
     // the edits stay.
     using OpenDesign = std::function<Transition(int slot)>;
+    // The design screen for a ship to refit (#246): `chosen` takes the design BUILD was pressed on and its price.
+    using DesignChosen = std::function<void(const sim::DesignEditor& design)>;
+    using OpenRefitDesign = std::function<Transition(std::uint16_t ship, DesignChosen chosen)>;
     BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art, Commit commit, Buy buy = {},
                 Switch other_colony = {}, OpenDesign open_design = {});
 
@@ -160,6 +164,11 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+
+    void set_refit_design(OpenRefitDesign open) { open_refit_design_ = std::move(open); }
+    // A design was stored while the screen was open: the lists, prices and pictures of `view` replace the old ones, the
+    // edited queue stays.
+    void designs_changed(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art);
 
     [[nodiscard]] const BuildQueueEditor& editor() const noexcept { return editor_; }
     [[nodiscard]] const BuildScreenState& state() const noexcept { return state_; }
@@ -170,6 +179,9 @@ private:
     Transition open_refit();
     Transition refit_chosen(std::size_t ship, bool officer_to_pool);
     Transition design_chosen(std::size_t ship, bool officer_to_pool, int slot);
+    Transition own_design(std::size_t ship, bool officer_to_pool);
+    bool add_refit(const sim::RefitOrder& order, const std::string& name, const std::array<std::uint8_t, 99>& record,
+                   std::int32_t price);
     Transition notice(BuildNotice notice);
     bool finish(bool commit);  // false: the command was refused, the screen stays open
     // CANCEL, Escape and a right click: first leave a mode (design / repeat / picked slot), then the screen.
@@ -183,6 +195,7 @@ private:
     Buy buy_;
     Switch other_colony_;
     OpenDesign open_design_;
+    OpenRefitDesign open_refit_design_{};
     BuildQueueEditor editor_;
 
     BuildScreenState state_{};

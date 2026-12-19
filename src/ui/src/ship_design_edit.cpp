@@ -1,0 +1,724 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The input side of the ship design screen (docs/re/ship-design-screen.md "Editing", issue #246): what a click or key
+// does to the working copy, and the open replacement box.
+#include <algorithm>
+#include <cctype>
+#include <format>
+#include <tuple>
+
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/ui/ship_design_screen.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+using BoxKind = DesignBoxHit::Kind;
+using render::Point;
+using render::Rect;
+
+constexpr int kRowPitch = 13;
+constexpr int kWeaponRows = 169, kSpecialRows = 319;  // top of the first row
+constexpr Rect kNameField{18, 17, 135, 24};
+constexpr Rect kShieldField{437, 56, 191, 40}, kComputerField{437, 97, 191, 27};
+constexpr Point kLeftAt{17, 82}, kRightAt{94, 82};
+constexpr int kPlusX = 19, kMinusX = 55;
+constexpr int kListTrackWeapons = 120, kListTrackSpecials = 140;
+constexpr std::size_t kHNoComputer = 80, kHNoShield = 82;
+// The name field: 14 typed characters at most (names of the lists may have 15), and the text stays inside the field.
+constexpr std::size_t kTypedNameMax = 14;
+constexpr int kNameWidth = 134;
+// A held count button repeats after a short wait, the minus one step later (frames of the original at 18 a second).
+constexpr int kRepeatWaitPlus = 15, kRepeatWaitMinus = 18, kRepeatEvery = 3;
+constexpr int kWarningFrameTicks = 4;
+constexpr int kCursorTicks = 20;
+constexpr int kPulseTicks = 4;
+
+Rect corners(int x0, int y0, int x1, int y1) {
+    return {x0, y0, x1 - x0 + 1, y1 - y0 + 1};
+}
+
+// The pulse of the original's highlighted lines: -2 up to 3 and back.
+int pulse_of(int ticks) {
+    const int step = (ticks / kPulseTicks) % 10;
+    return step <= 5 ? step - 2 : 8 - step;
+}
+
+void darken(Surface& surface) {
+    if (const render::BlendTable* table = surface.blend_table()) {
+        // The original's rectangle ends one column early.
+        for (std::int32_t y = 0; y < kScreenSize.h; ++y) {
+            for (std::int32_t x = 0; x < kScreenSize.w - 1; ++x) {
+                surface.pixels().put({x, y}, table->apply(0, surface.pixels().at({x, y})));
+            }
+        }
+    }
+}
+
+std::string text_message(const std::string& format, const std::string& a) {
+    return format_game_text(format, std::array<FormatArg, 1>{a});
+}
+
+}  // namespace
+
+ShipDesignScreen::ShipDesignScreen(sim::DesignEditor design, std::shared_ptr<const ShipDesignArt> art, Open open,
+                                   Store store)
+    : design_(std::move(design)),
+      art_(std::move(art)),
+      open_(std::move(open)),
+      store_(std::move(store)),
+      start_(design_.spec()) {}
+
+void ShipDesignScreen::set_memory(std::shared_ptr<DesignScreenMemory> memory) {
+    memory_ = std::move(memory);
+    design_.set_name_changed(memory_->name_changed);
+}
+
+bool ShipDesignScreen::can_build() const {
+    return store_ && design_.view().can_build;
+}
+
+ShipDesignScreen::Hit ShipDesignScreen::hit(Point at) const {
+    if (Rect{kLeftAt.x, kLeftAt.y, 21, 14}.contains(at)) {
+        return {Part::left};
+    }
+    if (Rect{kRightAt.x, kRightAt.y, 21, 14}.contains(at)) {
+        return {Part::right};
+    }
+    constexpr std::array<std::pair<int, int>, 6> kSizes{
+        {{54, 69}, {70, 84}, {85, 102}, {103, 117}, {118, 132}, {133, 149}}};
+    for (std::size_t k = 0; k < kSizes.size(); ++k) {
+        if (corners(kDesignSizeListX, kSizes[k].first, 227, kSizes[k].second).contains(at)) {
+            return {Part::size, static_cast<int>(k)};
+        }
+    }
+    const sim::ShipDesignView view = design_.view();
+    for (int row = 0; row < sim::kDesignPartSlots; ++row) {
+        const int y = kWeaponRows + kRowPitch * row;
+        const bool filled = row < static_cast<int>(view.weapons.size());
+        if (filled) {
+            const sim::DesignWeaponLine& w = view.weapons[static_cast<std::size_t>(row)];
+            if (w.can_add && Rect{kPlusX, y, 11, 9}.contains(at)) {
+                return {Part::plus, w.slot};
+            }
+            if (w.count > 1 && Rect{kMinusX, y, 11, 9}.contains(at)) {
+                return {Part::minus, w.slot};
+            }
+        }
+        if ((filled || design_.weapon_known()) && corners(77, y, 556, y + kRowPitch).contains(at)) {
+            return {Part::weapon, row};
+        }
+    }
+    for (int row = 0; row < sim::kDesignPartSlots; ++row) {
+        const int y = kSpecialRows + kRowPitch * row;
+        if ((row < static_cast<int>(view.specials.size()) || design_.special_known()) &&
+            corners(17, y, 623, y + kRowPitch).contains(at)) {
+            return {Part::special, row};
+        }
+    }
+    if (kShieldField.contains(at)) {
+        return {Part::shield};
+    }
+    if (kComputerField.contains(at)) {
+        return {Part::computer};
+    }
+    if (kNameField.contains(at)) {
+        return {Part::name};
+    }
+    if (Rect{kDesignClearAt.x, kDesignClearAt.y, 68, 23}.contains(at)) {
+        return {Part::clear};
+    }
+    if (Rect{kDesignCancelAt.x, kDesignCancelAt.y, 68, 23}.contains(at)) {
+        return {Part::cancel};
+    }
+    if (can_build() && Rect{kDesignBuildAt.x, kDesignBuildAt.y, 70, 23}.contains(at)) {
+        return {Part::build};
+    }
+    return {};
+}
+
+ClickSound ShipDesignScreen::click_sound(Point at) const {
+    if (!warning_.empty() || !notice_.empty()) {
+        return ClickSound::field;
+    }
+    if (box_open()) {
+        const DesignBoxHit h = box_hit(at);
+        return h.kind == BoxKind::none ? ClickSound::none
+               : h.kind == BoxKind::cancel || h.kind == BoxKind::accept || h.kind == BoxKind::up ||
+                       h.kind == BoxKind::down
+                   ? ClickSound::button
+                   : ClickSound::field;
+    }
+    switch (hit(at).part) {
+        case Part::none:
+            return ClickSound::none;
+        case Part::left:
+        case Part::right:
+        case Part::plus:
+        case Part::minus:
+        case Part::clear:
+        case Part::cancel:
+        case Part::build:
+            return ClickSound::button;
+        default:
+            return ClickSound::field;
+    }
+}
+
+void ShipDesignScreen::warn(std::string text) {
+    warning_ = std::move(text);
+    warning_tick_ = 0;
+}
+
+void ShipDesignScreen::close_box() {
+    part_.reset();
+    special_.reset();
+    weapon_.reset();
+    box_pressed_ = {};
+    if (darkened_.width() > 0) {
+        under_ = std::move(darkened_);
+        darkened_ = {};
+    }
+    design_.set_name_changed(false);
+}
+
+void ShipDesignScreen::stop_typing(bool keep) {
+    if (typing_ && keep) {
+        design_.set_name(*typing_);
+    }
+    typing_.reset();
+}
+
+Transition ShipDesignScreen::build() {
+    return can_build() ? store_(design_) : Transition::stay();
+}
+
+Transition ShipDesignScreen::key(const InputEvent& e) {
+    if (typing_) {
+        char c = 0;
+        if (e.key == Key::enter) {
+            stop_typing(true);
+        } else if (e.key == Key::escape) {
+            stop_typing(false);
+        } else if (e.key == Key::backspace) {
+            // Before anything was typed it empties the field, later it takes one character.
+            if (typing_fresh_ || e.ctrl) {
+                typing_->clear();
+            } else if (!typing_->empty()) {
+                typing_->pop_back();
+            }
+            typing_fresh_ = false;
+        } else if (e.key == Key::space) {
+            c = ' ';
+        } else if (e.key == Key::character) {
+            c = e.shift && e.character >= 'a' && e.character <= 'z' ? static_cast<char>(e.character - 'a' + 'A')
+                                                                    : e.character;
+        }
+        if (c != 0) {
+            typing_fresh_ = false;
+        }
+        if (c >= ' ' && c <= '~' && c != '_' && typing_->size() < kTypedNameMax) {
+            render::TextStyle field;
+            field.font = 4;
+            field.hspace = 2;
+            // The text so far must fit, the new character may stand out a little.
+            if (!art_->fonts || render::text_width(*art_->fonts, field, *typing_) <= kNameWidth) {
+                typing_->push_back(c);
+            }
+        }
+        return Transition::stay();
+    }
+    if (box_open()) {
+        if (e.key == Key::escape) {
+            close_box();
+        } else if (e.key == Key::up) {
+            box_release({.kind = BoxKind::up});
+        } else if (e.key == Key::down) {
+            box_release({.kind = BoxKind::down});
+        } else if (weapon_ && e.key == Key::character) {
+            constexpr std::string_view kFilterKeys = "bmos";
+            const std::size_t f = kFilterKeys.find(e.character);
+            if (f != std::string_view::npos) {
+                box_click({.kind = BoxKind::filter, .index = static_cast<int>(f)});
+            } else if (e.character == 'a') {
+                accept_weapon();
+            }
+        }
+        return Transition::stay();
+    }
+    if (e.key == Key::escape) {
+        return Transition::pop();
+    }
+    if (e.key != Key::character) {
+        return Transition::stay();
+    }
+    if (e.character == 'l') {
+        design_.clear();
+    } else if (e.character == 'b') {
+        return build();
+    } else if (e.character >= '1' && e.character <= '5' && open_ && design_.spec() == start_) {
+        // A convenience of the remake: the number keys show the design slot of that number while nothing was changed.
+        if (auto other = open_(e.character - '1')) {
+            design_ = std::move(*other);
+            start_ = design_.spec();
+        }
+    }
+    return Transition::stay();
+}
+
+// Everything that acts at the press; the sprite buttons act at the release (act()).
+Transition ShipDesignScreen::click(Point at) {
+    const Hit h = hit(at);
+    const bool name_again = typing_ && h.part == Part::name;
+    if (!name_again) {
+        stop_typing(true);
+    }
+    switch (h.part) {
+        case Part::name:
+            if (!typing_) {
+                typing_ = design_.name();
+                typing_fresh_ = true;
+            }
+            return Transition::stay();
+        case Part::plus:
+        case Part::minus:
+            pressed_ = h;
+            held_ = 0;
+            return act(h);
+        case Part::left:
+        case Part::right:
+        case Part::clear:
+        case Part::cancel:
+        case Part::build:
+            pressed_ = h;
+            return Transition::stay();
+        default:
+            return act(h);
+    }
+}
+
+Transition ShipDesignScreen::act(const Hit& h) {
+    switch (h.part) {
+        case Part::left:
+            design_.step_picture(-1);
+            break;
+        case Part::right:
+            design_.step_picture(1);
+            break;
+        case Part::size:
+            if (!design_.set_hull(h.index)) {
+                notice_ = art_->texts.refit_size;
+            }
+            break;
+        case Part::plus:
+            design_.add_weapon(h.index);
+            break;
+        case Part::minus:
+            design_.remove_weapon(h.index);
+            break;
+        case Part::weapon:
+            open_weapon(design_.slot_for_weapon_row(h.index));
+            break;
+        case Part::special:
+            open_special(design_.slot_for_special_row(h.index));
+            break;
+        case Part::shield:
+            open_part(false);
+            break;
+        case Part::computer:
+            open_part(true);
+            break;
+        case Part::clear:
+            design_.clear();
+            break;
+        case Part::cancel:
+            return Transition::pop();
+        case Part::build:
+            return build();
+        default:
+            break;
+    }
+    return Transition::stay();
+}
+
+Transition ShipDesignScreen::handle(const InputEvent& event) {
+    using Type = InputEvent::Type;
+    if (event.type != Type::key_down) {
+        pointer_ = event.pos;
+    }
+    if (!warning_.empty() || !notice_.empty()) {
+        if (event.type == Type::mouse_down || event.type == Type::key_down) {
+            warning_.clear();
+            notice_.clear();
+        }
+        return Transition::stay();
+    }
+    if (event.type == Type::key_down) {
+        return key(event);
+    }
+    if (event.type == Type::mouse_wheel) {
+        for (int n = std::abs(event.wheel); n > 0 && box_open(); --n) {
+            box_release({.kind = event.wheel > 0 ? BoxKind::up : BoxKind::down});
+        }
+        return Transition::stay();
+    }
+    if (event.type == Type::mouse_move && box_pressed_.kind == BoxKind::bar) {
+        box_click(box_hit(event.pos).kind == BoxKind::bar ? box_hit(event.pos) : box_pressed_);
+        return Transition::stay();
+    }
+    if (event.button != MouseButton::left || (event.type != Type::mouse_down && event.type != Type::mouse_up)) {
+        return Transition::stay();
+    }
+    if (event.type == Type::mouse_down) {
+        if (box_open()) {
+            box_click(box_hit(event.pos));
+            return Transition::stay();
+        }
+        return click(event.pos);
+    }
+    if (box_open()) {
+        const DesignBoxHit h = box_pressed_;
+        box_pressed_ = {};
+        if (h.kind != BoxKind::none && h == box_hit(event.pos)) {
+            box_release(h);
+        }
+        return Transition::stay();
+    }
+    const Hit h = pressed_;
+    pressed_ = {};
+    if (h.part != Part::none && h.part != Part::plus && h.part != Part::minus && h == hit(event.pos)) {
+        return act(h);
+    }
+    return Transition::stay();
+}
+
+Transition ShipDesignScreen::tick() {
+    memory_->name_changed = design_.name_changed();
+    ++ticks_;
+    ++warning_tick_;
+    if (pressed_.part == Part::plus || pressed_.part == Part::minus) {
+        const int wait = pressed_.part == Part::plus ? kRepeatWaitPlus : kRepeatWaitMinus;
+        if (++held_ >= wait && (held_ - wait) % kRepeatEvery == 0 && hit(pointer_) == pressed_) {
+            return act(pressed_);
+        }
+    }
+    return Transition::stay();
+}
+
+// ---- the boxes ----
+
+// The read-outs behind an open box leave out the part it replaces; a refit price stays.
+void ShipDesignScreen::leave_out(int cost, int space) {
+    behind_ = {};
+    if (pointer_.x >= 0) {
+        const Hit h = hit(pointer_);
+        behind_.hover_weapon = h.part == Part::weapon ? h.index : -1;
+        behind_.hover_special = h.part == Part::special ? h.index : -1;
+        behind_.hover_shield = h.part == Part::shield;
+        behind_.hover_computer = h.part == Part::computer;
+        behind_.pulse = pulse_of(ticks_);
+    }
+    behind_.behind_box = true;
+    behind_.weapon_fits = design_.any_weapon_fits();
+    behind_.special_fits = design_.any_special_fits();
+    behind_view_ = design_.view();
+    behind_view_.space_used -= space;
+    if (!behind_view_.refit) {
+        behind_view_.cost -= cost;
+    }
+    behind_view_.can_build = behind_view_.can_build && store_;
+}
+
+void ShipDesignScreen::open_part(bool computer) {
+    if (computer ? !design_.computer_box_opens() : !design_.shield_box_opens()) {
+        warn(art_->texts.h_string(computer ? kHNoComputer : kHNoShield));
+        return;
+    }
+    const auto load = computer ? std::pair{design_.computer_cost(), 0} : design_.shield_load();
+    leave_out(load.first, load.second);
+    const sim::ShipDesignView view = design_.view();
+    part_ = DesignPartBox{.computer = computer,
+                          .current = computer ? view.computer : view.shield,
+                          .options = computer ? design_.computer_options() : design_.shield_options()};
+}
+
+void ShipDesignScreen::open_special(int slot) {
+    const auto [cost, space] = design_.special_load(slot);
+    leave_out(design_.special_at(slot) > 0 ? cost : 0, design_.special_at(slot) > 0 ? space : 0);
+    special_ = DesignSpecialBox{.slot = slot, .options = design_.special_options(slot)};
+    special_->scroll = DesignListScroll(static_cast<int>(special_->options.size()), kListTrackSpecials);
+}
+
+void ShipDesignScreen::open_weapon(int slot) {
+    const auto [cost, space] = design_.weapon_load(slot);
+    const int weapon = design_.weapon_at(slot);
+    leave_out(weapon > 0 ? cost : 0, weapon > 0 ? space : 0);
+    weapon_ = DesignWeaponBox{.slot = slot, .filter = memory_->filter, .choice = design_.weapon_choice(slot, weapon)};
+    fill_weapon_rows(true);
+}
+
+// The list for the current filters. When it does not show the chosen weapon any more, "no weapon" is chosen.
+void ShipDesignScreen::fill_weapon_rows(bool first_time) {
+    DesignWeaponBox& b = *weapon_;
+    const auto row_of = [&](int weapon) {
+        const auto at = std::ranges::find(b.rows, weapon, &DesignWeaponRow::weapon);
+        return at == b.rows.end() ? -1 : static_cast<int>(at - b.rows.begin());
+    };
+    int bar_row = row_of(b.choice.weapon);
+    b.rows.clear();
+    for (const sim::DesignWeaponOption& o : design_.weapon_options(b.slot, b.filter)) {
+        b.rows.push_back({.weapon = o.weapon, .fits = o.fits});
+    }
+    const int chosen = row_of(b.choice.weapon);
+    const auto rows = static_cast<int>(b.rows.size());
+    if (first_time) {
+        b.scroll = DesignListScroll(rows, kListTrackWeapons);
+        if (chosen > 0) {
+            b.scroll.show(chosen);
+        }
+    } else {
+        // The original puts the bar where the chosen row was, or where the slot's weapon stood before the sorting.
+        const int own = design_.weapon_at(b.slot);
+        if (own > 0 && row_of(own) > 0) {
+            bar_row = static_cast<int>(
+                std::ranges::count_if(b.rows, [&](const DesignWeaponRow& r) { return r.weapon < own; }));
+        }
+        b.scroll.refill(rows, bar_row);
+    }
+    if (chosen < 0) {
+        b.choice.weapon = 0;
+    }
+    refresh_weapon_rows();
+}
+
+void ShipDesignScreen::refresh_weapon_rows() {
+    DesignWeaponBox& b = *weapon_;
+    b.kind = design_.weapon_kind(b.choice.weapon);
+    b.allowed_mods = design_.allowed_mods(b.choice.weapon);
+    for (DesignWeaponRow& row : b.rows) {
+        if (row.weapon == 0) {
+            continue;
+        }
+        // The chosen weapon shows the numbers of its present arc, rack and modifications, the others those of a plain
+        // one.
+        const sim::DesignWeaponChoice c =
+            row.weapon == b.choice.weapon ? b.choice : sim::DesignWeaponChoice{.weapon = row.weapon, .arc = 1};
+        std::tie(row.cost, row.space) = design_.choice_load(c);
+        row.damage = design_.choice_damage(c);
+    }
+}
+
+void ShipDesignScreen::choose_weapon(int row) {
+    DesignWeaponBox& b = *weapon_;
+    const int weapon = b.rows[static_cast<std::size_t>(row)].weapon;
+    if (weapon == b.choice.weapon || weapon == 0) {
+        b.choice.weapon = weapon;
+        accept_weapon();
+        return;
+    }
+    b.choice = design_.weapon_choice(b.slot, weapon);
+    refresh_weapon_rows();
+}
+
+void ShipDesignScreen::accept_weapon() {
+    design_.store_weapon(weapon_->slot, weapon_->choice);
+    close_box();
+}
+
+DesignBoxHit ShipDesignScreen::box_hit(Point at) const {
+    return part_ ? part_->hit(at) : special_ ? special_->hit(at) : weapon_ ? weapon_->hit(at) : DesignBoxHit{};
+}
+
+std::string ShipDesignScreen::article(const std::string& word) const {
+    constexpr std::string_view kVowels = "aeiou";
+    const bool vowel =
+        !word.empty() && kVowels.find(static_cast<char>(std::tolower(static_cast<unsigned char>(word.front())))) !=
+                             std::string_view::npos;
+    return vowel ? "an" : "a";
+}
+
+void ShipDesignScreen::box_click(const DesignBoxHit& h) {
+    switch (h.kind) {
+        case BoxKind::outside:
+            close_box();
+            return;
+        case BoxKind::cancel:
+        case BoxKind::accept:
+        case BoxKind::up:
+        case BoxKind::down:
+            box_pressed_ = h;
+            return;
+        case BoxKind::bar:
+            box_pressed_ = h;
+            (special_ ? special_->scroll : weapon_->scroll).drag_to(h.index);
+            return;
+        default:
+            break;
+    }
+    const ShipDesignTexts& tx = art_->texts;
+    if (part_ && h.kind == BoxKind::row) {
+        const int type = part_->options[static_cast<std::size_t>(h.index)].type;
+        part_->computer ? design_.pick_computer(type) : design_.pick_shield(type);
+        close_box();
+    } else if (special_ && h.kind == BoxKind::row) {
+        const sim::DesignSpecialOption o = special_->options[static_cast<std::size_t>(h.index)];
+        const std::string name = tx.name(kDesignNameSpecial + static_cast<std::size_t>(o.special));
+        switch (design_.pick_special(special_->slot, o.special)) {
+            case sim::DesignPick::done:
+                close_box();
+                break;
+            case sim::DesignPick::taken:
+                warn(text_message(tx.special_taken, name));
+                break;
+            case sim::DesignPick::excluded: {
+                const std::string other = tx.name(kDesignNameSpecial + static_cast<std::size_t>(o.excluded_by));
+                warn(name == other
+                         ? text_message(tx.special_taken_short, name)
+                         : format_game_text(tx.special_excluded,
+                                            std::array<FormatArg, 4>{article(name), name, article(other), other}));
+                break;
+            }
+            case sim::DesignPick::refused:
+                break;
+        }
+    } else if (weapon_) {
+        DesignWeaponBox& b = *weapon_;
+        switch (h.kind) {
+            case BoxKind::row:
+                choose_weapon(h.index);
+                break;
+            case BoxKind::filter: {
+                const std::array<bool*, 4> switches{&b.filter.beams, &b.filter.missiles, &b.filter.bombs,
+                                                    &b.filter.specials};
+                bool& on = *switches[static_cast<std::size_t>(h.index)];
+                on = !on;
+                memory_->filter = b.filter;
+                fill_weapon_rows(false);
+                break;
+            }
+            case BoxKind::rack:
+                if (b.racks()) {
+                    b.choice.rack = h.index;
+                    refresh_weapon_rows();
+                } else {
+                    b.choice.arc = 1 << h.index;
+                    refresh_weapon_rows();
+                }
+                break;
+            case BoxKind::panel:
+                // Only beams can be turned: bombs and the special weapons say so anywhere in the arc panel, torpedoes
+                // answer nothing.
+                if (h.index == 0 && b.kind >= 3) {
+                    notice_ =
+                        text_message(tx.no_arc, tx.name(kDesignNameWeapon + static_cast<std::size_t>(b.choice.weapon)));
+                }
+                break;
+            case BoxKind::mod:
+                b.choice.mods = sim::DesignEditor::toggle_mod(b.choice.mods, h.index);
+                refresh_weapon_rows();
+                break;
+            default:
+                break;
+        }
+    }
+}
+
+void ShipDesignScreen::box_release(const DesignBoxHit& h) {
+    DesignListScroll* scroll = special_ ? &special_->scroll : weapon_ ? &weapon_->scroll : nullptr;
+    if (h.kind == BoxKind::cancel) {
+        close_box();
+    } else if (h.kind == BoxKind::accept && weapon_) {
+        accept_weapon();
+    } else if (h.kind == BoxKind::up && scroll != nullptr) {
+        scroll->up();
+    } else if (h.kind == BoxKind::down && scroll != nullptr) {
+        scroll->down();
+    }
+}
+
+void ShipDesignScreen::draw(Surface& surface) {
+    if (box_open()) {
+        behind_.under = &under_;
+        draw_ship_design(surface, *art_, behind_view_, behind_);
+        darken(surface);
+        darkened_ = surface.pixels();
+        if (art_->fonts) {
+            const DesignBoxLook look{.hover = box_hit(pointer_), .pressed = box_pressed_, .pulse = pulse_of(ticks_)};
+            if (part_) {
+                part_->draw(surface, art_->boxes, *art_->fonts, art_->texts, look);
+            } else if (special_) {
+                special_->draw(surface, art_->boxes, *art_->fonts, art_->texts, look);
+            } else {
+                weapon_->draw(surface, art_->boxes, *art_->fonts, art_->texts, look);
+            }
+        }
+    } else {
+        ShipDesignLook look;
+        const Hit h = hit(pointer_);
+        look.under = &under_;
+        look.typing = typing_;
+        look.cursor = (ticks_ / kCursorTicks) % 2 == 0;
+        look.hover_weapon = h.part == Part::weapon ? h.index : -1;
+        look.hover_special = h.part == Part::special ? h.index : -1;
+        look.hover_shield = h.part == Part::shield;
+        look.hover_computer = h.part == Part::computer;
+        look.weapon_fits = look.hover_weapon < 0 || design_.any_weapon_fits();
+        look.special_fits = look.hover_special < 0 || design_.any_special_fits();
+        look.pulse = pulse_of(ticks_);
+        if (h == pressed_) {
+            const auto row_y = [&](int slot) {
+                int row = 0;
+                for (const sim::DesignWeaponLine& w : design_.view().weapons) {
+                    row += w.slot < slot ? 1 : 0;
+                }
+                return kWeaponRows + kRowPitch * row;
+            };
+            switch (h.part) {
+                case Part::left:
+                    look.pressed = art_->arrow_left;
+                    look.pressed_at = kLeftAt;
+                    break;
+                case Part::right:
+                    look.pressed = art_->arrow_right;
+                    look.pressed_at = kRightAt;
+                    break;
+                case Part::plus:
+                    look.pressed = art_->plus_down;
+                    look.pressed_at = {kPlusX, row_y(h.index)};
+                    break;
+                case Part::minus:
+                    look.pressed = art_->minus_down;
+                    look.pressed_at = {kMinusX, row_y(h.index)};
+                    break;
+                case Part::clear:
+                    look.pressed = art_->clear;
+                    look.pressed_at = kDesignClearAt;
+                    break;
+                case Part::cancel:
+                    look.pressed = art_->cancel;
+                    look.pressed_at = kDesignCancelAt;
+                    break;
+                case Part::build:
+                    look.pressed = art_->build;
+                    look.pressed_at = kDesignBuildAt;
+                    break;
+                default:
+                    break;
+            }
+        }
+        sim::ShipDesignView view = design_.view();
+        view.can_build = view.can_build && store_;
+        draw_ship_design(surface, *art_, view, look);
+    }
+    if (!notice_.empty() && art_->notice && art_->fonts) {
+        draw_notice_box(surface, *art_->notice, *art_->fonts, notice_, kNoticeTextBaseMap);
+    }
+    if (!warning_.empty() && art_->warning && art_->fonts) {
+        constexpr int kLast = static_cast<int>(kWarningBoxFrames) - 1;  // the lights run 0..6 and back
+        const int step = (warning_tick_ / kWarningFrameTicks) % (2 * kLast);
+        draw_warning_box(surface, *art_->warning, *art_->fonts, warning_,
+                         static_cast<std::size_t>(step <= kLast ? step : 2 * kLast - step));
+    }
+}
+
+}  // namespace openmoo2::ui

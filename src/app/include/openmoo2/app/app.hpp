@@ -25,6 +25,7 @@
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/council_view.hpp"
+#include "openmoo2/sim/design_editor.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/hall_of_fame.hpp"
 #include "openmoo2/sim/new_game.hpp"
@@ -32,12 +33,14 @@
 #include "openmoo2/sim/score_view.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
+#include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/map_camera.hpp"
 #include "openmoo2/ui/map_zoom.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
+#include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/video.hpp"
 
 namespace openmoo2::content {
@@ -133,6 +136,8 @@ struct Session {
     OverlaySettings overlays{};
     // The comforts in force (#234, effective settings: all off in Classic); run() keeps them current.
     ComfortFeatures comforts = ComfortFeatures::none();
+    // What the ship design screen keeps between its openings while the program runs, as in the original.
+    std::shared_ptr<ui::DesignScreenMemory> design_memory = std::make_shared<ui::DesignScreenMemory>();
     bool turn_confirmed = false;  // the question before this turn was answered with YES: do not ask again
     // Zoom and scroll of the galaxy map (Remake); kept over a turn end, reset with a loaded or new game.
     ui::MapCamera map_camera{};
@@ -420,9 +425,13 @@ struct NewGameChoices {
 // opens `session.files` / `session.assets` from the data folder when they are not open. Read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_screen(const Options& options,
                                                                                       Session& session);
-// The ship design screen of the loaded save for its current player, opened on design slot `slot` (0..4); read-only.
-[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Session& session,
-                                                                                         int slot = 0);
+// The ship design screen for the current player, opened on design slot `slot` (0..4; ship_design_flow.cpp). BUILD
+// stores the design with a command and calls `stored`; with Tactical Combat off the screen has no BUILD.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(
+    Session& session, int slot = 0, std::function<void()> stored = {});
+// The same screen for a ship of the player to refit: BUILD hands the design to `chosen`.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_refit_design_screen(
+    Session& session, std::uint16_t ship, ui::BuildScreen::DesignChosen chosen);
 
 // The comfort settings screen (F10, Modern; #161) over the open screens. `session.assets` must be open (the fonts); the
 // handler is called with the values after each change and when the screen closes. Errors name the missing data.

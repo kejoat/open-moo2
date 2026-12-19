@@ -70,6 +70,8 @@ openmoo2_add_module(ui
         src/screen_stack.cpp
         src/settings_screen.cpp
         src/ship_design_screen.cpp
+        src/ship_design_edit.cpp
+        src/design_boxes.cpp
         src/star_system_popup.cpp
         src/battle_dialogs.cpp
         src/surface.cpp

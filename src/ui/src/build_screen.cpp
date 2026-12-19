@@ -838,44 +838,83 @@ Transition BuildScreen::open_refit() {
 }
 
 // The first popup chose a ship: the second lists the designs of its hull class; without one the original goes to the
-// design screen (not modelled: the popup closes).
+// design screen at once.
 Transition BuildScreen::refit_chosen(std::size_t ship, bool officer_to_pool) {
     const sim::RefitShip& s = popup_view_->refit_ships[ship];
     const bool any = std::ranges::any_of(popup_view_->refit_designs,
                                          [&](const sim::RefitDesign& d) { return d.named && d.hull == s.hull; });
     if (!any) {
-        return Transition::pop();
+        return own_design(ship, officer_to_pool);
     }
     return Transition::replace(std::make_unique<RefitDesignScreen>(
         popup_view_, art_->refit_popups, ship,
         [this, ship, officer_to_pool](int slot) { return design_chosen(ship, officer_to_pool, slot); },
-        []() { return Transition::pop(); }));
+        [this, ship, officer_to_pool]() { return own_design(ship, officer_to_pool); }));
 }
 
 // The second popup chose a design: the refit item goes into the queue (the sim applies it at OK).
 Transition BuildScreen::design_chosen(std::size_t ship, bool officer_to_pool, int slot) {
     const sim::RefitShip& s = popup_view_->refit_ships[ship];
-    const sim::RefitOrder order{
-        .ship = s.ship, .design_slot = static_cast<std::uint8_t>(slot), .officer_to_pool = officer_to_pool};
-    const BuildNotice n = editor_.add_refit(order);
-    if (n == BuildNotice::none) {
-        const auto code = static_cast<std::int16_t>(-(static_cast<int>(s.ship) + 100));
-        // The queue shows the design's name now (the ship takes it) and the refit price as its cost.
-        std::erase_if(view_.ship_names, [&](const auto& p) { return p.first == code; });
-        view_.ship_names.emplace_back(code, popup_view_->refit_designs[static_cast<std::size_t>(slot)].name);
-        std::erase_if(view_.facts, [&](const sim::BuildItemFacts& f) { return f.code == code; });
-        view_.facts.push_back({.code = code, .cost = s.price[static_cast<std::size_t>(slot)], .upkeep = 0});
-        std::erase_if(view_.queue_ships, [&](const sim::QueueShip& q) { return q.code == code; });
-        const sim::RefitDesign& d = popup_view_->refit_designs[static_cast<std::size_t>(slot)];
-        view_.queue_ships.push_back({.code = code,
-                                     .picture = d.record[0x5C],
-                                     .colour = view_.viewer_colour,
-                                     .refit = true,
-                                     .design = d.record});
-    } else {
-        pending_notice_ = 0x189;
-    }
+    const sim::RefitDesign& d = popup_view_->refit_designs[static_cast<std::size_t>(slot)];
+    add_refit({.ship = s.ship,
+               .design_slot = static_cast<std::uint8_t>(slot),
+               .officer_to_pool = officer_to_pool,
+               .design = std::nullopt},
+              d.name, d.record, s.price[static_cast<std::size_t>(slot)]);
     return Transition::pop();
+}
+
+// The design screen takes the popup's place; BUILD there orders the refit with the design made on it.
+Transition BuildScreen::own_design(std::size_t ship, bool officer_to_pool) {
+    if (!open_refit_design_) {
+        return Transition::pop();
+    }
+    const std::uint16_t record = popup_view_->refit_ships[ship].ship;
+    Transition t = open_refit_design_(record, [this, record, officer_to_pool](const sim::DesignEditor& design) {
+        add_refit({.ship = record, .design_slot = 0, .officer_to_pool = officer_to_pool, .design = design.spec()},
+                  design.name(), design.record(), design.refit_price());
+    });
+    // Without a screen (an error, already logged) the popup closes.
+    return t.next ? Transition::replace(std::move(t.next)) : Transition::pop();
+}
+
+bool BuildScreen::add_refit(const sim::RefitOrder& order, const std::string& name,
+                            const std::array<std::uint8_t, 99>& record, std::int32_t price) {
+    if (editor_.add_refit(order) != BuildNotice::none) {
+        pending_notice_ = 0x189;
+        return false;
+    }
+    // The queue shows the design's name now (the ship takes it) and the refit price as its cost.
+    const auto code = static_cast<std::int16_t>(-(static_cast<int>(order.ship) + 100));
+    std::erase_if(view_.ship_names, [&](const auto& p) { return p.first == code; });
+    view_.ship_names.emplace_back(code, name);
+    std::erase_if(view_.facts, [&](const sim::BuildItemFacts& f) { return f.code == code; });
+    view_.facts.push_back({.code = code, .cost = price, .upkeep = 0});
+    std::erase_if(view_.queue_ships, [&](const sim::QueueShip& q) { return q.code == code; });
+    view_.queue_ships.push_back(
+        {.code = code, .picture = record[0x5C], .colour = view_.viewer_colour, .refit = true, .design = record});
+    return true;
+}
+
+void BuildScreen::designs_changed(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art) {
+    // Refits the player ordered on this screen are not in the game yet: their names and prices stay.
+    for (const sim::QueueShip& q : view_.queue_ships) {
+        const auto same = [&](const auto& other) { return other.code == q.code; };
+        if (std::ranges::any_of(view.queue_ships, same)) {
+            continue;
+        }
+        view.queue_ships.push_back(q);
+        if (const sim::BuildItemFacts* f = view_.find_facts(q.code)) {
+            view.facts.push_back(*f);
+        }
+        for (const auto& n : view_.ship_names) {
+            if (n.first == q.code) {
+                view.ship_names.push_back(n);
+            }
+        }
+    }
+    view_ = std::move(view);
+    art_ = std::move(art);
 }
 
 Transition BuildScreen::on_ok() {

@@ -70,9 +70,10 @@ public:
     // The tech / building name list of the data's language (TECHNAME.LBX, entry = language number; the building with id
     // k has the name at index 295 + k, docs/re/star-system-popup.md). Names are the player's own data.
     [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> tech_names();
-    // The short descriptions of the ship special systems (TECHDESC.LBX, the language's second entry: index = special
-    // id, docs/re/ship-design-screen.md "Special systems"). Descriptions are the player's own data.
+    // The short descriptions of the ship special systems by special id (TECHDESC.LBX entry 1 or the archive of the
+    // installed language) and of the weapons by weapon id (entry 3; the notes of the design screen's weapon list).
     [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> special_descriptions();
+    [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> weapon_notes();
     // The text language of the data: 0 English, 1 German, 2 French, 3 Spanish, 4 Italian, found by the E-string archive
     // of the language (formats::Language).
     [[nodiscard]] unsigned language() const;
@@ -119,6 +120,7 @@ private:
     std::shared_ptr<const formats::StringTable> r_strings_;
     std::shared_ptr<const std::vector<std::string>> tech_names_;
     std::shared_ptr<const std::vector<std::string>> special_descriptions_;
+    std::shared_ptr<const std::vector<std::string>> weapon_notes_;
 };
 
 }  // namespace openmoo2::ui

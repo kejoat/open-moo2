@@ -2485,27 +2485,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_screen(const Op
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::TacticalScreen>(std::move(*setup), std::move(*art))};
 }
 
-Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Session& session, int slot) {
-    OPENMOO2_LOG_SCOPE("app::open_ship_design_screen", "viewer={} slot={}", session.viewer, slot);
-    if (!session.save || !session.assets || !session.rules) {
-        return Unexpected<std::string>{"ship design screen: no save, data or rule tables are loaded"};
-    }
-    std::vector<sim::ShipDesignView> views;
-    for (int k = 0; k < sim::kDesignScreenSlots; ++k) {
-        auto view =
-            save::to_ship_design_view(*session.save, session.viewer, k, session.rules->design, session.rules->combat);
-        if (!view) {
-            return Unexpected<std::string>{view.error().message};
-        }
-        views.push_back(std::move(*view));
-    }
-    auto art = ui::load_ship_design_art(*session.assets, views);
-    if (!art) {
-        return Unexpected<std::string>{art.error()};
-    }
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::ShipDesignScreen>(
-        std::move(views), std::move(*art), static_cast<std::size_t>(std::clamp(slot, 0, sim::kDesignScreenSlots - 1)))};
-}
+// The ship design screen (docs/re/ship-design-screen.md, #246) is in ship_design_flow.cpp.
 
 namespace {
 
@@ -2879,8 +2859,14 @@ ui::Transition buy_flow(Session& session, std::uint16_t colony) {
     return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*notice_art, *fonts, text(number, value)));
 }
 
-Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& session, std::uint16_t colony) {
-    OPENMOO2_LOG_SCOPE("app::open_build_screen", "colony={}", colony);
+namespace {
+
+struct BuildScreenParts {
+    sim::BuildScreenView view{};
+    std::shared_ptr<const ui::BuildScreenArt> art{};
+};
+
+Expected<BuildScreenParts, std::string> load_build_screen(Session& session, std::uint16_t colony) {
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"build screen: no save, data or rule tables are loaded"};
     }
@@ -2897,6 +2883,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     auto art = ui::load_build_screen_art(*session.assets, *colony_view, *view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
+    }
+    return BuildScreenParts{.view = std::move(*view), .art = std::move(*art)};
+}
+
+}  // namespace
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& session, std::uint16_t colony) {
+    OPENMOO2_LOG_SCOPE("app::open_build_screen", "colony={}", colony);
+    auto loaded = load_build_screen(session, colony);
+    if (!loaded) {
+        return Unexpected<std::string>{loaded.error()};
     }
     auto commit = [&session](const sim::SetBuildQueue& order) -> std::optional<std::size_t> {
         const sim::CommandResult r = issue_command(session, sim::Command{.player = session.viewer, .order = order});
@@ -2918,17 +2915,34 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
         }
         return ui::Transition::replace(std::move(*screen));
     };
-    // DESIGN: the design screen (read-only) over the build screen, on the slot that was clicked.
-    auto design = [&session](int slot) -> ui::Transition {
-        auto screen = open_ship_design_screen(session, slot);
+    // DESIGN: the design screen over the build screen, on the slot that was clicked. A stored design shows in the
+    // build screen's lists at once; `self` is the build screen, which stays below the design screen.
+    auto self = std::make_shared<ui::BuildScreen*>(nullptr);
+    auto design = [&session, self, colony](int slot) -> ui::Transition {
+        auto screen = open_ship_design_screen(session, slot, [&session, self, colony] {
+            auto next = load_build_screen(session, colony);
+            if (next && *self != nullptr) {
+                (*self)->designs_changed(std::move(next->view), std::move(next->art));
+            }
+        });
         if (!screen) {
             OPENMOO2_LOG_WARN("app", "{}", screen.error());
             return ui::Transition::stay();
         }
         return ui::Transition::push(std::move(*screen));
     };
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::BuildScreen>(
-        std::move(*view), std::move(*art), std::move(commit), std::move(buy), std::move(other), std::move(design))};
+    auto screen = std::make_unique<ui::BuildScreen>(std::move(loaded->view), std::move(loaded->art), std::move(commit),
+                                                    std::move(buy), std::move(other), std::move(design));
+    *self = screen.get();
+    screen->set_refit_design([&session](std::uint16_t ship, ui::BuildScreen::DesignChosen chosen) -> ui::Transition {
+        auto next = open_refit_design_screen(session, ship, std::move(chosen));
+        if (!next) {
+            OPENMOO2_LOG_WARN("app", "{}", next.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*next));
+    });
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 namespace {
