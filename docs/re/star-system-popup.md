@@ -247,7 +247,10 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
 - **Language (#116):** the popup texts come from the string archives of the data's language (the E-string archive of that
   language marks it: ESTRGERM, ESTRFREN, ESTRSPAN, ESTRITAL; none = English), see `Assets::h_strings` / `e_strings`.
 
-## Facts of a planet (right click, #250, *verified* with 11 planets, every pixel of 8 boxes equal)
+## Facts of a planet (right click, #250)
+
+*Verified*: the numbers of 11 planets; of 9 boxes compared, 7 equal in every pixel but the see-through corners, 2 (both over the
+system with the open colour question above) differ in the dark rows of the fill.
 
 A right click on a planet (not on a gas giant or an asteroid field) opens the title box over the map
 ([`colonies-list.md`](colonies-list.md) "Boxes of the list"): title H 0x178 with the planet's name as the lists write it, then six rows:
