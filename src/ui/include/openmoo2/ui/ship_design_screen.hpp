@@ -139,7 +139,10 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "ship-design"; }
     [[nodiscard]] ScreenHelp help() const override {
-        const sim::ShipDesignView& v = views_[state_.shown];
+        if (box_open() || !notice_.empty()) {
+            return {};  // a box has help areas of its own (docs/re/help-areas.md)
+        }
+        const sim::ShipDesignView v = design_.view();
         return help::ship_design(v.weapons.size(), v.specials.size());
     }
     Transition handle(const InputEvent& event) override;
