@@ -33,7 +33,7 @@ constexpr std::array<LetterKey, 7> kMapLetters{{{'c', ComfortAction::colonies},
                                                 {'s', ComfortAction::research},
                                                 {'t', ComfortAction::end_turn}}};
 
-constexpr std::array<KeyHelp, 17> kHelp{{
+constexpr std::array<KeyHelp, 18> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
