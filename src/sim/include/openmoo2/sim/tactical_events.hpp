@@ -51,7 +51,8 @@ struct TacticalEvent {
         flight_step,     // `ship` has come to pixel (x, y) and looks to `facing`
         flight_end,      // `ship` has arrived
         fire_begin,      // `ship` is about to fire: nothing of it is counted yet
-        view,            // the whole screen is drawn again: the view has been moved, or an explosion is over
+        view,            // the whole screen is drawn again: the view has been moved (for a `target` when there is one,
+                         // else for `ship`), or an explosion is over
         volley,          // `ship` at pixel (x, y) has fired `shots` at `target` (a stack: `at_stack`) at pixel (x2, y2)
         stacks_begin,    // the turn of the stacks of a side begins
         launch,          // `ship` has launched a stack of `weapon`; its first steps follow
@@ -70,7 +71,7 @@ struct TacticalEvent {
     int ship = -1;
     int target = -1;
     bool at_stack = false;
-    bool visible = true;  // a part of the ship is on the screen (turn_step)
+    bool visible = true;  // a part of the ship (turn_step) or a stack that flies (stacks_step) is in the view
     int x = 0;            // pixels of the whole map, 20 a cell
     int y = 0;
     int x2 = 0;
