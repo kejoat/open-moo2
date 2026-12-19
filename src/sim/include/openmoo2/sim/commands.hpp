@@ -380,6 +380,7 @@ struct CommandResult {
     // number of wordings is in the player's own data, so the scene makes the pick (`rnd(wordings)`).
     std::uint32_t reply_wording = 0;
     std::uint32_t offer_wording = 0;
+    std::optional<std::uint32_t> farewell_wording{};  // the same for the message that ends the talks, when one follows
     // The audience's exchange lines (technology the player gets, technology the empire wants), set only by the commands
     // after which the original builds the list again; every other command leaves the list as the audience has it.
     std::optional<std::vector<std::pair<std::uint16_t, std::uint16_t>>> exchange_lines{};

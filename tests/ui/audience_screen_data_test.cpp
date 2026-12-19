@@ -237,7 +237,8 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         std::int32_t best_frame = 0;
         int best_differ = std::numeric_limits<int>::max();
         // menus and questions only show once the entrance is over
-        for (std::int32_t frame = (still || !clicks.empty() || !exchange.empty()) ? 38 : 0; frame < 70; ++frame) {
+        for (std::int32_t frame = (still || !clicks.empty() || !exchange.empty()) ? 38 : 0;
+             frame < 38 + static_cast<std::int32_t>(ui::kAudienceLoopPictures); ++frame) {
             ui::AudienceState state = base;
             state.frame = frame;
             state.selected = selected;

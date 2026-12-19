@@ -106,6 +106,14 @@ CommandResult check_pair(const TurnState& ts, PlayerId player, int other) {
     return {};
 }
 
+int worst_relation(const TurnState& ts, PlayerId player, int other) {
+    int worst = 0x7FFF;
+    for (int j = 0; j < 4; ++j) {
+        worst = std::min(worst, static_cast<int>(ts.players.i16(player, dip::kRel0 + dip::kRelStep * j + 2 * other)));
+    }
+    return worst;
+}
+
 // The audience: a met AI empire that is willing to talk.
 CommandResult check_audience(const TurnState& ts, PlayerId player, int other) {
     if (auto r = check_pair(ts, player, other); !r.ok()) {
@@ -120,10 +128,7 @@ CommandResult check_audience(const TurnState& ts, PlayerId player, int other) {
                                   "games) are not modelled",
                                   other));
     }
-    int worst = 0x7FFF;
-    for (int j = 0; j < 4; ++j) {
-        worst = std::min(worst, static_cast<int>(ts.players.i16(player, dip::kRel0 + dip::kRelStep * j + 2 * other)));
-    }
+    const int worst = worst_relation(ts, player, other);
     if (worst < -99 || ts.diplomacy.mode == 2 || ts.diplomacy.mode == 3) {
         return refuse(CommandRefusal::will_not_talk,
                       std::format("empire {} will not talk to empire {} (worst relation {}, diplomacy mode {})", other,
@@ -301,8 +306,8 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
         }
         recalc_empires(ts, rules, a, other);
     }
-    out.message = std::format("empire {} proposed treaty {} to empire {}: {}{}", a, o.kind, other,
-                              out.answer == 1 ? "accepted" : "not accepted",
+    out.message = std::format("empire {} proposed treaty {} to empire {}: {} (message {:#x}){}", a, o.kind, other,
+                              out.answer == 1 ? "accepted" : "not accepted", out.reply,
                               out.offer_kind != 0 ? std::format(" (counter-offer kind {})", out.offer_kind) : "");
     return out;
 }
@@ -654,8 +659,8 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
     if (o.kind == 7 && out.answer == 1 && may_hand_over(ts, ts.players, rules, third, other, h)) {
         hand_over(ts, third, other, h);
     }
-    out.message = std::format("empire {} demanded {} (target {}) of empire {}: {}", h, o.kind, o.target, other,
-                              out.answer == 1 ? "accepted" : "refused");
+    out.message = std::format("empire {} demanded {} (target {}) of empire {}: {} (message {:#x})", h, o.kind, o.target,
+                              other, out.answer == 1 ? "accepted" : "refused", out.reply);
     return out;
 }
 
@@ -938,6 +943,22 @@ bool shows_reply(const Command& command, const CommandResult& out) {
     return std::holds_alternative<ProposeTreaty>(command.order) || std::holds_alternative<BreakTreaty>(command.order);
 }
 
+// The empire an order of the audience is about; -1 for the orders of the races screen.
+int partner_of(const Command& command) {
+    return std::visit(
+        [](const auto& order) -> int {
+            using T = std::decay_t<decltype(order)>;
+            if constexpr (std::is_same_v<T, ProposeTreaty> || std::is_same_v<T, BreakTreaty> ||
+                          std::is_same_v<T, Demand> || std::is_same_v<T, OfferGift> ||
+                          std::is_same_v<T, ExchangeTech>) {
+                return order.other;
+            } else {
+                return -1;
+            }
+        },
+        command.order);
+}
+
 CommandResult apply_order(TurnState& ts, const TurnRules& rules, const Command& command) {
     return std::visit(
         [&](const auto& order) -> CommandResult {
@@ -973,6 +994,11 @@ CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, con
     CommandResult out = apply_order(ts, rules, command);
     if (shows_reply(command, out)) {
         out.reply_wording = draw_wording(ts.rng);
+    }
+    // A demand or proposal that brings the relations to the bottom ends the talks: the empire says so after its reply.
+    const int partner = partner_of(command);
+    if (out.ok() && partner >= 0 && worst_relation(ts, command.player, partner) < -99) {
+        out.farewell_wording = draw_wording(ts.rng);
     }
     return out;
 }
