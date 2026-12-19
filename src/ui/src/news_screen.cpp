@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/news_screen.hpp"
+
+#include <array>
+#include <utility>
+
+#include "openmoo2/render/paragraph.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::string_view kArchive = "EVENTS.LBX";
+constexpr std::size_t kEntryPalette = 0, kEntryStudio = 1, kEntryPictures = 2;
+constexpr render::Point kMonitor{320, 14};
+
+constexpr std::size_t kFont = 4;
+constexpr unsigned kOutline = 4;  // all eight directions, black
+constexpr std::array<std::uint8_t, formats::kFontColourSlots> kColours{0xF8, 0xFE, 0xFD, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF};
+constexpr std::int32_t kTextCentre = 331, kTextWidth = 550, kTextMiddle = 445;
+
+// The text's top row: centred on a fixed row; two and three rows count a little less, longer texts more.
+[[nodiscard]] std::int32_t text_top(std::int32_t height) noexcept {
+    if (height > 60) {
+        height += 14;
+    } else if (height > 18) {
+        height -= 4;
+    }
+    return kTextMiddle - height / 2;
+}
+
+}  // namespace
+
+Expected<std::shared_ptr<const NewsArt>, std::string> load_news_art(Assets& assets, std::vector<NewsStory> stories) {
+    auto art = std::make_shared<NewsArt>();
+    const auto fail = [](const std::string& what) { return Unexpected<std::string>{"news: " + what}; };
+    auto palette = assets.picture(kArchive, kEntryPalette);
+    auto studio = assets.picture(kArchive, kEntryStudio);
+    if (!palette || !studio) {
+        return fail(!palette ? palette.error() : studio.error());
+    }
+    art->palette = (*palette)->palette;
+    for (std::size_t f = 0; f < (*studio)->frame_count; ++f) {
+        auto frame = assets.sprite(kArchive, kEntryStudio, f);
+        if (!frame) {
+            return fail(frame.error());
+        }
+        art->frames.push_back(*frame);
+    }
+    art->loop = (*studio)->loop_frame;
+    for (const NewsStory& story : stories) {
+        const std::size_t entry = kEntryPictures + static_cast<std::size_t>(story.kind);
+        auto head = assets.picture(kArchive, entry);
+        auto picture = assets.sprite(kArchive, entry);
+        if (!head || !picture) {
+            return fail(!head ? head.error() : picture.error());
+        }
+        art->picture_palettes.push_back((*head)->palette);
+        art->pictures.push_back(*picture);
+    }
+    auto fonts = assets.fonts();
+    if (!fonts) {
+        return fail(fonts.error());
+    }
+    art->fonts = *fonts;
+    art->stories = std::move(stories);
+    return std::shared_ptr<const NewsArt>{std::move(art)};
+}
+
+void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page) {
+    const std::size_t n = page / 2;
+    if (n >= art.stories.size()) {
+        return;
+    }
+    const bool story = page % 2 == 1;
+    if (story && n < art.pictures.size() && art.pictures[n]) {
+        if (n < art.picture_palettes.size() && art.picture_palettes[n]) {
+            surface.apply(*art.picture_palettes[n]);
+        }
+        surface.draw(*art.pictures[n], kMonitor);
+    }
+    if (!art.fonts) {
+        return;
+    }
+    render::ParagraphStyle style;
+    style.font = kFont;
+    style.colours.fill(kColours);
+    style.outline_style = 0;
+    const render::ParagraphLayout layout =
+        render::layout_paragraph(*art.fonts, style, story ? art.stories[n].text : art.stories[n].intro, kTextWidth);
+    render::TextStyle ts;
+    ts.font = kFont;
+    ts.colours = kColours;
+    ts.outline_style = kOutline;
+    ts.outline_colour = 0;
+    std::int32_t y = text_top(layout.pitch * static_cast<std::int32_t>(layout.lines.size()));
+    for (const render::ParagraphLine& line : layout.lines) {
+        for (const render::ParagraphRun& run : line.runs) {
+            render::draw_text(surface.pixels(), *art.fonts, ts,
+                              {kTextCentre - render::text_width(*art.fonts, ts, run.text) / 2, y}, run.text, nullptr);
+        }
+        y += layout.pitch;
+    }
+}
+
+NewsScreen::NewsScreen(std::shared_ptr<const NewsArt> art, bool animated) : art_(std::move(art)), animated_(animated) {
+    draw_frame();
+}
+
+void NewsScreen::draw_frame() {
+    if (art_ && state_.frame < art_->frames.size() && art_->frames[state_.frame]) {
+        render::draw_sprite(picture_, *art_->frames[state_.frame], {0, 0}, nullptr);
+    }
+}
+
+Transition NewsScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::key_down ||
+        (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
+        if (!art_ || state_.page + 1 >= 2 * art_->stories.size()) {
+            return Transition::pop();
+        }
+        ++state_.page;
+        state_.bare = true;
+    }
+    return Transition::stay();
+}
+
+Transition NewsScreen::tick() {
+    // One picture per two ticks of the original's 18.2 Hz clock (the screen clock runs at 60 Hz).
+    constexpr std::int32_t kClockPerScreenTick = 18207;
+    constexpr std::int32_t kClockPerFrame = 2 * 60000;
+    clock_ += kClockPerScreenTick;
+    if (clock_ >= kClockPerFrame) {
+        clock_ -= kClockPerFrame;
+        state_.bare = false;
+        if (animated_ && art_ && !art_->frames.empty()) {
+            ++state_.frame;
+            if (state_.frame >= art_->frames.size()) {
+                state_.frame = art_->loop < art_->frames.size() ? art_->loop : 0;
+            }
+            if (state_.frame == 0 && art_->frames.size() > 1) {
+                state_.frame = 1;  // the first picture is shown only once
+            }
+            draw_frame();
+        }
+    }
+    return Transition::stay();
+}
+
+void NewsScreen::draw(Surface& surface) {
+    surface.clear_clip();
+    surface.pixels() = picture_;
+    if (!art_) {
+        return;
+    }
+    if (art_->palette) {
+        surface.apply(*art_->palette);
+    }
+    if (!state_.bare) {
+        draw_news_page(surface, *art_, state_.page);
+    }
+}
+
+}  // namespace openmoo2::ui

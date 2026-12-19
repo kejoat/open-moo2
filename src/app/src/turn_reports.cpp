@@ -22,7 +22,9 @@
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/invader_room_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/news_screen.hpp"
 #include "openmoo2/ui/planet_words.hpp"
+#include "openmoo2/ui/titled_box.hpp"
 #include "openmoo2/ui/turn_summary_screen.hpp"
 #include "openmoo2/ui/video.hpp"
 
@@ -32,6 +34,7 @@ namespace {
 
 // JIMTEXT2 messages " the " and "your" (entry = 6 x number + language).
 constexpr std::size_t kTextThe = 0x3D, kTextYour = 0x3E;
+constexpr std::size_t kTextNewsTitle = 0x1D;  // JIMTEXT.LBX: the box of a news story without the studio
 constexpr int kResearchFieldCount = 83, kApplicationCount = 212;
 // The turn into this stardate brings a message of its own when the computer's date is 1 April.
 constexpr std::int64_t kJokeStardate = 35024;
@@ -239,6 +242,7 @@ StoryValues story_values(const sim::StoryArgs& g, int viewer, const StoryNames& 
 
 void collect_turn_reports(Session& session, sim::TurnState& state) {
     session.pending_reports.clear();
+    session.pending_news.clear();
     session.pending_invaders = sim::invader_notice(state.ships, state.num_ships, state.stars, state.stardate,
                                                    state.invaders.last_attack, session.viewer, state.rng);
     if (!session.files || !session.assets || !session.save) {
@@ -254,7 +258,8 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
     values.english = session.assets->language() == 0;
     auto tech_names = session.assets->tech_names();
     auto e_strings = session.assets->e_strings();
-    for (const sim::NewsItem& it : sim::collect_news(state.events, state.planets, state.rng)) {
+    const bool broadcast = session.options.event_news;  // without it no opening line is drawn at random
+    for (const sim::NewsItem& it : sim::collect_news(state.events, state.planets, state.rng, broadcast)) {
         std::string story = message_entry(files, archive, static_cast<std::size_t>(it.story_entry));
         if (story.empty()) {
             continue;
@@ -313,7 +318,10 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
                               it.kind, it.story_entry, done.missing_code);
             continue;
         }
-        session.pending_reports.push_back(done.text);
+        session.pending_news.push_back(
+            {it.kind,
+             broadcast ? message_entry(files, archive, static_cast<std::size_t>(it.intro_entry)) : std::string{},
+             done.text});
     }
 }
 
@@ -416,6 +424,29 @@ ui::Transition next_turn_summary(Session& session) {
 }
 
 ui::Transition next_turn_report(Session& session) {
+    if (!session.pending_news.empty() && session.assets) {
+        if (session.options.event_news) {
+            auto studio = ui::load_news_art(*session.assets, session.pending_news);
+            if (studio) {
+                session.pending_news.clear();
+                return ui::Transition::push(
+                    std::make_unique<ui::NewsScreen>(std::move(*studio), session.options.animations));
+            }
+            OPENMOO2_LOG_WARN("app", "{}", studio.error());  // the stories are still told, in boxes
+        }
+        std::string story = std::move(session.pending_news.front().text);
+        session.pending_news.erase(session.pending_news.begin());
+        auto box = ui::load_notice_box_art(*session.assets);
+        auto fonts = session.assets->fonts();
+        if (box && fonts) {
+            return ui::Transition::push(std::make_unique<ui::TitledBoxScreen>(
+                *box, *fonts, message_text(session, "JIMTEXT.LBX", kTextNewsTitle), std::move(story),
+                ui::kNoticeTextBaseMap, ui::BoxPlace::map));
+        }
+        OPENMOO2_LOG_WARN("app", "news: {}", !box ? box.error() : fonts.error());
+        session.pending_news.clear();
+        return ui::Transition::stay();
+    }
     if (session.pending_reports.empty() || !session.assets) {
         return ui::Transition::stay();
     }

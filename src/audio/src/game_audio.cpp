@@ -181,6 +181,9 @@ std::optional<MusicCue> cue_for_screen(std::string_view name) noexcept {
     if (name == "ship-design") {
         return MusicCue::ship_design;
     }
+    if (name == "news") {
+        return MusicCue::event;
+    }
     if (name == "audience") {
         return MusicCue::diplomacy;
     }

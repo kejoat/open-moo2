@@ -116,6 +116,7 @@ struct RunningGame {
           star_report(s.pending_star_report),
           landing(s.pending_landing),
           reports(s.pending_reports),
+          news(s.pending_news),
           summary(s.pending_summary),
           invaders(s.pending_invaders),
           council_winner(s.council_winner),
@@ -141,6 +142,7 @@ struct RunningGame {
         s.pending_star_report = star_report;
         s.pending_landing = landing;
         s.pending_reports = std::move(reports);
+        s.pending_news = std::move(news);
         s.pending_summary = summary;
         s.pending_invaders = invaders;
         s.council_winner = council_winner;
@@ -167,6 +169,7 @@ struct RunningGame {
     decltype(Session::pending_star_report) star_report;
     decltype(Session::pending_landing) landing;
     decltype(Session::pending_reports) reports;
+    decltype(Session::pending_news) news;
     bool summary;
     decltype(Session::pending_invaders) invaders;
     int council_winner;

@@ -123,7 +123,7 @@ StoryArgs story_args(int kind, int state, int subject, int timer, int target, in
     return r;
 }
 
-std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& planets, Rng& rng) {
+std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& planets, Rng& rng, bool broadcast) {
     std::vector<NewsItem> items;
     for (int k = 0; k < events.count(); ++k) {
         const int state = events.u8(k, kSlotState);
@@ -153,8 +153,10 @@ std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& plane
             events.w16(k, kSlotTarget, 0xFFFF);
         }
         it.story_entry = news_story_entry(k, it.variant);
-        const int pick = static_cast<int>(rng.rnd(4)) - 1;
-        it.intro_entry = (items.empty() ? 0 : 4) + pick;
+        if (broadcast) {
+            const int pick = static_cast<int>(rng.rnd(4)) - 1;
+            it.intro_entry = (items.empty() ? 0 : 4) + pick;
+        }
         items.push_back(it);
     }
     return items;

@@ -122,7 +122,8 @@ template <typename Draw>
 // The items of one empire's announcement run, in slot order. Draws come in the original's order per item: the
 // builder's variant draw first, then the intro line's rnd(4); the first item of the run gets the intro entries 0..3,
 // the following ones 4..7. The slots are edited as the builder does (a monster's attack target is cleared).
-[[nodiscard]] std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& planets, Rng& rng);
+[[nodiscard]] std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& planets, Rng& rng,
+                                                 bool broadcast = true);
 
 // ---- the announcement of an invader wave (docs/re/turn-reports.md section 3) ----
 
