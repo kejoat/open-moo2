@@ -869,6 +869,7 @@
    ],
    "env": {
     "MOO2_LBX_DIR": "game",
+    "OPENMOO2_TACTICAL_BATTLES": "refs:tactical-battles",
     "OPENMOO2_TACTICAL_CASES": "refs:ui-tactical/cases.txt"
    }
   },

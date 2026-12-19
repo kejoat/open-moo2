@@ -94,3 +94,5 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
   memory pool mark, the messages of running events, the stranded-leader pass, the council speech pick; `-n`, `--seed`, `--control`).
 - `turn_steps_ref.py` (#192, #210, #172): not a check but the recorder of whole turns for `tests/sim/turn_steps_test.cpp`; `--vary N --change WHAT`
   changes every save at random so that rare steps have something to do (`roles`, `talks`, `spies`, `falls`, `bases`, `small`, `invaders`).
+- `tactical_frames.py` (#252): not a check but the recorder of animation frames: runs a flight, a turn or a shot of a played battle from a memory dump with the drawing code on, and keeps every picture
+  as PNG with its waits and sounds (help in the script). The printed `anim` line is a case of `tests/ui/tactical_anim_test.cpp`, see [`docs/re/tactical-animations.md`](../../../docs/re/tactical-animations.md).

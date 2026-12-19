@@ -100,8 +100,9 @@ every picture it would show, with waits and sounds. `tests/ui/tactical_anim_test
 pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-19):
 
 - Flights: four, 207 frames, turns: three, 12 frames: no differing pixel.
-- Beams: the weapons 1 to 8, 10, 12, 27 and 43 with and without the modifications 0x10, 0x80 and 0x100, hits, misses and shields, 1 to 99
-  shots: no differing pixel in the frames of the beams themselves. What differs is under "Open".
+- Beams: 15 volleys with the weapons 1 to 8, 10, 12 and 43, with and without the modifications 0x10, 0x80 and 0x100, hits, misses and
+  shields, 1 to 99 shots: 194 of 213 frames have no differing pixel. 18 others differ in 1 to 37 pixels of the ship below a lit shield,
+  one has another shield picture; see "Open". Weapon 27: the frames of its volley are equal as well.
 - `tactical screen: a battle ends the same way with its animations on, off and skipped`: the whole end state and the number of rounds
   are the same for every battle of the test table.
 
