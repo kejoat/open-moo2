@@ -1114,8 +1114,8 @@ the state before the fight, and the screen puts the generator back after every p
 the colony grid in mode 1 (buildings in number order, then population / 3 + 1 houses, at most 18). The officer line shows rank word
 and name. Title font 3 (fight) / 4 (after), headings font 2, the darkened rectangles go through blend class 0. *Static only:* sounds
 and their moments, the fade as a picture sequence, rebels, byte +0x33, the colony leader line, the horizon lines 0-2, help.
-**A doubtful fix** (#227, 2026-12-19): in one battle (a patched save run twice) the original equalled the run **with the damage-quirk fix
-on**, not Classic's "off" (original-bugs Q9 / issue-15 notes; one of 36 battles differs; hypothesis: the quirk is not the original's
+**A doubtful fix** (#227, 2026-12-19): in one battle (a patched save run twice) the original equalled the run **with the fix for the screen-dependent
+rules on**, not Classic's "off" (original-bugs Q9 / issue-15 notes; one of 36 battles differs; hypothesis: the quirk is not the original's
 behaviour in every case). **Job memory (Q12)** confirmed in the running game: with a deficit sale of two research buildings the
 research booked is 152 (150 with current values). Open: the messages when attacked (#226).
 
