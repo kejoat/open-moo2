@@ -1348,7 +1348,7 @@ address,name,comment
 0x00077433,warning_box_show,"code: (text=EAX) -> void; the modal warning box: WARNING.LBX picture 0 (331 x 191, 7 light frames stepped to and fro, remapped to the screen palette) at (154, 144), the text centred in a 226-wide paragraph; any click or key closes it. Pixel-verified (#146, docs/re/planets-list.md Warning box)."
 0x00077860,message_box_draw_animated,"code: () -> void; one pass of the warning box lights: the frame, then the box text bitmap. Static (#146)."
 0x00133c9c,picture_remap_prepare,"code: (picture=EAX) -> void; checks the picture has a palette part and builds its remap list (picture_remap_palette_create). Static (#146)."
-0x001945ac,planets_list_send_choice,"data: s16 -1 none, 0 colony ships, 1 outpost ships (set by the SEND buttons). Verified (#146)."
+0x001945ac,planets_list_ship_button,"data: s16 -1 none, 0 colony ships, 1 outpost ships (set by the SEND buttons). Verified (#146)."
 0x00194164,planets_list_star_reach,"data: u8 per star: 1 when some ship of the chosen kind can reach it (set by the distance routine for stars with a listed planet). Static (#146)."
 0x001912ac,planets_list_last_trip,"data: u8 trip time (+0) and u8 ok flag (+1) of the last trip_plan call made by the row hover. Static (#146)."
 0x0017a2a0,planets_list_colour_sets,"data: three 8-byte text colour sets: neutral (0x40 0xFF 0x43 0xFF...), red (0xCF 0xD3 0xD2 0xD3...), green (0xDB 0xDE 0xDD 0xDE...). Verified (#146)."

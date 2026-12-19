@@ -110,7 +110,7 @@ struct PlanetsListState {
                                      // on last, -1 none (cleared when a sort or a restriction changes the list)
     bool refiltered = false;         // a restriction replaced the list since the ships were last looked at
     bool scan_by_ship = false;       // the scan came from a row a ship can reach: the line shows that ship's trip time
-    std::int8_t send_choice = -1;    // -1 no SEND button chosen, 0 colony ships, 1 outpost ships
+    std::int8_t ship_button = -1;    // -1 no SEND button chosen, 0 colony ships, 1 outpost ships
     std::uint8_t colony_button = 0;  // the SEND buttons' frames: 0 unavailable, 1 available, 2 chosen
     std::uint8_t outpost_button = 0;
     std::int32_t warning_frame = 0;  // light frame of the open box: steps 0..6 and back, one step per drawn pass

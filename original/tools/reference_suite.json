@@ -620,6 +620,39 @@
    }
   },
   {
+   "id": "ui-leaders-screen-3",
+   "why": "screens against DOSBox captures (slow: the cases are split over runs that go side by side)",
+   "tests": [
+    "leaders screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_LEADERS_SCREEN_CASES": "refs:ui-leaders/cases-3.txt"
+   }
+  },
+  {
+   "id": "ui-leaders-screen-4",
+   "why": "screens against DOSBox captures (slow: the cases are split over runs that go side by side)",
+   "tests": [
+    "leaders screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_LEADERS_SCREEN_CASES": "refs:ui-leaders/cases-4.txt"
+   }
+  },
+  {
+   "id": "ui-leaders-screen-de",
+   "why": "screens against DOSBox captures (slow: the cases are split over runs that go side by side)",
+   "tests": [
+    "leaders screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_LEADERS_SCREEN_CASES": "refs:ui-leaders/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-newgame-screens",
    "why": "screens against DOSBox captures",
    "tests": [

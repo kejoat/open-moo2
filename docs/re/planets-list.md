@@ -234,7 +234,7 @@ line equal, own and foreign star). With a SEND button chosen the line shows trav
 
 ## Sending ships (static reading, order and flow observed 2026-12-15)
 
-**Choice.** `send_choice` is -1, 0 (colony ships) or 1 (outpost ships). On opening with a free colony ship it is 0 (the
+**Choice.** `ship_button` is -1, 0 (colony ships) or 1 (outpost ships). On opening with a free colony ship it is 0 (the
 colony button chosen), with only outpost ships 1, else -1 (*verified*). Every one of the viewer's ships of kind 1 or 4 with a
 mode below 3 is in the **ship summary** (8 bytes: colony ship slot, outpost ship slot, icon id, flags); the *free* ones (in
 orbit, or with a move order and no colonise order) light the SEND buttons.

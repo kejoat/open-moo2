@@ -290,8 +290,8 @@ struct ScanLine {
 ScanLine scan_line(const PlanetsListArt& art, const sim::PlanetsListView& view, const PlanetsListState& state,
                    std::size_t index) {
     const sim::PlanetsMapStar& star = view.stars[index];
-    const bool send = state.send_choice == 0 || state.send_choice == 1;
-    const std::uint8_t kind = send_kind(state.send_choice);
+    const bool send = state.ship_button == 0 || state.ship_button == 1;
+    const std::uint8_t kind = send_kind(state.ship_button);
     const bool listed = star_listed(state, view, index);
     ScanLine line;
     const auto eta_of_nearest = [&]() {
@@ -433,10 +433,10 @@ void draw_ship_overlay(Surface& surface, const PlanetsListArt& art, const sim::P
                        const PlanetsListState& state) {
     surface.set_clip({kPlanetMapBox.x, kPlanetMapBox.y, kPlanetMapBox.x + kPlanetMapBox.w - 1,
                       kPlanetMapBox.y + kPlanetMapBox.h - 1});
-    const bool send = state.send_choice == 0 || state.send_choice == 1;
+    const bool send = state.ship_button == 0 || state.ship_button == 1;
     if (send && state.scanned_star >= 0 && static_cast<std::size_t>(state.scanned_star) < view.stars.size()) {
         const auto star = static_cast<std::size_t>(state.scanned_star);
-        const std::int32_t ship_at = sim::nearest_ship(view, send_kind(state.send_choice), star);
+        const std::int32_t ship_at = sim::nearest_ship(view, send_kind(state.ship_button), star);
         if (ship_at >= 0 && star_listed(state, view, star)) {
             const sim::PlanetsListShip& ship = view.ships[static_cast<std::size_t>(ship_at)];
             const render::Point from = map_point_at(view, ship.x, ship.y);
@@ -508,11 +508,11 @@ void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListV
         return;
     }
     if (view.colony_ship) {
-        state.send_choice = 0;
+        state.ship_button = 0;
         state.colony_button = 2;
         state.outpost_button = view.outpost_ship ? 1 : 0;
     } else if (view.outpost_ship) {
-        state.send_choice = 1;
+        state.ship_button = 1;
         state.outpost_button = 2;
     }
 }
@@ -811,8 +811,8 @@ void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::P
             }
             const sim::PlanetsListPlanet& planet = view.planets[state.list.order[at]];
             const bool hover = static_cast<std::int32_t>(r) == state.hover_row;
-            const bool send = state.send_choice == 0 || state.send_choice == 1;
-            const bool cannot_reach = send && sim::nearest_ship(view, send_kind(state.send_choice), planet.star) < 0;
+            const bool send = state.ship_button == 0 || state.ship_button == 1;
+            const bool cannot_reach = send && sim::nearest_ship(view, send_kind(state.ship_button), planet.star) < 0;
             draw_row(surface, art, planet, r, hover ? (cannot_reach ? 2 : 1) : 0);
             draw_ship_icons(surface, art, view, planet, r);
         }
@@ -909,8 +909,8 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                 view_.planets[state_.list.order[state_.first + static_cast<std::size_t>(state_.hover_row)]];
             state_.scanned_star = row.star;
             // With a SEND button chosen and a ship that can go, the line shows that ship's trip time.
-            state_.scan_by_ship = (state_.send_choice == 0 || state_.send_choice == 1) &&
-                                  sim::nearest_ship(view_, send_kind(state_.send_choice), row.star) >= 0;
+            state_.scan_by_ship = (state_.ship_button == 0 || state_.ship_button == 1) &&
+                                  sim::nearest_ship(view_, send_kind(state_.ship_button), row.star) >= 0;
         }
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
@@ -946,27 +946,27 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
             if (state_.colony_button != 2) {
                 state_.colony_button = 2;
                 state_.outpost_button = 1;
-                state_.send_choice = 0;
+                state_.ship_button = 0;
             } else {
                 state_.colony_button = 1;
-                state_.send_choice = -1;
+                state_.ship_button = -1;
             }
         } else if (state_.outpost_button != 0 &&
                    rect_of(art_->outpost_button[1], kPlanetOutpostButtonAt).contains(event.pos)) {
             if (state_.outpost_button != 2) {
                 state_.outpost_button = 2;
                 state_.colony_button = 1;
-                state_.send_choice = 1;
+                state_.ship_button = 1;
             } else {
                 state_.outpost_button = 1;
-                state_.send_choice = -1;
+                state_.ship_button = -1;
             }
         }
-        if (send_ && (state_.send_choice == 0 || state_.send_choice == 1) && state_.hover_row >= 0) {
+        if (send_ && (state_.ship_button == 0 || state_.ship_button == 1) && state_.hover_row >= 0) {
             // A row click with a SEND button chosen orders the nearest ship of that kind to the row's planet.
             const sim::PlanetsListPlanet& row =
                 view_.planets[state_.list.order[state_.first + static_cast<std::size_t>(state_.hover_row)]];
-            const std::int32_t ship = sim::nearest_ship(view_, send_kind(state_.send_choice), row.star, row.planet);
+            const std::int32_t ship = sim::nearest_ship(view_, send_kind(state_.ship_button), row.star, row.planet);
             if (ship >= 0) {
                 check_buttons_ = true;  // also when the player says NO
                 Transition next = send_(view_.ships[static_cast<std::size_t>(ship)].slot, row.star, row.planet);
