@@ -367,6 +367,11 @@ int treaty_base(const TurnState& ts, int a, int b, int counter) {
     return std::min(x, y) / 2;
 }
 
+// The original names the governments with a factor of their own; every other one (6 and 7) leaves the base as it is.
+int government_pct(const std::array<std::int32_t, 6>& table, int government) {
+    return government < static_cast<int>(table.size()) ? table[static_cast<std::size_t>(government)] : 100;
+}
+
 // Moves the current value toward the target the original's way: a fifth of the target plus the empire's own value,
 // plus one when a roll of 1..5 is not above the target's remainder.
 void grow_treaty(TurnState& ts, int p, int q, int cur_off, int tgt_off, int target) {
@@ -385,12 +390,13 @@ void grow_treaty(TurnState& ts, int p, int q, int cur_off, int tgt_off, int targ
 
 void treaty_values_step(TurnState& ts, const TurnSmallRules& rules, const std::function<int(int)>& officer_level) {
     constexpr int kTradeFlag = 0x62F, kResearchFlag = 0x637, kTrade = 0x5A4, kTradeTarget = 0x5B4, kResearch = 0x5C6,
-                  kResearchTarget = 0x5D6, kCitizens = 0x5A2, kCitizensAll = 0x5C4, kPick = 0x89F, kFamous = 0x8B7;
+                  kResearchTarget = 0x5D6, kCitizens = 0x5A2, kCitizensAll = 0x5C4, kGovernment = 0x89F,
+                  kFamous = 0x8B7;
     for (int p = ts.num_players - 1; p >= 0; --p) {
         for (int q = ts.num_players - 1; q >= 0; --q) {
-            const int pick = std::clamp<int>(ts.players.u8(p, kPick), 0, 5);
+            const int government = ts.players.u8(p, kGovernment);
             if (ts.players.u8(p, kTradeFlag + q) != 0) {
-                int pct = rules.treaty_trade_pct[static_cast<std::size_t>(pick)];
+                int pct = government_pct(rules.treaty_trade_pct, government);
                 if (ts.players.u8(p, kFamous) != 0) {
                     pct += rules.treaty_trade_famous_pct;
                 }
@@ -411,9 +417,9 @@ void treaty_values_step(TurnState& ts, const TurnSmallRules& rules, const std::f
                 grow_treaty(ts, p, q, kTrade, kTradeTarget, treaty_base(ts, p, q, kCitizens) * (pct + best) / 100);
             }
             if (ts.players.u8(p, kResearchFlag + q) != 0) {
-                grow_treaty(ts, p, q, kResearch, kResearchTarget,
-                            treaty_base(ts, p, q, kCitizensAll) *
-                                rules.treaty_research_pct[static_cast<std::size_t>(pick)] / 100);
+                grow_treaty(
+                    ts, p, q, kResearch, kResearchTarget,
+                    treaty_base(ts, p, q, kCitizensAll) * government_pct(rules.treaty_research_pct, government) / 100);
             }
         }
     }

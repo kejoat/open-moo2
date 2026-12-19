@@ -289,6 +289,28 @@ TEST_CASE("turn small: the treaty values grow by a fifth of the target and the c
     CHECK(t.players.i16(1, 0x5C6) == 2);
 }
 
+TEST_CASE("turn small: governments 6 and 7 leave the base of a treaty as it is (#271)", "[sim][turn]") {
+    const TurnRules r = classic_rules();
+    for (const int government : {6, 7}) {
+        TurnState t = free_ships_state(2);
+        t.num_colonies = 0;
+        for (int p = 0; p < 2; ++p) {
+            t.players.w8(p, 0x89F, static_cast<std::uint8_t>(government));
+            for (const int flag : {0x62F, 0x637}) {
+                t.players.w8(p, flag + (1 - p), 1);
+            }
+            for (const int counter : {0x5A2, 0x5C4}) {
+                t.players.w16(p, counter, 12);  // base 6
+            }
+        }
+        treaty_values_step(t, r.small, [](int) { return 0; });
+        for (const int target : {0x5B4, 0x5D6}) {
+            CHECK(t.players.i16(0, target + 2) == 6);
+            CHECK(t.players.i16(1, target) == 6);
+        }
+    }
+}
+
 TEST_CASE("turn small: the artifact special pays its technologies through the callback and joins a colony",
           "[sim][turn]") {
     const TurnRules r = classic_rules();

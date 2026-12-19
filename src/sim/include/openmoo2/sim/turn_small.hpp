@@ -35,8 +35,8 @@ struct TurnSmallRules {
     std::array<std::int32_t, 2> discovery_cash{};
     // Marker base of a claimed special: specials 2, 3, 7, 8 and 10 become base + empire.
     std::array<std::int32_t, 5> discovery_marker{};
-    // Step 19: percent of the base treaty value by the science pick (trade, research), the trade percent added by the
-    // famous byte, and the percent per leader level (leader flag 8, flag 4).
+    // Step 19: percent of the base treaty value by the government 0..5, 100 for 6 and 7 (trade, research), the trade
+    // percent added by the famous byte, and the percent per leader level (leader flag 8, flag 4).
     std::array<std::int32_t, 6> treaty_trade_pct{};
     std::array<std::int32_t, 6> treaty_research_pct{};
     std::int32_t treaty_trade_famous_pct = 0;

@@ -21,7 +21,7 @@ table turn.discovery_cash 1 2
 # marker written into a claimed special 2, 3, 7, 8 and 10: the value plus the empire number
 table turn.discovery_marker 1 5
   50 60 70 80 90
-# treaty values (step 19): percent of the base value by the empire's science pick 0..5 (trade income, research
+# treaty values (step 19): percent of the base value by the empire's government 0..5, 100 for 6 and 7 (trade income, research
 # exchange), the percent added to the trade value when the famous byte is set, and the percent a colony leader adds
 # (level + 1 times this: flag 8 = first number, flag 4 = second)
 table turn.treaty_trade_pct 1 6
