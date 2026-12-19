@@ -32,6 +32,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -164,7 +165,8 @@ struct Replay {
         screen->draw(surface);
         // The differing pixels of the rows [from, to) when the audience is in `state`, which is drawn to `surface`.
         render::Point first{-1, -1};
-        const auto differing = [&](const ui::AudienceState& state, std::int32_t from, std::int32_t to) {
+        const auto differing = [&](const ui::AudienceState& state, std::int32_t from, std::int32_t to,
+                                   std::span<int> rows = {}) {
             ui::draw_audience(surface, audience->art(), audience->view(), state);
             const formats::Palette pal = surface.rgb_palette();
             int differ = 0;
@@ -179,6 +181,9 @@ struct Replay {
                     if (differ++ == 0) {
                         first = {x, y};
                     }
+                    if (!rows.empty()) {
+                        ++rows[static_cast<std::size_t>(y - from)];
+                    }
                 }
             }
             return differ;
@@ -187,30 +192,24 @@ struct Replay {
         constexpr auto kEntrance = static_cast<std::int32_t>(ui::kAudienceEntranceFrames);
         constexpr auto kPictures = static_cast<std::int32_t>(ui::kAudienceLoopPictures);
         ui::AudienceState best_state = audience->state();
-        // The rows above the message: the picture of the loop. DOSBox draws a picture in four parts, so the upper parts
-        // of a capture can show the picture before.
-        constexpr std::int32_t kPart = 120;
+        // The rows above the message: the picture of the loop. The game and DOSBox draw a picture piece by piece, so
+        // some rows of a capture can still show the picture before.
         int above = std::numeric_limits<int>::max();
-        std::array<int, 4> before{above, above, above, above};
+        std::array<int, static_cast<std::size_t>(kMessageRows)> before{};
         for (std::int32_t n = 0; n < kPictures && above > 0; ++n) {
             ui::AudienceState state = audience->state();
             state.frame = kEntrance + n;
-            std::array<int, 4> parts{};
-            for (std::int32_t k = 0; k < 4; ++k) {
-                parts.at(static_cast<std::size_t>(k)) =
-                    differing(state, k * kPart, std::min((k + 1) * kPart, kMessageRows));
+            std::array<int, static_cast<std::size_t>(kMessageRows)> rows{};
+            (void)differing(state, 0, kMessageRows, rows);
+            int sum = 0;
+            for (std::size_t k = 0; k < rows.size(); ++k) {
+                sum += n == 0 ? rows.at(k) : std::min(rows.at(k), before.at(k));
             }
-            for (std::size_t torn = 0; torn < (n == 0 ? std::size_t{1} : parts.size()); ++torn) {
-                int sum = 0;
-                for (std::size_t k = 0; k < parts.size(); ++k) {
-                    sum += k < torn ? before.at(k) : parts.at(k);
-                }
-                if (sum < above) {
-                    above = sum;
-                    best_state = state;
-                }
+            if (sum < above) {
+                above = sum;
+                best_state = state;
             }
-            before = parts;
+            before = rows;
         }
         // The message's rows: its outline depends on the time it is shown and on the messages before.
         const std::int32_t picture_frame = best_state.frame;
