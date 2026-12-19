@@ -25,3 +25,17 @@ TEST_CASE("battle questions: an attack on a treaty partner asks first", "[app][b
     s.players.w16(2, 0x63F, 5);  // what empire 2 pays to empire 0
     CHECK(app::treaty_warning(s, 0, 2, texts) == "H\nT\nR\nG\n?");
 }
+
+TEST_CASE("battle questions: the report names the sides that are no empires from the player's texts", "[app][battle]") {
+    const auto text = [](std::size_t n) { return n == 0x1FF ? std::string{"Ze Foo fleet"} : "e" + std::to_string(n); };
+    CHECK(app::report_side_name(8, true, text) == "Foo");
+    CHECK(app::report_side_name(8, false, text) == "e658");
+    CHECK(app::report_side_name(8, true, [](std::size_t n) { return n == 0x1FF ? "One two" : "race"; }) == "race");
+    CHECK(app::report_side_name(9, true, text) == "e659");
+    CHECK(app::report_side_name(14, true, text) == "e324");
+    CHECK(app::report_side_name(7, true, text).empty());
+    CHECK(app::report_side_name(15, true, text).empty());
+    CHECK(app::extra_star_name("Where to: Place") == "Place");
+    CHECK(app::extra_star_name("Place").empty() == false);
+    CHECK(app::extra_star_name("").empty());
+}
