@@ -4,10 +4,11 @@
 // player's own data and saves). Runs when MOO2_LBX_DIR names the data folder and OPENMOO2_BATTLE_FILM_CASES a local
 // text file with one turn per line:
 //
-//   <name> <start.GAM> <after.GAM> <film>,... [<colony to attack> <choice>]     (paths absolute or relative to the file)
+//   <name> <start.GAM> <after.GAM> <film>,... [<colony to attack> <choice>]     (paths absolute or relative to the
+//   file)
 //
-// The turn is ended from `start`; <film> is the clip's name or "none". `after` is the save the original wrote on the map
-// after that turn: the seed, the date and every record must be equal.
+// The turn is ended from `start`; <film> is the clip's name or "none". `after` is the save the original wrote on the
+// map after that turn: the seed, the date and every record must be equal.
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
