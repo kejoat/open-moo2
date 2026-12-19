@@ -6,6 +6,7 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 
 namespace openmoo2::ui {
@@ -26,6 +27,7 @@ constexpr std::int32_t kSlotBoxW = 218;
 constexpr std::int32_t kSlotBoxH = 82;
 constexpr std::int32_t kBracketTopDy = 37;
 constexpr std::int32_t kBracketRowDy = 45;
+constexpr std::int32_t kBracketLength = 8;
 
 constexpr std::array<std::string_view, 21> kRoman{"",    "I",    "II",  "III",  "IV",    "V",   "VI",
                                                   "VII", "VIII", "IX",  "X",    "XI",    "XII", "XIII",
@@ -201,9 +203,10 @@ Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_a
             ResearchListGroupArt group;
             group.title = field_name(in.field, in.repeatable);
             group.state = in.state;
+            group.cost = in.cost;
             for (const sim::ResearchListEntry& entry : in.entries) {
                 group.entries.push_back(
-                    {kListBullet + app_name(entry.app, in.repeatable, in.repeat_number), entry.state});
+                    {kListBullet + app_name(entry.app, in.repeatable, in.repeat_number), entry.app, entry.state});
             }
             list.groups.push_back(std::move(group));
         }
@@ -212,10 +215,31 @@ Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_a
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
+    if (auto help = load_research_help(assets)) {
+        for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
+            for (const sim::ResearchLine& line : view.slots[p].lines) {
+                add_research_help(assets, **help, line.app);
+            }
+            for (const sim::ResearchListGroup& group : view.lists[p]) {
+                for (const sim::ResearchListEntry& entry : group.entries) {
+                    add_research_help(assets, **help, entry.app);
+                }
+            }
+        }
+        art->help = std::move(*help);
+    } else {
+        OPENMOO2_LOG_WARN("ui", "research screen without the help of the technologies: {}", help.error());
+    }
     return std::shared_ptr<const ResearchBoxArt>{std::move(art)};
 }
 
 namespace {
+
+void set_pulse(Surface& surface, std::uint8_t colour, std::uint32_t frame) {
+    auto palette = surface.palette();
+    palette[colour] = research_pulse(frame);
+    surface.set_palette(palette);
+}
 
 // The hovered slot: title, cost and current line in the hover colours, the outline and the bracket(s) in the pulsing
 // highlight colour.
@@ -235,9 +259,7 @@ void draw_slot_highlight(Surface& surface, const ResearchBoxArt& art, const Rese
             slot.lines[current].text, kResearchLineWidth);
     }
     const std::uint8_t c = research_highlight_colour(art.mode());
-    auto palette = surface.palette();
-    palette[c] = research_pulse(state.frame);
-    surface.set_palette(palette);
+    set_pulse(surface, c, state.frame);
     render::Framebuffer8& fb = surface.pixels();
     const render::Rect box = research_slot_box(o);
     fb.fill_rect({box.x, box.y, box.w, 1}, c);
@@ -248,12 +270,7 @@ void draw_slot_highlight(Surface& surface, const ResearchBoxArt& art, const Rese
     const std::size_t last = slot.all_lines ? slot.lines.size() : current + 1;
     for (std::size_t i = first; i < last && i < slot.lines.size(); ++i) {
         const std::int32_t row = o.y + kBracketRowDy + kResearchLinePitch * static_cast<std::int32_t>(i);
-        fb.fill_rect({o.x + 1, o.y + kBracketTopDy, 1, row - (o.y + kBracketTopDy) + 1}, c);
-        fb.fill_rect({o.x + 1, row, 8, 1}, c);
-        for (std::int32_t k = 1; k <= 3; ++k) {
-            fb.put({o.x + 8 - k, row - k}, c);
-            fb.put({o.x + 8 - k, row + k}, c);
-        }
+        draw_research_mark(fb, o.x + 1, o.y + kBracketTopDy, row, kBracketLength, c);
     }
 }
 
@@ -315,6 +332,9 @@ void draw_research_box(Surface& surface, const ResearchBoxArt& art, const Resear
         draw_slot_highlight(surface, art, state, draw_text, draw_cost);
     }
     if (state.list && state.list->slot < art.lists.size()) {
+        if (state.list->marked) {
+            set_pulse(surface, research_highlight_colour(art.mode()), state.frame);
+        }
         draw_research_list(surface, fonts, art.list_pictures, art.lists[state.list->slot], art.mode(), *state.list);
     }
 }
@@ -380,8 +400,42 @@ Transition ResearchBoxScreen::handle(const InputEvent& event) {
             return release(event.pos);
         }
         press(event.pos);
+    } else if (event.button == MouseButton::right && event.type == InputEvent::Type::mouse_down) {
+        return open_help(event.pos);
     }
     return Transition::stay();
+}
+
+Transition ResearchBoxScreen::open_help(render::Point at) {
+    if (!art_->help) {
+        return Transition::stay();
+    }
+    std::uint16_t app = 0;
+    std::int32_t cost = 0;
+    if (state_.list) {
+        ResearchListState& list = *state_.list;
+        list.hover = research_list_entry_at(art_->lists[list.slot], mode(), list, at);
+        if (list.hover) {
+            const ResearchListGroupArt& group = art_->lists[list.slot].groups[list.hover->first];
+            app = group.entries[list.hover->second].app;
+            cost = group.cost;
+        }
+    } else {
+        hover(at);
+        if (state_.slot && !view_.slots[*state_.slot].lines.empty()) {
+            const sim::ResearchSlot& slot = view_.slots[*state_.slot];
+            app = slot.lines[std::min(state_.line[*state_.slot], slot.lines.size() - 1)].app;
+            cost = slot.cost;
+        }
+    }
+    if (!art_->help->texts.contains(app)) {
+        return Transition::stay();  // the line of a field without a technology to choose
+    }
+    if (state_.list) {
+        state_.list->marked = true;
+    }
+    return Transition::push(
+        std::make_unique<ResearchHelpBox>(art_->help, app, cost, advisor() ? BoxPlace::map : BoxPlace::screen));
 }
 
 void ResearchBoxScreen::press(render::Point at) noexcept {
@@ -457,6 +511,9 @@ void ResearchBoxScreen::close_list() noexcept {
 
 Transition ResearchBoxScreen::tick() {
     ++state_.frame;
+    if (state_.list) {
+        state_.list->marked = false;  // the help box has closed
+    }
     if (list_close_ticks_ > 0 && --list_close_ticks_ == 0) {
         state_.list.reset();
         state_.header_pressed.reset();

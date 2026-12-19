@@ -119,8 +119,7 @@ none: one placeholder line. A repeatable field lists its one app. The list is bu
   change (box: field 10 / app 163; advisor dialog: field 5 / app 72). The placeholder line sets target app 0 (*static*).
   Before it closes, the bracket of the chosen line blinks: three phases of four timer ticks (0.22 s each, *static*).
 - **Left click on a header picture**: opens the **field list** of the column (section 9).
-- **Right click on a line** (negative hot spot): the help box of the app opens (*static*; the help boxes are described with
-  the other screens' help).
+- **Right click on a line**: the help of that technology opens (section 10).
 - **Cancel button or Escape**: closes the box without a change (verified). The advisor dialog has neither.
 - The box does not change the game by being opened or cancelled (the counters are restored).
 
@@ -191,5 +190,23 @@ stays pressed while it is open.
   the next smaller font (label `text_squeeze_print`; the smaller font is centred in the height of the larger one). Only German names need it.
 - **Colours** say what the player knows: known, open now, target, or closed (`sim::ResearchListState`; rules at label
   `research_field_list_chain`).
-- **Input**: pointing at an app shows it in the hover colours, a click on it opens its help. A click anywhere else, or
-  Escape, closes the list; RETURN is shown pressed for four timer ticks first.
+- **Input**: pointing at an app shows it in the hover colours. A **right** click on it opens its help (section 10), a left click on it
+  does nothing (*verified*). A left click anywhere else, or Escape, closes the list; RETURN is shown pressed for four timer ticks
+  first.
+
+## 10. The help of a technology (#274; *verified* 2026-12-19 by captures, English and German, pixel equal)
+
+A right click on a line of a slot, or on an entry of the field list, opens a box; any click or key closes it. In the box over the map and
+in the advisor dialog alike.
+
+- **Which technology**: the line under the pointer. The last line of a slot also owns the rest of the slot's box, as for a left click.
+  The record of the help file has the number of the technology.
+- **The box** is the notice box with a title (the one of the help on other screens), in the middle of the height for its text. Its left edge is
+  x 130 over the map and x 84 in the advisor dialog. The title of the record stands in font 5 in the middle.
+- **Text**: the record's text in font 3, its lines widened to the full width, the last line of a paragraph not. The German records hold the code 8
+  for a place where a word may be divided; a hyphen is shown only where the line ends there.
+- **Cost**: three rows below the text, in the middle: message 61 of `BILLTEXT.LBX`, the cost of the **whole** project (not what is left) and
+  the unit. An entry of the field list shows the cost of its own field.
+- **While it is open** the picture below stands still: the highlight keeps the colour it had. An entry of the field list gets the bent
+  mark of a slot's current line in front of it.
+- Remake: `ui/research_help.hpp` (`ResearchHelpBox`, texts loaded with the dialog's art), `ResearchBoxScreen` opens it.
