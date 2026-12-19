@@ -546,7 +546,8 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOption
             sight.name_tone = NameTone::plain;
         }
         if (viewer < kMaxPlayers && viewer < state.empires.size()) {
-            add_star_marks(sight, s, state, viewer, me.all_seeing);
+            // A hired officer with the lore skill (+0xE75) sees as much as the all-seeing byte (+0x8BA), #286.
+            add_star_marks(sight, s, state, viewer, me.all_seeing || me.galactic_lore);
         }
         v.stars.push_back(std::move(sight));
     }

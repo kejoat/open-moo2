@@ -87,6 +87,25 @@ TEST_CASE("player view: the star owner is derived from the colonies, not read fr
     CHECK(sim::galaxy_view(g, 0).stars[0].name_tone == sim::NameTone::hidden);
 }
 
+// #286: a hired officer with the lore skill (player +0xE75) lets the viewer see every star as the "sees everything"
+// byte does: the names of unexplored stars show, in brackets. The map under the boxes of the battle step needs it.
+TEST_CASE("player view: a lore officer shows the names of unexplored stars like the all-seeing byte", "[sim][view]") {
+    sim::GameState g;
+    g.empires = {{.colour = 4, .known = 0b001}, {.colour = 6, .known = 0b010}};
+    g.galaxy.stars.push_back({.name = "a", .colonies = {1}});
+    g.galaxy.stars.push_back({.name = "b"});
+    g.galaxy.stars.push_back({.name = "c", .colonies = {0, 1}});
+    CHECK(sim::galaxy_view(g, 0).stars[1].name_tone == sim::NameTone::hidden);
+    g.empires[0].galactic_lore = true;
+    const sim::GalaxyView v = sim::galaxy_view(g, 0);
+    CHECK(v.stars[0].name_tone == sim::NameTone::owner);
+    CHECK(v.stars[1].name_tone == sim::NameTone::plain);
+    CHECK(v.stars[1].foreign_unexplored);
+    CHECK(v.stars[2].name_tone == sim::NameTone::plain);
+    CHECK(v.stars[2].foreign_unexplored);
+    CHECK_FALSE(v.stars[0].foreign_unexplored);
+}
+
 // ---- Fleets (#108; docs/re/galaxy-map.md "Fleets") ----
 namespace {
 

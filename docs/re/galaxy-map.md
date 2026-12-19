@@ -82,7 +82,7 @@ pixel: a zoomed-in view shows "ak" of a name whose star is left of the window).
 |---|---|
 | every colony at the star is an outpost | small letters, and every colour slot but the first one palette step darker (a plain name two steps) |
 | two or more empires the viewer knows have colonies there | one name in the colours of all of them, side by side in the order of the empires: each gets `colonies * ceil(width / all colonies)` columns (computed in tenths). No outline |
-| the viewer sees everything (player +0xE75 or +0x8BA) and has not explored the star | the plain name in round brackets |
+| the viewer sees everything (player +0xE75 or +0x8BA) and has not explored the star | the plain name in round brackets (the lore byte +0xE75 is set the moment a hired officer has the lore skill, so also in the middle of a turn: the guardian's reward officer joins in the battle step and the map under the boxes after it shows the names; *verified* 2026-12-19, #286, capture and save before and after) |
 | the viewer has promised the star to another empire (star +0x67 + viewer = that empire) | a line under the name, as wide as the name, in a colour of that empire; at the scales 10 to 20 a second row one shade beside it |
 - **Derived owner** (verified 2026-12-15, issue #91): the original does **not** use the owner byte stored in the save
   (star +0x14, often 255 for colonised stars in edited saves); before drawing it recomputes the byte for every star
