@@ -3,11 +3,14 @@
 #pragma once
 // From a parsed save to the fleets screen view (docs/re/fleets-screen.md): the fleet icons the viewer sees, per fleet
 // its ships in grid order, the small star map and the facts that light the buttons. Only reads.
+#include <cstdint>
+#include <optional>
 #include <string_view>
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/fleets_view.hpp"
+#include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
 
@@ -26,5 +29,10 @@ inline constexpr std::size_t kLeaderStatusOffset = 0x39;  // signed; below 0 = n
 // Fails like to_game_state for a damaged galaxy block and for a viewer outside the players.
 [[nodiscard]] Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::PlayerId viewer,
                                                                   std::string_view name = "<save>");
+
+// The fleet of the map view (a number into `view.fleets`) that holds the save's ship `slot`; nullopt when there is
+// none. The view numbers only the ships on the map, so the two numbers differ as soon as a slot before it is free.
+[[nodiscard]] std::optional<std::size_t> fleet_of_slot(const SaveFile& save, const sim::GalaxyView& view,
+                                                       std::uint16_t slot);
 
 }  // namespace openmoo2::save
