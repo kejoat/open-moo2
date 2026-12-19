@@ -271,6 +271,7 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
         }
         render::draw_sprite(canvas, **sprite, {0, 0}, nullptr);
         art->entrance.push_back(canvas);
+        art->entrance_change = changed_rows(**sprite);
     }
     for (std::size_t n = 0; n < kAudienceLoopPictures; ++n) {
         const std::size_t f = n < kAudienceLoopFrames ? n : n - kAudienceLoopFrames + 1;
@@ -432,9 +433,10 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
         art->message = fill_audience_text(entry->slots[slot], view, viewer_race, other_race) +
                        view.afterword;
     }
-    // The replies the proposals and answers can have: the messages 0x42 and 0x82..0xAF with their wordings.
+    // The replies the proposals and answers can have: the messages 0x42 and 0x82..0xAF with their wordings; the two
+    // greetings before them come back after a demand that leaves the message as it is.
     for (std::size_t n = 0x42; n <= 0xAF; ++n) {
-        if (n > 0x42 && n < 0x82) {
+        if (n > 0x42 && n < kGreeting) {
             continue;
         }
         auto bytes_n = assets.files().entry(archive, n);
@@ -462,8 +464,8 @@ Groups changed_groups(const AudienceArt& art, std::int32_t shown, std::int32_t f
         return out;
     }
     const auto add = [&](std::int32_t n) {
-        const AudienceRowChange& part =
-            art.loop_changes.at(audience_loop_picture(shown - n)).at(static_cast<std::size_t>(row));
+        const auto& rows = n > shown ? art.entrance_change : art.loop_changes.at(audience_loop_picture(shown - n));
+        const AudienceRowChange& part = rows.at(static_cast<std::size_t>(row));
         for (std::int32_t k = part.first; k <= part.last; ++k) {
             out.at(static_cast<std::size_t>(k)) = true;
         }
@@ -475,6 +477,9 @@ Groups changed_groups(const AudienceArt& art, std::int32_t shown, std::int32_t f
     }
     if (oldest == shown && first <= shown) {
         add(shown);
+    }
+    if (last > shown && first <= shown + 1) {
+        add(shown + 1);  // the text of the greeting comes with the last picture of the entrance
     }
     return out;
 }
@@ -738,7 +743,7 @@ void AudienceScreen::show_reply(const sim::CommandResult& result) {
         std::holds_alternative<sim::Demand>(last_order_) || std::holds_alternative<sim::OfferGift>(last_order_);
     if (direct) {
         if (number == 0) {
-            return;  // a demand or gift writes its answer straight into the message word: nothing new, nothing shown
+            number = shown_message_;  // the demand wrote no answer: the last message again, in a new wording
         }
     } else if (number == 0 || number == shown_message_) {
         number = kReplyRefusal;  // no new message, or the one on screen again
