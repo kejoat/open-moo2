@@ -7,6 +7,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <vector>
 
+#include "speed_fixture.hpp"
+
 using namespace openmoo2;
 
 namespace {
@@ -457,4 +459,10 @@ TEST_CASE("planets list: the wheel scrolls by rows and stops at the ends (#234)"
     wheel.wheel = -100;
     screen.handle(wheel);
     CHECK(screen.state().first == 12 - ui::kPlanetRows);
+}
+
+TEST_CASE("planets list: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][planets][speed]") {
+    speed_test::check_screen_speed(
+        [] { return std::make_unique<ui::PlanetsListScreen>(crowd(50), std::make_shared<ui::PlanetsListArt>()); });
 }

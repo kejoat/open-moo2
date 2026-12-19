@@ -34,6 +34,7 @@
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -137,12 +138,17 @@ TEST_CASE("planets list: the screen equals DOSBox captures of the original (need
         ui::name_planet_guards(*view, assets);
         auto art = ui::load_planets_list_art(assets, *view);
         REQUIRE(art);
+        if (checked == 0) {
+            speed_test::check_same_at_every_picture_rate(
+                [&] { return std::make_unique<ui::PlanetsListScreen>(*view, *art); });
+        }
         ui::PlanetsListScreen screen(*view, *art);
         for (const ui::InputEvent& e : steps) {
             screen.handle(e);
         }
         ui::Surface surface;
         screen.draw(surface);
+        speed_test::expect_draw_is_still(screen, surface);
         const formats::Palette pal = surface.rgb_palette();
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};

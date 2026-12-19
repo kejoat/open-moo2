@@ -13,6 +13,7 @@
 #include "openmoo2/ui/list_map_box.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/pop_icons.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -707,4 +708,10 @@ TEST_CASE("morale faces: one face per two steps, none for the governments withou
     CHECK(ui::morale_faces(10, 6).count == 0);
     CHECK(ui::squeezed_step(106, 366, 30, 3) == 30);
     CHECK(ui::squeezed_step(106, 366, 30, 20) == 12);
+}
+
+TEST_CASE("colonies list: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][colonies][speed]") {
+    speed_test::check_screen_speed(
+        [] { return std::make_unique<ui::ColoniesListScreen>(twelve_colonies(), test_art(), nullptr); });
 }

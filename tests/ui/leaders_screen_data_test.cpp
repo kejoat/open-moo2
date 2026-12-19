@@ -37,6 +37,7 @@
 #include "openmoo2/ui/leader_offer_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -196,6 +197,7 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         // Draws the screen, and the offer popup over it; returns the part of the canvas to compare.
         const auto draw_all = [&](ui::Surface& target) {
             stack.draw(target);  // also sets the palette
+            speed_test::expect_stack_is_still(stack, target);
             if (!offer) {
                 return render::Rect{0, 0, 640, 480};
             }

@@ -11,6 +11,7 @@
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -208,4 +209,9 @@ TEST_CASE("battle portrait: a side of the shield loses its outer outlines with i
     surface.pixels().fill(0);
     ui::draw_battle_portrait(surface, art, picture, r, 0, nullptr, {0, 0});
     CHECK(at(5) == 0);
+}
+
+TEST_CASE("ship window: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][ship-window][speed]") {
+    speed_test::check_screen_speed([] { return std::make_unique<ui::ShipWindowScreen>(ship("Old"), art_with(5)); });
 }

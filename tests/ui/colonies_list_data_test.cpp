@@ -27,6 +27,7 @@
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -116,6 +117,10 @@ TEST_CASE("colonies list: the screen equals DOSBox captures of the original (nee
         REQUIRE(view);
         auto art = ui::load_colonies_list_art(assets, *view);
         REQUIRE(art);
+        if (checked == 0) {
+            speed_test::check_same_at_every_picture_rate(
+                [&] { return std::make_unique<ui::ColoniesListScreen>(*view, *art, nullptr); });
+        }
         ui::ColoniesListScreen screen(*view, *art, nullptr);
         screen.set_hidden_features(right.has_value());
         for (const char c : keys) {
@@ -144,6 +149,7 @@ TEST_CASE("colonies list: the screen equals DOSBox captures of the original (nee
         }
         ui::Surface surface;
         screen.draw(surface);
+        speed_test::expect_draw_is_still(screen, surface);
         const formats::Palette pal = surface.rgb_palette();
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};

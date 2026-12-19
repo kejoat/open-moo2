@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include "../ui/speed_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -138,6 +139,7 @@ TEST_CASE("help boxes: they equal DOSBox captures of the original (needs MOO2_LB
         }
         ui::Surface surface;
         stack.draw(surface);
+        speed_test::expect_stack_is_still(stack, surface);
         formats::Palette pal = surface.rgb_palette();
         if (pulse) {
             pal.colors[191] = *pulse;

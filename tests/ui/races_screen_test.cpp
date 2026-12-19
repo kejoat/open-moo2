@@ -6,6 +6,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "speed_fixture.hpp"
+
 using namespace openmoo2;
 
 namespace {
@@ -125,4 +127,10 @@ TEST_CASE("races screen: drawing without pictures or fonts leaves a black screen
     ui::Surface surface;
     screen.draw(surface);
     CHECK(surface.pixels().at({100, 100}) == 0);
+}
+
+TEST_CASE("races screen: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][races][speed]") {
+    speed_test::check_screen_speed(
+        [] { return std::make_unique<ui::RacesScreen>(two_empires(), std::make_shared<ui::RacesArt>()); });
 }

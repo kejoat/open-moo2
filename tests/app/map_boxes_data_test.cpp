@@ -22,6 +22,7 @@
 
 #include "../test_tmp.hpp"
 #include "../ui/diff_dump.hpp"
+#include "../ui/speed_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -127,6 +128,7 @@ TEST_CASE("map boxes: the screen equals DOSBox captures of the original (needs M
         stack.push(std::move(*map));
         ui::Surface surface;
         stack.draw(surface);
+        speed_test::expect_stack_is_still(stack, surface);
         std::vector<render::Rect> ignore;
         int until = 0;
         while (words >> word) {
@@ -141,6 +143,7 @@ TEST_CASE("map boxes: the screen equals DOSBox captures of the original (needs M
             }
             run_step(stack, word);
             stack.draw(surface);
+            speed_test::expect_stack_is_still(stack, surface);
         }
         std::ifstream cap(content::from_utf8(capture), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
@@ -179,6 +182,7 @@ TEST_CASE("map boxes: the screen equals DOSBox captures of the original (needs M
         for (int left = until; left > 0 && differ != 0; --left) {
             stack.tick();
             stack.draw(surface);
+            speed_test::expect_stack_is_still(stack, surface);
             compare();
         }
         const formats::Palette pal = nearest.rgb_palette();

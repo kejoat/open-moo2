@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "openmoo2/ui/arrival_report_screen.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -89,4 +90,9 @@ TEST_CASE("arrival report: the box of the find goes first, then the report", "[u
     CHECK(with_find.handle(escape).kind == ui::Transition::Kind::pop);
     ui::ArrivalReportScreen nothing(popup, nullptr, nullptr);
     CHECK(nothing.handle(escape).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("science scene: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][reports][speed]") {
+    speed_test::check_screen_speed([] { return std::make_unique<ui::ScienceScreen>(art(2), true); });
 }
