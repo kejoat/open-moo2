@@ -3120,7 +3120,7 @@ int run(const Options& cli_options) {
     const auto click_sound = [&](const ui::InputEvent& ev) {
         if (ev.type == ui::InputEvent::Type::mouse_down && ev.button == ui::MouseButton::left && !stack.empty() &&
             !stack.fading() && stack.top()->name() != "video") {
-            switch (stack.top()->click_sound(ev.pos)) {
+            switch (stack.click_sound(ev.pos)) {
                 case ui::ClickSound::none:
                     break;
                 case ui::ClickSound::field:

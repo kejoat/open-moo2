@@ -160,6 +160,14 @@ int ScreenStack::pointer_cursor(render::Point at) const noexcept {
     return top.pointer_cursor({at.x - top.frame_x(), at.y});
 }
 
+ClickSound ScreenStack::click_sound(render::Point at) const {
+    if (screens_.empty()) {
+        return ClickSound::none;
+    }
+    const Screen& top = *screens_.back();
+    return top.click_sound({at.x - top.frame_x(), at.y});
+}
+
 void ScreenStack::apply(Transition t) {
     if (fade_speed_ == 0) {
         t.fade_out = false;  // fades switched off: the transition happens at once

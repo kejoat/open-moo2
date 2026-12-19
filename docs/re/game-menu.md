@@ -7,19 +7,23 @@ the pictures of `GAME.LBX` and the program code. Marks: *verified* = seen in the
 
 ## Opening and leaving (*verified*)
 
-The GAME button of the galaxy map (or the key G; Escape does nothing there) opens the menu as a dialog over the map, with the map's palette (palette 0). With the
-"animations" switch on, the panel slides out of the upper frame (below). Escape leaves from every page; so does a left click
-beside the panel. A button is drawn pressed, with orange lettering, while it is held and acts on the release. Nothing is
-highlighted under the pointer. A right click opens the help box of the place under the pointer (also beside the panel) and never closes
-the menu; the remake has no help boxes yet.
+The GAME button of the galaxy map (or the key G; Escape does nothing there) opens the menu as a dialog over the map, with the
+map's palette (palette 0). With the "animations" switch on, the panel slides out of the upper frame (below). Escape leaves
+from every page; so does a left click beside the panel. A button is drawn pressed, with orange lettering, while it is held and acts on the release. Nothing is
+highlighted under the pointer.
+
+## The help box (*verified*)
 
 The **right button** on an option of the settings page opens a help box for it (title and text from the help records); beside
-the dialog it opens a help box about leaving it. Any click closes a help box. The box is the text box of the colony screens
+the panel, on every page, it opens a help box about leaving the menu; it never closes the menu. The remake's copy of this menu does
+not have them yet (its added dialogs do). Any click closes a help box. The box is the text box of the colony screens
 (`TEXTBOX.LBX`, [`build-screen.md`](build-screen.md) "Boxes"): x 130, centred vertically, height = text block + 85, the text block
 13 pixels a line + 8; title in font 4 at (20, 12) from the corner, text in font 2 from (20, 44), both left-aligned, body (18, 36, 14),
 shade (0, 14, 0) in 6-bit values.
 
-**The slide** (*static*): 14 steps; step n moves the panel by height x n / 100 (whole number), the last one to its place. The panel
+## The slide (*static*)
+
+14 steps; step n moves the panel by height x n / 100 (whole number), the last one to its place. The panel
 hangs above its place by what is missing and only the part below the frame is drawn. It runs when the menu opens and backwards when
 it closes to the map; going from page to page does not slide.
 
@@ -117,18 +121,13 @@ Both use the question box over the page; N closes it (Escape did not). H 0xB9 is
 Before a turn ends whose star date x 10 is a multiple of 4, the state before the turn goes to slot 10 under a fixed name, when switch 10
 is on ([`turn-sequence.md`](turn-sequence.md)). Only games of one player and at one computer.
 
-**Main menu:** Continue loads slot 10 and is grey when that slot holds no game it can continue; Load is grey when no slot is used (*static*).
+**Main menu:** Continue loads slot 10 and is grey when that slot holds no game it can continue; Load is grey when no slot is used
+(*static*; both grey without any save: *verified*).
 
 ## Verification
 
 `tests/app/game_menu_data_test.cpp` draws the pages with the same saves, file dates and steps and compares them with the captures pixel by
 pixel (reference suite `ui-game-menu`).
 
-**Not examined:** the greyed main menu without saves, the single steps of the slide, two further key routines of the map that ask
+**Not examined:** the single steps of the slide, two further key routines of the map that ask
 before saving or loading a numbered slot (H 0xCC, 0xCD).
-
-## The help box (*verified*)
-
-The text box of the colony screens (`TEXTBOX.LBX`, [`build-screen.md`](build-screen.md) "Boxes"): x 130, centred vertically,
-height = text block + 85. The text block is 13 pixels a line + 8. Title in font 4 at (20, 12) from the box's corner, text in font 2
-from (20, 44), both left-aligned, body (18, 36, 14), shade (0, 14, 0).

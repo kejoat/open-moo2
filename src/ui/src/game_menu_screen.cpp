@@ -328,17 +328,36 @@ void GameMenuScreen::drag(render::Point at, bool released) {
     }
 }
 
+std::optional<int> GameMenuScreen::slider_at(render::Point at) const {
+    const render::Rect o = game_menu_panel(*art_, state_.page);
+    for (std::size_t i = 0; state_.page == GameMenuPage::main && i < kSliderY.size(); ++i) {
+        if (render::Rect{o.x + kSliderX, o.y + kSliderY[i], kGameMenuSliderWidth, kSliderHeight}.contains(at)) {
+            return static_cast<int>(i);
+        }
+    }
+    return std::nullopt;
+}
+
+ClickSound GameMenuScreen::click_sound(render::Point at) const {
+    if (closing_ || state_.slide) {
+        return ClickSound::none;
+    }
+    if (button_at(at)) {
+        return ClickSound::button;
+    }
+    const bool leaves = !art_->main_menu && !game_menu_panel(*art_, state_.page).contains(at);
+    return leaves || row_at(at) || slider_at(at) || on_pager(at) ? ClickSound::field : ClickSound::none;
+}
+
 void GameMenuScreen::press(render::Point at) {
     const render::Rect o = game_menu_panel(*art_, state_.page);
     state_.pressed = button_at(at);
     held_row_ = state_.pressed ? std::nullopt : row_at(at);
     held_pager_ = on_pager(at);
     held_outside_ = !art_->main_menu && !o.contains(at);
-    for (std::size_t i = 0; state_.page == GameMenuPage::main && i < kSliderY.size(); ++i) {
-        if (render::Rect{o.x + kSliderX, o.y + kSliderY[i], kGameMenuSliderWidth, kSliderHeight}.contains(at)) {
-            slider_ = static_cast<int>(i);
-            drag(at, false);
-        }
+    slider_ = slider_at(at);
+    if (slider_) {
+        drag(at, false);
     }
 }
 
