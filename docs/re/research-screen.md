@@ -30,7 +30,7 @@ One routine (`research_dialog_run`) serves two dialogs; a flag selects them:
 | pick | sets target field and app, the box closes | the same |
 
 The remake implements the **box** (this document). The advisor dialog has the same eight slots and the same text rules;
-it is a follow-up (issue text in the hand-over).
+it is a follow-up (#253).
 
 ## 2. Layout of the box (verified)
 
