@@ -10,8 +10,10 @@
 #include "map_boxes.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/game_options.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/trip_planner.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -20,7 +22,13 @@ namespace openmoo2::app {
 namespace {
 
 // H strings.
+constexpr std::size_t kHFirstSwitch = 166;  // the names of the eight switches
+constexpr std::size_t kHOneRelocation = 209;
+constexpr std::size_t kHNoRelocation = 210;
 constexpr std::size_t kHGameSaved = 211;
+constexpr std::size_t kHAllRelocated = 221;
+constexpr std::size_t kHOn = 231;
+constexpr std::size_t kHOff = 232;
 constexpr std::size_t kHBlocked = 234;
 constexpr std::size_t kHParsecs = 235;
 
@@ -73,11 +81,65 @@ ui::Transition save_at_once(Session& session) {
     return map_notice(session, h_text(session, kHGameSaved));
 }
 
+// Star record: where the new ships of each empire go, one star number per empire, 0xFFFF = they stay.
+std::size_t relocation_count(const Session& session) {
+    constexpr std::size_t kRelocations = 0x54;
+    std::size_t count = 0;
+    for (std::size_t i = 0; session.save && i < session.save->star_count && i < session.save->stars.size(); ++i) {
+        const auto& raw = session.save->stars[i].raw;
+        const std::size_t at = kRelocations + 2U * session.viewer;
+        count += raw[at] != 0xFF || raw[at + 1] != 0xFF ? 1U : 0U;
+    }
+    return count;
+}
+
+// F4 with two or more relocations: the star clicked becomes the goal of all of them. As the original, nothing is
+// checked (a goal behind a black hole or without a colony is taken).
+ui::Transition relocate_all(Session& session, std::size_t star) {
+    const auto result = issue_command(
+        session, sim::Command{.player = session.viewer,
+                              .order = sim::RelocateShips{.from = -1, .to = static_cast<std::int16_t>(star)}});
+    if (!result.ok()) {
+        return ui::Transition::stay();
+    }
+    const std::string_view name{session.save->stars[star].name};
+    return map_notice(session, format_game_text(h_text(session, kHAllRelocated), std::array<FormatArg, 1>{name}));
+}
+
+// Alt+F1 .. F8: a switch of the settings dialog. Alt+F4 has no switch: the original shows the word for "on" alone.
+ui::Transition toggle_option(Session& session, int key) {
+    constexpr std::array<bool GameOptions::*, 8> kSwitches{
+        &GameOptions::turn_summary,       &GameOptions::turn_wait,
+        &GameOptions::enemy_moves,        nullptr,
+        &GameOptions::auto_select_ships,  &GameOptions::animations,
+        &GameOptions::auto_select_colony, &GameOptions::relocation_lines};
+    if (key < 1 || key > static_cast<int>(kSwitches.size())) {
+        return ui::Transition::stay();
+    }
+    const auto k = static_cast<std::size_t>(key - 1);
+    if (kSwitches[k] == nullptr) {
+        return map_notice(session, " " + h_text(session, kHOn));
+    }
+    bool& value = session.options.*kSwitches[k];
+    value = !value;
+    if (session.remember_options) {
+        session.remember_options(session.options);
+    }
+    return map_notice(session, h_text(session, kHFirstSwitch + k) + " " + h_text(session, value ? kHOn : kHOff));
+}
+
 }  // namespace
 
 ui::GalaxyMapScreen::OriginalKeys original_map_keys(Session& session) {
     return {.own_star = [&session](std::size_t star) { return has_own_colony(session, star); },
-            .relocations = [&session] { return relocation_notice(session); },
+            .relocations =
+                [&session] {
+                    return map_notice(
+                        session, h_text(session, relocation_count(session) == 1 ? kHOneRelocation : kHNoRelocation));
+                },
+            .relocation_count = [&session] { return relocation_count(session); },
+            .relocate_all = [&session](std::size_t star) { return relocate_all(session, star); },
+            .toggle = [&session](int key) { return toggle_option(session, key); },
             .distance = [&session](std::size_t from, std::size_t to) { return star_distance(session, from, to); },
             .save = [&session] { return save_at_once(session); }};
 }

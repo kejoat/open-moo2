@@ -5,11 +5,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/map_distance_screen.hpp"
 #include "openmoo2/ui/map_zoom_screen.hpp"
+#include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 
@@ -251,11 +254,119 @@ TEST_CASE("galaxy map: the original's keys are there only in Classic", "[ui][gal
     map->handle(function_key(1));
     map->handle(function_key(1));
     map->handle(function_key(2));
-    CHECK(fleets == std::vector<std::size_t>{0, 2, 0, 2});  // the foreign fleet is left out
+    CHECK(fleets == std::vector<std::size_t>{2, 0, 2, 0});  // down the list; the foreign fleet is left out
     map->handle(function_key(5));
     map->handle(function_key(5));
     map->handle(function_key(6));
-    CHECK(stars == std::vector<std::size_t>{0, 2, 0});
+    CHECK(stars == std::vector<std::size_t>{2, 0, 2});  // F5 goes down the list too
+}
+
+TEST_CASE("galaxy map: F1 and F2 follow the fleets' first ships, not the icons", "[ui][galaxy][keys]") {
+    sim::GalaxyView view = galaxy();
+    view.fleets[0].members = {9, 12};
+    view.fleets[2].members = {3};
+    view.fleets.push_back({.owner = 1, .star = 0, .members = {7}});
+    ui::GalaxyMapScreen map(view, ui::MapViewport::whole_galaxy(kGalaxy.whole_scale, 3), nullptr);
+    std::vector<std::size_t> fleets;
+    map.set_original_keys({});
+    map.set_fleet_handler([&](ui::GalaxyMapScreen&, std::size_t icon, render::Point) {
+        fleets.push_back(icon);
+        return ui::Transition::stay();
+    });
+    map.handle(function_key(1));
+    map.handle(function_key(1));
+    map.handle(function_key(2));
+    CHECK(fleets == std::vector<std::size_t>{0, 2, 0});
+}
+
+TEST_CASE("galaxy map: F4 with several relocations sends them all to the star clicked next", "[ui][galaxy][keys]") {
+    auto map = screen();
+    std::vector<std::size_t> targets;
+    std::size_t opened = 0;
+    std::size_t notices = 0;
+    std::size_t relocations = 2;
+    const auto set_keys = [&] {
+        map->set_original_keys({.relocations =
+                                    [&] {
+                                        ++notices;
+                                        return ui::Transition::stay();
+                                    },
+                                .relocation_count = [&] { return relocations; },
+                                .relocate_all =
+                                    [&](std::size_t star) {
+                                        targets.push_back(star);
+                                        return ui::Transition::stay();
+                                    }});
+    };
+    set_keys();
+    map->set_star_handler([&](std::size_t, render::Point) {
+        ++opened;
+        return ui::Transition::stay();
+    });
+    const render::Point star{221, 121};
+    CHECK(map->pointer_cursor(star) == ui::kPointerNormal);
+
+    map->handle(function_key(4));
+    map->handle(function_key(4));  // it stays on
+    CHECK(map->pointer_cursor(star) == ui::kPointerTo);
+    CHECK(map->pointer_cursor({600, 100}) == ui::kPointerNo);
+    map->handle(press(star));
+    CHECK(targets == std::vector<std::size_t>{1});
+    CHECK(opened == 0);
+    CHECK(map->pointer_cursor(star) == ui::kPointerNormal);
+    map->handle(press(star));  // once only
+    CHECK(opened == 1);
+
+    // Another function key or a right click ends it; only the pointer stays, as in the original.
+    map->handle(function_key(4));
+    map->handle(function_key(3));
+    CHECK(map->pointer_cursor(star) == ui::kPointerTo);
+    map->handle(press(star));
+    CHECK(targets.size() == 1);
+    CHECK(opened == 2);
+    map->handle(function_key(4));
+    map->handle(press({400, 300}, ui::MouseButton::right));
+    map->handle(press(star));
+    CHECK(targets.size() == 1);
+
+    relocations = 1;
+    map->handle(function_key(4));
+    CHECK(notices == 1);
+}
+
+TEST_CASE("galaxy map: Alt and a function key switch a setting", "[ui][galaxy][keys]") {
+    auto map = screen();
+    std::vector<int> toggled;
+    map->set_original_keys({.toggle = [&](int number) {
+        toggled.push_back(number);
+        return ui::Transition::stay();
+    }});
+    ui::InputEvent e = function_key(8);
+    e.alt = true;
+    map->handle(e);
+    map->handle(function_key(8));
+    CHECK(toggled == std::vector<int>{8});
+}
+
+TEST_CASE("galaxy map: F9 measures between two stars", "[ui][galaxy][keys]") {
+    auto map = screen();
+    std::vector<std::pair<std::size_t, std::size_t>> measured;
+    ui::MapDistanceScreen distance(*map, [&](std::size_t from, std::size_t to) {
+        measured.emplace_back(from, to);
+        return ui::StarDistance{};
+    });
+    CHECK(distance.disables_map());
+    CHECK(distance.pointer_cursor({121, 121}) == ui::kPointerFrom);
+    distance.handle(move({121, 121}));
+    CHECK(measured.empty());
+    distance.handle(press({121, 121}));
+    CHECK(distance.pointer_cursor({121, 121}) == ui::kPointerTo);
+    CHECK(distance.pointer_cursor({600, 100}) == ui::kPointerNormal);
+    distance.handle(move({321, 121}));
+    CHECK(measured == std::vector<std::pair<std::size_t, std::size_t>>{{0, 2}});
+    CHECK(distance.handle(function_key(9)).kind == ui::Transition::Kind::pop);
+    CHECK(distance.handle(press({321, 121}, ui::MouseButton::right)).kind == ui::Transition::Kind::pop);
+    CHECK(distance.handle(letter('x')).kind == ui::Transition::Kind::stay);
 }
 
 TEST_CASE("galaxy map: what a box over it hands down", "[ui][galaxy]") {

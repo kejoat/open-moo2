@@ -36,7 +36,7 @@ struct Star {
     std::array<std::uint8_t, kMaxPlayers> colonies{};  // colonies of empire n at the star (from the colony table)
     // Star +0x54: the star where empire n's new ships of this star go, 0xFFFF (or no star's number) = they stay.
     std::array<std::uint16_t, kMaxPlayers> relocation{};
-    bool outposts_only = false;                        // every colony at the star is an outpost (and there is one)
+    bool outposts_only = false;  // every colony at the star is an outpost (and there is one)
     // Star +0x67 + n: the empire to which empire n has promised the star (docs/re/diplomacy-actions.md), none = 8 up.
     std::array<std::uint8_t, kMaxPlayers> promised_to{kNoOwner, kNoOwner, kNoOwner, kNoOwner,
                                                       kNoOwner, kNoOwner, kNoOwner, kNoOwner};
@@ -122,6 +122,7 @@ struct GameState {
     std::vector<ColonySite> colonies{};  // colonies in colony table order
     std::uint16_t stardate_x10 = 0;      // 35000 = stardate 3500.0
     PlayerId current_player = 0;         // the player whose turn it is (the human in single-player games)
+    bool hyperspace_flux = false;        // the event that stops the ships is running
 };
 
 }  // namespace openmoo2::sim

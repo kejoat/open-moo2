@@ -8,6 +8,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colony_state.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fields.hpp"
 #include "openmoo2/save/planets_list.hpp"
 
@@ -133,6 +134,9 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
     sim::GameState g;
     g.stardate_x10 = save.header.stardate_x10;
     g.current_player = block->current_player;
+    constexpr std::size_t kFluxState = kEventOffset - kTailOffset + std::size_t{9} * 9 + 1;  // event slot 9, its state
+    const std::uint8_t flux = kFluxState < save.tail.size() ? save.tail[kFluxState] : std::uint8_t{0};
+    g.hyperspace_flux = flux == 2 || flux == 4 || flux == 6;
     g.galaxy.width = block->galaxy_width;
     g.galaxy.height = block->galaxy_height;
     const std::size_t stars = std::min<std::size_t>(save.star_count, save.stars.size());
@@ -172,16 +176,6 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
             const std::size_t r = kStarRelocationOffset + 2 * e;
             relocation[e] = static_cast<std::uint16_t>(s.raw[r] | (s.raw[r + 1] << 8));
         }
-        g.galaxy.stars.push_back({.name = s.name,
-                                  .x = s.x,
-                                  .y = s.y,
-                                  .size = s.size,
-                                  .spectral = static_cast<sim::StarClass>(s.color),
-                                  .owner = s.unk20,
-                                  .explored_by = s.raw[kStarExploredOffset],
-                                  .wormhole = s.raw[kStarWormholePartnerOffset],
-                                  .colonies = colonies,
-                                  .relocation = relocation});
         sim::Star star{.name = s.name,
                        .x = s.x,
                        .y = s.y,
@@ -191,6 +185,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                        .explored_by = s.raw[kStarExploredOffset],
                        .wormhole = s.raw[kStarWormholePartnerOffset],
                        .colonies = colonies,
+                       .relocation = relocation,
                        .outposts_only = outposts != 0 && others == 0,
                        .gate_first_empires = s.raw[kStarGateFirstOffset],
                        .gate_second_empires = s.raw[kStarGateSecondOffset]};

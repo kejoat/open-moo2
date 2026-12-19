@@ -23,7 +23,7 @@ constexpr std::size_t kHRelocationLane = 0x82, kHRelocateToHole = 0x83, kHReloca
 constexpr std::size_t kHOutOfRange = 0x90, kHUnknownOutOfRange = 0x91;
 
 // Pointer pictures of the relocation modes (docs/re/fleets-screen.md "Pointer").
-constexpr int kPointerNo = 2, kPointerRelocateAll = 16, kPointerFrom = 17, kPointerTo = 18;
+constexpr int kPointerRelocateAll = 16;
 
 constexpr render::Rect button(render::Point at, std::int32_t w, std::int32_t h) {
     return {at.x, at.y, w, h};

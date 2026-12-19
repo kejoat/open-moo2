@@ -194,6 +194,34 @@ void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::Galaxy
     }
 }
 
+void draw_flux_label(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, std::uint8_t pulse) {
+    if (!view.hyperspace_flux || !art.fonts || art.flux_text.empty()) {
+        return;
+    }
+    constexpr std::uint8_t kDark = 73;
+    constexpr std::uint8_t kRed = 76;
+    constexpr std::int32_t kTextTop = 24;
+    const std::int32_t right = MapLayout::for_width(surface.width()).area().x2 - 1;
+    const auto glow = static_cast<std::uint8_t>(pulse * 5 / 9);
+    render::TextStyle style;
+    style.font = 3;
+    style.colours.fill(static_cast<std::uint8_t>(kRed + glow));
+    style.colours[0] = kDark;
+    style.colours[2] = static_cast<std::uint8_t>(kDark + 1 + glow);
+    const std::int32_t width = render::text_width(*art.fonts, style, art.flux_text);
+    const auto line = [&](std::int32_t y, std::uint8_t colour) {
+        render::LinePattern pattern;
+        pattern.fill(colour);
+        render::draw_pattern_line(surface.pixels(), {right - width, y}, {right, y}, pattern, 0, nullptr);
+    };
+    line(kTextTop - 3, kDark);
+    line(kTextTop - 2, kRed);
+    render::draw_text(surface.pixels(), *art.fonts, style, {right + 1 - width, kTextTop}, art.flux_text, nullptr);
+    const std::int32_t below = kTextTop + art.fonts->faces[style.font].height + 1;
+    line(below, kRed);
+    line(below + 1, kDark);
+}
+
 void draw_gate_marks(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
                      const MapViewport& viewport) {
     const std::size_t small = viewport.sprite_step() != 0 ? 1 : 0;

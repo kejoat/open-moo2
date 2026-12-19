@@ -92,9 +92,7 @@ void ScreenStack::handle(const InputEvent& event) {
 
 void ScreenStack::tell_boxes() {
     for (std::size_t i = 0; i < screens_.size(); ++i) {
-        const Screen* above = i + 1 < screens_.size() ? screens_[i + 1].get() : nullptr;
-        screens_[i]->set_box_above(above != nullptr ? above->live_box() : std::nullopt,
-                                   above != nullptr && above->disables_map());
+        screens_[i]->set_box_above(i + 1 < screens_.size() ? screens_[i + 1].get() : nullptr);
     }
 }
 

@@ -15,6 +15,9 @@ namespace openmoo2::ui {
 
 inline constexpr int kPointerNone = 0;    // no pointer drawn
 inline constexpr int kPointerNormal = 1;  // the default of every screen seen so far
+inline constexpr int kPointerNo = 2;      // nothing to choose here
+inline constexpr int kPointerFrom = 17;   // a first star is to be clicked
+inline constexpr int kPointerTo = 18;     // a goal is to be clicked
 inline constexpr int kPointerCount = static_cast<int>(formats::kCursorCount);
 
 // Draws cursor `number` (1..kPointerCount) of `images` with its top-left corner at `at` (target pixels; parts outside
