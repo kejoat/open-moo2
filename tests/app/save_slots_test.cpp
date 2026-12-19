@@ -285,7 +285,6 @@ TEST_CASE("saves: nothing of the last game goes on after a load", "[app][saves][
         s.pending_summary = true;
         s.pending_invaders.emplace();
         s.council_winner = 1;
-        s.info_state_of = "the game before";
         s.game_end.emplace();
         s.end_scores.resize(2);
         *s.report_tab = 2;
@@ -315,7 +314,6 @@ TEST_CASE("saves: nothing of the last game goes on after a load", "[app][saves][
             CHECK(s.pending_summary == fresh.pending_summary);
             CHECK(s.pending_invaders.has_value() == fresh.pending_invaders.has_value());
             CHECK(s.council_winner == fresh.council_winner);
-            CHECK(s.info_state_of == fresh.info_state_of);
             CHECK(s.game_end.has_value() == fresh.game_end.has_value());
             CHECK(s.end_scores.size() == fresh.end_scores.size());
             CHECK(*s.report_tab == *fresh.report_tab);

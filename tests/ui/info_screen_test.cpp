@@ -64,32 +64,43 @@ ui::InputEvent move(std::int32_t x, std::int32_t y) {
 
 }  // namespace
 
-TEST_CASE("information screen: it opens on the kept page, all graphs on when none is kept", "[ui][info]") {
+TEST_CASE("information screen: it opens on the kept page with the kept graphs", "[ui][info]") {
     CHECK(ui::initial_info_state(view_on(ui::InfoPage::races)).page == ui::InfoPage::races);
     sim::InfoView view = view_on(ui::InfoPage::history);
     CHECK(ui::initial_info_state(view).graphs == std::array<bool, 4>{true, false, false, false});
-    const auto all = ui::InfoState{}.graphs;
-    view.graphs = {};
-    CHECK(ui::initial_info_state(view).graphs == all);
+    view.graphs = {};  // the history page never opens without a graph, the other pages leave them off
+    CHECK(ui::initial_info_state(view).graphs == std::array<bool, 4>{true, true, true, true});
+    view.page = static_cast<std::size_t>(ui::InfoPage::races);
+    CHECK(ui::initial_info_state(view).graphs == std::array<bool, 4>{});
 }
 
 TEST_CASE("information screen: the page buttons, RETURN and Escape", "[ui][info]") {
-    auto kept = std::make_shared<std::optional<ui::InfoState>>();
-    ui::InfoScreen screen(view_on(ui::InfoPage::history), hand_made_art(), kept);
+    std::array<bool, 4> graphs{};
+    std::optional<ui::InfoPage> kept;
+    ui::InfoScreen screen(view_on(ui::InfoPage::history), hand_made_art());
+    screen.set_keep({.graphs = [&graphs](const std::array<bool, 4>& now) { graphs = now; },
+                     .page = [&kept](ui::InfoPage page) { kept = page; }});
     for (const auto& [y, page] : {std::pair{90, ui::InfoPage::technology}, std::pair{115, ui::InfoPage::races},
                                   std::pair{141, ui::InfoPage::summary}, std::pair{167, ui::InfoPage::reference},
                                   std::pair{63, ui::InfoPage::history}}) {
         CHECK(screen.handle(click(100, y)).kind == ui::Transition::Kind::stay);
         CHECK(screen.state().page == page);
     }
-    // The graphs switch on and off; another opening finds the screen as it was left.
+    // The graphs switch on and off and are kept at once, the page when the screen is left.
     screen.handle(click(340, 438));
-    CHECK(screen.state().graphs[1]);
+    CHECK(graphs == std::array<bool, 4>{true, true, false, false});
+    screen.handle(click(250, 438));
+    CHECK(graphs == std::array<bool, 4>{false, true, false, false});
+    // With none switched on the page still shows none, until the player turns to it again.
+    screen.handle(click(340, 438));
+    CHECK(graphs == std::array<bool, 4>{});
+    screen.handle(click(100, 90));
+    CHECK(graphs == std::array<bool, 4>{});
+    screen.handle(click(100, 63));
+    CHECK(graphs == std::array<bool, 4>{true, true, true, true});
+    CHECK_FALSE(kept);
     CHECK(screen.handle(click(580, 448)).kind == ui::Transition::Kind::pop);
-    REQUIRE(*kept);
-    const ui::InfoScreen again(view_on(ui::InfoPage::races), hand_made_art(), kept);
-    CHECK(again.state().page == ui::InfoPage::history);
-    CHECK(again.state().graphs[1]);
+    CHECK(kept == ui::InfoPage::history);
     ui::InputEvent escape;
     escape.type = ui::InputEvent::Type::key_down;
     escape.key = ui::Key::escape;

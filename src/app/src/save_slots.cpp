@@ -119,7 +119,6 @@ struct RunningGame {
           summary(s.pending_summary),
           invaders(s.pending_invaders),
           council_winner(s.council_winner),
-          info_state_of(s.info_state_of),
           effects(s.pending_effects),
           game_end(s.game_end),
           end_scores(s.end_scores),
@@ -145,7 +144,6 @@ struct RunningGame {
         s.pending_summary = summary;
         s.pending_invaders = invaders;
         s.council_winner = council_winner;
-        s.info_state_of = std::move(info_state_of);
         s.pending_effects = std::move(effects);
         s.game_end = std::move(game_end);
         s.end_scores = std::move(end_scores);
@@ -172,7 +170,6 @@ struct RunningGame {
     bool summary;
     decltype(Session::pending_invaders) invaders;
     int council_winner;
-    decltype(Session::info_state_of) info_state_of;
     decltype(Session::pending_effects) effects;
     decltype(Session::game_end) game_end;
     decltype(Session::end_scores) end_scores;

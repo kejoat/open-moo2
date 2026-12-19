@@ -84,6 +84,7 @@ struct MapViewport {
     std::uint8_t animation = 0;     // the original's animation counter 0..7: where the movement lines' pattern is
     std::uint8_t black_hole_frame = 0;  // 0..15: the frame of the black hole animation
     std::uint8_t value_pulse = 0;       // 0..8: the glow of the panel's negative values
+    bool relocation_lines = true;       // the settings' switch (GameOptions::relocation_lines)
 
     // The part of the galaxy `camera` shows on the map window of `layout` (the rest as in `*this`).
     [[nodiscard]] MapViewport seen_by(const MapCamera& camera, const MapExtent& extent,
@@ -214,6 +215,8 @@ public:
     // The overlays to draw (Modern comfort settings, docs/design/overlays.md): `settings` is read at every drawing, so
     // the settings screen acts at once; `data` is the view's derived data. Null settings = none.
     void set_overlays(const OverlaySettings* settings, sim::MapOverlayView data);
+    // The settings' switch for the relocation lines, read at every drawing like the overlays. Null = on.
+    void set_relocation_lines(const bool* lines) { relocation_lines_ = lines; }
     // New figures after an order changed a colony (the growth and production marks).
     void set_star_colonies(std::vector<sim::StarColonies> colonies) { overlays_.data.colonies = std::move(colonies); }
 
@@ -361,6 +364,7 @@ private:
     MapViewport viewport_;
     Parallax parallax_{};
     const OverlaySettings* overlay_settings_ = nullptr;
+    const bool* relocation_lines_ = nullptr;
     MapOverlays overlays_{};
     std::uint32_t ticks_ = 0;
     std::shared_ptr<const GalaxyMapArt> art_;

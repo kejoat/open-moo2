@@ -34,6 +34,8 @@ struct Star {
     std::uint8_t explored_by = 0;   // star +0x33: bit n set = empire n has explored the star
     std::uint8_t wormhole = 0xFF;   // star +0x29: the star at the other end of a wormhole, 0xFF = none
     std::array<std::uint8_t, kMaxPlayers> colonies{};  // colonies of empire n at the star (from the colony table)
+    // Star +0x54: the star where empire n's new ships of this star go, 0xFFFF (or no star's number) = they stay.
+    std::array<std::uint16_t, kMaxPlayers> relocation{};
 };
 
 // A nebula: picture kind 0..11, placed with its top-left corner at (x, y) in galaxy coordinates.

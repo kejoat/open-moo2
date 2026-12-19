@@ -348,6 +348,31 @@ TEST_CASE("galaxy map: a wormhole line joins the two stars in colour 4, under th
     CHECK(t.pixels().at({171, 171}) == 0);
 }
 
+TEST_CASE("galaxy map: a relocation line runs to the star the new ships go to, with the switch on (#259)",
+          "[ui][galaxy]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-relocation"));
+    ui::Assets assets(files);
+    sim::GalaxyView view;
+    view.width = 759;
+    view.height = 600;
+    view.stars.push_back({.x = 150, .y = 150, .size = 0, .spectral = sim::StarClass::yellow, .relocation_to = 1});
+    view.stars.push_back({.x = 300, .y = 300, .size = 0, .spectral = sim::StarClass::yellow});
+    auto art = ui::load_galaxy_map_art(assets, view);
+    REQUIRE(art);
+    bool lines = true;
+    ui::GalaxyMapScreen screen(view, ui::MapViewport::whole_galaxy(15, 1), *art);
+    screen.set_relocation_lines(&lines);
+    ui::Surface s;
+    screen.draw(s);
+    for (std::int32_t k = 0; k < 8; ++k) {
+        const int colour = s.pixels().at({160 + k, 160 + k});
+        CHECK((colour >= 110 && colour <= 112));
+    }
+    lines = false;  // read at every drawing: the settings act at once
+    screen.draw(s);
+    CHECK(s.pixels().at({160, 160}) == 0);
+}
+
 TEST_CASE("galaxy map: the selected fleet shows its course, the others only what the viewer sees (#222)",
           "[ui][galaxy][fleets]") {
     content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-selected"));

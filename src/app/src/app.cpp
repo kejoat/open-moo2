@@ -112,6 +112,7 @@
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "planet_facts.hpp"
+#include "settings_effects.hpp"
 #include "turn_run.hpp"
 #include "wide_stage.hpp"
 
@@ -772,6 +773,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     auto map = std::make_unique<ui::GalaxyMapScreen>(
         std::move(view), ui::MapViewport::whole_galaxy(scale, block->zoom_cap), std::move(*art));
     map->set_overlays(&session.overlays, std::move(overlay_data));
+    map->set_relocation_lines(&session.options.relocation_lines);
     if (session.game_mode == save::SidecarMode::modern) {
         map->set_camera(&session.map_camera);  // zoom and scroll (docs/design/widescreen.md)
     } else {
@@ -783,6 +785,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     // A click on a star opens its system popup; the popup opens the colony screen of an own colony (as the original:
     // star, star system popup, own planet). The session outlives every screen of the stack.
     map->set_star_handler([&session, galaxy = map.get()](std::size_t star, render::Point at) -> ui::Transition {
+        if (auto colony = open_colony_at_once(session, star)) {
+            return std::move(*colony);
+        }
         const MapPopupPlace place = map_popup_place(*galaxy, at);
         ui::Transition t = star_popup(session, star, ui::popup_origin(place.anchor), {});
         if (t.next) {
@@ -1276,6 +1281,9 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     const MapPopupPlace place = map_popup_place(map, anchor);
     auto panel = std::make_unique<ui::FleetPanel>(std::move(*view), std::move(*art), place.anchor, std::move(hooks));
     panel->set_frame_shift(place.shift);
+    if (!session.options.auto_select_ships) {
+        panel->clear_marks();
+    }
     return ui::Transition::push(std::move(panel));
 }
 
@@ -2257,6 +2265,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
     if (!turn) {
         return Unexpected<std::string>{turn.error().message};
     }
+    const ui::InfoScreen::Keep keep = keep_info_screen(session);
     const std::vector<sim::MessageRecord> messages = save::queued_messages(*session.save, session.viewer);
     sim::InfoView view = sim::make_info_view(*turn, session.viewer, messages, session.assets->language() == 4);
     auto art = ui::load_info_art(*session.assets, view);
@@ -2265,12 +2274,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
     }
     if (page >= 0) {
         view.page = static_cast<std::size_t>(page);
+        keep.page(static_cast<ui::InfoPage>(page));
     }
-    if (page >= 0 || session.info_state_of != session.save_name) {
-        session.info_state->reset();
-        session.info_state_of = session.save_name;
-    }
-    auto screen = std::make_unique<ui::InfoScreen>(std::move(view), std::move(*art), session.info_state);
+    auto screen = std::make_unique<ui::InfoScreen>(std::move(view), std::move(*art));
+    screen->set_keep(keep);
     screen->set_colony_handler([&session](int colony) -> ui::Transition {
         auto opened = open_colony_screen(session, static_cast<std::uint16_t>(colony));
         if (!opened) {
@@ -2924,6 +2931,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     auto screen = std::make_unique<ui::BuildScreen>(std::move(loaded->view), std::move(loaded->art), std::move(commit),
                                                     std::move(buy), std::move(other), std::move(design));
     *self = screen.get();
+    screen->set_drop_endless(session.options.drop_endless_items);
     screen->set_refit_design([&session](std::uint16_t ship, ui::BuildScreen::DesignChosen chosen) -> ui::Transition {
         auto next = open_refit_design_screen(session, ship, std::move(chosen));
         if (!next) {

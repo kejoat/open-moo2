@@ -29,6 +29,7 @@
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/colony_send_box.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "settings_effects.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -417,6 +418,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
     if (std::string error; !load_visit(*visit, error)) {
         return Unexpected<std::string>{std::move(error)};
     }
+    note_colony_opened(session, colony);
     auto buy = [&session](std::uint16_t c) { return buy_flow(session, c); };
     auto change = [visit](std::uint16_t c) {
         visit->layout.reset();  // the buildings are placed again after the build screen

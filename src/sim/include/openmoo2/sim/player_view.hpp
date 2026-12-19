@@ -32,6 +32,9 @@ struct StarSight {
     // The star at the other end of a wormhole whose line the map draws from this star (docs/re/galaxy-map.md
     // "Wormhole lines"): the viewer has explored this star or sees everything. kNoStar = no line.
     std::uint16_t wormhole_to = 0xFFFF;
+    // The star the viewer's new ships of this star are sent to (docs/re/galaxy-map.md "Relocation lines"). kNoStar =
+    // they stay.
+    std::uint16_t relocation_to = 0xFFFF;
 };
 
 // Where a fleet's icon goes (docs/re/galaxy-map.md "Fleets"). The numbers are the original's icon-slot numbers.
