@@ -56,8 +56,8 @@ State variables (data object, own names; DOSBox linear = VA + 0x21E000 on 1.31 E
 | 0x17a1b1 | 2 whole screen, 18 in the map window | a galaxy-map mode (caller 0x825a8) |
 | 0x17a208 | 18 whole screen, 1 on the frame strips | a galaxy-map mode (caller 0x8ab6d) |
 | 0x17a28c | 19: whole screen | two text-entry style dialogs (callers 0x92d72-0x94c1d) |
-| 0x17a765 | 18 in (199,324)-(465,472), 16 in (476,10)-(632,306) and (10,10)-(188,471), 1 elsewhere | colony picture screen (0xb1458) |
-| 0x17a795, 0x17a7a1 | 16 / 17 whole screen | colony build queue (0xb2542) |
+| 0x17a765 | 18 in (199,324)-(465,472), 16 in (476,10)-(632,306) and (10,10)-(188,471), 1 elsewhere | build screen with a picked queue slot (0xb1458): set, but the captures show the normal pointer (*verified* 2026-12-19, #253) |
+| 0x17a795, 0x17a7a1 | 16 / 17 whole screen | build screen (0xb2542): 16 in the REPEAT BUILD mode, 17 in the DESIGN mode (*verified* 2026-12-19, #253) |
 | 0x17caf4 | 1 (a 1-pixel box) | the built-in fallback pointer of the start-up code |
 
 What the numbers mean (*hypothesis*, from the pictures of palette 0; all palettes carry the same 20 shapes in their own

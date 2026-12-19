@@ -228,7 +228,7 @@ conquered). Garrison: E 0x0E (count, unit name = entry 457 / 458 of the technolo
 the four house ids E 0x142, the ruin (id 8 in the grid) E 0x1C4. Hit test: the colonist fields (30 px high, the picture whose left edge is
 left of the pointer, up to x 509), the garrison, the satellites' 57 x 70 boxes, then the grid cells from the front: the box x +-20,
 y -30..+10 around the cell's middle or the cell's ground. The thing itself is drawn darkened (its pixels through blend class 2) in every
-other 30 ticks. *Verified:* buildings, houses and both garrison kinds; *static:* satellites and colonists.
+other 30 ticks, over the normal picture (a ground pad counts twice, #253). *Verified:* buildings, houses and both garrison kinds; *static:* satellites and colonists.
 
 **Carried colonists** (static frame, the cluster *seen* live): once a colonist is picked up the send button `COLPUPS.LBX` 9 (209 x 32) appears
 at (307,159); at the pointer hang `COLONY2.LBX` 0x34 and, at (x + 5 + 20 k, y - 10), the idle colonists in the order of the population list. Idle
@@ -293,8 +293,7 @@ the colony's planet turned into type 5 / scenery 0, 3 buildings and one pop made
 
 ## Verification of the texts (2026-12-19, #244)
 
-Whole pictures, 640 x 480, without the pixels below the landscape's own translucent values and the 24 x 24 pointer picture (0.6 to 3 % of
-a picture): **23 of 23 captures equal, no pixel different.** The start colony, the variants A and B, twelve colonies of an edited save
+Whole pictures, 640 x 480, without the 24 x 24 pointer picture (since #253 the translucent landscape pixels are compared too): **23 of 23 captures equal, no pixel different.** The start colony, the variants A and B, twelve colonies of an edited save
 (mixed inhabitants, natives, androids, morale +30 / +7 / -8, officer at work and on his way, blockade, plague, boom, no farming, outpost neighbour, garrisons
 0/2, 3/2, 14/7, nine kinds of items) and seven positions of the pointer. Test: `tests/ui/colony_screen_data_test.cpp`.
 
@@ -310,8 +309,8 @@ sends the buy command (#184, [`build-queue.md`](build-queue.md)); CHANGE opens t
 classes that darken what lies under them (the blend tables of `formats/lbx-images.md`), they are not colours. The
 remake builds the tables from the font archive's blend colours and the screen palette (`render::make_blend_table`, one
 per palette change) and `Surface::draw` applies them to translucent sprites; before, the pads were written as the
-palette colours 0xF0..0xFF, bright purple. The data test compares the pad pixels with the captures: 82-97 % equal in 6
-captures, the rest lies over roads and plants that are not drawn yet. The rows (#94) and the population squeeze (190 px)
+palette colours 0xF0..0xFF, bright purple. All translucent pixels of the captures are equal (2026-12-19,
+#253). The build screen draws this landscape with other tables: [`build-screen.md`](build-screen.md) "Landscape". The rows (#94) and the population squeeze (190 px)
 are exact (all pixels of rows and pops equal in six captures).
 
 ## Orders on the screen (#245)

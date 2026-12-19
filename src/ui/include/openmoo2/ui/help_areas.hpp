@@ -96,6 +96,7 @@ inline constexpr std::int16_t kAudience = 694;  // the whole scene while an answ
                                            std::optional<render::Rect> none);
 [[nodiscard]] ScreenHelp races();
 [[nodiscard]] ScreenHelp research();
+[[nodiscard]] ScreenHelp research_advisor();
 
 // The race statistics have a text for every line of an empire: `picks` are its race values and `at` the place of its
 // first line.

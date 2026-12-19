@@ -1,6 +1,6 @@
 # The build screen, the notice box and the question box: layout, texts, editing
 
-Status 2026-12-17 (issue #193). How the 1.31 original draws and handles the build screen (screen 0x19, behind CHANGE on
+Status 2026-12-19 (issues #193, #208, #253). How the 1.31 original draws and handles the build screen (screen 0x19, behind CHANGE on
 the colony screen and the queue text of the colonies list) and its two kinds of boxes, in own words with own names
 (`labels.csv`). What the screen *does* to the queue (working copy, OK, BUY, rules) is in [`build-queue.md`](build-queue.md);
 this page is the picture, the texts and the clicks. Sources: static reading of the 1.31 EXE in Ghidra (a private copy of
@@ -25,7 +25,7 @@ the hot keys `<` and `>` (other colony, below) and `B` (BUY) exist (*static*; th
    (`PLANETS.LBX` type * 3 + scenery, palette part 0..79 applied), the roads and the building grid (the buildings with
    their blend pixels). **No stars, no satellites** (*verified*: the sky and the satellite spot of the colony screen are
    empty here). Roads and plants are drawn as on the colony screen ([`colony-screen.md`](colony-screen.md) "Decoration",
-   *verified* #196); see "Landscape" below for the one residual difference.
+   *verified* #196); the translucent pixels: "Landscape" below.
 2. **Interlaced gray scale of the whole page** (`interlaced_gray_page`): for every colour index `i` of the palette *as it
    is now* the brightness `lum = (r + g + b / 2) mod 256` of its 6-bit values; **even rows** become palette index
    `0xF6 + 9 * lum / 158`, **odd rows** `0xF4 + 10 * lum / 158` (integer division). The two ramps are indices 0xF4..0xFE of
@@ -51,22 +51,20 @@ list entries that are *not* in the queue, right list entries the colony cannot b
 | Text | Font | Position | Notes |
 |---|---|---|---|
 | building list | 4 | x 13, y 20 + 19 i, width 171 | left aligned |
-| ship list | 4 | x 485, y 20 + 19 i, width 138 | gaps (-9) draw nothing |
+| ship list | 4 | x 485, y 20 + 19 i, width 138 | gaps (-9) draw nothing; ends at y 308 |
 | queue slot i | 3 | centred at x 332, glyph top y 335 + 20 i, width 251 | empty slots draw nothing; the repeat marker draws its name |
 | panel title | 4 | x 306, y 21 | width 156 |
 | cost lines | 4 | x 306, y 21 + 13 k | k = 2 for the first, then 3, 4 |
 | description | 3 | x 209, y 119, width 248 | 15 pixels between lines, see below |
 
-**Long names (verified 2026-12-18, #224, German 1.31 data, headless original):** each of the two lists is drawn with
-one font and spacing for all its names: the original's fitted font (docs/re/planets-list.md) applied to the longest
-name of the list. From the font the pitch rule gives and the font's own spacing (2) the spacing drops to 1; if the
-longest name is still not narrower than the list's width (171 building list, 138 ship list) the next smaller font
-starts again at its own spacing. With German data the longest ship name made the whole ship list one font size smaller
-than with English data. The remake's German screen (description in the language's main text file `MAINGERM.LBX`,
-the language's help and fonts) equals the capture pixel for pixel except the road and plant picture cells.
+**Fonts of the lists (verified 2026-12-19, #253, English and German):** a long list shrinks: its pitch is
+`(bottom - 13 - 19 / 3) / count` (at most 19, at least 1; bottom = 469 for the buildings, **308** for the ships) and the font drops by two
+sizes (by three when the pitch is 14 or less). Then the whole list takes the next smaller font while one of its names is wider than the
+list (171 building list, 138 ship list); the space between the letters stays the font's own. With German data the longest ship
+name makes the whole ship list one size smaller than with English data.
 
-A long list shrinks: its pitch is `(469 - 13 - 19 / 3) / count` (at most 19, at least 1) and the font drops by two sizes
-(by three when the pitch is 14 or less) (*static*).
+A **single text** that is too long (screen title, panel title, queue line) is squeezed instead: first its blanks get narrower, then the space
+between the letters, then the next smaller font is taken (`render::squeezed_style`).
 
 **Cost lines** (the order is *verified*; formats with one number each): the cost (E 0xF2; the colony's price of the item,
 `Economy::item_cost`), for buildings the upkeep (E 0x16F), the build time (E 0xD3), and the turns left
@@ -77,7 +75,7 @@ colonies list's turn count (net industry, 1 once bought).
 
 **Description** (*verified* for the item with a description in the capture): the text of the item, left aligned in a
 248-pixel box with the **one-pixel glyph gap** (font 3's own gap is 2), a **space advances by its glyph only** (no gap
-after it), words wrap greedily, and every line but the last is **justified**: the missing pixels are added to the first gaps
+after it; every blank of the text is a gap of its own, so two blanks take twice the place), words wrap greedily, and every line but the last is **justified**: the missing pixels are added to the first gaps
 (a line one pixel short gets one extra pixel in its first gap). Sources: trade goods = `MAINTEXT.LBX` entry 12,
 housing = entry 13; buildings, the spy and the special pops = **help record** n of `HELP.LBX` entry 0 (text from offset
 103; the language's `*_HELP.LBX`): building id -> record is the u16 at +6 of the building table (`kBuildingHelpRecord`,
@@ -88,7 +86,7 @@ housing = entry 13; buildings, the spy and the special pops = **help record** n 
 trade goods draw `COLONY2.LBX` 7 at (235, 54); the **spy** draws `RACEICON.LBX` entry `race * 13 + 11` (race = the player's race byte
 +0x25) centred at (244, 56) (half the width / height off the point; frame 0). **Buildings** draw their sprite of the grid cell (5, 5)
 (`BLDG<(id-1)/10>.LBX` entry `((id-1) mod 10) * 36 + 30`, the 640 x 480 per-cell sprite of the colony screen) with the bottom centre of
-its drawn pixels at **(244, 93)**, clipped to x 203..289, y 9..108; the centre column is `x1 + (x2 - x1 + 1) / 2` of the pixels below the
+its drawn pixels at **(244, 93)**, clipped to x 203..285, y 9..103; the centre column is `x1 + (x2 - x1 + 1) / 2` of the pixels below the
 translucent class (values 0xF0 and up are left out), the bottom row the lowest of those. The **automatic designs and the freighters**
 draw `SHIPS.LBX` entry `colour * 50 + n` (the viewer's colour; same gray remap as the REFIT popups) centred at (244, 56) with
 n = 45 colony ship (-12), 46 outpost ship (-17), 47 transport (-11), 48 freighter fleet (-15). A **design slot** (-50 .. -54) or a **ship
@@ -97,10 +95,9 @@ popups, font 1, colour set of the lists), the design paragraph with "cost to bui
 screen shows 30 where the REFIT popup shows its stored 105). The cost lines of the panel: trade goods, housing and the spy in the
 large font (4); design slots and ships in the queue in font 3 with a **one-pixel** gap and the wrapped-text printer (a space advances by
 its glyph only); every other item in font 3 with the font's normal gap. The title of a queue ship is its name; a ship being refitted
-reads "refit ship <name>" in the queue slot only. **Housing** draws a house sprite (the ids 3 / 14 / 40 / 41 of the colony screen's
-houses; 14, 40 and 41 share one silhouette) bottom-centred the same way: the remake's picture is one pixel off the capture (*hypothesis*:
-the original centres it on a box that includes the translucent column; not resolved). **Special pops** (-4 .. -6) use the people picture
-routine of the same archive (*static*; not drawn, no capture without the technologies).
+reads "refit ship <name>" in the queue slot only. **Housing** draws a house sprite the same way. The **satellites** draw their picture of
+the colony screen and the **androids** (-4 .. -6) the standing android, both centred at (244, 56). Nothing in the
+box moves (*verified* 2026-12-19, #253).
 
 ## The lists (*static*, the contents *verified* for the start colony)
 
@@ -146,8 +143,19 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
   one). The remake: `save::next_colony_of_owner`, the screen commits and replaces itself.
 - **Escape / CANCEL / right click** first leave a mode (picked slot, REPEAT BUILD, DESIGN) and only leave the screen when no mode
   is active (*static*); the remake does the same.
-- **Not modelled:** the confirmation for special pops above the population limit. Ship items: see
-  "Ships in the queue" (#195).
+- **Androids** (-4 .. -6) the planet has no room for are asked for first, E 0x208: when `population limit <= people + androids in the
+  queue + 1` (*verified* both answers). NO adds nothing; with REPEAT BUILD on the original still adds the repeat marker (*static*, the
+  remake adds nothing).
+- Ship items: see "Ships in the queue" (#195).
+
+**Looks of the modes (*verified* 2026-12-19, #253):**
+
+- **Buttons** answer when the mouse button is let go on them and show their pressed picture (frame 1) while it is held there. The
+  pressed pictures have holes: they go over the plain picture. AUTO BUILD shows frame 1 while the flag is on; REPEAT BUILD and
+  DESIGN are *not* lit while their mode is on, only the **pointer** tells: picture 16 in the repeat mode, 17 in the design mode.
+- **Picked slot:** an outline in colour 0x64 (100) over the name, the pointer stays the normal one. Pointing at the picked slot again
+  shows what a click does now: the text E 0x101 and the outline in colour 0xEF.
+- **DESIGN mode:** the design under the pointer blinks, 30 ticks of the 18.2 Hz timer bright and 30 dim.
 
 ## REFIT and DESIGN (Tactical Combat on; #196)
 
@@ -177,13 +185,14 @@ byte +0x5D (8 when that is 8 or more), every colour 1..31 and the two 16-colour 
 from 0x51 (`c + 0x50`, `0x51 + 2 (c - 0xC0)`, `0x51 + 2 (c - 0xD0)`) before drawing. A ship that cannot be refitted says why in its
 cell, in the red set of font 2 (*static*): the colony's build check for the ship's hull class fails (the yard rule: hull class 2 and
 up need a yard building) -> E 0x18B; built by another empire (+0x5D differs) -> E 0xD8; the special unit (+0x5C = 0x2C) -> E 0x16A.
-Hovering a cell draws a pulsing box (not drawn by the remake) and the **design paragraph** below (x 168, y 248): first the line
+Hovering a cell draws a box around it that pulses from the six-bit colour (19, 16, 9) to (32, 40, 21) and back (steps of 2,
+label `refit_cell_outline`, *verified*) and the **design paragraph** below (x 168, y 248): first the line
 "ship name : crew" (+ a blank line; with a leader "name : leader - crew", crew = H string 138 + crew level +0x71; a leader index of 0
 counts as none, as in the original), then one line per fact, label at the paragraph's left edge and value at the tab stop **+124**
 (stops at 5, 124, 243): cost (the ship's own field +0x5E), shield (+0x12), computer (+0x15), armour (+0x16), drive (+0x13), a blank
 line, the weapon header and one line per used weapon slot (8 slots of 8 bytes from +0x1C: id u16, count; text = count and the
-weapon's name, plural when the count is 2 or more; indented 5 px; the original puts two short ones on a line, mods and arcs are
-not shown by the remake), then the specials (39 bits from +0x17) the same way. Font 1 in the light blue of colour set 1, lines
+weapon's name, plural when the count is 2 or more, the names of its modifications before or behind it; indented 5 px; **two short
+ones share a line**, the second at the tab stop +124, a long one has its own line; *verified* 2026-12-19), then the specials (39 bits from +0x17) the same way. Font 1 in the light blue of colour set 1, lines
 `height + spacing` apart. A click on a ship checks in this order: special unit -> notice E 0x23F; yard rule -> E 0x23E; captured ->
 E 0x23D; a ship with a leader (+0x74 not -1) -> the question E 0x212 (the leader's name): YES sends the leader to the pool (the ship
 keeps leader -1), NO leaves him aboard, **both continue** with the ship. CANCEL / Escape / right click leave.
@@ -211,21 +220,27 @@ the build time. When the item **finishes** the ship returns to mode 0 and the co
 32 where the refit price was 5). Taking a refit out of the queue deletes the ship for good, so the original asks first (E 0x213; E 0x1DC
 at the exit when refits are queued). *Verified*: the sim's `RefitOrder` (a list in `SetBuildQueue`) applied to the saved start state gives
 the same whole-table records as the original right after the orders (ship, player and colony tables equal) and after one turn
-(`tests/sim/commands_parity_test.cpp`, case "refit"; headless run 2026-12-17). The remake changes the ship at OK (not at the click), so
-CANCEL needs no undo and asks nothing. (The original asks E 0x1DC when the screen is left with CANCEL while refits stand in the queue;
-*verified* 2026-12-19: NO stays in the screen. With YES the ships are lost, *static*.) A design made on the design screen goes with the refit
+(`tests/sim/commands_parity_test.cpp`, case "refit"; headless run 2026-12-17). The remake changes the ship at OK (not at the click).
+
+**Taking a refit back (*verified* 2026-12-19, #253, byte-equal saves):** removing it from the queue asks E 0x213; after YES the ship record
+is free at once (mode 5, star 0xFFFF), after NO nothing changes. CANCEL asks E 0x1DC once when a refit was ordered on this screen: NO stays,
+YES leaves and **the ships are lost** as well. The order names these ships (`RefitOrder` without a queue item: the ship is refitted and
+freed), so the records are equal. A design made on the design screen goes with the refit
 order (`RefitOrder::design`, #246).
 
 ## Landscape (roads, plants; #196)
 
 The roads and plants of the colony screen are drawn first, in the colony palette (see [`colony-screen.md`](colony-screen.md)).
-Compared with the captures of the build screen, **every pixel is equal except 498 of 307,000 (0.16 %)**, all of them on
-translucent pixels (shadows of plants, road edges, ground pads of buildings; the tests ignore exactly the translucent
-pixels). *Hypothesis:* the original maps them through the blend table it had built earlier (from another palette state) and a
-few colours land on a neighbour; the remaining 498 pixels (reproduced exactly again on 2026-12-17) are **one step of the gray ramp too dark in
-the remake in 431 cases, too light in 43** (the rest differ by two or more steps); they sit on shadows and pad edges under the buildings and
-plants, not at the screen margins; palettes tried: the colony palette with the panel part (identical), the build frame's,
-the base without the backdrop part, the colonies list's, faded versions (all worse).
+**Translucent pixels (solved 2026-12-19, #208):** the shadows of plants, road edges and ground pads go through the blend tables, and the
+original does not make new tables when it opens this screen. The landscape is drawn with the tables of the **screen before**:
+
+- opened from the colony screen: the tables of the colony palette;
+- opened from the colonies list: the tables of that list's palette (`COLSUM.LBX` 0);
+- after any window stood over the screen (question, notice, REFIT popup) the landscape is drawn again, now with the tables of the **build
+  frame's own palette** (`COLBLDG.LBX` 0). Behind the REFIT popups this is seen already while they are open.
+
+The gray ramp comes from the colony palette in every case. With this rule every pixel of 97 captures is equal, the translucent ones included
+(`Surface::blend_with`; before, 498 of 307,000 pixels were one step of the ramp off).
 
 ## Ships in the queue (#195)
 
@@ -259,7 +274,7 @@ when OK sends the command (the slots may differ, never the contents).
 0xFFFF when the ship is not part of the colony's committed queue; for a ship that is in it (and dropped), the commit
 (`build_queue_release_ships`) releases it: an officer on board goes back to the pool
 (`officer_to_pool` 0x944a3: the leader loses its target, status and flag 0, the ship its officer 0xFFFF), mode 5,
-destination 0xFFFF. A refit (mode 4) asks first (not modelled).
+destination 0xFFFF. A refit (mode 4) asks first ("Taking a refit back" above).
 
 **Completion** (the production step for a first item below -99, cost reached; `econ_apply_production`): unless the
 record is a refit, a colony with building 38 (+0x15C) raises the ship's crew level (+0x71) by one and takes the new
@@ -313,7 +328,7 @@ screen's BUY, the colonies list's BUY buttons and the build screen's `B` key; th
 - `tests/ui/build_screen_data_test.cpp` (`OPENMOO2_BUILD_CASES`, 2026-12-17, #196): the start colony's screen, the screen with an
   edited queue (spy, trade goods, housing, freighters), the question box of OK over it and the BUY refusal notice over the
   colonies list are compared with the captures of the original: **every pixel equal** except the mouse pointer (in the
-  capture) and the translucent landscape pixels above. The question box is now equal to its last row (the 14 pixels were the
+  capture). The question box is now equal to its last row (the 14 pixels were the
   missing roads and plants under its corners).
 - **Ship items** (#195, 2026-12-17, headless original on the start save, colony 2): (s1) two frigate designs queued (the
   names showed the name option: design name, a space and the hull class's counter) and BOUGHT (30 production for 120 BC),
@@ -333,6 +348,10 @@ screen's BUY, the colonies list's BUY buttons and the build screen's `B` key; th
   `build-queue 0 2 0 -7 -15 -1 -1 -1 -1 -1`, a click sequence that deletes trade goods gives the spy-only queue.
 - End to end through the remake's screens (headless, `--input-script`): colonies list, click the queue text, the build
   screen opens, three clicks, OK, the question, YES, the list shows the new queue.
+
+- **2026-12-19 (#253):** 91 English and 6 German captures (lists, modes, pressed buttons, questions, all kinds of items, REFIT popups) and
+  the older cases without any mask for the landscape: 0 pixels differ. The orders "refit, then deleted" and "refit, then CANCEL" give saves
+  equal byte for byte.
 
 ## Code labels (own names, `labels.csv`)
 

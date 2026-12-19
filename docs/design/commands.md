@@ -89,9 +89,8 @@ Classic games keep a journal too (it is not a rule option).
 
 **UI wiring (2026-12-17):** the colony screen sends `MoveColonists` after the two clicks (click on a row icon, click on a
 row; the screen rebuilds itself from the game when `Session::revision` changed); the research box's pick sends
-`ChooseResearch` and closes; after a turn (`TURN`, also `--turns N`) the box opens over the map when the viewer has no target
-or a finished one (`arm_research_prompt`; the original shows its advisor dialog, a different frame around the same lists,
-see `research-screen.md`); a row click of the planets list with a SEND button chosen sends `MoveShips` with the colonise
+`ChooseResearch` and closes; after a turn (`TURN`, also `--turns N`) the advisor dialog opens when the viewer has no target
+or a finished one (see `research-screen.md`); a row click of the planets list with a SEND button chosen sends `MoveShips` with the colonise
 order for the nearest ship of that kind (after the original's questions and with its message box, #204); after a turn the question of the colonise order (`ColoniseShip`) or the planet choice (`SettleStar`) opens over the map, one after the other for every star that asks (#255); the fleet panel's colonise and outpost buttons send `FoundByShip`. A colony YES then shows the landing scene and, for a star with one colonised body, the star name prompt
 whose ACCEPT sends `NameStar` (#205).
 

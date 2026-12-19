@@ -405,7 +405,7 @@ TEST_CASE("build screen: OK asks about an endless order before another item, wit
             return std::nullopt;
         });
         screen.set_drop_endless(drop);
-        const ui::Transition t = screen.handle(click(592, 457));
+        const ui::Transition t = press(screen, 592, 457);
         if (!drop) {
             CHECK(t.kind == ui::Transition::Kind::push);
             CHECK_FALSE(sent);

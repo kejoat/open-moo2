@@ -168,6 +168,11 @@ constexpr HelpArea kRaces[]{
 };
 
 // Research box: the screen around it.
+constexpr HelpArea kResearchAdvisor[]{
+    {254, 0, 0, 163, 479},
+    {254, 163, 0, 639, 25},
+    {254, 163, 449, 639, 479},
+};
 constexpr HelpArea kResearch[]{
     {255, 0, 0, 80, 479},
     {255, 557, 0, 639, 479},
@@ -417,6 +422,10 @@ ScreenHelp design_weapon_box(render::Rect box, std::int32_t low, bool racks, std
 
 ScreenHelp research() {
     return table(kResearch);
+}
+
+ScreenHelp research_advisor() {
+    return table(kResearchAdvisor);
 }
 
 ScreenHelp information(const InfoState& state, std::span<const StatisticsHelp> shown) {

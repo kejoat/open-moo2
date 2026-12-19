@@ -41,6 +41,7 @@ std::vector<Named> all_tables() {
                            {"planets", help::planets()},
                            {"races", help::races()},
                            {"research", help::research()},
+                           {"research advisor", help::research_advisor()},
                            {"ground combat", help::ground_combat()}};
     for (int level = 0; level < 3; ++level) {
         out.emplace_back("new game", help::new_game(level));

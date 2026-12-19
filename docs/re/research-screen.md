@@ -29,7 +29,7 @@ One routine (`research_dialog_run`) serves two dialogs; a flag selects them:
 | the list | built with the **current target field set to 0 first**, so the field being researched is listed in its column | built with the real target: the target field is skipped (research.md 4.1) |
 | pick | sets target field and app, the box closes | the same |
 
-The remake implements both (`ui::ResearchMode`). Every picture of sections 2-9 was compared pixel for pixel with captures
+The remake implements both (`ui::ResearchBoxScreen`; the advisor's art: `ui/research_advisor.hpp`). Every picture of sections 2-9 was compared pixel for pixel with captures
 of the original (34 pictures, English and German, 0 pixels differ; the data test reads the case lists).
 
 ## 2. Layout of the box (verified)
@@ -124,7 +124,7 @@ none: one placeholder line. A repeatable field lists its one app. The list is bu
 - **Cancel button or Escape**: closes the box without a change (verified). The advisor dialog has neither.
 - The box does not change the game by being opened or cancelled (the counters are restored).
 
-## 6. Hover look (verified apart from the exact pulse)
+## 6. Hover look (verified)
 
 Over a slot (every slot looks the same):
 1. the slot's **title and cost are redrawn in the hover set** (they are one colour step darker than the target set, so a
@@ -135,7 +135,7 @@ Over a slot (every slot looks the same):
    r and one pixel each at (x + 7, r +- 1), (x + 6, r +- 2), (x + 5, r +- 3) (verified from the difference of a hover capture). When the slot gives **every** app (Free-research player or a
    special field being the target) the bracket is drawn for **all** lines of the slot instead of only the current one.
 
-The highlight colour is palette index 0xEF (advisor dialog: 0xF9). Its box colour is blue, but the screen **pulses it in
+The highlight colour is palette index 0xEF (advisor dialog: 0xFF). Its box colour is blue, but the screen **pulses it in
 green**: six-bit colour from (8, 32, 0) to (40, 63, 8) and back in eight steps; red runs 9, 17, 25, 33, 39, 31, 23, 15.
 One step lasts two timer ticks (measured: 0.11 s per step, so 0.88 s for the whole wave). Verified by the palette of a
 series of captures.

@@ -89,7 +89,7 @@ loader `load_star_system_popup_art`, free draw function `draw_star_system_popup`
 star's screen position, which the map passes to its star handler) -> an own colony's planet icon -> the colony screen; RETURN, Enter and Escape pop. The clicks are handlers (`ColonyScreen::Actions`, filled by `app/src/colony_actions.cpp`): pick up, put down, send, the box
 `ui::ColonySendBox`, sell, LEADERS, another colony, auto build (#245). `openmoo2 --load SAVE --colony N` opens colony slot N directly.
 The data-gated test reads `OPENMOO2_COLONY_CASES` (lines `<save> <colony slot> <capture.png> [pointer=x,y] [carrying] [ignore=x,y,w,h]...`).
-Since #244 the test compares the whole picture (only the pointer's 24 x 24 pixels and the landscape's translucent values are left out; a word `pointer=x,y`
+Since #244 the test compares the whole picture (only the pointer's 24 x 24 pixels are left out; a word `pointer=x,y`
 puts the pointer there, `carrying` means a colonist was picked up). The texts and readouts are `ui/colony_panel.hpp`: the view `sim::ColonyPanelView`
 (`save::to_colony_panel_view`), the loader `load_colony_panel_art` (texts are made once, `ColonyPanelTexts`), one draw function per
 readout, and `ColonyFrameState` (clock, pointer, carrying) for what changes from frame to frame: flashing texts, the own planet's mark, the

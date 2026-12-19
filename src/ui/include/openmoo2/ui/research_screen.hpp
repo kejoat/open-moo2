@@ -135,7 +135,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override {
         return advisor() ? "research-advisor" : "research-box";
     }
-    [[nodiscard]] ScreenHelp help() const override { return help::research(); }
+    [[nodiscard]] ScreenHelp help() const override { return advisor() ? help::research_advisor() : help::research(); }
     [[nodiscard]] bool opaque() const noexcept override { return advisor(); }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     // Escape and the CANCEL button close the box (the advisor dialog wants an answer); moving over a slot highlights
