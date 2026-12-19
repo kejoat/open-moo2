@@ -25,6 +25,14 @@ struct PlanetFacts {
     std::uint8_t mineral = 0;  // 0 ultra poor .. 4 ultra rich
 };
 
+// What the box of a right click on a colony's name adds to the row (docs/re/colonies-list.md "Planet summary").
+struct PlanetSummary {
+    std::uint8_t food_x2 = 0;  // per farmer, in halves (colony +0xDD)
+    std::uint8_t industry = 0;
+    std::uint8_t research = 0;
+    std::uint8_t special = 0;  // planet +0x0F, 0 none
+};
+
 struct ColoniesListRow {
     std::uint16_t colony = 0;  // colony slot
     std::uint16_t star = 0;
@@ -48,6 +56,25 @@ struct ColoniesListRow {
     std::int16_t industry = 0;
     std::int16_t science = 0;
     std::int16_t bc = 0;
+    std::int8_t morale = 0;   // colony +7, in steps of 5 %
+    bool grows_food = true;   // colony +0xE0 is not 0: otherwise a text stands in the farmers' column
+    std::int16_t event = -1;  // the event running at the colony or its star, -1 none (shown with the name)
+    PlanetSummary summary{};
+};
+
+// A star of the small map in the bottom bar (docs/re/colonies-list.md "Star map box").
+inline constexpr std::uint8_t kMapStarNoOwner = 8;
+inline constexpr std::uint8_t kMapStarBlackHole = 10;
+inline constexpr std::int32_t kMapStarKeepsColony = -2;
+struct ListMapStar {
+    std::string name{};  // the game prints it whether or not the viewer knows the star
+    std::int16_t x = 0;
+    std::int16_t y = 0;
+    // Picture number: the colour 0..7 of the empire the map shows as the owner, kMapStarNoOwner or kMapStarBlackHole.
+    std::uint8_t picture = kMapStarNoOwner;
+    // The colony a click scrolls to and the pointer selects: a colony slot of the viewer, -1 = a planet without one
+    // (the pointer clears the selection), kMapStarKeepsColony = nothing to go to.
+    std::int32_t colony = kMapStarKeepsColony;
 };
 
 // The readout at the bottom right (player record fields).
@@ -64,6 +91,10 @@ struct ColoniesListView {
     PlayerId viewer = 0;
     std::vector<ColoniesListRow> rows{};  // colonies of the viewer whose byte +6 is 0, in slot order
     EmpireReadout empire{};
+    std::string race_name{};      // the viewer's race as the empire's record has it
+    std::uint8_t government = 0;  // the viewer's, 0..7: from 6 on there is no morale
+    std::vector<ListMapStar> stars{};
+    std::int16_t map_scale = 10;  // the map's largest scale in tenths (10, 15, 20, 30)
 };
 
 }  // namespace openmoo2::sim

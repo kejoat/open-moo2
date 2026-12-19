@@ -686,12 +686,9 @@ void star_blockade_pass(TurnState& ts, const std::function<void(int, int, int, i
     }
 }
 
-namespace {
-constexpr int kPopPlanets = 256;  // the planet of a transport is a byte
-
 // A pop joins colony `c` (0xFF015). With enough farmers there an arriving farmer becomes a scientist; a pop that can
 // only farm (race 8 and above) instead sends the last farmer of an ordinary race to the laboratories.
-bool pop_arrives(TurnState& ts, int c, std::uint32_t pop, const std::function<int(int, int)>& race_limit) {
+bool pop_joins_colony(TurnState& ts, int c, std::uint32_t pop, const std::function<int(int, int)>& race_limit) {
     constexpr int kPops = 0x0A, kPopList = 0x0C, kFarmersWanted = 0xE0;
     constexpr std::uint32_t kJobBits = 0x180;
     auto& col = ts.colonies;
@@ -737,6 +734,9 @@ bool pop_arrives(TurnState& ts, int c, std::uint32_t pop, const std::function<in
     col.w8(c, kPops, count + 1);
     return true;
 }
+
+namespace {
+constexpr int kPopPlanets = 256;  // the planet of a transport is a byte
 }  // namespace
 
 void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race_limit,
@@ -765,7 +765,7 @@ void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race
             any = true;
             if (!bit(ts.stars.u8(star, kStarBlocked), p) && star != closed && colony != -1 &&
                 ts.colonies.u8(colony, 6) == 0 && ts.colonies.i8(colony, 0) == p) {
-                if (!pop_arrives(ts, colony, w, race_limit)) {
+                if (!pop_joins_colony(ts, colony, w, race_limit)) {
                     ++killed[static_cast<std::size_t>(planet)];
                 }
             }

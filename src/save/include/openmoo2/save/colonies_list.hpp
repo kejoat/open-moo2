@@ -3,11 +3,14 @@
 #pragma once
 // From a parsed save to the colonies list view (docs/re/colonies-list.md): the viewer's colonies with their rows, scan
 // values, queue head and the empire readout. Only reads.
+#include <cstdint>
+#include <optional>
 #include <string_view>
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/colonies_list_view.hpp"
+#include "openmoo2/sim/colonist_transport.hpp"
 #include "openmoo2/sim/economy.hpp"
 
 namespace openmoo2::save {
@@ -31,5 +34,23 @@ inline constexpr std::size_t kPlayerDesignNamesOffset = 0x326;  // design record
                                                                                sim::PlayerId viewer,
                                                                                const sim::EconomyRules& rules,
                                                                                std::string_view name = "<save>");
+
+// The game while the colonist `pop` of `colony` and its identical ones are in the player's hand (sim::lift_colonists):
+// the list shows this copy; the game itself stays as it is until they are put down.
+[[nodiscard]] Expected<SaveFile, SaveError> with_colonists_lifted(const SaveFile& save, const sim::TurnRules& rules,
+                                                                  sim::PlayerId viewer, std::uint16_t colony,
+                                                                  std::uint8_t pop, std::string_view name = "<save>");
+
+// sim::plan_send_colonists for a save.
+[[nodiscard]] Expected<sim::SettlePlan, SaveError> plan_send_colonists(const SaveFile& save,
+                                                                       const sim::TurnRules& rules,
+                                                                       sim::PlayerId viewer,
+                                                                       const sim::SendColonists& order,
+                                                                       std::string_view name = "<save>");
+
+// Which colonists of a colony are still in hand after some of them left or changed: the first one from `pop` on that is
+// like the colonist word `like`; nullopt = none is left.
+[[nodiscard]] std::optional<std::uint8_t> same_colonist_from(const SaveFile& save, std::uint16_t colony,
+                                                             std::uint8_t pop, std::uint32_t like) noexcept;
 
 }  // namespace openmoo2::save

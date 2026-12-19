@@ -8,7 +8,10 @@
 #include "openmoo2/save/colony_panel.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -22,6 +25,10 @@ constexpr std::size_t kColonyFoodOffset = 0xE7;
 constexpr std::size_t kColonyScienceOffset = 0xEB;
 constexpr std::size_t kColonyBcOffset = 0xED;
 constexpr std::size_t kStarBlockadeOffset = 0x2A;
+constexpr std::size_t kColonyFoodPerFarmerOffset = 0xDD;  // halves; +1 industry, +2 research
+constexpr std::size_t kColonyFarmOffset = 0xE0;
+constexpr std::size_t kPlanetSpecialOffset = 0x0F;
+constexpr std::size_t kStarGoToOffset = 0x17;  // s8 per empire: the planet the empire goes to first, -1 none
 constexpr std::size_t kShipSortByteOffset = 0x10;
 constexpr int kFirstShipCode = -100;  // codes <= -100 are ship records
 
@@ -63,6 +70,49 @@ std::int16_t item_sort_type(int q, const SaveFile& save) {
     return 0;
 }
 
+// The event the list shows with the name: the running one at the colony or its star, in the original's order.
+std::int16_t colony_event(const sim::EconomyState& state, int colony, int star) {
+    struct Kind {
+        std::int16_t event;
+        bool at_star;
+    };
+    static constexpr Kind kKinds[] = {{2, false}, {16, false}, {17, false}, {25, true}, {14, true}, {24, true}};
+    for (const Kind& k : kKinds) {
+        const int phase = state.events.u8(k.event, 1);
+        if ((phase == 2 || phase == 4 || phase == 6) && state.events.i16(k.event, 3) == (k.at_star ? star : colony)) {
+            return k.event;
+        }
+    }
+    return -1;
+}
+
+// The colony a star of the small map leads to: the planet the empire went to first when it holds a colony of empire 0
+// (the original compares with 0 instead of the player), else the player's colony in the last orbit.
+std::int32_t map_star_colony(const SaveFile& save, const Star& star, sim::PlayerId viewer) {
+    const auto colony_of = [&](int planet) -> int {
+        if (planet < 0 || static_cast<std::size_t>(planet) >= save.planets.size()) {
+            return -1;
+        }
+        const std::uint16_t c = save.planets[static_cast<std::size_t>(planet)].colony;
+        return c < save.colonies.size() && save.colonies[c].used() ? static_cast<int>(c) : -1;
+    };
+    int planet = viewer < 8 ? static_cast<std::int8_t>(star.raw[kStarGoToOffset + viewer]) : -1;
+    const int first = colony_of(planet);
+    if (first < 0 || save.colonies[static_cast<std::size_t>(first)].owner != 0) {
+        for (const std::uint16_t number : star.orbit) {
+            const int c = number == 0xFFFFU ? -1 : colony_of(number);
+            if (c >= 0 && save.colonies[static_cast<std::size_t>(c)].owner == viewer) {
+                planet = number;
+            }
+        }
+    }
+    if (planet < 0) {
+        return sim::kMapStarKeepsColony;
+    }
+    const int c = colony_of(planet);
+    return c >= 0 && save.colonies[static_cast<std::size_t>(c)].owner == viewer ? c : -1;
+}
+
 }  // namespace
 
 std::string roman_planet_number(std::size_t place) {
@@ -98,6 +148,26 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
                   .food = s16_at(player.raw, kPlayerFoodOffset),
                   .research = s16_at(player.raw, kPlayerResearchOffset)};
 
+    out.race_name = player.race;
+    out.government = player.raw[kPlayerGovernmentOffset];
+    if (auto game = to_game_state(save, name)) {
+        const sim::GalaxyView map = sim::galaxy_view(*game, viewer);
+        for (std::size_t i = 0; i < map.stars.size() && i < save.stars.size(); ++i) {
+            const sim::StarSight& s = map.stars[i];
+            out.stars.push_back({.name = save.stars[i].name,
+                                 .x = static_cast<std::int16_t>(s.x),
+                                 .y = static_cast<std::int16_t>(s.y),
+                                 .picture = s.spectral == sim::StarClass::black_hole ? sim::kMapStarBlackHole
+                                            : s.spectral == sim::StarClass::brown || s.name_tone != sim::NameTone::owner
+                                                ? sim::kMapStarNoOwner
+                                                : s.owner_colour,
+                                 .colony = map_star_colony(save, save.stars[i], viewer)});
+        }
+        if (auto block = read_galaxy_block(save, name)) {
+            out.map_scale = static_cast<std::int16_t>(block->whole_galaxy_scale);
+        }
+    }
+
     for (std::size_t slot = 0; slot < save.colonies.size() && slot < kColonySlots; ++slot) {
         const Colony& colony = save.colonies[slot];
         if (!colony.used() || colony.owner != viewer || colony.raw[kColonyOutpostByte] != 0) {
@@ -130,6 +200,13 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
         row.industry = s16_at(colony.raw, kColonyIndustryOffset);
         row.science = s16_at(colony.raw, kColonyScienceOffset);
         row.bc = s16_at(colony.raw, kColonyBcOffset);
+        row.morale = static_cast<std::int8_t>(colony.raw[kColonyMoraleOffset]);
+        row.grows_food = colony.raw[kColonyFarmOffset] != 0;
+        row.event = colony_event(*state, static_cast<int>(slot), planet.star);
+        row.summary = {.food_x2 = colony.raw[kColonyFoodPerFarmerOffset],
+                       .industry = colony.raw[kColonyFoodPerFarmerOffset + 1],
+                       .research = colony.raw[kColonyFoodPerFarmerOffset + 2],
+                       .special = planet.raw[kPlanetSpecialOffset]};
         row.item_sort_type = item_sort_type(row.item, save);
 
         const sim::QueueHead head = queue_head(save, economy, static_cast<std::uint16_t>(slot));
@@ -141,6 +218,51 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
         out.rows.push_back(std::move(row));
     }
     return out;
+}
+
+Expected<SaveFile, SaveError> with_colonists_lifted(const SaveFile& save, const sim::TurnRules& rules,
+                                                    sim::PlayerId viewer, std::uint16_t colony, std::uint8_t pop,
+                                                    std::string_view name) {
+    auto state = to_turn_state(save, name);
+    if (!state) {
+        return Unexpected{state.error()};
+    }
+    if (const sim::CommandResult r = sim::lift_colonists(*state, rules, viewer, colony, pop); !r.ok()) {
+        return Unexpected{
+            SaveError{.code = SaveErrorCode::value_out_of_range, .file = std::string{name}, .message = r.message}};
+    }
+    SaveFile lifted = save;
+    if (auto error = apply_turn_state(lifted, *state, name)) {
+        return Unexpected{std::move(*error)};
+    }
+    return lifted;
+}
+
+Expected<sim::SettlePlan, SaveError> plan_send_colonists(const SaveFile& save, const sim::TurnRules& rules,
+                                                         sim::PlayerId viewer, const sim::SendColonists& order,
+                                                         std::string_view name) {
+    auto state = to_turn_state(save, name);
+    if (!state) {
+        return Unexpected{state.error()};
+    }
+    return sim::plan_send_colonists(*state, rules, viewer, order);
+}
+
+std::optional<std::uint8_t> same_colonist_from(const SaveFile& save, std::uint16_t colony, std::uint8_t pop,
+                                               std::uint32_t like) noexcept {
+    constexpr std::uint32_t kSameBits = 0xFU | (3U << 7) | 0x400U;  // race or kind, job, conquered
+    if (colony >= save.colonies.size()) {
+        return std::nullopt;
+    }
+    const auto& raw = save.colonies[colony].raw;
+    for (std::size_t k = pop; k < raw[kColonyPopulationOffset] && kColonyPopOffset + 4 * k + 3 < raw.size(); ++k) {
+        const std::size_t at = kColonyPopOffset + 4 * k;
+        const std::uint32_t word = raw[at] | (static_cast<std::uint32_t>(raw[at + 1]) << 8);
+        if (((word ^ like) & kSameBits) == 0) {
+            return static_cast<std::uint8_t>(k);
+        }
+    }
+    return std::nullopt;
 }
 
 }  // namespace openmoo2::save

@@ -113,6 +113,11 @@ void treaty_values_step(TurnState& state, const TurnSmallRules& rules, const std
 void star_blockade_pass(TurnState& state,
                         const std::function<void(int amount, int blocker, int blocked, int star)>& relation);
 
+// One colonist (the bits 16-19 race and 24-25 job of a transport word) joins colony `colony` when it has room for the
+// race; false = it is lost. A farmer becomes a scientist when the planet grows no food.
+bool pop_joins_colony(TurnState& state, int colony, std::uint32_t pop,
+                      const std::function<int(int colony, int race)>& race_limit);
+
 // Step 33: the pops on their way between the empire's colonies (player +0x40 count, +0x42 entries: bits 8-15 planet,
 // 16-19 race, 20-23 turns left, 24-25 job) come one turn closer. One that arrives joins the colony when it has room
 // (`race_limit(colony, race)`: the most pops of a race the colony can hold); without room, at a blockaded or closed

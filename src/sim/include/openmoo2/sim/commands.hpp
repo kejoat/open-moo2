@@ -79,6 +79,21 @@ struct MoveColonists {
     friend bool operator==(const MoveColonists&, const MoveColonists&) = default;
 };
 
+// Colonists picked up like MoveColonists does and put down in another colony of the empire (a click on its row of the
+// colonies list, docs/re/colony-jobs.md "Sending colonists to another colony"): the first `count` of them leave. At the
+// same star they are there at once, else they travel and use five freighters each. `job` is the job they take
+// (checked in the colony they leave) or kKeepJob. The colonists picked up that do not go stay at their work.
+// plan_send_colonists (colonist_transport.hpp) says beforehand what each one meets.
+inline constexpr std::int8_t kKeepJob = -1;
+struct SendColonists {
+    std::uint16_t from = 0;
+    std::uint8_t pop = 0;  // index in the colony's population list
+    std::uint16_t to = 0;
+    std::int8_t job = kKeepJob;
+    std::uint8_t count = 1;
+    friend bool operator==(const SendColonists&, const SendColonists&) = default;
+};
+
 // A line of the research box (or of the choice dialog at the start of a turn): the next research target of the empire.
 // The points collected so far stay with the new target.
 struct ChooseResearch {
@@ -233,7 +248,8 @@ struct Command {
     PlayerId player = 0;  // the empire that gives the order
     std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips, ProposeTreaty, BreakTreaty,
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
-                 SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer>
+                 SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
+                 SendColonists>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };
@@ -259,6 +275,7 @@ enum class CommandRefusal : std::uint8_t {
     bad_pop,             // no colonist with that index in the colony
     pop_locked,          // the colonist cannot be taken off its work (a special kind) or may not take that job
     no_food_here,        // the planet grows no food: nobody can farm it
+    cannot_settle,       // a colonist cannot go to the other colony (the message names the reason)
     bad_field,           // not a research field, or one the box does not list
     bad_app,             // the application is not one the field offers now
     no_ships,            // an empty ship list
@@ -368,6 +385,7 @@ struct MovePlan {
 // The text form of a command, one line, for logs, the sidecar journal and --order:
 //   build-queue <player> <colony> <autobuild 0|1> <code> x7     buy <player> <colony>
 //   jobs <player> <colony> <pop> <job 0..2>     research <player> <field> <app>
+//   send <player> <colony> <pop> <target colony> <job -1..2> <count>
 //   move <player> <star> <colonise planet or -1> <ship> [<ship> ...]
 //   colonise <player> <ship> <0|1>     settle <player> <star> <planet or -1>     found <player> <ship> <planet>
 //   name-star <player> <star> <name>
