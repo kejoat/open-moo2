@@ -2398,7 +2398,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
             OPENMOO2_LOG_WARN("app", "{}", scene.error());
             return ui::Transition::stay();
         }
-        return ui::Transition::push(std::move(*scene));
+        return ui::Transition::push(std::move(*scene)).fading(true, false);
     });
     screen->set_report_handler([&session](const sim::RaceRow& row) -> ui::Transition {
         auto report = open_report_screen(session, row.empire);
