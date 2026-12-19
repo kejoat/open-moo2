@@ -237,6 +237,15 @@ app's side in `app/src/fleet_handlers.cpp`: `FleetsHooks` gives the trip planner
 relocations; the mouse wheel scrolls. Data-gated test `tests/ui/fleets_data_test.cpp`
 (`OPENMOO2_FLEETS_CASES`: lines `<save> <capture.png> [click=x,y] [hover=x,y] [tick=N] [ignore=x,y,w,h]`).
 
+## The window with all data of a ship (#268)
+
+`ui::ShipWindowScreen`: RE in [`../re/ship-window.md`](../re/ship-window.md); player view `sim::ShipWindowView` (`sim/ship_window.hpp`), computed
+from a combat record, so campaign ships and ships in a battle share one path. It opens over the fleet panel, the fleets screen and the ship
+page of the leaders screen (right click on an own ship); `battle_ship_window` makes it for a combat record, and the battle screen gets it
+through the hook `TacticalRun::scan`. The name line sends `RenameShip`. `draw_battle_portrait` (`ui/battle_portrait.hpp`) draws the ship
+with its shield outlines, or the planet with its garrison. Data-gated test `tests/ui/ship_window_data_test.cpp`
+(`OPENMOO2_SHIP_WINDOW_CASES`: lines `<save | battle state> <capture.png> ship=N [on=fleets] [ignore=x,y,w,h]`).
+
 ## The ship design screen (#175, #246)
 
 `ui::ShipDesignScreen`, built like the leaders screen: RE in [`../re/ship-design-screen.md`](../re/ship-design-screen.md); player view
