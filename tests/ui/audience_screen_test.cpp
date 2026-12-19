@@ -72,7 +72,6 @@ TEST_CASE("audience scene: the entrance runs once, then the hologram loops", "[u
     const std::int32_t loop = screen.state().frame - static_cast<std::int32_t>(ui::kAudienceEntranceFrames);
     CHECK(loop >= 0);
     CHECK(loop < static_cast<std::int32_t>(ui::kAudienceLoopFrames));
-    // a full round of the loop comes back to the same frame
     for (std::size_t steps = 0; steps < ui::kAudienceLoopFrames;) {
         const std::int32_t before = screen.state().frame;
         screen.tick();
@@ -80,7 +79,14 @@ TEST_CASE("audience scene: the entrance runs once, then the hologram loops", "[u
             ++steps;
         }
     }
-    CHECK(screen.state().frame - static_cast<std::int32_t>(ui::kAudienceEntranceFrames) == loop);
+    CHECK(screen.state().frame - static_cast<std::int32_t>(ui::kAudienceEntranceFrames) ==
+          loop + static_cast<std::int32_t>(ui::kAudienceLoopFrames));
+    // The whole first round, then the frames 1..31 over what it left.
+    CHECK(ui::audience_loop_picture(0) == 0);
+    CHECK(ui::audience_loop_picture(31) == 31);
+    CHECK(ui::audience_loop_picture(32) == 32);
+    CHECK(ui::audience_loop_picture(62) == 62);
+    CHECK(ui::audience_loop_picture(63) == 32);
 }
 
 TEST_CASE("audience scene: with the animations off the menu is there at once and nothing moves",
@@ -600,7 +606,8 @@ TEST_CASE("audience scene: a row shows what the hologram changed since the messa
     CHECK(ui::audience_changes(art, state, 99).empty());
     state.message_frames = 1;  // together with the picture before: neighbouring groups are one part
     CHECK(ui::audience_changes(art, state, 100) == std::vector<render::ClipRect>{{160, 100, 175, 100}});
-    state.message_frames = 50;
+    ++state.frame;
+    ++state.message_frames;
     CHECK(ui::audience_changes(art, state, 100) ==
           std::vector<render::ClipRect>{{160, 100, 175, 100}, {240, 100, 243, 100}});
 }
