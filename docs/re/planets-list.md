@@ -221,11 +221,15 @@ line equal, own and foreign star). With a SEND button chosen the line shows trav
   the send choice (0 colony, 1 outpost); clicking the chosen one makes it available again and the choice -1. The choice
   decides which ships the trip times, the nearest-ship line and the row colour state 2 refer to (*static*; the choice
   at opening is *verified*). While the hyperspace-flux event runs a click shows a message instead (not modelled).
-- **When the last free ship gets its course** both SEND buttons are drawn dark (frame 0) and take no click, but the send choice
+- **After every click on a row that has a ship to send** (also when a question is answered with NO) the button check runs
+  again as on opening: with a free colony ship the choice is colony ships, else with a free outpost ship outpost ships, and the
+  other button is lit only when it has a free ship. So after the last colony ship got its course the next row click sends the
+  outpost ship, without a re-route question (*verified* 2026-12-19, #255; check 0x9a07b, called from the row scan 0x9b04d).
+- **When the last free ship of both kinds gets its course** both SEND buttons are drawn dark (frame 0) and take no click, but the send choice
   stays: the line under the map still shows trip times, and a click on a row asks to re-route the nearest ship (H 0x139). No route
   line is drawn for a ship that has a course. Sorting keeps this state. A display restriction that replaces the list ends it: the
   rows are drawn as unreachable and the line shows the star's name only. Reopening the list starts without a choice (*verified*
-  2026-12-19, #255; remake: `planets_list_update_buttons`, `PlanetsListShip::passed_over`).
+  2026-12-19, #255; remake: `planets_list_reset_buttons`, `PlanetsListShip::passed_over`).
 - RETURN leaves (*verified*).
 
 ## Sending ships (static reading, order and flow observed 2026-12-15)
@@ -240,9 +244,10 @@ orbit, or with a move order and no colonise order) light the SEND buttons.
 refuses the trip). A star with a listed planet that the ship reaches gets the ship as the **nearest** of its list records when
 `eta + weight` is smaller than the current best; the weight is 0 for a ship in orbit, 1000 for one with a move order, 2000 for a
 ship on the way, so free ships win, and the first of equals stays. The star's reach flag is set. A star nobody reaches whose
-refusal was a black hole lane marks its records *blocked*. The remake computes the same table in `save::plan_trip` (arrival
-times *verified* against the original's lines for four stars and eight rows, below). Not modelled: the officer's navigation bonus,
-nebulae and rival zones (slower trips), the black-hole segment test of a ship between stars, the hyperspace-flux refusal.
+refusal was a black hole lane marks its records *blocked*. The remake's list takes the trip times from the planner
+that also moves the ships (`sim::plan_move`), so that nebulae, officers and rival zones count and the message after an order names
+the same turns (*verified* 2026-12-19 for a star inside a nebula: 3 turns); `save::plan_trip`, the reading from a save without the
+data files, leaves those out (arrival times *verified* against the original's lines for four stars and eight rows, below).
 
 **The line under the map** (scanned star `s`; font 2 unless noted; text colour sets neutral 0x40 0xFF 0x43 0xFF (then 0xFF), red
 0xCF 0xD3 0xD2 0xD3 (then 0xD3), green 0xDB 0xDE 0xDD 0xDE (then 0xDE); *verified* pixel for pixel with the pointer on each of the

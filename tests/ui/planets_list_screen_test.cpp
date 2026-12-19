@@ -192,13 +192,30 @@ TEST_CASE("planets list: with a course for every ship the SEND buttons are dark 
     ui::PlanetsListState s = ui::planets_list_initial_state(view);
     REQUIRE(s.send_choice == 0);
     view.colony_ship = false;  // the last free ship got a course
-    ui::planets_list_update_buttons(s, view);
+    ui::planets_list_reset_buttons(s, view);
     CHECK(s.colony_button == 0);
     CHECK(s.send_choice == 0);
     view.colony_ship = true;  // the order was cancelled
-    ui::planets_list_update_buttons(s, view);
+    ui::planets_list_reset_buttons(s, view);
     CHECK(s.colony_button == 2);
     CHECK(ui::planets_list_initial_state(crowd(10)).send_choice == -1);  // opened again: no choice
+}
+
+TEST_CASE("planets list: after a row click the SEND buttons are set as on opening (#255)", "[ui][planets]") {
+    sim::PlanetsListView view = crowd(20);
+    view.colony_ship = true;
+    view.outpost_ship = true;
+    ui::PlanetsListState s = ui::planets_list_initial_state(view);
+    view.colony_ship = false;  // the last free colony ship got a course: the outpost ships are next
+    ui::planets_list_reset_buttons(s, view);
+    CHECK(s.colony_button == 0);
+    CHECK(s.outpost_button == 2);
+    CHECK(s.send_choice == 1);
+    view.colony_ship = true;  // a free colony ship takes the choice back from the outpost ships
+    ui::planets_list_reset_buttons(s, view);
+    CHECK(s.colony_button == 2);
+    CHECK(s.outpost_button == 1);
+    CHECK(s.send_choice == 0);
 }
 
 TEST_CASE("planets list: a ship with a course is re-routed until a restriction replaces the list (#255)",
