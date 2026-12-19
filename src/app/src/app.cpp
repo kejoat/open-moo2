@@ -1426,7 +1426,7 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
         return next_invader_notice(session);
     }
-    if (!session.pending_reports.empty()) {
+    if (!session.pending_reports.empty() || !session.pending_news.empty()) {
         // The news of the turn, one box after the other.
         map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
         return next_turn_report(session);
@@ -1882,7 +1882,8 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     if (galaxy == nullptr || !session.save) {
         return;
     }
-    bool pending = !session.pending_reports.empty() || session.pending_summary || session.pending_invaders.has_value();
+    bool pending = !session.pending_reports.empty() || !session.pending_news.empty() || session.pending_summary ||
+                   session.pending_invaders.has_value();
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
         pending = pending || sim::next_colonise_question(*state, session.viewer).has_value();
     }

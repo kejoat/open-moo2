@@ -37,6 +37,7 @@
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/map_camera.hpp"
 #include "openmoo2/ui/map_zoom.hpp"
+#include "openmoo2/ui/news_screen.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
@@ -170,8 +171,9 @@ struct Session {
     // The planet of a colony just founded by a colony ship (YES of the colonise question): the landing scene, the star
     // name prompt and the colony screen follow on the map's next prompt (docs/re/colonise-question.md, #205).
     std::optional<std::uint16_t> pending_landing{};
-    // The texts of the turn's news (random events) not shown yet, in the original's order, and whether the turn summary
-    // opens after them (app/src/turn_reports.cpp, docs/re/turn-reports.md, #225).
+    // The turn's news (random events) not shown yet, in the original's order, then the boxes of our own after them
+    // (app/src/turn_reports.cpp, docs/re/turn-reports.md, #225).
+    std::vector<ui::NewsStory> pending_news{};
     std::vector<std::string> pending_reports{};
     // The turn summary opens when the player is back on the map (the records are in the save's queue).
     bool pending_summary = false;
@@ -188,6 +190,7 @@ struct Session {
         pending_star_report.reset();
         pending_landing.reset();
         pending_reports.clear();
+        pending_news.clear();
         pending_summary = false;
         pending_invaders.reset();
         council_winner = -1;

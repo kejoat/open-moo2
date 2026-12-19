@@ -131,6 +131,13 @@ TEST_CASE("news: slot order, intro entries and the draws") {
     Rng b = a;
     const auto items = collect_news(ev, planets(), a);
     REQUIRE(items.size() == 3);
+    // Without the broadcast no opening line is drawn: only the variant of kind 32 (settings switch, #259).
+    RecordTable quiet_events = ev;
+    Rng quiet = b;
+    Rng one_draw = b;
+    (void)collect_news(quiet_events, planets(), quiet, false);
+    (void)one_draw.rnd(4);
+    CHECK(quiet.seed() == one_draw.seed());
     CHECK(items[0].kind == 6);
     CHECK(items[1].kind == 9);
     CHECK(items[2].kind == 32);

@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The news studio (docs/re/turn-reports.md section 2): its pages and the studio's animation, and a data-gated
+// comparison with DOSBox captures of the original (owner's PC only). The latter runs when MOO2_LBX_DIR names the data
+// folder and OPENMOO2_NEWS_CASES a local text file with one case per line:
+//
+//   <capture.png> kind=<k> page=<0|1> frame=<n|any> text=<words joined with '_'> [ignore=x,y,w,h]...
+//
+// `frame=any` tries every picture of the studio and takes the best one (the capture's instant is not known). The texts
+// are the player's data and stay in the local case file.
+#include "openmoo2/ui/news_screen.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <sstream>
+
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/formats/png.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+ui::InputEvent click() {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.button = ui::MouseButton::left;
+    return e;
+}
+
+std::shared_ptr<ui::NewsArt> two_stories() {
+    auto art = std::make_shared<ui::NewsArt>();
+    art->frames.resize(4);
+    art->stories = {{6, "a", "b"}, {9, "c", "d"}};
+    return art;
+}
+
+}  // namespace
+
+TEST_CASE("news: a click goes through an opening line and a story per event", "[ui][news][settings-switches]") {
+    ui::NewsScreen screen(two_stories(), true);
+    CHECK_FALSE(screen.state().bare);
+    for (std::size_t page = 1; page < 4; ++page) {
+        CHECK(screen.handle(click()).kind == ui::Transition::Kind::stay);
+        CHECK(screen.state().page == page);
+        CHECK(screen.state().bare);  // the studio alone until the next picture
+        for (int t = 0; t < 7; ++t) {
+            (void)screen.tick();
+        }
+        CHECK_FALSE(screen.state().bare);
+    }
+    CHECK(screen.handle(click()).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("news: the studio moves at 9.1 pictures a second, not with the animations off",
+          "[ui][news][settings-switches]") {
+    for (const bool animated : {true, false}) {
+        ui::NewsScreen screen(two_stories(), animated);
+        std::vector<std::size_t> seen{0};
+        for (int t = 0; t < 60; ++t) {
+            (void)screen.tick();
+            if (screen.state().frame != seen.back()) {
+                seen.push_back(screen.state().frame);
+            }
+        }
+        // The first picture is shown once, then the others repeat.
+        CHECK(seen ==
+              (animated ? std::vector<std::size_t>{0, 1, 2, 3, 1, 2, 3, 1, 2, 3} : std::vector<std::size_t>{0}));
+    }
+}
+
+TEST_CASE("news: the studio equals DOSBox captures of the original (needs MOO2_LBX_DIR)", "[ui][news][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases_file = content::environment_variable("OPENMOO2_NEWS_CASES");
+    if (dir.empty() || cases_file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_NEWS_CASES is not set");
+    }
+    std::ifstream cases(content::from_utf8(cases_file));
+    REQUIRE(cases);
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    std::string line;
+    int checked = 0;
+    while (std::getline(cases, line)) {
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
+        std::stringstream words(line);
+        std::string capture_path;
+        words >> capture_path;
+        std::map<std::string, std::string> opt;
+        std::vector<render::Rect> ignore;
+        std::string word;
+        while (words >> word) {
+            const auto eq = word.find('=');
+            REQUIRE(eq != std::string::npos);
+            if (word.substr(0, eq) == "ignore") {
+                std::stringstream numbers(word.substr(eq + 1));
+                render::Rect r;
+                char comma = 0;
+                numbers >> r.x >> comma >> r.y >> comma >> r.w >> comma >> r.h;
+                REQUIRE(numbers);
+                ignore.push_back(r);
+            } else {
+                opt[word.substr(0, eq)] = word.substr(eq + 1);
+            }
+        }
+        std::string text = opt["text"];
+        std::ranges::replace(text, '_', ' ');
+        const auto art = ui::load_news_art(assets, {{std::stoi(opt["kind"]), text, text}});
+        if (!art) {
+            WARN(art.error());
+        }
+        REQUIRE(art);
+        std::ifstream in(content::from_utf8(capture_path), std::ios::binary);
+        const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), {}};
+        const auto png = formats::decode_png(bytes);
+        REQUIRE(png);
+        const bool any = opt["frame"] == "any";
+        const std::size_t first = any ? 0 : static_cast<std::size_t>(std::stoi(opt["frame"]));
+        const std::size_t last = any ? (*art)->frames.size() - 1 : first;
+        int best = -1;
+        std::size_t best_frame = 0;
+        std::string where;
+        for (std::size_t f = first; f <= last; ++f) {
+            ui::Surface surface;
+            surface.apply(*(*art)->palette);
+            for (std::size_t k = 0; k <= f; ++k) {  // every picture over the one before
+                render::draw_sprite(surface.pixels(), *(*art)->frames[k], {0, 0}, nullptr);
+            }
+            ui::draw_news_page(surface, **art, static_cast<std::size_t>(std::stoi(opt["page"])));
+            const formats::Palette pal = surface.rgb_palette();
+            std::vector<std::uint8_t> ours;
+            int differ = 0;
+            std::string at_first;
+            for (std::int32_t y = 0; y < 480; ++y) {
+                for (std::int32_t x = 0; x < 640; ++x) {
+                    const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
+                    ours.insert(ours.end(), {c.r, c.g, c.b});
+                    if (std::ranges::any_of(ignore, [&](const render::Rect& r) { return r.contains({x, y}); })) {
+                        continue;
+                    }
+                    const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                    if (png->rgb[at] != c.r || png->rgb[at + 1] != c.g || png->rgb[at + 2] != c.b) {
+                        if (differ++ == 0) {
+                            at_first = std::to_string(x) + "," + std::to_string(y);
+                        }
+                    }
+                }
+            }
+            if (const std::string dump = content::environment_variable("OPENMOO2_NEWS_DUMP");
+                !dump.empty() && (best < 0 || differ < best)) {
+                // Our picture beside the capture's name, for looking at differences (local).
+                const auto out = formats::encode_png_rgb(640, 480, ours);
+                std::ofstream file(
+                    content::from_utf8(dump) / (content::from_utf8(capture_path).stem().string() + "-ours.png"),
+                    std::ios::binary);
+                file.write(reinterpret_cast<const char*>(out.data()),  // NOLINT
+                           static_cast<std::streamsize>(out.size()));
+            }
+            if (best < 0 || differ < best) {
+                best = differ;
+                best_frame = f;
+                where = at_first;
+            }
+        }
+        INFO(capture_path << ": picture " << best_frame << ", " << best << " pixels differ, first at " << where);
+        CHECK(best == 0);
+        ++checked;
+    }
+    CHECK(checked > 0);
+}
