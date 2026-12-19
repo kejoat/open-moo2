@@ -272,7 +272,8 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
         render::draw_sprite(canvas, **sprite, {0, 0}, nullptr);
         art->entrance.push_back(canvas);
     }
-    for (std::size_t f = 0; f < kAudienceLoopFrames; ++f) {
+    for (std::size_t n = 0; n < kAudienceLoopPictures; ++n) {
+        const std::size_t f = n < kAudienceLoopFrames ? n : n - kAudienceLoopFrames + 1;
         auto sprite = assets.sprite(kDiplomat, kEntryHologram + 2 * race, f);
         if (!sprite) {
             return fail(sprite.error());
@@ -467,17 +468,23 @@ using Groups = std::array<bool, kScreenSize.w / 4>;  // groups of four pixels of
 Groups changed_groups(const AudienceArt& art, std::int32_t shown, std::int32_t first, std::int32_t last,
                       std::int32_t row) {
     Groups out{};
-    const auto count = static_cast<std::int32_t>(art.loop_changes.size());
-    if (shown < 0 || count == 0) {
+    if (art.loop_changes.empty()) {
         return out;
     }
-    for (std::int32_t n = first; n <= std::min(last, first + count - 1); ++n) {
-        const std::int32_t frame = ((shown - n) % count + count) % count;
+    const auto add = [&](std::int32_t n) {
         const AudienceRowChange& part =
-            art.loop_changes[static_cast<std::size_t>(frame)].at(static_cast<std::size_t>(row));
+            art.loop_changes.at(audience_loop_picture(shown - n)).at(static_cast<std::size_t>(row));
         for (std::int32_t k = part.first; k <= part.last; ++k) {
             out.at(static_cast<std::size_t>(k)) = true;
         }
+    };
+    const std::int32_t oldest = std::min(last, shown);
+    // One round has every frame but the very first one.
+    for (std::int32_t n = first; n <= std::min(oldest, first + static_cast<std::int32_t>(kAudienceLoopFrames)); ++n) {
+        add(n);
+    }
+    if (oldest == shown && first <= shown) {
+        add(shown);
     }
     return out;
 }
@@ -550,6 +557,15 @@ void draw_message(Surface& surface, const AudienceArt& art, const AudienceState&
         draw_message_line(surface, fonts, old, 0, parts_of(left, row));
     }
     std::vector<render::ClipRect> parts = audience_changes(art, state, top - 1);
+    if (!state.past.empty() && state.past.back().first == state.message_frames + 1) {
+        // The message before this one was taken off the screen in the same step: all rows from its first one on
+        // changed.
+        const auto& before = state.past.back().message;
+        const auto old = message_layout(fonts, before.empty() ? art.message : before);
+        if (before != " " && !old.lines.empty() && message_top(old) < top) {
+            parts = {{(kMessageCentreX - kMessageWidth / 2) / 4 * 4, top - 1, kScreenSize.w - 1, top - 1}};
+        }
+    }
     parts.push_back({(kMessageCentreX - kMessageWidth / 2) / 4 * 4, top, kScreenSize.w - 1, kScreenSize.h - 1});
     for (std::size_t i = 0; i < layout.lines.size(); ++i) {
         draw_message_line(surface, fonts, layout, i, parts);
@@ -582,7 +598,7 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
             picture = &art.entrance[static_cast<std::size_t>(frame)];
         }
     } else if (!art.loop.empty()) {
-        picture = &art.loop[static_cast<std::size_t>(frame - entrance) % art.loop.size()];
+        picture = &art.loop[audience_loop_picture(frame - entrance) % art.loop.size()];
     }
     if (picture) {
         surface.pixels().blit(*picture, {0, 0});
@@ -778,10 +794,7 @@ void AudienceScreen::send_and_show(const sim::Command& command, bool ends) {
     }
     if (!view_.talks && !ends) {  // the relations fell to the bottom: after this reply the empire ends the talks
         last_words_ = true;
-        sim::Rng rng(result.reply_wording);
-        (void)rng.next_raw();  // the pick of this reply, then the first of the two picks of the next message
-        (void)rng.next_raw();
-        wording_ = rng.seed();
+        wording_ = result.farewell_wording.value_or(result.reply_wording);
         ends = true;
     }
     state_.closing = ends;
@@ -1301,17 +1314,7 @@ Transition AudienceScreen::tick() {
         ++past.first;
         ++past.last;
     }
-    // After a whole loop the hologram has covered everything that was left of a message.
-    std::erase_if(state_.past, [](const AudiencePastMessage& past) {
-        return past.first >= static_cast<std::int32_t>(kAudienceLoopFrames);
-    });
-    const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
-    if (state_.frame < entrance - 1) {
-        ++state_.frame;
-    } else {
-        const auto loop = static_cast<std::int32_t>(kAudienceLoopFrames);
-        state_.frame = entrance + (state_.frame - entrance + 1 + loop) % loop;
-    }
+    ++state_.frame;
     return Transition::stay();
 }
 
