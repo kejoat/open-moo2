@@ -75,10 +75,10 @@ save. The "meaning" column is *static* unless marked.
 |---|---|---|
 | 0 | the turn summary opens after a turn | on |
 | 1 | wait for a click after the turn's movements | on |
-| 2 | show the moves of other empires | off |
-| 3 | the star system box and the fleet box over the map grow when they open (0x70875, 0x83669, 0x8a6c2; the help boxes never do; the remake does not grow them yet) | off |
+| 2 | show the moves of other empires: **without effect**, nothing reads the byte (below) | off |
+| 3 | the star system box and the fleet box over the map grow when they open (0x70875, 0x83669, 0x8a6c2; the help boxes never do) | off |
 | 4 | a fleet panel opens with its ships chosen | on |
-| 5 | animations: the menu's slide, the landing scene | on |
+| 5 | animations: the menu's slide, the landing scene, the pictures of the audience, the council and the news ("Animations" below) | on |
 | 6 | a star with an own colony opens the colony at once | off |
 | 7 | lines from stars that send their new ships elsewhere | on |
 | 8 | events as news broadcast; off = a plain text box (settings byte +9) | on |
@@ -86,6 +86,59 @@ save. The "meaning" column is *static* unless marked.
 | 10 | automatic saving | on |
 | 11 | the turn summary opens for serious reports only (settings byte +0xC, [`turn-reports.md`](turn-reports.md) section 4) | off |
 | 12 | ship initiative in battles (a rule of 1.31) | off |
+
+### The switches
+
+The switches are 13 bytes of the settings block at 0x191BDC (block offset 0x2E of the settings file): switch 0 and 1 at +0 and +1, switch 2 .. 12
+at +3 .. +0xD; +2 is the option for random events of a new game. Compared in the running game 2026-12-19 (1.31 EN, headless, #259),
+each with the switch on and off:
+
+| # | On | Off |
+|---|---|---|
+| 1 | one turn per click | turns follow each other ("Turns without waiting") |
+| 2 | nothing: the byte is only read by the page itself, by the defaults and by a function key of the map (*static*) | the same |
+| 3 | a frame grows to the box ("Growing boxes") | the box is there at once |
+| 4 | the fleet panel opens with the ships chosen | with none chosen |
+| 5 | "Animations" | still pictures |
+| 6 | a click on a star opens the colony the player looked at last there, else the first one in orbit order (no outpost); the star keeps the orbit per empire (star +0x17) | the star box |
+| 7 | [`galaxy-map.md`](galaxy-map.md) "Relocation lines" | no such lines |
+| 8 | the studio ([`turn-reports.md`](turn-reports.md) section 2) | a titled box per story; the random draw for the opening line is left out, too |
+| 9 | OK in the build screen deletes endless orders that stand before another one | it asks first |
+
+With switch 6, an orbit that was noted is only checked for its owner: an outpost that took the place of a lost colony gives the
+notice about an outpost instead of a screen (*static*). A new game that starts with the switch on notes the home colony.
+
+### Turns without waiting (*verified* 2026-12-19)
+
+With switch 1 off a turn after which nothing is to be seen is followed by the next one. Between them a small box (H 0xE9, font 3, in the colours of
+the player's empire) tells the empire's name and the new stardate, with the TURN button drawn pressed (`BUFFER0.LBX` 12 at
+(544, 441)). The run stops at
+
+- any report, question or box of the turn,
+- the mark "something to look at" of the player (byte per empire at 0x1A3124, in the save 0x31FC9 + empire),
+- a fleet of another empire whose star (the one it orbits or flies to) holds a colony of the player,
+- a key or a mouse button.
+
+Seen: 3500.2 to 3500.7 without a click; the remake with another game 3500.2 to 3501.2, then a leader's offer stopped it.
+
+### Growing boxes (*verified* 2026-12-19; pace *hypothesis*)
+
+With switch 3 on, the star box and the fleet panel (not the help boxes) start as a frame at the star's place or at the fleet icon (+3, +3): ten
+steps in which the far corner runs to the box's place and the size goes up by a tenth each, then the frame around the box's place, then the box. The
+frame is 3 pixels thick, its colours 14, 16 .. 28 wander up and down at random ("crackle"); the draws come from the game's generator, which is put
+back afterwards, so the game does not change. Four frozen steps are equal pixel for pixel. One step per screen refresh is assumed. A box that
+comes back after an order does not grow again in the remake (*hypothesis* for the original). While the frame grows the original shows three pixels of the TURN button at (544, 443) differently.
+
+### Animations (*verified* 2026-12-19 unless marked)
+
+With switch 5 off:
+
+- **Audience:** no entrance; room and hologram stand on their first picture, text and menu are there at once (0 pixels differ).
+- **Council:** the chamber stands on its first picture; the heads and banners still move (*static*). In the ceremony the congratulating figures are
+  **not shown at all**, only their words (0 pixels differ).
+- **News studio:** it stands on its first picture (0 pixels differ). The invaders' room does the same (*static*, 0x14BFD).
+- **The menu's slide and the landing scene** are left out.
+- The scientist with a finished research field stands still, without the opening and closing (*static*); the remake has no such screen.
 
 ## Saving and loading (*verified* unless marked)
 

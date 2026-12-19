@@ -47,7 +47,7 @@ on top of it every pass.
 3. **Frame**: `BUFFER0.LBX` 0 at (0, 0) (640x480 with a transparent hole over the map window); its palette part
    sets colours 0..191; clip = whole screen.
 4. Wormhole lines (section "Wormhole lines": drawn again over the nebulae every pass) and the lines of relocated
-   fleets (not reproduced yet).
+   ships (section "Relocation lines").
 5. **Nebulae**: `STARBG.LBX` 6 + 4 * kind + step (12 kinds x 4 sizes, entries 6..53) with the **top-left corner** at
    the nebula's converted coordinates; clip = map window. Then the **star names** (section "Star names", verified)
    and the panel readouts (texts, see "Stardate readout" and "Panel values").
@@ -258,6 +258,12 @@ course of every fleet (`FleetSight::route_to`, `route_eta`) and the map screen m
 (`selected`). Compared with captures with the panel open and closed (10 cases): every pixel equal except the animated icon
 highlight and the pattern phase of the line. A hand-edited save must change the ship's owner at both +0x5D and +0x63: the
 original reads +0x63, the remake's loader reads +0x5D (identical in every real save).
+
+## Relocation lines
+
+With the settings' switch on (default) a line runs from every star whose new ships the viewer sends elsewhere (star +0x54 + 2 x empire, 0xFFFF = none) to the
+target star, between the two star centres, with the moving pattern 110, 111, 112, 112 (twice); drawn after the nebulae's wormhole lines and before the star names. Only the viewer's own
+relocations are drawn. *Verified* 2026-12-19 (#259): three captures equal (two moments with the switch on, one with it off).
 
 ## Wormhole lines (verified 2026-12-18, #222)
 

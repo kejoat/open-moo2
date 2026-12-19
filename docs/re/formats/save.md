@@ -644,7 +644,7 @@ Still unnamed in the player record (1245 bytes): 0x00, 0x2B .. 0x31, 0x36 .. 0xA
 bytes, 6 vary), 0xB6 .. 0xC3, 0x1F3 .. 0x203 and 0x204 .. 0x322 except the rows above, the per-design tails inside the six
 design slots, 0x578 .. 0x583, 0x58C .. 0x5A3, 0x5C4 .. 0x60E (research agreement values), 0x61F .. 0x626, 0x63F .. 0x68E,
 0x6CF .. 0x6D6, 0x6DF .. 0x736, 0x737 .. 0x7EB (AI diplomacy bookkeeping, #67 arrays beyond k = 5), 0x7ED .. 0x896,
-0x8BE .. 0x8DE (32 bytes, 31 vary over the corpus: set by the empire set-up), 0xE5F .. 0xE69 and 0xE76 .. 0xEA8 (cheat
+0x8BE .. 0x8DE (32 bytes, 31 vary over the corpus: set by the empire set-up), 0xE60 .. 0xE69 and 0xE76 .. 0xEA8 (cheat
 and bookkeeping flags, 0 in all saves). The per-pair arrays of #67 explain most of 0x5C4 .. 0x896.
 
 ### Still open after this part
@@ -722,11 +722,12 @@ the nebula flag; `savecmp.py` now has all of them.
 | +0x39, +0x3B, +0x3C, +0x3D, +0x3E, +0x3F, +0x40 | u8 | `mask_building45`, `mask_group_tech_b4`, `mask_group_tech_b0`, `mask_tech_aa`, `mask_tech_63`, `mask_building3`, `mask_building14` | summary masks rebuilt by one routine from the colonies at the star: bit = empire that has a colony with building id 45 (+0x39), with any of the three kinds 8, 40, 41 and knows tech #180 (+0x3B) or tech #176 (+0x3C), a colony and tech #170 (+0x3D) or tech #99 (+0x3E), a colony with building id 3 (+0x3F) or 14 (+0x40). The travel code tests +0x3D / +0x3E at both ends of a trip. All 0 in the corpus (early game) (static) |
 | +0x41 | u8 | `ai_target_mask` | bit = AI empire that has chosen this star as its next colonisation target (set together with player +0x59E) (static) |
 | +0x42 + n | 8 x u8 | `leader[n]` | colony leader record number of empire n, 0xFF none (#44) |
-| +0x54 + 2k | 8 x u16 | `extra_word[k]` | 0xFFFF everywhere (galaxy generator: eight 0xFFFF words) |
+| +0x17 + n | 8 x i8 | `last_colony[n]` | orbit (0 .. 4) of the colony empire n looked at last here, -1 none; used when a click on a star opens the colony at once (**verified** 2026-12-19, #259) |
+| +0x54 + 2n | 8 x u16 | `relocation[n]` | star to which the new ships of empire n go from here, 0xFFFF none; the map draws a line (**verified** 2026-12-19, #259) |
 | +0x64 | u8 | `saved_special` | 0xFF at the prompt (galaxy generator) |
 | +0x6F / +0x70 | u8 | `nebula_flag`, `artifact_flag` | 1 = the star lies in a nebula; the second is set to 1 by the routine that places artifact planets (static, 125 of 4,914) |
 
-Still unnamed: +0x17..+0x1E, +0x2B..+0x32 (8 + 8 zero bytes, probably per-empire arrays), +0x3A, +0x65..+0x6E (0xFF / 0).
+Still unnamed: +0x2B..+0x32 (8 zero bytes, probably a per-empire array), +0x3A, +0x65..+0x6E (0xFF / 0).
 
 ### Ship record (0x81): the first 0x63 bytes are a design copy
 
@@ -783,7 +784,7 @@ empire, 8 entries): u8 at +0x58C (bit mask) and +0x58D (counters), +0x595 (mutua
 **Still unnamed in the player record (958 bytes, 105 vary in the corpus)**: 0x00, 0x2B..0x2F (0x2B is an s16 tested against -1
 by the "players with a pending ..." counter), 0x1F3..0x203, 0x204, 0x207..0x21B, 0x228, 0x249..0x320, 0x337, 0x39A, 0x3FD, 0x460, 0x4C3
 (design tail bytes), 0x578..0x58C, 0x59F..0x5A3 (AI choices made at start: best known item at 0x59F), 0x5C4..0x5E7, 0x60E, the arrays
-above, 0x89C..0x89E, 0x8BE..0x8DE, 0xE5F (0x4F at the start), 0xE61..0xE6C.., 0xE76..0xEA8 and the part of the
+above, 0x89C..0x89E, 0x8BE..0x8DE, 0xE5F (0x4F at the start: graphs and page of the information screen, [`../info-screen.md`](../info-screen.md)), 0xE61..0xE6C.., 0xE76..0xEA8 and the part of the
 0x5C4..0x896 block not named in part 3.
 
 ### Event effects and the report record
