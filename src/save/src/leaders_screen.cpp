@@ -89,6 +89,27 @@ sim::LeaderState leader_state_of(const sim::EconomyState& state) {
 
 }  // namespace
 
+std::size_t set_leader_titles(SaveFile& save, std::span<const std::array<std::uint8_t, 59>> pool) {
+    std::size_t changed = 0;
+    for (std::size_t lid = 0; lid < std::min(pool.size(), kLeaderCount); ++lid) {
+        const std::size_t at = kLeaderOffset - kStarGapOffset + lid * kLeaderRecordSize + kTitleOffset;
+        if (at + kTitleLength > save.star_gap.size()) {
+            break;
+        }
+        bool other = false;
+        for (std::size_t k = 0; k < kTitleLength; ++k) {
+            const std::uint8_t c = k + 1 < kTitleLength ? pool[lid][kTitleOffset + k] : std::uint8_t{0};
+            other = other || save.star_gap[at + k] != c;
+            save.star_gap[at + k] = c;
+            if (c == 0) {
+                break;
+            }
+        }
+        changed += other ? 1 : 0;
+    }
+    return changed;
+}
+
 Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim::PlayerId viewer,
                                                       const sim::EconomyRules& economy_rules,
                                                       const sim::LeaderRules& leader_rules, std::string_view name) {

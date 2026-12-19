@@ -30,7 +30,8 @@ commercial licences).
   network, a web page).
 - **Lockstep:** all PCs run the same simulation and only exchange player commands. **Host-authoritative:** one PC runs
   the game, the others send commands and get back their own view. **Desync:** simulations drift apart; detected by
-  comparing state hashes.
+  comparing state hashes. The titles in the leader records follow the data's language (#269), so a hash has to leave them out (record +0x0F, 20
+  bytes) when players have data of different languages.
 
 ## 2. What the game needs (small)
 

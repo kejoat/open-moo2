@@ -81,7 +81,7 @@ TEST_CASE("new game state: built from the settings of recorded new games (needs 
     REQUIRE(inputs.has_value());
     const auto ng = content::load_new_game_data(data);
     REQUIRE(ng.has_value());
-    const auto pool = content::load_leader_pool(data);
+    const auto pool = content::load_leader_pool(data, ui::Assets{data}.language());
     REQUIRE(pool.has_value());
     const auto ship_names = content::load_ship_names(data);
     REQUIRE(ship_names.has_value());

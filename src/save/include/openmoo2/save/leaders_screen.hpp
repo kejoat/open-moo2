@@ -4,7 +4,11 @@
 // From a parsed save to the leaders screen view (docs/re/leaders-screen.md): the viewer's first four ship officers and
 // first four colony leaders (hired or offered, record order) with the facts of their panels, the stars of the small
 // star map and the star line of the colony page. Only reads.
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -34,6 +38,11 @@ inline constexpr std::size_t kStarLeaderOffset = 0x42;  // star: + empire = the 
                                                                           const sim::TurnRules& rules,
                                                                           const std::vector<sim::LeaderStep>& steps,
                                                                           std::string_view name = "<save>");
+
+// The original puts the titles of its language's leader file into every game it loads (0x7AB13): each title of `pool`
+// (records of the leader file) replaces the save's, up to and with its end mark. Returns how many titles were other
+// ones.
+std::size_t set_leader_titles(SaveFile& save, std::span<const std::array<std::uint8_t, 59>> pool);
 
 // The leader that waits for the viewer's answer after a turn (player +0x5A1); an empty optional without one.
 [[nodiscard]] Expected<std::optional<sim::LeaderOfferView>, SaveError> to_leader_offer_view(

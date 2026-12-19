@@ -2,7 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/content/new_game_data.hpp"
 
+#include <array>
 #include <cstring>
+#include <string_view>
 
 #include "openmoo2/formats/text.hpp"
 
@@ -99,13 +101,21 @@ Expected<std::vector<std::string>, std::string> load_ship_names(DataFiles& data)
     return out;
 }
 
-Expected<std::vector<std::array<std::uint8_t, kLeaderPoolRecord>>, std::string> load_leader_pool(DataFiles& data) {
-    const auto table = read_table(data, "HERODATA.LBX", 0);
+Expected<std::vector<std::array<std::uint8_t, kLeaderPoolRecord>>, std::string> load_leader_pool(DataFiles& data,
+                                                                                                 unsigned language) {
+    constexpr std::array<std::string_view, 5> kFiles{"HERODATA.LBX", "HERODATG.LBX", "HERODATF.LBX", "HERODATS.LBX",
+                                                     "HERODATI.LBX"};
+    std::string_view file = kFiles[language < kFiles.size() ? language : 0];
+    auto table = read_table(data, file, 0);
+    if (!table && file != kFiles[0]) {
+        file = kFiles[0];
+        table = read_table(data, file, 0);
+    }
     if (!table) {
         return Unexpected{table.error()};
     }
     if (table->count != kLeaderPoolCount || table->size != kLeaderPoolRecord) {
-        return Unexpected{"HERODATA.LBX entry 0: " + std::to_string(table->count) + " records of " +
+        return Unexpected{std::string(file) + " entry 0: " + std::to_string(table->count) + " records of " +
                           std::to_string(table->size) + " bytes, expected " + std::to_string(kLeaderPoolCount) +
                           " of " + std::to_string(kLeaderPoolRecord)};
     }

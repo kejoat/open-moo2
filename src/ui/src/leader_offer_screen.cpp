@@ -34,17 +34,16 @@ constexpr std::int32_t kSkillsWidthAfterTurn = 201;  // the skill values stand 6
 constexpr render::Point kRejectAt{44, 226};
 constexpr render::Point kHireAt{175, 226};
 
-// `formatted`: the formatted printer of the offer after a turn leaves the space at a line break out twice, so every
-// line but the last stands half a space further right than its centre. It also breaks a line that just fits.
-void draw_centred(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Rect box,
-                  bool formatted = false) {
+// The offer after a turn starts with a space that counts for the centre of its first line, which can then be a pixel
+// wider than the box: rounded down as the original does.
+void draw_centred(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Rect box) {
     render::ParagraphStyle style;
     style.font = 3;
     style.colours[0] = kLeaderTextNormal;
     style.outline_style = 4;
     style.outline_colour = 0;
     style.hspace = 1;
-    const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, formatted ? box.w - 2 : box.w);
+    const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, box.w);
     const std::int32_t top = box.y + box.h / 2 - layout.height() / 2;
     render::TextStyle ts;
     ts.font = style.font;
@@ -52,13 +51,11 @@ void draw_centred(Surface& surface, const render::FontSet& fonts, std::string_vi
     ts.outline_style = style.outline_style;
     ts.outline_colour = style.outline_colour;
     ts.hspace = style.hspace;
-    const std::int32_t shift = formatted ? render::text_width(fonts, ts, " ") / 2 : 0;
     for (std::size_t i = 0; i < layout.lines.size(); ++i) {
-        const std::int32_t left = box.x + (i + 1 < layout.lines.size() ? shift : 0);
         for (const render::ParagraphRun& run : layout.lines[i].runs) {
             const std::int32_t w = render::text_width(fonts, ts, run.text);
             render::draw_text(surface.pixels(), fonts, ts,
-                              {left + (box.w - w) / 2, top + static_cast<std::int32_t>(i) * layout.pitch}, run.text,
+                              {box.x + ((box.w - w) >> 1), top + static_cast<std::int32_t>(i) * layout.pitch}, run.text,
                               nullptr);
         }
     }
@@ -151,7 +148,7 @@ void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::L
                                                                                               : kEHired),
                                 args);
     }
-    draw_centred(surface, *art.fonts, trimmed(std::move(text)), box(kTextBox), after_turn);
+    draw_centred(surface, *art.fonts, after_turn ? text : trimmed(text), box(kTextBox));
     draw_centred(surface, *art.fonts, full, box(kTitleBox));
     put(art.reject[0], kRejectAt);
     // HIRE is dull while the message of a leader who stays away is shown: the box picture holds the dull button.

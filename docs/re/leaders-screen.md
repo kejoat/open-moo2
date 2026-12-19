@@ -296,7 +296,7 @@ change right there, not only in the next turn (*verified*: player +0xAC, +0xB2, 
 
 `MAINPUPS.LBX` picture 0x30 centred on the screen; offsets from its corner: title (11, 12) 285 x 33 (rank, name, title), portrait (13, 55),
 skill lines from (95, 58) 195 wide, text (14, 149) 281 x 62, REJECT (44, 226), HIRE (175, 226). Buttons: pictures 0x3A, 0x3B on this screen,
-0x31, 0x32 after a turn; there the skill values stand 6 pixels further right, and each wrapped line but the last 2 pixels. Text: H 0x124 (upkeep 1) or 0x125 (name, cost, upkeep).
+0x31, 0x32 after a turn; there the skill values stand 6 pixels further right, and the first line of the text 2 pixels: the string starts with a space that counts for the centre (*verified* with an English and a German offer, #269). Text: H 0x124 (upkeep 1) or 0x125 (name, cost, upkeep).
 
 **After a turn** the same popup asks when a leader offers to join (player +0x5A1 = the record), after the research report and choice:
 text E 2 (rank and name, cost, upkeep, gift sentence). The gift sentence: E 0xD0, then per technology E 7 with its name, ", " between
@@ -312,12 +312,14 @@ command when the screen is left ([`../design/commands.md`](../design/commands.md
 the offer after a turn. The LEADERS button of the colony screen, or the
 portrait of the leader that stands in its place, opens the screen on the colony's star (*verified* for the portrait).
 
+**Titles and language.** The original takes the leaders' titles from its own language data when it loads a save (an English save shows German titles in the German
+edition, *verified*): 0x10E2F calls 0x7AB13 at the end of loading, which copies each title up to its end mark over the record's, so a save written
+then holds them. The remake does the same in both modes (`save::set_leader_titles`, #269), so every place that shows a leader has them. The skill texts and all messages are in the language of the data.
+
 ## Open
 
 - Under the notice of a right click on a portrait the original shows the new star's system half drawn (sun and markers, no orbits and
   planets), on the ship page still the old fleet, until the notice is closed; the remake shows the new display at once.
-- The original takes the leaders' titles from its own language data when it loads a save (an English save shows German titles in the German
-  edition, *verified*); the remake shows the titles stored in the save. The skill texts and all messages are in the language of the data.
 - The planet rotation counter and the extra cases: one of six stars of the colony page differs in 175 pixels and one in 1 pixel
   (a planet whose frame phase is not the common counter's, hypothesis; to be measured).
 - The monster-sighting variant, the gate icons (no capture).

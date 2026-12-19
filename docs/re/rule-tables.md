@@ -503,9 +503,10 @@ Consistent with the community entry "tech #123 upkeep 5 BC becomes 0"; the mappi
 | record 35 name | an earlier name | **the current name (see the community entry)** | same | same |
 | record 35 title | "...Capilatist" | same typo | **fixed** ("Capitalist") | typo kept |
 
-The flag at +35 goes 1, 0, 1 again in 1.31 FR/EN/1.40 and stays 0 in the official German 1.31; its meaning is open
-(it marks exactly the 10 special leaders; the community 1.3 entry "special leaders hireable and give their tech even
-later" is the only candidate, but does not explain the return to 1 in 1.31).
+The byte at +35 is the leader's **kind** (0 ship officer, 1 colony leader, [`formats/lbx-text.md`](formats/lbx-text.md)): 1.30 made these ten
+colony leaders ship officers, 1.31 took that back. **The German 1.31 plays with 1 as well:** a new game copies the file of the game's language
+(0x1307F, *static*), and `HERODATG` holds the values of 1.31; only its unused `HERODATA` is the one of 1.30. The remake read `HERODATA`
+in every language until #269 and gave a German new game the ten kinds of 1.30.
 
 ### 4.6 Research (`tech_tier_cost`, `tech_flags`, EXE), 1.1 to 1.30
 
@@ -600,7 +601,7 @@ identical in all of these.
 1. Which tech belongs to which `tech_tier_cost` slot and what `tech_flags` +11 means (the flag that 1.3 cleared for 5 ids).
 2. Which weapon name belongs to which `weapons` id; the meaning of kinds 0..5 and bytes +13, +18, +24..+27.
 3. Meaning of the hull +4 and +10..+26 stats; the evasion meaning of the class defence modifier.
-4. The HERODATA flag at +35 (and why 1.31 FR/EN restored it while the official German 1.31 did not).
+4. Done in #269 (section 4.5): the byte at +35 of the leader file is the leader's kind.
 5. Done in #48 (sections 2.1f, 2.1i, 2.1j): event type roles and gates, the use of the `ai_race_roll` value (personality), the hull
    columns, armour +14 / shield +58 / ground unit +8 / +10 (unused), objective roles and the race 13 routines. Still open: objectives 4 and 5,
    the armour +6 / +9 reading in the ground combat routine, the race 13 stop flag.

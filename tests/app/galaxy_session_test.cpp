@@ -2,13 +2,19 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The read-only game end to end with synthetic data (no game data): save + data folder -> galaxy map screen, and the
 // program run headless with --load/--data/--snap.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <string>
 
+#include "../formats/text_builder.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -41,6 +47,64 @@ TEST_CASE("session: a save opens as the galaxy map showing the whole galaxy", "[
     CHECK(s.pixels().at({47, 41}) == 101);
     // the nebula (99, 132), kind 6, step 1: top-left (87, 109)
     CHECK(s.pixels().at({87, 109}) == 50 + 24 + 1);
+}
+
+TEST_CASE("session: the leaders of a loaded game have the titles of the data's language (#269)", "[app][galaxy]") {
+    constexpr std::size_t kRecord = 59, kCount = 67, kTitle = 0x0F;
+    const auto leader_file = [&](const std::string& title, char kind) {
+        std::string records(kRecord * kCount, '\0');
+        for (std::size_t r = 0; r < kCount; ++r) {
+            records[r * kRecord] = 'N';
+            records.replace(r * kRecord + kTitle, title.size(), title);
+            records[r * kRecord + 0x23] = kind;
+        }
+        return test::make_lbx({test::make_table(kCount, kRecord, records)});
+    };
+    const app::Options o = galaxy_options("openmoo2-session-titles");
+    const std::filesystem::path dir{o.data_dir};
+    formats::Bytes game = test::synthetic_galaxy_save_bytes();
+    const std::size_t at = save::kStarGapOffset + 5 * kRecord;  // leader 5: an older, longer title and its name
+    const std::string before = "OLD TITLE";
+    game[at + kTitle + before.size()] = 0;
+    game[at] = 'X';
+    std::copy(before.begin(), before.end(), game.begin() + static_cast<std::ptrdiff_t>(at + kTitle));
+    game[at + 0x23] = 7;
+    test::write_galaxy_file(o.load, game);
+    const auto title = [&](const app::Session& s) {
+        const auto* p = reinterpret_cast<const char*>(  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+            s.save->star_gap.data() + 5 * kRecord);
+        return std::string(p + kTitle);
+    };
+    {
+        app::Session s;  // no leader file: the save's title stays
+        REQUIRE(app::open_galaxy_map(o, s));
+        CHECK(title(s) == before);
+    }
+    test::write_galaxy_file(dir / "HERODATA.LBX", leader_file("ENGLISH", 1));
+    {
+        app::Session s;
+        REQUIRE(app::open_galaxy_map(o, s));
+        CHECK(title(s) == "ENGLISH");
+    }
+    test::write_galaxy_file(dir / "ESTRGERM.LBX", test::make_lbx({test::make_table(1, 4, "x")}));
+    std::filesystem::copy_file(dir / "HESTRNGS.LBX", dir / "HGSTRNGS.LBX");
+    test::write_galaxy_file(dir / "HERODATG.LBX", leader_file("GERMAN", 0));
+    app::Session s;
+    const auto map = app::open_galaxy_map(o, s);
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map);
+    CHECK(title(s) == "GERMAN");
+    // Only the title changes, up to its end mark: the name, the byte behind the old title and the kind stay.
+    CHECK(s.save->star_gap[5 * kRecord] == 'X');
+    CHECK(s.save->star_gap[5 * kRecord + kTitle + 8] == 'E');
+    CHECK(static_cast<int>(s.save->star_gap[5 * kRecord + 0x23]) == 7);
+    // A new game takes the whole record of that file, the kind included; a language without its file the general one.
+    const auto german = content::load_leader_pool(*s.files, 1);
+    const auto french = content::load_leader_pool(*s.files, 2);
+    REQUIRE(german);
+    REQUIRE(french);
+    CHECK(static_cast<int>((*german)[5][0x23]) == 0);
+    CHECK(static_cast<int>((*french)[5][0x23]) == 1);
 }
 
 TEST_CASE("session: errors name the save or the data folder", "[app][galaxy]") {

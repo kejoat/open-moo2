@@ -128,7 +128,8 @@ section 2.2 (the game reads the `RACESTUF` copies; the `PLAYSPEC` and `CUSTMSTR`
 ## Leader records (`HERODATA*`, static)
 
 Entry 0 = 67 records of 59 bytes. At game start the **whole record block is copied into the leader array of the game
-state** (67 x 59 bytes, the same layout; it is part of savegames); the language files differ only in the title strings.
+state** (67 x 59 bytes, the same layout; it is part of savegames); the language files differ only in the title strings (one exception: the
+unused `HERODATA` of the German 1.31 has ten kinds of 1.30, [`../rule-tables.md`](../rule-tables.md) section 4.5).
 Field meanings, from the code that reads the array (hire, combat bonus, officer screen, hire-gift code), own names:
 
 | Offset | Size | Field | Notes |

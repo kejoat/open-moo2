@@ -680,7 +680,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         session.origin = std::string{save::kOriginOriginal131};
         session.origin_sha256 = save_read->file_sha256;
     }
-    auto save = std::make_shared<const save::SaveFile>(std::move(save_read->save));
+    auto save = std::make_shared<save::SaveFile>(std::move(save_read->save));
     auto state = save::to_game_state(*save, options.load);
     if (!state) {
         return Unexpected<std::string>{state.error().message};
@@ -710,6 +710,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     }
     if (!session.assets) {
         session.assets = std::make_unique<ui::Assets>(*session.files);
+    }
+    // As the original does it, in both modes: every place that shows a leader reads the title from the game.
+    if (const auto pool = content::load_leader_pool(*session.files, session.assets->language()); !pool) {
+        OPENMOO2_LOG_WARN("app", "{}: the leaders keep the titles of the save: {}", options.load, pool.error());
+    } else if (const std::size_t n = save::set_leader_titles(*save, *pool); n != 0) {
+        OPENMOO2_LOG_INFO("app", "{}: {} leader titles taken from the data's language {}", options.load, n,
+                          session.assets->language());
     }
     session.in_game = true;
     session.save = save;

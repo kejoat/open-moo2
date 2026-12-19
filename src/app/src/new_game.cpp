@@ -83,7 +83,7 @@ Expected<save::NewGameStateInput, std::string> state_input(Session& session, con
         return Unexpected<std::string>{scout.error()};
     }
     in.scout_name = std::move(*scout);
-    auto pool = content::load_leader_pool(*session.files);
+    auto pool = content::load_leader_pool(*session.files, session.assets->language());
     if (!pool) {
         return Unexpected<std::string>{pool.error()};
     }
