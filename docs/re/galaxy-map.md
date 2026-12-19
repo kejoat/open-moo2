@@ -349,7 +349,7 @@ the display (turns and chance of [`research.md`](research.md)). The app asks aga
 map (right edge x 526, y 24, font 3; *static*).
 
 **TURN button:** the main screen draws `BUFFER0.LBX` 2 at (544, 441) over the frame; it differs from the frame picture in three pixels at its left edge. The
-remake draws it too.
+remake draws it too. Known difference: behind the home name prompt of a new game the original has not drawn it yet (two captures), the remake has.
 
 **Wide canvas** (Remake): values, click targets and the TURN picture move with the panel (`MapLayout`,
 [`../design/widescreen.md`](../design/widescreen.md)). The tooltips of the panel read the same `GalaxyView::values`.
