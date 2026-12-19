@@ -320,13 +320,14 @@ Static (decompiled routines of the per-battle caller, the popup, the report buil
   The box is a notice box whose text is 15 pixels a line, less 1; the title has the colours of a notice's title (dark to light), the rest
   those of its text; title and first line start 11 and 42 pixels below the box top; the result is centred in the widest line, not in
   the box. *Verified* 2026-12-19 (#262): the whole window equals three English captures and a German one over the galaxy map in every pixel,
-  the German one but for the monster's name (below). The sim hook is `TurnHooks::battle_summary` (`CombatSummary`, filled in `Combat::strategic_combat`
+  the German one too. The sim hook is `TurnHooks::battle_summary` (`CombatSummary`, filled in `Combat::strategic_combat`
   where the end message is made; `BattleEnv::auto_battle_done`).
 - **Sides that are no empires** (0x40CC3, *verified* 2026-12-19 for the invaders and the guardian): the report names them with words of the
   program. The remake takes the same words from the player's data: E strings 659 (9), 173, 246, 272, 281, 324 (10 .. 14) and, for the
   invaders (8), the middle one of the three words of E 0x1FF in English (the race name E 658 has one letter more than the
-  original's word). In the other languages the original prints its English words; the remake uses the translated race names E 658 ff.
-  (deliberate). The extra star has no name in a save; both notices take it from the last word of H string 0x68 (the original: a word
+  original's word). In the other languages the original prints its English words too
+  (*verified* 2026-12-19 with German data, #262, #272); the remake takes them from the English table (`ESTRINGS.LBX`), which the data of
+  every language hold; the fix `fix.ui.battle_report_names` (recommended) prints the translated names E 658 ff. The extra star has no name in a save; both notices take it from the last word of H string 0x68 (the original: a word
   of its program, the same in English and German).
 - When nobody is attacked: monsters and invaders that already stand at a star (mode 0) do not attack at the end of a turn, ships that
   arrive do. A dragon that arrives at a colony first asks for money (a dialog with its picture, 500 BC in the test); refusing starts the

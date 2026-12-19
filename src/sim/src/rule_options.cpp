@@ -14,7 +14,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 46> kRegistry{{
+constexpr std::array<RuleOptionDef, 47> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -196,6 +196,12 @@ constexpr std::array<RuleOptionDef, 46> kRegistry{{
      "turn. Fix: the economy step runs first (as 1.40b23 does). Changes the turn results of every game.",
      "1.31: Das Geld jedes Imperiums wird nach der Berechnung der Kolonien gebucht, neue Kosten fallen im ersten Zug "
      "nicht an. Fix: Der Wirtschaftsschritt läuft zuerst. Ändert die Zugergebnisse jedes Spiels."},
+    {"fix.ui.battle_report_names", F, true, true, "Monster names in the battle report",
+     "Monsternamen im Gefechtsbericht",
+     "1.31: the report of an automatic battle names monsters and invaders in English in every language. Fix: the names "
+     "of the game's language. No effect with English game data.",
+     "1.31: Der Bericht eines automatischen Gefechts nennt Monster und Invasoren in jeder Sprache auf Englisch. Fix: "
+     "die Namen in der Sprache des Spiels. Mit englischen Spieldaten ohne Wirkung."},
     {"fix.ui.modem_info_button_disabled", F, true, true, "Modem info button disabled",
      "Modem-Info-Schaltfläche gesperrt",
      "1.31: the modem info button is active although modem play does not exist in the remake. Fix: disabled. The "

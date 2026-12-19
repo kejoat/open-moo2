@@ -385,6 +385,8 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
 
 // The rule tables of the session's game with its rule options, for the previews of an order; needs `session.rules`.
 [[nodiscard]] std::unique_ptr<sim::TurnRules> session_turn_rules(const Session& session);
+// Whether the running game has the option of the rule registry (docs/design/rule-options.md).
+[[nodiscard]] bool rule_option_on(const Session& session, std::string_view id);
 
 // The colonies list of the loaded save for its current player (`session.save`, `session.assets`, `session.rules`);
 // errors name the record, offset and value or the missing picture. Clicking a row's name opens its colony screen over

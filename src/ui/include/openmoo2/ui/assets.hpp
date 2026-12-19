@@ -24,6 +24,7 @@ namespace openmoo2::ui {
 
 inline constexpr std::string_view kFontArchive = "FONTS.LBX";
 inline constexpr std::string_view kHStringArchive = "HESTRNGS.LBX";
+inline constexpr std::string_view kEnglishEStrings = "ESTRINGS.LBX";  // also in the data of the other languages
 inline constexpr std::string_view kEStringArchive = "ESTRINGS.LBX";
 inline constexpr std::string_view kTechNameArchive = "TECHNAME.LBX";
 
@@ -62,6 +63,9 @@ public:
 
     // The game's E strings (ESTRINGS.LBX or the data's language variant, entry 0), addressed by number.
     [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> e_strings();
+    // The English table of the E strings, which the data of the other languages hold too: for the few places where the
+    // original prints an English word of its program whatever the language.
+    [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> english_e_strings();
 
     // The game's R strings (RSTRING<language>.LBX, entry 0): the colonise and outpost questions and similar texts
     // (docs/re/colonise-question.md), addressed by number.
@@ -108,6 +112,7 @@ private:
     std::shared_ptr<const render::FontSet> fonts_;
     std::shared_ptr<const formats::StringTable> h_strings_;
     std::shared_ptr<const formats::StringTable> e_strings_;
+    std::shared_ptr<const formats::StringTable> english_e_strings_;
     std::shared_ptr<const formats::StringTable> r_strings_;
     std::shared_ptr<const std::vector<std::string>> tech_names_;
     std::shared_ptr<const std::vector<std::string>> special_descriptions_;

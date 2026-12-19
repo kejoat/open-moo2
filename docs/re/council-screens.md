@@ -82,7 +82,8 @@ records the surrender, hand-over and war effects, and the turn runs the bodies b
 sections 5 and 9b, `apply_council_bodies`): absorbed empires and handed-over stars give their colonies to the new owner,
 absorbed ships change owner (officers back to the pool), technologies go to the master, the empire is eliminated.
 **Texts (#209):** the messages carry placeholder codes the original's text decoder fills: 0x82 a number, 0x80 / 0x86 the
-leader and race of the first empire, 0x84 / 0x87 of the second, 0x88 the year (stardate / 10, a separator and the last
+leader and race of the first empire, 0x84 / 0x87 of the second (the race name of the empire's record, so a save of another language
+keeps its own names; *verified* 2026-12-19 with German data, #272), 0x88 the year (stardate / 10, a separator and the last
 digit; the separator is a comma in the other languages, *hypothesis*). Vote title: the human's votes; statements: the two
 candidates; vote message: the empire voted for and the votes; abstain message: the human's race and votes; result: the
 winner and the year. The answer menu uses message 0x1C as the title and 0x1A / 0x1B as rows (accept, refuse).

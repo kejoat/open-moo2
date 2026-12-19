@@ -101,6 +101,7 @@ Fixed by 1.40b23 (`fixes-140b23.md`; numbers are that file's; the owner's decisi
 | B8 | 14 (tech #113 with ship initiative) | with initiative on the destroying special only holds a ship | verified (oracle, `tactical-ai.md` 19) | exact | `opt.combat.special_destroys_with_initiative` (Remake) | y |
 | B10 | fleet panel after a move (`fleet-panel.md` "After an order", #248) | looks up the ships that stay by the wrong number (a place of the grid used as a rank of the ship table), so after a split it often shows the ships that were just sent | **verified** (seven captures, 2026-12-19) | exact | `fix.ui.panel_after_order` (shows the ships that stay) | y |
 | B11 | fleet panel, transport button with no transport marked (#248) | prints the text of another box (H 0x20 instead of 0xE3) | **verified** (2026-12-19) | exact | `fix.ui.no_transport_text` | y |
+| B12 | report of an automatic battle in other languages (`turn-reports.md`; #262, #272) | names monsters and invaders with English words of the program | **verified** (German data, 2026-12-19) | exact (the words of the data's English table) | `fix.ui.battle_report_names` (display only) | y |
 | B9 | 2, 10, 11, 15 (crash guards, custom race picture, VESA, multiplayer buttons) | fleet icon chain walks past a garbage head; button / picture slips | static | walks use bounds checks always; UI details as the original | `fix.ui.race_selection_custom_button`, `fix.fleets.chain_bounds` (no effect on valid data) | y |
 
 More logic quirks found by the ports (kept in Classic; none proposed as "recommended", all change results of play):
@@ -186,7 +187,8 @@ y (recommended): `fix.research.chain_self_loop`, `fix.research.ai_pick_nothing_f
 `fix.design.miniaturization_loop`, `fix.combat.immobile_ship_end`, `fix.popup.colony_ship_count`, `fix.popup.freighter_box`,
 `fix.popup.colony_numbers`, `fix.combat.out_of_range_reads`, `fix.specials.claimed_system_keeps_planets`,
 `fix.fleets.consumed_ship_revive`, `fix.colony.repeat_cancel_after_purchase`, `fix.fleets.chain_bounds`,
-`fix.ui.race_selection_custom_button`, `fix.ui.panel_after_order`, `fix.ui.no_transport_text`.
+`fix.ui.race_selection_custom_button`, `fix.ui.panel_after_order`, `fix.ui.no_transport_text`,
+`fix.ui.battle_report_names`.
 
 n (only in "All", they change results of play or maps): `fix.galaxy.nebula_kind_repeat`, `fix.turn.economy_step_first`,
 `fix.galaxy.home_planet_minimum`, `fix.map.cloak_hides_ships`, `opt.tech.cloak_expires_for_all_players`,

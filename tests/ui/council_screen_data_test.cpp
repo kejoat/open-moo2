@@ -5,8 +5,8 @@
 // local text file with one case per line:
 //
 //   council <capture.png> stage=<name> leaders=<first>,<second> races=<r0>,<r1> voters=<race>,<race>,... [hover=<row>]
-//           [vote=<0..2>] [winner=<0|1|-1>] [human=<0|1>] [stardate=<x10>] [step=<n> messages=<m,..>]
-//           [max_differ=<n>] [ignore=x,y,w,h]...
+//           [vote=<0..2>] [winner=<0|1|-1>] [human=<0|1>] [stardate=<x10>] [racenames=<r0>,<r1>] [step=<n>
+//           messages=<m,..>] [max_differ=<n>] [ignore=x,y,w,h]...
 //
 // `stage` is a CouncilStage name (opening, speech, vote_menu, vote_cast, result, answer_menu, no_result, refused),
 // `human=1` makes the first candidate the human. The leaders' names come from the case file (a local file: they are the
@@ -107,6 +107,11 @@ TEST_CASE("council screens: equal DOSBox captures of the original (needs MOO2_LB
         view.human_is_candidate = human;
         view.candidate_leader = {leaders[0], leaders[1]};
         view.candidate_race = {std::stoi(races[0]), std::stoi(races[1])};
+        if (opt.contains("racenames")) {  // as the empires' records have them
+            const auto names = split(opt["racenames"], ',');
+            REQUIRE(names.size() == 2);
+            view.candidate_race_name = {names[0], names[1]};
+        }
         view.human_race = view.candidate_race[0];
         view.human_leader = leaders[0];
         view.human_votes = 1;
