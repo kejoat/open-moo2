@@ -1421,10 +1421,9 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
-void CustomRaceScreen::draw(Surface& surface) {
-    draw_custom_race(surface, *art_, state_);
-    if (!state_.warning.empty()) {
-        // The lights step 0..6 and back, one step per drawn pass (as the planets list's box).
+Transition CustomRaceScreen::tick() {
+    if (passes_.tick() && !state_.warning.empty()) {
+        // The lights step 0..6 and back, one step per pass (as the planets list's box).
         if (state_.warning_frame == 0) {
             state_.warning_step = 1;
         } else if (state_.warning_frame == static_cast<std::int32_t>(kWarningBoxFrames) - 1) {
@@ -1432,6 +1431,11 @@ void CustomRaceScreen::draw(Surface& surface) {
         }
         state_.warning_frame += state_.warning_step;
     }
+    return Transition::stay();
+}
+
+void CustomRaceScreen::draw(Surface& surface) {
+    draw_custom_race(surface, *art_, state_);
 }
 
 }  // namespace openmoo2::ui

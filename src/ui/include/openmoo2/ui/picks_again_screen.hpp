@@ -16,6 +16,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
+#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -37,6 +38,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "picks-again"; }
     [[nodiscard]] ScreenHelp help() const override { return help::custom_race(); }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const sim::PicksAgain& state() const noexcept { return state_; }
     [[nodiscard]] std::string_view warning() const noexcept { return warning_; }
@@ -51,6 +53,7 @@ private:
     std::unique_ptr<NoticeBoxScreen> introduction_;
     std::string warning_{};    // the refusal box over the sheet, empty = closed
     sim::PicksAgain shown_{};  // what the sheet below the refusal box shows
+    PassClock passes_{PassClock::kHalfTimerPasses};
     std::int32_t warning_frame_ = 0;
     std::int32_t warning_step_ = 1;
     bool pressed_ = false;

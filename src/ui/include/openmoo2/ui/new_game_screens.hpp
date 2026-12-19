@@ -26,6 +26,7 @@
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -489,6 +490,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "custom-race"; }
     [[nodiscard]] ScreenHelp help() const override { return help::custom_race(); }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const CustomRaceState& state() const noexcept { return state_; }
 
@@ -498,6 +500,7 @@ private:
     std::shared_ptr<const CustomRaceArt> art_;
     Accept accept_;
     CustomRaceState state_{};
+    PassClock passes_{PassClock::kHalfTimerPasses};
     sim::CustomRace kept_{};                // the race to return to when the refusal box closes
     std::optional<std::size_t> pressed_{};  // 0 clear, 1 accept
 };

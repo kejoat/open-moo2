@@ -667,17 +667,22 @@ void LeadersScreen::draw(Surface& surface) {
         background = make_wide_leaders_picture(*art_->background, *box, art_->hire_bar.get(), page(), layout_);
     }
     draw_leaders(surface, *art_, view_, state_, layout_, wide ? &background : nullptr);
-    if (state_.page == 1) {
-        state_.system_frame = (state_.system_frame + 1) % 32000;
+}
+
+Transition LeadersScreen::tick() {
+    if (!passes_.tick()) {
+        return Transition::stay();
     }
     ++state_.fleet_flash;
     if (state_.page == 1) {
+        state_.system_frame = (state_.system_frame + 1) % 32000;
         if (const auto found = art_->systems.find(static_cast<std::uint16_t>(state_.star));
             found != art_->systems.end()) {
             popup_advance_animation(*found->second, state_.system_hover);
         }
     }
     leaders_advance_flash(state_);
+    return Transition::stay();
 }
 
 }  // namespace openmoo2::ui

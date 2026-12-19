@@ -25,6 +25,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -178,7 +179,7 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
 [[nodiscard]] PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, render::Point pos,
                                         const PopupHover& previous);
 
-// One drawn pass later: the pulse of the brackets of a hovered planet and the frames of a hovered fleet icon.
+// One pass of the original later: the pulse of the brackets of a hovered planet and the frames of a hovered fleet icon.
 void popup_advance_animation(const StarSystemPopupArt& art, PopupHover& hover) noexcept;
 
 // The lines a paragraph breaks into (the original's printer: breaks at spaces, a word wider than the line is split).
@@ -217,6 +218,7 @@ public:
                                                  .star = map_.star}}
                          : std::nullopt;
     }
+    Transition tick() override;
     void draw(Surface& surface) override;
 
 private:
@@ -227,6 +229,7 @@ private:
     bool close_held_ = false;  // the left button went down on CLOSE
     bool close_lit_ = false;   // ... and the pointer is on it
     MapHooks map_{};
+    PassClock passes_{};
     std::uint32_t frame_counter_ = 0;
     PopupHover hover_{};
 };
@@ -253,6 +256,7 @@ private:
     render::Point origin_;
     Pick pick_;
     Close close_;
+    PassClock passes_{};
     std::uint32_t frame_counter_ = 0;
     PopupHover hover_{};
     Transition next_{};

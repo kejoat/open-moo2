@@ -125,6 +125,19 @@ Transition PicksAgainScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+Transition PicksAgainScreen::tick() {
+    if (passes_.tick() && !warning_.empty()) {
+        // The lights step 0..6 and back, one step per pass.
+        if (warning_frame_ == 0) {
+            warning_step_ = 1;
+        } else if (warning_frame_ == static_cast<std::int32_t>(kWarningBoxFrames) - 1) {
+            warning_step_ = -1;
+        }
+        warning_frame_ += warning_step_;
+    }
+    return Transition::stay();
+}
+
 void PicksAgainScreen::draw(Surface& surface) {
     const CustomRaceArt& sheet = *art_->sheet;
     const sim::PicksAgain& shown = warning_.empty() ? state_ : shown_;
@@ -136,13 +149,6 @@ void PicksAgainScreen::draw(Surface& surface) {
     }
     if (!warning_.empty()) {
         draw_warning_box(surface, *sheet.warning_box, *sheet.fonts, warning_, static_cast<std::size_t>(warning_frame_));
-        // The lights step 0..6 and back, one step per drawn pass.
-        if (warning_frame_ == 0) {
-            warning_step_ = 1;
-        } else if (warning_frame_ == static_cast<std::int32_t>(kWarningBoxFrames) - 1) {
-            warning_step_ = -1;
-        }
-        warning_frame_ += warning_step_;
     }
 }
 

@@ -1464,6 +1464,14 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+Transition StarSystemPopup::tick() {
+    if (passes_.tick()) {
+        frame_counter_ = (frame_counter_ + 1) % 32000;
+        popup_advance_animation(*art_, hover_);
+    }
+    return Transition::stay();
+}
+
 void StarSystemPopup::draw(Surface& surface) {
     draw_star_system_popup(surface, *art_, origin_, frame_counter_, hover_);
     if (close_lit_ && art_->close_pressed) {
@@ -1476,8 +1484,6 @@ void StarSystemPopup::draw(Surface& surface) {
             surface.clear_clip();
         }
     }
-    frame_counter_ = (frame_counter_ + 1) % 32000;
-    popup_advance_animation(*art_, hover_);
 }
 
 PlanetChoiceScreen::PlanetChoiceScreen(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin, Pick pick,
@@ -1507,13 +1513,15 @@ Transition PlanetChoiceScreen::handle(const InputEvent& event) {
 }
 
 Transition PlanetChoiceScreen::tick() {
+    if (passes_.tick()) {
+        frame_counter_ = (frame_counter_ + 1) % 32000;
+        popup_advance_animation(*art_, hover_);
+    }
     return std::exchange(next_, Transition::stay());
 }
 
 void PlanetChoiceScreen::draw(Surface& surface) {
     draw_star_system_popup(surface, *art_, origin_, frame_counter_, hover_);
-    frame_counter_ = (frame_counter_ + 1) % 32000;
-    popup_advance_animation(*art_, hover_);
 }
 
 }  // namespace openmoo2::ui

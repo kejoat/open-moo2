@@ -26,6 +26,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/wide_leaders.hpp"
@@ -194,6 +195,7 @@ public:
     [[nodiscard]] const LeadersLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
+    Transition tick() override;
     void draw(Surface& surface) override;
 
     [[nodiscard]] const LeadersState& state() const noexcept { return state_; }
@@ -209,6 +211,7 @@ public:
     }
 
 private:
+    PassClock passes_{};
     void canvas_changed() override;
     [[nodiscard]] std::size_t page() const noexcept { return state_.page == 0 ? 0 : 1; }
     [[nodiscard]] const sim::LeaderRow* row_of(std::int32_t record) const noexcept;

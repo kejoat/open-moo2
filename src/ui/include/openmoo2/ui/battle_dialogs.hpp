@@ -22,6 +22,7 @@
 #include "openmoo2/sim/colony_popup.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -110,11 +111,13 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "battle-target"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     void draw(Surface& surface) override;
 
 private:
     std::shared_ptr<const StarSystemPopupArt> art_;
     Pick pick_;
+    PassClock passes_{};
     std::uint32_t frame_counter_ = 0;
     PopupHover hover_{};
 };

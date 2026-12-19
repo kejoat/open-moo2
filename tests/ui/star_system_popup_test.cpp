@@ -3,6 +3,7 @@
 // The star system popup (issue #88, docs/re/star-system-popup.md) with synthetic pictures (popup_fixture.hpp).
 #include "openmoo2/ui/star_system_popup.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
 #include "openmoo2/content/data_files.hpp"
@@ -192,6 +193,27 @@ TEST_CASE("star system popup: a paragraph breaks at spaces", "[ui][popup]") {
     CHECK(lines[1] == "AA");
     CHECK(ui::wrap_paragraph(*art->fonts, style, "AA AA", 100).size() == 1);
     CHECK(ui::wrap_paragraph(*art->fonts, style, "AA\nAA", 100).size() == 2);
+}
+
+TEST_CASE("star system popup: the planets turn with the clock, not with every drawn picture (#276)", "[ui][popup]") {
+    ui::StarSystemPopup popup(load(test_view(true), "popup-clock"), kOrigin, {});
+    const auto picture = [&popup] {
+        ui::Surface surface;
+        surface.fill(3);
+        surface.set_palette(test_palette());
+        popup.draw(surface);
+        return surface.pixels();
+    };
+    const render::Framebuffer8 first = picture();
+    bool same = true;
+    for (int n = 0; n < 8; ++n) {
+        same = same && std::ranges::equal(picture().pixels(), first.pixels());
+    }
+    CHECK(same);
+    for (int t = 0; t < 4; ++t) {  // the first pass of the original
+        static_cast<void>(popup.tick());
+    }
+    CHECK_FALSE(std::ranges::equal(picture().pixels(), first.pixels()));
 }
 
 TEST_CASE("star system popup: own colony opens its screen, CLOSE and Escape close, the rest stays", "[ui][popup]") {
