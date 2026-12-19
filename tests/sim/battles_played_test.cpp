@@ -201,6 +201,7 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
         ts.options.tactical_combat_off = bc.tactical_off;  // the reference run sets the option, not the save
         ts.hull_names = hull_names;
         TurnHooks hooks;
+        hooks.battles_alone = true;  // the recorder's stand-ins
         for (int k = 1; k <= kTurnStepCount; ++k) {
             if (k != 5 && k != kStepTurnBattleSearch) {
                 hooks.replace[static_cast<std::size_t>(k)] = [](TurnState&) {};

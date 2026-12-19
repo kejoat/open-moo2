@@ -32,7 +32,8 @@ arguments). `--json`: keys `ran`, `passed`, `failed`, `skipped`, `unexpected_ski
   `refs:PATH` (under `local/refs`), `tmp:NAME` (a fresh output folder), `lit:TEXT`; `;` joins several.
   Several runs may use the same variable with different case folders; one test may run in several runs.
 - `excluded`: variables that only write dumps or select single cases or switch on extra output, each with the reason.
-- `allowed_skips`: test-name prefix and reason. Today: the RNG parity test (its recording needs a DOSBox run).
+- `allowed_skips`: test-name prefix and reason. Empty since 2026-12-19 (the RNG recording
+  was the last one).
 
 `original/tools/tests/test_reference_suite.py` fails when a variable read in `tests/` is in neither `env` nor `excluded`
 (and when the table names one that no test reads), so a new data-gated test cannot be forgotten.

@@ -89,6 +89,8 @@ precedes it (the instruction is `imul eax,[state],0x41C64E6D`).
   `local/tmp/rng-parity/`, git-ignored) replays them: **11996 of 11997 draws reproduced exactly** (result and state; the
   first call only syncs the start state), `srand` calls applied from the recording. No rejection occurred in this
   recording (steps = calls), so rejection and n = 0 stay covered by the unit tests only.
+  A second recording (2026-12-19, 29 turn ends of one game, 11,553 draws, 5 `srand` calls) is kept as a local reference of the
+  reference suite (`local/refs/rng/`).
 
 ## Findings for README / skill (to be merged by the main thread)
 

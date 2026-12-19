@@ -464,6 +464,7 @@ AiFleetEnv fleet_env(Ctx& c) {
     e.difficulty = ts.difficulty;
     e.num_planets = ts.num_planets;
     e.num_stars = ts.num_stars;
+    e.recalculate = !c.hooks.battles_alone;
     e.event9_running = ts.diplomacy.flux_state == 2 || ts.diplomacy.flux_state == 4 || ts.diplomacy.flux_state == 6;
     e.design = &c.r.design;
     e.combat = &c.r.combat;
@@ -1372,7 +1373,7 @@ void battle_gain_tech(Ctx& c, Ai& ai, ColonyLoss& loss, int player, int app) {
             for (int s = ts.num_stars - 1; s >= 0; --s) {
                 loss.star_masks(s);
             }
-        } else if (e.kind == ResearchEffectKind::recalc_colonies) {
+        } else if (e.kind == ResearchEffectKind::recalc_colonies && !c.hooks.battles_alone) {
             ai.player_calculations(e.player);
         }
     }
@@ -1844,6 +1845,9 @@ void battle_step(Ctx& c) {
         BattleEnv be;
         be.eliminate = [&c, &ts](int empire) {
             c.effect("battles", {9, empire});
+            if (c.hooks.battles_alone) {
+                return;
+            }
             Lend back;  // the loop's tables come back from the economy shell for the elimination
             lend_economy(back, ts);
             ts.rng = ts.economy_shell.rng;
@@ -2129,7 +2133,9 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     break;
                 case kStepTurnBattleSearch:
                     battle_step(c);
-                    refresh_owner_marks(c);
+                    if (!c.hooks.battles_alone) {
+                        refresh_owner_marks(c);
+                    }
                     break;
                 case kStepLeaderCrewTrainingStep:
                     crew_training(ts, c.r.small, c.r.leaders);

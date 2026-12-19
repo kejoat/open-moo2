@@ -85,6 +85,7 @@ struct AiFleetEnv {
     int galaxy_height = 0;
     int map_scale = 0;
     std::function<void(int, int)> declare_war{};  // Diplomacy::declare_war(a, b); empty: only the effect is recorded
+    bool recalculate = true;  // false: a governor's leaving does not recalculate his empire (TurnHooks::battles_alone)
 };
 
 // What leaves the fleet pass besides the tables: messages to the players and war declarations.
