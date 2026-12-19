@@ -98,6 +98,7 @@ openmoo2_add_module(ui
         src/surface.cpp
         src/tooltips.cpp
         src/video.cpp
+        src/wide_build.cpp
         src/wide_columns.cpp
         src/wide_fleets.cpp
         src/wide_leaders.cpp
