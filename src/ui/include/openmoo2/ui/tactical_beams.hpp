@@ -72,6 +72,8 @@ struct TacticalBeamFrame {
     std::array<formats::Vga6, 32> colours{};
     std::vector<audio::EffectOrder> effects{};
     int balls = 0;  // as TacticalVolley::balls, after this frame
+    // The units of the fighter stack are drawn apart, without their tremble, below the beams (a fighter attack).
+    bool fighters_apart = false;
 };
 
 // What the plan needs to know about a ship (or the planet slot) besides the event.
@@ -98,6 +100,12 @@ struct TacticalVolley {
 // What a stack of missiles does to ship `volley.to` with its middle at (event.x, event.y): the shield lights up once
 // where they came from, and the damage rises.
 [[nodiscard]] std::vector<TacticalBeamFrame> plan_stack_hit(const TacticalVolley& volley, const TacticalBeamArt* art);
+
+// What the fighters of a stack do in an attack on the ship (or stack) at `volley.event` (x2, y2): a beam from each of
+// their `units` (map pixels, relative to the stack's middle) until it is over, then the damage rises.
+[[nodiscard]] std::vector<TacticalBeamFrame> plan_fighter_attack(const TacticalVolley& volley,
+                                                                 const std::vector<render::Point>& units,
+                                                                 const TacticalBeamArt* art);
 
 void draw_beam_frame(Surface& surface, const TacticalArt& map, const TacticalPanelArt* panel,
                      const TacticalSetup& setup, const TacticalBeamFrame& frame);

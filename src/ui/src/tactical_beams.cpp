@@ -219,6 +219,7 @@ public:
 
     std::vector<TacticalBeamFrame> run();
     std::vector<TacticalBeamFrame> run_stack_hit();
+    std::vector<TacticalBeamFrame> run_fighters(const std::vector<Point>& units);
 
 private:
     struct Slot {
@@ -286,6 +287,7 @@ private:
     int balls_ = 0;
     int max_frames_ = 0;  // of the beam drawn last
     bool pierced_ = false;
+    bool bare_ = false;  // a fighter's beam
     bool shield_hit_ = false;
     int shield_state_ = 0;
     int shield_frame_ = 0;
@@ -321,10 +323,12 @@ void Plan::beam(std::size_t slot, const Look& look, const sim::TacticalShot& s, 
         k.hit = false;
     }
     const int range = range_of(a, b);
-    const int length = look.mix ? look.mix->length : look.length;
-    int speed = look.mix ? look.mix->speed : look.speed;
+    // A fighter's beam (bare_) has no muzzle flash and no explosion, nothing stops it short of the target, it lasts two
+    // frames at least, and one that is not mixed is short and slow.
+    const int length = look.mix ? look.mix->length : bare_ ? std::min(look.length, 20) : look.length;
+    int speed = look.mix ? look.mix->speed : bare_ ? 5 : look.speed;
     constexpr int kShortest = 60;
-    constexpr int kFewest = 3;
+    const int kFewest = bare_ ? 2 : 3;
     constexpr int kSlow = 6;  // a beam of more frames flies twice as fast
     const int shown = std::min(std::max(length, kShortest), range);
     if (std::max(kFewest, (range + shown) / speed) > kSlow) {
@@ -336,7 +340,7 @@ void Plan::beam(std::size_t slot, const Look& look, const sim::TacticalShot& s, 
     }
     const auto i = static_cast<int>(slot);
     const int burst = kEntryBurst + look.burst * 32 + i * 16 + way;
-    if (frame == 0) {
+    if (frame == 0 && !bare_) {
         picture(Op::Kind::centred, burst, 0, a);
         return;
     }
@@ -349,7 +353,7 @@ void Plan::beam(std::size_t slot, const Look& look, const sim::TacticalShot& s, 
         (void)rnd(3);
     }
     int stop = 0;
-    if (s.shield_hit && !s.hull_hit && !pierced_) {
+    if (s.shield_hit && !s.hull_hit && !pierced_ && !bare_) {
         stop = diameter() / 3;
     } else {
         pierced_ = true;
@@ -369,10 +373,10 @@ void Plan::beam(std::size_t slot, const Look& look, const sim::TacticalShot& s, 
         }
     }
     me.firing = frame < 3 || start == a;
-    if (me.firing) {
+    if (me.firing && !bare_) {
         picture(Op::Kind::centred, burst, frame % 3, a);
     }
-    if (me.hit && (s.hull_hit || s.shield_hit)) {
+    if (me.hit && (s.hull_hit || s.shield_hit) && !bare_) {
         const int k = frame < max_frames_ - 1 ? (frame - (range + 10) / speed - 1) % 5 : 7 - (max_frames_ - frame);
         constexpr int kPictures = 6;  // of its seven frames
         picture(Op::Kind::picture, kEntryExplosion + i, std::abs(k) % kPictures, {b.x - 8, b.y - 8});
@@ -661,6 +665,58 @@ std::vector<TacticalBeamFrame> Plan::run_stack_hit() {
     return out;
 }
 
+// One beam from each fighter (0xa9033), all in the first slot, frame after frame until the last one is over; then the
+// numbers of the damage rise like those of a stack's hit.
+std::vector<TacticalBeamFrame> Plan::run_fighters(const std::vector<Point>& units) {
+    std::vector<TacticalBeamFrame> out;
+    to_ = {e_.x2 - v_.view_x, e_.y2 - v_.view_y};
+    bare_ = true;
+    const auto look = look_of(e_.weapon, 0);
+    sim::TacticalShot s;
+    s.weapon = e_.weapon;
+    s.count = 1;
+    now_.colours = v_.colours;
+    if (look) {
+        const Point middle{e_.x - v_.view_x - 2, e_.y - v_.view_y - 2};
+        bool going = true;
+        for (int f = 0; going && out.size() < kMostFrames; ++f) {
+            now_.ops.clear();
+            now_.effects.clear();
+            now_.fighters_apart = true;
+            rng_ = sim::Rng(v_.seed);  // every frame's beams put the random state back when they are drawn
+            for (const Point& u : units) {
+                if (max_frames_ < f) {
+                    break;
+                }
+                beam(0, *look, s, {middle.x + u.x, middle.y + u.y}, to_, f);
+                if (f == 0) {
+                    play(look->sound);
+                } else if (max_frames_ - 1 == f) {
+                    play(look->sound, Order::Kind::fade);
+                }
+            }
+            going = max_frames_ > f;
+            now_.balls = balls_;
+            out.push_back(now_);
+        }
+    }
+    now_.fighters_apart = false;
+    now_.ops.clear();
+    now_.effects.clear();
+    if (!e_.at_stack && (e_.damage > 0 || e_.absorbed > 0)) {
+        const int aside = v_.to.hull * 8;
+        numbers_.push_back(
+            {.at = {to_.x + aside, to_.y - aside}, .damage = e_.damage, .absorbed = e_.absorbed, .right = true});
+        while (!numbers_.empty() && out.size() < kMostFrames) {
+            now_.ops.clear();
+            now_.effects.clear();
+            numbers();
+            out.push_back(now_);
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 int TacticalBeamArt::frames(int entry) const {
@@ -670,6 +726,11 @@ int TacticalBeamArt::frames(int entry) const {
 
 std::vector<TacticalBeamFrame> plan_beams(const TacticalVolley& volley, const TacticalBeamArt* art) {
     return Plan(volley, art).run();
+}
+
+std::vector<TacticalBeamFrame> plan_fighter_attack(const TacticalVolley& volley, const std::vector<Point>& units,
+                                                   const TacticalBeamArt* art) {
+    return Plan(volley, art).run_fighters(units);
 }
 
 std::vector<TacticalBeamFrame> plan_stack_hit(const TacticalVolley& volley, const TacticalBeamArt* art) {

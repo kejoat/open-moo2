@@ -40,6 +40,9 @@ struct TacticalFrame {
     TacticalMover mover{};  // slot -1: no ship is drawn apart
     // Where the stacks aimed at the moving ship are; null: nothing is aimed at it.
     std::shared_ptr<const sim::RecordTable> attackers{};
+    // A fighter stack that is drawn apart (an attack): its units stand where the stack is, without their tremble.
+    std::shared_ptr<const sim::RecordTable> fighters{};
+    int fighter = -1;
     std::vector<TacticalEffectOp> ops{};       // explosions, over the ship that is drawn apart
     std::int32_t ops_tick = 0;                 // of the engines of the ships among them
     std::optional<TacticalBeamFrame> beams{};  // drawn over everything on the map
@@ -143,7 +146,8 @@ struct TacticalFrameArt {
     const TacticalPanelArt* panel = nullptr;  // null: the bare panel and no stacks
     const sim::CombatRules* combat = nullptr;
     const sim::DesignRules* design = nullptr;
-    bool specials = false;  // the specials tab is on
+    bool specials = false;   // the specials tab is on
+    std::int32_t clock = 0;  // the time of day for the tremble of fighters, hundredths of a second
 };
 // The map with the stacks and the panel of a battle state: what the screen shows when nothing moves. `battle` and
 // `target` light the weapons that reach what is under the pointer; `in_panel`: the panel shows the ship of this state.
