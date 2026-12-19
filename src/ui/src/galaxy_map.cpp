@@ -736,7 +736,10 @@ bool GalaxyMapScreen::navigate(const InputEvent& event) {
 
 Transition GalaxyMapScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
-        return game_handler_ ? game_handler_() : Transition::pop();
+        if (!game_handler_) {
+            return Transition::pop();
+        }
+        return escape_opens_game_ ? game_handler_() : Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::character && event.character == 'g' &&
         game_handler_) {

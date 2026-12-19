@@ -197,7 +197,12 @@ public:
     using ColoniesHandler = std::function<Transition()>;
     void set_colonies_handler(ColoniesHandler handler) { colonies_handler_ = std::move(handler); }
     // The GAME button and Escape open the game menu; without a handler Escape closes the map.
-    void set_game_handler(std::function<Transition()> handler) { game_handler_ = std::move(handler); }
+    // `escape_opens`: Escape opens it too (Remake); in the original Escape does nothing on the map, only G and the
+    // button.
+    void set_game_handler(std::function<Transition()> handler, bool escape_opens) {
+        game_handler_ = std::move(handler);
+        escape_opens_game_ = escape_opens;
+    }
     // The same for the PLANETS button (the app pushes the planets list).
     using PlanetsHandler = std::function<Transition()>;
     void set_planets_handler(PlanetsHandler handler) { planets_handler_ = std::move(handler); }
@@ -281,6 +286,7 @@ private:
     StarHandler star_handler_{};
     ColoniesHandler colonies_handler_{};
     std::function<Transition()> game_handler_{};
+    bool escape_opens_game_ = false;
     ResearchHandler research_handler_{};
     PlanetsHandler planets_handler_{};
     LeadersHandler leaders_handler_{};

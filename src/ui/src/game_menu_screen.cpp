@@ -139,7 +139,7 @@ void GameMenuScreen::start_edit(std::size_t row) {
     edit.row = row;
     edit.text = r.state == SaveRow::State::empty ? art_->empty_slot : r.name;
     edit.cursor = edit.text.size();
-    edit.cursor_on = true;
+    edit.cursor_lit = true;
     state_.edit = std::move(edit);
     ticks_ = 0;
 }
@@ -402,7 +402,7 @@ Transition GameMenuScreen::handle(const InputEvent& event) {
 Transition GameMenuScreen::tick() {
     ++ticks_;
     if (state_.edit) {
-        state_.edit->cursor_on = (ticks_ / kSaveNameCursorTicks) % 2 == 0;
+        state_.edit->cursor_lit = (ticks_ / kSaveNameCursorTicks) % 2 == 0;
     }
     if (!closing_ && !state_.slide) {
         return Transition::stay();
