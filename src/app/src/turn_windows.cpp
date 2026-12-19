@@ -136,7 +136,7 @@ std::string goods_text(Session& session, const sim::TurnState& state, int empire
     if (const int tribute = state.players.u8(empire, 0x75F + viewer); tribute != 0) {
         return word(kGoodsTribute, '\x82', std::to_string(5 * tribute));
     }
-    if (const std::size_t tech = state.players.u8(empire, 0x767 + viewer); tech != 0) {
+    if (const auto tech = static_cast<std::size_t>(state.players.u8(empire, 0x767 + viewer)); tech != 0) {
         auto names = session.assets->tech_names();
         return names && kFirstApplicationName + tech < (*names)->size() ? (**names)[kFirstApplicationName + tech]
                                                                         : std::string{};
