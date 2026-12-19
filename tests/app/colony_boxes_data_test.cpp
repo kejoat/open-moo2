@@ -36,8 +36,11 @@ namespace {
 
 // Blends are rounded to the next palette colour, not always the same one as in the original.
 constexpr int kTolerance = 5;
-constexpr int kPhases = 6;  // the flashing repeats within 3 seconds
+// The flashing repeats within 3 seconds: every half second first, then the times between.
+constexpr int kRoundPhases = 6;
+constexpr int kPhases = 3 * kRoundPhases;
 constexpr int kPhaseTicks = ui::ScreenStack::kTicksPerSecond / 2;
+constexpr int kRoundTicks = kPhaseTicks / 3;
 
 std::vector<int> numbers(const std::string& text, std::size_t count) {
     std::stringstream in(text);
@@ -111,7 +114,7 @@ int differing(const Case& c, const std::shared_ptr<const content::GameRules>& ru
     stack.push(std::move(*map));
     stack.push(std::move(*screen));
     ui::Surface surface;
-    for (int n = 1 + phase * kPhaseTicks; n > 0; --n) {
+    for (int n = 1 + phase * kPhaseTicks + phase / kRoundPhases * kRoundTicks; n > 0; --n) {
         stack.tick();
     }
     stack.draw(surface);
