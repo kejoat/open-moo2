@@ -14,7 +14,7 @@ struct GameOptions {
     bool turn_summary = true;         // the reports after a turn end
     bool turn_wait = true;            // wait for a click at the end of the turn's movements
     bool enemy_moves = false;         // show the moves of other empires
-    bool expanding_help = false;      // help boxes open with an animation
+    bool expanding_help = false;      // the star system box and the fleet box grow when they open
     bool auto_select_ships = true;    // a fleet panel opens with its ships chosen
     bool animations = true;           // opening animations, the landing scene
     bool auto_select_colony = false;  // a star with an own colony opens the colony at once

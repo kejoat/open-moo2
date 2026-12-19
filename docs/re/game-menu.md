@@ -14,12 +14,8 @@ highlighted under the pointer.
 
 ## The help box (*verified*)
 
-The **right button** on an option of the settings page opens a help box for it (title and text from the help records); beside
-the panel, on every page, it opens a help box about leaving the menu; it never closes the menu. The remake's copy of this menu does
-not have them yet (its added dialogs do). Any click closes a help box. The box is the text box of the colony screens
-(`TEXTBOX.LBX`, [`build-screen.md`](build-screen.md) "Boxes"): x 130, centred vertically, height = text block + 85, the text block
-13 pixels a line + 8; title in font 4 at (20, 12) from the corner, text in font 2 from (20, 44), both left-aligned, body (18, 36, 14),
-shade (0, 14, 0) in 6-bit values.
+The **right button** on an option or a button opens its help box; beside the panel, on every page, the one about leaving the menu; it
+never closes the menu. Areas, records and the look of the box: [`help-areas.md`](help-areas.md).
 
 ## The slide (*static*)
 
@@ -80,7 +76,7 @@ save. The "meaning" column is *static* unless marked.
 | 0 | the turn summary opens after a turn | on |
 | 1 | wait for a click after the turn's movements | on |
 | 2 | show the moves of other empires | off |
-| 3 | help boxes open with an animation | off |
+| 3 | the star system box and the fleet box over the map grow when they open (0x70875, 0x83669, 0x8a6c2; the help boxes never do; the remake does not grow them yet) | off |
 | 4 | a fleet panel opens with its ships chosen | on |
 | 5 | animations: the menu's slide, the landing scene | on |
 | 6 | a star with an own colony opens the colony at once | off |

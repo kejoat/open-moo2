@@ -6,9 +6,9 @@
 //
 //   <save.GAM|main> <capture.png> [step]...
 //
-// The steps drive the real screens from the galaxy map (or the main menu): `click:x,y`, `right:x,y`, `k:X` a key (a
-// character or esc), `tick:N`, `ignore:x,y,w,h`, `pal191:r,g,b` the colour the
-// pulsing palette entry 191 had in the capture. The last step opens the help box; every pixel of the box is compared.
+// The steps drive the real screens from the galaxy map (or the main menu): `click:x,y`, `right:x,y`, `move:x,y`, `k:X`
+// a key (a character or esc), `tick:N`, `ignore:x,y,w,h`, `pal191:r,g,b` the colour the pulsing palette entry 191 had
+// in the capture. The last step opens the help box; every pixel of the box is compared.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -62,6 +62,9 @@ void run_step(ui::ScreenStack& stack, const std::string& step) {
              {ui::InputEvent::Type::mouse_move, ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
             e.type = type;
             stack.handle(e);
+            if (step.starts_with("move:")) {
+                break;
+            }
         }
     }
 }

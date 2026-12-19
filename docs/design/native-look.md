@@ -70,6 +70,8 @@ The row under the pointer is written as bright as a taken one; its box still sho
   thumb in its green. Arrow = one row, wheel = three rows, the thumb can be dragged, a press in the track brings it there.
   It is only drawn when there is something to scroll.
 - **Help box** (`HelpBoxScreen`, `draw_help_box`): the original's text box with a title. Any click or key closes it. The
+  original's own help boxes (a right click on a part of a screen, texts from the player's data) are `HelpWindow` with one table
+  per screen in `help_areas.*` (#258, [`../re/help-areas.md`](../re/help-areas.md)); a screen names its table in `Screen::help()`. The
   list of keys (F1, `KeyHelpScreen`) is one with two columns.
 - **Without game data** (tests) the screens work the same and draw nothing, so behaviour is tested with made-up data.
 

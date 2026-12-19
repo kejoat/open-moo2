@@ -343,8 +343,7 @@ the display (turns and chance of [`research.md`](research.md)). The app asks aga
 | research | 344-415 | research box | done (`kResearchReadout`) |
 
 **Right click** on any of them opens the original's help page (records 284 stardate, 286 money, 288 command points, 290 food, 291 freighters, 292 research,
-296 TURN; hot spot table at data 0x179768, 10 bytes per entry: record, x1, y1, x2, y2). The remake shows the pages of the five pictures
-(`HelpWindowScreen`), not yet those of the stardate and the TURN button. What the boxes look like: section "The boxes behind the panel values".
+296 TURN), in the remake too (#258, [`help-areas.md`](help-areas.md)). What the boxes look like: section "The boxes behind the panel values".
 
 **Not reproduced:** while the event that stops all travel runs, the routine also writes H string 224 with a pulsing colour at the top right of the
 map (right edge x 526, y 24, font 3; *static*).

@@ -125,7 +125,7 @@ Escape and the CANCEL button pop. `openmoo2 --load SAVE --research` opens it dir
 `OPENMOO2_RESEARCH_CASES` (lines `<save> <capture.png> [hover=<slot>,<line>] [ignore=x,y,w,h]...`).
 **Hook for the research commands:** `ResearchBoxScreen::set_pick_handler` (send the research command with field and app;
 the app installs it: a click on a line sends the command and closes the box). Not done: the advisor dialog (opaque, the same slots at x + 81 with the
-advisor picture), the detail screen of a header click, the help box, the pressed button frames.
+advisor picture), the detail screen of a header click, the help box of a technology, the pressed button frames.
 
 ## The new-game flow (#135)
 

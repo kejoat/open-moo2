@@ -75,8 +75,8 @@ std::vector<Named> all_tables() {
     const std::array<std::int16_t, 8> lines{104, 78, 100, -1, 1, 20, 23, 25};
     out.emplace_back("battle", help::battle(lines, false));
     out.emplace_back("battle", help::battle(lines, true));
-    for (const std::int16_t record : {help::kTurnSummary, help::kRaceReport, help::kPlayerAttacked, help::kPlanetChoice,
-                                      help::kBannerChoice, help::kAudience}) {
+    for (const std::int16_t record : {help::kTurnSummary, help::kRaceReport, help::kPlayerAttacked, help::kNewColony,
+                                      help::kPlanetChoice, help::kNamePrompt, help::kBannerChoice, help::kAudience}) {
         out.emplace_back("whole screen", help::whole_screen(record));
     }
     sim::FleetPanelView view;
