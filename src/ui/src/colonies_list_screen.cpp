@@ -38,6 +38,7 @@ constexpr std::size_t kFmtItemTurns = 0x27;
 constexpr std::size_t kFmtAutoTurns = 0x5C;
 constexpr std::size_t kFmtAutoOnly = 0x5D;
 constexpr std::size_t kBlockadeText = 0x86;
+constexpr std::size_t kRefitWord = 0x1BD;  // before the name of a ship that is being refitted
 constexpr std::size_t kFmtReserve = 0x76;
 constexpr std::size_t kFmtIncome = 0x6A;
 constexpr std::size_t kFmtPopulation = 0x72;
@@ -219,7 +220,7 @@ std::string ColoniesListTexts::item_name(const sim::ColoniesListRow& row) const 
         return tech && index < tech->size() ? (*tech)[index] : std::string{};
     }
     if (q <= -50) {
-        return row.item_label;
+        return row.refit ? std::format("{} {}", e_string(kRefitWord), row.item_label) : row.item_label;
     }
     const std::size_t special = special_item_string(q);
     return special != 0 ? e_string(special) : std::string{};
