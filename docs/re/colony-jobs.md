@@ -20,9 +20,10 @@ A job change is two clicks, with a "carried" state in between (a screen mode fla
    - a colonist that already has the job just works again (no change; clicking the row it came from undoes the pick-up);
    - otherwise the colonist takes the job if the new-job check allows it, and the colony is recalculated (verified: the two
      farmers dropped on the workers row became workers, industry 6 -> 9).
-   The check per colonist: kind 9 (class 3) may only farm; kind 8 (class 4) keeps its job; the colony must hold fewer than 42
-   working colonists; and nobody may be moved to farming on a planet that grows no food (colony byte +0xE0 = 0). Refusals show
-   a help text and leave the colonists carried (static; the first two rules and the planet rule were not provoked live).
+   The check per colonist: kind 9 (class 3) may only farm; kind 8 (class 4) keeps its job; the row must hold fewer than 42
+   working colonists; farmers also need a free field (colony byte +0xE0 = number of fields, 0 = no farming). They are checked one after
+   the other: the first who is refused stops the drop, those before him work in the new job, he and the others stay in
+   hand under a box with the reason (static; picking up a kind 9 colonist is verified 2026-12-19).
    A drop that finds no idle colonist left ends the carried state.
 
 ## Sending colonists to another colony (#251)
@@ -51,12 +52,18 @@ the turns under way. Within one star the colonists move at once, the report stil
 A transport is one of 25 four-byte records of the empire (count +0x40, records from +0x42, freighters owned +0x36, free ones +0x38);
 `sim::send_colonists` writes them like the original.
 
+The colony screen sends them through its system panel or its box with the colonies ([`colony-screen.md`](colony-screen.md) "Orders on the screen", #245).
+
+In the original the colonists in hand are idle in the game state; the remake keeps them only in the screen (a copy of the game without their work is
+shown) and gives one order when they are put down, so leaving the screen needs no clean-up.
+
 ## The command
 
 `MoveColonists{colony, pop, job}` = both clicks at once: pick up colonist `pop` (index in the colony's pop list), drop on
-`job`. Refusals (the sim refuses all or nothing instead of leaving the colonists carried): `bad_pop` (index past the pop
+`job`. When only some can take the job, they do and `CommandResult::rest` says why the others cannot (the screen keeps those in hand); the order
+is refused when nobody can: `bad_pop` (index past the pop
 count, job above 2), `pop_locked` (kind 9 picked, kind 9 sent to a job other than farming, kind 8 sent to another job),
-`no_food_here` (farming on a planet without food). The effect writes the job bits (7..8) and the working bit of the pop words
+`no_food_here` (farming on a planet without food), `job_full` (42 in the row, or no free field). The effect writes the job bits (7..8) and the working bit of the pop words
 and recalculates the colony (`Ai::colony_calculation`, as for BUY). The text form is `jobs <player> <colony> <pop> <job>`.
 
 `SendColonists{colony, pop, target, job, count}` = pick up and put down in another colony; job -1 keeps the jobs. The text form is

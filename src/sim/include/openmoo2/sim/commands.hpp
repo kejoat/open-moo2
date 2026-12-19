@@ -71,7 +71,9 @@ struct BuyProduction {
 
 // A click on a colonist icon of the colony screen followed by a click on a job row: the colonist `pop` and every
 // colonist from it on that is identical (same job, kind, race and origin) are taken off their work, then they and every
-// other unemployed colonist of the colony go to `job` (0 farmers, 1 workers, 2 scientists).
+// other unemployed colonist of the colony go to `job` (0 farmers, 1 workers, 2 scientists). The first one that may not
+// take the job ends it: the order is refused when that is the first of all, else it counts for those before
+// (CommandResult::rest names the reason) and the others work again as before.
 struct MoveColonists {
     std::uint16_t colony = 0;
     std::uint8_t pop = 0;  // index in the colony's population list
@@ -249,12 +251,20 @@ struct ScrapFreighters {
     friend bool operator==(const ScrapFreighters&, const ScrapFreighters&) = default;
 };
 
+// A building or satellite is sold for half its price (docs/re/colony-screen.md "Orders on the screen"): one per colony
+// and turn. building_refund (colony_orders.hpp) tells the price beforehand.
+struct SellBuilding {
+    std::uint16_t colony = 0;
+    std::uint8_t building = 0;  // building id 1..48
+    friend bool operator==(const SellBuilding&, const SellBuilding&) = default;
+};
+
 struct Command {
     PlayerId player = 0;  // the empire that gives the order
     std::variant<SetBuildQueue, BuyProduction, MoveColonists, ChooseResearch, MoveShips, ProposeTreaty, BreakTreaty,
                  DeclareWar, Surrender, ToggleIgnore, SetSpyMode, Demand, OfferGift, ExchangeTech, ColoniseShip,
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
-                 SendColonists>
+                 SendColonists, SellBuilding>
         order{};
     friend bool operator==(const Command&, const Command&) = default;
 };
@@ -280,6 +290,8 @@ enum class CommandRefusal : std::uint8_t {
     bad_pop,             // no colonist with that index in the colony
     pop_locked,          // the colonist cannot be taken off its work (a special kind) or may not take that job
     no_food_here,        // the planet grows no food: nobody can farm it
+    job_full,            // 42 colonists do this work already, or there is a farmer for every field
+    already_sold,        // a building of the colony was sold this turn
     cannot_settle,       // a colonist cannot go to the other colony (the message names the reason)
     bad_field,           // not a research field, or one the box does not list
     bad_app,             // the application is not one the field offers now
@@ -304,9 +316,10 @@ enum class CommandRefusal : std::uint8_t {
 
 struct CommandResult {
     CommandRefusal refusal = CommandRefusal::none;
-    std::string message{};        // one sentence with the values involved (own words, never game texts)
-    std::int32_t bc = 0;          // BUY: BC paid, or BC missing when refused for cannot_afford
-    std::int32_t production = 0;  // BUY: production points bought
+    std::string message{};  // one sentence with the values involved (own words, never game texts)
+    std::int32_t bc = 0;    // BUY: BC paid, or BC missing when refused for cannot_afford; a sale: BC received
+    CommandRefusal rest = CommandRefusal::none;  // MoveColonists: why some of them did not take the job
+    std::int32_t production = 0;                 // BUY: production points bought
     // Diplomacy: `answer` 1 when the other empire accepted (a treaty proposal), else 0; `reply` the number of its reply
     // message (an index into the player's own diplomacy texts, 0 = no new message); a counter-offer shows in
     // `offer_kind` (1 BC the player pays, 2 a system, 3 a tribute, 4 a technology) with the values it carries.
@@ -391,6 +404,7 @@ struct MovePlan {
 //   build-queue <player> <colony> <autobuild 0|1> <code> x7     buy <player> <colony>
 //   jobs <player> <colony> <pop> <job 0..2>     research <player> <field> <app>
 //   send <player> <colony> <pop> <target colony> <job -1..2> <count>
+//   sell <player> <colony> <building 1..48>
 //   move <player> <star> <colonise planet or -1> <ship> [<ship> ...]
 //   colonise <player> <ship> <0|1>     settle <player> <star> <planet or -1>     found <player> <ship> <planet>
 //   name-star <player> <star> <name>

@@ -19,6 +19,7 @@
 #include "movement_internal.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/colonist_transport.hpp"
+#include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "pop_words.hpp"
@@ -439,55 +440,48 @@ CommandResult move_colonists(EconomyState& st, const TurnRules& rules, PlayerId 
         return refuse(CommandRefusal::bad_pop,
                       std::format("colony {}: colonist {} does not exist ({} colonists)", c, o.pop, count));
     }
-    std::vector<std::uint32_t> pops(static_cast<std::size_t>(count));
-    for (int k = 0; k < count; ++k) {
-        pops[static_cast<std::size_t>(k)] = st.colonies.u32(c, cPopList + 4 * k);
-    }
-    const std::uint32_t picked = pops[o.pop];
+    const auto word = [&](int k) { return st.colonies.u32(c, cPopList + 4 * k); };
+    const std::uint32_t picked = word(o.pop);
     if ((picked & 0xFU) == kPopKindRequiredFarmer) {
         return refuse(CommandRefusal::pop_locked,
                       std::format("colony {}: colonist {} is of a kind that cannot be moved", c, o.pop));
     }
-    // Pick up: the colonist and every identical colonist after it stop working.
-    for (int k = o.pop; k < count; ++k) {
-        auto& pop = pops[static_cast<std::size_t>(k)];
-        if (pops_identical(picked, pop)) {
-            pop &= ~kPopEmployed;
+    std::vector<std::uint32_t> before;
+    for (int k = 0; k < count; ++k) {
+        before.push_back(word(k));
+        // Pick up: the colonist and every identical colonist after it stop working.
+        if (k >= o.pop && pops_identical(picked, before.back())) {
+            st.colonies.w32(c, cPopList + 4 * k, before.back() & ~kPopEmployed);
         }
     }
     // Drop: every idle colonist of the colony (also ones that were idle before) goes to the job.
-    const bool grows_food = st.colonies.u8(c, cHasFood) != 0;
-    int moved = 0;
+    int taken = 0;
+    CommandResult stopped;
     for (int k = 0; k < count; ++k) {
-        auto& pop = pops[static_cast<std::size_t>(k)];
+        std::uint32_t pop = word(k);
         if ((pop & kPopEmployed) != 0) {
             continue;
         }
-        if (pop_job(pop) != o.job) {
-            const int state = pop_state(pop);
-            if (state == 3 && o.job != 0) {
-                return refuse(CommandRefusal::pop_locked,
-                              std::format("colony {}: colonist {} (kind 9) can only farm", c, k));
+        if (stopped.ok() && pop_job(pop) != o.job) {
+            stopped = check_new_job(st.colonies, c, k, o.job);
+            if (stopped.ok()) {
+                pop = (pop & ~(3U << 7)) | (static_cast<std::uint32_t>(o.job) << 7);
             }
-            if (state == 4) {
-                return refuse(CommandRefusal::pop_locked,
-                              std::format("colony {}: colonist {} (kind 8) cannot change its job", c, k));
-            }
-            if (o.job == 0 && !grows_food) {
-                return refuse(CommandRefusal::no_food_here,
-                              std::format("colony {}: the planet grows no food, nobody can farm", c));
-            }
-            pop = (pop & ~(3U << 7)) | (static_cast<std::uint32_t>(o.job) << 7);
-            ++moved;
         }
-        pop |= kPopEmployed;
+        taken += stopped.ok() ? 1 : 0;
+        st.colonies.w32(c, cPopList + 4 * k, pop | kPopEmployed);
     }
-    for (int k = 0; k < count; ++k) {
-        st.colonies.w32(c, cPopList + 4 * k, pops[static_cast<std::size_t>(k)]);
+    if (taken == 0) {
+        for (int k = 0; k < count; ++k) {
+            st.colonies.w32(c, cPopList + 4 * k, before[static_cast<std::size_t>(k)]);
+        }
+        return stopped;
     }
     Ai(st, rules.economy, rules.ai).colony_calculation(c);
     return {.refusal = CommandRefusal::none,
-            .message = std::format("colony {}: {} colonist(s) now work as job {}", c, moved, o.job)};
+            .message = std::format("colony {}: {} colonist(s) now work as job {}{}{}", c, taken, o.job,
+                                   stopped.ok() ? "" : "; ", stopped.message),
+            .rest = stopped.refusal};
 }
 
 // ---- research choice (docs/re/research.md 4.1) ----
@@ -853,6 +847,9 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
                 return buy_production(st, rules, command.player, order);
             } else if constexpr (std::is_same_v<T, MoveColonists>) {
                 return move_colonists(st, rules, command.player, order);
+            } else if constexpr (std::is_same_v<T, SellBuilding>) {
+                CommandResult checked = check_colony(st, command.player, order.colony);
+                return checked.ok() ? sell_building(state, st, rules, command.player, order) : checked;
             } else {
                 return refuse(CommandRefusal::unsupported, "order handled before the economy loan");
             }
@@ -900,6 +897,10 @@ std::string_view to_string(CommandRefusal refusal) noexcept {
             return "pop-locked";
         case CommandRefusal::no_food_here:
             return "no-food-here";
+        case CommandRefusal::job_full:
+            return "job-full";
+        case CommandRefusal::already_sold:
+            return "already-sold";
         case CommandRefusal::cannot_settle:
             return "cannot-settle";
         case CommandRefusal::bad_field:
@@ -960,6 +961,8 @@ std::string to_text(const Command& command) {
                 return std::format("buy {} {}", command.player, order.colony);
             } else if constexpr (std::is_same_v<T, MoveColonists>) {
                 return std::format("jobs {} {} {} {}", command.player, order.colony, order.pop, order.job);
+            } else if constexpr (std::is_same_v<T, SellBuilding>) {
+                return std::format("sell {} {} {}", command.player, order.colony, order.building);
             } else if constexpr (std::is_same_v<T, SendColonists>) {
                 return std::format("send {} {} {} {} {} {}", command.player, order.from, order.pop, order.to, order.job,
                                    order.count);
@@ -1069,6 +1072,10 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() != 5) {
             return bad_count(4);
         }
+    } else if (kind == "sell") {
+        if (words.size() != 4) {
+            return bad_count(3);
+        }
     } else if (kind == "send") {
         if (words.size() != 7) {
             return bad_count(6);
@@ -1103,7 +1110,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         }
     } else {
         return Unexpected<std::string>{std::format(
-            "unknown command \"{}\" (known: build-queue, buy, jobs, send, research, move, colonise, settle, "
+            "unknown command \"{}\" (known: build-queue, buy, jobs, send, sell, research, move, colonise, settle, "
             "found, name-star, "
             "propose, break, "
             "war, surrender, ignore, spy-mode, demand, gift, exchange, tax, scrap-freighters"
@@ -1284,6 +1291,15 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         out.order = MoveColonists{.colony = static_cast<std::uint16_t>(*colony),
                                   .pop = static_cast<std::uint8_t>(*pop),
                                   .job = static_cast<std::uint8_t>(*job)};
+        return out;
+    }
+    if (kind == "sell") {
+        auto building = number(words[3], "building", 1, 48);
+        if (!building) {
+            return Unexpected<std::string>{building.error()};
+        }
+        out.order = SellBuilding{.colony = static_cast<std::uint16_t>(*colony),
+                                 .building = static_cast<std::uint8_t>(*building)};
         return out;
     }
     if (kind == "send") {

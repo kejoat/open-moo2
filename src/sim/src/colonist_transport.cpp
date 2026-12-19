@@ -205,13 +205,8 @@ CommandResult change_job(TurnState& ts, int c, int pop, int job, bool& changed) 
     if (job == kKeepJob || pop_job(w) == job) {
         return {};
     }
-    if (const int state = pop_state(w); state == 4 || (state == 3 && job != 0)) {
-        return refuse(CommandRefusal::pop_locked,
-                      std::format("colony {}: colonist {} (kind {}) cannot take job {}", c, pop, w & 0xFU, job));
-    }
-    if (job == 0 && ts.colonies.u8(c, cHasFood) == 0) {
-        return refuse(CommandRefusal::no_food_here,
-                      std::format("colony {}: the planet grows no food, nobody can farm", c));
+    if (CommandResult r = check_new_job(ts.colonies, c, pop, job); !r.ok()) {
+        return r;
     }
     ts.colonies.w32(c, cPopList + 4 * pop, (w & ~(3U << 7)) | (static_cast<std::uint32_t>(job) << 7));
     changed = true;

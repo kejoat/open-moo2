@@ -5,6 +5,9 @@
 // docs/re/colony-jobs.md). Not part of the public interface.
 #include <cstdint>
 
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/record_table.hpp"
+
 namespace openmoo2::sim::cmd {
 
 inline constexpr std::uint32_t kPopEmployed = 0x200;
@@ -24,5 +27,9 @@ inline bool pops_identical(std::uint32_t a, std::uint32_t b) {
     return pop_job(a) == pop_job(b) && pop_state(a) == pop_state(b) && (a & 0xFU) == (b & 0xFU) &&
            (a & kPopConquered) == (b & kPopConquered);
 }
+
+// Whether colonist `k` of colony `c` may start to work as `job`, another one than its own (docs/re/colony-jobs.md): the
+// kinds 8 and 9, 42 colonists in a row, a farmer for every field at most.
+[[nodiscard]] CommandResult check_new_job(const RecordTable& colonies, int c, int k, int job);
 
 }  // namespace openmoo2::sim::cmd
