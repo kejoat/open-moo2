@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The texts and small marks at the stars of the galaxy map (docs/re/galaxy-map.md "Star names", "Marks at a star").
+#include <cstdint>
+#include <optional>
+
+#include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/map_marks.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// Palette indices of colour slots 0 and 1 (the other slots repeat slot 1) per empire colour number, read from DOSBox
+// captures, and of the plain names of explored stars.
+inline constexpr std::uint8_t kPlainText[2] = {1, 12};
+inline constexpr std::uint8_t kEmpireText[8][2] = {{74, 79}, {99, 104},  {111, 116}, {12, 22},
+                                                   {63, 67}, {149, 154}, {46, 51},   {86, 91}};
+
+[[nodiscard]] std::size_t name_font(std::uint16_t scale) noexcept;
+[[nodiscard]] bool has_map_name(const sim::GalaxyView& view, std::size_t star) noexcept;
+
+// Names go under the star: centred on x + 1, top at y + half the star sprite's width - the star size. `shine` = the
+// name is marked. Draws the line under the name of a star the viewer has promised to another empire, too.
+void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, const MapViewport& viewport,
+                    std::size_t star, const std::optional<MapMarks::Shine>& shine = std::nullopt);
+
+// The viewer's gate buildings at a star: small pictures left and right below it.
+void draw_gate_marks(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
+                     const MapViewport& viewport);
+
+}  // namespace openmoo2::ui

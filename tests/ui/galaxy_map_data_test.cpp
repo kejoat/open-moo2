@@ -20,6 +20,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <sstream>
 #include <string>
@@ -95,10 +96,17 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
         std::vector<render::Rect> ignore;
         std::string word;
         bool text_only = false;
-        bool any_phase = false;
         bool turn_note = false;
         std::array<std::int32_t, 7> grow{-1};
-        bool any_pulse = false;
+        // The capture shows an unknown phase of these animations: each is turned to where it matches best.
+        struct Dial {
+            std::string name{};
+            int steps = 0;
+            std::function<void(ui::MapViewport&, int)> set{};
+        };
+        std::vector<Dial> dials;
+        std::optional<std::size_t> panel_fleet;
+        std::optional<ui::TripLine> trip;
         while (words >> word) {
             const auto eq = word.find('=');
             REQUIRE(eq != std::string::npos);
@@ -112,12 +120,49 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
                 for (std::size_t k = 0; k < 3; ++k) {
                     parallax[k] = {v[2 * k], v[2 * k + 1]};
                 }
-            } else if (key == "phase" && word == "phase=any") {
-                any_phase = true;
+            } else if (word == "phase=any") {
+                dials.push_back(
+                    {key, 8, [](ui::MapViewport& m, int k) { m.animation = static_cast<std::uint8_t>(k); }});
             } else if (key == "phase" && v.size() == 1) {
                 viewport.animation = static_cast<std::uint8_t>(v[0] & 7);
             } else if (word == "pulse=any") {
-                any_pulse = true;
+                dials.push_back({key, ui::kValuePulseTop + 1,
+                                 [](ui::MapViewport& m, int k) { m.value_pulse = static_cast<std::uint8_t>(k); }});
+            } else if (word == "hole=any") {
+                dials.push_back({key, static_cast<int>(ui::kBlackHoleFrames),
+                                 [](ui::MapViewport& m, int k) { m.black_hole_frame = static_cast<std::uint8_t>(k); }});
+            } else if (word == "name=any") {
+                dials.push_back({key, 8, [](ui::MapViewport& m, int k) {
+                                     ui::MapMarks run;
+                                     for (int n = 0; n < k; ++n) {
+                                         run.take_name(false);
+                                     }
+                                     m.marks.name = run.name;
+                                     m.marks.name_step = run.name_step;
+                                 }});
+                dials.push_back({"glow", 6, [](ui::MapViewport& m, int k) {
+                                     ui::MapMarks run;
+                                     for (int n = 0; n < k; ++n) {
+                                         run.take_name(true);
+                                     }
+                                     m.marks.glow = run.glow;
+                                     m.marks.glow_step = run.glow_step;
+                                 }});
+            } else if (word == "icon=any") {
+                dials.push_back({key, static_cast<int>(ui::kIconFrames), [](ui::MapViewport& m, int k) {
+                                     m.marks.icon_frame.fill(static_cast<std::uint8_t>(k));
+                                 }});
+            } else if (key == "hover" && v.size() == 1) {
+                viewport.marks.hover_star = static_cast<std::size_t>(v[0]);
+            } else if (key == "box" && v.size() == 1) {
+                viewport.marks.box_star = static_cast<std::size_t>(v[0]);
+            } else if (key == "hoverfleet" && v.size() == 1) {  // a number in the icon list
+                viewport.marks.hover_fleet = static_cast<std::size_t>(v[0]);
+            } else if (key == "panel" && v.size() == 1) {
+                panel_fleet = static_cast<std::size_t>(v[0]);
+            } else if (key == "trip" && v.size() == 3) {  // from an icon of the list to a star, 1 = green
+                trip = ui::TripLine{
+                    .icon = static_cast<std::size_t>(v[0]), .star = static_cast<std::size_t>(v[1]), .green = v[2] != 0};
             } else if (word.starts_with("grow=")) {
                 std::stringstream fields(word.substr(5));
                 for (std::int32_t& number : grow) {
@@ -141,6 +186,10 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
         const auto values = save::to_map_values(*save, view.viewer, rules->research, save_path);
         REQUIRE(values);
         view.values = *values;
+        if (panel_fleet) {
+            REQUIRE(*panel_fleet < view.fleets.size());
+            view.fleets[*panel_fleet].selected = true;
+        }
         auto art = ui::load_galaxy_map_art(assets, view);
         REQUIRE(art);
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
@@ -149,37 +198,38 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
         REQUIRE(png);
         REQUIRE(png->width == 640);
         REQUIRE(png->height == 480);
-        if (any_phase || any_pulse) {
-            // The capture shows an unknown phase of the movement lines or of the red numbers' glow: take the one that
-            // matches best.
-            std::size_t best_diff = ~std::size_t{0};
-            std::uint8_t best_phase = 0;
-            for (std::uint8_t p = 0; p < (any_phase ? 8 : ui::kValuePulseTop + 1); ++p) {
-                (any_phase ? viewport.animation : viewport.value_pulse) = p;
-                ui::Surface probe;
-                ui::draw_galaxy_map(probe, **art, view, viewport, parallax);
-                const formats::Palette probe_pal = probe.rgb_palette();
-                std::size_t diff = 0;
-                for (std::int32_t y = 0; y < 480; ++y) {
-                    for (std::int32_t x = 0; x < 640; ++x) {
-                        const formats::Rgb c = probe_pal.colors[probe.pixels().at({x, y})];
-                        const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
-                        if ((png->rgb[at] != c.r || png->rgb[at + 1] != c.g || png->rgb[at + 2] != c.b) &&
-                            !inside(ignore, {x, y})) {
-                            ++diff;
-                        }
+        const auto differing = [&] {
+            ui::Surface probe;
+            ui::draw_galaxy_map(probe, **art, view, viewport, parallax, nullptr, trip ? &*trip : nullptr);
+            const formats::Palette probe_pal = probe.rgb_palette();
+            std::size_t diff = 0;
+            for (std::int32_t y = 0; y < 480; ++y) {
+                for (std::int32_t x = 0; x < 640; ++x) {
+                    const formats::Rgb c = probe_pal.colors[probe.pixels().at({x, y})];
+                    const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                    if ((png->rgb[at] != c.r || png->rgb[at + 1] != c.g || png->rgb[at + 2] != c.b) &&
+                        !inside(ignore, {x, y})) {
+                        ++diff;
                     }
                 }
-                if (diff < best_diff) {
+            }
+            return diff;
+        };
+        for (const Dial& dial : dials) {
+            std::size_t best_diff = ~std::size_t{0};
+            int best = 0;
+            for (int k = 0; k < dial.steps; ++k) {
+                dial.set(viewport, k);
+                if (const std::size_t diff = differing(); diff < best_diff) {
                     best_diff = diff;
-                    best_phase = p;
+                    best = k;
                 }
             }
-            (any_phase ? viewport.animation : viewport.value_pulse) = best_phase;
-            WARN(capture_path << ": best phase " << static_cast<int>(best_phase));
+            dial.set(viewport, best);
+            WARN(capture_path << ": best " << dial.name << " " << best);
         }
         ui::Surface surface;
-        ui::draw_galaxy_map(surface, **art, view, viewport, parallax);
+        ui::draw_galaxy_map(surface, **art, view, viewport, parallax, nullptr, trip ? &*trip : nullptr);
         if (grow[0] >= 0) {
             ui::draw_growing_frame(surface, {grow[0], grow[1]}, {grow[2], grow[3], grow[4], grow[5]}, grow[6],
                                    save->header.rng_seed);

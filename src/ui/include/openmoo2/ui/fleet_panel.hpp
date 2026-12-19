@@ -154,6 +154,7 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     Transition uncovered() override;
+    [[nodiscard]] std::optional<LiveBox> live_box() const override { return LiveBox{.box = layout_.box}; }
     void draw(Surface& surface) override;
 
     [[nodiscard]] const PanelState& state() const noexcept { return state_; }

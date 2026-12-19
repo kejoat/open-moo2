@@ -52,6 +52,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "tax-box"; }
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kTaxRate, HelpLook::map); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
+    [[nodiscard]] bool disables_map() const noexcept override { return true; }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
@@ -95,6 +96,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "freighter-box"; }
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kFreighters, HelpLook::map); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
+    [[nodiscard]] bool disables_map() const noexcept override { return true; }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
@@ -121,6 +123,7 @@ public:
                      std::string title, std::string text, std::uint8_t text_base = kNoticeTextBaseMap);
     [[nodiscard]] std::string_view name() const noexcept override { return "summary-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
+    [[nodiscard]] bool disables_map() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
     [[nodiscard]] const std::string& text() const noexcept { return text_; }

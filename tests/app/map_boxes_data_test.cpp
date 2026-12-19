@@ -7,8 +7,9 @@
 //   case <save.GAM> <capture.png> [step]...
 //
 // Steps: `click:x,y`, `rclick:x,y`, `down:x,y` (the button stays down), `move:x,y`, `k:X` a key (a character, esc or
-// f1..f9), `tick:N`, `ignore:x,y,w,h` (the capture's mouse pointer). The whole screen is compared; the game runs in
-// Classic without options. OPENMOO2_SCREEN_DUMP: diff_dump.hpp.
+// f1..f9), `tick:N`, `ignore:x,y,w,h` (the capture's mouse pointer), `until:N` after the last step (the capture shows
+// an unknown phase of the animations: up to N ticks until the screen is equal). The whole screen is compared; the game
+// runs in Classic without options. OPENMOO2_SCREEN_DUMP: diff_dump.hpp.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -121,16 +122,20 @@ TEST_CASE("map boxes: the screen equals DOSBox captures of the original (needs M
         ui::Surface surface;
         stack.draw(surface);
         std::vector<render::Rect> ignore;
+        int until = 0;
         while (words >> word) {
             if (word.starts_with("ignore:")) {
                 const auto r = numbers(word.substr(7), 4);
                 ignore.push_back({r[0], r[1], r[2], r[3]});
                 continue;
             }
+            if (word.starts_with("until:")) {
+                until = std::stoi(word.substr(6));
+                continue;
+            }
             run_step(stack, word);
             stack.draw(surface);
         }
-        const formats::Palette pal = surface.rgb_palette();
         std::ifstream cap(content::from_utf8(capture), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
         auto png = formats::decode_png(bytes);
@@ -139,24 +144,41 @@ TEST_CASE("map boxes: the screen equals DOSBox captures of the original (needs M
         REQUIRE(png->height == 480);
         int differ = 0;
         render::Point first{-1, -1};
-        for (std::int32_t y = 0; y < 480; ++y) {
-            for (std::int32_t x = 0; x < 640; ++x) {
-                const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
-                const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
-                const bool same = png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b;
-                const bool skip =
-                    std::ranges::any_of(ignore, [&](const render::Rect& r) { return r.contains({x, y}); });
-                if (!same && !skip) {
-                    if (differ == 0) {
-                        first = {x, y};
+        int best = 640 * 480 + 1;
+        ui::Surface nearest;
+        const auto compare = [&] {  // gives up where an earlier phase was already better
+            differ = 0;
+            const formats::Palette pal = surface.rgb_palette();
+            for (std::int32_t y = 0; y < 480; ++y) {
+                for (std::int32_t x = 0; x < 640; ++x) {
+                    const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
+                    const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                    const bool same = png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b;
+                    const bool skip =
+                        std::ranges::any_of(ignore, [&](const render::Rect& r) { return r.contains({x, y}); });
+                    if (!same && !skip) {
+                        if (differ == 0) {
+                            first = {x, y};
+                        }
+                        if (++differ >= best) {
+                            return;
+                        }
                     }
-                    ++differ;
                 }
             }
+            best = differ;
+            nearest = surface;
+        };
+        compare();
+        for (int left = until; left > 0 && differ != 0; --left) {
+            stack.tick();
+            stack.draw(surface);
+            compare();
         }
-        test::dump_screen_case(capture, surface, pal, *png);
-        INFO(differ << " pixels differ, first at " << first.x << "," << first.y);
-        CHECK(differ == 0);
+        const formats::Palette pal = nearest.rgb_palette();
+        test::dump_screen_case(capture, nearest, pal, *png);
+        INFO(best << " pixels differ, first at " << first.x << "," << first.y);
+        CHECK(best == 0);
         ++checked;
     }
     CHECK(checked > 0);

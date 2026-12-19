@@ -19,6 +19,7 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "map-zoom"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
+    [[nodiscard]] bool disables_map() const noexcept override { return true; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;

@@ -811,7 +811,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
                                         ui::Transition again = box_at_once(galaxy->open_star(star));
                                         return again.next ? ui::Transition::replace(std::move(again.next))
                                                           : ui::Transition::pop();
-                                    }});
+                                    },
+                                .star = star});
         }
         const render::Point box = ui::popup_origin(place.anchor);
         return grow_open(session, place.anchor, {box.x, box.y, ui::kPopupSize.w, ui::kPopupSize.h}, std::move(t),

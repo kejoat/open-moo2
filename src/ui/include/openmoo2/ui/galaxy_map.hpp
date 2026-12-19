@@ -3,9 +3,8 @@
 #pragma once
 // The galaxy map, read-only (issue #61, milestone M3), Classic presentation: the original's static layers drawn in the
 // original's order and with its clipping (docs/re/galaxy-map.md, verified pixel for pixel against DOSBox captures
-// 2026-12-13): starfield, frame, nebulae, wormhole lines, star names, black holes, stars, fleet icons (#108, #222). Not
-// drawn yet: the small icons beside stars, the selection blink of a fleet, the texts and buttons of the panels, the
-// mouse cursor, star twinkling and the black-hole animation. Movement lines and "eta" texts of fleets are drawn (#113).
+// 2026-12-13): starfield, frame, nebulae, wormhole lines, star names, black holes, gate marks, movement lines (#113),
+// stars, fleet icons (#108, #222), marked names and icons (#254).
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -14,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
@@ -25,6 +25,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/map_camera.hpp"
 #include "openmoo2/ui/map_layout.hpp"
+#include "openmoo2/ui/map_marks.hpp"
 #include "openmoo2/ui/map_values.hpp"
 #include "openmoo2/ui/map_zoom.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -85,6 +86,8 @@ struct MapViewport {
     std::uint8_t black_hole_frame = 0;  // 0..15: the frame of the black hole animation
     std::uint8_t value_pulse = 0;       // 0..8: the glow of the panel's negative values
     bool relocation_lines = true;       // the settings' switch (GameOptions::relocation_lines)
+    MapMarks marks{};                   // names and icons the pointer and the open boxes mark
+    bool turn_button = true;            // false: only the frame's picture of it (Screen::disables_map)
 
     // The part of the galaxy `camera` shows on the map window of `layout` (the rest as in `*this`).
     [[nodiscard]] MapViewport seen_by(const MapCamera& camera, const MapExtent& extent,
@@ -125,6 +128,11 @@ struct GalaxyMapArt {
     // Fleet icons by picture and step (only the pictures of the view are loaded), frame 0, and the four pictures
     // BUFFER0.LBX 205 + step whose sizes give the centring offsets of icons in transit.
     std::array<std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps>, kFleetPictures> fleet_icons{};
+    std::array<std::array<std::vector<std::shared_ptr<const render::Sprite>>, kSpriteSteps>, kFleetPictures>
+        fleet_icon_frames{};  // the frames after the first: a marked icon plays them
+    // BUFFER0.LBX 21 and 33, each with the small one behind it: the marks of the two kinds of gates (the second kind
+    // first); only when the view has some.
+    std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 2> gate_marks{};
     std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps> fleet_anchors{};
     // BUFFER0.LBX 205 + (3 - step): the picture whose size centres the end of a movement line on an icon.
     std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps> line_anchors{};
@@ -184,6 +192,7 @@ public:
     Transition handle(const InputEvent& event) override;
     // The pattern of the movement lines moves one step every kTicksPerStep screen ticks.
     Transition tick() override;
+    void tick_below(std::optional<render::Point> pointer) override;
     void draw(Surface& surface) override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
 
@@ -343,6 +352,8 @@ private:
     std::int32_t zoom_step_ = 0;
     render::Point pointer_{};
     void look();  // takes the viewport and the parallax from the camera
+    void run_clock(std::optional<render::Point> pointer);
+    void mark_pointer(std::optional<render::Point> pointer);  // which star or icon the pointer is on
     MapCamera* camera_ = nullptr;
     MapNavigator navigator_{};
     MapLayout map_layout_{};

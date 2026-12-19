@@ -36,6 +36,12 @@ struct Star {
     std::array<std::uint8_t, kMaxPlayers> colonies{};  // colonies of empire n at the star (from the colony table)
     // Star +0x54: the star where empire n's new ships of this star go, 0xFFFF (or no star's number) = they stay.
     std::array<std::uint16_t, kMaxPlayers> relocation{};
+    bool outposts_only = false;                        // every colony at the star is an outpost (and there is one)
+    // Star +0x67 + n: the empire to which empire n has promised the star (docs/re/diplomacy-actions.md), none = 8 up.
+    std::array<std::uint8_t, kMaxPlayers> promised_to{kNoOwner, kNoOwner, kNoOwner, kNoOwner,
+                                                      kNoOwner, kNoOwner, kNoOwner, kNoOwner};
+    std::uint8_t gate_first_empires = 0;   // star +0x3F: bit n = empire n has the first kind of gate there
+    std::uint8_t gate_second_empires = 0;  // star +0x40: the same for the second kind
 };
 
 // A nebula: picture kind 0..11, placed with its top-left corner at (x, y) in galaxy coordinates.

@@ -7,6 +7,7 @@
 #include <format>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/fields.hpp"
 #include "openmoo2/save/planets_list.hpp"
 
@@ -154,6 +155,8 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                                                 outside(s.color, 0, sim::kStarClasses - 1)))};
         }
         std::array<std::uint8_t, sim::kMaxPlayers> colonies{};
+        std::size_t outposts = 0;
+        std::size_t others = 0;
         for (const std::uint16_t planet : s.orbit) {
             if (planet >= save.planets.size() || save.planets[planet].colony >= save.colonies.size()) {
                 continue;
@@ -161,6 +164,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
             const Colony& colony = save.colonies[save.planets[planet].colony];
             if (colony.used() && colony.owner < sim::kMaxPlayers) {
                 ++colonies[colony.owner];
+                ++(colony.raw[kColonyOutpostOffset] != 0 ? outposts : others);
             }
         }
         std::array<std::uint16_t, sim::kMaxPlayers> relocation{};
@@ -178,6 +182,22 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
                                   .wormhole = s.raw[kStarWormholePartnerOffset],
                                   .colonies = colonies,
                                   .relocation = relocation});
+        sim::Star star{.name = s.name,
+                       .x = s.x,
+                       .y = s.y,
+                       .size = s.size,
+                       .spectral = static_cast<sim::StarClass>(s.color),
+                       .owner = s.unk20,
+                       .explored_by = s.raw[kStarExploredOffset],
+                       .wormhole = s.raw[kStarWormholePartnerOffset],
+                       .colonies = colonies,
+                       .outposts_only = outposts != 0 && others == 0,
+                       .gate_first_empires = s.raw[kStarGateFirstOffset],
+                       .gate_second_empires = s.raw[kStarGateSecondOffset]};
+        for (std::size_t n = 0; n < sim::kMaxPlayers; ++n) {
+            star.promised_to[n] = s.raw[kStarPromisedToOffset + n];
+        }
+        g.galaxy.stars.push_back(std::move(star));
     }
     const std::size_t empires = std::min<std::size_t>(save.players.size(), sim::kMaxPlayers);
     for (std::size_t i = 0; i < empires; ++i) {

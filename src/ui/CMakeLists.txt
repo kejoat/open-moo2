@@ -75,6 +75,7 @@ openmoo2_add_module(ui
         src/science_screen.cpp
         src/landing_screen.cpp
         src/native_look.cpp
+        src/map_star_names.cpp
         src/map_values.cpp
         src/new_game_screens.cpp
         src/news_screen.cpp
