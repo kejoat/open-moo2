@@ -31,6 +31,7 @@
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "openmoo2/ui/video.hpp"
+#include "turn_box.hpp"
 
 namespace openmoo2::app {
 
@@ -252,6 +253,7 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
     if (err.empty()) {
         arm_research_prompt(session, **next);
         arm_next_turn(session, **next);
+        arm_turn_box(session, **next);
     }
     if (session.game_end) {
         // The game is over: clips, score screens and the hall of fame take the map's place (#207).

@@ -17,6 +17,7 @@ openmoo2_add_module(app
         src/input_script.cpp
         src/map_boxes.cpp
         src/original_map_keys.cpp
+        src/turn_box.cpp
         src/new_game.cpp
         src/planet_facts.cpp
         src/options.cpp

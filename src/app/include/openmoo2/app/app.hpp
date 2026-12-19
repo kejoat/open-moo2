@@ -101,6 +101,12 @@ struct GameEnd {
 };
 
 // The game's data while a save is open: the data folder and the decoded pictures, kept for the whole session.
+// A box over the map that was open when the turn ended (app/src/turn_box.hpp).
+struct TurnBox {
+    bool fleet = false;        // a fleet panel, else a star box
+    std::uint16_t number = 0;  // the slot of its first ship, or the star
+};
+
 struct Session {
     std::unique_ptr<content::DataFiles> files;
     std::unique_ptr<ui::Assets> assets;
@@ -170,6 +176,7 @@ struct Session {
     std::uint16_t viewer = 0;  // the player the screens show the game for
     // The colony without a project whose screen opened last among the windows after a turn.
     std::optional<std::uint16_t> idle_colony_shown{};
+    std::optional<TurnBox> turn_box{};  // opens again after the turn
     // Which wording of a message of another empire is shown; unset = it follows the date (the tests try them all).
     std::optional<std::uint32_t> message_wording{};
     // The planet of a colony just founded by a colony ship (YES of the colonise question): the landing scene, the star
@@ -192,6 +199,7 @@ struct Session {
         report_tab = std::make_shared<std::size_t>(0);
         council_plan.reset();
         idle_colony_shown.reset();
+        turn_box.reset();
         pending_landing.reset();
         pending_reports.clear();
         pending_news.clear();

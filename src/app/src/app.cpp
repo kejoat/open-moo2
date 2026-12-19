@@ -115,6 +115,7 @@
 #include "original_map_keys.hpp"
 #include "planet_facts.hpp"
 #include "settings_effects.hpp"
+#include "turn_box.hpp"
 #include "turn_run.hpp"
 #include "turn_windows.hpp"
 #include "wide_stage.hpp"
@@ -800,19 +801,23 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             t.next->set_frame_shift(place.shift);
         }
         if (auto* box = dynamic_cast<ui::StarSystemPopup*>(t.next.get())) {
-            box->set_map_hooks({.pass = [galaxy](const ui::InputEvent& event) { return galaxy->pass_for(event); },
-                                .open_fleet = [galaxy, star](std::uint8_t owner) -> ui::Transition {
-                                    const auto icon = sim::fleet_at_star(galaxy->view(), star, owner);
-                                    return icon ? galaxy->open_fleet(*icon) : ui::Transition::stay();
-                                },
-                                .reopen =
-                                    [&session, galaxy, star] {
-                                        refresh_map(session, *galaxy);
-                                        ui::Transition again = box_at_once(galaxy->open_star(star));
-                                        return again.next ? ui::Transition::replace(std::move(again.next))
-                                                          : ui::Transition::pop();
-                                    },
-                                .star = star});
+            box->set_map_hooks(
+                {.pass =
+                     [&session, galaxy, star](const ui::InputEvent& event) {
+                         keep_turn_box(session, *galaxy, event, {.number = static_cast<std::uint16_t>(star)});
+                         return galaxy->pass_for(event);
+                     },
+                 .open_fleet = [galaxy, star](std::uint8_t owner) -> ui::Transition {
+                     const auto icon = sim::fleet_at_star(galaxy->view(), star, owner);
+                     return icon ? galaxy->open_fleet(*icon) : ui::Transition::stay();
+                 },
+                 .reopen =
+                     [&session, galaxy, star] {
+                         refresh_map(session, *galaxy);
+                         ui::Transition again = box_at_once(galaxy->open_star(star));
+                         return again.next ? ui::Transition::replace(std::move(again.next)) : ui::Transition::pop();
+                     },
+                 .star = star});
         }
         const render::Point box = ui::popup_origin(place.anchor);
         return grow_open(session, place.anchor, {box.x, box.y, ui::kPopupSize.w, ui::kPopupSize.h}, std::move(t),
@@ -895,6 +900,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     map->set_refresh([&session, seen = session.revision](ui::GalaxyMapScreen& self) mutable {
         if (std::exchange(seen, session.revision) != session.revision) {
             refresh_map(session, self);
+        }
+        if (!self.has_start_prompt()) {
+            session.turn_box.reset();  // the player is back on the map without a turn end
         }
     });
     // The FLEETS button opens the fleets screen.
@@ -1277,7 +1285,11 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     }
     hooks.star_at = [&map](render::Point at) { return map.star_at(at); };
     hooks.navigate = [&map](const ui::InputEvent& event) { return map.navigate(event); };
-    hooks.pass = [&map](const ui::InputEvent& event) { return map.pass_for(event); };
+    hooks.pass = [&session, &map, ship = view->ships.empty() ? std::uint16_t{0} : view->ships.front().slot](
+                     const ui::InputEvent& event) {
+        keep_turn_box(session, map, event, {.fleet = true, .number = ship});
+        return map.pass_for(event);
+    };
     hooks.open_star = [&map](std::size_t star) { return map.open_star(star); };
     hooks.reopen = [&session, &map,
                     ship = view->ships.empty() ? std::nullopt : std::optional{view->ships.front().slot}] {
@@ -1510,7 +1522,7 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         return show(std::move(*window));
     }
     finish_turn_windows(session);
-    return ui::Transition::stay();
+    return open_turn_box(session, map);
 }
 
 // The map below the boxes shows the game after a command.
