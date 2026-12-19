@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "openmoo2/ui/tactical_anim.hpp"
+#include "tactical_formations.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -175,6 +176,40 @@ void TacticalPlayer::record_stacks(const sim::TacticalEvent& event, const sim::T
             for (TacticalBeamFrame& beams : plan_stack_hit(v, beam_art_.get())) {
                 TacticalFrame f = frame_of(state, kTick);
                 std::ranges::copy(beams.effects, std::back_inserter(pending_));
+                f.beams = std::move(beams);
+                add(std::move(f));
+            }
+            break;
+        }
+        case Kind::fighter_attack: {
+            const sim::RecordTable& K = state.combat.stacks;
+            const int m = event.target;
+            TacticalVolley v = volley_of(event, state);
+            if (!event.at_stack) {
+                v.to = beam_ship(*whole(state), event.ship);
+            }
+            std::vector<render::Point> units;
+            for (const render::Point d : tactical_formation({.kind = 4,
+                                                             .weapon = K.i16(m, sim::mf::weapon),
+                                                             .count = K.i16(m, sim::mf::count),
+                                                             .facing = K.u8(m, sim::mf::facing),
+                                                             .stardate = state.stardate})) {
+                units.push_back(d);
+            }
+            sim::TacticalState apart = state;
+            apart.combat.stacks.w16(m, sim::mf::weapon, 0);  // the screen is drawn without them, they are put on later
+            const auto still = whole(apart);
+            const auto stacks = std::make_shared<const sim::RecordTable>(K);
+            for (TacticalBeamFrame& beams : plan_fighter_attack(v, units, beam_art_.get())) {
+                TacticalFrame f = frame_of(state, kTick);
+                if (beams.fighters_apart) {
+                    f.scene = still;
+                    f.fighters = stacks;
+                    f.fighter = m;
+                }
+                std::ranges::copy(beams.effects, std::back_inserter(pending_));
+                beam_colours_ = beams.colours;
+                beam_balls_ = beams.balls;
                 f.beams = std::move(beams);
                 add(std::move(f));
             }

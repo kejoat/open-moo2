@@ -158,6 +158,7 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
         case Kind::stacks_step:
         case Kind::stack_field:
         case Kind::stack_hit:
+        case Kind::fighter_attack:
             record_stacks(event, state);
             break;
         case Kind::break_up:
@@ -230,7 +231,8 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
         return;
     }
     surface.set_clip(kTacticalMapClip);
-    draw_tactical_stacks(surface, *art.panel, state, *art.combat, setup.tick, setup.stacks_apart ? setup.hidden : -1);
+    draw_tactical_stacks(surface, *art.panel, state, *art.combat, setup.tick, setup.stacks_apart ? setup.hidden : -1,
+                         art.clock);
     surface.clear_clip();
     const TacticalPanel panel = tactical_panel(in_panel != nullptr ? *in_panel : state, battle, *art.combat, art.design,
                                                art.panel->texts, shown, art.specials, target);
@@ -263,10 +265,13 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
         draw_tactical_mover(surface, *art.map, setup, frame.mover);
         if (frame.attackers && art.panel != nullptr && art.combat != nullptr) {
             draw_tactical_attackers(surface, *art.panel, scene.state, *frame.attackers, *art.combat, frame.mover.tick,
-                                    frame.mover.slot);
+                                    frame.mover.slot, art.clock);
         }
     }
     draw_tactical_effects(surface, *art.map, setup, frame.ops_tick, frame.ops);
+    if (frame.fighter >= 0 && frame.fighters && art.panel != nullptr) {
+        draw_tactical_fighters(surface, *art.panel, scene.state, *frame.fighters, frame.tick, frame.fighter);
+    }
     if (frame.beams) {
         draw_beam_frame(surface, *art.map, art.panel, setup, *frame.beams);
     }

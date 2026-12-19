@@ -2179,29 +2179,53 @@ void TacticalBattle::fighter_attack(int m, int t, int x, int y, int facing) {
         K.w8(m, mf::shots, K.u8(m, mf::shots) - 1);
         return;
     }
+    int damage = 0;
+    int absorbed = 0;
     if (w != 0x1E) {
-        (void)c_.fighter_beam(m, facing, K.u8(m, mf::target_is_stack));
+        const auto [d, a] = c_.fighter_beam(m, facing, K.u8(m, mf::target_is_stack));
+        damage = s16(damage + d);
+        absorbed = s16(absorbed + a);
         if (w != 0x1D) {
             K.w8(m, mf::shots, K.u8(m, mf::shots) - 1);
         }
     }
     if (K.u8(m, mf::shots) != 0 && w != 0x1F) {
-        (void)c_.fighter_bomb(m, facing);
+        const auto [d, a] = c_.fighter_bomb(m, facing);
+        damage = s16(damage + d);
+        absorbed = s16(absorbed + a);
         K.w8(m, mf::shots, K.u8(m, mf::shots) - 1);
     }
-    if (effects_on()) {  // 0x3e1a4: the attack animation first centres the view on the target
+    if (effects_on() && s_.super_fast == 0) {  // 0x3e1a4: the attack animation first centres the view on the target
         const int tt = K.i16(m, mf::target);
-        if (K.u8(m, mf::target_is_stack) == 0) {
+        const bool at_stack = K.u8(m, mf::target_is_stack) != 0;
+        bool snapped = false;
+        if (!at_stack) {
             if (completely_on_screen(tt) == 0) {
                 snap_view(ships().u8(tt, sf::grid_x), ships().u8(tt, sf::grid_y));
+                snapped = true;
             }
         } else {
             const int gx = K.i16(tt, mf::x) / 20;
             const int gy = K.i16(tt, mf::y) / 20;
             if (on_screen(gx, gy) == 0) {
                 snap_view(gx, gy);
+                snapped = true;
             }
         }
+        if (snapped) {  // the screen is drawn once with the new view
+            tell({.kind = TacticalEvent::Kind::view, .ship = tt});
+        }
+        tell({.kind = TacticalEvent::Kind::fighter_attack,
+              .ship = tt,
+              .target = m,
+              .at_stack = at_stack,
+              .x = K.i16(m, mf::x),
+              .y = K.i16(m, mf::y),
+              .x2 = s16(x),
+              .y2 = s16(y),
+              .weapon = c_.fighter_beam_weapon(K.i16(m, mf::owner)),
+              .damage = damage,
+              .absorbed = absorbed});
     }
 }
 

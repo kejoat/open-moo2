@@ -1155,7 +1155,8 @@ void TacticalScreen::draw(Surface& surface) {
         return;
     }
     const TacticalRun& r = *run_;
-    const TacticalFrameArt art{art_.get(), r.panel.get(), r.combat, r.design, specials_};
+    TacticalFrameArt art{art_.get(), r.panel.get(), r.combat, r.design, specials_};
+    art.clock = static_cast<std::int32_t>(ticks_);
     if (animating()) {
         draw_tactical_frame(surface, art, player_->front());
         return;

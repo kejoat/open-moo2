@@ -45,24 +45,26 @@ struct TacticalHarm {
 
 struct TacticalEvent {
     enum class Kind : std::uint8_t {
-        flight_begin,  // `ship` starts from pixel (x, y) to (x2, y2); turns and flight steps follow
-        turn_begin,    // `ship` is ordered to turn where it is, its move points are still there
-        turn_step,     // `ship` has turned to its next facing
-        flight_step,   // `ship` has come to pixel (x, y) and looks to `facing`
-        flight_end,    // `ship` has arrived
-        fire_begin,    // `ship` is about to fire: nothing of it is counted yet
-        view,          // the whole screen is drawn again: the view has been moved, or an explosion is over
-        volley,        // `ship` at pixel (x, y) has fired `shots` at `target` (a stack: `at_stack`) at pixel (x2, y2)
-        stacks_begin,  // the turn of the stacks of a side begins
-        launch,        // `ship` has launched a stack of `weapon`; its first steps follow
-        stacks_step,   // the stacks have flown one step
-        stack_field,   // the field round `ship`, middle (x, y), has caught units of a stack at (x2, y2)
-        stack_hit,     // a stack has hit `ship`, middle (x, y), from direction `facing`: `damage` and `absorbed`
-        break_up,      // `ship` at pixel (x, y) is about to fall apart; `roll` 1..3 picks the sound
-        blast,         // a blast of kind `sphere` starts at `ship` at pixel (x, y) and reaches the ships of `harm` (no
-                       // damage yet); `roll` 1: with one more sound
-        blast_step,    // its picture `frame`: the ships of `shaken` are drawn aside
-        blast_harm,    // its damage, after the last picture: `harm`
+        flight_begin,    // `ship` starts from pixel (x, y) to (x2, y2); turns and flight steps follow
+        turn_begin,      // `ship` is ordered to turn where it is, its move points are still there
+        turn_step,       // `ship` has turned to its next facing
+        flight_step,     // `ship` has come to pixel (x, y) and looks to `facing`
+        flight_end,      // `ship` has arrived
+        fire_begin,      // `ship` is about to fire: nothing of it is counted yet
+        view,            // the whole screen is drawn again: the view has been moved, or an explosion is over
+        volley,          // `ship` at pixel (x, y) has fired `shots` at `target` (a stack: `at_stack`) at pixel (x2, y2)
+        stacks_begin,    // the turn of the stacks of a side begins
+        launch,          // `ship` has launched a stack of `weapon`; its first steps follow
+        stacks_step,     // the stacks have flown one step
+        stack_field,     // the field round `ship`, middle (x, y), has caught units of a stack at (x2, y2)
+        stack_hit,       // a stack has hit `ship`, middle (x, y), from direction `facing`: `damage` and `absorbed`
+        fighter_attack,  // the fighters of stack `target`, middle (x, y), have attacked `ship` (the stack `ship` when
+                         // `at_stack`) at pixel (x2, y2) with `weapon`'s beam: `damage` and `absorbed` is what it did
+        break_up,        // `ship` at pixel (x, y) is about to fall apart; `roll` 1..3 picks the sound
+        blast,       // a blast of kind `sphere` starts at `ship` at pixel (x, y) and reaches the ships of `harm` (no
+                     // damage yet); `roll` 1: with one more sound
+        blast_step,  // its picture `frame`: the ships of `shaken` are drawn aside
+        blast_harm,  // its damage, after the last picture: `harm`
     };
     Kind kind = Kind::flight_begin;
     int ship = -1;

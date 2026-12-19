@@ -311,7 +311,8 @@ std::int32_t stack_half(int kind, int weapon) {
 }
 // All units of the stack round `at`.
 void put_units(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
-               const sim::RecordTable& K, int kind, int stack, std::int32_t tick, render::Point at) {
+               const sim::RecordTable& K, int kind, int stack, std::int32_t tick, render::Point at,
+               std::int32_t clock = -1) {
     const int weapon = K.i16(stack, mf::weapon);
     const std::int32_t half = stack_half(kind, weapon);
     std::size_t unit = 0;
@@ -320,7 +321,14 @@ void put_units(Surface& surface, const TacticalPanelArt& art, const sim::Tactica
                                                      .count = K.i16(stack, mf::count),
                                                      .facing = K.u8(stack, mf::facing),
                                                      .stardate = state.stardate})) {
-        put(surface, stack_sprite(art, state, K, kind, stack, tick, unit++), {at.x + d.x - half, at.y + d.y - half});
+        render::Point shake{};
+        if (clock >= 0 && kind == 4 && tick % 3 == 0) {  // every third picture each fighter trembles by a pixel
+            sim::Rng rng(static_cast<std::uint32_t>(clock + static_cast<std::int32_t>(unit) + stack));
+            shake.x = static_cast<std::int32_t>(rng.rnd(3)) - 2;
+            shake.y = static_cast<std::int32_t>(rng.rnd(3)) - 2;
+        }
+        put(surface, stack_sprite(art, state, K, kind, stack, tick, unit++),
+            {at.x + d.x - half + shake.x, at.y + d.y - half + shake.y});
     }
 }
 
@@ -599,31 +607,37 @@ TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::Tactica
 
 namespace {
 void draw_stack(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
-                const sim::RecordTable& K, const sim::CombatRules& rules, std::int32_t tick, int m) {
+                const sim::RecordTable& K, const sim::CombatRules& rules, std::int32_t tick, int m,
+                std::int32_t clock) {
     const int weapon = K.i16(m, mf::weapon);
     const int kind = weapon_kind(rules, weapon);
-    const std::int32_t shake = kind == 4 ? (tick / 3 + m) % 3 - 1 : 0;  // fighters tremble by a pixel
     put_units(surface, art, state, K, kind, m, tick,
-              {K.i16(m, mf::x) - state.view_x * 20 + shake, K.i16(m, mf::y) - state.view_y * 20 - shake});
+              {K.i16(m, mf::x) - state.view_x * 20, K.i16(m, mf::y) - state.view_y * 20}, clock);
 }
 }  // namespace
 
 void draw_tactical_stacks(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
-                          const sim::CombatRules& rules, std::int32_t tick, int without) {
+                          const sim::CombatRules& rules, std::int32_t tick, int without, std::int32_t clock) {
     const sim::RecordTable& K = state.combat.stacks;
     for (int m = std::min(sim::kTacticalStacks, K.count()) - 1; m >= 0; --m) {
         if (K.i16(m, mf::weapon) > 0 && (without < 0 || K.i16(m, mf::target) != without)) {
-            draw_stack(surface, art, state, K, rules, tick, m);
+            draw_stack(surface, art, state, K, rules, tick, m, clock);
         }
     }
 }
 
+void draw_tactical_fighters(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
+                            const sim::RecordTable& stacks, std::int32_t tick, int stack) {
+    put_units(surface, art, state, stacks, 4, stack, tick,
+              {stacks.i16(stack, mf::x) - state.view_x * 20, stacks.i16(stack, mf::y) - state.view_y * 20});
+}
+
 void draw_tactical_attackers(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                              const sim::RecordTable& stacks, const sim::CombatRules& rules, std::int32_t tick,
-                             int target) {
+                             int target, std::int32_t clock) {
     for (int m = 0; m < std::min(sim::kTacticalStacks, stacks.count()); ++m) {
         if (stacks.i16(m, mf::weapon) > 0 && stacks.i16(m, mf::target) == target) {
-            draw_stack(surface, art, state, stacks, rules, tick, m);
+            draw_stack(surface, art, state, stacks, rules, tick, m, clock);
         }
     }
 }
