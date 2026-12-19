@@ -22,6 +22,9 @@ namespace openmoo2::app {
 [[nodiscard]] ui::Transition grow_open(const Session& session, render::Point from, render::Rect box,
                                        ui::Transition opened, std::int32_t frame_shift);
 
+// The box of `opened` without the growing frame: a box that comes back after an order does not grow again.
+[[nodiscard]] ui::Transition box_at_once(ui::Transition opened);
+
 // The colony screen of `colony` opens: the running game notes it as the last one of its star.
 void note_colony_opened(Session& session, std::uint16_t colony);
 

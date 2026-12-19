@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The switches of the settings page in the running program (#259). Synthetic data.
+#include "../../src/app/src/settings_effects.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 
+#include "../../src/app/src/auto_turn.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/player_marks.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/turn_note.hpp"
 
 using namespace openmoo2;
 
@@ -61,4 +67,53 @@ TEST_CASE("settings: the running game's map follows the switch for relocation li
         const int target = map->view().stars[s].relocation_to;
         CHECK(target == (word < 36 ? word : 0xFFFF));
     }
+}
+
+TEST_CASE("settings: a box that comes back after an order does not grow again", "[app][settings-switches]") {
+    Game g;
+    setup(g, "openmoo2-switch-grow");
+    REQUIRE(app::open_galaxy_map(g.options, g.session).has_value());
+    const auto open = [&g] {
+        return app::grow_open(g.session, {100, 100}, {180, 148, 347, 273},
+                              ui::Transition::push(std::make_unique<ui::TurnNoteScreen>(nullptr, nullptr)), 0);
+    };
+    g.session.options.expanding_help = false;
+    CHECK(open().next->name() == "turn-note");
+    g.session.options.expanding_help = true;
+    CHECK(open().next->name() == "growing-box");
+    CHECK(app::box_at_once(open()).next->name() == "turn-note");
+    CHECK(app::box_at_once(ui::Transition::stay()).next == nullptr);
+}
+
+TEST_CASE("settings: a turn is quiet without a mark for the player and without strangers at his stars",
+          "[app][settings-switches]") {
+    Game g;
+    setup(g, "openmoo2-switch-quiet");
+    REQUIRE(app::open_galaxy_map(g.options, g.session).has_value());
+    auto changed = std::make_shared<save::SaveFile>(*g.session.save);
+    save::SaveFile& game = *changed;
+    game.header.raw[save::kDifficultyOffset] = 2;  // the synthetic bytes are random
+    g.session.save = changed;
+    g.session.viewer = 0;
+    game.tail[save::kInterestingOffset - save::kTailOffset] = 0;
+    const auto turn = save::to_turn_state(game, "s.gam");
+    INFO((turn ? std::string{"read"} : turn.error().message));
+    REQUIRE(turn);
+    sim::GalaxyView map;
+    CHECK(app::quiet_turn(g.session, map));
+    game.tail[save::kInterestingOffset - save::kTailOffset] = 1;
+    CHECK_FALSE(app::quiet_turn(g.session, map));
+    game.tail[save::kInterestingOffset - save::kTailOffset] = 0;
+
+    sim::FleetSight fleet;
+    fleet.owner = 1;
+    fleet.members = {3};
+    map.fleets.push_back(fleet);
+    game.ships[3].star_or_trip = 500 + 7;  // on its way to star 7
+    game.stars[7].raw[0x38] = 0b10;        // a colony of the other empire only
+    CHECK(app::quiet_turn(g.session, map));
+    game.stars[7].raw[0x38] = 0b11;  // one of the player's, too
+    CHECK_FALSE(app::quiet_turn(g.session, map));
+    map.fleets[0].owner = 0;  // his own fleet
+    CHECK(app::quiet_turn(g.session, map));
 }

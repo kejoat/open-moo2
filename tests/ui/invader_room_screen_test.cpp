@@ -23,7 +23,12 @@ TEST_CASE("invaders' room: the animation repeats from its loop picture, a key or
         }
     }
     CHECK(seen == std::vector<std::size_t>{0, 1, 2, 3, 4, 3, 4, 3, 4});
-    CHECK(ticks == 53);  // eight pictures of 2 / 18.2 seconds at 60 ticks per second
+    CHECK(ticks == 53);                       // eight pictures of 2 / 18.2 seconds at 60 ticks per second
+    ui::InvaderRoomScreen still(art, false);  // the settings' animations are off (#259)
+    for (int t = 0; t < 60; ++t) {
+        (void)still.tick();
+    }
+    CHECK(still.frame() == 0);
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_move;
     CHECK(screen.handle(e).kind == ui::Transition::Kind::stay);
