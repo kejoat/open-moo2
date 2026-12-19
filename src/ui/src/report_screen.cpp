@@ -503,12 +503,15 @@ bool click_technology_lists(const ReportArt& art, ReportState& state, render::Po
     return false;
 }
 
-void apply_list_pulse(Surface& surface, int step, int period) {
-    // The chosen entry's colour (palette entry 191) pulses between the two ends seen in captures (a triangle wave; the
-    // original's period is not measured, hypothesis).
-    const int half = period / 2;
-    const int phase = step < half ? step : period - step;
-    const int r = 9 + 30 * phase / half;
+int list_pulse_red(int step) noexcept {
+    constexpr int kRed[kListPulseSteps] = {39, 31, 23, 15, 9, 17, 25, 33};
+    return kRed[((step % kListPulseSteps) + kListPulseSteps) % kListPulseSteps];
+}
+
+void apply_list_pulse(Surface& surface, int step) {
+    // The chosen entry's colour (palette entry 191); only its red part is measured, green and blue follow it as the
+    // captures show (hypothesis).
+    const int r = list_pulse_red(step);
     formats::Vga6Palette pal = surface.palette();
     pal[kSelectedColour] = {static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(r + 23),
                             static_cast<std::uint8_t>((r - 9) * 7 / 30)};
@@ -575,13 +578,15 @@ Transition ReportScreen::handle(const InputEvent& event) {
 }
 
 Transition ReportScreen::tick() {
-    pulse_ = (pulse_ + 1) % kPulsePeriod;
+    if (pulse_clock_.tick()) {
+        pulse_ = (pulse_ + 1) % kListPulseSteps;
+    }
     return Transition::stay();
 }
 
 void ReportScreen::draw(Surface& surface) {
     draw_report(surface, *art_, view_, state_);
-    apply_list_pulse(surface, pulse_, kPulsePeriod);
+    apply_list_pulse(surface, pulse_);
 }
 
 }  // namespace openmoo2::ui

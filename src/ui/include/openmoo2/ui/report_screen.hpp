@@ -22,6 +22,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/report_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -102,8 +103,12 @@ void draw_technology_lists(Surface& surface, const ReportArt& art, const ReportS
 // One page forwards or back (`step` 1 or -1) when there is one; the new page starts with its first entry chosen.
 void turn_technology_page(const ReportArt& art, ReportState& state, int step);
 bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at);
-// The pulsing colour of the chosen entry at `step` of `period` steps.
-void apply_list_pulse(Surface& surface, int step, int period);
+// The pulsing colour of the chosen entry: a round of kListPulseSteps steps, one step a pass of the original's loop (two
+// timer ticks, so a round takes 0.88 s; measured on the information screen, #277). `list_pulse_red` is the red part of
+// the colour at `step` (measured 39, 31, 23, 15, 9, 17, 25, 33, the ends cut at 9 and 39).
+inline constexpr int kListPulseSteps = 8;
+[[nodiscard]] int list_pulse_red(int step) noexcept;
+void apply_list_pulse(Surface& surface, int step);
 
 class ReportScreen final : public Screen {
 public:
@@ -126,7 +131,7 @@ private:
     ReportState state_{};
     std::shared_ptr<std::size_t> remembered_{};
     int pulse_ = 0;  // position in the pulse of the chosen entry's colour
-    static constexpr int kPulsePeriod = 120;
+    PassClock pulse_clock_{PassClock::kHalfTimerPasses};
 };
 
 }  // namespace openmoo2::ui

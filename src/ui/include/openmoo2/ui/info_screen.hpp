@@ -157,6 +157,8 @@ private:
     ColonyHandler colony_handler_{};
     Keep keep_{};
     int pulse_ = 0;
+    PassClock pulse_clock_{
+        PassClock::kHalfTimerPasses};  // the colour of the chosen entry: a step every two timer ticks
 };
 
 }  // namespace openmoo2::ui
