@@ -34,6 +34,7 @@ constexpr std::size_t kShipsPerColour = 45;
 constexpr std::size_t kShipPaletteEntry = 44;  // inside a colour block: the 1 x 2 picture with colours 32..63
 constexpr std::size_t kPlanetsPerType = 6;     // sizes 0..4, then the palette picture (colours 224..255)
 constexpr std::size_t kFontPalette = 3;
+constexpr std::uint8_t kLegalBoxColour = 0x81;
 constexpr std::uint8_t kClearColour = 1;  // black in the combat palette
 constexpr std::uint8_t kScanLineColour = 199;
 constexpr std::uint8_t kCellBoxColour = 177;
@@ -459,6 +460,18 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
         }
     }
 
+    for (const render::ClipRect& box :
+         setup.legal_boxes) {  // options panel (hypothesis: before the grid and the ships)
+        for (std::int32_t y = box.y1; y <= box.y2 && y <= kTacticalMapClip.y2; ++y) {
+            for (std::int32_t x = box.x1; x <= box.x2; ++x) {
+                surface.pixels().put({x, y}, setup.nebula ? 0 : kLegalBoxColour);
+            }
+        }
+    }
+    if (setup.grid_lines) {
+        draw_tactical_grid(surface);
+    }
+
     const auto cell_x = [&](std::int32_t x) { return (x - setup.view_x) * kTacticalCell; };
     const auto cell_y = [&](std::int32_t y) { return (y - setup.view_y) * kTacticalCell; };
     for (const TacticalShip& s : setup.ships) {
@@ -704,9 +717,16 @@ void TacticalScreen::start() {
     TacticalRun& r = *run_;
     battle_ = std::make_unique<sim::TacticalBattle>(r.state, *r.combat, *r.rules, r.pictures, r.options);
     battle_->on_colony_hits(r.colony_hits);
+    options_.switches[TacticalSwitch::speed] = r.state.super_fast == 1;
+    options_.switches[TacticalSwitch::missile_warning] = r.state.impact_test == 1;
+    options_.switches[TacticalSwitch::shields] = r.state.saved_cc == 1;
+    options_.switches[TacticalSwitch::legal_boxes] = r.legal_boxes;
+    options_.switches[TacticalSwitch::grid] = r.grid;
     if (r.animations) {
         player_ = std::make_unique<TacticalPlayer>([this](const sim::TacticalState& state) {
-            return tactical_setup_at(state, setup_.viewer, mouse_, camera_.get());
+            TacticalSetup next = tactical_setup_at(state, setup_.viewer, mouse_, camera_.get());
+            apply_switches(next, state);
+            return next;
         });
         player_->set_beam_art(art_ ? art_->beams : nullptr);
         player_->set_effect_art(art_ ? art_->effects : nullptr);
@@ -719,6 +739,7 @@ void TacticalScreen::start() {
         r.state.auto_attacker = 1;
         r.state.auto_defender = 1;
     }
+    apply_switches(setup_, r.state);
 }
 
 TacticalSetup tactical_setup_at(const sim::TacticalState& s, std::int32_t viewer, std::optional<render::Point> mouse,
@@ -751,6 +772,7 @@ void TacticalScreen::update() {
     }
     setup_ = tactical_setup_at(s, setup_.viewer, waiting() ? mouse_ : std::nullopt, camera_.get());
     setup_.tick = tick;
+    apply_switches(setup_, s);
 }
 
 void TacticalScreen::close_box_sound() {
@@ -850,6 +872,7 @@ Transition TacticalScreen::tick() {
         ++setup_.tick;  // the screen is drawn once per timer tick while nothing happens
     }
     timer_ = timer;
+    options_.step();
     if (animating() && !playable()) {
         show_next_frame();  // the last animations of a battle that has ended
     } else if (playable()) {
@@ -903,14 +926,17 @@ Transition TacticalScreen::notice(int message) {
     return Transition::push(std::make_unique<NoticeBoxScreen>(art.notice, art.fonts, art.texts.message(message)));
 }
 
-Transition TacticalScreen::ask(int message, const sim::TacticalOrder& order) {
+Transition TacticalScreen::ask(int message, const sim::TacticalOrder& order, bool close_options) {
     if (!run_->panel) {
         return Transition::stay();
     }
     const TacticalPanelArt& art = *run_->panel;
-    return Transition::push(
-        std::make_unique<ConfirmBoxScreen>(art.confirm, art.fonts, art.texts.message(message), [this, order](bool yes) {
+    return Transition::push(std::make_unique<ConfirmBoxScreen>(
+        art.confirm, art.fonts, art.texts.message(message), [this, order, close_options](bool yes) {
             if (yes) {
+                if (close_options) {
+                    options_.close();  // the original slides the panel away before the ship is destroyed
+                }
                 this->order(order);
             }
         }));
@@ -979,15 +1005,87 @@ Transition TacticalScreen::press(TacticalButton button) {
             return order({Kind::wait});
         case TacticalButton::done:
             return order({Kind::done});
-        case TacticalButton::options:  // only the self destruct of the original's options panel
-            if (waiting()) {
-                const sim::TacticalOrder destruct{Kind::self_destruct};
-                return battle_->order_check(destruct) == sim::TacticalRefusal::none ? ask(tm::self_destruct, destruct)
-                                                                                    : order(destruct);
+        case TacticalButton::options:  // the options panel slides over the map (docs/re/tactical-combat-screen.md)
+            if (options_.wanted()) {
+                options_.close();
+            } else {
+                options_.open();
             }
             break;
     }
     return Transition::stay();
+}
+
+Transition TacticalScreen::self_destruct() {
+    if (!waiting()) {
+        return Transition::stay();
+    }
+    const sim::TacticalOrder destruct{sim::TacticalOrder::Kind::self_destruct};
+    return battle_->order_check(destruct) == sim::TacticalRefusal::none ? ask(tm::self_destruct, destruct, true)
+                                                                        : order(destruct);
+}
+
+// A switch of the options panel: the speed, the missile warning and the shields live in the battle state; the grid and
+// the move boxes are drawn from the set-up.
+void TacticalScreen::flip(TacticalSwitch which) {
+    bool& on = options_.switches[which];
+    on = !on;
+    sim::TacticalState& s = run_->state;
+    switch (which) {
+        case TacticalSwitch::missile_warning:
+            s.impact_test = on ? 1 : 0;
+            break;
+        case TacticalSwitch::speed:
+            s.super_fast = on ? 1 : 0;
+            break;
+        case TacticalSwitch::shields:
+            s.saved_cc = on ? 1 : 0;
+            break;
+        case TacticalSwitch::legal_boxes:
+        case TacticalSwitch::grid:
+            break;
+    }
+    update();
+}
+
+Transition TacticalScreen::click_options(const TacticalOptionsHit& hit) {
+    using What = TacticalOptionsHit::What;
+    switch (hit.what) {
+        case What::flip:
+            flip(hit.which);
+            break;
+        case What::info:
+            options_.close();
+            break;
+        case What::self_destruct:
+            return self_destruct();
+        case What::nothing:
+            break;
+    }
+    return Transition::stay();
+}
+
+// The set-up of the switches that only the screen draws.
+void TacticalScreen::apply_switches(TacticalSetup& setup, const sim::TacticalState& state) const {
+    setup.grid_lines = options_.switches[TacticalSwitch::grid];
+    setup.legal_boxes.clear();
+    if (!options_.switches[TacticalSwitch::legal_boxes] || state.current <= 0 || state.current >= state.combat.count) {
+        return;
+    }
+    const std::int32_t size =
+        (static_cast<std::int32_t>(ring_size(state.combat.ships.u8(state.current, sim::sf::hull_class))) + 1) *
+        kTacticalCell;
+    for (std::int32_t x = 0; x < kTacticalViewCells; ++x) {
+        for (std::int32_t y = 0; y < kTacticalViewRows; ++y) {
+            const std::int32_t gx = x + state.view_x, gy = y + state.view_y;
+            if (gx < sim::kTacticalGridW && gy < sim::kTacticalGridH &&
+                state.grid[static_cast<std::size_t>(gx) * sim::kTacticalGridH + static_cast<std::size_t>(gy)] ==
+                    sim::kGridLegal) {
+                setup.legal_boxes.push_back(
+                    {x * kTacticalCell, y * kTacticalCell, x * kTacticalCell + size - 1, y * kTacticalCell + size - 1});
+            }
+        }
+    }
 }
 
 Transition TacticalScreen::click_map(render::Point at) {
@@ -1129,6 +1227,15 @@ Transition TacticalScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     mouse_ = event.pos;
+    if (event.button == MouseButton::left && options_.is_open()) {
+        if (const TacticalOptionsHit hit = options_.hit(event.pos); hit.what != TacticalOptionsHit::What::nothing) {
+            return click_options(hit);
+        }
+    }
+    if (options_.shown() && event.pos.x >= kOptionsX && event.pos.x < kOptionsX + kOptionsPictureW &&
+        event.pos.y >= options_.y() && event.pos.y < options_.y() + kOptionsPictureH) {
+        return Transition::stay();  // the picture covers what is under it
+    }
     if (event.pos.y >= kTacticalPanelAt.y) {
         const auto at = TacticalPanelPlaces::for_width(canvas_width()).on_panel(event.pos);
         return event.button == MouseButton::left && at ? click_panel(*at) : Transition::stay();
@@ -1224,10 +1331,13 @@ void TacticalScreen::draw(Surface& surface) {
     art.clock = static_cast<std::int32_t>(ticks_);
     if (animating()) {
         draw_tactical_frame(surface, art, player_->front());
-        return;
+    } else {
+        const int shown = r.state.scan != 0 && scanned_ >= 0 ? scanned_ : r.state.current;
+        draw_tactical_state(surface, art, setup_, r.state, shown, battle_.get(), target());
     }
-    const int shown = r.state.scan != 0 && scanned_ >= 0 ? scanned_ : r.state.current;
-    draw_tactical_state(surface, art, setup_, r.state, shown, battle_.get(), target());
+    if (r.panel->options) {
+        draw_tactical_options(surface, *r.panel->options, options_);
+    }
 }
 
 }  // namespace openmoo2::ui

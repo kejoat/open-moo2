@@ -32,6 +32,7 @@
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/tactical_options.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 
 namespace openmoo2::ui {
@@ -96,6 +97,10 @@ struct TacticalSetup {
     std::int32_t planet_type = -1;  // CMBTPLNT.LBX picture block of the planet slot, -1 = no planet picture
     std::int32_t planet_size = 0;   // size 0..4 inside the block
     bool all_pictures = false;      // load the ships for every facing and for both sides (a battle that is played)
+    // The options panel's switches (screen only, not part of the set-up text): the grid lines over the map, and the
+    // move boxes (filled rectangles of the current ship's size) under the ships.
+    bool grid_lines = false;
+    std::vector<render::ClipRect> legal_boxes{};
     std::map<std::int32_t, std::int32_t> sides{};  // side -> colour for the palette; missing sides: from their ships
     std::vector<TacticalShip> ships{};
 };
@@ -178,6 +183,8 @@ struct TacticalRun {
     // The battle begins with the first click on AUTO, and the computer plays both sides (a recorded AUTO battle).
     bool wait_for_auto = false;
     sim::TacticalOptions options{};
+    bool legal_boxes = false;  // the options panel's switches at the start: the game settings' two screen-only bytes
+    bool grid = false;
     sim::ColonyHits colony_hits{};  // who applies bomb hits on the colony; without it such a hit stops the battle
     std::function<void(const TacticalRun& run, int result, int rounds, std::string_view unsupported)> on_end{};
     std::function<Transition(const sim::TacticalState& state, int ship)> scan{};  // a click on a ship in scan mode
@@ -245,6 +252,7 @@ public:
     [[nodiscard]] bool waiting() const;             // a ship of the human player waits for an order
     [[nodiscard]] bool animating() const noexcept;  // frames of an animation are still to be shown
     [[nodiscard]] bool ended() const noexcept { return ended_; }
+    [[nodiscard]] const TacticalOptionsPanel& options() const noexcept { return options_; }
     [[nodiscard]] const TacticalRun* run() const noexcept { return run_.get(); }
 
 protected:
@@ -261,11 +269,15 @@ private:
     void scroll_at_edge();
     Transition press_auto();
     Transition press(TacticalButton button);
+    Transition click_options(const TacticalOptionsHit& hit);
+    Transition self_destruct();
+    void flip(TacticalSwitch which);
+    void apply_switches(TacticalSetup& setup, const sim::TacticalState& state) const;
     Transition click_map(render::Point at);
     Transition click_panel(render::Point at);
     Transition board(int ship);
     Transition notice(int message);
-    Transition ask(int message, const sim::TacticalOrder& order);
+    Transition ask(int message, const sim::TacticalOrder& order, bool close_options = false);
     [[nodiscard]] TacticalTarget target() const;
     [[nodiscard]] TacticalPick pick(render::Point at) const;
 
@@ -278,9 +290,10 @@ private:
     std::unique_ptr<sim::TacticalBattle> battle_;
     std::optional<render::Point> mouse_{};
     bool specials_ = false;  // the specials tab of the panel
-    bool fast_ = false;      // no pauses between the computer's ships (key z)
-    int scanned_ = -1;       // the record the scan mode shows in the panel
-    int scrolled_ = 0;       // passes the pointer has been at the screen's edge
+    TacticalOptionsPanel options_{};
+    bool fast_ = false;  // no pauses between the computer's ships (key z)
+    int scanned_ = -1;   // the record the scan mode shows in the panel
+    int scrolled_ = 0;   // passes the pointer has been at the screen's edge
     bool ended_ = false;
     std::int32_t wait_ = 0;
     std::int64_t ticks_ = 0;         // screen ticks (60 a second)

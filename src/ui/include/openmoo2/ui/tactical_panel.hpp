@@ -72,6 +72,7 @@ inline constexpr std::int32_t kTacticalRowX1 = 114, kTacticalRowX2 = 264, kTacti
 inline constexpr render::Point kTacticalRadarAt{500, 364};  // the radar's cell (0, 0); a cell is 1.5 pixels
 inline constexpr render::ClipRect kTacticalRadar{502, 360, 626, 471};
 
+struct TacticalOptionsArt;
 struct TacticalPanelArt {
     std::shared_ptr<const render::FontSet> fonts{};
     TacticalTexts texts{};
@@ -94,6 +95,7 @@ struct TacticalPanelArt {
     std::array<std::vector<Burning>, 2> fighters{};
     std::shared_ptr<const NoticeBoxArt> notice{};
     std::shared_ptr<const ConfirmBoxArt> confirm{};
+    std::shared_ptr<const TacticalOptionsArt> options{};  // the options panel (tactical_options.hpp)
 };
 [[nodiscard]] Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_panel_art(Assets& assets);
 

@@ -200,10 +200,35 @@ Each is compared with the remake's `draw_tactical` through `tests/ui/tactical_da
 ignored). Result (2026-12-16): **0 differing pixels** in all three cases (258,158, 258,000 and 257,459 pixels compared). Two ignored details beyond the windows: the capture's pointer, and in case 3 one pixel of the orbital base's picture (an overlay or animation of that special hull, open); in case 1 the pointer touches the box's last rows, so its rectangle starts at y 346. The tick of a capture is taken as the value that fits (the screen keeps counting while it
 waits: a memory read taken after the capture was 1..4 ticks off).
 
+## Options panel (*hypothesis*, read in the code, not yet compared with a capture)
+
+The options button of the panel (`TacticalButton::options`) slides a picture up over the map; it is built in
+`ui/tactical_options.*` and drawn over the finished screen.
+
+- **Slide:** the picture (COMBAT.LBX entry 9, 170 x 180) is drawn at x 0xF8, its top row going from y 0x1BD to 0x12A in
+  steps of 7 pixels per drawn page (closing: the other way). While it is away the order buttons are not shown; the
+  picture covers them (the remake lets it swallow every click under it).
+- **Lamps:** five lamps (COMBAT.LBX entry 2, 8 x 7, frame 0 off, 1 on) at x 0x10B, 0x58 + 0x10 * k below the picture's
+  top row, for k = 0..4: missile warning, double flight speed, move boxes, shield arcs, grid. A click flips the word.
+  Speed, warning and shields are the battle state's words (`super_fast`, `impact_test`, `saved_cc`); the move boxes and
+  the grid only change the drawing. The click areas are guessed: the lamp's row, 16 pixels high, over the picture's width.
+- **Buttons when open:** the info button (entry 10, 68 x 19) at (0x12A, 0x12D) closes the panel; the self destruct button
+  (entry 3, 100 x 20) at (0x11C, 0x15C) asks the question of the ship (the planet slot gets its notice instead) and, once
+  confirmed, slides the panel away before the ship is destroyed.
+- **Grid:** with the switch on, lines of colour 4 every 20 pixels over the background, under the ships (the end points
+  of the lines are guessed: the whole map).
+- **Move boxes:** with the switch on, every cell of the grid that the waiting ship can reach is filled with colour 0x81
+  (0 inside a nebula), as a box of the ship's size (20, 40 or 60 pixels) from the cell's top left, under the ships.
+- **At the start:** the original reads the five switches from settings bytes (0x191C90..94) and writes them back after
+  the battle, so they last. The remake starts speed, warning and shields from the battle state and the other two from
+  `TacticalRun::legal_boxes` / `grid`; writing them back into the settings is not built.
+- **Not built:** the shield arcs the shields switch draws round ships; the slide's exact timing on the screen (the remake
+  takes one page per screen tick); the exact click areas.
+
 ## Open points
 
 - The animations of fighters and boarding ([`tactical-animations.md`](tactical-animations.md)); cloaked ships.
-- The options panel (switches for shields, legal cells, grid, missile warning, flight speed); the shield outlines
-  and colony lines of the panel's portrait.
+- The options panel is built from the code only (next section, *hypothesis*): compare it with captures; the shield arcs
+  of the shields switch are not drawn yet; the shield outlines and colony lines of the panel's portrait.
 - The mirrored facings and the monster pictures are checked only by the code.
 - The nebula background (entry 35, not captured).
