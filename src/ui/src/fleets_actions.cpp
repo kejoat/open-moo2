@@ -297,8 +297,10 @@ ScreenHelp FleetsScreen::help() const {
 
 Transition FleetsScreen::tick() {
     refresh();
-    state_.flash_frame = (state_.flash_frame + 1) % static_cast<std::uint32_t>(kFleetsSmallFrames);
-    state_.line_phase = (state_.line_phase + 1) % kLinePhases;
+    if (passes_.tick()) {
+        state_.flash_frame = (state_.flash_frame + 1) % static_cast<std::uint32_t>(kFleetsSmallFrames);
+        state_.line_phase = (state_.line_phase + 1) % kLinePhases;
+    }
     return Transition::stay();
 }
 

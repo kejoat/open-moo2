@@ -268,3 +268,12 @@ TEST_CASE("fleets screen: after a move the place in the list of fleets is kept",
     CHECK(screen.state().icon == 2);  // the ships 5 and 7 again
     CHECK(screen.selected_slots().empty());
 }
+
+TEST_CASE("fleets: the blinking icon and the lines step once a timer tick, 18.2 a second (#277)", "[ui][fleets]") {
+    ui::FleetsScreen screen(order_view(), screen_art());
+    for (int t = 0; t < 600; ++t) {  // ten seconds of the screen clock
+        screen.tick();
+    }
+    CHECK(screen.state().line_phase == 182 % 8);
+    CHECK(screen.state().flash_frame == 182 % ui::kFleetsSmallFrames);
+}
