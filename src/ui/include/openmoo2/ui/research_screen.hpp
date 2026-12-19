@@ -6,9 +6,10 @@
 // against DOSBox captures 2026-12-15). Eight slots (one per research branch) with the first researchable field of the
 // branch, its remaining cost and its selectable apps; the target field and app are highlighted; hovering a slot shows
 // the outline and the bracket of the current line. Texts come from the player's data with the original's fonts.
-// The pick sends the ChooseResearch command through the handler the app installs (#184). Not done: the
-// detail screen of a header click, the help box of a right click, the advisor dialog that opens
-// at the start of a turn, the pressed frames of the header and cancel pictures.
+// The pick sends the ChooseResearch command through the handler the app installs (#184). The advisor dialog of a turn
+// (#257) is the same box 81 pixels further right over the empire's scientist: opaque, other pictures and colours, no
+// CANCEL, so a field has to be picked. Not done: the detail screen of a header click, the help box of a right click,
+// the pressed frames of the header and cancel pictures.
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -37,6 +38,8 @@ inline constexpr render::Rect kResearchCancelRect{269, 452, 92, 19};
 // Slot origins by screen position 0..7; the header picture sits at +6 in x.
 inline constexpr std::array<render::Point, sim::kResearchColumns> kResearchSlotOrigin{
     {{95, 30}, {322, 31}, {95, 135}, {322, 135}, {95, 240}, {322, 240}, {95, 347}, {322, 347}}};
+inline constexpr std::int32_t kResearchAdvisorDx = 81;         // the advisor dialog's box is further right
+inline constexpr std::uint8_t kResearchAdvisorColours = 0x10;  // ... and its colours are 16 entries higher
 inline constexpr std::int32_t kResearchHeaderDx = 6;
 inline constexpr std::int32_t kResearchTitleDy = 21;
 inline constexpr std::int32_t kResearchCostRight = 212;  // right edge of the cost text, relative to the slot x
@@ -53,6 +56,7 @@ using ResearchColours = std::array<std::uint8_t, 8>;
 inline constexpr ResearchColours kResearchNormal{0xE1, 0xE4, 0xE4, 0xE4, 0xE3, 0xE3, 0xE4, 0xE5};
 inline constexpr ResearchColours kResearchHover{0xE1, 0xE7, 0xE7, 0xE7, 0xE5, 0xE6, 0xE7, 0xE8};
 inline constexpr ResearchColours kResearchTarget{0xE1, 0xE8, 0xE8, 0xE8, 0xE7, 0xE8, 0xE8, 0xE8};
+inline constexpr ResearchColours kResearchAdvisorTarget{0xE1, 0xE8, 0xE8, 0xE8, 0xE7, 0xE8, 0xE8, 0xE9};
 
 struct ResearchLineArt {
     std::string text{};
@@ -76,6 +80,10 @@ struct ResearchBoxArt {
     std::shared_ptr<const render::Sprite> cancel{};
     std::shared_ptr<const render::FontSet> fonts{};
     std::array<ResearchSlotArt, sim::kResearchColumns> slots{};
+    // The advisor dialog: the scientist's whole-screen picture with its palette parts; null = the box over the map.
+    std::shared_ptr<const render::Framebuffer8> advisor{};
+    std::vector<formats::PalettePart> advisor_palettes{};
+    [[nodiscard]] std::int32_t dx() const noexcept { return advisor ? kResearchAdvisorDx : 0; }
 };
 
 // The unit after the cost number by language number (0 English .. 4 Italian): the original keeps it in its EXE, not in
@@ -87,6 +95,9 @@ struct ResearchBoxArt {
 // Loads pictures, fonts and texts for `view`. Errors name the archive, the entry and the problem.
 [[nodiscard]] Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_art(
     Assets& assets, const sim::ResearchBoxView& view);
+// The same for the advisor dialog of the empire with the picture set `race` (player byte +0x25).
+[[nodiscard]] Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_advisor_art(
+    Assets& assets, const sim::ResearchBoxView& view, int race);
 
 // What changes while the box is open: the hovered slot, its current line per slot and the pulse of the highlight.
 struct ResearchBoxState {
@@ -117,9 +128,9 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "research-box"; }
     [[nodiscard]] ScreenHelp help() const override { return help::research(); }
-    [[nodiscard]] bool opaque() const noexcept override { return false; }
-    // Escape and the CANCEL button close the box; moving over a slot highlights it; a left click on a line calls the
-    // pick handler.
+    [[nodiscard]] bool opaque() const noexcept override { return art_ && art_->advisor; }
+    // Escape and the CANCEL button close the box (not the advisor dialog); moving over a slot highlights it; a left
+    // click on a line calls the pick handler.
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;

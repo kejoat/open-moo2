@@ -6,6 +6,7 @@
 # render's canvas), beside platform.
 openmoo2_add_module(ui
     SOURCES
+        src/arrival_report_screen.cpp
         src/assets.cpp
         src/backdrop.cpp
         src/colonies_list_screen.cpp
@@ -63,6 +64,7 @@ openmoo2_add_module(ui
         src/info_summary.cpp
         src/event_clip_screen.cpp
         src/invader_room_screen.cpp
+        src/science_screen.cpp
         src/landing_screen.cpp
         src/native_look.cpp
         src/map_values.cpp

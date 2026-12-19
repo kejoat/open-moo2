@@ -164,13 +164,16 @@ void draw_distances(Surface& surface, const render::FontSet& fonts, const sim::P
     }
 }
 
-void draw_research_turns(Surface& surface, const render::FontSet& fonts, const ResearchTurns& turns,
-                         Language language) {
+void draw_research_turns(Surface& surface, const render::FontSet& fonts, const ResearchTurns& turns, Language language,
+                         std::int32_t dx) {
     constexpr std::int32_t kTurnsDy = 84;  // the last line of a slot, at its right border
     const bool de = language == Language::german;
     render::TextStyle style;
     style.font = kResearchTextFont;
     style.colours = kResearchNormal;
+    for (std::uint8_t& c : style.colours) {
+        c = static_cast<std::uint8_t>(c + (dx != 0 ? kResearchAdvisorColours : 0));
+    }
     for (std::size_t p = 0; p < turns.size(); ++p) {
         if (!turns[p]) {
             continue;
@@ -180,8 +183,8 @@ void draw_research_turns(Surface& surface, const render::FontSet& fonts, const R
                                     : std::format("about {} turn{}", n, n == 1 ? "" : "s");
         const render::Point o = kResearchSlotOrigin[p];
         const std::int32_t w = render::text_width(fonts, style, text);
-        render::draw_text(surface.pixels(), fonts, style, {o.x + kResearchCostRight - (w - 1), o.y + kTurnsDy}, text,
-                          nullptr);
+        render::draw_text(surface.pixels(), fonts, style, {o.x + dx + kResearchCostRight - (w - 1), o.y + kTurnsDy},
+                          text, nullptr);
     }
 }
 
