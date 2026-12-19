@@ -135,14 +135,12 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
     REQUIRE(panel);
     std::ifstream cases(content::from_utf8(cases_file));
     REQUIRE(cases);
-    int case_number = -1;
     for (std::string line; std::getline(cases, line);) {
         std::istringstream words(line);
         std::string first;
         if (!(words >> first) || first != "anim") {
             continue;
         }
-        ++case_number;
         const AnimCase c = read_case(words);
         auto file = sim::parse_tactical_state(read_all(c.state));
         REQUIRE(file);
@@ -179,19 +177,6 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
                 ui::Surface surface;
                 ui::draw_tactical_frame(surface, frame_art, player.front());
                 const formats::Palette pal = surface.rgb_palette();
-                if (const std::string dump = content::environment_variable("OPENMOO2_TACTICAL_DUMP"); !dump.empty()) {
-                    std::vector<std::uint8_t> rgb;
-                    for (std::int32_t y = 0; y < 480; ++y) {
-                        for (std::int32_t x = 0; x < 640; ++x) {
-                            const formats::Rgb px = pal.colors[surface.pixels().at({x, y})];
-                            rgb.insert(rgb.end(), {px.r, px.g, px.b});
-                        }
-                    }
-                    const auto png = formats::encode_png_rgb(640, 480, rgb);
-                    std::ofstream out(dump + "/g" + std::to_string(case_number) + "_" + std::to_string(n) + ".png",
-                                      std::ios::binary);
-                    out.write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
-                }
                 const std::string bytes = read_all(picture);
                 const auto png = formats::decode_png(std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
                 REQUIRE(png);
