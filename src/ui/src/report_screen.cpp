@@ -12,6 +12,7 @@ namespace openmoo2::ui {
 namespace {
 
 constexpr std::string_view kReportArchive = "RACERPRT.LBX";
+constexpr std::int32_t kPlateWidth = 164;  // of the texts on the plates of the left side
 constexpr std::string_view kRacesArchive = "RACES.LBX";
 constexpr std::size_t kEStringRaceName = 645;     // E string of the first race's name
 constexpr std::size_t kEStringPersonality = 616;  // + personality 0..6
@@ -75,14 +76,17 @@ render::TextStyle style_of(std::size_t font) {
     return s;
 }
 
-// A text block of centred lines, the block centred vertically on `centre_y`; `width` wraps it.
+// A text block of centred lines, the block centred vertically on `centre_y`; it wraps at `width` and is squeezed to
+// `height`.
 void print_block(Surface& surface, const render::FontSet& fonts, std::size_t font, std::int32_t centre_x,
-                 std::int32_t centre_y, std::int32_t width, const std::string& text) {
+                 std::int32_t centre_y, std::int32_t width, std::int32_t height, const std::string& text) {
     render::ParagraphStyle ps;
     ps.font = font;
     ps.colours[0] = green();
     ps.outline_style = 0;
-    const auto layout = render::layout_paragraph(fonts, ps, text, width);
+    const auto layout = render::squeeze_paragraph(fonts, ps, text, width, height);
+    render::TextStyle shown_style = style_of(layout.style.font);
+    shown_style.hspace = layout.style.hspace;
     const std::int32_t top = centre_y - (layout.height() + 1) / 2;
     for (std::size_t i = 0; i < layout.lines.size(); ++i) {
         render::ParagraphLayout one = layout;
@@ -93,7 +97,7 @@ void print_block(Surface& surface, const render::FontSet& fonts, std::size_t fon
             while (!shown.empty() && shown.back() == ' ') {
                 shown.remove_suffix(1);  // the blank at the break does not count for the centring
             }
-            w += render::text_width(fonts, style_of(font), shown);
+            w += render::text_width(fonts, shown_style, shown);
         }
         render::draw_paragraph(surface.pixels(), fonts, one,
                                {centre_x - w / 2, top + static_cast<std::int32_t>(i) * layout.pitch}, nullptr);
@@ -357,7 +361,7 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
     // first.
     art->title = estring(kEStringPersonality + std::min<std::size_t>(view.personality, 6));
     if (view.objective != 100) {
-        art->title += " " + estring(kEStringObjective + std::min<std::size_t>(view.objective, 5));
+        art->title += "\r" + estring(kEStringObjective + std::min<std::size_t>(view.objective, 5));
     }
     // The alliances and wars block: a label, the races (one per line) or the "none" word, an empty line between.
     const auto races = [&](const std::vector<std::uint8_t>& list, const std::string& none) {
@@ -540,9 +544,12 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
     };
     centred(4, 416, 31, art.header);
     centred(3, 106, 142, view.leader);
-    print_block(surface, fonts, 4, 106, 188, 128, art.title);
-    centred(3, 106, 222, art.spies);
-    print_block(surface, fonts, 4, 107, 376, 150, art.allies);
+    print_block(surface, fonts, 4, 106, 188, kPlateWidth, 42, art.title);
+    // The spies line stays one line: it is squeezed (0x10ABDE).
+    const render::TextStyle spies = render::squeezed_style(fonts, style_of(3), art.spies, kPlateWidth);
+    render::draw_squeezed_text(surface.pixels(), fonts, style_of(3),
+                               {106 - render::text_width(fonts, spies, art.spies) / 2, 222}, art.spies, kPlateWidth);
+    print_block(surface, fonts, 4, 107, 376, kPlateWidth, 170, art.allies);
     draw_technology_lists(surface, art, state);
 }
 

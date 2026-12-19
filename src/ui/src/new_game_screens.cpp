@@ -449,31 +449,19 @@ render::Point race_button_origin(std::size_t button) noexcept {
     return {column == 0 ? kRaceButtonLeftX : kRaceButtonRightX, kRaceButtonTop + kRaceButtonPitch * row};
 }
 
-std::vector<std::string> wrap_text(const render::FontSet& fonts, std::size_t font, std::string_view text,
-                                   std::int32_t width) {
-    render::TextStyle style;
-    style.font = font;
-    std::vector<std::string> lines;
-    std::string line;
-    std::size_t pos = 0;
-    while (pos < text.size()) {
-        std::size_t end = text.find(' ', pos);
-        end = end == std::string_view::npos ? text.size() : end;
-        const std::string word{text.substr(pos, end - pos)};
-        const std::string candidate = line.empty() ? word : line + ' ' + word;
-        if (!line.empty() && render::text_width(fonts, style, candidate) > width) {
-            lines.push_back(line);
-            line = word;
-        } else {
-            line = candidate;
-        }
-        pos = end + 1;
-    }
-    if (!line.empty()) {
-        lines.push_back(line);
-    }
-    return lines;
+namespace {
+
+// Green, shadowed (verified against all 13 premade races).
+render::ParagraphStyle race_description_style() {
+    render::ParagraphStyle style;
+    style.font = 2;
+    style.colours[0] = {120, 124, 124, 124, 124, 124, 124, 124};
+    style.outline_style = 1;
+    style.outline_colour = 0;
+    return style;
 }
+
+}  // namespace
 
 Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art(Assets& assets,
                                                                                  const sim::RaceRules& rules) {
@@ -513,7 +501,8 @@ Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art
     if (l.error().empty()) {
         for (std::size_t r = 0; r < data->picks.size() && r < kRaceButtons; ++r) {
             art->descriptions[r] =
-                wrap_text(*art->fonts, 2, sim::describe_race(data->picks[r], rules, *texts), kRaceDescriptionWidth);
+                render::layout_paragraph(*art->fonts, race_description_style(),
+                                         sim::describe_race(data->picks[r], rules, *texts), kRaceDescriptionWidth);
         }
     }
     if (!l.error().empty()) {
@@ -547,16 +536,8 @@ void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSele
             surface.draw(*art.buttons[b][1], race_button_origin(b));  // the highlight is a delta over frame 0
         }
     }
-    render::TextStyle text;  // green, shadowed (verified against all 13 premade races)
-    text.font = 2;
-    text.colours = {120, 124, 124, 124, 124, 124, 124, 124};
-    text.outline_style = 1;
-    text.outline_colour = 0;
-    const std::int32_t pitch = art.fonts->faces[text.font].height + art.fonts->faces[text.font].vspace;
-    std::int32_t y = kRaceDescriptionAt.y;
-    for (const std::string& line : state.picture_mode ? std::vector<std::string>{} : art.descriptions[h]) {
-        render::draw_text(surface.pixels(), *art.fonts, text, {kRaceDescriptionAt.x, y}, line, nullptr);
-        y += pitch;
+    if (!state.picture_mode) {
+        render::draw_paragraph(surface.pixels(), *art.fonts, art.descriptions[h], kRaceDescriptionAt, nullptr);
     }
 }
 

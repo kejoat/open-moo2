@@ -310,6 +310,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
             }
         } else if (const Ship* monster = monster_at(ctx, planet.star)) {
             row.guarded = true;
+            row.guard_owner = monster->owner;
             row.colony_label = monster->name;
         }
         row.enemy_present = enemy_at(ctx, planet.star);

@@ -117,7 +117,8 @@ Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
     if (!set) {
         return Unexpected<std::string>{set.error().message};
     }
-    fonts_ = std::make_shared<const render::FontSet>(std::move(*set));
+    fonts_ = std::make_shared<const render::FontSet>(
+        render::with_composed_umlauts(std::move(*set), archive == "FONTSG.LBX"));
     return fonts_;
 }
 
