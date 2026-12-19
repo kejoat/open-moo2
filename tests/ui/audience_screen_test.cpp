@@ -608,9 +608,9 @@ TEST_CASE("audience scene: the exchange lines stay as they are until a command b
 TEST_CASE("audience scene: a row shows what the hologram changed since the message appeared", "[ui][audience]") {
     ui::AudienceArt art;
     art.loop_changes.resize(3);
-    art.loop_changes[0][100] = {.first = 40, .last = 41};
-    art.loop_changes[1][100] = {.first = 42, .last = 43};
-    art.loop_changes[2][100] = {.first = 60, .last = 60};
+    art.loop_changes[0][100] = {.first = 160, .last = 167};
+    art.loop_changes[1][100] = {.first = 168, .last = 175};
+    art.loop_changes[2][100] = {.first = 240, .last = 243};
     art.entrance_changes.resize(ui::kAudienceEntranceFrames);
     ui::AudienceState state;
     state.room = 20;   // a click ended the entrance
@@ -619,19 +619,19 @@ TEST_CASE("audience scene: a row shows what the hologram changed since the messa
     state.frame = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) + 1;
     CHECK(ui::audience_changes(art, state, 100) == std::vector<render::ClipRect>{{168, 100, 175, 100}});
     CHECK(ui::audience_changes(art, state, 99).empty());
-    state.message_frames = 1;  // together with the picture before: neighbouring groups are one part
+    state.message_frames = 1;  // together with the picture before: neighbours are one part
     CHECK(ui::audience_changes(art, state, 100) == std::vector<render::ClipRect>{{160, 100, 175, 100}});
     ++state.frame;
     ++state.message_frames;
     CHECK(ui::audience_changes(art, state, 100) ==
           std::vector<render::ClipRect>{{160, 100, 175, 100}, {240, 100, 243, 100}});
-    art.entrance_changes[20][100] = {.first = 39, .last = 39};  // the greeting comes with the entrance's last picture
+    art.entrance_changes[20][100] = {.first = 156, .last = 159};  // the greeting comes with the entrance's last picture
     CHECK(ui::audience_changes(art, state, 100).front() == render::ClipRect{160, 100, 175, 100});
     ++state.message_frames;
     CHECK(ui::audience_changes(art, state, 100).front() == render::ClipRect{156, 100, 175, 100});
     // After a complete entrance the hologram starts with its second frame.
     state.room = static_cast<std::int32_t>(ui::kAudienceEntranceFrames) - 1;
-    art.entrance_changes.back()[100] = {.first = 30, .last = 30};
+    art.entrance_changes.back()[100] = {.first = 120, .last = 123};
     CHECK(ui::audience_changes(art, state, 100) ==
           std::vector<render::ClipRect>{{120, 100, 123, 100}, {168, 100, 175, 100}, {240, 100, 243, 100}});
 }

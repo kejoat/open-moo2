@@ -48,7 +48,7 @@ struct AudienceMenuText {
     std::vector<std::string> entries{};
 };
 
-// What a hologram frame changes in a screen row: the first and the last group of four pixels (last < 0: nothing).
+// What a frame changes in a screen row: the columns of the first and of the last pixel drawn (last < 0: nothing).
 struct AudienceRowChange {
     std::int32_t first = 0;
     std::int32_t last = -1;

@@ -76,8 +76,8 @@ std::array<AudienceRowChange, kScreenSize.h> changed_rows(const render::Sprite& 
         }
         AudienceRowChange& row = rows[static_cast<std::size_t>(run.row)];
         const std::int32_t last = std::min(run.column + static_cast<std::int32_t>(run.count), kScreenSize.w) - 1;
-        row.first = row.last < 0 ? run.column / 4 : std::min(row.first, run.column / 4);
-        row.last = std::max(row.last, last / 4);
+        row.first = row.last < 0 ? run.column : std::min(row.first, run.column);
+        row.last = std::max(row.last, last);
     }
     return rows;
 }
@@ -481,12 +481,14 @@ std::uint8_t audience_wordings(Assets& assets, std::size_t message) {
 
 namespace {
 
-using Groups = std::array<bool, kScreenSize.w / 4>;  // groups of four pixels of a row
+using Columns = std::array<bool, kScreenSize.w>;
 
-// The groups of the row the loop frames `first` .. `last` before the shown one changed (0 = the shown one).
-Groups changed_groups(const AudienceArt& art, std::int32_t room, std::int32_t shown, std::int32_t first,
-                      std::int32_t last, std::int32_t row) {
-    Groups out{};
+// The columns of the row the loop frames `first` .. `last` before the shown one changed (0 = the shown one): exactly,
+// or in the groups of four pixels that are copied to the screen.
+enum class Width : std::uint8_t { exact, groups };
+Columns changed_columns(const AudienceArt& art, std::int32_t room, std::int32_t shown, std::int32_t first,
+                        std::int32_t last, std::int32_t row, Width width) {
+    Columns out{};
     if (art.loop_changes.empty()) {
         return out;
     }
@@ -497,8 +499,10 @@ Groups changed_groups(const AudienceArt& art, std::int32_t room, std::int32_t sh
         const auto& rows = n > shown || (n == shown && !cut) ? art.entrance_changes.at(static_cast<std::size_t>(room))
                                                              : art.loop_changes.at(audience_loop_picture(shown - n));
         const AudienceRowChange& part = rows.at(static_cast<std::size_t>(row));
-        for (std::int32_t k = part.first; k <= part.last; ++k) {
-            out.at(static_cast<std::size_t>(k)) = true;
+        const bool groups = width == Width::groups && part.last >= 0;
+        const std::int32_t end = groups ? part.last / 4 * 4 + 3 : part.last;
+        for (std::int32_t x = groups ? part.first / 4 * 4 : part.first; x <= end; ++x) {
+            out.at(static_cast<std::size_t>(x)) = true;
         }
     };
     const std::int32_t oldest = std::min(last, shown);
@@ -515,16 +519,16 @@ Groups changed_groups(const AudienceArt& art, std::int32_t room, std::int32_t sh
     return out;
 }
 
-std::vector<render::ClipRect> parts_of(const Groups& groups, std::int32_t row) {
+std::vector<render::ClipRect> parts_of(const Columns& columns, std::int32_t row) {
     std::vector<render::ClipRect> out;
-    for (std::int32_t k = 0; k < kScreenSize.w / 4; ++k) {
-        if (!groups[static_cast<std::size_t>(k)]) {
+    for (std::int32_t x = 0; x < kScreenSize.w; ++x) {
+        if (!columns[static_cast<std::size_t>(x)]) {
             continue;
         }
-        if (!out.empty() && out.back().x2 == 4 * k - 1) {
-            out.back().x2 += 4;
+        if (!out.empty() && out.back().x2 == x - 1) {
+            ++out.back().x2;
         } else {
-            out.push_back({4 * k, row, 4 * k + 3, row});
+            out.push_back({x, row, x, row});
         }
     }
     return out;
@@ -561,9 +565,9 @@ void draw_message_line(Surface& surface, const render::FontSet& fonts, const ren
 }
 
 // The message at the bottom: wrapped, every line centred, the block centred vertically. The original copies to the
-// screen only what it marked as changed, in groups of four pixels. A text marks the rectangle from the left edge of its
-// box and from its first row on, so the outline left of the box is missing, and the outline's row above the first line
-// shows only where the hologram changed while the message was shown.
+// screen only what it marked as changed, in groups of four pixels. A text marks the rectangle from the left edge of
+// its box and from its first row on, so the outline left of the box is missing, and the outline's row above the first
+// line shows only where the hologram changed while the message was shown.
 void draw_message(Surface& surface, const AudienceArt& art, const AudienceState& state) {
     const render::FontSet& fonts = *art.fonts;
     const auto layout = message_layout(fonts, state.message.empty() ? art.message : state.message);
@@ -575,10 +579,10 @@ void draw_message(Surface& surface, const AudienceArt& art, const AudienceState&
         if (old.lines.empty() || (!layout.lines.empty() && top <= row)) {
             continue;  // the new text covers the row
         }
-        Groups left = changed_groups(art, state.room, shown, past.first, past.last, row);
-        const Groups since = changed_groups(art, state.room, shown, 0, past.first - 1, row);
-        for (std::size_t k = 0; k < left.size(); ++k) {
-            left[k] = left[k] && !since[k];
+        Columns left = changed_columns(art, state.room, shown, 0, past.last, row, Width::groups);
+        const Columns since = changed_columns(art, state.room, shown, 0, past.first - 1, row, Width::exact);
+        for (std::size_t x = 0; x < left.size(); ++x) {
+            left[x] = left[x] && !since[x];
         }
         draw_message_line(surface, fonts, old, 0, parts_of(left, row));
     }
@@ -622,7 +626,7 @@ void draw_cut_room(render::Framebuffer8& out, const AudienceArt& art, std::size_
 
 std::vector<render::ClipRect> audience_changes(const AudienceArt& art, const AudienceState& state, std::int32_t row) {
     const std::int32_t shown = state.frame - static_cast<std::int32_t>(kAudienceEntranceFrames);
-    return parts_of(changed_groups(art, state.room, shown, 0, state.message_frames, row), row);
+    return parts_of(changed_columns(art, state.room, shown, 0, state.message_frames, row, Width::groups), row);
 }
 
 void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view,
