@@ -2590,6 +2590,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     run->rules = &session.rules->tactical;
     run->design = &session.rules->design;
     run->sound = [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); };
+    run->scan = battle_scan(session);
     run->wait_for_auto = want_rounds > 0;  // a recorded AUTO battle starts with the AUTO button
     auto panel = ui::load_tactical_panel_art(*session.assets);
     if (!panel) {

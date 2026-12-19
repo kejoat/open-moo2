@@ -7,10 +7,12 @@
 #include <format>
 #include <initializer_list>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -28,7 +30,6 @@ constexpr std::size_t kTypedMax = 14;                         // one character l
 constexpr int kEmpires = 8, kGuardian = 9, kMonsters = 10;
 constexpr int kNoMarines = 0xFF;
 constexpr int kSpecialCount = 0x27;
-constexpr int kFacing = 0x23;
 constexpr std::size_t kNameBuilding = 295;  // + building number: the planetary shields are buildings
 constexpr std::int32_t kRowHeight = 11;
 
@@ -167,9 +168,9 @@ std::vector<int> shield_steps(int type) {
 
 // The ship in its 98 x 98 picture: two or more outlines of colours that are taken away again leave a gap, then come
 // those of the shield.
-render::Sprite ship_picture(const render::Sprite& ship, render::Point at, int shield,
-                            const std::array<std::uint8_t, 8>& ramp) {
-    constexpr std::int32_t kSize = 98;
+render::Sprite ship_picture(const render::Sprite& ship, int shield, const std::array<std::uint8_t, 8>& ramp) {
+    constexpr std::int32_t kSize = kPortraitSize;
+    constexpr render::Point kAt{16, 11};
     constexpr std::uint8_t kGapA = 1, kGapB = 2;
     std::vector<std::uint8_t> passes;
     if (shield != 0) {
@@ -183,7 +184,7 @@ render::Sprite ship_picture(const render::Sprite& ship, render::Point at, int sh
             passes.push_back(ramp[static_cast<std::size_t>(step)]);
         }
     }
-    render::Sprite out = render::make_outlined_sprite(ship, at, {kSize, kSize}, 0);
+    render::Sprite out = render::make_outlined_sprite(ship, kAt, {kSize, kSize}, 0);
     for (const std::uint8_t colour : passes) {
         out = render::make_outlined_sprite(out, {0, 0}, {kSize, kSize}, colour);
     }
@@ -191,6 +192,17 @@ render::Sprite ship_picture(const render::Sprite& ship, render::Point at, int sh
         for (std::uint8_t& value : out.bytes) {
             value = value == kGapA || value == kGapB ? std::uint8_t{0} : value;
         }
+    }
+    return out;
+}
+
+// A picture in the 32 greys every battle palette starts with, by the brightness of its colours on the screen.
+render::Sprite grey_picture(const render::Sprite& picture, const formats::Vga6Palette& palette) {
+    constexpr int kGreys = 32, kBrightest = 158;
+    render::Sprite out = render::make_outlined_sprite(picture, {0, 0}, picture.size, 0);
+    for (std::uint8_t& value : out.bytes) {
+        const auto& c = palette[value];
+        value = static_cast<std::uint8_t>((c.r + c.g + c.b / 2) * kGreys / kBrightest);
     }
     return out;
 }
@@ -341,7 +353,8 @@ void draw_systems(const Canvas& c, const ShipWindowArt& art, const sim::ShipWind
     c.print(body, 8, 132, line(v.drive_parsecs, msg::parsecs));
     c.print(body, 8, 144, line(r.i16(0, sf::speed), msg::speed));
     if (v.planet) {
-        c.print(body, 168, 132, line(v.best_armour_structure, msg::planet_structure));
+        c.print(body, 168, 132,
+                std::format("{}{} {}", kBullet, v.best_armour_structure, t.message(msg::planet_structure)));
         c.print(body, 168 + render::text_width(c.fonts, body, kBullet), 144, t.message(msg::indestructible));
     } else {
         const int structure = r.i16(0, sf::structure_max);
@@ -431,6 +444,7 @@ Expected<std::shared_ptr<const ShipWindowArt>, std::string> load_ship_window_art
     }
     if (view.battle) {
         art->ship = std::move(battle_picture);
+        keep(art->battle, load_battle_portrait_art(assets));
     } else {
         keep(art->ship, assets.sprite("SHIPS.LBX", static_cast<std::size_t>(std::max(view.picture, 0)) +
                                                        static_cast<std::size_t>(view.colour) * kShipsPerColour));
@@ -465,19 +479,19 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
     if (owner < kEmpires) {
         c.window(236, 26, 308, 105);
     }
-    if (art.ship) {
-        const int quarter = view.battle ? std::max((r.u8(0, kFacing) - 1) / 4, 0) : 0;
-        const render::Point at =
-            view.planet ? render::Point{16, 15} : render::Point{quarter == 1 || quarter == 2 ? 14 : 16, 11};
-        const int shield = view.battle ? 0 : r.u8(0, sf::shield_type);
-        surface.draw(ship_picture(*art.ship, at, shield, colours.ramp), {kX + 10, kY + 24});
+    constexpr render::Point kShipAt{kX + 10, kY + 24};
+    if (art.ship && view.battle && art.battle) {
+        draw_battle_portrait(surface, *art.battle, *art.ship, r, 0, view.planet ? &view.garrison : nullptr, kShipAt);
+    } else if (art.ship) {
+        surface.draw(ship_picture(*art.ship, r.u8(0, sf::shield_type), colours.ramp), kShipAt);
     }
     if (art.portrait) {
         if (view.officer_portrait < 0) {
             surface.draw(remapped_sprite(*art.portrait, remap), {kX + 246, kY + 39});
+        } else if (view.battle) {
+            surface.draw(grey_picture(*art.portrait, surface.palette()), {kX + 235, kY + 25});
         } else {
-            surface.draw(*art.portrait,
-                         view.battle ? render::Point{kX + 235, kY + 25} : render::Point{kX + 236, kY + 22});
+            surface.draw(*art.portrait, {kX + 236, kY + 22});
         }
     }
     draw_bonuses(c, art, r);
@@ -508,6 +522,39 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
         const std::string text = typing ? *typing + (cursor ? "_" : "") : name_of(r);
         render::draw_text(surface.pixels(), *art.fonts, field, kNameAt, text, nullptr);
     }
+}
+
+Expected<std::unique_ptr<Screen>, std::string> battle_ship_window(Assets& assets, const sim::TacticalState& state,
+                                                                  const sim::CombatRules& combat,
+                                                                  const sim::DesignRules& design, int index) {
+    TacticalSetup setup = tactical_setup_from_state(state, tactical_human_side(state));
+    std::erase_if(setup.ships, [index](const TacticalShip& s) { return s.slot != index; });
+    setup.all_pictures = false;  // only as it flies now
+    std::shared_ptr<const render::Sprite> picture;
+    if (index == 0) {
+        constexpr std::size_t kPerType = 6, kWithoutColony = 0x3D;  // each type's first picture is its smallest
+        auto planet = assets.sprite("CMBTPLNT.LBX", setup.planet_type < 0 || state.combat.colony_slot < 0
+                                                        ? kWithoutColony
+                                                        : static_cast<std::size_t>(setup.planet_type) * kPerType);
+        if (!planet) {
+            return Unexpected<std::string>{planet.error()};
+        }
+        picture = std::move(*planet);
+    } else {
+        auto scene = load_tactical_art(assets, setup);
+        if (!scene) {
+            return Unexpected<std::string>{scene.error()};
+        }
+        // The only ship left: its pictures differ in the frame of the engine, the first is the resting one.
+        const auto& ships = (*scene)->ships;
+        picture = ships.empty() ? nullptr : ships.begin()->second;
+    }
+    sim::ShipWindowView view = sim::combat_ship_window(state, combat, design, index);
+    auto art = load_ship_window_art(assets, view, std::move(picture));
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<Screen>{std::make_unique<ShipWindowScreen>(std::move(view), std::move(*art))};
 }
 
 ShipWindowScreen::ShipWindowScreen(sim::ShipWindowView view, std::shared_ptr<const ShipWindowArt> art, Rename rename)

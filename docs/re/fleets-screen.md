@@ -184,8 +184,8 @@ pixel-equal for 1 and 21 rows).
   the dimmed picture 16.
 - Support / combat switches: drawn (frame 1 = on) when the viewer has at least one ship; both on after loading.
 - Hover: the pointer on a ship's cell sets the "scanned" ship: its box (entry 18) and the ship data. The scanned ship **stays** when the
-  pointer leaves the grid; scrolling, scrapping and another fleet clear it. *Verified*. The small animation on its picture is not
-  reproduced.
+  pointer leaves the grid; scrolling, scrapping and another fleet clear it. *Verified*. Its picture does not move
+  (*verified*, [`ship-window.md`](ship-window.md) "No animation").
 
 ## Verification
 
@@ -201,11 +201,10 @@ The texts, lines, boxes and the steps of every order were compared on 2026-12-19
 for the mouse pointer, the phase of the moving lines and the frame of blinking icons. The orders' save bytes: eight orders and the turn after
 each, equal but for the view fields the original writes when a screen opens (`local/refs/orders`).
 
+A right click on an own ship's cell opens the window with all data of the ship ([`ship-window.md`](ship-window.md), *verified*).
+
 ## Open points
 
-- A right click on an own ship's cell opens the window with all data of the ship (`0x31F25`, *static* here, seen from the fleet panel); the
-  remake has none.
-- The small animation of the scanned ship's picture.
 - The scroll bar cannot be dragged; the step of its thumb is a *hypothesis*.
 - The message for a black hole in the way joins its text and the star with an English word that is part of the program, not of the text
   files; the remake does the same in every language.

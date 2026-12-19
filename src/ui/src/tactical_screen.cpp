@@ -927,6 +927,9 @@ Transition TacticalScreen::click_map(render::Point at) {
     if (p.what == What::stack) {
         return order({Kind::fire_stack, p.index});
     }
+    if (s.scan != 0 && run_->scan) {
+        return p.what == What::ship ? run_->scan(s, p.index) : Transition::stay();
+    }
     if (s.scan != 0) {
         scanned_ = p.what == What::ship ? p.index : -1;
         return Transition::stay();

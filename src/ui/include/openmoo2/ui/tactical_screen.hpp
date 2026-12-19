@@ -166,6 +166,7 @@ struct TacticalRun {
     sim::TacticalOptions options{};
     sim::ColonyHits colony_hits{};  // who applies bomb hits on the colony; without it such a hit stops the battle
     std::function<void(const TacticalRun& run, int result, int rounds, std::string_view unsupported)> on_end{};
+    std::function<Transition(const sim::TacticalState& state, int ship)> scan{};  // a click on a ship in scan mode
     int max_rounds = kTacticalMaxRounds;
     // A battle of the turn (#187 part 5): the screen cannot be left before the battle has ended, and it closes by
     // itself `close_after` ticks after the end (or at a click or key once the battle is over).

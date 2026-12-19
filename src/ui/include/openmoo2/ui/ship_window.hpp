@@ -15,6 +15,7 @@
 #include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/ship_window.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/battle_portrait.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 
@@ -24,8 +25,9 @@ struct ShipWindowArt {
     std::shared_ptr<const render::FontSet> fonts{};
     TacticalTexts texts{};
     std::shared_ptr<const render::Sprite> box{};
-    std::shared_ptr<const render::Sprite> ship{};      // the ship; in a battle the planet or ship as it flies there
-    std::shared_ptr<const render::Sprite> portrait{};  // the officer, else the race's emblem; null = none
+    std::shared_ptr<const render::Sprite> ship{};       // the ship; in a battle the planet or ship as it flies there
+    std::shared_ptr<const BattlePortraitArt> battle{};  // in a battle only
+    std::shared_ptr<const render::Sprite> portrait{};   // the officer, else the race's emblem; null = none
     // The colours of a battle the window was made for: on the other screens it gets the closest ones they have.
     std::optional<formats::PalettePart> colours{};
 };
@@ -69,5 +71,12 @@ private:
     bool fresh_ = false;  // nothing was typed yet: the first Backspace empties the field
     int ticks_ = 0;
 };
+
+// The window of record `index` (0 = the planet) of a running battle, for its scan. The error says why there is none.
+[[nodiscard]] Expected<std::unique_ptr<Screen>, std::string> battle_ship_window(Assets& assets,
+                                                                                const sim::TacticalState& state,
+                                                                                const sim::CombatRules& combat,
+                                                                                const sim::DesignRules& design,
+                                                                                int index);
 
 }  // namespace openmoo2::ui

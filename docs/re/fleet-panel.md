@@ -47,7 +47,10 @@ The quadrant is the star popup's rule on the fleet's star position (x < 253 puts
 bottom; other fleets: the icon's position, *hypothesis*). Order of the ships: the fleets screen's grid order
 (hull class and picture, colony ships last; `sim::sort_fleet_ships`), *verified* with mixed fleets.
 Thumb of the large box (*verified* for 10 ships): height = ceil(102 x 3 / rows), eight columns of palette colours
-115, 115, 114, 114, 113, 113, 112, 112; its first row skips the outer columns.
+115, 115, 114, 114, 113, 113, 112, 112, from row 102 x first row / rows - 1 (*verified* for 4 rows, first row 0 and 1). The track is black
+and has round ends: its first row takes the columns 1..6 of the thumb, its last row 1..5.
+
+A right click on an own ship's cell opens the window with all its data ([`ship-window.md`](ship-window.md)); the name line is empty then.
 
 ## Buttons
 
@@ -127,8 +130,8 @@ by `MoveShips`. Check: the order case "reroute" (every byte of the ship records 
 
 ## Not done / open
 
-- A right click on an own ship's cell opens a window with all its data (`0x31F25`, also used in battle; *verified* that it opens and that a
-  click closes it); the remake has none.
+- With a large box and six buttons the original is black in the gaps between the box and the buttons (rows 228..233 and 257..261 of one capture);
+  the remake shows the map through them.
 - The colonise and outpost buttons also look at the destination of an ordered fleet, so the outpost button shows for the extra star
   (*verified* once); not reproduced.
 - In the one or two rows between the box and its first button the original hides the map's stars and icons.

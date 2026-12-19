@@ -11,6 +11,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/sim/fleet_panel_view.hpp"
+#include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 
@@ -31,6 +32,8 @@ void fill_panel_facts(Session& session, sim::FleetPanelView& view);
 [[nodiscard]] ui::Transition open_ship_window(Session& session, std::uint16_t ship,
                                               const std::vector<sim::LeaderStep>& steps = {},
                                               std::function<void()> renamed = {});
+// The same window for a ship of a running battle, for ui::TacticalRun::scan.
+[[nodiscard]] std::function<ui::Transition(const sim::TacticalState& state, int ship)> battle_scan(Session& session);
 
 // The name of a guardian or of a monster fleet by its owner number (8 and up), from the player's data.
 [[nodiscard]] std::string monster_name(Session& session, int owner);

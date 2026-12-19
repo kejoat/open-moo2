@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The data of the window with all data of a ship (issue #268, docs/re/ship-window.md). The comparison with the original
+// is the data-gated ui/ship_window_data_test.cpp.
+#include "openmoo2/sim/ship_window.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+TurnRules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+constexpr int kHull = 0x10, kShield = 0x12, kDrive = 0x13, kSpecials = 0x17, kOwner = 0x63, kLeader = 0x74;
+
+TurnState one_warship() {
+    TurnState s;
+    s.num_players = 1;
+    s.num_ships = 1;
+    s.ships.w8(0, 0, 'A');
+    s.ships.w8(0, kHull, 1);
+    s.ships.w8(0, kShield, 1);
+    s.ships.w8(0, kDrive, 1);
+    s.ships.w8(0, kOwner, 0);
+    s.ships.w16(0, kLeader, 0xFFFF);
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("ship window: a campaign ship gets the record a battle starts with, the state stays", "[sim][ship-window]") {
+    TurnState s = one_warship();
+    const RecordTable before = s.ships;
+    const ShipWindowView v = campaign_ship_window(s, classic_rules(), 0);
+    for (int k = 0; k < 0x81; ++k) {
+        CHECK(s.ships.u8(0, k) == before.u8(0, k));
+    }
+    CHECK(!v.battle);
+    CHECK(!v.planet);
+    CHECK(v.officer_portrait == -1);
+    CHECK(v.record.u8(0, 0) == 'A');
+    CHECK(v.record.u8(0, sf::hull_class) == 1);
+    CHECK(v.record.i16(0, sf::shield_hp) == v.record.i16(0, sf::shield_hp_max));
+    CHECK(v.record.i16(0, sf::drive_hp) == v.record.i16(0, sf::drive_max));
+    CHECK(campaign_ship_window(s, classic_rules(), 7).campaign_ship == -1);  // no such ship
+}
+
+TEST_CASE("ship window: special 0x1B triples the hit points of the drive", "[sim][ship-window]") {
+    constexpr int kStrongHull = 0x1B;
+    TurnState s = one_warship();
+    const int plain = campaign_ship_window(s, classic_rules(), 0).record.i16(0, sf::drive_max);
+    REQUIRE(plain > 0);
+    s.ships.w8(0, kSpecials + kStrongHull / 8, 1 << (kStrongHull % 8));
+    CHECK(campaign_ship_window(s, classic_rules(), 0).record.i16(0, sf::drive_max) == 3 * plain);
+}
+
+TEST_CASE("ship window: the planet of a battle tells its troops and defences", "[sim][ship-window]") {
+    TacticalState state;
+    CHECK(!planet_garrison(state).colony);
+    state.combat.colony_slot = 1;
+    RecordTable& c = state.combat.colony_tab;
+    c.w8(1, 0x0A, 8);
+    c.w16(1, 0x130, 3);
+    c.w16(1, 0x132, 5);
+    c.w8(1, 0x136 + 0x1A, 1);
+    c.w8(1, 0x136 + 0x2A, 1);
+    c.w8(1, 0x136 + 0x2F, 1);
+    const PlanetGarrison g = planet_garrison(state);
+    CHECK(g.colony);
+    CHECK(g.population == 8);
+    CHECK(g.infantry == 3);
+    CHECK(g.tanks == 5);
+    CHECK(g.defences == std::vector<int>{0x1A, 0x2F, 0x2A});
+}
