@@ -550,7 +550,9 @@ void draw_message(Surface& surface, const AudienceArt& art, const AudienceState&
         }
         draw_message_line(surface, fonts, old, 0, parts_of(left, row));
     }
-    std::vector<render::ClipRect> parts = audience_changes(art, state, top - 1);
+    std::vector<render::ClipRect> parts =
+        state.empty_room ? std::vector<render::ClipRect>{{0, top - 1, kScreenSize.w - 1, top - 1}}
+                         : audience_changes(art, state, top - 1);
     if (!state.past.empty() && state.past.back().first == state.message_frames + 1) {
         // The message before this one was taken off the screen in the same step: all rows from its first one on
         // changed.
@@ -585,7 +587,9 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
     const std::int32_t frame = std::max<std::int32_t>(0, state.frame);
     const render::Framebuffer8* picture = nullptr;
-    if (state.still && frame >= entrance) {
+    if (state.empty_room) {
+        picture = art.entrance.empty() ? nullptr : &art.entrance.front();
+    } else if (state.still && frame >= entrance) {
         picture = &art.still;
     } else if (frame < entrance) {
         if (static_cast<std::size_t>(frame) < art.entrance.size()) {
@@ -599,7 +603,7 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
     } else {
         surface.fill(0);
     }
-    if (frame < entrance || !art.fonts) {
+    if ((frame < entrance && !state.empty_room) || !art.fonts) {
         return;  // no texts while the room still builds up
     }
     const render::FontSet& fonts = *art.fonts;
@@ -647,6 +651,10 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
 AudienceScreen::AudienceScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art)
     : view_(std::move(view)), art_(std::move(art)) {
     shown_message_ = view_.talks ? static_cast<int>(kGreeting) + (view_.dislikes ? 1 : 0) : view_.refusal_message;
+    if (!view_.talks && !view_.statement) {
+        state_.empty_room = true;
+        state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames);
+    }
     reset_menu();
 }
 
@@ -1218,7 +1226,7 @@ void AudienceScreen::choose(std::size_t entry) {
 
 Transition AudienceScreen::handle(const InputEvent& event) {
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
-    if (view_.statement) {
+    if (view_.statement || state_.empty_room) {
         if (event.type != InputEvent::Type::key_down && event.type != InputEvent::Type::mouse_down) {
             return Transition::stay();
         }
@@ -1292,7 +1300,7 @@ void AudienceScreen::stand_still() {
 }
 
 Transition AudienceScreen::tick() {
-    if (state_.still) {
+    if (state_.still || state_.empty_room) {
         return Transition::stay();
     }
     constexpr std::int32_t kClockPerScreenTick = 18207;  // 18.2065 Hz x 1000: the clock ticks of one 1/60 s

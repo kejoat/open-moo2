@@ -97,8 +97,9 @@ diplomatic messages, `diplomacy.md`) the menu has **four entries**: JIMTEXT mess
 36 (declare war, usable only while none runs), 37 (surrender, as above), 38 (good bye). The question and the greeting are the same.
 
 **Refusals** (*verified* with one capture 2026-12-19): when the worst relation component of the pair is below -99 (or the game's diplomacy
-mode is 2 or 3) the empire does not talk: the message is DIPLOMS entry `0x7E + (treaty byte < 4)` and the scene has no menu. The remake
-draws it (the header and the message, no menu) from `AudienceView::talks`; the mode global is not read from the save yet. An attitude
+mode is 2 or 3) the empire does not talk: the message is DIPLOMS entry `0x7E + (treaty byte < 4)` and the scene has no menu. The room
+stays as its entrance starts (the entrance's first picture, no hologram, no movement) with the header and the message, whose outline is
+complete; the remake's picture equals the capture. The remake draws it from `AudienceView::talks` (`AudienceState::empty_room`); the mode global is not read from the save yet. An attitude
 of -100 alone did not trigger it (a capture with a war and attitude -100 shows the normal menu).
 
 ## Layout notes
