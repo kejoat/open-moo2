@@ -191,7 +191,7 @@ Data-gated tests `tests/ui/audience_screen_data_test.cpp` (`OPENMOO2_AUDIENCE_CA
 ## Open points
 
 - Text drawing is there (`render::draw_text` with `render::FontSet`, `ui::Assets::fonts()`; the galaxy map draws star
-  names, #74). Open: the panel readouts and buttons, the highlighted-name variant; the pointer is done (#84):
+  names, #74). The values of the right panel are drawn by `ui::draw_map_values` (#240). Open: the highlighted-name variant; the pointer is done (#84):
   Classic draws the original's cursor pictures, see [`../re/mouse-pointer.md`](../re/mouse-pointer.md).
 - Animations need the original's timing (main-screen frame rate): black holes, star twinkling, palette cycling.
 - Presentation level 2 for further screens (lists, colony screen).

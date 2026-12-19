@@ -4,15 +4,16 @@
 // owner's PC only; docs/re/galaxy-map.md "Verification"). Runs when MOO2_LBX_DIR names the data folder and
 // OPENMOO2_GALAXY_CASES a local text file with one case per line:
 //
-//   <save.GAM> <capture.png> [view=scale,x,y] [parallax=x0,y0,x1,y1,x2,y2] [phase=n] [ignore=x,y,w,h]... [textonly=1]
+//   <save.GAM> <capture.png> [view=scale,x,y] [parallax=x0,y0,x1,y1,x2,y2] [phase=n] [pulse=any]
+//                           [ignore=x,y,w,h]... [textonly=1]
 //
 // phase: the animation counter 0..7 of the movement lines (a capture shows one phase; `phase=any` takes the best of the
-// eight, for captures whose phase was not recorded). view/parallax: the map state the capture shows (default: what the
-// original shows after loading the save). ignore: rectangles with things the remake does not draw yet that depend on
-// the save (star names, fleets, the mouse pointer). textonly=1: only the pixels the star names change (ours drawn with
-// and without names) are compared, for captures with things not drawn yet all over the map (the older captures with
-// wormhole lines; the lines are drawn since #222). Otherwise every other pixel of the 640x480 screen must be equal,
-// except the panel readouts and buttons listed below.
+// eight, for captures whose phase was not recorded). pulse=any: the same for the glow of the red values. view/parallax:
+// the map state the capture shows (default: what the original shows after loading the save). ignore: rectangles with
+// things the remake does not draw yet that depend on the save (star names, fleets, the mouse pointer). textonly=1: only
+// the pixels the star names change (ours drawn with and without names) are compared, for captures with things not drawn
+// yet all over the map (the older captures with wormhole lines; the lines are drawn since #222). Otherwise every other
+// pixel of the 640x480 screen must be equal.
 #include <catch2/catch_test_macros.hpp>
 #include <fstream>
 #include <iterator>
