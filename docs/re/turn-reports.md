@@ -368,3 +368,31 @@ screen is not shown a second time in a row (as with the empty queues of check 13
 
 **Not captured (*hypothesis*, listed in the issue):** a leader found at a star in the running original (modes 1 and 2), the order of the three checks among
 themselves and with the messages (taken from the probe's code: 8, 9, 10, 11).
+
+## 9. The results box after a bombing of a human's colony (#278)
+
+*Verified* 2026-12-20 in the running original (1.31 English and German, headless; prepared saves of a monster and of empires' fleets at a human colony).
+Routine 0xB4D02 (our name `colony_bombing_screen`) copies the bombing record, builds the text with 0xB494B (`bombing_results_box`) and shows it in the
+general message popup (`TEXTBOX.LBX` frame with CLOSE; the heading is E string 498).
+
+- **When:** the sim calls it where the original does (`ColonyAttack`, the monster / side 8 branch and the computer attacker's branch): the defender is a
+  human and the record says something was hit (+0x41). A human attacker gets the colony popup instead. For a monster (side 10) it follows the film of the
+  devoured colony; for an empire's fleet it follows the combat report of an auto-resolved battle, or the attack popup when no report is written (a fight that is no auto-resolve battle writes no
+  report) and comes **before** the other windows of the turn: the turn summary, or an audience of an empire that asks for one. It does not come for
+  a computer empire's colony. Hook: `TurnHooks::colony_bombed` (the record, the colony and the attacker); the app's question kind `bombed`.
+- **Lines**, one under the other, left aligned at x 150: (1) E 51 `planet bombed by attacker`; then, each only if its number is not 0, the
+  pops killed (record +0xC, E 29, the plural is not handled: "1 million" / "1 Millionen"), infantry (+8, E 24), tanks (+0xA, E 17), pops killed by biological
+  weapons (+0x3F, E 27, when the flag at +5 is set); then one line E 55 `X destroyed` for every building of the record (+0xE + kind, kind order, tech name
+  295 + kind) while fewer than 15 lines stand; at last E 55 with the planet's name when the colony is gone (+0x42). The text for "more destroyed" (E 378) is in
+  the code but its test cannot be true (the loop stops at 15 lines), so it never shows. (In Italian the original has own strings; the remake uses the player's E 55.)
+- **Names:** the planet as everywhere (star name and numeral), the attacker the race of an empire or, for monsters, the player's own
+  word (E 324 for the amoeba, translated in German data): unlike the combat report the box does **not** use English words in German data (*verified*).
+  The words of the invaders (side 8) and the guardian (9) are *hypothesis* (E 658 / 659 as the report would print them in the player's language).
+- **Look:** the notice frame like the combat report's (box height = 15 pixels a line - 1 + 85, centred), heading in font 5 centred (origin 11 below the box top,
+  true black outline after a film), lines in font 3 from 42 below the top. The interior's three-row pattern follows the **screen row** (y mod 3), not
+  the box's top: with 3 and 5 lines both rules agree, with 4 lines (box top 168) only the screen row matches the original.
+  The outline of the heading is the palette's nearest black: 000000 after a film, 040000 on the plain map (the remake's palette has no such entry; the cases
+  without a film ignore the heading).
+- **Closing:** Enter, Escape and the left button anywhere close it; a letter key and the space bar do not (*verified*). (A right click was not tried.)
+- Cases of the reference suite (`pending-278.txt` of `ui-turn-windows`): monster, 1 pop; monster, infantry + building; empire with biological weapons;
+  empire with colony destroyed; empire with an audience after it; German monster case.

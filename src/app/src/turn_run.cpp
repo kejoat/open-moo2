@@ -181,6 +181,15 @@ private:
         hooks.battle_film = [this](sim::TurnState& ts, sim::EconomyState& st, const sim::BattleFilm& film) {
             (void)ask({.kind = Kind::film, .turn = &ts, .tables = &st, .film = film});
         };
+        hooks.colony_bombed = [this](sim::TurnState& ts, sim::EconomyState& st, int colony, int attacker,
+                                     const sim::BombRecord& record) {
+            (void)ask({.kind = Kind::bombed,
+                       .turn = &ts,
+                       .tables = &st,
+                       .colony = colony,
+                       .attacker = attacker,
+                       .record = record});
+        };
         std::string err;
         try {
             err = end_turn(session_, hooks);

@@ -39,3 +39,39 @@ TEST_CASE("battle questions: the report names the sides that are no empires from
     CHECK(app::extra_star_name("Place").empty() == false);
     CHECK(app::extra_star_name("").empty());
 }
+
+TEST_CASE("battle questions: the bombing results box lists what the record says", "[app][battle]") {
+    app::BombTexts texts{.bombed_by = "%s <- %s",
+                         .pops = "pops %d",
+                         .infantry = "inf %d",
+                         .tanks = "tank %d",
+                         .biological = "bio %d",
+                         .destroyed = "gone %s"};
+    for (int k = 0; k < 49; ++k) {
+        texts.buildings.push_back("b" + std::to_string(k));
+    }
+    sim::BombRecord r{};
+    CHECK(app::bombing_report_lines(r, "P", "A", texts) == std::vector<std::string>{"P <- A"});
+    r[0xC] = 3;
+    r[8] = 0xFF;  // -1 as a signed 16 bit number is still "not 0"
+    r[9] = 0xFF;
+    r[0xA] = 7;
+    r[5] = 1;
+    r[0x3F] = 2;
+    r[0xE + 4] = 1;
+    r[0xE + 48] = 1;
+    r[0x42] = 1;
+    CHECK(app::bombing_report_lines(r, "P", "A", texts) ==
+          std::vector<std::string>{"P <- A", "pops 3", "inf -1", "tank 7", "bio 2", "gone b4", "gone b48", "gone P"});
+    // The building lines stop at 15 lines in all; the colony's own line still follows.
+    sim::BombRecord many{};
+    many[0xC] = 1;
+    for (std::size_t k = 0; k < 49; ++k) {
+        many[0xE + k] = 1;
+    }
+    many[0x42] = 1;
+    const auto lines = app::bombing_report_lines(many, "P", "A", texts);
+    CHECK(lines.size() == 16);
+    CHECK(lines[14] == "gone b12");
+    CHECK(lines.back() == "gone P");
+}

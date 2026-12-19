@@ -1805,6 +1805,7 @@ address,name,comment
 0x00058270,ship_has_weapon,"code: (ship=EAX, weapon=EDX) -> 0/1 : one of the eight weapon slots holds the weapon. Static (ported in ColonyAttack)."
 0x0006485f,antaran_restock,"code: (hull class=EAX) : the side-8 counter of the hull class (0x19119E) - 1, floor 0 (the raiders went home). Stand-in (logged) in battle_search_ref.py, an effect in C++."
 0x000b20a1,queue_clear,"code: (colony=EAX) : seven times queue_delete_slot of slot 0. Oracle-verified 2026-12-17 inside step 25 (battle_search_ref.py, 717 cases equal, #187)."
+0x000b494b,bombing_results_box,"code: builds the lines of the bombing results box from the record (planet bombed by attacker; pops, infantry, tanks, biological pops killed; every building destroyed, up to 15 lines; the colony itself) and shows them in the message popup with the heading E 498. Verified 2026-12-20 (#278, docs/re/turn-reports.md section 9)."
 0x000b4d02,colony_bombing_screen,"code: (record=EAX) : the bombing results shown to the human defender. Screen (logged stand-in)."
 0x000b7491,ground_combat_screen,"code: (blocks, seed=EBX) : the ground combat screen: first troops and first pass from the running generator, fade in, 16 ticks, then the fight replayed from the seed; the caller restores the generator. Ported (#229)."
 0x000c5c7f,colony_palette_fade,"code: (flag=EAX) : sets the fade-to-colony-palette flag. Screen."

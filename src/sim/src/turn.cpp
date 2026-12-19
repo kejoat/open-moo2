@@ -1657,8 +1657,13 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
     };
     const auto replay = std::make_shared<InvasionResult>();
     e.ground_replay = [replay](const InvasionResult& r) { *replay = r; };
-    e.screen = [&c, &ts, &st, replay](const char* what, int a, int b) {
+    const auto bombed = std::make_shared<BombRecord>();
+    e.bomb_replay = [bombed](const BombRecord& r) { *bombed = r; };
+    e.screen = [&c, &ts, &st, replay, bombed](const char* what, int a, int b) {
         const std::string w = what;
+        if (w == "bombing" && c.hooks.colony_bombed) {
+            c.hooks.colony_bombed(ts, st, a, b, *bombed);
+        }
         if (w == "ground" && c.hooks.invasion_shown) {
             c.hooks.invasion_shown(ts, st, a, b, st.colonies.i8(a, 0) == b, *replay);
         }

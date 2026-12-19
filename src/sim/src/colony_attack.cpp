@@ -318,6 +318,9 @@ void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattleP
                     env_.colony_calculation(colony);
                 }
             }
+            if (env_.bomb_replay) {
+                env_.bomb_replay(rec_);
+            }
             env_.screen("bombing", colony, attacker);
         }
         if (rec_[0x42] != 0) {
@@ -543,6 +546,9 @@ void ColonyAttack::computer_attacker(const std::vector<int>& fleet, int n, int c
                 biological_penalty(attacker, colony_star, rec16(rec_, 0x3F));
             }
             if (human(defender) && rec_[0x41] != 0) {
+                if (env_.bomb_replay) {
+                    env_.bomb_replay(rec_);
+                }
                 env_.screen("bombing", colony, attacker);
             }
             env_.relations(kRelationsBattle, attacker, defender, kRelationsKind, colony_star, rec16(rec_, 0xC));

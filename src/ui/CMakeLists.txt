@@ -105,6 +105,7 @@ openmoo2_add_module(ui
         src/design_boxes.cpp
         src/star_system_popup.cpp
         src/battle_dialogs.cpp
+        src/bombing_report_screen.cpp
         src/surface.cpp
         src/tooltips.cpp
         src/video.cpp

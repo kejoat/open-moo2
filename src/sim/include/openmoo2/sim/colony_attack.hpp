@@ -112,6 +112,8 @@ struct ColonyAttackEnv {
     // Just before the "ground" screen: what it replays (both side blocks as they were before the fight and the
     // generator state then). The screen itself never changes the game (#229).
     std::function<void(const InvasionResult&)> ground_replay{};
+    // Just before the "bombing" screen: the record the results box lists (#278).
+    std::function<void(const BombRecord&)> bomb_replay{};
 };
 
 struct ColonyAttackRules {
