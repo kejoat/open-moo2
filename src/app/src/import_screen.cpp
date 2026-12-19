@@ -1,0 +1,475 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/import_screen.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <string>
+
+#include "openmoo2/render/plain_font.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+using render::Point;
+using render::Rect;
+
+// Palette slots (6-bit VGA values).
+enum Colour : std::uint8_t {
+    kBackground = 0,
+    kPanel,
+    kText,
+    kDim,
+    kAccent,
+    kGood,
+    kCaution,
+    kBad,
+    kButton,
+    kButtonHover,
+    kButtonOff,
+    kBorder,
+    kSelected,
+    kBar,
+    kTextOff,
+    kWhite,
+};
+
+void load_palette(ui::Surface& surface) {
+    formats::Vga6Palette p{};
+    const auto set = [&p](Colour c, std::uint8_t r, std::uint8_t g, std::uint8_t b) { p[c] = {r, g, b}; };
+    set(kBackground, 4, 6, 14);
+    set(kPanel, 8, 11, 22);
+    set(kText, 60, 60, 56);
+    set(kDim, 36, 41, 50);
+    set(kAccent, 63, 52, 20);
+    set(kGood, 16, 52, 22);
+    set(kCaution, 60, 44, 10);
+    set(kBad, 60, 18, 16);
+    set(kButton, 14, 22, 44);
+    set(kButtonHover, 22, 34, 60);
+    set(kButtonOff, 9, 12, 22);
+    set(kBorder, 26, 34, 52);
+    set(kSelected, 14, 24, 48);
+    set(kBar, 20, 50, 56);
+    set(kTextOff, 24, 28, 38);
+    set(kWhite, 63, 63, 63);
+    surface.set_palette(p);
+}
+
+std::uint8_t tone_colour(Tone tone) noexcept {
+    return tone == Tone::good ? kGood : tone == Tone::caution ? kCaution : kBad;
+}
+
+void frame(ui::Surface& s, Rect r, std::uint8_t fill, std::uint8_t border) {
+    s.pixels().fill_rect(r, border);
+    s.pixels().fill_rect({r.x + 1, r.y + 1, r.w - 2, r.h - 2}, fill);
+}
+
+std::int32_t text_x_centred(Rect r, std::string_view text, std::int32_t scale) {
+    return r.x + (r.w - render::plain_text_width(text, scale)) / 2;
+}
+
+char lower_key(char c) noexcept {
+    return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+}
+
+}  // namespace
+
+namespace import_layout {
+
+Rect button_rect(ImportButton button) noexcept {
+    constexpr std::int32_t kSideX = 464;
+    switch (button) {
+        case ImportButton::folder:
+            return {kSideX, 114, kSideButton.w, kSideButton.h};
+        case ImportButton::image:
+            return {kSideX, 150, kSideButton.w, kSideButton.h};
+        case ImportButton::drive:
+            return {kSideX, 186, kSideButton.w, kSideButton.h};
+        case ImportButton::remove:
+            return {kSideX, 222, kSideButton.w, 24};
+        case ImportButton::quit:
+            return {16, 428, kMainButton.w, kMainButton.h};
+        case ImportButton::back:
+        case ImportButton::cancel:
+        case ImportButton::import_now:
+        case ImportButton::start:
+            return {624 - kMainButton.w, 428, kMainButton.w, kMainButton.h};
+    }
+    return {};
+}
+
+}  // namespace import_layout
+
+ImportScreen::ImportScreen(ImportFlow& flow, Language language, ImportScreenHost host)
+    : flow_(flow), language_(language), host_(std::move(host)) {
+    view_ = flow_.snapshot();
+}
+
+std::vector<ImportScreen::ShownButton> ImportScreen::buttons() const {
+    const ImportLabels& t = import_labels(language_);
+    std::vector<ShownButton> out;
+    const auto add = [&out](ImportButton id, std::string_view label, bool enabled = true) {
+        out.push_back({id, import_layout::button_rect(id), std::string{label}, enabled});
+    };
+    switch (view_.phase) {
+        case FlowPhase::choose:
+            add(ImportButton::folder, t.add_folder);
+            add(ImportButton::image, t.add_image);
+            add(ImportButton::drive, t.add_drive);
+            add(ImportButton::remove, t.remove, !view_.entries.empty());
+            add(ImportButton::quit, t.quit);
+            add(ImportButton::import_now, t.import_now,
+                view_.selected < view_.entries.size() && view_.entries[view_.selected].importable() &&
+                    view_.busy.empty() && !view_.searching);
+            break;
+        case FlowPhase::importing:
+            add(ImportButton::cancel, t.cancel);
+            break;
+        case FlowPhase::done:
+            add(ImportButton::quit, t.quit);
+            add(ImportButton::start, t.start_game);
+            break;
+        case FlowPhase::failed:
+            add(ImportButton::quit, t.quit);
+            add(ImportButton::back, t.back);
+            break;
+    }
+    return out;
+}
+
+std::string ImportScreen::detail_text() const {
+    switch (view_.phase) {
+        case FlowPhase::choose: {
+            std::string out;
+            if (view_.selected < view_.entries.size()) {
+                out = describe_entry(view_.entries[view_.selected], language_);
+            }
+            if (const std::string note = describe_notice(view_.notice, language_); !note.empty()) {
+                out += (out.empty() ? "" : "\n\n") + note;
+            }
+            return out;
+        }
+        case FlowPhase::importing:
+            return describe_progress(view_, language_);
+        case FlowPhase::done:
+            return describe_result(view_, language_);
+        case FlowPhase::failed:
+            return describe_failure(view_, language_);
+    }
+    return {};
+}
+
+std::vector<std::string> ImportScreen::detail_lines() const {
+    return render::plain_wrap(detail_text(), import_layout::kDetail.w - 16, import_layout::kBodyScale);
+}
+
+ui::Transition ImportScreen::tick() {
+    ++clock_;
+    if (host_.poll_dialog) {
+        if (const std::optional<std::filesystem::path> chosen = host_.poll_dialog()) {
+            flow_.add_source(*chosen);
+        }
+    }
+    view_ = flow_.snapshot();
+    if (view_.selected < first_row_) {
+        first_row_ = view_.selected;
+    } else if (view_.selected >= first_row_ + static_cast<std::size_t>(import_layout::kRows)) {
+        first_row_ = view_.selected + 1 - static_cast<std::size_t>(import_layout::kRows);
+    }
+    return ui::Transition::stay();
+}
+
+ui::Transition ImportScreen::press(ImportButton button) {
+    switch (button) {
+        case ImportButton::folder:
+            if (host_.choose_folder) {
+                host_.choose_folder();
+            }
+            break;
+        case ImportButton::image:
+            if (host_.choose_image) {
+                host_.choose_image();
+            }
+            break;
+        case ImportButton::drive:
+            flow_.add_drives();
+            break;
+        case ImportButton::remove:
+            flow_.remove(view_.selected);
+            break;
+        case ImportButton::import_now:
+            flow_.start_import();
+            break;
+        case ImportButton::cancel:
+            flow_.cancel();
+            break;
+        case ImportButton::back:
+            flow_.back_to_list();
+            break;
+        case ImportButton::quit:
+            return ui::Transition::quit();
+        case ImportButton::start:
+            started_ = true;
+            return host_.start_game ? host_.start_game() : ui::Transition::quit();
+    }
+    view_ = flow_.snapshot();
+    return ui::Transition::stay();
+}
+
+ui::Transition ImportScreen::handle(const ui::InputEvent& e) {
+    using Type = ui::InputEvent::Type;
+    const std::vector<ShownButton> shown = buttons();
+    const auto find = [&shown](ImportButton id) -> const ShownButton* {
+        for (const ShownButton& b : shown) {
+            if (b.id == id) {
+                return &b;
+            }
+        }
+        return nullptr;
+    };
+    const auto press_if_enabled = [&](ImportButton id) {
+        const ShownButton* b = find(id);
+        return b != nullptr && b->enabled ? press(id) : ui::Transition::stay();
+    };
+    if (e.type == Type::mouse_move) {
+        hover_.reset();
+        for (const ShownButton& b : shown) {
+            if (b.enabled && b.rect.contains(e.pos)) {
+                hover_ = b.id;
+            }
+        }
+        return ui::Transition::stay();
+    }
+    if (e.type == Type::mouse_wheel && view_.phase == FlowPhase::choose && import_layout::kList.contains(e.pos)) {
+        if (e.wheel > 0 && view_.selected > 0) {
+            flow_.select(view_.selected - 1);
+        } else if (e.wheel < 0) {
+            flow_.select(view_.selected + 1);
+        }
+        view_ = flow_.snapshot();
+        return ui::Transition::stay();
+    }
+    if (e.type == Type::mouse_down && e.button == ui::MouseButton::left) {
+        for (const ShownButton& b : shown) {
+            if (b.rect.contains(e.pos)) {
+                return b.enabled ? press(b.id) : ui::Transition::stay();
+            }
+        }
+        if (view_.phase == FlowPhase::choose && import_layout::kList.contains(e.pos)) {
+            const std::size_t row = first_row_ + static_cast<std::size_t>((e.pos.y - import_layout::kList.y - 2) /
+                                                                          import_layout::kRowHeight);
+            if (row < view_.entries.size()) {
+                flow_.select(row);
+                view_ = flow_.snapshot();
+            }
+        }
+        return ui::Transition::stay();
+    }
+    if (e.type != Type::key_down) {
+        return ui::Transition::stay();
+    }
+    const ImportLabels& t = import_labels(language_);
+    switch (view_.phase) {
+        case FlowPhase::choose:
+            if (e.key == ui::Key::escape) {
+                return ui::Transition::quit();
+            }
+            if (e.key == ui::Key::enter) {
+                return press_if_enabled(ImportButton::import_now);
+            }
+            if (e.key == ui::Key::down || e.key == ui::Key::up) {
+                const std::size_t at = view_.selected;
+                if (e.key == ui::Key::down && at + 1 < view_.entries.size()) {
+                    flow_.select(at + 1);
+                } else if (e.key == ui::Key::up && at > 0) {
+                    flow_.select(at - 1);
+                }
+            } else if (e.key == ui::Key::home) {
+                flow_.select(0);
+            } else if (e.key == ui::Key::end && !view_.entries.empty()) {
+                flow_.select(view_.entries.size() - 1);
+            } else if (e.key == ui::Key::del) {
+                return press_if_enabled(ImportButton::remove);
+            } else if (e.key == ui::Key::character && !e.ctrl && !e.alt) {
+                const char c = lower_key(e.character);
+                if (c == t.folder_key) {
+                    return press(ImportButton::folder);
+                }
+                if (c == t.image_key) {
+                    return press(ImportButton::image);
+                }
+                if (c == t.drive_key) {
+                    return press(ImportButton::drive);
+                }
+            }
+            break;
+        case FlowPhase::importing:
+            if (e.key == ui::Key::escape) {
+                return press(ImportButton::cancel);
+            }
+            break;
+        case FlowPhase::done:
+            if (e.key == ui::Key::enter) {
+                return press(ImportButton::start);
+            }
+            if (e.key == ui::Key::escape) {
+                return ui::Transition::quit();
+            }
+            break;
+        case FlowPhase::failed:
+            if (e.key == ui::Key::enter) {
+                return press(ImportButton::back);
+            }
+            if (e.key == ui::Key::escape) {
+                return ui::Transition::quit();
+            }
+            break;
+    }
+    view_ = flow_.snapshot();
+    return ui::Transition::stay();
+}
+
+void ImportScreen::draw(ui::Surface& surface) {
+    using namespace import_layout;
+    const ImportLabels& t = import_labels(language_);
+    load_palette(surface);
+    surface.clear_clip();
+    surface.fill(kBackground);
+    render::Framebuffer8& fb = surface.pixels();
+    const auto text = [&fb](Point at, std::string_view s, std::int32_t scale, std::uint8_t colour,
+                            const Rect* clip = nullptr) { render::draw_plain_text(fb, at, s, scale, colour, clip); };
+
+    // Title and the sentence under it.
+    std::string_view title = t.title;
+    if (view_.phase == FlowPhase::importing) {
+        title = t.importing_title;
+    } else if (view_.phase == FlowPhase::done) {
+        title = t.done_title;
+    } else if (view_.phase == FlowPhase::failed) {
+        title = t.failed_title;
+    }
+    text({16, 14}, title, kHeadScale, kAccent);
+    fb.fill_rect({16, 40, 608, 1}, kBorder);
+    if (view_.phase == FlowPhase::choose) {
+        const std::vector<std::string> intro = render::plain_wrap(t.intro, 608, kBodyScale);
+        for (std::size_t i = 0; i < intro.size() && i < 4; ++i) {
+            text({16, 48 + static_cast<std::int32_t>(i) * kBodyLine}, intro[i], kBodyScale, kText);
+        }
+        text({16, 102}, t.list_head, kBodyScale, kDim);
+        // The list of copies.
+        frame(surface, kList, kPanel, kBorder);
+        const Rect inner{kList.x + 2, kList.y + 2, kList.w - 4, kList.h - 4};
+        if (view_.entries.empty()) {
+            const std::string_view line = view_.searching || !view_.busy.empty() ? t.empty_searching : t.empty_none;
+            const std::vector<std::string> lines = render::plain_wrap(line, inner.w - 16, kBodyScale);
+            for (std::size_t i = 0; i < lines.size(); ++i) {
+                text({inner.x + 8, inner.y + 8 + static_cast<std::int32_t>(i) * kBodyLine}, lines[i], kBodyScale, kDim,
+                     &inner);
+            }
+        }
+        for (std::size_t r = 0; r < static_cast<std::size_t>(kRows); ++r) {
+            const std::size_t index = first_row_ + r;
+            if (index >= view_.entries.size()) {
+                break;
+            }
+            const content::SourceCheck& c = view_.entries[index];
+            const Rect row{inner.x, inner.y + static_cast<std::int32_t>(r) * kRowHeight, inner.w, kRowHeight};
+            if (index == view_.selected) {
+                fb.fill_rect(row, kSelected);
+                fb.fill_rect({row.x, row.y, 3, row.h}, kAccent);
+            }
+            fb.fill_rect({row.x + 10, row.y + 7, 10, 10}, tone_colour(entry_tone(c)));
+            const std::int32_t room = row.w - 36;
+            text({row.x + 28, row.y + 2}, render::plain_ellipsis_middle(c.label, room, kBodyScale), kBodyScale, kText,
+                 &row);
+            std::string second = entry_status(c, language_);
+            if (c.readable && !c.detection.edition_label.empty() && c.detection.match != content::Match::unknown) {
+                second += " - " + c.detection.edition_label;
+            }
+            text({row.x + 28, row.y + 14}, render::plain_ellipsis_middle(second, room, kBodyScale), kBodyScale, kDim,
+                 &row);
+        }
+        if (!view_.busy.empty()) {
+            const std::string line = render::plain_ellipsis_middle(view_.busy, 300, kBodyScale);
+            text({16, 248}, (language_ == Language::german ? "Prüfe: " : "Checking: ") + line, kBodyScale, kDim);
+        }
+    } else if (view_.phase == FlowPhase::importing) {
+        // The bar: filled by the files done, or a moving block while the number of files is not known yet.
+        const Rect bar{16, 150, 608, 26};
+        frame(surface, bar, kPanel, kBorder);
+        if (view_.total > 0) {
+            const std::int32_t w = static_cast<std::int32_t>(
+                (static_cast<std::int64_t>(bar.w - 4) * static_cast<std::int64_t>(view_.done)) /
+                static_cast<std::int64_t>(view_.total));
+            fb.fill_rect({bar.x + 2, bar.y + 2, w, bar.h - 4}, kBar);
+        } else {
+            const std::int32_t span = bar.w - 4 - 80;
+            const std::int32_t at = (clock_ * 4) % (2 * span);
+            fb.fill_rect({bar.x + 2 + (at < span ? at : 2 * span - at), bar.y + 2, 80, bar.h - 4}, kBar);
+        }
+        if (!view_.busy.empty()) {
+            text({16, 112}, render::plain_ellipsis_middle(view_.busy, 608, 2), 2, kText);
+        }
+    }
+
+    // The explanation in plain words.
+    Rect box = kDetail;
+    if (view_.phase != FlowPhase::choose) {
+        box = {16, 196, 608, 216};
+    }
+    frame(surface, box, kPanel, kBorder);
+    const Rect inner{box.x + 2, box.y + 2, box.w - 4, box.h - 4};
+    const std::vector<std::string> lines = detail_lines();
+    const std::int32_t capacity = (box.h - 12) / kBodyLine;
+    for (std::int32_t i = 0; i < static_cast<std::int32_t>(lines.size()) && i < capacity; ++i) {
+        text({box.x + 8, box.y + 6 + i * kBodyLine}, lines[static_cast<std::size_t>(i)], kBodyScale,
+             view_.phase == FlowPhase::failed ? kCaution : kText, &inner);
+    }
+
+    // Buttons and the line of keys.
+    for (const ShownButton& b : buttons()) {
+        const bool hot = hover_ && *hover_ == b.id;
+        const bool primary = b.id == ImportButton::import_now || b.id == ImportButton::start;
+        frame(surface, b.rect,
+              !b.enabled ? kButtonOff
+              : hot      ? kButtonHover
+                         : kButton,
+              primary && b.enabled ? kAccent : kBorder);
+        const std::int32_t y = b.rect.y + (b.rect.h - 14) / 2 - 2;  // the capitals (rows 1..7 of the font) are centred
+        const std::uint8_t colour = b.enabled ? kWhite : kTextOff;
+        const Rect clip{b.rect.x + 2, b.rect.y + 2, b.rect.w - 4, b.rect.h - 4};
+        text({text_x_centred(b.rect, b.label, 2), y}, b.label, 2, colour, &clip);
+        // The hot key letter is underlined.
+        if (view_.phase == FlowPhase::choose && b.enabled) {
+            char key = 0;
+            if (b.id == ImportButton::folder) {
+                key = t.folder_key;
+            } else if (b.id == ImportButton::image) {
+                key = t.image_key;
+            } else if (b.id == ImportButton::drive) {
+                key = t.drive_key;
+            }
+            if (key != 0) {
+                const std::size_t at = [&] {
+                    for (std::size_t i = 0; i < b.label.size(); ++i) {
+                        if (lower_key(b.label[i]) == key) {
+                            return i;
+                        }
+                    }
+                    return std::string::npos;
+                }();
+                if (at != std::string::npos) {
+                    const std::int32_t x = text_x_centred(b.rect, b.label, 2) + static_cast<std::int32_t>(at) * 12;
+                    fb.fill_rect({x, y + 18, 10, 2}, kAccent);
+                }
+            }
+        }
+    }
+    if (view_.phase == FlowPhase::choose) {
+        text({text_x_centred({0, 0, 640, 0}, t.hint_keys, kBodyScale), 404}, t.hint_keys, kBodyScale, kDim);
+    }
+}
+
+}  // namespace openmoo2::app

@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Tests of the logic behind the import screen (#292): finding copies, checking what the player adds, importing, errors.
+// Synthetic folders and disc images, a made-up edition table; nothing needs the player's game data.
+#include "openmoo2/app/import_flow.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "first_start_fixture.hpp"
+#include "openmoo2/app/import_texts.hpp"
+#include "openmoo2/content/importer.hpp"
+#include "openmoo2/content/paths.hpp"
+
+namespace fs = std::filesystem;
+namespace app = openmoo2::app;
+namespace c = openmoo2::content;
+namespace fx = openmoo2::test::first_start;
+
+namespace {
+
+app::FlowConfig config_for(const fs::path& root, const c::EditionTable& table, std::vector<c::Candidate> found = {}) {
+    app::FlowConfig cfg;
+    cfg.data_dir = root / "data";
+    cfg.scratch_dir = root / "scratch";
+    cfg.table = &table;
+    cfg.finder = [found] { return found; };
+    cfg.drives = [] { return std::vector<c::Candidate>{}; };
+    fs::create_directories(cfg.scratch_dir);
+    return cfg;
+}
+
+}  // namespace
+
+TEST_CASE("import flow: finds an installed copy by itself and selects it", "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-find");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_game(root / "partial", "HGSTRNGS");
+    fx::make_game(root / "good");
+    app::ImportFlow flow(config_for(
+        root, table, {{c::SourceKind::folder, root / "partial", "test"}, {c::SourceKind::gog, root / "good", "test"}}));
+    flow.search();
+    flow.wait_idle();
+    const app::FlowSnapshot s = flow.snapshot();
+    CHECK_FALSE(s.searching);
+    REQUIRE(s.entries.size() == 2);
+    CHECK(s.phase == app::FlowPhase::choose);
+    CHECK(s.selected == 1);  // the first one that can be imported
+    CHECK(flow.can_import());
+}
+
+TEST_CASE("import flow: nothing found leaves an empty list and no import", "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-none");
+    const c::EditionTable table = fx::fake_table();
+    app::ImportFlow flow(config_for(root, table));
+    flow.search();
+    flow.wait_idle();
+    CHECK(flow.snapshot().entries.empty());
+    CHECK_FALSE(flow.can_import());
+    flow.start_import();
+    CHECK(flow.snapshot().notice == app::FlowNotice::nothing_to_import);
+    CHECK(flow.snapshot().phase == app::FlowPhase::choose);
+}
+
+TEST_CASE("import flow: adds a folder, a disc image, refuses doubles, removes", "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-add");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_game(root / "folder");
+    fx::make_disc_image(root / "game.iso");
+    fx::write_file(root / "other" / "readme.txt", "nothing");
+    app::ImportFlow flow(config_for(root, table));
+    flow.add_source(root / "folder");
+    flow.add_source(root / "game.iso");
+    flow.add_source(root / "folder");
+    flow.add_source(root / "other");
+    flow.add_source(root / "missing");
+    flow.wait_idle();
+    app::FlowSnapshot s = flow.snapshot();
+    REQUIRE(s.entries.size() == 4);
+    CHECK(s.entries[0].importable());
+    CHECK(s.entries[1].importable());
+    CHECK(s.entries[1].source.kind == c::SourceKind::disc_image);
+    CHECK_FALSE(s.entries[2].readable);  // a folder without game files
+    CHECK_FALSE(s.entries[3].readable);
+    CHECK(s.notice == app::FlowNotice::already_listed);
+    CHECK(fs::is_empty(root / "scratch"));  // the image's scratch copy is gone again
+
+    flow.select(1);
+    CHECK(flow.snapshot().selected == 1);
+    flow.remove(0);
+    s = flow.snapshot();
+    REQUIRE(s.entries.size() == 3);
+    CHECK(s.entries[0].source.kind == c::SourceKind::disc_image);
+    CHECK(s.selected == 0);
+    flow.select(99);  // out of range: ignored
+    CHECK(flow.snapshot().selected == 0);
+}
+
+TEST_CASE("import flow: the drive button says so when there is no disc, and lists one that is there",
+          "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-drive");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_game(root / "disc");
+    {
+        app::ImportFlow flow(config_for(root, table));
+        flow.add_drives();
+        flow.wait_idle();
+        CHECK(flow.snapshot().notice == app::FlowNotice::no_drive);
+        CHECK(flow.snapshot().entries.empty());
+    }
+    app::FlowConfig cfg = config_for(root, table);
+    cfg.drives = [root] { return std::vector<c::Candidate>{{c::SourceKind::folder, root / "disc", "drive"}}; };
+    app::ImportFlow flow(cfg);
+    flow.add_drives();
+    flow.wait_idle();
+    CHECK(flow.snapshot().entries.size() == 1);
+    CHECK(flow.can_import());
+}
+
+TEST_CASE("import flow: imports the selected copy and only reads the original", "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-import");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_game(root / "game");
+    app::ImportFlow flow(config_for(root, table, {{c::SourceKind::folder, root / "game", "test"}}));
+    flow.search();
+    flow.wait_idle();
+    REQUIRE(flow.can_import());
+    flow.start_import();
+    flow.wait_idle();
+    const app::FlowSnapshot s = flow.snapshot();
+    REQUIRE(s.phase == app::FlowPhase::done);
+    REQUIRE(s.result.has_value());
+    CHECK(s.result->copied == 4);
+    CHECK(s.result->detection.edition_id == "fake-a");
+    CHECK(c::data_state(root / "data") == c::DataState::usable);
+    for (const char* n : fx::kNames) {
+        CHECK(fs::exists(root / "data" / n));
+        CHECK(c::hash_file(root / "game" / n) == openmoo2::sha256_hex(fx::dummy(n)));  // the original is unchanged
+    }
+    // A second import into the same folder copies nothing new.
+    app::ImportFlow again(config_for(root, table, {{c::SourceKind::folder, root / "game", "test"}}));
+    again.search();
+    again.wait_idle();
+    again.start_import();
+    again.wait_idle();
+    REQUIRE(again.snapshot().result.has_value());
+    CHECK(again.snapshot().result->copied == 0);
+    CHECK(again.snapshot().result->skipped == 4);
+}
+
+TEST_CASE("import flow: imports from a disc image", "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-iso");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_disc_image(root / "game.iso");
+    app::ImportFlow flow(config_for(root, table));
+    flow.add_source(root / "game.iso");
+    flow.wait_idle();
+    REQUIRE(flow.can_import());
+    flow.start_import();
+    flow.wait_idle();
+    CHECK(flow.snapshot().phase == app::FlowPhase::done);
+    CHECK(fs::exists(root / "data" / "FONTS.LBX"));
+    CHECK(fs::is_empty(root / "scratch"));
+}
+
+TEST_CASE("import flow: an error names the file and the reason, and the list comes back", "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-fail");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_game(root / "game");
+    // The data folder is a file: the import cannot create it.
+    fx::write_file(root / "data", "I am a file");
+    app::ImportFlow flow(config_for(root, table, {{c::SourceKind::folder, root / "game", "test"}}));
+    flow.search();
+    flow.wait_idle();
+    flow.start_import();
+    flow.wait_idle();
+    app::FlowSnapshot s = flow.snapshot();
+    REQUIRE(s.phase == app::FlowPhase::failed);
+    CHECK_FALSE(s.error_code.empty());
+    CHECK(s.error.find("data") != std::string::npos);
+    const std::string words = app::describe_failure(s, openmoo2::Language::english);
+    CHECK(words.find(s.error) != std::string::npos);
+    CHECK(words.find("not changed") != std::string::npos);
+    flow.back_to_list();
+    s = flow.snapshot();
+    CHECK(s.phase == app::FlowPhase::choose);
+    CHECK(s.entries.size() == 1);
+    CHECK(fs::exists(root / "game" / "FONTS.LBX"));
+}
+
+TEST_CASE("import flow: stopping an import returns to the list", "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-stop");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_game(root / "game");
+    app::FlowConfig cfg = config_for(root, table, {{c::SourceKind::folder, root / "game", "test"}});
+    app::ImportFlow flow(cfg);
+    flow.search();
+    flow.wait_idle();
+    // Ask to stop before the import starts: the first progress report of the importer ends it.
+    flow.start_import();
+    flow.cancel();
+    flow.wait_idle();
+    const app::FlowSnapshot s = flow.snapshot();
+    // Either the import was faster than the request (done) or it stopped (choose, with the notice).
+    CHECK((s.phase == app::FlowPhase::done ||
+           (s.phase == app::FlowPhase::choose && s.notice == app::FlowNotice::cancelled)));
+    CHECK(fs::exists(root / "game" / "FONTS.LBX"));
+}
