@@ -50,6 +50,7 @@ struct ColonyFrameState {
     ColonyHover hover{};
     bool carrying = false;  // the player has picked up colonists: the idle ones hang at the pointer
     std::optional<render::Point> pointer{};
+    bool choosing = false;  // under the box with the colonies and the boxes after it: CHANGE and BUY are not lit
 };
 
 struct ColonyPanelSprite {
@@ -97,6 +98,7 @@ struct ColonyPanelArt {
     std::shared_ptr<const render::FontSet> fonts{};
     ColonyPanelTexts texts{};
     std::vector<ColonyPanelSprite> system{};                        // planet pictures and the marks of the five lines
+    std::array<render::Rect, sim::kOrbitSlots> planet_field{};      // the mouse fields of the planet pictures
     std::vector<std::shared_ptr<const render::Sprite>> own_mark{};  // frames of the mark at the colony's own line
     std::vector<GarrisonGroup> garrison{};
     std::vector<ColonyPanelSprite> morale{};
@@ -114,7 +116,8 @@ struct ColonyPanelArt {
 [[nodiscard]] Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_art(
     Assets& assets, const sim::ColonyView& colony, const sim::ColonyPanelView& view);
 
-// RACEICON.LBX entry of one colonist: working (with the tool of the job) or idle, conquered, native, android.
+// RACEICON.LBX entry of one colonist: with the tool of his job (an idle one keeps the tool of the old job),
+// conquered, native, android.
 [[nodiscard]] std::size_t colonist_picture(const sim::PopSight& pop) noexcept;
 
 // The colonists in the order the original draws them: ordinary ones, natives, androids; each first the unconquered
@@ -139,6 +142,10 @@ void draw_colony_product(Surface& surface, const ColonyPanelArt& art);
 void draw_colony_own_mark(Surface& surface, const ColonyPanelArt& art, std::uint32_t clock);
 // The line at the bottom that names what is under the pointer.
 void draw_colony_hover_text(Surface& surface, const ColonyPanelArt& art, const std::string& text);
+// A colony's name in the send box, squeezed into `width` x `height`; `alarm` = in red.
+void draw_colony_label(Surface& surface, const ColonyPanelArt& art, const std::string& text, bool alarm,
+                       render::Point at, std::int32_t width, std::int32_t height);
+// The idle colonists at the pointer.
 void draw_colony_carried(Surface& surface, const ColonyPanelArt& art, render::Point pointer);
 
 // The original's blinking: frame 0 .. `frames` - 1 of a picture that changes every `period` hundredths of a second.

@@ -6,10 +6,16 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <functional>
+#include <optional>
+#include <string>
+#include <utility>
 
 #include "colony_panel_fixture.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/colony_send_box.hpp"
+#include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -112,7 +118,7 @@ TEST_CASE("colony panel: a colonist is named by origin, race and job", "[ui][col
 
 TEST_CASE("colony panel: pictures and order of the colonists", "[ui][colony]") {
     CHECK(ui::colonist_picture(pop(0, 2)) == 13 + 5);
-    CHECK(ui::colonist_picture(pop(0, 2, false)) == 13 + 4);
+    CHECK(ui::colonist_picture(pop(0, 2, false)) == 13 + 5);  // the same picture without work
     CHECK(ui::colonist_picture(pop(0, 2, true, true)) == 13 + 12);
     CHECK(ui::colonist_picture(pop(9, 0)) == 0xAA);
     CHECK(ui::colonist_picture(pop(8, 1, false)) == 0xA9);
@@ -245,7 +251,7 @@ TEST_CASE("colony screen: carried colonists are drawn at the pointer, the send b
     ui::Surface s;
     ui::draw_colony_screen(s, **art, {.carrying = true, .pointer = render::Point{200, 250}});
     CHECK(s.pixels().at({200, 250}) == 50);
-    CHECK(s.pixels().at({205, 240}) == 100 + 13);  // the idle picture of a farmer
+    CHECK(s.pixels().at({205, 240}) == 100 + 14);  // the farmer
     CHECK(s.pixels().at({307, 159}) == 85);
     CHECK((*art)->pops.size() == 3);
 }
@@ -271,4 +277,259 @@ TEST_CASE("colony screen: the pointer chooses what is named, the clock runs with
     screen.draw(s);
     CHECK(s.pixels().at({9, 24 + 72 + 12}) == 111);  // half a second later
     CHECK(s.pixels().at({310, 62}) != 114);
+}
+
+namespace {
+
+// A box that stands over the colony screen.
+class Box final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "box"; }
+    ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::pop(); }
+    void draw(ui::Surface& /*surface*/) override {}
+};
+ui::Transition box() {
+    return ui::Transition::push(std::make_unique<Box>());
+}
+
+ui::InputEvent press(render::Point at, ui::MouseButton button = ui::MouseButton::left) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.button = button;
+    e.pos = at;
+    return e;
+}
+ui::InputEvent typed(char c) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::character;
+    e.character = c;
+    return e;
+}
+
+// A colony screen that writes down what its clicks ask for; picking up takes the colonist off his work.
+struct Clicked {
+    explicit Clicked(const std::string& folder) : files(test::make_colony_panel_data(folder)), assets(files) {
+        numbers.planets[1] = {.present = true, .planet = 4, .colony = 7, .own = true, .population = 1};
+        show();
+        screen = std::make_unique<ui::ColonyScreen>(
+            view, art,
+            [this](std::uint16_t) {
+                log += "buy ";
+                return box();
+            },
+            [this](std::uint16_t) {
+                log += "change ";
+                return ui::Transition::stay();
+            });
+        screen->set_close_handler([this](std::uint16_t) { log += "leave "; });
+        screen->set_refresh([this] { return std::exchange(fresh, std::nullopt); });
+        screen->set_actions({
+            .pick_up =
+                [this](std::uint16_t, std::uint8_t k) {
+                    log += "pick" + std::to_string(k) + " ";
+                    if (view.pops[k].kind == sim::PopKind::native) {
+                        return ui::ColonyScreen::Actions::Picked{.next = box()};
+                    }
+                    view.pops[k].employed = false;
+                    show();
+                    return ui::ColonyScreen::Actions::Picked{.carrying = true};
+                },
+            .drop =
+                [this](std::uint16_t, std::int8_t job) {
+                    log += "drop" + std::to_string(job) + " ";
+                    for (sim::PopSight& p : view.pops) {
+                        p.employed = true;
+                    }
+                    show();
+                    return ui::Transition::stay();
+                },
+            .send =
+                [this](std::uint16_t, std::optional<std::uint16_t> to) {
+                    log += "send" + (to ? std::to_string(*to) : std::string{"-"}) + " ";
+                    return box();
+                },
+            .transport =
+                [this](std::uint16_t, render::Point) {
+                    log += "choose ";
+                    return box();
+                },
+            .sell =
+                [this](std::uint16_t, std::uint8_t building, bool satellite) {
+                    log += (satellite ? "satellite" : "sell") + std::to_string(building) + " ";
+                    return box();
+                },
+            .leaders =
+                [this](std::uint16_t) {
+                    log += "leaders ";
+                    return ui::Transition::stay();
+                },
+            .autobuild =
+                [this](std::uint16_t, bool on) {
+                    log += on ? "auto " : "manual ";
+                    return ui::Transition::stay();
+                },
+            .go_to =
+                [this](std::uint16_t, std::uint16_t to) {
+                    log += "go" + std::to_string(to) + " ";
+                    return ui::Transition::stay();
+                },
+            .next =
+                [this](std::uint16_t, bool forward) {
+                    log += forward ? "next " : "previous ";
+                    return ui::Transition::stay();
+                },
+        });
+    }
+    void show() {
+        auto loaded = ui::load_colony_screen_art(assets, view, &numbers);
+        REQUIRE(loaded);
+        art = *loaded;
+        fresh = ui::ColonyScreen::Update{.view = view, .art = art};
+    }
+    ui::Transition click(render::Point at) { return screen->handle(press(at)); }
+    std::string logged() { return std::exchange(log, std::string{}); }
+
+    content::DataFiles files;
+    ui::Assets assets;
+    sim::ColonyView view = colony();
+    sim::ColonyPanelView numbers = panel();
+    std::shared_ptr<const ui::ColonyScreenArt> art{};
+    std::optional<ui::ColonyScreen::Update> fresh{};
+    std::string log{};
+    std::unique_ptr<ui::ColonyScreen> screen{};
+};
+
+constexpr render::Point kFirstFarmer{311, 63};
+constexpr render::Point kScientistRow{400, 130};
+constexpr render::Point kOtherPlanet{22, 24 + 24 + 14};
+constexpr render::Point kAsteroids{22, 24 + 48 + 14};
+
+}  // namespace
+
+TEST_CASE("colony screen: colonists are picked up, put down and sent away", "[ui][colony]") {
+    Clicked t("openmoo2-colony-clicks");
+    (void)t.click(kScientistRow);  // nobody works there
+    CHECK(t.logged().empty());
+    (void)t.click(kFirstFarmer);
+    CHECK(t.logged() == "pick0 ");
+    CHECK(t.screen->carrying());
+    CHECK(t.screen->pointer_cursor({0, 0}) == ui::kPointerNone);
+    SECTION("a row takes them") {
+        (void)t.click(kScientistRow);
+        CHECK(t.logged() == "drop2 ");
+        CHECK_FALSE(t.screen->carrying());
+        CHECK(t.screen->pointer_cursor({0, 0}) == ui::kPointerNormal);
+    }
+    SECTION("a right click changes nothing") {
+        (void)t.screen->handle(press(kScientistRow, ui::MouseButton::right));
+        CHECK(t.logged().empty());
+        CHECK(t.screen->carrying());
+    }
+    SECTION("a planet gets them, under the box nobody hangs at the pointer") {
+        CHECK(t.click(kOtherPlanet).kind == ui::Transition::Kind::push);
+        CHECK(t.logged() == "send7 ");
+        CHECK(t.screen->pointer_cursor({0, 0}) == ui::kPointerNormal);
+        (void)t.screen->tick();
+        CHECK(t.screen->pointer_cursor({0, 0}) == ui::kPointerNone);
+        (void)t.click(kAsteroids);
+        CHECK(t.logged() == "send- ");
+    }
+    SECTION("the box with the colonies: CHANGE is not lit until it and the boxes after it are gone") {
+        ui::Surface s;
+        t.screen->draw(s);
+        const render::Point change = t.art->change_button.at;
+        const int lit = s.pixels().at(change);
+        (void)t.click(t.art->panel->transport_button.at);
+        CHECK(t.logged() == "choose ");
+        t.screen->draw(s);
+        CHECK(s.pixels().at(change) != lit);
+        (void)t.screen->tick();
+        t.screen->draw(s);
+        CHECK(s.pixels().at(change) == lit);
+    }
+    SECTION("CHANGE puts them back to work first, leaving tells the app") {
+        (void)t.click(t.art->change_button.at);
+        CHECK(t.logged() == "drop-1 change ");
+        CHECK_FALSE(t.screen->carrying());
+        (void)t.click(t.art->return_button.at);
+        CHECK(t.logged() == "leave ");
+    }
+}
+
+TEST_CASE("colony screen: a native stays where he is", "[ui][colony]") {
+    Clicked t("openmoo2-colony-native");
+    CHECK(t.click({500, 63}).kind == ui::Transition::Kind::push);
+    CHECK(t.logged() == "pick3 ");
+    CHECK_FALSE(t.screen->carrying());
+}
+
+TEST_CASE("colony screen: the way to the other colonies, the leaders and the buildings", "[ui][colony]") {
+    Clicked t("openmoo2-colony-ways");
+    (void)t.click(kOtherPlanet);
+    CHECK(t.logged() == "leave go7 ");
+    (void)t.click(kAsteroids);
+    (void)t.click({22, 24 + 72 + 14});  // this colony
+    CHECK(t.logged().empty());
+    (void)t.screen->handle(typed('<'));
+    (void)t.screen->handle(typed('>'));
+    CHECK(t.logged() == "leave next leave previous ");
+    (void)t.screen->handle(typed('b'));
+    (void)t.screen->handle(typed('c'));
+    (void)t.screen->handle(typed('a'));
+    CHECK(t.logged() == "buy auto ");
+    (void)t.click(t.art->leaders_button.at);
+    CHECK(t.logged() == "leave leaders ");
+    (void)t.click({297, 164});
+    CHECK(t.logged() == "satellite41 ");
+    // Only the two buildings of the grid are for sale, not the houses between them.
+    for (std::int32_t y = 200; y < 440; y += 4) {
+        for (std::int32_t x = 20; x < 520; x += 4) {
+            (void)t.click({x, y});
+        }
+    }
+    const std::string sold = t.logged();
+    CHECK(sold.find("sell1 ") != std::string::npos);
+    CHECK(sold.find("sell5 ") != std::string::npos);
+    std::string rest = sold;
+    for (const std::string_view known : {"sell1 ", "sell5 ", "satellite41 "}) {
+        for (std::size_t at = rest.find(known); at != std::string::npos; at = rest.find(known)) {
+            rest.erase(at, known.size());
+        }
+    }
+    CHECK(rest.empty());
+}
+
+TEST_CASE("colony send box: opens at the end, scrolls and gives the chosen colony", "[ui][colony]") {
+    Clicked t("openmoo2-colony-send");
+    std::vector<ui::SendRow> rows;
+    for (std::uint16_t c = 0; c < 9; ++c) {
+        rows.push_back({.colony = c, .name = "C", .pops = {pop(0, 1)}});
+    }
+    const auto art = ui::load_colony_send_art(t.assets, rows, t.art->panel);
+    REQUIRE(art);
+    std::optional<std::uint16_t> chosen;
+    bool answer = false;
+    ui::ColonySendBox send(*art, rows, [&](std::uint16_t c) {
+        chosen = c;
+        return answer ? box() : ui::Transition::stay();
+    });
+    CHECK(send.first() == 3);
+    ui::Surface s;
+    send.draw(s);
+    (void)send.handle(press(ui::kSendUpAt));
+    CHECK(send.first() == 2);
+    (void)send.handle(press(ui::kSendDownAt));
+    (void)send.handle(press(ui::kSendDownAt));
+    CHECK(send.first() == 3);
+    (void)send.handle(press({ui::kSendTrack.x, ui::kSendTrack.y}));
+    CHECK(send.first() == 0);
+    const render::Point third{ui::kSendRowField.x, ui::kSendRowField.y + 2 * ui::kSendRowPitch};
+    CHECK(send.handle(press(third)).kind == ui::Transition::Kind::pop);  // nothing to say: the box just closes
+    CHECK(chosen == 2);
+    answer = true;
+    CHECK(send.handle(press(third)).kind == ui::Transition::Kind::replace);
+    chosen.reset();
+    CHECK(send.handle(press(ui::kSendCancelAt)).kind == ui::Transition::Kind::pop);
+    CHECK_FALSE(chosen);
 }

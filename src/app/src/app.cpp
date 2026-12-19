@@ -1290,9 +1290,9 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
                                                                OPENMOO2_LOG_WARN("app", "{}", screen.error());
                                                                return ui::Transition::stay();
                                                            }
-                                                           // The popup is gone once a planet was picked: RETURN leaves
-                                                           // the colony screen for the map (docs/re/colony-screen.md).
-                                                           return ui::Transition::replace(std::move(*screen));
+                                                           // RETURN on the colony screen comes back to this box
+                                                           // (docs/re/star-system-popup.md).
+                                                           return ui::Transition::push(std::move(*screen));
                                                        });
     popup->set_planet_facts([&session, star](std::uint8_t orbit) { return planet_facts_box(session, star, orbit); });
     return ui::Transition::push(std::move(popup));
@@ -2890,99 +2890,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     };
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::BuildScreen>(
         std::move(*view), std::move(*art), std::move(commit), std::move(buy), std::move(other), std::move(design))};
-}
-
-// The view and the pictures of the colony screen from the current game.
-Expected<ui::ColonyScreen::Update, std::string> colony_screen_state(Session& session, std::uint16_t colony) {
-    auto view = save::to_colony_view(*session.save, colony, session.viewer);
-    if (!view) {
-        return Unexpected<std::string>{view.error().message};
-    }
-    const auto economy = make_turn_rules(*session.rules, active_rule_options(session))->economy;
-    auto panel = save::to_colony_panel_view(*session.save, economy, colony, session.viewer);
-    if (!panel) {
-        return Unexpected<std::string>{panel.error().message};
-    }
-    auto art = ui::load_colony_screen_art(*session.assets, *view, &*panel);
-    if (!art) {
-        return Unexpected<std::string>{art.error()};
-    }
-    return ui::ColonyScreen::Update{.view = std::move(*view), .art = std::move(*art)};
-}
-
-Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& session, std::uint16_t colony) {
-    OPENMOO2_LOG_SCOPE("app::open_colony_screen", "colony={}", colony);
-    if (!session.save || !session.assets || !session.rules) {
-        return Unexpected<std::string>{"colony screen: no save, data or rules are loaded"};
-    }
-    auto state = colony_screen_state(session, colony);
-    if (!state) {
-        return Unexpected<std::string>{state.error()};
-    }
-    auto buy = [&session](std::uint16_t c) { return buy_flow(session, c); };
-    auto change = [&session](std::uint16_t c) -> ui::Transition {
-        auto screen = open_build_screen(session, c);
-        if (!screen) {
-            OPENMOO2_LOG_WARN("app", "{}", screen.error());
-            return ui::Transition::stay();
-        }
-        return ui::Transition::push(std::move(*screen));
-    };
-    auto screen = std::make_unique<ui::ColonyScreen>(std::move(state->view), std::move(state->art), std::move(buy),
-                                                     std::move(change));
-    // Colonist moves (docs/re/colony-jobs.md); the screen is rebuilt from the game after every command.
-    screen->set_jobs_handler([&session](std::uint16_t c, std::uint8_t pop, std::uint8_t job) {
-        (void)issue_command(session, sim::Command{.player = session.viewer,
-                                                  .order = sim::MoveColonists{.colony = c, .pop = pop, .job = job}});
-    });
-    // LEADERS: the colony leaders' page with the system of this colony.
-    screen->set_leaders_handler([&session](std::uint16_t star) -> ui::Transition {
-        auto leaders = open_leaders_screen(session, static_cast<std::int16_t>(star));
-        if (!leaders) {
-            OPENMOO2_LOG_WARN("app", "{}", leaders.error());
-            return ui::Transition::stay();
-        }
-        return ui::Transition::push(std::move(*leaders));
-    });
-    // Leaving the colony screen turns an empty slot 0 of the viewer's own colony into trade goods
-    // (docs/re/build-queue.md).
-    screen->set_close_handler([&session](std::uint16_t c) {
-        if (!session.save || c >= session.save->colonies.size()) {
-            return;
-        }
-        const auto& raw = session.save->colonies[c].raw;
-        const auto word = [&raw](std::size_t at) { return static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8)); };
-        if (raw[0] != session.viewer || word(0x115) != sim::kQueueEmpty) {
-            return;
-        }
-        sim::SetBuildQueue order{.colony = c, .items = {}, .autobuild = raw[0x129] != 0};
-        order.items.fill(sim::kQueueEmpty);
-        // The queue is compacted: the first item that is not empty moves to slot 0, else trade goods.
-        std::size_t out = 0;
-        for (std::size_t k = 0; k < sim::kQueueSlots; ++k) {
-            if (const std::int16_t q = word(0x115 + 2 * k); q != sim::kQueueEmpty) {
-                order.items[out++] = q;
-            }
-        }
-        if (out == 0) {
-            order.items[0] = sim::kQueueTradeGoods;
-        }
-        (void)issue_command(session, sim::Command{.player = session.viewer, .order = order});
-    });
-    screen->set_refresh(
-        [&session, colony, seen = session.revision]() mutable -> std::optional<ui::ColonyScreen::Update> {
-            if (seen == session.revision || !session.save || !session.assets) {
-                return std::nullopt;
-            }
-            seen = session.revision;
-            auto fresh = colony_screen_state(session, colony);
-            if (!fresh) {
-                OPENMOO2_LOG_WARN("app", "colony screen: {}", fresh.error());
-                return std::nullopt;
-            }
-            return std::move(*fresh);
-        });
-    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 namespace {

@@ -129,9 +129,8 @@ std::size_t refusal_text(sim::SettleRefusal why) {
 }
 
 // Why a colonist cannot take a job.
-std::size_t job_refusal_text(const sim::CommandResult& r, const save::SaveFile& save,
-                             const ui::CarriedColonists& carried) {
-    if (r.refusal != sim::CommandRefusal::pop_locked) {
+std::size_t job_refusal_text(sim::CommandRefusal why, const save::SaveFile& save, const ui::CarriedColonists& carried) {
+    if (why != sim::CommandRefusal::pop_locked) {
         return kNoRoomInJob;
     }
     const std::uint32_t kind =
@@ -144,13 +143,13 @@ std::size_t job_refusal_text(const sim::CommandResult& r, const save::SaveFile& 
 class Sending : public std::enable_shared_from_this<Sending> {
 public:
     Sending(Session& session, std::shared_ptr<const Boxes> boxes, ui::CarriedColonists carried,
-            sim::SendColonists order, sim::SettlePlan plan, Done done)
+            sim::SendColonists order, sim::SettlePlan plan, SendingScreen screen)
         : session_(&session),
           boxes_(std::move(boxes)),
           carried_(carried),
           order_(order),
           plan_(std::move(plan)),
-          done_(std::move(done)) {}
+          screen_(std::move(screen)) {}
 
     ui::Transition advance() {
         for (; at_ < plan_.steps.size(); ++at_) {
@@ -223,6 +222,9 @@ private:
         auto refusal = std::make_unique<ui::TitledBoxScreen>(boxes_->notice, boxes_->fonts, boxes_->text(kRefusalTitle),
                                                              std::move(why));
         if (sent > 0) {
+            if (screen_.refused) {
+                screen_.refused(static_cast<std::uint8_t>(sent));
+            }
             // The list below shows the colonies as they were until the box is closed, as in the original.
             refusal->set_follow_up([self = shared_from_this()] { return self->settle(); });
         } else {
@@ -243,7 +245,7 @@ private:
             const sim::CommandResult r =
                 issue_command(*session_, sim::Command{.player = session_->viewer, .order = order_});
             if (!r.ok()) {
-                done_(std::nullopt);
+                screen_.done(std::nullopt, asked_ != Question::none);
                 return ui::Transition::stay();
             }
             report = boxes_->text(kReport, sent, std::string_view{name}, std::string_view{from}, std::string_view{to},
@@ -262,12 +264,19 @@ private:
                 left = ui::CarriedColonists{.colony = carried_.colony, .pop = *pop};
             }
         }
-        done_(left);
+        screen_.done(left, asked_ != Question::none);
         if (report.empty()) {
             return ui::Transition::stay();
         }
-        return ui::Transition::push(std::make_unique<ui::TitledBoxScreen>(
-            boxes_->notice, boxes_->fonts, boxes_->text(kReportTitle), std::move(report)));
+        auto box = std::make_unique<ui::TitledBoxScreen>(boxes_->notice, boxes_->fonts, boxes_->text(kReportTitle),
+                                                         std::move(report));
+        if (screen_.reported) {
+            box->set_follow_up([self = shared_from_this()] {
+                self->screen_.reported();
+                return ui::Transition::stay();
+            });
+        }
+        return ui::Transition::push(std::move(box));
     }
 
     // The parts of a message stand on lines of their own.
@@ -286,48 +295,28 @@ private:
     ui::CarriedColonists carried_;
     sim::SendColonists order_;
     sim::SettlePlan plan_;
-    Done done_;
+    SendingScreen screen_;
     std::size_t at_ = 0;  // how many colonists go
     sim::SettleStep last_{};
     Question asked_ = Question::none;
 };
 
-ui::Transition drop(Session& session, ui::CarriedColonists carried, std::uint16_t to, std::int8_t job,
-                    const Done& done) {
-    OPENMOO2_LOG_SCOPE("app::drop_colonists", "colony={} pop={} to={} job={}", carried.colony, carried.pop, to, job);
-    auto boxes = session.save && session.rules && session.assets ? load_boxes(session) : nullptr;
-    if (!boxes || carried.colony >= session.save->colonies.size()) {
-        done(std::nullopt);
-        return ui::Transition::stay();
-    }
-    if (to == carried.colony) {
-        // A click on the own name puts them back where they were.
-        if (job != sim::kKeepJob) {
-            const sim::CommandResult r = issue_command(
-                session,
-                sim::Command{.player = session.viewer,
-                             .order = sim::MoveColonists{
-                                 .colony = carried.colony, .pop = carried.pop, .job = static_cast<std::uint8_t>(job)}});
-            if (!r.ok()) {
-                return ui::Transition::push(boxes->plain(job_refusal_text(r, *session.save, carried)));
-            }
-        }
-        done(std::nullopt);
-        return ui::Transition::stay();
-    }
+ui::Transition start_sending(Session& session, std::shared_ptr<const Boxes> boxes, ui::CarriedColonists carried,
+                             std::uint16_t to, std::int8_t job, SendingScreen screen) {
     const sim::SendColonists order{.from = carried.colony, .pop = carried.pop, .to = to, .job = job, .count = 1};
     auto plan = save::plan_send_colonists(*session.save, *session_turn_rules(session), session.viewer, order,
                                           session.save_name);
     if (!plan) {
         OPENMOO2_LOG_WARN("app", "send colonists: {}", plan.error().message);
-        done(std::nullopt);
+        screen.done(std::nullopt, false);
         return ui::Transition::stay();
     }
     if (!plan->pick_up.ok()) {
         OPENMOO2_LOG_INFO("app", "send colonists: {}", plan->pick_up.message);
-        return ui::Transition::push(boxes->plain(job_refusal_text(plan->pick_up, *session.save, carried)));
+        return ui::Transition::push(boxes->plain(job_refusal_text(plan->pick_up.refusal, *session.save, carried)));
     }
-    return std::make_shared<Sending>(session, std::move(boxes), carried, order, std::move(*plan), done)->advance();
+    return std::make_shared<Sending>(session, std::move(boxes), carried, order, std::move(*plan), std::move(screen))
+        ->advance();
 }
 
 std::optional<ui::ColoniesListScreen::Update> pick_up(const Session& session, ui::CarriedColonists colonists) {
@@ -355,10 +344,51 @@ std::optional<ui::ColoniesListScreen::Update> pick_up(const Session& session, ui
 
 }  // namespace
 
+ui::Transition drop_carried(Session& session, ui::CarriedColonists carried, std::uint16_t to, std::int8_t job,
+                            const SendingScreen& screen) {
+    OPENMOO2_LOG_SCOPE("app::drop_colonists", "colony={} pop={} to={} job={}", carried.colony, carried.pop, to, job);
+    auto boxes = session.save && session.rules && session.assets ? load_boxes(session) : nullptr;
+    if (!boxes || carried.colony >= session.save->colonies.size()) {
+        screen.done(std::nullopt, false);
+        return ui::Transition::stay();
+    }
+    if (to == carried.colony) {
+        // A click on the own name puts them back where they were.
+        if (job != sim::kKeepJob) {
+            const auto& raw = session.save->colonies[carried.colony].raw;
+            const std::size_t word = save::kColonyPopOffset + 4 * std::size_t{carried.pop};
+            const std::uint32_t picked = raw[word] | (static_cast<std::uint32_t>(raw[word + 1]) << 8);
+            const sim::CommandResult r = issue_command(
+                session,
+                sim::Command{.player = session.viewer,
+                             .order = sim::MoveColonists{
+                                 .colony = carried.colony, .pop = carried.pop, .job = static_cast<std::uint8_t>(job)}});
+            if (!r.ok()) {
+                return ui::Transition::push(boxes->plain(job_refusal_text(r.refusal, *session.save, carried)));
+            }
+            if (r.rest != sim::CommandRefusal::none) {
+                // Some took the job; the others stay in hand.
+                const auto pop = save::same_colonist_from(*session.save, carried.colony, carried.pop, picked);
+                screen.done(
+                    pop ? std::optional{ui::CarriedColonists{.colony = carried.colony, .pop = *pop}} : std::nullopt,
+                    false);
+                return ui::Transition::push(boxes->plain(job_refusal_text(r.rest, *session.save, carried)));
+            }
+        }
+        screen.done(std::nullopt, false);
+        return ui::Transition::stay();
+    }
+    return start_sending(session, std::move(boxes), carried, to, job, screen);
+}
+
 ui::ColoniesListScreen::ColonistHandlers colonist_handlers(Session& session) {
     return {.pick_up = [&session](ui::CarriedColonists c) { return pick_up(session, c); },
-            .drop = [&session](ui::CarriedColonists c, std::uint16_t to, std::int8_t job,
-                               const Done& done) { return drop(session, c, to, job, done); },
+            .drop =
+                [&session](ui::CarriedColonists c, std::uint16_t to, std::int8_t job, const Done& done) {
+                    return drop_carried(
+                        session, c, to, job,
+                        {.done = [done](std::optional<ui::CarriedColonists> left, bool) { done(left); }});
+                },
             .notice =
                 [&session](std::size_t number) {
                     auto boxes = session.assets ? load_boxes(session) : nullptr;
