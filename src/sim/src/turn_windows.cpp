@@ -9,6 +9,7 @@
 
 #include "command_support.hpp"
 #include "openmoo2/sim/leaders.hpp"
+#include "pop_words.hpp"
 #include "turn_leaders.hpp"
 
 namespace openmoo2::sim {
@@ -27,7 +28,9 @@ constexpr int kStarArrived = 0x34;
 constexpr int kFirstMarker = 50;  // star special 10 x find + empire: the empire that came first took something
 constexpr int kFoundLeader = 8;
 constexpr int kLeaderStatus = 0x39, kLeaderPlace = 0x35, kMarooned = 5;
-constexpr int kColonyOutpost = 6;
+constexpr int kLeaderLevel = 0x38, kLeaderEmployer = 0x3A, kOnDuty = 0, kTravels = 1;
+constexpr int kColonyOutpost = 6, kColonyPops = 0x0A, kColonyPopList = 0x0C, kColonyIntegration = 0x12F;
+constexpr int kNobodyAsked = 4;
 constexpr int kColonyQueue = 0x115;
 
 CommandResult refuse(CommandRefusal why, std::string message) {
@@ -144,6 +147,51 @@ MessageDraws draw_message_scene(Rng& rng, std::uint8_t wordings) noexcept {
     return out;
 }
 
+std::optional<std::uint8_t> next_leader_level(const TurnState& ts, PlayerId player) {
+    for (int l = 0; l < ts.leaders.count() && plays(ts, player); ++l) {
+        const int status = ts.leaders.u8(l, kLeaderStatus);
+        const bool here = status == kOnDuty || (status == kTravels && ts.leaders.i16(l, kLeaderPlace) != -1);
+        if (here && ts.leaders.u8(l, kLeaderEmployer) == player && ts.leaders.u8(l, kLeaderLevel) != 0) {
+            return static_cast<std::uint8_t>(l);
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<SpyDeed> next_spy_deed(const TurnState& ts, PlayerId player) {
+    for (std::size_t k = 0; k < ts.spy_reports.size() && plays(ts, player); ++k) {
+        const auto& r = ts.spy_reports[k];
+        if ((r[1] | (r[2] << 8)) != static_cast<int>(player)) {
+            continue;
+        }
+        SpyDeed out{.record = static_cast<std::uint8_t>(k), .own = r[0] == 1, .sabotage = r[3] != 0};
+        out.other = out.own ? r[5] : r[4];
+        out.framed = static_cast<std::int8_t>(out.own ? r[4] : 0xFF);
+        if (out.sabotage) {
+            out.planet = r[6];
+            out.building = r[7];
+        } else {
+            out.tech = static_cast<std::uint16_t>(r[6] | (r[7] << 8));
+        }
+        return out;
+    }
+    return std::nullopt;
+}
+
+std::optional<std::uint16_t> next_conquered_colony(const TurnState& ts, PlayerId player) {
+    for (int c = ts.num_colonies - 1; c >= 0 && plays(ts, player); --c) {
+        if (ts.colonies.i8(c, 0) != static_cast<int>(player) || ts.colonies.u8(c, kColonyIntegration) != kNobodyAsked) {
+            continue;
+        }
+        for (int k = 0; k < ts.colonies.u8(c, kColonyPops); ++k) {
+            if ((ts.colonies.u32(c, kColonyPopList + 4 * k) & cmd::kPopConquered) != 0) {
+                return static_cast<std::uint16_t>(c);
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 std::optional<std::uint16_t> next_idle_colony(const TurnState& ts, PlayerId player) {
     if (!plays(ts, player)) {
         return std::nullopt;
@@ -204,6 +252,25 @@ CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId 
             done = std::format("message {} of empire {} is heard", message, empire);
             break;
         }
+        case ReadReport::Kind::leader:
+            if (o.number >= ts.leaders.count() || ts.leaders.u8(o.number, kLeaderEmployer) != player ||
+                ts.leaders.u8(o.number, kLeaderLevel) == 0) {
+                return refuse(CommandRefusal::not_possible,
+                              std::format("leader {} of empire {} has no new level", o.number, player));
+            }
+            ts.leaders.w8(o.number, kLeaderLevel, 0);
+            done = std::format("the new level of leader {} is read", o.number);
+            break;
+        case ReadReport::Kind::spies:
+            if (o.number >= ts.spy_reports.size() ||
+                (ts.spy_reports[o.number][1] | (ts.spy_reports[o.number][2] << 8)) != static_cast<int>(player)) {
+                return refuse(CommandRefusal::not_possible,
+                              std::format("record {} of the spies is not for empire {} ({} records)", o.number, player,
+                                          ts.spy_reports.size()));
+            }
+            ts.spy_reports[o.number][1] = ts.spy_reports[o.number][2] = 0xFF;
+            done = std::format("record {} of the spies is read", o.number);
+            break;
         case ReadReport::Kind::all:
             drop_silent_arrivals(ts, player);
             done = "the reports of the turn are read";

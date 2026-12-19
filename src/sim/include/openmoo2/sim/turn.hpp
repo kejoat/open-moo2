@@ -168,6 +168,9 @@ struct CouncilPlan {
     int answer = 0;
 };
 
+inline constexpr std::size_t kSpyReportBytes = 19;
+inline constexpr std::size_t kSpyReportSlots = 50;
+
 // The state of one game at the turn boundary. The record tables have the original's byte layout (docs/re/formats/
 // save.md), so every field can be compared with a save. Port shells hold the scalars and hooks of one port; their own
 // tables are empty except while a step runs.
@@ -264,6 +267,9 @@ struct TurnState {
     // Save 0x31FC8: bit k set once the report probe of the human empire k found nothing to show (after the first
     // turn; see `update_reports_done`); step 18 clears it.
     std::uint8_t reports_done = 0;
+    // Save 0x31C10: what the spies of all empires did in this turn (step 21 appends a record for both sides of a deed,
+    // step 18 empties the list); see `next_spy_deed`. The bytes behind +7 hold nothing.
+    std::vector<std::array<std::uint8_t, kSpyReportBytes>> spy_reports{};
     // Save 0x31FD1..0x31FD9: one bit per star, set when the star has no colonise question left in this turn (step 18
     // clears them). The save has room for 72 stars; the bits of higher stars live in memory only.
     std::array<std::uint8_t, 32> colonise_done{};
