@@ -171,3 +171,39 @@ TEST_CASE("leaders screen: without a host the buttons do nothing and leaving sen
     }
     CHECK(screen.steps().empty());
 }
+
+TEST_CASE("leaders screen: after a rename the ship list shows the new name, page and star stay", "[ui][leaders]") {
+    sim::LeadersView view = two_leaders();
+    sim::FleetsShip ship;
+    ship.name = "OLD";
+    view.fleets.ships.push_back({ship});
+    ui::LeadersScreen screen(view, std::make_shared<ui::LeadersArt>());
+    screen.refresh();  // without a host nothing happens
+    CHECK(screen.view().fleets.ships.at(0).at(0).name == "OLD");
+
+    std::size_t steps = 99;
+    bool possible = true;
+    ui::LeadersHost host;
+    host.preview = [&](const std::vector<sim::LeaderStep>& done) -> std::optional<sim::LeadersView> {
+        steps = done.size();
+        if (!possible) {
+            return std::nullopt;
+        }
+        view.fleets.ships.at(0).at(0).name = "NEW";
+        return view;
+    };
+    screen.set_host(std::move(host));
+    screen.handle(key('s'));
+    const auto page = screen.state().page;
+    screen.show_star(3);
+    screen.refresh();
+    CHECK(steps == 0);
+    CHECK(screen.view().fleets.ships.at(0).at(0).name == "NEW");
+    CHECK(screen.state().page == page);
+    CHECK(screen.state().star == 3);
+    CHECK(screen.steps().empty());
+
+    possible = false;  // the host could not build it: the list stays as it is
+    screen.refresh();
+    CHECK(screen.view().fleets.ships.at(0).at(0).name == "NEW");
+}

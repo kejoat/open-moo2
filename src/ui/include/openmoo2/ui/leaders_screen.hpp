@@ -193,6 +193,10 @@ public:
     // Opens on the colony page with the system of `star` (the LEADERS button of the colony screen).
     void open_at_star(std::int16_t star);
     [[nodiscard]] const std::vector<sim::LeaderStep>& steps() const noexcept { return steps_; }
+    // The game changed while the screen was open (a ship got a new name in its window): the same steps on the new
+    // state.
+    void refresh();
+    [[nodiscard]] const sim::LeadersView& view() const noexcept { return view_; }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "leaders"; }
     [[nodiscard]] ScreenHelp help() const override;

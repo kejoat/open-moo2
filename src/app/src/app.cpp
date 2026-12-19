@@ -2364,8 +2364,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     ui::LeadersHost host;
     host.assets = session.assets.get();
     auto opened = std::make_shared<std::shared_ptr<const save::SaveFile>>(session.save);
-    host.ship_window = [&session, opened](std::uint16_t ship, const std::vector<sim::LeaderStep>& steps) {
-        return open_ship_window(session, ship, steps, [&session, opened] { *opened = session.save; });
+    // The ship's window lies over this screen, so the screen outlives it.
+    host.ship_window = [&session, opened, shown = screen.get()](std::uint16_t ship,
+                                                                const std::vector<sim::LeaderStep>& steps) {
+        return open_ship_window(session, ship, steps, [&session, opened, shown] {
+            *opened = session.save;
+            shown->refresh();  // its ship list shows the new name (#280)
+        });
     };
     host.preview = [&session, rules,
                     opened](const std::vector<sim::LeaderStep>& steps) -> std::optional<sim::LeadersView> {

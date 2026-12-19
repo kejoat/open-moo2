@@ -112,6 +112,15 @@ bool LeadersScreen::run(const sim::LeaderStep& step) {
     return true;
 }
 
+void LeadersScreen::refresh() {
+    if (!host_.preview) {
+        return;
+    }
+    if (auto view = host_.preview(steps_)) {
+        view_ = std::move(*view);
+    }
+}
+
 // Also without a step: leaving the screen recalculates the empire.
 Transition LeadersScreen::leave() {
     if (host_.commit) {
