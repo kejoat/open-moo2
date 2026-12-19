@@ -27,6 +27,7 @@
 #include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/research_advisor.hpp"
+#include "openmoo2/ui/research_help.hpp"
 #include "openmoo2/ui/research_list.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -55,11 +56,6 @@ inline constexpr std::size_t kResearchTitleFont = 4;
 inline constexpr std::size_t kResearchTextFont = 3;
 inline constexpr std::int32_t kResearchTitleWidth = 218;  // longer texts are squeezed (render::squeezed_style)
 inline constexpr std::int32_t kResearchLineWidth = 208;
-// Palette index of the hover outline and brackets over the map; the advisor dialog uses 0xFF.
-inline constexpr std::uint8_t kResearchHighlightColour = 0xEF;
-[[nodiscard]] constexpr std::uint8_t research_highlight_colour(ResearchMode mode) noexcept {
-    return mode == ResearchMode::box ? kResearchHighlightColour : std::uint8_t{0xFF};
-}
 
 struct ResearchLineArt {
     std::string text{};
@@ -86,6 +82,7 @@ struct ResearchBoxArt {
     std::array<ResearchListArt, sim::kResearchColumns> lists{};
     std::shared_ptr<const render::FontSet> fonts{};
     std::array<ResearchSlotArt, sim::kResearchColumns> slots{};
+    std::shared_ptr<const ResearchHelpArt> help{};        // null = the player's data has no help
     std::shared_ptr<const ResearchAdvisorArt> advisor{};  // the advisor dialog; null = the box over the map
     [[nodiscard]] ResearchMode mode() const noexcept { return advisor ? ResearchMode::advisor : ResearchMode::box; }
 };
@@ -139,7 +136,8 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return advisor(); }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     // Escape and the CANCEL button close the box (the advisor dialog wants an answer); moving over a slot highlights
-    // it; a left click on a slot picks its current line, one on a header opens the branch's field list.
+    // it; a left click on a slot picks its current line, one on a header opens the branch's field list;
+    // a right click on a line of either opens the help of its technology.
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
@@ -161,6 +159,7 @@ private:
     void press(render::Point at) noexcept;
     Transition release(render::Point at);
     void press_list(render::Point at) noexcept;
+    Transition open_help(render::Point at);
     void release_list(render::Point at) noexcept;
     void close_list() noexcept;
 

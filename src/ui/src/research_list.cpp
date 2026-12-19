@@ -21,6 +21,8 @@ constexpr std::int32_t kFirstY = 73, kPageEnd = 424, kGroupGap = 8;
 constexpr std::array<std::int32_t, 5> kEntryDy{19, 34, 49, 64, 79};
 // The rows that answer the pointer: the first one takes the title in.
 constexpr std::array<std::int32_t, 4> kHitTop{0, 34, 49, 64}, kHitBottom{33, 48, 63, 78};
+constexpr std::int32_t kMarkDx = 2, kMarkTop = 16, kMarkRow = 6,
+                       kMarkLength = 7;  // the bent mark, from the group's corner
 constexpr std::size_t kTitleFont = 4, kEntryFont = 3;
 
 constexpr ResearchColourSets kBoxColours{
@@ -126,6 +128,16 @@ std::optional<std::pair<std::size_t, std::size_t>> research_list_entry_at(const 
     return std::nullopt;
 }
 
+void draw_research_mark(render::Framebuffer8& fb, std::int32_t x, std::int32_t top, std::int32_t row,
+                        std::int32_t length, std::uint8_t colour) {
+    fb.fill_rect({x, top, 1, row - top + 1}, colour);
+    fb.fill_rect({x, row, length, 1}, colour);
+    for (std::int32_t k = 1; k <= 3; ++k) {
+        fb.put({x + length - 1 - k, row - k}, colour);
+        fb.put({x + length - 1 - k, row + k}, colour);
+    }
+}
+
 void draw_research_list(Surface& surface, const render::FontSet& fonts, const ResearchListPictures& pictures,
                         const ResearchListArt& list, ResearchMode mode, const ResearchListState& state) {
     using Part = ResearchListState::Part;
@@ -163,6 +175,11 @@ void draw_research_list(Surface& surface, const render::FontSet& fonts, const Re
             draw_line(surface, fonts, kEntryFont,
                       hovered && state.hover->second == i ? sets.hover : colours_of(sets, entry.state),
                       {x + kEntryIndent, group.y + kEntryDy[i]}, entry.text, kEntryTextWidth);
+        }
+        if (hovered && state.marked) {
+            draw_research_mark(surface.pixels(), x + kMarkDx, group.y + kMarkTop,
+                               group.y + kEntryDy[state.hover->second] + kMarkRow, kMarkLength,
+                               research_highlight_colour(mode));
         }
     }
     if (state.pressed == Part::back && pictures.back_pressed) {

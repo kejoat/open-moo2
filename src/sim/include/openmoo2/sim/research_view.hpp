@@ -51,6 +51,7 @@ struct ResearchListGroup {
     std::uint8_t field = 0;
     bool repeatable = false;
     std::uint32_t repeat_number = 0;  // as ResearchSlot
+    std::int32_t cost = 0;            // the whole project
     ResearchListState state = ResearchListState::closed;
     std::vector<ResearchListEntry> entries{};
 };

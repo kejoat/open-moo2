@@ -4,6 +4,7 @@
 // The original's message box with a title (docs/re/colonies-list.md "Box with a title"): the notice box's pictures, the
 // title centred in the top bar, a formatted text under it, left aligned. The colonies list reports sent colonists in
 // it, the star system popup the facts of a planet.
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -24,6 +25,12 @@ namespace openmoo2::ui {
 enum class BoxPlace : std::uint8_t { screen, map };
 
 [[nodiscard]] NoticeLayout titled_box_layout(std::int32_t text_height, BoxPlace place) noexcept;
+
+// The title in the middle of the top bar of a box that stands at `box`, in the largest font that fits; `ramp` = the
+// colours of the text below it (notice_text_ramp).
+void draw_box_title(Surface& surface, const render::FontSet& fonts,
+                    const std::array<std::uint8_t, formats::kFontColourSlots>& ramp, render::Point box,
+                    std::string_view title);
 
 // A line with a label at the left and a value at the right; `right` = the value's right edge, from the box's corner.
 struct BoxRow {

@@ -50,6 +50,18 @@ NoticeLayout titled_box_layout(std::int32_t text_height, BoxPlace place) noexcep
     return geo;
 }
 
+void draw_box_title(Surface& surface, const render::FontSet& fonts,
+                    const std::array<std::uint8_t, formats::kFontColourSlots>& ramp, render::Point box,
+                    std::string_view title) {
+    render::TextStyle style = fitted_title(fonts, title);
+    // The large title letters are shaded: black corners, a dark face and light edges.
+    const std::uint8_t black = ColourFinder(surface.palette()).closest({0, 0, 0});
+    style.colours = {black, ramp[0], ramp[2], ramp[2], ramp[2], ramp[1], ramp[1], ramp[1]};
+    render::draw_text(surface.pixels(), fonts, style,
+                      {box.x + kTitleAt.x - render::text_width(fonts, style, title) / 2, box.y + kTitleAt.y}, title,
+                      nullptr);
+}
+
 void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view title,
                      std::string_view text, std::uint8_t text_base, BoxPlace place, std::span<const BoxRow> rows) {
     render::ParagraphStyle body;
@@ -61,14 +73,7 @@ void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
     const std::int32_t height = static_cast<std::int32_t>(lines) * layout.pitch - 1;
     const NoticeLayout geo = titled_box_layout(height, place);
     draw_notice_frame_at(surface, art, geo);
-    render::TextStyle style = fitted_title(fonts, title);
-    // The large title letters are shaded: black corners, a dark face and light edges.
-    const auto& ramp = body.colours[0];
-    const std::uint8_t black = ColourFinder(surface.palette()).closest({0, 0, 0});
-    style.colours = {black, ramp[0], ramp[2], ramp[2], ramp[2], ramp[1], ramp[1], ramp[1]};
-    render::draw_text(surface.pixels(), fonts, style,
-                      {geo.at.x + kTitleAt.x - render::text_width(fonts, style, title) / 2, geo.at.y + kTitleAt.y},
-                      title, nullptr);
+    draw_box_title(surface, fonts, body.colours[0], geo.at, title);
     if (rows.empty()) {
         render::draw_paragraph(surface.pixels(), fonts, layout, {geo.at.x + kBodyAt.x, geo.at.y + kBodyAt.y}, nullptr);
         return;

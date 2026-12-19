@@ -146,6 +146,54 @@ TEST_CASE("research list: a header click opens it, arrows turn pages, a click ou
     CHECK(screen.handle(esc).kind == ui::Transition::Kind::pop);
 }
 
+TEST_CASE("research box: a right click on a technology opens its help (#274)", "[ui][research]") {
+    const auto right = [](render::Point at) {
+        ui::InputEvent e = mouse(ui::InputEvent::Type::mouse_down, at);
+        e.button = ui::MouseButton::right;
+        return e;
+    };
+    Dialog d("research-help", ui::ResearchMode::box);
+    d.view.slots[0].cost = 80;
+    CHECK_FALSE(ui::ResearchBoxScreen(d.art, d.view).handle(right({200, 75})).next);  // no help in the data
+    auto art = std::make_shared<ui::ResearchBoxArt>(*d.art);
+    auto help = std::make_shared<ui::ResearchHelpArt>();
+    help->texts = {{10, {.title = "Ten", .text = "A"}}, {11, {.title = "Eleven", .text = "B"}}};
+    art->help = help;
+    art->lists[0].groups[0].cost = 250;
+    ui::ResearchBoxScreen screen(art, d.view);
+
+    // Anywhere in the slot: the help of its current line with the cost of the whole project.
+    ui::Transition t = screen.handle(right({200, 75}));
+    REQUIRE(t.kind == ui::Transition::Kind::push);
+    const auto& box = dynamic_cast<const ui::ResearchHelpBox&>(*t.next);
+    CHECK(box.app() == 10);
+    CHECK(box.cost() == 80);
+    CHECK_FALSE(box.opaque());
+    CHECK(t.next->handle(mouse(ui::InputEvent::Type::mouse_move, {1, 1})).kind == ui::Transition::Kind::stay);
+    CHECK(t.next->handle(mouse(ui::InputEvent::Type::mouse_down, {1, 1})).kind == ui::Transition::Kind::pop);
+    ui::InputEvent esc;
+    esc.key = ui::Key::escape;
+    CHECK(t.next->handle(esc).kind == ui::Transition::Kind::pop);
+
+    // The field list: the entry gets the mark while its help is open; a technology without a help text stays silent.
+    click(screen, {102, 31});
+    REQUIRE(screen.state().list);
+    std::optional<std::uint16_t> second;
+    for (std::int32_t y = 60; y < 200 && second != std::uint16_t{11}; ++y) {
+        t = screen.handle(right({320, y}));
+        if (t.next) {
+            second = dynamic_cast<const ui::ResearchHelpBox&>(*t.next).app();
+            CHECK(dynamic_cast<const ui::ResearchHelpBox&>(*t.next).cost() == 250);
+            CHECK(screen.state().list->marked);
+        }
+    }
+    CHECK(second == std::uint16_t{11});
+    (void)screen.tick();
+    CHECK_FALSE(screen.state().list->marked);
+    CHECK_FALSE(screen.handle(right({20, 20})).next);
+    CHECK(screen.state().list);  // a right click beside the list does not close it
+}
+
 TEST_CASE("research advisor: the dialog stands beside the scientist and wants an answer", "[ui][research]") {
     const Dialog d("research-advisor", ui::ResearchMode::advisor);
     ui::ResearchBoxScreen screen(d.art, d.view);
