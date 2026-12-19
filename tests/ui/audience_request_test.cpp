@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The scene of an empire that comes by itself and asks something (issue #270, docs/re/diplomacy-audience.md "An empire
+// asks"), without game data: the steps of the scene and the order the answer sends. Pictures and saves of the original:
+// tests/app/audience_play_data_test.cpp.
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/ui/audience_screen.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+using Kind = ui::Transition::Kind;
+
+ui::InputEvent click_at(std::int32_t x, std::int32_t y) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.button = ui::MouseButton::left;
+    e.pos = {x, y};
+    return e;
+}
+
+ui::InputEvent key(ui::Key k) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = k;
+    return e;
+}
+
+constexpr std::int32_t entry_y(int i) {
+    return 139 + 21 * i + 4;
+}
+
+struct Scene {
+    std::vector<std::string> sent{};
+    std::unique_ptr<ui::AudienceScreen> screen{};
+
+    Scene(int message, int reply, std::vector<std::uint16_t> techs = {}) {
+        sim::AudienceView v;
+        v.viewer = 0;
+        v.empire = 2;
+        v.request = {.message = static_cast<std::uint8_t>(message), .techs = techs};
+        auto a = std::make_shared<ui::AudienceArt>();
+        a->message = "hello";
+        a->request_text = "give me";
+        a->request_menu = {"well?", {"yes", "no"}};
+        if (!techs.empty()) {
+            a->request_menu.entries.assign(techs.size(), "tech");
+        }
+        a->counter_menu = {"", {"agree", "forget it"}};
+        a->cancel = "cancel";
+        a->next_page = "next";
+        a->previous_page = "previous";
+        a->replies[0x25] = {"pity"};
+        screen = std::make_unique<ui::AudienceScreen>(v, a);
+        ui::AudienceHandlers h;
+        h.send = [this, reply](const sim::Command& c, bool) {
+            sent.push_back(sim::to_text(c));
+            return sim::CommandResult{.reply = reply};
+        };
+        screen->set_handlers(h);
+        screen->handle(key(ui::Key::space));  // the entrance
+        for (int i = 0; i < ui::AudienceScreen::kTicksPerFrame; ++i) {
+            screen->tick();
+        }
+    }
+};
+
+}  // namespace
+
+TEST_CASE("empire request: greeting, question, answer", "[ui][audience][diplomacy]") {
+    Scene s(0x61, 0);
+    CHECK(s.screen->state().closing);  // the greeting has no menu
+    CHECK(s.screen->handle(click_at(60, entry_y(0))).kind == Kind::stay);
+    CHECK(s.screen->state().message == "give me");
+    CHECK(!s.screen->closing());
+    CHECK(s.screen->state().pick.heading == "well?");
+    SECTION("yes") {
+        CHECK(s.screen->handle(click_at(60, entry_y(0))).kind == Kind::pop);
+        CHECK(s.sent == std::vector<std::string>{"answer 0 2 1 0"});
+    }
+    SECTION("no") {
+        CHECK(s.screen->handle(click_at(60, entry_y(1))).kind == Kind::pop);
+        CHECK(s.sent == std::vector<std::string>{"answer 0 2 0 0"});
+    }
+    SECTION("escape") {
+        CHECK(s.screen->handle(key(ui::Key::escape)).kind == Kind::pop);
+        CHECK(s.sent == std::vector<std::string>{"answer 0 2 0 0"});
+    }
+    SECTION("a click beside the menu") {
+        CHECK(s.screen->handle(click_at(400, 300)).kind == Kind::stay);
+        CHECK(s.sent.empty());
+    }
+}
+
+TEST_CASE("empire request: the refusal is highlighted first", "[ui][audience][diplomacy]") {
+    Scene s(0x53, 0);
+    (void)s.screen->handle(click_at(400, 300));
+    CHECK(s.screen->state().selected == 1);
+}
+
+TEST_CASE("empire request: the reply stays until the next click", "[ui][audience][diplomacy]") {
+    Scene s(0x69, 0x25);
+    (void)s.screen->handle(click_at(400, 300));
+    CHECK(s.screen->handle(click_at(60, entry_y(1))).kind == Kind::stay);
+    CHECK(s.screen->state().message == "pity");
+    CHECK(s.screen->closing());
+    CHECK(s.screen->handle(click_at(60, entry_y(0))).kind == Kind::pop);
+    CHECK(s.sent.size() == 1);
+}
+
+TEST_CASE("empire request: an exchange lists the technologies", "[ui][audience][diplomacy]") {
+    Scene s(0x65, 0, {7, 9});
+    (void)s.screen->handle(click_at(400, 300));
+    CHECK(s.screen->state().pick.entries == std::vector<std::string>{"  tech", "  tech", "forget it"});
+    CHECK(s.screen->state().selected == 0);
+    SECTION("the second one") {
+        CHECK(s.screen->handle(click_at(60, entry_y(1))).kind == Kind::pop);
+        CHECK(s.sent == std::vector<std::string>{"answer 0 2 1 9"});
+    }
+    SECTION("none") {
+        CHECK(s.screen->handle(click_at(60, entry_y(2))).kind == Kind::pop);
+        CHECK(s.sent == std::vector<std::string>{"answer 0 2 0 0"});
+    }
+}
+
+TEST_CASE("empire request: one message only waits for a click", "[ui][audience][diplomacy]") {
+    Scene s(0x7D, 0);
+    (void)s.screen->handle(click_at(400, 300));
+    CHECK(s.screen->closing());
+    CHECK(s.screen->handle(click_at(400, 300)).kind == Kind::pop);
+    CHECK(s.sent == std::vector<std::string>{"answer 0 2 0 0"});
+}

@@ -41,8 +41,10 @@ constexpr std::size_t kFirstApplicationName = 83, kFirstBuildingName = 295;
 constexpr std::size_t kEStringArrival = 456;  // "<ships> arrive at the <star> system"
 constexpr std::size_t kEStringLeaderJoins = 0x248, kEStringLeaderLeaves = 0x249;
 constexpr std::size_t kEStringTreaty = 0x275;  // + treaty number
-// JIMTEXT2: the words for a trade and a research treaty, the afterword, a system and a tribute as goods.
-constexpr std::size_t kWordTrade = 73, kWordResearch = 74, kAfterword = 69, kGoodsSystem = 58, kGoodsTribute = 72;
+// JIMTEXT2: the words for a trade and a research treaty, a system and a tribute as goods.
+constexpr std::size_t kWordTrade = 73, kWordResearch = 74, kGoodsSystem = 58, kGoodsTribute = 72;
+constexpr int kExchangeRequest = 0x65;  // the empire wants a technology and offers a choice of others
+constexpr std::uint32_t kSceneMusic = 3;
 constexpr std::string_view kWords = "JIMTEXT2.LBX";
 
 Window skip(const char* what, const std::string& why) {
@@ -152,7 +154,7 @@ std::string goods_text(Session& session, const sim::TurnState& state, int empire
 }
 
 // The texts for the placeholder codes of a statement (docs/re/formats/lbx-text.md "Diplomacy decoder").
-void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView& view) {
+void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView& view, int number) {
     const int empire = view.empire, viewer = view.viewer;
     const auto byte = [&](int at) { return static_cast<int>(state.players.u8(empire, at + viewer)); };
     const auto words = [&](std::size_t n) {
@@ -198,16 +200,13 @@ void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView&
         const std::size_t n = kFirstBuildingName + static_cast<std::size_t>(building);
         view.facts[0x8D] = n < (*names)->size() ? (**names)[n] : std::string{};
     }
+    if (auto names = session.assets->tech_names(); names && number == kExchangeRequest) {
+        const std::size_t n = kFirstApplicationName + static_cast<std::size_t>(byte(0x7AF));
+        view.facts[0x89] = n < (*names)->size() ? (**names)[n] : std::string{};
+    }
     view.facts[0x8E] =
         std::format("{}{}{}", state.stardate / 10, session.assets->language() == 0 ? '.' : ',', state.stardate % 10);
     view.facts[0x90] = view.facts[0x95] = goods_text(session, state, empire);
-    constexpr std::array kWithAfterword{0x14, 0x16, 0x1D, 0x1F, 0x28, 0x2A, 0x31,
-                                        0x33, 0x3A, 0x3C, 0x48, 0x4A, 0x8F, 0x91};
-    for (const int message : kWithAfterword) {
-        if (message == view.refusal_message) {
-            view.afterword = words(kAfterword);
-        }
-    }
 }
 
 }  // namespace
@@ -298,37 +297,61 @@ Window arrival_window(Session& session) {
 }
 
 Window message_window(Session& session) {
-    const auto state = open_reports(session);
+    auto state = open_reports(session);
     const auto message = state ? sim::next_empire_message(*state, session.viewer) : std::nullopt;
     if (!message) {
         return std::nullopt;
     }
     constexpr const char* kWhat = "message of an empire";
-    // The order below draws the wording from the game's generator; a copy of it tells now which one that will be.
-    const std::uint8_t wordings = ui::audience_wordings(*session.assets, message->message);
-    sim::Rng ahead = state->rng;
-    const std::uint32_t pick = sim::draw_message_scene(ahead, wordings).wording;
+    const bool question = sim::is_proposal_message(message->message);
+    // How many wordings the player's data has: a statement's order draws with it.
+    const std::uint8_t wordings = question ? std::uint8_t{0} : ui::audience_wordings(*session.assets, message->message);
     auto view = save::to_audience_view(*session.save, session.viewer, message->empire, session.rules->diplomacy,
                                        session.rules->research);
     Expected<std::shared_ptr<const ui::AudienceArt>, std::string> art = Unexpected<std::string>{"no view"};
     if (view) {
-        view->statement = true;
-        view->pick = pick;
-        view->talks = false;
-        view->refusal_message = message->message;
-        add_facts(session, *state, *view);
+        sim::Rng rng = state->rng;  // the order draws from the game's generator; a copy tells now what that will be
+        if (question) {
+            // The music, the wording of the message (prepared, not shown yet), the greeting's, then the request's.
+            (void)rng.rnd(kSceneMusic);
+            (void)rng.next_raw();
+            view->greeting_wording = rng.seed();
+            (void)rng.next_raw();
+            view->talks = true;
+            view->request = {.message = message->message, .wording = rng.seed()};
+            if (message->message == kExchangeRequest) {
+                view->request.techs = sim::empire_request_techs(
+                    *state, session.rules->diplomacy, session.rules->research, session.viewer, message->empire);
+            }
+        } else {
+            view->pick = sim::draw_message_scene(rng, wordings).wording;
+            view->statement = true;
+            view->talks = false;
+            view->refusal_message = message->message;
+        }
+        add_facts(session, *state, *view, message->message);
         art = ui::load_audience_art(*session.assets, *view);
     }
     OPENMOO2_LOG_INFO("app", "empire {} has message {} for empire {}", message->empire, message->message,
                       session.viewer);
-    if (!read(session, Read::message, message->empire, wordings)) {
+    // Without its scene a request is refused, so that the other windows follow.
+    const bool heard = question ? art || issue_command(session, {.player = session.viewer,
+                                                                 .order = sim::AnswerEmpire{.empire = message->empire}})
+                                             .ok()
+                                : read(session, Read::message, message->empire, wordings);
+    if (!heard) {
         return skip(kWhat, std::format("empire {}", message->empire));
     }
     if (!art) {
         return skip(kWhat, view ? art.error() : view.error().message);
     }
-    return ui::Transition::push(std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art)))
-        .fading(true, false);
+    auto screen = std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art));
+    if (question) {
+        ui::AudienceHandlers handlers;
+        handlers.send = [&session](const sim::Command& command, bool) { return issue_command(session, command); };
+        screen->set_handlers(std::move(handlers));
+    }
+    return ui::Transition::push(std::move(screen)).fading(true, false);
 }
 
 Window idle_colony_window(Session& session) {

@@ -27,7 +27,7 @@ English, crafted save); the others are *static*.
 | 8 | arrival report (0xFD95A), last star first | the star popup of an arrival and the box of what was found there ([`colonise-question.md`](colonise-question.md) "The star report") | verified | yes (#257) |
 | 9 | leader marks (0x949A7) | a leader that lost its ship or got a new post: a notice for the officer | static, not examined | **no** |
 | 10 | spy report queue (0xFE359) | the spy results of [`espionage.md`](espionage.md) (50 x 19 byte records at save 0x31C12) | static | **no** window |
-| 11 | messages of other empires (0xFE408), lowest empire first | the audience scene with a statement ([`diplomacy-audience.md`](diplomacy-audience.md) "Statements") | verified | statements yes (#257), proposals with an answer **no** |
+| 11 | messages of other empires (0xFE408), lowest empire first | the audience scene with a statement or a request ([`diplomacy-audience.md`](diplomacy-audience.md) "Statements", "An empire asks") | verified | yes (#257, #270) |
 | 12 | **turn summary** (0xFE0EA) | the message list of section 4 when a record qualifies | verified | yes (#225) |
 | 13 | empty build queues (0xFDF93), last colony first | the colony screen of every colony that is no outpost and has nothing to build | verified | yes (#257) |
 | 14 | finished outposts (0xFE02C) | not examined | static | **no** |
@@ -49,6 +49,7 @@ when its screen is closed does not open a second time in a row.
 | 3, 4 | scene of a finished field, advisor dialog | **none**: the dissolve of the text draws, but puts the state back | - |
 | 6 | leader offer, rejected | none | - |
 | 11 | statement of an empire | `rnd(3)`, `rnd(w)`, `rnd(w)`; the last one is the wording shown ([`diplomacy-audience.md`](diplomacy-audience.md) "Statements") | the order `ReadReport` of the message |
+| 11 | request of an empire | `rnd(3)` and one wording each for the message, the greeting and the question, one more for a reply ("An empire asks" there) | the order `AnswerEmpire` |
 | 12 | turn summary | none | - |
 | - | the map itself, a quiet turn | none after the last step of the turn | - |
 

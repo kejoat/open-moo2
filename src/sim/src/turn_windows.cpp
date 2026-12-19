@@ -125,8 +125,8 @@ std::optional<EmpireMessage> next_empire_message(const TurnState& ts, PlayerId p
     }
     for (int e = 0; e < ts.num_players; ++e) {
         const int message = ts.players.u8(e, kMessage + player);
-        if (e == static_cast<int>(player) || message == 0 || is_proposal_message(message) ||
-            ((ts.players.u8(player, kIgnored) >> e) & 1) != 0 || ts.players.u8(e, kEliminated) != 0) {
+        if (e == static_cast<int>(player) || message == 0 || ((ts.players.u8(player, kIgnored) >> e) & 1) != 0 ||
+            ts.players.u8(e, kEliminated) != 0) {
             continue;
         }
         return EmpireMessage{.empire = static_cast<std::uint8_t>(e), .message = static_cast<std::uint8_t>(message)};
@@ -224,7 +224,10 @@ void read_turn_windows(TurnState& ts, const TurnRules& rules, PlayerId player) {
         }
     }
     while (const auto message = next_empire_message(ts, player)) {
-        if (!read(ReadReport::Kind::message, message->empire)) {
+        // A request is refused, as by the escape key.
+        if (is_proposal_message(message->message)
+                ? !apply_empire_answer(ts, rules, player, {.empire = message->empire}).ok()
+                : !read(ReadReport::Kind::message, message->empire)) {
             break;
         }
     }

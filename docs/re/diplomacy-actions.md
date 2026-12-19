@@ -275,6 +275,34 @@ steps, the saved game right after the audience and the saved game after the next
 | declare war, surrender | yes |
 | not replayed | counter-offers for a system and for a tribute (record cases below), demand 8, the network audience (a human on the other side) |
 
+## Requests of other empires (#270, 2026-12-19, *verified* unless marked)
+
+The scene is described in [`diplomacy-audience.md`](diplomacy-audience.md) "An empire asks"; the end of 0x1A5A0 holds the effects. Command:
+`AnswerEmpire{empire, accept, take}`. "Goods" = what the pair's records have queued (tribute +0x75F, else technology +0x767, else money +0x777,
+else a system +0x7B7; handed over by 0x1AEB5), "third" = the empire in +0x787.
+
+| Message | Asks for | Yes | No | Reply yes / no |
+|---|---|---|---|---|
+| 0x1C..0x24 | goods, or the treaties end | pays, "pleased" | trade, research, tribute and the treaty end | 0x26 / 0x25 |
+| 0x53 | peace | peace | - | - |
+| 0x54 | peace for the player's goods | pays, peace, "pleased" | - | - |
+| 0x55 | peace, the empire gives goods | gets them, peace | - | - |
+| 0x56 | an ally's war against the third | the player declares war on the third | the alliance ends | 0x58 / 0x57 |
+| 0x61, 0x62 | pact, alliance | signed | - | - |
+| 0x63, 0x64 | trade, research treaty | signed as by the player's own proposal | - | - |
+| 0x65 | an exchange: it wants technology +0x7AF | the player gains the chosen one, then the empire its own | - | - |
+| 0x66, 0x67 | war against the third; 0x67 pays for it | (goods,) war | - | - |
+| 0x68 | an end of the treaty with the third | it ends | the treaty with the asking empire ends | - |
+| 0x69 | goods | pays, "pleased" | nothing (a relation event the original sends to the human changes nothing) | 0x26 / 0x25 |
+| 0x6A | goods, or war | pays, "pleased" | **the empire declares war at once**; when it had picked a planet (+0x837), that becomes the goal of its next war instead and no reply comes (*static*) | 0x26 / 0xB3 |
+| 0x7D | nothing | - | - | - |
+
+- Every answer first moves the gift memory (+0x827, `remember_gift`): yes +1, no -1 (0x276E6). **Quirk of the exchange:** the routine looks at the
+  number of the chosen line, so only the first technology of the list counts as a yes; every other line exchanges and is remembered as a no.
+- "Pleased" (0x1ABBE): a relation event of `rnd(13) + 11` and the counter of refusals (+0x71F) of both becomes 0.
+- 0x7C (war talk, `diplomacy.md`) is no request: one text and a click, no effect (*static*).
+- The message byte is cleared in any case.
+
 ## Verification
 
 `tests/sim/commands_diplomacy_test.cpp` (hand-made state: answers, penalties, values, refusals, determinism, text form) and

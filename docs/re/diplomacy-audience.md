@@ -118,10 +118,27 @@ screen.** Nothing is drawn while the scene is open or when it closes; what the m
 draws the same three numbers with the order that marks the message as read (`sim::draw_message_scene`); the order carries w, because the
 simulation does not know the player's texts. The codes in
 the text are those of [`formats/lbx-text.md`](formats/lbx-text.md) "Diplomacy decoder"; the header over the scene uses
-code 0x86 for the race name. Messages 0x14, 0x16, 0x1D, 0x1F, 0x28, 0x2A, 0x31, 0x33, 0x3A, 0x3C, 0x48, 0x4A, 0x8F and 0x91 get one more
-sentence from `JIMTEXT2` after them (*static*).
+code 0x86 for the race name. Some messages take their text from
+another entry: "Text entries" below.
 
-**Not in the remake:** messages that want an answer (0x1C .. 0x24, 0x53 .. 0x56, 0x61 .. 0x6A, 0x7D: proposals, with a menu). They are left unread.
+## An empire asks (#270, *verified* 2026-12-19 unless marked)
+
+Instead of a statement the message can be a **request** (0x1C..0x24, 0x53..0x56, 0x61..0x6A, 0x7D; list and effects in
+[`diplomacy-actions.md`](diplomacy-actions.md) "Requests of other empires"). The same scene then has three steps:
+
+1. the greeting of an ordinary audience (DIPLOMS entry 0x80, or 0x81 below attitude -12), no menu, until a click;
+2. the request at the bottom and at the left the question JIMTEXT 0x4A with two lines: 0x4F (yes) at row 0 and 0x50 (no) at row 1. **No is
+   highlighted first.** The exchange (0x65) shows the heading 0x51 and the technologies the player may choose, then the refusal line of
+   the counter-offers. 0x7D shows only the text, a click ends it and counts as no;
+3. for demands and calls for help the empire's reply, until a click. All other requests end with the answer.
+
+**Draws** of a request (*verified* 2026-12-19, every draw of the running original recorded with its caller): `rnd(3)` (the music of the
+room), the wording of the request (prepared, not shown yet), the wording of the greeting, the wording of the request, and one for the reply
+if there is one. The remake draws them in the command `AnswerEmpire`, so the generator does not depend on the program's screens.
+
+**Text entries** (0x1D565, *static*; 0x6A *verified*): messages 0x14, 0x16, 0x1D, 0x1F, 0x28, 0x2A, 0x31, 0x33, 0x3A, 0x3C, 0x48, 0x4A, 0x8F and 0x91
+(a spy or saboteur someone else was framed for) use the entry **before** them and append JIMTEXT2 message 69; the threat 0x6A uses the entry of
+0x69 as it is. Their own entries hold only a note of the developers. Remake: `ui::load_diplomacy_message`.
 
 ## Layout notes
 

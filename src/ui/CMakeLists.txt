@@ -32,6 +32,7 @@ openmoo2_add_module(ui
         src/leader_offer_screen.cpp
         src/leaders_input.cpp
         src/leaders_screen.cpp
+        src/audience_request.cpp
         src/audience_screen.cpp
         src/races_screen.cpp
         src/report_screen.cpp

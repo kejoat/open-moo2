@@ -850,6 +850,9 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
     if (const auto* read = std::get_if<ReadReport>(&command.order)) {
         return apply_read_report(state, rules, command.player, *read);
     }
+    if (const auto* answer = std::get_if<AnswerEmpire>(&command.order)) {
+        return apply_empire_answer(state, rules, command.player, *answer);
+    }
     if (is_diplomacy_order(command)) {
         return apply_diplomacy_command(state, rules, command);
     }
@@ -1040,6 +1043,9 @@ std::string to_text(const Command& command) {
             } else if constexpr (std::is_same_v<T, ReadReport>) {
                 return std::format("read {} {} {}{}", command.player, static_cast<int>(order.kind), order.number,
                                    order.wordings != 0 ? std::format(" {}", order.wordings) : std::string{});
+            } else if constexpr (std::is_same_v<T, AnswerEmpire>) {
+                return std::format("answer {} {} {} {}", command.player, order.empire, order.accept ? 1 : 0,
+                                   order.take);
             } else if constexpr (std::is_same_v<T, SetSpyMode>) {
                 return std::format("spy-mode {} {} {}", command.player, order.other, order.mode);
             } else if constexpr (std::is_same_v<T, Demand>) {
@@ -1157,7 +1163,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words.size() < 4) {
             return bad_count(3);
         }
-    } else if (kind == "propose" || kind == "demand" || kind == "gift" || kind == "exchange") {
+    } else if (kind == "propose" || kind == "demand" || kind == "gift" || kind == "exchange" || kind == "answer") {
         if (words.size() != 5) {
             return bad_count(4);
         }
@@ -1172,7 +1178,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
     } else {
         return Unexpected<std::string>{std::format(
             "unknown command \"{}\" (known: build-queue, buy, jobs, send, sell, research, move, colonise, settle, "
-            "found, name-star, design, read, race-picks, "
+            "found, name-star, design, read, answer, race-picks, "
             "propose, break, "
             "war, surrender, ignore, spy-mode, demand, gift, exchange, tax, scrap-freighters"
             ", leaders, leader-offer, scrap, relocate, engage, unload, portal-attack)",
@@ -1306,6 +1312,19 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         }
         out.player = static_cast<PlayerId>(*player);
         out.order = StoreDesign{.slot = static_cast<std::uint8_t>(*slot), .design = std::move(*design)};
+        return out;
+    }
+    if (kind == "answer") {
+        auto empire = number(words[2], "empire", 0, 7);
+        auto accept = number(words[3], "answer", 0, 1);
+        auto take = number(words[4], "technology", 0, 255);
+        if (!empire || !accept || !take) {
+            return Unexpected<std::string>{!empire ? empire.error() : !accept ? accept.error() : take.error()};
+        }
+        out.player = static_cast<PlayerId>(*player);
+        out.order = AnswerEmpire{.empire = static_cast<std::uint8_t>(*empire),
+                                 .accept = *accept == 1,
+                                 .take = static_cast<std::uint16_t>(*take)};
         return out;
     }
     if (kind == "read") {
