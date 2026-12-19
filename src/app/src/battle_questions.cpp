@@ -308,16 +308,19 @@ Expected<std::unique_ptr<ui::Screen>, std::string> invasion_notice(Session& sess
         std::make_unique<ui::NoticeBoxScreen>(*notice, *fonts, text, ui::kNoticeTextBaseMap)};
 }
 
-// The place a battle names: the colony's planet, or the star. Empty when the star has no name of its own (the extra
-// star: the original prints a literal of its program there, which is not in the player's data).
+constexpr std::size_t kHExtraStarDestination = 0x68;  // the invaders' star as a fleet's destination
+
+// The place a battle names: the colony's planet, or the star.
 std::string battle_place(Session& session, const BattleQuestion& q, const save::SaveFile& game, int colony, int star) {
     if (colony >= 0) {
         return planet_name_of(session, *q.tables, colony);
     }
-    if (star >= 0 && static_cast<std::size_t>(star) < game.stars.size()) {
+    if (star >= 0 && static_cast<std::size_t>(star) < game.stars.size() &&
+        !game.stars[static_cast<std::size_t>(star)].name.empty()) {
         return game.stars[static_cast<std::size_t>(star)].name;
     }
-    return {};
+    auto h = session.assets->h_strings();
+    return h ? extra_star_name(table_text(**h, kHExtraStarDestination)) : std::string{};
 }
 
 // E strings of the attacker line of the popup.
@@ -378,12 +381,16 @@ constexpr std::array<std::pair<int, std::size_t>, 4> kDefenceRows{{{1, 26}, {2, 
 
 Expected<ui::CombatReport, std::string> make_report(Session& session, const sim::CombatSummary& s,
                                                     const std::string& place, const save::SaveFile& game) {
-    if (s.attacker < 0 || s.attacker >= kEmpires || s.defender < 0 || s.defender >= kEmpires) {
-        return Unexpected<std::string>{
-            std::format("the report of the battle between sides {} and {}: the name of a non-player side is not in the "
-                        "player's data",
-                        s.attacker, s.defender)};
+    auto e = session.assets->e_strings();
+    if (!e) {
+        return Unexpected<std::string>{e.error()};
     }
+    const auto side_name = [&](int side) {
+        return side >= 0 && side < kEmpires ? race_name(game, side)
+                                            : report_side_name(
+                                                  side, session.assets->language() == 0,
+                                                  [&](std::size_t number) { return table_text(**e, number); });
+    };
     auto tech = session.assets->tech_names();
     if (!tech) {
         return Unexpected<std::string>{tech.error()};
@@ -401,8 +408,8 @@ Expected<ui::CombatReport, std::string> make_report(Session& session, const sim:
     }
     ui::CombatReport report;
     report.title = *title + place;
-    report.attacker = race_name(game, s.attacker);
-    report.defender = race_name(game, s.defender);
+    report.attacker = side_name(s.attacker);
+    report.defender = side_name(s.defender);
     report.start = *start;
     report.killed = *killed;
     report.result = *result;
@@ -449,6 +456,29 @@ Expected<std::unique_ptr<ui::Screen>, std::string> report_screen(Session& sessio
 }
 
 }  // namespace
+
+std::string report_side_name(int side, bool english, const std::function<std::string(std::size_t)>& text) {
+    constexpr int kFirst = 8;
+    constexpr std::size_t kEInvaderFleet = 0x1FF;
+    constexpr std::array<std::size_t, 7> kNames{658, 659, 173, 246, 272, 281, 324};
+    if (side < kFirst || side - kFirst >= static_cast<int>(kNames.size())) {
+        return {};
+    }
+    if (side == kFirst && english) {
+        const std::string fleet = text(kEInvaderFleet);
+        const std::size_t first = fleet.find(' ');
+        const std::size_t second = first == std::string::npos ? first : fleet.find(' ', first + 1);
+        if (second != std::string::npos && fleet.find(' ', second + 1) == std::string::npos) {
+            return fleet.substr(first + 1, second - first - 1);
+        }
+    }
+    return text(kNames[static_cast<std::size_t>(side - kFirst)]);
+}
+
+std::string extra_star_name(std::string_view destination) {
+    const std::size_t space = destination.rfind(' ');
+    return std::string{space == std::string_view::npos ? destination : destination.substr(space + 1)};
+}
 
 std::string treaty_warning(const sim::EconomyState& st, int attacker, int defender, const TreatyTexts& texts) {
     std::string lines;
