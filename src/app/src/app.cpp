@@ -114,6 +114,7 @@
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "planet_facts.hpp"
+#include "planets_undo.hpp"
 #include "settings_effects.hpp"
 #include "turn_run.hpp"
 #include "turn_windows.hpp"
@@ -2853,6 +2854,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
     screen->set_send_handler([&session](std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {
         return send_flow(session, ship, star, planet);
     });
+    screen->set_undo_handler([&session](const sim::PlanetsListShip& ship, const sim::PlanetsListPlanet& planet) {
+        return undo_send_flow(session, ship, planet);
+    });
+    screen->set_original_icon_fields(session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
     // The list's ship table (free ships, trip times, colonise orders) is rebuilt after a command.
     screen->set_refresh([&session, seen = session.revision]() mutable -> std::optional<ui::PlanetsListScreen::Update> {
         if (seen == session.revision || !session.save || !session.assets || !session.rules) {

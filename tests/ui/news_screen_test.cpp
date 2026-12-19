@@ -53,7 +53,10 @@ TEST_CASE("news: a click goes through an opening line and a story per event", "[
         }
         CHECK_FALSE(screen.state().bare);
     }
-    CHECK(screen.handle(click()).kind == ui::Transition::Kind::pop);
+    const ui::Transition end = screen.handle(click());
+    CHECK(end.kind == ui::Transition::Kind::pop);
+    CHECK(end.fade_out);  // the studio fades out and the map in (#235)
+    CHECK(end.fade_in);
 }
 
 TEST_CASE("news: the studio moves at 9.1 pictures a second, not with the animations off",

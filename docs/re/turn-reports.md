@@ -64,6 +64,9 @@ pictures a second, its first picture is shown once; the story's picture stands a
 first picture of every page but the first one shows the studio alone (*static*). From the second page on the original does not redraw the pixel row above the text: the top
 outline is missing there and the row of the first page stays. The remake draws the outline. Music: track 0x76.
 
+**Fades** (*verified* 2026-12-19, #235, screen grabs with times): the map fades out in the ten steps of new-game.md "Fades", the studio then shows at once; after
+the last page the studio fades out and the map **in** (then the next report opens). No fade between the pages, none with the news switch off.
+
 **The settings' news switch** (byte +9, 0x191BE5; *verified* 2026-12-19): off = no studio, every story in the titled box over the map (title `JIMTEXT.LBX`
 message 0x1D), and the `rnd(4)` of the opening line is **not drawn**: from the same save the generator is exactly one step behind (seed compared). With the animations
 off the studio stands on its first picture.
@@ -226,7 +229,7 @@ afterwards; on the other kinds nothing happens. CLOSE, ESC and a click outside t
 |---|---|---|
 | order after the turn | landing and star reports, the probe chain of section 1, the research box, the list | landing, star report, wave, news, leader offer (#247), colonise questions, research box, list |
 | offer of a leader to join | probe chain 6 | shown after the news, before the colonise questions and the research box (#247) |
-| event announcements | GNN screens, 2 pages per event, draws `rnd(4)`; with the switch off a titled box per story | the same (`sim::collect_news`, `ui::NewsScreen`, `ui::TitledBoxScreen`, #259), without the fades; a story with a placeholder whose value is unknown is left out with a warning |
+| event announcements | GNN screens, 2 pages per event, draws `rnd(4)`; with the switch off a titled box per story | the same (`sim::collect_news`, `ui::NewsScreen`, `ui::TitledBoxScreen`, #259, #235); a story with a placeholder whose value is unknown is left out with a warning |
 | invader wave | room or film, `rnd(10)` and `rnd(4)` | the same (`sim::invader_notice`, `ui::InvaderRoomScreen`, `ui::EventClipScreen`); without a sound output (`--mute`) no film, like all films |
 | all records of section 4 | queue and list | the same records; the queue is written into the saved game like the original's (`save/message_queue.hpp`), the list is `ui::TurnSummaryScreen` |
 | switches of section 4 (settings +0: the list never opens by itself, +0xC: fewer records open it) | yes | the same, on the settings page of the GAME menu (#236); the information screen lists every record (#237) |

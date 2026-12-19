@@ -14,9 +14,9 @@
 //           prompt=TEXT [cursor=1] draws the home star name prompt over it with that field text ('_' = space;
 //           '@' = the human race's home star name)
 //           every kind takes fade=N (0..10): the picture is shown at fade level N (palette values times N / 10)
-//   ruler   <capture.png> race=N name=TEXT [cursor=1] [ignore=x,y,w,h]...   (TEXT: '_' stands for a space)
-//   banner  <capture.png> race=N [ignore=x,y,w,h]...
-//   custom  <capture.png> race=N|clear [name=TEXT] [clicks=T,T,...] [ignore=x,y,w,h]...
+//   ruler   <capture.png> race=N name=TEXT [cursor=1] [after=custom] [ignore=x,y,w,h]...   (TEXT: '_' stands for a
+//   space) banner  <capture.png> race=N [after=custom] [ignore=x,y,w,h]... custom  <capture.png> race=N|clear
+//   [name=TEXT] [clicks=T,T,...] [ignore=x,y,w,h]...
 //           the custom race screen: starts from the picks of premade race N (or cleared); a click token is sG.O (stat
 //           group G option O), gI (government I) or aI (ability I)
 //
@@ -155,7 +155,8 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             state.portrait_visible = value("noportrait") != "1";
             ui::draw_race_select(surface, **art, state);
         } else if (kind == "ruler") {
-            auto art = ui::load_ruler_name_art(assets, static_cast<std::uint8_t>(std::stoi(value("race"))));
+            auto art = ui::load_ruler_name_art(assets, static_cast<std::uint8_t>(std::stoi(value("race"))),
+                                               value("after") == "custom");
             REQUIRE(art);
             ui::RulerNameState state;
             state.name = value("name");
@@ -163,7 +164,8 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             state.cursor_on = value("cursor") == "1";
             ui::draw_ruler_name(surface, **art, state);
         } else if (kind == "banner") {
-            auto art = ui::load_banner_art(assets, static_cast<std::uint8_t>(std::stoi(value("race"))));
+            auto art = ui::load_banner_art(assets, static_cast<std::uint8_t>(std::stoi(value("race"))),
+                                           value("after") == "custom");
             REQUIRE(art);
             ui::draw_banner_select(surface, **art);
         } else if (kind == "custom") {

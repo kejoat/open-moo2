@@ -140,7 +140,7 @@ ui::Transition choose_custom_picture(const Options& options, Session& session, c
 ui::Transition choose_ruler(const Options& options, Session& session, const sim::NewGameSettings& settings,
                             std::uint8_t race,
                             const std::optional<std::array<std::int8_t, sim::kPickBytes>>& custom_picks) {
-    auto art = ui::load_ruler_name_art(*session.assets, race);
+    auto art = ui::load_ruler_name_art(*session.assets, race, custom_picks.has_value());
     auto data = content::load_new_game_data(*session.files);
     if (!art || !data) {
         OPENMOO2_LOG_WARN("app", "{}", !art ? art.error() : data.error());
@@ -152,7 +152,7 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
     return ui::Transition::replace(std::make_unique<ui::RulerNameScreen>(
         std::move(*art), std::move(name),
         [&options, &session, settings, race, custom_picks](const std::string& ruler) -> ui::Transition {
-            auto banners = ui::load_banner_art(*session.assets, race);
+            auto banners = ui::load_banner_art(*session.assets, race, custom_picks.has_value());
             if (!banners) {
                 OPENMOO2_LOG_WARN("app", "{}", banners.error());
                 return ui::Transition::stay();

@@ -20,6 +20,7 @@ openmoo2_add_module(app
         src/new_game.cpp
         src/planet_facts.cpp
         src/options.cpp
+        src/planets_undo.cpp
         src/save_slots.cpp
         src/settings_effects.cpp
         src/settings_store.cpp
