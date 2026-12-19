@@ -731,7 +731,6 @@ TEST_CASE("wide colony: the box with the colonies stands in the middle, the colo
         CHECK(send.help().record_at({left + 400, 295}) == ui::help::colony_send().record_at({400, 295}));
         (void)send.handle(press({left + ui::kSendRowField.x, ui::kSendRowField.y}));
         CHECK(chosen == 4);
-        CHECK(send.handle(press({left + ui::kSendCancelAt.x, ui::kSendCancelAt.y})).kind ==
-              ui::Transition::Kind::pop);
+        CHECK(send.handle(press({left + ui::kSendCancelAt.x, ui::kSendCancelAt.y})).kind == ui::Transition::Kind::pop);
     }
 }
