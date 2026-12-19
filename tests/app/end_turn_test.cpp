@@ -153,8 +153,7 @@ TEST_CASE("app: the auto-save is written before every turn end whose stardate x 
     Game g;
     setup(g, "openmoo2-end-turn-autosave");
     const fs::path dir = g.path.parent_path() / "auto";
-    fs::create_directories(dir);
-    g.session.auto_save_dir = dir;
+    g.session.auto_save_dir = dir;  // the folder does not exist yet: the save creates it
     REQUIRE(app::open_galaxy_map(g.options, g.session));
     REQUIRE(app::end_turn(g.session).empty());  // 35000: due
     auto first = save::load_save_with_sidecar(dir / "SAVE10.GAM");

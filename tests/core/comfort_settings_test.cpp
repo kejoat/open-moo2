@@ -20,6 +20,15 @@ TEST_CASE("comfort settings: defaults are the original's behaviour", "[core][set
     CHECK_FALSE(d.ship_initiative);
 }
 
+TEST_CASE("comfort settings: a byte order mark does not hide the first line", "[core][settings]") {
+    const ComfortParse p = parse_comfort_settings(
+        "\xEF\xBB\xBF"
+        "widescreen = fill\nmusic_volume = 30\n");
+    CHECK(p.warnings.empty());
+    CHECK(p.settings.widescreen == Widescreen::fill);
+    CHECK(p.settings.music_volume == 30);
+}
+
 TEST_CASE("comfort settings: the formatted file parses back to the same values", "[core][settings]") {
     ComfortSettings s;
     s.music_volume = 30;

@@ -988,6 +988,8 @@ static std::string auto_save(const Session& session, std::int64_t stardate_x10) 
     }
     save::SaveFile copy = *session.save;
     copy.header.description = "Auto-save";
+    std::error_code ec;  // a failure shows up in the write below
+    std::filesystem::create_directories(session.auto_save_dir, ec);
     const std::filesystem::path path = game_save_path(session, session.auto_save_dir, "SAVE10");
     if (std::string err = write_game_save(session, copy, path); !err.empty()) {
         return std::format("auto-save: {}", err);

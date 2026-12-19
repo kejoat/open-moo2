@@ -73,6 +73,10 @@ ComfortParse parse_comfort_settings(std::string_view text) {
     ComfortParse result;
     ComfortSettings& s = result.settings;
     int line_no = 0;
+    constexpr std::string_view kByteOrderMark = "\xEF\xBB\xBF";  // written by some Windows editors
+    if (text.starts_with(kByteOrderMark)) {
+        text.remove_prefix(kByteOrderMark.size());
+    }
     while (!text.empty()) {
         const auto nl = text.find('\n');
         const std::string_view raw = trim(text.substr(0, nl));
