@@ -237,8 +237,9 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
 ## Interaction (static + observed)
 
 - A click on a planet icon of an own colony opens the colony screen; the CLOSE button and Escape close the box.
-  **The box is modal (verified, #117):** a click outside the box and Space do nothing; a right click opens the facts of
-  a planet (below) and does nothing elsewhere. Clicks on
+  Space and a click on empty space of the map do nothing (verified, #117); a right click on a planet opens its facts (below), elsewhere inside nothing. **The map stays usable (verified 2026-12-19, #242):** other stars, fleets,
+  the bottom bar, the pictures of the right panel and the zoom answer while the box is open, see `galaxy-map.md` "With a box open" (the earlier note that the box is modal was wrong).
+  A click on a ship icon in the strip at the bottom opens the fleet panel of that empire's ships at the star (verified with an own fleet). Clicks on
   planets of other empires, outposts and uncolonised planets do nothing visible (static: the click handler only treats
   planets whose colony is the viewer's).
 - **Stars under a fleet or monster icon (verified by the independent test, #117):** a click on a star whose icon covers the

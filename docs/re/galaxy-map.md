@@ -419,6 +419,46 @@ set the column of the words that follow (code 7, `X`, number, full stop); a page
 18 German captures equal except for the mouse pointer and the left edge of the TURN button. `tests/sim/commands_parity_test.cpp`: after the orders (30 percent; 50 then 10 percent; 16 of 40
 freighters) every byte of the colony table and of the player record equals the original's save, after the next turn the money, the sums and the colonies' outputs.
 
+## Zoom, keys and clicks (verified 2026-12-19 unless marked, #242)
+
+**Choosing a zoom.** ZOOM + or the key + starts a choice: a frame follows the pointer, the map outside it is dimmed (half black). Scales are 10, 15, 20 and 30,
+never above the whole-galaxy scale. + and - change the size while choosing; - past the scale shown, or a right click, ends the choice without a zoom. Escape and the other
+buttons do nothing. The size chosen last is remembered, also after a cancel. A left click zooms in.
+
+| | Rule (pixels of the 640x480 screen) |
+|---|---|
+| Frame | width 506 * new / old scale, height 400 * new / old; its upper left corner is the pointer, at least 22, 22. When x + width > 535 the left side is 526 - width, when y + height > 419 the top is 420 - height. So the frame may end up to 9 pixels outside the window before it jumps back (an original quirk) |
+| Frame lines | one pixel, drawn top, right, bottom, left, in a pattern that moves one step per picture |
+| Dimming | the last window column stays undimmed; black pixels (colour 0) inside the frame are dimmed too |
+| Zoom in | new corner = old corner + (frame corner - 21) * old scale / 10; all starfield offsets become 22 |
+| Zoom out (ZOOM - or the key - with no choice running) | one step: corner - window / 4 on each axis, kept inside the galaxy; the last step shows the whole galaxy. The star fields move by the **old corner**, not by the way moved |
+| Right click on the map | zoomed in: brings that point to the middle as far as the galaxy reaches, in steps of 50 units; the three star fields move with 1, 2 and 4 times the way, always in the same direction |
+
+The order of the three star field offsets and the length of one picture of the frame's pattern in real time are calibrated on captures, not measured.
+
+**Which star a click picks.** The first star in table order whose centre is at most 12, 10 or 8 pixels away (star size 0, 1, 2). A nearer star later in the table loses.
+
+**Keys.** C, P, F, L, R, I open the screens of the bottom bar, T ends the turn, G opens the game menu. F1 / F2 open the panel of the next / previous own fleet, F5 / F6 the box of the
+next / previous star with an own colony (the order with several fleets and colonies is static). F4 says that no relocation is set (H 210, verified) or one (H 209, static); with more the original lets the player change them on the map (static, not in the remake). F9 switches to a mode that measures the
+distance between two stars, F10 saves at once, Alt + F1 and following switch settings (static): these three are not in Classic. The original has no key for the ship design screen.
+
+**With a box open** (star box or fleet panel) the map stays usable:
+
+| Click or key | What happens |
+|---|---|
+| a star, a fleet icon, the tax picture, F1, F2, F5, F6 | the box closes, the new one opens |
+| a screen of the bottom bar, command summary, freighters, research, help windows | opens over it; afterwards the box is back, a fleet panel with no ship marked |
+| ZOOM, right click on the map | the map changes, the box stays at its old place with its marks |
+| F4 | the notice stands over the box, which stays visible |
+| TURN | the original keeps the star box open through the turn; **the remake closes it** (deviation) |
+| empty space | nothing |
+
+**Remake.** Classic does all this. In Remake the zoom buttons and + / - move the camera of [`../design/widescreen.md`](../design/widescreen.md) at once, without a frame; star picking and the clicks with a box open are the same,
+the letter and function keys above are Classic only (Remake has its own), and D for the ship design screen exists only in Remake.
+
+**Checks.** `tests/app/map_boxes_data_test.cpp` with 23 captures: zoom in twice, out, recentred, frame at its limits, clicks over boxes. Every pixel equal outside the animated places (sun and planets of the
+star box, blinking fleet icon, mouse pointer, TURN button edge) and the known outline pixels of the fleet panel's title.
+
 ## Verification (2026-12-13)
 
 Remake (`openmoo2 --headless --classic --load ... --snap`, or the free function `ui::draw_galaxy_map`) against raw
@@ -438,6 +478,7 @@ twinkling and the black-hole animation timing, scrolling (starfield offsets othe
 
 ## Code labels (own names, `labels.csv`)
 
+galaxy_map_loop 0x86188, galaxy_map_function_keys 0x825a8, galaxy_star_at_pointer 0x82cb7, relocation_count_notice 0x89df9,
 galaxy_panel_readouts_draw 0x87bae, font_fit_style 0x8fda1, number_group_thousands 0x8e6de, text_pulse_colours 0x8f7df, galaxy_map_fields_add 0x81d73,
 tax_rate_box 0xcc20b, command_points_view 0x8bab9, freighters_scrap_box 0x8b519, galaxy_star_names_draw 0x88cb7, galaxy_star_name_prepare 0x85c8a, galaxy_star_name_print 0x87768, font_select 0x120bb5,
 font_text_width 0x12066f, galaxy_map_draw_background 0x84a95, galaxy_map_redraw 0x84555, galaxy_starfield_draw 0x8500f, galaxy_nebulae_draw

@@ -1992,3 +1992,7 @@ address,name,comment
 0x000fed77,transport_slot_free,"code: checks for one more colonist on the way: fewer than 25 records and five freighters for each. The freighter refusal verified, the rest static (#251)."
 0x000fee4c,colonist_send_checked,"code: the checks, questions and boxes of colonists sent to another colony, in the order of docs/re/colony-jobs.md. Three orders with every byte equal (#251)."
 0x000ff116,colonist_send,"code: takes the colonist out of its colony and writes the four-byte record of the way (or moves it at once within a star). C++ sim::send_colonists. Verified (#251)."
+0x00086188,galaxy_map_loop,"code: the loop of the galaxy map: buttons, keys, clicks on stars and fleets, also while the star box or the fleet panel is open. Verified in parts 2026-12-19 (#242, docs/re/galaxy-map.md)."
+0x000825a8,galaxy_map_function_keys,"code: F1 to F10 and Alt with them on the galaxy map. F1, F2, F4, F5, F6 and F9 seen live 2026-12-19, the others static (#242)."
+0x00082cb7,galaxy_star_at_pointer,"code: the first star whose centre is within 12, 10 or 8 pixels (by star size) of the pointer. Verified 2026-12-19 (#242)."
+0x00089df9,relocation_count_notice,"code: the notice of F4 with the number of stars whose new ships are sent elsewhere (star record +0x54, two bytes per empire, 0xFFFF = none). Verified 2026-12-19 with none set (#242)."

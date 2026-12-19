@@ -84,8 +84,8 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
   20, 30 below the whole-galaxy scale, and that one). ZOOM + / - zoom about the middle, the mouse wheel about the pointer;
   dragging on empty space (any button) and the arrow keys scroll. The view never leaves the galaxy; an axis on which
   everything fits is centred. The view survives a turn end (`ui::MapCamera` in the session) and starts as the whole
-  galaxy for every loaded or new game. How the original's own zoom chooses its view was not examined, so Classic does
-  not offer it yet.
+  galaxy for every loaded or new game. The keys + and - do the same as the
+  two buttons. Classic has the original's zoom with its frame instead ([`../re/galaxy-map.md`](../re/galaxy-map.md), "Zoom, keys and clicks").
 - With the fleet panel open the wheel, the arrow keys and dragging outside the box still move the map, so a
   destination outside the view can be reached.
 

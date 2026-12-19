@@ -16,8 +16,10 @@ fleet's course, see `galaxy-map.md` "Movement lines" (selected fleet).
 
 ## Opening and closing
 
-A left click on a fleet icon of the map opens the panel (the original's fleet box). The viewer's own ships start **marked**
+A left click on a fleet icon of the map opens the panel (the original's fleet box), and so do F1 / F2 and the ship icon in the strip of the star box. The viewer's own ships start **marked**
 (blue background); foreign fleets show the ships without marks, ALL and orders. CLOSE or Escape closes it. *Verified.*
+With no ship marked, or with a foreign fleet, a click on a star opens that star's box instead (*verified* 2026-12-19, #242). What other clicks do while the panel is open: `galaxy-map.md` "With a box open".
+Quirk, not in the remake: opened by a function key or from the star box the original's panel stands 2 pixels further to the right with every opening.
 
 ## Layout (all coordinates 640x480, *verified*)
 
@@ -79,22 +81,24 @@ the animation counter, so a capture matches only up to its phase.
 ## Orders
 
 A click on a star while ships are marked: planner ok: `Make ships move` for the marked ships; the panel then shows the ships
-that stayed (re-marked) or closes when none remain. Refused: boxes with H 33 (black hole), 35 (immobile) or 36 (flux); out of
+that stayed (re-marked), or the ones just sent, unmarked and with their trip text, when none remain (*verified* 2026-12-19, #242). The box keeps its upper edge then although it has fewer
+buttons; the original also leaves out the three rows of its lower edge (not in the remake). Refused: boxes with H 33 (black hole), 35 (immobile) or 36 (flux); out of
 range gives no box; H 34 (fuel) has a flag the port's planner never sets. The remake sends `MoveShips` and shows the
 refusals in the log for now (the box art is not ported).
 
 ## Fleets in transit (*verified* 2026-12-17 and 2026-12-18, #204, #205)
 
 A click on the icon of a fleet between stars (own or foreign) opens the same panel with title and ships. The ships start **unmarked**
-for own fleets too (no blue background), only CLOSE shows below (no extra buttons). The status line (green) is the trip text with the
+for own fleets too (no blue background; marked when they take orders, see below), only CLOSE shows below (no extra buttons). The status line (green) is the trip text with the
 turns left of the first ship (+0x6D) and the destination star (trip number 500 + star): the destination **explored** by the viewer
 gives H 105 (one turn) / 106 "n turn(s) to star"; an unexplored one H 107 / 108 "ETA n turn(s)". (*Verified* 2026-12-18 with a
 copy of a foreign ship and of an own ship placed between two stars, each with the destination explored and not, one and two turns
 left: all eight cases; the earlier note that own fleets always show the ETA text only held for an unexplored destination.)
 A foreign fleet in transit shows the same panel as an own one, titled with the owner's race (H 102), ships unmarked.
-**Ships in transit cannot be marked and so cannot be ordered
-from the panel** (*verified* 2026-12-17: a click on the ship cell and on ALL leaves the cells unmarked, a click on a map star with
-the panel open does nothing; the remake ignores both clicks when the first ship's mode is 1).
+**Ships in transit take orders only with the right communication technology** (*verified* 2026-12-19 for the first case, the other two static, #242): technology 0x5B reaches them everywhere; 0xB0 within 5 parsecs
+and 0xB4 within 2 parsecs of a star with a base of the own empire (star bytes +0x3C and +0x3B, one bit per empire). In reach the ships start marked and a click on a star gives them a new target from
+where they are; the trip line and the turns count from there. Out of reach nothing can be marked (*verified* 2026-12-17) and a click on a star opens its box. Remake: `sim::ship_takes_orders`, checked by the panel and
+by `MoveShips`. Check: the order case "reroute" (every byte of the ship records equal after the order and after the next turn).
 
 A status text that is too long for the line ("n turns to <star>", 17 and 18 characters) is drawn with the horizontal spacing
 reduced by one (width 108 instead of 126; *verified* 2026-12-18 against 3 captures, the limit between 112 and 126 pixels is a
