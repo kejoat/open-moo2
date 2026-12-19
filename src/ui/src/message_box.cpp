@@ -22,6 +22,7 @@ constexpr std::size_t kTextFont = 4;
 constexpr std::string_view kConfirmArchive = "CONFIRM.LBX";
 constexpr std::string_view kTextBoxArchive = "TEXTBOX.LBX";
 constexpr std::int32_t kNoticeTopHeight = 42;
+constexpr std::int32_t kConfirmColumnShift = 2;  // rows of two columns stand in x 204 .. 428
 constexpr std::int32_t kNoticeTextInset = 8;
 constexpr std::int32_t kNoticeInner = 362;
 constexpr std::int32_t kNoticeCloseX = 158;
@@ -47,10 +48,10 @@ void draw_centred_lines(Surface& surface, const render::FontSet& fonts, const re
             ts.colours = colours;
             ts.outline_style = 0;
             const std::int32_t w = render::text_width(fonts, ts, run.text);
-            render::draw_text(
-                surface.pixels(), fonts, ts,
-                {left + (columns ? run.x : (width - w - 1) / 2), top + static_cast<std::int32_t>(i) * layout.pitch},
-                run.text, nullptr);
+            render::draw_text(surface.pixels(), fonts, ts,
+                              {left + (columns ? run.x - kConfirmColumnShift : (width - w - 1) / 2),
+                               top + static_cast<std::int32_t>(i) * layout.pitch},
+                              run.text, nullptr);
         }
     }
 }
@@ -144,8 +145,9 @@ void draw_confirm_box(Surface& surface, const ConfirmBoxArt& art, const render::
     // A text taller than the area is squeezed: narrower letters, then the next smaller font (the figures of a colony).
     const render::ParagraphLayout layout =
         render::squeeze_paragraph(fonts, style, text, kConfirmTextWidth, kConfirmTextMaxHeight);
+    const std::int32_t height = static_cast<std::int32_t>(layout.lines.size()) * layout.pitch - 1;
     draw_centred_lines(surface, fonts, layout, kConfirmTextX, kConfirmTextWidth,
-                       kConfirmTextArea + (kConfirmTextMaxHeight - (layout.height() - 1)) / 2, style.colours[0]);
+                       kConfirmTextArea + (kConfirmTextMaxHeight - height) / 2, style.colours[0]);
 }
 
 std::array<std::uint8_t, formats::kFontColourSlots> notice_text_ramp(const NoticeBoxArt& art, const Surface& surface,
