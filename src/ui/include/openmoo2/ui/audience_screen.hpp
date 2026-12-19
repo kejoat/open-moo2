@@ -109,12 +109,21 @@ enum class AudienceLevel : std::uint8_t {
 // How many wordings the player's data has for a message of the diplomacy texts (0 = the entry is missing or empty).
 [[nodiscard]] std::uint8_t audience_wordings(Assets& assets, std::size_t message);
 
+// A message shown before: it is gone, but the outline above its first line stays on the screen where the hologram has
+// not changed since (`audience_changes`). It was shown during the loop frames `first` .. `last` before the present one.
+struct AudiencePastMessage {
+    std::string message{};
+    std::int32_t first = 0;
+    std::int32_t last = 0;
+};
+
 // What changes while the scene is open (presentation state).
 struct AudienceState {
-    std::int32_t frame = 0;           // 0 .. 37: the entrance; then 38 + n: loop frame n (the loop repeats)
-    bool still = false;               // no entrance and no movement: AudienceArt::still
-    std::int32_t message_frames = 0;  // how many loop frames came after the one the message appeared with
-    std::int32_t selected = 0;        // the highlighted menu entry
+    std::int32_t frame = 0;                   // 0 .. 37: the entrance; then 38 + n: loop frame n (the loop repeats)
+    bool still = false;                       // no entrance and no movement: AudienceArt::still
+    std::int32_t message_frames = 0;          // how many loop frames came after the one the message appeared with
+    std::vector<AudiencePastMessage> past{};  // the newest one last
+    std::int32_t selected = 0;                // the highlighted menu entry
     AudienceLevel level = AudienceLevel::main;
     std::string message{};        // replaces the greeting once the empire answered something
     AudienceMenuText pick{};      // the list of the pick level (one page)
