@@ -18,8 +18,7 @@ A table of the planets the player has explored and could still settle or study, 
 screen, with a scroll bar, three sort buttons, five switches that hide planets ("display restrictions"), a small map of
 the galaxy that frames the star of the row under the pointer, two buttons that send a colony ship or an outpost ship to
 the chosen planet, and RETURN. In the original the screen is mainly a colonisation aid: the SEND buttons and the
-row clicks order ships. **The remake is read-only**: it draws the SEND buttons, the trip times and the nearest-ship line
-but a click on a row orders nothing (see "Sending ships" and "Open points").
+row clicks order ships, in the remake too (see "Sending ships").
 
 ## Opening and leaving
 
@@ -222,6 +221,11 @@ line equal, own and foreign star). With a SEND button chosen the line shows trav
   the send choice (0 colony, 1 outpost); clicking the chosen one makes it available again and the choice -1. The choice
   decides which ships the trip times, the nearest-ship line and the row colour state 2 refer to (*static*; the choice
   at opening is *verified*). While the hyperspace-flux event runs a click shows a message instead (not modelled).
+- **When the last free ship gets its course** both SEND buttons are drawn dark (frame 0) and take no click, but the send choice
+  stays: the line under the map still shows trip times, and a click on a row asks to re-route the nearest ship (H 0x139). No route
+  line is drawn for a ship that has a course. Sorting keeps this state. A display restriction that replaces the list ends it: the
+  rows are drawn as unreachable and the line shows the star's name only. Reopening the list starts without a choice (*verified*
+  2026-12-19, #255; remake: `planets_list_update_buttons`, `PlanetsListShip::passed_over`).
 - RETURN leaves (*verified*).
 
 ## Sending ships (static reading, order and flow observed 2026-12-15)

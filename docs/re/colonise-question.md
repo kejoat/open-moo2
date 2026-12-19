@@ -183,6 +183,6 @@ scene (`ui::HomeStarPromptScreen` at `kLandingPromptPlace`, remapped colours) wh
 the command **`NameStar{star, name}`** (text form `name-star P STAR NAME`, refused unless the star's only colonised body is the
 empire's colony, the trimmed name 1..14 printable characters). Then the colony screen replaces the scene and opens the notice of
 the new colony on its first tick (the ColoniseShip command has already cleared the code, as the original's screen does); after
-RETURN the star report of the arrival follows (`Session::pending_star_report`, set for every answer). The animations switch is not modelled (the remake always shows the scene, the original's default).
+RETURN the star report of the arrival follows (`Session::pending_star_report`, set for every answer).
 Tests: `tests/ui/landing_screen_test.cpp` (clock, sounds, prompt overlay), `tests/sim/commands_test.cpp` (`NameStar`), data-gated
 `tests/ui/landing_data_test.cpp` (`OPENMOO2_LANDING_CASES`: the still scene, the prompt and frames of the animation, four landings).
