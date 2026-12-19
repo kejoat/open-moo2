@@ -617,7 +617,8 @@ Transition LeadersScreen::handle(const InputEvent& event) {
                                            state_.page == 0 && state_.mode == LeadersMode::none) {
         track_pointer(event.pos);
         if (state_.hover_ship >= 0) {
-            return host_.ship_window((*ships)[static_cast<std::size_t>(state_.hover_ship)].slot, steps_);
+            const auto k = static_cast<std::size_t>(std::exchange(state_.hover_ship, -1));
+            return host_.ship_window((*ships)[k].slot, steps_);
         }
     }
     if (event.button == MouseButton::right && host_.assets != nullptr && state_.mode == LeadersMode::none) {

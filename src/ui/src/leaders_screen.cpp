@@ -511,6 +511,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
                 draw_sprite(surface, art.selected_box, {at.x - 1, at.y - 1});
             }
             fleets_draw_ship(surface, *art.fleets, ships[k], at);
+            draw_damage_bar(surface, ships[k], {at.x + 3, at.y + kFleetsCellSize - 5}, 55);
         }
         const auto rows_needed =
             static_cast<std::int32_t>((ships.size() + kLeaderGridColumns - 1) / kLeaderGridColumns);
