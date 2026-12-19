@@ -222,9 +222,8 @@ render::Rect GarrisonGroup::field() const noexcept {
     return {kGarrisonPitch * first, kScreenBottom - h, kGarrisonPitch * slots, h + 1};
 }
 
-std::vector<GarrisonGroup> garrison_row(std::int32_t marines, std::int32_t armour) {
-    constexpr std::int32_t kRowWidth = 260;
-    const std::int32_t step = std::max(1, kRowWidth / std::max(1, marines + armour));
+std::vector<GarrisonGroup> garrison_row(std::int32_t marines, std::int32_t armour, std::int32_t width) {
+    const std::int32_t step = std::max(1, width / std::max(1, marines + armour));
     const bool numbered = step < kGarrisonPitch;
     std::vector<GarrisonGroup> row;
     std::int32_t slot = 0;
@@ -269,7 +268,7 @@ void darken_area(Surface& surface, const render::Rect& area) {
         return;
     }
     for (std::int32_t y = std::max(0, area.y); y < std::min(kScreenSize.h, area.y + area.h); ++y) {
-        for (std::int32_t x = std::max(0, area.x); x < std::min(kScreenSize.w, area.x + area.w); ++x) {
+        for (std::int32_t x = std::max(0, area.x); x < std::min(surface.width(), area.x + area.w); ++x) {
             surface.pixels().put({x, y}, table->apply(0, surface.pixels().at({x, y})));
         }
     }
@@ -277,12 +276,13 @@ void darken_area(Surface& surface, const render::Rect& area) {
 
 void draw_darkened(Surface& surface, const render::Sprite& sprite, render::Point at) {
     const render::BlendTable* table = surface.blend_table();
+    const render::ClipRect clip = surface.clip().value_or(whole_surface(surface));
     for (const render::SpriteRun& run : sprite.runs) {
         for (std::uint32_t i = 0; i < run.count; ++i) {
             const std::uint8_t v = sprite.bytes[run.offset + i];
             const std::int32_t x = at.x + run.column + static_cast<std::int32_t>(i);
             const std::int32_t y = at.y + run.row;
-            if (v != 0 && v < 0xF0 && x >= 0 && x < kScreenSize.w && y >= 0 && y < kScreenSize.h) {
+            if (v != 0 && v < 0xF0 && x >= clip.x1 && x <= clip.x2 && y >= clip.y1 && y <= clip.y2) {
                 surface.pixels().put({x, y}, table != nullptr ? table->apply(2, v) : v);
             }
         }
@@ -469,12 +469,9 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
     // Morale: two steps are one face; the advanced forms of the last government pair have none.
     const std::int32_t faces = view.morale / 2;
     if (colony.government < 6 && faces != 0) {
-        const std::int32_t count = std::abs(faces);
-        const std::int32_t pitch = std::min(kMoralePitch, std::max(1, kMoraleWidth / count));
         const auto face = load(kColony2, faces > 0 ? kGoodMoralePicture : kBadMoralePicture);
-        for (std::int32_t k = 0; k < std::min(count, kMaxMoraleFaces); ++k) {
-            art->morale.push_back({face, {kMoraleX + pitch * k, kMoraleY}});
-        }
+        art->morale.assign(static_cast<std::size_t>(std::min(std::abs(faces), kMaxMoraleFaces)),
+                           {face, {kMoraleX, kMoraleY}});
     }
 
     if (view.buyable) {
@@ -548,7 +545,28 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
+    place_colony_panel(*art, {});
     return std::shared_ptr<const ColonyPanelArt>{std::move(art)};
+}
+
+void place_colony_panel(ColonyPanelArt& art, const ColonyPlaces& places) {
+    const std::int32_t right = places.right_x() - art.places.right_x();
+    for (ColonyPanelSprite* s : {&art.officer_frame, &art.officer_portrait, &art.product, &art.progress[0],
+                                 &art.progress[1], &art.buy_button}) {
+        s->at.x += right;
+    }
+    art.transport_button.at.x += places.transport_x() - art.places.transport_x();
+    const std::int32_t pitch = std::min(
+        kMoralePitch, std::max(1, (kMoraleWidth + places.colonists) / std::max(1, std::abs(art.view.morale / 2))));
+    for (std::size_t k = 0; k < art.morale.size(); ++k) {
+        art.morale[k].at.x = kMoraleX + places.colonists_x() + pitch * static_cast<std::int32_t>(k);
+    }
+    std::vector<GarrisonGroup> garrison = garrison_row(art.view.marines, art.view.armour, places.garrison_width());
+    for (std::size_t k = 0; k < std::min(garrison.size(), art.garrison.size()); ++k) {
+        garrison[k].sprite = art.garrison[k].sprite;
+    }
+    art.garrison = std::move(garrison);
+    art.places = places;
 }
 
 void draw_colony_system_panel(Surface& surface, const ColonyPanelArt& art) {
@@ -565,7 +583,7 @@ void draw_colony_system_panel(Surface& surface, const ColonyPanelArt& art) {
         const Colours& colours = settled ? kEmpire[p.owner_colour % kEmpire.size()] : kRegular;
         render::draw_paragraph(surface.pixels(), *art.fonts,
                                render::layout_paragraph(*art.fonts, paragraph_style(1, colours),
-                                                        art.texts.planet_line(p), kSystemTextWidth),
+                                                        art.texts.planet_line(p), kSystemTextWidth + art.places.system),
                                {kSystemTextX, kSystemPanelAt.y + 7 + kSystemPanelPitch * static_cast<std::int32_t>(s)},
                                nullptr);
     }
@@ -608,17 +626,17 @@ void draw_colony_officer(Surface& surface, const ColonyPanelArt& art) {
     surface.clear_clip();
     draw_sprite(surface, art.officer_frame);
     draw_sprite(surface, art.officer_portrait);
-    constexpr std::int32_t kNameCentre = 586;
+    const std::int32_t centre = 586 + art.places.right_x();
     constexpr std::int32_t kNameTop = 433;
     const render::TextStyle ts = text_style(2, kRegular);
     if (art.view.officer_turns > 0) {
-        draw_centred_text(surface, *art.fonts, ts, kNameCentre, kNameTop,
+        draw_centred_text(surface, *art.fonts, ts, centre, kNameTop,
                           format_game_text(art.texts.e_string(kOfficerEtaFormat),
                                            std::array<FormatArg, 1>{std::int32_t{art.view.officer_turns}}));
         return;
     }
-    darken_area(surface, {550, kNameTop, 73, 10});
-    draw_centred_text(surface, *art.fonts, ts, kNameCentre, kNameTop, art.view.officer_name);
+    darken_area(surface, {550 + art.places.right_x(), kNameTop, 73, 10});
+    draw_centred_text(surface, *art.fonts, ts, centre, kNameTop, art.view.officer_name);
 }
 
 void draw_colony_morale(Surface& surface, const ColonyPanelArt& art) {
@@ -631,7 +649,8 @@ void draw_colony_morale(Surface& surface, const ColonyPanelArt& art) {
 void draw_colony_no_farming(Surface& surface, const ColonyPanelArt& art) {
     if (!art.view.grows_food) {
         surface.clear_clip();
-        draw_centred_paragraph(surface, *art.fonts, paragraph_style(3, kRegular), {kPopRowX, 67}, 200, 28,
+        draw_centred_paragraph(surface, *art.fonts, paragraph_style(3, kRegular),
+                               {kPopRowX + art.places.colonists_x(), 67}, 200 + art.places.colonists, 28,
                                art.texts.e_string(kNoFarmingText));
     }
 }
@@ -643,44 +662,49 @@ void draw_colony_title(Surface& surface, const ColonyPanelArt& art, std::uint32_
     const Colours& flash = kRed[colony_cycle(clock, kColonyBlink, 2)];
     render::TextStyle ts = text_style(4, view.settled ? kRegular : flash);
     ts.hspace = 2;
-    draw_centred_text(surface, fonts, ts, kScreenSize.w / 2, 0, art.texts.title(view));
+    draw_centred_text(surface, fonts, ts, art.places.width / 2, 0, art.texts.title(view));
     const std::size_t alert = view.blockaded ? kBlockadeText : view.plague ? kPlagueText : view.boom ? kBoomText : 0;
     if (alert != 0) {
         ts.colours = view.blockaded || view.plague ? flash : kRegular;
         render::draw_text(surface.pixels(), fonts, ts, {0, 0}, art.texts.e_string(alert), nullptr);
     }
-    draw_right_text(surface, fonts, text_style(2, kRegular), 638, 3, art.texts.population(view));
+    draw_right_text(surface, fonts, text_style(2, kRegular), art.places.width - 2, 3, art.texts.population(view));
 }
 
 void draw_colony_product(Surface& surface, const ColonyPanelArt& art) {
     const render::FontSet& fonts = *art.fonts;
-    surface.set_clip(kProductWindow);
+    const std::int32_t right = art.places.right_x();
+    const render::ClipRect window{kProductWindow.x1 + right, kProductWindow.y1, kProductWindow.x2 + right,
+                                  kProductWindow.y2};
+    surface.set_clip(window);
     draw_sprite(surface, art.product);
     if (art.product_building) {
-        draw_product_building(surface, *art.product_building, kProductBuildingBottom, kProductWindow);
+        draw_product_building(surface, *art.product_building,
+                              {kProductBuildingBottom.x + right, kProductBuildingBottom.y}, window);
     }
-    surface.set_clip(kWholeScreen);
+    surface.set_clip(whole_surface(surface));
     for (const ColonyPanelSprite& part : art.progress) {
         draw_sprite(surface, part);
     }
     surface.clear_clip();
-    draw_centred_paragraph(surface, fonts, paragraph_style(1, kRegular), {522, 38}, 112, 141,
+    draw_centred_paragraph(surface, fonts, paragraph_style(1, kRegular), {522 + right, 38}, 112, 141,
                            art.texts.item_name(art.view.head));
     if (art.view.autobuild) {
-        draw_centred_text(surface, fonts, text_style(1, kHighlight), kProductX, 28, art.texts.e_string(kAutobuildText));
+        draw_centred_text(surface, fonts, text_style(1, kHighlight), kProductX + right, 28,
+                          art.texts.e_string(kAutobuildText));
     }
-    draw_right_text(surface, fonts, text_style(0, kRegular), 624, 103,
+    draw_right_text(surface, fonts, text_style(0, kRegular), 624 + right, 103,
                     format_game_text(art.texts.e_string(kTurnsFormat),
                                      std::array<FormatArg, 1>{std::int32_t{art.view.head.turns}}));
 }
 
 void draw_colony_hover_text(Surface& surface, const ColonyPanelArt& art, const std::string& text) {
-    constexpr std::int32_t kCentre = 319;
+    const std::int32_t centre = 319 + art.places.landscape_x();
     const render::TextStyle ts = text_style(3, kRegular);
     const std::int32_t half = render::text_width(*art.fonts, ts, text) / 2;
     surface.clear_clip();
-    darken_area(surface, {kCentre - half - 10, 463, 2 * half + 20, 16});
-    draw_centred_text(surface, *art.fonts, ts, kCentre, 467, text);
+    darken_area(surface, {centre - half - 10, 463, 2 * half + 20, 16});
+    draw_centred_text(surface, *art.fonts, ts, centre, 467, text);
 }
 
 void draw_colony_label(Surface& surface, const ColonyPanelArt& art, const std::string& text, bool alarm,
@@ -693,7 +717,7 @@ void draw_colony_label(Surface& surface, const ColonyPanelArt& art, const std::s
 }
 
 void draw_colony_carried(Surface& surface, const ColonyPanelArt& art, render::Point pointer) {
-    surface.set_clip(kWholeScreen);
+    surface.set_clip(whole_surface(surface));
     if (art.carried_mark) {
         surface.draw(*art.carried_mark, pointer);
     }

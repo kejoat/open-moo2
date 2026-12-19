@@ -19,6 +19,7 @@
 #include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/wide_colony.hpp"
 
 namespace openmoo2::ui {
 
@@ -70,8 +71,9 @@ struct GarrisonGroup {
 };
 
 // The garrison row for `marines` infantry and `armour` vehicle units, without pictures: infantry
-// first, a kind without units takes no slot.
-[[nodiscard]] std::vector<GarrisonGroup> garrison_row(std::int32_t marines, std::int32_t armour);
+// first, a kind without units takes no slot. More units than fit into `width` at full step are shown as a number.
+[[nodiscard]] std::vector<GarrisonGroup> garrison_row(std::int32_t marines, std::int32_t armour,
+                                                      std::int32_t width = 260);
 
 struct ColonyPanelTexts {
     std::shared_ptr<const formats::StringTable> e{};
@@ -93,6 +95,7 @@ struct ColonyPanelTexts {
 };
 
 struct ColonyPanelArt {
+    ColonyPlaces places{};  // what the positions below are for
     sim::ColonyPanelView view{};
     std::vector<sim::PopSight> pops{};  // the colonists, for their names
     std::shared_ptr<const render::FontSet> fonts{};
@@ -115,6 +118,8 @@ struct ColonyPanelArt {
 
 [[nodiscard]] Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_art(
     Assets& assets, const sim::ColonyView& colony, const sim::ColonyPanelView& view);
+// Moves everything to its place on a canvas of another width.
+void place_colony_panel(ColonyPanelArt& art, const ColonyPlaces& places);
 
 // RACEICON.LBX entry of one colonist: with the tool of his job (an idle one keeps the tool of the old job),
 // conquered, native, android.
@@ -127,8 +132,8 @@ struct ColonyPanelArt {
 // Darkens an area to half its brightness with the screen's own blend table (the original's blend class 0).
 void darken_area(Surface& surface, const render::Rect& area);
 
-// Draws a picture darkened (blend class 2) without its translucent pixels: what is under the pointer, every other
-// blink phase.
+// Draws a picture darkened (blend class 2) without its translucent pixels, inside the clip rectangle: what is under
+// the pointer, every other blink phase.
 void draw_darkened(Surface& surface, const render::Sprite& sprite, render::Point at);
 
 // Draws a building with the bottom centre of its pixels at `at` (one row below the last one), without its translucent

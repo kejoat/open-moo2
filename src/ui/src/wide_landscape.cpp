@@ -1,0 +1,309 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/wide_landscape.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdlib>
+#include <limits>
+#include <optional>
+#include <vector>
+
+#include "openmoo2/formats/palette.hpp"
+#include "openmoo2/render/framebuffer.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+using Colour = std::array<std::int32_t, 3>;
+
+constexpr std::int32_t kW = kScreenSize.w;
+constexpr std::int32_t kH = kScreenSize.h;
+constexpr std::int32_t kStepPitch = 8;   // the steps that are tried
+constexpr std::int32_t kSearchRows = 2;  // every second row is enough to compare them
+constexpr std::int32_t kSkyEdge = 400;   // ground beside sky
+constexpr std::int32_t kBend = 2;        // columns the cut may move from one row to the next
+constexpr std::int32_t kBendCost = 6;    // for each of them
+constexpr std::int32_t kMeanX = 16;      // half the size of the area whose mean colour is the shade of a place
+constexpr std::int32_t kMeanY = 5;
+constexpr std::int32_t kShadeRows = 8;    // the difference in shade is the mean over so many rows above and below
+constexpr std::int32_t kShadeFade = 128;  // columns over which the copy finds back to its own shade
+constexpr std::int32_t kShadeSeen = 6;    // a smaller difference is not seen
+constexpr std::int32_t kShadeFull = 32;   // from here on the two sides are different things (water and rock), not
+constexpr std::int32_t kShadeNone = 64;   // one ground in different light: less and less is taken over
+
+// The picture as indices and colours, with fast mean colours of its ground.
+class Ground {
+public:
+    Ground(const render::Sprite& picture, const formats::Vga6Palette& palette)
+        : pixels_(kScreenSize, 0), is_ground_(cells(kW, kH), 0), shades_(cells(kW, kH)) {
+        // A pixel that shows what was there before is sky.
+        render::Framebuffer8 other(kScreenSize, 1);
+        render::draw_sprite(pixels_, picture, {0, 0}, &kWholeScreen);
+        render::draw_sprite(other, picture, {0, 0}, &kWholeScreen);
+        for (std::size_t i = 0; i < colours_.size(); ++i) {
+            colours_[i] = {formats::expand_6bit(palette[i].r), formats::expand_6bit(palette[i].g),
+                           formats::expand_6bit(palette[i].b)};
+        }
+        std::vector<Sum> sums(cells(kW + 1, kH + 1));
+        for (std::int32_t y = 0; y < kH; ++y) {
+            Sum line{};
+            for (std::int32_t x = 0; x < kW; ++x) {
+                if (pixels_.at({x, y}) == other.at({x, y})) {
+                    const std::uint8_t index = pixels_.at({x, y});
+                    is_ground_[at(x, y)] = 1;
+                    used_[index] = true;
+                    for (std::size_t c = 0; c < 3; ++c) {
+                        line[c] += colours_[index][c];
+                    }
+                    ++line[3];
+                }
+                for (std::size_t c = 0; c < line.size(); ++c) {
+                    sums[sum_at(x + 1, y + 1)][c] = sums[sum_at(x + 1, y)][c] + line[c];
+                }
+            }
+        }
+        for (std::int32_t y = 0; y < kH; ++y) {
+            for (std::int32_t x = 0; x < kW; ++x) {
+                shades_[at(x, y)] = mean(sums, x, y);
+            }
+        }
+    }
+
+    [[nodiscard]] bool ground(std::int32_t x, std::int32_t y) const { return is_ground_[at(x, y)] != 0; }
+    [[nodiscard]] std::uint8_t index(std::int32_t x, std::int32_t y) const { return pixels_.at({x, y}); }
+    [[nodiscard]] const Colour& colour(std::uint8_t index) const { return colours_[index]; }
+
+    // The mean colour of the ground round a place.
+    [[nodiscard]] const Colour& shade(std::int32_t x, std::int32_t y) const { return shades_[at(x, y)]; }
+
+    // The picture's own colour that is closest.
+    [[nodiscard]] std::uint8_t closest(const Colour& wanted) const {
+        std::size_t best = 0;
+        std::int32_t distance = std::numeric_limits<std::int32_t>::max();
+        for (std::size_t i = 0; i < colours_.size(); ++i) {
+            if (!used_[i]) {
+                continue;
+            }
+            const Colour& c = colours_[i];
+            const std::int32_t d =
+                2 * std::abs(c[0] - wanted[0]) + 3 * std::abs(c[1] - wanted[1]) + std::abs(c[2] - wanted[2]);
+            if (d < distance) {
+                distance = d;
+                best = i;
+            }
+        }
+        return static_cast<std::uint8_t>(best);
+    }
+
+private:
+    using Sum = std::array<std::int32_t, 4>;  // red, green, blue, ground pixels
+    static std::size_t cells(std::int32_t w, std::int32_t h) {
+        return static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
+    }
+    static std::size_t at(std::int32_t x, std::int32_t y) {
+        return static_cast<std::size_t>(y) * static_cast<std::size_t>(kW) + static_cast<std::size_t>(x);
+    }
+    static std::size_t sum_at(std::int32_t x, std::int32_t y) {
+        return static_cast<std::size_t>(y) * static_cast<std::size_t>(kW + 1) + static_cast<std::size_t>(x);
+    }
+
+    static Colour mean(const std::vector<Sum>& sums, std::int32_t x, std::int32_t y) {
+        const std::int32_t x1 = std::max(0, x - kMeanX);
+        const std::int32_t x2 = std::min(kW, x + kMeanX + 1);
+        const std::int32_t y1 = std::max(0, y - kMeanY);
+        const std::int32_t y2 = std::min(kH, y + kMeanY + 1);
+        Sum s{};
+        for (std::size_t c = 0; c < s.size(); ++c) {
+            s[c] =
+                sums[sum_at(x2, y2)][c] - sums[sum_at(x2, y1)][c] - sums[sum_at(x1, y2)][c] + sums[sum_at(x1, y1)][c];
+        }
+        const std::int32_t n = std::max(1, s[3]);
+        return {s[0] / n, s[1] / n, s[2] / n};
+    }
+
+    render::Framebuffer8 pixels_;
+    std::vector<std::uint8_t> is_ground_;
+    std::vector<Colour> shades_;
+    std::array<Colour, 256> colours_{};
+    std::array<bool, 256> used_{};
+};
+
+struct Cut {
+    std::int64_t cost = 0;
+    std::vector<std::int32_t> columns{};  // one for each row that was looked at
+};
+
+// The cheapest way from the top to the bottom through the columns that both pictures have, for one step.
+Cut find_cut(const Ground& g, std::int32_t step, std::int32_t row_pitch) {
+    const std::int32_t wide = kW - step;  // column k stands for column step + k of the picture and k of its copy
+    const std::int32_t rows = (kH + row_pitch - 1) / row_pitch;
+    const auto n = static_cast<std::size_t>(wide);
+    std::vector<std::int64_t> sum(n, 0);
+    std::vector<std::int64_t> last(n, 0);
+    std::vector<std::int32_t> differs(n, 0);
+    std::vector<std::int8_t> bend(n * static_cast<std::size_t>(rows), 0);
+    for (std::int32_t r = 0; r < rows; ++r) {
+        const std::int32_t y = r * row_pitch;
+        for (std::int32_t k = 0; k < wide; ++k) {
+            const bool a = g.ground(step + k, y);
+            const bool b = g.ground(k, y);
+            std::int32_t d = a == b ? 0 : kSkyEdge;
+            if (a && b) {
+                // The shade counts half: the copy takes it over afterwards.
+                const Colour& shade_a = g.shade(step + k, y);
+                const Colour& shade_b = g.shade(k, y);
+                const Colour& own = g.colour(g.index(step + k, y));
+                const Colour& copy = g.colour(g.index(k, y));
+                for (std::size_t c = 0; c < 3; ++c) {
+                    const std::int32_t light = shade_a[c] - shade_b[c];
+                    d += std::abs(own[c] - copy[c] - light) + std::abs(light) / 2;
+                }
+            }
+            differs[static_cast<std::size_t>(k)] = d;
+        }
+        std::swap(sum, last);
+        for (std::int32_t k = 1; k < wide; ++k) {
+            const auto i = static_cast<std::size_t>(k);
+            std::int64_t from = std::numeric_limits<std::int64_t>::max();
+            for (std::int32_t b = -kBend; r > 0 && b <= kBend; ++b) {
+                if (k + b < 1 || k + b >= wide) {
+                    continue;
+                }
+                const std::int64_t t = last[static_cast<std::size_t>(k + b)] + std::abs(b) * kBendCost;
+                if (t < from) {
+                    from = t;
+                    bend[static_cast<std::size_t>(r) * n + i] = static_cast<std::int8_t>(b);
+                }
+            }
+            sum[i] = (r > 0 ? from : 0) + differs[i] + differs[i - 1];
+        }
+    }
+    Cut cut;
+    const auto best = std::min_element(sum.begin() + 1, sum.end());
+    cut.cost = *best;
+    cut.columns.resize(static_cast<std::size_t>(rows));
+    auto k = static_cast<std::int32_t>(best - sum.begin());
+    for (std::int32_t r = rows; r-- > 0;) {
+        cut.columns[static_cast<std::size_t>(r)] = step + k;
+        k += bend[static_cast<std::size_t>(r) * n + static_cast<std::size_t>(k)];
+    }
+    return cut;
+}
+
+LandscapeJoin best_join(const Ground& g) {
+    LandscapeJoin join;
+    std::int64_t best = std::numeric_limits<std::int64_t>::max();
+    for (std::int32_t step = kLandscapeStepMin; step <= kLandscapeStepMax; step += kStepPitch) {
+        // A landmark should come back as far away as possible: a short step has to be clearly better.
+        const std::int64_t cost = find_cut(g, step, kSearchRows).cost * (1000 + 3 * (kLandscapeStepMax - step));
+        if (cost <= best) {
+            best = cost;
+            join.step = step;
+        }
+    }
+    const Cut cut = find_cut(g, join.step, 1);
+    std::ranges::copy(cut.columns, join.cut.begin());
+    return join;
+}
+
+// How much lighter or darker the picture is left of the cut than the copy right of it, for every row.
+std::vector<Colour> shade_steps(const Ground& g, const LandscapeJoin& join) {
+    std::vector<std::optional<Colour>> rows(static_cast<std::size_t>(kH));
+    for (std::int32_t y = 0; y < kH; ++y) {
+        const std::int32_t x = join.cut[static_cast<std::size_t>(y)];
+        if (g.ground(x, y) && g.ground(x - join.step, y)) {
+            const Colour& a = g.shade(x, y);
+            const Colour& b = g.shade(x - join.step, y);
+            rows[static_cast<std::size_t>(y)] = Colour{a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+        }
+    }
+    std::vector<Colour> out(rows.size());
+    for (std::int32_t y = 0; y < kH; ++y) {
+        Colour sum{};
+        std::int32_t n = 0;
+        for (std::int32_t k = std::max(0, y - kShadeRows); k <= std::min(kH - 1, y + kShadeRows); ++k) {
+            if (const auto& row = rows[static_cast<std::size_t>(k)]) {
+                for (std::size_t c = 0; c < 3; ++c) {
+                    sum[c] += (*row)[c];
+                }
+                ++n;
+            }
+        }
+        std::int32_t most = 0;
+        for (std::int32_t& c : sum) {
+            c /= std::max(1, n);
+            most = std::max(most, std::abs(c));
+        }
+        const std::int32_t part = most < kShadeSeen ? 0 : std::clamp(kShadeNone - most, 0, kShadeNone - kShadeFull);
+        for (std::int32_t& c : sum) {
+            c = c * part / (kShadeNone - kShadeFull);
+        }
+        out[static_cast<std::size_t>(y)] = sum;
+    }
+    return out;
+}
+
+// The colour of the copy `away` columns behind the cut.
+std::uint8_t shaded(const Ground& g, std::uint8_t index, const Colour& light, std::int32_t away) {
+    if (away >= kShadeFade) {
+        return index;
+    }
+    Colour wanted = g.colour(index);
+    std::int32_t most = 0;
+    for (std::size_t c = 0; c < 3; ++c) {
+        const std::int32_t change = light[c] * (kShadeFade - away) / kShadeFade;
+        wanted[c] = std::clamp(wanted[c] + change, 0, 255);
+        most = std::max(most, std::abs(change));
+    }
+    return most < kShadeSeen / 2 ? index : g.closest(wanted);
+}
+
+}  // namespace
+
+LandscapeJoin join_landscape(const render::Sprite& picture, const formats::Vga6Palette& palette) {
+    return best_join(Ground(picture, palette));
+}
+
+render::Sprite continue_landscape(const render::Sprite& picture, const formats::Vga6Palette& palette) {
+    const Ground g(picture, palette);
+    const LandscapeJoin join = best_join(g);
+    const std::vector<Colour> steps = shade_steps(g, join);
+
+    render::Sprite out;
+    out.size = {kW + 2 * kLandscapeRoom, kH};
+    for (std::int32_t y = 0; y < kH; ++y) {
+        const std::int32_t cut = join.cut[static_cast<std::size_t>(y)];
+        const Colour& light = steps[static_cast<std::size_t>(y)];
+        const Colour back{-light[0], -light[1], -light[2]};
+        std::int32_t skip = 0;
+        bool open = false;  // a run is being written
+        for (std::int32_t column = 0; column < out.size.w; ++column) {
+            const std::int32_t x = column - kLandscapeRoom;
+            const bool right = x >= cut;
+            const bool left = x < cut - join.step;
+            const std::int32_t from = right ? x - join.step : (left ? x + join.step : x);
+            if (!g.ground(from, y)) {
+                skip = open ? column : skip;
+                open = false;
+                continue;
+            }
+            if (!open) {
+                out.runs.push_back({.row = y,
+                                    .skip_from = skip,
+                                    .column = column,
+                                    .offset = static_cast<std::uint32_t>(out.bytes.size()),
+                                    .count = 0});
+                open = true;
+            }
+            const std::uint8_t own = g.index(from, y);
+            out.bytes.push_back(right  ? shaded(g, own, light, x - cut)
+                                : left ? shaded(g, own, back, cut - join.step - 1 - x)
+                                       : own);
+            ++out.runs.back().count;
+        }
+    }
+    return out;
+}
+
+}  // namespace openmoo2::ui

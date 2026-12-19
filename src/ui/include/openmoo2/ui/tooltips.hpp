@@ -13,6 +13,7 @@
 #include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/sim/map_values.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/ui/wide_colony.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
 
 namespace openmoo2::ui {
@@ -26,7 +27,8 @@ struct ColoniesListState;
 // A fleet icon of the galaxy map: whose, how many ships the viewer sees and the turns left of a moving one.
 [[nodiscard]] std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, Language language);
 // The icon rows of the colony screen: money, food, industry and research at the left, the three jobs in the middle.
-[[nodiscard]] std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Language language);
+[[nodiscard]] std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Language language,
+                                         const ColonyPlaces& places = {});
 // The colonies list: the colonists of a row by job with what they make, the columns of a wide canvas and the icon rows
 // of the selected colony.
 [[nodiscard]] std::string colonies_list_tooltip(render::Point at, const ColoniesListState& state,
