@@ -277,6 +277,13 @@ TEST_CASE("galaxy map: F1 and F2 follow the fleets' first ships, not the icons",
     map.handle(function_key(1));
     map.handle(function_key(2));
     CHECK(fleets == std::vector<std::size_t>{0, 2, 0});
+    // Over the panel of another empire's fleet they walk that empire's fleets; the panel is closed first.
+    map.set_selected_fleet(1);
+    CHECK(map.pass_for(function_key(2)) == BoxPass::close);
+    map.set_selected_fleet(std::nullopt);
+    map.handle(function_key(2));
+    map.handle(function_key(2));
+    CHECK(fleets == std::vector<std::size_t>{0, 2, 0, 1, 0});
 }
 
 TEST_CASE("galaxy map: F4 with several relocations sends them all to the star clicked next", "[ui][galaxy][keys]") {

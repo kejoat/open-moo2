@@ -74,6 +74,7 @@ void draw_centred(Surface& surface, const FleetPanelArt& art, const std::string&
     style.hspace = spacing;
     style.outline_style = outline;
     style.outline_colour = 2;
+    style.outline_slot0 = std::uint8_t{1};  // around the pixels of slot 0
     style.colours = colours;
     const std::int32_t w = render::text_width(*art.fonts, style, text);
     render::draw_text(surface.pixels(), *art.fonts, style, {centre.x - w / 2, centre.y}, text,

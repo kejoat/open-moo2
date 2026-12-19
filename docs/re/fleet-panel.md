@@ -66,13 +66,14 @@ The other three (*verified* 2026-12-19, save bytes equal; #248):
 | transport | the fleet orbits a star with an own colony and has transports | the marked transports land their marines (4 infantry each) in grid order until the barracks are full; each unloaded ship is gone (`UnloadTransports`). More than one own colony there: the planet choice with E 463 as title, a planet that does not fit E 571. No transport marked: H 0x20, the wrong text (option `fix.ui.no_transport_text` shows H 0xE3) |
 | attack | the star's portal byte +0x40 has the empire's bit, the first ship in table order is a warship and not already ordered there | asks with the number of marked ships; YES orders them through the portal to the extra star (`PortalAttack`); NO leaves the marks. Nothing marked: H 0xE6 (*static*) |
 
-Known gap: where a button meets the frame above it the original leaves black pixels in 4 to 5 rows (also below the last button); the remake shows
-the button's edge or the map there (ignored by the capture test).
+Known gap: the original leaves the two rows between the frame and the first button, between two buttons and below the last one black (below the last
+one not when the panel stands at the lower edge of the map window), with a few more pixels in the buttons' corners. The remake shows the map there
+(ignored by the capture test).
 
 ## Texts and colours (*verified*)
 
 Title: H string 102 with the owner's race name (player record +0x15) for empires, the first ship's name for others; font 4,
-horizontal spacing 1, outline style 4 in colour 2, colour slots {111, 115, 113}. (About 25 outline pixels differ, ignored.)
+horizontal spacing 1, outline style 4 in colour 2 (around the pixels of slot 0: colour 1), colour slots {111, 115, 113}.
 Status line: font 3, centred at x + 128 (large: x + 138), top y + 35 + grid + 10; green slots {112, 115}, red {75, 80}.
 
 ## Status line (static + verified for the cases marked)
@@ -120,7 +121,7 @@ gives H 105 (one turn) / 106 "n turn(s) to star"; an unexplored one H 107 / 108 
 copy of a foreign ship and of an own ship placed between two stars, each with the destination explored and not, one and two turns
 left: all eight cases; the earlier note that own fleets always show the ETA text only held for an unexplored destination.)
 A foreign fleet in transit shows the same panel as an own one, titled with the owner's race (H 102), ships unmarked.
-**Ships in transit take orders only with the right communication technology** (*verified* 2026-12-19 for the first case, the other two static, #242): technology 0x5B reaches them everywhere; 0xB0 within 5 parsecs
+**Ships in transit take orders only with the right communication technology** (*verified* 2026-12-19, #242: for the last two a fleet one parsec further away, and one near a star without a base, stay out of reach): technology 0x5B reaches them everywhere; 0xB0 within 5 parsecs
 and 0xB4 within 2 parsecs of a star with a base of the own empire (star bytes +0x3C and +0x3B, one bit per empire). In reach the ships start marked and a click on a star gives them a new target from
 where they are; the trip line and the turns count from there. Out of reach nothing can be marked (*verified* 2026-12-17) and a click on a star opens its box. Remake: `sim::ship_takes_orders`, checked by the panel and
 by `MoveShips`. Check: the order case "reroute" (every byte of the ship records equal after the order and after the next turn).

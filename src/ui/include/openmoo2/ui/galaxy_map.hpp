@@ -224,7 +224,7 @@ public:
     [[nodiscard]] const MapViewport& viewport() const noexcept { return viewport_; }
     [[nodiscard]] const GalaxyMapArt* art() const noexcept { return art_.get(); }
     // What a box over the map does with a click or key that is not its own (docs/re/galaxy-map.md "With a box open").
-    [[nodiscard]] BoxPass pass_for(const InputEvent& event) const;
+    [[nodiscard]] BoxPass pass_for(const InputEvent& event);
     // The click on TURN or the original's key for it.
     [[nodiscard]] bool ends_turn(const InputEvent& event) const;
     // Opens the star's box as a click on it does.
@@ -370,6 +370,7 @@ private:
     bool relocate_pointer_ = false;
     std::optional<std::uint16_t> last_fleet_ship_{};  // where F1 / F2 and F5 / F6 go on
     std::optional<std::size_t> last_star_{};
+    std::optional<sim::PlayerId> walk_owner_{};  // F1 / F2 pressed over the panel of this empire's fleet
     MapZoomView* zoom_ = nullptr;
     std::int32_t zoom_step_ = 0;
     render::Point pointer_{};
