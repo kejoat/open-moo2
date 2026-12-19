@@ -60,8 +60,9 @@ std::optional<std::size_t> list_map_star_under(const sim::ColoniesListView& view
 }
 
 void draw_list_map(Surface& surface, const ListMapArt& art, const sim::ColoniesListView& view, std::int32_t scanned,
-                   std::uint32_t pass) {
-    surface.set_clip({kListMapBox.x, kListMapBox.y, kListMapBox.x + kListMapBox.w, kListMapBox.y + kListMapBox.h});
+                   std::uint32_t pass, std::int32_t right) {
+    surface.set_clip(
+        {kListMapBox.x + right, kListMapBox.y, kListMapBox.x + right + kListMapBox.w, kListMapBox.y + kListMapBox.h});
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
         const std::size_t picture = std::min<std::size_t>(view.stars[i].picture, kListMapPictures - 1);
         std::size_t frame = 0;
@@ -73,14 +74,14 @@ void draw_list_map(Surface& surface, const ListMapArt& art, const sim::ColoniesL
         }
         if (const auto& sprite = art.stars[picture][frame]) {
             const render::Point p = list_map_star_at(view, i);
-            surface.draw(*sprite, {p.x - 1, p.y - 1});
+            surface.draw(*sprite, {p.x + right - 1, p.y - 1});
         }
     }
     surface.clear_clip();
 }
 
 void draw_list_map_line(Surface& surface, const sim::ColoniesListView& view, std::size_t from, std::size_t to,
-                        std::uint32_t pass) {
+                        std::uint32_t pass, std::int32_t right) {
     // The last two values are whatever the original has on its stack there; it walks six colours.
     constexpr std::array<std::uint8_t, 8> kColours{0xE8, 0xE9, 0xEA, 0xEB, 0xEA, 0xE9, 0xE8, 0xE9};
     if (from >= view.stars.size() || to >= view.stars.size()) {
@@ -88,8 +89,8 @@ void draw_list_map_line(Surface& surface, const sim::ColoniesListView& view, std
     }
     const render::Rect fa = list_map_star_field(view, from);
     const render::Rect fb = list_map_star_field(view, to);
-    const render::Point a{fa.x + 2, fa.y + 2};
-    const render::Point b{fb.x + 2, fb.y + 2};
+    const render::Point a{fa.x + right + 2, fa.y + 2};
+    const render::Point b{fb.x + right + 2, fb.y + 2};
     const std::int32_t dx = std::abs(b.x - a.x);
     const std::int32_t dy = -std::abs(b.y - a.y);
     const std::int32_t sx = a.x < b.x ? 1 : -1;

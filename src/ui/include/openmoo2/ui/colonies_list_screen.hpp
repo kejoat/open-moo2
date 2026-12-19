@@ -29,6 +29,7 @@
 #include "openmoo2/ui/list_map_box.hpp"
 #include "openmoo2/ui/planet_note.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/wide_lists.hpp"
 
 namespace openmoo2::ui {
 
@@ -54,9 +55,10 @@ enum class ColoniesSort : std::uint8_t { name, population, food, industry, scien
 inline constexpr std::size_t kSortCount = 7;
 
 // The mouse fields of visible row `row` (0..9), inclusive corners as in the original.
-[[nodiscard]] render::Rect list_name_field(std::size_t row) noexcept;
-[[nodiscard]] render::Rect list_queue_field(std::size_t row) noexcept;
-[[nodiscard]] render::Rect list_job_field(std::size_t row, std::uint8_t job) noexcept;
+[[nodiscard]] render::Rect list_name_field(std::size_t row, const ColoniesListLayout& layout = {}) noexcept;
+[[nodiscard]] render::Rect list_queue_field(std::size_t row, const ColoniesListLayout& layout = {}) noexcept;
+[[nodiscard]] render::Rect list_job_field(std::size_t row, std::uint8_t job,
+                                          const ColoniesListLayout& layout = {}) noexcept;
 
 // Texts the screen needs from the player's data: string numbers of the E table, tech names.
 struct ColoniesListTexts {
@@ -144,9 +146,11 @@ struct ColoniesListState {
 };
 
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
-// `overlays` null = the original's picture.
+// `overlays` null = the original's picture. `background` = the background picture at the layout's width, needed only
+// when that is not the original's.
 void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim::ColoniesListView& view,
-                        const ColoniesListState& state, const OverlaySettings* overlays = nullptr);
+                        const ColoniesListState& state, const OverlaySettings* overlays = nullptr,
+                        const ColoniesListLayout& layout = {}, const render::Framebuffer8* background = nullptr);
 
 class ColoniesListScreen final : public Screen {
 public:
@@ -188,11 +192,16 @@ public:
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
+    [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] const ColoniesListLayout& layout() const noexcept { return layout_; }
 
     [[nodiscard]] const ColoniesListState& state() const noexcept { return state_; }
     [[nodiscard]] const sim::ColoniesListView& view() const noexcept { return view_; }
     // The overlays to draw (Modern comfort settings, read at every drawing); null = none.
     void set_overlays(const OverlaySettings* settings) noexcept { overlays_ = settings; }
+
+protected:
+    void canvas_changed() override;
 
 private:
     void sort_by(ColoniesSort sort);
@@ -218,6 +227,8 @@ private:
     ColoniesListState state_{};
     std::uint32_t ticks_ = 0;
     const OverlaySettings* overlays_ = nullptr;
+    ColoniesListLayout layout_{};
+    render::Framebuffer8 wide_background_{};  // made when first needed; only on a wide canvas
 };
 
 }  // namespace openmoo2::ui

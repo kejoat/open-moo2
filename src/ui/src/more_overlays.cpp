@@ -120,7 +120,7 @@ void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::Galax
 }
 
 void draw_net_output(Surface& surface, const render::FontSet& fonts, const sim::ColoniesListView& view,
-                     const ColoniesListState& state) {
+                     const ColoniesListState& state, const ColoniesListLayout& layout) {
     constexpr std::int32_t kDown = 19;  // in the lower right corner of the cell
     constexpr std::int32_t kFromRight = 8;
     const ColourFinder finder(surface.palette());
@@ -135,7 +135,7 @@ void draw_net_output(Surface& surface, const render::FontSet& fonts, const sim::
             const int net = static_cast<std::int16_t>(made.total) - made.spent;
             const render::TextStyle style = outlined(kSmallFont, net < 0 ? red : white, black);
             const std::string text = job == 0 ? std::format("{:+}", net) : std::to_string(net);
-            const std::int32_t x = kListPopLimit[job] - kFromRight - render::text_width(fonts, style, text);
+            const std::int32_t x = layout.pop_limit[job] - kFromRight - render::text_width(fonts, style, text);
             const std::int32_t y = kListRowTop + kListRowPitch * static_cast<std::int32_t>(r) + kDown;
             render::draw_text(surface.pixels(), fonts, style, {x, y}, text, nullptr);
         }
@@ -143,10 +143,10 @@ void draw_net_output(Surface& surface, const render::FontSet& fonts, const sim::
 }
 
 void draw_distances(Surface& surface, const render::FontSet& fonts, const sim::PlanetsListView& view,
-                    const PlanetsListState& state, const std::vector<std::int16_t>& parsecs) {
-    constexpr std::int32_t kSizeColumn = 386;  // the column's centre
-    constexpr std::int32_t kDown = 37;         // under the column's second line
-    render::TextStyle style;                   // the colours of the row's other small lines
+                    const PlanetsListState& state, const std::vector<std::int16_t>& parsecs,
+                    const PlanetsListLayout& layout) {
+    constexpr std::int32_t kDown = 37;  // under the column's second line
+    render::TextStyle style;            // the colours of the row's other small lines
     style.font = kSmallFont;
     style.colours.fill(0x41);
     style.colours[0] = 0x40;
@@ -158,7 +158,7 @@ void draw_distances(Surface& surface, const render::FontSet& fonts, const sim::P
             continue;
         }
         const std::string text = std::format("{} pc", parsecs[star]);
-        const std::int32_t x = kSizeColumn - render::text_width(fonts, style, text) / 2;
+        const std::int32_t x = layout.centre.back() - render::text_width(fonts, style, text) / 2;
         render::draw_text(surface.pixels(), fonts, style, {x, kPlanetRowTop + kPlanetRowDelta[r] + kDown}, text,
                           nullptr);
     }

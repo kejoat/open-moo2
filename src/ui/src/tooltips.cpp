@@ -31,6 +31,29 @@ std::string job_line(const sim::ColonyView& view, std::size_t job, Language lang
     return std::format("{}: {}", kJobs[language == Language::german ? 1 : 0][job], count);
 }
 
+std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, Language language) {
+    const bool de = language == Language::german;
+    switch (what) {
+        case ColonyColumn::population:
+            return de ? std::format("Bevölkerung: {} von höchstens {}\nWachstum: {:+}k pro Runde", row.population,
+                                    row.max_population, row.growth)
+                      : std::format("Population: {} of at most {}\nGrowth: {:+}k a turn", row.population,
+                                    row.max_population, row.growth);
+        case ColonyColumn::morale:
+            return std::format("{}: {:+}%", de ? "Moral" : "Morale", row.morale * 5);
+        case ColonyColumn::food:
+            return production_line(row.view, 0, language);
+        case ColonyColumn::industry:
+        case ColonyColumn::pollution:
+            return production_line(row.view, 1, language);
+        case ColonyColumn::science:
+            return production_line(row.view, 2, language);
+        case ColonyColumn::bc:
+            return production_line(row.view, 3, language);
+    }
+    return {};
+}
+
 }  // namespace
 
 std::string production_line(const sim::ColonyView& view, std::size_t kind, Language language) {
@@ -123,15 +146,16 @@ std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Langua
 }
 
 std::string colonies_list_tooltip(render::Point at, const ColoniesListState& state, const sim::ColoniesListView& view,
-                                  Language language) {
-    if (kListIcons.contains(at)) {
+                                  Language language, const ColoniesListLayout& layout) {
+    render::Rect icons = kListIcons;
+    icons.w += layout.extra();
+    if (icons.contains(at)) {
         const auto row = std::ranges::find_if(view.rows, [&](const sim::ColoniesListRow& r) {
             return static_cast<std::int32_t>(r.colony) == state.selected;
         });
         return row == view.rows.end()
                    ? std::string{}
-                   : production_line(row->view, static_cast<std::size_t>((at.y - kListIcons.y) / kListIconPitch),
-                                     language);
+                   : production_line(row->view, static_cast<std::size_t>((at.y - icons.y) / kListIconPitch), language);
     }
     const std::int32_t down = at.y - kListFieldTop;
     if (down < 0 || down >= kListFieldHeight * static_cast<std::int32_t>(kListRows)) {
@@ -142,9 +166,14 @@ std::string colonies_list_tooltip(render::Point at, const ColoniesListState& sta
         return {};
     }
     for (std::size_t job = 0; job < sim::kJobCount; ++job) {
-        if (at.x >= kListPopX[job] && at.x < kListPopLimit[job]) {
+        if (at.x >= layout.pop_x[job] && at.x < layout.pop_limit[job]) {
             const sim::ColonyView& colony = view.rows[state.order[index]].view;
             return job_line(colony, job, language) + "\n" + production_line(colony, job, language);
+        }
+    }
+    for (const ColoniesListLayout::Column& column : layout.columns) {
+        if (at.x >= column.x && at.x < column.x + column.w) {
+            return column_line(view.rows[state.order[index]], column.what, language);
         }
     }
     return {};

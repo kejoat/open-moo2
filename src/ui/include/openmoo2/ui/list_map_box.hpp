@@ -36,12 +36,13 @@ struct ListMapArt {
 [[nodiscard]] render::Rect list_map_star_field(const sim::ColoniesListView& view, std::size_t star);
 [[nodiscard]] std::optional<std::size_t> list_map_star_under(const sim::ColoniesListView& view, render::Point at);
 
-// `scanned` = the star the box names (-1 none); it runs through its frames, `pass` counts them.
+// `scanned` = the star the box names (-1 none); it runs through its frames, `pass` counts them. `right`: the box stands
+// this much further right (a wide canvas); the functions above know the original's place only.
 void draw_list_map(Surface& surface, const ListMapArt& art, const sim::ColoniesListView& view, std::int32_t scanned,
-                   std::uint32_t pass);
+                   std::uint32_t pass, std::int32_t right = 0);
 
 // The moving line between two stars of the box.
 void draw_list_map_line(Surface& surface, const sim::ColoniesListView& view, std::size_t from, std::size_t to,
-                        std::uint32_t pass);
+                        std::uint32_t pass, std::int32_t right = 0);
 
 }  // namespace openmoo2::ui
