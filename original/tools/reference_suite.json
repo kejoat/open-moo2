@@ -455,14 +455,47 @@
    }
   },
   {
-   "id": "audience-play",
-   "why": "whole audiences: pictures, the save after them and after the next turn",
+   "id": "audience-play-1",
+   "why": "whole audiences: pictures, the save after them and after the next turn (part 1 of 4, so the parts run side by side)",
    "tests": [
     "audience play*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",
-    "OPENMOO2_AUDIENCE_PLAY_CASES": "refs:diplomacy-orders/play.txt"
+    "OPENMOO2_AUDIENCE_PLAY_CASES": "refs:diplomacy-orders/play-1.txt"
+   }
+  },
+  {
+   "id": "audience-play-2",
+   "why": "whole audiences: pictures, the save after them and after the next turn (part 2 of 4, so the parts run side by side)",
+   "tests": [
+    "audience play*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_AUDIENCE_PLAY_CASES": "refs:diplomacy-orders/play-2.txt"
+   }
+  },
+  {
+   "id": "audience-play-3",
+   "why": "whole audiences: pictures, the save after them and after the next turn (part 3 of 4, so the parts run side by side)",
+   "tests": [
+    "audience play*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_AUDIENCE_PLAY_CASES": "refs:diplomacy-orders/play-3.txt"
+   }
+  },
+  {
+   "id": "audience-play-4",
+   "why": "whole audiences: pictures, the save after them and after the next turn (part 4 of 4, so the parts run side by side)",
+   "tests": [
+    "audience play*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_AUDIENCE_PLAY_CASES": "refs:diplomacy-orders/play-4.txt"
    }
   },
   {
