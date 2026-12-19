@@ -241,7 +241,7 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
                 prompt_state.cursor_on = value("cursor") == "1";
                 ui::draw_home_prompt(surface, **prompt_art, prompt_state);
             }
-            // The panel readouts and the TURN button are not drawn yet (as in the galaxy map test).
+            // The panel readouts below the stardate are not drawn yet (#240, as in the galaxy map test).
             for (const render::Rect& r : std::vector<render::Rect>{{545, 25, 75, 17},
                                                                    {545, 90, 75, 30},
                                                                    {545, 175, 75, 20},

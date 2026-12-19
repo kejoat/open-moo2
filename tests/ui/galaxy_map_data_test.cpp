@@ -31,7 +31,8 @@ using namespace openmoo2;
 
 namespace {
 
-// Drawn by later work on every save: the readouts of the right panel (stardate, money, ...) and the TURN button.
+// Drawn by later work on every save: the readouts of the right panel below the stardate (money, command points, food,
+// freighters, research; #240). The TURN button is drawn (3 of its 2,975 pixels differ at the edge, 2026-12-19).
 const std::vector<render::Rect> kNotDrawnYet = {{545, 90, 75, 30},  {545, 175, 75, 20}, {545, 250, 75, 20},
                                                 {545, 325, 75, 20}, {545, 385, 75, 32}, {540, 438, 85, 35}};
 

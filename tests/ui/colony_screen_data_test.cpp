@@ -33,7 +33,8 @@ using namespace openmoo2;
 namespace {
 
 constexpr std::uint8_t kSentinel = 0xFF;
-// Share of the blended pad pixels that must equal the capture: the rest lies over roads and plants (not drawn yet).
+// Share of the blended pad pixels that must equal the capture: the rest lies over roads and plants (drawn since #196;
+// the ratio could be checked again).
 constexpr int kPadEqualPercent = 80;
 
 // Text drawn by the original on every colony screen and not by the remake yet: the title, the population text, the

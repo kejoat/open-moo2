@@ -290,8 +290,7 @@ landing"). The remake asks and sends `ColoniseShip` ([`colonise-question.md`](co
 
 A click on a row's ship icon (`planets_list_undo_send`) cancels the order: the ship is re-routed to where it was heading
 before (its own star, or the nearest star) after a confirmation (H 0x14d / 0x14e); a ship that cannot be selected gets a
-message (H 0x149 / 0x14a). The remake **does not order**: rows are not clickable for orders; the orders belong to the
-turn loop (the colonise order and the move order are ship fields of the simulation, not of this screen).
+message (H 0x149 / 0x14a). The remake orders since #146 and #204: a row click with a SEND button chosen sends the move command with the colonise order.
 
 ## Ship icons and map markers (*verified* for the colony ship icon; the rest *static* or approximated)
 
@@ -358,8 +357,7 @@ gives exactly 0xDC / 0x34. The remake's SEND notice now passes `ui::kNoticeTextB
 ramp 0xE0 (group 0; *static*, those boxes were not seen). Found with the same palette (memory dump of the running original):
 the light shade of 0xA6..0xA8 is 0xE0, of 0xA0..0xA2 0x34.
 
-Not examined or not drawn: the ship orders themselves (the remake shows the choice and the trip times but does not order; the
-confirmation and message boxes with YES / NO and CLOSE are not modelled, only the flow is documented), the animation phases
+Not examined or not drawn: the undo of an order and the second-ship confirmation (the choice, trip times, questions and message boxes are built, #146, #204), the animation phases
 of the map markers and of the route line, the exact marker box position and glyph colours, the outpost ship's row icon, the
 icons of other empire colours, dragging the scroll thumb, the event that blocks the SEND buttons (hyperspace flux), the
 officer's navigation bonus and nebulae in the trip times, the original's mouse field of the PLANETS button, the

@@ -94,7 +94,7 @@ order for the nearest ship of that kind (after the original's questions and with
 whose ACCEPT sends `NameStar` (#205).
 
 **Known gaps (follow-ups):** the colonies list's colonist drag (also to other colonies' rows: transport, settling check,
-boxes), the galaxy map's fleet panel (marking ships, clicking a star: the panel is not drawn by the remake yet), the
+boxes), (the galaxy map's fleet panel with marking ships and the star click exists since #184), the
 advisor dialog art of the research prompt, the original's confirmation and message boxes of SEND (second ship for a planet,
 re-routing a moving ship, a guarded star, the message after the order) and its undo (a click on a row's ship icon), the
 cursor picture while colonists are carried, the crew experience that grows by one for every ship in the original's turn.

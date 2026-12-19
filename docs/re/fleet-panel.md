@@ -102,6 +102,5 @@ fleets that the remake does not (outside the panel, same in every capture of tha
 
 ## Not done / open
 
-Panel for fleets in transit (status text for a position between stars), the engage / transport / attack flags, colonise and
-outpost dialogs, damage bars of combat ships, the selected fleet's icon blinking on the map, hover over a ship cell (ship
+The engage / transport / attack buttons and the colonise and outpost buttons (they do nothing yet; the colonise order and its questions exist through the planets list and the arrival question, #204, #205; the panel for fleets in transit exists), damage bars of combat ships, the selected fleet's icon blinking on the map, hover over a ship cell (ship
 info in the status line), the SEND confirmation boxes of the planets list (H 329..334).
