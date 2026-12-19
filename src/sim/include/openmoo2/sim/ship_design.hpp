@@ -27,6 +27,9 @@ inline constexpr int kDesignRecord = 99;       // bytes of one design slot
 inline constexpr int kDesignTemplate = 0x125;  // bytes of the design screen's working copy
 inline constexpr int kDesignShipRecord = 0x81;
 
+// `no_design_global` of the AI's design routine that asks for the scout of a new game.
+inline constexpr int kScoutDesign = -1000;
+
 struct DesignState {
     RecordTable players{};  // one record of kDesignPlayerRecord bytes per empire
     RecordTable ships{};    // ship records of kDesignShipRecord bytes
@@ -40,6 +43,8 @@ struct DesignState {
     // The player's ship name list (SHIPNAME entry 0: 48 names per race, hull class k of a race at 8 k + picture mod 8);
     // the AI's design routine names its designs from it. Null or short: the design keeps an empty name.
     const std::vector<std::string>* ship_names = nullptr;
+    // The name of the scout of a new game (KENTEXT1 message 4 of the player's data).
+    std::string scout_name{};
     // Globals the design screen shows after a recalculation.
     int weapons_flag = 0;
     int specials_flag = 0;
@@ -136,6 +141,11 @@ public:
     // `ai`: an AI empire runs its own design routine for the five warship classes (with Tactical Combat on).
     void update_player_ship_designs(int p, const std::vector<std::string>& hull_names, bool ai, int difficulty,
                                     int no_design_global);
+    // 0x54FBF, the designs of a new game. Tactical Combat off: the six strategic designs, picture hull x 8. On: slot 0
+    // is the scout (hull 0), slots 1..4 the hull classes 0..3 for a human of a game below the advanced start,
+    // else 1..4; slot 5 is empty for a human and a design of hull class 5 for the others.
+    void init_player_ship_designs(int p, const std::vector<std::string>& hull_names, bool advanced_start,
+                                  int difficulty);
     void refresh_ai_designs(int p, const std::vector<std::string>& hull_names, int difficulty, int no_design_global);
 
     // ---- the AI's design routine ----
@@ -192,6 +202,8 @@ public:
                                                  const DesignHeader& h);
 
 private:
+    static void put_name(RecordTable& d, const std::string& name);
+    void name_from_race_list(int p, RecordTable& d) const;
     [[nodiscard]] int state_of(int p, int tech) const { return s_.players.u8(p, 0x117 + tech); }
     [[nodiscard]] bool known(int p, int tech) const { return state_of(p, tech) == 3; }
     [[nodiscard]] static int slot_off(int p, int slot) {

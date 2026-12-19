@@ -475,19 +475,35 @@ private:
     }
 
     // ---- designs ------------------------------------------------------------------------------------------------
-    void designs() {
+    [[nodiscard]] sim::DesignState design_state() const {
         sim::DesignState ds;
         ds.ship_names = &in_.ship_names;
+        ds.scout_name = in_.scout_name;
         ds.players = es_.players;
         ds.ships = es_.ships;
         ds.num_players = players();
         ds.stardate = static_cast<int>(in_.new_game->start_stardate_x10);
         ds.tactical_off = in_.settings.tactical_combat ? 0 : 1;
         ds.rng = rng_;
+        return ds;
+    }
+
+    // Before every ship of an advanced start fleet the original refreshes the designs of its empire: a step of every
+    // picture with Tactical Combat off, new designs of a computer player with it on.
+    void refresh_designs(int p) {
+        sim::DesignState ds = design_state();
+        sim::ShipDesign sd(*in_.design, ds);
+        sd.update_player_ship_designs(p, in_.hull_names, p != 0, in_.settings.difficulty, 0);
+        es_.players = ds.players;
+        rng_ = ds.rng;
+    }
+
+    void designs() {
+        sim::DesignState ds = design_state();
         sim::ShipDesign sd(*in_.design, ds);
         for (int p = 0; p < players(); ++p) {
-            sd.update_player_ship_designs(p, in_.hull_names, p != 0, in_.settings.difficulty, 0);
-            if (in_.settings.tech_level != 2) {
+            sd.init_player_ship_designs(p, in_.hull_names, in_.settings.tech_level == 2, in_.settings.difficulty);
+            if (in_.settings.tech_level == 1) {
                 colony_ship_design(ds, sd, p);
             }
             // The supply range (parsecs of the best known fuel cell) and the AI choices made at the start.
@@ -504,14 +520,14 @@ private:
         rng_ = ds.rng;
     }
 
-    // The sixth design of an empire that starts without the advanced hulls is the colony ship (verified on 17 empires
-    // of three recorded games: the same record for every race; its cost shows the government discount).
+    // The sixth design of an empire of an average start is the colony ship (verified on 17 empires of three recorded
+    // games: the same record for every race; its cost shows the government discount).
     void colony_ship_design(sim::DesignState& ds, const sim::ShipDesign& sd, int p) const {
         const int base = kPDesigns + 5 * kDesignSize;
         for (int b = 0; b < kDesignSize; ++b) {
             ds.players.w8(p, base + b, 0);
         }
-        put_text(ds.players, p, base, in_.hull_names.size() > 5 ? in_.hull_names[5] : std::string{}, 16);
+        put_text(ds.players, p, base, in_.colony_ship_name, 16);
         ds.players.w8(p, base + 0x11, 1);  // ship kind 1: colony ship
         ds.players.w8(p, base + 0x13, 1);  // the first drive
         ds.players.w8(p, base + 0x14, 2);  // no shield
@@ -732,6 +748,9 @@ private:
         const auto start = sim::start_ships(*in_.new_game, fi);
         int next = 0;
         const auto write_start = [&](const sim::StartShip& s) {
+            if (in_.settings.tech_level == 2) {
+                refresh_designs(s.owner);
+            }
             std::array<std::uint8_t, sim::kDesignBytes> design{};
             for (int b = 0; b < kDesignSize; ++b) {
                 design[static_cast<std::size_t>(b)] =

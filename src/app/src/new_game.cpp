@@ -32,10 +32,12 @@ namespace openmoo2::app {
 namespace {
 
 // The texts and records of the player's data that the state of a new game needs (docs/re/new-game-state.md): race names
-// (E strings 645 + race), the six start design names (tech name list 542..546 and 124), the monster ship names (E
-// strings), the leader pool.
+// (E strings 645 + race), the hull class names (tech name list 542..547) and the colony ship's (124), the scout's name
+// (KENTEXT1 message 4), the monster ship names (E strings), the leader pool.
 constexpr std::size_t kRaceNameString = 645;
-constexpr std::array<std::size_t, 6> kHullNameIndex{542, 543, 544, 545, 546, 124};
+constexpr std::array<std::size_t, 6> kHullNameIndex{542, 543, 544, 545, 546, 547};
+constexpr std::size_t kColonyShipName = 124;
+constexpr std::size_t kScoutNameMessage = 4;
 constexpr std::array<std::size_t, save::kMonsterKinds> kMonsterNameString{659, 173, 246, 272, 281, 324};
 
 Expected<save::NewGameStateInput, std::string> state_input(Session& session, const content::NewGameData& data,
@@ -74,6 +76,12 @@ Expected<save::NewGameStateInput, std::string> state_input(Session& session, con
     for (const std::size_t k : kHullNameIndex) {
         in.hull_names.push_back(k < (*tech)->size() ? (**tech)[k] : std::string{});
     }
+    in.colony_ship_name = kColonyShipName < (*tech)->size() ? (**tech)[kColonyShipName] : std::string{};
+    auto scout = session.assets->language_message("KENTEXT1.LBX", kScoutNameMessage);
+    if (!scout) {
+        return Unexpected<std::string>{scout.error()};
+    }
+    in.scout_name = std::move(*scout);
     auto pool = content::load_leader_pool(*session.files);
     if (!pool) {
         return Unexpected<std::string>{pool.error()};

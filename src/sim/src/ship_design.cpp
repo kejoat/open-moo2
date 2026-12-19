@@ -1058,6 +1058,34 @@ void ShipDesign::update_player_ship_designs(int p, const std::vector<std::string
     }
 }
 
+void ShipDesign::init_player_ship_designs(int p, const std::vector<std::string>& hull_names, bool advanced_start,
+                                          int difficulty) {
+    const RecordTable empty(kDesignRecord, 1);
+    if (s_.tactical_off == 1) {
+        for (int slot = 0; slot < 6; ++slot) {
+            slot_store(p, slot, empty);
+            auto_strategic_design(p, slot, hull_names);
+        }
+        return;
+    }
+    const bool human = s_.players.u8(p, kPlControl) == 100;
+    RecordTable rec(kDesignRecord, 1);
+    ai_design_ship(p, rec, 0, kScoutDesign, difficulty, hull_names);
+    slot_store(p, 0, rec);
+    const int step = human && !advanced_start ? 1 : 0;
+    for (int slot = 1; slot < 5; ++slot) {
+        ai_design_ship(p, rec, slot - step, 0, difficulty, hull_names);
+        slot_store(p, slot, rec);
+    }
+    if (human) {
+        slot_store(p, 5, empty);
+        return;
+    }
+    ai_design_ship(p, rec, 5, 0, difficulty, hull_names);
+    name_from_race_list(p, rec);
+    slot_store(p, 5, rec);
+}
+
 void ShipDesign::refresh_ai_designs(int p, const std::vector<std::string>& hull_names, int difficulty,
                                     int no_design_global) {
     s_.tactical_off = 0;

@@ -139,7 +139,7 @@ int ShipDesign::ai_design_class(int p, int no_design_global) {
     const bool fighters = ai_fighters_available(p);
     const bool specials = ai_special_weapons_available(p);
     const bool devices = ai_devices_available(p);
-    if (s16(no_design_global) == -1000) {
+    if (s16(no_design_global) == kScoutDesign) {
         return 7;
     }
     const bool a = known(p, 100);
@@ -867,6 +867,25 @@ std::int64_t ShipDesign::add_beams(int p, RecordTable& d, int& ctr, std::int64_t
     return weapon_space(p, wid, 1, a, 0, m) * used;
 }
 
+// ---- names ----------------------------------------------------------------------------------------------------------
+void ShipDesign::put_name(RecordTable& d, const std::string& name) {
+    const std::size_t n = std::min<std::size_t>(name.size(), 15);
+    for (std::size_t i = 0; i < n; ++i) {
+        d.w8(0, static_cast<int>(i), static_cast<unsigned char>(name[i]));
+    }
+    d.w8(0, static_cast<int>(n), 0);
+}
+
+void ShipDesign::name_from_race_list(int p, RecordTable& d) const {
+    // The race byte of the player times 48, plus 8 per hull class and the picture's low three bits.
+    const std::size_t index = static_cast<std::size_t>(s_.players.u8(p, 0x25)) * 48 +
+                              static_cast<std::size_t>(d.u8(0, kDHull)) * 8 +
+                              static_cast<std::size_t>(d.u8(0, kDPicture) & 7);
+    if (s_.ship_names != nullptr && index < s_.ship_names->size()) {
+        put_name(d, (*s_.ship_names)[index]);
+    }
+}
+
 // ---- the main routine ---------------------------------------------------------------------------------------------
 void ShipDesign::ai_design_ship(int p, RecordTable& d, int hull, int no_design_global, int difficulty,
                                 const std::vector<std::string>& hull_names) {
@@ -891,21 +910,12 @@ void ShipDesign::ai_design_ship(int p, RecordTable& d, int hull, int no_design_g
     int picture = 0x2B;
     if (hull != 5) {
         picture = (roll(8) + (hull << 3) - 1) & 0xFF;
-        // The name comes from the race's list: the race byte of the player times 48, plus 8 per hull class and the
-        // picture's low three bits (record text, at most 15 characters).
-        const std::size_t index = static_cast<std::size_t>(s_.players.u8(p, 0x25)) * 48 +
-                                  static_cast<std::size_t>(hull) * 8 + static_cast<std::size_t>(picture & 7);
-        if (s_.ship_names != nullptr && index < s_.ship_names->size()) {
-            const std::string& nm = (*s_.ship_names)[index];
-            const std::size_t n = std::min<std::size_t>(nm.size(), 15);
-            for (std::size_t i = 0; i < n; ++i) {
-                d.w8(0, static_cast<int>(i), static_cast<unsigned char>(nm[i]));
-            }
-            d.w8(0, static_cast<int>(n), 0);
-        }
     }
     d.w8(0, kDPicture, picture);
     d.w8(0, kDHull, hull);
+    if (hull != 5) {
+        name_from_race_list(p, d);
+    }
     d.w8(0, 0x11, 0);
     d.w8(0, kDShield, look_shield(p) & 0xFF);
     d.w8(0, kDDrive, look_drive(p) & 0xFF);
@@ -920,7 +930,7 @@ void ShipDesign::ai_design_ship(int p, RecordTable& d, int hull, int no_design_g
     space -= shield_space(p, d.u8(0, kDShield), d.u8(0, kDHull));
     int ctr = 0;
     if (kind == 7) {
-        d.w8(0, 0, 0);  // the stock text replaces the name
+        put_name(d, s_.scout_name);  // the stock text replaces the name; the rest of a longer name stays behind it
         if (state_of(p, kTechStringSpecial) == 3) {
             d.w8(0, kDSpecials + 1, d.u8(0, kDSpecials + 1) | (1 << 3));  // special bit 11
             space -= space_given_m(s16(at(r_.special, 11, 1)), mini_level(p, 0x3F), mini_category(0x3F));

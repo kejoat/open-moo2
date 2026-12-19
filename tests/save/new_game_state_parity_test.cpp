@@ -40,6 +40,30 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// The design slots of every empire against the recorded ones (issue #256). With Tactical Combat off they are equal byte
+// for byte. With it on the original draws pictures, names and weapon arcs at a generator position that is not known, so
+// only the fixed parts are compared: hull, kind, shield, drive, range, computer and armour. The hidden technologies of
+// an advanced start are random too, so those games are left out.
+void compare_designs(const save::SaveFile& ref, const save::SaveFile& mine) {
+    constexpr std::size_t kDesigns = 0x326;
+    constexpr std::size_t kRecord = 99;
+    if (ref.header.raw[0x107] == 2) {
+        return;
+    }
+    const bool tactical = ref.header.raw[0x106] == 0;
+    for (std::size_t p = 0; p < ref.header.raw[0x103]; ++p) {
+        for (std::size_t slot = 0; slot < 6; ++slot) {
+            const std::size_t from = tactical ? 0x10 : 0;
+            const std::size_t to = tactical ? 0x17 : kRecord;
+            for (std::size_t b = from; b < to; ++b) {
+                INFO("empire " << p << ", design " << slot << ", byte " << b);
+                CHECK(static_cast<int>(mine.players.at(p).raw[kDesigns + slot * kRecord + b]) ==
+                      static_cast<int>(ref.players.at(p).raw[kDesigns + slot * kRecord + b]));
+            }
+        }
+    }
+}
+
 }  // namespace
 
 TEST_CASE("new game state: built from the settings of recorded new games (needs OPENMOO2_NEWGAME_SAVES, MOO2_LBX_DIR)",
@@ -59,6 +83,8 @@ TEST_CASE("new game state: built from the settings of recorded new games (needs 
     REQUIRE(ng.has_value());
     const auto pool = content::load_leader_pool(data);
     REQUIRE(pool.has_value());
+    const auto ship_names = content::load_ship_names(data);
+    REQUIRE(ship_names.has_value());
     ui::Assets assets(data);
     const auto estr = assets.e_strings();
     REQUIRE(estr.has_value());
@@ -109,9 +135,14 @@ TEST_CASE("new game state: built from the settings of recorded new games (needs 
             auto n = (*estr)->at(645 + r);
             in.race_names.push_back(n ? std::string{*n} : std::string{});
         }
-        for (const std::size_t k : {542U, 543U, 544U, 545U, 546U, 124U}) {
+        for (const std::size_t k : {542U, 543U, 544U, 545U, 546U, 547U}) {
             in.hull_names.push_back(k < (*tech)->size() ? (**tech)[k] : std::string{});
         }
+        in.colony_ship_name = (*tech)->size() > 124 ? (**tech)[124] : std::string{};
+        const auto scout = assets.language_message("KENTEXT1.LBX", 4);
+        REQUIRE(scout.has_value());
+        in.scout_name = *scout;
+        in.ship_names = *ship_names;
         const std::array<std::size_t, save::kMonsterKinds> monster_index{659, 173, 246, 272, 281, 324};
         for (std::size_t k = 0; k < save::kMonsterKinds; ++k) {
             auto n = (*estr)->at(monster_index[k]);
@@ -128,6 +159,7 @@ TEST_CASE("new game state: built from the settings of recorded new games (needs 
         REQUIRE(built.has_value());
         const auto bytes = save::serialize_save(*built, path);
         REQUIRE(bytes.has_value());
+        compare_designs(*ref, *built);
         const std::filesystem::path out =
             std::filesystem::path(out_dir) / (std::filesystem::path(path).stem().string() + ".mine.GAM");
         std::ofstream o(out, std::ios::binary);

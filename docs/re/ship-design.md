@@ -115,6 +115,9 @@ The routine behind every technology gain (called from the research gain routine 
   drive and armour.
 - **Tactical Combat on, AI:** ships being built as above, then the AI designs its five warship classes (hull class k into design slot k, section 10).
 
+**A new game** starts with its own routine (0x54FBF): the strategic designs, or with Tactical Combat on a scout and four warships of
+the AI's design routine, also for the human; see [`new-game-state.md`](new-game-state.md) "Designs".
+
 ## 7. Strategic designs (default game)
 
 Design `k` (hull class k) is rebuilt from nothing: hull name, best drive / shield / computer / armour, cost = 3 x hull cost / 2 after the

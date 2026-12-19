@@ -81,6 +81,8 @@ save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std:
     for (int d = 0; d < 6; ++d) {
         in.hull_names.push_back("Hull" + std::to_string(d));
     }
+    in.colony_ship_name = "Settler";
+    in.scout_name = "Eye";
     for (std::size_t k = 0; k < save::kMonsterKinds; ++k) {
         in.monster_names[k] = "Monster" + std::to_string(k);
     }
@@ -238,6 +240,68 @@ TEST_CASE("new game state: a post-warp start knows more technologies, only at an
             INFO("level " << int{tech} << " player " << p << ": " << known(*plain, p) << " -> " << known(*post, p));
             CHECK((known(*post, p) > known(*plain, p) + 10) == (tech == 1));
             CHECK((known(*post, p) == known(*plain, p)) == (tech != 1));
+        }
+    }
+}
+
+TEST_CASE("new game state: every empire starts with ready ship designs, with Tactical Combat on and off",
+          "[save][newgame]") {
+    constexpr std::size_t kDesigns = 0x326;
+    constexpr std::size_t kRecord = 99;
+    const auto byte = [](const save::SaveFile& s, std::size_t p, std::size_t slot, std::size_t b) {
+        return static_cast<int>(s.players[p].raw[kDesigns + slot * kRecord + b]);
+    };
+    const auto name = [&](const save::SaveFile& s, std::size_t p, std::size_t slot) {
+        std::string n;
+        for (std::size_t b = 0; b < 16 && byte(s, p, slot, b) != 0; ++b) {
+            n += static_cast<char>(byte(s, p, slot, b));
+        }
+        return n;
+    };
+    for (const std::uint8_t tech : {std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{2}}) {
+        for (const bool tactical : {false, true}) {
+            save::NewGameStateInput in = make_input(3, 1, tech, 0x5150);
+            in.settings.tactical_combat = tactical;
+            const auto s = save::build_new_game_save(in, "designs");
+            REQUIRE(s.has_value());
+            for (std::size_t p = 0; p < 3; ++p) {
+                INFO("level " << int{tech} << " tactical " << tactical << " player " << p);
+                const bool human = p == 0;
+                for (std::size_t slot = 0; slot < 5; ++slot) {
+                    INFO("design " << slot);
+                    // a human below the advanced start: the scout, then the hull classes 0..3
+                    const std::size_t hull = tactical && human && tech != 2 && slot > 0 ? slot - 1 : slot;
+                    CHECK(byte(*s, p, slot, 0x10) == static_cast<int>(hull));
+                    CHECK(byte(*s, p, slot, 0x16) > 0);                                  // armour
+                    CHECK(byte(*s, p, slot, 0x5E) + 256 * byte(*s, p, slot, 0x5F) > 0);  // cost
+                    CHECK(byte(*s, p, slot, 0x5C) / 8 == static_cast<int>(hull));        // picture
+                    CHECK((tech == 0 || byte(*s, p, slot, 0x13) > 0));                   // drive
+                    if (!tactical) {
+                        CHECK(name(*s, p, slot) == "Hull" + std::to_string(slot));
+                    }
+                }
+                if (tactical && (tech != 2 || human)) {
+                    CHECK(name(*s, p, 0) == "Eye");
+                    CHECK(byte(*s, p, 0, 0x18) == 0x08 * (tech > 0 ? 1 : 0));  // extra fuel once it is known
+                }
+                if (tech == 1) {
+                    CHECK(name(*s, p, 5) == "Settler");
+                    CHECK(byte(*s, p, 5, 0x11) == 1);
+                } else if (tactical && human) {
+                    CHECK(name(*s, p, 5).empty());
+                } else {
+                    CHECK(byte(*s, p, 5, 0x10) == 5);
+                    CHECK(byte(*s, p, 5, 0x5C) == 0x2B);
+                }
+            }
+            if (tech == 1) {  // the two scouts are copies of the first design
+                for (std::size_t i = 0; i < 2; ++i) {
+                    const auto& ship = s->ships[i].raw;
+                    CHECK(static_cast<int>(ship[0x5C]) == byte(*s, ship[0x63], 0, 0x5C));
+                    CHECK(static_cast<int>(ship[0x18]) == byte(*s, ship[0x63], 0, 0x18));
+                    CHECK(static_cast<int>(ship[0x1C]) == byte(*s, ship[0x63], 0, 0x1C));
+                }
+            }
         }
     }
 }

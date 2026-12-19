@@ -1964,3 +1964,4 @@ address,name,comment
 0x00109e01,info_plate_draw,"code: a filled plate with the three row pattern. Verified by captures (#237)."
 0x00102dab,text_squeeze_print,"code: prints a line narrower until it fits: blank width, letter spacing, smaller font. The first two steps verified by captures (#237)."
 0x0010fb02,summary_window,"code: the window with the turn summary that opens by itself after a turn (TURNSUM.LBX). Static (#237)."
+0x00054fbf,new_game_ship_designs,"Writes the six design slots of one empire for a new game: strategic designs (Tactical Combat off) or a scout (marker -1000 in a global) and the design routine of the AI for hull classes 0..3 / 1..4 (human below the advanced start / others), slot 5 cleared (human) or hull class 5. Remake ShipDesign::init_player_ship_designs. Verified 2026-12-19 on twelve new games (#256, docs/re/new-game-state.md)."

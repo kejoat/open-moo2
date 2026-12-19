@@ -24,9 +24,21 @@ runs at game start, writes the flat 208,000-byte file and parses it again (so ev
 3. **Research set-up:** field 0 done, the chain starts researchable, the app states by the legal rule (below), one hidden app
    made selectable in every field without a selectable app, then the six start fields completed (1 / 6 / 25 start techs for
    pre-warp / average / advanced). *Verified for average:* the 19 known technologies of every empire equal the recorded games.
-4. **Designs:** the strategic design refresh (`ShipDesign::update_player_ship_designs`, oracle-verified earlier); below the
-   advanced start the sixth design is the colony ship (a fixed record, cost 500 with the government discount, verified on 17
-   empires). Supply range (+0x324), the AI choices +0x59F/+0x5A0/+0x5A2/+0x5C4 and the "knows itself" bytes are set.
+4. **Designs** (`ShipDesign::init_player_ship_designs`, the original's 0x54FBF; corrected 2026-12-19, issue #256):
+   - **Tactical Combat off:** the six strategic designs (hull class k in slot k), picture = hull x 8.
+   - **On:** slot 0 is a lightly armed scout of hull class 0 (the AI's design routine with a marker value; name = KENTEXT1 message 4,
+     written over the start of a name of the race's list, whose rest stays behind it; the extra-range special once its technology is
+     known), slots 1..4 are designs of the same routine: hull classes **0..3 for a human** below the advanced start, else 1..4. Slot 5 is empty
+     for a human; a computer player gets hull class 5 with a name of its race's list.
+   - **Average start only:** the sixth design becomes the colony ship (a fixed record, cost 500 with the government discount, verified on 17
+     empires).
+   - **Advanced start:** before every ship of the start fleets the designs of its empire are refreshed as after a technology gain:
+     with Tactical Combat off every picture moves on by one (three ships: pictures hull x 8 + 3, the ships themselves show + 1, + 2, + 3), with it on a computer player's
+     five classes are designed again (so its slot 0 is no scout any more).
+   *Verified 2026-12-19* (1.31 English, headless, twelve new games of both settings and all three start levels): with the option off the
+   designs and the ships of the pre-warp and average starts are equal **byte for byte**; with it on all 108 recorded designs are results the
+   design routine can give (pictures, names, arcs and counts are random there). Supply range (+0x324), the AI choices
+   +0x59F/+0x5A0/+0x5A2/+0x5C4 and the "knows itself" bytes are set too.
 5. **Colonies:** slot order = home colonies by star, then the advanced start's colonies in generation order; the home colony
    has 8 pops, 3 infantry, buildings 9 (not for Random-research races), 22 and 40; the pop list is kept in the order farmers,
    workers, scientists; the jobs come from the AI job planner (`Ai::jobs`), which equals the original for 2 of 5 colonies
@@ -86,7 +98,7 @@ Every remaining difference and its reason:
 | star +0..+5 | 6-7 | the special star's name (not in any data file the remake reads) and the human's renamed home star |
 | player +0xAA, +0xAC, +0xAE, +0xB2 | 3-5 players | follow from the job split |
 | player apps (+0x119 .. +0x1EA, 4-70 per empire) | | the hidden-app picks are random: the original makes them at a generator position the remake does not know (a search of the first positions after the galaxy seed, with the field-6 picks of the first two empires as filter, found none) |
-| player design pictures (+0x382, +0x3E5, +0x448, +0x4AB, +0x50E) and ship +0x5C | 5 per empire, 10-14 ships | the original draws the picture of each design and ship (hull x 8 + 0..7); the remake takes hull x 8 |
+| player designs with Tactical Combat on | pictures, names, some weapon arcs and counts | random draws of the original's design routine at a generator position the remake does not know |
 | player +0x617..+0x625 | 0-9 per empire | three bytes per race with values -24, -12, 12, 24 (set at the start; role unknown): left 0 |
 | advanced start: colonies, buildings, pops | | the extra colonies start with pop = max pop - 1 (right for 9 of 15) and **no buildings**; the original adds buildings (up to 7) and bonus pops on special planets (natives), not modelled |
 | advanced start: command points, fleets | 11 ships instead of 16 | the budget of the start fleets is the lowest command point total; without the extra colonies' buildings it is smaller |
