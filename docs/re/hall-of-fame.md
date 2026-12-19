@@ -66,7 +66,7 @@ at x 501; font 4, colour set (0xEF, 0xF4); the rank numbers are part of the pict
 row just entered (not drawn). In the other languages (German: *live* 2026-12-19, #272) the race and difficulty words of
 all rows share one font: the smallest that any of them needs from font 4 and spacing 2 down (spacing 2, 1, then the next
 font) to be narrower than 67 (race) and 86 pixels (difficulty); the spacing is the smallest of each column, and their top is
-the row's y + 16 - the font's height. *Live*: 99.5 percent of the pixels equal, the rest are one-pixel row differences.
+the row's y + 16 - the font's height. *Live* (2026-12-19, #235): the table text equals the capture pixel for pixel once the font colour set (base, limit) gives slot 2 the colour base + 1 (slot 0 = base, the others = limit); what differs is the name of the row just entered (the original spaces its letters 3 pixels wider while it pulses; not drawn) and, in the German capture, the brighter colours of that pulse.
 
 ## 4. The file `HOF.M2` (static + live)
 

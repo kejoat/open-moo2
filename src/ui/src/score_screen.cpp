@@ -25,12 +25,12 @@ using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 
 // The orange text ramp of the score screens (font colour set 4 on palette colours 0xD0 and up).
 Colours ramp(std::uint8_t base, std::uint8_t limit = 0) {
-    // font_colors_set(4, base, limit): slot 0 = base, the others = limit, slot 2 = limit - 1.
+    // font_colors_set(4, base, limit): slot 0 = base, the others = limit, slot 2 = base + 1 (hall of fame, #235).
     const std::uint8_t top = limit != 0 ? limit : static_cast<std::uint8_t>(base + 2);
     Colours c;
     c.fill(top);
     c[0] = base;
-    c[2] = static_cast<std::uint8_t>(top - 1);
+    c[2] = static_cast<std::uint8_t>(base + 1);
     return c;
 }
 
