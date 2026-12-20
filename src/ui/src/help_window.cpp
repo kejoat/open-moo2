@@ -93,13 +93,31 @@ struct Words {
     std::string text{};
 };
 
-// The words of a table, a text with column codes: it is printed line by line and never wrapped.
-std::vector<Words> table_words(std::string_view text, std::int32_t pitch, std::int32_t& height) {
+// A line of a table text that uses no column, wrapped to the width of the box (Remake only, #312).
+struct WrappedLine {
+    std::int32_t y = 0;  // from the first row of the text
+    render::ParagraphLayout layout{};
+};
+
+// The words of a table, a text with column codes: it is printed line by line and never wrapped, as in the original.
+// With `wrap_plain` a line without any column code is laid out as a paragraph of the box's width instead; the lines
+// that use a column stay as they are.
+std::vector<Words> table_words(std::string_view text, const render::FontSet& fonts, const render::ParagraphStyle& style,
+                               bool wrap_plain, std::int32_t& height, std::vector<WrappedLine>& wrapped) {
+    const render::FontFace& face = fonts.faces[kTextFont];
+    const std::int32_t pitch = face.height + face.vspace;
     std::vector<Words> out;
     for (height = 0; !text.empty(); height += pitch) {
         const std::size_t end = std::min(text.find('\n'), text.size());
         std::string_view line = text.substr(0, end);
         text.remove_prefix(std::min(end + 1, text.size()));
+        if (wrap_plain && !line.empty() && line.find(kColumnCode) == std::string_view::npos) {
+            WrappedLine w{.y = height, .layout = layout_paragraph(fonts, style, line, kTextWidth)};
+            const auto rows = static_cast<std::int32_t>(w.layout.lines.size());
+            height += std::max(rows - 1, 0) * pitch;
+            wrapped.push_back(std::move(w));
+            continue;
+        }
         std::int32_t x = 0;
         while (!line.empty()) {
             if (line.front() == kColumnCode) {
@@ -124,7 +142,8 @@ struct PagePlace {
     std::int32_t text_y = 0;
     render::ParagraphLayout title{};
     render::ParagraphLayout text{};
-    std::vector<Words> table{};  // instead of `text`
+    std::vector<Words> table{};          // instead of `text`
+    std::vector<WrappedLine> wrapped{};  // lines of the table text that use no column, wrapped (Remake)
 };
 
 // The height of a paragraph: every line with its feed, without the spacing's last row.
@@ -164,9 +183,8 @@ BoxLayout lay_out(const HelpWindowArt& art) {
         place.text_y = y;
         place.text.style = text;
         if (page.text.find(kColumnCode) != std::string::npos) {
-            const render::FontFace& face = art.fonts->faces[kTextFont];
             std::int32_t height = 0;
-            place.table = table_words(page.text, face.height + face.vspace, height);
+            place.table = table_words(page.text, *art.fonts, text, art.wrap_table_lines, height, place.wrapped);
             y += height + kAfterText;
         } else {
             place.text = layout_paragraph(*art.fonts, text, page.text, kTextWidth);
@@ -222,8 +240,10 @@ Expected<std::vector<HelpPage>, std::string> load_help_pages(Assets& assets, std
     return pages;
 }
 
-Expected<std::shared_ptr<const HelpWindowArt>, std::string> load_help_window(Assets& assets, std::size_t record) {
+Expected<std::shared_ptr<const HelpWindowArt>, std::string> load_help_window(Assets& assets, std::size_t record,
+                                                                             bool wrap_table_lines) {
     auto art = std::make_shared<HelpWindowArt>();
+    art->wrap_table_lines = wrap_table_lines;
     auto pages = load_help_pages(assets, record);
     auto box = load_notice_box_art(assets);
     auto fonts = assets.fonts();
@@ -257,6 +277,11 @@ void draw_help_window(Surface& surface, const HelpWindowArt& art, HelpLook look)
         render::TextStyle words;
         words.font = kTextFont;
         words.colours = ramp;
+        for (WrappedLine& w : place.wrapped) {
+            w.layout.style.colours[0] = ramp;
+            draw_paragraph(surface.pixels(), *art.fonts, w.layout, {box.x + kTextLeft, box.y + place.text_y + w.y},
+                           nullptr);
+        }
         for (const Words& w : place.table) {
             draw_text(surface.pixels(), *art.fonts, words, {box.x + kTextLeft + w.at.x, box.y + place.text_y + w.at.y},
                       w.text, nullptr);
@@ -285,8 +310,8 @@ void HelpWindow::draw(Surface& surface) {
     }
 }
 
-std::unique_ptr<Screen> open_help_window(Assets& assets, std::size_t record, HelpLook look) {
-    auto art = load_help_window(assets, record);
+std::unique_ptr<Screen> open_help_window(Assets& assets, std::size_t record, HelpLook look, bool wrap_table_lines) {
+    auto art = load_help_window(assets, record, wrap_table_lines);
     if (!art) {
         OPENMOO2_LOG_WARN("ui", "no help box: {}", art.error());
         return nullptr;

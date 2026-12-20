@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -249,4 +250,57 @@ TEST_CASE("help areas: the replacement boxes of the ship design explain themselv
     CHECK(weapon.help().record_at({100, 145}) == 690U);
     CHECK_FALSE(weapon.help().record_at({100, 159}));
     CHECK(weapon.help().record_at({300, 30}) == 688U);
+}
+
+TEST_CASE(
+    "help areas: the Remake wraps the lines of a table text that use no column, Classic does not (#312, needs "
+    "MOO2_LBX_DIR)",
+    "[ui][help][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files(content::from_utf8(dir));
+    REQUIRE(files.error() == "");
+    ui::Assets assets(files);
+    const auto fonts = assets.fonts();
+    REQUIRE(fonts.has_value());
+    constexpr char kColumnCode = 7;
+    constexpr std::int32_t kBoxText = 339;
+    render::TextStyle face;
+    face.font = 2;
+    int tables = 0;
+    int too_wide = 0;
+    for (std::size_t record = 0; record < ui::help_record_count(assets); ++record) {
+        const auto classic = ui::load_help_window(assets, record, false);
+        const auto remake = ui::load_help_window(assets, record, true);
+        REQUIRE(classic.has_value());
+        REQUIRE(remake.has_value());
+        bool long_plain_line = false;
+        bool table = false;
+        for (const ui::HelpPage& page : (*classic)->pages) {
+            if (page.text.find(kColumnCode) == std::string::npos) {
+                continue;
+            }
+            table = true;
+            std::string_view text = page.text;
+            while (!text.empty()) {
+                const std::string_view line = text.substr(0, std::min(text.find('\n'), text.size()));
+                text.remove_prefix(std::min(line.size() + 1, text.size()));
+                long_plain_line = long_plain_line || (line.find(kColumnCode) == std::string_view::npos &&
+                                                      render::text_width(**fonts, face, line) > kBoxText);
+            }
+        }
+        const render::Rect a = ui::HelpWindow(*classic, ui::HelpLook::plain).box();
+        const render::Rect b = ui::HelpWindow(*remake, ui::HelpLook::plain).box();
+        tables += table ? 1 : 0;
+        too_wide += long_plain_line ? 1 : 0;
+        INFO("record " << record);
+        CHECK(b.h >= a.h);                      // wrapping never makes the box lower
+        CHECK((b.h > a.h) == long_plain_line);  // and makes it higher exactly when a plain line is too long
+        CHECK(b.y >= 0);
+        CHECK(b.y + b.h <= 480);
+    }
+    CHECK(tables > 0);
+    CHECK(too_wide > 0);
 }
