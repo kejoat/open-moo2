@@ -22,8 +22,9 @@
 namespace openmoo2::ui {
 
 inline constexpr MetalPanel kLogPanel{{62, 22}, {236, 58}};
-inline constexpr std::size_t kLogLinesVisible = 17;  // the row of switches and 16 messages
-inline constexpr std::size_t kLogRowsVisible = kLogLinesVisible - 1;
+inline constexpr std::size_t kLogLinesVisible = 17;  // two rows of switches (4 + 3 kinds) and 15 messages
+inline constexpr std::size_t kLogSwitchRows = 2;
+inline constexpr std::size_t kLogRowsVisible = kLogLinesVisible - kLogSwitchRows;
 
 // Where the parts are (screen pixels); `visible_row` counts from the first message shown.
 [[nodiscard]] render::Rect log_row_rect(std::size_t visible_row) noexcept;
