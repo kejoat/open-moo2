@@ -393,3 +393,52 @@ TEST_CASE("run turns: the note names a question first, else the first text, else
     CHECK(app::main_stop(only_summary, off) == nullptr);
     CHECK(app::main_stop({}, on) == nullptr);
 }
+
+TEST_CASE("run turns: every key and click stops a run in every phase and goes no further", "[app][run]") {
+    Game g;
+    setup(g, "openmoo2-run-input");
+    const auto key = [](ui::Key k, char c = 0) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = k;
+        e.character = c;
+        return e;
+    };
+    const auto click = [] {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_down;
+        e.button = ui::MouseButton::left;
+        e.pos = {320, 200};
+        return e;
+    };
+    // Phase 1: the box of the run stands (it takes its own input).
+    REQUIRE(g.comforts->key(shift_t()));
+    for (int n = 0; n < 20 && g.stack->top()->name() != "run-turns"; ++n) {
+        g.stack->tick();
+        g.comforts->tick();
+    }
+    REQUIRE(g.stack->top()->name() == "run-turns");
+    g.stack->handle(key(ui::Key::escape));
+    CHECK_FALSE(g.session.run.active);
+    settle(g);
+    // Phases 2 to 4 (between two turns, a turn that was computed, a window that just closed): the bare map is on top
+    // while the run is on. Every key and every press is swallowed and stops the run; the map does nothing.
+    const std::vector<ui::InputEvent> inputs{key(ui::Key::escape), key(ui::Key::character, 'g'),
+                                             key(ui::Key::character, 't'), key(ui::Key::character, 'c'), click()};
+    for (const ui::InputEvent& input : inputs) {
+        g.session.run.active = true;
+        g.session.run.done = 2;
+        const auto stardate = g.session.save->header.stardate_x10;
+        ui::GalaxyMapScreen* map = dynamic_cast<ui::GalaxyMapScreen*>(g.stack->top());
+        REQUIRE(map != nullptr);
+        const bool taken =
+            input.type == ui::InputEvent::Type::mouse_down ? g.comforts->mouse(input) : g.comforts->key(input);
+        CHECK(taken);
+        CHECK_FALSE(g.session.run.active);
+        CHECK(g.session.run.done == 2);  // no turn was played behind the run's back
+        CHECK(g.session.save->header.stardate_x10 == stardate);
+        CHECK(g.stack->top() == map);  // no window opened
+    }
+    // Without a run the same keys are not taken by it.
+    CHECK_FALSE(g.comforts->interrupt_run());
+}
