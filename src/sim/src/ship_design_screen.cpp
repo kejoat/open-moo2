@@ -165,6 +165,8 @@ ShipDesignView dsg::view_of_template(const DesignRules& design, const CombatRule
         };
         w.cost_each = each(t.u32(0, kTWCost + 4 * k));
         w.space_each = each(t.u32(0, kTWSpace + 4 * k));
+        w.cost_all = static_cast<std::int32_t>(t.u32(0, kTWCost + 4 * k));
+        w.space_all = static_cast<std::int32_t>(t.u32(0, kTWSpace + 4 * k));
         const DesignDamage d = design_weapon_damage(combat, id, w.mods);
         w.damage_low = d.low;
         w.damage_high = d.high;

@@ -357,3 +357,143 @@ TEST_CASE("ship design screen: a draw never moves anything, the picture follows 
     speed_test::check_screen_speed(
         [] { return std::make_unique<ui::ShipDesignScreen>(editor(), std::make_shared<ui::ShipDesignArt>()); });
 }
+
+// ---- a canvas wider than 640 columns (issue #164, docs/design/widescreen.md) ----
+
+TEST_CASE("wide ship design: every part finds its place", "[ui][ship_design][wide]") {
+    const auto original = ui::DesignPlaces::for_width(640);
+    CHECK(original == ui::DesignPlaces{});
+    CHECK(ui::DesignPlaces::for_width(855).width == 854);
+    for (std::int32_t w = 640; w <= 1280; w += 2) {
+        CAPTURE(w);
+        const auto p = ui::DesignPlaces::for_width(w);
+        // The columns of the weapon table, left to right: the centre of each has room to the next one.
+        std::vector<std::int32_t> centres{267 + p.figure_x(0), 329 + p.figure_x(1), 377 + p.figure_x(2),
+                                          436 + p.figure_x(3)};
+        if (p.totals) {
+            centres.push_back(p.total_x(0));
+            centres.push_back(p.total_x(1));
+        }
+        centres.push_back(529 + p.mods_x());
+        for (std::size_t k = 1; k < centres.size(); ++k) {
+            REQUIRE(centres[k] - centres[k - 1] >= 48);
+        }
+        REQUIRE(centres.back() + 97 + p.mods / 2 <= 627 + p.extra());
+        REQUIRE(p.figures >= 0);
+        // the bottom row
+        REQUIRE(p.free_x() >= p.plate());
+        REQUIRE(p.clear_x() >= p.free_x() + p.plate());
+        REQUIRE(p.cancel_x() >= p.clear_x());
+        REQUIRE(p.build_x() >= p.cancel_x());
+    }
+    CHECK_FALSE(ui::DesignPlaces::for_width(704).totals);
+    CHECK(ui::DesignPlaces::for_width(854).totals);
+}
+
+TEST_CASE("wide ship design: clicks, boxes and help follow the layout", "[ui][ship_design][wide]") {
+    for (const std::int32_t w : {704, 854, 1066, 1280}) {
+        CAPTURE(w);
+        auto s = make();
+        REQUIRE(s.wide());
+        s.set_canvas_width(w);
+        const auto& p = s.places();
+        const std::int32_t e = w - 640;
+        click(s, 100, 88);  // the arrows, the sizes and the count buttons keep their place
+        CHECK(s.design().spec().picture == 9);
+        click(s, 170, 140);
+        CHECK(s.design().spec().hull == 5);
+        click(s, 24, 173);
+        CHECK(s.design().spec().weapons[0].count == 2);
+
+        click(s, 556 + e, 176);  // the row of the weapon reaches to the end of the table
+        REQUIRE(s.weapon_box() != nullptr);
+        click(s, e / 2 - 5 + 4, 240);  // beside the box, which stands in the middle
+        CHECK(s.weapon_box() == nullptr);
+        click(s, 600 + e, 330);
+        REQUIRE(s.special_box() != nullptr);
+        s.handle(key(ui::Key::escape));
+        for (const std::int32_t x : {437 + e / 2, 627 + e}) {
+            click(s, x, 60);
+            REQUIRE(s.part_box() != nullptr);
+            CHECK_FALSE(s.part_box()->computer);
+            s.handle(key(ui::Key::escape));
+            click(s, x, 100);
+            REQUIRE(s.part_box() != nullptr);
+            CHECK(s.part_box()->computer);
+            s.handle(key(ui::Key::escape));
+        }
+        click(s, 436 + e / 2, 60);
+        CHECK(s.part_box() == nullptr);
+
+        CHECK(s.click_sound({461 + p.cancel_x(), 443}) == ui::ClickSound::button);
+        CHECK(s.click_sound({460 + p.cancel_x(), 443}) == ui::ClickSound::none);
+        CHECK(click(s, 374 + p.clear_x(), 450) == Kind::stay);
+        CHECK(s.design().spec().weapons[0].weapon == 0);
+
+        auto narrow = make();
+        auto wide = make();
+        wide.set_canvas_width(w);
+        const auto same = [&](render::Point wide_at, render::Point at) {
+            CHECK(wide.help().record_at(wide_at) == narrow.help().record_at(at));
+            CHECK(narrow.help().record_at(at).has_value());
+        };
+        same({20, 20}, {20, 20});
+        same({427 + e / 2, 60}, {427, 60});
+        same({432 + e / 2, 60}, {432, 60});
+        same({623 + e, 60}, {623, 60});
+        same({622 + e, 250}, {622, 250});
+        same({371 + p.clear_x(), 450}, {371, 450});
+        same({531 + p.cancel_x(), 450}, {531, 450});
+        same({545 + p.build_x(), 450}, {545, 450});
+        same({140 + p.plate(), 450}, {140, 450});
+        same({157 + p.free_x(), 450}, {157, 450});
+        same({357 + p.free_x() + p.plate(), 450}, {357, 450});
+        for (auto* screen : {&narrow, &wide}) {
+            click(*screen, 100, 176);
+            REQUIRE(screen->weapon_box() != nullptr);
+        }
+        same({320 + e / 2, 240}, {320, 240});
+        same({0, 470}, {0, 470});
+        same({w - 1, 5}, {639, 5});
+    }
+}
+
+TEST_CASE("wide ship design: the background is continued without holes, its ends stay", "[ui][ship_design][wide]") {
+    render::Sprite picture;
+    picture.size = {640, 480};
+    picture.coding = render::Sprite::Coding::raw;
+    for (std::int32_t y = 0; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            picture.bytes.push_back(static_cast<std::uint8_t>(x < 4 ? 0 : 1 + (x * 3 + y) % 200));
+        }
+    }
+    const auto pixel = [&](std::int32_t x, std::int32_t y) {
+        return picture.bytes[static_cast<std::size_t>(y * 640 + x)];
+    };
+    for (const std::int32_t w : {704, 854, 1066, 1280}) {
+        CAPTURE(w);
+        const auto p = ui::DesignPlaces::for_width(w);
+        const render::Sprite wide = ui::make_wide_design_background(picture, p);
+        REQUIRE(wide.size == render::Size{w, 480});
+        render::Framebuffer8 out(wide.size, 0);
+        render::draw_sprite(out, wide, {0, 0}, nullptr);
+        bool same = true;
+        bool filled = true;
+        for (std::int32_t y = 0; y < 480; ++y) {
+            for (std::int32_t x = 0; x < w; ++x) {
+                filled = filled && (out.at({x, y}) != 0) == (x >= 4);
+            }
+            for (std::int32_t x = 0; x < 20; ++x) {
+                same = same && out.at({x, y}) == pixel(x, y) && out.at({w - 1 - x, y}) == pixel(639 - x, y);
+            }
+        }
+        CHECK(filled);
+        CHECK(same);
+        // the title's lettering in the middle of its plate, the buttons at their places
+        CHECK(out.at({400 + p.extra() / 2, 30}) == pixel(400, 30));
+        CHECK(out.at({400 + p.clear_x(), 450}) == pixel(400, 450));
+        CHECK(out.at({500 + p.cancel_x(), 450}) == pixel(500, 450));
+        CHECK(out.at({580 + p.build_x(), 450}) == pixel(580, 450));
+        CHECK(out.at({430 + p.shield_x(), 100}) == pixel(430, 100));
+    }
+}

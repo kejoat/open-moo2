@@ -53,8 +53,8 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 ## Screens
 
 - A screen says with `Screen::wide()` that it can use the extra width: the galaxy map, the colonies list, the
-  planets list, the fleets screen, the leaders screen, the build screen, the colony screen, the battle screen, the landing scene and the
-  ground combat do. The screen stack sets
+  planets list, the fleets screen, the leaders screen, the build screen, the colony screen, the battle screen, the landing scene, the
+  ground combat and the ship design screen do. The screen stack sets
   `Screen::canvas_width()` before any input or drawing and calls `canvas_changed()` when it changes.
 - The **bottom visible screen** decides: if it is wide, the surface has the canvas width; if not, the surface is the
   640x480 one, drawn by exactly the code of before.
@@ -210,7 +210,7 @@ frame and the moved help areas. The extra width is shared by the three panels:
   did. The two screens show the same place and look the same.
 - **Popups** (both refit boxes, questions, notices) stand over the middle panel as in the original (`box_shift`), so the
   lists beside them stay readable; a box over a refit box stands where that one stands. Their 640x480 frame is moved like
-  that of the star box. The ship design screen is not wide: it is shown centred with the backdrop.
+  that of the star box.
 
 ## The colony screen
 
@@ -334,6 +334,31 @@ colony screen that follows a landing shows the same hills.
   would appear out of nothing on open ground.
 - **Shots** go over the longer way in the same five passes, so they fly faster. The part of a shot that is seen keeps its length.
   The original draws no level beam; with more columns parts of a shot are level more often, so there they are drawn.
+
+## The ship design screen
+
+`ui::DesignPlaces` (`ui/wide_design.hpp`). The name field, the ship's picture, the list of sizes and the count buttons keep their place; both
+text panels become wider by half of `extra` each.
+
+| Canvas | Weapon names | Each column of figures | Cost and space of all weapons of a row | Modifications |
+|---|---|---|---|---|
+| 640 | 155 | 48 to 62 | - | 161 |
+| 704 | + 19 | + 6 | - | + 21 |
+| 854 (16:9 at 1440p) | + 6 | + 1 | 97 each | + 10 |
+| 960 (1080p) | + 38 | + 8 | 104 each | + 42 |
+| 1280 | + 134 | + 29 | 125 each | + 140 |
+
+- **Two added columns** from 840 columns on: what all weapons of a row cost and how much room they take. The original shows one weapon, rounded, so the sum
+  of a stack could not be told from the list. The headings are our own words, English or German.
+- The descriptions of the special systems get the width that is left: the longest one (French, 496 pixels) is cut at 640 columns and
+  fits from 854 on. Modifications that the original cuts at both ends are seen in full.
+- The small texts of the panels stand with the font's normal distance between the letters instead of the narrow one.
+- **Bottom row**: cost and free space stand in wider plates at the left, the three buttons at the right edge with more room between them.
+- **Background** (`make_wide_design_background`): the rails, the plate of the title and the panels are continued with their own columns. Beside the
+  lettering of the title and between the buttons, where no column is plain, the gap is filled with bare metal of the same plate, row by row
+  from another column.
+- The boxes for shield, computer, weapon and special system, the warning and the notice stand in the middle in their own size (`in_middle`); the
+  whole screen behind them is darkened.
 
 ## Tools
 

@@ -33,6 +33,8 @@ struct DesignWeaponLine {
     int kind = 0;        // weapon kind (design.weapon column 1): 1 = missile (the name gets the ammunition in brackets)
     int cost_each = 0;   // cost of one weapon of the stack, at least 1
     int space_each = 0;  // space of one weapon of the stack, at least 1
+    int cost_all = 0;    // cost and space of the whole stack (not shown by the original)
+    int space_all = 0;
     int damage_low = 0;
     int damage_high = 0;
     bool damage_text = false;  // the damage column shows a word instead of numbers (special weapons)

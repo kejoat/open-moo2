@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/ui/wide_columns.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -59,6 +60,10 @@ constexpr std::array<std::size_t, 3> kHAddSpecial{384, 25, 27};
 
 using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 constexpr Colours kOrange{0x55, 0x5B, 0x56, 0x5B, 0x5B, 0x5B, 0x5B, 0x5B};
+// The headings of the two added columns.
+constexpr Bilingual kTotalCost{"Total cost", "Kosten ges."};
+constexpr Bilingual kTotalSpace{"Total space", "Platz ges."};
+
 constexpr Colours kBottom{0x55, 0x59, 0x58, 0x59, 0x59, 0x59, 0x59, 0x59};
 
 render::TextStyle make_style(std::size_t font, const Colours& colours, std::int32_t spacing) {
@@ -280,6 +285,7 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
     } else {
         fail(descriptions.error());
     }
+    art->texts.german = assets.language() == 1;
     for (std::size_t k = 0; k < art->texts.arcs.size(); ++k) {
         if (auto m = assets.language_message("KENTEXT.LBX", 3 + k)) {
             art->texts.arcs[k] = *m;
@@ -319,14 +325,19 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
     if (look.under != nullptr && look.under->size() == surface.pixels().size()) {
         surface.pixels() = *look.under;
     }
-    draw_sprite(surface, art.background, {0, 0});
+    const DesignPlaces& at = look.places;
+    if (look.wide_background != nullptr) {
+        surface.draw(*look.wide_background, {0, 0});
+    } else {
+        draw_sprite(surface, art.background, {0, 0});
+    }
     if (!art.fonts) {
         return;
     }
     const render::FontSet& fonts = *art.fonts;
     const ShipDesignTexts& tx = art.texts;
     const render::TextStyle heading = make_style(3, kOrange, 1);
-    const render::TextStyle body = make_style(2, kOrange, 1);
+    const render::TextStyle body = make_style(2, kOrange, at.extra() > 0 ? 2 : 1);  // narrow only where it must be
 
     // The hull size list: the slot's hull class in its chosen frame, the others normal.
     for (std::size_t k = 0; k < 6; ++k) {
@@ -358,32 +369,41 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
     const render::TextStyle pulsing = design_text_style(3, 85, 91, 1, look.pulse);
     const render::TextStyle& shield_name = look.hover_shield ? pulsing : heading;
     if (view.shield == 0) {
-        print(surface, fonts, shield_name, 437, 56, tx.h_string(kHNoShield));
-        print(surface, fonts, body, 453, 71, tx.h_string(kHNoStrength));
-        print(surface, fonts, body, 453, 85, tx.h_string(kHNoBlocked));
+        print(surface, fonts, shield_name, 437 + at.shield_x(), 56, tx.h_string(kHNoShield));
+        print(surface, fonts, body, 453 + at.shield_x(), 71, tx.h_string(kHNoStrength));
+        print(surface, fonts, body, 453 + at.shield_x(), 85, tx.h_string(kHNoBlocked));
     } else {
-        print(surface, fonts, shield_name, 437, 56, tx.name(kDesignNameShield + static_cast<std::size_t>(view.shield)));
-        print(surface, fonts, body, 453, 71, format_h(tx, kHStrength, view.shield_strength));
-        print(surface, fonts, body, 453, 85, format_h(tx, kHBlocked, view.shield_blocked));
+        print(surface, fonts, shield_name, 437 + at.shield_x(), 56,
+              tx.name(kDesignNameShield + static_cast<std::size_t>(view.shield)));
+        print(surface, fonts, body, 453 + at.shield_x(), 71, format_h(tx, kHStrength, view.shield_strength));
+        print(surface, fonts, body, 453 + at.shield_x(), 85, format_h(tx, kHBlocked, view.shield_blocked));
     }
-    print(surface, fonts, look.hover_computer ? pulsing : heading, 437, 97,
+    print(surface, fonts, look.hover_computer ? pulsing : heading, 437 + at.shield_x(), 97,
           tx.name(kDesignNameComputer + static_cast<std::size_t>(view.computer)));
-    print(surface, fonts, body, 453, 112, format_h(tx, kHAttack, view.beam_attack));
-    print(surface, fonts, heading, 437, 125, tx.h_string(kHBeamDefence));
-    print_right(surface, fonts, heading, 618, 125,
+    print(surface, fonts, body, 453 + at.shield_x(), 112, format_h(tx, kHAttack, view.beam_attack));
+    print(surface, fonts, heading, 437 + at.shield_x(), 125, tx.h_string(kHBeamDefence));
+    print_right(surface, fonts, heading, 618 + at.right_x(), 125,
                 std::format("{}{}", view.beam_defense < 0 ? "" : "+", view.beam_defense));
-    print(surface, fonts, heading, 437, 137, tx.h_string(kHMissileEvasion));
-    print_right(surface, fonts, heading, 618, 137, std::format("{}%", view.missile_evasion));
+    print(surface, fonts, heading, 437 + at.shield_x(), 137, tx.h_string(kHMissileEvasion));
+    print_right(surface, fonts, heading, 618 + at.right_x(), 137, std::format("{}%", view.missile_evasion));
 
     // The weapon table.
     const render::TextStyle table_heading = make_style(3, kOrange, 2);
-    surface.set_clip({16, 155, 626, 285});
+    surface.set_clip({16, 155, 626 + at.right_x(), 285});
     print(surface, fonts, table_heading, 83, 156, tx.h_string(kHWeaponType));
-    print(surface, fonts, table_heading, 249, 156, tx.h_string(kHDamage));
-    print(surface, fonts, table_heading, 316, 156, tx.h_string(kHArc));
-    print(surface, fonts, table_heading, 359, 156, tx.h_string(kHCost));
-    print(surface, fonts, table_heading, 414, 156, tx.h_string(kHSpace));
-    print(surface, fonts, table_heading, 479, 156, tx.h_string(kHModifications));
+    print(surface, fonts, table_heading, 249 + at.figure_x(0), 156, tx.h_string(kHDamage));
+    print(surface, fonts, table_heading, 316 + at.figure_x(1), 156, tx.h_string(kHArc));
+    print(surface, fonts, table_heading, 359 + at.figure_x(2), 156, tx.h_string(kHCost));
+    print(surface, fonts, table_heading, 414 + at.figure_x(3), 156, tx.h_string(kHSpace));
+    print(surface, fonts, table_heading, 479 + at.mods_x(), 156, tx.h_string(kHModifications));
+    if (at.totals) {
+        const Language language = tx.german ? Language::german : Language::english;
+        const std::array<const Bilingual*, 2> words{&kTotalCost, &kTotalSpace};
+        for (std::int32_t k = 0; k < 2; ++k) {
+            print_centered(surface, fonts, table_heading, at.total_x(k), 156,
+                           std::string{words[static_cast<std::size_t>(k)]->in(language)});
+        }
+    }
     const render::TextStyle flashing = design_text_style(2, 85, 91, 2, look.pulse);
     const std::int32_t room = view.hull_space - view.space_used;
     // The line that invites to fill the next slot, in the middle of the free rows.
@@ -392,7 +412,8 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
         if (rows < sim::kDesignPartSlots - 1) {
             y += (space - 13 * rows) / 2 - 14;
         }
-        print_centered(surface, fonts, fits ? flashing : design_text_style(2, 73, light, 2, look.pulse), 310, y,
+        print_centered(surface, fonts, fits ? flashing : design_text_style(2, 73, light, 2, look.pulse),
+                       310 + at.middle(), y,
                        tx.h_string(numbers[fits       ? 0
                                            : room > 0 ? 1
                                                       : 2]));
@@ -408,14 +429,18 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
             render::TextStyle small = table_body;
             small.font = 1;
             small.hspace = render::TextStyle{}.hspace;
-            print_centered(surface, fonts, small, 267, y, tx.h_string(kHSpecialWord));
+            print_centered(surface, fonts, small, 267 + at.figure_x(0), y, tx.h_string(kHSpecialWord));
         } else {
-            print_centered(surface, fonts, table_body, 267, y, damage_text(w));
+            print_centered(surface, fonts, table_body, 267 + at.figure_x(0), y, damage_text(w));
         }
-        print_centered(surface, fonts, table_body, 329, y, arc_text(tx, w.arc));
-        print_centered(surface, fonts, table_body, 377, y, std::format("{}", w.cost_each));
-        print_centered(surface, fonts, table_body, 436, y, std::format("{}", w.space_each));
-        print_centered(surface, fonts, table_body, 529, y, mod_text(tx, w.mods));
+        print_centered(surface, fonts, table_body, 329 + at.figure_x(1), y, arc_text(tx, w.arc));
+        print_centered(surface, fonts, table_body, 377 + at.figure_x(2), y, std::format("{}", w.cost_each));
+        print_centered(surface, fonts, table_body, 436 + at.figure_x(3), y, std::format("{}", w.space_each));
+        print_centered(surface, fonts, table_body, 529 + at.mods_x(), y, mod_text(tx, w.mods));
+        if (at.totals) {
+            print_centered(surface, fonts, table_body, at.total_x(0), y, std::format("{}", w.cost_all));
+            print_centered(surface, fonts, table_body, at.total_x(1), y, std::format("{}", w.space_all));
+        }
         draw_sprite(surface, w.can_add ? art.plus : art.dull_plus, {19, y - 1});
         draw_sprite(surface, w.count < 2 ? art.dull_minus : art.minus, {55, y - 1});
         y += 13;
@@ -427,16 +452,16 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
     surface.clear_clip();
 
     // The special systems.
-    surface.set_clip({17, 305, 626, 435});
+    surface.set_clip({17, 305, 626 + at.right_x(), 435});
     print(surface, fonts, table_heading, 30, 306, tx.h_string(kHSpecialSystem));
-    print(surface, fonts, table_heading, 280, 306, tx.h_string(kHDescription));
+    print(surface, fonts, table_heading, 280 + at.descriptions_x(), 306, tx.h_string(kHDescription));
     std::int32_t sy = 320;
     const auto special_rows = static_cast<int>(view.specials.size());
     for (const int id : view.specials) {
         const bool hovered = (sy - 320) / 13 == look.hover_special;
         const render::TextStyle table_body = hovered ? flashing : make_style(2, kOrange, 2);
         print(surface, fonts, table_body, 35, sy, tx.name(kDesignNameSpecial + static_cast<std::size_t>(id)));
-        print(surface, fonts, table_body, 270, sy, tx.description(static_cast<std::size_t>(id)));
+        print(surface, fonts, table_body, 270 + at.descriptions_x(), sy, tx.description(static_cast<std::size_t>(id)));
         sy += 13;
     }
     if (look.hover_special >= special_rows && special_rows < sim::kDesignPartSlots) {
@@ -446,7 +471,7 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
 
     // BUILD exists only while the hull holds the design; otherwise the darkened button replaces it.
     if (!view.can_build) {
-        draw_sprite(surface, art.dark_build, kDesignDarkBuildAt);
+        draw_sprite(surface, art.dark_build, {kDesignDarkBuildAt.x + at.build_x(), kDesignDarkBuildAt.y});
     }
 
     // Hull space, cost and free space.
@@ -455,9 +480,10 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
     const render::TextStyle bottom = make_style(4, kBottom, 2);
     const std::int32_t by = (24 - fonts.faces[4].height) / 2 + 2 + 442;
     print(surface, fonts, bottom, 24, by, tx.h_string(kHCost));
-    print_right(surface, fonts, bottom, 135, by, std::format("{}", view.cost));
-    print(surface, fonts, bottom, 163, by, tx.h_string(kHSpaceAvailable));
-    print_right(surface, fonts, bottom, 352, by, std::format("{}", view.hull_space - view.space_used));
+    print_right(surface, fonts, bottom, 135 + at.plate(), by, std::format("{}", view.cost));
+    print(surface, fonts, bottom, 163 + at.free_x(), by, tx.h_string(kHSpaceAvailable));
+    print_right(surface, fonts, bottom, 352 + at.free_x() + at.plate(), by,
+                std::format("{}", view.hull_space - view.space_used));
     draw_sprite(surface, look.pressed, look.pressed_at);
 }
 
