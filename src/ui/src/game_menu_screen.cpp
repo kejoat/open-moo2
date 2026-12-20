@@ -12,6 +12,12 @@ namespace openmoo2::ui {
 
 using namespace game_menu;
 
+// The panel without its edge: round corners let the painting through, which is another one on a wide canvas.
+static render::Rect inner_part(render::Rect r) {
+    constexpr std::int32_t kEdge = 4;
+    return {r.x + kEdge, r.y + kEdge, r.w - 2 * kEdge, r.h - 2 * kEdge};
+}
+
 GameMenuScreen::GameMenuScreen(std::shared_ptr<const GameMenuArt> art, GameMenuState start, GameMenuActions actions)
     : art_(std::move(art)),
       actions_(std::move(actions)),
@@ -25,7 +31,7 @@ GameMenuScreen::GameMenuScreen(std::shared_ptr<const GameMenuArt> art, GameMenuS
           [](const render::Framebuffer8& bare, std::int32_t width) {
               return make_wide_menu_painting(bare, bare, width);
           },
-          {game_menu_panel(*art_, GameMenuPage::load)}) {
+          {inner_part(game_menu_panel(*art_, GameMenuPage::load))}) {
     open_page(art_->main_menu ? GameMenuPage::load : state_.page);
     if (!art_->main_menu && state_.options.animations) {
         state_.slide = 0;
