@@ -17,6 +17,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -285,4 +286,31 @@ TEST_CASE("message log: a Remake game saves its log and loads it again, an origi
     Game fresh;
     setup(fresh, "openmoo2-log-fresh");
     CHECK(fresh.session.log.empty());  // a game from an original save
+}
+
+TEST_CASE("message log: a place the player does not know is no place, now and at the click", "[app][log]") {
+    Game g;
+    setup(g, "openmoo2-log-places");
+    sim::GalaxyView view;
+    view.stars.resize(3);
+    view.stars[0].explored = true;                   // visited
+    view.stars[1].name_tone = sim::NameTone::plain;  // its name shows (lore officer, all-seeing empire)
+    // star 2: unexplored, name hidden
+    const auto star = [](int n) { return TurnEvent{EventKind::event, 5, EventPlace::star, n, "News."}; };
+    CHECK(app::event_place_known(g.session, view, star(0)));
+    CHECK(app::event_place_known(g.session, view, star(1)));
+    CHECK_FALSE(app::event_place_known(g.session, view, star(2)));
+    CHECK_FALSE(app::event_place_known(g.session, view, star(3)));  // not in the view at all
+    // A colony of another empire (or a free slot) is no place of the player.
+    REQUIRE_FALSE(g.session.save->colonies.empty());
+    auto save = std::make_shared<save::SaveFile>(*g.session.save);
+    save->colonies[0].owner = static_cast<std::uint8_t>(g.session.viewer);
+    save->colonies[1].owner = static_cast<std::uint8_t>(g.session.viewer + 1);
+    g.session.save = save;
+    CHECK(app::event_place_known(g.session, view, {EventKind::colony, 5, EventPlace::colony, 0, "x"}));
+    CHECK_FALSE(app::event_place_known(g.session, view, {EventKind::event, 5, EventPlace::colony, 1, "x"}));
+    // A stored place the player does not know is refused as well (the window checks again at the click).
+    const auto live = app::session_galaxy_view(g.session);
+    REQUIRE(live.has_value());
+    CHECK_FALSE(app::event_place_known(g.session, *live, star(9999)));
 }

@@ -192,6 +192,9 @@ ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map) {
         return ui::Transition::stay();
     }
     auto jump = [&session, &map](const TurnEvent& event) -> ui::Transition {
+        if (const auto view = session_galaxy_view(session); !view || !event_place_known(session, *view, event)) {
+            return ui::Transition::stay();  // also a place stored in a save is checked now
+        }
         switch (event.place) {
             case EventPlace::star:
                 return static_cast<std::size_t>(event.number) < map.view().stars.size()

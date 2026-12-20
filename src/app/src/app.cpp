@@ -736,6 +736,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.in_game = true;
     session.save = save;
     session.save_name = options.load;
+    session.viewer = state->current_player;
+    note_known_fleets(session);  // the first turn after a load must not take known fleets for new ones
     if (hotseat_game(session)) {
         return open_next_player(session, options.load);
     }

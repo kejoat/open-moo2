@@ -38,6 +38,16 @@ struct CollectedTurn {
 [[nodiscard]] TurnEvent news_event(const Session& session, const sim::TurnState& state, const sim::StoryArgs& args,
                                    std::string_view text);
 
+// Whether the player may know the place of a message now: a star is known when it is explored or its name shows on the
+// map (also for the lore officer or an all-seeing empire), a colony when it is the viewer's own. Checked when a message
+// is recorded and again at every click, so a place stored in a save is checked as well. A fleet and an empire are
+// resolved by the screens that show them, which only show what the viewer sees.
+[[nodiscard]] bool event_place_known(const Session& session, const sim::GalaxyView& view, const TurnEvent& event);
+
+// Takes the foreign fleets at the viewer's colonies as known (a game was loaded or a human sat down): the next turn
+// tells only the fleets that are new after that.
+void note_known_fleets(Session& session);
+
 // Reads the state of `session.save` (after a turn, before its windows) and the session's pending reports. Changes
 // nothing.
 [[nodiscard]] CollectedTurn collect_turn_events(Session& session);
