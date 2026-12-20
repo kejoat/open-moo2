@@ -114,6 +114,22 @@ void stop_run(Session& session, std::string_view english, std::string_view germa
     session.run.stop(std::string{english}, std::string{german});
 }
 
+const PendingStop* main_stop(const std::vector<PendingStop>& pending, const ComfortFeatures& settings) {
+    const PendingStop* first_text = nullptr;
+    const PendingStop* first = nullptr;
+    for (const PendingStop& stop : pending) {
+        if (!stop_wanted(stop.cause, settings)) {
+            continue;
+        }
+        if (stop.cause == StopCause::question && !stop.text.empty()) {
+            return &stop;  // a question before everything else
+        }
+        first = first != nullptr ? first : &stop;
+        first_text = first_text != nullptr || stop.text.empty() ? first_text : &stop;
+    }
+    return first_text != nullptr ? first_text : first;
+}
+
 ui::Transition start_run(Session& session, ui::GalaxyMapScreen& map) {
     const auto refuse = [&](std::string_view english, std::string_view german) {
         session.run.note_english = english;
@@ -154,16 +170,20 @@ bool run_after_turn(Session& session, bool turn_ok) {
         stop_run(session, "Run stopped.", "Durchlauf angehalten.");
         return false;
     }
-    for (const PendingStop& stop : run.pending) {
-        if (stop_wanted(stop.cause, session.comforts)) {
-            const std::string why = stop.text.empty() ? std::string{} : ": " + stop.text;
-            stop_run(session, fmt("Run stopped after {} turns{}", count, why),
-                     fmt("Durchlauf nach {} Spielzügen angehalten{}", count, why));
-            return false;
-        }
+    if (const PendingStop* stop = main_stop(run.pending, session.comforts)) {
+        const bool summary = stop->text.empty() && stop->cause == StopCause::summary;
+        const std::string why = !stop->text.empty() ? ": " + stop->text : std::string{};
+        const std::string en = summary ? ": the turn summary" : why, ge = summary ? ": die Zugübersicht" : why;
+        stop_run(
+            session, fmt(run.done == 1 ? "Run stopped after {} turn{}" : "Run stopped after {} turns{}", count, en),
+            fmt(run.done == 1 ? "Durchlauf nach {} Spielzug angehalten{}" : "Durchlauf nach {} Spielzügen angehalten{}",
+                count, ge));
+        return false;
     }
     if (run.done >= run.limit) {
-        stop_run(session, fmt("Run ended after {} turns.", count), fmt("Durchlauf nach {} Spielzügen beendet.", count));
+        stop_run(session, fmt(run.done == 1 ? "Run ended after {} turn." : "Run ended after {} turns.", count),
+                 fmt(run.done == 1 ? "Durchlauf nach {} Spielzug beendet." : "Durchlauf nach {} Spielzügen beendet.",
+                     count));
         return false;
     }
     read_windows(session);

@@ -14,8 +14,8 @@ namespace {
 constexpr std::size_t kFont = 2;
 constexpr std::int32_t kPadX = 7;
 constexpr std::int32_t kPadY = 5;
-constexpr std::int32_t kPointerGap = 14;     // the box starts this far below the pointer's tip
-constexpr std::int32_t kMessageBottom = 78;  // the message ends above the button bar of the galaxy map
+constexpr std::int32_t kPointerGap = 14;  // the box starts this far below the pointer's tip
+constexpr std::int32_t kMessageTop = 6;   // the message stands at the top edge: the buttons of windows are below
 
 render::TextStyle hint_style() {
     render::TextStyle style;
@@ -102,10 +102,8 @@ void draw_message(Surface& surface, const render::FontSet& fonts, std::string_vi
     const std::vector<std::string> lines = hint_lines(fonts, style, text);
     const render::Size size = text_size(fonts, style, lines, pitch);
     const render::Size screen = surface.pixels().size();
-    draw_box(
-        surface, fonts, style,
-        {(screen.w - size.w) / 2 - kPadX, screen.h - kMessageBottom - size.h, size.w + 2 * kPadX, size.h + 2 * kPadY},
-        lines, pitch);
+    draw_box(surface, fonts, style,
+             {(screen.w - size.w) / 2 - kPadX, kMessageTop, size.w + 2 * kPadX, size.h + 2 * kPadY}, lines, pitch);
 }
 
 void ComfortLayer::message(std::string text) {

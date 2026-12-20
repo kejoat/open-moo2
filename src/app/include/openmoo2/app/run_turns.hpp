@@ -23,6 +23,9 @@ namespace openmoo2::app {
 // them would do, and true comes back; otherwise the run ends with a note and the windows open as after a single turn.
 // `turn_ok` false: the turn failed (ends the run).
 [[nodiscard]] bool run_after_turn(Session& session, bool turn_ok);
+// The reason a run's note names among the wanted stops: a question first, else the first one with a text, else the
+// first (the turn summary has no text of its own). Null when nothing stops.
+[[nodiscard]] const PendingStop* main_stop(const std::vector<PendingStop>& pending, const ComfortFeatures& settings);
 // The map of a run that goes on shows the box and presses TURN again.
 void arm_run_turns(Session& session, ui::Screen& map);
 // Ends the run with a note (the turn stopped for a battle, a question was asked, ...).

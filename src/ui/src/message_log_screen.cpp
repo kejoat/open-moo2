@@ -23,7 +23,7 @@ constexpr std::size_t kHelpLines = 3;
 constexpr std::int32_t kSignX = 34, kTurnRight = 92, kTextX = 100;  // from the panel's left
 constexpr std::int32_t kMarkRight = kScrollLeft - 6;                // the arrow of a message with a place
 constexpr std::int32_t kTextRight = kMarkRight - 12;
-constexpr std::int32_t kChipLeft = 30, kChipPitch = 118;  // four switches in the first row, three in the second
+constexpr std::int32_t kChipLeft = 30, kChipPitch = 124;  // four switches in the first row, three in the second
 constexpr std::size_t kChipsFirstRow = 4;
 constexpr std::int32_t kSwitchesRight = 28;  // the switch's width; the number and the word follow
 // The word of a kind beside its switch (the tooltip and the explanation say it in full).
