@@ -79,6 +79,9 @@ public:
     [[nodiscard]] TacticalOptionsHit hit(render::Point at) const noexcept;  // only when fully open
 
     TacticalSwitches switches{};
+    // A wide canvas keeps the panel in the middle: the columns it is moved right by (the screen sets it for the
+    // clicks).
+    std::int32_t shift = 0;
 
 private:
     std::int32_t y_ = kOptionsClosedY;

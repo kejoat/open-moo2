@@ -22,6 +22,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/ui/tactical_options.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 
 using namespace openmoo2;
@@ -136,4 +137,53 @@ TEST_CASE("tactical boarding: the report of a capture stack's fight", "[ui][tact
     CHECK(ui::boarding_result_text(texts, 0) == "c");
     CHECK(ui::boarding_result_text(texts, 1) == "b");
     CHECK(ui::boarding_result_text(texts, 2) == "a");
+}
+
+// A wide canvas keeps the boxes and the options panel in the middle: the same picture, moved by half the extra width
+// (docs/design/widescreen.md). Compared with the 640 column picture, so it needs only the data (MOO2_LBX_DIR).
+TEST_CASE("tactical boarding: the box and the options panel stay in the middle of a wide canvas",
+          "[ui][tactical][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    auto art = ui::load_tactical_panel_art(assets);
+    REQUIRE(art);
+    auto options = ui::load_tactical_options_art(assets);
+    REQUIRE(options);
+    ui::TacticalBoardingBox box;
+    box.name = "X";
+    box.report = {.start_a = 10, .start_b = 3, .left_a = 1, .left_b = 0, .result = 1};
+    ui::TacticalOptionsPanel panel;
+    panel.open();
+    while (panel.sliding()) {
+        panel.step();
+    }
+    ui::Surface narrow;
+    ui::draw_tactical_boarding(narrow, **art, box);
+    ui::draw_tactical_options(narrow, **options, panel);
+    for (const std::int32_t width : {704, 854, 1066, 1280}) {
+        ui::Surface wide;
+        wide.set_width(width);
+        ui::draw_tactical_boarding(wide, **art, box);
+        ui::draw_tactical_options(wide, **options, panel);
+        const std::int32_t dx = (width - 640) / 2;
+        int differ = 0;
+        int drawn = 0;
+        for (std::int32_t y = 0; y < 480; ++y) {
+            for (std::int32_t x = 0; x < 640; ++x) {
+                differ += narrow.pixels().at({x, y}) != wide.pixels().at({x + dx, y}) ? 1 : 0;
+                drawn += narrow.pixels().at({x, y}) != 0 ? 1 : 0;
+            }
+            for (std::int32_t x = 0; x < dx; ++x) {  // nothing is left behind in the new columns
+                differ += wide.pixels().at({x, y}) != 0 ? 1 : 0;
+                differ += wide.pixels().at({640 + dx + x, y}) != 0 ? 1 : 0;
+            }
+        }
+        INFO("canvas " << width);
+        CHECK(drawn > 30000);
+        CHECK(differ == 0);
+    }
 }
