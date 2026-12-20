@@ -316,7 +316,7 @@ TEST_CASE("tactical screen: the panel shows the current ship alone while a scann
     REQUIRE(s.scan != 0);
     const auto alone = look(centre(ui::TacticalButton::scan));
     const auto pointed = look(on);
-    CHECK(pointed != alone);
+    CHECK(pointed == alone);  // while SCAN is lit the panel does not follow the pointer (recording 2026-12-20, #252)
     click(*screen, on);
     CHECK(scanned > 0);
     CHECK(look(std::nullopt) == alone);
