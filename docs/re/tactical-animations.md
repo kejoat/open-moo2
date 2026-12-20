@@ -178,8 +178,8 @@ option is not (the rules run the same either way):
   Frames are drawn until the beams are over, one empty frame included. *Verified* for the weapons 1, 3, 6, 10 as the fighters'
   beam, with 3 to 12 units, at the faster and slower speed of the beams.
 - **Damage:** then the damage numbers of the hit rise as for a stack that hits a ship (nine frames, to the right of the ship, the
-  stack drawn again with its trembling). Nothing is shown for a hit that did nothing. A stack that hits a stack of missiles has its
-  own, smaller number there: *not built*.
+  stack drawn again with its trembling). Nothing is shown for a hit that did nothing. A number at a stack of missiles starts 8
+  pixels to the right of and above its middle, without a blue one (*static*, built).
 - A stack that has attacked flies on to its launcher in a later turn when it has no attack left; nothing is shown when it arrives
   there. *Verified* (the bombers with one attack).
 
@@ -247,7 +247,7 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
 ## Open
 
 - The boxes after a boarding and a raid are in [`tactical-boarding.md`](tactical-boarding.md).
-- **Not built yet:** the attack of fighters on a stack of missiles, the other special effects.
+- **Not built yet:** the pictures of the moment a special device is used ("States of a ship").
 - **A point defence beam at a stack of fighters** (and so every beam at a stack) draws other random pixels than the original's in the
   bolt (350 pixels of 33 frames compared); its place and frames are equal. Probably the random state it starts from.
 - **Beams that are thrown back** to the firing ship are not shown (the rules count them).
