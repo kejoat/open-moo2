@@ -983,6 +983,28 @@
    }
   },
   {
+   "id": "hotseat-screens-de",
+   "why": "the same with the German data (#291)",
+   "tests": [
+    "hotseat: the screens equal*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_HOTSEAT_CASES": "refs:ui-hotseat/pending-de-291.txt"
+   }
+  },
+  {
+   "id": "hotseat-remake",
+   "why": "the Remake shows no human anything of another one while turns change and battles ask (#291)",
+   "tests": [
+    "hotseat: the Remake*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM"
+   }
+  },
+  {
    "id": "hotseat-turns",
    "why": "the turns of two humans recorded in the original, every byte of the saves (#291)",
    "tests": [
