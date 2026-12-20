@@ -374,3 +374,21 @@ TEST_CASE("message log: a place the player does not know is no place, now and at
     REQUIRE(live.has_value());
     CHECK_FALSE(app::event_place_known(g.session, *live, star(9999)));
 }
+
+TEST_CASE("run turns: the note names a question first, else the first text, else the turn summary", "[app][run]") {
+    const ComfortFeatures on{};
+    const std::vector<app::PendingStop> mixed{{app::StopCause::summary, ""},
+                                              {app::StopCause::arrival, "Ships arrived."},
+                                              {app::StopCause::question, "A field has to be chosen."}};
+    REQUIRE(app::main_stop(mixed, on) != nullptr);
+    CHECK(app::main_stop(mixed, on)->text == "A field has to be chosen.");  // the question wins
+    const std::vector<app::PendingStop> no_question{{app::StopCause::summary, ""},
+                                                    {app::StopCause::arrival, "Ships arrived."}};
+    CHECK(app::main_stop(no_question, on)->text == "Ships arrived.");  // the summary has no text
+    const std::vector<app::PendingStop> only_summary{{app::StopCause::summary, ""}};
+    CHECK(app::main_stop(only_summary, on)->cause == app::StopCause::summary);
+    ComfortFeatures off = on;
+    off.stop_summary = false;
+    CHECK(app::main_stop(only_summary, off) == nullptr);
+    CHECK(app::main_stop({}, on) == nullptr);
+}
