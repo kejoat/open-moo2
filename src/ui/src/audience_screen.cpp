@@ -1267,7 +1267,7 @@ void AudienceScreen::exchange_human(std::uint16_t take) {
                 for (const char c : art_->exchange_wanted) {
                     if (static_cast<unsigned char>(c) == 0x80) {
                         text += view_.viewer_leader;
-                    } else if (static_cast<unsigned char>(c) == 0x83) {
+                    } else if (static_cast<unsigned char>(c) == 0x85) {
                         text += at < art_->tech_names.size() ? art_->tech_names[at] : std::format("#{}", take);
                     } else if (static_cast<unsigned char>(c) < 0x80) {
                         text += c;

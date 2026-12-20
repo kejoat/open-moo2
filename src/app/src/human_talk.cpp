@@ -104,7 +104,7 @@ Shown shown_to_other(Session& session, const sim::Command& command) {
         return {filled(session, treaty_texts(o->kind).question, v), o->pay_kind == 0};
     }
     if (const auto* o = std::get_if<sim::ExchangeTech>(&command.order)) {
-        v[0x83] = technology(session, o->take);
+        v[0x85] = technology(session, o->take);
         return {filled(session, kWouldLike, v), false};
     }
     if (const auto* o = std::get_if<sim::BreakTreaty>(&command.order)) {
