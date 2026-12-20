@@ -92,10 +92,10 @@ private:
 void draw_tactical_options(Surface& surface, const TacticalOptionsArt& art, const TacticalOptionsPanel& panel);
 // The grid lines over the map (colour 4, every 20 pixels).
 void draw_tactical_grid(Surface& surface);
-// The shield switch: from the middle of the selected ship the lines between its four shield arcs (colour 0x54), up to
-// the edges of the map: 45 degrees plus 90 per arc from the ship's facing, which turns counter-clockwise from up as its
-// number grows (*verified* at the facings 0, 2 and 8: every pixel the ship does not cover; at the odd facings the
-// original's line lies one pixel row off in places: its line routine is not read).
-void draw_tactical_arcs(Surface& surface, render::Point middle, int facing);
+// The shield switch: from the middle of the selected ship the lines between its four shield arcs (colour 0x54) up to
+// the edges of the map, and beside the ship the letter of each arc (docs/re/tactical-combat-screen.md "Options").
+// Facing 0 looks to the right, the number grows counter-clockwise in steps of 22.5 degrees.
+void draw_tactical_arcs(Surface& surface, const render::FontSet* fonts, render::Point middle, int facing,
+                        int hull_class);
 
 }  // namespace openmoo2::ui

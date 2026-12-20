@@ -305,6 +305,11 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
     } else {
         fail(palette.error());
     }
+    if (auto fonts = assets.fonts()) {
+        art->fonts = *fonts;
+    } else {
+        fail(fonts.error());
+    }
     art->panel = load(kCombatArchive, kEntryPanel);
     art->layers[0] = load(kCombatArchive, setup.nebula ? kEntryNebula : kEntrySpace);
     art->layers[1] = load(kCombatArchive, kEntryStars);
@@ -477,7 +482,7 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
         draw_tactical_grid(surface);
     }
     if (setup.arcs_at) {
-        draw_tactical_arcs(surface, *setup.arcs_at, setup.arcs_facing);
+        draw_tactical_arcs(surface, art.fonts.get(), *setup.arcs_at, setup.arcs_facing, setup.arcs_class);
     }
 
     const auto cell_x = [&](std::int32_t x) { return (x - setup.view_x) * kTacticalCell; };
@@ -761,6 +766,14 @@ TacticalSetup tactical_setup_at(const sim::TacticalState& s, std::int32_t viewer
         camera->place(next, s);
     }
     const bool known = s.current >= 0 && s.current < s.combat.count;
+    if (known && s.current > 0 && s.saved_cc == 1) {  // the shield switch; the rules turn it off during a flight
+        const sim::RecordTable& S = s.combat.ships;
+        next.arcs_class = S.u8(s.current, sim::sf::hull_class);
+        const std::int32_t half = (static_cast<std::int32_t>(ring_size(next.arcs_class)) + 1) * kTacticalCell / 2;
+        next.arcs_at = render::Point{(S.u8(s.current, sim::sf::grid_x) - next.view_x) * kTacticalCell + half,
+                                     (S.u8(s.current, sim::sf::grid_y) - next.view_y) * kTacticalCell + half};
+        next.arcs_facing = S.u8(s.current, 0x23);
+    }
     if (!known || !mouse || mouse->y > kTacticalMapClip.y2 || s.combat.ships.u8(s.current, sim::sf::owner) != viewer) {
         return next;
     }
@@ -1081,15 +1094,6 @@ Transition TacticalScreen::click_options(const TacticalOptionsHit& hit) {
 void TacticalScreen::apply_switches(TacticalSetup& setup, const sim::TacticalState& state) const {
     setup.grid_lines = options_.switches[TacticalSwitch::grid];
     setup.legal_boxes.clear();
-    setup.arcs_at.reset();
-    if (options_.switches[TacticalSwitch::shields] && state.current > 0 && state.current < state.combat.count) {
-        const sim::RecordTable& S = state.combat.ships;
-        const std::int32_t half =
-            (static_cast<std::int32_t>(ring_size(S.u8(state.current, sim::sf::hull_class))) + 1) * kTacticalCell / 2;
-        setup.arcs_at = render::Point{(S.u8(state.current, sim::sf::grid_x) - state.view_x) * kTacticalCell + half,
-                                      (S.u8(state.current, sim::sf::grid_y) - state.view_y) * kTacticalCell + half};
-        setup.arcs_facing = S.u8(state.current, 0x23);
-    }
     if (!options_.switches[TacticalSwitch::legal_boxes] || state.current <= 0 || state.current >= state.combat.count) {
         return;
     }

@@ -103,6 +103,7 @@ struct TacticalSetup {
     // The shield switch: the four arcs of the selected ship, as lines from its middle (pixels) with its facing.
     std::optional<render::Point> arcs_at{};
     int arcs_facing = 0;
+    int arcs_class = 0;  // its hull class
     std::vector<render::ClipRect> legal_boxes{};
     std::map<std::int32_t, std::int32_t> sides{};  // side -> colour for the palette; missing sides: from their ships
     std::vector<TacticalShip> ships{};
@@ -134,6 +135,7 @@ struct TacticalEffectArt;
 struct TacticalArt {
     formats::Vga6Palette palette{};  // FONTS.LBX palette 3 with the combat palette on top, the ship colours applied
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
+    std::shared_ptr<const render::FontSet> fonts{};
     std::array<std::shared_ptr<const render::Sprite>, kTacticalLayerCount> layers{};
     std::shared_ptr<const render::Sprite> panel{};
     std::shared_ptr<const render::Sprite> planet{};
