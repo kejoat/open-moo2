@@ -23,6 +23,8 @@ struct TacticalSpriteChange {
     std::int32_t shift = 0;  // added to the colours from .. from + count - 1
     std::int32_t from = 32;
     std::int32_t count = 32;
+    // As the original copies a picture into a bitmap: over the frames before it, even if each frame is a whole picture.
+    bool over_earlier = false;
 };
 
 // Frame `frame` of a picture as the game shows it, as a raw sprite (value 0 is transparent).

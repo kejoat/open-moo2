@@ -16,6 +16,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -126,6 +127,27 @@ AnimCase read_case(std::istringstream& words) {
     return c;
 }
 
+// For a look at the remake's own frames: PNG files <case>-<frame>.png in the folder OPENMOO2_TACTICAL_DUMP, if it is
+// set.
+void write_frame(const ui::Surface& surface, const formats::Palette& palette, const std::string& name) {
+    const std::string folder = content::environment_variable("OPENMOO2_TACTICAL_DUMP");
+    if (folder.empty()) {
+        return;
+    }
+    std::vector<std::uint8_t> rgb;
+    for (std::int32_t y = 0; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            const formats::Rgb c = palette.colors[surface.pixels().at({x, y})];
+            rgb.insert(rgb.end(), {c.r, c.g, c.b});
+        }
+    }
+    const auto png = formats::encode_png_rgb(640, 480, rgb);
+    std::ofstream out(content::from_utf8(folder + "/" + name + ".png"), std::ios::binary);
+    for (const std::uint8_t byte : png) {
+        out.put(static_cast<char>(byte));
+    }
+}
+
 // The pixels of a frame (the first ones by their place) that are not the same on a canvas of `width` columns whose view
 // starts `cells` cells further left. Not compared: the radar, whose frame shows the wider view, and column 639, where
 // the original's clipping leaves stars out (render/sprite.hpp) that a wider map shows.
@@ -185,12 +207,14 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
     REQUIRE(panel);
     std::ifstream cases(content::from_utf8(cases_file));
     REQUIRE(cases);
+    int number_of_case = -1;
     for (std::string line; std::getline(cases, line);) {
         std::istringstream words(line);
         std::string first;
         if (!(words >> first) || first != "anim") {
             continue;
         }
+        ++number_of_case;
         const AnimCase c = read_case(words);
         auto file = sim::parse_tactical_state(read_all(c.state));
         REQUIRE(file);
@@ -209,6 +233,7 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
             first_setup.screen_before = std::move(palette);
         }
         auto art = ui::load_tactical_art(assets, first_setup);
+        INFO((art ? std::string{} : art.error()));
         REQUIRE(art);
         sim::TacticalBattle battle(state, classic().combat, classic().tactical, file->pictures);
         ui::TacticalPlayer player(
@@ -255,6 +280,7 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
                 ui::Surface surface;
                 ui::draw_tactical_frame(surface, frame_art, player.front());
                 const formats::Palette pal = surface.rgb_palette();
+                write_frame(surface, pal, std::format("{}-{}", number_of_case, n));
                 const std::string bytes = read_all(picture);
                 const auto png = formats::decode_png(std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
                 REQUIRE(png);
