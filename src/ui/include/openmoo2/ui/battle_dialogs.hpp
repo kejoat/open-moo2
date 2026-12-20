@@ -65,6 +65,9 @@ struct CombatReport {
     std::string start{}, killed{};  // the column headings
     std::vector<CombatReportRow> rows{};
     std::string result{};
+    // The title's outline is the true black: after the target window the original's palette still holds it, after the
+    // window "attacked" it does not (the nearest dark colour is used; #272).
+    bool black_outline = false;
 };
 
 // The lines of the box in the original's layout: each text with its x offset (from the text area's left edge, 150) or

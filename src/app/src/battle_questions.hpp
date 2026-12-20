@@ -40,6 +40,7 @@ struct BattleQuestion {
     bool won = false;
     int defender = -1;  // attacked: the human defends against `attacker` (colony slot in `colony`, star in `star`)
     sim::CombatSummary summary{};  // report: the counts of the auto-resolve battle just fought
+    bool after_notice = false;     // report: the window "attacked" came before (the title's outline colour, #272)
     // monster: the one in orbit at `star` asks `human` for money. The style the galaxy map's panel was written in last.
     std::function<render::TextStyle()> panel_style{};
     // Invasion: the blocks and the generator state before the fight (the screen replays it).

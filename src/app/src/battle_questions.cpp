@@ -494,6 +494,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> report_screen(Session& sessio
     if (!report) {
         return Unexpected<std::string>{report.error()};
     }
+    report->black_outline = !q.after_notice;
     reply(kNoBattleAnswer);
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::CombatReportScreen>(*notice, *fonts, std::move(*report))};
 }

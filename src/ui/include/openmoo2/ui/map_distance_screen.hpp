@@ -28,7 +28,6 @@ public:
     [[nodiscard]] std::optional<LiveBox> live_box() const override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     Transition handle(const InputEvent& event) override;
-    Transition tick() override;
     void draw(Surface& surface) override;
 
 private:
@@ -37,7 +36,6 @@ private:
     std::optional<std::size_t> from_{};
     std::optional<std::size_t> to_{};  // the last star the pointer was on: the line stays when the pointer leaves it
     StarDistance distance_{};
-    std::uint32_t ticks_ = 0;
 };
 
 }  // namespace openmoo2::ui

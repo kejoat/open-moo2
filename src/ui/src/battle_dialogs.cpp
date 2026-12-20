@@ -613,6 +613,9 @@ void CombatReportScreen::draw(Surface& surface) {
     title.font = kReportTitleFont;
     title.hspace = kReportTitleSpacing;
     title.colours = notice_title_ramp(*art_, surface, kNoticeTextBaseMap);
+    if (report_.black_outline) {
+        title.colours[0] = 0;  // as in the bombing report
+    }
     const std::int32_t title_w = render::text_width(*fonts_, title, report_.title);
     render::draw_text(surface.pixels(), *fonts_, title, {kReportBoxCentre - title_w / 2, geo.at.y + kReportTitleTop},
                       report_.title, nullptr);
