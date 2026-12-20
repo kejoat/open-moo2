@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/ui/human_answer_screen.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace openmoo2::ui {
@@ -10,55 +11,101 @@ namespace {
 // The menu of the audience (audience_screen.cpp): entries every 21 pixels.
 constexpr std::int32_t kEntryTop = 137, kEntryPitch = 21;
 constexpr render::Rect kEntry{10, 0, 180, 19};
+constexpr std::size_t kPickPage = 11;  // as in the audience's lists
 
 }  // namespace
 
 HumanAnswerScreen::HumanAnswerScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art,
-                                     std::string message, std::function<void(bool)> answered)
-    : view_(std::move(view)), art_(std::move(art)), answered_(std::move(answered)) {
+                                     std::string message, std::function<void(int)> answered, bool picker)
+    : view_(std::move(view)), art_(std::move(art)), answered_(std::move(answered)), picker_(picker) {
     state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames);  // the scene is there at once, the room as it
     state_.room = 0;                                                    // starts to build up
     state_.cut = true;
-    state_.level = AudienceLevel::counter;
+    state_.level = picker_ ? AudienceLevel::pick : AudienceLevel::counter;
     state_.message = std::move(message);
     state_.closing = art_->counter_menu.entries.empty();
+    if (picker_) {
+        fill_page();
+    }
 }
 
-Transition HumanAnswerScreen::close(bool yes) {
+// One page of the list: "previous page" after the first page, the items, "next page", then cancel.
+void HumanAnswerScreen::fill_page() {
+    const auto& all = art_->counter_menu.entries;  // the items, then the cancel
+    const std::size_t items = all.empty() ? 0 : all.size() - 1;
+    AudienceMenuText& menu = state_.pick;
+    menu.heading = art_->counter_menu.heading;
+    menu.entries.clear();
+    page_values_.clear();
+    const std::size_t first = page_ * kPickPage;
+    if (page_ > 0) {
+        menu.entries.push_back(art_->previous_page);
+        page_values_.push_back(-2);
+    }
+    for (std::size_t k = first; k < std::min(first + kPickPage, items); ++k) {
+        menu.entries.push_back(all[k]);  // (the texts start with two blanks)
+        page_values_.push_back(static_cast<std::int32_t>(k));
+    }
+    if (first + kPickPage < items) {
+        menu.entries.push_back(art_->next_page);
+        page_values_.push_back(-3);
+    }
+    menu.entries.push_back(all.empty() ? art_->cancel : all.back());
+    page_values_.push_back(-1);
+    state_.selected = 0;
+}
+
+std::int32_t HumanAnswerScreen::entries() const {
+    return static_cast<std::int32_t>(picker_ ? state_.pick.entries.size() : art_->counter_menu.entries.size());
+}
+
+Transition HumanAnswerScreen::close(int entry) {
     if (!std::exchange(told_, true) && answered_) {
-        answered_(yes);
+        answered_(entry);
     }
     return Transition::pop().fading(true, true);
 }
 
 void HumanAnswerScreen::select(render::Point at) {
-    for (std::size_t i = 0; i < art_->counter_menu.entries.size(); ++i) {
-        const std::int32_t top = kEntryTop + kEntryPitch * static_cast<std::int32_t>(i);
+    for (std::int32_t i = 0; i < entries(); ++i) {
+        const std::int32_t top = kEntryTop + kEntryPitch * i;
         if (render::Rect{kEntry.x, top, kEntry.w, kEntry.h}.contains(at)) {
-            state_.selected = static_cast<std::int32_t>(i);
+            state_.selected = i;
         }
     }
 }
 
 Transition HumanAnswerScreen::handle(const InputEvent& e) {
-    const auto entries = static_cast<std::int32_t>(art_->counter_menu.entries.size());
+    const std::int32_t count = entries();
     const bool key = e.type == InputEvent::Type::key_down;
     const bool click = e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left;
-    if (entries == 0) {
-        return key || click ? close(true) : Transition::stay();
+    if (count == 0) {
+        return key || click ? close(0) : Transition::stay();
     }
+    const auto chosen = [this](std::int32_t i) -> Transition {
+        if (!picker_) {
+            return close(i);
+        }
+        const std::int32_t value = page_values_[static_cast<std::size_t>(i)];
+        if (value == -2 || value == -3) {
+            page_ = value == -3 ? page_ + 1 : page_ - 1;
+            fill_page();
+            return Transition::stay();
+        }
+        return close(value);
+    };
     if (e.type == InputEvent::Type::mouse_move) {
         select(e.pos);
     } else if (click) {
-        for (std::int32_t i = 0; i < entries; ++i) {
+        for (std::int32_t i = 0; i < count; ++i) {
             if (render::Rect{kEntry.x, kEntryTop + kEntryPitch * i, kEntry.w, kEntry.h}.contains(e.pos)) {
-                return close(i == 0);
+                return chosen(i);
             }
         }
     } else if (key && (e.key == Key::up || e.key == Key::down)) {
-        state_.selected = (state_.selected + (e.key == Key::down ? 1 : entries - 1)) % entries;
+        state_.selected = (state_.selected + (e.key == Key::down ? 1 : count - 1)) % count;
     } else if (key && e.key == Key::enter) {
-        return close(state_.selected == 0);
+        return chosen(state_.selected);
     }
     return Transition::stay();
 }

@@ -24,7 +24,8 @@ namespace {
 constexpr std::size_t kHeader = 67, kSurrendered = 13, kWar = 14, kGiftTribute = 15, kGiftTech = 16, kGiftStar = 17,
                       kGiftMoney = 18, kFirstDemand = 19, kDemandTribute = 22, kDemandSpies = 23, kDemandTech = 24,
                       kDemandStar = 25, kDemandFleet = 26;
-constexpr std::size_t kAnswerHeading = 74, kAccept = 79, kReject = 80;  // JIMTEXT
+constexpr std::size_t kAnswerHeading = 74, kAccept = 79, kReject = 80, kBetter = 82, kCancel = 46;  // JIMTEXT
+constexpr std::size_t kAcceptHeading = 9, kPickWanted = 4, kWouldLike = 48, kNeedsBetter = 51;      // JIMTEXT2
 constexpr std::size_t kFirstAppName = 83;
 
 // Per kind of treaty: the question and the notice of its end.
@@ -100,7 +101,11 @@ struct Shown {
 Shown shown_to_other(Session& session, const sim::Command& command) {
     std::map<int, std::string> v{{0x80, leader_of(session, command.player)}};
     if (const auto* o = std::get_if<sim::ProposeTreaty>(&command.order)) {
-        return {filled(session, treaty_texts(o->kind).question, v), true};
+        return {filled(session, treaty_texts(o->kind).question, v), o->pay_kind == 0};
+    }
+    if (const auto* o = std::get_if<sim::ExchangeTech>(&command.order)) {
+        v[0x83] = technology(session, o->take);
+        return {filled(session, kWouldLike, v), false};
     }
     if (const auto* o = std::get_if<sim::BreakTreaty>(&command.order)) {
         return {filled(session, treaty_texts(o->which).ended, v), false};
@@ -145,8 +150,9 @@ Expected<std::shared_ptr<const ui::AudienceArt>, std::string> with_header(Sessio
 // The scene as the human `other` sees it: the ambassador of the one who speaks, the order as a text, his answers.
 Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, std::size_t other,
                                                               const sim::Command& command,
-                                                              std::function<void(bool)> answered) {
-    const Shown shown = shown_to_other(session, command);
+                                                              const std::vector<std::uint16_t>& choices,
+                                                              std::function<void(int)> answered) {
+    Shown shown = shown_to_other(session, command);
     auto view = save::to_audience_view(*session.save, static_cast<sim::PlayerId>(other), command.player,
                                        session.rules->diplomacy, session.rules->research);
     if (!view) {
@@ -161,9 +167,19 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
     own->header = filled(session, kHeader,
                          {{0x80, leader_of(session, command.player)}, {0x82, std::to_string(command.player + 1)}});
     own->counter_menu = {};
-    if (shown.asks) {
-        for (const std::size_t n : {kAnswerHeading, kAccept, kReject}) {
-            auto text = session.assets->language_message("JIMTEXT.LBX", n);
+    const auto jim = [&](std::size_t n) -> Expected<std::string, std::string> {
+        auto text = session.assets->language_message("JIMTEXT.LBX", n);
+        if (!text) {
+            return Unexpected<std::string>{text.error()};
+        }
+        return *text;
+    };
+    const auto exchange = std::get_if<sim::ExchangeTech>(&command.order);
+    const auto proposal = std::get_if<sim::ProposeTreaty>(&command.order);
+    const bool pays = proposal != nullptr && proposal->pay_kind != 0;
+    if (shown.asks) {  // accept, reject or ask for more
+        for (const std::size_t n : {kAnswerHeading, kAccept, kReject, kBetter}) {
+            auto text = jim(n);
             if (!text) {
                 return Unexpected<std::string>{text.error()};
             }
@@ -173,9 +189,30 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
                 own->counter_menu.entries.push_back(*text);
             }
         }
+    } else if (pays) {  // the offer he is asked to take, which stays under the words about a better offer
+        auto cancel = jim(kCancel);
+        if (!cancel) {
+            return Unexpected<std::string>{cancel.error()};
+        }
+        own->counter_menu.heading = filled(session, kAcceptHeading, {});
+        own->counter_menu.entries.push_back("  " + (proposal->pay_kind == 1
+                                                        ? std::format("{} BC", proposal->pay_value)
+                                                        : technology(session, proposal->pay_value)));
+        own->counter_menu.entries.push_back(*cancel);
+        shown.text = filled(session, kNeedsBetter, {{0x80, leader_of(session, other)}});
+    } else if (exchange != nullptr) {  // what he wants for it: a technology of the asker's
+        auto cancel = jim(kCancel);
+        if (!cancel) {
+            return Unexpected<std::string>{cancel.error()};
+        }
+        own->counter_menu.heading = filled(session, kPickWanted, {});
+        for (const std::uint16_t app : choices) {
+            own->counter_menu.entries.push_back("  " + technology(session, app));
+        }
+        own->counter_menu.entries.push_back(*cancel);
     }
-    return std::unique_ptr<ui::Screen>{
-        std::make_unique<ui::HumanAnswerScreen>(std::move(*view), std::move(own), shown.text, std::move(answered))};
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::HumanAnswerScreen>(
+        std::move(*view), std::move(own), shown.text, std::move(answered), exchange != nullptr)};
 }
 
 }  // namespace
@@ -190,8 +227,11 @@ Expected<std::shared_ptr<const ui::AudienceArt>, std::string> talk_art(Session& 
 
 void limit_talk(const Session& session, std::size_t other, sim::AudienceView& view) {
     if (is_human_seat(session, other)) {
-        view.enabled[static_cast<std::size_t>(sim::AudienceEntry::exchange_tech)] = false;
-        view.offers.exchange.clear();  // the scene lights the entry again only for lines in this list
+        // The exchange of two humans needs a technology each may take (hypothesis: the computer player's test).
+        view.enabled[static_cast<std::size_t>(sim::AudienceEntry::exchange_tech)] =
+            view.enabled[static_cast<std::size_t>(sim::AudienceEntry::demand)] && !view.offers.demand_techs.empty() &&
+            !view.offers.gift_techs.empty();
+        view.offers.exchange.clear();  // the lists the computer player's answer builds are not used
     }
 }
 
@@ -199,9 +239,9 @@ void set_talk_handlers(Session& session, std::size_t other, ui::AudienceHandlers
     if (!is_human_seat(session, other)) {
         return;
     }
-    handlers.ask_human = [&session, other](const sim::Command& command,
-                                           std::function<void(bool)> answered) -> std::unique_ptr<ui::Screen> {
-        auto screen = other_side(session, other, command, std::move(answered));
+    handlers.ask_human = [&session, other](const sim::Command& command, const std::vector<std::uint16_t>& choices,
+                                           std::function<void(int)> answered) -> std::unique_ptr<ui::Screen> {
+        auto screen = other_side(session, other, command, choices, std::move(answered));
         if (!screen) {
             OPENMOO2_LOG_WARN("app", "talk of two humans: {}", screen.error());
             return nullptr;

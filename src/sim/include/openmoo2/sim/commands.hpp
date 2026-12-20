@@ -195,11 +195,15 @@ struct AnswerEmpire {
 
 // A treaty proposal in the audience: kind 1 non-aggression pact, 2 alliance, 3 peace, 7 trade treaty, 8 research
 // treaty. When the empire answers with a counter-offer (CommandResult::offer_kind), `accept_counter` says whether the
-// player takes it; without a counter-offer it has no meaning.
+// player takes it; without a counter-offer it has no meaning. A human who is proposed to may ask for a better offer
+// (docs/re/hotseat.md "Talks of two humans"): then the proposer says what he adds, `pay_kind` 1 money (`pay_value` BC),
+// 2 a system (the star), 4 a technology (the application number); 0 nothing.
 struct ProposeTreaty {
     std::uint8_t other = 0;
     std::uint8_t kind = 0;
     bool accept_counter = false;
+    std::uint8_t pay_kind = 0;
+    std::uint16_t pay_value = 0;
     friend bool operator==(const ProposeTreaty&, const ProposeTreaty&) = default;
 };
 

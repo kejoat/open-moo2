@@ -101,6 +101,12 @@ struct AudienceArt {
     // star).
     std::string offer_tribute_text{}, offer_system_text{};
     std::string exchange_heading{}, exchange_question{}, exchange_offer{}, exchange_agreed{};
+    // Talks of two humans (docs/re/hotseat.md): the other human's picker of what he wants (JIMTEXT2 4), what the
+    // asker said (48: code 0x80 the asker, 0x83 the technology), the refused exchange (50), the menu of a better offer
+    // (JIMTEXT2 54, 52, 53, 64 and cancel) with its message (51, code 0x80 the one who asked for more) and the
+    // question "do you accept" (9).
+    std::string exchange_answer_heading{}, exchange_wanted{}, exchange_refused{}, better_wanted{}, accept_heading{};
+    AudienceMenuText better_menu{};
     // The request of an empire that came by itself (AudienceView::request): its text and the answers.
     std::string request_text{};
     AudienceMenuText request_menu{};
@@ -117,6 +123,7 @@ enum class AudienceLevel : std::uint8_t {
     confirm_war,
     confirm_surrender,
     counter,
+    better,        // a human asked for a better offer: what the proposer adds (system, technology, money)
     demand,        // the demand's entries
     gift,          // the gift's entries
     pick,          // a list to pick from: an empire, a technology, an amount (state.pick)
@@ -185,7 +192,12 @@ struct AudienceHandlers {
     std::function<std::optional<sim::AudienceView>()> refresh{};
     // The other empire is a human at the same computer (docs/re/hotseat.md "Talks of two humans"): the screen in which
     // he is shown the order and answers it; he calls `answered` before it closes. Unset for a computer player.
-    std::function<std::unique_ptr<Screen>(const sim::Command&, std::function<void(bool)> answered)> ask_human{};
+    // `choices` are the technologies a technology exchange's answer is picked from; `answered` gets the number of the
+    // chosen entry (a proposal: 0 accept, 1 reject, 2 needs a better offer; an exchange: the place in `choices`, -1
+    // cancel).
+    std::function<std::unique_ptr<Screen>(const sim::Command&, const std::vector<std::uint16_t>& choices,
+                                          std::function<void(int)> answered)>
+        ask_human{};
 };
 
 // The text of a message with the placeholder codes 0x80 (viewer's leader), 0x81 (viewer's race), 0x82 (the other race)
@@ -246,6 +258,11 @@ private:
     void open_pick(bool demand, std::uint8_t kind);
     void open_exchange();
     void exchange_picked(std::size_t line);
+    void ask_exchange(std::uint16_t take, std::uint16_t give);
+    void exchange_human(std::uint16_t take);
+    void begin_better(const sim::Command& proposal);
+    void restart_scene();
+    void finish_better(std::int32_t value);
     void fill_pick_page();
     void pick_chosen(std::size_t entry);
     void map_clicked(render::Point at);
@@ -253,6 +270,8 @@ private:
     [[nodiscard]] std::string with_offer(const std::string& text, const sim::CommandResult& offer) const;
     void send_and_show(const sim::Command& command, bool ends);
     bool ask_human(const sim::Command& command, std::function<void(const sim::Command&)> then);
+    bool ask_human_entry(const sim::Command& command, const std::vector<std::uint16_t>& choices,
+                         std::function<void(int)> then);
     void show_reply(const sim::CommandResult& result);
     void show_message(int number, std::uint32_t wording, const sim::CommandResult* offer = nullptr);
     Transition react(const InputEvent& event);
@@ -285,7 +304,8 @@ private:
     // The list being picked from: its source menu, the kind of the demand / gift, the values and the shown page.
     bool pick_is_demand_ = true;
     bool pick_is_exchange_ = false;  // the list is the exchange's: the values are line numbers of view_.offers.exchange
-    std::size_t exchange_line_ = 0;  // the line the "is it a trade" question is about
+    std::pair<std::uint16_t, std::uint16_t> exchange_pair_{};  // what the "is it a trade" question is about
+    std::optional<sim::Command> better_{};                     // the proposal a human wants a better offer for
     std::uint8_t pick_kind_ = 0;
     std::vector<std::int32_t> pick_values_{};
     std::vector<std::string> pick_labels_{};
