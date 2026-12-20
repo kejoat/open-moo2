@@ -292,6 +292,7 @@ TEST_CASE("star system view: an all-seeing viewer may view an unexplored star (n
     const std::size_t player = save::kPlayerOffset;
     b[star + save::kStarExploredOffset] = 0;
     b[player + save::kPlayerAllSeeingOffset] = 0;
+    b[player + 0xE75] = 0;
     {
         auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
         REQUIRE(v);
