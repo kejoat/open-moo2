@@ -99,7 +99,7 @@ render::Rect log_chip_rect(std::size_t kind) noexcept {
 }
 
 render::Rect log_button_rect(std::size_t index) noexcept {
-    return kLogPanel.button(index == 0 ? 170 : 330, 112);
+    return kLogPanel.button(index == 0 ? 160 : 340, 144);
 }
 
 render::Rect log_scroll_rect() noexcept {
