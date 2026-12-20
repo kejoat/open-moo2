@@ -168,6 +168,8 @@ const AudienceMenuText* menu_text(const AudienceArt& art, const AudienceState& s
             return &art.surrender_confirm;
         case AudienceLevel::counter:
             return &art.counter_menu;
+        case AudienceLevel::better:
+            return &art.better_menu;
         case AudienceLevel::main:
             break;
     }
@@ -423,6 +425,17 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     if (auto t = message(jim2, kMsgExchangeAgreed)) {
         art->exchange_agreed = *t;
     }
+    for (const auto& [number, text] :
+         std::initializer_list<std::pair<std::size_t, std::string*>>{{4, &art->exchange_answer_heading},
+                                                                     {48, &art->exchange_wanted},
+                                                                     {50, &art->exchange_refused},
+                                                                     {51, &art->better_wanted},
+                                                                     {9, &art->accept_heading}}) {
+        if (auto t = message(jim2, number)) {
+            *text = *t;
+        }
+    }
+    art->better_menu = menu_of(jim2, 54, {{jim2, 52}, {jim2, 53}, {jim2, 64}, {jim, kMsgCancel}});
     if (auto t = message(jim, kMsgPreviousPage)) {
         art->previous_page = *t;
     }
@@ -740,6 +753,7 @@ ScreenHelp AudienceScreen::help() const {
             }
             break;
         case AudienceLevel::counter:
+        case AudienceLevel::better:
         case AudienceLevel::exchange_ask:
         case AudienceLevel::request:
             break;
@@ -807,12 +821,36 @@ bool AudienceScreen::ask_human(const sim::Command& command, std::function<void(c
     if (!handlers_.ask_human || command.consent) {
         return false;
     }
-    other_side_ = handlers_.ask_human(command, [command, then = std::move(then)](bool yes) {
+    return ask_human_entry(command, {}, [command, then = std::move(then)](int entry) {
         sim::Command answered = command;
-        answered.consent = yes;
+        answered.consent = entry == 0;
         then(answered);
     });
+}
+
+// The same with the number of the chosen entry (a better offer and the exchange's pick need more than yes or no).
+bool AudienceScreen::ask_human_entry(const sim::Command& command, const std::vector<std::uint16_t>& choices,
+                                     std::function<void(int)> then) {
+    if (!handlers_.ask_human || command.consent) {
+        return false;
+    }
+    other_side_ = handlers_.ask_human(command, choices, [this, then = std::move(then)](int entry) {
+        restart_scene();  // the scene changes back: a new one, as the other side's was
+        then(entry);
+    });
     return other_side_ != nullptr;
+}
+
+// The scene as it opens when the sides change: the room at its first picture, the hologram from its first frame.
+void AudienceScreen::restart_scene() {
+    state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames);
+    state_.room = 0;
+    state_.cut = true;
+    state_.message_frames = 0;
+    state_.past.clear();
+    state_.pointer.clear();
+    ticks_ = 0;
+    tracked_message_.clear();
 }
 
 // Sends a command and shows what came of it. `ends`: the audience is over afterwards (war, surrender).
@@ -837,7 +875,10 @@ void AudienceScreen::send_and_show(const sim::Command& command, bool ends) {
             if (view->entry_count == sim::kAudienceEntries) {  // (the restricted menu has no exchange)
                 constexpr auto kExchange = static_cast<std::size_t>(sim::AudienceEntry::exchange_tech);
                 constexpr auto kDemand = static_cast<std::size_t>(sim::AudienceEntry::demand);  // off only in a war
-                view->enabled[kExchange] = view->enabled[kDemand] && !view->offers.exchange.empty();
+                view->enabled[kExchange] =
+                    view->enabled[kDemand] &&
+                    (handlers_.ask_human ? !view->offers.demand_techs.empty() && !view->offers.gift_techs.empty()
+                                         : !view->offers.exchange.empty());
             }
             view_ = std::move(*view);
         }
@@ -900,8 +941,18 @@ void AudienceScreen::propose(std::uint8_t kind) {
     const sim::Command command{
         .player = view_.viewer,
         .order = sim::ProposeTreaty{.other = view_.empire, .kind = kind, .accept_counter = false}};
-    if (handlers_.ask_human) {
-        send_and_show(command, false);  // a human makes no counter-offer by himself
+    if (handlers_.ask_human) {  // a human makes no counter-offer by himself, but may ask for more
+        if (!ask_human_entry(command, {}, [this, command](int entry) {
+                if (entry == 2) {
+                    begin_better(command);
+                    return;
+                }
+                sim::Command answered = command;
+                answered.consent = entry == 0;
+                send_and_show(answered, false);
+            })) {
+            send_and_show(command, false);
+        }
         return;
     }
     const sim::CommandResult preview = handlers_.send(command, true);
@@ -1033,7 +1084,14 @@ void AudienceScreen::open_exchange() {
     pick_labels_.clear();
     pick_page_ = 0;
     pick_heading_ = art_->exchange_heading;
-    for (std::size_t k = 0; k < view_.offers.exchange.size(); ++k) {
+    if (handlers_.ask_human) {  // another human: every technology he may take (the answer chooses what he gets for it)
+        for (const std::uint16_t t : view_.offers.demand_techs) {
+            const std::size_t at = kFirstAppName + t;
+            pick_values_.push_back(t);
+            pick_labels_.push_back(at < art_->tech_names.size() ? art_->tech_names[at] : std::format("#{}", t));
+        }
+    }
+    for (std::size_t k = 0; k < view_.offers.exchange.size() && !handlers_.ask_human; ++k) {
         const std::size_t at = kFirstAppName + view_.offers.exchange[k].first;
         pick_values_.push_back(static_cast<std::int32_t>(k));
         pick_labels_.push_back(at < art_->tech_names.size() ? art_->tech_names[at]
@@ -1055,6 +1113,11 @@ void AudienceScreen::exchange_picked(std::size_t line) {
         send_and_show(command, false);
         return;
     }
+    ask_exchange(take, give);
+}
+
+// "Is it a trade": the offer in words, agree or forget it.
+void AudienceScreen::ask_exchange(std::uint16_t take, std::uint16_t give) {
     const auto name = [&](std::uint16_t app) {
         const std::size_t at = kFirstAppName + app;
         return at < art_->tech_names.size() ? art_->tech_names[at] : std::format("#{}", app);
@@ -1078,7 +1141,7 @@ void AudienceScreen::exchange_picked(std::size_t line) {
                 break;
         }
     }
-    exchange_line_ = line;
+    exchange_pair_ = {take, give};
     state_.message = text;
     shown_message_ = 0;
     state_.pick = {art_->exchange_question, art_->counter_menu.entries};  // agree, forget it
@@ -1129,8 +1192,16 @@ void AudienceScreen::pick_chosen(std::size_t entry) {
         reset_menu();
         return;
     }
+    if (better_) {
+        finish_better(value);
+        return;
+    }
     if (pick_is_exchange_) {
-        exchange_picked(static_cast<std::size_t>(value));
+        if (handlers_.ask_human) {
+            exchange_human(static_cast<std::uint16_t>(value));
+        } else {
+            exchange_picked(static_cast<std::size_t>(value));
+        }
         return;
     }
     const std::uint8_t other = view_.empire;
@@ -1144,6 +1215,74 @@ void AudienceScreen::pick_chosen(std::size_t entry) {
             {.player = view_.viewer,
              .order = sim::OfferGift{.other = other, .kind = pick_kind_, .amount = static_cast<std::uint16_t>(value)}},
             false);
+    }
+}
+
+// The human who was proposed to wants more: the proposer says what he adds (docs/re/hotseat.md).
+void AudienceScreen::begin_better(const sim::Command& proposal) {
+    better_ = proposal;
+    std::string text;  // (code 0x80 is the one who asked for more)
+    for (const char c : art_->better_wanted) {
+        if (static_cast<unsigned char>(c) == 0x80) {
+            text += view_.leader;
+        } else if (static_cast<unsigned char>(c) < 0x80) {
+            text += c;
+        }
+    }
+    state_.message = text;
+    shown_message_ = 0;
+    state_.level = AudienceLevel::better;
+    reset_menu();
+}
+
+void AudienceScreen::finish_better(std::int32_t value) {
+    sim::Command proposal = *better_;
+    better_.reset();
+    auto& order = std::get<sim::ProposeTreaty>(proposal.order);
+    order.pay_kind = pick_kind_ == 4 ? 1 : (pick_kind_ == 3 ? 2 : 4);
+    order.pay_value = static_cast<std::uint16_t>(value);
+    if (order.pay_kind == 2) {  // (the original asks nobody about a system)
+        proposal.consent = true;
+        send_and_show(proposal, false);
+        return;
+    }
+    if (!ask_human_entry(proposal, {}, [this, proposal](int entry) {
+            sim::Command answered = proposal;
+            answered.consent = entry == 0;
+            send_and_show(answered, false);
+        })) {
+        send_and_show(proposal, false);
+    }
+}
+
+// The exchange with a human: he picks what he wants for it; cancelling leaves the words he was shown on screen.
+void AudienceScreen::exchange_human(std::uint16_t take) {
+    const sim::Command command{.player = view_.viewer,
+                               .order = sim::ExchangeTech{.other = view_.empire, .give = 0, .take = take}};
+    const std::vector<std::uint16_t> choices = view_.offers.gift_techs;
+    if (!ask_human_entry(command, choices, [this, take, choices](int entry) {
+            if (entry < 0 || static_cast<std::size_t>(entry) >= choices.size()) {
+                const std::size_t at = kFirstAppName + take;
+                std::string text;
+                for (const char c : art_->exchange_wanted) {
+                    if (static_cast<unsigned char>(c) == 0x80) {
+                        text += view_.viewer_leader;
+                    } else if (static_cast<unsigned char>(c) == 0x83) {
+                        text += at < art_->tech_names.size() ? art_->tech_names[at] : std::format("#{}", take);
+                    } else if (static_cast<unsigned char>(c) < 0x80) {
+                        text += c;
+                    }
+                }
+                state_.message = text;
+                shown_message_ = 0;
+                state_.level = AudienceLevel::main;
+                reset_menu();
+                return;
+            }
+            ask_exchange(take, choices[static_cast<std::size_t>(entry)]);
+        })) {
+        state_.level = AudienceLevel::main;
+        reset_menu();
     }
 }
 
@@ -1263,12 +1402,27 @@ void AudienceScreen::choose(std::size_t entry) {
             pick_chosen(entry);
             break;
         case AudienceLevel::exchange_ask:
-            if (entry == 0 && exchange_line_ < view_.offers.exchange.size()) {
-                const auto [take, give] = view_.offers.exchange[exchange_line_];
-                send_and_show(
-                    {.player = player, .order = sim::ExchangeTech{.other = other, .give = give, .take = take}}, false);
+            if (entry == 0) {
+                const auto [take, give] = exchange_pair_;
+                sim::Command command{.player = player,
+                                     .order = sim::ExchangeTech{.other = other, .give = give, .take = take}};
+                if (handlers_.ask_human) {
+                    command.consent = true;  // he chose what he gives for it
+                }
+                send_and_show(command, false);
             } else {
-                state_.message = " ";  // "forget it": nothing changes, the message line is empty
+                // "forget it": nothing changes; the original's message line is empty, with a human it says so
+                state_.message = handlers_.ask_human ? art_->exchange_refused : " ";
+                shown_message_ = 0;
+                state_.level = AudienceLevel::main;
+                reset_menu();
+            }
+            break;
+        case AudienceLevel::better:
+            if (better_ && entry <= 2) {
+                open_pick(false, entry == 0 ? 3 : (entry == 1 ? 2 : 4));  // a system, a technology, money
+            } else {
+                better_.reset();
                 state_.level = AudienceLevel::main;
                 reset_menu();
             }
@@ -1340,6 +1494,7 @@ Transition AudienceScreen::react(const InputEvent& event) {
         }
         if (event.key == Key::escape && escape_leaves_) {
             if (state_.level != AudienceLevel::main && state_.level != AudienceLevel::counter) {
+                better_.reset();
                 state_.money_pick = false;
                 state_.map_pick = false;
                 state_.level = AudienceLevel::main;  // back out of a submenu
