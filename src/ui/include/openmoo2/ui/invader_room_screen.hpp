@@ -44,6 +44,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const render::Framebuffer8* side_picture() const override { return &picture_; }
 
     [[nodiscard]] std::size_t frame() const noexcept { return frame_; }
 

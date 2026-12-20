@@ -14,6 +14,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/picks_again.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/frame_sides.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
@@ -40,6 +41,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] const sim::PicksAgain& state() const noexcept { return state_; }
     [[nodiscard]] std::string_view warning() const noexcept { return warning_; }
 
@@ -57,6 +59,7 @@ private:
     std::int32_t warning_frame_ = 0;
     std::int32_t warning_step_ = 1;
     bool pressed_ = false;
+    FrameSides sides_;
 };
 
 }  // namespace openmoo2::ui

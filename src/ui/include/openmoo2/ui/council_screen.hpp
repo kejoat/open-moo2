@@ -149,6 +149,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const render::Framebuffer8* side_picture() const override;  // the chamber without any empire
     [[nodiscard]] const CouncilState& state() const noexcept { return state_; }
     void set_animations(bool on) noexcept { state_.still = !on; }
     // Remake: the menu rows answer where their text stands; the original's zones lie eight pixels lower.
@@ -162,6 +163,7 @@ private:
     Outcome outcome_;
     Done done_;
     CouncilState state_{};
+    mutable render::Framebuffer8 side_{kScreenSize};
     bool zones_on_text_ = false;
 };
 

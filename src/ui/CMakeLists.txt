@@ -42,6 +42,7 @@ openmoo2_add_module(ui
         src/score_screen.cpp
         src/screen_chain.cpp
         src/fleets_actions.cpp
+        src/frame_sides.cpp
         src/fleets_panel.cpp
         src/fleets_screen.cpp
         src/fleet_panel.cpp src/ship_window.cpp src/battle_portrait.cpp
@@ -122,6 +123,7 @@ openmoo2_add_module(ui
         src/wide_landscape.cpp
         src/wide_leaders.cpp
         src/wide_lists.cpp
+        src/wide_paintings.cpp
         src/wide_races.cpp
         src/wide_scenes.cpp
         src/wide_tactical.cpp

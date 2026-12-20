@@ -470,19 +470,23 @@ std::vector<std::string> council_menu_rows(const CouncilArt& art, const sim::Cou
     return {};
 }
 
-void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state) {
-    surface.clear_clip();
-    surface.fill(0);
-    if (art.palette) {
-        surface.apply(*art.palette);
-    }
+static void draw_chamber(render::Framebuffer8& out, const CouncilArt& art, const CouncilState& state) {
+    out.fill(0);
     if (art.chamber) {
-        surface.draw(*art.chamber, {0, 0});
+        render::draw_sprite(out, *art.chamber, {0, 0}, nullptr);
     }
     // Every frame holds its changes against frame 0, not against the frame before it.
     if (!state.still && state.chamber_frame > 0 && state.chamber_frame < art.chamber_frames.size()) {
-        surface.draw(*art.chamber_frames[state.chamber_frame], {0, 0});
+        render::draw_sprite(out, *art.chamber_frames[state.chamber_frame], {0, 0}, nullptr);
     }
+}
+
+void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state) {
+    surface.clear_clip();
+    if (art.palette) {
+        surface.apply(*art.palette);
+    }
+    draw_chamber(surface.pixels(), art, state);
     if (state.stage == CouncilStage::ceremony) {
         // No head line and no banners: the voters whose figure has not come yet sit in their windows (idle heads, a
         // window goes dark when its voter's figure speaks), the speaking figure stands in the middle.
@@ -703,6 +707,11 @@ Transition CouncilScreen::handle(const InputEvent& event) {
     const bool go = event.type == InputEvent::Type::key_down ||
                     (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left);
     return go ? advance() : Transition::stay();
+}
+
+const render::Framebuffer8* CouncilScreen::side_picture() const {
+    draw_chamber(side_, *art_, state_);
+    return &side_;
 }
 
 void CouncilScreen::draw(Surface& surface) {

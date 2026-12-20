@@ -6,13 +6,26 @@
 
 #include "game_menu_layout.hpp"
 #include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/wide_paintings.hpp"
 
 namespace openmoo2::ui {
 
 using namespace game_menu;
 
 GameMenuScreen::GameMenuScreen(std::shared_ptr<const GameMenuArt> art, GameMenuState start, GameMenuActions actions)
-    : art_(std::move(art)), actions_(std::move(actions)), state_(std::move(start)) {
+    : art_(std::move(art)),
+      actions_(std::move(actions)),
+      state_(std::move(start)),
+      sides_(
+          [this](Surface& s) {
+              if (art_->backdrop) {
+                  s.draw(*art_->backdrop, {0, 0});
+              }
+          },
+          [](const render::Framebuffer8& bare, std::int32_t width) {
+              return make_wide_menu_painting(bare, bare, width);
+          },
+          {game_menu_panel(*art_, GameMenuPage::load)}) {
     open_page(art_->main_menu ? GameMenuPage::load : state_.page);
     if (!art_->main_menu && state_.options.animations) {
         state_.slide = 0;

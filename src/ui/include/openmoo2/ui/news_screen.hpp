@@ -55,6 +55,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const render::Framebuffer8* side_picture() const override { return &picture_; }
 
     [[nodiscard]] const NewsState& state() const noexcept { return state_; }
 

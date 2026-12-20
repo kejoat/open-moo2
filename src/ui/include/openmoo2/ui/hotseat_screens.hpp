@@ -19,6 +19,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/frame_sides.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -58,6 +59,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "multiplayer-setup"; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] MultiplayerMode mode() const noexcept { return mode_; }
 
 private:
@@ -67,6 +69,7 @@ private:
     MultiplayerMode mode_;
     Action action_;
     std::optional<std::size_t> pressed_{};
+    FrameSides sides_;
 };
 
 // ---- the human players of a new game ---------------------------------------------------------------------------
@@ -87,6 +90,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "hotseat-setup"; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
 
 private:
     [[nodiscard]] std::optional<std::size_t> button_at(render::Point p) const;
@@ -95,6 +99,7 @@ private:
     int players_;
     Action action_;
     std::optional<std::size_t> pressed_{};
+    FrameSides sides_;
 };
 
 // ---- the next player -------------------------------------------------------------------------------------------
@@ -123,16 +128,22 @@ struct NextPlayerArt {
 class HandOverScreen final : public Screen {
 public:
     HandOverScreen(MultiplayerArt art, std::string ruler, std::uint8_t banner, std::string line)
-        : art_(std::move(art)), ruler_(std::move(ruler)), line_(std::move(line)), banner_(banner) {}
+        : art_(std::move(art)),
+          ruler_(std::move(ruler)),
+          line_(std::move(line)),
+          banner_(banner),
+          sides_(pipe_frame_sides(art_.console)) {}
     [[nodiscard]] std::string_view name() const noexcept override { return "hand-over"; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
 
 private:
     MultiplayerArt art_;
     std::string ruler_;
     std::string line_;
     std::uint8_t banner_;
+    FrameSides sides_;
 };
 [[nodiscard]] Expected<MultiplayerArt, std::string> load_multiplayer_art(Assets& assets);
 
@@ -144,6 +155,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] const std::vector<SeatRow>& rows() const noexcept { return rows_; }
     // The pulse of the line under the pointer: its colours move by -2 .. 2 (tests set the step).
     void set_pulse(int offset) noexcept { pulse_ = offset; }
@@ -160,6 +172,7 @@ private:
     int pulse_ = 0;
     int direction_ = 1;
     int ticks_ = 0;
+    FrameSides sides_;
 };
 
 }  // namespace openmoo2::ui

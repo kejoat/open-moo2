@@ -30,6 +30,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const render::Framebuffer8* side_picture() const override;
 
 private:
     Transition close(int entry);
@@ -41,6 +42,7 @@ private:
     AudienceState state_{};
     HumanAnswer answered_;
     render::Point pointer_{};
+    mutable render::Framebuffer8 side_{kScreenSize};
     std::int32_t ticks_ = 0;
     bool told_ = false;
     bool picker_ = false;

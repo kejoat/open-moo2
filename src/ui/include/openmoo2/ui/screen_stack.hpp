@@ -48,6 +48,8 @@ public:
     // Columns of the picture draw() makes now: the canvas width when the lowest visible screen is wide, else 640. The
     // mouse positions given to handle(), pointer_cursor() and click_sound() are its pixels.
     [[nodiscard]] std::int32_t picture_width() const noexcept;
+    // The bare painting of the screen that fills the picture (Screen::side_picture), null = it has none.
+    [[nodiscard]] const render::Framebuffer8* side_picture() const;
     // Draws into `surface`, which gets picture_width() columns; with no screen open it is filled with index 0.
     void draw(Surface& surface);
     // The fade of the whole picture: 10 = normal, 9 .. 0 while the old screen fades out, 1 .. 10 while the new one

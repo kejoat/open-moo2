@@ -217,7 +217,16 @@ RulesScreen::RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const 
       accept_(std::move(accept)),
       language_(language),
       scroller_(rules_scroll_rect(), kRulesLinesVisible),
-      buttons_({rules_button_rect(0), rules_button_rect(1)}) {
+      buttons_({rules_button_rect(0), rules_button_rect(1)}),
+      sides_(
+          [this](Surface& s) {
+              if (art_) {
+                  s.set_palette(art_->palette);
+                  NativePainter(s, art_->palette, art_->fonts.get()).image(art_->backdrop, {0, 0});
+              }
+          },
+          [](const render::Framebuffer8& bare, std::int32_t width) { return make_wide_pipe_frame(bare, width); },
+          {rules_button_rect(0), rules_button_rect(1)}) {
     state_.mode = mode;
     std::sort(initial.begin(), initial.end());
     state_.enabled = std::move(initial);

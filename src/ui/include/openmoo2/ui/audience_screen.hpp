@@ -236,6 +236,7 @@ struct AudienceRowText {
 [[nodiscard]] AudienceColumns audience_outline(const AudienceArt& art, const AudienceState& state, std::int32_t row,
                                                std::span<const AudienceRowText> texts);
 
+void draw_audience_room(render::Framebuffer8& out, const AudienceArt& art, const AudienceState& state);
 void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view, const AudienceState& state);
 
 class AudienceScreen final : public Screen {
@@ -253,6 +254,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const render::Framebuffer8* side_picture() const override;
     // The theme of the other empire's race (standard races 0..12 = themes 1..13; any other race has none).
     [[nodiscard]] int music_theme() const noexcept override { return view_.race < 13 ? view_.race + 1 : 0; }
 
@@ -309,6 +311,7 @@ private:
     sim::AudienceView view_;
     std::shared_ptr<const AudienceArt> art_;
     AudienceState state_{};
+    mutable render::Framebuffer8 side_{kScreenSize};
     render::Point pointer_{-1, -1};  // where the mouse was last
     std::string tracked_message_{};  // the message `state_.message_frames` counts for
     std::int32_t ticks_ = 0;         // the clock fraction since the last picture, in thousandths of an 18.2 Hz tick

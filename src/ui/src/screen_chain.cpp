@@ -23,6 +23,7 @@ Transition ScreenChain::advance() {
         }
     }
     if (current_) {
+        current_->set_canvas_width(canvas_width());
         return Transition::stay();
     }
 
@@ -51,6 +52,12 @@ bool ScreenChain::scales_with_animation_speed() const noexcept {
 
 int ScreenChain::pointer_cursor(render::Point at) const noexcept {
     return current_ ? current_->pointer_cursor(at) : kPointerNormal;
+}
+
+void ScreenChain::canvas_changed() {
+    if (current_) {
+        current_->set_canvas_width(canvas_width());
+    }
 }
 
 void ScreenChain::draw(Surface& surface) {

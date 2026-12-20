@@ -18,6 +18,8 @@
 
 namespace openmoo2::ui {
 
+class FrameSides;
+
 class Screen;
 
 // Where the 640 column frame of a screen that is not wide starts on a canvas of `canvas_width` columns: centred, moved
@@ -149,6 +151,12 @@ public:
     // A wide screen uses every column of the canvas: it draws into a surface of canvas_width() columns and gets mouse
     // positions on it. All others draw and get input at the original's 640x480 coordinates, wherever their frame is.
     [[nodiscard]] virtual bool wide() const noexcept { return false; }
+    // A screen that is not wide but whose background goes on to the edges of the canvas (ui/frame_sides.hpp): it draws
+    // and gets input at 640x480 as every other one, in the middle of the canvas.
+    [[nodiscard]] virtual const FrameSides* sides() const noexcept { return nullptr; }
+    // The bare painting of a scene of 640x480 without its texts and moving figures: a widescreen window shows its
+    // mirror image at both sides, darker with every column (app/wide_stage.hpp). Null = the star field.
+    [[nodiscard]] virtual const render::Framebuffer8* side_picture() const { return nullptr; }
     // True for a picture that stands on black (a video): no star field around it in a widescreen window.
     [[nodiscard]] virtual bool black_surround() const noexcept { return false; }
     // Columns of the picture this screen is part of; set by the screen stack before anything else is called.

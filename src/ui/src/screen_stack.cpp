@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/frame_sides.hpp"
 
 namespace openmoo2::ui {
 
@@ -12,6 +13,15 @@ std::int32_t frame_left(std::int32_t canvas_width, std::int32_t shift) noexcept 
     const std::int32_t room = std::max(canvas_width - kScreenSize.w, 0);
     return std::clamp(room / 2 + shift, 0, room);
 }
+
+namespace {
+
+// The screen draws into all columns of the canvas: itself, or the sides of its frame.
+bool fills_canvas(const Screen& s) {
+    return s.wide() || s.sides() != nullptr;
+}
+
+}  // namespace
 
 std::size_t ScreenStack::visible_base() const noexcept {
     std::size_t first = screens_.empty() ? 0 : screens_.size() - 1;
@@ -22,7 +32,11 @@ std::size_t ScreenStack::visible_base() const noexcept {
 }
 
 std::int32_t ScreenStack::picture_width() const noexcept {
-    return !screens_.empty() && screens_[visible_base()]->wide() ? canvas_width_ : kScreenSize.w;
+    return !screens_.empty() && fills_canvas(*screens_[visible_base()]) ? canvas_width_ : kScreenSize.w;
+}
+
+const render::Framebuffer8* ScreenStack::side_picture() const {
+    return screens_.empty() ? nullptr : screens_[visible_base()]->side_picture();
 }
 
 void ScreenStack::set_canvas_width(std::int32_t columns) {
@@ -35,7 +49,7 @@ void ScreenStack::lay_out() {
     for (std::size_t i = 0; i < screens_.size(); ++i) {
         Screen& s = *screens_[i];
         if (i == 0 || s.opaque()) {
-            picture = s.wide() ? canvas_width_ : kScreenSize.w;
+            picture = fills_canvas(s) ? canvas_width_ : kScreenSize.w;
         }
         s.set_canvas_width(picture);
     }
@@ -168,6 +182,7 @@ void ScreenStack::tick() {
 }
 
 void ScreenStack::draw(Surface& surface) {
+    lay_out();  // a chain of screens may have gone on to one that uses the canvas in another way
     surface.set_width(picture_width());
     if (screens_.empty()) {
         surface.fill(0);
@@ -186,6 +201,9 @@ void ScreenStack::draw(Surface& surface) {
         frame_.take_frame(surface, s.frame_x());
         s.draw(frame_);
         frame_.give_frame(surface, s.frame_x());
+        if (const FrameSides* sides = s.sides()) {
+            sides->put_around(surface, s.frame_x());
+        }
     }
 }
 
