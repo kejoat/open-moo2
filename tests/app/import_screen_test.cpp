@@ -466,6 +466,14 @@ TEST_CASE("import screen: every text fits its box in both languages", "[app][fir
             INFO(label);
             CHECK(render::plain_text_width(label, 2) <= layout::button_rect(id).w - 2 * layout::kButtonPad);
         }
+        // The labels of the screen opened again from the settings, and of the Stop button, fit as well.
+        for (const std::string_view label : {t.cancel_screen, t.restart_game, t.stop_check}) {
+            INFO(label);
+            CHECK(render::plain_text_width(label, 2) <=
+                  layout::button_rect(app::ImportButton::start).w - 2 * layout::kButtonPad);
+        }
+        CHECK(render::plain_text_width(t.hint_keys_back, layout::kBodyScale) <= 608);
+        CHECK(render::plain_wrap(t.restart_note, layout::kDetail.w - 16, layout::kBodyScale).size() <= 4);
         // The hot keys are letters of their labels.
         for (const auto& [label, hot] : {std::pair{t.add_folder, t.folder_key}, std::pair{t.add_image, t.image_key},
                                          std::pair{t.add_drive, t.drive_key}}) {

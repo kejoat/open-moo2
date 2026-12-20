@@ -28,7 +28,7 @@ constexpr ImportLabels kEnglish{
     .cancel = "Stop",
     .stop_check = "Stop checking",
     .cancel_screen = "Cancel",
-    .restart_game = "Restart the game",
+    .restart_game = "Restart",
     .restart_note =
         "The program restarts now with the new data and opens the main menu. The game you were playing "
         "was saved to the auto-save slot.",
@@ -64,7 +64,7 @@ constexpr ImportLabels kGerman{
     .cancel = "Stopp",
     .stop_check = "Prüfung stoppen",
     .cancel_screen = "Abbrechen",
-    .restart_game = "Spiel neu starten",
+    .restart_game = "Neu starten",
     .restart_note =
         "Das Programm startet jetzt mit den neuen Daten neu und öffnet das Hauptmenü. Das Spiel, das du "
         "gespielt hast, wurde im Platz für den automatischen Spielstand gespeichert.",

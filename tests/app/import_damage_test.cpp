@@ -9,6 +9,7 @@
 #include <thread>
 
 #include "first_start_fixture.hpp"
+#include "import_pictures.hpp"
 #include "openmoo2/app/import_flow.hpp"
 #include "openmoo2/app/import_screen.hpp"
 #include "openmoo2/app/import_texts.hpp"
@@ -73,6 +74,13 @@ app::FlowConfig config_for(const fs::path& root, const c::EditionTable& table, L
     cfg.drives = [] { return std::vector<c::Candidate>{}; };
     fs::create_directories(cfg.scratch_dir);
     return cfg;
+}
+
+ui::InputEvent key_down(ui::Key k) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = k;
+    return e;
 }
 
 c::ImportError import_error(const c::ImportOptions& io, const c::EditionTable& table) {
@@ -451,4 +459,101 @@ TEST_CASE("disc image: extracted and hashed once for the check, not again by the
     CHECK(hash == 0);
     CHECK(copy == 4);
     CHECK(c::verify_data(root / "data").passed());
+}
+
+// Pictures of the states of round two (written only when OPENMOO2_PICTURES_DIR is set): a damaged copy alone and with a
+// second source that repairs it, the check at work with its bar and file name, the failure of a full disk, the screen
+// opened again from the settings (cancel and restart), and an unreadable folder in both languages.
+TEST_CASE("pictures: the states of the second round", "[app][first-start][pictures]") {
+    namespace t = openmoo2::test;
+    const fs::path root = fx::scratch("damage-pictures");
+    const c::EditionTable table = big_table();
+    make_big(root / "cut");
+    write_cut(root / "cut" / "A05.LBX");
+    make_big(root / "good");
+    fx::write_file(root / "empty" / "readme.txt", "nothing");
+    for (const Language language : {Language::english, Language::german}) {
+        {  // damaged, alone: no way on, and what helps
+            app::ImportFlow flow(config_for(root, table, language));
+            app::ImportScreen screen(flow, language, {});
+            flow.add_source(root / "cut");
+            flow.add_source(root / "empty");
+            flow.add_source(root / "missing");
+            flow.wait_idle();
+            (void)screen.tick();
+            flow.select(0);
+            (void)screen.tick();
+            t::import_picture(screen, "7-damaged-alone", language);
+            flow.select(2);  // the unreadable one: its sentence in the screen's language
+            (void)screen.tick();
+            t::import_picture(screen, "7-unreadable", language);
+            flow.add_source(root / "good");
+            flow.wait_idle();
+            flow.select(0);
+            (void)screen.tick();
+            t::import_picture(screen, "8-damaged-repairable", language);
+        }
+        {  // the check at work: a bar, the file and the Stop button
+            std::atomic<int> files{0};
+            std::atomic<bool> release{false};
+            app::FlowConfig cfg = config_for(root, table, language);
+            cfg.on_file_hook = [&](std::string_view) {
+                if (++files == 11) {
+                    for (int i = 0; i < 5000 && !release; ++i) {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                    }
+                }
+            };
+            app::ImportFlow flow(cfg);
+            app::ImportScreen screen(flow, language, {});
+            flow.add_source(root / "good");
+            for (int i = 0; i < 5000 && files < 11; ++i) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            (void)screen.tick();
+            t::import_picture(screen, "9-checking", language);
+            release = true;
+            flow.wait_idle();
+        }
+        {  // a full disk
+            app::FlowConfig cfg = config_for(root, table, language);
+            cfg.simulated_free_bytes = 3 * big_content(1).size() + 5;
+            fs::remove_all(root / "data");
+            app::ImportFlow flow(cfg);
+            app::ImportScreen screen(flow, language, {});
+            flow.add_source(root / "good");
+            flow.wait_idle();
+            (void)screen.tick();
+            flow.start_import();
+            flow.wait_idle();
+            (void)screen.tick();
+            t::import_picture(screen, "10-full-disk", language);
+            fs::remove_all(root / "data");
+        }
+        {  // opened again from the settings: Cancel, and the page after the import
+            bool restarted = false;
+            app::FlowConfig cfg = config_for(root, table, language);
+            cfg.finder = [root] { return std::vector<c::Candidate>{{c::SourceKind::folder, root / "good", "test"}}; };
+            app::ImportFlow flow(cfg);
+            app::ImportScreenHost host;
+            host.leave = [] { return ui::Transition::pop(); };
+            host.start_game = [&restarted] {
+                restarted = true;
+                return ui::Transition::quit();
+            };
+            app::ImportScreen screen(flow, language, std::move(host));
+            flow.search();
+            flow.wait_idle();
+            (void)screen.tick();
+            CHECK(screen.reopened());
+            t::import_picture(screen, "11-reopened", language);
+            flow.start_import();
+            flow.wait_idle();
+            (void)screen.tick();
+            t::import_picture(screen, "12-reopened-done", language);
+            CHECK(screen.handle(key_down(ui::Key::enter)).kind == ui::Transition::Kind::quit);
+            CHECK(restarted);
+            fs::remove_all(root / "data");
+        }
+    }
 }
