@@ -2502,10 +2502,28 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
         if (!c.hooks.battles_alone) {
             refresh_owner_marks(c);  // 0x8B7A5: the map comes back; step 41 may have changed whom the viewer has met
         }
-        finish_turn_reports(ts, rules);
+        if (ts.game_mode != kHotseatMode) {
+            finish_turn_reports(ts, rules);
+        }
         sync_shells(ts);
     }
     return rep;
+}
+
+void take_seat(TurnState& ts, const TurnRules& rules, PlayerId player) {
+    ts.current_player = static_cast<int>(player);
+    ts.council.current = ts.current_player;
+    const TurnHooks hooks;
+    TurnReport report;
+    Ctx c{ts, rules, hooks, report};
+    refresh_owner_marks(c);
+    finish_turn_reports(ts, rules);
+    sync_shells(ts);
+}
+
+// Whether the reports of `player` can be probed now.
+static bool reports_turn(const TurnState& ts, int player) {
+    return ts.players.u8(player, kCtl) == kHumanCtl && (ts.game_mode != kHotseatMode || player == ts.current_player);
 }
 
 void update_reports_done(TurnState& ts) {
@@ -2514,7 +2532,7 @@ void update_reports_done(TurnState& ts) {
     }
     for (int p = 0; p < ts.num_players && p < 8; ++p) {
         const std::uint8_t bit = static_cast<std::uint8_t>(1U << p);
-        if ((ts.reports_done & bit) != 0 || ts.players.u8(p, kCtl) != kHumanCtl) {
+        if ((ts.reports_done & bit) != 0 || !reports_turn(ts, p)) {
             continue;
         }
         // An empire without a target field has to choose one (0xFD911: only while field 0 counts as known).
@@ -2535,7 +2553,7 @@ void finish_turn_reports(TurnState& ts, const TurnRules& rules) {
     }
     constexpr int kShipOwnerByte = 0x63, kShipNewFlag = 0x80;
     for (int p = 0; p < ts.num_players && p < 8; ++p) {
-        if (ts.players.u8(p, kCtl) != kHumanCtl || mark_settled_stars(ts, p)) {
+        if (!reports_turn(ts, p) || mark_settled_stars(ts, p)) {
             continue;
         }
         bool any = false;

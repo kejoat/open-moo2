@@ -2339,7 +2339,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                 : std::format("The auto-save failed: {}", auto_save_error));
     }
     // After the reports of a human empire its new ships leave for the star their home sends them to (#248).
-    for (int p = 0; p < state->num_players; ++p) {
+    for (int p = 0; p < state->num_players && !seats; ++p) {
         if (state->players.u8(p, 0x24) == 0 && state->players.u8(p, 0x28) == 100) {
             if (const int sent = sim::send_new_ships(*state, rules, static_cast<sim::PlayerId>(p)); sent > 0) {
                 OPENMOO2_LOG_INFO("app", "empire {}: {} new ship(s) relocated", p, sent);

@@ -308,6 +308,15 @@ public:
     [[nodiscard]] render::Point panel_anchor(std::size_t icon) const;  // decides the corner of the fleet panel
     // Ends the turn as a click on TURN does (the T key, #234).
     [[nodiscard]] Transition press_turn() { return turn_handler_ ? turn_handler_() : Transition::stay(); }
+    // Several humans at one computer (docs/re/hotseat.md): a small banner in the upper frame for everyone whose turn is
+    // over. While one human is left the banners fly, else they hang still.
+    struct DoneBanners {
+        static constexpr std::size_t kFrames = 8, kStill = 5;
+        std::vector<std::array<std::shared_ptr<const render::Sprite>, kFrames>> banners{};
+        bool flying = false;
+    };
+    void set_done_banners(DoneBanners banners) { done_banners_ = std::move(banners); }
+
     // While this says yes the map presses TURN by itself as soon as it is open, as the original does after the player's
     // empire surrendered. Once per map, so a turn that cannot run does not repeat for ever.
     using TurnDemand = std::function<bool()>;
@@ -414,6 +423,7 @@ private:
     InfoHandler info_handler_{};
     DesignHandler design_handler_{};
     TurnHandler turn_handler_{};
+    DoneBanners done_banners_{};
     TurnDemand turn_demand_{};
     sim::GalaxyView view_;
     MapViewport viewport_;
