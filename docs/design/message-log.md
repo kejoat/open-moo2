@@ -1,0 +1,125 @@
+# Message log and run turns (issues #293 and #294)
+
+Status 2026-12-20. Two comforts of the Remake ([`comfort-features.md`](comfort-features.md)) that need the same thing:
+**one list of what happens in a turn**, with its kind and its place. Both are switches in the settings, exist in the
+Remake only and are forced off in Classic. Neither changes a rule, a random draw, the order of the windows after a turn
+or a byte of the original's saves.
+
+## One source: the events of a turn
+
+`app::collect_turn_events` (`app/turn_events.*`) reads, after a turn, what the windows after a turn already use, for the
+one empire that is played (`Session::viewer`):
+
+| Source | Kind | Place | Stops a run as |
+|---|---|---|---|
+| the news of the random events (`collect_turn_reports`, with the place its story names) | events | colony, star or empire | events |
+| a wave of invaders | events | none | events |
+| the records of the turn summary (`save::queued_messages`, worded by `ui::summary_texts`) | colonies, fleets, spies, diplomacy, research, leaders, events by the kind of the record | the colony the record names | a lost colony, a battle: battles; else the summary |
+| a finished research field | research | none | a question |
+| a ship arrived (the arrival report), an officer waits there | fleets, leaders | star | arrivals, leaders |
+| a leader reached a new level | leaders | none | leaders |
+| what the spies did | spies | none, or the colony | spies |
+| an empire speaks / asks | diplomacy | empire | diplomacy / a question |
+| a colony builds nothing, conquered people wait | colonies | colony | a question |
+| a ship waits for the colonise answer | fleets | star | a question |
+| a fleet of another empire is new at a star with a colony | fleets | fleet | other fleets |
+| a notice of the program (a failed auto-save), the end of the game | events | none | always |
+
+- The texts are the ones the windows show: the player's own E and R strings with the names filled in, the summary rows
+  of the turn summary. Where a window shows a scene without a sentence (a message of an empire, a finished field) the
+  log has a short sentence of its own, in English and German. Texts of the game stay out of the repository: the log
+  holds what the player's data said at run time.
+- It **only reads**. The windows' own routines are not called to collect; the sim's `next_*` functions run on a **copy**
+  of the game, and the reading commands (`ReadReport`, the answers that clear a question) are applied to that copy only,
+  so what is told never differs from what the windows show. No command, no draw, nothing written to the save.
+- **What the player may not know never enters**: the same state and the same view (`session_galaxy_view`) the screens use;
+  a fleet counts only when the viewer sees it. The log belongs to one empire; it is never filled for another one.
+- Fleets of others at a colony are "new" when they were not there after the last turn (kept in memory, not saved, so the
+  first turn after loading counts them as new).
+- Collection runs at the end of `end_turn`, before the save is written, only while the log or a run needs it.
+
+## The message log (#293)
+
+Key **M** on the galaxy map (switch `message_log`, default on) opens the window; M, Escape or a click beside closes it.
+It is built from the original's own parts like the settings dialog ([`native-look.md`](native-look.md), metal look):
+
+- Newest first: turn (`T12`, German `Z12`), a coloured letter for the kind (colonies C / K, research R / W, fleets and
+  battles F, spies S, diplomacy D, leaders L / A, events E; the letter says it as well as the colour), the text, a `>`
+  when the message has a place. A long text is shortened with "..."; the explanation below the list shows it in full.
+- **Filter** by kind: a row of seven switches (a click, or the keys 1 to 7; 0 or ALL KINDS shows everything). The choice
+  is kept while the program runs.
+- **Click** on a message with a place goes there: the star (the star box over the map), the colony (its screen), the fleet
+  (its panel) or the empire (the races screen). The log closes for it. A message without a place only shows its text.
+- Wheel, scroll bar, Up / Down / Page Up / Page Down / Home / End scroll; Enter or Space goes to the place of the marked
+  message.
+- It is a popup of 640x480, so on a wide canvas (up to 1280 columns) it stands in the middle as the settings dialog does.
+- The number of kept messages is limited (`log_keep`, 50 to 2000, default 500; the settings offer 100 to 2000): the oldest
+  go first. A line holds at most 240 bytes of text.
+
+### Where it is kept
+
+- **Remake save**: the ancillary section `mlog` ([`remake-save.md`](remake-save.md)), one line per message
+  `turn kind place number text`. A file without the section (every save of before) loads with an empty log; a program that
+  does not know the section keeps it and writes it back (ancillary).
+- **Saves in the original's format** (Classic, or an export of a Remake game): **no log**. The game then starts with an
+  empty log. Reason: the sidecar describes what is needed to *replay* a game (rules, options, the journal of commands); the log is
+  presentation only, derived from the turns, and the original has no place for it. Putting it into the sidecar would
+  make a file that Classic and the original never read grow with data nobody uses, and a stale sidecar (the save changed
+  after it was written) would show messages of another state. Classic keeps no log at all (forced off).
+- A game imported from an original save starts with an empty log.
+
+## Run turns (#294)
+
+Key **Shift + T** on the galaxy map (switch `run_turns`, default on; with it off Shift + T ends one turn as before) ends
+turns one after the other. A box in the original's help-box look (turn, how far, "press any key or click to stop") stands
+over the map between the turns; **any key or click** ends the run.
+
+It **stops before anything wants the player**, with a note on the map that says why:
+
+- **Always** (a question or a notice the program must show): a research field to choose, race picks again, an offer of a
+  leader, a colonise question, a request of another empire, a colony that builds nothing, conquered people, a tactical
+  battle (the turn pauses for it), a question of the warning before a turn, a notice of the program (a failed
+  auto-save), the end of the game, an error of the turn. A run **never answers a question**.
+- **By the settings** (each a switch, all on by default): `stop_arrivals`, `stop_fleets` (a new fleet of another empire
+  at a colony), `stop_battles`, `stop_diplomacy` (messages and contact), `stop_leaders`, `stop_spies`, `stop_events`,
+  `stop_summary` (the turn summary would open; the original's own switches for it decide that).
+- **The limit**: `run_limit` turns at most (1 to 100, default 20; the settings offer 5 to 100). The turn that reaches it
+  is shown as after a single turn.
+
+When nothing stops a run, the windows of the turn are **read as a click on each of them would**: the same commands in the same
+order, so a run of N turns ends in exactly the game N single turns with every window clicked away would reach (tested
+byte for byte). What they told is in the log. When a run stops, **all windows of that turn open** as after a single turn (so
+a window of a kind that does not stop is shown too, once, together with the one that stopped it).
+
+Autosaves work as with single turns (`end_turn` does them). Running turns is **off with more than one human** (hot seat) and
+says so.
+
+## Keys and settings
+
+M and Shift + T are in the F1 list ([`comfort-features.md`](comfort-features.md)). Settings rows (group "Controls"):
+Message log, Run turns, the eight "Running stops: ..." switches, Messages kept in the log, Turns in one run;
+file keys `message_log`, `run_turns`, `stop_*`, `log_keep`, `run_limit` ([`settings.md`](settings.md)).
+
+## Not done, decided
+
+- No extra button on the map's button bar or in the GAME menu: the bar is the original's art and the menu's lines are the
+  original's; the keys, the F1 list and the settings are the entry. A button is a later wish.
+- The audience text of a message of another empire is a scene with spoken wording drawn at random when it opens; the
+  log has a sentence of its own instead (the draw is not made for the log, it would change the game's random sequence).
+
+## Code
+
+| Part | Where |
+|---|---|
+| kinds, the log, its lines | `core/message_log.*` |
+| switches, limits | `core/comfort_features.hpp` (`kComfortFlags`, `log_keep`, `run_limit`) |
+| events of a turn, stop reasons | `app/turn_events.*`, `app/run_state.hpp` |
+| run, window of the log | `app/src/run_turns.*` |
+| the windows | `ui/message_log_screen.*`, `ui/run_status_screen.*` |
+| save | `save/remake_save.*` (`mlog`), `Sidecar::message_log` |
+
+## Tests
+
+`tests/core/message_log_test.cpp`, `tests/ui/message_log_screen_test.cpp`, `tests/ui/comfort_keys_log_test.cpp`,
+`tests/save/remake_save_log_test.cpp`, `tests/app/run_turns_test.cpp`, and with the player's data
+`tests/app/turn_events_data_test.cpp` (the events of real turns equal the windows, a run equals single turns byte for byte).

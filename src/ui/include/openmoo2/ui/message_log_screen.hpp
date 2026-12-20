@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The message log window (#293, docs/design/message-log.md): the messages of the last turns, newest first, in the look
+// of the original's dialogs (#233, native-look.md): the turn, a letter for the kind, the text. A row of switches
+// filters by kind; a click on a message that has a place goes there. Remake only. The window shows one empire's
+// messages: the caller hands in only those.
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/message_log.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+inline constexpr MetalPanel kLogPanel{{62, 22}, {236, 58}};
+inline constexpr std::size_t kLogLinesVisible = 17;  // the row of switches and 16 messages
+inline constexpr std::size_t kLogRowsVisible = kLogLinesVisible - 1;
+
+// Where the parts are (screen pixels); `visible_row` counts from the first message shown.
+[[nodiscard]] render::Rect log_row_rect(std::size_t visible_row) noexcept;
+[[nodiscard]] render::Rect log_chip_rect(std::size_t kind) noexcept;
+[[nodiscard]] render::Rect log_button_rect(std::size_t index) noexcept;  // 0 all kinds, 1 close
+[[nodiscard]] render::Rect log_scroll_rect() noexcept;
+
+class MessageLogScreen final : public Screen {
+public:
+    // What a click on a message with a place does: the screen that shows the place (the log closes for it), or a stay.
+    using Jump = std::function<Transition(const TurnEvent&)>;
+    // `events` newest first, all kinds. `mask` = the kinds shown; `filter_changed` hears of every change of it.
+    MessageLogScreen(std::shared_ptr<const MetalArt> art, std::vector<TurnEvent> events, Language language,
+                     std::uint8_t mask, Jump jump, std::function<void(std::uint8_t)> filter_changed = {});
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "message-log"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] std::uint8_t mask() const noexcept { return mask_; }
+    // The messages of the shown kinds, newest first.
+    [[nodiscard]] const std::vector<TurnEvent>& shown() const noexcept { return shown_; }
+    [[nodiscard]] const ListScroller& scroller() const noexcept { return scroller_; }
+    [[nodiscard]] std::optional<std::size_t> focus() const noexcept { return focus_; }
+    // The tooltip (comfort `tooltips`) at a screen point: the whole text of a message, the name of a kind; "" = none.
+    [[nodiscard]] std::string tooltip(render::Point at) const;
+
+private:
+    void toggle(std::size_t kind);
+    void show_all();
+    void refilter();
+    Transition close() const;
+    Transition go(std::size_t index);
+    [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
+    [[nodiscard]] std::optional<std::size_t> chip_at(render::Point at) const noexcept;
+    void move_focus(int direction);
+    Transition key(const InputEvent& event);
+
+    std::shared_ptr<const MetalArt> art_;
+    std::vector<TurnEvent> all_;
+    std::vector<TurnEvent> shown_{};
+    Language language_;
+    std::uint8_t mask_;
+    Jump jump_;
+    std::function<void(std::uint8_t)> filter_changed_;
+    ListScroller scroller_;
+    ButtonRow buttons_;
+    std::optional<std::size_t> focus_{};       // the message the explanation belongs to
+    std::optional<std::size_t> chip_focus_{};  // or the kind switch under the pointer
+};
+
+}  // namespace openmoo2::ui

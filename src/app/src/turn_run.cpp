@@ -21,6 +21,7 @@
 #include "battle_questions.hpp"
 #include "fleet_handlers.hpp"
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
@@ -270,6 +271,7 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
         }
         OPENMOO2_LOG_ERROR("app", "{}", seats.error());
     }
+    const bool running = run_after_turn(session, err.empty());  // #294: reads the windows of a quiet turn
     auto next = build_galaxy_map(session, name);
     if (!next) {
         OPENMOO2_LOG_ERROR("app", "{}", next.error());
@@ -279,6 +281,9 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
         arm_research_prompt(session, **next);
         arm_next_turn(session, **next);
         arm_turn_box(session, **next);
+        if (running) {
+            arm_run_turns(session, **next);
+        }
     }
     if (session.game_end) {
         // The game is over: clips, score screens and the hall of fame take the map's place (#207).
@@ -310,9 +315,11 @@ public:
             if (auto call = call_human(human_of(worker_->question()))) {
                 return ui::Transition::push(std::move(call));
             }
+            stop_run(session_, "Run stopped at a battle.", "Durchlauf bei einem Kampf angehalten.");
             return question_screen();
         }
         if (state == TurnWorker::State::battle) {
+            stop_run(session_, "Run stopped at a battle.", "Durchlauf bei einem Kampf angehalten.");
             backdrop_.reset();
             if (auto call = call_human(human_of(worker_->battle()))) {
                 return ui::Transition::push(std::move(call));

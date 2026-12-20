@@ -1,0 +1,494 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/turn_events.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <initializer_list>
+#include <span>
+#include <string_view>
+#include <vector>
+
+#include "battle_questions.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/leaders_screen.hpp"
+#include "openmoo2/save/message_queue.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/picks_again.hpp"
+#include "openmoo2/sim/summary_messages.hpp"
+#include "openmoo2/sim/turn_reports.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
+#include "openmoo2/ui/info_screen.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::int64_t kFirstStardate = 35000;  // the original shows nothing at the start of a game
+constexpr std::size_t kFirstFieldStateByte = 0xC4, kTargetFieldByte = 0x321;
+constexpr std::uint8_t kFieldKnown = 3;
+constexpr std::size_t kStarColoniesByte = 0x38;  // bit per empire with a colony or outpost there
+constexpr std::size_t kFirstApplicationName = 83, kFirstBuildingName = 295;
+// The texts of the player's data the windows use (the same numbers as turn_windows.cpp).
+constexpr std::size_t kEStringArrival = 456, kEStringLeaderLevel = 1;
+constexpr std::size_t kRStringOwnTheft = 169, kRStringOwnSabotage = 170, kRStringFramed = 171, kRStringTheft = 172,
+                      kRStringSabotage = 173, kRStringColonise = 175, kRStringOutpost = 176;
+constexpr int kMaxLoop = 64;  // no window list is longer; a guard against a read that does nothing
+
+bool de(const Session& s) {
+    return s.language == Language::german;
+}
+std::string tr(const Session& s, std::string_view english, std::string_view german) {
+    return std::string{de(s) ? german : english};
+}
+// A format of the program's own texts (runtime strings, so vformat).
+template <class... A>
+std::string fmt(std::string_view format, const A&... args) {
+    return std::vformat(format, std::make_format_args(args...));
+}
+
+// The game's texts are ASCII (the fonts map the codes to letters); anything else would break the UTF-8 of the log.
+std::string clean(std::string_view text) {
+    std::string out;
+    for (const char c : text) {
+        const auto u = static_cast<unsigned char>(c);
+        out += u < 0x20 || u == 0x7F ? ' ' : (u >= 0x80 ? '?' : c);
+    }
+    return out;
+}
+
+std::string star_name(const Session& s, int star) {
+    return s.save && star >= 0 && static_cast<std::size_t>(star) < s.save->stars.size()
+               ? clean(s.save->stars[static_cast<std::size_t>(star)].name)
+               : std::string{};
+}
+std::string race_name(const Session& s, int empire) {
+    if (empire >= 0 && static_cast<std::size_t>(empire) < s.save->players.size()) {
+        return clean(s.save->players[static_cast<std::size_t>(empire)].race);
+    }
+    return std::string{tr(s, "monsters", "Monster")};
+}
+
+// A format of the player's own E or R strings with its names; empty when the data has none.
+std::string e_text(const Session& s, std::size_t n, std::span<const FormatArg> args) {
+    if (!s.assets) {
+        return {};
+    }
+    auto table = s.assets->e_strings();
+    auto format = table ? (*table)->at(n) : decltype((*table)->at(n)){Unexpected{formats::TextError{}}};
+    return format ? clean(format_game_text(std::string{*format}, args)) : std::string{};
+}
+std::string r_text(const Session& s, std::size_t n, std::span<const FormatArg> args) {
+    if (!s.assets) {
+        return {};
+    }
+    auto table = s.assets->r_strings();
+    auto format = table ? (*table)->at(n) : decltype((*table)->at(n)){Unexpected{formats::TextError{}}};
+    return format ? clean(format_game_text(std::string{*format}, args)) : std::string{};
+}
+std::string tech_name(const Session& s, std::size_t n) {
+    if (!s.assets) {
+        return {};
+    }
+    auto names = s.assets->tech_names();
+    return names && n < (*names)->size() ? clean((**names)[n]) : std::string{};
+}
+
+// The collected events with the turn they belong to.
+struct Sink {
+    Session& session;
+    CollectedTurn out{};
+    int turn = 0;
+    void add(EventKind kind, EventPlace place, int number, std::string text, StopCause cause, bool logged = true) {
+        out.events.push_back({TurnEvent{kind, turn, place, number, clean(text)}, cause, logged});
+    }
+    // A reason to stop that is no message.
+    void ask(std::string why) {
+        add(EventKind::event, EventPlace::none, 0, std::move(why), StopCause::question, false);
+    }
+};
+
+// The planet's name as the game prints it, of a colony slot of `ts`.
+std::string colony_planet(Session& s, const sim::TurnState& ts, int colony) {
+    const int planet = ts.colonies.i16(colony, 2);
+    if (planet < 0 || planet >= ts.planets.count()) {
+        return {};
+    }
+    return clean(printed_planet_name(s, static_cast<std::uint16_t>(ts.planets.u8(planet, 2)),
+                                     static_cast<std::uint16_t>(planet)));
+}
+
+// The kind, place and stop of a record of the turn summary.
+struct RecordClass {
+    EventKind kind = EventKind::event;
+    bool battle = false;
+};
+RecordClass classify(const sim::Message& m) {
+    using K = sim::MessageKind;
+    switch (static_cast<K>(m.kind)) {
+        case K::colony:
+            return {m.u8(3) == static_cast<int>(sim::ColonyNote::annihilated) ? EventKind::fleet : EventKind::colony,
+                    m.u8(3) == static_cast<int>(sim::ColonyNote::annihilated)};
+        case K::treasury:
+            return {EventKind::colony, false};
+        case K::ship_scrapped:
+            return {EventKind::fleet, false};
+        case K::colony_lost:
+        case K::retreat_losses:
+            return {EventKind::fleet, true};
+        case K::spy_lost:
+        case K::defending_spies_lost:
+        case K::spy_caught:
+            return {EventKind::spy, false};
+        case K::treaty:
+            return {EventKind::diplomacy, false};
+        case K::artifacts:
+            return {EventKind::research, false};
+        case K::leader_dismissed:
+            return {EventKind::leader, false};
+        default:
+            return {EventKind::event, false};
+    }
+}
+
+}  // namespace
+
+TurnEvent news_event(const Session& session, const sim::TurnState& state, const sim::StoryArgs& args,
+                     std::string_view text) {
+    TurnEvent event{.kind = EventKind::event, .text = clean(text)};
+    event.turn = static_cast<int>(state.stardate - kFirstStardate);
+    const int viewer = session.viewer;
+    const auto planet_star = [&](int colony) {
+        const int planet = state.colonies.i16(colony, 2);
+        return planet >= 0 && planet < state.planets.count() ? state.planets.u8(planet, 2) : -1;
+    };
+    if (args.colony && *args.colony >= 0 && *args.colony < state.colonies.count() &&
+        state.colonies.i8(*args.colony, 0) == viewer) {
+        event.place = EventPlace::colony;
+        event.number = *args.colony;
+    } else if (const int star = args.star ? *args.star : (args.colony ? planet_star(*args.colony) : -1);
+               star >= 0 && star < state.stars.count()) {
+        event.place = EventPlace::star;
+        event.number = star;
+    } else if (const int other = args.subject != viewer && args.subject >= 0 ? args.subject : args.second;
+               other >= 0 && other != viewer && other < state.num_players) {
+        event.place = EventPlace::empire;
+        event.number = other;
+    }
+    return event;
+}
+
+bool stop_wanted(StopCause cause, const ComfortFeatures& c) noexcept {
+    switch (cause) {
+        case StopCause::arrival:
+            return c.stop_arrivals;
+        case StopCause::fleet:
+            return c.stop_fleets;
+        case StopCause::battle:
+            return c.stop_battles;
+        case StopCause::diplomacy:
+            return c.stop_diplomacy;
+        case StopCause::leader:
+            return c.stop_leaders;
+        case StopCause::spy:
+            return c.stop_spies;
+        case StopCause::event:
+            return c.stop_events;
+        case StopCause::summary:
+            return c.stop_summary;
+        case StopCause::none:
+            return false;
+        case StopCause::question:
+        case StopCause::notice:
+        case StopCause::game_end:
+            return true;
+    }
+    return true;
+}
+
+CollectedTurn collect_turn_events(Session& session) {
+    Sink sink{session};
+    if (!session.save || session.viewer >= 8) {
+        return {};
+    }
+    const auto viewer = static_cast<sim::PlayerId>(session.viewer);
+    sink.turn = static_cast<int>(static_cast<std::int64_t>(session.save->header.stardate_x10) - kFirstStardate);
+    // What the program itself tells.
+    if (session.pending_invaders) {
+        sink.add(EventKind::event, EventPlace::none, 0,
+                 tr(session, "A wave of invaders is coming.", "Eine Invasionswelle naht."), StopCause::event);
+    }
+    for (const TurnEvent& news : session.news_events) {
+        sink.add(news.kind, news.place, news.number, news.text, StopCause::event);
+    }
+    for (const std::string& report : session.pending_reports) {
+        sink.add(EventKind::event, EventPlace::none, 0, report, StopCause::notice);
+    }
+    if (session.game_end) {
+        sink.add(EventKind::event, EventPlace::none, 0, tr(session, "The game is over.", "Das Spiel ist zu Ende."),
+                 StopCause::game_end);
+    }
+    auto state = save::to_turn_state(*session.save, session.save_name);
+    if (!state) {
+        OPENMOO2_LOG_WARN("app", "events of the turn: {}", state.error().message);
+        sink.ask(tr(session, "The game cannot be read.", "Das Spiel ist nicht lesbar."));
+        return std::move(sink.out);
+    }
+    // The records of the turn summary: the log keeps all of them, the summary window only the ones the player's
+    // switches open it for.
+    if (session.assets) {
+        const bool spy_word_first = session.assets->language() == 4;
+        std::vector<sim::MessageRecord> records = save::queued_messages(*session.save, viewer);
+        std::vector<sim::SummaryMessage> messages;
+        messages.reserve(records.size());
+        for (const sim::MessageRecord& record : records) {
+            messages.push_back(sim::summary_message(*state, viewer, record, spy_word_first));
+        }
+        auto texts = ui::summary_texts(*session.assets, messages);
+        if (texts && texts->size() == messages.size()) {
+            for (std::size_t i = 0; i < messages.size(); ++i) {
+                if ((*texts)[i].empty()) {
+                    continue;
+                }
+                const sim::Message m = sim::message_from_bytes(records[i]);
+                const RecordClass c = classify(m);
+                const bool colony = messages[i].colony >= 0;
+                sink.add(c.kind, colony ? EventPlace::colony : EventPlace::none, colony ? messages[i].colony : 0,
+                         (*texts)[i], c.battle ? StopCause::battle : StopCause::none);
+            }
+        } else {
+            OPENMOO2_LOG_WARN("app", "events of the turn: summary texts: {}", texts ? "wrong count" : texts.error());
+        }
+        if (session.pending_summary) {
+            sink.add(EventKind::event, EventPlace::none, 0, {}, StopCause::summary, false);
+        }
+    }
+    // The windows that look at the game (they open only while the reports of the turn are not through).
+    if (!session.rules || state->stardate == kFirstStardate || ((state->reports_done >> viewer) & 1) != 0) {
+        return std::move(sink.out);
+    }
+    const auto rules = session_turn_rules(session);
+    // The choices that need the player.
+    if (const auto finished = sim::next_breakthrough(*state, session.rules->research, viewer)) {
+        const std::string field = tech_name(session, finished->field);
+        sink.add(EventKind::research, EventPlace::none, 0,
+                 field.empty() ? tr(session, "A research field is finished.", "Ein Forschungsgebiet ist abgeschlossen.")
+                               : fmt("{}: {}", tr(session, "Research finished", "Forschung abgeschlossen"), field),
+                 StopCause::question);
+    }
+    const auto player_byte = [&](std::size_t at) { return session.save->players[session.viewer].raw[at]; };
+    if (viewer < static_cast<int>(session.save->players.size()) && player_byte(kTargetFieldByte) == 0 &&
+        player_byte(kFirstFieldStateByte) == kFieldKnown) {
+        sink.ask(tr(session, "A research field has to be chosen.", "Ein Forschungsgebiet muss gewählt werden."));
+    }
+    if (sim::pending_picks_again(*state, session.rules->picks_again, viewer)) {
+        sink.ask(tr(session, "Race picks can be chosen again.", "Die Rassenmerkmale können neu gewählt werden."));
+    }
+    if (auto offer = save::to_leader_offer_view(*session.save, viewer, session.rules->economy, session.rules->leaders,
+                                                session.save_name);
+        offer && *offer) {
+        sink.add(
+            EventKind::leader, EventPlace::none, 0,
+            tr(session, "A leader offers to join your empire.", "Ein Anführer bietet an, dein Reich zu verstärken."),
+            StopCause::question);
+    }
+    if (const auto q = sim::next_colonise_question(*state, viewer)) {
+        const std::string star = star_name(session, q->star);
+        const std::string planet = q->planet != sim::kNoColonisePlanet && q->planet < session.save->planets.size()
+                                       ? printed_planet_name(session, q->star, q->planet)
+                                       : std::string{};
+        std::string text = planet.empty() ? std::string{}
+                                          : r_text(session, q->outpost ? kRStringOutpost : kRStringColonise,
+                                                   std::array<FormatArg, 1>{std::string_view{planet}});
+        if (text.empty()) {
+            text = fmt(tr(session, "A ship at {} waits for your order to settle.",
+                          "Ein Schiff bei {} wartet auf den Befehl zur Besiedlung."),
+                       star);
+        }
+        sink.add(EventKind::fleet, EventPlace::star, q->star, text, StopCause::question);
+    }
+    // The windows that only tell: read on a copy, as a player who clicks every one away would.
+    sim::TurnState ts = *state;
+    const auto read = [&](sim::ReadReport::Kind kind, int number, std::uint8_t wordings = 0) {
+        return sim::apply_command(ts, *rules,
+                                  sim::Command{.player = session.viewer,
+                                               .order = sim::ReadReport{.kind = kind,
+                                                                        .number = static_cast<std::uint8_t>(number),
+                                                                        .wordings = wordings}})
+            .ok();
+    };
+    for (int n = 0; n < kMaxLoop; ++n) {
+        const auto report = sim::next_arrival_report(ts, viewer);
+        if (!report) {
+            break;
+        }
+        const std::string star = star_name(session, report->star);
+        std::string text = e_text(session, kEStringArrival, std::array<FormatArg, 1>{std::string_view{star}});
+        if (text.empty()) {
+            text = fmt(tr(session, "Ships have arrived at {}.", "Schiffe sind bei {} angekommen."), star);
+        }
+        sink.add(EventKind::fleet, EventPlace::star, report->star, text, StopCause::arrival);
+        if (report->leader >= 0) {
+            sink.add(EventKind::leader, EventPlace::star, report->star,
+                     fmt(tr(session, "An officer waits at {}.", "Bei {} wartet ein Offizier."), star),
+                     StopCause::leader);
+        }
+        if (!read(sim::ReadReport::Kind::arrival, report->star)) {
+            break;
+        }
+    }
+    for (int n = 0; n < kMaxLoop; ++n) {
+        const auto leader = sim::next_leader_level(ts, viewer);
+        if (!leader) {
+            break;
+        }
+        const std::string name = clean(leader_name(ts.leaders, *leader));
+        std::string text = e_text(session, kEStringLeaderLevel, std::array<FormatArg, 1>{std::string_view{name}});
+        if (text.empty()) {
+            text = fmt(tr(session, "{} has reached a new level.", "{} hat eine neue Stufe erreicht."), name);
+        }
+        sink.add(EventKind::leader, EventPlace::none, 0, text, StopCause::leader);
+        if (!read(sim::ReadReport::Kind::leader, *leader)) {
+            break;
+        }
+    }
+    for (int n = 0; n < kMaxLoop; ++n) {
+        const auto deed = sim::next_spy_deed(ts, viewer);
+        if (!deed) {
+            break;
+        }
+        const std::string culprit = race_name(session, deed->other);
+        const std::string tech = tech_name(session, kFirstApplicationName + deed->tech);
+        const std::string building = tech_name(session, kFirstBuildingName + deed->building);
+        const std::uint16_t star =
+            deed->planet < session.save->planets.size() ? session.save->planets[deed->planet].star : 0;
+        const std::string planet = printed_planet_name(session, star, deed->planet);
+        const auto args = [&](std::initializer_list<std::string_view> words) {
+            return std::vector<FormatArg>(words.begin(), words.end());
+        };
+        std::string text;
+        if (deed->own) {
+            text = deed->sabotage ? r_text(session, kRStringOwnSabotage, args({culprit, building, planet}))
+                                  : r_text(session, kRStringOwnTheft, args({tech, culprit}));
+            if (deed->framed >= 0) {
+                text += r_text(session, kRStringFramed, args({race_name(session, deed->framed)}));
+            }
+        } else {
+            text = deed->sabotage ? r_text(session, kRStringSabotage, args({culprit, building, planet}))
+                                  : r_text(session, kRStringTheft, args({culprit, tech}));
+        }
+        if (text.empty()) {
+            text = deed->sabotage
+                       ? tr(session, "A spy sabotaged a building.", "Ein Spion hat ein Gebäude sabotiert.")
+                       : tr(session, "A spy stole a technology.", "Ein Spion hat eine Technologie gestohlen.");
+        }
+        sink.add(EventKind::spy, deed->sabotage ? EventPlace::colony : EventPlace::none, 0, text, StopCause::spy);
+        if (!read(sim::ReadReport::Kind::spies, deed->record)) {
+            break;
+        }
+    }
+    for (int n = 0; n < kMaxLoop; ++n) {
+        const auto message = sim::next_empire_message(ts, viewer);
+        if (!message) {
+            break;
+        }
+        const std::string race = race_name(session, message->empire);
+        const bool question = sim::is_proposal_message(message->message);
+        sink.add(EventKind::diplomacy, EventPlace::empire, message->empire,
+                 fmt(question ? tr(session, "{} asks something of you.", "{} fragt dich etwas.")
+                              : tr(session, "{} sends a message.", "{} schickt eine Nachricht."),
+                     race),
+                 question ? StopCause::question : StopCause::diplomacy);
+        const bool done = question
+                              ? sim::apply_command(ts, *rules,
+                                                   sim::Command{.player = session.viewer,
+                                                                .order = sim::AnswerEmpire{.empire = message->empire}})
+                                    .ok()
+                              : read(sim::ReadReport::Kind::message, message->empire);
+        if (!done) {
+            break;
+        }
+    }
+    for (int n = 0; n < kMaxLoop; ++n) {
+        const auto colony = sim::next_idle_colony(ts, viewer);
+        if (!colony) {
+            break;
+        }
+        const std::string planet = colony_planet(session, ts, *colony);
+        sink.add(EventKind::colony, EventPlace::colony, *colony,
+                 fmt(tr(session, "{} builds nothing.", "{} baut nichts."), planet), StopCause::question);
+        sim::SetBuildQueue trade{.colony = *colony};
+        trade.items[0] = sim::kQueueTradeGoods;
+        trade.autobuild = ts.colonies.u8(*colony, 0x129) != 0;
+        if (!sim::apply_command(ts, *rules, sim::Command{.player = session.viewer, .order = trade}).ok()) {
+            break;
+        }
+    }
+    for (int n = 0; n < kMaxLoop; ++n) {
+        const auto colony = sim::next_conquered_colony(ts, viewer);
+        if (!colony) {
+            break;
+        }
+        sink.add(
+            EventKind::colony, EventPlace::colony, *colony,
+            tr(session, "Conquered people wait for your decision.", "Eroberte Bewohner warten auf deine Entscheidung."),
+            StopCause::question);
+        if (!sim::apply_command(ts, *rules,
+                                sim::Command{.player = session.viewer, .order = sim::TreatConquered{.colony = *colony}})
+                 .ok()) {
+            break;
+        }
+    }
+    // Fleets of others at a star with a colony of the viewer, as far as the viewer sees them.
+    if (const auto view = session_galaxy_view(session)) {
+        for (const sim::FleetSight& fleet : view->fleets) {
+            if (fleet.owner == viewer || fleet.members.empty() || fleet.members.front() >= session.save->ships.size()) {
+                continue;
+            }
+            const int word = session.save->ships[fleet.members.front()].star_or_trip;
+            const int star = word >= 1000 ? word - 1000 : (word >= 500 ? word - 500 : word);
+            if (star < 0 || star >= static_cast<int>(session.save->stars.size()) ||
+                ((session.save->stars[static_cast<std::size_t>(star)].raw[kStarColoniesByte] >> viewer) & 1) == 0) {
+                continue;
+            }
+            const std::pair<std::uint8_t, std::uint16_t> key{fleet.owner, static_cast<std::uint16_t>(star)};
+            if (std::ranges::find(sink.out.fleets_now, key) != sink.out.fleets_now.end()) {
+                continue;
+            }
+            sink.out.fleets_now.push_back(key);
+            const bool seen = std::ranges::find(session.log.seen_fleets, key) != session.log.seen_fleets.end();
+            if (!seen) {
+                const std::string race = race_name(session, fleet.owner);
+                sink.add(EventKind::fleet, EventPlace::fleet, fleet.members.front(),
+                         fmt(tr(session, "A fleet of {} is at {}.", "Eine Flotte von {} steht bei {}."), race,
+                             star_name(session, star)),
+                         StopCause::fleet);
+            }
+        }
+    }
+    return std::move(sink.out);
+}
+
+void record_turn_events(Session& session) {
+    session.run.pending.clear();
+    if (!session.comforts.message_log && !session.run.active) {
+        session.news_events.clear();
+        return;  // nobody asks for it
+    }
+    CollectedTurn turn = collect_turn_events(session);
+    session.news_events.clear();
+    session.log.seen_fleets = std::move(turn.fleets_now);
+    session.log.set_limit(static_cast<std::size_t>(session.comforts.log_keep));
+    for (CollectedEvent& e : turn.events) {
+        if (e.logged && session.comforts.message_log) {
+            session.log.add(e.event);
+        }
+        session.run.pending.push_back({e.cause, std::move(e.event.text)});
+    }
+}
+
+}  // namespace openmoo2::app

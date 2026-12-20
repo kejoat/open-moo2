@@ -54,6 +54,7 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | `TABL` | binary, critical, repeated | one record table (below) |
 | `BLOB` | binary, critical, repeated | one block of the original's file that the remake does not model as named data yet (below) |
 | `jrnl` | text, ancillary | the command journal: one `<stardate x 10> <command text>` per line, oldest first ([`commands.md`](commands.md)) |
+| `mlog` | text, ancillary | the message log (#293, [`message-log.md`](message-log.md)): one line per message, oldest first, `<turn> <kind> <place> <number> <text>`; the text is UTF-8 without control characters, a line has at most 1024 bytes. Written only when the log is not empty; a file without it has an empty log, and the pinned compatibility hash of a game without a log is unchanged. It is not in the sidecar of an exported game |
 | `SUMS` | binary, critical | SHA-256 of everything before |
 
 **`META` keys:**

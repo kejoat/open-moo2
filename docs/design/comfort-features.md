@@ -37,7 +37,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K6 | **Mouse wheel in every list** | medium | S | on | **built** (`wheel_lists`) |
 | K7 | **Zoom and scroll the map** with the wheel and the keys | medium, high in large galaxies | M | on | built with the wide map (#164, [`widescreen.md`](widescreen.md)), not here |
 | K8 | **Tooltips** where the original shows only a picture | high for new players | S | off | **built** (`tooltips`): the map's panel, the colony screen, the lists |
-| K9 | Faster repeated turns: run on until something happens | medium | M | off | planned: #294 |
+| K9 | **Run turns**: end turns one after the other until something wants the player (Shift + T) | medium | M | on | **built** (`run_turns`, `stop_*`, #294, [`message-log.md`](message-log.md)) |
 | K10 | Default build list for new colonies | high | L | off | planned: #295; it gives orders, so it belongs to the commands (and to network play), not to the view |
 | K14 | **Colonies list**: a right click on a name shows the planet (picture and description), the stars of the small map can be hovered and clicked | medium | S | on | **built** (#251). Both exist in the original's code but never appear there ([`colonies-list.md`](../re/colonies-list.md)); Classic leaves them out |
 | K11 | Own keys (change the key of an action) | medium | M | - | planned: #299 |
@@ -48,7 +48,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 
 | Comfort | Issue | Milestone |
 |---|---|---|
-| Message log: read all reports again, jump to the place | #293 | 1.0 |
+| **Message log** (M): read all reports again, jump to the place | #293 (**built**, [`message-log.md`](message-log.md)) | 1.0 |
 | Accessibility: colours for the colour-blind, larger text | #297 | 1.0 |
 | Find a star, planet or leader by name | #298 | 1.0 |
 | Watch replays of own games | #300 | 1.0 |
@@ -81,6 +81,8 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | I | the information screen |
 | D | ship design (from before, always) |
 | T | end the turn |
+| M | the message log (#293) |
+| Shift + T | run turns until something wants the player (#294) |
 | Tab | the build screen of the next colony that builds nothing |
 | Shift + Tab | the next own fleet that stands at a star without an order |
 | F5, F9 | quick save, quick load |
@@ -130,4 +132,4 @@ A new switch needs one line in `kComfortFlags`; the settings file and the settin
 ## Tests
 
 `tests/core/comfort_settings_test.cpp`, `tests/ui/comfort_keys_test.cpp`, `tests/ui/comfort_layer_test.cpp`, `tests/ui/settings_screen_test.cpp`,
-`tests/ui/tooltips_test.cpp`, `tests/app/comforts_test.cpp`.
+`tests/ui/tooltips_test.cpp`, `tests/app/comforts_test.cpp`; the log and the run: [`message-log.md`](message-log.md).

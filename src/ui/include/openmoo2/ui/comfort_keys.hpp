@@ -28,6 +28,8 @@ enum class ComfortAction : std::uint8_t {
     next_fleet,   // the next own fleet that waits at a star without orders
     quick_save,
     quick_load,
+    message_log,  // the message log (#293)
+    run_turns,    // end turns one after the other until something wants the player (#294)
 };
 
 // True for the screens of a running game that close with Escape and leave nothing unfinished: the galaxy map, the lists

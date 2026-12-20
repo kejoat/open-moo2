@@ -62,6 +62,9 @@ struct Sidecar {
     // The command journal (`command` lines): the text form of every player command the program applied to this game,
     // each prefixed with the stardate x 10 it was given at (docs/design/commands.md "Journal"), oldest first.
     std::vector<std::string> journal{};
+    // The message log of a Remake game (#293, one line per message, core/message_log.hpp). It is part of the Remake
+    // save (section `mlog`) and never written to a sidecar file: a game given back to the original starts without one.
+    std::vector<std::string> message_log{};
     // The invaders' tables (`invader-prices`, is_invader_prices); empty = the rule values (also every game without the
     // fix option, whose tables the original does not save).
     std::string invader_prices{};

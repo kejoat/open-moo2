@@ -7,6 +7,7 @@
 #include <system_error>
 #include <utility>
 
+#include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -26,6 +27,7 @@
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/message_log_screen.hpp"
 #include "openmoo2/ui/tooltips.hpp"
 
 namespace openmoo2::app {
@@ -191,6 +193,9 @@ std::string Comforts::tooltip(render::Point at) {
         const auto& values = map->view().values;
         return values ? ui::map_panel_tooltip(at, width_, *values, session_.language) : std::string{};
     }
+    if (const auto* log = dynamic_cast<const ui::MessageLogScreen*>(top)) {
+        return log->tooltip(at);
+    }
     if (const auto* colony = dynamic_cast<const ui::ColonyScreen*>(top)) {
         return ui::colony_tooltip(at, colony->view(), session_.language, colony->places());
     }
@@ -265,6 +270,16 @@ void Comforts::run(ui::ComfortAction action) {
             return;
         case ui::ComfortAction::next_fleet:
             jump_to_fleet();
+            return;
+        case ui::ComfortAction::message_log:
+            if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(stack_.top())) {
+                stack_.request(open_message_log(session_, *map));
+            }
+            return;
+        case ui::ComfortAction::run_turns:
+            if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(stack_.top())) {
+                stack_.request(start_run(session_, *map));
+            }
             return;
         default:
             open(action);
@@ -441,6 +456,11 @@ void Comforts::tick() {
         last_fleet_star_.reset();
     }
     refresh_star_marks();
+    if (!session_.run.note_english.empty()) {  // why the run of turns ended (#294)
+        message(session_.run.note_english, session_.run.note_german);
+        session_.run.note_english.clear();
+        session_.run.note_german.clear();
+    }
     if (const ui::Screen* top = stack_.finished() || stack_.empty() ? nullptr : stack_.top(); top != last_top_) {
         last_top_ = top;
         layer_.hide_tooltip();

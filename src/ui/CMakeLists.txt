@@ -101,6 +101,8 @@ openmoo2_add_module(ui
         src/research_screen.cpp
         src/rules_screen.cpp
         src/screen_stack.cpp
+        src/message_log_screen.cpp
+        src/run_status_screen.cpp
         src/settings_screen.cpp
         src/ship_design_screen.cpp
         src/ship_design_edit.cpp

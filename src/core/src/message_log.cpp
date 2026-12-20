@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/core/message_log.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <format>
+
+namespace openmoo2 {
+namespace {
+
+struct KindInfo {
+    std::string_view key;
+    char sign_en;
+    char sign_de;
+    std::string_view name_en;
+    std::string_view name_de;
+};
+
+constexpr std::array<KindInfo, kEventKindCount> kKinds{{
+    {"colony", 'C', 'K', "Colonies", "Kolonien"},
+    {"research", 'R', 'W', "Research", "Forschung"},
+    {"fleet", 'F', 'F', "Fleets and battles", "Flotten und Kämpfe"},
+    {"spy", 'S', 'S', "Spies", "Spione"},
+    {"diplomacy", 'D', 'D', "Diplomacy", "Diplomatie"},
+    {"leader", 'L', 'A', "Leaders", "Anführer"},
+    {"event", 'E', 'E', "Events", "Ereignisse"},
+}};
+
+constexpr std::array<std::string_view, 5> kPlaceKeys{"none", "star", "colony", "fleet", "empire"};
+
+// Cuts `text` at `max` bytes without splitting a UTF-8 character.
+std::string cut(std::string_view text, std::size_t max) {
+    if (text.size() > max) {
+        std::size_t end = max;
+        while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0U) == 0x80U) {
+            --end;
+        }
+        text = text.substr(0, end);
+    }
+    return std::string{text};
+}
+
+bool read_int(std::string_view& rest, std::int32_t& out) {
+    const std::size_t blank = rest.find(' ');
+    const std::string_view word = rest.substr(0, blank);
+    const auto [end, ec] = std::from_chars(word.data(), word.data() + word.size(), out);
+    if (word.empty() || ec != std::errc{} || end != word.data() + word.size()) {
+        return false;
+    }
+    rest = blank == std::string_view::npos ? std::string_view{} : rest.substr(blank + 1);
+    return true;
+}
+
+std::string_view read_word(std::string_view& rest) {
+    const std::size_t blank = rest.find(' ');
+    const std::string_view word = rest.substr(0, blank);
+    rest = blank == std::string_view::npos ? std::string_view{} : rest.substr(blank + 1);
+    return word;
+}
+
+}  // namespace
+
+std::string_view event_kind_key(EventKind kind) noexcept {
+    return kKinds[static_cast<std::size_t>(kind)].key;
+}
+
+std::optional<EventKind> event_kind_from_key(std::string_view key) noexcept {
+    for (std::size_t i = 0; i < kKinds.size(); ++i) {
+        if (kKinds[i].key == key) {
+            return static_cast<EventKind>(i);
+        }
+    }
+    return std::nullopt;
+}
+
+char event_kind_sign(EventKind kind, bool german) noexcept {
+    const KindInfo& k = kKinds[static_cast<std::size_t>(kind)];
+    return german ? k.sign_de : k.sign_en;
+}
+
+std::string_view event_kind_name(EventKind kind, bool german) noexcept {
+    const KindInfo& k = kKinds[static_cast<std::size_t>(kind)];
+    return german ? k.name_de : k.name_en;
+}
+
+std::string event_to_line(const TurnEvent& event) {
+    std::string text = cut(event.text, kEventTextMax);
+    for (char& c : text) {
+        if (static_cast<unsigned char>(c) < 0x20 || c == 0x7F) {
+            c = ' ';
+        }
+    }
+    return std::format("{} {} {} {} {}", event.turn, event_kind_key(event.kind),
+                       kPlaceKeys[static_cast<std::size_t>(event.place)], event.number, text);
+}
+
+std::optional<TurnEvent> event_from_line(std::string_view line) {
+    TurnEvent event;
+    std::string_view rest = line;
+    if (!read_int(rest, event.turn)) {
+        return std::nullopt;
+    }
+    const auto kind = event_kind_from_key(read_word(rest));
+    if (!kind) {
+        return std::nullopt;
+    }
+    event.kind = *kind;
+    const std::string_view place = read_word(rest);
+    const auto found = std::ranges::find(kPlaceKeys, place);
+    if (found == kPlaceKeys.end() || !read_int(rest, event.number)) {
+        return std::nullopt;
+    }
+    event.place = static_cast<EventPlace>(found - kPlaceKeys.begin());
+    event.text = cut(rest, kEventTextMax);
+    return event;
+}
+
+void MessageLog::add(TurnEvent event) {
+    event.text = cut(event.text, kEventTextMax);
+    events_.push_back(std::move(event));
+    if (events_.size() > limit_) {
+        events_.erase(events_.begin(), events_.begin() + static_cast<std::ptrdiff_t>(events_.size() - limit_));
+    }
+}
+
+void MessageLog::set_limit(std::size_t limit) {
+    limit_ = clamp_limit(limit);
+    if (events_.size() > limit_) {
+        events_.erase(events_.begin(), events_.begin() + static_cast<std::ptrdiff_t>(events_.size() - limit_));
+    }
+}
+
+std::vector<std::string> MessageLog::to_lines() const {
+    std::vector<std::string> lines;
+    lines.reserve(events_.size());
+    for (const TurnEvent& e : events_) {
+        lines.push_back(event_to_line(e));
+    }
+    return lines;
+}
+
+MessageLog MessageLog::from_lines(std::span<const std::string> lines, std::size_t limit, std::size_t* skipped) {
+    MessageLog log(limit);
+    std::size_t bad = 0;
+    for (const std::string& line : lines) {
+        if (auto event = event_from_line(line)) {
+            log.add(std::move(*event));
+        } else {
+            ++bad;
+        }
+    }
+    if (skipped != nullptr) {
+        *skipped = bad;
+    }
+    return log;
+}
+
+std::vector<TurnEvent> MessageLog::newest_first(std::uint8_t mask) const {
+    std::vector<TurnEvent> out;
+    for (auto it = events_.rbegin(); it != events_.rend(); ++it) {
+        if (((mask >> static_cast<unsigned>(it->kind)) & 1U) != 0) {
+            out.push_back(*it);
+        }
+    }
+    return out;
+}
+
+}  // namespace openmoo2
