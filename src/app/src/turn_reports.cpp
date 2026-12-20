@@ -338,13 +338,16 @@ void store_turn_messages(Session& session, save::SaveFile& next, const sim::Turn
         }
     }
     save::write_queued_messages(next, messages);
+    session.pending_summary = summary_opens(session, next);
+}
+
+bool summary_opens(const Session& session, const save::SaveFile& game) {
     // The player's two switches: the list never opens by itself, or for serious messages only.
-    const auto mine = save::queued_messages(next, session.viewer);
-    session.pending_summary =
-        session.options.turn_summary && std::ranges::any_of(mine, [&](const sim::MessageRecord& record) {
-            return sim::message_opens_summary(sim::message_from_bytes(record), session.viewer,
-                                              session.options.serious_reports);
-        });
+    const auto mine = save::queued_messages(game, session.viewer);
+    return session.options.turn_summary && std::ranges::any_of(mine, [&](const sim::MessageRecord& record) {
+               return sim::message_opens_summary(sim::message_from_bytes(record), session.viewer,
+                                                 session.options.serious_reports);
+           });
 }
 
 constexpr std::string_view kWaveClip = "ANATKFIN";

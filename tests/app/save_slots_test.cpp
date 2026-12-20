@@ -44,7 +44,7 @@ save::SaveFile synthetic_game(std::uint32_t seed, std::uint16_t stardate) {
         c.raw[0] = save::kColonyFreeOwner;
     }
     parsed->header.colony_slot_high_water = 10;
-    parsed->tail[save::kGameModeOffset - save::kTailOffset] = 0;
+    parsed->header.raw[save::kGameModeOffset] = 0;
     parsed->header.raw[0x102] = 2;  // difficulty
     parsed->header.stardate_x10 = stardate;
     parsed->header.raw[save::kStardateHighOffset] = 0;

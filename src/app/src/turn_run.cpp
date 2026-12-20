@@ -20,6 +20,7 @@
 #include "auto_turn.hpp"
 #include "battle_questions.hpp"
 #include "fleet_handlers.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
@@ -261,6 +262,13 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
             return ui::Transition::stay();
         }
     }
+    if (err.empty() && hotseat_game(session) && !session.game_end) {
+        auto seats = open_next_player(session, name);  // the next human picks himself before anything is shown
+        if (seats) {
+            return ui::Transition::replace(std::move(*seats));
+        }
+        OPENMOO2_LOG_ERROR("app", "{}", seats.error());
+    }
     auto next = build_galaxy_map(session, name);
     if (!next) {
         OPENMOO2_LOG_ERROR("app", "{}", next.error());
@@ -430,6 +438,10 @@ private:
 };
 
 }  // namespace
+
+std::unique_ptr<ui::Screen> turn_screen(Session& session, const std::string& name) {
+    return std::make_unique<TurnBattlesScreen>(session, name, std::make_shared<TurnWorker>(session));
+}
 
 ui::Transition turn_button(Session& session, const std::string& name) {
     auto worker = std::make_shared<TurnWorker>(session);

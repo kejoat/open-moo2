@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The way into a game of several humans at one computer (docs/re/hotseat.md "Set-up").
+#include <array>
+#include <format>
+#include <utility>
+
+#include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/hotseat_screens.hpp"
+#include "openmoo2/ui/message_box.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::size_t kHOnlyOneHuman = 0xA2, kHStart = 0xA3, kHComputerOne = 0xA4, kHPlayersMany = 0xA5;
+
+std::string h_text(const Session& session, std::size_t number) {
+    if (auto h = session.assets->h_strings()) {
+        if (auto s = (*h)->at(number)) {
+            return std::string{*s};
+        }
+    }
+    return {};
+}
+
+ui::Transition open_map_or_seats(const Options& options, Session& session, const HotseatHumans& humans) {
+    auto game = start_new_game(options, session, humans.settings, humans.chosen);
+    if (!game) {
+        OPENMOO2_LOG_WARN("app", "{}", game.error());
+        return ui::Transition::stay();
+    }
+    return ui::Transition::restart(std::move(*game)).fading(true, false);
+}
+
+// BEGIN GAME asks first: how many humans and computer players, or whether one human alone is meant.
+ui::Transition ask_begin(const Options& options, Session& session, const std::shared_ptr<HotseatHumans>& humans) {
+    const auto count = static_cast<int>(humans->chosen.size());
+    const int computers = humans->settings.players - count;
+    std::string text = h_text(session, kHOnlyOneHuman);
+    if (count > 1) {
+        const std::string many = h_text(session, kHPlayersMany);
+        const std::string rest = computers == 1 ? h_text(session, kHComputerOne) : many;
+        text = format_game_text(h_text(session, kHStart),
+                                std::array<FormatArg, 4>{static_cast<std::int32_t>(count), std::string_view{many},
+                                                         static_cast<std::int32_t>(computers), std::string_view{rest}});
+    }
+    auto art = ui::load_confirm_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    if (!art || !fonts) {
+        OPENMOO2_LOG_WARN("app", "question box: {}", !art ? art.error() : fonts.error());
+        return open_map_or_seats(options, session, *humans);
+    }
+    auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, std::move(text), nullptr,
+                                                      ui::box_text_base(ui::kQuestionKindBase, 0));
+    box->set_follow_up([&options, &session, humans](bool yes) {
+        return yes ? open_map_or_seats(options, session, *humans) : ui::Transition::pop();
+    });
+    return ui::Transition::push(std::move(box));
+}
+
+// The kinds of play over a line are not part of this program yet (#23).
+ui::Transition no_network(Session& session) {
+    auto art = ui::load_notice_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    if (!art || !fonts) {
+        return ui::Transition::stay();
+    }
+    return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(
+        *art, *fonts,
+        render::utf8_to_font_text(session.language == Language::german
+                                      ? "Spiele über ein Netzwerk gibt es in dieser Version noch nicht. Bitte HOTSEAT "
+                                        "wählen: mehrere Spieler an einem Computer."
+                                      : "Games over a network are not part of this version yet. Please choose HOTSEAT: "
+                                        "several players at one computer."),
+        ui::kNoticeTextBaseMap));
+}
+
+}  // namespace
+
+ui::Transition back_to_multiplayer_setup(const Options& options, Session& session) {
+    auto menu = open_main_menu(options, session);
+    auto setup = open_multiplayer_setup(options, session);
+    if (!menu || !setup) {
+        OPENMOO2_LOG_WARN("app", "{}", !menu ? menu.error() : setup.error());
+        return ui::Transition::pop();
+    }
+    return ui::Transition::restart(std::move(*menu), std::move(*setup)).fading(true, true);
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_setup(const Options& options, Session& session) {
+    auto art = ui::load_multiplayer_setup_art(*session.assets);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::MultiplayerSetupScreen>(
+        std::move(*art), ui::MultiplayerMode::hotseat,
+        [&options, &session](ui::MultiplayerMode mode, ui::MultiplayerButton button) -> ui::Transition {
+            if (button == ui::MultiplayerButton::cancel) {
+                return ui::Transition::pop().fading(true, true);
+            }
+            const bool start = button == ui::MultiplayerButton::start;
+            if (mode != ui::MultiplayerMode::hotseat || (!start && button != ui::MultiplayerButton::load)) {
+                return no_network(session);
+            }
+            auto next = start ? open_new_game_options(options, session, std::make_shared<HotseatHumans>())
+                              : open_load_list(options, session);
+            if (!next) {
+                OPENMOO2_LOG_WARN("app", "{}", next.error());
+                return ui::Transition::stay();
+            }
+            return ui::Transition::push(std::move(*next)).fading(start, false);
+        })};
+}
+
+ui::Transition hotseat_players(const Options& options, Session& session, std::shared_ptr<HotseatHumans> humans) {
+    if (humans->chosen.empty()) {
+        return back_to_multiplayer_setup(options, session);
+    }
+    if (humans->chosen.size() >= humans->settings.players) {
+        return open_map_or_seats(options, session, *humans);
+    }
+    auto art = ui::load_hotseat_setup_art(*session.assets);
+    if (!art) {
+        OPENMOO2_LOG_WARN("app", "{}", art.error());
+        return ui::Transition::stay();
+    }
+    return ui::Transition::replace(std::make_unique<ui::HotseatSetupScreen>(
+                                       std::move(*art), static_cast<int>(humans->chosen.size()),
+                                       static_cast<int>(humans->settings.players),
+                                       [&options, &session, humans](ui::HotseatButton button) -> ui::Transition {
+                                           switch (button) {
+                                               case ui::HotseatButton::add_human:
+                                                   return choose_next_human(options, session, humans);
+                                               case ui::HotseatButton::begin:
+                                                   return ask_begin(options, session, humans);
+                                               default:
+                                                   return back_to_multiplayer_setup(options, session);
+                                           }
+                                       }))
+        .fading(true, true);
+}
+
+}  // namespace openmoo2::app

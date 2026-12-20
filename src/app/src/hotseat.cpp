@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/hotseat.hpp"
+
+#include <algorithm>
+#include <format>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/app/turn_reports.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/message_queue.hpp"
+#include "openmoo2/save/seats.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/score_view.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/hotseat_screens.hpp"
+#include "turn_box.hpp"
+#include "turn_run.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::size_t kHSeatLine = 0xFC;  // ruler, race, score
+constexpr std::size_t kRaceByte = 0x25, kBannerByte = 0x26;
+constexpr std::uint32_t kFirstStardate = 35000;
+
+SeatMemory& seats_of(Session& session) {
+    if (!session.seats) {
+        session.seats = std::make_shared<SeatMemory>();
+    }
+    return *session.seats;
+}
+
+// 1234567 -> "1,234,567", as the original prints scores.
+std::string with_commas(int value) {
+    std::string digits = std::to_string(value < 0 ? -value : value);
+    for (std::size_t at = digits.size(); at > 3; at -= 3) {
+        digits.insert(at - 3, 1, ',');
+    }
+    return value < 0 ? "-" + digits : digits;
+}
+
+// The view of the human at the computer goes into his own drawer.
+void store_view(Session& session) {
+    SeatMemory& seats = seats_of(session);
+    if (!seats.at_computer || *seats.at_computer >= seats.views.size()) {
+        return;
+    }
+    SeatView& view = seats.views[*seats.at_computer];
+    view.map_camera = session.map_camera;
+    view.map_zoom = session.map_zoom;
+    view.turn_box = session.turn_box;
+    view.report_tab = session.report_tab;
+    view.colony_scroll = session.colony_scroll;
+    view.fleet_filters = session.fleet_filters;
+    view.design_memory = session.design_memory;
+}
+
+// Nothing of the human before stays in the session, not even while nobody has sat down yet.
+void show_view(Session& session, const SeatView& view) {
+    session.map_camera = view.map_camera;
+    session.map_zoom = view.map_zoom;
+    session.turn_box = view.turn_box;
+    session.report_tab = view.report_tab;
+    session.colony_scroll = view.colony_scroll;
+    session.fleet_filters = view.fleet_filters;
+    session.design_memory = view.design_memory;
+    session.idle_colony_shown.reset();
+    session.pending_landing.reset();
+    session.pending_news.clear();
+    session.pending_reports.clear();
+    session.pending_summary = false;
+    session.pending_invaders.reset();
+}
+
+Expected<std::vector<ui::SeatRow>, std::string> seat_rows(Session& session, const std::vector<save::Seat>& seats) {
+    auto state = save::to_turn_state(*session.save, session.save_name);
+    if (!state) {
+        return Unexpected<std::string>{state.error().message};
+    }
+    std::array<std::uint8_t, 64> costs{};
+    if (session.files) {
+        if (auto entry = session.files->entry("RACESTUF.LBX", 6)) {
+            std::copy_n(entry->begin(), std::min<std::size_t>(entry->size(), costs.size()), costs.begin());
+        } else {
+            OPENMOO2_LOG_WARN("app", "next player: race cost record not read: {}", entry.error());
+        }
+    }
+    std::string format;
+    if (auto h = session.assets->h_strings()) {
+        if (auto s = (*h)->at(kHSeatLine)) {
+            format = std::string{*s};
+        }
+    }
+    std::vector<ui::SeatRow> rows;
+    for (const save::Seat& seat : seats) {
+        const save::Player& player = session.save->players[seat.empire];
+        const int score = sim::make_score_view(*state, session.rules->endgame, costs, seat.empire).parts.score;
+        const std::string points = with_commas(score);
+        const std::array<FormatArg, 3> args{std::string_view{player.leader}, std::string_view{player.race},
+                                            std::string_view{points}};
+        rows.push_back({.empire = seat.empire,
+                        .race = player.raw[kRaceByte],
+                        .banner = player.raw[kBannerByte],
+                        .done = seat.done,
+                        .text = format_game_text(format, args)});
+    }
+    return rows;
+}
+
+// The news, the wave and the summary of the turn for the human who sits down, once per turn. The draws from the
+// game's generator happen here, when he looks, as in the original.
+void collect_seat_reports(Session& session, save::SaveFile& next) {
+    if (next.header.stardate_x10 == kFirstStardate || save::reports_done(next, session.viewer)) {
+        return;
+    }
+    if (!save::news_shown(next, session.viewer)) {
+        auto state = save::to_turn_state(next, session.save_name);
+        if (!state) {
+            OPENMOO2_LOG_WARN("app", "reports of the turn: {}", state.error().message);
+            return;
+        }
+        const auto events = state->events;
+        collect_turn_reports(session, *state);
+        if (!session.pending_news.empty()) {
+            save::set_news_shown(next, session.viewer);
+        }
+        // Telling a story clears its monster's target, so the original tells the next human another one. The Remake
+        // keeps it until the last human has heard it.
+        const auto seats = save::living_seats(next);
+        const bool last = std::ranges::all_of(seats, [&](const auto& s) { return save::news_shown(next, s.empire); });
+        if (session.game_mode == save::SidecarMode::modern && !last) {
+            state->events = events;
+        }
+        if (auto err = save::apply_turn_state(next, *state, session.save_name)) {
+            OPENMOO2_LOG_WARN("app", "reports of the turn: {}", err->message);
+        }
+    }
+    session.pending_summary = !save::messages_shown(next, session.viewer) && summary_opens(session, next);
+}
+
+}  // namespace
+
+bool hotseat_game(const Session& session) {
+    return session.save && save::game_mode(*session.save) == save::GameMode::hotseat;
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, std::uint16_t empire,
+                                                             const std::string& name) {
+    OPENMOO2_LOG_SCOPE("app::take_seat", "empire={}", empire);
+    if (!session.save || empire >= session.save->players.size()) {
+        return Unexpected<std::string>{std::format("player {} is not in the game", empire)};
+    }
+    SeatMemory& seats = seats_of(session);
+    store_view(session);
+    auto next = std::make_shared<save::SaveFile>(*session.save);
+    save::set_current_player(*next, empire);
+    session.viewer = empire;
+    seats.at_computer = empire;
+    show_view(session, seats.views[empire % seats.views.size()]);
+    collect_seat_reports(session, *next);
+    if (!seats.notice.empty()) {
+        session.pending_reports.push_back(std::exchange(seats.notice, {}));
+    }
+    session.save = std::move(next);
+    ++session.revision;
+    auto map = build_galaxy_map(session, name);
+    if (map) {
+        arm_loaded_reports(session, **map);
+        arm_turn_box(session, **map);
+    }
+    return map;
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& session, const std::string& name) {
+    if (!session.save || !session.assets || !session.rules) {
+        return Unexpected<std::string>{"next player: no save, data or rule tables are loaded"};
+    }
+    const std::vector<save::Seat> seats = save::living_seats(*session.save);
+    if (seats.size() <= 1) {
+        // One human left: a game of one from here on, with the council and everything else of it.
+        auto next = std::make_shared<save::SaveFile>(*session.save);
+        save::set_game_mode(*next, save::GameMode::single);
+        session.save = std::move(next);
+        OPENMOO2_LOG_INFO("app", "one human is left: the game goes on with one player");
+        return take_seat(session, seats.empty() ? session.viewer : seats.front().empire, name);
+    }
+    if (std::ranges::all_of(seats, &save::Seat::done)) {
+        return turn_screen(session, name);
+    }
+    store_view(session);
+    seats_of(session).at_computer.reset();
+    show_view(session, {});
+    auto rows = seat_rows(session, seats);
+    if (!rows) {
+        return Unexpected<std::string>{rows.error()};
+    }
+    auto art = ui::load_next_player_art(*session.assets, *rows);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::NextPlayerScreen>(
+        std::move(*art), std::move(*rows), [&session, name](std::uint16_t empire) -> ui::Transition {
+            auto map = take_seat(session, empire, name);
+            if (!map) {
+                OPENMOO2_LOG_ERROR("app", "{}", map.error());
+                return ui::Transition::stay();
+            }
+            return ui::Transition::replace(std::move(*map)).fading(true, true);
+        })};
+}
+
+ui::Transition end_seat(Session& session, const std::string& name) {
+    auto next = std::make_shared<save::SaveFile>(*session.save);
+    save::set_turn_done(*next, session.viewer, true);
+    const auto seats = save::living_seats(*next);
+    session.save = std::move(next);
+    ++session.revision;
+    if (std::ranges::all_of(seats, &save::Seat::done)) {
+        store_view(session);
+        return turn_button(session, name);
+    }
+    auto screen = open_next_player(session, name);
+    if (!screen) {
+        OPENMOO2_LOG_ERROR("app", "{}", screen.error());
+        return ui::Transition::stay();
+    }
+    return ui::Transition::replace(std::move(*screen)).fading(true, false);
+}
+
+void keep_notice(Session& session) {
+    if (!session.pending_reports.empty()) {
+        seats_of(session).notice = std::move(session.pending_reports.back());
+        session.pending_reports.clear();
+    }
+}
+
+void begin_seats(save::SaveFile& next) {
+    save::clear_turn_done(next);
+    save::clear_news_shown(next);
+}
+
+}  // namespace openmoo2::app

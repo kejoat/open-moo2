@@ -42,6 +42,7 @@ struct NewGameStateInput {
     sim::GeneratedGalaxy
         galaxy{};               // made with sim::new_game_galaxy_settings (an advanced start needs its leader offers)
     std::string human_ruler{};  // the human's ruler name (the one entered on the name screen)
+    std::vector<std::string> more_rulers{};  // the names of the humans 1.. of a game of several at one computer
 
     // Texts and records of the player's data.
     std::vector<std::string> star_names{};       // the generator's name list (GalaxyInputs::star_names)

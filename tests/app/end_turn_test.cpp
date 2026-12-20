@@ -37,10 +37,8 @@ void setup(Game& g, const std::string& name) {
         c.raw[0] = save::kColonyFreeOwner;
     }
     parsed->header.colony_slot_high_water = 10;
-    // The random tail must not make this a multiplayer game (the auto-save and the end checks run in modes 0 and 1).
-    if (save::kGameModeOffset - save::kTailOffset < parsed->tail.size()) {
-        parsed->tail[save::kGameModeOffset - save::kTailOffset] = 0;
-    }
+    // The random bytes must not make this a multiplayer game (the auto-save and the end checks run in modes 0 and 1).
+    parsed->header.raw[save::kGameModeOffset] = 0;
     parsed->header.raw[save::kDifficultyOffset] = 2;
     parsed->header.stardate_x10 = 35000;
     parsed->header.raw[save::kStardateHighOffset] = 0;

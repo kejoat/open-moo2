@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Data-gated comparison of the screens of a game of several humans at one computer with DOSBox captures of the original
+// (docs/re/hotseat.md "Verification"; needs the player's own data, owner's PC only). Runs when MOO2_LBX_DIR names the
+// data folder and OPENMOO2_HOTSEAT_CASES a local text file:
+//
+//   seed <n>                                  the galaxy seed of the games started from here on
+//   case <capture.png> menu|<save.GAM> [step]...
+//
+// `menu` starts at the main menu, a save where the program is after loading it. Steps: `click:x,y`, `down:x,y` (the
+// button stays down), `move:x,y`, `k:X` a key (a character, or esc enter back del left right), `text:ABC` types over
+// the name of the ruler, `tick:N`, `region:x,y,w,h`, `ignore:x,y,w,h` (the capture's pointer).
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/formats/png.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+std::vector<int> numbers(const std::string& text) {
+    std::stringstream in(text);
+    std::vector<int> out;
+    for (std::string part; std::getline(in, part, ',');) {
+        out.push_back(std::stoi(part));
+    }
+    return out;
+}
+render::Rect rect(const std::string& text) {
+    const auto v = numbers(text);
+    REQUIRE(v.size() == 4);
+    return {v[0], v[1], v[2], v[3]};
+}
+
+ui::InputEvent key(const std::string& name) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    const std::pair<std::string_view, ui::Key> names[] = {{"esc", ui::Key::escape},     {"enter", ui::Key::enter},
+                                                          {"back", ui::Key::backspace}, {"del", ui::Key::del},
+                                                          {"left", ui::Key::left},      {"right", ui::Key::right}};
+    for (const auto& [n, k] : names) {
+        if (n == name) {
+            e.key = k;
+            return e;
+        }
+    }
+    REQUIRE(name.size() == 1);
+    e.key = ui::Key::character;
+    e.shift = name[0] >= 'A' && name[0] <= 'Z';
+    e.character = e.shift ? static_cast<char>(name[0] - 'A' + 'a') : name[0];
+    return e;
+}
+
+constexpr int kScreenTicks = 60;  // longer than every fade
+
+void run_step(ui::ScreenStack& stack, const std::string& step) {
+    const std::string value = step.substr(step.find(':') + 1);
+    const auto ticks = [&stack](int n) {
+        for (; n > 0; --n) {
+            stack.tick();
+        }
+    };
+    if (step.starts_with("k:")) {
+        stack.handle(key(value));
+        ticks(kScreenTicks);
+    } else if (step.starts_with("text:")) {
+        for (int n = 0; n < 20; ++n) {
+            stack.handle(key("back"));
+        }
+        for (const char c : value) {
+            stack.handle(key(std::string{c}));
+        }
+    } else if (step.starts_with("tick:")) {
+        ticks(std::stoi(value));
+    } else {
+        const auto at = numbers(value);
+        REQUIRE(at.size() == 2);
+        ui::InputEvent e;
+        e.pos = {at[0], at[1]};
+        e.type = ui::InputEvent::Type::mouse_move;
+        stack.handle(e);
+        if (step.starts_with("move:")) {
+            return;
+        }
+        e.button = ui::MouseButton::left;
+        e.type = ui::InputEvent::Type::mouse_down;
+        stack.handle(e);
+        if (step.starts_with("click:")) {
+            e.type = ui::InputEvent::Type::mouse_up;
+            stack.handle(e);
+            ticks(kScreenTicks);
+        }
+    }
+}
+
+}  // namespace
+
+TEST_CASE("hotseat: the screens equal DOSBox captures of the original (needs MOO2_LBX_DIR)", "[app][hotseat][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases_file = content::environment_variable("OPENMOO2_HOTSEAT_CASES");
+    if (dir.empty() || cases_file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_HOTSEAT_CASES is not set");
+    }
+    const std::string dump = content::environment_variable("OPENMOO2_HOTSEAT_DUMP");  // folder for the own pictures
+    std::ifstream cases(content::from_utf8(cases_file));
+    REQUIRE(cases);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    const auto shared_rules = std::make_shared<content::GameRules>(std::move(*rules));
+    std::uint32_t seed = 1;
+    int checked = 0;
+    for (std::string line; std::getline(cases, line);) {
+        std::stringstream words(line);
+        std::string word;
+        words >> word;
+        if (word.empty() || word[0] == '#') {
+            continue;
+        }
+        if (word == "seed") {
+            words >> seed;
+            continue;
+        }
+        REQUIRE(word == "case");
+        std::string capture, start;
+        words >> capture >> start;
+        INFO(line);
+        app::Options options;
+        options.data_dir = dir;
+        options.seed = seed;
+        app::Session session;
+        session.rules = shared_rules;
+        session.game_mode = save::SidecarMode::classic;
+        session.program_mode = save::SidecarMode::classic;
+        session.last_rules_classic = std::vector<std::string>{};
+        if (start != "menu") {
+            options.load = start;
+        }
+        auto first_screen =
+            start == "menu" ? app::open_main_menu(options, session) : app::open_galaxy_map(options, session);
+        INFO((first_screen ? std::string{} : first_screen.error()));
+        REQUIRE(first_screen.has_value());
+        ui::ScreenStack stack;
+        stack.push(std::move(*first_screen));
+        render::Rect region{0, 0, 640, 480};
+        std::vector<render::Rect> ignore;
+        while (words >> word) {
+            if (word.starts_with("region:")) {
+                region = rect(word.substr(7));
+            } else if (word.starts_with("ignore:")) {
+                ignore.push_back(rect(word.substr(7)));
+            } else {
+                run_step(stack, word);
+            }
+        }
+        ui::Surface surface;
+        stack.draw(surface);
+        const formats::Palette pal = surface.rgb_palette();
+        std::ifstream cap(content::from_utf8(capture), std::ios::binary);
+        const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
+        auto png = formats::decode_png(bytes);
+        REQUIRE(png);
+        REQUIRE(png->width == 640);
+        REQUIRE(png->height == 480);
+        int differ = 0;
+        render::Point first{640, 480};
+        render::Point last{-1, -1};
+        std::vector<std::uint8_t> own;
+        for (std::int32_t y = 0; y < 480; ++y) {
+            for (std::int32_t x = 0; x < 640; ++x) {
+                const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
+                own.insert(own.end(), {c.r, c.g, c.b});
+                const bool skip = !region.contains({x, y}) || std::ranges::any_of(ignore, [&](const render::Rect& r) {
+                    return r.contains({x, y});
+                });
+                const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                if (!skip && (png->rgb[at] != c.r || png->rgb[at + 1] != c.g || png->rgb[at + 2] != c.b)) {
+                    first = {std::min(first.x, x), std::min(first.y, y)};
+                    last = {std::max(last.x, x), std::max(last.y, y)};
+                    ++differ;
+                }
+            }
+        }
+        if (!dump.empty()) {
+            const std::vector<std::uint8_t> out = formats::encode_png_rgb(640, 480, own);
+            std::ofstream(content::from_utf8(dump) / fs::path(content::from_utf8(capture)).filename(), std::ios::binary)
+                // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+                .write(reinterpret_cast<const char*>(out.data()), static_cast<std::streamsize>(out.size()));
+        }
+        INFO("screen " << stack.top()->name() << ": " << differ << " differ in " << first.x << "," << first.y << " .. "
+                       << last.x << "," << last.y);
+        CHECK(differ == 0);
+        ++checked;
+    }
+    CHECK(checked > 0);
+}
