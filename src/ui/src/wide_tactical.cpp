@@ -205,6 +205,7 @@ void TacticalCamera::follow(const sim::TacticalEvent& event, const sim::Tactical
         case Kind::stacks_step:
         case Kind::blast_step:
         case Kind::blast_harm:
+        case Kind::boarding:  // a box over the screen as it is
             break;
     }
 }
