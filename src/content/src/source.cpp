@@ -575,6 +575,15 @@ fs::path find_data_root(const fs::path& given) {
         throw ImportError("source-not-found", std::format("source folder '{}' does not exist", to_utf8(given)),
                           "folder-missing", {to_utf8(given)});
     }
+    {  // A folder that cannot be listed (no right to read it) is not "a folder without game files".
+        std::error_code listing;
+        const fs::directory_iterator probe(given, listing);
+        if (listing) {
+            throw ImportError("source-not-found",
+                              std::format("cannot read the folder '{}': {}", to_utf8(given), listing.message()),
+                              "folder-unreadable", {to_utf8(given), listing.message()});
+        }
+    }
     constexpr std::size_t kEnough = 20;
     constexpr int kMaxDepth = 3;
     // Breadth first: the first folder with enough files wins, otherwise the one with the most.

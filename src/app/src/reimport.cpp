@@ -89,13 +89,15 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
     config.language = session.language;
     const std::string text =
         session.in_game
-            ? (de ? "Eine andere Kopie der Spieldaten wählen? Das laufende Spiel wird vorher gespeichert (Platz für "
+            // The boxes use the game's own font, which has no umlauts in every edition: ae, oe, ue, ss.
+            ? (de ? "Eine andere Kopie der Spieldaten waehlen? Das laufende Spiel wird vorher gespeichert (Platz fuer "
                     "den automatischen Spielstand), nach dem Import startet das Programm neu. Brichst du auf dem "
-                    "nächsten Bildschirm ab, ändert sich nichts."
+                    "naechsten Bildschirm ab, aendert sich nichts."
                   : "Choose another copy of the game data? The running game is saved first (auto-save slot) and the "
                     "program restarts after the import. If you cancel on the next screen, nothing changes.")
-            : (de ? "Eine andere Kopie der Spieldaten wählen? Nach dem Import startet das Programm neu. Brichst du auf "
-                    "dem nächsten Bildschirm ab, ändert sich nichts."
+            : (de ? "Eine andere Kopie der Spieldaten waehlen? Nach dem Import startet das Programm neu. Brichst du "
+                    "auf "
+                    "dem naechsten Bildschirm ab, aendert sich nichts."
                   : "Choose another copy of the game data? The program restarts after the import. If you cancel on the "
                     "next screen, nothing changes.");
     auto open = [config, restart, &window]() mutable {

@@ -223,11 +223,16 @@ TEST_CASE("states: a copy that cannot be read is named, in both languages, and n
     fs::create_directories(root / "locked");
     fs::permissions(root / "locked", fs::perms::none);
     std::error_code ec;
-    if (std::filesystem::exists(root / "locked", ec)) {
-        app::ImportFlow flow(config_for(root, table));
+    const fs::directory_iterator probe(root / "locked", ec);
+    if (ec) {  // not root: the folder really cannot be read, and the sentence says that, not "no game files"
+        app::ImportFlow flow(config_for(root, table, {}, Language::german));
         flow.add_source(root / "locked");
         flow.wait_idle();
-        CHECK(flow.snapshot().entries.size() == 1);
+        const app::FlowSnapshot s = flow.snapshot();
+        REQUIRE(s.entries.size() == 1);
+        CHECK(s.entries[0].error_message.key == "folder-unreadable");
+        CHECK(app::describe_entry(s.entries[0], Language::german).find("kann nicht gelesen werden") !=
+              std::string::npos);
     }
     fs::permissions(root / "locked", fs::perms::owner_all);
 #endif
