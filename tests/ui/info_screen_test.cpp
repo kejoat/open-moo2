@@ -231,6 +231,7 @@ TEST_CASE("information screen: a draw never moves anything, the picture follows 
             auto art = hand_made_art();
             // draw_info needs the fonts and a list of trait lines for each empire, which the loader always makes
             art->fonts = std::make_shared<render::FontSet>();
+            art->technology.fonts = art->fonts;
             art->traits.resize(2);
             return std::make_unique<ui::InfoScreen>(view_on(page), art);
         });
