@@ -6,10 +6,11 @@
 //
 //   <name> <start.GAM> <after.GAM> <step>[; <step>]...        (paths absolute or relative to the case file)
 //
-// `free:0xOFFSET` before the steps leaves one more byte of the file out (the reason stands in the case file).
+// `free:0xFROM[-0xTO]` before the steps leaves more bytes of the file out (the reason stands in the case file).
 // Steps: `seat N` the human N sits down, `done` he ends his turn (the last one's `done` runs the turn), anything else
 // is a command (sim::parse_command). Both saves were written by the original on the map of a human: every record, the
 // seed, the date and every byte behind the ship table must be equal, but for the places listed in `kFree`.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <format>
@@ -49,13 +50,9 @@ bool same_empty_queue(std::size_t at, std::uint8_t ours, std::uint8_t theirs) {
            theirs == 0xFE;
 }
 
-bool is_free(std::size_t at) {
-    for (const Range& r : kFree) {
-        if (at >= r.from && at < r.to) {
-            return true;
-        }
-    }
-    return false;
+bool is_free(std::size_t at, const std::vector<Range>& more) {
+    const auto inside = [at](const Range& r) { return at >= r.from && at < r.to; };
+    return std::ranges::any_of(kFree, inside) || std::ranges::any_of(more, inside);
 }
 
 // "ship 12+0x64" for a file offset.
@@ -77,11 +74,11 @@ std::string place(std::size_t at) {
 }
 
 std::string differences(const std::vector<std::uint8_t>& ours, const std::vector<std::uint8_t>& theirs,
-                        std::size_t left_out) {
+                        const std::vector<Range>& left_out) {
     std::string out;
     int found = 0;
     for (std::size_t i = 0; i < ours.size() && i < theirs.size(); ++i) {
-        if (ours[i] != theirs[i] && i != left_out && !is_free(i) && !same_empty_queue(i, ours[i], theirs[i]) &&
+        if (ours[i] != theirs[i] && !is_free(i, left_out) && !same_empty_queue(i, ours[i], theirs[i]) &&
             ++found <= 40) {
             out += std::format("\n  {} {:02X}/{:02X}", place(i), ours[i], theirs[i]);
         }
@@ -122,11 +119,14 @@ TEST_CASE("hotseat: the turns of several humans equal the original's", "[app][ho
         auto first = app::open_galaxy_map(options, session);
         INFO((first ? std::string{} : first.error()));
         REQUIRE(first);
-        std::size_t left_out = std::string::npos;
+        std::vector<Range> left_out;
         for (std::string text; std::getline(words, text, ';');) {
             text.erase(0, text.find_first_not_of(' '));
             if (text.starts_with("free:")) {
-                left_out = std::stoul(text.substr(5), nullptr, 16);
+                const std::size_t dash = text.find('-');
+                const std::size_t from = std::stoul(text.substr(5), nullptr, 16);
+                left_out.push_back(
+                    {from, dash == std::string::npos ? from + 1 : std::stoul(text.substr(dash + 1), nullptr, 16)});
                 continue;
             }
             INFO(text);

@@ -118,6 +118,24 @@ struct NextPlayerArt {
 [[nodiscard]] Expected<std::shared_ptr<const NextPlayerArt>, std::string> load_next_player_art(
     Assets& assets, const std::vector<SeatRow>& rows);
 
+// Remake: the console without anything of the game, with a line for the human who has to come to the computer (a
+// question of a battle while the turn runs); any click or key closes it. Without a line it only hides the map.
+class HandOverScreen final : public Screen {
+public:
+    HandOverScreen(MultiplayerArt art, std::string ruler, std::uint8_t banner, std::string line)
+        : art_(std::move(art)), ruler_(std::move(ruler)), line_(std::move(line)), banner_(banner) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "hand-over"; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+
+private:
+    MultiplayerArt art_;
+    std::string ruler_;
+    std::string line_;
+    std::uint8_t banner_;
+};
+[[nodiscard]] Expected<MultiplayerArt, std::string> load_multiplayer_art(Assets& assets);
+
 class NextPlayerScreen final : public Screen {
 public:
     using Choose = std::function<Transition(std::uint16_t empire)>;

@@ -317,6 +317,10 @@ struct Command {
                  SendColonists, SellBuilding, StoreDesign, ReadReport, ScrapShips, RelocateShips, EngageStar,
                  UnloadTransports, PortalAttack, TreatConquered, ChoosePicksAgain, RenameShip, AnswerEmpire>
         order{};
+    // An order of the audience with another human at the same computer (game mode 1, docs/re/hotseat.md): what he
+    // answered. Gifts, wars, ends of treaties and surrenders need no agreement, but he has to have been shown them.
+    // Text form: `agreed ` or `declined ` before the order.
+    std::optional<bool> consent{};
     friend bool operator==(const Command&, const Command&) = default;
 };
 

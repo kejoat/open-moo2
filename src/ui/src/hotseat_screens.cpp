@@ -287,6 +287,38 @@ Expected<std::shared_ptr<const NextPlayerArt>, std::string> load_next_player_art
     return std::shared_ptr<const NextPlayerArt>{std::move(art)};
 }
 
+Expected<MultiplayerArt, std::string> load_multiplayer_art(Assets& assets) {
+    MultiplayerArt art;
+    Loader l(assets, "hand-over");
+    l.base(art);
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{l.error()};
+    }
+    return art;
+}
+
+Transition HandOverScreen::handle(const InputEvent& e) {
+    const bool closes =
+        e.type == InputEvent::Type::key_down || (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left);
+    return closes ? Transition::pop() : Transition::stay();
+}
+
+void HandOverScreen::draw(Surface& surface) {
+    start_screen(surface, art_);
+    const auto centred = [&](const std::string& text, std::int32_t y, std::uint8_t shade, std::uint8_t body) {
+        render::TextStyle style;
+        style.font = 4;
+        style.colours.fill(body);
+        style.colours[0] = shade;
+        const std::int32_t width = render::text_width(*art_.fonts, style, text);
+        render::draw_text(surface.pixels(), *art_.fonts, style, {(render::kClassicSize.w - width) / 2, y}, text,
+                          nullptr);
+    };
+    const auto base = static_cast<std::uint8_t>(kSeatColours + 6 * banner_);
+    centred(ruler_, 210, base, static_cast<std::uint8_t>(base + kSeatOpen));
+    centred(line_, 234, kNumberShade, kNumberHuman);
+}
+
 NextPlayerScreen::NextPlayerScreen(std::shared_ptr<const NextPlayerArt> art, std::vector<SeatRow> rows, Choose choose)
     : art_(std::move(art)), rows_(std::move(rows)), choose_(std::move(choose)) {}
 

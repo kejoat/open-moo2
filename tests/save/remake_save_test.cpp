@@ -37,7 +37,7 @@ SaveFile original_save(std::uint32_t seed = 7) {
         c.raw[0] = kColonyFreeOwner;
     }
     parsed->header.colony_slot_high_water = 10;
-    parsed->header.raw[kGameModeOffset] = 0;
+    parsed->tail[0x32698 - kTailOffset] = 0;  // a byte of the message queue, part of the pinned file below
     parsed->header.raw[kDifficultyOffset] = 2;
     parsed->header.description = "Synthetic, test";
     return std::move(*parsed);

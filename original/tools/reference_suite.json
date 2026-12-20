@@ -950,6 +950,28 @@
    }
   },
   {
+   "id": "hotseat-screens",
+   "why": "several humans at one computer: the set-up, the choice of the next player, a battle between two of them (#291)",
+   "tests": [
+    "hotseat: the screens equal*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HOTSEAT_CASES": "refs:ui-hotseat/pending-291.txt"
+   }
+  },
+  {
+   "id": "hotseat-turns",
+   "why": "the turns of two humans recorded in the original, every byte of the saves (#291)",
+   "tests": [
+    "hotseat: the turns of*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HOTSEAT_TURN_CASES": "refs:ui-hotseat/turns-pending-291.txt"
+   }
+  },
+  {
    "id": "ui-newgame-screens-de",
    "why": "the same with the German data (#272)",
    "tests": [
@@ -1184,6 +1206,7 @@
  "excluded": {
   "OPENMOO2_PICTURES_DIR": "writes pictures of the import screen states (synthetic copies, no game data) for looking at them",
   "OPENMOO2_STACK_REPORT": "prints the stack depth after test cases that pushed it deeper (Windows); for looking at a stack overflow",
+  "OPENMOO2_HOTSEAT_DUMP": "writes our picture of every hotseat case; for looking at one failure",
   "OPENMOO2_SCREEN_DUMP": "writes our picture and a difference map of a screen case; for looking at one failure",
   "OPENMOO2_BATTLE_DUMP": "writes a dump of a differing case; for looking at one failure",
   "OPENMOO2_TACTICAL_SETUP_DUMP": "writes a dump of a case; for looking at one failure",

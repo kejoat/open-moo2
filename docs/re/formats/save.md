@@ -431,7 +431,7 @@ in the order of the table at the top; the "unknown" region after the stars is re
 |---|---|---|---|
 | 0x31B4C | 5 x 0x1C | states of the map's popup boxes (the system and fleet box places are read from them; hypothesis) | static |
 | 0x31BD8 | 5 x u16 | unknown (read together with the box records) | static |
-| 0x31BE2 | u16 | `current_player` (the player whose turn it is) | static, 0 in the human games seen |
+| 0x31BE2 | u16 | `current_player`: the human at the computer | verified 2026-12-20 ([`../hotseat.md`](../hotseat.md)) |
 | 0x31BE4 | u16 | `whole_galaxy_scale`: map scale that shows the whole galaxy (10, 15, 20, 30) | verified (15 for 36 stars) |
 | 0x31BE6 | s16 | `zoom_cap`: galaxy size step 0..3, upper limit of the sprite step | verified (1) |
 | 0x31BE8 | u8 | picture choice of a map panel (`BUFFER0.LBX` entry value + 3; hypothesis) | static |
@@ -480,7 +480,7 @@ block exactly (0x32898 + 1000 = 208,000), which proves there is no gap. *Static*
 | 0x00 | 4 | format version 0xE0 (the loader refuses other values) |
 | 0x04 | 37 | save description text (the slot's name) |
 | 0x29 | 4 | stardate x 10 (u32; 35000 = 3500.0) |
-| 0x2D | 1 | `game_mode` (0 single player in every save seen) |
+| 0x2D | 1 | `game_mode`: 0 one human, 1 several at one computer, 2 network, 3 modem (*verified* 0 and 1, 2026-12-20, [`../hotseat.md`](../hotseat.md)) |
 | 0x2E | 553 | settings block (below) |
 | 0x257 | 4 | RNG state |
 | 0x25B | 2 | colony count field (`colony_slot_high_water`) |

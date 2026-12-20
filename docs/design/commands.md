@@ -113,6 +113,11 @@ TARGET`, `gift P O KIND AMOUNT` (second session, 24 more cases). `exchange P O G
 audiences between humans. The results also carry the generator states the scene picks its wordings with (#249). `audience_offers` gives the UI the usable
 entries and the lists of the pickers.
 
+**Two humans at one computer (#291):** `Command::consent` carries the answer of the human who is spoken to; text form `agreed ` or `declined `
+before the order (`agreed propose 0 1 7 0`). Without it every order of an audience with a human is refused (`unsupported`), and so it is outside game
+mode 1. The answer takes the place of the computer player's decision, the effects are the same; gifts and ends of treaties do not touch the memory
+only computer players have.
+
 **Requests of other empires (#270, 2026-12-19):** `AnswerEmpire{empire, accept, take}` (text form `answer P EMPIRE 0|1 TECH`) answers the
 question an empire came with after a turn; `take` is the technology the player chooses in an exchange (0 otherwise). Refusals: `not_possible`
 (the empire asks nothing, or does not offer that technology). Effects per message and the replies:

@@ -183,6 +183,9 @@ struct AudienceState {
 struct AudienceHandlers {
     std::function<sim::CommandResult(const sim::Command&, bool preview)> send{};
     std::function<std::optional<sim::AudienceView>()> refresh{};
+    // The other empire is a human at the same computer (docs/re/hotseat.md "Talks of two humans"): the screen in which
+    // he is shown the order and answers it; he calls `answered` before it closes. Unset for a computer player.
+    std::function<std::unique_ptr<Screen>(const sim::Command&, std::function<void(bool)> answered)> ask_human{};
 };
 
 // The text of a message with the placeholder codes 0x80 (viewer's leader), 0x81 (viewer's race), 0x82 (the other race)
@@ -249,6 +252,7 @@ private:
     [[nodiscard]] std::string offer_item(const sim::CommandResult& offer) const;
     [[nodiscard]] std::string with_offer(const std::string& text, const sim::CommandResult& offer) const;
     void send_and_show(const sim::Command& command, bool ends);
+    bool ask_human(const sim::Command& command, std::function<void(const sim::Command&)> then);
     void show_reply(const sim::CommandResult& result);
     void show_message(int number, std::uint32_t wording, const sim::CommandResult* offer = nullptr);
     Transition react(const InputEvent& event);
@@ -270,6 +274,7 @@ private:
     std::string tracked_message_{};  // the message `state_.message_frames` counts for
     std::int32_t ticks_ = 0;         // the clock fraction since the last picture, in thousandths of an 18.2 Hz tick
     AudienceHandlers handlers_{};
+    std::unique_ptr<Screen> other_side_{};  // opens over the scene after this event: the other human answers
     bool escape_leaves_ = true;
     decltype(sim::Command::order) last_order_{};  // the order whose reply is shown (demands and gifts write directly)
     std::optional<sim::Command> pending_{};       // the proposal a counter-offer is about

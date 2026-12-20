@@ -104,6 +104,11 @@ private:
     DiplomacyHooks saved_hooks_;
 };
 
+// The same question while the player table is lent to the diplomacy port.
+bool is_human_record(const TurnState& ts, int player) {
+    return ts.diplomacy.core.players.u8(player, 0x28) == 100;
+}
+
 // The empire numbers of a diplomacy command: the player must be in the game, `other` a different living empire.
 CommandResult check_pair(const TurnState& ts, PlayerId player, int other) {
     if (static_cast<int>(player) >= ts.num_players || ts.players.u8(player, kEliminated) != 0) {
@@ -127,19 +132,24 @@ int worst_relation(const TurnState& ts, PlayerId player, int other) {
     return worst;
 }
 
-// The audience: a met AI empire that is willing to talk.
-CommandResult check_audience(const TurnState& ts, PlayerId player, int other) {
+bool is_human(const TurnState& ts, int player) {
+    return ts.players.u8(player, 0x28) == 100;
+}
+
+// What the other human at the same computer said (Command::consent); unset for a computer player.
+using Consent = std::optional<bool>;
+
+// The audience: a met empire that is willing to talk. Another human has to sit at the same computer and have answered.
+CommandResult check_audience(const TurnState& ts, PlayerId player, int other, Consent consent) {
     if (auto r = check_pair(ts, player, other); !r.ok()) {
         return r;
     }
     if (ts.players.u8(player, kFirstContact + other) == 0) {
         return refuse(CommandRefusal::no_contact, std::format("empire {} has not met empire {}", player, other));
     }
-    if (ts.players.u8(other, 0x28) == 100) {
+    if (is_human(ts, other) && (ts.game_mode != kHotseatMode || !consent)) {
         return refuse(CommandRefusal::unsupported,
-                      std::format("empire {} is a human: audiences between humans (network "
-                                  "games) are not modelled",
-                                  other));
+                      std::format("empire {} is a human: the order needs his answer, at the same computer", other));
     }
     const int worst = worst_relation(ts, player, other);
     if (worst < -99 || ts.diplomacy.mode == 2 || ts.diplomacy.mode == 3) {
@@ -223,10 +233,13 @@ void rebuild_exchange_lines(Diplomacy& dip, int player, int other, CommandResult
 
 void hand_over(TurnState& ts, int star, int giver, int taker);
 constexpr std::array<int, 5> kProposals{1, 2, 3, 7, 8};
+constexpr std::array<int, 9> kAcceptedReply{0, 0x83, 0x84, 0x87, 0, 0, 0, 0x85, 0x86};  // by proposal
+constexpr int kDeclinedReply = 0x8A;
 
-CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId player, const ProposeTreaty& o) {
+CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId player, const ProposeTreaty& o,
+                             Consent consent) {
     const int other = o.other;
-    if (auto r = check_audience(ts, player, other); !r.ok()) {
+    if (auto r = check_audience(ts, player, other, consent); !r.ok()) {
         return r;
     }
     if (std::ranges::find(kProposals, static_cast<int>(o.kind)) == kProposals.end()) {
@@ -251,7 +264,15 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
                                       "allowed in the current state)",
                                       a, o.kind, other));
         }
-        const AudienceReply reply = dip.audience_answer(other, a, o.kind);
+        const bool human = ts.diplomacy.core.players.u8(other, 0x28) == 100;
+        AudienceReply reply{};
+        if (human) {
+            reply.cls = *consent ? 3 : 0;
+            reply.has_message = true;
+            reply.message = *consent ? kAcceptedReply[o.kind] : kDeclinedReply;
+        } else {
+            reply = dip.audience_answer(other, a, o.kind);
+        }
         const bool plain_accept = reply.cls == 3;
         const bool refused = reply.cls == 0;
         const bool counter = !plain_accept && !refused;
@@ -281,15 +302,16 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
                 }
                 loan.gained(rules, dip);
                 accepted = true;
-                static constexpr std::array<int, 9> kAccepted{0, 0x83, 0x84, 0x87, 0, 0, 0, 0x85, 0x86};
-                out.reply = kAccepted[o.kind];
+                out.reply = kAcceptedReply[o.kind];
             } else {
-                out.reply = 0x8A;
+                out.reply = kDeclinedReply;
             }
         }
         // An empire that remembers too little kindness says so instead, and its memory of gifts starts anew.
         Diplomacy::I message = out.reply;
-        dip.grumpy_reply(other, a, message);
+        if (!human) {
+            dip.grumpy_reply(other, a, message);
+        }
         out.reply = static_cast<std::int32_t>(message);
         dip.refusal_penalty(a, other);
         const int comp = (o.kind == 7 || o.kind == 8) ? 1 : (o.kind == 3 ? 3 : 0);
@@ -305,7 +327,9 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
             } else {
                 dip.set_treaty(a, other, o.kind);
             }
-            rebuild_exchange_lines(dip, a, other, out);
+            if (!human) {
+                rebuild_exchange_lines(dip, a, other, out);
+            }
         }
         if (dip.failed()) {
             out.message = "a research call the original would not leave";
@@ -329,9 +353,10 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
     return out;
 }
 
-CommandResult break_treaty(TurnState& ts, const TurnRules& rules, PlayerId player, const BreakTreaty& o) {
+CommandResult break_treaty(TurnState& ts, const TurnRules& rules, PlayerId player, const BreakTreaty& o,
+                           Consent consent) {
     const int other = o.other;
-    if (auto r = check_audience(ts, player, other); !r.ok()) {
+    if (auto r = check_audience(ts, player, other, consent); !r.ok()) {
         return r;
     }
     const int a = static_cast<int>(player);
@@ -381,17 +406,18 @@ CommandResult break_treaty(TurnState& ts, const TurnRules& rules, PlayerId playe
                 dip.end_tribute(a, other);
                 break;
         }
-        out.reply = dip.break_reaction(o.which, a, other);
+        out.reply = is_human_record(ts, other) ? 0 : dip.break_reaction(o.which, a, other);
     }
     // The sums of the two empires are not recalculated here: the original does it with its next economy pass.
     out.message = std::format("empire {} ended {} with empire {}", a, o.which, other);
     return out;
 }
 
-CommandResult declare_war(TurnState& ts, const TurnRules& rules, PlayerId player, const DeclareWar& o) {
+CommandResult declare_war(TurnState& ts, const TurnRules& rules, PlayerId player, const DeclareWar& o,
+                          Consent consent) {
     const int other = o.other;
     const int a = static_cast<int>(player);
-    CommandResult checked = o.at_once ? check_audience(ts, player, other) : check_pair(ts, player, other);
+    CommandResult checked = o.at_once ? check_audience(ts, player, other, consent) : check_pair(ts, player, other);
     if (!checked.ok()) {
         return checked;
     }
@@ -423,9 +449,9 @@ CommandResult declare_war(TurnState& ts, const TurnRules& rules, PlayerId player
     return out;
 }
 
-CommandResult surrender(TurnState& ts, const TurnRules& rules, PlayerId player, const Surrender& o) {
+CommandResult surrender(TurnState& ts, const TurnRules& rules, PlayerId player, const Surrender& o, Consent consent) {
     const int other = o.other;
-    if (auto r = check_audience(ts, player, other); !r.ok()) {
+    if (auto r = check_audience(ts, player, other, consent); !r.ok()) {
         return r;
     }
     const int a = static_cast<int>(player);
@@ -573,9 +599,9 @@ std::vector<int> hand_over_stars(TurnState& ts, const TurnRules& rules, int give
     }
     return out;
 }
-CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, const Demand& o) {
+CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, const Demand& o, Consent consent) {
     const int other = o.other;
-    if (auto r = check_audience(ts, player, other); !r.ok()) {
+    if (auto r = check_audience(ts, player, other, consent); !r.ok()) {
         return r;
     }
     const int h = static_cast<int>(player);
@@ -645,8 +671,13 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
             }
             third = o.target;
         }
-        const DemandAnswer answer =
-            dip.demand_answer(h, other, o.kind, third, o.kind == 7 ? star_population(ts, other, third) : 0);
+        DemandAnswer answer{};
+        if (is_human_record(ts, other)) {
+            answer.accepted = *consent;
+            answer.message = *consent ? 0xA9 : 0xA8;
+        } else {
+            answer = dip.demand_answer(h, other, o.kind, third, o.kind == 7 ? star_population(ts, other, third) : 0);
+        }
         dip.refusal_penalty(h, other);  // the handler's own penalty after the answer
         out.answer = answer.accepted ? 1 : 0;
         out.reply = answer.message;
@@ -701,9 +732,9 @@ std::vector<int> money_gift_options(std::int64_t treasury) {
     return out;
 }
 
-CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player, const OfferGift& o) {
+CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player, const OfferGift& o, Consent consent) {
     const int other = o.other;
-    if (auto r = check_audience(ts, player, other); !r.ok()) {
+    if (auto r = check_audience(ts, player, other, consent); !r.ok()) {
         return r;
     }
     const int h = static_cast<int>(player);
@@ -745,12 +776,16 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
     {
         DiplomacyLoan loan(ts, &rules);
         Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
+        const bool human = is_human_record(ts, other);
         switch (o.kind) {
             case 0:
             case 1:
                 dip.set_tribute(h, other, o.kind == 0 ? 1 : 2);
-                out.reply = dip.gift_thanks(h, other, 2, o.kind == 0 ? 1 : 2);
-                dip.remember_gift(other, h, true);
+                out.reply = 0xA2;
+                if (!human) {
+                    out.reply = dip.gift_thanks(h, other, 2, o.kind == 0 ? 1 : 2);
+                    dip.remember_gift(other, h, true);
+                }
                 break;
             case 2: {
                 const auto list = dip.tech_offer_list(other, h, 0, kTechMax, true);
@@ -761,14 +796,20 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
                 }
                 dip.gain_tech(other, o.amount);
                 loan.gained(rules, dip);
-                out.reply = dip.gift_thanks(h, other, 3, o.amount);
-                dip.remember_gift(other, h, true);
-                rebuild_exchange_lines(dip, h, other, out);
+                out.reply = 0xA1;
+                if (!human) {
+                    out.reply = dip.gift_thanks(h, other, 3, o.amount);
+                    dip.remember_gift(other, h, true);
+                    rebuild_exchange_lines(dip, h, other, out);
+                }
                 break;
             }
             case 3:
-                out.reply = dip.gift_thanks(h, other, 4, o.amount, star_population(ts, h, o.amount));
-                dip.remember_gift(other, h, true);
+                out.reply = 0xA4;
+                if (!human) {
+                    out.reply = dip.gift_thanks(h, other, 4, o.amount, star_population(ts, h, o.amount));
+                    dip.remember_gift(other, h, true);
+                }
                 break;
             default: {
                 ts.diplomacy.core.players.w32(
@@ -777,6 +818,10 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
                 ts.diplomacy.core.players.w32(
                     other, dip::kTreasury,
                     static_cast<std::int32_t>(ts.diplomacy.core.players.u32(other, dip::kTreasury)) + o.amount);
+                if (human) {
+                    out.reply = 0xA3;  // the thanks of a human change nothing
+                    break;
+                }
                 out.reply = dip.gift_thanks(h, other, 1, o.amount);
                 if (o.amount >= (ts.stardate - 35000) * 5) {
                     dip.remember_gift(other, h, true);
@@ -797,9 +842,10 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
 // player may get, `give` the technology the empire wants for it (0 = nothing of the player's is worth as much: the
 // empire is not interested). The lists the menu shows are built with a draw (`Diplomacy::swap_lists`), so the command
 // carries the chosen line and checks only that both technologies can change hands.
-CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId player, const ExchangeTech& o) {
+CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId player, const ExchangeTech& o,
+                            Consent consent) {
     const int other = o.other;
-    if (auto r = check_audience(ts, player, other); !r.ok()) {
+    if (auto r = check_audience(ts, player, other, consent); !r.ok()) {
         return r;
     }
     const int h = static_cast<int>(player);
@@ -848,13 +894,16 @@ AudienceOffers audience_offers(TurnState& ts, const DiplomacyRules& diplomacy, c
                                PlayerId player, int other) {
     AudienceOffers out;
     const int h = static_cast<int>(player);
-    if (!check_audience(ts, player, other).ok()) {
+    if (!check_audience(ts, player, other, true).ok()) {
         return out;
     }
     const bool war = ts.players.i8(h, dip::kTreaty + other) >= 4;
     const bool tribute_free =
         ts.players.i16(other, dip::kTribute + 2 * h) <= 0 && ts.players.i16(h, dip::kTribute + 2 * other) <= 0;
     for (int kind = 0; kind < 3; ++kind) {
+        if (kind == 1 && ts.game_mode != 0) {
+            continue;  // "make peace with" is offered in a game of one human only
+        }
         for (const int e : demand_empires(ts, h, other, kind)) {
             out.demand_empires[static_cast<std::size_t>(kind)].push_back(static_cast<std::uint8_t>(e));
         }
@@ -1195,23 +1244,23 @@ CommandResult apply_order(TurnState& ts, const TurnRules& rules, const Command& 
         [&](const auto& order) -> CommandResult {
             using T = std::decay_t<decltype(order)>;
             if constexpr (std::is_same_v<T, ProposeTreaty>) {
-                return propose_treaty(ts, rules, command.player, order);
+                return propose_treaty(ts, rules, command.player, order, command.consent);
             } else if constexpr (std::is_same_v<T, BreakTreaty>) {
-                return break_treaty(ts, rules, command.player, order);
+                return break_treaty(ts, rules, command.player, order, command.consent);
             } else if constexpr (std::is_same_v<T, DeclareWar>) {
-                return declare_war(ts, rules, command.player, order);
+                return declare_war(ts, rules, command.player, order, command.consent);
             } else if constexpr (std::is_same_v<T, Surrender>) {
-                return surrender(ts, rules, command.player, order);
+                return surrender(ts, rules, command.player, order, command.consent);
             } else if constexpr (std::is_same_v<T, ToggleIgnore>) {
                 return toggle_ignore(ts, command.player, order);
             } else if constexpr (std::is_same_v<T, SetSpyMode>) {
                 return set_spy_mode(ts, command.player, order);
             } else if constexpr (std::is_same_v<T, Demand>) {
-                return demand(ts, rules, command.player, order);
+                return demand(ts, rules, command.player, order, command.consent);
             } else if constexpr (std::is_same_v<T, OfferGift>) {
-                return offer_gift(ts, rules, command.player, order);
+                return offer_gift(ts, rules, command.player, order, command.consent);
             } else if constexpr (std::is_same_v<T, ExchangeTech>) {
-                return exchange_tech(ts, rules, command.player, order);
+                return exchange_tech(ts, rules, command.player, order, command.consent);
             } else {
                 return refuse(CommandRefusal::unsupported, "not a diplomacy order");
             }
@@ -1223,12 +1272,12 @@ CommandResult apply_order(TurnState& ts, const TurnRules& rules, const Command& 
 
 CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, const Command& command) {
     CommandResult out = apply_order(ts, rules, command);
+    const int partner = partner_of(command);
     if (shows_reply(command, out)) {
         out.reply_wording = draw_wording(ts.rng);
     }
     // A demand or proposal that brings the relations to the bottom ends the talks: the empire says so after its reply.
-    const int partner = partner_of(command);
-    if (out.ok() && partner >= 0 && worst_relation(ts, command.player, partner) < -99) {
+    if (out.ok() && partner >= 0 && !is_human(ts, partner) && worst_relation(ts, command.player, partner) < -99) {
         out.farewell_wording = draw_wording(ts.rng);
     }
     return out;

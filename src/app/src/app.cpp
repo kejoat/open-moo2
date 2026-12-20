@@ -2583,7 +2583,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     if (const auto error = save::add_system_offers(*view, *session.save, *make_turn_rules(rules), session.save_name)) {
         return Unexpected<std::string>{error->message};
     }
+    limit_talk(session, empire, *view);
     auto art = ui::load_audience_art(*session.assets, *view);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    art = talk_art(session, empire, std::move(*art));
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
@@ -2613,8 +2618,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
             save::add_system_offers(*fresh, *session.save, *make_turn_rules(*session.rules), session.save_name)) {
             return std::nullopt;
         }
+        limit_talk(session, empire, *fresh);
         return std::move(*fresh);
     };
+    set_talk_handlers(session, empire, handlers);
     screen->set_handlers(std::move(handlers));
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }

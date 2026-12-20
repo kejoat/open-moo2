@@ -10,9 +10,9 @@
 
 namespace openmoo2::save {
 
-inline constexpr std::size_t kPlayerEliminatedOffset = 0x24;  // u8: 1 = the empire is gone
-inline constexpr std::size_t kPlayerControlOffset = 0x28;     // u8: 100 = a human
-inline constexpr std::size_t kPlayerDoneOffset = 0x2D;        // u8: 1 = his turn is over, cleared by the turn's end
+inline constexpr std::size_t kSeatEliminatedOffset = 0x24;  // u8: 1 = the empire is gone
+inline constexpr std::size_t kSeatControlOffset = 0x28;     // u8: 100 = a human
+inline constexpr std::size_t kSeatDoneOffset = 0x2D;        // u8: 1 = his turn is over, cleared by the turn's end
 inline constexpr std::uint8_t kHumanControl = 100;
 
 enum class GameMode : std::uint8_t { single = 0, hotseat = 1, network = 2, modem = 3 };
