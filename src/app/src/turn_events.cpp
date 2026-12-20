@@ -104,7 +104,7 @@ struct Sink {
     CollectedTurn out{};
     int turn = 0;
     void add(EventKind kind, EventPlace place, int number, std::string text, StopCause cause, bool logged = true) {
-        out.events.push_back({TurnEvent{kind, turn, place, number, clean(text)}, cause, logged});
+        out.events.push_back({TurnEvent{kind, turn, place, number, std::move(text)}, cause, logged});
     }
     // A reason to stop that is no message.
     void ask(std::string why) {
@@ -258,7 +258,7 @@ CollectedTurn collect_turn_events(Session& session) {
                 const RecordClass c = classify(m);
                 const bool colony = messages[i].colony >= 0;
                 sink.add(c.kind, colony ? EventPlace::colony : EventPlace::none, colony ? messages[i].colony : 0,
-                         (*texts)[i], c.battle ? StopCause::battle : StopCause::none);
+                         clean((*texts)[i]), c.battle ? StopCause::battle : StopCause::none);
             }
         } else {
             OPENMOO2_LOG_WARN("app", "events of the turn: summary texts: {}", texts ? "wrong count" : texts.error());
