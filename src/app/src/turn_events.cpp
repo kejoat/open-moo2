@@ -156,7 +156,47 @@ RecordClass classify(const sim::Message& m) {
     }
 }
 
+// One foreign fleet at a star where the viewer has a colony, as far as the viewer sees it (one per owner and star).
+struct FleetAt {
+    std::uint8_t owner = 0;
+    std::uint16_t star = 0;
+    std::uint16_t first_ship = 0;
+};
+
+std::vector<FleetAt> fleets_at_colonies(Session& session) {
+    std::vector<FleetAt> out;
+    const auto view = session_galaxy_view(session);
+    if (!view || !session.save || session.viewer >= 8) {
+        return out;
+    }
+    const auto viewer = static_cast<sim::PlayerId>(session.viewer);
+    for (const sim::FleetSight& fleet : view->fleets) {
+        if (fleet.owner == viewer || fleet.members.empty() || fleet.members.front() >= session.save->ships.size()) {
+            continue;
+        }
+        const int word = session.save->ships[fleet.members.front()].star_or_trip;
+        const int star = word >= 1000 ? word - 1000 : (word >= 500 ? word - 500 : word);
+        if (star < 0 || star >= static_cast<int>(session.save->stars.size()) ||
+            ((session.save->stars[static_cast<std::size_t>(star)].raw[kStarColoniesByte] >> viewer) & 1) == 0) {
+            continue;
+        }
+        const auto same = [&](const FleetAt& f) { return f.owner == fleet.owner && f.star == star; };
+        if (std::ranges::none_of(out, same)) {
+            out.push_back({static_cast<std::uint8_t>(fleet.owner), static_cast<std::uint16_t>(star),
+                           static_cast<std::uint16_t>(fleet.members.front())});
+        }
+    }
+    return out;
+}
+
 }  // namespace
+
+void note_known_fleets(Session& session) {
+    session.log.seen_fleets.clear();
+    for (const FleetAt& f : fleets_at_colonies(session)) {
+        session.log.seen_fleets.emplace_back(f.owner, f.star);
+    }
+}
 
 TurnEvent news_event(const Session& session, const sim::TurnState& state, const sim::StoryArgs& args,
                      std::string_view text) {
@@ -209,6 +249,20 @@ bool stop_wanted(StopCause cause, const ComfortFeatures& c) noexcept {
             return true;
     }
     return true;
+}
+
+bool event_place_known(const Session& session, const sim::GalaxyView& view, const TurnEvent& event) {
+    const auto n = static_cast<std::size_t>(event.number);
+    switch (event.place) {
+        case EventPlace::star:
+            return event.number >= 0 && n < view.stars.size() &&
+                   (view.stars[n].explored || view.stars[n].name_tone != sim::NameTone::hidden);
+        case EventPlace::colony:
+            return session.save && event.number >= 0 && n < session.save->colonies.size() &&
+                   session.save->colonies[n].owner == session.viewer;
+        default:
+            return true;
+    }
 }
 
 CollectedTurn collect_turn_events(Session& session) {
@@ -445,30 +499,14 @@ CollectedTurn collect_turn_events(Session& session) {
         }
     }
     // Fleets of others at a star with a colony of the viewer, as far as the viewer sees them.
-    if (const auto view = session_galaxy_view(session)) {
-        for (const sim::FleetSight& fleet : view->fleets) {
-            if (fleet.owner == viewer || fleet.members.empty() || fleet.members.front() >= session.save->ships.size()) {
-                continue;
-            }
-            const int word = session.save->ships[fleet.members.front()].star_or_trip;
-            const int star = word >= 1000 ? word - 1000 : (word >= 500 ? word - 500 : word);
-            if (star < 0 || star >= static_cast<int>(session.save->stars.size()) ||
-                ((session.save->stars[static_cast<std::size_t>(star)].raw[kStarColoniesByte] >> viewer) & 1) == 0) {
-                continue;
-            }
-            const std::pair<std::uint8_t, std::uint16_t> key{fleet.owner, static_cast<std::uint16_t>(star)};
-            if (std::ranges::find(sink.out.fleets_now, key) != sink.out.fleets_now.end()) {
-                continue;
-            }
-            sink.out.fleets_now.push_back(key);
-            const bool seen = std::ranges::find(session.log.seen_fleets, key) != session.log.seen_fleets.end();
-            if (!seen) {
-                const std::string race = race_name(session, fleet.owner);
-                sink.add(EventKind::fleet, EventPlace::fleet, fleet.members.front(),
-                         fmt(tr(session, "A fleet of {} is at {}.", "Eine Flotte von {} steht bei {}."), race,
-                             star_name(session, star)),
-                         StopCause::fleet);
-            }
+    for (const FleetAt& fleet : fleets_at_colonies(session)) {
+        const std::pair<std::uint8_t, std::uint16_t> key{fleet.owner, fleet.star};
+        sink.out.fleets_now.push_back(key);
+        if (std::ranges::find(session.log.seen_fleets, key) == session.log.seen_fleets.end()) {
+            sink.add(EventKind::fleet, EventPlace::fleet, fleet.first_ship,
+                     fmt(tr(session, "A fleet of {} is at {}.", "Eine Flotte von {} steht bei {}."),
+                         race_name(session, fleet.owner), star_name(session, fleet.star)),
+                     StopCause::fleet);
         }
     }
     return std::move(sink.out);
@@ -483,6 +521,15 @@ void record_turn_events(Session& session) {
     }
     CollectedTurn turn = collect_turn_events(session);
     session.news_events.clear();
+    // What the player may not know never enters: a message about a place he does not know has no place.
+    if (const auto view = session_galaxy_view(session)) {
+        for (CollectedEvent& e : turn.events) {
+            if (e.event.place != EventPlace::none && !event_place_known(session, *view, e.event)) {
+                e.event.place = EventPlace::none;
+                e.event.number = 0;
+            }
+        }
+    }
     session.log.seen_fleets = std::move(turn.fleets_now);
     session.log.set_limit(static_cast<std::size_t>(session.comforts.log_keep));
     for (CollectedEvent& e : turn.events) {
