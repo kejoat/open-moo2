@@ -9,6 +9,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <format>
 #include <set>
 #include <string>
 #include <vector>
@@ -252,4 +253,36 @@ TEST_CASE("seats: an order of a talk needs the answer of the other human", "[hot
     CHECK(state.players.u8(1, kTreaty) >= 4);
     state.game_mode = 0;  // not at one computer
     CHECK(give("agreed propose 0 1 3 0").refusal == sim::CommandRefusal::unsupported);
+}
+
+TEST_CASE("seats: a human's better offer is paid only when the other human takes it", "[hotseat][save][commands]") {
+    const sim::TurnRules rules = test::turn_rules();
+    save::SaveFile save = new_game(2, 4);
+    play_turn(save, rules, 0, false);
+    sim::TurnState state = state_of(save);
+    sim::take_seat(state, rules, 0);
+    constexpr int kMet = 0x584, kTradeTreaty = 0x62F, kTreasury = 0x32, kPatience = 0x691;
+    state.players.w8(0, kMet + 1, 1);
+    state.players.w8(1, kMet, 1);
+    state.players.w16(0, kTreasury, 1000);
+    const auto give = [&](const std::string& text) {
+        const auto command = sim::parse_command(text);
+        INFO(text);
+        REQUIRE(command.has_value());
+        CHECK(sim::to_text(*command) == text);
+        return sim::apply_command(state, rules, *command);
+    };
+    const sim::AudienceOffers offers = sim::audience_offers(state, rules.diplomacy, rules.research, 0, 1);
+    REQUIRE_FALSE(offers.gift_money.empty());
+    const int sum = offers.gift_money.front();
+    const int theirs = state.players.u16(1, kTreasury);
+    const int patience = state.players.i16(0, kPatience);
+    CHECK(give("agreed propose 0 1 7 0 1 7").refusal == sim::CommandRefusal::not_possible);  // no such amount
+    CHECK(give(std::format("declined propose 0 1 7 0 1 {}", sum)).answer == 0);
+    CHECK(state.players.u16(0, kTreasury) == 1000);
+    CHECK(state.players.i16(0, kPatience) < patience);
+    CHECK(give(std::format("agreed propose 0 1 7 0 1 {}", sum)).answer == 1);
+    CHECK(state.players.u16(0, kTreasury) == 1000 - sum);
+    CHECK(state.players.u16(1, kTreasury) == theirs + sum);
+    CHECK(state.players.u8(1, kTradeTreaty) == 1);
 }
