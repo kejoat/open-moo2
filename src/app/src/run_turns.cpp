@@ -181,6 +181,11 @@ ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.comforts.message_log || !session.assets) {
         return ui::Transition::stay();
     }
+    if (human_empires(session) > 1) {  // the log belongs to one empire, the others must not read it
+        session.run.note_english = "The message log needs a game with one human player.";
+        session.run.note_german = "Das Meldungsprotokoll braucht ein Spiel mit einem menschlichen Spieler.";
+        return ui::Transition::stay();
+    }
     auto art = ui::load_metal_art(*session.assets);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "message log: {}", art.error());

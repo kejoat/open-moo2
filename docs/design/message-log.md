@@ -40,6 +40,8 @@ one empire that is played (`Session::viewer`):
 
 ## The message log (#293)
 
+One log belongs to one empire, so it is **off with more than one human** (hot seat): nothing is recorded, and M only says so.
+
 Key **M** on the galaxy map (switch `message_log`, default on) opens the window; M, Escape or a click beside closes it.
 It is built from the original's own parts like the settings dialog ([`native-look.md`](native-look.md), metal look):
 

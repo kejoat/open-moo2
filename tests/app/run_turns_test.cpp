@@ -250,6 +250,25 @@ TEST_CASE("message log: a turn is recorded only where it is asked for; Classic k
     CHECK(off.session.log.empty());
 }
 
+TEST_CASE("message log: with more than one human nothing is kept and M opens no window", "[app][log][hotseat]") {
+    Game many;
+    setup(many, "openmoo2-log-many");
+    auto save = std::make_shared<save::SaveFile>(*many.session.save);
+    save->players[1].raw[0x24] = 0;
+    save->players[1].raw[0x28] = 100;
+    many.session.save = save;
+    REQUIRE(app::human_empires(many.session) == 2);
+    app::record_turn_events(many.session);
+    CHECK(many.session.log.empty());
+    many.session.log.add({EventKind::spy, 4, EventPlace::none, 0, "a secret of the first human"});
+    ui::InputEvent m;
+    m.key = ui::Key::character;
+    m.character = 'm';
+    CHECK(many.comforts->key(m));
+    CHECK(many.stack->top()->name() == "galaxy-map");
+    CHECK_FALSE(many.session.run.note_english.empty());
+}
+
 TEST_CASE("message log: a Remake game saves its log and loads it again, an original save starts empty", "[app][log]") {
     Game g;
     setup(g, "openmoo2-log-save");

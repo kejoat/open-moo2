@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "battle_questions.hpp"
+#include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -475,7 +476,8 @@ CollectedTurn collect_turn_events(Session& session) {
 
 void record_turn_events(Session& session) {
     session.run.pending.clear();
-    if (!session.comforts.message_log && !session.run.active) {
+    // Several humans share this session: one log would show every human the messages of the others.
+    if (human_empires(session) > 1 || (!session.comforts.message_log && !session.run.active)) {
         session.news_events.clear();
         return;  // nobody asks for it
     }
