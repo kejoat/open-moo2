@@ -751,3 +751,55 @@ TEST_CASE("audience scene: a draw never moves anything, the picture follows the 
           "[ui][audience][speed]") {
     speed_test::check_screen_speed([] { return std::make_unique<ui::AudienceScreen>(view(), art()); });
 }
+
+TEST_CASE("audience scene: another human who wants more is offered what the first one can give",
+          "[ui][audience][hotseat]") {
+    auto art = std::make_shared<ui::AudienceArt>(*art_with_menus());
+    art->better_menu = {"more", {"system", "technology", "money", "cancel"}};
+    art->better_wanted = "wants more";
+    sim::AudienceView talk = talking_view();
+    talk.offers.gift_systems = {4};  // no technology, no money: their lines are left out
+    ui::AudienceScreen screen(talk, art);
+    std::vector<std::string> sent;
+    ui::HumanAnswer answered;
+    ui::AudienceHandlers h;
+    h.send = [&](const sim::Command& c, bool) {
+        sent.push_back(sim::to_text(c));
+        return sim::CommandResult{.reply = 0x8A};
+    };
+    h.refresh = [&] { return std::optional<sim::AudienceView>{talk}; };
+    h.ask_human = [&](const sim::Command&, const std::vector<std::uint16_t>&, render::Point, ui::HumanAnswer answer) {
+        answered = std::move(answer);
+        return std::unique_ptr<ui::Screen>{std::make_unique<ui::AudienceScreen>(talk, art)};
+    };
+    h.describe_system = [](std::int32_t) {
+        return ui::AudienceSystem{
+            .name = "star", .heading = "ask", .accept = "yes", .reject = "no", .question = "this?"};
+    };
+    screen.set_handlers(h);
+    skip_entrance(screen);
+    const auto ask_for_more = [&] {
+        screen.handle(click_at(60, entry_y(0)));
+        CHECK(screen.handle(click_at(60, entry_y(0))).kind == ui::Transition::Kind::push);
+        REQUIRE(answered);
+        answered(2, {60, entry_y(1)});
+        CHECK(screen.state().level == ui::AudienceLevel::better);
+        CHECK(screen.state().message == "wants more");
+        CHECK(screen.state().pick.entries == std::vector<std::string>{"system", "cancel"});
+        CHECK(screen.state().selected == 1);  // the entry under the pointer
+    };
+    ask_for_more();
+    screen.handle(click_at(60, entry_y(1)));  // cancel: the proposal is refused
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0] == "declined propose 0 2 7 0");
+    CHECK(screen.state().level == ui::AudienceLevel::main);
+    ask_for_more();
+    screen.handle(click_at(60, entry_y(0)));
+    screen.handle(click_at(60, entry_y(0)));  // the only star
+    CHECK(screen.state().level == ui::AudienceLevel::system_ask);
+    CHECK(screen.state().message == "this?");
+    screen.handle(click_at(60, 123 + 4));  // the two answers stand higher than the other menus
+    REQUIRE(sent.size() == 2);
+    CHECK(sent[1] == "agreed propose 0 2 7 0 2 4");
+    CHECK_FALSE(screen.state().system.has_value());
+}

@@ -115,19 +115,35 @@ leaves the memory of gifts alone. His own messages from computer players wait fo
 Proposals cost patience as with a computer player: each lowers the counter of that kind by 20 (trade and research +0x69F, peace +0x6BF, pacts and
 alliances +0x68F; the peace, the trade and a demand *verified* by the saves).
 
-**Exchange of technologies** (*verified* 2026-12-20, captures `ex2` .. `ex6`): the entry is lit when both may take something. The first human picks what
+**Exchange of technologies** (*verified* 2026-12-20, captures `ex2` .. `ex7`): the entry is lit when both may take something. The first human picks what
 he wants (the list of the computer player's audience); the scene changes sides, a line says "<first> would like <technology>" (JIMTEXT2 48, code
 0x80 the asker, 0x85 the technology) and the second human picks what he wants for it from the first one's technologies, or *cancel* (the scene changes
 back and the same line stays). Then the first human is asked "is it a trade" (agree or forget it) with the usual offer line. Agree: the exchange is
-made (JIMTEXT2 49); forget it: JIMTEXT2 50 and nothing changes.
+made (JIMTEXT2 49); forget it: JIMTEXT2 50 and nothing changes. **It costs no patience** (the counters stay, unlike an exchange with a computer
+player) and draws nothing (*verified* by the saves).
 
-**Better offer** (*verified*, captures `bo1` .. `bo13`): the second human's question has three entries (accept, reject, ask for a better offer). The
-third changes the scene back with a line (JIMTEXT2 51, code 0x80 = the answering human) and a menu of what the proposer adds: a system, a
-technology, money (JIMTEXT2 52, 53, 64, cancel; heading 54). The pickers are those of the gifts. For money or a technology the scene changes sides
-again: "do you accept" (JIMTEXT2 9) with the offer and *cancel*; accepting signs the treaty and the offer changes hands (a system is handed over
-without asking the second human), cancelling shows the refusal of a proposal. `ProposeTreaty` has `pay_kind` (1 money, 2 system, 4 technology) and
-`pay_value` for it (text form `propose P O K A PAYKIND PAYVALUE`). Every scene that opens after a change of sides shows the room's first picture and
-the hologram from its first frame (`AudienceScreen::restart_scene`).
+**Better offer** (*verified*, captures `bo1` .. `bo15`, 0x1BD5B): the second human's question has three entries (accept, reject, ask for a better
+offer). The third changes the scene back with a line (JIMTEXT2 51, code 0x80 = the answering human), which stays until the offer is made, and a menu of
+what the proposer adds (heading JIMTEXT2 54): a system (52), a technology (53), money (64), cancel. Only what he can give has a line: a system that may
+be handed over, a technology of use to the other (at most eight are listed), money with more than 100 BC (*static*). *Cancel*, here or in a list, is a
+refusal of the proposal (*static*).
+
+- **Money, technology:** the scene changes sides again: "do you accept" (JIMTEXT2 9) with the offer and *cancel*.
+- **A system** (0x1A1FD): the other human is asked as well, "will you accept this system" (JIMTEXT 78, heading 75, entries 79 and 80) over the map of the
+  stars. Under the map stand the star (JIMTEXT2 58), the number of the owner's colonists there (56) and size and climate of each of his colonies, with a
+  mark (57) at his capital, whose lines are brighter (*static*). **A bug of the original:** the sides change, but the picture and the header are
+  those the first human sees, so the second one is asked by his own ambassador; nothing changes back after the answer. The question also sets the map's
+  choice of a background (0x191F0A, save 0x31BE8) to 0; the remake does not.
+
+Accepting signs the treaty and the offer changes hands; anything else shows the refusal of a proposal. The proposal costs its patience once, accepted or
+not. `ProposeTreaty` has `pay_kind` (1 money, 2 system, 4 technology) and `pay_value` for it (text form `propose P O K A PAYKIND PAYVALUE`).
+
+**Every change of sides starts a new scene** (0x1B881, *verified*): the whole first picture of the room, then the hologram from its first frame, with a
+clock of its own. Because the room is copied to the screen as a whole, the outline of the first message is complete (`AudienceState::restarted`,
+[`diplomacy-audience.md`](diplomacy-audience.md) "What is copied to the screen"). The entry under the pointer is lit at once.
+
+**Draws of the generator** (*verified*, counted after every click): three when the audience opens, one at every change of sides (the music of the room,
+`rnd(3)`), one for the wording of an answer from the diplomacy messages. The fixed texts, the pickers and leaving draw nothing. The map may draw by itself.
 
 ## Saving, loading, leaving
 
@@ -166,15 +182,17 @@ computer. The **Remake** differs so that nobody sees anything of another empire:
   captures, every pixel but the pointer and running animations.
 - `tests/app/hotseat_turn_data_test.cpp` with `turns.txt`: turns of two humans recorded in the original; every byte of the save is
   equal (colonies, planets, stars, leaders, players, ships, generator, marks, queues), except the save's name, the program's options and the map's view.
+  The talks (peace, trade, gift, demand, exchange agreed, forgotten and cancelled, better offers of money, a technology and a system, accepted and
+  refused) are equal including the generator.
 - `tests/save/seats_test.cpp` (no game data): games of two and of four humans over 40 turns by command list, equal after saving and loading at every
   step; a human's map is the same before and after another human's orders.
 
 ## Open
 
 - The list of the LOAD button in the kind of game (only games of that kind, *static*) is the main menu's list in the remake.
-- Talks of two humans: the pictures of the exchange and the better offer are recorded (`pending-291b1.txt`); the top row of the outline of the
-  message differs by a few pixels (13 in `ex2`), the lit state of the exchange entry for humans and the state after an exchange and a better offer
-  (saves recorded) are not compared yet.
-- Two pictures differ from their captures by one palette entry (*not examined*): the area behind the lines of the battle report in a game of two humans,
-  and 217 dark pixels around the ambassador of race 5 when a scene changes sides. The cases are kept in `local/refs/ui-hotseat/open-291.txt`.
+- The draws when an audience opens and at a change of sides are not made by the remake (as for computer players), so the generator of a running game
+  differs after a talk and an answer can have another wording. The comparisons make these steps with `skip`.
+- The question about a system appears without the fade of a change of sides.
+- One picture differs from its capture by one palette entry (*not examined*): the area behind the lines of the battle report in a game of two humans
+  (`local/refs/ui-hotseat/open-291.txt`).
 - Not recorded: the news for several humans, a human whose empire falls during the game, the fades and the pulse of the new screens, sounds.
