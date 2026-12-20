@@ -1310,6 +1310,7 @@
   "OPENMOO2_HOTSEAT_DUMP": "writes our picture of every hotseat case; for looking at one failure",
   "OPENMOO2_SCREEN_DUMP": "writes our picture and a difference map of a screen case; for looking at one failure",
   "OPENMOO2_BATTLE_DUMP": "writes a dump of a differing case; for looking at one failure",
+  "OPENMOO2_TACTICAL_DUMP": "writes our picture of every compared animation frame; for looking at one failure",
   "OPENMOO2_TACTICAL_SETUP_DUMP": "writes a dump of a case; for looking at one failure",
   "OPENMOO2_TACTICAL_SETUP_ONLY": "selects single cases by a part of the name",
   "OPENMOO2_TACTICAL_SETUP_PLAY_ALL": "switch that plays every case to the end (slow); the default checks set-up and end",
