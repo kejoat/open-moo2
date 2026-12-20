@@ -373,15 +373,15 @@ frame are continued between their clamps (`make_wide_info_background`).
 | Race statistics, empires at once | 4 | 6 | 6 | 8 |
 | Turn summary, width of a message | 345 | 559 | 665 | 985 |
 | Reference, width of a topic's text | 381 | 595 | 640 | 640 |
-| Reference, width of an entry's text | 186 | 347 | 446 | 630 |
+| Reference, width of an entry's text | 186 | 347 | 446 | 640 |
 
 - **Technology lists**: the groups keep the pages of the original's layout; a page of the screen shows two or three of them side by side, as many as the
   longest tab needs. With a single page the description gets two thirds of the new columns instead. The picture keeps its size and
   stands in the middle of its box.
 - **Race statistics**: more cards in a row, so from 1032 columns on all eight are seen and MORE is gone. The order is the original's, row by row.
 - **Turn summary**: the messages are broken into lines for the width, so more of them fit on a page.
-- **Reference**: lines of a text get at most 640 pixels, longer ones are hard to read; such a text stands in the middle. The entries of a category stand in two
-  columns from 1060 on; below that they get a few more pixels and need not be squeezed.
+- **Reference**: lines of a text get at most 640 pixels, longer ones are hard to read; such a text stands in the middle. A category with more than
+  one page of entries shows them in two columns from 1060 on; else the list gets up to 60 pixels, so that no entry is squeezed.
 - **Graph**: the same years as in the original over a longer axis.
 - When the width changes, the technology lists show the page with the chosen entry; the other lists begin with their first page.
 

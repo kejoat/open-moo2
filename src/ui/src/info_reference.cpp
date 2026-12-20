@@ -20,9 +20,10 @@ std::array<Plate, 4> main_plates(const InfoPlaces& p) {
 std::array<Plate, 2> topic_plates(const InfoPlaces& p) {
     return {{{218, 60, 610 + p.extra(), 86}, {218, 93, 610 + p.extra(), 416}}};
 }
-std::array<Plate, 3> category_plates(const InfoPlaces& p) {
+std::array<Plate, 3> category_plates(const InfoPlaces& p, int columns) {
     const std::int32_t right = 613 + p.extra();
-    return {{{218, 60, right, 86}, {218, 93, 414 + p.entries(), 413}, {418 + p.entries(), 93, right, 413}}};
+    return {
+        {{218, 60, right, 86}, {218, 93, 414 + p.entries(columns), 413}, {418 + p.entries(columns), 93, right, 413}}};
 }
 
 constexpr std::size_t kMsgCategories = 10;
@@ -76,18 +77,17 @@ const InfoReference::Category* open_category(const InfoArt& art, const InfoState
 }
 
 // The entries of a category stand in one or two columns, each of them a page of the original's layout.
-std::size_t shown_page(const InfoListEntry& entry, const InfoPlaces& places) {
-    return entry.page / static_cast<std::size_t>(places.entry_columns());
+int columns_of(const InfoReference::Category& category, const InfoPlaces& places) {
+    return places.entry_columns(page_count(category.entries));
 }
-std::size_t shown_pages(const InfoReference::Category& category, const InfoPlaces& places) {
-    return category.entries.empty() ? 1 : shown_page(category.entries.back(), places) + 1;
+std::size_t shown_page(const InfoListEntry& entry, int columns) {
+    return entry.page / static_cast<std::size_t>(columns);
 }
-std::int32_t entry_width(const InfoPlaces& places) {
-    return kListWidth + (places.entry_columns() == 1 ? places.entries() : 0);
+std::size_t shown_pages(const InfoReference::Category& category, int columns) {
+    return category.entries.empty() ? 1 : shown_page(category.entries.back(), columns) + 1;
 }
-std::int32_t entry_x(const InfoListEntry& entry, const InfoPlaces& places) {
-    const int column = static_cast<int>(entry.page) % places.entry_columns();
-    return kListX + places.entries() * column;
+std::int32_t entry_width(const InfoPlaces& places, int columns) {
+    return kListWidth + (columns == 1 ? places.entries(columns) : 0);
 }
 
 void draw_main(Surface& surface, const InfoArt& art, const InfoState& state) {
@@ -150,25 +150,26 @@ void draw_category(Surface& surface, const InfoArt& art, const InfoState& state,
                    const InfoReference::Category& category) {
     const render::FontSet& fonts = *art.fonts;
     const InfoPlaces& places = state.places;
-    draw_plates(surface, category_plates(places));
+    const int columns = columns_of(category, places);
+    const std::int32_t wider = places.entries(columns);
+    draw_plates(surface, category_plates(places, columns));
     print_centred(surface, fonts, style(4, kNormal), 416 + places.middle(), 67,
                   art.reference.category_prefix + category.label);
-    draw_arrows(surface, art, {kArrowUpAt.x + places.entries(), kArrowUpAt.y},
-                {kArrowDownAt.x + places.entries(), kArrowDownAt.y}, state.category_page,
-                shown_pages(category, places));
+    draw_arrows(surface, art, {kArrowUpAt.x + wider, kArrowUpAt.y}, {kArrowDownAt.x + wider, kArrowDownAt.y},
+                state.category_page, shown_pages(category, columns));
     for (std::size_t k = 0; k < category.entries.size(); ++k) {
         const InfoListEntry& entry = category.entries[k];
-        if (shown_page(entry, places) == state.category_page) {
-            print_squeezed(surface, fonts, style(3, k == state.chosen_entry ? kChosen : kNormal),
-                           {entry_x(entry, places), entry.y}, entry_width(places), entry.text);
+        if (shown_page(entry, columns) == state.category_page) {
+            const std::int32_t x = kListX + wider * (static_cast<std::int32_t>(entry.page) % columns);
+            print_squeezed(surface, fonts, style(3, k == state.chosen_entry ? kChosen : kNormal), {x, entry.y},
+                           entry_width(places, columns), entry.text);
         }
     }
     if (state.chosen_entry < category.entries.size()) {
         const InfoReference::Record& record = art.reference.records[category.entries[state.chosen_entry].record];
-        const std::int32_t text_x =
-            422 + places.entries() + (186 + places.extra() - places.entries() - places.entry_text()) / 2;
-        print_block(surface, fonts, style(4, kNormal), {text_x, 128}, places.entry_text(), record.title);
-        print_justified(surface, fonts, style(3, kNormal), {text_x, 160}, places.entry_text(), record.text);
+        const std::int32_t text_x = 422 + wider + (186 + places.extra() - wider - places.entry_text(columns)) / 2;
+        print_block(surface, fonts, style(4, kNormal), {text_x, 128}, places.entry_text(columns), record.title);
+        print_justified(surface, fonts, style(3, kNormal), {text_x, 160}, places.entry_text(columns), record.text);
     }
 }
 
@@ -256,11 +257,12 @@ void hover_reference(const InfoArt& art, InfoState& state, render::Point at) {
         return;
     }
     if (const InfoReference::Category* category = open_category(art, state)) {
-        for (int column = 0; column < state.places.entry_columns(); ++column) {
-            const std::size_t page = state.category_page * static_cast<std::size_t>(state.places.entry_columns()) +
-                                     static_cast<std::size_t>(column);
-            const int hit = list_entry_at(category->entries, page, kListX + state.places.entries() * column,
-                                          entry_width(state.places), at);
+        const int columns = columns_of(*category, state.places);
+        for (int column = 0; column < columns; ++column) {
+            const std::size_t page =
+                state.category_page * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column);
+            const int hit = list_entry_at(category->entries, page, kListX + state.places.entries(columns) * column,
+                                          entry_width(state.places, columns), at);
             if (hit >= 0) {
                 state.chosen_entry = static_cast<std::size_t>(hit);
             }
@@ -285,12 +287,16 @@ void hover_reference(const InfoArt& art, InfoState& state, render::Point at) {
 void turn_category_page(const InfoArt& art, InfoState& state, int step) {
     const InfoReference::Category* category = open_category(art, state);
     const int page = static_cast<int>(state.category_page) + step;
-    if (category == nullptr || page < 0 || page >= static_cast<int>(shown_pages(*category, state.places))) {
+    if (category == nullptr || page < 0) {
+        return;
+    }
+    const int columns = columns_of(*category, state.places);
+    if (page >= static_cast<int>(shown_pages(*category, columns))) {
         return;
     }
     state.category_page = static_cast<std::size_t>(page);
     const auto first = std::ranges::find_if(category->entries, [&](const InfoListEntry& entry) {
-        return shown_page(entry, state.places) == state.category_page;
+        return shown_page(entry, columns) == state.category_page;
     });
     state.chosen_entry = static_cast<std::size_t>(first - category->entries.begin());
 }
@@ -308,7 +314,7 @@ void click_reference(const InfoArt& art, InfoState& state, render::Point at) {
         if (topic) {
             return;
         }
-        at.x -= state.places.entries();
+        at.x -= state.places.entries(columns_of(*category, state.places));
         if (sprite_hit(art.arrows[0], kArrowUpAt, at)) {
             turn_category_page(art, state, -1);
         } else if (sprite_hit(art.arrows[1], kArrowDownAt, at)) {
