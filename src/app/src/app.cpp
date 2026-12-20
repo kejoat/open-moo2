@@ -1515,8 +1515,10 @@ constexpr std::size_t kHStringPrime =
     0xA0;  // the word shown instead of the numeral "I"   // "build an outpost on the preselected planet of <star>?"
 
 // The planet's name as the original prints it: the star's name and the planet's place among the star's planets (roman
-// numeral; "I" is a word of the H strings), as the build screen does.
-std::string planet_display_name(Session& session, std::uint16_t star_number, std::uint16_t planet) {
+// numeral; "I" is a word of the H strings), as the build screen does. `first_as_word` = false keeps the numeral "I":
+// the tactical battle names its planet so.
+std::string planet_display_name(Session& session, std::uint16_t star_number, std::uint16_t planet,
+                                bool first_as_word = true) {
     if (!session.save || !session.assets || star_number >= session.save->stars.size()) {
         return {};
     }
@@ -1529,7 +1531,7 @@ std::string planet_display_name(Session& session, std::uint16_t star_number, std
         }
     }
     std::string numeral = save::roman_planet_number(place);
-    if (numeral == "I") {
+    if (first_as_word && numeral == "I") {
         if (auto h = session.assets->h_strings()) {
             if (auto word = (*h)->at(kHStringPrime)) {
                 numeral = std::string{*word};
@@ -1556,7 +1558,8 @@ void fill_battle_texts(Session& session, sim::TurnState& state) {
     }
     const auto& planets = session.save->planets;
     for (std::size_t p = 0; p < planets.size(); ++p) {
-        state.planet_names.push_back(planet_display_name(session, planets[p].star, static_cast<std::uint16_t>(p)));
+        state.planet_names.push_back(
+            planet_display_name(session, planets[p].star, static_cast<std::uint16_t>(p), false));
     }
     if (auto tech = session.assets->tech_names()) {
         for (const std::size_t k : {548U, 549U, 550U}) {

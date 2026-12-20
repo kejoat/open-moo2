@@ -6,13 +6,14 @@
 // the data folder and OPENMOO2_TURN_WINDOW_CASES a local text file with one case per line:
 //
 //   <screen> <save.GAM> <capture.png> [clicks=x,y;x,y...] [hover=x,y] [wait=<ticks>] [still] [settle]
-//   [only=x,y,w,h] [tolerance=n] [ignore=x,y,w,h]...
+//   [only=x,y,w,h] [tolerance=n] [ticks=<n>] [ignore=x,y,w,h]...
 //
 // The save is one whose reports are not through; the clicks lead from the first window to the one of the capture
 // (`screen` = its name), `wait` ticks of 1/60 s before each of them; `still` = the GAME menu's animations are off.
 // `tolerance` = colours of a pixel count as equal when no channel differs by more than n (the original keeps palette
 // entries of the dialogs before, the remake maps to the nearest colour it has), `only` = compare nothing but this
-// rectangle (the box of a window over a map that is not known exactly). Neither the picture of an animation nor the
+// rectangle (the box of a window over a map that is not known exactly), `ticks` = compare at most that many ticks (a
+// battle is slow to draw). Neither the picture of an animation nor the
 // wording of a message is known from a capture, so every tick and every wording is tried: one must equal the capture in
 // every pixel except the `ignore` rectangles.
 #include <catch2/catch_test_macros.hpp>
@@ -116,7 +117,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
     if (dir.empty() || cases_file.empty()) {
         SKIP("MOO2_LBX_DIR or OPENMOO2_TURN_WINDOW_CASES is not set");
     }
-    constexpr int kTicks = 1400;  // as long as the pictures of a scene take to come together again
+    constexpr int kAllTicks = 1400;  // as long as the pictures of a scene take to come together again
     std::ifstream cases(content::from_utf8(cases_file));
     REQUIRE(cases);
     auto rules = content::load_game_rules(std::filesystem::path{OPENMOO2_SOURCE_DIR} / "data" / "rules");
@@ -136,6 +137,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
         std::vector<render::Rect> ignore;
         std::optional<render::Rect> only;
         int tolerance = 0;
+        int most_ticks = kAllTicks;
         std::optional<render::Point> hover;  // where the pointer stands in the capture
         int before_click = 40;
         bool animations = true;
@@ -161,6 +163,8 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
                 hover = render::Point{v[0], v[1]};
             } else if (word.rfind("tolerance=", 0) == 0) {
                 tolerance = std::stoi(word.substr(10));
+            } else if (word.rfind("ticks=", 0) == 0) {
+                most_ticks = std::stoi(word.substr(6));
             } else if (word.rfind("only=", 0) == 0) {
                 const std::vector<int> v = numbers(word.substr(5));
                 REQUIRE(v.size() == 4);
@@ -203,7 +207,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
             click(stack, at.x, at.y);
             wait(2);
             wait_for_turn(stack);
-            if (settle) {
+            if (settle && !stack.empty() && stack.top()->name() != "tactical") {  // a click in a battle runs no turn
                 for (int ms = 0; ms < 3000 && !stack.empty() && stack.top() == covered; ++ms) {
                     std::this_thread::sleep_for(std::chrono::milliseconds(1));
                     stack.tick();
@@ -211,7 +215,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
             }
         }
         // The window may need a while to come (the monitor of the scene closes first).
-        for (int t = 0; t < kTicks && !stack.empty() && stack.top()->name() != screen; ++t) {
+        for (int t = 0; t < kAllTicks && !stack.empty() && stack.top()->name() != screen; ++t) {
             stack.tick();
         }
         INFO("windows before the clicks: " << trail << " now " << (stack.empty() ? "-" : stack.top()->name()));
@@ -221,7 +225,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
             e.pos = *hover;
             stack.handle(e);
         }
-        for (int t = 0; best > 0 && t < kTicks && !stack.empty() && stack.top()->name() == screen; ++t) {
+        for (int t = 0; best > 0 && t < most_ticks && !stack.empty() && stack.top()->name() == screen; ++t) {
             reached = true;
             ui::Surface now;
             stack.draw(now);
