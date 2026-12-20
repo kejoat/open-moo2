@@ -34,23 +34,39 @@ one empire that is played (`Session::viewer`):
   so what is told never differs from what the windows show. No command, no draw, nothing written to the save.
 - **What the player may not know never enters**: the same state and the same view (`session_galaxy_view`) the screens use;
   a fleet counts only when the viewer sees it. The log belongs to one empire; it is never filled for another one.
-- Fleets of others at a colony are "new" when they were not there after the last turn (kept in memory, not saved, so the
-  first turn after loading counts them as new).
+- Fleets of others at a colony are "new" when they were not there after the last turn (kept in memory, not saved). **When a
+  game is loaded** (and when a hot-seat human sits down after a load) the fleets seen at his colonies at that moment count
+  as known (`note_known_fleets`), so the first turn after loading tells only fleets that came after.
 - Collection runs at the end of `end_turn`, before the save is written, only while the log or a run needs it.
+
+## Places (what the player may know)
+
+A message has a place only when the player knows it at that moment: a star when it is explored or its name shows on the
+map (also through the lore officer or an all-seeing empire), a colony when it is his own (a fleet and an empire are shown by
+the screens that open for them, which show only what he sees). A story of the news about another empire's unexplored star
+therefore has no place (`event_place_known`). It is checked when the message is recorded **and again at every click**, so a
+place stored in an older save is checked as well.
 
 ## The message log (#293)
 
-One log belongs to one empire, so it is **off with more than one human** (hot seat): nothing is recorded, and M only says so.
+One log belongs to one empire. With several humans at one computer (hot seat) **every human has a log of his own**, kept
+in his drawer (`SeatView`, with what else the screens keep per human): the turn's end collects nothing, and when a human
+sits down and sees the reports of the new turn for the first time (`take_seat`, once per turn: the same moment the news and
+the turn summary are made for him) the events of **his** reports go into **his** log. M shows only the log of the human at the
+computer; when the next one sits down the session's log is replaced by his, nothing of the human before stays. Running
+turns stays off with several humans.
 
 Key **M** on the galaxy map (switch `message_log`, default on) opens the window; M, Escape or a click beside closes it.
 It is built from the original's own parts like the settings dialog ([`native-look.md`](native-look.md), metal look):
 
-- Newest first: turn (`T12`, German `Z12`), a coloured letter for the kind (colonies C / K, research R / W, fleets and
-  battles F, spies S, diplomacy D, leaders L / A, events E; the letter says it as well as the colour), the text, a `>`
-  when the message has a place. A long text is shortened with "..."; the explanation below the list shows it in full.
-- **Filter** by kind: a row of seven switches (a click, or the keys 1 to 7; 0 or ALL KINDS shows everything). The choice
-  is kept while the program runs.
-- **Click** on a message with a place goes there: the star (the star box over the map), the colony (its screen), the fleet
+- Newest first: turn (`T12`, German `Z12`), a small coloured letter for the kind, centred on its line, the text, a `>`
+  when the message has a place. The row of switches above says what the letters and colours mean (below). A long text is shortened with "..."; the explanation below the list shows it in full.
+- **Filter** by kind: seven switches in two rows (four and three), each with its number key and its **word** in the colour
+  of the kind (Colonies, Research, Fleets, Spies, Diplomacy, Leaders, Events; German Kolonien, Forschung, Flotten, Spione,
+  Diplomatie, Anführer, Ereignisse). The letter in front of a message is the word's first letter; where it is not (German
+  research, letter W) the row shows it in brackets after the word. A click or the keys 1 to 7 switch a kind; 0 or ALL KINDS
+  shows everything. The choice is kept while the program runs. The two rows leave 15 messages visible.
+- **Click** on a message with a place goes there (only a place the player knows, see "Places" below): the star (the star box over the map), the colony (its screen), the fleet
   (its panel) or the empire (the races screen). The log closes for it. A message without a place only shows its text.
 - Wheel, scroll bar, Up / Down / Page Up / Page Down / Home / End scroll; Enter or Space goes to the place of the marked
   message.
@@ -63,6 +79,10 @@ It is built from the original's own parts like the settings dialog ([`native-loo
 - **Remake save**: the ancillary section `mlog` ([`remake-save.md`](remake-save.md)), one line per message
   `turn kind place number text`. A file without the section (every save of before) loads with an empty log; a program that
   does not know the section keeps it and writes it back (ancillary).
+- **Hot seat**: the section holds one group per empire, each after a line `@<empire>` (see `remake-save.md`); a file with one
+  log (written before) loads into the drawer of the human of the game. After a load or a quick load every drawer has its own
+  log again. A test checks that no text of the other human's log is in the session, the window's list, a save or the original's
+  bytes.
 - **Saves in the original's format** (Classic, or an export of a Remake game): **no log**. The game then starts with an
   empty log. Reason: the sidecar describes what is needed to *replay* a game (rules, options, the journal of commands); the log is
   presentation only, derived from the turns, and the original has no place for it. Putting it into the sidecar would
