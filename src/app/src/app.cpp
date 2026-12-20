@@ -122,6 +122,7 @@
 #include "original_map_keys.hpp"
 #include "planet_facts.hpp"
 #include "planets_undo.hpp"
+#include "send_here.hpp"
 #include "settings_effects.hpp"
 #include "turn_box.hpp"
 #include "turn_run.hpp"
@@ -2866,7 +2867,43 @@ ui::Transition notice(Session& session, const std::string& text) {
     return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, text, ui::kNoticeTextBaseMap));
 }
 
+// Remake only (#313): the original keeps a ship that already stands at the star in orbit with "ETA 0 turns" and never
+// settles (docs/re/planets-list.md "Sending ships", verified 2026-12-20). The Remake asks at once; YES founds through
+// the command of the fleet panel's button, NO leaves the ship as it was (no order is given).
+ui::Transition settle_here_question(Session& session, std::uint16_t ship, std::uint16_t planet) {
+    const auto boxes = map_boxes(session);
+    if (!boxes || !session.save || ship >= session.save->ships.size() || planet >= session.save->planets.size()) {
+        return ui::Transition::stay();
+    }
+    const bool outpost = session.save->ships[ship].raw[0x11] == 4;
+    const std::uint8_t star = session.save->planets[planet].star;
+    const std::string planet_name = planet_display_name(session, star, planet);
+    const std::string text = format_game_text(boxes->r(outpost ? kRStringOutpostQuestion : kRStringColoniseQuestion),
+                                              std::array<FormatArg, 1>{std::string_view{planet_name}});
+    auto box = std::make_unique<ui::ConfirmBoxScreen>(boxes->confirm, boxes->fonts, text, nullptr,
+                                                      ui::box_text_base(ui::kQuestionKindBase, 0));
+    box->set_follow_up([&session, ship, planet, outpost](bool yes) -> ui::Transition {
+        if (!yes) {
+            return ui::Transition::stay();
+        }
+        const sim::CommandResult r = issue_command(
+            session,
+            sim::Command{.player = session.viewer,
+                         .order = sim::FoundByShip{.ship = ship, .planet = static_cast<std::int16_t>(planet)}});
+        if (!r.ok()) {
+            OPENMOO2_LOG_WARN("app", "settle at once: {}", r.message);
+            return ui::Transition::stay();
+        }
+        return outpost ? ui::Transition::stay() : landing_scene(session, planet, true);
+    });
+    return ui::Transition::push(std::move(box));
+}
+
 ui::Transition send_order(Session& session, std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {
+    if (send_settles_here(*session.save, ship, star,
+                          session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic)) {
+        return settle_here_question(session, ship, planet);
+    }
     const std::string ship_name = session.save->ships[ship].name;
     const std::string star_name = star < session.save->stars.size() ? session.save->stars[star].name : std::string{};
     const sim::CommandResult r = issue_command(
@@ -3845,7 +3882,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     stack.set_fade_speed(comfort.fade_speed);
     stack.set_animation_speed(comfort.animation_speed);
     stack.set_help_opener([&session](std::size_t record, ui::HelpLook look) {
-        return session.assets ? ui::open_help_window(*session.assets, record, look) : nullptr;
+        // The Remake wraps the lines of a table text that use no column; Classic keeps the original's single line.
+        const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+        return session.assets ? ui::open_help_window(*session.assets, record, look, !classic) : nullptr;
     });
     stack.push(std::move(base));
     if (session.game_end) {

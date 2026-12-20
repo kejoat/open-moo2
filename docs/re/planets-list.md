@@ -251,6 +251,15 @@ colony button chosen), with only outpost ships 1, else -1 (*verified*). Every on
 mode below 3 is in the **ship summary** (8 bytes: colony ship slot, outpost ship slot, icon id, flags); the *free* ones (in
 orbit, or with a move order and no colonise order) light the SEND buttons.
 
+**A ship that already stands at the planet's star (*verified* 2026-12-20, English 1.31, #313).** A click on a free planet of the star
+where the colony ship is in orbit gives the ordinary notice with a travel time of 0 turns. No question follows, now or after any
+turn (three turns ended, stardate 3500.1 to 3500.4: no question, no colony): the ship keeps its orbit and the order can be
+given again. This matches the reading of the movement pass (`fleet-movement.md`, "After an arrival"): the question to settle
+comes only after an arrival. **Classic keeps it** (the list lays the course, nothing settles). **The Remake** asks at once with
+the colonise question of the ordered planet (R string 175 for a colony ship, 176 for an outpost ship); YES founds through the
+command of the fleet panel's button (`FoundByShip`, then the landing scene), NO gives no order at all and leaves the ship as it
+was (`app::send_settles_here`).
+
 **Trip planner and the nearest ship.** For every ship of the summary and every star the original runs the trip planner
 (`fleet-movement.md` "The trip planner": the eta in turns and an ok flag, plus a *blocked* flag when a black hole lane
 refuses the trip). A star with a listed planet that the ship reaches gets the ship as the **nearest** of its list records when

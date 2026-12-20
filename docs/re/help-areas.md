@@ -30,7 +30,10 @@ The notice box of `TEXTBOX.LBX` ([`build-screen.md`](build-screen.md) "The notic
   the first text starts at y 42 at the earliest; after a text come 8 rows. The height of a text block is
   `lines x (font height + spacing) - spacing + 1`. Total height = (end of the last block - 42) + 85.
 - **Tables:** a text can set the column of the words that follow (code 7, `X`, number, full stop); such a text is printed line by line,
-  13 rows per line, and never wrapped.
+  13 rows per line, and never wrapped. A line of such a text that uses no column (a sentence above or below the table) is
+  one line as well and may run out of the box (*verified* 2026-12-20, ship design screen, hull sizes, English and German).
+  **Remake only (#312):** a line without any column code is wrapped to the 339 pixels of the box as a paragraph (the box
+  grows by the extra rows); lines that use a column stay as they are. Classic keeps the original's single line.
 - **Picture:** a record may name a picture (archive +80, entry +94, frame +96). Only its visible part counts: its right edge stands at x 354,
   its top at the title's row, the title wraps 6 pixels before it, and the row is as high as the higher of the two. It is drawn in
   the screen's palette, not remapped.
