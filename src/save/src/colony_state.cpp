@@ -156,9 +156,9 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
     const bool black_hole = star_record.color == kBlackHole;
     // An all-seeing viewer (the see-everything byte, or a hired officer with the lore skill) may view every star, as
     // the original's view check does; the galaxy map still names the unexplored ones in brackets.
-    const bool omniscient = viewer < save.players.size() && (save.players[viewer].raw[kPlayerAllSeeingOffset] != 0 ||
-                                                             save.players[viewer].raw[kPlayerGalacticLoreOffset] != 0);
-    v.explored = (visited || omniscient) && !black_hole;
+    const bool sees_all = viewer < save.players.size() && (save.players[viewer].raw[kPlayerAllSeeingOffset] != 0 ||
+                                                           save.players[viewer].raw[kPlayerGalacticLoreOffset] != 0);
+    v.explored = (visited || sees_all) && !black_hole;
     v.monster_guard = visited && black_hole && star_record.raw[kStarSpecialOffset] == kGuardSpecial;
     // The wormhole byte counts as a signed number: 0xFF (none) and every other value above 127 mean "no line".
     const std::uint8_t partner = star_record.raw[kStarWormholeOffset];
