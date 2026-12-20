@@ -4,6 +4,9 @@
 #include "openmoo2/ui/invader_room_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
+
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -37,4 +40,14 @@ TEST_CASE("invaders' room: the animation repeats from its loop picture, a key or
     CHECK(screen.handle(e).kind == ui::Transition::Kind::pop);
     e.type = ui::InputEvent::Type::key_down;
     CHECK(screen.handle(e).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("invaders' room: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][messages][speed]") {
+    speed_test::check_screen_speed([] {
+        auto art = std::make_shared<ui::InvaderRoomArt>();
+        art->frames.resize(5);
+        art->loop = 3;
+        return std::make_unique<ui::InvaderRoomScreen>(art);
+    });
 }

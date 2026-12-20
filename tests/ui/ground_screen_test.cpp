@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "openmoo2/sim/ground.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::ui;
@@ -193,4 +194,14 @@ TEST_CASE("ground screen model: a walking tank's engine starts and fades, a lost
     REQUIRE(model.fight_over());
     CHECK(engines > 0);
     CHECK(explosions > 0);
+}
+
+TEST_CASE("ground screen: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][ground][speed]") {
+    speed_test::check_screen_speed([] {
+        auto art = std::make_shared<GroundArt>();
+        art->colony = std::make_shared<ColonyScreenArt>();
+        return std::make_unique<GroundScreen>(art, GroundTexts{}, std::array<std::vector<GroundLine>, 2>{},
+                                              make_fight(5, 12, 4), [] { return Transition::pop(); });
+    });
 }

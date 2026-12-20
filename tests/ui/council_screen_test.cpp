@@ -5,6 +5,9 @@
 #include "openmoo2/ui/council_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
+
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -368,4 +371,14 @@ TEST_CASE("council screen: with the animations off the chamber stays, the speake
     ui::animate_council(art, view(), state);
     CHECK(state.chamber_frame == 0);
     CHECK(state.head_frame[1] == 1);
+}
+
+TEST_CASE("council screen: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][council][speed]") {
+    speed_test::check_screen_speed([] {
+        auto art = std::make_shared<ui::CouncilArt>();
+        art->text.assign(0x1C - 0x0B + 1, "x");
+        return std::make_unique<ui::CouncilScreen>(
+            view(), art, [](int) { return sim::CouncilOutcome{}; }, [](int, int) { return ui::Transition::pop(); });
+    });
 }

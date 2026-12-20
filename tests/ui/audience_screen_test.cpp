@@ -12,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+#include "speed_fixture.hpp"
+
 using namespace openmoo2;
 
 namespace {
@@ -743,4 +745,9 @@ TEST_CASE("audience scene: a click during the entrance's last picture only ends 
     CHECK(screen.state().cut);
     CHECK(screen.state().room + 1 == static_cast<std::int32_t>(ui::kAudienceEntranceFrames));
     CHECK(screen.handle(click_at(400, 300)).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("audience scene: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][audience][speed]") {
+    speed_test::check_screen_speed([] { return std::make_unique<ui::AudienceScreen>(view(), art()); });
 }

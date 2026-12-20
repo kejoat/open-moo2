@@ -173,9 +173,11 @@ void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& 
             print_centred(surface, fonts, style(4, kEmpire[e.colour]), centre, at.y, heading);
             const render::FontFace& face = fonts.faces[2];
             std::int32_t y = at.y + 22;
-            for (const std::string& text : art.traits[k]) {
-                print(surface, fonts, style(2, kEmpire[e.colour]), {at.x, y}, text);
-                y += face.height + face.vspace;
+            if (k < art.traits.size()) {  // the loader makes one list for each empire of the view it was given
+                for (const std::string& text : art.traits[k]) {
+                    print(surface, fonts, style(2, kEmpire[e.colour]), {at.x, y}, text);
+                    y += face.height + face.vspace;
+                }
             }
         }
         surface.clear_clip();

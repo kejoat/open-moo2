@@ -15,10 +15,6 @@ constexpr std::int32_t kTextRightMargin = 5;  // the text ends this far left of 
 // Colour slots 0, 1, 2 and the others.
 constexpr std::uint8_t kDistanceText[3] = {112, 114, 113};
 constexpr std::uint8_t kBlockedText[3] = {76, 80, 78};
-// The line's pattern: 10 steps a second. The original's loop of this screen waits two timer ticks a pass (read in the
-// code only, not measured), so this is still our choice (docs/re/animation-speeds.md, open).
-constexpr std::uint32_t kTicksPerStep = 6;
-
 }  // namespace
 
 std::optional<Screen::LiveBox> MapDistanceScreen::live_box() const {
@@ -57,7 +53,10 @@ Transition MapDistanceScreen::handle(const InputEvent& event) {
 }
 
 Transition MapDistanceScreen::tick() {
-    ++ticks_;
+    // The line's pattern steps once a pass, and the loop waits one timer tick: 18.2 steps a second (measured, #277).
+    if (passes_.tick()) {
+        ++steps_;
+    }
     return Transition::stay();
 }
 
@@ -83,8 +82,8 @@ void MapDistanceScreen::draw(Surface& surface) {
     const std::int32_t last = area.x2 - kTextRightMargin;
     const std::int32_t left = to.x + kTextGap + width <= last ? to.x + kTextGap : last + 1 - width;
     render::draw_text(surface.pixels(), *art->fonts, style, {left, to.y}, distance_.text, &area);
-    render::movement_line(surface.pixels(), at(*from_), to, kOwnLinePattern,
-                          static_cast<std::int32_t>(ticks_ / kTicksPerStep % 8), &area);
+    render::movement_line(surface.pixels(), at(*from_), to, kOwnLinePattern, static_cast<std::int32_t>(steps_ % 8),
+                          &area);
 }
 
 }  // namespace openmoo2::ui
