@@ -148,9 +148,9 @@ computer. The **Remake** differs so that nobody sees anything of another empire:
 
 ## Verification
 
-- `tests/app/hotseat_data_test.cpp` with `local/refs/ui-hotseat/pending-291.txt`: the program is driven from the main menu or a save and compared with
+- `tests/app/hotseat_data_test.cpp` with `local/refs/ui-hotseat/cases.txt`: the program is driven from the main menu or a save and compared with
   captures, every pixel but the pointer and running animations.
-- `tests/app/hotseat_turn_data_test.cpp` with `turns-pending-291.txt`: turns of two humans recorded in the original; every byte of the save is
+- `tests/app/hotseat_turn_data_test.cpp` with `turns.txt`: turns of two humans recorded in the original; every byte of the save is
   equal (colonies, planets, stars, leaders, players, ships, generator, marks, queues), except the save's name, the program's options and the map's view.
 - `tests/save/seats_test.cpp` (no game data): games of two and of four humans over 40 turns by command list, equal after saving and loading at every
   step; a human's map is the same before and after another human's orders.

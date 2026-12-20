@@ -979,7 +979,7 @@
    ],
    "env": {
     "MOO2_LBX_DIR": "game",
-    "OPENMOO2_HOTSEAT_CASES": "refs:ui-hotseat/pending-291.txt"
+    "OPENMOO2_HOTSEAT_CASES": "refs:ui-hotseat/cases.txt"
    }
   },
   {
@@ -990,7 +990,7 @@
    ],
    "env": {
     "MOO2_LBX_DIR": "install:1.31-de",
-    "OPENMOO2_HOTSEAT_CASES": "refs:ui-hotseat/pending-de-291.txt"
+    "OPENMOO2_HOTSEAT_CASES": "refs:ui-hotseat/cases-de.txt"
    }
   },
   {
@@ -1012,7 +1012,7 @@
    ],
    "env": {
     "MOO2_LBX_DIR": "game",
-    "OPENMOO2_HOTSEAT_TURN_CASES": "refs:ui-hotseat/turns-pending-291.txt"
+    "OPENMOO2_HOTSEAT_TURN_CASES": "refs:ui-hotseat/turns.txt"
    }
   },
   {
