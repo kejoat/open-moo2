@@ -240,6 +240,7 @@ class Frames:
     def load_specials(self, names: set[str]) -> None:
         """What the battle's start loads only when a ship has such a device: pictures and glass of its effects."""
         uc, frame = self.o.uc, self.o.alloc(0x200)
+        palette = self.o.read(PALETTE + DD, 1024)     # the colours of the screen as the battle's start left them
         for name, at in SPECIAL_FLAGS.items():
             self.o.w16(frame + at, int(name in names))
         parts = [(LOAD_SPECIALS, 0)]
@@ -255,6 +256,7 @@ class Frames:
             if uc.reg_read(X.UC_X86_REG_EIP) != until + DC:
                 raise SystemExit(f'loading {sorted(names)}: stopped at {uc.reg_read(X.UC_X86_REG_EIP) - DC:#x}')
         self.call(GLASS_RESTORE, eax=self.o.r32(SHIELD_GLASS + DD), edx=0)
+        self.o.write(PALETTE + DD, palette)
 
     # --- actions ---
     def rebuild(self) -> None:

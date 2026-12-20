@@ -70,6 +70,13 @@ struct TacticalShip {
     bool still = false;        // its turn is over: engines off (not part of the set-up text)
     bool charged = false;      // it has stored energy that glows round it (not part of the set-up text either)
     bool monster = false;      // built by one of the sides 10 and up: all four pictures of its movement, 0 to 3
+    // What special devices do to it (none of it is part of the set-up text).
+    enum class Cloak : std::uint8_t { none, half, hidden };
+    enum class Hold : std::uint8_t { none, field, web, hole, closing_hole };
+    Cloak cloak = Cloak::none;
+    Hold hold = Hold::none;
+    std::int32_t tractor = -1;  // slot of the ship it holds with its beam
+    bool makes_holes = false;   // one of its weapons makes black holes
     friend bool operator==(const TacticalShip&, const TacticalShip&) = default;
 };
 
@@ -86,16 +93,19 @@ struct TacticalSetup {
     std::array<std::int32_t, 2 * kTacticalLayerCount> layers{};
     bool layers_given = false;
     std::int32_t tick = 0;       // the screen's frame counter: engine animation and the ring's frame
+    bool sees_cloaked = false;   // it is the viewer's turn: cloaked ships show their outlines
     bool nebula = false;         // the battle is inside a nebula: the opaque nebula picture is the first layer
     std::int32_t selected = -1;  // slot of the selected ship, -1 none
     std::int32_t hover_x = -1;   // grid cell under the pointer (-1: none): the pointer's box
     std::int32_t hover_y = -1;
-    std::int32_t hover_size = 1;    // edge of the box in cells
-    std::int32_t hidden = -1;       // slot of a ship that is drawn apart (an animation), -1 none
-    bool stacks_apart = false;      // so are the stacks aimed at it
-    bool over_picture = false;      // the surface keeps its picture: no background is drawn under the ships
-    std::int32_t planet_type = -1;  // CMBTPLNT.LBX picture block of the planet slot, -1 = no planet picture
-    std::int32_t planet_size = 0;   // size 0..4 inside the block
+    std::int32_t hover_size = 1;               // edge of the box in cells
+    std::optional<render::Point> hidden_at{};  // where it is (pixels of the map): its towing beams reach there
+    bool hidden_flies = false;                 // the beams of a ship in flight flicker
+    std::int32_t hidden = -1;                  // slot of a ship that is drawn apart (an animation), -1 none
+    bool stacks_apart = false;                 // so are the stacks aimed at it
+    bool over_picture = false;                 // the surface keeps its picture: no background is drawn under the ships
+    std::int32_t planet_type = -1;             // CMBTPLNT.LBX picture block of the planet slot, -1 = no planet picture
+    std::int32_t planet_size = 0;              // size 0..4 inside the block
     // The palette of the screen before the battle, the window in which its place was chosen: the light of a ship below
     // a shield depends on it. Without it the galaxy map's.
     std::shared_ptr<const formats::Vga6Palette> screen_before{};
@@ -135,6 +145,7 @@ struct TacticalFacing {
 
 struct TacticalBeamArt;
 struct TacticalEffectArt;
+struct TacticalDeviceArt;
 struct TacticalArt {
     formats::Vga6Palette palette{};  // FONTS.LBX palette 3 with the combat palette on top, the ship colours applied
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
@@ -150,6 +161,7 @@ struct TacticalArt {
     std::shared_ptr<const TacticalBeamArt> beams{};  // of a battle that is played (TacticalSetup::all_pictures)
     std::array<std::vector<std::shared_ptr<const render::Sprite>>, 6> energy{};  // the same; [hull class][frame]
     std::shared_ptr<const TacticalEffectArt> effects{};                          // the same
+    std::shared_ptr<const TacticalDeviceArt> devices{};                          // the same
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Assets& assets,
@@ -301,9 +313,9 @@ private:
     std::optional<render::Point> mouse_{};
     bool specials_ = false;  // the specials tab of the panel
     TacticalOptionsPanel options_{};
-    bool fast_ = false;  // no pauses between the computer's ships (key z)
-    int scanned_ = -1;   // the record the scan mode shows in the panel
-    int scrolled_ = 0;   // passes the pointer has been at the screen's edge
+    bool fast_ = false;       // no pauses between the computer's ships (key z)
+    bool scan_open_ = false;  // the window of a scanned ship is open: the panel shows nothing under the pointer
+    int scrolled_ = 0;        // passes the pointer has been at the screen's edge
     bool ended_ = false;
     std::int32_t wait_ = 0;
     std::int64_t ticks_ = 0;         // screen ticks (60 a second)

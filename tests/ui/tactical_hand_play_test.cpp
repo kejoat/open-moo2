@@ -6,11 +6,15 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "../sim/tactical_cases.inc"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
@@ -258,6 +262,66 @@ TEST_CASE("tactical screen: the boarding box gives the number of marines", "[ui]
     e.key = ui::Key::escape;
     CHECK(box.handle(e).kind == ui::Transition::Kind::pop);
     CHECK(marines == -1);
+}
+
+TEST_CASE("tactical screen: the panel shows the current ship alone while a scanned ship's window is open (#252)",
+          "[ui][tactical][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    auto run = human_run();
+    const auto panel = ui::load_tactical_panel_art(assets);
+    REQUIRE(panel);
+    run->panel = *panel;
+    int scanned = -1;
+    run->scan = [&scanned](const sim::TacticalState&, int ship) {
+        scanned = ship;
+        return ui::Transition::stay();  // the window itself is not the point here
+    };
+    const auto screen = open_screen(std::move(run));
+    ticks_to_wait(*screen);
+    REQUIRE(screen->waiting());
+    const sim::TacticalState& s = screen->run()->state;
+    render::Point on{};
+    for (std::int32_t y = 10; y < 340 && on.x == 0; y += 10) {
+        for (std::int32_t x = 10; x < 630 && on.x == 0; x += 10) {
+            const ui::TacticalPick p = ui::tactical_pick(s, {x, y});
+            if (p.what == ui::TacticalPick::What::ship && p.index != s.current && p.index > 0) {
+                on = {x, y};
+            }
+        }
+    }
+    REQUIRE(on.x > 0);
+    const auto look = [&screen](std::optional<render::Point> pointer) {
+        if (pointer) {
+            ui::InputEvent e;
+            e.type = ui::InputEvent::Type::mouse_move;
+            e.pos = *pointer;
+            screen->handle(e);
+        }
+        ui::Surface surface;
+        screen->draw(surface);
+        std::vector<std::uint8_t> systems;  // the window at the right: the systems, or the ship under the pointer
+        for (std::int32_t y = 361; y < 468; ++y) {
+            for (std::int32_t x = 401; x < 489; ++x) {
+                systems.push_back(surface.pixels().at({x, y}));
+            }
+        }
+        return systems;
+    };
+    click(*screen, centre(ui::TacticalButton::scan));
+    REQUIRE(s.scan != 0);
+    const auto alone = look(centre(ui::TacticalButton::scan));
+    const auto pointed = look(on);
+    CHECK(pointed != alone);
+    click(*screen, on);
+    CHECK(scanned > 0);
+    CHECK(look(std::nullopt) == alone);
+    screen->tick();  // the window is closed again
+    CHECK(look(std::nullopt) == pointed);
 }
 
 TEST_CASE("tactical screen: a draw never moves anything, the picture follows the screen clock (#277)",

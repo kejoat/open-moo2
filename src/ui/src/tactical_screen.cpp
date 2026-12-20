@@ -16,6 +16,7 @@
 #include "openmoo2/ui/tactical_effects.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
 #include "tactical_aura.hpp"
+#include "tactical_devices.hpp"
 #include "tactical_sprites.hpp"
 
 namespace openmoo2::ui {
@@ -113,6 +114,9 @@ Expected<std::shared_ptr<const render::Sprite>, std::string> tactical_sprite(Ass
     auto pic = formats::parse_picture(*bytes, name);
     if (!pic) {
         return Unexpected<std::string>{pic.error().message};
+    }
+    if (change.over_earlier) {
+        pic->flags &= static_cast<std::uint8_t>(~formats::kFlagComplete);
     }
     auto f = formats::decode_frame(*bytes, *pic, frame, name);
     if (!f) {
@@ -402,8 +406,18 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
         } else {
             fail(effects.error());
         }
+        const bool holes = std::ranges::any_of(setup.ships, &TacticalShip::makes_holes);
+        if (auto devices = load_tactical_devices(assets, art->palette, holes)) {
+            art->devices = std::move(*devices);
+        } else {
+            fail(devices.error());
+        }
         if (const std::string wrong = load_tactical_auras(assets, *art); !wrong.empty()) {
             fail(wrong);
+        }
+        // The colours of the beams are those of the blasts until the first volley.
+        if (art->beams) {
+            std::ranges::copy(art->beams->first_colours, art->palette.begin() + kBeamColours);
         }
     }
     if (!error.empty()) {
@@ -434,12 +448,9 @@ void draw_tactical_mover(Surface& surface, const TacticalArt& art, const Tactica
         s.facing = mover.facing;
         const auto key = ship_key(s, ship_picture_frame(s, mover.tick), s.owner != setup.attacker);
         if (const auto it = art.ships.find(key); it != art.ships.end() && it->second) {
-            const render::Point o = tactical_ship_offset(s.hull, s.facing);
-            draw_tactical_energy(surface, art, s,
-                                 {mover.x - setup.view_x * kTacticalCell, mover.y - setup.view_y * kTacticalCell},
-                                 mover.tick, setup.hidden == s.slot);
-            surface.draw(*it->second,
-                         {mover.x - setup.view_x * kTacticalCell + o.x, mover.y - setup.view_y * kTacticalCell + o.y});
+            draw_tactical_ship(surface, art, setup, s, *it->second,
+                               {mover.x - setup.view_x * kTacticalCell, mover.y - setup.view_y * kTacticalCell},
+                               mover.tick, setup.hidden == s.slot);
         }
     }
 }
@@ -488,6 +499,7 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
     if (setup.grid_lines) {
         draw_tactical_grid(surface);
     }
+    draw_tactical_tractors(surface, art, setup);
     if (setup.arcs_at) {
         draw_tactical_arcs(surface, art.fonts.get(), *setup.arcs_at, setup.arcs_facing, setup.arcs_class);
     }
@@ -508,9 +520,7 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
         const bool defender = s.owner != setup.attacker;
         const auto key = ship_key(s, ship_picture_frame(s, setup.tick), defender);
         if (const auto it = art.ships.find(key); it != art.ships.end() && it->second) {
-            const render::Point o = tactical_ship_offset(s.hull, s.facing);
-            draw_tactical_energy(surface, art, s, {cell_x(s.x), cell_y(s.y)}, setup.tick, false);
-            surface.draw(*it->second, {cell_x(s.x) + o.x, cell_y(s.y) + o.y});
+            draw_tactical_ship(surface, art, setup, s, *it->second, {cell_x(s.x), cell_y(s.y)}, setup.tick, false);
         }
     }
 
@@ -561,6 +571,29 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
     });
 }
 
+namespace {
+void read_devices(TacticalShip& ship, const sim::RecordTable& S, int i) {
+    constexpr int kFree = 0xFF, kHalf = 1, kHidden = 4, kAppearing = 5;
+    const int cloak = S.u8(i, sim::sf::cloak_state);
+    ship.cloak = cloak == kHidden                        ? TacticalShip::Cloak::hidden
+                 : cloak == kHalf || cloak == kAppearing ? TacticalShip::Cloak::half
+                                                         : TacticalShip::Cloak::none;
+    using Hold = TacticalShip::Hold;
+    if (S.u8(i, sim::sf::stasis_by) != kFree) {
+        ship.hold = Hold::field;
+    } else if (S.i16(i, sim::sf::web_damage) > 0) {
+        ship.hold = Hold::web;
+    } else if (S.u8(i, sim::sf::black_hole_by) != kFree) {
+        ship.hold = S.u8(i, sim::sf::vortex_turns) == 1 ? Hold::closing_hole : Hold::hole;
+    }
+    const int held = S.u8(i, sim::sf::tractor_target);
+    ship.tractor = held == kFree ? -1 : held;
+    for (int k = 0; k < 8; ++k) {
+        ship.makes_holes = ship.makes_holes || S.i16(i, sim::sf::weapon(k, sim::sf::w_id)) == sim::kWeaponVortex;
+    }
+}
+}  // namespace
+
 TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::int32_t viewer) {
     const sim::CombatState& c = state.combat;
     TacticalSetup s;
@@ -576,6 +609,7 @@ TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::in
     s.nebula = c.nebula != 0;
     s.all_pictures = true;
     s.selected = state.current >= 0 && state.current < c.count ? state.current : -1;
+    s.sees_cloaked = s.selected >= 0 && c.ships.u8(s.selected, sim::sf::owner) == viewer;
     if (c.colony_slot >= 0 && c.colony_slot < c.colony_tab.count()) {
         const int planet = c.colony_tab.u16(c.colony_slot, 2);
         if (planet < state.planets.count()) {
@@ -613,6 +647,9 @@ TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::in
         constexpr int kFree = 0xFF;
         t.charged = c.ships.i16(i, sim::sf::absorbed_energy) > 0 && c.ships.i16(i, sim::sf::web_damage) == 0 &&
                     c.ships.u8(i, sim::sf::stasis_by) == kFree && c.ships.u8(i, sim::sf::black_hole_by) == kFree;
+        if (i > 0) {
+            read_devices(t, c.ships, i);
+        }
         s.ships.push_back(t);
     }
     return s;
@@ -898,6 +935,7 @@ void TacticalScreen::advance() {
 }
 
 Transition TacticalScreen::tick() {
+    scan_open_ = false;  // only the uppermost screen gets ticks: the window is closed
     ++ticks_;
     const auto timer = static_cast<std::int32_t>(ticks_ * kTimerTicksPer100Seconds / (kScreenTicksPerSecond * 100));
     if (timer != timer_ && !animating()) {
@@ -1130,12 +1168,9 @@ Transition TacticalScreen::click_map(render::Point at) {
     if (p.what == What::stack) {
         return order({Kind::fire_stack, p.index});
     }
-    if (s.scan != 0 && run_->scan) {
-        return p.what == What::ship ? run_->scan(s, p.index) : Transition::stay();
-    }
     if (s.scan != 0) {
-        scanned_ = p.what == What::ship ? p.index : -1;
-        return Transition::stay();
+        scan_open_ = run_->scan && p.what == What::ship;
+        return scan_open_ ? run_->scan(s, p.index) : Transition::stay();
     }
     if (p.what == What::move) {
         return order({Kind::move, p.x, p.y});
@@ -1328,7 +1363,7 @@ int TacticalScreen::pointer_cursor(render::Point at) const noexcept {
 
 TacticalTarget TacticalScreen::target() const {
     TacticalTarget t;
-    if (!mouse_ || !waiting() || mouse_->y >= kTacticalPanelAt.y) {
+    if (!mouse_ || scan_open_ || !waiting() || mouse_->y >= kTacticalPanelAt.y) {
         return t;
     }
     const TacticalPick p = pick(*mouse_);
@@ -1342,7 +1377,7 @@ ScreenHelp TacticalScreen::help() const {
         return {};
     }
     const TacticalRun& r = *run_;
-    const int shown = r.state.scan != 0 && scanned_ >= 0 ? scanned_ : r.state.current;
+    const int shown = r.state.current;
     const TacticalPanel panel =
         tactical_panel(r.state, battle_.get(), *r.combat, r.design, r.panel->texts, shown, specials_, target());
     std::vector<std::int16_t> lines;
@@ -1367,7 +1402,7 @@ void TacticalScreen::draw(Surface& surface) {
     if (animating()) {
         draw_tactical_frame(surface, art, player_->front());
     } else {
-        const int shown = r.state.scan != 0 && scanned_ >= 0 ? scanned_ : r.state.current;
+        const int shown = r.state.current;
         draw_tactical_state(surface, art, setup_, r.state, shown, battle_.get(), target());
     }
     if (r.panel->options) {

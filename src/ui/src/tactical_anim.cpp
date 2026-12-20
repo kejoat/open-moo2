@@ -107,6 +107,8 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             // A whole picture without the ship, then the ship with the next picture of its engine.
             TacticalFrame f;
             auto now = std::make_shared<TacticalScene>(*scene(state, event.ship, flying ? start_facing_ : event.from));
+            now->setup.hidden_at = render::Point{state.combat.ships.u8(event.ship, sf::grid_x) * kTacticalCell,
+                                                 state.combat.ships.u8(event.ship, sf::grid_y) * kTacticalCell};
             now->setup.arcs_facing = event.facing;  // the lines of the shield arcs turn with the ship
             f.scene = std::move(now);
             f.tick = tick_++;
@@ -127,12 +129,21 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             x_ = event.x;
             y_ = event.y;
             TacticalFrame f;
-            if (held_ || !background_) {
+            if (!background_) {
                 background_ = scene(state, event.ship, start_facing_);
                 still_tick_ = tick_++;
             }
             f.scene = background_;
             f.tick = still_tick_;
+            if (held_) {  // the beam and all ships are drawn again over the still picture
+                auto now = std::make_shared<TacticalScene>(*scene(state, event.ship, start_facing_));
+                now->setup.hidden_at = render::Point{x_, y_};
+                now->setup.hidden_flies = true;
+                f.scene = std::move(now);
+                f.tick = tick_++;
+                f.under = background_;
+                f.under_tick = still_tick_;
+            }
             f.mover = {event.ship, x_, y_, event.facing, tick_};
             f.attackers = attackers(state, event.ship);
             add(std::move(f));

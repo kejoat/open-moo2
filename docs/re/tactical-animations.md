@@ -132,6 +132,30 @@ of the stardate. The units are drawn from stack 299 down to 0. Every unit drawn 
 unit n has frame (start + n) modulo the number of frames (4; weapon 19: 6). The start is 0, but (tick + stack) modulo 3 for a stack that is
 aimed at the current ship and for weapon 19. *Verified* for missiles and torpedoes.
 
+## States of a ship
+
+What special devices leave on a ship is part of every picture of the map (the routine that draws a ship, 0x30062, and the background).
+*Verified* with 15 turns and flights (hull classes 0 to 5, several facings); the pictures are entries of `CMBTSFX.LBX`:
+
+- **Cloaked** (record byte 0x40): in the states 1 and 5 the ship's picture is darkened: `COMBAT.LBX` 0x31 holds 15 maps of 60 x 60 steps
+  (map (tick + 2 x slot) modulo 16, at most 14); each pixel goes down its colour ramp by that number + 2 (at most 15; half as much in
+  the side ramps 64..79) and vanishes at the ramp's end. In the state 4 only a thin outline (colour 5) is left, of both sides' ships, and
+  only while it is the player's own turn; else nothing is drawn.
+- **Held by a field** (byte 0x4A not 0xFF): a glass ball over the ship, entry 0x35, 0x3A, 0x3F or 0x09 (hull class 0, 1..2, 3, 4..5) +
+  the step of the facing, mirrored like the ship, in the glass of the shields.
+- **In a web** (word 0x43 above 0): entry 0x1F, 0x1A, 0x15 or 0x10 + a step, frame = tick modulo the number of frames.
+- **In a black hole** (byte 0x137 not 0xFF): entry 0x2E - (hull class + 1) / 2, frame (tick / 2) modulo 8, + 8 while more than one turn is left.
+  Only the first of these three that applies is drawn.
+- **Towing beam** (byte 0x42 = the ship it holds): entry 2, frame 6, laid along the line between the middles of the two ships below all ships:
+  turned in whole degrees, stretched to the line's length (`picture_along_line`, 0x130098). While one of the two flies, frame
+  tick modulo 3 + 4, and all ships are drawn again over the still picture.
+- Web, hole and towing beam have tables of glass of their own, made while the battle loads if a ship has the device: the beam from the colours
+  80..87 (23 + 3 x (class - 1) percent), the hole from 144..159 (60 + 2 x class), the web from 177..191 (30 + 6 x class, at most 100).
+- A picture that goes through a bitmap (these, the shields) is drawn frame over frame from the first one on, also when its frames are complete.
+
+Not built: the pictures of the moment such a device is used (the beam of the field, the hole, the web and the towing beam as it
+grows, the cloak that closes or opens, the gyro device, the converter, the teleporter). The state shows at once.
+
 ## Fighters (`tactical_fighter_attack_fx`, 0x3e1a4)
 
 Fighter stacks (weapons 28 to 31) launch and fly like missiles. A stack of fighters is drawn as number / 4 units (at most 9) in the
