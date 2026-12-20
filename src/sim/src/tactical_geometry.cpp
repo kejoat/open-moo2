@@ -161,6 +161,16 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
             tell({.kind = TacticalEvent::Kind::boarding, .ship = r.ship, .target = r.target, .boarding = r});
         }
     };
+    h.raid_begins = [this](int ship, int target) {
+        if (listener_) {
+            tell({.kind = TacticalEvent::Kind::raid_begin, .ship = ship, .target = target});
+        }
+    };
+    h.raid_report = [this](const RaidReport& r) {
+        if (listener_) {
+            tell({.kind = TacticalEvent::Kind::raid, .ship = r.ship, .target = r.target, .raid = r});
+        }
+    };
     h.screen_rebuild = [this]() { screen_rebuild(); };
     h.retarget_missiles_at = [this](int i) { retarget_missiles_at(i); };
     h.planet_defences = [this]() { return colony_defences(); };

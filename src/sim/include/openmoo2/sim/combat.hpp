@@ -163,9 +163,30 @@ struct BoardingReport {
     int bonus_a = 0, bonus_b = 0;  // as shown: the class 1 strengths, less the offset of a side the computer plays
     int start_a = 0, start_b = 0;  // marines sent, marines defending
     int left_a = 0, left_b = 0;    // after the fight
+    int side = 0;                  // the boarded ship's owner before the fight
     int result = 0;                // 0 all attackers lost, 1 the ship was captured, 2 it destroyed itself
     bool wait = true;              // the box waits for a click (a human takes part); else it times out
     friend bool operator==(const BoardingReport&, const BoardingReport&) = default;
+};
+
+// What the box after a raid shows: the parts the raiders hit, in the order of the box's lines.
+struct RaidReport {
+    int ship = 0;                             // the ship that sent the raiders
+    int target = 0;                           // the ship they raided
+    int bonus_b = 0;                          // the defence's strength
+    int drive = 0, shield = 0, computer = 0;  // hits; the box tells only whether there were any
+    bool shield_gone = false, computer_gone = false;
+    struct Part {
+        int hits = 0;
+        int id = 0;  // weapon id or special device id of the slot
+        friend bool operator==(const Part&, const Part&) = default;
+    };
+    std::array<Part, 8> weapons{};
+    std::array<Part, 8> specials{};
+    int lost_a = 0, lost_b = 0;  // raiders and marines killed
+    bool wait = true;            // as in BoardingReport
+    [[nodiscard]] int hits() const noexcept;
+    friend bool operator==(const RaidReport&, const RaidReport&) = default;
 };
 
 // Routines outside the combat rules.
@@ -191,6 +212,8 @@ struct CombatHooks {
     std::function<void(int, int, int, int)> take_ship = [](int, int, int, int) {};  // (ship, x, y, text flag)
     std::function<void(int, int, int, int, int)> capture;  // (ship, target, boarders, x, y); default: resolve_capture
     std::function<void(const BoardingReport&)> boarding_report = [](const BoardingReport&) {};  // the box after it
+    std::function<void(int, int)> raid_begins = [](int, int) {};                                // (ship, target)
+    std::function<void(const RaidReport&)> raid_report = [](const RaidReport&) {};              // the box after a raid
     std::function<std::pair<int, int>(int)> center_offsets = [](int) { return std::pair<int, int>{0, 0}; };
     // the view snaps to a ship not fully on screen, with the effects on or (true) always (view = game state, Q9)
     std::function<void(int, bool)> show_ship = [](int, bool) {};
@@ -354,6 +377,8 @@ public:
     [[nodiscard]] bool human_slot(int owner) const;
     [[nodiscard]] std::pair<int, int> select_raid_internal(int i);
     void resolve_capture(int a, int t, int n, int x, int y);
+    // Does the box after a fight wait for a click? Only a human player's own fights do.
+    [[nodiscard]] bool boarding_box_waits(int owner_a, int owner_t) const;
     // Returns the raiders left (the original writes it back through a pointer).
     int resolve_raid(int a, int t, int n);
 

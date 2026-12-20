@@ -5,7 +5,8 @@
 // way with the animations on, off and skipped.
 //
 // The case file OPENMOO2_TACTICAL_CASES (the one of tactical_data_test.cpp) may hold lines of the form
-//   anim <state.txt> move SHIP X Y | turn SHIP X Y | fire SHIP TARGET | stacks SIDE   tick=T viewer=V pointer=X,Y
+//   anim <state.txt> move SHIP X Y | turn SHIP X Y | fire SHIP TARGET | stacks SIDE |
+//        raid SHIP TARGET MARINES | capture SHIP TARGET MARINES   tick=T viewer=V pointer=X,Y
 //        frame=N:<picture.png> ... frames=COUNT [ignore=x,y,w,h]...
 // which original/tools/oracle/tactical_frames.py prints: the state before the action and frame N (from 0) of it.
 #include "openmoo2/ui/tactical_anim.hpp"
@@ -207,6 +208,10 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
             Access::turn_to_face(battle, c.args.at(0), c.args.at(1), c.args.at(2));
         } else if (c.action == "stacks") {
             Access::move_stacks(battle, c.args.at(0));
+        } else if (c.action == "raid") {
+            Access::raid(battle, c.args.at(0), c.args.at(1), c.args.at(2));
+        } else if (c.action == "capture") {
+            Access::capture(battle, c.args.at(0), c.args.at(1), c.args.at(2));
         } else {
             REQUIRE(c.action == "fire");
             Access::fire_ship(battle, c.args.at(0), c.args.at(1));
@@ -217,12 +222,16 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
         int equal_frames = 0;
         for (std::size_t n = 0; !player.empty(); ++n, player.pop()) {
             constexpr std::array<std::int32_t, 4> kWidths{704, 854, 1066, 1280};
-            const std::int32_t width = kWidths.at(n % kWidths.size());
+            const bool box = player.front().boarding != nullptr;  // stays in the middle of the canvas
+            const std::int32_t width = box ? kWidths.back() : kWidths.at(n % kWidths.size());
             const std::int32_t free = width / ui::kTacticalCell - ui::kTacticalViewCells;
             const std::int32_t cells =  // never past the left end of the map
-                std::min(static_cast<std::int32_t>(n % 3) * free / 2, player.front().scene->setup.view_x);
+                std::min(box ? free / 2 : static_cast<std::int32_t>(n % 3) * free / 2,
+                         player.front().scene->setup.view_x);
             CAPTURE(n, width, cells);
-            CHECK(differ_on_wide_canvas(player.front(), frame_art, width, cells) == "");
+            if (!box || cells == free / 2) {
+                CHECK(differ_on_wide_canvas(player.front(), frame_art, width, cells) == "");
+            }
             for (const auto& [number, picture] : c.frames) {
                 if (number != n) {
                     continue;

@@ -211,9 +211,8 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
 
 ## Open
 
-- **Not built yet:** the message box after a boarding (a capture stack that arrives, the BOARD order: a text box and a sound; the box
-  waits for a click, so it cannot be recorded from the emulator's frames), the attack of fighters on a stack of missiles, the other
-  special effects. Ships and stacks jump or vanish there as before.
+- The boxes after a boarding and a raid are in [`tactical-boarding.md`](tactical-boarding.md).
+- **Not built yet:** the attack of fighters on a stack of missiles, the other special effects.
 - **A point defence beam at a stack of fighters** (and so every beam at a stack) draws other random pixels than the original's in the
   bolt (350 pixels of 33 frames compared); its place and frames are equal. Probably the random state it starts from.
 - **Beams that are thrown back** to the firing ship are not shown (the rules count them).

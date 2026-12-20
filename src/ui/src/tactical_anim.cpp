@@ -106,7 +106,9 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             const int y = flying ? y_ : state.combat.ships.u8(event.ship, sf::grid_y) * kTacticalCell;
             // A whole picture without the ship, then the ship with the next picture of its engine.
             TacticalFrame f;
-            f.scene = scene(state, event.ship, flying ? start_facing_ : event.from);
+            auto now = std::make_shared<TacticalScene>(*scene(state, event.ship, flying ? start_facing_ : event.from));
+            now->setup.arcs_facing = event.facing;  // the lines of the shield arcs turn with the ship
+            f.scene = std::move(now);
             f.tick = tick_++;
             if (flying) {  // the original draws over the still background with the ships of its tick
                 f.under = background_;
@@ -153,19 +155,32 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             add(std::move(f));
             break;
         }
+        case Kind::raid_begin:  // the panel stays as it is now while the ship breaks up
+            before_fire_ = std::make_shared<TacticalScene>(TacticalScene{make_setup_(state), state});
+            break;
+        case Kind::raid:
         case Kind::boarding: {
             auto box = std::make_shared<TacticalBoardingBox>();
             box->report = event.boarding;
+            if (event.kind == Kind::raid) {
+                box->raid = event.raid;
+            }
             const sim::RecordTable& S = state.combat.ships;
             for (int k = 0; k < sim::sf::owner && S.u8(event.target, k) != 0; ++k) {
                 box->name += static_cast<char>(S.u8(event.target, k));
             }
             TacticalFrame f;
+            if (event.kind == Kind::boarding && event.boarding.result == 1) {
+                // The panel was not drawn again: on its radar the captured ship still has its old side's colours.
+                sim::TacticalState before = state;
+                before.combat.ships.w8(event.target, sim::sf::owner, event.boarding.side);
+                f.panel = std::make_shared<TacticalScene>(TacticalScene{make_setup_(before), before});
+            }
             f.scene = std::make_shared<TacticalScene>(TacticalScene{make_setup_(state), state});
             f.tick = tick_++;
-            f.boarding = std::move(box);
-            f.modal = event.boarding.wait;
+            f.modal = box->raid ? box->raid->wait : box->report.wait;
             f.wait = f.modal ? 0 : kBoardingBoxTicks;
+            f.boarding = std::move(box);
             pending_.push_back({.effect = audio::Effect::boarding});
             add(std::move(f));
             break;

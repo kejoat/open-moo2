@@ -3,10 +3,13 @@
 #include "openmoo2/ui/tactical_boarding.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <string>
 
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/ship_design_screen.hpp"
+#include "openmoo2/ui/titled_box.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -30,7 +33,9 @@ constexpr std::size_t kFont = 3, kTitleFont = 5;
 namespace tm_boarding {
 constexpr int title = 0x30, self_destructed = 0x31, captured = 0x32, eliminated = 0x33, attacker = 0x5C,
               defender = 0x5D, killed = 0x64;
-}
+constexpr int raid_title = 0x2A, drive_damaged = 0x2B, shield = 0x2C, damaged = 0x2D, destroyed = 0x2E, nothing = 0x2F,
+              raider_killed = 0x5E, raiders_killed = 0x5F, marine_killed = 0x60, marines_killed = 0x61;
+}  // namespace tm_boarding
 
 }  // namespace
 
@@ -39,13 +44,54 @@ std::string boarding_result_text(const TacticalTexts& texts, int result) {
                                      : (result == 1 ? tm_boarding::captured : tm_boarding::eliminated));
 }
 
+std::string raid_report_text(const TacticalTexts& texts, const sim::RaidReport& r) {
+    std::string out = texts.message(tm_boarding::defender) + std::to_string(r.bonus_b) + "\n\n";
+    const auto state = [&](bool gone) { return texts.message(gone ? tm_boarding::destroyed : tm_boarding::damaged); };
+    if (r.hits() < 1) {
+        out += texts.message(tm_boarding::nothing);
+    }
+    if (r.drive > 0) {
+        out += texts.message(tm_boarding::drive_damaged);
+    }
+    if (r.shield > 0) {
+        out += texts.message(tm_boarding::shield) + state(r.shield_gone);
+    }
+    if (r.computer > 0) {
+        out += texts.message(tm::computer) + " " + state(r.computer_gone);
+    }
+    const auto part = [&](const sim::RaidReport::Part& p, std::size_t name) {
+        if (p.hits > 0) {
+            out += std::to_string(p.hits) + " " + texts.name(name + static_cast<std::size_t>(p.id)) + " " + state(true);
+        }
+    };
+    for (const sim::RaidReport::Part& p : r.weapons) {
+        part(p, p.hits < 2 ? kDesignNameWeapon : kDesignNameWeaponPlural);
+    }
+    for (const sim::RaidReport::Part& p : r.specials) {
+        part(p, kDesignNameSpecial);
+    }
+    const auto killed = [&](int n, int one, int many) {
+        if (n > 0) {
+            out += "\n" + std::to_string(n) + " " + texts.message(n < 2 ? one : many);
+        }
+    };
+    killed(r.lost_a, tm_boarding::raider_killed, tm_boarding::raiders_killed);
+    killed(r.lost_b, tm_boarding::marine_killed, tm_boarding::marines_killed);
+    return out;
+}
+
 void draw_tactical_boarding(Surface& surface, const TacticalPanelArt& art, const TacticalBoardingBox& box) {
     if (!art.notice || !art.fonts) {
         return;
     }
-    const sim::BoardingReport& r = box.report;
     const render::FontSet& fonts = *art.fonts;
     const std::int32_t dx = (surface.width() - 640) / 2;  // a wide canvas: the box stays in the middle
+    if (box.raid) {
+        draw_titled_box(surface, *art.notice, fonts, art.texts.message(tm_boarding::raid_title) + box.name,
+                        raid_report_text(art.texts, *box.raid), kNoticeTextBaseMap, BoxPlace::screen, {}, dx);
+        return;
+    }
+    const sim::BoardingReport& r = box.report;
     const NoticeLayout geo = draw_notice_frame(surface, *art.notice, kLines * kPitch - 1, 0, {dx, 0});
     render::TextStyle ts;
     ts.font = kFont;

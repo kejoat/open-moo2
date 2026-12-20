@@ -444,7 +444,17 @@ Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_pan
                                    0x33,
                                    0x5C,
                                    0x5D,
-                                   0x64};  // the boarding box (tactical_boarding.cpp)
+                                   0x64,
+                                   0x2A,
+                                   0x2B,
+                                   0x2C,
+                                   0x2D,
+                                   0x2E,
+                                   0x2F,
+                                   0x5E,
+                                   0x5F,
+                                   0x60,
+                                   0x61};  // the boarding boxes (tactical_boarding.cpp)
     for (const int n : kMessages) {
         constexpr int kPerArchive = 0x50;  // the first archive holds 80 messages, the second the rest
         keep(art->texts.messages[n],
@@ -474,7 +484,6 @@ Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_pan
         art->radar_planets.emplace_back();
         keep(art->radar_planets.back(), tactical_sprite(assets, kArchive, kEntry + k, 0, change));
     }
-    keep(art->options, load_tactical_options_art(assets));
     keep(art->options, load_tactical_options_art(assets));
     keep(art->portrait, assets.sprite(kArchive, kEntryPortrait));
     keep(art->star, assets.sprite(kArchive, kEntryStar));
