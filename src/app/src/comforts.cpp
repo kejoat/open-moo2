@@ -436,6 +436,10 @@ void Comforts::refresh_star_marks() {
 }
 
 void Comforts::tick() {
+    if (std::exchange(seat_, session_.viewer) != session_.viewer) {  // another human at the same computer
+        last_colony_.reset();
+        last_fleet_star_.reset();
+    }
     refresh_star_marks();
     if (const ui::Screen* top = stack_.finished() || stack_.empty() ? nullptr : stack_.top(); top != last_top_) {
         last_top_ = top;

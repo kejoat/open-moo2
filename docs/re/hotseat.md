@@ -1,0 +1,163 @@
+# Several humans at one computer (issue #291)
+
+Status 2026-12-20, 1.31 English. Method: headless DOSBox Staging 0.83.1 (two instances), a new game of two humans played for ten turns
+with a save on every map, crafted saves (an empire of a late game turned into a human, fleets put at one star), and the routines of the
+program. *Verified* = seen in the running original, *static* = read from the code, *hypothesis* = neither. No game texts here; texts are
+named by archive and number (H strings = `HESTRNGS.LBX`).
+
+## Who is a human, whose turn it is
+
+| Where | What |
+|---|---|
+| save header 0x2D (memory 0x191F3A) | **game mode**: 0 one human, 1 several at one computer, 2 network, 3 modem (*verified* 0, 1) |
+| save 0x31BE2 (0x19199C) | the human at the computer (*verified*) |
+| player +0x28 | 100 = a human (*verified*) |
+| player +0x24 | 1 = the empire is gone (*static*) |
+| player +0x2D | 1 = the human's turn is over; the turn's end clears it for every empire (*verified*) |
+| save 0x31FC8 | a bit per human: his reports of the turn are through (*verified*) |
+| save 0x3283F | a bit per human: he has heard the news; set only when there were news (*verified* for a turn without) |
+
+The remake used to read the mode from 0x32698, a byte inside the message queue that was 0 in every save seen; the header byte is right.
+
+## Set-up (*verified*, every screen pixel equal)
+
+Main menu, multi player -> **kind of game** -> options of a new game -> race, ruler, banner of the first human -> **box with the humans** ->
+(race, ruler, banner of the next human -> box) ... -> question -> galaxy -> **choice of the next player**.
+
+**Kind of game.** Four choices on the left (network, modem, null modem, several at one computer), of which one is lit; start, load, join and line
+settings on the right, an entertainment service and cancel below. The choice is remembered in the game's settings file (byte 0x191BF2, 1..4; a fresh
+install starts with the network). With several humans at one computer, joining and the line settings are dark. Keys: N, M, U, H for the choices, S, L, J, C,
+T for the buttons, Escape cancels. A choice changes when pressed, a button acts when released.
+
+**Box with the humans.** It opens after the first human has chosen (so at least one human is always there). It shows the numbers 1 .. players, bright
+for a human, dark for a computer player. *Add*: race, ruler name and banner of the next human. *Begin* asks first: "start with N humans and M
+computer players" (H 0xA3 with 0xA4, 0xA5), with one human whether a game of one is meant (H 0xA2; YES makes it one: mode 0). *Cancel* or Escape
+goes back to the kind of game. When every place has a human the galaxy starts without a question (*static*).
+
+**Race, ruler, banner of the next human.** A race another human has cannot be chosen: its button lights up under the pointer, the portrait stays empty
+and a note stands there instead (`KENTEXT.LBX` message 72); a click only puts the light out. This also holds for the picture of a custom race. A banner
+colour another human has is missing from the panel. Escape on the race screen goes back to the box (without a human yet: to the kind of game), on the
+banner screen to the ruler's name (*static*).
+
+**The galaxy.** The humans are the first players of the list, in the order in which they chose. The computer players draw their races and colours after
+them as in a game of one; a taken one is drawn again. *Verified*: from the same seed the remake makes the same map for both humans.
+
+## Pictures of `MULTIGM.LBX` (palette 11 of `FONTS.LBX`; places *verified* by matching every picture)
+
+| Entry | What | Place |
+|---|---|---|
+| 0 | the full-screen console | (0, 0) |
+| 1 | panel of the kind of game, 482 x 335 | (79, 72) |
+| 2 .. 5 | the four choices, frame 1 = lit | (138, 163), (138, 194), (138, 227), (138, 259) |
+| 7 .. 10 | start, load, join, line settings; frame 1 = pressed, 2 = dark | (348, 163), (348, 194), (348, 227), (348, 259) |
+| 6, 256 | cancel, the service | (255, 358), (189, 292) |
+| 11 | box with the humans, 408 x 245 | (116, 117) |
+| 12 .. 14 | add, begin, cancel; frame 1 = pressed | (241, 216), (241, 253), (256, 317) |
+| 19, 20, 21 | choice of the next player: top with the first row (479 x 81), one more row (36 high), bottom (38 high) | x 80; y = (480 - 81 - 36 n - 38) / 2 for n humans |
+| 46 + 8 race + colour | small banner, 25 x 28 | (120, top + 65 + 36 k) |
+
+Numbers of the box: font 1 at (130, 187 + 9 k), colours 0x9A and 0x9F (human) or 0x9C, shadow in colour 0. Rows of the choice: font 4, letter
+spacing 1, at (196, top + 72 + 36 k), colours b = 0x70 + 6 x banner colour: slot 0 = b, the others l, slot 2 = l - 1, with l = b + 4 (open) or b + 2
+(turn over).
+
+## The choice of the next player (screen 0x11, 0xF3AE4)
+
+It stands between any two turns and hides everything of the human before: the console, and one row per living human with ruler, race and
+**score** (H 0xFC; a signed 16-bit number with commas). **The humans choose the order themselves**, anew in every turn: a click on the banner or the
+row of somebody whose turn is not over yet sits him down. Those who are done are dark, have no banner and take no click. The row under the pointer
+pulses (its colours move by -2 .. 2 steps). There are no keys. *Verified.*
+
+- **One human left** (the others are gone): the mode becomes 0 and the game goes on as a game of one, without this screen (*static*).
+- **Everybody is done**: the turn runs at once (*static* for a loaded game: the automatic save is written then).
+
+On the map of the next human the **banners of those who are done** hang in the upper frame, left: `BUFFER0.LBX` 265 + colour (11 x 14, 8 frames)
+at (73 + 11 k, 5). While more than one human is missing they show frame 5; they fly while the last one is at work (*verified* for two humans).
+
+**What the game keeps per human**: the scale of the map, the places of the star box and the fleet box and the fleet they showed (0x88F5D, 0x88E5A,
+*static*). The map opens over his own home. Everything else (filters, tabs, sorting) belongs to the program and is the same for all.
+
+## A turn
+
+1. The humans give their orders one after the other. Orders work at once on the one game, so a later human meets what an earlier one has
+   changed (a leader hired, a treaty signed).
+2. With TURN of the last one the automatic save is written (every fourth stardate, slot 10) and the turn runs once for all, as for one human.
+3. **During the turn** the questions of battles open over the map of the human who was asked for a target last. Every dialog names the race it
+   speaks to; nothing calls the human to the computer (*verified*).
+4. The choice of the next player follows. **The windows after the turn** ([`turn-reports.md`](turn-reports.md) section 1) open for each human when he
+   sits down, in the order of that section and with their random draws at that moment (*verified*: research, colony without a project, leader offer).
+   His reports-done bit, the questions of colony ships and the owner marks of the stars (star +0x14, what *he* knows) are also made then.
+
+**The news** are told to every human and draw their random numbers every time. Telling a story of a monster clears its target in the event slot, so the
+next human would hear another story (*static*). The Remake keeps the target until the last human has heard it.
+
+**No council** is ever called in modes 1 to 3, and the option "turns without waiting" counts as off (*static*, [`turn-sequence.md`](turn-sequence.md)).
+
+## Battles of two humans (*verified*)
+
+- The human who attacks is asked for the target (the dialog names his race), the notice about the attack opens for the defender, then the fight, then
+  the report; all on one screen. If both could attack, the order of the battle search decides who is asked.
+- **Tactical Combat on:** both fight on the same screen. The ships come in the order of the battle, and whoever owns the ship gives its orders; AUTO
+  is kept per side (*static*). No screen stands between the two.
+- **Tactical Combat off:** the fight is computed and one report shown.
+
+## Talks of two humans (*verified*: a peace, a trade treaty, a gift of money, a refused demand)
+
+The audience is the one with a computer player ([`diplomacy-audience.md`](diplomacy-audience.md)); the ambassador's picture is that of the other
+human's race, and a line at the top names him by his number and ruler (font 4, centred on x 320, y 10, in his colour). After a proposal **the scene
+changes sides**: the picture fades out, the first human's ambassador appears, and the second human answers at once at the same computer: accept, reject, or,
+when he owns something to ask for, "a better offer" (a technology, a system, money). Then the scene changes back with the answer. A treaty is in force
+at once. The other entries work the same way: demands and exchanges are answered by the other human; gifts, a declaration of war, a broken treaty and a
+surrender are only shown to him, a click ends it. The question or notice is a fixed text (`JIMTEXT2.LBX` 13 .. 31, 42 .. 46, 66; the header 67), the
+answer the speaker then sees is the one a computer player would give (the same diplomacy messages with their random wordings). A gift between humans
+leaves the memory of gifts alone. His own messages from computer players wait for his turn.
+
+Proposals cost patience as with a computer player: each lowers the counter of that kind by 20 (trade and research +0x69F, peace +0x6BF, pacts and
+alliances +0x68F; the peace, the trade and a demand *verified* by the saves).
+
+## Saving, loading, leaving
+
+- The GAME menu is the one of a single game (*verified*). The save holds the human at the computer and who is done. The list of saves marks such a game
+  with the second sign ([`game-menu.md`](game-menu.md), entry 17).
+- After loading the choice of the next player opens (*verified*), also for *continue* in the main menu. The first turn asks each human for the name of
+  his home star.
+- Nobody can leave a running game alone: a human is out when his empire is gone; he then has no row any more (*static*).
+
+## The end
+
+When no human lives the losing end plays; when one empire is left, or somebody takes the last enemy's home star, the ends of a single game play
+(*static*, [`council.md`](council.md) section 6).
+
+## The remake
+
+| Part | Where |
+|---|---|
+| screens | `ui/hotseat_screens.hpp`: `MultiplayerSetupScreen`, `HotseatSetupScreen`, `NextPlayerScreen`, `HandOverScreen` |
+| talks | `ui/human_answer_screen.hpp`, `app/src/human_talk.cpp`, `Command::consent` ([`../design/commands.md`](../design/commands.md)) |
+| flow | `app/hotseat.hpp`: `open_next_player`, `take_seat`, `end_seat`; the set-up in `app/src/hotseat_setup.cpp` |
+| state | `save/seats.hpp` (mode, humans, done marks), `sim::take_seat` (owner marks, report probe), `sim::HumanSetup` for a new game |
+
+Classic is the original above; the kinds of game over a line only show a notice (network play is #23), and the choice starts with several humans at one
+computer. The **Remake** differs so that nobody sees anything of another empire:
+
+- the rows of the next player show no score;
+- map zoom and position, open boxes, list filters, the tab of the race report and the places Tab jumped to are kept per human, not for all;
+- when a battle needs the decision of a human who is not at the computer, the empty console calls him first; what everybody may see (the
+  notice of an attack, reports, a battle of two humans) stands over the empty console instead of one human's map;
+- quick load, like every load, leads to the choice of the next player.
+
+## Verification
+
+- `tests/app/hotseat_data_test.cpp` with `local/refs/ui-hotseat/pending-291.txt`: the program is driven from the main menu or a save and compared with
+  captures, every pixel but the pointer and running animations.
+- `tests/app/hotseat_turn_data_test.cpp` with `turns-pending-291.txt`: turns of two humans recorded in the original; every byte of the save is
+  equal (colonies, planets, stars, leaders, players, ships, generator, marks, queues), except the save's name, the program's options and the map's view.
+- `tests/save/seats_test.cpp` (no game data): games of two and of four humans over 40 turns by command list, equal after saving and loading at every
+  step; a human's map is the same before and after another human's orders.
+
+## Open
+
+- The list of the LOAD button in the kind of game (only games of that kind, *static*) is the main menu's list in the remake.
+- Talks of two humans in the remake: no "better offer" and no exchange of technologies (the entry is dark; a demand and a gift do the same). The
+  scene of the answer opens without the building up of the room.
+- The colour behind the battle report differs by one palette entry from the capture in a game of two humans (*not examined*).
+- Not recorded: the news for several humans, the end of one of them, four humans in one game, the fades of the new screens.

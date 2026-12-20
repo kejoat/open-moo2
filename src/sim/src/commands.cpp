@@ -979,6 +979,11 @@ std::string_view to_string(CommandRefusal refusal) noexcept {
 }
 
 std::string to_text(const Command& command) {
+    if (command.consent) {
+        Command plain = command;
+        plain.consent.reset();
+        return (*command.consent ? "agreed " : "declined ") + to_text(plain);
+    }
     if (is_fleet_order(command)) {
         return fleet_order_text(command);
     }
@@ -1112,6 +1117,17 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         return std::move(*fleet);
     }
     const std::string_view kind = words.front();
+    if (kind == "agreed" || kind == "declined") {
+        auto plain = parse_command(text.substr(text.find(kind) + kind.size()));
+        if (!plain) {
+            return plain;
+        }
+        if (plain->consent) {
+            return Unexpected<std::string>{std::format("'{}': an order has one answer", text)};
+        }
+        plain->consent = kind == "agreed";
+        return plain;
+    }
     if (kind == "leaders" || kind == "leader-offer") {
         return parse_leader_command(words);
     }

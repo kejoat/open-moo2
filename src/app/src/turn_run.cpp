@@ -24,6 +24,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -295,17 +296,27 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
 class TurnBattlesScreen final : public ui::Screen {
 public:
     TurnBattlesScreen(Session& session, std::string name, std::shared_ptr<TurnWorker> worker)
-        : session_(session), name_(std::move(name)), worker_(std::move(worker)) {}
+        : session_(session),
+          name_(std::move(name)),
+          worker_(std::move(worker)),
+          at_computer_(session.viewer),
+          private_seats_(hotseat_game(session) && session.game_mode == save::SidecarMode::modern) {}
 
     [[nodiscard]] std::string_view name() const noexcept override { return "turn-battles"; }
     ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
     ui::Transition tick() override {
         const TurnWorker::State state = worker_->wait();
         if (state == TurnWorker::State::question) {
+            if (auto call = call_human(human_of(worker_->question()))) {
+                return ui::Transition::push(std::move(call));
+            }
             return question_screen();
         }
         if (state == TurnWorker::State::battle) {
             backdrop_.reset();
+            if (auto call = call_human(human_of(worker_->battle()))) {
+                return ui::Transition::push(std::move(call));
+            }
             if (auto screen = battle_screen()) {
                 return ui::Transition::push(with_extra_star_film(std::move(screen)));
             }
@@ -317,7 +328,7 @@ public:
         return next_map(session_, name_, err, true);
     }
     // The map behind a dialog follows the width of the canvas, like the map of the turn.
-    [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] bool wide() const noexcept override { return !backdrop_ || backdrop_->wide(); }
     void draw(ui::Surface& surface) override {
         if (backdrop_) {
             backdrop_->set_canvas_width(canvas_width());
@@ -328,6 +339,41 @@ public:
     }
 
 private:
+    // Remake with several humans at one computer: whose eyes the question is for; -1 = everybody may see it (a battle
+    // of two humans, the notice that one attacks, the report).
+    [[nodiscard]] int human_of(const BattleQuestion& q) const {
+        using Kind = BattleQuestion::Kind;
+        switch (q.kind) {
+            case Kind::target:
+            case Kind::monster:
+                return q.human;
+            case Kind::choice:
+            case Kind::bombing:
+                return only_human(q.choice.attacker, -1);
+            default:
+                return -1;
+        }
+    }
+    [[nodiscard]] int human_of(const sim::TacticalSetup& setup) const {
+        return only_human(setup.state.combat.attacker_player, setup.state.combat.defender_player);
+    }
+    [[nodiscard]] int only_human(int a, int b) const {
+        const auto seats = save::living_seats(*session_.save);
+        const auto human = [&seats](int p) {
+            return std::ranges::any_of(seats, [p](const save::Seat& s) { return static_cast<int>(s.empire) == p; });
+        };
+        return human(a) == human(b) ? -1 : (human(a) ? a : b);
+    }
+    // The console that calls another human to the computer, once per change; null when he sits there already.
+    std::unique_ptr<ui::Screen> call_human(int empire) {
+        if (!private_seats_ || empire < 0 || empire == at_computer_) {
+            return nullptr;
+        }
+        at_computer_ = empire;
+        backdrop_ = hand_over_screen(session_, -1);
+        return hand_over_screen(session_, empire);
+    }
+
     // The dialog of the waiting question over the galaxy map as the battle step sees it (a picture only: the map below
     // a dialog gets no input).
     ui::Transition question_screen() {
@@ -335,14 +381,17 @@ private:
         auto snapshot = battle_snapshot(session_, q);
         if (snapshot) {
             const auto own = std::exchange(session_.save, *snapshot);
-            auto map = build_galaxy_map(session_, name_);
+            // What everybody sees stands over the empty console, not over one human's map.
+            const bool hidden = private_seats_ && human_of(q) < 0;
+            auto map = hidden ? Expected<std::unique_ptr<ui::Screen>, std::string>{hand_over_screen(session_, -1)}
+                              : build_galaxy_map(session_, name_);
             session_.save = own;
-            if (map) {
+            if (map && *map) {
                 backdrop_ = std::move(*map);
                 if (const auto* shown = dynamic_cast<const ui::GalaxyMapScreen*>(backdrop_.get())) {
                     q.panel_style = [shown] { return shown->panel_text_style(); };  // below the dialog as long as it
                 }
-            } else {
+            } else if (!map) {
                 OPENMOO2_LOG_WARN("app", "battle step: no map behind the dialog: {}", map.error());
             }
         }
@@ -433,6 +482,8 @@ private:
     Session& session_;
     std::string name_;
     std::shared_ptr<TurnWorker> worker_;
+    int at_computer_;     // the human who answered last
+    bool private_seats_;  // nothing of one human's game may be seen by another (Remake)
     std::unique_ptr<ui::Screen> backdrop_{};
     std::shared_ptr<ConfirmedAttacks> confirmed_ = std::make_shared<ConfirmedAttacks>();
 };

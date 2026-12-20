@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The other side of a talk of two humans at one computer (docs/re/hotseat.md "Talks of two humans", #291): the
+// ambassador of the human who speaks, what he wants, and the answers of the human who is spoken to.
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+
+#include "openmoo2/sim/audience_view.hpp"
+#include "openmoo2/ui/audience_screen.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+class HumanAnswerScreen final : public Screen {
+public:
+    // `art.counter_menu` holds the answers, the first one is the yes; without entries the message is only shown and any
+    // click or key closes it. `answered` is called once, right before the screen closes.
+    HumanAnswerScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art, std::string message,
+                      std::function<void(bool)> answered);
+    [[nodiscard]] std::string_view name() const noexcept override { return "human-answer"; }
+    [[nodiscard]] int music_theme() const noexcept override { return view_.race < 13 ? view_.race + 1 : 0; }
+    Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    void draw(Surface& surface) override;
+
+private:
+    Transition close(bool yes);
+    void select(render::Point at);
+    sim::AudienceView view_;
+    std::shared_ptr<const AudienceArt> art_;
+    AudienceState state_{};
+    std::function<void(bool)> answered_;
+    std::int32_t ticks_ = 0;
+    bool told_ = false;
+};
+
+}  // namespace openmoo2::ui

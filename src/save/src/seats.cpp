@@ -45,8 +45,8 @@ std::vector<Seat> living_seats(const SaveFile& save) {
     std::vector<Seat> out;
     for (std::size_t p = 0; p < players(save); ++p) {
         const auto& raw = save.players[p].raw;
-        if (raw[kPlayerControlOffset] == kHumanControl && raw[kPlayerEliminatedOffset] == 0) {
-            out.push_back({.empire = static_cast<std::uint16_t>(p), .done = raw[kPlayerDoneOffset] != 0});
+        if (raw[kSeatControlOffset] == kHumanControl && raw[kSeatEliminatedOffset] == 0) {
+            out.push_back({.empire = static_cast<std::uint16_t>(p), .done = raw[kSeatDoneOffset] != 0});
         }
     }
     return out;
@@ -54,13 +54,13 @@ std::vector<Seat> living_seats(const SaveFile& save) {
 
 void set_turn_done(SaveFile& save, std::uint16_t empire, bool done) {
     if (empire < players(save)) {
-        save.players[empire].raw[kPlayerDoneOffset] = done ? 1 : 0;
+        save.players[empire].raw[kSeatDoneOffset] = done ? 1 : 0;
     }
 }
 
 void clear_turn_done(SaveFile& save) {
     for (std::size_t p = 0; p < players(save); ++p) {
-        save.players[p].raw[kPlayerDoneOffset] = 0;
+        save.players[p].raw[kSeatDoneOffset] = 0;
     }
 }
 

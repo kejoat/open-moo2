@@ -145,7 +145,7 @@ TEST_CASE("seats: a new game takes several humans, the computer gets the races a
             const auto& raw = save.players[p].raw;
             races.insert(raw[0x25]);
             banners.insert(raw[0x26]);
-            CHECK((raw[save::kPlayerControlOffset] == save::kHumanControl) == (p < humans));
+            CHECK((raw[save::kSeatControlOffset] == save::kHumanControl) == (p < humans));
             if (p < humans) {
                 CHECK(raw[0x25] == kHumans[p].race);
                 CHECK(raw[0x26] == kHumans[p].banner);
@@ -217,4 +217,38 @@ TEST_CASE("seats: a human's map shows nothing of another human's orders", "[hots
     sim::take_seat(state, rules, 0);
     store(save, state);
     CHECK(seen_by_first(save) == before);
+}
+
+TEST_CASE("seats: an order of a talk needs the answer of the other human", "[hotseat][save][commands]") {
+    const sim::TurnRules rules = test::turn_rules();
+    save::SaveFile save = new_game(2, 4);
+    play_turn(save, rules, 0, false);
+    sim::TurnState state = state_of(save);
+    sim::take_seat(state, rules, 0);
+    constexpr int kMet = 0x584, kTradeTreaty = 0x62F, kTreaty = 0x627;
+    state.players.w8(0, kMet + 1, 1);
+    state.players.w8(1, kMet, 1);
+    const auto give = [&](const std::string& text) {
+        const auto command = sim::parse_command(text);
+        INFO(text);
+        REQUIRE(command.has_value());
+        CHECK(sim::to_text(*command) == text);
+        return sim::apply_command(state, rules, *command);
+    };
+    CHECK(give("propose 0 1 7 0").refusal == sim::CommandRefusal::unsupported);
+    const sim::CommandResult no = give("declined propose 0 1 7 0");
+    CHECK(no.ok());
+    CHECK(no.answer == 0);
+    CHECK(state.players.u8(0, kTradeTreaty + 1) == 0);
+    const sim::CommandResult yes = give("agreed propose 0 1 7 0");
+    CHECK(yes.ok());
+    CHECK(yes.answer == 1);
+    CHECK(state.players.u8(0, kTradeTreaty + 1) == 1);
+    CHECK(state.players.u8(1, kTradeTreaty) == 1);
+    CHECK(give("agreed propose 0 1 1 0").ok());
+    CHECK(state.players.u8(1, kTreaty) == 1);
+    CHECK(give("agreed war 0 1 1").ok());
+    CHECK(state.players.u8(1, kTreaty) >= 4);
+    state.game_mode = 0;  // not at one computer
+    CHECK(give("agreed propose 0 1 3 0").refusal == sim::CommandRefusal::unsupported);
 }

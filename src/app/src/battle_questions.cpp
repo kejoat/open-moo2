@@ -16,6 +16,7 @@
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/colony_popup.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -639,6 +640,8 @@ Expected<std::shared_ptr<const save::SaveFile>, std::string> battle_snapshot(con
         return Unexpected<std::string>{err->message};
     }
     game->header.stardate_x10 = static_cast<std::uint16_t>(q.turn->stardate & 0xFFFF);
+    // The map behind the dialogs is that of the human who was asked for a target last.
+    save::set_current_player(*game, static_cast<std::uint16_t>(q.turn->current_player));
     return std::shared_ptr<const save::SaveFile>{std::move(game)};
 }
 

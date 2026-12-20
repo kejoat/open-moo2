@@ -21,6 +21,7 @@ openmoo2_add_module(app
         src/import_texts.cpp
         src/hotseat.cpp
         src/hotseat_setup.cpp
+        src/human_talk.cpp
         src/input_script.cpp
         src/map_boxes.cpp
         src/original_map_keys.cpp

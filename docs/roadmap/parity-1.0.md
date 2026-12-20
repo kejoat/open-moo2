@@ -107,7 +107,7 @@ remake and, where the remake does nothing, in the original; the findings are row
 
 | Screen or popup | Remake | Open rows |
 |---|---|---|
-| main menu | built; Continue and Load work, MULTI PLAYER does nothing (network play is issue #23) | none found |
+| main menu | built; Continue and Load work, MULTI PLAYER leads to several humans at one computer (#291, [`../re/hotseat.md`](../re/hotseat.md)); network play is issue #23 | none found |
 | new game: options, rules window, race, custom race, ruler name, banner, star name prompt | built, equal | N5 |
 | galaxy map (stars, nebulae, fleets, lines, names, bottom bar) | built, equal outside the fleet panel's position rule and its button rows | G13 |
 | research box (readout click) | built, pick sends the command, equal | G12 |

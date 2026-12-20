@@ -802,8 +802,24 @@ void AudienceScreen::show_message(int number, std::uint32_t wording, const sim::
     shown_message_ = number;
 }
 
+// True when the order first goes to the human on the other side; `then` gets it with his answer.
+bool AudienceScreen::ask_human(const sim::Command& command, std::function<void(const sim::Command&)> then) {
+    if (!handlers_.ask_human || command.consent) {
+        return false;
+    }
+    other_side_ = handlers_.ask_human(command, [command, then = std::move(then)](bool yes) {
+        sim::Command answered = command;
+        answered.consent = yes;
+        then(answered);
+    });
+    return other_side_ != nullptr;
+}
+
 // Sends a command and shows what came of it. `ends`: the audience is over afterwards (war, surrender).
 void AudienceScreen::send_and_show(const sim::Command& command, bool ends) {
+    if (ask_human(command, [this, ends](const sim::Command& answered) { send_and_show(answered, ends); })) {
+        return;
+    }
     const sim::CommandResult result = handlers_.send(command, false);
     last_order_ = command.order;
     pending_.reset();
@@ -884,6 +900,10 @@ void AudienceScreen::propose(std::uint8_t kind) {
     const sim::Command command{
         .player = view_.viewer,
         .order = sim::ProposeTreaty{.other = view_.empire, .kind = kind, .accept_counter = false}};
+    if (handlers_.ask_human) {
+        send_and_show(command, false);  // a human makes no counter-offer by himself
+        return;
+    }
     const sim::CommandResult preview = handlers_.send(command, true);
     if (preview.ok() && preview.offer_kind != 0 && !art_->counter_menu.entries.empty()) {
         pending_ = command;
@@ -1202,7 +1222,12 @@ void AudienceScreen::choose(std::size_t entry) {
         case AudienceLevel::confirm_surrender:
             if (entry == 0) {
                 // The original says nothing more: the scene closes at once.
-                leave_ = handlers_.send({.player = player, .order = sim::Surrender{.other = other}}, false).ok();
+                const sim::Command command{.player = player, .order = sim::Surrender{.other = other}};
+                if (!ask_human(command, [this](const sim::Command& answered) {
+                        leave_ = handlers_.send(answered, false).ok();  // the next tick ends the scene
+                    })) {
+                    leave_ = handlers_.send(command, false).ok();
+                }
                 state_.level = AudienceLevel::main;
                 reset_menu();
             } else {
@@ -1262,6 +1287,9 @@ void AudienceScreen::choose(std::size_t entry) {
 
 Transition AudienceScreen::handle(const InputEvent& event) {
     Transition result = react(event);
+    if (other_side_) {
+        return Transition::push(std::move(other_side_)).fading(true, true);
+    }
     result.fade_out = result.kind == Transition::Kind::pop;  // the original fades the scene out when it ends
     return result;
 }
@@ -1360,6 +1388,9 @@ void AudienceScreen::stand_still() {
 }
 
 Transition AudienceScreen::tick() {
+    if (leave_ && handlers_.ask_human) {
+        return Transition::pop().fading(true, false);
+    }
     if (state_.still || state_.empty_room) {
         return Transition::stay();
     }

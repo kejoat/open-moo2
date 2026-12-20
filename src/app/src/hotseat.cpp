@@ -12,6 +12,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/seats.hpp"
@@ -99,6 +100,8 @@ Expected<std::vector<ui::SeatRow>, std::string> seat_rows(Session& session, cons
             format = std::string{*s};
         }
     }
+    // The score tells something about the others, so the Remake leaves it out.
+    const bool scores = session.game_mode == save::SidecarMode::classic;
     std::vector<ui::SeatRow> rows;
     for (const save::Seat& seat : seats) {
         const save::Player& player = session.save->players[seat.empire];
@@ -108,11 +111,12 @@ Expected<std::vector<ui::SeatRow>, std::string> seat_rows(Session& session, cons
         const std::string points = with_commas(score);
         const std::array<FormatArg, 3> args{std::string_view{player.leader}, std::string_view{player.race},
                                             std::string_view{points}};
-        rows.push_back({.empire = seat.empire,
-                        .race = player.raw[kRaceByte],
-                        .banner = player.raw[kBannerByte],
-                        .done = seat.done,
-                        .text = format_game_text(format, args)});
+        rows.push_back(
+            {.empire = seat.empire,
+             .race = player.raw[kRaceByte],
+             .banner = player.raw[kBannerByte],
+             .done = seat.done,
+             .text = scores ? format_game_text(format, args) : std::format("{}, {}", player.leader, player.race)});
     }
     return rows;
 }
@@ -231,6 +235,22 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
             }
             return ui::Transition::replace(std::move(*map)).fading(true, true);
         })};
+}
+
+std::unique_ptr<ui::Screen> hand_over_screen(Session& session, int empire) {
+    auto art = ui::load_multiplayer_art(*session.assets);
+    if (!art) {
+        OPENMOO2_LOG_WARN("app", "{}", art.error());
+        return nullptr;
+    }
+    if (empire < 0 || static_cast<std::size_t>(empire) >= session.save->players.size()) {
+        return std::make_unique<ui::HandOverScreen>(std::move(*art), std::string{}, std::uint8_t{0}, std::string{});
+    }
+    const save::Player& player = session.save->players[static_cast<std::size_t>(empire)];
+    return std::make_unique<ui::HandOverScreen>(
+        std::move(*art), player.leader, player.raw[kBannerByte],
+        render::utf8_to_font_text(session.language == Language::german ? "Eine Schlacht braucht deine Entscheidung."
+                                                                       : "A battle needs your decision."));
 }
 
 void show_done_banners(Session& session, ui::GalaxyMapScreen& map) {

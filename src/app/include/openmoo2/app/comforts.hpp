@@ -100,6 +100,7 @@ private:
     const ui::Screen* marked_map_ = nullptr;  // the map that has the marks of this state
     std::shared_ptr<const save::SaveFile> marked_save_{};
     std::filesystem::path load_now_{};                // a quick load the player confirmed: done at the next tick
+    std::uint16_t seat_ = 0;                          // the human the two places below belong to
     std::optional<std::uint16_t> last_colony_{};      // where Tab was last
     std::optional<std::uint16_t> last_fleet_star_{};  // where Shift + Tab was last
 };

@@ -13,6 +13,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -49,6 +50,10 @@ struct SeatMemory {
 // Marks the turn of the human at the computer as over; true when every human is done.
 [[nodiscard]] bool finish_seat(Session& session);
 
+// Remake: the human `empire` has to come to the computer while the turn runs; null with a log line when the pictures
+// are missing. An `empire` of -1 gives the console alone, which stands behind what everybody may see.
+[[nodiscard]] std::unique_ptr<ui::Screen> hand_over_screen(Session& session, int empire);
+
 // The banners of those whose turn is over, for the map's upper frame.
 void show_done_banners(Session& session, ui::GalaxyMapScreen& map);
 
@@ -60,6 +65,15 @@ void begin_seats(save::SaveFile& next);
 
 // A notice the turn's end left for the human at the computer goes to the one who sits down next.
 void keep_notice(Session& session);
+
+// The talk with another human at the same computer (docs/re/hotseat.md "Talks of two humans"): the scene names him in
+// its header, and every order first goes to his side of the table, where he answers. Nothing happens with a computer
+// player.
+[[nodiscard]] Expected<std::shared_ptr<const ui::AudienceArt>, std::string> talk_art(
+    Session& session, std::size_t other, std::shared_ptr<const ui::AudienceArt> art);
+// Another human makes no lists of what he would swap, so the entry stays dark (a demand and a gift do the same).
+void limit_talk(const Session& session, std::size_t other, sim::AudienceView& view);
+void set_talk_handlers(Session& session, std::size_t other, ui::AudienceHandlers& handlers);
 
 // The set-up behind the main menu's button: the kind of game, the options, then the humans one after the other.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_setup(const Options& options,
