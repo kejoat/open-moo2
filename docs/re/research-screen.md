@@ -117,7 +117,11 @@ none: one placeholder line. A repeatable field lists its one app. The list is bu
 - **Left click on an app line**: that line is chosen: target field := the slot's field, target app := the line's app (the
   points collected stay), the box closes. Verified by the player's record in memory before and after: only +0x321 and +0x322
   change (box: field 10 / app 163; advisor dialog: field 5 / app 72). The placeholder line sets target app 0 (*static*).
-  Before it closes, the bracket of the chosen line blinks: three phases of four timer ticks (0.22 s each, *static*).
+  The choice falls when the button is **let go**: the line under the pointer then is taken, also when the button went down on
+  another line; while it is held the highlight follows the pointer and pulses at half speed (*verified* 2026-12-20, #269).
+  Before the box closes, the chosen slot blinks in three phases of four timer ticks (0.22 s each): plain, highlighted, plain. The
+  highlighted phase shows title, cost, line and outline in the hover look but **no bracket**, and the pulse stands still
+  (*verified* 2026-12-20 in the advisor dialog: 25 pictures a second over the whole blink; the box over the map runs the same routine).
 - **Left click on a header picture**: opens the **field list** of the column (section 9).
 - **Right click on a line**: the help of that technology opens (section 10).
 - **Cancel button or Escape**: closes the box without a change (verified). The advisor dialog has neither.
@@ -168,7 +172,7 @@ of `SCIENCE.LBX` 0; a black area (165, 4) .. (632, 472), which stays visible thr
 the panel `TECHSEL.LBX` 0 at (161, 0). Colours are the box's, 16 entries higher (the target set ends in 0xF9).
 
 - The scientist stands still. The repeatable fields count as in the box. The target field is skipped, unless it is a repeatable one.
-- No CANCEL and no Escape: a field has to be picked. After a pick the bracket blinks three times for four ticks each (*static*).
+- No CANCEL and no Escape: a field has to be picked. After a pick the slot blinks as in section 5 (*verified* 2026-12-20).
 - Music stream 0x75 plays in this mode only; the box over the map leaves the music alone (*static*).
 - Remake: `ui/research_advisor.hpp` holds what differs; `ResearchBoxScreen` shows it when its art has a scientist
   (screen name `research-advisor`). It knows nothing about turns, so any caller can open it with

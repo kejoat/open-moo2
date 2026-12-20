@@ -103,6 +103,7 @@ struct ResearchBoxState {
     std::optional<std::size_t> slot{};                      // hovered slot (screen position)
     std::array<std::size_t, sim::kResearchColumns> line{};  // current line of every slot
     std::uint32_t frame = 0;                                // screen clock ticks, drives the pulse
+    bool marks = true;  // the brackets of the highlighted slot; the blink of a picked one has none
     bool cancel_pressed = false;
     std::optional<std::size_t> header_pressed{};  // stays so while the header's list is open
     std::optional<ResearchListState> list{};
@@ -169,6 +170,8 @@ private:
     render::Point pointer_{-1, -1};
     std::int32_t pick_ticks_ = 0;  // > 0: the picked slot blinks
     std::size_t picked_ = 0;
+    bool pick_armed_ = false;  // the button went down on a line; letting it go picks
+    bool half_tick_ = false;
     std::int32_t list_close_ticks_ = 0;  // > 0: the list shows RETURN pressed and closes
     bool list_outside_ = false;          // the mouse button went down on nothing
     PickHandler pick_{};
