@@ -48,6 +48,8 @@ struct ShipWindowView {
 [[nodiscard]] ShipWindowView campaign_ship_window(TurnState& state, const TurnRules& rules, int ship);
 
 [[nodiscard]] PlanetGarrison planet_garrison(const TacticalState& state);
+// The hit points of 100 units of the planet in a battle, with its owner's best armour.
+[[nodiscard]] int planet_structure(const TacticalState& state, const CombatRules& combat, const DesignRules& design);
 
 // Record `index` of a battle; 0 is the planet.
 [[nodiscard]] ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules& combat,

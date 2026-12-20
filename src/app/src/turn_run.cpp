@@ -467,6 +467,7 @@ private:
             w->answer(result, &r.state);
         };
         auto view = ui::tactical_setup_from_state(run->state, ts.current_player);
+        view.screen_before = std::exchange(session_.battle_choice_palette, nullptr);
         auto art = ui::load_tactical_art(*session_.assets, view);
         if (!art) {
             OPENMOO2_LOG_WARN("app", "tactical battle: {}; the auto-resolve fights it", art.error());

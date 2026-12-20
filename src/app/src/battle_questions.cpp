@@ -192,6 +192,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> target_screen(Session& sessio
         return Unexpected<std::string>{art.error()};
     }
     s->art = std::move(*art);
+    if (const auto map = assets.font_palette(0)) {
+        formats::Vga6Palette palette = (*map)->colours;
+        ui::popup_planet_colours(*s->art, palette);
+        session.battle_choice_palette = std::make_shared<const formats::Vga6Palette>(palette);
+    }
     s->notice = *notice;
     s->confirm = *confirm;
     s->fonts = *fonts;

@@ -16,7 +16,7 @@ using test::RleFrame;
 namespace {
 
 // Colour 0 black, 1 = (20, 20, 20), 2 = (40, 40, 40), 3 = (63, 0, 0), 4 = (0, 0, 63), the rest a dark grey ramp up
-// to 15.
+// to 15. From 192 on one bluish colour for every red: a red without a colour narrows the original's search window.
 formats::Vga6Palette palette() {
     formats::Vga6Palette p{};
     for (std::size_t i = 0; i < p.size(); ++i) {
@@ -28,6 +28,9 @@ formats::Vga6Palette palette() {
     p[2] = {40, 40, 40};
     p[3] = {63, 0, 0};
     p[4] = {0, 0, 63};
+    for (std::uint8_t red = 1; red < 63; ++red) {
+        p[192U + red] = {red, 0, 63};
+    }
     return p;
 }
 
@@ -40,6 +43,12 @@ TEST_CASE("blend: the closest colour never is colour 0 and prefers the smaller d
     CHECK(render::closest_colour(p, 21, 21, 21) == 1);
     CHECK(render::closest_colour(p, 39, 40, 41) == 2);
     CHECK(render::closest_colour(p, 0, 0, 0) != 0);  // colour 0 is skipped
+    // The window's ends are looked up in a list by red: without a colour of red 31 it ends before the 20s.
+    formats::Vga6Palette gap = p;
+    for (std::size_t i = 192; i < gap.size(); ++i) {
+        gap[i] = {};
+    }
+    CHECK(render::closest_colour(gap, 21, 21, 21) != 1);
 }
 
 TEST_CASE("blend: class 0 is 50 % black, percent 0 keeps, 100 maps all to one colour, others mix per channel",
@@ -108,11 +117,19 @@ TEST_CASE("brighten tables: the lightness rises, the hue stays", "[render][blend
     std::array<int, render::kBlendClasses> percents{};
     percents[1] = 50;
     percents[2] = 100;
-    const render::BrightenTables tables = render::make_brighten_tables(palette, percents);
+    const render::BrightenTables tables = render::make_brighten_tables(palette, percents, palette);
     CHECK(tables[1][20] >= 29);  // a grey half as light again
     CHECK(tables[1][20] <= 30);
     CHECK(tables[2][20] >= 39);
     CHECK(tables[2][20] <= 40);
     CHECK(tables[1][64 + 20] > 64 + 27);  // a red stays red
     CHECK(tables[2][60] == 63);           // no lighter than white
+    // The search list of another screen: there every grey is black, so the colour 200 is found.
+    formats::Vga6Palette before = palette;
+    std::fill_n(before.begin(), 64, formats::Vga6{});
+    palette[200] = {34, 30, 30};
+    before[200] = palette[200];
+    const render::BrightenTables stale = render::make_brighten_tables(palette, percents, before);
+    CHECK(stale[1][20] == 200);
+    CHECK(stale[1][64 + 20] == tables[1][64 + 20]);
 }

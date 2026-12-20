@@ -6,7 +6,7 @@ would show on the screen is kept.
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\tactical_frames.py DUMPDIR OUTDIR
         [--set ADDR=VALUE ...] [--record SLOT:OFFSET:SIZE=VALUE ...] [--pointer X,Y] [--view X,Y] [--png N,N..|all]
-        [--as-is] [--before ACTION,ARG,...]
+        [--as-is] [--before ACTION,ARG,...] [--special NAME,...]
         {move SHIP X Y | turn SHIP X Y | fire SHIP TARGET | stacks SIDE | raid SHIP TARGET MARINES |
          capture SHIP TARGET MARINES | call ADDR [REG=VALUE ...]}
 
@@ -54,6 +54,10 @@ SILENT = {0x145719: 'pointer', 0x12435C: 'pointer', 0x145850: 'pointer', 0x138C3
           0x138C58: 'memory bank of the display', 0xFE8BE: 'music and frame update', 0x138C87: 'display page switch',
           0x1171AB: 'input poll', 0x114177: 'field under the pointer', 0x112399: 'library sound call'}
 BOX_INPUT = 0xA644D                                   # waits until a text box is closed
+# Parts of the battle's start: the glass of blasts and of the special devices; the cloak.
+LOAD_SPECIALS, LOAD_CLOAK = (0x4864A, 0x489CD), (0x48585, 0x485A9)
+SPECIAL_FLAGS = {'tractor': 0x4A, 'hole': 0x1A, 'web': 0x16}        # its local switches, from its frame pointer
+FIRST_PAGE_DRAW, GLASS_RESTORE, SHIELD_GLASS = 0x12B65C, 0x1320E9, 0x18A950
 RAID, CAPTURE = 0x37308, 0x37DA8                      # a raid, a boarding to take the ship, with their boxes
 DRAW_STATE = {0x1918F6: 1}                            # combat effects on
 
@@ -233,6 +237,25 @@ class Frames:
                     trace.append(f'{v:06x}')
             raise SystemExit(f'routine {va:#x}: {e}\n  code words on the stack: {" ".join(trace[:24])}')
 
+    def load_specials(self, names: set[str]) -> None:
+        """What the battle's start loads only when a ship has such a device: pictures and glass of its effects."""
+        uc, frame = self.o.uc, self.o.alloc(0x200)
+        for name, at in SPECIAL_FLAGS.items():
+            self.o.w16(frame + at, int(name in names))
+        parts = [(LOAD_SPECIALS, 0)]
+        if 'cloak' in names:
+            parts.append((LOAD_CLOAK, 1))
+        for (start, until), esi in parts:
+            self.call(FIRST_PAGE_DRAW)                # any routine: a clean stack and registers
+            uc.reg_write(X.UC_X86_REG_EBP, frame)
+            uc.reg_write(X.UC_X86_REG_ESI, esi)
+            uc.reg_write(X.UC_X86_REG_EDI, int('converter' in names))
+            uc.reg_write(X.UC_X86_REG_ESP, self.o.alloc(0x4000) + 0x3F00)
+            uc.emu_start(start + DC, until + DC, count=self.max_insn)
+            if uc.reg_read(X.UC_X86_REG_EIP) != until + DC:
+                raise SystemExit(f'loading {sorted(names)}: stopped at {uc.reg_read(X.UC_X86_REG_EIP) - DC:#x}')
+        self.call(GLASS_RESTORE, eax=self.o.r32(SHIELD_GLASS + DD), edx=0)
+
     # --- actions ---
     def rebuild(self) -> None:
         """Every layer of the screen again (a dump of `tactical_capture.py` was taken before the first picture)."""
@@ -281,6 +304,7 @@ def main() -> int:
     ap.add_argument('--view', default='', metavar='X,Y', help='the cell in the middle of the view')
     ap.add_argument('--before', default='', metavar='ACTION,ARG,...')
     ap.add_argument('--png', default='')
+    ap.add_argument('--special', default='', metavar='NAME,...', help='tractor, hole, web, converter, cloak: a ship of the battle has one')
     ap.add_argument('--data', type=Path)
     ap.add_argument('action', nargs='+')
     a = ap.parse_args()
@@ -297,6 +321,8 @@ def main() -> int:
         slot, off, size = (int(x, 0) for x in where.split(':'))
         at = f.record(slot) + off
         {1: f.o.w8, 2: f.o.w16, 4: f.o.w32}[size](at, int(v, 0))
+    if a.special:
+        f.load_specials(set(a.special.split(',')))
     what, args = a.action[0], a.action[1:]
     if a.view:
         f.call(0x49D09, **dict(zip(('eax', 'edx'), (int(v) for v in a.view.split(',')))))

@@ -130,15 +130,18 @@ portrait, damage bars, weapon list, systems list, buttons, tabs, radar and point
 - **Portrait:** background `COMBAT.LBX` 45, the ship's picture in frame 0 of its facing at window + (16, 11), + (14, 11) for the
   facings 5..12; slot 0 the planet picture at + (16, 15). Below it two bars (armour; structure from the left and systems from the
   right) whose lost part is covered, over it one star per crew level. The shield as coloured
-  outlines round the ship by strength and facing, the colony's troop and building lines over the planet and the red line of a ship without
-  speed ("0x2d1ed", *verified*) are described in [`ship-window.md`](ship-window.md) "In a battle"; the panel of the remake does not
-  draw them yet (`ui::draw_battle_portrait` does).
+  outlines round the ship by strength and facing, the colony's troop and building lines over the small planet picture and the red line of a
+  ship without speed ("0x2d1ed", *verified*) are described in [`ship-window.md`](ship-window.md) "In a battle".
+- **Bars of a monster** (0x2cbcc): the upper one (entry 0x59) shows the systems, the lower one (0x58) the structure, each covered from both
+  ends by lost x 88 / full / 2 pixels. *Static.* **Bars of the planet:** the upper one is always empty; the lower one (0x58) shows its
+  structure against 100 + the percentage of its owner's best armour, with the ends always covered by one pixel, and is empty without
+  defences. *Verified* (a planet with four defences).
 - **Lists:** weapons with count, name, modifiers and arc, missiles and fighters with the ammunition; colour by state: fires at the
   target under the pointer, ready, used, off. The count has the colour "used" when nothing is left to fire, the name only goes by the
   switch (*verified*, #252). Specials: damaged ones in the colour of "off".
 - **Under the pointer:** another ship replaces the systems list by its portrait, a stack by its picture, its target and its number.
 - **Radar** (0x2f172): cell x 1.5 at (500, 364). Ships are blobs of 2, 3, 4 or 5 pixels (hull class 0, 1..2, 3, 4..5) in the
-  side's colour ramp, the current one pulses and is drawn last; stacks single dots of colour 0x1c; the colony a small planet picture
+  side's colour ramp, the current one pulses (+0, 2, 5, 2, two ticks each) and is drawn last; the colony's picture pulses in its own turn, too (its sixteen colours from 0x60 on go down by the same numbers, not below 0x60); stacks single dots of colour 0x1c; the colony a small planet picture
   (`COMBAT.LBX` 0x36 + colour x 4 + planet size, at - (7 - size)), the smallest size a blob of 4. The view is four corners of 8 pixels, 50 x 29,
   colour 0x8a.
 - **Pointer pictures over the map** (0x46f42): nothing to do 2, an own ship 1 (the arrow), an enemy 12, in stasis 1, a legal cell
@@ -242,7 +245,6 @@ panel's text windows as in the other screen cases.
 ## Open points
 
 - Cloaked ships.
-- The options panel: the slide's timing is not recorded; the shield
-  outlines and colony lines of the panel's portrait.
+- The options panel: the slide's timing is not recorded.
 - The mirrored facings and the monster pictures are checked only by the code.
 - The nebula background (entry 35, not captured).

@@ -96,7 +96,10 @@ struct TacticalSetup {
     bool over_picture = false;      // the surface keeps its picture: no background is drawn under the ships
     std::int32_t planet_type = -1;  // CMBTPLNT.LBX picture block of the planet slot, -1 = no planet picture
     std::int32_t planet_size = 0;   // size 0..4 inside the block
-    bool all_pictures = false;      // load the ships for every facing and for both sides (a battle that is played)
+    // The palette of the screen before the battle, the window in which its place was chosen: the light of a ship below
+    // a shield depends on it. Without it the galaxy map's.
+    std::shared_ptr<const formats::Vga6Palette> screen_before{};
+    bool all_pictures = false;  // load the ships for every facing and for both sides (a battle that is played)
     // The options panel's switches (screen only, not part of the set-up text): the grid lines over the map, and the
     // move boxes (filled rectangles of the current ship's size) under the ships.
     bool grid_lines = false;
@@ -139,6 +142,7 @@ struct TacticalArt {
     std::array<std::shared_ptr<const render::Sprite>, kTacticalLayerCount> layers{};
     std::shared_ptr<const render::Sprite> panel{};
     std::shared_ptr<const render::Sprite> planet{};
+    std::shared_ptr<const render::Sprite> planet_portrait{};                      // the small picture in the panel
     std::array<std::array<std::shared_ptr<const render::Sprite>, 4>, 3> rings{};  // [size][frame]
     // Ship pictures by (colour, picture, step, animation frame, flip x, flip y, defender), made once. A defender's
     // picture uses the colours 96..127 instead of 32..63.

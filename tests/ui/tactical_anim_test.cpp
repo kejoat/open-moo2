@@ -6,7 +6,7 @@
 //
 // The case file OPENMOO2_TACTICAL_CASES (the one of tactical_data_test.cpp) may hold lines of the form
 //   anim <state.txt> move SHIP X Y | turn SHIP X Y | fire SHIP TARGET | stacks SIDE |
-//        raid SHIP TARGET MARINES | capture SHIP TARGET MARINES   tick=T viewer=V pointer=X,Y
+//        raid SHIP TARGET MARINES | capture SHIP TARGET MARINES   tick=T viewer=V pointer=X,Y [before=<palette.txt>]
 //        frame=N:<picture.png> ... frames=COUNT [ignore=x,y,w,h]...
 // which original/tools/oracle/tactical_frames.py prints: the state before the action and frame N (from 0) of it.
 #include "openmoo2/ui/tactical_anim.hpp"
@@ -86,6 +86,7 @@ struct AnimCase {
     std::vector<int> args;
     int tick = 0;
     int viewer = 0;
+    std::string before;  // the palette of the screen before the battle: 256 x 4 bytes in hex, red at byte 1
     render::Point pointer{};
     std::vector<std::pair<std::size_t, std::string>> frames;
     std::size_t count = 0;
@@ -105,6 +106,8 @@ AnimCase read_case(std::istringstream& words) {
             c.tick = std::stoi(value);
         } else if (key == "viewer") {
             c.viewer = std::stoi(value);
+        } else if (key == "before") {
+            c.before = value;
         } else if (key == "pointer") {
             const auto v = numbers(value);
             c.pointer = {v.at(0), v.at(1)};
@@ -192,7 +195,20 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
         auto file = sim::parse_tactical_state(read_all(c.state));
         REQUIRE(file);
         sim::TacticalState& state = file->state;
-        auto art = ui::load_tactical_art(assets, ui::tactical_setup_from_state(state, c.viewer));
+        ui::TacticalSetup first_setup = ui::tactical_setup_from_state(state, c.viewer);
+        if (!c.before.empty()) {
+            const std::string hex = read_all(c.before);
+            REQUIRE(hex.size() >= 2048);
+            auto palette = std::make_shared<formats::Vga6Palette>();
+            const auto byte = [&hex](std::size_t at) {
+                return static_cast<std::uint8_t>(std::stoi(hex.substr(2 * at, 2), nullptr, 16));
+            };
+            for (std::size_t k = 0; k < palette->size(); ++k) {
+                palette->at(k) = {byte(4 * k + 1), byte(4 * k + 2), byte(4 * k + 3)};
+            }
+            first_setup.screen_before = std::move(palette);
+        }
+        auto art = ui::load_tactical_art(assets, first_setup);
         REQUIRE(art);
         sim::TacticalBattle battle(state, classic().combat, classic().tactical, file->pictures);
         ui::TacticalPlayer player(

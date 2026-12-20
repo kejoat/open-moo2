@@ -91,6 +91,17 @@ the core's, and brighter than that. It is drawn in lines of one colour for each 
 - **The whole line at once:** from the muzzle to the target in every frame; its end shakes by up to 2 pixels.
 - **Broad ray:** a wide bolt over the whole way from the muzzle to the target.
 
+### The light of the ship below a shield
+
+The sixteen tables that lighten a ship (`brighten_tables_build`, 0x12e9a1) are made while a battle loads, with the search for
+the closest colour that all remapped pictures use ([`star-system-popup.md`](star-system-popup.md) "Palette quantiser"). That search
+works on a list of the colours sorted by red, and at this moment the list is still the one of the **screen before the battle**: the
+window in which the place of the battle was chosen, with the galaxy map's palette and the colours of that system's planets in
+192..255. So the same volley lightens a ship a little differently at another star. *Verified* (2026-12-20): with the palette read from the
+running game in that window all 1280 compared table entries are right, and every frame of the volleys with a lit shield is equal but
+for two frames with two pixels each. The remake keeps the palette of the window for the battle (`ui::TacticalSetup::screen_before`); without
+it (the computer attacks, no window) it takes the map's.
+
 ### `BEAMS.LBX`
 
 153 entries: 0 the first colours, 1..0x40 bursts at the muzzle (4 kinds x 16 directions, 3 pictures), 0x41 and 0x42 explosions (7),
@@ -216,9 +227,6 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
 - **A point defence beam at a stack of fighters** (and so every beam at a stack) draws other random pixels than the original's in the
   bolt (350 pixels of 33 frames compared); its place and frames are equal. Probably the random state it starts from.
 - **Beams that are thrown back** to the firing ship are not shown (the rules count them).
-- **The light of the ship below a shield** differs in a few pixels: the original makes its table with a list of the colours sorted by
-  red that still belongs to the screen shown before the battle, so the result depends on that screen. *Static*, matched to 93 %
-  with one such palette.
 - Some shields begin with the picture that covers the whole ship for one frame when the beam is already over: the original reads the
   entry before the first one of its list (an undefined value). Not copied.
 - The fast speed option and network games: *static* only.
