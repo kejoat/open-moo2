@@ -10,6 +10,7 @@
 #include <string_view>
 
 #include "event_films.hpp"
+#include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -646,6 +647,74 @@ Expected<std::shared_ptr<const save::SaveFile>, std::string> battle_snapshot(con
     return std::shared_ptr<const save::SaveFile>{std::move(game)};
 }
 
+namespace {
+// One line of the message log for the report that is gone after a click: a battle, a bombing, a colony taken or held
+// (#293). Own sentences; the sides and the place come from the game as the screens show them.
+void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile& game) {
+    using Kind = BattleQuestion::Kind;
+    if (!session.comforts.message_log ||
+        (q.kind != Kind::report && q.kind != Kind::bombed && q.kind != Kind::invasion)) {
+        return;
+    }
+    const bool german = session.language == Language::german;
+    const auto tr = [&](std::string_view en, std::string_view de) { return std::string{german ? de : en}; };
+    const auto side = [&](int p) { return p >= 0 && p < kEmpires ? race_name(game, p) : tr("monsters", "Monster"); };
+    int colony = -1;
+    int star = -1;
+    std::string text;
+    const int turn = static_cast<int>(static_cast<std::int64_t>(game.header.stardate_x10) - 35000);
+    if (q.kind == Kind::report) {
+        colony = q.summary.colony;
+        star = q.summary.star;
+        const std::string place = battle_place(session, q, game, colony, star);
+        const auto sum = [](const std::array<int, 6>& a) { return a[0] + a[1] + a[2] + a[3] + a[4] + a[5]; };
+        const std::string result = q.summary.result > 0   ? tr("the attacker won", "der Angreifer siegte")
+                                   : q.summary.result < 0 ? tr("the defender won", "der Verteidiger siegte")
+                                                          : tr("nobody won", "keiner siegte");
+        const std::string attacker = side(q.summary.attacker), defender = side(q.summary.defender);
+        const int lost_a = sum(q.summary.attacker_killed), lost_d = sum(q.summary.defender_killed);
+        text = std::vformat(german ? "Kampf bei {}: {} gegen {}, {}. Verluste {} und {}."
+                                   : "Battle at {}: {} against {}, {}. Losses {} and {}.",
+                            std::make_format_args(place, attacker, defender, result, lost_a, lost_d));
+    } else {
+        colony = q.colony;
+        if (colony >= 0 && colony < q.turn->colonies.count()) {
+            const int planet = q.turn->colonies.i16(colony, 2);
+            star = planet >= 0 && planet < q.turn->planets.count() ? q.turn->planets.u8(planet, 2) : -1;
+        }
+        const std::string place = battle_place(session, q, game, colony, star);
+        const std::string attacker = side(q.attacker);
+        if (q.kind == Kind::bombed) {
+            text = std::vformat(german ? "{} wurde von {} bombardiert." : "{} was bombed by {}.",
+                                std::make_format_args(place, attacker));
+        } else {
+            const bool mine = q.attacker == static_cast<int>(session.viewer);
+            const std::string how = q.won ? (mine ? tr("the colony is taken", "die Kolonie ist erobert")
+                                                  : tr("the colony is lost", "die Kolonie ist verloren"))
+                                          : (mine ? tr("the invasion failed", "die Invasion scheiterte")
+                                                  : tr("the colony holds", "die Kolonie hält stand"));
+            text = std::vformat(german ? "Invasion von {} durch {}: {}." : "Invasion of {} by {}: {}.",
+                                std::make_format_args(place, attacker, how));
+        }
+    }
+    std::ranges::replace_if(text, [](char c) { return static_cast<unsigned char>(c) < 0x20; }, ' ');
+    TurnEvent event{.kind = EventKind::fleet, .turn = turn, .place = EventPlace::none, .number = 0, .text = text};
+    if (const auto view = session_galaxy_view(session)) {
+        if (colony >= 0 &&
+            event_place_known(session, *view, {EventKind::fleet, turn, EventPlace::colony, colony, {}})) {
+            event.place = EventPlace::colony;
+            event.number = colony;
+        } else if (star >= 0 &&
+                   event_place_known(session, *view, {EventKind::fleet, turn, EventPlace::star, star, {}})) {
+            event.place = EventPlace::star;
+            event.number = star;
+        }
+    }
+    session.log.set_limit(static_cast<std::size_t>(session.comforts.log_keep));
+    session.log.add(std::move(event));
+}
+}  // namespace
+
 Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
     Session& session, const BattleQuestion& q, std::shared_ptr<const save::SaveFile> snapshot,
     std::shared_ptr<ConfirmedAttacks> confirmed, std::function<void(BattleAnswer)> reply) {
@@ -655,6 +724,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
     OPENMOO2_LOG_DEBUG("app", "battle step: question {} (star {}, colony {}), generator {:08x}",
                        static_cast<int>(q.kind), q.star,
                        q.kind == BattleQuestion::Kind::invasion ? q.colony : q.choice.colony, q.tables->rng.seed());
+    log_battle(session, q, *snapshot);
     const sim::BattleFilm film = q.film;
     switch (q.kind) {
         case BattleQuestion::Kind::target:
