@@ -337,7 +337,7 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
     const std::size_t cleared = std::max<std::size_t>(layout.buttons.size(), 2) - 1;
     for (std::size_t k = 0; k < std::min(cleared, layout.buttons.size()); ++k) {
         const render::Rect b = layout.button(k);
-        const std::int32_t top = std::max(b.y - 1, kMapTop);
+        const std::int32_t top = std::max(b.y - 2, kMapTop);
         surface.pixels().fill_rect({b.x + 4, top, b.w - 11, b.y + b.h + 1 - top}, 0);
     }
     draw_sprite(surface, large ? art.name_large : art.name_small, {box.x, box.y});

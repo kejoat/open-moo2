@@ -383,8 +383,10 @@ void draw_planet(Surface& surface, const PlanetPalette& pal, std::size_t k, cons
         }
         return;
     }
-    // Ring: cut open by the planet sprite grown by two pixels along rows and columns (a diamond).
+    // Ring: cut open by the planet sprite grown by two pixels along rows and columns (a diamond). The original takes
+    // the frame before the one it draws for the cut, so at a few frames the gap has one pixel more or less.
     if (p.ring) {
+        const std::vector<std::uint8_t> before = rasterize(*p.frames[(frame + count - 1) % count]);
         const std::vector<std::uint8_t> ring = rasterize(*p.ring);
         const std::int32_t rw = p.ring->size.w;
         const std::int32_t rh = p.ring->size.h;
@@ -393,7 +395,7 @@ void draw_planet(Surface& surface, const PlanetPalette& pal, std::size_t k, cons
         const std::int32_t oy = p.corner.y - kPopupRingAt.y;
         for (std::int32_t y = 0; y < ph; ++y) {
             for (std::int32_t x = 0; x < pw; ++x) {
-                if (planet[static_cast<std::size_t>(y * pw + x)] == 0) {
+                if (before[static_cast<std::size_t>(y * pw + x)] == 0) {
                     continue;
                 }
                 for (std::int32_t dy = -kPierceRadius; dy <= kPierceRadius; ++dy) {
@@ -1308,8 +1310,9 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
         style.colours = kTitleColours;
         const std::vector<std::string> lines = wrap_paragraph(*art.fonts, style, art.description, kDescriptionWidth);
         const auto count = static_cast<std::int32_t>(lines.size());
+        // The paragraph counts one row more than its lines: four lines start one pixel higher than in the middle.
         const std::int32_t top =
-            origin.y + kDescriptionAreaTop + (kDescriptionAreaHeight - count * kDescriptionPitch) / 2;
+            origin.y + kDescriptionAreaTop + (kDescriptionAreaHeight - count * kDescriptionPitch - 1) / 2;
         for (std::int32_t i = 0; i < count; ++i) {
             const render::Point at{origin.x + kDescriptionLeft, top + i * kDescriptionPitch};
             const std::string& text = lines[static_cast<std::size_t>(i)];

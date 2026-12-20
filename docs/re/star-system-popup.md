@@ -59,7 +59,8 @@ the popup overwrites for the planet sprites (below).
      show no ring (verified: a star with planets in orbits 0, 2, 3 shows exactly those three rings).
      **Pierced:** the planet's sprite frame (every pixel that is not 0) is grown by two pixels along rows and
      columns (all pixels with |dx| + |dy| <= 2, a diamond; two passes of a 4-neighbour outline) and cut out of the
-     ring before the ring is drawn. Verified: the whole box of two captures is pixel-equal with this rule (a square
+     ring before the ring is drawn. The frame used for the cut is **the one before** the frame that is drawn (*verified* 2026-12-20,
+     #235: planet frames 8, 11, 12 and 13 of one planet, whose outlines differ by one pixel at the top). Verified: the whole box of two captures is pixel-equal with this rule (a square
      grow of radius 2 left 16 wrong pixels at the corners).
    - **Planet picture:** `BUFFER0` 92 + 5 * type + size (type = climate 0..9, the colony's own effective type
      when the planet is an own colony; size 0..4), frames 39/40 (a rotation); gas giant 142; asteroid field: picture
@@ -87,7 +88,7 @@ the popup overwrites for the planet sprites (below).
    smaller font (verified for spacing 1 on the planet choice, #255).
 6. **Description paragraph** (unexplored star, verified pixel for pixel on one capture, star class 4): font 3,
    spacing 2, colour slots as the title's, left at `bx + 25`, line pitch 15, maximum width 296, first line top
-   `by + 49 + (182 - lines * 15) / 2`. Lines break at spaces (the paragraph printer, `lbx-text.md`); every line but
+   `by + 49 + (182 - lines * 15 - 1) / 2` (the row more is seen with an even number of lines only: *verified* 2026-12-20 with four lines, #235). Lines break at spaces (the paragraph printer, `lbx-text.md`); every line but
    the last is **justified** to 296 pixels: the surplus (296 minus the natural width, spacing of the last glyph
    included) is shared equally by the gaps and the remainder goes to the first gaps one pixel each; the last line is
    left aligned.
