@@ -1019,8 +1019,9 @@ std::string to_text(const Command& command) {
             } else if constexpr (std::is_same_v<T, ChooseResearch>) {
                 return std::format("research {} {} {}", command.player, order.field, order.app);
             } else if constexpr (std::is_same_v<T, ProposeTreaty>) {
-                return std::format("propose {} {} {} {}", command.player, order.other, order.kind,
-                                   order.accept_counter ? 1 : 0);
+                return std::format(
+                    "propose {} {} {} {}{}", command.player, order.other, order.kind, order.accept_counter ? 1 : 0,
+                    order.pay_kind == 0 ? std::string{} : std::format(" {} {}", order.pay_kind, order.pay_value));
             } else if constexpr (std::is_same_v<T, BreakTreaty>) {
                 return std::format("break {} {} {}", command.player, order.other, order.which);
             } else if constexpr (std::is_same_v<T, DeclareWar>) {
@@ -1180,7 +1181,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
             return bad_count(3);
         }
     } else if (kind == "propose" || kind == "demand" || kind == "gift" || kind == "exchange" || kind == "answer") {
-        if (words.size() != 5) {
+        if (words.size() != 5 && !(kind == "propose" && words.size() == 7)) {  // (a human's better offer: kind, value)
             return bad_count(4);
         }
     } else if (kind == "break" || kind == "war" || kind == "spy-mode") {
@@ -1268,8 +1269,18 @@ Expected<Command, std::string> parse_command(std::string_view text) {
             if (!accept) {
                 return Unexpected<std::string>{accept.error()};
             }
-            out.order =
-                ProposeTreaty{.other = who, .kind = static_cast<std::uint8_t>(*third), .accept_counter = *accept == 1};
+            ProposeTreaty proposal{
+                .other = who, .kind = static_cast<std::uint8_t>(*third), .accept_counter = *accept == 1};
+            if (words.size() == 7) {
+                auto pay_kind = number(words[5], "kind of the better offer", 0, 4);
+                auto pay_value = number(words[6], "value of the better offer", 0, 65535);
+                if (!pay_kind || !pay_value) {
+                    return Unexpected<std::string>{!pay_kind ? pay_kind.error() : pay_value.error()};
+                }
+                proposal.pay_kind = static_cast<std::uint8_t>(*pay_kind);
+                proposal.pay_value = static_cast<std::uint16_t>(*pay_value);
+            }
+            out.order = proposal;
         } else if (kind == "break") {
             out.order = BreakTreaty{.other = who, .which = static_cast<std::uint8_t>(*third)};
         } else if (kind == "war") {

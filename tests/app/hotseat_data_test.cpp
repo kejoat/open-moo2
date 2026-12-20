@@ -9,7 +9,9 @@
 //
 // `menu` starts at the main menu, a save where the program is after loading it. Steps: `click:x,y`, `down:x,y` (the
 // button stays down), `move:x,y`, `k:X` a key (a character, or esc enter back del left right), `text:ABC` types over
-// the name of the ruler, `tick:N`, `region:x,y,w,h`, `ignore:x,y,w,h` (the capture's pointer).
+// the name of the ruler, `tick:N`, `region:x,y,w,h`, `ignore:x,y,w,h` (the capture's pointer), `phase:N` (the
+// hologram of an audience runs on a clock of the original that a capture cannot be started with: up to N more ticks are
+// tried at the end, and the case holds when the picture equals the capture at one of them).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -157,8 +159,11 @@ TEST_CASE("hotseat: the screens equal DOSBox captures of the original (needs MOO
         stack.push(std::move(*first_screen));
         render::Rect region{0, 0, 640, 480};
         std::vector<render::Rect> ignore;
+        int phase = 0;
         while (words >> word) {
-            if (word.starts_with("region:")) {
+            if (word.starts_with("phase:")) {
+                phase = std::stoi(word.substr(6));
+            } else if (word.starts_with("region:")) {
                 region = rect(word.substr(7));
             } else if (word.starts_with("ignore:")) {
                 ignore.push_back(rect(word.substr(7)));
@@ -167,8 +172,6 @@ TEST_CASE("hotseat: the screens equal DOSBox captures of the original (needs MOO
             }
         }
         ui::Surface surface;
-        stack.draw(surface);
-        const formats::Palette pal = surface.rgb_palette();
         std::ifstream cap(content::from_utf8(capture), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
         auto png = formats::decode_png(bytes);
@@ -178,30 +181,51 @@ TEST_CASE("hotseat: the screens equal DOSBox captures of the original (needs MOO
         int differ = 0;
         render::Point first{640, 480};
         render::Point last{-1, -1};
-        std::vector<std::uint8_t> own;
-        for (std::int32_t y = 0; y < 480; ++y) {
-            for (std::int32_t x = 0; x < 640; ++x) {
-                const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
-                own.insert(own.end(), {c.r, c.g, c.b});
-                const bool skip = !region.contains({x, y}) || std::ranges::any_of(ignore, [&](const render::Rect& r) {
-                    return r.contains({x, y});
-                });
-                const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
-                if (!skip && (png->rgb[at] != c.r || png->rgb[at + 1] != c.g || png->rgb[at + 2] != c.b)) {
-                    first = {std::min(first.x, x), std::min(first.y, y)};
-                    last = {std::max(last.x, x), std::max(last.y, y)};
-                    ++differ;
+        std::vector<std::uint8_t> own, best_own;
+        int best = -1;
+        int best_phase = 0;
+        for (int at_phase = 0; at_phase <= phase; ++at_phase) {
+            if (at_phase > 0) {
+                stack.tick();
+            }
+            stack.draw(surface);
+            differ = 0;
+            first = {640, 480};
+            last = {-1, -1};
+            own.clear();
+            const formats::Palette pal = surface.rgb_palette();
+            for (std::int32_t y = 0; y < 480; ++y) {
+                for (std::int32_t x = 0; x < 640; ++x) {
+                    const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
+                    own.insert(own.end(), {c.r, c.g, c.b});
+                    const bool skip =
+                        !region.contains({x, y}) ||
+                        std::ranges::any_of(ignore, [&](const render::Rect& r) { return r.contains({x, y}); });
+                    const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
+                    if (!skip && (png->rgb[at] != c.r || png->rgb[at + 1] != c.g || png->rgb[at + 2] != c.b)) {
+                        first = {std::min(first.x, x), std::min(first.y, y)};
+                        last = {std::max(last.x, x), std::max(last.y, y)};
+                        ++differ;
+                    }
                 }
+            }
+            if (best < 0 || differ < best) {
+                best = differ;
+                best_phase = at_phase;
+                best_own = own;
+            }
+            if (differ == 0) {
+                break;
             }
         }
         if (!dump.empty()) {
-            const std::vector<std::uint8_t> out = formats::encode_png_rgb(640, 480, own);
+            const std::vector<std::uint8_t> out = formats::encode_png_rgb(640, 480, best_own);
             std::ofstream(content::from_utf8(dump) / fs::path(content::from_utf8(capture)).filename(), std::ios::binary)
                 // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
                 .write(reinterpret_cast<const char*>(out.data()), static_cast<std::streamsize>(out.size()));
         }
         INFO("screen " << stack.top()->name() << ": " << differ << " differ in " << first.x << "," << first.y << " .. "
-                       << last.x << "," << last.y);
+                       << last.x << "," << last.y << " (best " << best << " at phase " << best_phase << ")");
         CHECK(differ == 0);
         ++checked;
     }

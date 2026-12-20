@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/sim/audience_view.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
@@ -18,9 +19,11 @@ namespace openmoo2::ui {
 class HumanAnswerScreen final : public Screen {
 public:
     // `art.counter_menu` holds the answers, the first one is the yes; without entries the message is only shown and any
-    // click or key closes it. `answered` is called once, right before the screen closes.
+    // click or key closes it. `answered` is called once, right before the screen closes, with the number of the entry.
+    // With `picker` the entries are a long list over pages ("previous page", "next page" as in the audience): the
+    // last one is the cancel, `answered` gets -1 for it and the place in the list otherwise.
     HumanAnswerScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art, std::string message,
-                      std::function<void(bool)> answered);
+                      std::function<void(int)> answered, bool picker = false);
     [[nodiscard]] std::string_view name() const noexcept override { return "human-answer"; }
     [[nodiscard]] int music_theme() const noexcept override { return view_.race < 13 ? view_.race + 1 : 0; }
     Transition handle(const InputEvent& event) override;
@@ -28,14 +31,19 @@ public:
     void draw(Surface& surface) override;
 
 private:
-    Transition close(bool yes);
+    Transition close(int entry);
     void select(render::Point at);
+    void fill_page();
+    [[nodiscard]] std::int32_t entries() const;
     sim::AudienceView view_;
     std::shared_ptr<const AudienceArt> art_;
     AudienceState state_{};
-    std::function<void(bool)> answered_;
+    std::function<void(int)> answered_;
     std::int32_t ticks_ = 0;
     bool told_ = false;
+    bool picker_ = false;
+    std::size_t page_ = 0;
+    std::vector<std::int32_t> page_values_{};  // per shown entry: the place in the list, -1 cancel, -2 / -3 pages
 };
 
 }  // namespace openmoo2::ui

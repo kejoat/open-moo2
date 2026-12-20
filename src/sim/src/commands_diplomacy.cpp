@@ -231,7 +231,12 @@ void rebuild_exchange_lines(Diplomacy& dip, int player, int other, CommandResult
     }
 }
 
+constexpr std::int64_t kTechMax =
+    0xC343CB00LL;  // the upper bound the original passes to the tech list: no limit in practice
 void hand_over(TurnState& ts, int star, int giver, int taker);
+std::vector<int> hand_over_stars(TurnState& ts, const TurnRules& rules, int giver, int taker);
+std::vector<int> money_gift_options(std::int64_t treasury);
+std::int32_t treasury_of(const TurnState& ts, int p);
 constexpr std::array<int, 5> kProposals{1, 2, 3, 7, 8};
 constexpr std::array<int, 9> kAcceptedReply{0, 0x83, 0x84, 0x87, 0, 0, 0, 0x85, 0x86};  // by proposal
 constexpr int kDeclinedReply = 0x8A;
@@ -247,6 +252,30 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
             CommandRefusal::bad_proposal,
             std::format("treaty proposal {} does not exist (1 pact, 2 alliance, 3 peace, 7 trade, 8 research)",
                         o.kind));
+    }
+    // A human's better offer (kind 1 money, 2 system, 4 technology): paid when he takes it, nothing when he does not.
+    if (o.pay_kind != 0 && (!is_human(ts, other) || (o.pay_kind != 1 && o.pay_kind != 2 && o.pay_kind != 4))) {
+        return refuse(CommandRefusal::bad_proposal,
+                      std::format("a better offer (kind {}) needs a human on the other side", o.pay_kind));
+    }
+    const bool pays = o.pay_kind != 0 && consent.value_or(false);
+    if (pays) {
+        const int h = static_cast<int>(player);
+        if (o.pay_kind == 1) {
+            const auto options = money_gift_options(treasury_of(ts, h));
+            if (treasury_of(ts, h) <= 100 ||
+                std::ranges::find(options, static_cast<int>(o.pay_value)) == options.end()) {
+                return refuse(CommandRefusal::not_possible, std::format("empire {} cannot offer {} BC (treasury {})", h,
+                                                                        o.pay_value, treasury_of(ts, h)));
+            }
+        } else if (o.pay_kind == 2) {
+            const auto stars = hand_over_stars(ts, rules, h, other);
+            if (std::ranges::find(stars, static_cast<int>(o.pay_value)) == stars.end()) {
+                return refuse(
+                    CommandRefusal::not_possible,
+                    std::format("star {} is not one empire {} may hand over to empire {}", o.pay_value, h, other));
+            }
+        }
     }
     const OfficerBonuses officers = officer_bonuses(ts, ts.players, rules);
     const RecordTable players_before = ts.players;  // restored when a later check refuses after the answer drew numbers
@@ -278,6 +307,26 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
         const bool counter = !plain_accept && !refused;
         bool accepted = plain_accept;
         out.reply = reply.has_message ? reply.message : 0;
+        if (pays && accepted) {
+            AudienceReply pay;
+            pay.out_kind = o.pay_kind;
+            pay.out_bc = o.pay_value;
+            pay.out_tech = o.pay_value;
+            if (o.pay_kind == 4) {
+                const auto list = dip.tech_offer_list(other, a, 0, kTechMax, true);
+                if (std::ranges::none_of(list,
+                                         [&](const auto& e) { return e.first == static_cast<int>(o.pay_value); })) {
+                    return refuse(CommandRefusal::not_possible,
+                                  std::format("technology {} is not on the list empire {} may give to empire {}",
+                                              o.pay_value, a, other));
+                }
+            }
+            dip.apply_counter_offer(a, other, pay);
+            if (o.pay_kind == 2) {
+                offered_star = o.pay_value;
+            }
+            loan.gained(rules, dip);
+        }
         if (counter) {
             dip.write_offer_queue(other, a);  // the empire queued its offer in both records before it asked
             out.offer_kind = reply.out_kind;
@@ -507,8 +556,6 @@ CommandResult set_spy_mode(TurnState& ts, PlayerId player, const SetSpyMode& o) 
     return out;
 }
 
-constexpr std::int64_t kTechMax =
-    0xC343CB00LL;  // the upper bound the original passes to the tech list: no limit in practice
 constexpr int kStarOwnerMask = 0x38;
 constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipPlace = 0x65;
 
