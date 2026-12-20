@@ -237,6 +237,11 @@ TEST_CASE("hotseat: the screens equal DOSBox captures of the original (needs MOO
             std::ofstream(content::from_utf8(dump) / fs::path(content::from_utf8(capture)).filename(), std::ios::binary)
                 // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
                 .write(reinterpret_cast<const char*>(out.data()), static_cast<std::streamsize>(out.size()));
+            if (phase > 0) {  // for the case line: `tick:` with this number makes the search short
+                std::ofstream(content::from_utf8(dump) / "phases.txt", std::ios::app)
+                    << fs::path(content::from_utf8(capture)).stem().string() << ' ' << best_phase << ' ' << best
+                    << '\n';
+            }
         }
         INFO("screen " << stack.top()->name() << ": " << differ << " differ in " << first.x << "," << first.y << " .. "
                        << last.x << "," << last.y << " (best " << best << " at phase " << best_phase << ")");
