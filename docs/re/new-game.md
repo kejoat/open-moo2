@@ -206,6 +206,14 @@ changed number, and after the box closes the old state is back):
 3. **Accept** with picks left below 0 is refused (message 75); with 0 or more it is accepted (picks left 10 and an **empty race name** are accepted too).
    Message 72 (a race already taken by another player) belongs to the network game.
 
+**Captured 2026-12-20 (#284, 1.31 English and German, headless):** all three boxes. The text, the box and its place equal the remake's (penalty limit: after the
+picks that give back 4, 2 and 2 a penalty ability of 6; rock-eater: ability taken, then a food option; accept: five bonus options taken, picks below 0). Only the
+box can be compared: with the box open the original **dims options of cost 1 to 3** behind it that it does not dim when no box shows (the first 49 options
+equal in every state before the click), and the box's greys come out one step apart because the original keeps colour entries of the screens before. The lights
+chase one dark light round the frame; the step of the capture is found by trying all seven (`box=N` in the test's case line; frames 3, 3, 6 here).
+The cases are in `local/refs/ui-newgame/pending-284*.txt` with `tolerance=14`; 25 / 371 / 354 pixels in the box still differ (not examined).
+
+
 **Name field** (the bar at the top, font 4 at (258, 15)): a click on it starts editing (the text keeps its place, the typed characters are
 appended; there is no select-all); a click anywhere else ends editing (typed keys then do nothing). A character is added while the
 count is below 15 and the advance sum **including the new character** is at most **152** pixels (verified: ten of the widest letter fit,

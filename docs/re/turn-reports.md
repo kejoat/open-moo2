@@ -366,8 +366,21 @@ a pop with bit 0x400 gets its colony screen, which opens with the question about
 nobody are not asked, their people become citizens at once). *Verified* that the screen opens. A colony whose question stays open when the player leaves its
 screen is not shown a second time in a row (as with the empty queues of check 13).
 
-**Not captured (*hypothesis*, listed in the issue):** a leader found at a star in the running original (modes 1 and 2), the order of the three checks among
-themselves and with the messages (taken from the probe's code: 8, 9, 10, 11).
+**A leader found at a star** (modes 1 and 2; *verified* 2026-12-20, #269): the box is the same as the level notice, over the arrival report of the star: the
+leader of status 5 (waiting) at the star joins (employer = the player, no place, status 0; the star's special byte is cleared) when the report opens and the box
+tells it ("you find X, who joins you ...", E 0x248), or, when the empire already has the most leaders of that kind (four ship officers in the case captured), he stays
+and the box says there is no room (E 0x249). Two cases of the reference suite (`pending-269c.txt` of `ui-turn-windows`) equal the captures but for the pointer
+and the three known pixels. The card prints the skill values **without a percent sign except for the colony leaders' special skills** (rows of kind 2 in the skill
+table: "+15%" for one, "+30" for the diplomat): three captures (two earlier, this one) agree; *hypothesis* beyond them (no capture of a ship officer with a
+percent row, or of the other kind-2 rows). The first version stripped every percent sign.
+
+**Harness artefact, not a game rule:** the first window that opens right after a game is loaded is closed at once by the click that pressed LOAD (the window's
+loop treats the leftover click as its own). That is why the original "showed no window for a spy record but marked it as read" (the first record of the crafted
+save, #269 point 2) and why the leader box of a find at the first star never stayed: in both cases a window had flashed up and shut. With a plain arrival report
+ahead (a second star with an arrival mark, as in the cases) the box stays. So there is **no rule** that hides a spy record: the remake's box for it is right.
+
+**Not captured (*hypothesis*):** the order of the three checks among themselves and with the messages (taken from the probe's code: 8, 9, 10, 11); the second
+picture of a stolen technology's scene (its animation clock continues from the first scene).
 
 ## 9. The results box after a bombing of a human's colony (#278)
 

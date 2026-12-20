@@ -18,7 +18,9 @@
 //   space) banner  <capture.png> race=N [after=custom] [ignore=x,y,w,h]... custom  <capture.png> race=N|clear
 //   [name=TEXT] [clicks=T,T,...] [ignore=x,y,w,h]...
 //           the custom race screen: starts from the picks of premade race N (or cleared); a click token is sG.O (stat
-//           group G option O), gI (government I) or aI (ability I)
+//           group G option O), gI (government I) or aI (ability I), `accept` (the accept button: refused below 0
+//           picks); a refused click or accept shows its box, box=N sets the step of its lights (0..6) (every kind)
+//           tolerance=N: a colour channel may differ by N (palette entries left by earlier screens)
 //
 // The mouse pointer is ignored through ignore= rectangles in the case file; every other pixel of the 640x480 screen
 // must be equal.
@@ -27,6 +29,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -182,15 +185,34 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             std::string token;
             while (std::getline(tokens, token, ',')) {
                 REQUIRE(token.size() >= 2);
-                if (token[0] == 's') {
-                    state.race.click_stat(game_rules->race, static_cast<std::size_t>(token[1] - '0'),
-                                          static_cast<std::size_t>(token[3] - '0'));
+                sim::CustomRace shown;
+                sim::CustomRace::Click result = sim::CustomRace::Click::done;
+                if (token == "accept") {  // refused when the picks left are below 0 (the third box)
+                    if (state.race.picks_left(game_rules->race) < 0) {
+                        state.warning = (*art)->refusals[2];
+                    }
+                } else if (token[0] == 's') {
+                    result = state.race.click_stat(game_rules->race, static_cast<std::size_t>(token[1] - '0'),
+                                                   static_cast<std::size_t>(token[3] - '0'), &shown);
                 } else if (token[0] == 'g') {
-                    state.race.click_government(game_rules->race, static_cast<std::size_t>(std::stoi(token.substr(1))));
+                    result = state.race.click_government(game_rules->race,
+                                                         static_cast<std::size_t>(std::stoi(token.substr(1))), &shown);
                 } else {
-                    state.race.click_ability(game_rules->race, static_cast<std::size_t>(std::stoi(token.substr(1))));
+                    REQUIRE(token[0] == 'a');
+                    result = state.race.click_ability(game_rules->race,
+                                                      static_cast<std::size_t>(std::stoi(token.substr(1))), &shown);
+                }
+                // A refused click shows its box while the screen displays the state with the click applied.
+                if (result == sim::CustomRace::Click::refused_penalties) {
+                    state.race = shown;
+                    state.warning = (*art)->refusals[1];
+                } else if (result == sim::CustomRace::Click::refused_rock_eater) {
+                    state.race = shown;
+                    state.warning = (*art)->refusals[0];
                 }
             }
+            // box=N: the lights of the refusal box stand at step N (the capture's phase is not known: try 0..6)
+            state.warning_frame = value("box").empty() ? 0 : std::stoi(value("box"));
             ui::draw_custom_race(surface, **art, state);
         } else if (kind == "galaxy") {
             const auto v = numbers(value("seed"));
@@ -276,6 +298,9 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
                 reinterpret_cast<const char*>(png_bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
                 static_cast<std::streamsize>(png_bytes.size()));
         }
+        // tolerance=N: a channel may differ by N (the original keeps palette entries of earlier screens that the remake
+        // does not have, and maps pictures to the nearest colour it has)
+        const int tolerance = value("tolerance").empty() ? 0 : std::stoi(value("tolerance"));
         int equal = 0;
         int ignored = 0;
         int differ = 0;
@@ -284,7 +309,8 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             for (std::int32_t x = 0; x < 640; ++x) {
                 const formats::Rgb c = pal.colors[surface.pixels().at({x, y})];
                 const std::size_t at = (static_cast<std::size_t>(y) * 640 + static_cast<std::size_t>(x)) * 3;
-                if (png->rgb[at] == c.r && png->rgb[at + 1] == c.g && png->rgb[at + 2] == c.b) {
+                if (std::abs(png->rgb[at] - c.r) <= tolerance && std::abs(png->rgb[at + 1] - c.g) <= tolerance &&
+                    std::abs(png->rgb[at + 2] - c.b) <= tolerance) {
                     ++equal;
                 } else if (inside(ignore, {x, y})) {
                     ++ignored;
