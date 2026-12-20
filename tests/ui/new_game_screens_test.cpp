@@ -73,6 +73,24 @@ std::shared_ptr<const ui::RaceSelectArt> race_art() {
 
 }  // namespace
 
+TEST_CASE("main menu: the buttons go to the right edge of a wide canvas", "[ui][newgame][wide]") {
+    int started = 0;
+    ui::MainMenuScreen menu(menu_art(), [&](ui::MenuButton b) {
+        started += b == ui::MenuButton::new_game ? 1 : 0;
+        return ui::Transition::stay();
+    });
+    REQUIRE(menu.wide());
+    menu.set_canvas_width(854);
+    menu.handle(click_down({450, 220}));
+    menu.handle(click_up({450, 220}));
+    CHECK(started == 0);
+    menu.handle(click_down({450 + 214, 220}));
+    menu.handle(click_up({450 + 214, 220}));
+    CHECK(started == 1);
+    CHECK(menu.help().record_at({450 + 214, 220}) == 647);
+    CHECK_FALSE(menu.help().record_at({420, 220}).has_value());
+}
+
 TEST_CASE("main menu: only enabled buttons highlight and act, on release over the pressed button", "[ui][newgame]") {
     std::vector<ui::MenuButton> actions;
     ui::MainMenuScreen menu(menu_art(), [&](ui::MenuButton b) {
