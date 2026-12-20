@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/planets_list.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -153,7 +154,11 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
     // A black hole has no planets to show: its description stays, or the panel of its guard.
     const bool visited = viewer < 8 && ((star_record.raw[kStarExploredOffset] >> viewer) & 1U) != 0;
     const bool black_hole = star_record.color == kBlackHole;
-    v.explored = visited && !black_hole;
+    // An all-seeing viewer (the see-everything byte, or a hired officer with the lore skill) may view every star, as
+    // the original's view check does; the galaxy map still names the unexplored ones in brackets.
+    const bool omniscient = viewer < save.players.size() && (save.players[viewer].raw[kPlayerAllSeeingOffset] != 0 ||
+                                                             save.players[viewer].raw[kPlayerGalacticLoreOffset] != 0);
+    v.explored = (visited || omniscient) && !black_hole;
     v.monster_guard = visited && black_hole && star_record.raw[kStarSpecialOffset] == kGuardSpecial;
     // The wormhole byte counts as a signed number: 0xFF (none) and every other value above 127 mean "no line".
     const std::uint8_t partner = star_record.raw[kStarWormholeOffset];
