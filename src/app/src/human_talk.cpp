@@ -200,7 +200,7 @@ Expected<std::shared_ptr<const ui::AudienceArt>, std::string> with_header(Sessio
 Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, std::size_t other,
                                                               const sim::Command& command,
                                                               const std::vector<std::uint16_t>& choices,
-                                                              std::function<void(int)> answered) {
+                                                              render::Point pointer, ui::HumanAnswer answered) {
     Shown shown = shown_to_other(session, command);
     auto view = save::to_audience_view(*session.save, static_cast<sim::PlayerId>(other), command.player,
                                        session.rules->diplomacy, session.rules->research);
@@ -261,7 +261,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
         own->counter_menu.entries.push_back(*cancel);
     }
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::HumanAnswerScreen>(
-        std::move(*view), std::move(own), shown.text, std::move(answered), exchange != nullptr)};
+        std::move(*view), std::move(own), shown.text, pointer, std::move(answered), exchange != nullptr)};
 }
 
 }  // namespace
@@ -289,8 +289,9 @@ void set_talk_handlers(Session& session, std::size_t other, ui::AudienceHandlers
         return;
     }
     handlers.ask_human = [&session, other](const sim::Command& command, const std::vector<std::uint16_t>& choices,
-                                           std::function<void(int)> answered) -> std::unique_ptr<ui::Screen> {
-        auto screen = other_side(session, other, command, choices, std::move(answered));
+                                           render::Point pointer,
+                                           ui::HumanAnswer answered) -> std::unique_ptr<ui::Screen> {
+        auto screen = other_side(session, other, command, choices, pointer, std::move(answered));
         if (!screen) {
             OPENMOO2_LOG_WARN("app", "talk of two humans: {}", screen.error());
             return nullptr;

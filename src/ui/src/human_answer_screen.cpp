@@ -16,8 +16,8 @@ constexpr std::size_t kPickPage = 11;  // as in the audience's lists
 }  // namespace
 
 HumanAnswerScreen::HumanAnswerScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art,
-                                     std::string message, std::function<void(int)> answered, bool picker)
-    : view_(std::move(view)), art_(std::move(art)), answered_(std::move(answered)), picker_(picker) {
+                                     std::string message, render::Point pointer, HumanAnswer answered, bool picker)
+    : view_(std::move(view)), art_(std::move(art)), answered_(std::move(answered)), pointer_(pointer), picker_(picker) {
     state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames);  // the scene is there at once, the room as it
     state_.room = 0;                                                    // starts to build up
     state_.cut = true;
@@ -28,6 +28,7 @@ HumanAnswerScreen::HumanAnswerScreen(sim::AudienceView view, std::shared_ptr<con
     if (picker_) {
         fill_page();
     }
+    select(pointer_);
 }
 
 // One page of the list: "previous page" after the first page, the items, "next page", then cancel.
@@ -62,7 +63,7 @@ std::int32_t HumanAnswerScreen::entries() const {
 
 Transition HumanAnswerScreen::close(int entry) {
     if (!std::exchange(told_, true) && answered_) {
-        answered_(entry);
+        answered_(entry, pointer_);
     }
     return Transition::pop().fading(true, true);
 }
@@ -78,6 +79,9 @@ void HumanAnswerScreen::select(render::Point at) {
 
 Transition HumanAnswerScreen::handle(const InputEvent& e) {
     const std::int32_t count = entries();
+    if (e.type == InputEvent::Type::mouse_move || e.type == InputEvent::Type::mouse_down) {
+        pointer_ = e.pos;
+    }
     const bool key = e.type == InputEvent::Type::key_down;
     const bool click = e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left;
     if (count == 0) {
