@@ -150,7 +150,8 @@ void write_frame(const ui::Surface& surface, const formats::Palette& palette, co
 
 // The pixels of a frame (the first ones by their place) that are not the same on a canvas of `width` columns whose view
 // starts `cells` cells further left. Not compared: the radar, whose frame shows the wider view, and column 639, where
-// the original's clipping leaves stars out (render/sprite.hpp) that a wider map shows.
+// the original's clipping leaves stars out (render/sprite.hpp) that a wider map shows. Without the shield arcs: a line
+// that is cut at the window's edge has other steps than one that goes on (tests of their own: wide_tactical_test.cpp).
 std::string differ_on_wide_canvas(const ui::TacticalFrame& frame, const ui::TacticalFrameArt& art, std::int32_t width,
                                   std::int32_t cells) {
     const std::int32_t way = cells * ui::kTacticalCell;
@@ -159,6 +160,7 @@ std::string differ_on_wide_canvas(const ui::TacticalFrame& frame, const ui::Tact
             return scene;
         }
         auto out = std::make_shared<ui::TacticalScene>(*scene);
+        out->setup.arcs_at.reset();
         out->setup.view_x -= cells;
         out->setup.shift = way;
         for (std::size_t k = 0; k < out->setup.layers.size(); k += 2) {
@@ -167,12 +169,24 @@ std::string differ_on_wide_canvas(const ui::TacticalFrame& frame, const ui::Tact
         out->setup.hover_x += out->setup.hover_x < 0 ? 0 : cells;
         return std::shared_ptr<const ui::TacticalScene>{std::move(out)};
     };
+    const auto without_arcs = [](const std::shared_ptr<const ui::TacticalScene>& scene) {
+        if (!scene || !scene->setup.arcs_at) {
+            return scene;
+        }
+        auto out = std::make_shared<ui::TacticalScene>(*scene);
+        out->setup.arcs_at.reset();
+        return std::shared_ptr<const ui::TacticalScene>{std::move(out)};
+    };
+    ui::TacticalFrame plain = frame;
+    plain.scene = without_arcs(plain.scene);
+    plain.under = without_arcs(plain.under);
+    plain.panel = without_arcs(plain.panel);
     ui::TacticalFrame f = frame;
     f.scene = moved(f.scene);
     f.under = moved(f.under);
     f.panel = moved(f.panel);
     ui::Surface narrow;
-    ui::draw_tactical_frame(narrow, art, frame);
+    ui::draw_tactical_frame(narrow, art, plain);
     ui::Surface wide;
     wide.set_width(width);
     ui::draw_tactical_frame(wide, art, f);
@@ -183,6 +197,9 @@ std::string differ_on_wide_canvas(const ui::TacticalFrame& frame, const ui::Tact
         for (std::int32_t x = 0; x < (y < ui::kTacticalPanelAt.y ? 639 : 640); ++x) {
             constexpr render::Rect kRadar{499, 360, 141, 112};
             const bool on_map = y < ui::kTacticalPanelAt.y;
+            if (!on_map && frame.boarding != nullptr) {
+                continue;  // a tall box reaches into the panel, whose parts stand elsewhere on a wide canvas
+            }
             const std::uint8_t got = on_map ? wide.pixels().at({x + way, y}) : panel.pixels().at({x, y});
             constexpr std::size_t kEnough = 100;
             if (got != narrow.pixels().at({x, y}) && (on_map || !kRadar.contains({x, y})) && differ.size() < kEnough) {
