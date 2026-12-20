@@ -185,6 +185,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> target_screen(Session& sessio
     options.title_override =
         format_game_text(table_text(**e, kESelectTitle),
                          std::array<FormatArg, 2>{std::string_view{race}, std::string_view{game.stars[star].name}});
+    options.ring_cut_now = true;
     auto art = system_box_art(session, game, static_cast<std::uint16_t>(star), static_cast<std::uint16_t>(q.human),
                               std::move(options), &s->system);
     if (!art) {

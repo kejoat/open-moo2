@@ -61,7 +61,8 @@ the popup overwrites for the planet sprites (below).
      columns (all pixels with |dx| + |dy| <= 2, a diamond; two passes of a 4-neighbour outline) and cut out of the
      ring before the ring is drawn. The cut takes **the frame the picture was drawn in last**: the one of the pass before, or the present
      one when another planet of the box has already shown the same picture in this pass (*verified* 2026-12-20, #235: planet frames 8, 11, 12 and 13 of one
-     planet, whose outlines differ by one pixel at the top, and a star with two planets of the same kind). On the leaders screen the cut always has the present frame (*verified*, five pictures; cause not known). Verified: the whole box of two captures is pixel-equal with this rule (a square
+     planet, whose outlines differ by one pixel at the top, and a star with two planets of the same kind). On the leaders screen the cut always has the present frame (*verified*, five pictures; cause not known), and so it has in the
+     choice of a target for a battle (one recording decides it, a second one fits both rules; *hypothesis* for other stars). Verified: the whole box of two captures is pixel-equal with this rule (a square
      grow of radius 2 left 16 wrong pixels at the corners).
    - **Planet picture:** `BUFFER0` 92 + 5 * type + size (type = climate 0..9, the colony's own effective type
      when the planet is an own colony; size 0..4), frames 39/40 (a rotation); gas giant 142; asteroid field: picture

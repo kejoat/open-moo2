@@ -775,6 +775,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
     auto art = std::make_shared<StarSystemPopupArt>();
     art->running = assets.running_frames();
     art->layout = layout;
+    art->ring_cut_now = layout == PopupLayout::leaders || options.ring_cut_now;
     const bool embedded = layout == PopupLayout::leaders;
     art->explored = view.explored;
     auto fonts = assets.fonts();
@@ -1278,10 +1279,9 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
                        p.frames.front() == art.planets[k].frames.front();
             };
             const auto here = art.planets.begin() + static_cast<std::ptrdiff_t>(k);
-            // On the leaders screen the cut always has the present frame (verified with captures; the cause is not
-            // known).
-            const bool picture_drawn =
-                art.layout == PopupLayout::leaders || std::any_of(art.planets.begin(), here, same_picture);
+            // On the leaders screen and in the choice of a target the cut has the present frame (verified with
+            // captures; the cause is not known).
+            const bool picture_drawn = art.ring_cut_now || std::any_of(art.planets.begin(), here, same_picture);
             draw_planet(surface, pal, k, art.planets[k], origin, frame_counter, picture_drawn, clip);
         }
         if (art.sun_after_planets) {

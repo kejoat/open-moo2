@@ -124,6 +124,7 @@ struct PopupHover {
 struct StarSystemPopupArt {
     std::shared_ptr<RunningFrames> running = std::make_shared<RunningFrames>();  // shared by every window
     PopupLayout layout = PopupLayout::popup;
+    bool ring_cut_now = false;  // the ring's gap has the planet's present frame, not that of the pass before
     bool explored = false;
     std::shared_ptr<const render::Sprite> frame{};
     std::shared_ptr<const render::Sprite> close_pressed{};          // CLOSE while the button is held on it
@@ -154,6 +155,8 @@ struct PopupOptions {
     // The star report of an arrival (docs/re/colonise-question.md): the title is this text (already formatted)
     // instead of the system's name line.
     std::string title_override{};
+    // The choice of a target for a battle cuts the rings like the leaders screen (docs/re/star-system-popup.md).
+    bool ring_cut_now = false;
 };
 
 // Where the arrival report's box stands: centred on the screen (not at the star as the popup of a click).
