@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 
+#include "../../src/app/src/battle_questions.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
