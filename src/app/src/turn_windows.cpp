@@ -242,6 +242,27 @@ std::unique_ptr<ui::Screen> leader_notice(Session& session, std::uint8_t leader,
 
 }  // namespace
 
+std::string leader_level_sentence(Session& session, std::uint8_t leader) {
+    if (!session.save || !session.rules || !session.assets) {
+        return {};
+    }
+    auto view = save::to_leader_notice_view(*session.save, session.viewer, leader, session.rules->economy,
+                                            session.rules->leaders, session.save_name);
+    auto art = view ? ui::load_leader_offer_art(*session.assets, view->row, session.rules->leaders,
+                                                ui::LeaderOfferMode::notice)
+                    : Unexpected<std::string>{view.error().message};
+    auto e = session.assets->e_strings();
+    if (!art || !e) {
+        return {};
+    }
+    auto format = (*e)->at(kEStringLeaderLevel);
+    if (!format) {
+        return {};
+    }
+    const std::string rank = ui::leader_rank_name((*art)->texts, view->row, view->kind);
+    return format_game_text(std::string{*format}, std::array<FormatArg, 1>{std::string_view{rank}});
+}
+
 Window research_window(Session& session) {
     const auto state = open_reports(session);
     const auto finished =

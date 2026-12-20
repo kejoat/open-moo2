@@ -29,6 +29,10 @@ namespace openmoo2::app {
 // Check 14: the colony screen of a colony with conquered people nobody has decided about.
 [[nodiscard]] std::optional<ui::Transition> conquered_window(Session& session);
 
+// The sentence of the window of check 9 (rank and name of the leader, then the player's own text), for the message
+// log; empty when the window's parts cannot be read.
+[[nodiscard]] std::string leader_level_sentence(Session& session, std::uint8_t leader);
+
 // True while the reports of the viewer's turn are not through (save 0x31FC8) or a research field has to be chosen.
 [[nodiscard]] bool turn_windows_wait(const Session& session);
 // Nothing is left to show: the reports of this turn are through.
