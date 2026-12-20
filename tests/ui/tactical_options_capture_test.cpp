@@ -139,12 +139,6 @@ TEST_CASE("tactical options: the panel and the overlays equal DOSBox captures of
         const std::string bytes = read_all(capture_path);
         auto png = formats::decode_png(std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
         REQUIRE(png);
-        for (std::size_t k = 0; k < 256; ++k) {
-            const formats::Rgb c = pal.colors[k];
-            if ((c.r == 73 && c.g == 166 && c.b == 53) || (c.r == 36 && c.g == 36 && c.b == 40)) {
-                WARN("palette " << k << " = " << int(c.r) << ',' << int(c.g) << ',' << int(c.b));
-            }
-        }
         int equal = 0, differ = 0;
         std::ostringstream where;
         std::map<int, int> rows_hit;
