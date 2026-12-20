@@ -202,8 +202,11 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
                     result = state.race.click_ability(game_rules->race,
                                                       static_cast<std::size_t>(std::stoi(token.substr(1))), &shown);
                 }
-                // A refused click shows its box while the screen displays the state with the click applied.
-                if (result == sim::CustomRace::Click::refused_penalties) {
+                // box=N: the capture was taken while the box of a refused click stood (the screen displays the state
+                // with the click applied); without it the box was closed again and only the kept state shows.
+                if (value("box").empty()) {
+                    state.warning.clear();
+                } else if (result == sim::CustomRace::Click::refused_penalties) {
                     state.race = shown;
                     state.warning = (*art)->refusals[1];
                 } else if (result == sim::CustomRace::Click::refused_rock_eater) {
