@@ -88,17 +88,6 @@ TEST_CASE("tactical boarding: the box equals DOSBox captures of the original (ne
         const std::string bytes = read_all(capture_path);
         auto png = formats::decode_png(std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
         REQUIRE(png);
-        if (const std::string dump = content::environment_variable("OPENMOO2_BOARDING_DUMP"); !dump.empty()) {
-            std::vector<std::uint8_t> rgb(640 * 480 * 3);  // what the remake draws, for looking at
-            for (std::size_t i = 0; i < 640 * 480; ++i) {
-                const formats::Rgb c = pal.colors[surface.pixels().at(
-                    {static_cast<std::int32_t>(i % 640), static_cast<std::int32_t>(i / 640)})];
-                rgb[i * 3] = c.r, rgb[i * 3 + 1] = c.g, rgb[i * 3 + 2] = c.b;
-            }
-            const auto bytes_out = formats::encode_png_rgb(640, 480, rgb);
-            std::ofstream out(content::from_utf8(dump + "/got" + std::to_string(checked) + ".png"), std::ios::binary);
-            out.write(reinterpret_cast<const char*>(bytes_out.data()), static_cast<std::streamsize>(bytes_out.size()));
-        }
         int equal = 0, differ = 0;
         std::map<int, int> rows, cols;
         std::ostringstream where;
