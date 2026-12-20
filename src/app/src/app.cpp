@@ -584,7 +584,7 @@ save::Sidecar make_sidecar(const Session& session) {
         sc.options = session.sidecar->options;
     }
     sc.journal = session.journal;
-    sc.message_log = session.log.to_lines();
+    sc.message_log = seat_log_lines(session);
     if (invader_tables_saved(session) && session.invader_prices) {
         sc.invader_prices = format_invader_prices(*session.invader_prices);
     }
@@ -737,6 +737,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.save = save;
     session.save_name = options.load;
     session.viewer = state->current_player;
+    restore_seat_logs(session);  // a hot seat: the log of every human
     note_known_fleets(session);  // the first turn after a load must not take known fleets for new ones
     if (hotseat_game(session)) {
         return open_next_player(session, options.load);

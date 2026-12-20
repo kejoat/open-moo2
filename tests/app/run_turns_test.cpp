@@ -5,6 +5,7 @@
 // Synthetic data; the comparison with the windows of real turns is tests/app/turn_events_data_test.cpp.
 #include "openmoo2/app/run_turns.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 
@@ -12,13 +13,16 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/message_log_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -251,23 +255,79 @@ TEST_CASE("message log: a turn is recorded only where it is asked for; Classic k
     CHECK(off.session.log.empty());
 }
 
-TEST_CASE("message log: with more than one human nothing is kept and M opens no window", "[app][log][hotseat]") {
-    Game many;
-    setup(many, "openmoo2-log-many");
-    auto save = std::make_shared<save::SaveFile>(*many.session.save);
+namespace {
+std::vector<std::string> texts_of(const MessageLog& log) {
+    std::vector<std::string> out;
+    for (const TurnEvent& e : log.newest_first(kAllEventKinds)) {
+        out.push_back(e.text);
+    }
+    return out;
+}
+bool has_text(const MessageLog& log, const std::string& text) {
+    const auto all = texts_of(log);
+    return std::ranges::find(all, text) != all.end();
+}
+}  // namespace
+
+TEST_CASE("message log: every human of a hot seat has a log of his own, saved per empire", "[app][log][hotseat]") {
+    Game g;
+    setup(g, "openmoo2-log-many");
+    g.session.game_mode = save::SidecarMode::modern;
+    auto save = std::make_shared<save::SaveFile>(*g.session.save);
     save->players[1].raw[0x24] = 0;
     save->players[1].raw[0x28] = 100;
-    many.session.save = save;
-    REQUIRE(app::human_empires(many.session) == 2);
-    app::record_turn_events(many.session);
-    CHECK(many.session.log.empty());
-    many.session.log.add({EventKind::spy, 4, EventPlace::none, 0, "a secret of the first human"});
-    ui::InputEvent m;
-    m.key = ui::Key::character;
-    m.character = 'm';
-    CHECK(many.comforts->key(m));
-    CHECK(many.stack->top()->name() == "galaxy-map");
-    CHECK_FALSE(many.session.run.note_english.empty());
+    save::set_game_mode(*save, save::GameMode::hotseat);
+    g.session.save = save;
+    REQUIRE(app::human_empires(g.session) == 2);
+    // The turn's end collects nothing for anybody: it is for all humans.
+    app::record_turn_events(g.session);
+    CHECK(g.session.log.empty());
+
+    REQUIRE(app::take_seat(g.session, 0, g.options.load));
+    g.session.log.add({EventKind::spy, 4, EventPlace::none, 0, "first human's secret"});
+    REQUIRE(app::take_seat(g.session, 1, g.options.load));
+    CHECK_FALSE(has_text(g.session.log, "first human's secret"));  // nothing of the human before is in the session
+    g.session.log.add({EventKind::spy, 4, EventPlace::none, 0, "second human's secret"});
+    // The window is made from the session's log (his own): it refuses nobody now, and holds only his messages. (The
+    // synthetic data has no pictures for the window itself, so the list it is given is checked.)
+    auto* map = dynamic_cast<ui::GalaxyMapScreen*>(g.stack->top());
+    REQUIRE(map != nullptr);
+    (void)app::open_message_log(g.session, *map);
+    CHECK(g.session.run.note_english.empty());
+    const auto shown = g.session.log.newest_first(kAllEventKinds);
+    REQUIRE(shown.size() == 1);
+    CHECK(shown[0].text == "second human's secret");
+
+    // The save holds both, each after the marker of its empire; loaded again each human gets his own.
+    const fs::path path = fs::path(g.options.load).parent_path() / "HOT.omsave";
+    REQUIRE(app::write_game_save(g.session, *g.session.save, path).empty());
+    auto loaded = save::load_save_with_sidecar(path);
+    REQUIRE(loaded.has_value());
+    REQUIRE(loaded->sidecar.has_value());
+    const auto& lines = loaded->sidecar->message_log;
+    CHECK(std::ranges::count(lines, "@0") == 1);
+    CHECK(std::ranges::count(lines, "@1") == 1);
+    Game back;
+    setup(back, "openmoo2-log-many-back");
+    back.session.sidecar = loaded->sidecar;
+    back.session.save = std::make_shared<save::SaveFile>(loaded->save);
+    app::restore_seat_logs(back.session);
+    REQUIRE(back.session.seats != nullptr);
+    CHECK(has_text(back.session.seats->views[0].log, "first human's secret"));
+    CHECK_FALSE(has_text(back.session.seats->views[0].log, "second human's secret"));
+    CHECK(has_text(back.session.seats->views[1].log, "second human's secret"));
+    CHECK_FALSE(has_text(back.session.seats->views[1].log, "first human's secret"));
+    // A save of the original's format has no log at all, from either human.
+    auto bytes = save::serialize_save(*g.session.save, "x.gam");
+    REQUIRE(bytes.has_value());
+    const std::string raw(bytes->begin(), bytes->end());
+    CHECK(raw.find("secret") == std::string::npos);
+    // The log of a save with one log (before this change) goes to the human of the game.
+    back.session.sidecar->message_log = {"4 spy none 0 an old line"};
+    back.session.viewer = 0;
+    app::restore_seat_logs(back.session);
+    CHECK(has_text(back.session.seats->views[0].log, "an old line"));
+    CHECK_FALSE(has_text(back.session.seats->views[1].log, "an old line"));
 }
 
 TEST_CASE("message log: a Remake game saves its log and loads it again, an original save starts empty", "[app][log]") {

@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -62,6 +63,7 @@ void store_view(Session& session) {
     view.colony_scroll = session.colony_scroll;
     view.fleet_filters = session.fleet_filters;
     view.design_memory = session.design_memory;
+    view.log = session.log;
 }
 
 // Nothing of the human before stays in the session, not even while nobody has sat down yet.
@@ -73,6 +75,8 @@ void show_view(Session& session, const SeatView& view) {
     session.colony_scroll = view.colony_scroll;
     session.fleet_filters = view.fleet_filters;
     session.design_memory = view.design_memory;
+    session.log = view.log;  // his own log; nothing of the human before stays
+    session.log.set_limit(static_cast<std::size_t>(session.comforts.log_keep));
     session.idle_colony_shown.reset();
     session.command_count = {};  // the recount of the box belongs to the human who opened it
     session.pending_landing.reset();
@@ -180,7 +184,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     save::set_current_player(*next, empire);
     session.viewer = empire;
     seats.at_computer = empire;
-    show_view(session, seats.views[empire % seats.views.size()]);
+    SeatView& drawer = seats.views[empire % seats.views.size()];
+    show_view(session, drawer);
+    // His first look at the reports of this turn: what they tell goes into his log, once.
+    const bool first_look = next->header.stardate_x10 != kFirstStardate && !save::reports_done(*next, empire) &&
+                            !save::news_shown(*next, empire);
     if (auto err = begin_seat(session, *next)) {
         return Unexpected<std::string>{std::format("player {}: {}", empire, *err)};
     }
@@ -189,6 +197,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     }
     session.save = std::move(next);
     ++session.revision;
+    if (first_look) {
+        record_seat_events(session);
+        drawer.fleets_noted = true;
+    } else if (!drawer.fleets_noted) {
+        note_known_fleets(session);  // a game was loaded: what stands there now is not new
+        drawer.fleets_noted = true;
+    }
     auto map = build_galaxy_map(session, name);
     if (map) {
         arm_loaded_reports(session, **map);
@@ -303,6 +318,58 @@ void keep_notice(Session& session) {
     if (!session.pending_reports.empty()) {
         seats_of(session).notice = std::move(session.pending_reports.back());
         session.pending_reports.clear();
+    }
+}
+
+std::vector<std::string> seat_log_lines(const Session& session) {
+    const SeatMemory* seats = session.seats.get();
+    if (seats == nullptr || !hotseat_game(session)) {
+        return session.log.to_lines();
+    }
+    std::vector<std::string> lines;
+    for (std::size_t e = 0; e < seats->views.size(); ++e) {
+        const bool here = seats->at_computer && *seats->at_computer == e;
+        const std::vector<std::string> own = (here ? session.log : seats->views[e].log).to_lines();
+        if (!own.empty()) {
+            lines.push_back(std::format("@{}", e));
+            lines.insert(lines.end(), own.begin(), own.end());
+        }
+    }
+    return lines;
+}
+
+void restore_seat_logs(Session& session) {
+    if (!session.sidecar || !session.save) {
+        return;
+    }
+    // The groups: index 8 = lines before any marker.
+    std::array<std::vector<std::string>, 9> groups;
+    std::size_t current = 8;
+    bool marked = false;
+    for (const std::string& line : session.sidecar->message_log) {
+        if (line.size() >= 2 && line[0] == '@') {
+            const char digit = line[1];
+            current = line.size() == 2 && digit >= '0' && digit <= '7' ? static_cast<std::size_t>(digit - '0') : 9;
+            marked = true;
+            continue;
+        }
+        if (current < groups.size()) {
+            groups[current].push_back(line);
+        }
+    }
+    const auto limit = static_cast<std::size_t>(session.comforts.log_keep);
+    if (!hotseat_game(session)) {
+        if (marked && session.viewer < 8) {  // the log of the human that is left
+            session.log = MessageLog::from_lines(groups[session.viewer], limit);
+        }
+        return;
+    }
+    SeatMemory& seats = seats_of(session);
+    for (std::size_t e = 0; e < seats.views.size(); ++e) {
+        // A save with one log gives it to the human of the game.
+        const bool legacy = !marked && e == session.viewer;
+        seats.views[e].log = MessageLog::from_lines(legacy ? groups[8] : groups[e], limit);
+        seats.views[e].fleets_noted = false;
     }
 }
 
