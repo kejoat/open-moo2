@@ -1245,13 +1245,15 @@ Transition TacticalScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     mouse_ = event.pos;
+    options_.shift = (canvas_width() - kScreenSize.w) / 2;
     if (event.button == MouseButton::left && options_.is_open()) {
         if (const TacticalOptionsHit hit = options_.hit(event.pos); hit.what != TacticalOptionsHit::What::nothing) {
             return click_options(hit);
         }
     }
-    if (options_.shown() && event.pos.x >= kOptionsX && event.pos.x < kOptionsX + kOptionsPictureW &&
-        event.pos.y >= options_.y() && event.pos.y < options_.y() + kOptionsPictureH) {
+    if (options_.shown() && event.pos.x >= kOptionsX + options_.shift &&
+        event.pos.x < kOptionsX + options_.shift + kOptionsPictureW && event.pos.y >= options_.y() &&
+        event.pos.y < options_.y() + kOptionsPictureH) {
         return Transition::stay();  // the picture covers what is under it
     }
     if (event.pos.y >= kTacticalPanelAt.y) {

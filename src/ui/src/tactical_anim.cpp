@@ -7,8 +7,8 @@
 #include <iterator>
 #include <utility>
 
-#include "openmoo2/ui/wide_tactical.hpp"
 #include "openmoo2/ui/tactical_boarding.hpp"
+#include "openmoo2/ui/wide_tactical.hpp"
 
 namespace openmoo2::ui {
 namespace {

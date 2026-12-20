@@ -31,6 +31,7 @@ void TacticalOptionsPanel::step() noexcept {
 
 TacticalOptionsHit TacticalOptionsPanel::hit(render::Point at) const noexcept {
     using What = TacticalOptionsHit::What;
+    at.x -= shift;
     if (!is_open()) {
         return {};
     }
@@ -76,21 +77,22 @@ void draw_tactical_options(Surface& surface, const TacticalOptionsArt& art, cons
     }
     surface.clear_clip();
     const std::int32_t y = panel.y();
+    const std::int32_t dx = (surface.width() - 640) / 2;  // a wide canvas: the panel stays in the middle
     if (art.background) {
-        surface.draw(*art.background, {kOptionsX, y});
+        surface.draw(*art.background, {kOptionsX + dx, y});
     }
     for (std::size_t k = 0; k < kTacticalSwitchCount; ++k) {
         const auto& lamp = art.lamp[panel.switches.on[k] ? 1 : 0];
         if (lamp) {
-            surface.draw(*lamp, {kLampX, y + kLampFirst + static_cast<std::int32_t>(k) * kLampRow});
+            surface.draw(*lamp, {kLampX + dx, y + kLampFirst + static_cast<std::int32_t>(k) * kLampRow});
         }
     }
     if (panel.is_open()) {
         if (art.info[0]) {
-            surface.draw(*art.info[0], kOptionsInfoAt);
+            surface.draw(*art.info[0], {kOptionsInfoAt.x + dx, kOptionsInfoAt.y});
         }
         if (art.destruct[0]) {
-            surface.draw(*art.destruct[0], kOptionsDestructAt);
+            surface.draw(*art.destruct[0], {kOptionsDestructAt.x + dx, kOptionsDestructAt.y});
         }
     }
 }
