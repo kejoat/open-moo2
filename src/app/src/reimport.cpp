@@ -11,6 +11,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/platform/dialogs.hpp"
 #include "openmoo2/platform/window.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/message_box.hpp"
 
 namespace openmoo2::app {
@@ -87,19 +88,18 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
     FlowConfig config;
     config.data_dir = first_start_data_dir(options);
     config.language = session.language;
-    const std::string text =
+    const std::string text = render::utf8_to_font_text(
         session.in_game
-            // The boxes use the game's own font, which has no umlauts in every edition: ae, oe, ue, ss.
-            ? (de ? "Eine andere Kopie der Spieldaten waehlen? Das laufende Spiel wird vorher gespeichert (Platz fuer "
+            ? (de ? "Eine andere Kopie der Spieldaten wählen? Das laufende Spiel wird vorher gespeichert (Platz für "
                     "den automatischen Spielstand), nach dem Import startet das Programm neu. Brichst du auf dem "
-                    "naechsten Bildschirm ab, aendert sich nichts."
+                    "nächsten Bildschirm ab, ändert sich nichts."
                   : "Choose another copy of the game data? The running game is saved first (auto-save slot) and the "
                     "program restarts after the import. If you cancel on the next screen, nothing changes.")
-            : (de ? "Eine andere Kopie der Spieldaten waehlen? Nach dem Import startet das Programm neu. Brichst du "
+            : (de ? "Eine andere Kopie der Spieldaten wählen? Nach dem Import startet das Programm neu. Brichst du "
                     "auf "
-                    "dem naechsten Bildschirm ab, aendert sich nichts."
+                    "dem nächsten Bildschirm ab, ändert sich nichts."
                   : "Choose another copy of the game data? The program restarts after the import. If you cancel on the "
-                    "next screen, nothing changes.");
+                    "next screen, nothing changes."));
     auto open = [config, restart, &window]() mutable {
         return ui::Transition::push(make_reimport_screen(std::move(config), &window, std::move(restart)));
     };
@@ -115,8 +115,9 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
                 OPENMOO2_LOG_WARN("app", "the game could not be saved before another copy is chosen: {}", err);
                 auto again = std::make_unique<ui::ConfirmBoxScreen>(
                     art, fonts,
-                    de ? std::format("Das Spiel konnte nicht gespeichert werden: {} Trotzdem weiter?", err)
-                       : std::format("The game could not be saved: {} Go on anyway?", err),
+                    render::utf8_to_font_text(
+                        de ? std::format("Das Spiel konnte nicht gespeichert werden: {} Trotzdem weiter?", err)
+                           : std::format("The game could not be saved: {} Go on anyway?", err)),
                     nullptr, ui::box_text_base(ui::kQuestionKindBase, 0));
                 again->set_follow_up([open](bool go) mutable { return go ? open() : ui::Transition::stay(); });
                 return ui::Transition::push(std::move(again));
