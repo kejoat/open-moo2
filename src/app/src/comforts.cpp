@@ -221,8 +221,22 @@ void Comforts::message(std::string_view english, std::string_view german) {
     layer_.message(std::string{text});
 }
 
+bool Comforts::interrupt_run() {
+    if (!session_.run.active || stack_.empty() || stack_.finished()) {
+        return false;
+    }
+    if (stack_.top()->name() != "galaxy-map" && !stack_.fading()) {
+        return false;  // the box of the run (or a question) takes its own input
+    }
+    stop_run(session_, "Run stopped.", "Durchlauf angehalten.");
+    return true;
+}
+
 bool Comforts::key(const ui::InputEvent& event) {
     layer_.dismiss();
+    if (event.type == ui::InputEvent::Type::key_down && interrupt_run()) {
+        return true;
+    }
     if (stack_.finished() || stack_.fading()) {
         return false;
     }
@@ -244,6 +258,9 @@ bool Comforts::mouse(const ui::InputEvent& event) {
     }
     if (event.type != ui::InputEvent::Type::mouse_up) {
         layer_.dismiss();  // not on the release: it may belong to the click that brought the message
+    }
+    if (event.type == ui::InputEvent::Type::mouse_down && interrupt_run()) {
+        return true;
     }
     return event.type == ui::InputEvent::Type::mouse_wheel && !settings_.comforts.wheel_lists && !stack_.empty() &&
            ui::is_wheel_list(stack_.top()->name());

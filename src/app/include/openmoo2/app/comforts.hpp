@@ -56,6 +56,9 @@ public:
     Comforts(const Options& options, Session& session, ui::ScreenStack& stack, const ComfortSettings& settings);
 
     // True when the key press was a comfort's key; the screens must not get it then.
+    // While a run of turns is on (#294) every key and every press of a button stops it and goes no further: on the bare
+    // map (between two turns, a window that just closed) and while a screen fades. The box of the run handles its own.
+    [[nodiscard]] bool interrupt_run();
     bool key(const ui::InputEvent& event);
     // A mouse event on its way to the screens (tooltips follow the pointer). True when they must not get it: the wheel
     // over a list while `wheel_lists` is off.

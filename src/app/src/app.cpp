@@ -4008,6 +4008,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     // Keys go through here: F10 opens the settings screen (also from an input script), the comforts take their keys
     // (Remake only), everything else goes to the stack.
     const auto deliver_key = [&](const ui::InputEvent& ev) {
+        if (ev.type == ui::InputEvent::Type::key_down && comforts.interrupt_run()) {
+            return;  // a key stops a run of turns and does nothing else
+        }
         if (ev.type == ui::InputEvent::Type::key_down && ev.key == ui::Key::function && ev.number == 10 &&
             open_settings()) {
             return;
