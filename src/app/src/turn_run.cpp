@@ -162,6 +162,7 @@ private:
         };
         hooks.battle_attacked = [this](sim::TurnState& ts, sim::EconomyState& st, int attacker, int defender,
                                        int colony, int star) {
+            attacked_seen_ = true;
             (void)ask({.kind = Kind::attacked,
                        .turn = &ts,
                        .tables = &st,
@@ -179,7 +180,8 @@ private:
                        .tables = &st,
                        .star = summary.star,
                        .colony = summary.colony,
-                       .summary = summary});
+                       .summary = summary,
+                       .after_notice = std::exchange(attacked_seen_, false)});
         };
         hooks.battle_film = [this](sim::TurnState& ts, sim::EconomyState& st, const sim::BattleFilm& film) {
             (void)ask({.kind = Kind::film, .turn = &ts, .tables = &st, .film = film});
@@ -248,6 +250,7 @@ private:
     sim::TacticalSetup* setup_ = nullptr;
     sim::TurnState* turn_ = nullptr;
     BattleQuestion question_{};
+    bool attacked_seen_ = false;  // the window "attacked" was shown for the battle whose report comes next
     BattleAnswer reply_ = kNoBattleAnswer;
     bool answered_ = false;
     bool cancel_ = false;
