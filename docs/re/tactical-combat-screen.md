@@ -116,6 +116,12 @@ slot in the weapon list (count, weapon name, damage, the lit state by colour: re
 (drive, shields, computer, structure, armour, then maximum and remaining speed; lines at 0x3459e), the radar (the map's ships as
 blobs, the view as a frame). Details: "Panel contents" below.
 
+**Names in the panel's title and in the scan window** (*verified* 2026-12-20, #279, English and German data, battles inside a turn with
+each kind of orbital base and with none): a ship shows its own name, a base the name of its hull class (technology names 548 to 550),
+the planet the star's name and its place among the star's planets as a roman numeral. The first place is the plain "I" here, not the word
+that the boxes and lists use for it (H string 0xA0); the orbit number does not matter. A planet with weapons takes its turn like a
+ship, its name then stands in the panel's title.
+
 Buttons (the stored picture holds the normal state): AUTO (273..329, 364..), SCAN (337..), BOARD, RETREAT, WAIT, DONE and OPTIONS;
 their click points (recorder, [`turn-sequence.md`](turn-sequence.md) section 6): AUTO (300, 373), WAIT (300, 429), DONE (364, 429).
 The routine 0x34921 draws the pressed or switched states from the pictures `COMBAT.LBX` 8, 1.. (the tab pictures at (114, 361) and
