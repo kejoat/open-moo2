@@ -1370,7 +1370,10 @@ int TacticalScreen::pointer_cursor(render::Point at) const noexcept {
 
 TacticalTarget TacticalScreen::target() const {
     TacticalTarget t;
-    if (!mouse_ || scan_open_ || !waiting() || mouse_->y >= kTacticalPanelAt.y) {
+    // While SCAN or BOARD is lit the panel shows nothing under the pointer: the target window and the lit weapon lines
+    // stay as they are (recording 2026-12-20, #252).
+    if (!mouse_ || !run_ || scan_open_ || !waiting() || mouse_->y >= kTacticalPanelAt.y ||
+        run_->state.scan + run_->state.boarding != 0) {
         return t;
     }
     const TacticalPick p = pick(*mouse_);
