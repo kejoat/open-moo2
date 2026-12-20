@@ -75,6 +75,33 @@ TEST_CASE("science scene: without animations the last click ends it at once", "[
     CHECK(end < 10);
 }
 
+TEST_CASE("science scene: without animations the application stands still in its 19th picture (#269)",
+          "[ui][reports]") {
+    auto a = std::make_shared<ui::ScienceArt>(*art(1));
+    const auto dot = [](std::uint8_t colour) {
+        render::Sprite s;
+        s.size = {1, 1};
+        s.coding = render::Sprite::Coding::raw;
+        s.bytes = {colour};
+        return std::make_shared<const render::Sprite>(std::move(s));
+    };
+    for (std::size_t f = 0; f < a->apps[0].frames.size(); ++f) {
+        a->apps[0].frames[f] = dot(static_cast<std::uint8_t>(100 + f));
+    }
+    ui::ScienceScreen screen(a, false);
+    int seen = 0;
+    for (int t = 0; t < 300; ++t) {
+        (void)screen.tick();
+        ui::Surface surface;
+        screen.draw(surface);
+        if (const int c = surface.pixels().at({0, 0}); c >= 100) {
+            CHECK(c == 118);
+            ++seen;
+        }
+    }
+    CHECK(seen > 200);
+}
+
 TEST_CASE("science scene: no known application, no scene", "[ui][reports]") {
     ui::ScienceScreen screen(art(0), true);
     CHECK(ticks_to_end(screen, 60) >= 0);
