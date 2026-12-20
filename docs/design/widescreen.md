@@ -429,3 +429,4 @@ list names the wheel and the arrow keys.
 9. The battle's panel is spread over the window. Proposal: keep it; the alternative is one piece in the middle.
 10. Ground combat: the armies and their boxes stand at the edges of the window. Proposal: keep it; the alternative is the original's distance in
     the middle, where new troops would appear on open ground.
+11. Ship design: the two added columns (cost and space of all weapons of a row) follow the widescreen setting. Proposal: keep it so.
