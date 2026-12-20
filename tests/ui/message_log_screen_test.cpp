@@ -170,3 +170,10 @@ TEST_CASE("run box: it waits one tick, then takes the step; any key or click sto
     CHECK(click.handle(mouse(ui::InputEvent::Type::mouse_down, {1, 1})).kind == Kind::pop);
     CHECK(stops == 2);
 }
+
+TEST_CASE("message log: the buttons are wide enough for the German words", "[ui][log]") {
+    for (std::size_t i = 0; i < 2; ++i) {
+        CHECK(ui::log_button_rect(i).w >= 140);
+    }
+    CHECK(ui::log_button_rect(0).x + ui::log_button_rect(0).w < ui::log_button_rect(1).x);  // the plates do not touch
+}
