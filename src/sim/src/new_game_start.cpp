@@ -3,7 +3,9 @@
 // The set-up draws of a new game and the start fleets (docs/re/new-game-sim.md). The draw order is the original's;
 // every number comes from the rule file.
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <span>
 
 #include "openmoo2/sim/new_game.hpp"
 
@@ -199,7 +201,7 @@ void ai_init(Rng& rng, const NewGameRules& rules, std::uint8_t difficulty, std::
             theme[2] = 4;
         }
         const std::uint8_t picked = weighted_ai_pick(rng, objective);
-        pl.objective = index == 0 ? std::uint8_t{100} : picked;  // the human (player 0) keeps the code 100
+        pl.objective = index == 0 || pl.human ? std::uint8_t{100} : picked;  // a human keeps the code 100
         pl.class_mix = weighted_ai_pick(rng, mix);
         pl.theme = weighted_ai_pick(rng, theme);
     }
@@ -287,17 +289,18 @@ void remap_picks(const NewGameRules& rules, PickBlock& picks) {
     }
 }
 
-std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::uint8_t players, std::uint8_t human,
-                                      std::uint8_t human_race, std::uint8_t human_banner, std::uint8_t difficulty,
+std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::uint8_t players,
+                                      std::span<const HumanSetup> humans, std::uint8_t difficulty,
                                       const std::vector<PickBlock>& race_picks) {
     std::vector<PlayerSetup> out;
     const auto race_count = static_cast<std::uint32_t>(rules.races);
     for (std::uint8_t p = 0; p < players; ++p) {
         PlayerSetup s;
-        if (p == human) {
-            s.race = human_race;
-            s.banner = human_banner;
-            s.picks = picks_of(race_picks, human_race);
+        if (p < humans.size()) {
+            s.human = true;
+            s.race = humans[p].race;
+            s.banner = humans[p].banner;
+            s.picks = picks_of(race_picks, s.race);
             remap_picks(rules, s.picks);  // the human's picks are re-mapped too (seen in the player record)
             s.picks_copy = s.picks;
             out.push_back(s);
@@ -327,19 +330,25 @@ std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::
     return out;
 }
 
-NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& settings, std::uint8_t human_race,
-                            std::uint8_t human_banner, std::uint32_t seed, const std::vector<PickBlock>& race_picks) {
+NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& settings,
+                            std::span<const HumanSetup> humans, std::uint32_t seed,
+                            const std::vector<PickBlock>& race_picks) {
     Rng rng(seed);
     NewGameStart start;
     start.leaders = leader_init_draws(rng, rules);
-    start.players =
-        draw_players(rng, rules, settings.players, 0, human_race, human_banner, settings.difficulty, race_picks);
+    start.players = draw_players(rng, rules, settings.players, humans, settings.difficulty, race_picks);
     ai_init(rng, rules, settings.difficulty, start.players);
     start.rng_after = rng.seed();
     for (const PlayerSetup& p : start.players) {
         start.traits.push_back(race_traits_from_picks(p.picks));
     }
     return start;
+}
+
+NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& settings, std::uint8_t human_race,
+                            std::uint8_t human_banner, std::uint32_t seed, const std::vector<PickBlock>& race_picks) {
+    const std::array<HumanSetup, 1> human{HumanSetup{.race = human_race, .banner = human_banner}};
+    return new_game_start(rules, settings, human, seed, race_picks);
 }
 
 std::vector<HomeStar> home_stars(const GeneratedGalaxy& galaxy) {

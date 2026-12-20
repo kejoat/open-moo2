@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Several humans play one game at one computer (docs/re/hotseat.md, #291). Every human gives his orders and ends his
+// turn; between two of them stands a screen without anything of the game (ui::NextPlayerScreen), where the next one
+// picks himself. When the last one is done the turn is computed once for all.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::app {
+
+// What the screens keep per human between his turns; nothing of it reaches another human.
+struct SeatView {
+    ui::MapCamera map_camera{};
+    ui::MapZoomView map_zoom{};
+    std::optional<TurnBox> turn_box{};
+    std::shared_ptr<std::size_t> report_tab = std::make_shared<std::size_t>(0);
+    std::shared_ptr<ui::ColonyScroll> colony_scroll = std::make_shared<ui::ColonyScroll>();
+    Session::FleetFilters fleet_filters{};
+    std::shared_ptr<ui::DesignScreenMemory> design_memory = std::make_shared<ui::DesignScreenMemory>();
+};
+struct SeatMemory {
+    std::array<SeatView, 8> views{};
+    std::optional<std::uint16_t> at_computer{};  // the human whose view is in the session now
+    std::string notice{};                        // for whoever comes next (a failed automatic save)
+};
+
+// The session's game is one of several humans at one computer.
+[[nodiscard]] bool hotseat_game(const Session& session);
+
+// The screen between two turns. With one human left the game goes on as a game of one, as in the original: then this
+// is his map. When everybody is done (a save written before the turn) the turn runs at once.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& session,
+                                                                                  const std::string& name);
+
+// The human `empire` sits down: the session shows his game. Returns his map with the windows of the turn.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, std::uint16_t empire,
+                                                                           const std::string& name);
+
+// TURN of the human at the computer: the next one's turn, or the turn itself when he was the last.
+[[nodiscard]] ui::Transition end_seat(Session& session, const std::string& name);
+
+// What a turn's end changes for the humans in `next`, the save it ends in (nobody is done, no news were shown).
+void begin_seats(save::SaveFile& next);
+
+// A notice the turn's end left for the human at the computer goes to the one who sits down next.
+void keep_notice(Session& session);
+
+// The set-up behind the main menu's button: the kind of game, the options, then the humans one after the other.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_setup(const Options& options,
+                                                                                        Session& session);
+
+// The humans collected so far; the new-game screens add one (new_game.cpp).
+struct HotseatHumans {
+    sim::NewGameSettings settings{};
+    std::vector<NewGameChoices> chosen{};
+};
+// The box with the humans, after every new one. All places taken: the game starts.
+[[nodiscard]] ui::Transition hotseat_players(const Options& options, Session& session,
+                                             std::shared_ptr<HotseatHumans> humans);
+// The race selection for the next human (new_game.cpp).
+[[nodiscard]] ui::Transition choose_next_human(const Options& options, Session& session,
+                                               std::shared_ptr<HotseatHumans> humans);
+// Back to the set-up, the main menu below it.
+[[nodiscard]] ui::Transition back_to_multiplayer_setup(const Options& options, Session& session);
+
+}  // namespace openmoo2::app

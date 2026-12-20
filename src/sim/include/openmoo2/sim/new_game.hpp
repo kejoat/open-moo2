@@ -6,6 +6,7 @@
 // integer code, no I/O.
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -85,6 +86,7 @@ struct PlayerSetup {
     std::int8_t name_index = -1;
     PickBlock picks{};
     PickBlock picks_copy{};
+    bool human = false;
     // The AI initialisation (docs/re/new-game-state.md): personality (player +0x27), objective (+0x28, 100 for the
     // human), ship class mix (+0x205) and special-system theme (+0x206).
     std::uint8_t personality = 0;
@@ -99,12 +101,17 @@ void customise_race(Rng& rng, const NewGameRules& rules, std::uint8_t race, std:
 // Re-map of a computer player's picks 1..9 (0 stays 0).
 void remap_picks(const NewGameRules& rules, PickBlock& picks);
 
-// The players in player order: the human (index `human`) as given, every other player draws a race no earlier player
-// has, customises it, re-maps the picks, draws a banner colour (next free one upwards) and a ruler name.
-// `race_picks` = the 13 premade records.
+// A human of a new game: what he chose on the screens.
+struct HumanSetup {
+    std::uint8_t race = 0;
+    std::uint8_t banner = 0;
+};
+
+// The players in player order: the humans first, as given (several play at one computer, docs/re/hotseat.md), every
+// other player draws a race no earlier player has, customises it, re-maps the picks, draws a banner colour (next free
+// one upwards) and a ruler name. `race_picks` = the 13 premade records.
 [[nodiscard]] std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::uint8_t players,
-                                                    std::uint8_t human, std::uint8_t human_race,
-                                                    std::uint8_t human_banner, std::uint8_t difficulty,
+                                                    std::span<const HumanSetup> humans, std::uint8_t difficulty,
                                                     const std::vector<PickBlock>& race_picks);
 
 // The AI initialisation of every player (the human included; its objective stays 100): four draws per player, in
@@ -118,7 +125,11 @@ struct NewGameStart {
     std::vector<RaceTraits> traits{};  // home world traits of each player, from the (customised) picks
     std::uint32_t rng_after = 0;       // the start-up stream after all of these draws
 };
-// The whole set-up from the galaxy seed: leader draws, then the players (the human is player 0).
+// The whole set-up from the galaxy seed: leader draws, then the players (the humans are the first ones).
+[[nodiscard]] NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& settings,
+                                          std::span<const HumanSetup> humans, std::uint32_t seed,
+                                          const std::vector<PickBlock>& race_picks);
+// The same with one human.
 [[nodiscard]] NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& settings,
                                           std::uint8_t human_race, std::uint8_t human_banner, std::uint32_t seed,
                                           const std::vector<PickBlock>& race_picks);

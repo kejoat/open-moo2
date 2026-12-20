@@ -87,6 +87,7 @@ openmoo2_add_module(ui
         src/native_look.cpp
         src/map_star_names.cpp
         src/map_values.cpp
+        src/hotseat_screens.cpp
         src/new_game_screens.cpp
         src/news_screen.cpp
         src/picks_again_screen.cpp

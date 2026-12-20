@@ -1,0 +1,376 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/hotseat_screens.hpp"
+
+#include <algorithm>
+#include <format>
+#include <utility>
+
+#include "openmoo2/render/scaling.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::string_view kArchive = "MULTIGM.LBX";
+constexpr std::size_t kPalette = 11;
+
+// Positions: docs/re/hotseat.md "Pictures" (every picture matched in the captures).
+constexpr render::Point kSetupPanelAt{79, 72};
+constexpr std::array<render::Point, kMultiplayerModes> kModeAt{{{138, 163}, {138, 194}, {138, 227}, {138, 259}}};
+constexpr std::array<render::Point, kMultiplayerButtons> kSetupButtonAt{
+    {{348, 163}, {348, 194}, {348, 227}, {348, 259}, {255, 358}, {189, 292}}};
+constexpr std::array<std::size_t, kMultiplayerButtons> kSetupButtonEntry{7, 8, 9, 10, 6, 256};
+constexpr std::array<char, kMultiplayerModes> kModeKeys{'n', 'm', 'u', 'h'};
+constexpr std::array<char, kMultiplayerButtons> kSetupButtonKeys{'s', 'l', 'j', 'c', '\0', 't'};
+
+constexpr render::Point kHotseatPanelAt{116, 117};
+constexpr std::array<render::Point, 3> kHotseatButtonAt{{{241, 216}, {241, 253}, {256, 317}}};
+constexpr std::int32_t kNumberX = 130, kNumberY = 187, kNumberPitch = 9;
+constexpr std::uint8_t kNumberShade = 0x9A, kNumberHuman = 0x9F, kNumberComputer = 0x9C;
+
+constexpr std::int32_t kSeatX = 80, kSeatPitch = 36;
+constexpr std::int32_t kSeatBannerX = 120, kSeatBannerDown = 65;
+constexpr render::Rect kSeatLine{186, 64, 329, 29};  // y from the top of the box
+constexpr std::int32_t kSeatTextX = 196, kSeatTextDown = 72;
+constexpr std::uint8_t kSeatColours = 0x70;  // six palette entries per banner colour
+constexpr std::uint8_t kSeatOpen = 4, kSeatDone = 2, kSeatHover = 3;
+constexpr int kPulseLimit = 2, kPulseTicks = 4;
+
+class Loader {
+public:
+    Loader(Assets& assets, std::string_view screen) : assets_(&assets), screen_(screen) {}
+    std::shared_ptr<const render::Sprite> sprite(std::size_t entry, std::size_t frame = 0) {
+        auto s = assets_->sprite(kArchive, entry, frame);
+        if (!s) {
+            note(s.error());
+            return nullptr;
+        }
+        return *s;
+    }
+    void base(MultiplayerArt& art) {
+        if (auto pal = assets_->font_palette(kPalette)) {
+            art.palette = (*pal)->colours;
+            art.pointer_images = *pal;
+        } else {
+            note(pal.error());
+        }
+        if (auto fonts = assets_->fonts()) {
+            art.fonts = *fonts;
+        } else {
+            note(fonts.error());
+        }
+        art.console = sprite(0);
+    }
+    void note(const std::string& e) {
+        if (error_.empty()) {
+            error_ = std::format("{}: {}", screen_, e);
+        }
+    }
+    [[nodiscard]] const std::string& error() const { return error_; }
+
+private:
+    Assets* assets_;
+    std::string_view screen_;
+    std::string error_;
+};
+
+void start_screen(Surface& surface, const MultiplayerArt& art) {
+    surface.set_palette(art.palette);
+    surface.set_pointer_images(art.pointer_images);
+    surface.clear_clip();
+    surface.draw(*art.console, {0, 0});
+}
+
+bool hit(const std::shared_ptr<const render::Sprite>& sprite, render::Point at, render::Point p) {
+    return sprite && render::Rect{at.x, at.y, sprite->size.w, sprite->size.h}.contains(p);
+}
+
+char key_of(const InputEvent& e) {
+    return e.type == InputEvent::Type::key_down && e.key == Key::character ? e.character : '\0';
+}
+
+}  // namespace
+
+// ---- multi-player set-up ---------------------------------------------------------------------------------------
+
+Expected<std::shared_ptr<const MultiplayerSetupArt>, std::string> load_multiplayer_setup_art(Assets& assets) {
+    auto art = std::make_shared<MultiplayerSetupArt>();
+    Loader l(assets, "multi-player set-up");
+    l.base(art->base);
+    art->panel = l.sprite(1);
+    for (std::size_t m = 0; m < kMultiplayerModes; ++m) {
+        for (std::size_t f = 0; f < 2; ++f) {
+            art->modes[m][f] = l.sprite(2 + m, f);
+        }
+    }
+    for (std::size_t b = 0; b < kMultiplayerButtons; ++b) {
+        const bool has_dark = b < 4;  // cancel and the service button are never dark
+        for (std::size_t f = 0; f < (has_dark ? 3U : 2U); ++f) {
+            art->buttons[b][f] = l.sprite(kSetupButtonEntry[b], f);
+        }
+    }
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{l.error()};
+    }
+    return std::shared_ptr<const MultiplayerSetupArt>{std::move(art)};
+}
+
+bool multiplayer_button_enabled(MultiplayerMode mode, MultiplayerButton button) noexcept {
+    switch (button) {
+        case MultiplayerButton::join:
+            return mode != MultiplayerMode::hotseat;
+        case MultiplayerButton::comm:
+            return mode == MultiplayerMode::modem || mode == MultiplayerMode::null_modem;
+        default:
+            return true;
+    }
+}
+
+MultiplayerSetupScreen::MultiplayerSetupScreen(std::shared_ptr<const MultiplayerSetupArt> art, MultiplayerMode mode,
+                                               Action action)
+    : art_(std::move(art)), mode_(mode), action_(std::move(action)) {}
+
+std::optional<std::size_t> MultiplayerSetupScreen::button_at(render::Point p) const {
+    for (std::size_t b = 0; b < kMultiplayerButtons; ++b) {
+        if (multiplayer_button_enabled(mode_, static_cast<MultiplayerButton>(b)) &&
+            hit(art_->buttons[b][0], kSetupButtonAt[b], p)) {
+            return b;
+        }
+    }
+    return std::nullopt;
+}
+
+Transition MultiplayerSetupScreen::press(MultiplayerButton button) {
+    if (!multiplayer_button_enabled(mode_, button) || !action_) {
+        return Transition::stay();
+    }
+    return action_(mode_, button);
+}
+
+Transition MultiplayerSetupScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down) {
+        if (e.key == Key::escape) {
+            return press(MultiplayerButton::cancel);
+        }
+        const char c = key_of(e);
+        for (std::size_t m = 0; m < kMultiplayerModes && c != '\0'; ++m) {
+            if (kModeKeys[m] == c) {
+                mode_ = static_cast<MultiplayerMode>(m);
+                return Transition::stay();
+            }
+        }
+        for (std::size_t b = 0; b < kMultiplayerButtons && c != '\0'; ++b) {
+            if (kSetupButtonKeys[b] == c) {
+                return press(static_cast<MultiplayerButton>(b));
+            }
+        }
+        return Transition::stay();
+    }
+    if (e.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    if (e.type == InputEvent::Type::mouse_down) {
+        for (std::size_t m = 0; m < kMultiplayerModes; ++m) {
+            if (hit(art_->modes[m][0], kModeAt[m], e.pos)) {
+                mode_ = static_cast<MultiplayerMode>(m);
+            }
+        }
+        pressed_ = button_at(e.pos);
+    } else if (e.type == InputEvent::Type::mouse_up) {
+        const auto pressed = std::exchange(pressed_, std::nullopt);
+        if (pressed && button_at(e.pos) == pressed) {
+            return press(static_cast<MultiplayerButton>(*pressed));
+        }
+    }
+    return Transition::stay();
+}
+
+void MultiplayerSetupScreen::draw(Surface& surface) {
+    start_screen(surface, art_->base);
+    surface.draw(*art_->panel, kSetupPanelAt);
+    for (std::size_t m = 0; m < kMultiplayerModes; ++m) {
+        surface.draw(*art_->modes[m][static_cast<std::size_t>(mode_) == m ? 1 : 0], kModeAt[m]);
+    }
+    for (std::size_t b = 0; b < kMultiplayerButtons; ++b) {
+        const bool enabled = multiplayer_button_enabled(mode_, static_cast<MultiplayerButton>(b));
+        surface.draw(*art_->buttons[b][!enabled ? 2 : (pressed_ == b ? 1 : 0)], kSetupButtonAt[b]);
+    }
+}
+
+// ---- the human players of a new game ---------------------------------------------------------------------------
+
+Expected<std::shared_ptr<const HotseatSetupArt>, std::string> load_hotseat_setup_art(Assets& assets) {
+    auto art = std::make_shared<HotseatSetupArt>();
+    Loader l(assets, "hotseat set-up");
+    l.base(art->base);
+    art->panel = l.sprite(11);
+    for (std::size_t b = 0; b < art->buttons.size(); ++b) {
+        for (std::size_t f = 0; f < 2; ++f) {
+            art->buttons[b][f] = l.sprite(12 + b, f);
+        }
+    }
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{l.error()};
+    }
+    return std::shared_ptr<const HotseatSetupArt>{std::move(art)};
+}
+
+HotseatSetupScreen::HotseatSetupScreen(std::shared_ptr<const HotseatSetupArt> art, int humans, int players,
+                                       Action action)
+    : art_(std::move(art)), humans_(humans), players_(players), action_(std::move(action)) {}
+
+std::optional<std::size_t> HotseatSetupScreen::button_at(render::Point p) const {
+    for (std::size_t b = 0; b < art_->buttons.size(); ++b) {
+        if (hit(art_->buttons[b][0], kHotseatButtonAt[b], p)) {
+            return b;
+        }
+    }
+    return std::nullopt;
+}
+
+Transition HotseatSetupScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down && e.key == Key::escape && action_) {
+        return action_(HotseatButton::cancel);
+    }
+    if (e.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    if (e.type == InputEvent::Type::mouse_down) {
+        pressed_ = button_at(e.pos);
+    } else if (e.type == InputEvent::Type::mouse_up) {
+        const auto pressed = std::exchange(pressed_, std::nullopt);
+        if (pressed && button_at(e.pos) == pressed && action_) {
+            return action_(static_cast<HotseatButton>(*pressed));
+        }
+    }
+    return Transition::stay();
+}
+
+void HotseatSetupScreen::draw(Surface& surface) {
+    start_screen(surface, art_->base);
+    surface.draw(*art_->panel, kHotseatPanelAt);
+    for (std::size_t b = 0; b < art_->buttons.size(); ++b) {
+        surface.draw(*art_->buttons[b][0], kHotseatButtonAt[b]);
+        if (pressed_ == b) {
+            surface.draw(*art_->buttons[b][1], kHotseatButtonAt[b]);
+        }
+    }
+    render::TextStyle style;
+    style.font = 1;
+    style.outline_style = 1;
+    style.outline_colour = 0;
+    for (int p = 0; p < players_; ++p) {
+        style.colours.fill(p < humans_ ? kNumberHuman : kNumberComputer);
+        style.colours[0] = kNumberShade;
+        render::draw_text(surface.pixels(), *art_->base.fonts, style, {kNumberX, kNumberY + kNumberPitch * p},
+                          std::to_string(p + 1), nullptr);
+    }
+}
+
+// ---- the next player -------------------------------------------------------------------------------------------
+
+Expected<std::shared_ptr<const NextPlayerArt>, std::string> load_next_player_art(Assets& assets,
+                                                                                 const std::vector<SeatRow>& rows) {
+    constexpr std::size_t kFirstBanner = 46, kBannerColours = 8;
+    auto art = std::make_shared<NextPlayerArt>();
+    Loader l(assets, "next player");
+    l.base(art->base);
+    art->top = l.sprite(19);
+    art->row = l.sprite(20);
+    art->bottom = l.sprite(21);
+    for (const SeatRow& row : rows) {
+        art->banners.push_back(l.sprite(kFirstBanner + kBannerColours * row.race + row.banner));
+    }
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{l.error()};
+    }
+    return std::shared_ptr<const NextPlayerArt>{std::move(art)};
+}
+
+NextPlayerScreen::NextPlayerScreen(std::shared_ptr<const NextPlayerArt> art, std::vector<SeatRow> rows, Choose choose)
+    : art_(std::move(art)), rows_(std::move(rows)), choose_(std::move(choose)) {}
+
+std::int32_t NextPlayerScreen::top() const noexcept {
+    const auto rows = static_cast<std::int32_t>(rows_.size());
+    return std::max(0, (render::kClassicSize.h - art_->top->size.h - rows * kSeatPitch - art_->bottom->size.h) / 2);
+}
+
+std::optional<std::size_t> NextPlayerScreen::row_at(render::Point p) const {
+    for (std::size_t r = 0; r < rows_.size(); ++r) {
+        const std::int32_t down = top() + kSeatPitch * static_cast<std::int32_t>(r);
+        const render::Rect line{kSeatLine.x, kSeatLine.y + down, kSeatLine.w, kSeatLine.h};
+        if (!rows_[r].done && (line.contains(p) || hit(art_->banners[r], {kSeatBannerX, kSeatBannerDown + down}, p))) {
+            return r;
+        }
+    }
+    return std::nullopt;
+}
+
+Transition NextPlayerScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::mouse_move) {
+        const auto row = row_at(e.pos);
+        if (row && row != hover_) {
+            pulse_ = 0;
+            direction_ = 1;
+        }
+        hover_ = row;
+        return Transition::stay();
+    }
+    if (e.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    if (e.type == InputEvent::Type::mouse_down) {
+        pressed_ = row_at(e.pos);
+    } else if (e.type == InputEvent::Type::mouse_up) {
+        const auto pressed = std::exchange(pressed_, std::nullopt);
+        if (pressed && row_at(e.pos) == pressed && choose_) {
+            return choose_(rows_[*pressed].empire);
+        }
+    }
+    return Transition::stay();
+}
+
+Transition NextPlayerScreen::tick() {
+    if (hover_ && ++ticks_ % kPulseTicks == 0) {
+        pulse_ += direction_;
+        if (pulse_ >= kPulseLimit || pulse_ <= -kPulseLimit) {
+            direction_ = -direction_;
+        }
+    }
+    return Transition::stay();
+}
+
+void NextPlayerScreen::draw(Surface& surface) {
+    start_screen(surface, art_->base);
+    std::int32_t y = top();
+    surface.draw(*art_->top, {kSeatX, y});
+    y += art_->top->size.h;
+    for (std::size_t r = 1; r < rows_.size(); ++r) {
+        surface.draw(*art_->row, {kSeatX, y});
+        y += kSeatPitch;
+    }
+    surface.draw(*art_->bottom, {kSeatX, y});
+    for (std::size_t r = 0; r < rows_.size(); ++r) {
+        const SeatRow& row = rows_[r];
+        const std::int32_t down = top() + kSeatPitch * static_cast<std::int32_t>(r);
+        if (!row.done) {
+            surface.draw(*art_->banners[r], {kSeatBannerX, kSeatBannerDown + down});
+        }
+        const int base = kSeatColours + 6 * row.banner;
+        const bool hovered = hover_ == r && !row.done;
+        const int limit = base + (hovered ? kSeatHover : (row.done ? kSeatDone : kSeatOpen));
+        render::TextStyle style;
+        style.font = 4;
+        style.hspace = 1;
+        for (std::size_t k = 1; k < style.colours.size(); ++k) {
+            const int colour = k == 2 ? limit - 1 : limit;
+            style.colours[k] =
+                static_cast<std::uint8_t>(hovered ? std::clamp(colour + pulse_, base + 1, base + 5) : colour);
+        }
+        style.colours[0] = static_cast<std::uint8_t>(base);
+        render::draw_text(surface.pixels(), *art_->base.fonts, style, {kSeatTextX, kSeatTextDown + down}, row.text,
+                          nullptr);
+    }
+}
+
+}  // namespace openmoo2::ui

@@ -90,8 +90,9 @@ TEST_CASE("new game: the leader and player draws equal the model", "[sim][newgam
         bool ok = rng.seed() == c.leader_state && ld.colony_special[0] == c.colony_specific &&
                   ld.colony_special[1] == c.colony_common && ld.officer_special[0] == c.officer_specific &&
                   ld.officer_special[1] == c.officer_common && ld.tech_a == c.tech_a && ld.tech_b == c.tech_b;
-        const auto players =
-            sim::draw_players(rng, rules, c.players, 0, c.human_race, c.human_banner, c.difficulty, picks);
+        const auto players = sim::draw_players(
+            rng, rules, c.players, std::array{sim::HumanSetup{.race = c.human_race, .banner = c.human_banner}},
+            c.difficulty, picks);
         ok = ok && rng.seed() == c.state && players.size() == c.players;
         for (std::size_t p = 0; ok && p < players.size(); ++p) {
             const auto& e = c.player[p];

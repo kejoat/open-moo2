@@ -107,6 +107,8 @@ struct TurnBox {
     std::uint16_t number = 0;  // the slot of its first ship, or the star
 };
 
+struct SeatMemory;  // what every human of a game at one computer gets back with his turn (app/hotseat.hpp)
+
 struct Session {
     std::unique_ptr<content::DataFiles> files;
     std::unique_ptr<ui::Assets> assets;
@@ -191,6 +193,8 @@ struct Session {
     bool pending_summary = false;
     // The announcement of an invader wave, shown before the news: their room or the clip.
     std::optional<sim::InvaderNotice> pending_invaders{};
+    // Several humans at one computer (docs/re/hotseat.md): per empire what the screens keep from turn to turn.
+    std::shared_ptr<SeatMemory> seats{};
     // The empire whose election the human accepted, -1 = none: in the original's memory only, not in a save.
     int council_winner = -1;
     // Another game starts (loaded or new): nothing of the last one goes on. Its notices still to show, its orders for
@@ -201,6 +205,7 @@ struct Session {
         council_plan.reset();
         idle_colony_shown.reset();
         turn_box.reset();
+        seats.reset();
         pending_landing.reset();
         pending_reports.clear();
         pending_news.clear();
@@ -403,6 +408,10 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
 // The options screen of a new game and the screens after it. `session.assets` must be open.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const Options& options,
                                                                                        Session& session);
+// The same options for several humans at one computer; they choose their races one after the other (hotseat.hpp).
+struct HotseatHumans;
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(
+    const Options& options, Session& session, std::shared_ptr<HotseatHumans> humans);
 // The main menu of the player's data (`session.files` must be open): New Game leads through the options screen and
 // the race selection to a freshly generated galaxy map (docs/re/new-game.md), Continue and Load to the saves
 // (game_menu.hpp); Multi Player does nothing yet.
@@ -426,6 +435,12 @@ struct NewGameChoices {
                                                                                 Session& session,
                                                                                 const sim::NewGameSettings& settings,
                                                                                 const NewGameChoices& choices);
+// The same for several humans at one computer, the first ones of the player list; the screen that asks who plays first
+// follows (docs/re/hotseat.md).
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options& options,
+                                                                                Session& session,
+                                                                                const sim::NewGameSettings& settings,
+                                                                                std::span<const NewGameChoices> humans);
 // The planets list of the loaded save for its current player (same inputs as the colonies list); read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& session);
 // The diplomacy screen (race relations) of the loaded save for its current player; read-only.

@@ -13,8 +13,8 @@
 
 namespace openmoo2::save {
 
-inline constexpr std::size_t kGameModeOffset = 0x32698;        // u8: 0 single player, 1..3 multiplayer
-inline constexpr std::size_t kEventOptionOffset = 0x3233C;     // u8: random events option
+inline constexpr std::size_t kGameModeOffset = 0x2D;        // u8: 0 one human, 1 several at one computer, 2, 3 network
+inline constexpr std::size_t kEventOptionOffset = 0x3233C;  // u8: random events option
 inline constexpr std::size_t kInvaderOptionOffset = 0x3240D;   // u8: race 13 attacks option (tail copy)
 inline constexpr std::size_t kCouncilSessionOffset = 0x32840;  // u16: session, also the diplomacy mode global
 inline constexpr std::size_t kCouncilNextOffset = 0x32842;     // s16: turn of the next council

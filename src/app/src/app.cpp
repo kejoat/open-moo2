@@ -36,6 +36,7 @@
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/first_start.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
@@ -729,6 +730,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.in_game = true;
     session.save = save;
     session.save_name = options.load;
+    if (hotseat_game(session)) {
+        return open_next_player(session, options.load);
+    }
     auto map = build_galaxy_map(session, options.load);
     if (map) {
         arm_loaded_reports(session, **map);
@@ -945,7 +949,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     // convenes in this turn end, the council screen comes first (the human's vote and answer go into the turn). The
     // turn pauses for the human's tactical battles (turn_run.hpp, #187); a game end opens the end-of-game screens
     // (#207).
-    const auto run_turn = [&session, name]() -> ui::Transition { return turn_button(session, name); };
+    const auto run_turn = [&session, name]() -> ui::Transition {
+        return hotseat_game(session) ? end_seat(session, name) : turn_button(session, name);
+    };
     const auto surrendered = [&session] {
         return session.save && session.viewer < session.save->player_count &&
                session.save->players[session.viewer].raw[save::kPlayerCouncilVoteOffset] != 0xFF;
@@ -954,6 +960,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     map->set_turn_handler([&session, run_turn, surrendered, self = map.get()]() -> ui::Transition {
         if (auto question = surrendered() ? std::nullopt : ask_before_turn(session, *self)) {
             return std::move(*question);
+        }
+        if (hotseat_game(session)) {
+            return run_turn();  // no council with several humans at one computer (docs/re/hotseat.md)
         }
         auto preview = preview_council(session);
         if (!preview) {
@@ -2319,7 +2328,10 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     OPENMOO2_LOG_DEBUG("app", "end check: over={} winner={} current={} players={} mode={} suppress={}", end.over,
                        state->council.winner, state->council.current, state->council.num_players, state->council.mode,
                        state->council.suppress_end);
-    collect_turn_reports(session, *state);
+    const bool seats = hotseat_game(session);
+    if (!seats) {  // several humans at one computer: every one's when he sits down (hotseat.cpp)
+        collect_turn_reports(session, *state);
+    }
     if (!auto_save_error.empty()) {  // shown like the other reports of the turn, never lost silently
         session.pending_reports.push_back(
             session.language == Language::german
@@ -2339,6 +2351,10 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         return err->message;
     }
     store_turn_messages(session, *next, *state);
+    if (seats) {
+        begin_seats(*next);
+        keep_notice(session);
+    }
     session.council_winner = state->council.winner;
     for (const std::string& note : state->notes) {
         OPENMOO2_LOG_INFO("app", "turn note: {}", note);

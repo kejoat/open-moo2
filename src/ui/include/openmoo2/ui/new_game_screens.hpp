@@ -187,6 +187,8 @@ struct RaceSelectArt {
     std::shared_ptr<const render::FontSet> fonts{};
     // The wrapped description lines of each premade race (the custom button has none).
     std::array<render::ParagraphLayout, kRaceButtons> descriptions{};
+    // Several people at one computer: the note in the portrait's window when another one has the race (#291).
+    render::ParagraphLayout taken_note{};
 };
 
 // `rules` gives the amounts the description prints; the texts come from the data's own tables.
@@ -202,6 +204,8 @@ struct RaceSelectState {
     bool picture_mode = false;
     // The screen fades in without the portrait; the portrait is drawn right after the fade (verified 2026-12-16).
     bool portrait_visible = true;
+    std::array<bool, kRaceButtons> taken{};  // races another human has chosen: a note for the portrait, no click
+    bool lit = true;                         // a click on a taken race puts its button's light out
 };
 
 void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSelectState& state);
@@ -223,11 +227,17 @@ public:
         portrait_pending_ = true;
     }
     Transition tick() override;
+    // Several people at one computer: the races the others have, and what Escape does (nothing when unset).
+    void set_seat(const std::array<bool, kRaceButtons>& taken, std::function<Transition()> cancel) {
+        state_.taken = taken;
+        cancel_ = std::move(cancel);
+    }
 
 private:
     [[nodiscard]] std::optional<std::size_t> button_at(render::Point p) const;
     std::shared_ptr<const RaceSelectArt> art_;
     Choose choose_;
+    std::function<Transition()> cancel_{};
     RaceSelectState state_{};
     bool portrait_pending_ = false;
 };
@@ -381,13 +391,19 @@ struct BannerArt {
 [[nodiscard]] Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(Assets& assets, std::uint8_t race,
                                                                                       bool after_custom_race = false);
 
-void draw_banner_select(Surface& surface, const BannerArt& art);
+// `taken`: the colours of the other humans at one computer; their places stay empty.
+void draw_banner_select(Surface& surface, const BannerArt& art, const std::array<bool, sim::kBannerCount>& taken = {});
 
 class BannerScreen final : public Screen {
 public:
     // Called with the chosen banner colour 0..7.
     using Choose = std::function<Transition(std::uint8_t colour)>;
     BannerScreen(std::shared_ptr<const BannerArt> art, Choose choose);
+    // As RaceSelectScreen::set_seat.
+    void set_seat(const std::array<bool, sim::kBannerCount>& taken, std::function<Transition()> cancel) {
+        taken_ = taken;
+        cancel_ = std::move(cancel);
+    }
     [[nodiscard]] std::string_view name() const noexcept override { return "banner-select"; }
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kBannerChoice); }
     Transition handle(const InputEvent& event) override;
@@ -397,6 +413,8 @@ private:
     [[nodiscard]] std::optional<std::size_t> banner_at(render::Point p) const;
     std::shared_ptr<const BannerArt> art_;
     Choose choose_;
+    std::array<bool, sim::kBannerCount> taken_{};
+    std::function<Transition()> cancel_{};
     std::optional<std::size_t> pressed_{};
 };
 

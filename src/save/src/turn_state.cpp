@@ -56,7 +56,8 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     t.galaxy_width = tail_u16(save, kGalaxyWidthOffset);
     t.galaxy_height = tail_u16(save, kGalaxyHeightOffset);
     t.map_scale = tail_u16(save, kViewScaleOffset);
-    t.game_mode = tail_u8(save, kGameModeOffset);
+    t.game_mode = save.header.raw[kGameModeOffset];
+    t.current_player = tail_u16(save, kCurrentPlayerOffset);
     t.options = research->options;
     t.stardate = research->options.stardate_x10;
     t.rng = eco->rng;
@@ -113,8 +114,14 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     for (std::size_t k = 0; k < kColoniseDoneBytes; ++k) {
         t.colonise_done[k] = tail_u8(save, kColoniseDoneOffset + k);
     }
+    // The meeting asks the current player; a save that names no living human there takes the first human.
+    const auto human = [&t](int p) { return t.players.u8(p, 0x28) == 100; };
+    if (t.current_player < t.num_players && human(t.current_player) && t.players.u8(t.current_player, 0x24) == 0) {
+        t.council.current = t.current_player;
+        return t;
+    }
     for (int p = 0; p < t.num_players; ++p) {
-        if (t.players.u8(p, 0x28) == 100) {
+        if (human(p)) {
             t.council.current = p;
             break;
         }
@@ -209,6 +216,10 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
     }
     if (inv.last_attack != was.last_attack) {
         put(kInvaderLastAttackOffset, inv.last_attack, 4);
+    }
+    if (after.current_player !=
+        before->current_player) {  // the battle step makes the attacking human the current player
+        put(kCurrentPlayerOffset, static_cast<std::uint16_t>(after.current_player), 2);
     }
     if (after.reports_done != before->reports_done) {
         put(kReportsDoneOffset, after.reports_done, 1);

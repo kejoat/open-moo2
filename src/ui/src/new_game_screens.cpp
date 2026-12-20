@@ -452,6 +452,9 @@ render::Point race_button_origin(std::size_t button) noexcept {
 namespace {
 
 // Green, shadowed (verified against all 13 premade races).
+constexpr std::size_t kRaceTakenMessage = 72;
+constexpr render::Rect kRaceTakenBox{60, 175, 280, 0};
+
 render::ParagraphStyle race_description_style() {
     render::ParagraphStyle style;
     style.font = 2;
@@ -505,10 +508,36 @@ Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art
                                          sim::describe_race(data->picks[r], rules, *texts), kRaceDescriptionWidth);
         }
     }
+    if (auto note = assets.language_message("KENTEXT.LBX", kRaceTakenMessage); note && l.error().empty()) {
+        render::ParagraphStyle style;
+        style.font = 4;
+        style.colours[0] = {120, 124, 124, 124, 124, 124, 124, 124};
+        style.outline_style = 1;
+        style.outline_colour = 0;
+        art->taken_note = render::layout_paragraph(*art->fonts, style, *note, kRaceTakenBox.w);
+    }
     if (!l.error().empty()) {
         return Unexpected<std::string>{l.error()};
     }
     return std::shared_ptr<const RaceSelectArt>{std::move(art)};
+}
+
+static void draw_taken_note(Surface& surface, const RaceSelectArt& art) {
+    render::ParagraphLayout line = art.taken_note;
+    line.lines.resize(1);
+    for (std::size_t n = 0; n < art.taken_note.lines.size(); ++n) {
+        line.lines[0] = art.taken_note.lines[n];
+        render::TextStyle style;
+        style.font = line.style.font;
+        std::int32_t width = 0;
+        for (const render::ParagraphRun& run : line.lines[0].runs) {
+            width = std::max(width, run.x + render::text_width(*art.fonts, style, run.text));
+        }
+        render::draw_paragraph(surface.pixels(), *art.fonts, line,
+                               {kRaceTakenBox.x + (kRaceTakenBox.w + 1 - width) / 2,
+                                kRaceTakenBox.y + line.pitch * static_cast<std::int32_t>(n)},
+                               nullptr);
+    }
 }
 
 void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSelectState& state) {
@@ -521,7 +550,9 @@ void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSele
     if (art.portrait_palettes[h]) {
         surface.apply(*art.portrait_palettes[h]);
     }
-    if (state.portrait_visible) {
+    if (state.taken[h]) {
+        draw_taken_note(surface, art);
+    } else if (state.portrait_visible) {
         surface.draw(*art.portraits[h], {54, 63});
     }
     surface.draw(*art.portrait_frame, {48, 58});
@@ -532,11 +563,11 @@ void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSele
     }
     for (std::size_t b = 0; b < kRaceButtons - (state.picture_mode ? 1 : 0); ++b) {
         surface.draw(*art.buttons[b][0], race_button_origin(b));
-        if (b == h) {
+        if (b == h && state.lit) {
             surface.draw(*art.buttons[b][1], race_button_origin(b));  // the highlight is a delta over frame 0
         }
     }
-    if (!state.picture_mode) {
+    if (!state.picture_mode && !state.taken[h]) {
         render::draw_paragraph(surface.pixels(), *art.fonts, art.descriptions[h], kRaceDescriptionAt, nullptr);
     }
 }
@@ -561,16 +592,20 @@ std::optional<std::size_t> RaceSelectScreen::button_at(render::Point p) const {
 
 Transition RaceSelectScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::mouse_move) {
-        if (const auto b = button_at(e.pos)) {
+        if (const auto b = button_at(e.pos); b && *b != state_.highlight) {
             state_.highlight = *b;
+            state_.lit = true;
         }
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
         if (const auto b = button_at(e.pos)) {
             state_.highlight = *b;
-            if (choose_) {
+            state_.lit = !state_.taken[*b];
+            if (choose_ && state_.lit) {
                 return choose_(static_cast<std::uint8_t>(*b));
             }
         }
+    } else if (e.type == InputEvent::Type::key_down && e.key == Key::escape && cancel_) {
+        return cancel_();
     }
     return Transition::stay();
 }
@@ -960,7 +995,7 @@ Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(Assets& 
     return std::shared_ptr<const BannerArt>{std::move(art)};
 }
 
-void draw_banner_select(Surface& surface, const BannerArt& art) {
+void draw_banner_select(Surface& surface, const BannerArt& art, const std::array<bool, sim::kBannerCount>& taken) {
     start_screen(surface, art.base_palette, art.pointer_images);
     if (art.frame_palette) {
         surface.apply(*art.frame_palette);
@@ -974,7 +1009,9 @@ void draw_banner_select(Surface& surface, const BannerArt& art) {
     }
     surface.draw(*art.panel, kBannerPanelAt);
     for (std::size_t c = 0; c < sim::kBannerCount; ++c) {
-        surface.draw(*art.banners[c], kBannerAt[c]);
+        if (!taken[c]) {
+            surface.draw(*art.banners[c], kBannerAt[c]);
+        }
     }
 }
 
@@ -984,7 +1021,7 @@ BannerScreen::BannerScreen(std::shared_ptr<const BannerArt> art, Choose choose)
 std::optional<std::size_t> BannerScreen::banner_at(render::Point p) const {
     for (std::size_t c = 0; c < sim::kBannerCount; ++c) {
         const auto& s = *art_->banners[c];
-        if (render::Rect{kBannerAt[c].x, kBannerAt[c].y, s.size.w, s.size.h}.contains(p)) {
+        if (!taken_[c] && render::Rect{kBannerAt[c].x, kBannerAt[c].y, s.size.w, s.size.h}.contains(p)) {
             return c;
         }
     }
@@ -992,6 +1029,9 @@ std::optional<std::size_t> BannerScreen::banner_at(render::Point p) const {
 }
 
 Transition BannerScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down && e.key == Key::escape && cancel_) {
+        return cancel_();
+    }
     if (e.button != MouseButton::left) {
         return Transition::stay();
     }
@@ -1008,7 +1048,7 @@ Transition BannerScreen::handle(const InputEvent& e) {
 }
 
 void BannerScreen::draw(Surface& surface) {
-    draw_banner_select(surface, *art_);
+    draw_banner_select(surface, *art_, taken_);
 }
 
 // ---- custom race -----------------------------------------------------------------------------------------------

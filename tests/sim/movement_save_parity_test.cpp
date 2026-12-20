@@ -209,7 +209,7 @@ TEST_CASE("fleet movement: the C++ port reproduces the model on the player's sav
         start.num_ships = u16_at(raw, 0x21F56);
         start.num_stars = u16_at(raw, 0x17AD1);
         start.num_colonies = u16_at(raw, 0x25B);
-        start.game_mode = raw[0x32698];
+        start.game_mode = raw[0x2D];
         start.rng = eco.rng;
         for (int i = 0; i < start.num_ships; ++i) {
             moving += (start.ships.u8(i, 0x64) == 1 || start.ships.u8(i, 0x64) == 2) ? 1 : 0;

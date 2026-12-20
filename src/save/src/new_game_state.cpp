@@ -358,7 +358,7 @@ private:
         auto& pl = es_.players;
         for (int p = 0; p < players(); ++p) {
             const sim::PlayerSetup& s = in_.start.players[static_cast<std::size_t>(p)];
-            put_text(pl, p, kPName, p == 0 ? in_.human_ruler : ruler_name(s), kNameField);
+            put_text(pl, p, kPName, p == 0 ? in_.human_ruler : ruler_name(s, p), kNameField);
             put_text(pl, p, kPRaceName, race_name(s.race), kNameField);
             pl.w8(p, kPEliminated, 0);
             pl.w8(p, kPRace, s.race);
@@ -394,7 +394,14 @@ private:
         es_.players = ds.core.players;
     }
 
-    [[nodiscard]] std::string ruler_name(const sim::PlayerSetup& s) const {
+    [[nodiscard]] bool human(int p) const {
+        return p == 0 || in_.start.players[static_cast<std::size_t>(p)].objective == 100;
+    }
+    [[nodiscard]] std::string ruler_name(const sim::PlayerSetup& s, int p) const {
+        if (human(p)) {
+            const auto more = static_cast<std::size_t>(p) - 1;
+            return more < in_.more_rulers.size() ? in_.more_rulers[more] : std::string{};
+        }
         const std::size_t index =
             static_cast<std::size_t>(s.race) * static_cast<std::size_t>(in_.new_game->names_per_race) +
             static_cast<std::size_t>(std::max<int>(s.name_index, 0));
@@ -531,7 +538,7 @@ private:
     void refresh_designs(int p) {
         sim::DesignState ds = design_state();
         sim::ShipDesign sd(*in_.design, ds);
-        sd.update_player_ship_designs(p, in_.hull_names, p != 0, in_.settings.difficulty, 0);
+        sd.update_player_ship_designs(p, in_.hull_names, !human(p), in_.settings.difficulty, 0);
         es_.players = ds.players;
         rng_ = ds.rng;
     }
@@ -798,7 +805,7 @@ private:
         f.w32(0, kFormatVersion);
         f.text(4, description(), 37);
         f.w32(0x29, static_cast<std::uint32_t>(in_.new_game->start_stardate_x10));
-        f.w8(0x2D, 0);
+        f.w8(0x2D, in_.more_rulers.empty() ? 0 : 1);  // game mode: 1 = several humans at one computer
         const std::array<std::uint8_t, 12> option_flags{1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1};
         for (std::size_t i = 0; i < option_flags.size(); ++i) {
             f.w8(0x2E + i, option_flags[i]);

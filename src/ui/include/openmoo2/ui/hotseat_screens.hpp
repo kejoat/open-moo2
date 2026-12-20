@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The screens of a game of several people at one computer (docs/re/hotseat.md, issue #291): the multi-player set-up
+// behind the main menu's button, the box that collects the human players, and the choice of the next player, which
+// stands between two turns and hides the game of the player before.
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/formats/palette.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// The full-screen console picture, the palette and the fonts every one of these screens stands on (MULTIGM.LBX 0,
+// FONTS.LBX palette 11).
+struct MultiplayerArt {
+    formats::Vga6Palette palette{};
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};
+    std::shared_ptr<const render::FontSet> fonts{};
+    std::shared_ptr<const render::Sprite> console{};
+};
+
+// ---- multi-player set-up ---------------------------------------------------------------------------------------
+
+enum class MultiplayerMode : std::uint8_t { network, modem, null_modem, hotseat };
+enum class MultiplayerButton : std::uint8_t { start, load, join, comm, cancel, service };
+inline constexpr std::size_t kMultiplayerModes = 4;
+inline constexpr std::size_t kMultiplayerButtons = 6;
+
+struct MultiplayerSetupArt {
+    MultiplayerArt base{};
+    std::shared_ptr<const render::Sprite> panel{};                                                    // entry 1
+    std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, kMultiplayerModes> modes{};      // 2..5
+    std::array<std::array<std::shared_ptr<const render::Sprite>, 3>, kMultiplayerButtons> buttons{};  // 7..10, 6, 256
+};
+[[nodiscard]] Expected<std::shared_ptr<const MultiplayerSetupArt>, std::string> load_multiplayer_setup_art(
+    Assets& assets);
+
+// A button that has no use with the mode is dark: joining at one computer, the line settings without a line.
+[[nodiscard]] bool multiplayer_button_enabled(MultiplayerMode mode, MultiplayerButton button) noexcept;
+
+class MultiplayerSetupScreen final : public Screen {
+public:
+    using Action = std::function<Transition(MultiplayerMode, MultiplayerButton)>;
+    MultiplayerSetupScreen(std::shared_ptr<const MultiplayerSetupArt> art, MultiplayerMode mode, Action action);
+    [[nodiscard]] std::string_view name() const noexcept override { return "multiplayer-setup"; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] MultiplayerMode mode() const noexcept { return mode_; }
+
+private:
+    Transition press(MultiplayerButton button);
+    [[nodiscard]] std::optional<std::size_t> button_at(render::Point p) const;
+    std::shared_ptr<const MultiplayerSetupArt> art_;
+    MultiplayerMode mode_;
+    Action action_;
+    std::optional<std::size_t> pressed_{};
+};
+
+// ---- the human players of a new game ---------------------------------------------------------------------------
+
+enum class HotseatButton : std::uint8_t { add_human, begin, cancel };
+
+struct HotseatSetupArt {
+    MultiplayerArt base{};
+    std::shared_ptr<const render::Sprite> panel{};                                  // entry 11
+    std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 3> buttons{};  // 12..14: up, pressed
+};
+[[nodiscard]] Expected<std::shared_ptr<const HotseatSetupArt>, std::string> load_hotseat_setup_art(Assets& assets);
+
+class HotseatSetupScreen final : public Screen {
+public:
+    using Action = std::function<Transition(HotseatButton)>;
+    HotseatSetupScreen(std::shared_ptr<const HotseatSetupArt> art, int humans, int players, Action action);
+    [[nodiscard]] std::string_view name() const noexcept override { return "hotseat-setup"; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+
+private:
+    [[nodiscard]] std::optional<std::size_t> button_at(render::Point p) const;
+    std::shared_ptr<const HotseatSetupArt> art_;
+    int humans_;
+    int players_;
+    Action action_;
+    std::optional<std::size_t> pressed_{};
+};
+
+// ---- the next player -------------------------------------------------------------------------------------------
+
+// One human who is still in the game.
+struct SeatRow {
+    std::uint16_t empire = 0;
+    std::uint8_t race = 0;
+    std::uint8_t banner = 0;
+    bool done = false;   // his turn is over: no banner, a darker line, no click
+    std::string text{};  // ruler, race and score, as the data's text builds it
+};
+
+struct NextPlayerArt {
+    MultiplayerArt base{};
+    std::shared_ptr<const render::Sprite> top{};     // entry 19, the part with the title and the first row
+    std::shared_ptr<const render::Sprite> row{};     // entry 20, one for every further row
+    std::shared_ptr<const render::Sprite> bottom{};  // entry 21
+    std::vector<std::shared_ptr<const render::Sprite>> banners{};  // per row
+};
+[[nodiscard]] Expected<std::shared_ptr<const NextPlayerArt>, std::string> load_next_player_art(
+    Assets& assets, const std::vector<SeatRow>& rows);
+
+class NextPlayerScreen final : public Screen {
+public:
+    using Choose = std::function<Transition(std::uint16_t empire)>;
+    NextPlayerScreen(std::shared_ptr<const NextPlayerArt> art, std::vector<SeatRow> rows, Choose choose);
+    [[nodiscard]] std::string_view name() const noexcept override { return "next-player"; }
+    Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] const std::vector<SeatRow>& rows() const noexcept { return rows_; }
+    // The pulse of the line under the pointer: its colours move by -2 .. 2 (tests set the step).
+    void set_pulse(int offset) noexcept { pulse_ = offset; }
+    void set_hover(std::optional<std::size_t> row) noexcept { hover_ = row; }
+
+private:
+    [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const;
+    [[nodiscard]] std::int32_t top() const noexcept;
+    std::shared_ptr<const NextPlayerArt> art_;
+    std::vector<SeatRow> rows_;
+    Choose choose_;
+    std::optional<std::size_t> hover_{};
+    std::optional<std::size_t> pressed_{};
+    int pulse_ = 0;
+    int direction_ = 1;
+    int ticks_ = 0;
+};
+
+}  // namespace openmoo2::ui

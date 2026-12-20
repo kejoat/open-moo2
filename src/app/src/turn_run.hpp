@@ -30,5 +30,7 @@ namespace openmoo2::app {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(
     Session& session, std::function<ui::Transition()> finish);
 [[nodiscard]] ui::Transition turn_button(Session& session, const std::string& name);
+// The same as a screen that runs the turn when it opens (a loaded game in which every human is done).
+[[nodiscard]] std::unique_ptr<ui::Screen> turn_screen(Session& session, const std::string& name);
 
 }  // namespace openmoo2::app
