@@ -16,7 +16,9 @@ constexpr render::Rect kEntry{10, 0, 180, 19};
 HumanAnswerScreen::HumanAnswerScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art,
                                      std::string message, std::function<void(bool)> answered)
     : view_(std::move(view)), art_(std::move(art)), answered_(std::move(answered)) {
-    state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames);  // the scene is there at once
+    state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames);  // the scene is there at once, the room as it
+    state_.room = 0;                                                    // starts to build up
+    state_.cut = true;
     state_.level = AudienceLevel::counter;
     state_.message = std::move(message);
     state_.closing = art_->counter_menu.entries.empty();

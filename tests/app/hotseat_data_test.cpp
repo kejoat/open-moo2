@@ -24,6 +24,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -205,4 +206,71 @@ TEST_CASE("hotseat: the screens equal DOSBox captures of the original (needs MOO
         ++checked;
     }
     CHECK(checked > 0);
+}
+
+TEST_CASE("hotseat: the Remake calls a human to his battle and hides the game of the others (needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string save = content::environment_variable("OPENMOO2_HOTSEAT_BATTLE_SAVE");
+    if (dir.empty() || save.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_HOTSEAT_BATTLE_SAVE is not set");
+    }
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    app::Options options;
+    options.data_dir = dir;
+    options.load = save;  // the fleets of the humans 0 and 1 stand at one star, human 1 will be asked
+    app::Session session;
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    session.game_mode = save::SidecarMode::modern;
+    session.program_mode = save::SidecarMode::modern;
+    auto screen = app::open_galaxy_map(options, session);
+    INFO((screen ? std::string{} : screen.error()));
+    REQUIRE(screen.has_value());
+    ui::ScreenStack stack;
+    stack.push(std::move(*screen));
+    const auto shown = [&stack] { return std::string{stack.top()->name()}; };
+    const auto rows = [&stack] {
+        const auto* next = dynamic_cast<const ui::NextPlayerScreen*>(stack.top());
+        REQUIRE(next != nullptr);
+        return next->rows();
+    };
+    REQUIRE(shown() == "next-player");
+    for (const ui::SeatRow& row : rows()) {
+        CHECK(row.text.find_first_of("0123456789") == std::string::npos);  // no score of another empire
+    }
+    // Human 1 looks at his map somewhere else and ends his turn.
+    run_step(stack, "click:250,258");
+    REQUIRE(shown() == "galaxy-map");
+    CHECK(session.viewer == 1);
+    session.map_camera.scale = 10;
+    session.fleet_filters.combat = false;
+    run_step(stack, "click:576,455");
+    REQUIRE(shown() == "next-player");
+    CHECK(session.map_camera.scale == 0);  // nothing of him stays while nobody has sat down
+    CHECK(session.fleet_filters.combat);
+    CHECK(rows()[1].done);
+    run_step(stack, "click:250,258");  // he cannot come back
+    REQUIRE(shown() == "next-player");
+    run_step(stack, "click:250,222");
+    REQUIRE(shown() == "galaxy-map");
+    CHECK(session.viewer == 0);
+    CHECK(session.map_camera.scale == 0);
+    // Human 0 ends the turn; the battle asks human 1, who is not at the computer.
+    run_step(stack, "click:576,455");
+    REQUIRE(shown() == "hand-over");
+    run_step(stack, "click:320,300");
+    REQUIRE(shown() == "battle-target");
+    run_step(stack, "click:174,352");
+    REQUIRE(shown() == "battle-attacked");
+    run_step(stack, "click:320,300");
+    REQUIRE(shown() == "combat-report");
+    run_step(stack, "click:320,300");
+    REQUIRE(shown() == "next-player");
+    CHECK_FALSE(rows()[0].done);
+    // Human 1 finds his own map again.
+    run_step(stack, "click:250,258");
+    CHECK(session.viewer == 1);
+    CHECK(session.map_camera.scale == 10);
+    CHECK_FALSE(session.fleet_filters.combat);
 }

@@ -67,11 +67,12 @@ It stands between any two turns and hides everything of the human before: the co
 row of somebody whose turn is not over yet sits him down. Those who are done are dark, have no banner and take no click. The row under the pointer
 pulses (its colours move by -2 .. 2 steps). There are no keys. *Verified.*
 
-- **One human left** (the others are gone): the mode becomes 0 and the game goes on as a game of one, without this screen (*static*).
-- **Everybody is done**: the turn runs at once (*static* for a loaded game: the automatic save is written then).
+- **One human left** (the others are gone): the mode becomes 0 and the game goes on as a game of one, without this screen (*verified* with a crafted
+  save).
+- **Everybody is done**: the turn runs at once, also after loading such a save (*verified*; the automatic save is one).
 
 On the map of the next human the **banners of those who are done** hang in the upper frame, left: `BUFFER0.LBX` 265 + colour (11 x 14, 8 frames)
-at (73 + 11 k, 5). While more than one human is missing they show frame 5; they fly while the last one is at work (*verified* for two humans).
+at (73 + 11 k, 5). While more than one human is missing they show frame 5; they fly while the last one is at work (*verified* with two and four humans).
 
 **What the game keeps per human**: the scale of the map, the places of the star box and the fleet box and the fleet they showed (0x88F5D, 0x88E5A,
 *static*). The map opens over his own home. Everything else (filters, tabs, sorting) belongs to the program and is the same for all.
@@ -159,5 +160,6 @@ computer. The **Remake** differs so that nobody sees anything of another empire:
 - The list of the LOAD button in the kind of game (only games of that kind, *static*) is the main menu's list in the remake.
 - Talks of two humans in the remake: no "better offer" and no exchange of technologies (the entry is dark; a demand and a gift do the same). The
   scene of the answer opens without the building up of the room.
-- The colour behind the battle report differs by one palette entry from the capture in a game of two humans (*not examined*).
-- Not recorded: the news for several humans, the end of one of them, four humans in one game, the fades of the new screens.
+- Two pictures differ from their captures by one palette entry (*not examined*): the area behind the lines of the battle report in a game of two humans,
+  and 217 dark pixels around the ambassador of race 5 when a scene changes sides. The cases are kept in `local/refs/ui-hotseat/open-291.txt`.
+- Not recorded: the news for several humans, a human whose empire falls during the game, the fades and the pulse of the new screens, sounds.
