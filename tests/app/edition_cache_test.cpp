@@ -25,7 +25,8 @@ TEST_CASE("edition cache: written through a temporary file, a half line is never
     const fs::path root = fx::scratch("edition-cache");
     fx::make_game(root / "game");
     const fs::path cache = root / "cache" / "edition-check.cache";
-    fx::write_file(cache, "complete\tline\tone\tx\ty\nhalf written line without newl");
+    // The first line as older versions wrote it on Windows.
+    fx::write_file(cache, "complete\tline\tone\tx\ty\r\nhalf written line without newl");
     openmoo2::app::check_data_edition(root / "game", nullptr, cache);
     const std::string text = slurp(cache);
     CHECK(text.starts_with("complete\tline\tone\tx\ty\n"));

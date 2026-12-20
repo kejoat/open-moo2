@@ -325,7 +325,9 @@ std::vector<std::string> cache_lines(const std::filesystem::path& file) {
     std::vector<std::string> lines;
     std::size_t start = 0;
     for (std::size_t nl = text.find('\n'); nl != std::string::npos; nl = text.find('\n', start)) {
-        lines.push_back(text.substr(start, nl - start));
+        // Versions before #311 wrote the file as text, on Windows with CR LF.
+        const std::size_t end = nl > start && text[nl - 1] == '\r' ? nl - 1 : nl;
+        lines.push_back(text.substr(start, end - start));
         start = nl + 1;
     }
     return lines;
