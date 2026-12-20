@@ -221,10 +221,15 @@ drawn over the finished screen). Everything below is *verified* in the English 1
   reach, in colour 0x81 (0 in a nebula), **drawn on the space or nebula picture, under the layers of stars**: the stars stay
   visible in the boxes.
 - **Shield arcs:** the lines between the four arcs of the selected ship: from its middle (cell top left + half its size) to the
-  edges of the map (x 0..639, y 0..350) in colour 0x54, over the grid, under the ships. For a ship that faces 0 they are the
-  two diagonals through its middle; at the facings 2 and 8 the axes and the diagonals again, the angle growing counter-clockwise
-  from up with the facing (*verified* 2026-12-20: every pixel the ship does not cover is equal). At the odd facings (1, 3, 5) the
-  original's line lies one pixel row off mine in places (its line routine is not read): *open*.
+  edges of the map (x 0..639, y 0..350) in colour 0x54, over the grid, under the ships (`0x32243`). The far ends of the four lines
+  are fixed offsets from the middle: (+-2000, +-2000) at the facings 0, 4, 8, 12; (+-9239, -+3827) and (+-3827, +-9239) (and the
+  mirrored set) at the odd ones; the axes at 2, 6, 10, 14. The line is clipped to the map first and then drawn by the library's
+  run-length line, the one of the galaxy map's movement lines.
+- **Letters of the arcs:** beside the ship each arc has its letter (front, right, back, left; another set in one other language,
+  *static*), font 0, colours 0x81 / 0x89, at 15, 22, 25, 30, 33, 33 pixels from its middle for the hull classes 0 to 5 (at the
+  facings 2, 6, ... as far on both axes; at the odd ones 23/25 and 19/50 of it), 2 pixels further left and 3 up.
+- Lines and letters turn with the ship step by step while it turns, and are gone during a flight. *Verified* at all 16 facings'
+  kinds and for the hull classes 0, 2, 3 and 5 (20 pictures of turns, every pixel).
 - **Fast animations** is the flight speed word (the moves and the shots take half the pictures): see `tactical-animations.md`.
 - **Missile warning:** the word that makes a move ask whether the ship may fly into the reach of missiles
   (`tactical-ai.md`, move test).
@@ -236,8 +241,8 @@ panel's text windows as in the other screen cases.
 
 ## Open points
 
-- The animations of fighters and boarding ([`tactical-animations.md`](tactical-animations.md)); cloaked ships.
-- The options panel: the slide's timing and the arcs of ships that do not face a multiple of 90 degrees are not recorded; the shield
+- Cloaked ships.
+- The options panel: the slide's timing is not recorded; the shield
   outlines and colony lines of the panel's portrait.
 - The mirrored facings and the monster pictures are checked only by the code.
 - The nebula background (entry 35, not captured).

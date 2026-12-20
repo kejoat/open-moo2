@@ -6,7 +6,11 @@
 #include <array>
 #include <cstdlib>
 #include <format>
+#include <string_view>
 
+#include "openmoo2/render/pattern_line.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
 #include "tactical_sprites.hpp"
 
 namespace openmoo2::ui {
@@ -97,29 +101,44 @@ void draw_tactical_options(Surface& surface, const TacticalOptionsArt& art, cons
     }
 }
 
-void draw_tactical_arcs(Surface& surface, render::Point middle, int facing) {
-    constexpr std::int32_t kColour = 0x54, kBottom = 350;
-    const std::int32_t kRight = surface.width() - 1;  // a wide canvas: to its edge
-    // sin of 22.5 degrees times k, in thousandths, for k = 0..4 (the rest by symmetry)
-    constexpr std::array<std::int32_t, 5> kSin{0, 383, 707, 924, 1000};
-    const auto sine = [&kSin](int k) {
-        k = ((k % 16) + 16) % 16;
-        const std::int32_t v =
-            kSin[static_cast<std::size_t>(k <= 4 ? k : (k <= 8 ? 8 - k : (k <= 12 ? k - 8 : 16 - k)))];
-        return k < 8 ? v : -v;
-    };
-    for (int arc = 0; arc < 4; ++arc) {
-        const int a = -facing + 2 + 4 * arc;                 // the line between two arcs, in 22.5 degree steps
-        const std::int32_t dx = sine(a), dy = -sine(a + 4);  // clockwise from up
-        const std::int32_t major = std::max(std::abs(dx), std::abs(dy));
-        for (std::int32_t t = 0;; ++t) {
-            const std::int32_t x = middle.x + (dx * t + (dx < 0 ? -major / 2 : major / 2)) / major;
-            const std::int32_t y = middle.y + (dy * t + (dy < 0 ? -major / 2 : major / 2)) / major;
-            if (x < 0 || x > kRight || y < 0 || y > kBottom) {
-                break;
-            }
-            surface.pixels().put({x, y}, kColour);
-        }
+void draw_tactical_arcs(Surface& surface, const render::FontSet* fonts, render::Point middle, int facing,
+                        int hull_class) {
+    if (facing < 0 || facing > 15 || hull_class < 0 || hull_class > 5) {
+        return;
+    }
+    render::LinePattern colour;
+    colour.fill(0x54);
+    const render::ClipRect map{0, 0, surface.width() - 1, kTacticalMapClip.y2};  // a wide canvas: to its edge
+    // The far ends of the lines from the ship for the facings 0..3; four facings on they are the same lines again.
+    constexpr std::int32_t kFar = 2000, kLong = 9239, kShort = 3827;  // 10000 times the cosine and sine of 67.5 degrees
+    constexpr std::array<std::array<render::Point, 4>, 4> kEnds{{
+        {{{kFar, kFar}, {-kFar, -kFar}, {kFar, -kFar}, {-kFar, kFar}}},
+        {{{kShort, -kLong}, {-kLong, -kShort}, {-kShort, kLong}, {kLong, kShort}}},
+        {{{0, kFar}, {-kFar, 0}, {0, -kFar}, {kFar, 0}}},
+        {{{kLong, -kShort}, {-kShort, -kLong}, {-kLong, kShort}, {kShort, kLong}}},
+    }};
+    const auto rest = static_cast<std::size_t>(facing % 4);
+    for (const render::Point& end : kEnds[rest]) {
+        render::draw_pattern_line(surface.pixels(), middle, {middle.x + end.x, middle.y + end.y}, colour, 0, &map);
+    }
+    if (fonts == nullptr) {
+        return;
+    }
+    // The letters: distance from the ship's middle by hull class; with the facing the next one comes to the same place.
+    constexpr std::array<std::int32_t, 6> kDistance{15, 22, 25, 30, 33, 33};
+    constexpr std::array<std::string_view, 4> kLetters{"F", "R", "B", "L"};
+    const std::int32_t r = kDistance[static_cast<std::size_t>(hull_class)];
+    const std::int32_t far = r * 23 / 25, near = r * 19 / 50;
+    const std::array<render::Point, 4> first{{{r, 0}, {far, -near}, {r, -r}, {near, -far}}};
+    render::TextStyle style;
+    style.font = 0;
+    style.colours = {0x81, 0x89, 0x89, 0x89, 0x89, 0x89, 0x89, 0x89};
+    render::Point at = first[rest];
+    for (int k = 0; k < 4; ++k) {
+        const auto letter = static_cast<std::size_t>((facing / 4 + k) % 4);
+        render::draw_text(surface.pixels(), *fonts, style, {middle.x + at.x - 2, middle.y + at.y - 3}, kLetters[letter],
+                          &map);
+        at = {-at.y, at.x};  // a quarter turn clockwise
     }
 }
 
