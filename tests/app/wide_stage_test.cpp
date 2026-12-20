@@ -115,3 +115,30 @@ TEST_CASE("backdrop: darkest beside the screen", "[ui][wide]") {
     CHECK(ui::backdrop_brightness(24) == ui::backdrop_brightness(500));
     CHECK(ui::backdrop_brightness(500) < 100);
 }
+
+TEST_CASE("widescreen: a painting is surrounded by its mirror image, which gets dark", "[app][wide]") {
+    ui::Surface surface;
+    formats::Vga6Palette grey{};
+    for (std::size_t i = 0; i < 64; ++i) {
+        grey[i] = {static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i)};
+    }
+    surface.set_palette(grey);
+    render::Framebuffer8 painting({640, 480}, 63);
+    painting.fill_rect({10, 0, 1, 480}, 0);  // a dark line in column 10, and one ten columns from the right edge
+    painting.fill_rect({629, 0, 1, 480}, 0);
+    app::WideStage stage;
+    const render::Rgba32Image& p = stage.compose(surface, {1280, 480}, nullptr, 10, std::nullopt, &painting);
+    const auto red = [&p](std::int32_t x) { return int{p.bytes[static_cast<std::size_t>(x) * 4]}; };
+    CHECK(red(400) == 0);    // the surface itself, not the painting
+    CHECK(red(319) == 255);  // full light beside the painting
+    CHECK(red(960) == 255);
+    CHECK(red(309) == 0);  // the mirrored lines
+    CHECK(red(970) == 0);
+    CHECK(red(200) == red(1079));
+    CHECK(red(200) < red(300));
+    CHECK(red(200) > 0);
+    CHECK(red(79) == 0);  // dark after 240 pixels
+    CHECK(app::mirror_brightness(1) == 100);
+    CHECK(app::mirror_brightness(241) == 0);
+    CHECK(app::mirror_brightness(5000) == 0);
+}

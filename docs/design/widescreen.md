@@ -54,10 +54,14 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 
 - A screen says with `Screen::wide()` that it can use the extra width: the galaxy map, the colonies list, the
   planets list, the fleets screen, the leaders screen, the build screen, the colony screen, the battle screen, the landing scene, the
-  ground combat, the ship design screen, the information screen, the race relations and the race report do. The screen stack sets
+  ground combat, the ship design screen, the information screen, the race relations, the race report, the main menu, the score
+  screen and the hall of fame do. The screen stack sets
   `Screen::canvas_width()` before any input or drawing and calls `canvas_changed()` when it changes.
 - The **bottom visible screen** decides: if it is wide, the surface has the canvas width; if not, the surface is the
   640x480 one, drawn by exactly the code of before.
+- Between the two: a screen with `Screen::sides()` draws at 640x480 in the middle, but its background goes on to the edges of
+  the canvas ("The screens of a new game"); a scene with `Screen::side_picture()` is surrounded by its own mirror image
+  instead of the star field ("The painted scenes").
 - A **popup over a wide screen** is not changed: the screen stack gives it a 640x480 frame of the surface (copied out, drawn
   by the popup, copied back), so its coordinates, clip rectangles and blending stay the original's. The stack
   subtracts the frame's position from the mouse position. Frames are centred, unless the popup belongs to a point of
@@ -391,6 +395,54 @@ frame are continued between their clamps (`make_wide_info_background`).
 wider by half of `extra` each: long lines of a treaty are not squeezed, and more spies stand side by side (6 at 640 columns before their pictures
 overlap, 10 at 854, 12 at 960, 18 at 1280). The three spy mode buttons stand at the left, in the middle and at the right of their plate, the four buttons at the
 bottom right stay together, RETURN stands at the right end; between them the plate above goes on.
+
+## The main menu
+
+`ui::MainMenuPlaces` and `make_wide_menu_painting` (`ui/wide_paintings.hpp`). The title and the ships stay at the left edge, the station with the
+menu's monitor, whose arm is fixed to the frame, goes to the right edge. The painting is cut along a fixed way through black space between
+them (`menu_painting_cut`), round the nebula and along the arm of the station:
+
+- The **space between them** is filled with squares of 12 pixels from a piece of the same painting that holds nothing but stars.
+- The piece of the nebula that the station's arm hides shows the rows above and below it, up and down again.
+- The **frame** is the one of the new-game screens. The device at its bottom stays in the middle; where it stood, the space goes on and the station's
+  foot gets its 13 hidden rows from its own last ones.
+- Buttons, version and help areas move with the station, the credits stay at the left. The load list stands in the middle over the same painting.
+
+## The screens of a new game
+
+Options, race, custom race, ruler's name, banner, additional picks, the Rules window and the multi-player screens stand on the same frame of pipes round a
+green grid. `ui::FrameSides` (`ui/frame_sides.hpp`) puts the finished 640x480 screen in the middle and replaces every pixel that shows the bare
+background by the wide one; what the screen has drawn stays. So texts, clicks, hover and help have the places of before. `make_wide_pipe_frame`
+moves the corners to the edges of the canvas, continues the rails with their own ribs and the grid with its own lines (42 columns
+from one bright line to the next, without a step). The contents are not spread: they are panels and lists of a fixed size.
+
+## The score screen and the hall of fame
+
+`ui::ScorePlaces`. Both statues stay at the edges of the canvas, and the field between them becomes wider (`make_wide_score_background`). The title's plate
+grows at both sides of the lettering; its new columns show the metal of the strip below it.
+
+- **Score**: the rows grow by up to 200 columns and stand in the middle; longer rows of dots are hard to follow. Boxes stand in the middle.
+- **Hall of fame**: the columns of the table share the new width (leader 45 %, race 20 %, difficulty 20 %, points the rest), so in the other languages
+  long words need no smaller font.
+
+## The painted scenes
+
+Council, audience (also the answer of a second human), news studio and the invaders' room. The painting keeps its size. At both sides stands
+its **mirror image, which gets dark**: full light beside the painting, black after 240 pixels (`app::mirror_brightness`). The axis is hardly seen,
+because both sides are equal there: in the council it becomes the corner of a pillar, in the audience the slanting beams meet like a vault.
+It is made from the bare painting of the moment (`Screen::side_picture`), without texts, heads and banners, in RGB with the screen's palette; so
+flickering light and fades go on at the sides. It is dark before the figures in the painting's middle would come back.
+
+Looked at in full size at 854 and 1280 columns and not taken:
+
+| Way | Why not |
+|---|---|
+| council, audience, news: the landscapes' way (the same picture moved, joined by the cut of least difference) | a second throne, ambassador or news desk in full light |
+| council, audience, news: mirror image in full light | the same on a very wide canvas |
+| council, audience, news: the last column carried on into darkness | stripes |
+| main menu: mirror image | a second title in mirror writing |
+| main menu: the painting in a second, wider frame | the arm of the monitor ends in nothing |
+| hall of fame: mirror image | two windows side by side |
 
 ## Tools
 
