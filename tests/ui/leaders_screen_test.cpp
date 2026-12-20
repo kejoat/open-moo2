@@ -215,35 +215,36 @@ TEST_CASE("leaders screen: a draw never moves anything, the picture follows the 
           "[ui][leaders][speed]") {
     speed_test::check_screen_speed(
         [] { return std::make_unique<ui::LeadersScreen>(two_leaders(), std::make_shared<ui::LeadersArt>()); });
-    TEST_CASE(
-        "leader offer after a turn: Escape and Enter do nothing before the answer, only Enter or a click closes after "
-        "it",
-        "[ui][leaders]") {
-        // Verified in the original (2026-12-20): R rejects, H hires, Escape / Enter / space do nothing; after the
-        // answer Enter closes and Escape does not.
-        const auto key_of = [](ui::Key k, char c = 0) {
-            ui::InputEvent e;
-            e.type = ui::InputEvent::Type::key_down;
-            e.key = k;
-            e.character = c;
-            return e;
-        };
-        int answers = 0;
-        bool hired = true;
-        ui::LeaderOfferScreen screen(nullptr, sim::LeaderRow{}, 1, ui::LeaderOfferMode::after_turn, 100, "",
-                                     [&](bool h) {
-                                         ++answers;
-                                         hired = h;
-                                     });
-        CHECK(screen.handle(key_of(ui::Key::escape)).kind == ui::Transition::Kind::stay);
-        CHECK(screen.handle(key_of(ui::Key::enter)).kind == ui::Transition::Kind::stay);
-        CHECK(screen.handle(key_of(ui::Key::space)).kind == ui::Transition::Kind::stay);
-        CHECK(screen.state() == ui::LeaderOfferState::question);
-        CHECK(screen.handle(key_of(ui::Key::character, 'r')).kind == ui::Transition::Kind::stay);
-        CHECK(screen.state() == ui::LeaderOfferState::rejected);
-        CHECK(screen.handle(key_of(ui::Key::escape)).kind == ui::Transition::Kind::stay);
-        CHECK(answers == 0);
-        CHECK(screen.handle(key_of(ui::Key::enter)).kind == ui::Transition::Kind::pop);
-        CHECK(answers == 1);
-        CHECK_FALSE(hired);
-    }
+}
+
+TEST_CASE(
+    "leader offer after a turn: Escape and Enter do nothing before the answer, only Enter or a click closes after "
+    "it",
+    "[ui][leaders]") {
+    // Verified in the original (2026-12-20): R rejects, H hires, Escape / Enter / space do nothing; after the
+    // answer Enter closes and Escape does not.
+    const auto key_of = [](ui::Key k, char c = 0) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = k;
+        e.character = c;
+        return e;
+    };
+    int answers = 0;
+    bool hired = true;
+    ui::LeaderOfferScreen screen(nullptr, sim::LeaderRow{}, 1, ui::LeaderOfferMode::after_turn, 100, "", [&](bool h) {
+        ++answers;
+        hired = h;
+    });
+    CHECK(screen.handle(key_of(ui::Key::escape)).kind == ui::Transition::Kind::stay);
+    CHECK(screen.handle(key_of(ui::Key::enter)).kind == ui::Transition::Kind::stay);
+    CHECK(screen.handle(key_of(ui::Key::space)).kind == ui::Transition::Kind::stay);
+    CHECK(screen.state() == ui::LeaderOfferState::question);
+    CHECK(screen.handle(key_of(ui::Key::character, 'r')).kind == ui::Transition::Kind::stay);
+    CHECK(screen.state() == ui::LeaderOfferState::rejected);
+    CHECK(screen.handle(key_of(ui::Key::escape)).kind == ui::Transition::Kind::stay);
+    CHECK(answers == 0);
+    CHECK(screen.handle(key_of(ui::Key::enter)).kind == ui::Transition::Kind::pop);
+    CHECK(answers == 1);
+    CHECK_FALSE(hired);
+}
