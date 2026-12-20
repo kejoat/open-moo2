@@ -431,8 +431,11 @@ TEST_CASE("disc image: extracted and hashed once for the check, not again by the
     po.scratch_dir = root / "scratch";
     fs::create_directories(po.scratch_dir);
     po.progress = [&](std::string_view stage, std::size_t, std::size_t) {
-        extract += stage == "extract" ? 1 : 0;
-        hash += stage == "hash" ? 1 : 0;
+        if (stage == "extract") {
+            ++extract;
+        } else if (stage == "hash") {
+            ++hash;
+        }
     };
     const c::SourceCheck check = c::check_source({c::SourceKind::disc_image, root / "game.iso", "test"}, table, po);
     REQUIRE(check.importable());
@@ -449,9 +452,13 @@ TEST_CASE("disc image: extracted and hashed once for the check, not again by the
     io.prepared = check.prepared.get();
     io.detection = &check.detection;
     io.progress = [&](std::string_view stage, std::size_t, std::size_t) {
-        extract += stage == "extract" ? 1 : 0;
-        hash += stage == "hash" ? 1 : 0;
-        copy += stage == "copy" ? 1 : 0;
+        if (stage == "extract") {
+            ++extract;
+        } else if (stage == "hash") {
+            ++hash;
+        } else if (stage == "copy") {
+            ++copy;
+        }
     };
     const c::ImportResult r = c::import_data(io, table);
     CHECK(r.copied == 4);
