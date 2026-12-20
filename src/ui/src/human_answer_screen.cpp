@@ -21,6 +21,7 @@ HumanAnswerScreen::HumanAnswerScreen(sim::AudienceView view, std::shared_ptr<con
     state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames);  // the scene is there at once, the room as it
     state_.room = 0;                                                    // starts to build up
     state_.cut = true;
+    state_.restarted = true;
     state_.level = picker_ ? AudienceLevel::pick : AudienceLevel::counter;
     state_.message = std::move(message);
     state_.closing = art_->counter_menu.entries.empty();
@@ -111,7 +112,7 @@ Transition HumanAnswerScreen::handle(const InputEvent& e) {
 }
 
 Transition HumanAnswerScreen::tick() {
-    if (++ticks_ % AudienceScreen::kTicksPerFrame == 0) {
+    if (AudienceScreen::next_frame(ticks_)) {
         ++state_.frame;
         ++state_.message_frames;
     }

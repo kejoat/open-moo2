@@ -85,6 +85,9 @@ AudienceColumns audience_outline(const AudienceArt& art, const AudienceState& st
         if (k == 0 && state.cut && static_cast<std::size_t>(state.room) == kLastRoom) {
             copy.add(changes(kLastRoom));
         }
+        if (k == 0 && state.restarted) {
+            copy.add(0, kColumns - 1);
+        }
         if (text != nullptr && text->covers) {
             r.work.reset();
             copy.add(text->left, kColumns - 1);

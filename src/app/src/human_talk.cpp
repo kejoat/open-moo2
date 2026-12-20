@@ -15,6 +15,7 @@
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/human_answer_screen.hpp"
+#include "openmoo2/ui/planet_words.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -26,6 +27,8 @@ constexpr std::size_t kHeader = 67, kSurrendered = 13, kWar = 14, kGiftTribute =
                       kDemandStar = 25, kDemandFleet = 26;
 constexpr std::size_t kAnswerHeading = 74, kAccept = 79, kReject = 80, kBetter = 82, kCancel = 46;  // JIMTEXT
 constexpr std::size_t kAcceptHeading = 9, kPickWanted = 4, kWouldLike = 48, kNeedsBetter = 51;      // JIMTEXT2
+constexpr std::size_t kSystemHeading = 75, kSystemQuestion = 78;                                    // JIMTEXT
+constexpr std::size_t kColonists = 56, kHomeworld = 57, kStarSystem = 58;                           // JIMTEXT2
 constexpr std::size_t kFirstAppName = 83;
 
 // Per kind of treaty: the question and the notice of its end.
@@ -90,6 +93,52 @@ std::string technology(Session& session, std::size_t app) {
 
 std::string star(const Session& session, std::size_t number) {
     return number < session.save->stars.size() ? session.save->stars[number].name : std::string{};
+}
+
+// The question about the system `number` that `owner` offers (the original's 0x1CA7C, 0xE5B69, 0x1C8D9).
+ui::AudienceSystem describe_system(Session& session, std::size_t owner, std::size_t number) {
+    constexpr std::size_t kCapitalFlag = 0x13F;  // colony byte: the capital stands here
+    const auto jim = [&](std::size_t n) {
+        auto text = session.assets->language_message("JIMTEXT.LBX", n);
+        return text ? *text : std::string{};
+    };
+    ui::AudienceSystem out{.name = filled(session, kStarSystem, {{0x81, star(session, number)}}),
+                           .heading = jim(kSystemHeading),
+                           .accept = jim(kAccept),
+                           .reject = jim(kReject),
+                           .question = jim(kSystemQuestion)};
+    const save::SaveFile& game = *session.save;
+    const auto strings = session.assets->e_strings();
+    const auto word = [&](const auto& table, std::size_t value) -> std::string {
+        if (!strings || value >= table.size()) {
+            return {};
+        }
+        auto text = (*strings)->at(table[value]);
+        return text ? std::string{*text} : std::string{};
+    };
+    int colonists = 0;
+    if (number < game.stars.size()) {
+        for (const std::uint16_t p : game.stars[number].orbit) {
+            if (p >= game.planets.size() || game.planets[p].colony >= game.colonies.size()) {
+                continue;
+            }
+            const save::Planet& planet = game.planets[p];
+            const save::Colony& colony = game.colonies[planet.colony];
+            if (colony.owner != owner) {
+                continue;
+            }
+            colonists += colony.population;
+            std::string line =
+                word(ui::kPlanetSizeWords, planet.size) + ", " + word(ui::kPlanetClimateWords, planet.type);
+            if (colony.raw[kCapitalFlag] != 0) {
+                out.home = true;
+                line += filled(session, kHomeworld, {});
+            }
+            out.planets.push_back(std::move(line));
+        }
+    }
+    out.colonists = filled(session, kColonists, {{0x82, std::to_string(colonists)}});
+    return out;
 }
 
 struct Shown {
@@ -247,6 +296,9 @@ void set_talk_handlers(Session& session, std::size_t other, ui::AudienceHandlers
             return nullptr;
         }
         return std::move(*screen);
+    };
+    handlers.describe_system = [&session](std::int32_t number) {
+        return describe_system(session, session.viewer, static_cast<std::size_t>(number));
     };
 }
 

@@ -53,6 +53,10 @@ constexpr std::int32_t kEntryPitch = 21;
 // The map picker's heading is one pixel higher and its "cancel" two lower than the main menu's lines (captured).
 constexpr std::int32_t kMapHeadingY = 117;
 constexpr std::int32_t kMapEntryY = 141;
+// The question about an offered system: two entries over the map, the system's lines under it (0x1C8D9).
+constexpr std::int32_t kSystemHeadingY = 101, kSystemEntryY = 122;
+constexpr std::int32_t kSystemNameY = 287, kSystemColonistsY = 291, kSystemPlanetPitch = 14;
+constexpr std::size_t kSystemFont = 3;
 constexpr std::int32_t kMoneyEntryY = 135;
 constexpr std::int32_t kMoneyEntryPitch = 17;
 constexpr std::int32_t kMessageCentreX = 316;
@@ -157,6 +161,8 @@ const AudienceMenuText* menu_text(const AudienceArt& art, const AudienceState& s
         case AudienceLevel::pick:
         case AudienceLevel::exchange_ask:
         case AudienceLevel::request:
+        case AudienceLevel::better:
+        case AudienceLevel::system_ask:
             return &state.pick;
         case AudienceLevel::treaty:
             return &art.treaty_menu;
@@ -168,8 +174,6 @@ const AudienceMenuText* menu_text(const AudienceArt& art, const AudienceState& s
             return &art.surrender_confirm;
         case AudienceLevel::counter:
             return &art.counter_menu;
-        case AudienceLevel::better:
-            return &art.better_menu;
         case AudienceLevel::main:
             break;
     }
@@ -196,6 +200,9 @@ bool level_entry_enabled(const sim::AudienceView& view, AudienceLevel level, std
 // The top of an entry's text: the menus use one pitch, the money picker a tighter one.
 std::int32_t entry_top(const AudienceState& state, std::size_t i) {
     const auto k = static_cast<std::int32_t>(i);
+    if (state.system) {
+        return kSystemEntryY + k * kEntryPitch;
+    }
     if (state.map_pick) {
         return kMapEntryY + k * kEntryPitch;
     }
@@ -672,7 +679,8 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
                                      : state.level == AudienceLevel::counter && state.second_heading
                                          ? art.counter_heading_2
                                          : sub->heading;
-        print_at(surface, fonts, shadowed(normal), kHeadingX, state.map_pick ? kMapHeadingY : kHeadingY, heading);
+        print_at(surface, fonts, shadowed(normal), kHeadingX,
+                 state.system ? kSystemHeadingY : (state.map_pick ? kMapHeadingY : kHeadingY), heading);
         const std::size_t count =
             sub != nullptr ? sub->entries.size() : std::min(view.entry_count, sim::kAudienceEntries);
         for (std::size_t i = 0; i < count; ++i) {
@@ -684,8 +692,19 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
         }
     }
 
-    if (state.map_pick) {
+    if (state.map_pick || state.system) {
         draw_map_box(surface, view);
+    }
+    if (state.system) {
+        render::TextStyle line = style_of(state.system->home ? colours_of(0xFA, 0xFF) : colours_of(0xF8, 0xFD));
+        print_at(surface, fonts, line, kHeadingX, kSystemNameY, state.system->name);
+        std::int32_t y = kSystemColonistsY + fonts.faces[kHeaderFont].height;
+        line.font = kSystemFont;
+        print_at(surface, fonts, line, kHeadingX, y, state.system->colonists);
+        for (const std::string& planet : state.system->planets) {
+            y += kSystemPlanetPitch;
+            print_at(surface, fonts, line, kHeadingX, y, planet);
+        }
     }
 
     draw_message(surface, art, state);
@@ -754,6 +773,7 @@ ScreenHelp AudienceScreen::help() const {
             break;
         case AudienceLevel::counter:
         case AudienceLevel::better:
+        case AudienceLevel::system_ask:
         case AudienceLevel::exchange_ask:
         case AudienceLevel::request:
             break;
@@ -837,6 +857,9 @@ bool AudienceScreen::ask_human_entry(const sim::Command& command, const std::vec
     other_side_ = handlers_.ask_human(command, choices, [this, then = std::move(then)](int entry) {
         restart_scene();  // the scene changes back: a new one, as the other side's was
         then(entry);
+        state_.past.clear();  // it starts with the new words
+        tracked_message_ = state_.message;
+        state_.message_frames = 0;
     });
     return other_side_ != nullptr;
 }
@@ -846,6 +869,7 @@ void AudienceScreen::restart_scene() {
     state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames);
     state_.room = 0;
     state_.cut = true;
+    state_.restarted = true;
     state_.message_frames = 0;
     state_.past.clear();
     state_.pointer.clear();
@@ -1018,8 +1042,12 @@ void AudienceScreen::open_pick(bool demand, std::uint8_t kind) {
             pick_labels_.push_back(tech_label(t));
         }
     } else if (kind == 2) {
+        constexpr std::size_t kBetterTechs = 8;  // the list of a better offer has one short page (0x1BD5B)
         pick_heading_ = art_->gift_menu.heading;
         for (const std::uint16_t t : view_.offers.gift_techs) {
+            if (better_ && pick_values_.size() == kBetterTechs) {
+                break;
+            }
             pick_values_.push_back(t);
             pick_labels_.push_back(tech_label(t));
         }
@@ -1185,6 +1213,10 @@ void AudienceScreen::pick_chosen(std::size_t entry) {
         fill_pick_page();
         return;
     }
+    if (value == -3 && better_) {
+        decline_better();
+        return;
+    }
     if (value == -3) {
         state_.money_pick = false;
         state_.map_pick = false;
@@ -1231,7 +1263,55 @@ void AudienceScreen::begin_better(const sim::Command& proposal) {
     }
     state_.message = text;
     shown_message_ = 0;
+    // Only what he can give has a line (0x1BD5B); with nothing to give the proposal is refused at once.
+    const AudienceMenuText& all = art_->better_menu;
+    const std::array<std::pair<std::uint8_t, bool>, 3> kinds{{{std::uint8_t{3}, !view_.offers.gift_systems.empty()},
+                                                              {std::uint8_t{2}, !view_.offers.gift_techs.empty()},
+                                                              {std::uint8_t{4}, !view_.offers.gift_money.empty()}}};
+    state_.pick = {all.heading, {}};
+    better_kinds_.clear();
+    for (std::size_t i = 0; i < kinds.size() && i < all.entries.size(); ++i) {
+        if (kinds.at(i).second) {
+            better_kinds_.push_back(kinds.at(i).first);
+            state_.pick.entries.push_back(all.entries[i]);
+        }
+    }
+    if (better_kinds_.empty()) {
+        decline_better();
+        return;
+    }
+    state_.pick.entries.push_back(all.entries.back());
     state_.level = AudienceLevel::better;
+    reset_menu();
+}
+
+void AudienceScreen::leave_pick() {
+    state_.money_pick = false;
+    state_.map_pick = false;
+    state_.system.reset();
+}
+
+// He offers nothing more: the other human's refusal, without another change of sides.
+void AudienceScreen::decline_better() {
+    sim::Command proposal = *better_;
+    better_.reset();
+    leave_pick();
+    proposal.consent = false;
+    send_and_show(proposal, false);
+}
+
+// The other human is asked about a system (0x1A1FD). The original changes the sides, but draws the ambassador the first
+// human saw again, not his own, and does not change back after the answer.
+void AudienceScreen::ask_system(const sim::Command& proposal) {
+    restart_scene();
+    leave_pick();
+    better_ = proposal;
+    state_.system = handlers_.describe_system(std::get<sim::ProposeTreaty>(proposal.order).pay_value);
+    state_.pick = {state_.system->heading, {state_.system->accept, state_.system->reject}};
+    state_.message = state_.system->question;
+    tracked_message_ = state_.message;
+    shown_message_ = 0;
+    state_.level = AudienceLevel::system_ask;
     reset_menu();
 }
 
@@ -1241,9 +1321,9 @@ void AudienceScreen::finish_better(std::int32_t value) {
     auto& order = std::get<sim::ProposeTreaty>(proposal.order);
     order.pay_kind = pick_kind_ == 4 ? 1 : (pick_kind_ == 3 ? 2 : 4);
     order.pay_value = static_cast<std::uint16_t>(value);
-    if (order.pay_kind == 2) {  // (the original asks nobody about a system)
-        proposal.consent = true;
-        send_and_show(proposal, false);
+    leave_pick();
+    if (order.pay_kind == 2 && handlers_.describe_system) {
+        ask_system(proposal);
         return;
     }
     if (!ask_human_entry(proposal, {}, [this, proposal](int entry) {
@@ -1419,12 +1499,18 @@ void AudienceScreen::choose(std::size_t entry) {
             }
             break;
         case AudienceLevel::better:
-            if (better_ && entry <= 2) {
-                open_pick(false, entry == 0 ? 3 : (entry == 1 ? 2 : 4));  // a system, a technology, money
-            } else {
-                better_.reset();
-                state_.level = AudienceLevel::main;
-                reset_menu();
+            if (better_ && entry < better_kinds_.size()) {
+                open_pick(false, better_kinds_[entry]);
+            } else if (better_) {
+                decline_better();
+            }
+            break;
+        case AudienceLevel::system_ask:
+            if (better_) {
+                sim::Command command = *std::exchange(better_, std::nullopt);
+                command.consent = entry == 0;
+                leave_pick();
+                send_and_show(command, false);
             }
             break;
         case AudienceLevel::counter:
@@ -1494,7 +1580,10 @@ Transition AudienceScreen::react(const InputEvent& event) {
         }
         if (event.key == Key::escape && escape_leaves_) {
             if (state_.level != AudienceLevel::main && state_.level != AudienceLevel::counter) {
-                better_.reset();
+                if (better_) {
+                    decline_better();
+                    return Transition::stay();
+                }
                 state_.money_pick = false;
                 state_.map_pick = false;
                 state_.level = AudienceLevel::main;  // back out of a submenu
@@ -1542,6 +1631,17 @@ void AudienceScreen::stand_still() {
     state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames);
 }
 
+bool AudienceScreen::next_frame(std::int32_t& clock) noexcept {
+    constexpr std::int32_t kClockPerScreenTick = 18207;  // 18.2065 Hz x 1000: the clock ticks of one 1/60 s
+    constexpr std::int32_t kClockPerFrame = 2 * 60000;   // two 18.2 Hz ticks in the same unit
+    clock += kClockPerScreenTick;
+    if (clock < kClockPerFrame) {
+        return false;
+    }
+    clock -= kClockPerFrame;
+    return true;
+}
+
 Transition AudienceScreen::tick() {
     if (leave_ && handlers_.ask_human) {
         return Transition::pop().fading(true, false);
@@ -1549,13 +1649,9 @@ Transition AudienceScreen::tick() {
     if (state_.still || state_.empty_room) {
         return Transition::stay();
     }
-    constexpr std::int32_t kClockPerScreenTick = 18207;  // 18.2065 Hz x 1000: the clock ticks of one 1/60 s
-    constexpr std::int32_t kClockPerFrame = 2 * 60000;   // two 18.2 Hz ticks in the same unit
-    ticks_ += kClockPerScreenTick;
-    if (ticks_ < kClockPerFrame) {
+    if (!next_frame(ticks_)) {
         return Transition::stay();
     }
-    ticks_ -= kClockPerFrame;
     track_message();
     ++state_.message_frames;
     for (AudiencePastMessage& past : state_.past) {

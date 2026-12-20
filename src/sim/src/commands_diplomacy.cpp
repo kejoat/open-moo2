@@ -923,11 +923,14 @@ CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId play
             loan.gained(rules, dip);
             dip.gain_tech(other, o.give);
             loan.gained(rules, dip);
-            rebuild_exchange_lines(dip, h, other, out);
-            dip.refusal_penalty(h, other);
-            constexpr int kComponent = dip::kRel0 + dip::kRelStep * 2;
-            ts.diplomacy.core.players.w16(h, kComponent + 2 * other,
-                                          ts.diplomacy.core.players.i16(h, kComponent + 2 * other) - 20);
+            // With a human there are no lines to build (that draws) and no patience is lost (docs/re/hotseat.md).
+            if (!is_human_record(ts, other)) {
+                rebuild_exchange_lines(dip, h, other, out);
+                dip.refusal_penalty(h, other);
+                constexpr int kComponent = dip::kRel0 + dip::kRelStep * 2;
+                ts.diplomacy.core.players.w16(h, kComponent + 2 * other,
+                                              ts.diplomacy.core.players.i16(h, kComponent + 2 * other) - 20);
+            }
             out.answer = 1;
         }
     }

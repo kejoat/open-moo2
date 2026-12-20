@@ -7,14 +7,16 @@
 //   <name> <start.GAM> <after.GAM> <step>[; <step>]...        (paths absolute or relative to the case file)
 //
 // `free:0xFROM[-0xTO]` before the steps leaves more bytes of the file out (the reason stands in the case file).
-// Steps: `seat N` the human N sits down, `done` he ends his turn (the last one's `done` runs the turn), anything else
-// is a command (sim::parse_command). Both saves were written by the original on the map of a human: every record, the
+// Steps: `seat N` the human N sits down, `done` he ends his turn (the last one's `done` runs the turn), `skip N` the
+// generator makes N steps (what the scene of a talk draws, docs/re/hotseat.md "Talks of two humans"), anything else is
+// a command (sim::parse_command). Both saves were written by the original on the map of a human: every record, the
 // seed, the date and every byte behind the ship table must be equal, but for the places listed in `kFree`.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -25,6 +27,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/rng.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 using namespace openmoo2;
@@ -135,6 +138,14 @@ TEST_CASE("hotseat: the turns of several humans equal the original's", "[app][ho
                     app::take_seat(session, static_cast<std::uint16_t>(std::stoi(text.substr(5))), session.save_name);
                 INFO((map ? std::string{} : map.error()));
                 REQUIRE(map);
+            } else if (text.starts_with("skip ")) {
+                auto next = std::make_shared<save::SaveFile>(*session.save);
+                sim::Rng rng(next->header.rng_seed);
+                for (int k = std::stoi(text.substr(5)); k > 0; --k) {
+                    (void)rng.next_raw();
+                }
+                next->header.rng_seed = rng.seed();
+                session.save = std::move(next);
             } else if (text == "done") {
                 if (app::finish_seat(session)) {
                     const std::string err = app::end_turn(session);
