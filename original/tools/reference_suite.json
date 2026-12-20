@@ -1149,6 +1149,28 @@
    }
   },
   {
+   "id": "ui-tactical-boarding",
+   "why": "the box after a boarding against DOSBox captures",
+   "tests": [
+    "tactical boarding*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_BOARDING_CASES": "refs:ui-tactical/boarding-cases.txt"
+   }
+  },
+  {
+   "id": "ui-tactical-options",
+   "why": "the options panel and its overlays against DOSBox captures",
+   "tests": [
+    "tactical options*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_OPTIONS_CASES": "refs:ui-tactical/options-cases.txt"
+   }
+  },
+  {
    "id": "ui-planets-trip",
    "why": "",
    "tests": [
