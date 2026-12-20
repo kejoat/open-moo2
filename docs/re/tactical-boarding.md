@@ -52,7 +52,7 @@ differing (one case ignores the CLOSE button, which the capture's pointer lit). 
 
 A raid (RAID instead of CAPTURE) ends with a box of the same frame, whose text is left aligned in the same area (x 150, 327
 wide) and whose height follows the number of lines. The routine is the original's raid (0x37308), which adds up what each
-raider broke. *Verified* (a recorded raid and seven more in the emulator, every pixel of the screen).
+raider broke. *Verified* (a recorded raid and nine in the emulator, every pixel of the screen).
 
 | Line | Content (message numbers) |
 |---|---|
@@ -72,5 +72,5 @@ depends on it), told by the hook `raid_report` and the event `raid`; `ui::raid_r
 
 **Verification:** `original/tools/oracle/tactical_frames.py ... raid SHIP TARGET MARINES` and `capture ...` run the original's routines and
 keep the picture with the box; `tests/ui/tactical_anim_test.cpp` plays the same fight by the rules and compares all 640 x 480
-pixels: 7 raids (25 frames, one of them with the ship's explosion) and 2 captures, no pixel differs. The first raid equals the
+pixels: 9 raids (three of them with the ship's explosion) and 5 captures, no pixel differs. The first raid equals the
 recording in DOSBox.

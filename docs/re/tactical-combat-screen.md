@@ -246,6 +246,8 @@ panel's text windows as in the other screen cases.
 ## Open points
 
 - Cloaked ships.
-- The options panel: the slide's timing is not recorded.
+- The options panel's slide: 21 pages of 7 pixels without any wait in the routine (0x34c42). Measured with two small stubs at its start and end that
+  store the timer word 0x46C (headless DOSBox, three times open and three times closed, 2026-12-20): 1 timer tick each time, so the page flip does not
+  wait for the display there and the speed is the machine's. The remake draws one step for each of its 60 pictures a second (0.35 s).
 - The mirrored facings and the monster pictures are checked only by the code.
 - The nebula background (entry 35, not captured).
