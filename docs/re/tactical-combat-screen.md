@@ -222,8 +222,9 @@ drawn over the finished screen). Everything below is *verified* in the English 1
   visible in the boxes.
 - **Shield arcs:** the lines between the four arcs of the selected ship: from its middle (cell top left + half its size) to the
   edges of the map (x 0..639, y 0..350) in colour 0x54, over the grid, under the ships. For a ship that faces 0 they are the
-  two diagonals through its middle (*verified*); for other facings the line is the facing plus 45 degrees, clockwise from up
-  (*hypothesis*, not recorded).
+  two diagonals through its middle; at the facings 2 and 8 the axes and the diagonals again, the angle growing counter-clockwise
+  from up with the facing (*verified* 2026-12-20: every pixel the ship does not cover is equal). At the odd facings (1, 3, 5) the
+  original's line lies one pixel row off mine in places (its line routine is not read): *open*.
 - **Fast animations** is the flight speed word (the moves and the shots take half the pictures): see `tactical-animations.md`.
 - **Missile warning:** the word that makes a move ask whether the ship may fly into the reach of missiles
   (`tactical-ai.md`, move test).

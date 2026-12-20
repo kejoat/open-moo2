@@ -109,7 +109,7 @@ void draw_tactical_arcs(Surface& surface, render::Point middle, int facing) {
         return k < 8 ? v : -v;
     };
     for (int arc = 0; arc < 4; ++arc) {
-        const int a = facing + 2 + 4 * arc;                  // the line between two arcs, in 22.5 degree steps
+        const int a = -facing + 2 + 4 * arc;                 // the line between two arcs, in 22.5 degree steps
         const std::int32_t dx = sine(a), dy = -sine(a + 4);  // clockwise from up
         const std::int32_t major = std::max(std::abs(dx), std::abs(dy));
         for (std::int32_t t = 0;; ++t) {
