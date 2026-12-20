@@ -43,7 +43,7 @@ the game's time). *static* = read in the code only.
 | command summary window (click on the ship panel) | 1 (3 x 145 in 145 ticks), nothing in it moves | measured | nothing moves |
 | ship design | 2 (3 x 91 in 182 ticks) | measured | pulse, cursor, lights and button repeat per pass (done, #277b) |
 | report window | 2 | *static* | report pulse as the information screen (done, #277; its pass is *static*) |
-| map distances (F9) | **1** (3 runs: 108 passes in 108 ticks, 109 in 109, 87 in 87, 2026-12-20; the line pattern 0x191f30 steps once a pass; the earlier "2 *static*" was wrong) | measured | the lines step 18.2 a second (done, #277c; they had 10 a second) |
+| map distances (F9) | **1** (3 runs: 108 passes in 108 ticks, 109 in 109, 87 in 87, 2026-12-20; the line pattern 0x191f30 steps once a pass; the earlier "2 *static*" was wrong) | measured | the lines still step 10 a second: at 18.2 a second the case with the krebs capture (`ui-map-boxes`, F9 between two named stars) matches at no start phase for all cases at once (a start phase of 5 steps made it pass but broke two others, so the phase depends on what the map did before F9); *open*: model the original's pattern variables 0x191f30 (F9 line, steps once a pass only in F9) and 0x19195e (the map's, steps once a pass, in F9 about 1.4 times) |
 | research box (the field choice) | 2 (3 x 72-73 in 145 ticks), the highlight colour steps once a pass: 8 steps a round | measured | palette wave 9.1 a second, the sequence 9, 17, 25, 33, 39, 31, 23, 15 (same as measured) |
 | research box's line list | 4 | *static* | *open* |
 

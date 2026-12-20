@@ -11,7 +11,6 @@
 #include <string_view>
 
 #include "openmoo2/ui/galaxy_map.hpp"
-#include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -30,8 +29,6 @@ public:
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
-    // How many times the line pattern has stepped (once a pass of the original: 18.2 a second).
-    [[nodiscard]] std::uint32_t pattern_steps() const noexcept { return steps_; }
     void draw(Surface& surface) override;
 
 private:
@@ -40,8 +37,7 @@ private:
     std::optional<std::size_t> from_{};
     std::optional<std::size_t> to_{};  // the last star the pointer was on: the line stays when the pointer leaves it
     StarDistance distance_{};
-    PassClock passes_{};  // one timer tick a pass
-    std::uint32_t steps_ = 0;
+    std::uint32_t ticks_ = 0;
 };
 
 }  // namespace openmoo2::ui

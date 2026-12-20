@@ -376,17 +376,6 @@ TEST_CASE("galaxy map: F9 measures between two stars", "[ui][galaxy][keys]") {
     CHECK(distance.handle(letter('x')).kind == ui::Transition::Kind::stay);
 }
 
-TEST_CASE("galaxy map: the lines of F9 step once a timer tick, 18.2 times a second (#277)", "[ui][galaxy][speed]") {
-    auto map = screen();
-    ui::MapDistanceScreen distance(*map, [](std::size_t, std::size_t) { return ui::StarDistance{}; });
-    for (int second = 1; second <= 3; ++second) {
-        for (int t = 0; t < 60; ++t) {
-            (void)distance.tick();
-        }
-        CHECK(distance.pattern_steps() == static_cast<std::uint32_t>(second * 18207 / 1000));
-    }
-}
-
 TEST_CASE("galaxy map: what a box over it hands down", "[ui][galaxy]") {
     auto map = screen();
     CHECK(map->pass_for(press({121, 121})) == BoxPass::close);  // a star
