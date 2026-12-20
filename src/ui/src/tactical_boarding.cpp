@@ -17,7 +17,7 @@ namespace {
 constexpr int kLines = 7;  // bonuses, start, killed, rule, left, empty, result
 constexpr std::int32_t kPitch = 15;
 constexpr std::int32_t kTextLeft = 150;   // the paragraph's left edge
-constexpr std::int32_t kTextWidth = 327;  // its width (the centred lines)
+constexpr std::int32_t kLineWidth = 346;  // the lines are first centred in this; the widest one then gives the width
 constexpr std::int32_t kTextTop = 42;     // the first line's origin below the box top
 constexpr std::int32_t kTitleTop = 11;
 constexpr std::int32_t kTitleSpacing = 2;
@@ -117,7 +117,9 @@ void draw_tactical_boarding(Surface& surface, const TacticalPanelArt& art, const
     // Line 0: both bonuses, centred as one line, the second at a tab from the line's start.
     const std::string a = art.texts.message(tm_boarding::attacker) + std::to_string(r.bonus_a);
     const std::string d = art.texts.message(tm_boarding::defender) + std::to_string(r.bonus_b);
-    const std::int32_t start = kTextLeft + (kTextWidth - (kBonusTab + render::text_width(fonts, ts, d))) / 2;
+    const std::int32_t bonuses = kBonusTab + render::text_width(fonts, ts, d);
+    const std::int32_t width = (kLineWidth + bonuses) / 2;
+    const std::int32_t start = kTextLeft + (width - bonuses) / 2;
     put(start, 0, a);
     put(start + kBonusTab, 0, d);
     right(kAttackerRight, 1, r.start_a);
@@ -132,7 +134,7 @@ void draw_tactical_boarding(Surface& surface, const TacticalPanelArt& art, const
     right(kAttackerRight, 4, r.left_a);
     right(kDefenderRight, 4, r.left_b);
     const std::string result = boarding_result_text(art.texts, r.result);
-    put(kTextLeft + (kTextWidth - render::text_width(fonts, ts, result)) / 2, 6, result);
+    put(kTextLeft + (width - render::text_width(fonts, ts, result)) / 2, 6, result);
 }
 
 }  // namespace openmoo2::ui
