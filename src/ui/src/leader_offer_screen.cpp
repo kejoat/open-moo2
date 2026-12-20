@@ -197,7 +197,7 @@ void draw_leader_card(Surface& surface, const LeaderOfferArt& art, const sim::Le
     }
     draw_leader_skill_lines(surface, *art.fonts, art.texts, art.rules, art.skill_icons, row.skills,
                             {at.x + kSkillsAt.x, at.y + kSkillsAt.y}, kSkillsWidthAfterTurn, kLeaderTextNormal,
-                            true);  // no % sign (captures)
+                            true);  // no % sign except for the special colony skills (captures)
     const auto box = [&](render::Rect r) { return render::Rect{at.x + r.x, at.y + r.y, r.w, r.h}; };
     draw_centred(surface, *art.fonts, text, box(kTextBox));
     draw_centred(surface, *art.fonts, title, box(kTitleBox));
@@ -234,8 +234,13 @@ Transition LeaderOfferScreen::decide(bool hire) {
 Transition LeaderOfferScreen::handle(const InputEvent& event) {
     const bool click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
     const bool key = event.type == InputEvent::Type::key_down;
+    // The offer after a turn (verified in the original, 2026-12-20, #227/#269): Escape, Enter, space and letters other
+    // than R and H do nothing while the question stands; once it is answered only Enter or a click closes the box
+    // (Escape does not).
+    const bool after_turn = mode_ == LeaderOfferMode::after_turn;
     if (state_ != LeaderOfferState::question) {
-        return click || key ? close(state_ == LeaderOfferState::hired) : Transition::stay();
+        const bool leaves = click || (key && (!after_turn || event.key == Key::enter));
+        return leaves ? close(state_ == LeaderOfferState::hired) : Transition::stay();
     }
     if (click && kLeaderOfferHireField.contains(event.pos)) {
         return decide(true);
@@ -246,7 +251,7 @@ Transition LeaderOfferScreen::handle(const InputEvent& event) {
     if (key && event.key == Key::character && (event.character == 'h' || event.character == 'H')) {
         return decide(true);
     }
-    if (key && (event.key == Key::escape ||
+    if (key && ((event.key == Key::escape && !after_turn) ||
                 (event.key == Key::character && (event.character == 'r' || event.character == 'R')))) {
         return decide(false);
     }

@@ -322,7 +322,9 @@ void draw_leader_skill_lines(Surface& surface, const render::FontSet& fonts, con
         draw_sprite(surface, icons[std::min<std::size_t>(skill.skill / 2, 26)], {at.x + 2, line - 4});
         print(surface, fonts, style, at.x + 2 + 22, line, texts.e_string(static_cast<std::size_t>(entry[4])) + " ");
         std::string value = skill_value_text(entry[5], skill.value);
-        if (without_percent && !value.empty() && value.back() == '%') {
+        // The notice card (a leader's new level, a leader found at a star) prints a skill of the colony leaders'
+        // special kind (table column 0 = 2) with its percent sign and every other without it (three captures, #269).
+        if (without_percent && entry[0] != 2 && !value.empty() && value.back() == '%') {
             value.pop_back();
         }
         print_right(surface, fonts, style, at.x + width - 3, line, value);
