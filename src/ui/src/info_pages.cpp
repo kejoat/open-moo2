@@ -14,31 +14,51 @@ constexpr std::array<std::uint8_t, 3> kPlateRows{179, 177, 177};
 constexpr std::array<std::uint8_t, 3> kPlateLeft{180, 178, 178};
 constexpr std::array<std::uint8_t, 3> kPlateRight{178, 176, 176};
 
-constexpr std::array<Plate, 2> kHistoryPlates{{{220, 60, 609, 122}, {220, 132, 609, 413}}};
-constexpr std::array<Plate, 4> kTechnologyPlates{
-    {{218, 60, 425, 413}, {433, 60, 612, 104}, {433, 114, 612, 254}, {433, 264, 612, 413}}};
-constexpr std::array<Plate, 4> kRacePlates{
-    {{223, 60, 410, 230}, {419, 60, 606, 230}, {223, 243, 410, 413}, {419, 243, 606, 413}}};
+std::array<Plate, 2> history_plates(std::int32_t extra) {
+    return {{{220, 60, 609 + extra, 122}, {220, 132, 609 + extra, 413}}};
+}
+std::array<Plate, 4> technology_plates(const TechnologyPlaces& places) {
+    const std::int32_t left = 433 + places.list;
+    const std::int32_t right = 612 + places.extra;
+    return {
+        {{218, 60, 425 + places.list, 413}, {left, 60, right, 104}, {left, 114, right, 254}, {left, 264, right, 413}}};
+}
 
 // The graph: the axes cross at (238, 390), one tick mark every 10 pixels with these lengths, over and over.
 constexpr std::array<std::int32_t, 10> kTickLength{7, 3, 3, 3, 3, 5, 3, 3, 3, 3};
 constexpr std::int32_t kAxisX = 238;
 constexpr std::int32_t kAxisY = 390;
-constexpr std::int32_t kGraphRight = 588;
+constexpr std::int32_t kGraphSteps = 35;
+constexpr std::int32_t kGraphWidth = 350;
 constexpr std::int32_t kGraphTop = 140;
 
-constexpr std::array<render::Point, 4> kRaceCards{{{226, 64}, {422, 64}, {226, 247}, {422, 247}}};
-constexpr render::Size kRaceCard{183, 164};
+// The race cards: a plate and the corner of its text. There are never more than eight.
+constexpr std::size_t kMostCards = 8;
+constexpr std::int32_t kCardHeight = 164;
+struct RaceCard {
+    Plate plate{};
+    render::Point at{};
+    std::int32_t wider = 0;  // than the original's
+};
+RaceCard race_card(const InfoPlaces& places, std::size_t slot) {
+    const auto columns = static_cast<std::size_t>(places.card_columns());
+    const std::int32_t pitch = places.card_pitch();
+    const std::int32_t x = 223 + pitch * static_cast<std::int32_t>(slot % columns);
+    const std::int32_t y = slot < columns ? 60 : 243;
+    return {{x, y, x + pitch - 9, y + 170}, {x + 3, y + 4}, pitch - 196};
+}
 
-void draw_axes(Surface& surface, const InfoArt& art, const sim::InfoView& view) {
+void draw_axes(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
     std::size_t tick = 0;
-    for (std::int32_t x = kAxisX - 1; x <= kGraphRight; x += 10) {
+    const std::int32_t right = kAxisX + state.places.graph();
+    for (std::int32_t k = 0; k <= kGraphSteps; ++k) {
+        const std::int32_t x = kAxisX - 1 + k * state.places.graph() / kGraphSteps;
         const std::int32_t bottom = kAxisY + kTickLength[tick % kTickLength.size()];
         line(surface, {x, kAxisY - 1}, {x, bottom}, kDarkLine);
         line(surface, {x + 1, kAxisY - 1}, {x + 1, bottom}, kGreenLine);
         ++tick;
     }
-    line(surface, {232, kAxisY}, {kGraphRight, kAxisY}, kGreenLine);
+    line(surface, {232, kAxisY}, {right, kAxisY}, kGreenLine);
     line(surface, {kAxisX - 1, kGraphTop}, {kAxisX - 1, kAxisY + 6}, kDarkLine);
     line(surface, {kAxisX, kGraphTop}, {kAxisX, kAxisY + 6}, kGreenLine);
     tick = 0;
@@ -55,13 +75,13 @@ void draw_axes(Surface& surface, const InfoArt& art, const sim::InfoView& view) 
         const std::int32_t tenth = date % 10;
         const std::string text =
             tenth == 5 ? std::format("{}{}{}", date / 10, art.date_separator, tenth) : std::format("{}", date / 10);
-        print_centred(surface, *art.fonts, small, kAxisX + 1 + 50 * k, 400, text);
+        print_centred(surface, *art.fonts, small, kAxisX + 1 + state.places.graph() * k / 7, 400, text);
     }
 }
 
-void draw_names(Surface& surface, const InfoArt& art, const sim::InfoView& view) {
+void draw_names(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
     const std::size_t count = view.graph_empires.size();
-    const std::int32_t left = count <= 3 ? 351 : (count <= 6 ? 295 : 233);
+    const std::int32_t left = state.places.middle() + (count <= 3 ? 351 : (count <= 6 ? 295 : 233));
     const std::int32_t step = count <= 6 ? 150 : 122;
     for (std::size_t k = 0; k < count; ++k) {
         const auto column = static_cast<std::int32_t>(std::min<std::size_t>(k / 3, 2));
@@ -80,12 +100,14 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
     print(surface, *art.fonts, style(1, kNormal), {246, 138}, std::format("{}", curves.limit));
     for (std::size_t k = view.graph_empires.size(); k-- > 0;) {  // the viewer's curve is on top
         const std::uint8_t colour = kEmpire[view.graph_empires[k].colour][7];
-        std::int32_t x = kAxisX;
-        for (std::size_t i = 0; i + 1 < curves.heights[k].size(); ++i, x += step) {
+        for (std::size_t i = 0; i + 1 < curves.heights[k].size(); ++i) {
+            const auto turn = static_cast<std::int32_t>(i);
+            const std::int32_t x = kAxisX + turn * step * state.places.graph() / kGraphWidth;
+            const std::int32_t next_x = kAxisX + (turn + 1) * step * state.places.graph() / kGraphWidth;
             const std::int32_t y = kAxisY - static_cast<std::int32_t>(curves.heights[k][i]);
             const std::int32_t next = kAxisY - static_cast<std::int32_t>(curves.heights[k][i + 1]);
-            line(surface, {x + 1, y + 1}, {x + step + 1, next + 1}, kDarkLine);
-            line(surface, {x, y}, {x + step, next}, colour);
+            line(surface, {x + 1, y + 1}, {next_x + 1, next + 1}, kDarkLine);
+            line(surface, {x, y}, {next_x, next}, colour);
         }
     }
 }
@@ -144,25 +166,30 @@ void draw(Surface& surface, const InfoSprite& sprite, render::Point at) {
 }
 
 void draw_history_page(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
-    draw_plates(surface, kHistoryPlates);
-    draw_names(surface, art, view);
-    draw_axes(surface, art, view);
+    draw_plates(surface, history_plates(state.places.extra()));
+    draw_names(surface, art, view, state);
+    draw_axes(surface, art, view, state);
     draw_curves(surface, art, view, state);
 }
 
 void draw_technology_page(Surface& surface, const InfoArt& art, const InfoState& state) {
-    draw_plates(surface, kTechnologyPlates);
+    draw_plates(surface, technology_plates(state.technology.places));
     draw_technology_lists(surface, art.technology, state.technology);
 }
 
 void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
-    draw_plates(surface, kRacePlates);
     const render::FontSet& fonts = *art.fonts;
-    for (std::size_t slot = 0; slot < kRaceCards.size(); ++slot) {
-        const std::size_t k = state.race_page * kRaceCards.size() + slot;
-        const render::Point at = kRaceCards[slot];
-        const std::int32_t centre = at.x + 91;
-        surface.set_clip({at.x, at.y, at.x + kRaceCard.w - 1, at.y + kRaceCard.h - 1});
+    const std::size_t cards = state.places.cards();
+    for (std::size_t slot = 0; slot < cards; ++slot) {
+        const std::size_t k = state.race_page * cards + slot;
+        if (k >= kMostCards) {
+            break;
+        }
+        const RaceCard card = race_card(state.places, slot);
+        draw_plates(surface, std::array{card.plate});
+        const render::Point at = card.at;
+        const std::int32_t centre = at.x + 91 + card.wider / 2;
+        surface.set_clip({at.x, at.y, at.x + 182 + card.wider, at.y + kCardHeight - 1});
         if (k >= view.stat_empires.size()) {
             print_centred(surface, fonts, style(4, kNormal), centre, at.y, art.no_contact);
         } else {
@@ -181,7 +208,7 @@ void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& 
             }
         }
         surface.clear_clip();
-        line(surface, {at.x + 10, at.y + 17}, {at.x + 173, at.y + 17}, kNormal[6]);
+        line(surface, {at.x + 10, at.y + 17}, {at.x + 173 + card.wider, at.y + 17}, kNormal[6]);
         if (k < view.stat_empires.size() && view.stat_empires[k].eliminated) {
             render::TextStyle red = style(2, kRed);
             red.outline_style = 4;
@@ -193,10 +220,11 @@ void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& 
 
 std::vector<help::StatisticsHelp> statistics_help(const sim::InfoView& view, const InfoState& state) {
     std::vector<help::StatisticsHelp> out;
-    const std::size_t first = state.race_page * kRaceCards.size();
-    for (std::size_t slot = 0; state.page == InfoPage::races && slot < kRaceCards.size(); ++slot) {
+    const std::size_t first = state.race_page * state.places.cards();
+    for (std::size_t slot = 0; state.page == InfoPage::races && slot < state.places.cards(); ++slot) {
         if (first + slot < view.stat_empires.size()) {
-            out.push_back({{kRaceCards[slot].x, kRaceCards[slot].y + 22}, view.stat_empires[first + slot].picks});
+            const render::Point at = race_card(state.places, slot).at;
+            out.push_back({{at.x, at.y + 22}, view.stat_empires[first + slot].picks});
         }
     }
     return out;

@@ -23,6 +23,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/report_screen.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/wide_info.hpp"
 
 namespace openmoo2::ui {
 
@@ -102,7 +103,7 @@ struct InfoArt {
 struct InfoState {
     InfoPage page = InfoPage::reference;
     std::array<bool, sim::kHistoryGraphs> graphs{true, true, true, true};
-    std::size_t race_page = 0;  // 0: the first four empires, 1: the others
+    std::size_t race_page = 0;  // 0: the first empires, 1: the others
     ReportState technology{};
     std::size_t summary_page = 0;
     // The chosen message of each shown page, -1 = none; the list opens with its first message chosen.
@@ -113,6 +114,10 @@ struct InfoState {
     int hovered = -1;  // main page: the category under the pointer, or kInfoTopicHover + the topic
     std::size_t category_page = 0;
     std::size_t chosen_entry = 0;  // of the open category
+    // A canvas wider than 640 columns: where the parts stand, and the frame in that width. The places of the technology
+    // lists are in `technology`.
+    InfoPlaces places{};
+    std::shared_ptr<const render::Sprite> wide_background{};
 };
 // What the screen opens with: the page and the graphs of the save. The history page never opens without a graph: with
 // none switched on all four go on (verified 2026-12-19, also when the player turns to the page).
@@ -138,11 +143,15 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "info"; }
     [[nodiscard]] ScreenHelp help() const override;
+    [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
 
     [[nodiscard]] const InfoState& state() const noexcept { return state_; }
+
+protected:
+    void canvas_changed() override;
 
 private:
     Transition click(render::Point at);

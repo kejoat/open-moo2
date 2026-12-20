@@ -54,7 +54,7 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 
 - A screen says with `Screen::wide()` that it can use the extra width: the galaxy map, the colonies list, the
   planets list, the fleets screen, the leaders screen, the build screen, the colony screen, the battle screen, the landing scene, the
-  ground combat and the ship design screen do. The screen stack sets
+  ground combat, the ship design screen, the information screen, the race relations and the race report do. The screen stack sets
   `Screen::canvas_width()` before any input or drawing and calls `canvas_changed()` when it changes.
 - The **bottom visible screen** decides: if it is wide, the surface has the canvas width; if not, the surface is the
   640x480 one, drawn by exactly the code of before.
@@ -359,6 +359,38 @@ text panels become wider by half of `extra` each.
   from another column.
 - The boxes for shield, computer, weapon and special system, the warning and the notice stand in the middle in their own size (`in_middle`); the
   whole screen behind them is darkened.
+
+## The information screen and the race report
+
+`ui/wide_info.hpp`: `TechnologyPlaces` for the technology lists, which both screens have, and `InfoPlaces` for the other pages. The plates at the
+left (page buttons, finances; portrait and relations) keep their size, the green field becomes wider, RETURN stays at its right end. The pipes of the
+frame are continued between their clamps (`make_wide_info_background`).
+
+| Page | 640 | 854 (16:9 at 1440p) | 960 (1080p) | 1280 |
+|---|---|---|---|---|
+| Graph | 350 columns for the years shown | 564 | 670 | 990 |
+| Technology lists, pages of the original side by side | 1 | 2 | 2 | 3 |
+| Race statistics, empires at once | 4 | 6 | 6 | 8 |
+| Turn summary, width of a message | 345 | 559 | 665 | 985 |
+| Reference, width of a topic's text | 381 | 595 | 640 | 640 |
+| Reference, width of an entry's text | 186 | 347 | 446 | 630 |
+
+- **Technology lists**: the groups keep the pages of the original's layout; a page of the screen shows two or three of them side by side, as many as the
+  longest tab needs. With a single page the description gets two thirds of the new columns instead. The picture keeps its size and
+  stands in the middle of its box.
+- **Race statistics**: more cards in a row, so from 1032 columns on all eight are seen and MORE is gone. The order is the original's, row by row.
+- **Turn summary**: the messages are broken into lines for the width, so more of them fit on a page.
+- **Reference**: lines of a text get at most 640 pixels, longer ones are hard to read; such a text stands in the middle. The entries of a category stand in two
+  columns from 1060 on; below that they get a few more pixels and need not be squeezed.
+- **Graph**: the same years as in the original over a longer axis.
+- When the width changes, the technology lists show the page with the chosen entry; the other lists begin with their first page.
+
+## The race relations
+
+`ui::RacesPlaces` (`ui/wide_races.hpp`). The portraits with their mood bars stay at the two outer edges in their size. The plates between them become
+wider by half of `extra` each: long lines of a treaty are not squeezed, and more spies stand side by side (6 at 640 columns before their pictures
+overlap, 10 at 854, 12 at 960, 18 at 1280). The three spy mode buttons stand at the left, in the middle and at the right of their plate, the four buttons at the
+bottom right stay together, RETURN stands at the right end; between them the plate above goes on.
 
 ## Tools
 
