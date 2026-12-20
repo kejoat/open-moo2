@@ -3,6 +3,8 @@
 #include "openmoo2/ui/tactical_options.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cstdlib>
 #include <format>
 
 #include "tactical_sprites.hpp"
@@ -12,9 +14,6 @@ namespace {
 
 constexpr std::string_view kArchive = "COMBAT.LBX";
 constexpr std::size_t kEntryBackground = 9, kEntryInfo = 10, kEntryLamp = 2, kEntryDestruct = 3;
-// A click on a lamp's row: the whole width of the picture, 16 pixels from just above the lamp (hypothesis: the
-// original's field sizes are not read yet).
-constexpr std::int32_t kRowAbove = 4, kRowHeight = 16;
 constexpr render::Point kInfoSize{68, 19}, kDestructSize{100, 20};
 
 [[nodiscard]] bool inside(render::Point at, render::Point corner, render::Point size) noexcept {
@@ -42,8 +41,7 @@ TacticalOptionsHit TacticalOptionsPanel::hit(render::Point at) const noexcept {
         return {What::self_destruct};
     }
     for (std::size_t k = 0; k < kTacticalSwitchCount; ++k) {
-        const std::int32_t y = kOptionsOpenY + kLampFirst + static_cast<std::int32_t>(k) * kLampRow - kRowAbove;
-        if (inside(at, {kOptionsX, y}, {kOptionsPictureW, kRowHeight})) {
+        if (at.x >= kLampZoneX1 && at.x <= kLampZoneX2 && at.y >= kLampZoneY[k][0] && at.y <= kLampZoneY[k][1]) {
             return {What::flip, static_cast<TacticalSwitch>(k)};
         }
     }
@@ -97,14 +95,41 @@ void draw_tactical_options(Surface& surface, const TacticalOptionsArt& art, cons
     }
 }
 
+void draw_tactical_arcs(Surface& surface, render::Point middle, int facing) {
+    constexpr std::int32_t kColour = 0x54, kBottom = 350;
+    const std::int32_t kRight = surface.width() - 1;  // a wide canvas: to its edge
+    // sin of 22.5 degrees times k, in thousandths, for k = 0..4 (the rest by symmetry)
+    constexpr std::array<std::int32_t, 5> kSin{0, 383, 707, 924, 1000};
+    const auto sine = [&kSin](int k) {
+        k = ((k % 16) + 16) % 16;
+        const std::int32_t v =
+            kSin[static_cast<std::size_t>(k <= 4 ? k : (k <= 8 ? 8 - k : (k <= 12 ? k - 8 : 16 - k)))];
+        return k < 8 ? v : -v;
+    };
+    for (int arc = 0; arc < 4; ++arc) {
+        const int a = facing + 2 + 4 * arc;                  // the line between two arcs, in 22.5 degree steps
+        const std::int32_t dx = sine(a), dy = -sine(a + 4);  // clockwise from up
+        const std::int32_t major = std::max(std::abs(dx), std::abs(dy));
+        for (std::int32_t t = 0;; ++t) {
+            const std::int32_t x = middle.x + (dx * t + (dx < 0 ? -major / 2 : major / 2)) / major;
+            const std::int32_t y = middle.y + (dy * t + (dy < 0 ? -major / 2 : major / 2)) / major;
+            if (x < 0 || x > kRight || y < 0 || y > kBottom) {
+                break;
+            }
+            surface.pixels().put({x, y}, kColour);
+        }
+    }
+}
+
 void draw_tactical_grid(Surface& surface) {
-    constexpr std::int32_t kW = 640, kH = 351;
-    for (std::int32_t x = 20; x < kW; x += 20) {
+    const std::int32_t kW = surface.width();  // a wide canvas: the whole map width
+    constexpr std::int32_t kH = 351;
+    for (std::int32_t x = 0; x < kW; x += 20) {
         for (std::int32_t y = 0; y < kH; ++y) {
             surface.pixels().put({x, y}, kGridColour);
         }
     }
-    for (std::int32_t y = 20; y < kH; y += 20) {
+    for (std::int32_t y = 0; y < kH; y += 20) {
         for (std::int32_t x = 0; x < kW; ++x) {
             surface.pixels().put({x, y}, kGridColour);
         }

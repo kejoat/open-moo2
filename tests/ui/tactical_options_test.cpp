@@ -72,7 +72,8 @@ void click(ui::TacticalScreen& screen, render::Point at) {
 }
 
 render::Point lamp_row(ui::TacticalSwitch which) {
-    return {ui::kLampX + 2, ui::kOptionsOpenY + ui::kLampFirst + static_cast<int>(which) * ui::kLampRow + 2};
+    const auto& rows = ui::kLampZoneY[static_cast<std::size_t>(which)];
+    return {ui::kLampZoneX1 + 10, (rows[0] + rows[1]) / 2};
 }
 
 void open_panel(ui::TacticalScreen& screen) {

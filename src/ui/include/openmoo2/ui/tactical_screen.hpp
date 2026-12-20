@@ -100,6 +100,9 @@ struct TacticalSetup {
     // The options panel's switches (screen only, not part of the set-up text): the grid lines over the map, and the
     // move boxes (filled rectangles of the current ship's size) under the ships.
     bool grid_lines = false;
+    // The shield switch: the four arcs of the selected ship, as lines from its middle (pixels) with its facing.
+    std::optional<render::Point> arcs_at{};
+    int arcs_facing = 0;
     std::vector<render::ClipRect> legal_boxes{};
     std::map<std::int32_t, std::int32_t> sides{};  // side -> colour for the palette; missing sides: from their ships
     std::vector<TacticalShip> ships{};
