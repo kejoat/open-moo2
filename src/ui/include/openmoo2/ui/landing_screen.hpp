@@ -25,6 +25,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/wide_scenes.hpp"
 
 namespace openmoo2::ui {
 
@@ -87,8 +88,13 @@ struct LandingArt {
 // The text style of the scene (font 4, shadow below in colour 0x50, the colony screen's colour table).
 [[nodiscard]] render::TextStyle landing_text_style() noexcept;
 
-// One picture of the scene with lander frame `frame`.
-void draw_landing_scene(Surface& surface, const LandingArt& art, const LandingTexts& texts, std::size_t frame);
+// The scene's landscape continued at both sides, the same picture as on the colony screen that follows.
+[[nodiscard]] std::shared_ptr<const render::Sprite> wide_landing_backdrop(const LandingArt& art);
+
+// One picture of the scene with lander frame `frame`. On a wider surface `places` says where everything stands and
+// `wide_backdrop` is the continued landscape.
+void draw_landing_scene(Surface& surface, const LandingArt& art, const LandingTexts& texts, std::size_t frame,
+                        const ScenePlaces& places = {}, const render::Sprite* wide_backdrop = nullptr);
 
 class LandingScreen final : public Screen {
 public:
@@ -103,6 +109,7 @@ public:
                   Sound sound = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "landing"; }
+    [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
@@ -110,8 +117,14 @@ public:
     [[nodiscard]] std::size_t frame() const noexcept { return frame_; }
     [[nodiscard]] const Screen* overlay() const noexcept { return overlay_.get(); }
 
+protected:
+    void canvas_changed() override;
+
 private:
     Transition pass_on(Transition t);
+    ScenePlaces places_{};
+    std::shared_ptr<const render::Sprite> wide_backdrop_{};
+    Surface box_{};  // the 640x480 frame the overlay is drawn in on a wide canvas
     std::shared_ptr<const LandingArt> art_;
     LandingTexts texts_;
     Done done_;

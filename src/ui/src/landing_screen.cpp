@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 
 namespace openmoo2::ui {
@@ -152,7 +153,17 @@ render::TextStyle landing_text_style() noexcept {
     return style;
 }
 
-void draw_landing_scene(Surface& surface, const LandingArt& art, const LandingTexts& texts, std::size_t frame) {
+std::shared_ptr<const render::Sprite> wide_landing_backdrop(const LandingArt& art) {
+    ColonyScreenArt colony;
+    colony.base_palette = art.base_palette;
+    colony.stars_palette = art.stars_palette;
+    colony.backdrop_palette = art.backdrop_palette;
+    colony.backdrop = art.backdrop;
+    return wide_colony_backdrop(colony);
+}
+
+void draw_landing_scene(Surface& surface, const LandingArt& art, const LandingTexts& texts, std::size_t frame,
+                        const ScenePlaces& places, const render::Sprite* wide_backdrop) {
     surface.clear_clip();
     surface.fill(0);
     surface.set_palette(art.base_palette);
@@ -162,22 +173,24 @@ void draw_landing_scene(Surface& surface, const LandingArt& art, const LandingTe
         surface.apply(*art.stars_palette);
     }
     if (art.stars) {
-        surface.draw(*art.stars, {0, 0});
+        draw_scene_stars(surface, *art.stars, places);
     }
     if (art.backdrop_palette) {
         surface.apply(*art.backdrop_palette);
     }
-    if (art.backdrop) {
-        surface.draw(*art.backdrop, {0, 0});
+    if (wide_backdrop != nullptr) {
+        surface.draw(*wide_backdrop, {places.middle() - kLandscapeRoom, 0});
+    } else if (art.backdrop) {
+        surface.draw(*art.backdrop, {places.middle(), 0});
     }
     const render::TextStyle style = landing_text_style();
     if (art.fonts) {
         const std::int32_t width = render::text_width(*art.fonts, style, texts.title);
-        render::draw_text(surface.pixels(), *art.fonts, style, {kLandingTitleCentreX - width / 2, kLandingTitleY},
-                          texts.title, nullptr);
+        render::draw_text(surface.pixels(), *art.fonts, style,
+                          {kLandingTitleCentreX + places.middle() - width / 2, kLandingTitleY}, texts.title, nullptr);
     }
     if (frame < art.landers.size() && art.landers[frame]) {
-        surface.draw(*art.landers[frame], {0, 0});
+        surface.draw(*art.landers[frame], {places.middle(), 0});
     }
     if (frame >= kLandingFactsFrame && art.fonts) {
         std::int32_t y = kLandingFactsFirstY;
@@ -200,6 +213,14 @@ LandingScreen::LandingScreen(std::shared_ptr<const LandingArt> art, LandingTexts
     }
 }
 
+void LandingScreen::canvas_changed() {
+    places_ = ScenePlaces::for_width(canvas_width());
+    wide_backdrop_ = places_.extra() > 0 ? wide_landing_backdrop(*art_) : nullptr;
+    if (overlay_) {
+        overlay_->set_canvas_width(canvas_width());
+    }
+}
+
 Transition LandingScreen::pass_on(Transition t) {
     if (t.kind == Transition::Kind::pop) {
         overlay_.reset();
@@ -210,7 +231,11 @@ Transition LandingScreen::pass_on(Transition t) {
 
 Transition LandingScreen::handle(const InputEvent& event) {
     if (overlay_) {
-        return pass_on(overlay_->handle(event));
+        InputEvent in_frame = event;
+        if (in_frame.type != InputEvent::Type::key_down) {
+            in_frame.pos.x -= overlay_->frame_x();
+        }
+        return pass_on(overlay_->handle(in_frame));
     }
     // A left or right click ends the scene; a key does nothing (verified in the original 2026-12-18, #219 and #224),
     // so the first key typed afterwards edits the star name instead of being swallowed here.
@@ -223,6 +248,7 @@ Transition LandingScreen::handle(const InputEvent& event) {
     Transition next = done_ ? done_() : Transition::pop();
     if (next.kind == Transition::Kind::push && next.next) {
         overlay_ = std::move(next.next);
+        overlay_->set_canvas_width(canvas_width());
         return Transition::stay();
     }
     return next;
@@ -246,8 +272,12 @@ Transition LandingScreen::tick() {
 }
 
 void LandingScreen::draw(Surface& surface) {
-    draw_landing_scene(surface, *art_, texts_, frame_);
-    if (overlay_) {
+    draw_landing_scene(surface, *art_, texts_, frame_, places_, wide_backdrop_.get());
+    if (overlay_ && places_.extra() > 0) {
+        box_.take_frame(surface, overlay_->frame_x());
+        overlay_->draw(box_);
+        box_.give_frame(surface, overlay_->frame_x());
+    } else if (overlay_) {
         overlay_->draw(surface);
     }
 }

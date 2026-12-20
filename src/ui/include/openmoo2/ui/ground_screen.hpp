@@ -27,6 +27,7 @@
 #include "openmoo2/ui/ground_model.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/wide_scenes.hpp"
 
 namespace openmoo2::ui {
 
@@ -95,6 +96,7 @@ struct GroundArt {
     std::vector<std::shared_ptr<const render::Sprite>> explosion{};  // COLONY.LBX 7
     std::array<TroopIcons, 2> icons{};                               // RACEICON.LBX, [side][class]
     BuildingSprites buildings{};
+    std::array<ColonyScreenArt::EdgePart, 2> edge_buildings{};
     std::array<std::uint8_t, 2> colour{};
     bool alt_armour = false;  // the defender's
 };
@@ -123,11 +125,13 @@ struct TroopColumn {
 void draw_troop_column(Surface& surface, const render::FontSet& fonts, std::uint8_t colour, const GroundTexts& texts,
                        const TroopColumn& column, const std::shared_ptr<const render::Sprite>& icon, render::Point at);
 
-// The static part: backdrop, boxes with headings, item lines, the columns, the colony's buildings and the title.
+// The static part: backdrop, boxes with headings, item lines, the columns, the colony's buildings and the title. On a
+// wider surface `places` says where everything stands and the colony's art is colony_landscape_art for that place.
 void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts& texts, const GroundModel& model,
-                       const std::array<std::vector<GroundLine>, 2>& lines);
+                       const std::array<std::vector<GroundLine>, 2>& lines, const ScenePlaces& places = {});
 // The troops, beams and explosions of the model's last pass.
-void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundModel& model);
+void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundModel& model,
+                        const ScenePlaces& places = {});
 
 class GroundScreen final : public Screen {
 public:
@@ -138,14 +142,20 @@ public:
                  const sim::InvasionResult& replay, Done done, Sound sound = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "ground-combat"; }
-    [[nodiscard]] ScreenHelp help() const override { return help::ground_combat(); }
+    [[nodiscard]] ScreenHelp help() const override { return places_.ground_help(); }
+    [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const GroundModel& model() const noexcept { return model_; }
 
+protected:
+    void canvas_changed() override;
+
 private:
-    std::shared_ptr<const GroundArt> art_;
+    std::shared_ptr<const GroundArt> given_;  // for 640 columns
+    std::shared_ptr<const GroundArt> art_;    // the same with the landscape at its place on the canvas
+    ScenePlaces places_{};
     GroundTexts texts_;
     std::array<std::vector<GroundLine>, 2> lines_;
     GroundModel model_;

@@ -19,7 +19,7 @@ constexpr std::int32_t kMiddleFrom = 310;  // nobody walks on inside the middle 
 constexpr std::int32_t kMiddleTo = 330;
 constexpr std::size_t kMaxExplosions = 100;
 constexpr std::int32_t kExplosionFrames = 6;
-constexpr std::int32_t kPictureRight = 639;
+constexpr std::int32_t kPictureWidth = 640;  // of the original
 constexpr std::int32_t kPictureBottom = 479;
 
 struct Rifle {
@@ -154,11 +154,11 @@ std::vector<std::uint8_t> beam_colours(const GroundBeam& beam, const Rifle& r) {
 
 // The original's clipping of a line against the picture: first the columns, then the rows, with truncating divisions.
 // Leaves the upper end in `a`.
-bool clip(render::Point& a, render::Point& b) noexcept {
+bool clip(render::Point& a, render::Point& b, std::int32_t right) noexcept {
     if (a.x > b.x) {
         std::swap(a, b);
     }
-    if (b.x < 0 || a.x > kPictureRight) {
+    if (b.x < 0 || a.x > right) {
         return false;
     }
     std::int32_t dx = b.x - a.x;
@@ -167,9 +167,9 @@ bool clip(render::Point& a, render::Point& b) noexcept {
         a.y += -a.x * dy / dx;
         a.x = 0;
     }
-    if (b.x > kPictureRight) {
-        b.y = a.y + (kPictureRight - a.x) * dy / dx;
-        b.x = kPictureRight;
+    if (b.x > right) {
+        b.y = a.y + (right - a.x) * dy / dx;
+        b.x = right;
     }
     if (a.y > b.y) {
         std::swap(a, b);
@@ -208,16 +208,29 @@ GroundAnim ground_anim(int side, UnitState state, int cls, bool alt_armour) noex
     return {23, 27, (side == 0 ? kAttacker : kInfantry)[k]};
 }
 
-std::vector<BeamPixel> ground_beam_pixels(const GroundBeam& beam) {
+GroundBeam ground_beam(const GroundShot& shot) {
+    const Rifle* rifle = rifle_of(shot.rifle);
+    const std::int32_t distance = std::max(std::abs(shot.aim.x - shot.muzzle.x), std::abs(shot.aim.y - shot.muzzle.y));
+    const std::int32_t travelled = distance / 5 * shot.passes;
+    return {.from = along(shot.muzzle, shot.aim, std::clamp(travelled, 0, distance)),
+            .to = along(shot.muzzle, shot.aim, std::min(travelled + (rifle != nullptr ? rifle->length : 0), distance)),
+            .rifle = shot.rifle,
+            .seed = shot.seed};
+}
+
+std::vector<BeamPixel> ground_beam_pixels(const GroundBeam& beam, std::int32_t width) {
     std::vector<BeamPixel> out;
     const Rifle* rifle = rifle_of(beam.rifle);
-    if (rifle == nullptr || beam.from.x == beam.to.x || beam.from.y == beam.to.y) {
-        return out;  // the original draws no level or upright beam
+    // The original draws no level or upright beam. Over a longer way a part of a shot is level more often: there it is
+    // drawn, or the shot would blink.
+    const bool level = beam.from.y == beam.to.y && width <= kPictureWidth;
+    if (rifle == nullptr || beam.from.x == beam.to.x || level) {
+        return out;
     }
     const std::vector<std::uint8_t> colours = beam_colours(beam, *rifle);
     render::Point a = beam.from;
     render::Point b = beam.to;
-    if (!clip(a, b)) {
+    if (!clip(a, b, width - 1)) {
         return out;
     }
     // A line in runs of equal rows (or columns); the first and the last run are about half as long as the others.
@@ -454,22 +467,20 @@ void GroundModel::choose_target(GroundUnit& u, std::size_t slot) {
 
 void GroundModel::add_beam(const GroundUnit& u) {
     const std::uint8_t tech = blocks_[u.side][0x2D];
-    const Rifle* rifle = rifle_of(tech);
-    if (rifle == nullptr) {
+    if (rifle_of(tech) == nullptr) {
         return;
     }
     const GroundUnit& t = of(1 - u.side)[static_cast<std::size_t>(u.target)];
     const render::Point m = muzzle(u, setup_.alt_armour);
     const render::Point aim = aim_point(t, setup_.alt_armour);
-    const render::Point from{u.x + m.x, u.y + m.y};
-    const render::Point to{t.x + aim.x, t.y + aim.y};
-    const std::int32_t distance = std::max(std::abs(to.x - from.x), std::abs(to.y - from.y));
-    const std::int32_t travelled = distance / 5 * u.beam;
     GroundDraw d;
     d.kind = GroundDraw::Kind::beam;
     d.side = u.side;
-    d.beam = {along(from, to, std::clamp(travelled, 0, distance)),
-              along(from, to, std::min(travelled + rifle->length, distance)), tech, rng_.seed()};
+    d.shot = {.muzzle = {u.x + m.x, u.y + m.y},
+              .aim = {t.x + aim.x, t.y + aim.y},
+              .passes = u.beam,
+              .rifle = tech,
+              .seed = rng_.seed()};
     picture_.push_back(d);
 }
 
@@ -667,7 +678,7 @@ void GroundModel::pair_the_dying() {
         }
         if (shooter == nullptr) {
             if (explosions_.size() < kMaxExplosions) {
-                explosions_.push_back({{fallen.x + 15, fallen.y + 15}, 0});
+                explosions_.push_back({{fallen.x + 15, fallen.y + 15}, 0, fallen.side});
             }
             continue;
         }
@@ -683,6 +694,7 @@ void GroundModel::explosions() {
         Explosion& e = explosions_[i];
         GroundDraw d;
         d.kind = GroundDraw::Kind::explosion;
+        d.side = e.side;
         d.at = e.at;
         d.frame = e.frame;
         picture_.push_back(d);

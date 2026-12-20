@@ -181,6 +181,25 @@ Expected<BuildingSprites, std::string> load_building_sprites(Assets& assets, con
     return out;
 }
 
+Expected<std::array<ColonyScreenArt::EdgePart, 2>, std::string> load_edge_buildings(Assets& assets,
+                                                                                    const ColonyLayout& layout) {
+    std::array<ColonyScreenArt::EdgePart, 2> out;
+    for (std::size_t k = 0; k < out.size(); ++k) {
+        const EdgeCell cell = colony_edge_cells()[k];
+        const std::uint8_t id = layout.cell[cell.a][cell.b];
+        if (id == 0 || id > sim::kBuildingFlagCount) {
+            continue;
+        }
+        const auto [archive, entry] = building_entry(id, cell.from_a, cell.from_b);
+        auto sprite = assets.sprite(archive, entry);
+        if (!sprite) {
+            return Unexpected<std::string>{sprite.error()};
+        }
+        out[k] = {{std::move(*sprite), {cell.x, cell.y}}, k == 1};
+    }
+    return out;
+}
+
 Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen_art(Assets& assets,
                                                                                      const sim::ColonyView& view,
                                                                                      const sim::ColonyPanelView* panel,
@@ -267,12 +286,10 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
     for (const EdgeRoad& end : colony_edge_roads(art->layout)) {
         art->edge_roads.push_back({{load(kRoads, end.entry), {end.x, end.y}}, end.right});
     }
-    for (std::size_t k = 0; k < art->edge_buildings.size(); ++k) {
-        const EdgeCell cell = colony_edge_cells()[k];
-        if (const std::uint8_t id = art->layout.cell[cell.a][cell.b]; art->buildings[cell.a][cell.b]) {
-            const auto [archive, entry] = building_entry(id, cell.from_a, cell.from_b);
-            art->edge_buildings[k] = {{load(archive, entry), {cell.x, cell.y}}, k == 1};
-        }
+    if (auto edges = load_edge_buildings(assets, art->layout)) {
+        art->edge_buildings = std::move(*edges);
+    } else {
+        fail(edges.error());
     }
     for (std::size_t s = 0; s < art->layout.satellites.size(); ++s) {
         const auto picture = colony_satellite_picture(art->layout.satellites[s]);

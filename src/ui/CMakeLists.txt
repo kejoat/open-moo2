@@ -120,5 +120,6 @@ openmoo2_add_module(ui
         src/wide_landscape.cpp
         src/wide_leaders.cpp
         src/wide_lists.cpp
+        src/wide_scenes.cpp
         src/wide_tactical.cpp
     DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::render openmoo2::audio)

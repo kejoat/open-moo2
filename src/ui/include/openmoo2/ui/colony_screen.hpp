@@ -156,6 +156,9 @@ void place_colony_art(ColonyScreenArt& art, const ColonyPlaces& places);
 // The BLDG<n>.LBX sprites of a grid's buildings. Errors name the archive, the entry and the problem.
 using BuildingSprites = std::array<std::array<std::shared_ptr<const render::Sprite>, kGridSide>, kGridSide>;
 [[nodiscard]] Expected<BuildingSprites, std::string> load_building_sprites(Assets& assets, const ColonyLayout& layout);
+// What the buildings of the two outermost cells leave out beside the 640 columns.
+[[nodiscard]] Expected<std::array<ColonyScreenArt::EdgePart, 2>, std::string> load_edge_buildings(
+    Assets& assets, const ColonyLayout& layout);
 
 // The layers, separate so tests and the comparison with captures can call each alone. draw_colony_backdrop starts the
 // frame (black, palette, stars, backdrop); the rest draw on top, in the original's order.
