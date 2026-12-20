@@ -12,113 +12,18 @@
 #include <set>
 #include <string>
 
+#include "../new_game_input.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/advanced_start.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2;
+using test::make_input;
+using test::plain_picks;
+using test::rules;
 
 namespace {
-
-sim::GalaxyInputs synthetic_inputs() {
-    sim::GalaxyInputs in;
-    for (int i = 0; i < 829; ++i) {
-        in.star_names.push_back("Star" + std::to_string(i));
-    }
-    for (auto& f : in.fonts) {
-        f.spacing = 1;
-        for (std::size_t c = 0; c < 256; ++c) {
-            f.advance[c] = static_cast<std::uint8_t>(3 + (c % 4));
-        }
-    }
-    in.nebula_width = 120;
-    in.nebula_height = 100;
-    for (auto& m : in.nebula_masks) {
-        m.assign(16 + 40 * 40, 0);
-        m[0] = 40;
-        m[2] = 40;
-        for (std::size_t k = 16; k < m.size(); ++k) {
-            m[k] = (k % 3 == 0) ? 9 : 0;
-        }
-    }
-    return in;
-}
-
-const content::GameRules& rules() {
-    static const content::GameRules r = [] {
-        auto loaded = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
-        REQUIRE(loaded.has_value());
-        return *loaded;
-    }();
-    return r;
-}
-
-std::vector<sim::PickBlock> plain_picks() {
-    std::vector<sim::PickBlock> picks(13);
-    for (std::size_t r = 0; r < picks.size(); ++r) {
-        picks[r][1] = static_cast<std::int8_t>(r % 3);  // some variety between the races
-    }
-    return picks;
-}
-
-save::NewGameStateInput make_input(const sim::NewGameSettings& s, std::uint32_t seed,
-                                   const std::vector<sim::PickBlock>& picks) {
-    static const sim::GalaxyInputs inputs = synthetic_inputs();
-    save::NewGameStateInput in;
-    in.settings = s;
-    in.seed = seed;
-    in.start = sim::new_game_start(rules().new_game, s, 5, 0, seed, picks);
-    const auto galaxy =
-        sim::generate_galaxy(rules().galaxy, inputs, sim::new_game_galaxy_settings(s, in.start, rules().leaders, seed));
-    REQUIRE(galaxy.has_value());
-    in.galaxy = *galaxy;
-    in.human_ruler = "Ruler";
-    in.star_names = inputs.star_names;
-    in.guarded_star_name = "Guard";
-    for (int r = 0; r < 13; ++r) {
-        in.home_star_names.push_back("Home" + std::to_string(r));
-        in.race_names.push_back("Race" + std::to_string(r));
-        for (int k = 0; k < 8; ++k) {
-            in.ruler_names.push_back("Ruler" + std::to_string(r) + "-" + std::to_string(k));
-        }
-    }
-    for (int d = 0; d < 6; ++d) {
-        in.hull_names.push_back("Hull" + std::to_string(d));
-    }
-    in.colony_ship_name = "Settler";
-    in.scout_name = "Eye";
-    for (std::size_t k = 0; k < save::kMonsterKinds; ++k) {
-        in.monster_names[k] = "Monster" + std::to_string(k);
-    }
-    in.leader_pool.resize(save::kPoolLeaders);
-    for (std::size_t i = 0; i < in.leader_pool.size(); ++i) {
-        in.leader_pool[i].fill(0);
-        in.leader_pool[i][0] = 'L';
-        in.leader_pool[i][0x39] = 0xFF;
-        in.leader_pool[i][0x3A] = 0xFF;
-        in.leader_pool[i][0x35] = 0xFF;
-        in.leader_pool[i][0x36] = 0xFF;
-    }
-    in.new_game = &rules().new_game;
-    in.research = &rules().research;
-    in.design = &rules().design;
-    in.economy = &rules().economy;
-    in.leaders = &rules().leaders;
-    in.ai = &rules().ai;
-    in.movement = &rules().movement;
-    in.turn_small = &rules().turn_small;
-    in.diplomacy = &rules().diplomacy;
-    return in;
-}
-
-save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std::uint8_t tech, std::uint32_t seed) {
-    sim::NewGameSettings s;
-    s.players = players;
-    s.galaxy_size = size;
-    s.tech_level = tech;
-    return make_input(s, seed, plain_picks());
-}
 
 constexpr std::size_t kApps = 0x117;         // the state of every technology in the player record
 constexpr std::size_t kBuildings = 0x136;    // the building flags in the colony record
@@ -179,17 +84,7 @@ TEST_CASE("new game state: the turn loop runs on it and the result writes and re
     REQUIRE(built.has_value());
     auto state = save::to_turn_state(*built, "test");
     REQUIRE(state.has_value());
-    sim::TurnRules turn_rules;
-    turn_rules.economy = rules().economy;
-    turn_rules.research = rules().research;
-    turn_rules.diplomacy = rules().diplomacy;
-    turn_rules.espionage = rules().espionage;
-    turn_rules.leaders = rules().leaders;
-    turn_rules.events = rules().events;
-    turn_rules.council = rules().council;
-    turn_rules.movement = rules().movement;
-    turn_rules.ai = rules().ai;
-    turn_rules.small = rules().turn_small;
+    const sim::TurnRules turn_rules = test::turn_rules();
     for (int turn = 0; turn < 3; ++turn) {
         const sim::TurnReport report = sim::run_turn(*state, turn_rules);
         INFO("turn " << turn << ": " << report.error);
