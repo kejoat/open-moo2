@@ -14,7 +14,7 @@ body is 7 lines of 15 pixels). The map behind it is the screen as it was; the pa
 | Line | Content (message numbers of the player's data) |
 |---|---|
 | title | message 0x30 + the boarded ship's name, centred on x 320 (font 5, spacing 2) |
-| 0 | message 0x5c + the capturing side's bonus, a tab 175 pixels from the start of the line, message 0x5d + the other side's bonus; the line is centred in a text area 327 pixels wide from x 150 |
+| 0 | message 0x5c + the capturing side's bonus, a tab 175 pixels from the start of the line, message 0x5d + the other side's bonus; the line is centred in a text area from x 150 that is (346 + the line's own width) / 2 pixels wide: 327 with the English texts and two bonuses of 10, 331 with the German ones |
 | 1 | marines sent (right edge x 230) and marines defending (right edge x 405) |
 | 2 | marines lost, then message 0x64 (starts at 232); the defenders' number and word the same, 175 pixels to the right |
 | 3 | rules `-------` at x 198 and x 373 |
