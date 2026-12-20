@@ -251,9 +251,10 @@ public:
     Transition order(const sim::TacticalOrder& order);
 
     [[nodiscard]] const TacticalSetup& setup() const noexcept { return setup_; }
-    [[nodiscard]] bool auto_on() const noexcept;    // the computer plays the viewer's side
-    [[nodiscard]] bool waiting() const;             // a ship of the human player waits for an order
-    [[nodiscard]] bool animating() const noexcept;  // frames of an animation are still to be shown
+    [[nodiscard]] bool auto_on() const noexcept;      // the computer plays the viewer's side
+    [[nodiscard]] bool waiting() const;               // a ship of the human player waits for an order
+    [[nodiscard]] bool animating() const noexcept;    // frames of an animation are still to be shown
+    [[nodiscard]] bool box_waiting() const noexcept;  // a box (after a boarding) waits for a click or a key
     [[nodiscard]] bool ended() const noexcept { return ended_; }
     [[nodiscard]] const TacticalOptionsPanel& options() const noexcept { return options_; }
     [[nodiscard]] const TacticalRun* run() const noexcept { return run_.get(); }

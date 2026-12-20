@@ -313,6 +313,12 @@ Played play(std::string_view battle, bool animations, bool skip, std::int32_t ca
     constexpr std::int64_t kLongest = 4'000'000;
     for (; (!screen.ended() || screen.animating()) && out.ticks < kLongest; ++out.ticks) {
         screen.tick();
+        if (screen.box_waiting()) {  // the box after a boarding waits for the player
+            ui::InputEvent click;
+            click.type = ui::InputEvent::Type::mouse_down;
+            click.button = ui::MouseButton::left;
+            screen.handle(click);
+        }
         out.animated = out.animated || screen.animating();
         if (screen.waiting()) {
             type('a');

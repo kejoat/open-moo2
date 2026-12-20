@@ -705,6 +705,10 @@ bool TacticalScreen::playable() const noexcept {
     return run_ && run_->combat != nullptr && run_->rules != nullptr && !ended_;
 }
 
+bool TacticalScreen::box_waiting() const noexcept {
+    return player_ && !player_->empty() && frame_shown_ && player_->front().modal;
+}
+
 bool TacticalScreen::animating() const noexcept {
     return player_ && !player_->empty();
 }
