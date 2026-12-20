@@ -873,6 +873,17 @@
    }
   },
   {
+   "id": "ui-ground-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "ground combat screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_GROUND_CASES": "refs:ui-ground/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-landing",
    "why": "screens against DOSBox captures",
    "tests": [
@@ -881,6 +892,17 @@
    "env": {
     "MOO2_LBX_DIR": "game",
     "OPENMOO2_LANDING_CASES": "refs:ui-landing/cases.txt"
+   }
+  },
+  {
+   "id": "ui-landing-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "landing scene*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_LANDING_CASES": "refs:ui-landing/cases-de.txt"
    }
   },
   {
@@ -1137,6 +1159,17 @@
    }
   },
   {
+   "id": "ui-popup-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "star system popup*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_POPUP_CASES": "refs:ui-popup/cases-de.txt"
+   }
+  },
+  {
    "id": "ui-tactical-screen",
    "why": "screens against DOSBox captures",
    "tests": [
@@ -1146,6 +1179,18 @@
     "MOO2_LBX_DIR": "game",
     "OPENMOO2_TACTICAL_BATTLES": "refs:tactical-battles",
     "OPENMOO2_TACTICAL_CASES": "refs:ui-tactical/cases.txt"
+   }
+  },
+  {
+   "id": "ui-tactical-de",
+   "why": "the same with the German data (#272)",
+   "tests": [
+    "tactical screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_TACTICAL_CASES": "refs:ui-tactical/cases-de.txt",
+    "OPENMOO2_TACTICAL_BATTLES": "refs:tactical-battles"
    }
   },
   {

@@ -38,14 +38,20 @@ by it (kept as `pending-272.txt` until merged).
 | ui-turn-windows | windows after a turn (science, advisor, arrival, battle report ...) | 47 | 19 | 0 |
 | total | | 1299 | 277 | 33 |
 
-## Without a German case yet
+## Without a German case yet (state 2026-12-20, round three)
 
 | Screen | Why |
 |---|---|
-| tactical battle screen, ground combat, landing scene and its questions | the original needs a battle or an invasion to be played to reach them; the texts on them are few and come from the same tables as the screens above |
-| star system popup | the German captures differ from the remake in the same pixels as the English ones when the clicks are repeated in one session (the explored state of a star after earlier clicks); the static popups of the English group have no German twin yet |
-| planets list notice box, the research box's tech detail page | not reached with the clicks of the English cases |
+| tactical screen: options box, scan window, report after a fight | the options box and its words are pictures of the data (English words also in the German original); the remake has no options box yet (#252, other agents); the main screen with the panel texts equals the German capture (1 case) |
+| star popup of a star with several planets (second capture of the same star) | one planet's rotation picture of the German captures cannot be matched by any value of the planet counter (111 pixels), the English captures of the same star can; open |
+| planets list notices after a colonise order, the research box's tech detail page | not reached with the clicks of the English cases |
 | windows after a turn, custom race boxes, names in battles, hire window | worked on in `feat-turn-compare` |
+
+Round three added (pending lists `pending-272c.txt`, German data): ground combat 10 frames of one fight (ui-ground), landing scene and
+name prompt (ui-landing), colonise question over the map (ui-build), star popups of unexplored stars with and without an all-seeing
+viewer (ui-popup 3), tactical main screen with the panel (ui-tactical 1), planets list notice box (ui-planets 1). English
+cases of round three (`pending-272c-en.txt`): the planets list's scanned star after a restriction click (ui-planets 3), the
+popup of an unexplored star for an all-seeing viewer (ui-popup 1).
 
 ## What the German comparison found
 
@@ -62,3 +68,16 @@ by it (kept as `pending-272.txt` until merged).
 Rules window, settings (all pages), list of keys, tooltips, the wide lists' headings were looked at in 640 and 1280
 columns with the German data: nothing is cut off and every text is German; the longest explanation of the Rules
 window (a fix with several sentences) uses all six lines of its box.
+
+## Round three: the two differences in behaviour (also with English data)
+
+3. **Planets list, scanned star after a restriction click** (87 pixels): not a rule difference. The original forgets the
+   scanned star when a restriction or sort click replaces the list (code: the rebuild sets the scanned value to "none", the
+   remake did the same) and then follows the pointer: while it moves from the button to the next place it crosses the
+   rows and the last row it touched is scanned again (the first row of the new list in the capture). The earlier
+   remake script jumped the pointer, the original's moved on a straight line. Three English cases record the rule
+   (path over rows ending on a row; path along the panel without a row: no scanned star).
+4. **Star popup: explored view of a star the viewer has not explored** (also English): not about repeated clicks. The
+   original's view check also allows a viewer whose all-seeing byte or lore byte is set (not a black hole); the sample
+   saves have that byte set for the human. `to_star_system_view` now does the same; the galaxy map still names such
+   stars in brackets. Cases: English and German popup of an unexplored star, with the byte set and cleared.
