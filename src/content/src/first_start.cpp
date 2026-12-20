@@ -131,18 +131,21 @@ SourceCheck check_source(const Candidate& source, const EditionTable& table, con
     out.source = source;
     out.label = to_utf8(source.root);
     try {
-        const PreparedSource prepared = prepare_source(source.root, options);
+        PreparedSource prepared = prepare_source(source.root, options);
         out.label = prepared.label;
-        out.detection = detect(prepared.root, table);
+        out.detection = detect(prepared.root, table, options.progress, options.on_file);
+        out.prepared = std::make_shared<PreparedSource>(std::move(prepared));
         out.readable = true;
         out.missing = missing_files(table, out.detection);
     } catch (const ImportError& e) {
         out.error_code = e.code();
         out.error = e.what();
+        out.error_message = e.message();
         OPENMOO2_LOG_INFO("content", "source '{}' not usable: {}", out.label, e.what());
     } catch (const std::exception& e) {
         out.error_code = "io-error";
         out.error = e.what();
+        out.error_message = {"", {}, e.what()};
         OPENMOO2_LOG_WARN("content", "source '{}': {}", out.label, e.what());
     }
     return out;

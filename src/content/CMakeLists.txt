@@ -12,6 +12,7 @@ openmoo2_add_module(content
         src/galaxy_inputs.cpp
         src/new_game_data.cpp
         src/importer.cpp
+        src/message_text.cpp
         src/prepared.cpp
         src/rule_set.cpp
         src/paths.cpp

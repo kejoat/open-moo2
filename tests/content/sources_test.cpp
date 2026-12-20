@@ -47,7 +47,9 @@ std::string read_file(const fs::path& p) {
 }
 
 std::string dummy(const std::string& name, int variant) {
-    return "dummy of " + name + " variant " + std::to_string(variant) + std::string(300 + name.size(), 'y');
+    // Starts with a valid empty LBX header: the dummies are sound archives (#292).
+    return std::string("\0\0\xAD\xFE\0\0\0\0\x0C\0\0\0", 12) + "dummy of " + name + " variant " +
+           std::to_string(variant) + std::string(300 + name.size(), 'y');
 }
 
 // "cd": a box CD (1.30 English texts); "en": an English 1.31 install; "old": an older data set (pre 1.31).

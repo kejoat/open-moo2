@@ -15,6 +15,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
+#include "openmoo2/formats/lbx.hpp"
 
 namespace openmoo2::content {
 namespace {
@@ -163,7 +164,8 @@ std::string_view to_string(Match match) noexcept {
 std::string hash_file(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
-        throw ImportError("io-error", std::format("cannot open '{}' for reading", to_utf8(path)));
+        throw ImportError("io-error", std::format("cannot open '{}' for reading", to_utf8(path)), "open-read",
+                          {to_utf8(path)});
     }
     Sha256 h;
     std::vector<char> buffer(1U << 20);
@@ -176,7 +178,8 @@ std::string hash_file(const std::filesystem::path& path) {
         }
     }
     if (!in.eof()) {
-        throw ImportError("io-error", std::format("read error in '{}' after {} bytes", to_utf8(path), h.size()));
+        throw ImportError("io-error", std::format("read error in '{}' after {} bytes", to_utf8(path), h.size()),
+                          "read-error", {to_utf8(path), std::to_string(h.size())});
     }
     return to_hex(h.finish());
 }
@@ -226,7 +229,8 @@ void report_against_131(const EditionTable& table, Detection& d,
 
 }  // namespace
 
-Detection detect(const std::filesystem::path& data_root, const EditionTable& table, const ProgressFn& progress) {
+Detection detect(const std::filesystem::path& data_root, const EditionTable& table, const ProgressFn& progress,
+                 const FileFn& on_file) {
     OPENMOO2_LOG_SCOPE("content::detect", "root={}", to_utf8(data_root));
     Detection d;
     d.data_root = data_root;
@@ -235,7 +239,8 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
     std::filesystem::directory_iterator it(data_root, ec);
     if (ec) {
         throw ImportError("source-not-found",
-                          std::format("cannot read folder '{}': {}", to_utf8(data_root), ec.message()));
+                          std::format("cannot read folder '{}': {}", to_utf8(data_root), ec.message()),
+                          "folder-unreadable", {to_utf8(data_root), ec.message()});
     }
     std::map<std::string, SourceFile> by_name;
     std::optional<std::filesystem::path> patch_exe;
@@ -254,17 +259,21 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
         const auto size = static_cast<std::uint64_t>(entry.file_size(e2));
         if (e2) {
             throw ImportError("io-error",
-                              std::format("cannot get the size of '{}': {}", to_utf8(entry.path()), e2.message()));
+                              std::format("cannot get the size of '{}': {}", to_utf8(entry.path()), e2.message()),
+                              "size-unknown", {to_utf8(entry.path()), e2.message()});
         }
         const auto [pos, inserted] = by_name.try_emplace(name, SourceFile{name, entry.path(), size, "", false});
         if (!inserted) {
-            throw ImportError("no-game-data", std::format("two files differ only in letter case: '{}' and '{}'",
-                                                          to_utf8(pos->second.path), to_utf8(entry.path())));
+            throw ImportError("no-game-data",
+                              std::format("two files differ only in letter case: '{}' and '{}'",
+                                          to_utf8(pos->second.path), to_utf8(entry.path())),
+                              "case-clash", {to_utf8(pos->second.path), to_utf8(entry.path())});
         }
         d.total_bytes += size;
     }
     if (by_name.empty()) {
-        throw ImportError("no-game-data", std::format("no *.LBX files in '{}'", to_utf8(data_root)));
+        throw ImportError("no-game-data", std::format("no *.LBX files in '{}'", to_utf8(data_root)), "no-lbx-in",
+                          {to_utf8(data_root)});
     }
 
     if (patch_exe) {
@@ -283,10 +292,20 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
     std::vector<std::uint32_t> hash_mask;  // per source file: profiles whose entry equals the file
     for (auto& [name, file] : by_name) {
         std::uint32_t mask = 0;
+        if (on_file) {
+            on_file(name);
+        }
+        // The structure first (header and offset table only): a cut-off archive is damaged, not another version.
+        if (const auto layout = formats::check_lbx_layout(file.path); !layout) {
+            file.damage_code = std::string(formats::to_string(layout.error().code));
+            file.damage = layout.error().message;
+            OPENMOO2_LOG_INFO("content", "damaged: {}", file.damage);
+        }
         if (const auto rows = rows_by_name.find(name); rows != rows_by_name.end()) {
             const bool size_known =
                 std::ranges::any_of(rows->second, [&](std::size_t r) { return table.files[r].size == file.size; });
-            if (size_known) {  // hash only files whose size can match: cheap rejection of modded files
+            if (size_known &&
+                file.damage.empty()) {  // hash only files whose size can match: cheap rejection of modded files
                 file.sha256 = hash_file(file.path);
                 for (const std::size_t r : rows->second) {
                     if (table.files[r].sha256 == file.sha256) {
@@ -357,6 +376,21 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
 
     if (d.pre_131) {
         report_against_131(table, d, name_mask);
+    }
+
+    // Damaged files that the edition needs (those it does not know are only skipped by the importer).
+    const std::optional<std::size_t> best_profile = d.match != Match::unknown && !d.scores.empty()
+                                                        ? std::optional<std::size_t>(d.scores.front().profile)
+                                                        : std::nullopt;
+    for (const SourceFile& f : d.files) {
+        if (f.damage.empty()) {
+            continue;
+        }
+        const auto nm = name_mask.find(f.name);
+        const bool needed = nm != name_mask.end() && (!best_profile || ((nm->second >> *best_profile) & 1U) != 0);
+        if (needed) {
+            d.damaged.push_back({f.name, f.damage_code, f.damage, f.size});
+        }
     }
 
     for (const auto& [table_name, lang] : kLanguageTables) {

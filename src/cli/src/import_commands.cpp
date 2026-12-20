@@ -149,7 +149,14 @@ void add_detection(Fields& f, const std::string& prefix, const c::Detection& d, 
                        std::format("{}: {} match, {} differ, {} missing, {} extra", table.profiles[s.profile].id,
                                    s.matching, s.different, s.missing, s.extra));
     }
-    f.emplace_back(prefix + "importable", d.importable() ? "yes" : "no");
+    // Damaged data files (cut-off or not an archive): "broken", not "another version" (issue #292).
+    std::string damaged;
+    for (const c::DamagedFile& bad : d.damaged) {
+        damaged += (damaged.empty() ? "" : ", ") + std::format("{} ({})", bad.name, bad.code);
+    }
+    f.emplace_back(prefix + "damaged_files", std::to_string(d.damaged.size()));
+    f.emplace_back(prefix + "damaged", damaged);
+    f.emplace_back(prefix + "importable", d.importable() && d.intact() ? "yes" : "no");
 }
 
 CommandResult detect_command(const CommandContext& ctx) {
@@ -249,6 +256,7 @@ CommandResult run_command(const CommandContext& ctx) {
                 f.emplace_back("english_texts", r.english_texts);
                 f.emplace_back("english_texts_note", r.english_texts_note);
                 f.emplace_back("text_files_replaced", join(r.text_files_replaced));
+                f.emplace_back("damaged_replaced", join(r.damaged_replaced));
                 f.emplace_back("text_source", r.text_source);
                 f.emplace_back("english_texts_source", r.english_texts_source);
                 f.emplace_back("german_texts", r.german_texts);
@@ -270,8 +278,8 @@ CommandResult run_command(const CommandContext& ctx) {
                 return {.data = std::move(f)};
             } catch (const c::ImportError& e) {
                 // Automatic discovery: try the next installation when this one is not usable.
-                const bool unusable =
-                    e.code() == "unknown-edition" || e.code() == "no-game-data" || e.code() == "source-not-found";
+                const bool unusable = e.code() == "unknown-edition" || e.code() == "no-game-data" ||
+                                      e.code() == "source-not-found" || e.code() == "damaged-files";
                 if (!o.sources.empty() || !unusable) {
                     throw;
                 }

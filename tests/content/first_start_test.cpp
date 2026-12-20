@@ -96,11 +96,14 @@ TEST_CASE("check source: a disc image is read through a scratch folder that is r
     c::PrepareOptions po;
     po.scratch_dir = root / "scratch";
     fs::create_directories(po.scratch_dir);
-    const c::SourceCheck r = c::check_source({c::SourceKind::disc_image, root / "game.iso", "test"}, table, po);
-    REQUIRE(r.readable);
-    CHECK(r.importable());
-    CHECK(r.label.find("game.iso") != std::string::npos);
-    CHECK(fs::is_empty(po.scratch_dir));
+    {
+        const c::SourceCheck r = c::check_source({c::SourceKind::disc_image, root / "game.iso", "test"}, table, po);
+        REQUIRE(r.readable);
+        CHECK(r.importable());
+        CHECK(r.label.find("game.iso") != std::string::npos);
+        CHECK_FALSE(fs::is_empty(po.scratch_dir));  // kept for the import: the image is read once
+    }
+    CHECK(fs::is_empty(po.scratch_dir));  // and gone with the result
     const c::SourceCheck broken = c::check_source({c::SourceKind::disc_image, root / "nothing.iso", "test"}, table, po);
     CHECK_FALSE(broken.readable);
     CHECK_FALSE(broken.error.empty());

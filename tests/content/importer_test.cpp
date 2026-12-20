@@ -39,7 +39,9 @@ std::string read_file(const fs::path& p) {
 
 // Content of the dummy file `name` in "variant" v.
 std::string dummy(const std::string& name, int v = 0) {
-    return "dummy data of " + name + " variant " + std::to_string(v) + std::string(100 + name.size(), 'x');
+    // Starts with a valid empty LBX header: the dummies are sound archives (#292).
+    return std::string("\0\0\xAD\xFE\0\0\0\0\x0C\0\0\0", 12) + "dummy data of " + name + " variant " +
+           std::to_string(v) + std::string(100 + name.size(), 'x');
 }
 
 constexpr std::array<const char*, 4> kNames{"FONTS.LBX", "MAINMENU.LBX", "HESTRNGS.LBX", "HGSTRNGS.LBX"};
@@ -337,7 +339,7 @@ TEST_CASE("import: copy, verify, idempotent, dry run", "[content][import]") {
     }
 
     SECTION("stale files of an earlier import are removed, foreign files stay") {
-        write_file(root / "src" / "EXTRA.LBX", "extra");
+        write_file(root / "src" / "EXTRA.LBX", dummy("EXTRA.LBX"));
         opt.allow_unknown = true;  // 4 of 5 files match: too few for "close"
         (void)c::import_data(opt, table);
         write_file(data / "MINE.TXT", "mine");
@@ -373,7 +375,7 @@ TEST_CASE("import: errors name the path and values", "[content][import]") {
     opt.source = root / "nope";
     CHECK_THROWS_AS(c::import_data(opt, table), c::ImportError);
 
-    write_file(root / "unknown" / "OTHER.LBX", "other");
+    write_file(root / "unknown" / "OTHER.LBX", dummy("OTHER.LBX"));
     opt.source = root / "unknown";
     try {
         (void)c::import_data(opt, table);

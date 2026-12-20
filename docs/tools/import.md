@@ -82,6 +82,26 @@ older) prints one message after the import: the English texts are not the final 
 `classic_texts_warning` (`yes`/`no`: the condition holds) and `classic_warning` (the message, empty if already shown or
 not needed) carry it for `--json`.
 
+## Damaged files: broken is not "another version" (#292)
+
+A data file is judged twice: by its hash (is it a known version of the file?) and by its structure (is it an archive at
+all?). The structure check reads only the header and the offset table of every `*.LBX` file, so it costs next to
+nothing. A file whose own table points behind the end of the file (a cut-off download or copy), whose table is
+truncated or faulty, that is far too short, that starts with another signature or that cannot be opened is
+**damaged**. A file that merely has an unknown hash (a patch, a modification) passes the check and stays "with
+differences": the import still works.
+
+A source with damaged files that the edition needs is **not imported from this source alone**: `run` stops with the
+error `damaged-files` (exit 1; the message names the files and what helps), and `detect` shows `importable: no`,
+`damaged_files` (count) and `damaged` (`NAME (reason code)`, comma separated; the codes are the `formats` LBX error
+names: `offset-beyond-file`, `table-truncated`, `too-short`, `bad-magic`, `first-offset-in-table`,
+`offsets-out-of-order`, `io`). **What helps:** give a second source that has a good copy of every damaged file (the disc,
+another install) as a further `--source`; the importer takes exactly those files from there (only if the file is a
+sound archive and its hash is a known one of the table), notes it in `notes` and lists the names in
+`damaged_replaced`. Damaged files the edition does not use (extra files) are left out with a note. `--allow-unknown`
+imports the damaged files as they are (with a note); without `--source` a damaged installation is skipped like an
+unknown one and the next one is tried.
+
 ## Older data (1.1, 1.2, 1.30) (#39)
 
 All official versions are recognised (ADR 0001). Data older than 1.31 (`cd-1.1`, `cd-1.30`, `installed-1.2-en`) is
@@ -142,11 +162,11 @@ Success: `{"ok": true, "data": {...}}`, all values strings. Failure: `{"ok": fal
 `detect`: `sources` (count) and per source `N` (from 1): `source.N.kind` (`gog`, `steam`, `folder`), `.path`, `.origin`,
 `.data_root`, `.edition` (id or `unknown`), `.edition_label`, `.match`, `.languages` (comma separated),
 `.language_hint`, `.community_patch`, `.community_patch_build`, `.community_patch_folder` (`yes` when `150/ENABLE.CFG` exists), `.community_patch_overlay_lbx`, `.files`, `.known_files`, `.bytes`, `.closest` (best edition with counts),
-`.importable` (`yes`/`no`), `.edition_english_texts`, `.pre_1_31` (`yes`/`no`), and for older data `.differs_from_1_31` and `.missing_for_1_31` (counts); `.error` instead when an automatically found source cannot be read.
+`.importable` (`yes`/`no`; `no` also for a copy with damaged files), `.damaged_files`, `.damaged` (see above), `.edition_english_texts`, `.pre_1_31` (`yes`/`no`), and for older data `.differs_from_1_31` and `.missing_for_1_31` (counts); `.error` instead when an automatically found source cannot be read.
 
 `run`: `source` (folder, or the image with its volume name), `source_kind` (`folder`, `disc-image`, `patch-archive` for an extra source, `gog`, `steam`), the edition fields as above (no prefix; the edition's English text level is `edition_english_texts`), `data_dir`, `dry_run`, `copied` (with
 `--dry-run`: would be copied), `skipped` (already correct), `removed` (files of an earlier import the source no longer
-has), `bytes_copied`, `manifest` (path, empty for a dry run), `english_texts`, `english_texts_note`, `text_files_replaced`, `text_source`, `english_texts_source`, `german_texts` (`1.31`/`1.30`, empty without German files), `german_texts_source`, `classic_texts_warning`, `classic_warning`, `notes` (` | ` separated). Without `--source` the discovered installations are tried
+has), `bytes_copied`, `manifest` (path, empty for a dry run), `english_texts`, `english_texts_note`, `text_files_replaced`, `damaged_replaced`, `text_source`, `english_texts_source`, `german_texts` (`1.31`/`1.30`, empty without German files), `german_texts_source`, `classic_texts_warning`, `classic_warning`, `notes` (` | ` separated). Without `--source` the discovered installations are tried
 in order (GOG, Steam) until one imports.
 
 `verify`: `data_dir`, `edition`, `edition_label`, `languages`, `files`, `ok`, `missing`, `different`. Fails with
@@ -162,7 +182,7 @@ It is written one file per line; `verify` reads that layout.
 ### Error codes
 
 `source-not-found`, `disc-image-unsupported` (NRG and other types, bad MDS), `archive-invalid`, `archive-unsupported` (zip methods other than stored/deflate), `patch-only-source`, `disc-image-invalid` (damaged image, not ISO 9660, raw sector without sync), `no-game-data`, `no-source-found` (exit 3), `unknown-edition`,
-`io-error`, `verify-failed`, `target-inside-source`, `no-manifest` (exit 3), `bad-manifest`, `usage` (exit 2).
+`io-error`, `verify-failed`, `damaged-files` (#292), `target-inside-source`, `no-manifest` (exit 3), `bad-manifest`, `usage` (exit 2).
 
 ## How it is built
 
