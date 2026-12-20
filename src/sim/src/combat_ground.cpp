@@ -39,6 +39,23 @@ bool Combat::human_slot(int owner) const {
     return owner < 8 && s_.players.u8(owner, pf::control) == 0x64;
 }
 
+bool Combat::boarding_box_waits(int owner_a, int owner_t) const {
+    const auto global = [this](std::uint32_t addr) {
+        const auto it = s_.extra.find(addr);
+        return it == s_.extra.end() ? 0 : it->second.second;
+    };
+    const int auto_t = owner_t == s_.attacker_player ? global(0x18AB10) : global(0x18AB12);
+    return (auto_t == 0 && human_slot(owner_t)) || (global(0x191900) == 0 && human_slot(owner_a));
+}
+
+int RaidReport::hits() const noexcept {
+    int n = drive + shield + computer;
+    for (std::size_t k = 0; k < weapons.size(); ++k) {
+        n += weapons[k].hits + specials[k].hits;
+    }
+    return n;
+}
+
 void Combat::resolve_capture(int a, int t, int n, int x, int y) {
     RecordTable& S = s_.ships;
     const int owner_a = S.u8(a, sf::owner);
@@ -64,18 +81,11 @@ void Combat::resolve_capture(int a, int t, int n, int x, int y) {
             count_b = s16(count_b - 1);
         }
     }
-    const auto global = [this](std::uint32_t addr) {
-        const auto it = s_.extra.find(addr);
-        return it == s_.extra.end() ? 0 : it->second.second;
-    };
-    const int g10 = global(0x18AB10);
-    const int g12 = global(0x18AB12);
-    const bool quiet_t = (owner_t == s_.attacker_player ? g10 : g12) == 0 && human_slot(owner_t);
-    const bool quiet_a = global(0x191900) == 0 && human_slot(owner_a);
-    const int flag = (quiet_t || quiet_a) ? 0 : 1;
+    const int flag = boarding_box_waits(owner_a, owner_t) ? 0 : 1;
     BoardingReport report;
     report.ship = a;
     report.target = t;
+    report.side = owner_t;
     report.start_a = n;
     report.start_b = marines;
     report.left_a = count_a;
@@ -160,7 +170,11 @@ int Combat::resolve_raid(int a, int t, int n) {
                                         marines, s16(bonus_t));
     const int strength_a = ground::word(sa, 4);
     const int strength_b = ground::word(sb, 4);
-    int hits = 0;
+    hooks.raid_begins(a, t);
+    RaidReport report;
+    report.ship = a;
+    report.target = t;
+    report.bonus_b = strength_b;
     for (int k = 0; k < s16(n); ++k) {
         int dmg = 0x32;
         const int roll_a = rnd(100);  // the raider's roll first, then the defence's
@@ -170,8 +184,24 @@ int Combat::resolve_raid(int a, int t, int n) {
             for (int pick = 0; pick < 2; ++pick) {
                 const auto [kind, slot] = select_raid_internal(t);
                 if (kind != -1) {
-                    if (kind == 5 || kind == 2 || kind == 8 || kind == 3 || kind == 9) {
-                        ++hits;
+                    switch (kind) {
+                        case 5:
+                            ++report.drive;
+                            break;
+                        case 2:
+                            ++report.shield;
+                            break;
+                        case 8:
+                            ++report.computer;
+                            break;
+                        case 3:
+                            ++report.weapons[static_cast<std::size_t>(slot)].hits;
+                            break;
+                        case 9:
+                            ++report.specials[static_cast<std::size_t>(slot)].hits;
+                            break;
+                        default:
+                            break;
                     }
                     dmg = internal_damage(t, dmg, kind, slot, 0);
                 }
@@ -184,12 +214,26 @@ int Combat::resolve_raid(int a, int t, int n) {
             --raiders;
         }
     }
-    if (s16(hits) > 0) {
+    if (report.hits() > 0) {
         const int dead = is_dead(t);
         if (s16(dead) > 0) {
             hooks.destroy_ship(t, dead);
         }
     }
+    report.shield_gone = S.i16(t, sf::shield_hp) < 1;
+    report.computer_gone = S.i16(t, sf::computer_hp) < 1;
+    for (int k = 0; k < 8; ++k) {
+        report.weapons[static_cast<std::size_t>(k)].id = S.i16(t, sf::weapon(k, sf::w_id));
+    }
+    for (int id = 0, k = 0; id < 0x27 && k < 8; ++id) {
+        if (bit(S, t, sf::specials, id)) {
+            report.specials[static_cast<std::size_t>(k++)].id = id;
+        }
+    }
+    report.lost_a = n - raiders;
+    report.lost_b = S.u8(t, sf::marines) - marines;
+    report.wait = boarding_box_waits(owner_a, owner_t);
+    hooks.raid_report(report);
     S.w8(t, sf::marines, marines);
     hooks.screen_rebuild();  // after the message
     return raiders;

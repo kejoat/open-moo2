@@ -69,6 +69,8 @@ struct TacticalEvent {
         blast_step,  // its picture `frame`: the ships of `shaken` are drawn aside
         blast_harm,  // its damage, after the last picture: `harm`
         boarding,    // a capture stack boarded a ship: `boarding` tells the numbers of the box that follows
+        raid_begin,  // the marines of `ship` raid `target`; nothing has happened yet
+        raid,        // a raid is over: `raid` tells the lines of the box that follows
     };
     Kind kind = Kind::flight_begin;
     int ship = -1;
@@ -94,6 +96,7 @@ struct TacticalEvent {
     std::vector<TacticalShake> shaken{};
     std::vector<TacticalHarm> harm{};
     BoardingReport boarding{};
+    RaidReport raid{};
 };
 
 // Called in the middle of the rules with the state of that moment; it must not change anything.

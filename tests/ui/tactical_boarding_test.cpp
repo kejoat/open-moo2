@@ -15,6 +15,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -22,6 +23,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/tactical_options.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 
@@ -137,6 +139,34 @@ TEST_CASE("tactical boarding: the report of a capture stack's fight", "[ui][tact
     CHECK(ui::boarding_result_text(texts, 0) == "c");
     CHECK(ui::boarding_result_text(texts, 1) == "b");
     CHECK(ui::boarding_result_text(texts, 2) == "a");
+}
+
+TEST_CASE("tactical boarding: the lines after a raid", "[ui][tactical]") {
+    ui::TacticalTexts texts;
+    texts.messages = {{0x2B, "drive\n"}, {0x2C, "shield "}, {0x15, "computer"}, {0x2D, "hurt\n"},
+                      {0x2E, "gone\n"},  {0x2F, "nothing"}, {0x5D, "defence "}, {0x5E, "raider"},
+                      {0x5F, "raiders"}, {0x60, "marine"},  {0x61, "marines"}};
+    auto names = std::make_shared<std::vector<std::string>>(600);
+    (*names)[ui::kDesignNameWeapon + 3] = "gun";
+    (*names)[ui::kDesignNameWeaponPlural + 3] = "guns";
+    (*names)[ui::kDesignNameSpecial + 9] = "device";
+    texts.names = names;
+    sim::RaidReport r;
+    r.bonus_b = 8;
+    CHECK(ui::raid_report_text(texts, r) == "defence 8\n\nnothing");
+    r.lost_a = 1;
+    r.lost_b = 2;
+    CHECK(ui::raid_report_text(texts, r) == "defence 8\n\nnothing\n1 raider\n2 marines");
+    r.drive = 2;
+    r.shield = 1;
+    r.computer = 3;
+    r.computer_gone = true;
+    r.weapons[1] = {1, 3};
+    r.weapons[4] = {2, 3};
+    r.specials[0] = {2, 9};
+    r.lost_a = 0;
+    CHECK(ui::raid_report_text(texts, r) ==
+          "defence 8\n\ndrive\nshield hurt\ncomputer gone\n1 gun gone\n2 guns gone\n2 device gone\n\n2 marines");
 }
 
 // A wide canvas keeps the boxes and the options panel in the middle: the same picture, moved by half the extra width

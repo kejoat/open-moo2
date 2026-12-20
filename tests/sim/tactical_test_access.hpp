@@ -24,6 +24,11 @@ public:
     static int move_ship(TacticalBattle& tb, int i, int x, int y) { return tb.move_ship(i, x, y); }
     static void turn_to_face(TacticalBattle& tb, int i, int x, int y) { tb.turn_to_face(i, x, y); }
     static void move_stacks(TacticalBattle& tb, int side) { tb.move_stacks(side); }
+    static void raid(TacticalBattle& tb, int i, int t, int marines) { tb.combat().resolve_raid(i, t, marines); }
+    static void capture(TacticalBattle& tb, int i, int t, int marines) {
+        tb.combat().resolve_capture(i, t, marines, tb.ships().u8(t, sf::grid_x) * 20,
+                                    tb.ships().u8(t, sf::grid_y) * 20);
+    }
     static int fire_ship(TacticalBattle& tb, int i, int t) {
         const auto at = [&tb](int k, int field) { return tb.ships().u8(k, field) * 20; };
         return tb.fire_ship(i, at(i, sf::grid_x), at(i, sf::grid_y), t, at(t, sf::grid_x), at(t, sf::grid_y), 0);

@@ -63,7 +63,8 @@ void draw_box_title(Surface& surface, const render::FontSet& fonts,
 }
 
 void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view title,
-                     std::string_view text, std::uint8_t text_base, BoxPlace place, std::span<const BoxRow> rows) {
+                     std::string_view text, std::uint8_t text_base, BoxPlace place, std::span<const BoxRow> rows,
+                     std::int32_t right) {
     render::ParagraphStyle body;
     body.font = kNoticeFont;
     body.colours.fill(notice_text_ramp(art, surface, text_base));
@@ -71,7 +72,9 @@ void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
     const render::ParagraphLayout layout = render::fitted_paragraph(fonts, body, text, kNoticeTextWidth);
     const std::size_t lines = rows.empty() ? layout.lines.size() : rows.size();
     const std::int32_t height = static_cast<std::int32_t>(lines) * layout.pitch - 1;
-    const NoticeLayout geo = titled_box_layout(height, place);
+    NoticeLayout geo = titled_box_layout(height, place);
+    geo.at.x += right;
+    geo.close_at.x += right;
     draw_notice_frame_at(surface, art, geo);
     draw_box_title(surface, fonts, body.colours[0], geo.at, title);
     if (rows.empty()) {

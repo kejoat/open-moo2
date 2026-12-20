@@ -7,7 +7,8 @@ would show on the screen is kept.
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\tactical_frames.py DUMPDIR OUTDIR
         [--set ADDR=VALUE ...] [--record SLOT:OFFSET:SIZE=VALUE ...] [--pointer X,Y] [--view X,Y] [--png N,N..|all]
         [--as-is] [--before ACTION,ARG,...]
-        {move SHIP X Y | turn SHIP X Y | fire SHIP TARGET | stacks SIDE | call ADDR [REG=VALUE ...]}
+        {move SHIP X Y | turn SHIP X Y | fire SHIP TARGET | stacks SIDE | raid SHIP TARGET MARINES |
+         capture SHIP TARGET MARINES | call ADDR [REG=VALUE ...]}
 
 The dump is mapped as in `tactical_ref.py`, but here the drawing, the page flips and the picture loader run: the
 loader is fed from the player's installed data. A "frame" is the off page (640 x 480, one byte per pixel) at the moment
@@ -52,6 +53,8 @@ LOADERS = (0x126CEB, 0x12816C)                        # archive name EAX, entry 
 SILENT = {0x145719: 'pointer', 0x12435C: 'pointer', 0x145850: 'pointer', 0x138C34: 'memory bank of the display',
           0x138C58: 'memory bank of the display', 0xFE8BE: 'music and frame update', 0x138C87: 'display page switch',
           0x1171AB: 'input poll', 0x114177: 'field under the pointer', 0x112399: 'library sound call'}
+BOX_INPUT = 0xA644D                                   # waits until a text box is closed
+RAID, CAPTURE = 0x37308, 0x37DA8                      # a raid, a boarding to take the ship, with their boxes
 DRAW_STATE = {0x1918F6: 1}                            # combat effects on
 
 
@@ -134,6 +137,7 @@ class Frames:
         self.loads: list[str] = []
         self._lbx: dict[str, object] = {}
         self._handle = 0
+        self.box_closed = False
         for va in DISPLAY_COPIES:
             o.replace(va + DC, self._frame)
         for va in SILENT:
@@ -148,6 +152,7 @@ class Frames:
         o.replace(PALETTE_REFRESH + DC, self._palette_taken)
         o.replace(COLOUR_OUT + DC, self._colour_out)
         o.replace(TIMER_READ + DC, lambda o, r: 0)
+        o.replace(BOX_INPUT + DC, self._box)
         for va, v in DRAW_STATE.items():
             o.w16(va + DD, v)
 
@@ -190,7 +195,15 @@ class Frames:
         p = self.o.read(PALETTE + DD, 1024)
         return b''.join(p[4 * k + 1:4 * k + 4] for k in range(256))
 
+    def _box(self, o, r) -> int:
+        """A text box is on the off page: one frame, then it is closed. What follows is the battle's next picture."""
+        self._frame(o, r)
+        self.box_closed = True
+        return 0
+
     def _frame(self, o, r) -> int:
+        if self.box_closed:
+            return 0
         page = o.read(o.r32(OFF_PAGE + DD), W * H)
         palette = self.palette()
         self.frames.append({'n': len(self.frames), 'tick': self.g16(SCREEN_TICK), 'rng': f'{o.r32(RNG + DD):08x}',
@@ -244,6 +257,17 @@ class Frames:
     def stacks(self, side: int) -> None:
         """The missiles and fighters of the turn of a side fly on."""
         self.call(0x44EA4, eax=side)
+
+    def raid(self, ship: int, target: int, marines: int) -> None:
+        """So many marines of a ship raid another one; the marines were taken off the ship before."""
+        count = self.o.alloc(16)
+        self.o.w16(count, marines)
+        self.call(RAID, eax=ship, edx=target, ebx=count)
+
+    def capture(self, ship: int, target: int, marines: int) -> None:
+        t = self.record(target)
+        self.call(CAPTURE, eax=ship, edx=target, ebx=marines, ecx=self.o.r8(t + 0x21) * 20,
+                  stack=(self.o.r8(t + 0x22) * 20,))
 
 
 def main() -> int:

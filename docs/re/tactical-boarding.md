@@ -48,11 +48,29 @@ interior (the 368 x 180 pixels inside the rim, which shows the screen behind it)
 differing (one case ignores the CLOSE button, which the capture's pointer lit). The numbers come from
 `tests/sim/tactical_boarding_report_test.cpp`.
 
-## The raid box (recorded, not built)
+## The box after a raid
 
-A raid (RAID instead of CAPTURE) shows a box of the same frame with a title (message 0x2a + the ship's name), the
-defender's bonus (left aligned, no attacker bonus), an empty line and then **one line for each thing the raid broke**
-(the drive, the weapons and special devices that were destroyed, by name from the technology list, one line each).
-Its height follows the number of lines. The routine is the raid report of the original (0x37308); the messages it uses
-are 0x2a, 0x2b, 0x2c, 0x2e, 0x2f, 0x15, 0x5c, 0x5d. The recorded picture is in `local/refs/ui-tactical/files/` (not
-published). Not built: the line texts per part need the part's kind and a reading of the whole report routine.
+A raid (RAID instead of CAPTURE) ends with a box of the same frame, whose text is left aligned in the same area (x 150, 327
+wide) and whose height follows the number of lines. The routine is the original's raid (0x37308), which adds up what each
+raider broke. *Verified* (a recorded raid and seven more in the emulator, every pixel of the screen).
+
+| Line | Content (message numbers) |
+|---|---|
+| title | 0x2a + the ship's name; a title wider than 380 pixels gets a smaller spacing or font |
+| 1 | 0x5d + the defence's strength (the number the rolls use). The original also makes the line of the attackers' bonus but then writes this one over it, so it never shows |
+| 2 | empty |
+| parts | 0x2f when nothing was hit; else in this order: the drive 0x2b; the shield generator 0x2c + state; the computer 0x15 + state; each weapon slot (number of hits, weapon name, 0x2e); each special device in the order of their numbers (hits, name, 0x2e). State = 0x2e when nothing is left of it, else 0x2d |
+| losses | after an empty line (directly below 0x2f when nothing was hit): raiders killed, 0x5e for one, 0x5f for more; then marines killed, 0x60 or 0x61. Only lines with a number above 0 |
+
+- **The number of a weapon or device line is the number of hits, not of weapons lost:** a slot of one weapon that was hit twice
+  says 2 (and the plural name from two on), and a weapon that was only damaged is called destroyed, too. *Verified*, kept.
+- A ship that the raid destroys breaks up first, then the box appears over the map without it. *Verified.*
+- Waiting and sound are those of the capture box.
+
+In the remake `sim::RaidReport` is filled by `Combat::resolve_raid` while it applies the hits (no random number and no rule
+depends on it), told by the hook `raid_report` and the event `raid`; `ui::raid_report_text` makes the text.
+
+**Verification:** `original/tools/oracle/tactical_frames.py ... raid SHIP TARGET MARINES` and `capture ...` run the original's routines and
+keep the picture with the box; `tests/ui/tactical_anim_test.cpp` plays the same fight by the rules and compares all 640 x 480
+pixels: 7 raids (25 frames, one of them with the ship's explosion) and 2 captures, no pixel differs. The first raid equals the
+recording in DOSBox.

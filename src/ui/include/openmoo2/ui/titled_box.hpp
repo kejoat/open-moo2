@@ -40,7 +40,8 @@ struct BoxRow {
 };
 
 void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view title,
-                     std::string_view text, std::uint8_t text_base, BoxPlace place, std::span<const BoxRow> rows = {});
+                     std::string_view text, std::uint8_t text_base, BoxPlace place, std::span<const BoxRow> rows = {},
+                     std::int32_t right = 0);  // `right`: moved by so many columns (a wide canvas)
 
 // Any click or key closes it.
 class TitledBoxScreen final : public Screen {
