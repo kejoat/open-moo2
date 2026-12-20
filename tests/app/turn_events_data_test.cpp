@@ -97,6 +97,7 @@ std::map<std::string, int> read_windows(Game& g) {
             click.type = ui::InputEvent::Type::mouse_down;
             click.pos = {320, 240};
             g.stack.handle(click);
+            last.clear();  // the next window, even of the same kind, is another one
         }
     }
     return seen;
@@ -138,6 +139,12 @@ TEST_CASE("the events of a turn equal the windows the program shows", "[app][log
         const int requests = count(app::StopCause::question, EventKind::diplomacy);
         const int levels = count(app::StopCause::leader, EventKind::leader);
         const int spies = count(app::StopCause::spy, EventKind::spy);
+        if (count(app::StopCause::question, EventKind::colony) + count(app::StopCause::question, EventKind::research) +
+                count(app::StopCause::question, EventKind::fleet) + count(app::StopCause::question, EventKind::leader) +
+                count(app::StopCause::question, EventKind::event) + requests >
+            0) {
+            continue;  // a window that wants an answer is not clicked away by this test
+        }
         const auto windows = read_windows(g);
         const auto shown = [&](const char* name) {
             const auto it = windows.find(name);

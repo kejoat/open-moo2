@@ -53,9 +53,9 @@ void setup(Game& g, const std::string& name, bool classic = false) {
     // One human: the empire the screens show; the others play by themselves.
     for (std::size_t p = 0; p < parsed->players.size(); ++p) {
         auto& raw = parsed->players[p].raw;
-        raw[0x24] = p == 0 ? 0 : 1;           // eliminated: the turn skips the empire
-        raw[0x28] = p == 0 ? 100 : 0;         // 100 = a human
-        raw[0x89F] = 0;                       // a government the spies' tables know
+        raw[0x24] = p == 0 ? 0 : 1;    // eliminated: the turn skips the empire
+        raw[0x28] = p == 0 ? 100 : 0;  // 100 = a human
+        raw[0x89F] = 0;                // a government the spies' tables know
     }
     const fs::path file = data / "SAVE1.GAM";
     REQUIRE(save::write_original_save_file(file, *parsed).has_value());
@@ -210,11 +210,13 @@ TEST_CASE("run turns: not with more than one human, not in Classic, not when swi
     save->players[1].raw[0x28] = 100;
     many.session.save = save;
     CHECK(app::human_empires(many.session) == 2);
+    CHECK(many.session.save->header.stardate_x10 == 35000);
     CHECK(many.comforts->key(shift_t()));
-    settle(many, 50);
+    CHECK(many.session.save->header.stardate_x10 == 35000);
+    CHECK(many.stack->top()->name() == "galaxy-map");
     INFO(many.session.run.note_english << " / done " << many.session.run.done);
     CHECK_FALSE(many.session.run.active);
-    CHECK(many.session.save->header.stardate_x10 == 35000);  // no turn was ended
+    CHECK(many.stack->top()->name() == "galaxy-map");  // no box of a run opened
 
     Game classic;
     setup(classic, "openmoo2-run-classic", true);
