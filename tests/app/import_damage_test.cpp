@@ -1,0 +1,454 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Tests of damaged copies, the importer's sentences in German, stopping a check and the single extraction of a disc
+// image
+// (#292). Synthetic copies and a made-up edition table; nothing needs the player's game data.
+#include <atomic>
+#include <catch2/catch_test_macros.hpp>
+#include <chrono>
+#include <thread>
+
+#include "first_start_fixture.hpp"
+#include "openmoo2/app/import_flow.hpp"
+#include "openmoo2/app/import_screen.hpp"
+#include "openmoo2/app/import_texts.hpp"
+#include "openmoo2/content/importer.hpp"
+#include "openmoo2/content/message_text.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/render/plain_font.hpp"
+
+namespace fs = std::filesystem;
+namespace app = openmoo2::app;
+namespace c = openmoo2::content;
+namespace fx = openmoo2::test::first_start;
+namespace ui = openmoo2::ui;
+using openmoo2::Language;
+
+namespace {
+
+const std::string kHeader("\0\0\xAD\xFE\0\0\0\0\x0C\0\0\0", 12);  // a valid LBX without entries
+
+std::string big_name(int i) {
+    return std::format("A{:02}.LBX", i);
+}
+std::string big_content(int i, const std::string& variant = "good") {
+    return kHeader + "dummy " + big_name(i) + " " + variant + std::string(200, 'x');
+}
+
+// 20 files: one missing, one cut off or different still leaves a "close" match.
+c::EditionTable big_table() {
+    c::EditionTable t;
+    t.profiles = {{"fake-big", "Fake big edition", "en"}};
+    for (int i = 1; i <= 20; ++i) {
+        t.files.push_back({big_name(i), big_content(i).size(), openmoo2::sha256_hex(big_content(i)), 1U});
+    }
+    return t;
+}
+
+void make_big(const fs::path& dir) {
+    for (int i = 1; i <= 20; ++i) {
+        fx::write_file(dir / big_name(i), big_content(i));
+    }
+}
+
+// An archive whose table says it is 5000 bytes long, in a file of 40 bytes: a cut-off download.
+void write_cut(const fs::path& file) {
+    std::string cut("\x03\0\xAD\xFE\0\0\0\0\x18\0\0\0\x1C\0\0\0\x20\0\0\0\x88\x13\0\0", 24);
+    cut += std::string(16, 'c');
+    fx::write_file(file, cut);
+}
+
+std::string read_all(const fs::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+app::FlowConfig config_for(const fs::path& root, const c::EditionTable& table, Language language = Language::english) {
+    app::FlowConfig cfg;
+    cfg.data_dir = root / "data";
+    cfg.scratch_dir = root / "scratch";
+    cfg.table = &table;
+    cfg.language = language;
+    cfg.finder = [] { return std::vector<c::Candidate>{}; };
+    cfg.drives = [] { return std::vector<c::Candidate>{}; };
+    fs::create_directories(cfg.scratch_dir);
+    return cfg;
+}
+
+c::ImportError import_error(const c::ImportOptions& io, const c::EditionTable& table) {
+    try {
+        (void)c::import_data(io, table);
+    } catch (const c::ImportError& e) {
+        return e;
+    }
+    throw std::runtime_error("the import did not fail");
+}
+
+}  // namespace
+
+TEST_CASE("damage: a cut-off archive is broken, an unknown one is only a different version", "[content][damage]") {
+    const fs::path root = fx::scratch("damage-detect");
+    const c::EditionTable table = big_table();
+    make_big(root / "cut");
+    write_cut(root / "cut" / "A05.LBX");
+    const c::Detection d = c::detect(root / "cut", table);
+    CHECK(d.match == c::Match::close);
+    CHECK(d.importable());  // the edition is recognised ...
+    REQUIRE(d.damaged.size() == 1);
+    CHECK_FALSE(d.intact());  // ... but one file is broken
+    CHECK(d.damaged[0].name == "A05.LBX");
+    CHECK(d.damaged[0].code == "offset-beyond-file");
+    CHECK(d.damaged[0].message.find("5000") != std::string::npos);
+
+    make_big(root / "other");
+    fx::write_file(root / "other" / "A05.LBX", big_content(5, "patched"));  // sound archive, unknown hash
+    const c::Detection other = c::detect(root / "other", table);
+    CHECK(other.damaged.empty());
+    CHECK(other.intact());
+    CHECK(other.match == c::Match::close);
+
+    const c::SourceCheck bad = c::check_source({c::SourceKind::folder, root / "cut", "test"}, table);
+    CHECK(bad.readable);
+    CHECK_FALSE(bad.importable());
+    CHECK(bad.damaged());
+    const c::SourceCheck diff = c::check_source({c::SourceKind::folder, root / "other", "test"}, table);
+    CHECK(diff.importable());
+    CHECK_FALSE(diff.damaged());
+
+    // Damage in a file the edition does not use is not "damage of the copy".
+    make_big(root / "extra");
+    fx::write_file(root / "extra" / "MODDED.LBX", "not an archive at all");
+    const c::Detection extra = c::detect(root / "extra", table);
+    CHECK(extra.damaged.empty());
+    CHECK(extra.importable());
+}
+
+TEST_CASE("damage: the import from the broken copy alone is refused, a second source repairs it", "[content][damage]") {
+    const fs::path root = fx::scratch("damage-import");
+    const c::EditionTable table = big_table();
+    make_big(root / "cut");
+    write_cut(root / "cut" / "A05.LBX");
+    make_big(root / "good");
+
+    c::ImportOptions alone;
+    alone.source = root / "cut";
+    alone.data_dir = root / "data";
+    const c::ImportError refused = import_error(alone, table);
+    CHECK(refused.code() == "damaged-files");
+    CHECK(std::string(refused.what()).find("A05.LBX") != std::string::npos);
+    CHECK(std::string(refused.what()).find("--source") != std::string::npos);  // says what helps
+    CHECK_FALSE(fs::exists(root / "data" / "import-manifest.json"));
+    // The same sentence in German, with the same values.
+    const std::string german = c::localized_text(refused.message(), c::UiLanguage::de);
+    CHECK(german.find("A05.LBX") != std::string::npos);
+    CHECK(german.find("beschädigt") != std::string::npos);
+    CHECK(german != refused.what());
+
+    // A second source whose file is damaged too, or is a sound archive nobody knows, does not help.
+    make_big(root / "also-cut");
+    write_cut(root / "also-cut" / "A05.LBX");
+    make_big(root / "unknown");
+    fx::write_file(root / "unknown" / "A05.LBX", big_content(5, "mystery"));
+    for (const char* donor : {"also-cut", "unknown"}) {
+        c::ImportOptions options = alone;
+        options.text_sources = {root / donor};
+        INFO(donor);
+        CHECK(import_error(options, table).code() == "damaged-files");
+    }
+
+    c::ImportOptions repaired = alone;
+    repaired.text_sources = {root / "good"};
+    const c::ImportResult r = c::import_data(repaired, table);
+    REQUIRE(r.damaged_replaced.size() == 1);
+    CHECK(r.damaged_replaced[0] == "A05.LBX");
+    CHECK(r.files == 20);
+    CHECK(read_all(root / "data" / "A05.LBX") == big_content(5));  // the good file, not the cut one
+    CHECK(read_all(root / "data" / "A06.LBX") == big_content(6));
+    bool noted = false;
+    for (const c::Message& m : r.note_messages) {
+        noted = noted || m.key == "note-damaged-taken";
+    }
+    CHECK(noted);
+    CHECK(r.notes.size() == r.note_messages.size());
+    for (const c::Message& m : r.note_messages) {
+        CHECK(c::localized_text(m, c::UiLanguage::de).find("{") == std::string::npos);
+    }
+    // The copy itself was only read.
+    CHECK(fs::file_size(root / "cut" / "A05.LBX") == 40);
+
+    // Whoever allows it gets the broken file as it is, with a note.
+    fs::remove_all(root / "data");
+    c::ImportOptions force = alone;
+    force.allow_unknown = true;
+    const c::ImportResult f = c::import_data(force, table);
+    CHECK(f.files == 20);
+    CHECK(fs::file_size(root / "data" / "A05.LBX") == 40);
+}
+
+TEST_CASE("damage: a broken file the edition does not use is left out", "[content][damage]") {
+    const fs::path root = fx::scratch("damage-extra");
+    const c::EditionTable table = big_table();
+    make_big(root / "game");
+    fx::write_file(root / "game" / "MODDED.LBX", "not an archive at all");
+    c::ImportOptions io;
+    io.source = root / "game";
+    io.data_dir = root / "data";
+    const c::ImportResult r = c::import_data(io, table);
+    CHECK(r.files == 20);
+    CHECK_FALSE(fs::exists(root / "data" / "MODDED.LBX"));
+    bool noted = false;
+    for (const c::Message& m : r.note_messages) {
+        noted = noted || m.key == "note-damaged-skipped";
+    }
+    CHECK(noted);
+}
+
+TEST_CASE("damage: the flow shows the copy as broken, takes the good file from the second copy", "[app][damage]") {
+    const fs::path root = fx::scratch("damage-flow");
+    const c::EditionTable table = big_table();
+    make_big(root / "cut");
+    write_cut(root / "cut" / "A05.LBX");
+    make_big(root / "good");
+    app::ImportFlow flow(config_for(root, table));
+    flow.add_source(root / "cut");
+    flow.wait_idle();
+    app::FlowSnapshot s = flow.snapshot();
+    REQUIRE(s.entries.size() == 1);
+    CHECK(s.entries[0].damaged());
+    CHECK_FALSE(s.ready(0));
+    CHECK_FALSE(flow.can_import());
+    CHECK(app::entry_status(s.entries[0], Language::english, s.repair[0]) == "damaged");
+    CHECK(app::entry_status(s.entries[0], Language::german, s.repair[0]) == "beschädigt");
+    CHECK(app::entry_tone(s.entries[0], s.repair[0]) == app::Tone::bad);
+    const std::string words = app::describe_entry(s.entries[0], Language::english, s.repair[0]);
+    CHECK(words.find("A05.LBX") != std::string::npos);
+    CHECK(words.find("cannot be imported on its own") != std::string::npos);
+    CHECK(app::describe_entry(s.entries[0], Language::german, s.repair[0]).find("zweite Quelle") != std::string::npos);
+    flow.start_import();
+    CHECK(flow.snapshot().notice == app::FlowNotice::nothing_to_import);
+
+    flow.add_source(root / "good");
+    flow.wait_idle();
+    s = flow.snapshot();
+    REQUIRE(s.entries.size() == 2);
+    CHECK(s.repair[0].complete);
+    REQUIRE(s.repair[0].from.size() == 1);
+    CHECK(s.repair[0].from[0] == c::to_utf8(root / "good"));
+    CHECK(s.ready(0));
+    CHECK(app::entry_tone(s.entries[0], s.repair[0]) == app::Tone::caution);
+    CHECK(app::describe_entry(s.entries[0], Language::english, s.repair[0]).find("takes them from there") !=
+          std::string::npos);
+    flow.select(0);
+    REQUIRE(flow.can_import());
+    flow.start_import();
+    flow.wait_idle();
+    s = flow.snapshot();
+    REQUIRE(s.phase == app::FlowPhase::done);
+    CHECK(read_all(root / "data" / "A05.LBX") == big_content(5));
+    CHECK(app::describe_result(s, Language::german).find("A05.LBX") != std::string::npos);
+}
+
+TEST_CASE("german: every sentence the importer writes has a German form with its values", "[content][german]") {
+    // key, values -> the German text holds every value and no unfilled "{n}".
+    struct Case {
+        const char* key;
+        std::vector<std::string> args;
+    };
+    const std::vector<Case> cases = {
+        {"open-read", {"P1"}},
+        {"read-error", {"P1", "77"}},
+        {"folder-unreadable", {"P1", "why"}},
+        {"size-unknown", {"P1", "why"}},
+        {"case-clash", {"P1", "P2"}},
+        {"no-lbx-in", {"P1"}},
+        {"cannot-write", {"P1"}},
+        {"cannot-rename", {"P1", "P2", "why"}},
+        {"cannot-create", {"P1"}},
+        {"write-error", {"P1", "77"}},
+        {"write-error-short", {"P1"}},
+        {"no-manifest", {"P1", "P2"}},
+        {"bad-manifest-entry", {"P1", "line"}},
+        {"bad-manifest", {"P1"}},
+        {"unknown-edition", {"P1", "ed", "1", "2", "3", "4", "close"}},
+        {"patch-only-source", {"P1", "label"}},
+        {"target-inside-source", {"P1", "P2"}},
+        {"cannot-create-data", {"P1", "why"}},
+        {"copy-differs", {"P1", "P2", "h1", "h2"}},
+        {"not-enough-space", {"A.LBX", "40", "3", "P1"}},
+        {"source-is-file", {"P1"}},
+        {"folder-missing", {"P1"}},
+        {"no-lbx-found", {"P1"}},
+        {"disc-error", {"detail", "bad_sector"}},
+        {"archive-error", {"detail", "bad_sector"}},
+        {"archive-bad-name", {"P1", "entry"}},
+        {"archive-nothing-needed", {"P1"}},
+        {"archive-no-lbx", {"P1", "9"}},
+        {"cannot-create-scratch", {"P1", "why"}},
+        {"image-nothing-needed", {"P1"}},
+        {"image-no-lbx", {"P1", "VOL", "9"}},
+        {"image-bad-name", {"P1", "name"}},
+        {"cancelled", {}},
+        {"damaged-files", {"P1", "2", "A.LBX, B.LBX"}},
+        {"note-source-no-texts", {"P1", "A.LBX"}},
+        {"note-german-old", {"A.LBX"}},
+        {"note-pre131", {"cd-1.30", "54", "0", ""}},
+        {"note-pre131-eg", {"cd-1.30", "54", "0", "A.LBX, B.LBX"}},
+        {"note-damaged-taken", {"A.LBX", "P1", "P2"}},
+        {"note-damaged-skipped", {"A.LBX"}},
+        {"note-damaged-kept", {"A.LBX"}},
+        {"en-texts-ok", {}},
+        {"en-texts-ok-from", {"3", "P1"}},
+        {"en-texts-missing-patch", {"1.30", "A.LBX"}},
+        {"en-texts-missing", {"1.30", "A.LBX"}},
+    };
+    for (const Case& k : cases) {
+        INFO(k.key);
+        c::Message m{k.key, k.args, "English text of the sentence"};
+        const std::string german = c::localized_text(m, c::UiLanguage::de);
+        CHECK(german != m.text);
+        CHECK(german.find('{') == std::string::npos);
+        for (const std::string& a : k.args) {
+            CHECK(german.find(a) != std::string::npos);
+        }
+        CHECK(c::localized_text(m, c::UiLanguage::en) == m.text);
+    }
+    // A nested sentence ("could not use X: <reason>") comes in the same language.
+    c::Message inner{"folder-missing", {"P9"}, "source folder 'P9' does not exist"};
+    c::Message outer{"note-source-unusable", {"P1"}, "could not use 'P1' for the English texts: ...", {inner}};
+    const std::string both = c::localized_text(outer, c::UiLanguage::de);
+    CHECK(both.find("P1") != std::string::npos);
+    CHECK(both.find("existiert nicht") != std::string::npos);
+    // A key nobody knows gives the English text rather than nothing.
+    CHECK(c::localized_text({"no-such-key", {}, "plain English"}, c::UiLanguage::de) == "plain English");
+    CHECK(c::localized_text({"", {}, "plain English"}, c::UiLanguage::de) == "plain English");
+}
+
+TEST_CASE("german: the errors the screen shows come from the importer in German", "[app][german]") {
+    const fs::path root = fx::scratch("german-errors");
+    const c::EditionTable table = fx::fake_table();
+    fx::write_file(root / "empty" / "readme.txt", "x");
+    fx::write_file(root / "a.iso", "this is no disc image at all");
+    app::ImportFlow flow(config_for(root, table, Language::german));
+    flow.add_source(root / "empty");
+    flow.add_source(root / "missing");
+    flow.add_source(root / "a.iso");
+    flow.wait_idle();
+    const app::FlowSnapshot s = flow.snapshot();
+    REQUIRE(s.entries.size() == 3);
+    for (const c::SourceCheck& e : s.entries) {
+        REQUIRE_FALSE(e.readable);
+        INFO(e.error);
+        CHECK_FALSE(e.error_message.key.empty());
+        const std::string words = app::describe_entry(e, Language::german);
+        CHECK(words.find(e.error) == std::string::npos);  // not the English sentence
+        CHECK(words.find("Das konnte nicht gelesen werden") != std::string::npos);
+    }
+    CHECK(app::describe_entry(s.entries[0], Language::german).find("keine *.LBX") != std::string::npos);
+    CHECK(app::describe_entry(s.entries[1], Language::german).find("existiert nicht") != std::string::npos);
+    CHECK(app::describe_entry(s.entries[0], Language::english).find("no *.LBX") != std::string::npos);
+
+    // The failure page: a data folder that cannot be created (a file is in the way).
+    fx::make_game(root / "game");
+    fx::write_file(root / "blocked", "I am a file");
+    app::FlowConfig cfg = config_for(root, table, Language::german);
+    cfg.data_dir = root / "blocked" / "data";
+    app::ImportFlow failing(cfg);
+    failing.add_source(root / "game");
+    failing.wait_idle();
+    failing.start_import();
+    failing.wait_idle();
+    const app::FlowSnapshot f = failing.snapshot();
+    REQUIRE(f.phase == app::FlowPhase::failed);
+    const std::string page = app::describe_failure(f, Language::german);
+    CHECK(page.find("Der Import konnte nicht abgeschlossen werden") != std::string::npos);
+    CHECK(page.find(f.error) == std::string::npos);
+    CHECK(app::describe_failure(f, Language::english).find(f.error) != std::string::npos);
+}
+
+TEST_CASE("stop: the check of a copy can be stopped, and what is queued behind it is dropped", "[app][first-start]") {
+    const fs::path root = fx::scratch("stop-check");
+    const c::EditionTable table = big_table();
+    make_big(root / "one");
+    make_big(root / "two");
+    std::atomic<bool> entered{false};
+    std::atomic<bool> release{false};
+    app::FlowConfig cfg = config_for(root, table);
+    cfg.on_file_hook = [&](std::string_view) {
+        entered = true;
+        for (int i = 0; i < 5000 && !release; ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    };
+    app::ImportFlow flow(cfg);
+    app::ImportScreen screen(flow, Language::english, {});
+    flow.add_source(root / "one");
+    flow.add_source(root / "two");
+    for (int i = 0; i < 5000 && !entered; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(entered);
+    (void)screen.tick();
+    // While the worker checks, the screen offers Stop instead of Import, and Esc stops (it does not quit).
+    CHECK(screen.checking());
+    bool stop_shown = false;
+    for (const auto& b : screen.buttons()) {
+        stop_shown = stop_shown || (b.id == app::ImportButton::stop_check && b.enabled);
+        CHECK(b.id != app::ImportButton::import_now);
+    }
+    CHECK(stop_shown);
+    ui::InputEvent esc;
+    esc.type = ui::InputEvent::Type::key_down;
+    esc.key = ui::Key::escape;
+    CHECK(screen.handle(esc).kind == ui::Transition::Kind::stay);
+    release = true;
+    flow.wait_idle();
+    (void)screen.tick();
+    const app::FlowSnapshot s = flow.snapshot();
+    CHECK(s.entries.empty());  // the stopped check left no entry, the queued one never ran
+    CHECK(s.notice == app::FlowNotice::check_stopped);
+    CHECK(s.busy.empty());
+    CHECK_FALSE(screen.checking());
+    // Now Esc leaves.
+    CHECK(screen.handle(esc).kind == ui::Transition::Kind::quit);
+}
+
+TEST_CASE("disc image: extracted and hashed once for the check, not again by the import", "[content][first-start]") {
+    const fs::path root = fx::scratch("once");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_disc_image(root / "game.iso");
+    std::size_t extract = 0;
+    std::size_t hash = 0;
+    std::size_t copy = 0;
+    c::PrepareOptions po;
+    po.scratch_dir = root / "scratch";
+    fs::create_directories(po.scratch_dir);
+    po.progress = [&](std::string_view stage, std::size_t, std::size_t) {
+        extract += stage == "extract" ? 1 : 0;
+        hash += stage == "hash" ? 1 : 0;
+    };
+    const c::SourceCheck check = c::check_source({c::SourceKind::disc_image, root / "game.iso", "test"}, table, po);
+    REQUIRE(check.importable());
+    CHECK(extract == 4);
+    CHECK(hash == 4);
+    REQUIRE(check.prepared != nullptr);
+    CHECK_FALSE(fs::is_empty(root / "scratch"));  // kept for the import
+
+    extract = hash = 0;
+    c::ImportOptions io;
+    io.source = root / "game.iso";
+    io.data_dir = root / "data";
+    io.scratch_dir = root / "scratch";
+    io.prepared = check.prepared.get();
+    io.detection = &check.detection;
+    io.progress = [&](std::string_view stage, std::size_t, std::size_t) {
+        extract += stage == "extract" ? 1 : 0;
+        hash += stage == "hash" ? 1 : 0;
+        copy += stage == "copy" ? 1 : 0;
+    };
+    const c::ImportResult r = c::import_data(io, table);
+    CHECK(r.copied == 4);
+    CHECK(extract == 0);
+    CHECK(hash == 0);
+    CHECK(copy == 4);
+    CHECK(c::verify_data(root / "data").passed());
+}

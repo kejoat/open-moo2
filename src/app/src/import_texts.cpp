@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/content/message_text.hpp"
 #include "openmoo2/content/paths.hpp"
 
 namespace openmoo2::app {
@@ -25,12 +26,19 @@ constexpr ImportLabels kEnglish{
     .start_game = "Start the game",
     .back = "Back",
     .cancel = "Stop",
+    .stop_check = "Stop checking",
+    .cancel_screen = "Cancel",
+    .restart_game = "Restart the game",
+    .restart_note =
+        "The program restarts now with the new data and opens the main menu. The game you were playing "
+        "was saved to the auto-save slot.",
+    .hint_keys_back = "Up/Down: choose   Enter: import   Delete: remove   Esc: stop / cancel",
     .folder_key = 'f',
     .image_key = 'i',
     .drive_key = 'd',
     .empty_searching = "Looking for installed copies...",
     .empty_none = "No installed copy was found. Add the folder of your installed game, a disc image or the disc.",
-    .hint_keys = "Up/Down: choose   Enter: import   Delete: remove   Esc: quit",
+    .hint_keys = "Up/Down: choose   Enter: import   Delete: remove   Esc: stop / quit",
     .importing_title = "Importing your copy",
     .done_title = "Your game is ready",
     .failed_title = "The import stopped",
@@ -54,6 +62,13 @@ constexpr ImportLabels kGerman{
     .start_game = "Spiel starten",
     .back = "Zurück",
     .cancel = "Stopp",
+    .stop_check = "Prüfung stoppen",
+    .cancel_screen = "Abbrechen",
+    .restart_game = "Spiel neu starten",
+    .restart_note =
+        "Das Programm startet jetzt mit den neuen Daten neu und öffnet das Hauptmenü. Das Spiel, das du "
+        "gespielt hast, wurde im Platz für den automatischen Spielstand gespeichert.",
+    .hint_keys_back = "Auf/Ab: wählen   Eingabe: importieren   Entf: entfernen   Esc: stoppen / abbrechen",
     .folder_key = 'o',
     .image_key = 'a',
     .drive_key = 'l',
@@ -61,7 +76,7 @@ constexpr ImportLabels kGerman{
     .empty_none =
         "Es wurde keine installierte Kopie gefunden. Füge den Ordner deines installierten Spiels, ein "
         "Disc-Abbild oder die Disc hinzu.",
-    .hint_keys = "Auf/Ab: wählen   Eingabe: importieren   Entf: entfernen   Esc: beenden",
+    .hint_keys = "Auf/Ab: wählen   Eingabe: importieren   Entf: entfernen   Esc: stoppen / beenden",
     .importing_title = "Deine Kopie wird importiert",
     .done_title = "Dein Spiel ist bereit",
     .failed_title = "Der Import wurde angehalten",
@@ -87,6 +102,10 @@ std::string name_of(const std::string& code, Language l) {
         return de(l) ? "Spanisch" : "Spanish";
     }
     return code;
+}
+
+content::UiLanguage ui(Language l) noexcept {
+    return de(l) ? content::UiLanguage::de : content::UiLanguage::en;
 }
 
 std::string size_text(std::uint64_t bytes) {
@@ -120,9 +139,16 @@ std::string language_names(const std::vector<std::string>& codes, Language langu
     return out;
 }
 
-Tone entry_tone(const content::SourceCheck& check) noexcept {
+std::string say(const content::Message& message, Language language) {
+    return content::localized_text(message, ui(language));
+}
+
+Tone entry_tone(const content::SourceCheck& check, const EntryRepair& repair) noexcept {
     if (!check.readable) {
         return Tone::bad;
+    }
+    if (check.damaged()) {
+        return repair.complete ? Tone::caution : Tone::bad;
     }
     if (check.importable()) {
         return check.detection.match == content::Match::exact ? Tone::good : Tone::caution;
@@ -130,9 +156,15 @@ Tone entry_tone(const content::SourceCheck& check) noexcept {
     return check.detection.match == content::Match::incomplete ? Tone::caution : Tone::bad;
 }
 
-std::string entry_status(const content::SourceCheck& check, Language l) {
+std::string entry_status(const content::SourceCheck& check, Language l, const EntryRepair& repair) {
     if (!check.readable) {
         return de(l) ? "nicht lesbar" : "cannot be read";
+    }
+    if (check.damaged()) {
+        if (repair.complete) {
+            return de(l) ? "bereit, beschädigte Dateien werden ersetzt" : "ready, damaged files are replaced";
+        }
+        return de(l) ? "beschädigt" : "damaged";
     }
     switch (check.detection.match) {
         case content::Match::exact:
@@ -150,18 +182,60 @@ std::string entry_status(const content::SourceCheck& check, Language l) {
     return {};
 }
 
-std::string describe_entry(const content::SourceCheck& check, Language l) {
+std::string describe_entry(const content::SourceCheck& check, Language l, const EntryRepair& repair) {
     const std::string where = check.label;
+    if (check.damaged()) {
+        const content::Detection& d = check.detection;
+        std::vector<std::string> names;
+        std::string reasons;
+        for (const content::DamagedFile& f : d.damaged) {
+            names.push_back(f.name);
+            if (names.size() <= 3) {
+                reasons += (reasons.empty() ? "" : "; ") + f.name + ": " + content::damage_reason(f.code, ui(l));
+            }
+        }
+        std::string out =
+            de(l) ? std::format(
+                        "Gefunden: {}, aber {} Datei(en) sind beschädigt: {}. Das heißt: {}. Diese Kopie ist "
+                        "keine andere Version, sondern kaputt (zum Beispiel ein abgebrochener Download oder "
+                        "eine beschädigte Datei). ",
+                        d.edition_label, names.size(), file_list(names, 4, l), reasons)
+                  : std::format(
+                        "Found: {}, but {} file(s) are damaged: {}. That means: {}. This copy is not another "
+                        "version, it is broken (for example an interrupted download or a damaged file). ",
+                        d.edition_label, names.size(), file_list(names, 4, l), reasons);
+        if (repair.complete) {
+            std::string from;
+            for (const std::string& f : repair.from) {
+                from += (from.empty() ? "" : "; ") + f;
+            }
+            out += de(l) ? std::format(
+                               "Eine heile Kopie jeder dieser Dateien liegt in der Liste ({}); der Import "
+                               "nimmt sie von dort. Die beschädigten Dateien werden nicht kopiert.",
+                               from)
+                         : std::format(
+                               "A good copy of each of these files is in the list ({}); the import takes "
+                               "them from there. The damaged files are not copied.",
+                               from);
+        } else {
+            out += de(l) ? "Diese Kopie allein lässt sich nicht importieren. Füge eine zweite Quelle hinzu, die diese "
+                           "Dateien heil hat (zum Beispiel die Disc oder eine andere Installation); sie werden dann "
+                           "von dort genommen."
+                         : "This copy cannot be imported on its own. Add a second source that has these files in "
+                           "good order (for example the disc or another install); they are then taken from there.";
+        }
+        return out + "\n" + where;
+    }
     if (!check.readable) {
         return de(l) ? std::format(
                            "Das konnte nicht gelesen werden.\n{}\nDas Programm hat nichts verändert. Prüfe, ob "
                            "der Ordner oder die Datei existiert und ob ein Disc-Abbild vollständig ist, oder "
                            "wähle eine andere Kopie.",
-                           check.error)
+                           say(check.error_message, l))
                      : std::format(
                            "This could not be read.\n{}\nNothing was changed. Check that the folder or file "
                            "exists and that a disc image is complete, or choose another copy.",
-                           check.error);
+                           say(check.error_message, l));
     }
     const content::Detection& d = check.detection;
     const std::string files = std::to_string(d.files.size());
@@ -254,6 +328,9 @@ std::string describe_notice(FlowNotice notice, Language l) {
             return de(l) ? "Das ist schon in der Liste." : "That is in the list already.";
         case FlowNotice::nothing_to_import:
             return de(l) ? "Wähle zuerst eine Kopie, die bereit ist." : "Choose a copy that is ready first.";
+        case FlowNotice::check_stopped:
+            return de(l) ? "Die Prüfung wurde angehalten; diese Kopie steht nicht in der Liste."
+                         : "The check was stopped; that copy is not in the list.";
         case FlowNotice::cancelled:
             return de(l) ? "Der Import wurde angehalten. Was schon kopiert ist, bleibt; ein neuer Import macht dort "
                            "weiter."
@@ -276,9 +353,31 @@ std::string describe_progress(const FlowSnapshot& s, Language l) {
     if (s.total > 0) {
         what += std::format(" ({} / {})", s.done, s.total);
     }
+    if (!s.file.empty()) {
+        what += ": " + s.file;
+    }
     what += de(l) ? ". Das dauert einen Moment; deine Kopie wird nur gelesen."
                   : ". This takes a moment; your copy is only read.";
     return what;
+}
+
+std::string describe_checking(const FlowSnapshot& s, Language l) {
+    std::string out = (de(l) ? "Prüfe: " : "Checking: ") + s.busy;
+    std::string step;
+    if (s.stage == "extract") {
+        step = de(l) ? "Das Disc-Abbild wird gelesen" : "Reading the disc image";
+    } else if (s.stage == "hash") {
+        step = de(l) ? "Die Dateien werden geprüft" : "Checking the files";
+    } else {
+        step = de(l) ? "Es geht los" : "Starting";
+    }
+    if (s.total > 0) {
+        step += std::format(" ({} / {})", s.done, s.total);
+    }
+    if (!s.file.empty()) {
+        step += ": " + s.file;
+    }
+    return out + "\n" + step;
 }
 
 std::string describe_result(const FlowSnapshot& s, Language l) {
@@ -293,8 +392,8 @@ std::string describe_result(const FlowSnapshot& s, Language l) {
               : std::format("Imported: {} ({} files, {} newly copied, {} already there). Languages of the texts: {}.",
                             r.detection.edition_label, r.files, r.copied, r.skipped,
                             language_names(r.detection.languages, l));
-    for (const std::string& note : r.notes) {
-        out += "\n" + note;
+    for (const content::Message& note : r.note_messages) {
+        out += "\n" + say(note, l);
     }
     if (!s.classic_warning.empty()) {
         out += "\n" + s.classic_warning;
@@ -307,7 +406,7 @@ std::string describe_result(const FlowSnapshot& s, Language l) {
 
 std::string describe_failure(const FlowSnapshot& s, Language l) {
     std::string out = de(l) ? "Der Import konnte nicht abgeschlossen werden:\n" : "The import could not be finished:\n";
-    out += s.error;
+    out += s.error_message.text.empty() ? s.error : say(s.error_message, l);
     out += de(l) ? "\nDeine Kopie wurde nicht verändert. Was schon kopiert ist, bleibt; ein neuer Import macht dort "
                    "weiter. Prüfe den freien Platz und ob die Kopie vollständig ist, oder wähle eine andere."
                  : "\nYour copy was not changed. What was copied stays; a new import carries on from there. Check the "

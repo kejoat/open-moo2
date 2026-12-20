@@ -93,6 +93,7 @@ Rect button_rect(ImportButton button) noexcept {
             return {16, 428, kMainButton.w, kMainButton.h};
         case ImportButton::back:
         case ImportButton::cancel:
+        case ImportButton::stop_check:
         case ImportButton::import_now:
         case ImportButton::start:
             return {kRight - kMainButton.w, 428, kMainButton.w, kMainButton.h};
@@ -119,20 +120,24 @@ std::vector<ImportScreen::ShownButton> ImportScreen::buttons() const {
             add(ImportButton::image, t.add_image);
             add(ImportButton::drive, t.add_drive);
             add(ImportButton::remove, t.remove, !view_.entries.empty());
-            add(ImportButton::quit, t.quit);
-            add(ImportButton::import_now, t.import_now,
-                view_.selected < view_.entries.size() && view_.entries[view_.selected].importable() &&
-                    view_.busy.empty() && !view_.searching);
+            add(ImportButton::quit, reopened() ? t.cancel_screen : t.quit);
+            if (checking()) {
+                add(ImportButton::stop_check, t.stop_check);
+            } else {
+                add(ImportButton::import_now, t.import_now, view_.ready(view_.selected));
+            }
             break;
         case FlowPhase::importing:
             add(ImportButton::cancel, t.cancel);
             break;
         case FlowPhase::done:
-            add(ImportButton::quit, t.quit);
-            add(ImportButton::start, t.start_game);
+            if (!reopened()) {  // reopened: the data has changed, the program has to restart
+                add(ImportButton::quit, t.quit);
+            }
+            add(ImportButton::start, reopened() ? t.restart_game : t.start_game);
             break;
         case FlowPhase::failed:
-            add(ImportButton::quit, t.quit);
+            add(ImportButton::quit, reopened() ? t.cancel_screen : t.quit);
             add(ImportButton::back, t.back);
             break;
     }
@@ -143,8 +148,13 @@ std::string ImportScreen::detail_text() const {
     switch (view_.phase) {
         case FlowPhase::choose: {
             std::string out;
+            if (!view_.busy.empty()) {
+                out = describe_checking(view_, language_);
+            }
             if (view_.selected < view_.entries.size()) {
-                out = describe_entry(view_.entries[view_.selected], language_);
+                const EntryRepair none;
+                const EntryRepair& repair = view_.selected < view_.repair.size() ? view_.repair[view_.selected] : none;
+                out += (out.empty() ? "" : "\n\n") + describe_entry(view_.entries[view_.selected], language_, repair);
             }
             if (const std::string note = describe_notice(view_.notice, language_); !note.empty()) {
                 out += (out.empty() ? "" : "\n\n") + note;
@@ -154,7 +164,9 @@ std::string ImportScreen::detail_text() const {
         case FlowPhase::importing:
             return describe_progress(view_, language_);
         case FlowPhase::done:
-            return describe_result(view_, language_);
+            return describe_result(view_, language_) +
+                   (reopened() ? std::string("\n") + std::string(import_labels(language_).restart_note)
+                               : std::string{});
         case FlowPhase::failed:
             return describe_failure(view_, language_);
     }
@@ -181,6 +193,10 @@ ui::Transition ImportScreen::tick() {
     return ui::Transition::stay();
 }
 
+ui::Transition ImportScreen::leave() {
+    return host_.leave ? host_.leave() : ui::Transition::quit();
+}
+
 ui::Transition ImportScreen::press(ImportButton button) {
     switch (button) {
         case ImportButton::folder:
@@ -203,13 +219,14 @@ ui::Transition ImportScreen::press(ImportButton button) {
             flow_.start_import();
             break;
         case ImportButton::cancel:
+        case ImportButton::stop_check:
             flow_.cancel();
             break;
         case ImportButton::back:
             flow_.back_to_list();
             break;
         case ImportButton::quit:
-            return ui::Transition::quit();
+            return leave();
         case ImportButton::start:
             started_ = true;
             return host_.start_game ? host_.start_game() : ui::Transition::quit();
@@ -274,7 +291,8 @@ ui::Transition ImportScreen::handle(const ui::InputEvent& e) {
     switch (view_.phase) {
         case FlowPhase::choose:
             if (e.key == ui::Key::escape) {
-                return ui::Transition::quit();
+                // While a copy is being checked, Esc stops the check; the next Esc leaves.
+                return checking() ? press(ImportButton::stop_check) : leave();
             }
             if (e.key == ui::Key::enter) {
                 return press_if_enabled(ImportButton::import_now);
@@ -311,7 +329,7 @@ ui::Transition ImportScreen::handle(const ui::InputEvent& e) {
             }
             break;
         case FlowPhase::done:
-            if (e.key == ui::Key::enter) {
+            if (e.key == ui::Key::enter || (e.key == ui::Key::escape && reopened())) {
                 return press(ImportButton::start);
             }
             if (e.key == ui::Key::escape) {
@@ -323,7 +341,7 @@ ui::Transition ImportScreen::handle(const ui::InputEvent& e) {
                 return press(ImportButton::back);
             }
             if (e.key == ui::Key::escape) {
-                return ui::Transition::quit();
+                return leave();
             }
             break;
     }
@@ -375,25 +393,38 @@ void ImportScreen::draw(ui::Surface& surface) {
                 break;
             }
             const content::SourceCheck& c = view_.entries[index];
+            const EntryRepair no_repair;
+            const EntryRepair& repair = index < view_.repair.size() ? view_.repair[index] : no_repair;
             const Rect row{inner.x, inner.y + static_cast<std::int32_t>(r) * kRowHeight, inner.w, kRowHeight};
             if (index == view_.selected) {
                 fb.fill_rect(row, kSelected);
                 fb.fill_rect({row.x, row.y, 3, row.h}, kAccent);
             }
-            fb.fill_rect({row.x + 10, row.y + 7, 10, 10}, tone_colour(entry_tone(c)));
+            fb.fill_rect({row.x + 10, row.y + 7, 10, 10}, tone_colour(entry_tone(c, repair)));
             const std::int32_t room = row.w - 36;
             text({row.x + 28, row.y + 2}, render::plain_ellipsis_middle(c.label, room, kBodyScale), kBodyScale, kText,
                  &row);
-            std::string second = entry_status(c, language_);
+            std::string second = entry_status(c, language_, repair);
             if (c.readable && !c.detection.edition_label.empty() && c.detection.match != content::Match::unknown) {
                 second += " - " + c.detection.edition_label;
             }
             text({row.x + 28, row.y + 14}, render::plain_ellipsis_middle(second, room, kBodyScale), kBodyScale, kDim,
                  &row);
         }
-        if (!view_.busy.empty()) {
-            const std::string line = render::plain_ellipsis_middle(view_.busy, 300, kBodyScale);
-            text({16, 248}, (language_ == Language::german ? "Prüfe: " : "Checking: ") + line, kBodyScale, kDim);
+        if (checking()) {
+            // A thin bar between the list and the explanation: files done, or a moving block while not known yet.
+            const Rect bar{16, 249, 608, 8};
+            frame(surface, bar, kPanel, kBorder);
+            if (view_.total > 0) {
+                const std::int32_t w = static_cast<std::int32_t>(
+                    (static_cast<std::int64_t>(bar.w - 4) * static_cast<std::int64_t>(view_.done)) /
+                    static_cast<std::int64_t>(view_.total));
+                fb.fill_rect({bar.x + 2, bar.y + 2, w, bar.h - 4}, kBar);
+            } else {
+                const std::int32_t span = bar.w - 4 - 60;
+                const std::int32_t at = (clock_ * 4) % (2 * span);
+                fb.fill_rect({bar.x + 2 + (at < span ? at : 2 * span - at), bar.y + 2, 60, bar.h - 4}, kBar);
+            }
         }
     } else if (view_.phase == FlowPhase::importing) {
         // The bar: filled by the files done, or a moving block while the number of files is not known yet.
@@ -467,7 +498,8 @@ void ImportScreen::draw(ui::Surface& surface) {
         }
     }
     if (view_.phase == FlowPhase::choose) {
-        text({text_x_centred({0, 0, 640, 0}, t.hint_keys, kBodyScale), 404}, t.hint_keys, kBodyScale, kDim);
+        const std::string_view hint = reopened() ? t.hint_keys_back : t.hint_keys;
+        text({text_x_centred({0, 0, 640, 0}, hint, kBodyScale), 404}, hint, kBodyScale, kDim);
     }
 }
 

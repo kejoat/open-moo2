@@ -27,6 +27,12 @@ struct ImportLabels {
     std::string_view start_game;
     std::string_view back;
     std::string_view cancel;
+    std::string_view stop_check;  // the button while a copy is being checked
+    // When the screen was opened again from the settings of the running program:
+    std::string_view cancel_screen;  // instead of "Quit": back to the game, nothing changed
+    std::string_view restart_game;   // instead of "Start the game": the program restarts with the new data
+    std::string_view restart_note;   // on the page after the import
+    std::string_view hint_keys_back;
     char folder_key;
     char image_key;
     char drive_key;
@@ -45,11 +51,17 @@ struct ImportLabels {
 enum class Tone : unsigned char { good, caution, bad };
 
 // How the entry is marked in the list.
-[[nodiscard]] Tone entry_tone(const content::SourceCheck& check) noexcept;
-// One short word for the list row ("ready", "incomplete", "not recognised", "cannot be read").
-[[nodiscard]] std::string entry_status(const content::SourceCheck& check, Language language);
+[[nodiscard]] Tone entry_tone(const content::SourceCheck& check, const EntryRepair& repair = {}) noexcept;
+// One short word for the list row ("ready", "incomplete", "damaged", "not recognised", "cannot be read").
+[[nodiscard]] std::string entry_status(const content::SourceCheck& check, Language language,
+                                       const EntryRepair& repair = {});
 // A few sentences in plain words: what was found, what is missing, what it means for the player.
-[[nodiscard]] std::string describe_entry(const content::SourceCheck& check, Language language);
+[[nodiscard]] std::string describe_entry(const content::SourceCheck& check, Language language,
+                                         const EntryRepair& repair = {});
+// The importer's own sentence (an error, a note) in the language of the screen.
+[[nodiscard]] std::string say(const content::Message& message, Language language);
+// While a copy is checked: what is looked at, and the file the worker is on.
+[[nodiscard]] std::string describe_checking(const FlowSnapshot& snapshot, Language language);
 // The sentence for a notice of the flow (empty for none).
 [[nodiscard]] std::string describe_notice(FlowNotice notice, Language language);
 // The importing page: what happens right now.

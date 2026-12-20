@@ -20,7 +20,8 @@ namespace fs = std::filesystem;
 inline constexpr std::array<const char*, 4> kNames{"FONTS.LBX", "MAINMENU.LBX", "HESTRNGS.LBX", "HGSTRNGS.LBX"};
 
 inline std::string dummy(const std::string& name) {
-    return "dummy data of " + name + std::string(100 + name.size(), 'x');
+    return std::string("\0\0\xAD\xFE\0\0\0\0\x0C\0\0\0", 12) + "dummy data of " + name +
+           std::string(100 + name.size(), 'x');
 }
 
 inline content::EditionTable fake_table() {

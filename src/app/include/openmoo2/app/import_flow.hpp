@@ -40,6 +40,14 @@ enum class FlowNotice : std::uint8_t {
     already_listed,     // the source is in the list already
     nothing_to_import,  // the import button without a usable source
     cancelled,          // the import was stopped by the player
+    check_stopped,      // the check of a copy was stopped by the player
+};
+
+// What a damaged copy can be repaired with (issue #292): the other copies in the list that have a good file for every
+// damaged one.
+struct EntryRepair {
+    bool complete = false;            // every damaged file has a good copy elsewhere in the list
+    std::vector<std::string> from{};  // labels of the entries that supply them
 };
 
 struct FlowConfig {
@@ -52,6 +60,11 @@ struct FlowConfig {
     std::function<std::vector<content::Candidate>()> finder{};
     // The discs in drives for the drive button; null = content::discover_drives().
     std::function<std::vector<content::Candidate>()> drives{};
+    // Tests: called with the name of every file a check or the import starts on, before the stop button is looked at
+    // (a test can hold the worker here and press stop).
+    std::function<void(std::string_view)> on_file_hook{};
+    // Tests: pretend the drive of the data folder has this much free space (a full disk without a full disk).
+    std::optional<std::uint64_t> simulated_free_bytes{};
 };
 
 struct FlowSnapshot {
@@ -60,14 +73,26 @@ struct FlowSnapshot {
     std::vector<content::SourceCheck> entries{};
     std::size_t selected = 0;                       // index into entries (the main source of the import)
     std::string busy{};                             // what the worker checks right now (empty = idle)
-    std::string stage{};                            // importing: "extract", "hash" or "copy"
-    std::size_t done = 0;                           // importing: files done in this stage ...
+    std::string stage{};                            // importing or checking: "extract", "hash" or "copy"
+    std::size_t done = 0;                           // files done in this stage ...
     std::size_t total = 0;                          // ... of this many
+    std::string file{};                             // the file the worker is on ("" = none yet)
+    std::vector<EntryRepair> repair{};              // per entry (a snapshot fills it)
     std::optional<content::ImportResult> result{};  // phase done
-    std::string classic_warning{};  // phase done: the one-time text about 1.30 English texts, else empty
-    std::string error_code{};       // phase failed
-    std::string error{};            // phase failed: the importer's message (names the file and the reason)
+    std::string classic_warning{};     // phase done: the one-time text about 1.30 English texts, else empty
+    std::string error_code{};          // phase failed
+    std::string error{};               // phase failed: the importer's message (names the file and the reason)
+    content::Message error_message{};  // the same with key and values (the screen's language)
     FlowNotice notice = FlowNotice::none;
+
+    // The entry can be imported: a known edition, and every damaged file (if any) has a good copy in the list.
+    [[nodiscard]] bool ready(std::size_t index) const {
+        if (index >= entries.size()) {
+            return false;
+        }
+        return entries[index].importable() ||
+               (entries[index].damaged() && index < repair.size() && repair[index].complete);
+    }
 };
 
 class ImportFlow {
@@ -87,7 +112,8 @@ public:
     void select(std::size_t index);
     // Imports the selected source; the others in the list that can be imported supply the English 1.31 texts.
     void start_import();
-    // Stops a running import at the next file; the phase goes back to choose.
+    // Stops a running import at the next file (the phase goes back to choose), or the check that runs now, and drops
+    // what is queued behind it.
     void cancel();
     // After `failed`: back to the list.
     void back_to_list();
@@ -105,6 +131,9 @@ private:
     void worker_loop();
     void add_checked(content::SourceCheck check);
     void run_import();
+    // The options of a check: the scratch folder, the progress shown on the screen, and the stop button.
+    [[nodiscard]] content::PrepareOptions check_options();
+    [[nodiscard]] bool ready_locked(std::size_t index) const;
 
     FlowConfig config_;
     mutable std::mutex mutex_;
