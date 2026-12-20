@@ -13,6 +13,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/message_log.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -28,6 +29,8 @@ struct SeatView {
     std::shared_ptr<ui::ColonyScroll> colony_scroll = std::make_shared<ui::ColonyScroll>();
     Session::FleetFilters fleet_filters{};
     std::shared_ptr<ui::DesignScreenMemory> design_memory = std::make_shared<ui::DesignScreenMemory>();
+    MessageLog log{};           // his message log (#293): nobody else reads it
+    bool fleets_noted = false;  // the fleets he knows at his colonies are taken (note_known_fleets)
 };
 struct SeatMemory {
     std::array<SeatView, 8> views{};
@@ -62,6 +65,13 @@ void show_done_banners(Session& session, ui::GalaxyMapScreen& map);
 
 // What a turn's end changes for the humans in `next`, the save it ends in (nobody is done, no news were shown).
 void begin_seats(save::SaveFile& next);
+
+// The message logs of the humans (#293): one per empire, in the lines of the Remake save, each group after a line
+// `@<empire>`; the log of the human at the computer is the session's. A game with one human writes his lines alone.
+[[nodiscard]] std::vector<std::string> seat_log_lines(const Session& session);
+// Reads them back after a load: every drawer gets its own log. Lines before any marker (a save with one log) belong to
+// the human of the game (the current player). Without a hot seat only his group counts.
+void restore_seat_logs(Session& session);
 
 // A notice the turn's end left for the human at the computer goes to the one who sits down next.
 void keep_notice(Session& session);

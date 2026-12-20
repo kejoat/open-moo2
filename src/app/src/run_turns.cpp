@@ -6,6 +6,7 @@
 #include <memory>
 #include <utility>
 
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/core/log.hpp"
@@ -181,7 +182,7 @@ ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.comforts.message_log || !session.assets) {
         return ui::Transition::stay();
     }
-    if (human_empires(session) > 1) {  // the log belongs to one empire, the others must not read it
+    if (human_empires(session) > 1 && !(session.seats && session.seats->at_computer)) {  // nobody sits at the computer
         session.run.note_english = "The message log needs a game with one human player.";
         session.run.note_german = "Das Meldungsprotokoll braucht ein Spiel mit einem menschlichen Spieler.";
         return ui::Transition::stay();

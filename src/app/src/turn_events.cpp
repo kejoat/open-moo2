@@ -512,13 +512,9 @@ CollectedTurn collect_turn_events(Session& session) {
     return std::move(sink.out);
 }
 
-void record_turn_events(Session& session) {
-    session.run.pending.clear();
-    // Several humans share this session: one log would show every human the messages of the others.
-    if (human_empires(session) > 1 || (!session.comforts.message_log && !session.run.active)) {
-        session.news_events.clear();
-        return;  // nobody asks for it
-    }
+namespace {
+// Puts the collected events into the log of the session (the one empire at the computer).
+void record_collected(Session& session) {
     CollectedTurn turn = collect_turn_events(session);
     session.news_events.clear();
     // What the player may not know never enters: a message about a place he does not know has no place.
@@ -538,6 +534,27 @@ void record_turn_events(Session& session) {
         }
         session.run.pending.push_back({e.cause, std::move(e.event.text)});
     }
+}
+}  // namespace
+
+void record_turn_events(Session& session) {
+    session.run.pending.clear();
+    // Several humans: the turn's end is for all of them, so each one's log is filled when he sits down.
+    if (human_empires(session) > 1 || (!session.comforts.message_log && !session.run.active)) {
+        session.news_events.clear();
+        return;  // nobody asks for it
+    }
+    record_collected(session);
+}
+
+void record_seat_events(Session& session) {
+    session.run.pending.clear();
+    if (!session.comforts.message_log) {
+        session.news_events.clear();
+        return;
+    }
+    record_collected(session);
+    session.run.pending.clear();  // running turns is off with several humans
 }
 
 }  // namespace openmoo2::app
