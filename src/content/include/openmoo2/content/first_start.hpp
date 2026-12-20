@@ -6,10 +6,12 @@
 // found in terms a screen can show. Nothing here writes into a source.
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "openmoo2/content/edition.hpp"
+#include "openmoo2/content/error.hpp"
 #include "openmoo2/content/prepared.hpp"
 #include "openmoo2/content/source.hpp"
 
@@ -39,17 +41,25 @@ enum class DataState : std::uint8_t {
 // The result of looking at one source (a folder, a disc image, a drive) without changing anything.
 struct SourceCheck {
     Candidate source{};
-    std::string label{};                 // what to show: the folder, or the image with its volume name
-    bool readable = false;               // false: `error_code` and `error` say why not
-    std::string error_code{};            // ImportError::code()
-    std::string error{};                 // ImportError::what()
-    Detection detection{};               // only if readable
+    std::string label{};       // what to show: the folder, or the image with its volume name
+    bool readable = false;     // false: `error_code` and `error` say why not
+    std::string error_code{};  // ImportError::code()
+    std::string error{};       // ImportError::what()
+    Message error_message{};   // the same with key and values, for a screen in another language
+    Detection detection{};     // only if readable
+    // The extracted disc image (or the folder) the check looked at; the importer takes it instead of extracting the
+    // image a second time. Null for a source that was not readable. The scratch folder goes when the last copy goes.
+    std::shared_ptr<const PreparedSource> prepared{};
     std::vector<std::string> missing{};  // files of the closest edition the source lacks (names, upper case, sorted)
-    [[nodiscard]] bool importable() const noexcept { return readable && detection.importable(); }
+    // Ready on its own: a known edition and no damaged file.
+    [[nodiscard]] bool importable() const noexcept { return readable && detection.importable() && detection.intact(); }
+    // A known edition with damaged files: not importable alone, but a second source with good files can repair it.
+    [[nodiscard]] bool damaged() const noexcept { return readable && detection.importable() && !detection.intact(); }
 };
 
-// Looks at the source: a disc image is extracted to a scratch folder first (removed again), then identified. Never
-// throws; errors end up in the result.
+// Looks at the source: a disc image is extracted to a scratch folder first (kept in the result until it is dropped),
+// then identified. The progress function of the options is called for the stages "extract" and "hash" and may throw an
+// ImportError("cancelled") to stop. Never throws; errors end up in the result.
 [[nodiscard]] SourceCheck check_source(const Candidate& source, const EditionTable& table,
                                        const PrepareOptions& options = {});
 

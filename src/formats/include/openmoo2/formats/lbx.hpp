@@ -122,4 +122,9 @@ struct LbxFile {
 // Thin file helper: reads the whole file and calls parse_lbx_file() (name = the path as given).
 [[nodiscard]] Expected<LbxFile, LbxError> read_lbx_file(const std::filesystem::path& path);
 
+// The same structural checks as parse_lbx_file() (header, offset table, last offset against the real file size) for
+// a file on disk, but reading only the header and the table (at most about 260 KB), so a whole data folder is checked
+// in a moment. A file that fails is damaged (cut off, not an archive), not merely a different version (issue #292).
+[[nodiscard]] Expected<LbxFileKind, LbxError> check_lbx_layout(const std::filesystem::path& path);
+
 }  // namespace openmoo2::formats

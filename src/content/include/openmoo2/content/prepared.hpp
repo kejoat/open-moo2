@@ -20,6 +20,7 @@ struct PrepareOptions {
     // Only extract files whose upper-case name satisfies this (all LBX files if empty); folders are never filtered.
     std::function<bool(std::string_view)> keep{};
     ProgressFn progress{};  // stage "extract"
+    FileFn on_file{};       // the file being extracted (may throw ImportError("cancelled"))
 };
 
 class PreparedSource {

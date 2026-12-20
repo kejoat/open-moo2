@@ -26,14 +26,16 @@ namespace {
     const char* code = e.code == f::DiscErrorCode::unsupported_format ? "disc-image-unsupported"
                        : e.code == f::DiscErrorCode::io               ? "io-error"
                                                                       : "disc-image-invalid";
-    throw ImportError(code, std::format("{} [{}]", e.message, f::to_string(e.code)));
+    throw ImportError(code, std::format("{} [{}]", e.message, f::to_string(e.code)), "disc-error",
+                      {e.message, std::string(f::to_string(e.code))});
 }
 
 [[noreturn]] void raise_archive(const f::DiscError& e) {
     const char* code = e.code == f::DiscErrorCode::unsupported_format ? "archive-unsupported"
                        : e.code == f::DiscErrorCode::io               ? "io-error"
                                                                       : "archive-invalid";
-    throw ImportError(code, std::format("{} [{}]", e.message, f::to_string(e.code)));
+    throw ImportError(code, std::format("{} [{}]", e.message, f::to_string(e.code)), "archive-error",
+                      {e.message, std::string(f::to_string(e.code))});
 }
 
 // A name inside the image that is safe to create below the scratch folder.
@@ -87,17 +89,21 @@ fs::path extract_archive(const fs::path& given, const PrepareOptions& options) {
         if (!safe_component(name) || !seen.insert(name).second) {
             throw ImportError(
                 "archive-invalid",
-                std::format("'{}': the entry '{}' has an unsafe or duplicate file name", to_utf8(given), e.name));
+                std::format("'{}': the entry '{}' has an unsafe or duplicate file name", to_utf8(given), e.name),
+                "archive-bad-name", {to_utf8(given), e.name});
         }
         wanted.push_back(&e);
     }
     if (wanted.empty() && any_lbx) {
         throw ImportError("nothing-needed",
-                          std::format("the archive '{}' has none of the files still needed", to_utf8(given)));
+                          std::format("the archive '{}' has none of the files still needed", to_utf8(given)),
+                          "archive-nothing-needed", {to_utf8(given)});
     }
     if (wanted.empty()) {
-        throw ImportError("no-game-data", std::format("no *.LBX game data files in the archive '{}' ({} entries)",
-                                                      to_utf8(given), zip->entries().size()));
+        throw ImportError("no-game-data",
+                          std::format("no *.LBX game data files in the archive '{}' ({} entries)", to_utf8(given),
+                                      zip->entries().size()),
+                          "archive-no-lbx", {to_utf8(given), std::to_string(zip->entries().size())});
     }
     const fs::path base = options.scratch_dir.empty() ? default_scratch_dir() : options.scratch_dir;
     const fs::path staging = base / ("openmoo2-patch-" + unique_suffix());
@@ -105,7 +111,8 @@ fs::path extract_archive(const fs::path& given, const PrepareOptions& options) {
     fs::create_directories(staging, ec);
     if (ec) {
         throw ImportError("io-error",
-                          std::format("cannot create the scratch folder '{}': {}", to_utf8(staging), ec.message()));
+                          std::format("cannot create the scratch folder '{}': {}", to_utf8(staging), ec.message()),
+                          "cannot-create-scratch", {to_utf8(staging), ec.message()});
     }
     struct Cleanup {
         fs::path path;
@@ -118,6 +125,9 @@ fs::path extract_archive(const fs::path& given, const PrepareOptions& options) {
     } guard{staging};
     std::size_t done = 0;
     for (const f::ZipEntry* e : wanted) {
+        if (options.on_file) {
+            options.on_file(e->name);
+        }
         auto bytes = zip->read(*e);
         if (!bytes) {
             raise_archive(bytes.error());
@@ -129,7 +139,8 @@ fs::path extract_archive(const fs::path& given, const PrepareOptions& options) {
         dest.write(reinterpret_cast<const char*>(bytes->data()), static_cast<std::streamsize>(bytes->size()));
         dest.flush();
         if (!dest) {
-            throw ImportError("io-error", std::format("write error in '{}' (disk full?)", to_utf8(target)));
+            throw ImportError("io-error", std::format("write error in '{}' (disk full?)", to_utf8(target)),
+                              "write-error-short", {to_utf8(target)});
         }
         if (options.progress) {
             options.progress("extract", ++done, wanted.size());
@@ -226,12 +237,15 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
     }
     if (wanted.empty() && any_lbx) {
         throw ImportError("nothing-needed",
-                          std::format("the disc image '{}' has none of the files still needed", to_utf8(given)));
+                          std::format("the disc image '{}' has none of the files still needed", to_utf8(given)),
+                          "image-nothing-needed", {to_utf8(given)});
     }
     if (wanted.empty()) {
-        throw ImportError("no-game-data", std::format("no *.LBX game data files on the disc image '{}' (volume '{}', "
-                                                      "{} files)",
-                                                      to_utf8(given), iso->volume_id(), files->size()));
+        throw ImportError("no-game-data",
+                          std::format("no *.LBX game data files on the disc image '{}' (volume '{}', "
+                                      "{} files)",
+                                      to_utf8(given), iso->volume_id(), files->size()),
+                          "image-no-lbx", {to_utf8(given), iso->volume_id(), std::to_string(files->size())});
     }
 
     const fs::path base = options.scratch_dir.empty() ? default_scratch_dir() : options.scratch_dir;
@@ -239,7 +253,8 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
     fs::create_directories(staging, ec);
     if (ec) {
         throw ImportError("io-error",
-                          std::format("cannot create the scratch folder '{}': {}", to_utf8(staging), ec.message()));
+                          std::format("cannot create the scratch folder '{}': {}", to_utf8(staging), ec.message()),
+                          "cannot-create-scratch", {to_utf8(staging), ec.message()});
     }
     out.staging_ = staging;  // from here on the destructor cleans up, also when an error is thrown
     OPENMOO2_LOG_INFO("content", "extracting {} LBX files of '{}' to '{}'", wanted.size(), to_utf8(given),
@@ -249,6 +264,9 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
     std::vector<std::uint8_t> buffer(kChunk);
     std::size_t done = 0;
     for (const f::IsoFile* file : wanted) {
+        if (options.on_file) {
+            options.on_file(file->path);
+        }
         fs::path target = staging;
         std::string rest = file->path;
         while (!rest.empty()) {
@@ -257,7 +275,8 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
             if (!safe_component(part)) {
                 throw ImportError("disc-image-invalid",
                                   std::format("'{}': the name '{}' of a file on the disc is not a safe file name",
-                                              to_utf8(given), file->path));
+                                              to_utf8(given), file->path),
+                                  "image-bad-name", {to_utf8(given), file->path});
             }
             target /= part;
             rest = slash == std::string::npos ? std::string{} : rest.substr(slash + 1);
@@ -265,7 +284,8 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
         fs::create_directories(target.parent_path(), ec);
         std::ofstream dest(target, std::ios::binary | std::ios::trunc);
         if (!dest) {
-            throw ImportError("io-error", std::format("cannot create '{}'", to_utf8(target)));
+            throw ImportError("io-error", std::format("cannot create '{}'", to_utf8(target)), "cannot-create",
+                              {to_utf8(target)});
         }
         for (std::uint64_t at = 0; at < file->size; at += kChunk) {
             const auto take = static_cast<std::size_t>(std::min<std::uint64_t>(kChunk, file->size - at));
@@ -276,7 +296,8 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
         }
         dest.flush();
         if (!dest) {
-            throw ImportError("io-error", std::format("write error in '{}' (disk full?)", to_utf8(target)));
+            throw ImportError("io-error", std::format("write error in '{}' (disk full?)", to_utf8(target)),
+                              "write-error-short", {to_utf8(target)});
         }
         if (options.progress) {
             options.progress("extract", ++done, wanted.size());

@@ -340,4 +340,70 @@ Expected<LbxFile, LbxError> read_lbx_file(const std::filesystem::path& path) {
     return parse_lbx_file(data, name);
 }
 
+Expected<LbxFileKind, LbxError> check_lbx_layout(const std::filesystem::path& path) {
+    const std::string name = path.generic_string();
+    std::ifstream in(path, std::ios::binary | std::ios::ate);
+    if (!in) {
+        return Unexpected{make_error(LbxErrorCode::io, name, 0, "cannot open the file for reading")};
+    }
+    const std::streamoff end = in.tellg();
+    if (end < 0) {
+        return Unexpected{make_error(LbxErrorCode::io, name, 0, "cannot determine the file size")};
+    }
+    const auto size = static_cast<std::uint64_t>(end);
+    // Header plus the largest offset table a 16-bit count can have.
+    constexpr std::uint64_t kMostNeeded = kLbxHeaderSize + 4 * (65535 + 1);
+    Bytes head(static_cast<std::size_t>(std::min(size, kMostNeeded)));
+    in.seekg(0);
+    in.read(reinterpret_cast<char*>(head.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+            static_cast<std::streamsize>(head.size()));
+    if (!in) {
+        return Unexpected{
+            make_error(LbxErrorCode::io, name, 0, std::format("read failed ({} bytes expected)", head.size()))};
+    }
+    if (is_smacker(head)) {
+        if (size < 16) {
+            return Unexpected{make_error(LbxErrorCode::truncated_video, name, 0,
+                                         std::format("Smacker header needs 16 bytes, file has {}", size))};
+        }
+        return LbxFileKind::video;
+    }
+    if (size < kLbxHeaderSize) {
+        return Unexpected{make_error(LbxErrorCode::too_short, name, 0,
+                                     std::format("{} bytes, too short for an LBX header ({})", size, kLbxHeaderSize))};
+    }
+    const std::size_t count = u16_at(head, 0);
+    const std::uint32_t magic = u32_at(head, 2);
+    if (magic != kLbxMagic) {
+        return Unexpected{make_error(LbxErrorCode::bad_magic, name, 2,
+                                     std::format("magic 0x{:08X}, expected 0x{:08X}", magic, kLbxMagic))};
+    }
+    const std::uint64_t table_end = kLbxHeaderSize + 4 * (static_cast<std::uint64_t>(count) + 1);
+    if (table_end > size) {
+        return Unexpected{make_error(
+            LbxErrorCode::table_truncated, name, kLbxHeaderSize,
+            std::format("offset table of {} entries ends at {}, file has {} bytes", count, table_end, size))};
+    }
+    std::uint32_t previous = u32_at(head, kLbxHeaderSize);
+    if (previous < table_end) {
+        return Unexpected{
+            make_error(LbxErrorCode::first_offset_in_table, name, kLbxHeaderSize,
+                       std::format("first offset {} lies inside the offset table (ends at {})", previous, table_end))};
+    }
+    for (std::size_t i = 1; i <= count; ++i) {
+        const std::uint32_t now = u32_at(head, kLbxHeaderSize + 4 * i);
+        if (now < previous) {
+            return Unexpected{
+                make_error(LbxErrorCode::offsets_out_of_order, name, kLbxHeaderSize + 4 * i,
+                           std::format("offset table entry {} is {}, less than the previous {}", i, now, previous))};
+        }
+        previous = now;
+    }
+    if (previous > size) {
+        return Unexpected{make_error(LbxErrorCode::offset_beyond_file, name, kLbxHeaderSize + 4 * count,
+                                     std::format("last offset {} is beyond the file size {}", previous, size))};
+    }
+    return LbxFileKind::archive;
+}
+
 }  // namespace openmoo2::formats

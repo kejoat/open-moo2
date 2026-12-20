@@ -73,6 +73,19 @@ struct SourceFile {
     std::uint64_t size = 0;
     std::string sha256{};  // empty when the size matches no known variant, so the file was not hashed
     bool known = false;    // name and hash occur in the table
+    // Damage (issue #292): the header of the archive says it is cut off or not an archive at all ("" = fine). The code
+    // is a formats::LbxErrorCode name ("offset-beyond-file", "bad-magic" ...), the text names the values. A damaged
+    // file is never hashed. Files that are only a different version are not damaged: they pass the structure check.
+    std::string damage_code{};
+    std::string damage{};
+};
+
+// A damaged data file of the best edition (extra files the edition does not use are not listed here).
+struct DamagedFile {
+    std::string name{};     // upper case
+    std::string code{};     // see SourceFile::damage_code
+    std::string message{};  // English, with the values
+    std::uint64_t size = 0;
 };
 
 struct ProfileScore {
@@ -108,17 +121,24 @@ struct Detection {
     std::vector<std::string> differs_from_131{};
     std::vector<std::string> missing_for_131{};
     std::string english_texts{};  // patch level of the English texts of the best edition ("" if unknown)
+    // Files of the edition whose archive structure is broken (cut off, not an archive). Such a copy is not "a different
+    // version": it cannot be imported on its own, a second source with a good file is taken for it (issue #292).
+    std::vector<DamagedFile> damaged{};
 
-    // Worth importing without --allow-unknown.
+    // Worth importing without --allow-unknown (the edition is recognised; see intact() for damaged files).
     [[nodiscard]] bool importable() const noexcept { return match == Match::exact || match == Match::close; }
+    [[nodiscard]] bool intact() const noexcept { return damaged.empty(); }
 };
 
 // stage ("hash"), files done, files total.
 using ProgressFn = std::function<void(std::string_view stage, std::size_t done, std::size_t total)>;
 
+// Called with the name of the file a step starts on (a screen shows it). It may throw ImportError("cancelled") to stop.
+using FileFn = std::function<void(std::string_view name)>;
+
 // Identifies the folder `data_root` (the one that directly holds the *.LBX files). Throws ImportError.
 [[nodiscard]] Detection detect(const std::filesystem::path& data_root, const EditionTable& table,
-                               const ProgressFn& progress = {});
+                               const ProgressFn& progress = {}, const FileFn& on_file = {});
 
 // True when `sha256` is the hash of `name` in an edition whose English texts are the official 1.31 ones.
 [[nodiscard]] bool is_english_131_text(const EditionTable& table, std::string_view name, std::string_view sha256);

@@ -3,8 +3,10 @@
 #include "openmoo2/formats/lbx.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <fstream>
 #include <random>
 
+#include "../test_tmp.hpp"
 #include "lbx_builder.hpp"
 
 using namespace openmoo2;
@@ -184,6 +186,53 @@ TEST_CASE("lbx: reading a missing file is an io error", "[formats][lbx]") {
     REQUIRE_FALSE(r.has_value());
     CHECK(r.error().code == LbxErrorCode::io);
     CHECK(r.error().message.find("not/here.lbx") != std::string::npos);
+}
+
+// The check of a file on disk (#292) says the same as the parser, but reads only the header and the table.
+TEST_CASE("lbx: check_lbx_layout finds a cut-off or broken file without reading the entries", "[formats][lbx]") {
+    const std::filesystem::path dir = unique_root("lbx-layout");
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const auto write = [&](const std::string& name, const Bytes& data) {
+        std::ofstream(dir / name, std::ios::binary)
+            .write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+        return dir / name;
+    };
+    const Bytes good = make_lbx(sample_entries(), 0, 64);
+    const auto ok = check_lbx_layout(write("GOOD.LBX", good));
+    REQUIRE(ok.has_value());
+    CHECK(*ok == LbxFileKind::archive);
+
+    // Cut off: the table is whole, the last offset points behind the end of the file.
+    Bytes cut = good;
+    cut.resize(good.size() - 5);
+    const auto beyond = check_lbx_layout(write("CUT.LBX", cut));
+    REQUIRE_FALSE(beyond.has_value());
+    CHECK(beyond.error().code == LbxErrorCode::offset_beyond_file);
+    CHECK(beyond.error().message.find("CUT.LBX") != std::string::npos);
+    // Cut deeper: the table itself is not complete.
+    cut.resize(20);
+    CHECK(check_lbx_layout(write("CUT2.LBX", cut)).error().code == LbxErrorCode::table_truncated);
+    CHECK(check_lbx_layout(write("TINY.LBX", bytes_of("abc"))).error().code == LbxErrorCode::too_short);
+    CHECK(check_lbx_layout(write("EMPTY.LBX", {})).error().code == LbxErrorCode::too_short);
+    CHECK(check_lbx_layout(write("PAGE.LBX", bytes_of("<html>an error page saved as a file</html>"))).error().code ==
+          LbxErrorCode::bad_magic);
+    CHECK(check_lbx_layout(dir / "MISSING.LBX").error().code == LbxErrorCode::io);
+    // A video is fine, a cut-off video header is not.
+    const auto video = check_lbx_layout(write("VIDEO.LBX", make_smacker("SMK2", 480, 160, 10)));
+    REQUIRE(video.has_value());
+    CHECK(*video == LbxFileKind::video);
+    CHECK(check_lbx_layout(write("VCUT.LBX", bytes_of("SMK2\x01\x00"))).error().code == LbxErrorCode::truncated_video);
+    // A file with more bytes after the last offset is still an archive (the parser keeps the tail).
+    Bytes tail = good;
+    tail.push_back(0);
+    CHECK(check_lbx_layout(write("TAIL.LBX", tail)).has_value());
+    // Same answer as the parser for every prefix of a valid file.
+    for (std::size_t n = 0; n < good.size(); ++n) {
+        const Bytes prefix(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(n));
+        CHECK_FALSE(check_lbx_layout(write("PREFIX.LBX", prefix)).has_value());
+    }
+    std::filesystem::remove_all(dir);
 }
 
 // Randomised robustness (the libFuzzer target does the deep version): mutated archives and random bytes must be

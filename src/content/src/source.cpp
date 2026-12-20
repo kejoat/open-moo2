@@ -565,12 +565,15 @@ bool is_patch_archive_path(const fs::path& path) {
 fs::path find_data_root(const fs::path& given) {
     std::error_code ec;
     if (fs::is_regular_file(given, ec)) {
-        throw ImportError("source-not-found", std::format("'{}' is a file; give the game folder (the one with the "
-                                                          "*.LBX files) or a disc image (ISO, BIN/CUE, IMG/CCD)",
-                                                          to_utf8(given)));
+        throw ImportError("source-not-found",
+                          std::format("'{}' is a file; give the game folder (the one with the "
+                                      "*.LBX files) or a disc image (ISO, BIN/CUE, IMG/CCD)",
+                                      to_utf8(given)),
+                          "source-is-file", {to_utf8(given)});
     }
     if (!fs::is_directory(given, ec)) {
-        throw ImportError("source-not-found", std::format("source folder '{}' does not exist", to_utf8(given)));
+        throw ImportError("source-not-found", std::format("source folder '{}' does not exist", to_utf8(given)),
+                          "folder-missing", {to_utf8(given)});
     }
     constexpr std::size_t kEnough = 20;
     constexpr int kMaxDepth = 3;
@@ -604,9 +607,11 @@ fs::path find_data_root(const fs::path& given) {
         level = std::move(next);
     }
     if (best_count == 0) {
-        throw ImportError("no-game-data", std::format("no *.LBX game data files found in '{}' or its sub folders "
-                                                      "(3 levels)",
-                                                      to_utf8(given)));
+        throw ImportError("no-game-data",
+                          std::format("no *.LBX game data files found in '{}' or its sub folders "
+                                      "(3 levels)",
+                                      to_utf8(given)),
+                          "no-lbx-found", {to_utf8(given)});
     }
     return best;
 }

@@ -66,7 +66,8 @@ std::filesystem::path default_data_dir() {
     }
     throw ImportError("io-error",
                       "cannot find the data folder: the environment variable APPDATA is not set "
-                      "(use --data-dir or OPENMOO2_DATA_DIR)");
+                      "(use --data-dir or OPENMOO2_DATA_DIR)",
+                      "no-appdata");
 #else
     if (const std::string xdg = environment_variable("XDG_DATA_HOME"); !xdg.empty()) {
         return std::filesystem::path(xdg) / "OpenMOO2" / "data";
@@ -80,7 +81,8 @@ std::filesystem::path default_data_dir() {
     }
     throw ImportError("io-error",
                       "cannot find the data folder: neither XDG_DATA_HOME nor HOME is set "
-                      "(use --data-dir or OPENMOO2_DATA_DIR)");
+                      "(use --data-dir or OPENMOO2_DATA_DIR)",
+                      "no-home");
 #endif
 }
 

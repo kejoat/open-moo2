@@ -25,6 +25,8 @@
 #include <vector>
 
 #include "openmoo2/content/edition.hpp"
+#include "openmoo2/content/error.hpp"
+#include "openmoo2/content/prepared.hpp"
 
 namespace openmoo2::content {
 
@@ -36,8 +38,16 @@ struct ImportOptions {
     bool dry_run = false;                               // identify and plan only, change nothing
     bool allow_unknown = false;                         // import even if the edition is unknown or incomplete
     ProgressFn progress{};                              // stages "extract" (disc image), "hash" and "copy"
+    FileFn on_file{};                                   // the file a step is on (may throw ImportError("cancelled"))
     std::vector<std::filesystem::path> text_sources{};  // further sources for the English 1.31 text files
     std::filesystem::path scratch_dir{};                // disc images are extracted here (default_scratch_dir())
+    // A source the caller has prepared and identified already (the first-start screen checked it): the importer then
+    // neither extracts a disc image nor hashes the files a second time. `source` is still the name that is shown.
+    const PreparedSource* prepared = nullptr;
+    const Detection* detection = nullptr;  // of `prepared` (or of the folder `source`), as detect() returned it
+    // Tests: pretend the drive of the data folder has this much free space left (a full disk without a full disk).
+    // Counted down by every copied file. Null = ask the file system.
+    std::uint64_t* simulated_free_bytes = nullptr;
 };
 
 struct ManifestFile {
@@ -77,6 +87,7 @@ struct ImportResult {
     std::vector<std::string> text_files_replaced{};
     std::string text_source{};
     std::string english_texts_note{};
+    Message english_texts_message{};  // the same sentence with key and values (message_text.hpp)
     // Where each text set came from (issue #63): the source label (folder, disc image, patch archive) of the English
     // text files, and of the German ones if the data has them ("" = none); the level of the German ones is
     // "1.31", "1.30" (older, no 1.31 source given) or "" (no German texts).
@@ -88,6 +99,9 @@ struct ImportResult {
     bool classic_texts_warning = false;
     // Other things the user should know, e.g. data older than 1.31 or a source that could not be used (issue #39).
     std::vector<std::string> notes{};
+    std::vector<Message> note_messages{};  // the same notes, one for one, with key and values (message_text.hpp)
+    // Damaged files of the main source that a further source supplied (issue #292); "NAME" per file.
+    std::vector<std::string> damaged_replaced{};
 };
 
 // Throws ImportError (codes in error.hpp).

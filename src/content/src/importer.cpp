@@ -17,6 +17,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/formats/lbx.hpp"
 
 namespace openmoo2::content {
 namespace fs = std::filesystem;
@@ -111,14 +112,16 @@ void write_atomically(const fs::path& target, const std::string& text) {
         out << text;
         out.flush();
         if (!out) {
-            throw ImportError("io-error", std::format("cannot write '{}'", to_utf8(tmp)));
+            throw ImportError("io-error", std::format("cannot write '{}'", to_utf8(tmp)), "cannot-write",
+                              {to_utf8(tmp)});
         }
     }
     std::error_code ec;
     fs::rename(tmp, target, ec);
     if (ec) {
         throw ImportError("io-error",
-                          std::format("cannot rename '{}' to '{}': {}", to_utf8(tmp), to_utf8(target), ec.message()));
+                          std::format("cannot rename '{}' to '{}': {}", to_utf8(tmp), to_utf8(target), ec.message()),
+                          "cannot-rename", {to_utf8(tmp), to_utf8(target), ec.message()});
     }
 }
 
@@ -135,35 +138,47 @@ bool inside(const fs::path& inner, const fs::path& outer) {
     return true;
 }
 
-// Copies `from` to `to` (via to.part), returning the SHA-256 of the bytes read.
-std::string copy_file_hashed(const fs::path& from, const fs::path& to) {
+// Copies `from` to `to` (via to.part). The caller reads the copy back and compares its hash with the source's: that one
+// pass checks the write and that the source did not change since it was hashed, so the copy itself does not hash.
+void copy_bytes(const fs::path& from, const fs::path& to) {
     std::ifstream in(from, std::ios::binary);
     if (!in) {
-        throw ImportError("io-error", std::format("cannot open '{}' for reading", to_utf8(from)));
+        throw ImportError("io-error", std::format("cannot open '{}' for reading", to_utf8(from)), "open-read",
+                          {to_utf8(from)});
     }
     const fs::path part = fs::path(to.string() + ".part");
     std::ofstream out(part, std::ios::binary | std::ios::trunc);
     if (!out) {
-        throw ImportError("io-error", std::format("cannot create '{}'", to_utf8(part)));
+        throw ImportError("io-error", std::format("cannot create '{}'", to_utf8(part)), "cannot-create",
+                          {to_utf8(part)});
     }
-    Sha256 h;
+    std::uint64_t copied = 0;
     std::vector<char> buffer(kCopyBuffer);
     while (in) {
         in.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
         const std::streamsize got = in.gcount();
         if (got > 0) {
-            h.update(std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(buffer.data()),
-                                                   static_cast<std::size_t>(got)));
             out.write(buffer.data(), got);
+            copied += static_cast<std::uint64_t>(got);
+            if (!out) {
+                break;
+            }
         }
     }
-    if (!in.eof()) {
-        throw ImportError("io-error", std::format("read error in '{}' after {} bytes", to_utf8(from), h.size()));
+    if (out) {
+        out.flush();
     }
-    out.flush();
     if (!out) {
+        std::error_code ignore;
+        out.close();
+        fs::remove(part, ignore);  // do not leave half a file behind
         throw ImportError("io-error",
-                          std::format("write error in '{}' after {} bytes (disk full?)", to_utf8(part), h.size()));
+                          std::format("write error in '{}' after {} bytes (disk full?)", to_utf8(part), copied),
+                          "write-error", {to_utf8(part), std::to_string(copied)});
+    }
+    if (!in.eof()) {
+        throw ImportError("io-error", std::format("read error in '{}' after {} bytes", to_utf8(from), copied),
+                          "read-error", {to_utf8(from), std::to_string(copied)});
     }
     out.close();
     std::error_code ec;
@@ -171,9 +186,9 @@ std::string copy_file_hashed(const fs::path& from, const fs::path& to) {
     fs::rename(part, to, ec);
     if (ec) {
         throw ImportError("io-error",
-                          std::format("cannot rename '{}' to '{}': {}", to_utf8(part), to_utf8(to), ec.message()));
+                          std::format("cannot rename '{}' to '{}': {}", to_utf8(part), to_utf8(to), ec.message()),
+                          "cannot-rename", {to_utf8(part), to_utf8(to), ec.message()});
     }
-    return to_hex(h.finish());
 }
 
 std::string join_names(const std::set<std::string>& names) {
@@ -182,6 +197,11 @@ std::string join_names(const std::set<std::string>& names) {
         out += (out.empty() ? "" : ", ") + n;
     }
     return out;
+}
+
+// The table knows a file of this name with this hash (in any edition).
+bool known_file(const EditionTable& table, std::string_view name, std::string_view sha) {
+    return std::ranges::any_of(table.files, [&](const KnownFile& k) { return k.name == name && k.sha256 == sha; });
 }
 
 bool file_is(const fs::path& p, std::uint64_t size, const std::string& sha) {
@@ -198,9 +218,11 @@ Manifest read_manifest(const fs::path& data_dir) {
     const fs::path path = data_dir / std::string(kManifestName);
     std::ifstream in(path, std::ios::binary);
     if (!in) {
-        throw ImportError("no-manifest", std::format("'{}' not found: the data folder '{}' has no import yet "
-                                                     "(run 'openmoo2-tool import run')",
-                                                     to_utf8(path), to_utf8(data_dir)));
+        throw ImportError("no-manifest",
+                          std::format("'{}' not found: the data folder '{}' has no import yet "
+                                      "(run 'openmoo2-tool import run')",
+                                      to_utf8(path), to_utf8(data_dir)),
+                          "no-manifest", {to_utf8(path), to_utf8(data_dir)});
     }
     Manifest m;
     std::string line;
@@ -220,7 +242,8 @@ Manifest read_manifest(const fs::path& data_dir) {
             f.known = field(line, "known") == "true";
             if (f.name.empty() || f.sha256.size() != 64 || size.empty() ||
                 size.find_first_not_of("0123456789") != std::string::npos) {
-                throw ImportError("bad-manifest", std::format("'{}': unreadable file entry: {}", to_utf8(path), line));
+                throw ImportError("bad-manifest", std::format("'{}': unreadable file entry: {}", to_utf8(path), line),
+                                  "bad-manifest-entry", {to_utf8(path), line});
             }
             f.size = std::stoull(size);
             m.files.push_back(std::move(f));
@@ -254,7 +277,8 @@ Manifest read_manifest(const fs::path& data_dir) {
     }
     if (!saw_format) {
         throw ImportError("bad-manifest",
-                          std::format("'{}' is not an OpenMOO2 import manifest (format 1)", to_utf8(path)));
+                          std::format("'{}' is not an OpenMOO2 import manifest (format 1)", to_utf8(path)),
+                          "bad-manifest", {to_utf8(path)});
     }
     return m;
 }
@@ -265,15 +289,25 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     r.dry_run = options.dry_run;
     r.data_dir = options.data_dir.empty() ? default_data_dir() : options.data_dir;
     r.manifest_path = r.data_dir / std::string(kManifestName);
+    const auto add_note = [&r](Message m) {
+        r.notes.push_back(m.text);
+        r.note_messages.push_back(std::move(m));
+    };
 
     PrepareOptions prepare;
     prepare.scratch_dir = options.scratch_dir;
     prepare.progress = options.progress;
-    const PreparedSource primary = prepare_source(options.source, prepare);
+    prepare.on_file = options.on_file;
+    PreparedSource own;  // when the caller gave none
+    if (options.prepared == nullptr) {
+        own = prepare_source(options.source, prepare);
+    }
+    const PreparedSource& primary = options.prepared != nullptr ? *options.prepared : own;
     OPENMOO2_LOG_DEBUG("content", "main source: {}", primary.label);
     const fs::path root = primary.root;
     r.source_label = primary.label;
-    r.detection = detect(root, table, options.progress);
+    r.detection =
+        options.detection != nullptr ? *options.detection : detect(root, table, options.progress, options.on_file);
     const Detection& d = r.detection;
     if (!d.importable() && !options.allow_unknown) {
         const std::string best = d.scores.empty() ? "none" : table.profiles[d.scores.front().profile].id;
@@ -282,18 +316,24 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             "unknown-edition",
             std::format("'{}' is not a recognised edition (closest: {}, {} files match, {} differ, {} missing, "
                         "{} extra; verdict {}); use --allow-unknown to import it anyway",
-                        primary.label, best, s.matching, s.different, s.missing, s.extra, to_string(d.match)));
+                        primary.label, best, s.matching, s.different, s.missing, s.extra, to_string(d.match)),
+            "unknown-edition",
+            {primary.label, best, std::to_string(s.matching), std::to_string(s.different), std::to_string(s.missing),
+             std::to_string(s.extra), std::string(to_string(d.match))});
     }
     if (d.edition_id.starts_with("patch-")) {
         throw ImportError("patch-only-source",
                           std::format("'{}' is {}: a patch holds only some of the files and is no game; give the game "
                                       "(a disc, an install, GOG or Steam) first and the patch as a further --source",
-                                      primary.label, d.edition_label));
+                                      primary.label, d.edition_label),
+                          "patch-only-source", {primary.label, d.edition_label});
     }
     if (inside(r.data_dir, root) || inside(root, r.data_dir)) {
-        throw ImportError("target-inside-source", std::format("the data folder '{}' and the source '{}' must not "
-                                                              "contain each other",
-                                                              to_utf8(r.data_dir), to_utf8(root)));
+        throw ImportError("target-inside-source",
+                          std::format("the data folder '{}' and the source '{}' must not "
+                                      "contain each other",
+                                      to_utf8(r.data_dir), to_utf8(root)),
+                          "target-inside-source", {to_utf8(r.data_dir), to_utf8(root)});
     }
 
     // The plan: every file of the main source; the English text files may come from another source.
@@ -305,7 +345,20 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         bool known = false;
     };
     std::vector<Planned> plan;
+    // Damaged files (issue #292) are not copied from this source: the ones the edition needs are looked for in the
+    // further sources, the others are left out.
+    std::set<std::string> damaged_need;
     for (const SourceFile& f : d.files) {
+        if (!f.damage.empty()) {
+            if (std::ranges::any_of(d.damaged, [&](const DamagedFile& x) { return x.name == f.name; })) {
+                damaged_need.insert(f.name);
+            } else {
+                add_note({"note-damaged-skipped",
+                          {f.name},
+                          std::format("{} is damaged and not needed for this game; it was not copied", f.name)});
+            }
+            continue;
+        }
         plan.push_back({f.name, f.path, f.size, f.sha256.empty() ? hash_file(f.path) : f.sha256, f.known});
     }
     const auto find_planned = [&](std::string_view name) {
@@ -346,7 +399,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     }
     std::vector<PreparedSource> donors;  // keep their scratch folders until everything is copied
     for (const fs::path& other : options.text_sources) {
-        if (lacking.empty()) {
+        if (lacking.empty() && damaged_need.empty()) {
             break;
         }
         std::error_code ec;
@@ -356,18 +409,28 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         PrepareOptions po;
         po.scratch_dir = options.scratch_dir;
         po.progress = options.progress;
-        po.keep = [&](std::string_view n) { return lacking.contains(std::string(n)); };
+        po.keep = [&](std::string_view n) {
+            return lacking.contains(std::string(n)) || damaged_need.contains(std::string(n));
+        };
         try {
             PreparedSource donor = prepare_source(other, po);
             std::vector<std::string> taken;
+            bool repaired = false;
             for (fs::directory_iterator it(donor.root, ec), end; !ec && it != end; it.increment(ec)) {
                 const std::string name = to_upper_ascii(to_utf8(it->path().filename()));
                 std::error_code e2;
-                if (!lacking.contains(name) || !it->is_regular_file(e2)) {
+                const bool repairs = damaged_need.contains(name);
+                if ((!lacking.contains(name) && !repairs) || !it->is_regular_file(e2)) {
+                    continue;
+                }
+                // A repair must be a sound archive that the table knows (any edition); a text file must be an
+                // official 1.31 one.
+                if (repairs && !formats::check_lbx_layout(it->path())) {
                     continue;
                 }
                 const std::string sha = hash_file(it->path());
-                if (!is_official_131_text(table, name, sha)) {
+                const bool official = is_official_131_text(table, name, sha);
+                if (repairs ? !known_file(table, name, sha) : !official) {
                     continue;
                 }
                 Planned item{name, it->path(), static_cast<std::uint64_t>(it->file_size(e2)), sha, true};
@@ -376,7 +439,18 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                 } else {
                     plan.push_back(std::move(item));
                 }
-                taken.push_back(name);
+                if (repairs) {
+                    repaired = true;
+                    damaged_need.erase(name);
+                    r.damaged_replaced.push_back(name);
+                    add_note({"note-damaged-taken",
+                              {name, primary.label, donor.label},
+                              std::format("{} was damaged in '{}' and was taken from '{}'", name, primary.label,
+                                          donor.label)});
+                }
+                if (official && lacking.contains(name)) {
+                    taken.push_back(name);
+                }
             }
             for (const std::string& n : taken) {
                 lacking.erase(n);
@@ -387,23 +461,47 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             }
             if (!taken.empty()) {
                 r.text_source += (r.text_source.empty() ? "" : "; ") + donor.label;
+            }
+            if (!taken.empty() || repaired) {
                 donors.push_back(std::move(donor));
             }
         } catch (const ImportError& e) {
             if (e.code() == "nothing-needed") {
                 // Not a failure: the main source already has the official versions of what this source holds.
                 OPENMOO2_LOG_INFO("content", "text source '{}': {}", to_utf8(other), e.what());
-                r.notes.push_back(
-                    std::format("'{}' holds none of the text files still missing ({}); they are not in "
-                                "that source and need another one",
-                                to_utf8(other), join_names(lacking)));
+                add_note({"note-source-no-texts",
+                          {to_utf8(other), join_names(lacking)},
+                          std::format("'{}' holds none of the text files still missing ({}); they are not in "
+                                      "that source and need another one",
+                                      to_utf8(other), join_names(lacking))});
                 continue;
             }
-            r.notes.push_back(std::format("could not use '{}' for the English texts: {}", to_utf8(other), e.what()));
+            add_note({"note-source-unusable",
+                      {to_utf8(other)},
+                      std::format("could not use '{}' for the English texts: {}", to_utf8(other), e.what()),
+                      {e.message()}});
             OPENMOO2_LOG_WARN("content", "text source '{}' skipped: {}", to_utf8(other), e.what());
         }
     }
+    if (!damaged_need.empty()) {
+        std::set<std::string> names = damaged_need;
+        if (!options.allow_unknown) {
+            throw ImportError(
+                "damaged-files",
+                std::format("'{}': {} data file(s) are damaged ({}) and no other source has a good copy; add a "
+                            "second source that has them (for example the disc or another install) with --source",
+                            primary.label, names.size(), join_names(names)),
+                "damaged-files", {primary.label, std::to_string(names.size()), join_names(names)});
+        }
+        for (const SourceFile& f : d.files) {  // allowed by the caller: take them as they are
+            if (names.contains(f.name)) {
+                plan.push_back({f.name, f.path, f.size, hash_file(f.path), false});
+                add_note({"note-damaged-kept", {f.name}, std::format("{} is damaged and was imported anyway", f.name)});
+            }
+        }
+    }
     std::ranges::sort(r.text_files_replaced);
+    std::sort(r.damaged_replaced.begin(), r.damaged_replaced.end());
     std::ranges::sort(plan, [](const Planned& a, const Planned& b) { return a.name < b.name; });
     r.english_texts = lacking_english.empty() ? "1.31" : (d.english_texts.empty() ? "unknown" : d.english_texts);
     r.classic_texts_warning = r.english_texts != "1.31";
@@ -423,45 +521,54 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         r.german_texts = lacking_german.empty() ? "1.31" : "1.30";
         r.german_texts_source = origins(german_present.begin(), german_present.end());
         if (!lacking_german.empty()) {
-            r.notes.push_back(
-                std::format("the German texts are older than the official 1.31 ones ({}); add the "
-                            "official German 1.31 patch as another --source to get the exact 1.31 texts",
-                            join_names(lacking_german)));
+            add_note({"note-german-old",
+                      {join_names(lacking_german)},
+                      std::format("the German texts are older than the official 1.31 ones ({}); add the "
+                                  "official German 1.31 patch as another --source to get the exact 1.31 texts",
+                                  join_names(lacking_german))});
         }
     }
     const bool patch_given = std::ranges::any_of(
         options.text_sources, [](const fs::path& src) { return to_upper_ascii(to_utf8(src.extension())) == ".ZIP"; });
     if (lacking_english.empty() && r.text_files_replaced.empty()) {
-        r.english_texts_note = "the English texts are the official 1.31 ones";
+        r.english_texts_message = {"en-texts-ok", {}, "the English texts are the official 1.31 ones"};
     } else if (lacking_english.empty()) {
-        r.english_texts_note = std::format(
-            "the English texts are the official 1.31 ones; {} file(s) were taken from {} "
-            "because the main source has older ones",
-            r.text_files_replaced.size(), r.text_source);
+        r.english_texts_message = {"en-texts-ok-from",
+                                   {std::to_string(r.text_files_replaced.size()), r.text_source},
+                                   std::format("the English texts are the official 1.31 ones; {} file(s) were taken "
+                                               "from {} because the main source has older ones",
+                                               r.text_files_replaced.size(), r.text_source)};
     } else if (patch_given) {
         // #95: do not suggest the patch archive again; what is missing is in no source given so far.
-        r.english_texts_note = std::format(
-            "the English texts are the {} ones, not the official 1.31 ones; these files are in none of the given "
-            "sources ({}); add an English install (or GOG/Steam data) with another --source to get them",
-            r.english_texts, join_names(lacking_english));
+        r.english_texts_message = {"en-texts-missing-patch",
+                                   {r.english_texts, join_names(lacking_english)},
+                                   std::format("the English texts are the {} ones, not the official 1.31 ones; these "
+                                               "files are in none of the given sources ({}); add an English install "
+                                               "(or GOG/Steam data) with another --source to get them",
+                                               r.english_texts, join_names(lacking_english))};
     } else {
-        r.english_texts_note = std::format(
-            "the English texts are the {} ones, not the official 1.31 ones ({}); add an English 1.31 source "
-            "(GOG, Steam, an English install or the official English 1.31 patch) with another --source to get the "
-            "exact 1.31 texts",
-            r.english_texts, join_names(lacking_english));
+        r.english_texts_message = {"en-texts-missing",
+                                   {r.english_texts, join_names(lacking_english)},
+                                   std::format("the English texts are the {} ones, not the official 1.31 ones ({}); "
+                                               "add an English 1.31 source (GOG, Steam, an English install or the "
+                                               "official English 1.31 patch) with another --source to get the "
+                                               "exact 1.31 texts",
+                                               r.english_texts, join_names(lacking_english))};
     }
+    r.english_texts_note = r.english_texts_message.text;
     if (d.pre_131) {
         std::string differ;
         for (std::size_t i = 0; i < d.differs_from_131.size() && i < 8; ++i) {
             differ += (differ.empty() ? "" : ", ") + d.differs_from_131[i];
         }
-        r.notes.push_back(std::format(
-            "this is {} data, older than the official 1.31: {} files differ from 1.31{}{}, and {} files of an English "
-            "1.31 game are missing; the remake's Classic mode is built for 1.31 data, so import it only if you have "
-            "no newer source",
-            d.edition_id, d.differs_from_131.size(), differ.empty() ? "" : " (e.g. ",
-            differ.empty() ? "" : differ + ")", d.missing_for_131.size()));
+        add_note({differ.empty() ? "note-pre131" : "note-pre131-eg",
+                  {d.edition_id, std::to_string(d.differs_from_131.size()), std::to_string(d.missing_for_131.size()),
+                   differ},
+                  std::format("this is {} data, older than the official 1.31: {} files differ from 1.31{}{}, and {} "
+                              "files of an English 1.31 game are missing; the remake's Classic mode is built for "
+                              "1.31 data, so import it only if you have no newer source",
+                              d.edition_id, d.differs_from_131.size(), differ.empty() ? "" : " (e.g. ",
+                              differ.empty() ? "" : differ + ")", d.missing_for_131.size())});
     }
 
     Manifest m;
@@ -479,11 +586,15 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         fs::create_directories(r.data_dir, ec);
         if (ec) {
             throw ImportError("io-error",
-                              std::format("cannot create the data folder '{}': {}", to_utf8(r.data_dir), ec.message()));
+                              std::format("cannot create the data folder '{}': {}", to_utf8(r.data_dir), ec.message()),
+                              "cannot-create-data", {to_utf8(r.data_dir), ec.message()});
         }
     }
     std::size_t done = 0;
     for (const Planned& f : plan) {
+        if (options.on_file) {
+            options.on_file(f.name);
+        }
         const fs::path dest = r.data_dir / f.name;
         const std::string& sha = f.sha256;
         ++r.files;
@@ -494,19 +605,34 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             ++r.copied;
             r.bytes_copied += f.size;
             if (!options.dry_run) {
-                const std::string got = copy_file_hashed(f.path, dest);
-                if (got != sha) {
-                    throw ImportError("verify-failed",
-                                      std::format("'{}' changed while it was copied: hash before {}, while copying {}",
-                                                  to_utf8(f.path), sha, got));
+                // Room first: a full disk is found before anything is written, with the numbers.
+                std::uint64_t room = 0;
+                if (options.simulated_free_bytes) {
+                    room = *options.simulated_free_bytes;
+                    *options.simulated_free_bytes -= std::min(room, f.size);
+                } else {
+                    std::error_code space_ec;
+                    const fs::space_info space = fs::space(r.data_dir, space_ec);
+                    room = space_ec ? ~std::uint64_t{0} : static_cast<std::uint64_t>(space.available);
                 }
+                if (room < f.size) {
+                    const auto mb = [](std::uint64_t bytes) { return std::to_string((bytes + 1048575) / 1048576); };
+                    throw ImportError("io-error",
+                                      std::format("not enough free space to copy '{}': {} MB needed, {} MB free where "
+                                                  "'{}' is",
+                                                  f.name, mb(f.size), mb(room), to_utf8(r.data_dir)),
+                                      "not-enough-space", {f.name, mb(f.size), mb(room), to_utf8(r.data_dir)});
+                }
+                copy_bytes(f.path, dest);
                 const std::string back = hash_file(dest);
                 if (back != sha) {
                     std::error_code e2;
                     fs::remove(dest, e2);
                     throw ImportError("verify-failed",
-                                      std::format("copy '{}' does not match the source '{}': expected {}, read back {}",
-                                                  to_utf8(dest), to_utf8(f.path), sha, back));
+                                      std::format("copy '{}' does not match the source '{}' (the source changed or the "
+                                                  "write failed): expected {}, read back {}",
+                                                  to_utf8(dest), to_utf8(f.path), sha, back),
+                                      "copy-differs", {to_utf8(dest), to_utf8(f.path), sha, back});
                 }
             }
         }

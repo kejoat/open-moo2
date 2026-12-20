@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/content/message_text.hpp"
+
+#include <array>
+#include <cstddef>
+
+namespace openmoo2::content {
+namespace {
+
+struct Template {
+    std::string_view key;
+    std::string_view german;
+};
+
+// {0}, {1} ... are the values of the message, then its inner sentences.
+constexpr std::array kGerman{
+    Template{"open-read", "{0} kann nicht zum Lesen geöffnet werden."},
+    Template{"read-error", "Lesefehler in {0} nach {1} Bytes."},
+    Template{"folder-unreadable", "Der Ordner {0} kann nicht gelesen werden: {1}"},
+    Template{"size-unknown", "Die Größe von {0} ist nicht zu ermitteln: {1}"},
+    Template{"case-clash", "Zwei Dateien unterscheiden sich nur in Groß- und Kleinschreibung: {0} und {1}."},
+    Template{"no-lbx-in", "In {0} liegen keine *.LBX-Dateien."},
+    Template{"cannot-write", "{0} kann nicht geschrieben werden."},
+    Template{"cannot-rename", "{0} kann nicht in {1} umbenannt werden: {2}"},
+    Template{"cannot-create", "{0} kann nicht angelegt werden."},
+    Template{"write-error", "Schreibfehler in {0} nach {1} Bytes (Datenträger voll?)."},
+    Template{"write-error-short", "Schreibfehler in {0} (Datenträger voll?)."},
+    Template{"no-manifest", "{0} fehlt: im Datenordner {1} wurde noch nichts importiert."},
+    Template{"bad-manifest-entry", "{0}: ein Eintrag der Importliste ist nicht lesbar: {1}"},
+    Template{"bad-manifest", "{0} ist keine Importliste von OpenMOO2 (Format 1)."},
+    Template{"unknown-edition",
+             "{0} ist keine bekannte Ausgabe des Spiels (am nächsten: {1}; {2} Dateien passen, {3} weichen ab, {4} "
+             "fehlen, {5} sind zusätzlich; Urteil: {6})."},
+    Template{"patch-only-source",
+             "{0} ist {1}: ein Patch enthält nur einen Teil der Dateien und ist kein Spiel. Wähle zuerst das Spiel "
+             "(Disc, Installation, GOG oder Steam) und den Patch als weitere Quelle."},
+    Template{"target-inside-source", "Der Datenordner {0} und die Quelle {1} dürfen sich nicht enthalten."},
+    Template{"cannot-create-data", "Der Datenordner {0} kann nicht angelegt werden: {1}"},
+    Template{"copy-differs",
+             "Die Kopie {0} stimmt nicht mit der Quelle {1} überein (die Quelle hat sich geändert oder das Schreiben "
+             "ist fehlgeschlagen): erwartet {2}, zurückgelesen {3}."},
+    Template{"not-enough-space",
+             "Nicht genug freier Platz, um {0} zu kopieren: {1} MB werden gebraucht, {2} MB sind dort frei, wo {3} "
+             "liegt."},
+    Template{"no-appdata",
+             "Der Datenordner ist nicht zu finden: die Umgebungsvariable APPDATA fehlt (nutze --data-dir oder "
+             "OPENMOO2_DATA_DIR)."},
+    Template{"no-home",
+             "Der Datenordner ist nicht zu finden: weder XDG_DATA_HOME noch HOME ist gesetzt (nutze --data-dir oder "
+             "OPENMOO2_DATA_DIR)."},
+    Template{"source-is-file",
+             "{0} ist eine Datei; gib den Spielordner (den mit den *.LBX-Dateien) oder ein Disc-Abbild (ISO, "
+             "BIN/CUE, IMG/CCD) an."},
+    Template{"folder-missing", "Der Quellordner {0} existiert nicht."},
+    Template{"no-lbx-found", "In {0} und seinen Unterordnern (3 Ebenen) wurden keine *.LBX-Spieldateien gefunden."},
+    Template{"disc-error", "Das Disc-Abbild lässt sich nicht lesen oder ist beschädigt ({1}): {0}"},
+    Template{"archive-error", "Das Archiv lässt sich nicht lesen oder ist beschädigt ({1}): {0}"},
+    Template{"archive-bad-name", "{0}: der Eintrag {1} hat einen unsicheren oder doppelten Dateinamen."},
+    Template{"archive-nothing-needed", "Das Archiv {0} enthält keine der noch gebrauchten Dateien."},
+    Template{"archive-no-lbx", "Im Archiv {0} gibt es keine *.LBX-Spieldateien ({1} Einträge)."},
+    Template{"cannot-create-scratch", "Der Arbeitsordner {0} kann nicht angelegt werden: {1}"},
+    Template{"image-nothing-needed", "Das Disc-Abbild {0} enthält keine der noch gebrauchten Dateien."},
+    Template{"image-no-lbx",
+             "Auf dem Disc-Abbild {0} gibt es keine *.LBX-Spieldateien (Name des Datenträgers {1}, {2} Dateien)."},
+    Template{"image-bad-name", "{0}: der Name {1} einer Datei auf der Disc ist kein sicherer Dateiname."},
+    Template{"cancelled", "Der Import wurde angehalten."},
+    Template{"damaged-files",
+             "{0}: {1} Datei(en) sind beschädigt ({2}) und keine andere Quelle hat sie heil. Füge eine zweite Quelle "
+             "hinzu, die diese Dateien unbeschädigt hat (zum Beispiel die Disc oder eine andere Installation); sie "
+             "werden dann von dort genommen."},
+    // Notes of a finished import.
+    Template{"note-source-no-texts",
+             "{0} enthält keine der noch fehlenden Textdateien ({1}); sie sind in dieser Quelle nicht vorhanden und "
+             "brauchen eine andere."},
+    Template{"note-source-unusable", "{0} konnte für die englischen Texte nicht benutzt werden: {1}"},
+    Template{"note-german-old",
+             "Die deutschen Texte sind älter als die offiziellen von 1.31 ({0}); füge den offiziellen deutschen "
+             "1.31-Patch als weitere Quelle hinzu, um die genauen 1.31-Texte zu bekommen."},
+    Template{"note-pre131",
+             "Das sind Daten der Ausgabe {0}, älter als das offizielle 1.31: {1} Dateien weichen von 1.31 ab, und {2} "
+             "Dateien eines englischen 1.31-Spiels fehlen; der Classic-Modus ist für 1.31-Daten gebaut, importiere "
+             "sie also nur, wenn du keine neuere Quelle hast."},
+    Template{"note-pre131-eg",
+             "Das sind Daten der Ausgabe {0}, älter als das offizielle 1.31: {1} Dateien weichen von 1.31 ab (zum "
+             "Beispiel {3}), und {2} Dateien eines englischen 1.31-Spiels fehlen; der Classic-Modus ist für "
+             "1.31-Daten gebaut, importiere sie also nur, wenn du keine neuere Quelle hast."},
+    Template{"note-damaged-taken", "{0} war in {1} beschädigt und wurde aus {2} genommen."},
+    Template{"note-damaged-skipped", "{0} ist beschädigt und für dieses Spiel nicht nötig; sie wurde nicht kopiert."},
+    Template{"note-damaged-kept",
+             "{0} ist beschädigt und wurde trotzdem übernommen, weil du es erlaubt hast; das Spiel kann damit nicht "
+             "laufen."},
+    Template{"en-texts-ok", "Die englischen Texte sind die offiziellen von 1.31."},
+    Template{"en-texts-ok-from",
+             "Die englischen Texte sind die offiziellen von 1.31; {0} Datei(en) wurden aus {1} genommen, weil die "
+             "Hauptquelle ältere hat."},
+    Template{"en-texts-missing-patch",
+             "Die englischen Texte sind die von {0}, nicht die offiziellen von 1.31; diese Dateien sind in keiner der "
+             "angegebenen Quellen ({1}); füge eine englische Installation (oder GOG-/Steam-Daten) als weitere Quelle "
+             "hinzu."},
+    Template{"en-texts-missing",
+             "Die englischen Texte sind die von {0}, nicht die offiziellen von 1.31 ({1}); füge eine englische "
+             "1.31-Quelle (GOG, Steam, eine englische Installation oder den offiziellen englischen 1.31-Patch) als "
+             "weitere Quelle hinzu, um die genauen 1.31-Texte zu bekommen."},
+};
+
+std::string fill(std::string_view text, const std::vector<std::string>& values) {
+    std::string out;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '{' && i + 2 < text.size() && text[i + 1] >= '0' && text[i + 1] <= '9' && text[i + 2] == '}') {
+            const auto n = static_cast<std::size_t>(text[i + 1] - '0');
+            if (n < values.size()) {
+                out += values[n];
+            }
+            i += 2;
+        } else {
+            out += text[i];
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+std::string localized_text(const Message& message, UiLanguage language) {
+    if (language != UiLanguage::de || message.key.empty()) {
+        return message.text;
+    }
+    for (const Template& t : kGerman) {
+        if (t.key == message.key) {
+            std::vector<std::string> values = message.args;
+            for (const Message& m : message.inner) {
+                values.push_back(localized_text(m, language));
+            }
+            return fill(t.german, values);
+        }
+    }
+    return message.text;
+}
+
+std::string damage_reason(std::string_view code, UiLanguage language) {
+    const bool de = language == UiLanguage::de;
+    if (code == "offset-beyond-file" || code == "table-truncated") {
+        return de ? "die Datei ist abgeschnitten: sie endet vor dem Ende, das ihr Inhaltsverzeichnis nennt"
+                  : "the file is cut off: it ends before the end its own table gives";
+    }
+    if (code == "too-short" || code == "truncated-video") {
+        return de ? "die Datei ist viel zu kurz" : "the file is far too short";
+    }
+    if (code == "bad-magic") {
+        return de ? "das ist kein Archiv des Spiels" : "this is not an archive of the game";
+    }
+    if (code == "first-offset-in-table" || code == "offsets-out-of-order") {
+        return de ? "das Inhaltsverzeichnis der Datei ist fehlerhaft" : "the file's table of contents is faulty";
+    }
+    return de ? "die Datei lässt sich nicht öffnen" : "the file cannot be opened";
+}
+
+}  // namespace openmoo2::content
