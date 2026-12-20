@@ -1135,6 +1135,27 @@ Transition TacticalScreen::click_options(const TacticalOptionsHit& hit) {
     return Transition::stay();
 }
 
+std::vector<render::ClipRect> tactical_legal_boxes(const sim::TacticalState& state, std::int32_t left,
+                                                   std::int32_t width) {
+    std::vector<render::ClipRect> boxes;
+    const std::int32_t size =
+        (static_cast<std::int32_t>(ring_size(state.combat.ships.u8(state.current, sim::sf::hull_class))) + 1) *
+        kTacticalCell;
+    const std::int32_t columns = std::max(kTacticalViewCells, (width + kTacticalCell - 1) / kTacticalCell);
+    for (std::int32_t x = 0; x < columns; ++x) {
+        for (std::int32_t y = 0; y < kTacticalViewRows; ++y) {
+            const std::int32_t gx = x + left, gy = y + state.view_y;
+            if (gx >= 0 && gx < sim::kTacticalGridW && gy < sim::kTacticalGridH &&
+                state.grid[static_cast<std::size_t>(gx) * sim::kTacticalGridH + static_cast<std::size_t>(gy)] ==
+                    sim::kGridLegal) {
+                boxes.push_back(
+                    {x * kTacticalCell, y * kTacticalCell, x * kTacticalCell + size - 1, y * kTacticalCell + size - 1});
+            }
+        }
+    }
+    return boxes;
+}
+
 // The set-up of the switches that only the screen draws.
 void TacticalScreen::apply_switches(TacticalSetup& setup, const sim::TacticalState& state) const {
     setup.grid_lines = options_.switches[TacticalSwitch::grid];
@@ -1142,21 +1163,7 @@ void TacticalScreen::apply_switches(TacticalSetup& setup, const sim::TacticalSta
     if (!options_.switches[TacticalSwitch::legal_boxes] || state.current <= 0 || state.current >= state.combat.count) {
         return;
     }
-    const std::int32_t size =
-        (static_cast<std::int32_t>(ring_size(state.combat.ships.u8(state.current, sim::sf::hull_class))) + 1) *
-        kTacticalCell;
-    const std::int32_t columns = std::max(kTacticalViewCells, (canvas_width() + kTacticalCell - 1) / kTacticalCell);
-    for (std::int32_t x = 0; x < columns; ++x) {
-        for (std::int32_t y = 0; y < kTacticalViewRows; ++y) {
-            const std::int32_t gx = x + state.view_x, gy = y + state.view_y;
-            if (gx < sim::kTacticalGridW && gy < sim::kTacticalGridH &&
-                state.grid[static_cast<std::size_t>(gx) * sim::kTacticalGridH + static_cast<std::size_t>(gy)] ==
-                    sim::kGridLegal) {
-                setup.legal_boxes.push_back(
-                    {x * kTacticalCell, y * kTacticalCell, x * kTacticalCell + size - 1, y * kTacticalCell + size - 1});
-            }
-        }
-    }
+    setup.legal_boxes = tactical_legal_boxes(state, setup.view_x, canvas_width());
 }
 
 Transition TacticalScreen::click_map(render::Point at) {

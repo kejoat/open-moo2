@@ -10,10 +10,13 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include "../sim/tactical_cases.inc"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/ui/tactical_options.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 
@@ -85,7 +88,8 @@ bool whole(const ui::TacticalCamera& c, const sim::TacticalState& s, int ship) {
     return x >= c.left(s) && x < c.left(s) + c.cells();
 }
 
-std::unique_ptr<ui::TacticalScreen> human_screen(std::int32_t width) {
+// `state`: where the test can reach the battle of the screen.
+std::unique_ptr<ui::TacticalScreen> human_screen(std::int32_t width, sim::TacticalState** state = nullptr) {
     const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
     REQUIRE(file.has_value());
     auto run = std::make_unique<ui::TacticalRun>();
@@ -101,6 +105,9 @@ std::unique_ptr<ui::TacticalScreen> human_screen(std::int32_t width) {
     }
     run->state.auto_attacker = 0;
     run->state.auto_defender = 0;
+    if (state != nullptr) {
+        *state = &run->state;
+    }
     auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
     auto screen =
         std::make_unique<ui::TacticalScreen>(std::move(setup), std::make_shared<ui::TacticalArt>(), std::move(run));
@@ -435,4 +442,125 @@ TEST_CASE("wide battle: the radar frames the cells in sight", "[ui][tactical][wi
     CHECK(corners(0, 64) == std::pair{499, 499 + 98});
     CHECK(corners(17, 64) == std::pair{524, 622});  // the last column of the map ends inside the radar
     CHECK(corners(46, 35) == std::pair{568, 622});
+}
+
+// The grid, the move boxes, the shield arcs and the pointer's box stand where they stand at 640 columns, seen from the
+// ship (#252: the first two overlays took the battle's own view instead of the screen's).
+TEST_CASE("wide battle: the options' overlays stay at the ship, also at both ends of the field",
+          "[ui][tactical][wide]") {
+    for (const int x : {0, 3, 16, 40, 64, 77, 80}) {
+        sim::TacticalState s = two_ships(x, x > 40 ? 20 : 60);
+        s.saved_cc = 1;  // the shield switch
+        const auto legal = [&s](int gx, int gy) {
+            if (gx >= 0 && gx < sim::kTacticalGridW) {
+                s.grid[static_cast<std::size_t>(gx) * sim::kTacticalGridH + static_cast<std::size_t>(gy)] =
+                    sim::kGridLegal;
+            }
+        };
+        for (int d = 1; d <= 3; ++d) {
+            legal(x - d, 30);
+            legal(x + d, 31);
+        }
+        const std::int32_t side = s.combat.attacker_player;
+        for (const std::int32_t width : {640, 704, 854, 1066, 1280}) {
+            CAPTURE(x, width);
+            ui::TacticalCamera c = camera(width);
+            c.settle(s);
+            const std::int32_t left = c.left(s);
+            const ui::TacticalSetup setup = ui::tactical_setup_at(s, side, std::nullopt, &c);
+            REQUIRE(setup.view_x == left);
+            const render::Point cell{(x - left) * ui::kTacticalCell, (30 - s.view_y) * ui::kTacticalCell};
+            CHECK(cell.x >= 0);
+            CHECK(cell.x < width);
+            REQUIRE(setup.arcs_at.has_value());
+            CHECK(*setup.arcs_at == render::Point{cell.x + ui::kTacticalCell / 2, cell.y + ui::kTacticalCell / 2});
+            // Every reachable cell in sight has its box, and no other cell.
+            std::vector<render::ClipRect> want;
+            for (std::int32_t gx = left; gx * ui::kTacticalCell < left * ui::kTacticalCell + width; ++gx) {
+                for (const int gy : {30, 31}) {
+                    const bool reach = gy == 30 ? gx >= x - 3 && gx < x : gx > x && gx <= x + 3;
+                    if (reach && gx < sim::kTacticalGridW) {
+                        const std::int32_t px = (gx - left) * ui::kTacticalCell;
+                        const std::int32_t py = (gy - s.view_y) * ui::kTacticalCell;
+                        want.push_back({px, py, px + ui::kTacticalCell - 1, py + ui::kTacticalCell - 1});
+                    }
+                }
+            }
+            CHECK(ui::tactical_legal_boxes(s, setup.view_x, width) == want);
+            // The pointer on a reachable cell: its box is one of them.
+            for (const render::ClipRect& box : want) {
+                if (box.x1 + 2 >= width) {
+                    continue;
+                }
+                const auto hover = ui::tactical_setup_at(s, side, render::Point{box.x1 + 2, box.y1 + 2}, &c);
+                CHECK(hover.hover_x * ui::kTacticalCell == box.x1);
+                CHECK(hover.hover_y * ui::kTacticalCell == box.y1);
+            }
+            // The grid's lines are the borders of the cells up to the canvas' edge.
+            ui::Surface surface;
+            surface.set_width(width);
+            ui::draw_tactical_grid(surface);
+            for (std::int32_t px = 0; px < width; ++px) {
+                if ((surface.pixels().at({px, 30}) != 0) != (px % ui::kTacticalCell == 0)) {
+                    FAIL_CHECK("grid at column " << px);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("wide battle: the switched on move boxes follow the screen's view", "[ui][tactical][wide]") {
+    for (const std::int32_t width : {640, 704, 854, 1066, 1280}) {
+        sim::TacticalState* battle = nullptr;
+        const auto screen = human_screen(width, &battle);
+        REQUIRE(screen->waiting());
+        const int gx = battle->combat.ships.u8(battle->current, sf::grid_x);
+        const int gy = battle->combat.ships.u8(battle->current, sf::grid_y);
+        for (int d = 1; d <= 3; ++d) {  // cells the ship could reach
+            battle->grid[static_cast<std::size_t>(gx) * sim::kTacticalGridH + static_cast<std::size_t>(gy + d)] =
+                sim::kGridLegal;
+        }
+        const auto click = [&screen](render::Point at) {
+            ui::InputEvent e;
+            e.type = ui::InputEvent::Type::mouse_down;
+            e.button = ui::MouseButton::left;
+            e.pos = at;
+            screen->handle(e);
+        };
+        const std::int32_t dx = (width - 640) / 2;
+        const render::ClipRect& options =
+            ui::kTacticalButtons[static_cast<std::size_t>(ui::TacticalButton::options)].hit;
+        render::Point button{};
+        for (std::int32_t px = 0; px < width && button.x == 0; ++px) {  // the panel's parts stand further apart
+            const auto at = ui::TacticalPanelPlaces::for_width(width).on_panel({px, options.y1 + 5});
+            if (at && at->x == options.x1 + 5) {
+                button = {px, options.y1 + 5};
+            }
+        }
+        REQUIRE(button.x > 0);
+        click(button);
+        for (int k = 0; k < 60; ++k) {
+            screen->tick();
+        }
+        REQUIRE(screen->options().is_open());
+        for (const ui::TacticalSwitch which : {ui::TacticalSwitch::legal_boxes, ui::TacticalSwitch::shields}) {
+            if (!screen->options().switches[which]) {
+                const auto& rows = ui::kLampZoneY.at(static_cast<std::size_t>(which));
+                click({ui::kLampZoneX1 + 10 + dx, (rows[0] + rows[1]) / 2});
+            }
+            REQUIRE(screen->options().switches[which]);
+        }
+        const sim::TacticalState& s = screen->run()->state;
+        const ui::TacticalSetup& setup = screen->setup();
+        CAPTURE(width, setup.view_x, s.view_x);
+        CHECK(setup.legal_boxes.size() == 3);
+        CHECK(setup.legal_boxes == ui::tactical_legal_boxes(s, setup.view_x, width));
+        REQUIRE(setup.arcs_at.has_value());
+        const std::int32_t cell = (s.combat.ships.u8(s.current, sf::grid_x) - setup.view_x) * ui::kTacticalCell;
+        for (const render::ClipRect& box : setup.legal_boxes) {
+            CHECK(box.x1 == cell);
+        }
+        CHECK(setup.arcs_at->x > cell);
+        CHECK(setup.arcs_at->x <= cell + 40);
+    }
 }

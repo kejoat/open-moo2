@@ -228,6 +228,10 @@ class TacticalCamera;
 [[nodiscard]] TacticalSetup tactical_setup_at(const sim::TacticalState& state, std::int32_t viewer,
                                               std::optional<render::Point> mouse,
                                               const TacticalCamera* camera = nullptr);
+// The move boxes of the options panel on a map of `width` columns whose first cell is `left`: one of the current ship's
+// size for every cell it can reach.
+[[nodiscard]] std::vector<render::ClipRect> tactical_legal_boxes(const sim::TacticalState& state, std::int32_t left,
+                                                                 std::int32_t width);
 // The side of the human player in a battle state: the attacker, or the defender when only he is human.
 [[nodiscard]] std::int32_t tactical_human_side(const sim::TacticalState& state);
 
