@@ -285,3 +285,29 @@ TEST_CASE("star system view: a visited black hole shows its description or its g
     b[star + save::kStarExploredOffset] = 0;
     CHECK_FALSE(view().monster_guard);
 }
+
+TEST_CASE("star system view: an all-seeing viewer may view an unexplored star (not a black hole)", "[save][colony]") {
+    save::Bytes b = colony_save();
+    const std::size_t star = save::kStarOffset + kStar * save::kStarSize;
+    const std::size_t player = save::kPlayerOffset;
+    b[star + save::kStarExploredOffset] = 0;
+    b[player + save::kPlayerAllSeeingOffset] = 0;
+    {
+        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
+        REQUIRE(v);
+        CHECK_FALSE(v->explored);
+    }
+    b[player + save::kPlayerAllSeeingOffset] = 1;
+    {
+        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
+        REQUIRE(v);
+        CHECK(v->explored);
+    }
+    b[player + save::kPlayerAllSeeingOffset] = 0;
+    b[player + 0xE75] = 1;  // a hired officer with the lore skill
+    {
+        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
+        REQUIRE(v);
+        CHECK(v->explored);
+    }
+}
