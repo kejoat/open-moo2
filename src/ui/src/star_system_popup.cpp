@@ -362,7 +362,7 @@ void put_clipped(render::Framebuffer8& fb, const render::ClipRect& clip, std::in
 }
 
 void draw_planet(Surface& surface, const PlanetPalette& pal, std::size_t k, const PopupPlanet& p, render::Point origin,
-                 std::uint32_t frame_counter, const render::ClipRect& clip) {
+                 std::uint32_t frame_counter, bool picture_drawn, const render::ClipRect& clip) {
     auto& fb = surface.pixels();
     const std::size_t count = p.frames.size();
     if (count == 0) {
@@ -383,10 +383,12 @@ void draw_planet(Surface& surface, const PlanetPalette& pal, std::size_t k, cons
         }
         return;
     }
-    // Ring: cut open by the planet sprite grown by two pixels along rows and columns (a diamond). The original takes
-    // the frame before the one it draws for the cut, so at a few frames the gap has one pixel more or less.
+    // Ring: cut open by the planet sprite grown by two pixels along rows and columns (a diamond). The original sets the
+    // picture's frame only after the cut, so the cut takes the frame the picture was drawn in last: the one of the pass
+    // before, or the present one when another planet of the box has shown the same picture in this pass.
     if (p.ring) {
-        const std::vector<std::uint8_t> before = rasterize(*p.frames[(frame + count - 1) % count]);
+        const std::vector<std::uint8_t> last =
+            rasterize(*p.frames[picture_drawn ? frame : (frame + count - 1) % count]);
         const std::vector<std::uint8_t> ring = rasterize(*p.ring);
         const std::int32_t rw = p.ring->size.w;
         const std::int32_t rh = p.ring->size.h;
@@ -395,7 +397,7 @@ void draw_planet(Surface& surface, const PlanetPalette& pal, std::size_t k, cons
         const std::int32_t oy = p.corner.y - kPopupRingAt.y;
         for (std::int32_t y = 0; y < ph; ++y) {
             for (std::int32_t x = 0; x < pw; ++x) {
-                if (before[static_cast<std::size_t>(y * pw + x)] == 0) {
+                if (last[static_cast<std::size_t>(y * pw + x)] == 0) {
                     continue;
                 }
                 for (std::int32_t dy = -kPierceRadius; dy <= kPierceRadius; ++dy) {
@@ -1271,7 +1273,13 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
             draw_sun();
         }
         for (std::size_t k = 0; k < art.planets.size(); ++k) {
-            draw_planet(surface, pal, k, art.planets[k], origin, frame_counter, clip);
+            const auto same_picture = [&](const PopupPlanet& p) {
+                return p.kind != 1 && !p.frames.empty() && !art.planets[k].frames.empty() &&
+                       p.frames.front() == art.planets[k].frames.front();
+            };
+            const auto here = art.planets.begin() + static_cast<std::ptrdiff_t>(k);
+            draw_planet(surface, pal, k, art.planets[k], origin, frame_counter,
+                        std::any_of(art.planets.begin(), here, same_picture), clip);
         }
         if (art.sun_after_planets) {
             draw_sun();
