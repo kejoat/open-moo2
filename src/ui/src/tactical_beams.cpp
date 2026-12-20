@@ -703,10 +703,12 @@ std::vector<TacticalBeamFrame> Plan::run_fighters(const std::vector<Point>& unit
     now_.fighters_apart = false;
     now_.ops.clear();
     now_.effects.clear();
-    if (!e_.at_stack && (e_.damage > 0 || e_.absorbed > 0)) {
-        const int aside = v_.to.hull * 8;
+    const int absorbed = e_.at_stack ? 0 : e_.absorbed;
+    if (e_.damage > 0 || absorbed > 0) {
+        constexpr int kAsideStack = 8;
+        const int aside = e_.at_stack ? kAsideStack : v_.to.hull * 8;
         numbers_.push_back(
-            {.at = {to_.x + aside, to_.y - aside}, .damage = e_.damage, .absorbed = e_.absorbed, .right = true});
+            {.at = {to_.x + aside, to_.y - aside}, .damage = e_.damage, .absorbed = absorbed, .right = true});
         while (!numbers_.empty() && out.size() < kMostFrames) {
             now_.ops.clear();
             now_.effects.clear();
