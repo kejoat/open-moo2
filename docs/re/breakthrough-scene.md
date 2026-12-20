@@ -1,6 +1,6 @@
 # The scene of a finished research field (issue #257)
 
-Status 2026-12-19, 1.31 English. Method: static reading (0x10D1FC, loop 0x10D31C) and headless captures; three pictures of the remake
+Status 2026-12-20, 1.31 English. Method: static reading (0x10D1FC, loop 0x10D31C) and headless captures; three pictures of the remake
 are pixel equal (`tests/app/turn_windows_data_test.cpp`). It is check 4 of the windows after a turn
 ([`turn-reports.md`](turn-reports.md) section 1) and is followed by the advisor dialog ([`research-screen.md`](research-screen.md) section 8).
 
@@ -30,8 +30,12 @@ The applications come in the order of the field's table (4 per field, 0x17590E +
   scattered by 6 down to 1 pixels. The dots are drawn from the game's generator, but the routine (0x12EEE7) saves the generator's state
   first and puts it back: **the scene and the advisor dialog leave the random state as it was** (*verified* 2026-12-19, #269: every call of
   the generator recorded while both were open; three finished fields in two played games).
-- While a mouse button is held, extra passes run. A button still held from the click before (TURN, a menu) counts as a click and
-  skips the first application (*verified*).
-- With the **animations** switch off (settings block +0x06) the scientist and the monitor's opening and closing stand still; the
-  monitor's and the tube's loops and the application go on (*verified* by captures; the remake's pictures of this mode are not yet equal
-  at one moment: the phases of the loops to each other differ).
+- While a mouse button is held at the moment an application is set up, extra passes run: they move the tube and the monitor on, are
+  not shown and do not wait for the clock, so their number depends on the speed of the computer (*static*, loop at 0x10D891; the remake
+  runs one such pass). A button still held from the click before (TURN, a menu) counts as a click and skips the first application
+  (*verified*).
+- With the **animations** switch off (settings block +0x06) the scientist, the monitor's opening and closing **and the application**
+  stand still: every pass first sets the application back to its picture 18 (0x10DA98 -> 0x12D6B2), so always that one is drawn. The
+  loops of the monitor (from picture 5 on) and of the tube go on, one picture per pass as with animations (*verified* 2026-12-20, #269:
+  the application's frame counter read in the running original while the two others moved; five captures of two sessions, first and
+  second application, equal the remake).

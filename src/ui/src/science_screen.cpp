@@ -40,6 +40,8 @@ constexpr std::int32_t kDissolveStep = 20, kFirstScatter = 6;
 // The monitor shows its text from this picture on; without animations it is open from the start, and the scientist
 // stands still in the first picture.
 constexpr std::size_t kOpenMonitorFrame = 5;
+// Without animations the original puts the application back to this picture before every pass, so it stands still.
+constexpr std::size_t kStillAppFrame = 18;
 
 Expected<SpriteFrames, std::string> load_frames(Assets& assets, std::string_view archive, std::size_t entry) {
     auto picture = assets.picture(archive, entry);
@@ -234,7 +236,7 @@ void ScienceScreen::pass() {
         if (!next_) {
             advance();
             app_visible_ = true;
-            drawn_app_ = app_frame_;
+            drawn_app_ = animations_ ? app_frame_ : std::min(kStillAppFrame, art_->apps[app_].frames.size() - 1);
             app_frame_ = (app_frame_ + 1) % art_->apps[app_].frames.size();
         } else if (app_ + 1 < art_->apps.size()) {
             // The original draws this pass twice, before and after it has loaded the application's pictures.
