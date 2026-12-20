@@ -317,10 +317,23 @@ std::string cache_key(const std::filesystem::path& dir) {
     return log::path_str(ec ? dir : abs) + "|" + edition_fingerprint(dir);
 }
 
+// The complete lines of the cache file. A last line without its newline may be half written by another program (#311)
+// and is ignored.
+std::vector<std::string> cache_lines(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::vector<std::string> lines;
+    std::size_t start = 0;
+    for (std::size_t nl = text.find('\n'); nl != std::string::npos; nl = text.find('\n', start)) {
+        lines.push_back(text.substr(start, nl - start));
+        start = nl + 1;
+    }
+    return lines;
+}
+
 std::optional<content::Detection> cache_load(const std::filesystem::path& file, const std::string& key,
                                              const std::filesystem::path& dir) {
-    std::ifstream in(file);
-    for (std::string line; std::getline(in, line);) {
+    for (const std::string& line : cache_lines(file)) {
         std::vector<std::string> f;
         for (std::size_t pos = 0;;) {
             const std::size_t t = line.find('\t', pos);
@@ -343,24 +356,38 @@ std::optional<content::Detection> cache_load(const std::filesystem::path& file, 
     return std::nullopt;
 }
 
+// Writes the whole file to a temporary one beside it and renames it over the cache, so a reader sees the old or the
+// new file, never half of one (#311).
 void cache_store(const std::filesystem::path& file, const std::string& key, const content::Detection& d) {
     std::vector<std::string> keep;
-    {
-        std::ifstream in(file);
-        for (std::string line; std::getline(in, line);) {
-            if (!line.starts_with(key + "\t") && keep.size() < 20) {
-                keep.push_back(line);
-            }
+    for (const std::string& line : cache_lines(file)) {
+        if (!line.starts_with(key + "\t") && keep.size() < 20) {
+            keep.push_back(line);
         }
     }
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);
-    std::ofstream out(file, std::ios::trunc);
-    for (const std::string& line : keep) {
-        out << line << '\n';
+    static std::atomic<unsigned> counter{0};
+    const std::filesystem::path tmp =
+        file.parent_path() / (file.filename().string() + "." + std::to_string(counter++) + ".tmp");
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        for (const std::string& line : keep) {
+            out << line << '\n';
+        }
+        out << key << '\t' << static_cast<int>(d.match) << '\t' << (d.pre_131 ? 1 : 0) << '\t' << d.edition_id << '\t'
+            << d.language_hint << '\n';
+        out.flush();
+        if (!out) {
+            std::filesystem::remove(tmp, ec);
+            return;
+        }
     }
-    out << key << '\t' << static_cast<int>(d.match) << '\t' << (d.pre_131 ? 1 : 0) << '\t' << d.edition_id << '\t'
-        << d.language_hint << '\n';
+    std::filesystem::rename(tmp, file, ec);  // replaces an existing file
+    if (ec) {
+        OPENMOO2_LOG_WARN("app", "edition check cache not written: {}", ec.message());
+        std::filesystem::remove(tmp, ec);
+    }
 }
 
 }  // namespace
@@ -4179,6 +4206,9 @@ int run(const Options& cli_options) {
         restart = false;
         options.import_screen = false;
         options.import_sources.clear();
+        options.settings_screen = false;  // scripted steps of the first run are done
+        options.input_script.clear();
+        options.snap_at.clear();
         OPENMOO2_LOG_INFO("app", "restarting after the import of another copy of the game");
         code = run_once(options, restart);
     }
