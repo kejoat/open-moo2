@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <format>
 #include <utility>
 
@@ -22,7 +23,17 @@ constexpr std::size_t kHelpLines = 3;
 constexpr std::int32_t kSignX = 34, kTurnRight = 92, kTextX = 100;  // from the panel's left
 constexpr std::int32_t kMarkRight = kScrollLeft - 6;                // the arrow of a message with a place
 constexpr std::int32_t kTextRight = kMarkRight - 12;
-constexpr std::int32_t kChipLeft = 30, kChipPitch = 62;
+constexpr std::int32_t kChipLeft = 30, kChipPitch = 118;  // four switches in the first row, three in the second
+constexpr std::size_t kChipsFirstRow = 4;
+constexpr std::int32_t kSwitchesRight = 28;  // the switch's width; the number and the word follow
+// The word of a kind beside its switch (the tooltip and the explanation say it in full).
+constexpr std::array<Bilingual, kEventKindCount> kChipWords{{{"Colonies", "Kolonien"},
+                                                             {"Research", "Forschung"},
+                                                             {"Fleets", "Flotten"},
+                                                             {"Spies", "Spione"},
+                                                             {"Diplomacy", "Diplomatie"},
+                                                             {"Leaders", "Anführer"},
+                                                             {"Events", "Ereignisse"}}};
 
 constexpr TextLook kLabel{.font = 2,
                           .shade = {15, 5, 0},
@@ -74,13 +85,17 @@ constexpr Bilingual kPlaceHint[]{{"", ""},
 
 render::Rect log_row_rect(std::size_t visible_row) noexcept {
     const render::Rect list = kLogPanel.list();
-    return {list.x, kLogPanel.at.y + kMetalFirstRow + static_cast<std::int32_t>(visible_row + 1) * kMetalRowPitch,
+    return {list.x,
+            kLogPanel.at.y + kMetalFirstRow + static_cast<std::int32_t>(visible_row + kLogSwitchRows) * kMetalRowPitch,
             kLogPanel.at.x + kScrollLeft - 2 - list.x, kMetalRowPitch};
 }
 
 render::Rect log_chip_rect(std::size_t kind) noexcept {
-    return {kLogPanel.at.x + kChipLeft + static_cast<std::int32_t>(kind) * kChipPitch, kLogPanel.at.y + kMetalFirstRow,
-            kChipPitch, kMetalRowPitch};
+    const std::size_t row = kind < kChipsFirstRow ? 0 : 1;
+    const std::size_t column = kind < kChipsFirstRow ? kind : kind - kChipsFirstRow;
+    return {kLogPanel.at.x + kChipLeft + static_cast<std::int32_t>(column) * kChipPitch,
+            kLogPanel.at.y + kMetalFirstRow + static_cast<std::int32_t>(row) * kMetalRowPitch, kChipPitch,
+            kMetalRowPitch};
 }
 
 render::Rect log_button_rect(std::size_t index) noexcept {
@@ -89,8 +104,9 @@ render::Rect log_button_rect(std::size_t index) noexcept {
 
 render::Rect log_scroll_rect() noexcept {
     const render::Rect list = kLogPanel.list();
-    return {kLogPanel.at.x + kScrollLeft, list.y + 2 + kMetalRowPitch, kScrollBarWidth,
-            kRuleDown - 2 - (list.y - kLogPanel.at.y) - kMetalRowPitch};
+    return {kLogPanel.at.x + kScrollLeft, list.y + 2 + static_cast<std::int32_t>(kLogSwitchRows) * kMetalRowPitch,
+            kScrollBarWidth,
+            kRuleDown - 2 - (list.y - kLogPanel.at.y) - static_cast<std::int32_t>(kLogSwitchRows) * kMetalRowPitch};
 }
 
 MessageLogScreen::MessageLogScreen(std::shared_ptr<const MetalArt> art, std::vector<TurnEvent> events,
@@ -327,8 +343,19 @@ void MessageLogScreen::draw(Surface& surface) {
         const bool on = ((mask_ >> k) & 1U) != 0;
         painter.lamp(art.switches[on ? 1 : 0], {chip.x, chip.y + 3});
         const auto kind = static_cast<EventKind>(k);
-        const std::string sign(1, event_kind_sign(kind, german));
-        painter.text(on ? kSigns[k] : kDim, {chip.x + 28, chip.y + kTextDown}, sign);
+        // The number key, the word in the colour of the kind and, where the sign differs from the word's first letter
+        // (German research), the sign in brackets: the row explains the letter in front of a message.
+        const std::int32_t y = chip.y + kTextDown;
+        const std::string number = std::format("{}", k + 1);
+        painter.text(on ? kLabel : kDim, {chip.x + kSwitchesRight, y}, number);
+        TextLook word_look = on ? kSigns[k] : kDim;
+        word_look.font = 2;
+        std::string word{kChipWords[k].in(language_)};
+        const char sign = event_kind_sign(kind, german);
+        if (word.empty() || std::toupper(static_cast<unsigned char>(word.front())) != sign) {
+            word += std::format(" ({})", sign);
+        }
+        painter.text(word_look, {chip.x + kSwitchesRight + 12, y}, word);
     }
 
     for (std::size_t v = 0; v < kLogRowsVisible; ++v) {
@@ -341,7 +368,7 @@ void MessageLogScreen::draw(Surface& surface) {
         const std::int32_t y = r.y + kTextDown;
         const bool lit = focus_ && *focus_ == i;
         const TextLook& look = lit ? kHelp : kLabel;
-        painter.text(kSigns[static_cast<std::size_t>(e.kind)], {panel.at.x + kSignX, y - 2},
+        painter.text(kSigns[static_cast<std::size_t>(e.kind)], {panel.at.x + kSignX, y - 3},
                      std::string(1, event_kind_sign(e.kind, german)));
         painter.text(look, {panel.at.x + kTurnRight, y}, std::format("{}{}", german ? "Z" : "T", e.turn),
                      TextPlace::right);
