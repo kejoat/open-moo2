@@ -17,6 +17,7 @@
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/assets.hpp"
 
@@ -292,8 +293,7 @@ SaveSlot read_save_slot(const fs::path& file, int number) {
                                    s.header.header_u32_0, save::kFormatVersion);
         return slot;
     }
-    constexpr std::size_t kModeAt = save::kGameModeOffset - save::kTailOffset;
-    slot.game_mode = kModeAt < s.tail.size() ? s.tail[kModeAt] : std::uint8_t{0};
+    slot.game_mode = static_cast<std::uint8_t>(save::game_mode(s));
     slot.state = slot.game_mode > 1 ? SlotState::network : SlotState::ready;
     return slot;
 }

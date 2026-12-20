@@ -26,7 +26,7 @@ RemakeSave game(std::vector<std::string> log) {
         c.raw[0] = kColonyFreeOwner;
     }
     parsed->header.colony_slot_high_water = 10;
-    parsed->tail[kGameModeOffset - kTailOffset] = 0;
+    parsed->tail[0x32698 - kTailOffset] = 0;  // a byte of the message queue, part of the pinned file below
     parsed->header.description = "Synthetic, test";
     Sidecar settings;
     settings.mode = SidecarMode::modern;

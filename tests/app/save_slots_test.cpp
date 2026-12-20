@@ -392,6 +392,20 @@ TEST_CASE("leaving the program saves the running game in slot 10; Continue and L
     }
 }
 
+TEST_CASE("saves: the list reads the kind of game from the header, network games are marked", "[app][saves]") {
+    Game g = running_game("slots-mode", save::SidecarMode::classic);
+    fs::create_directories(g.root);
+    for (const std::uint8_t mode : {std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{3}}) {
+        CAPTURE(static_cast<int>(mode));
+        save::SaveFile s = synthetic_game(7, 35001);
+        s.header.raw[save::kGameModeOffset] = mode;
+        REQUIRE(save::write_original_save_file(g.root / "SAVE3.GAM", s).has_value());
+        const app::SaveSlot slot = app::list_saves(g.session).front().slots[2];
+        CHECK(slot.game_mode == mode);
+        CHECK(slot.state == (mode > 1 ? app::SlotState::network : app::SlotState::ready));
+    }
+}
+
 TEST_CASE("saves: quick saves and the auto-saves of every turn have lists of their own, newest first", "[app][saves]") {
     Game g = running_game("openmoo2-slots-more", save::SidecarMode::modern);
     REQUIRE(app::write_quick_save(g.session, app::quick_save_path(g.options, g.session)).empty());
