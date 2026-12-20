@@ -5,7 +5,10 @@
 #include "openmoo2/ui/info_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
 #include <optional>
+
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -218,4 +221,18 @@ TEST_CASE("information screen: the wheel turns the pages of the lists", "[ui][in
     reference.handle(click(300, 107));
     reference.handle(wheel(-1));
     CHECK(reference.state().category_page == 1);
+}
+
+TEST_CASE("information screen: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][info][speed]") {
+    for (const auto page : {ui::InfoPage::history, ui::InfoPage::races, ui::InfoPage::summary, ui::InfoPage::technology,
+                            ui::InfoPage::reference}) {
+        speed_test::check_screen_speed([page] {
+            auto art = hand_made_art();
+            // draw_info needs the fonts and a list of trait lines for each empire, which the loader always makes
+            art->fonts = std::make_shared<render::FontSet>();
+            art->traits.resize(2);
+            return std::make_unique<ui::InfoScreen>(view_on(page), art);
+        });
+    }
 }

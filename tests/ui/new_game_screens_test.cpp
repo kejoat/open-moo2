@@ -5,6 +5,9 @@
 #include "openmoo2/ui/new_game_screens.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
+
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -418,4 +421,38 @@ TEST_CASE("custom race: refusals open a box that any key closes, the name field 
     // A accepts (10 picks left here: allowed, also with any name)
     CHECK(screen.handle(key(ui::Key::character, 'a')).kind == ui::Transition::Kind::quit);
     CHECK(accepted == 1);
+}
+
+// The screens draw every picture of their art; the loaders always make all of them, so the test makes them too.
+std::shared_ptr<const ui::MainMenuArt> drawable_menu_art() {
+    auto art = std::make_shared<ui::MainMenuArt>(*menu_art());
+    art->backdrop = block(640, 480);
+    for (auto& frame : art->title) {
+        frame = block(8, 8, 12);
+    }
+    art->fonts = std::make_shared<render::FontSet>();
+    return art;
+}
+
+std::shared_ptr<const ui::NewGameOptionsArt> drawable_options_art() {
+    auto art = std::make_shared<ui::NewGameOptionsArt>(*options_art());
+    art->frame = block(640, 480);
+    art->backdrop = block(8, 8);
+    for (auto& picture : art->pictures) {
+        picture = block(8, 8, 5);
+    }
+    for (auto& row : art->switches) {
+        for (auto& s : row) {
+            s = block(8, 8, 6);
+        }
+    }
+    art->fonts = std::make_shared<render::FontSet>();
+    return art;
+}
+
+TEST_CASE("main menu: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][newgame][speed]") {
+    speed_test::check_screen_speed([] { return std::make_unique<ui::MainMenuScreen>(drawable_menu_art(), nullptr); });
+    speed_test::check_screen_speed(
+        [] { return std::make_unique<ui::NewGameOptionsScreen>(drawable_options_art(), nullptr); });
 }

@@ -5,10 +5,12 @@
 #include "openmoo2/ui/research_list.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/research_screen.hpp"
 #include "research_fixture.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -225,4 +227,10 @@ TEST_CASE("research advisor: the dialog stands beside the scientist and wants an
     // Without anything to choose it closes by itself.
     ui::ResearchBoxScreen empty(d.art, sim::ResearchBoxView{});
     CHECK(empty.tick().kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("research box: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][research][speed]") {
+    const Dialog d("research-speed", ui::ResearchMode::box);
+    speed_test::check_screen_speed([&d] { return std::make_unique<ui::ResearchBoxScreen>(d.art, d.view); });
 }

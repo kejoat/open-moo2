@@ -5,10 +5,12 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "popup_fixture.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 
@@ -386,4 +388,11 @@ TEST_CASE("star system popup: the plural colony ship number is the first four by
     CHECK(ui::stack_leftover_count("12 Xyzzy") == 0x58203231);
     CHECK(ui::stack_leftover_count("Abcd Eeee") == 0x64636241);  // a title: the first four letters
     CHECK(ui::stack_leftover_count("ab") == 0x6261);             // a short text: the missing bytes are 0 (stand-in)
+}
+
+TEST_CASE("star system popup: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][popup][speed]") {
+    const auto art = load(test_view(true), "popup-speed");
+    speed_test::check_screen_speed(
+        [art] { return std::make_unique<ui::StarSystemPopup>(art, kOrigin, ui::StarSystemPopup::OpenColony{}); });
 }

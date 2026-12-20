@@ -15,6 +15,7 @@
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "speed_fixture.hpp"
 
 using namespace openmoo2;
 namespace sf = sim::sf;
@@ -257,4 +258,10 @@ TEST_CASE("tactical screen: the boarding box gives the number of marines", "[ui]
     e.key = ui::Key::escape;
     CHECK(box.handle(e).kind == ui::Transition::Kind::pop);
     CHECK(marines == -1);
+}
+
+TEST_CASE("tactical screen: a draw never moves anything, the picture follows the screen clock (#277)",
+          "[ui][tactical][speed]") {
+    // Only the test: the battle's own code stays as it is (feat-wide-combat works on it).
+    speed_test::check_screen_speed([] { return open_screen(human_run()); });
 }
