@@ -115,6 +115,20 @@ leaves the memory of gifts alone. His own messages from computer players wait fo
 Proposals cost patience as with a computer player: each lowers the counter of that kind by 20 (trade and research +0x69F, peace +0x6BF, pacts and
 alliances +0x68F; the peace, the trade and a demand *verified* by the saves).
 
+**Exchange of technologies** (*verified* 2026-12-20, captures `ex2` .. `ex6`): the entry is lit when both may take something. The first human picks what
+he wants (the list of the computer player's audience); the scene changes sides, a line says "<first> would like <technology>" (JIMTEXT2 48, code
+0x80 the asker, 0x85 the technology) and the second human picks what he wants for it from the first one's technologies, or *cancel* (the scene changes
+back and the same line stays). Then the first human is asked "is it a trade" (agree or forget it) with the usual offer line. Agree: the exchange is
+made (JIMTEXT2 49); forget it: JIMTEXT2 50 and nothing changes.
+
+**Better offer** (*verified*, captures `bo1` .. `bo13`): the second human's question has three entries (accept, reject, ask for a better offer). The
+third changes the scene back with a line (JIMTEXT2 51, code 0x80 = the answering human) and a menu of what the proposer adds: a system, a
+technology, money (JIMTEXT2 52, 53, 64, cancel; heading 54). The pickers are those of the gifts. For money or a technology the scene changes sides
+again: "do you accept" (JIMTEXT2 9) with the offer and *cancel*; accepting signs the treaty and the offer changes hands (a system is handed over
+without asking the second human), cancelling shows the refusal of a proposal. `ProposeTreaty` has `pay_kind` (1 money, 2 system, 4 technology) and
+`pay_value` for it (text form `propose P O K A PAYKIND PAYVALUE`). Every scene that opens after a change of sides shows the room's first picture and
+the hologram from its first frame (`AudienceScreen::restart_scene`).
+
 ## Saving, loading, leaving
 
 - The GAME menu is the one of a single game (*verified*). The save holds the human at the computer and who is done. The list of saves marks such a game
@@ -158,8 +172,9 @@ computer. The **Remake** differs so that nobody sees anything of another empire:
 ## Open
 
 - The list of the LOAD button in the kind of game (only games of that kind, *static*) is the main menu's list in the remake.
-- Talks of two humans in the remake: no "better offer" and no exchange of technologies (the entry is dark; a demand and a gift do the same). The
-  scene of the answer opens without the building up of the room.
+- Talks of two humans: the pictures of the exchange and the better offer are recorded (`pending-291b1.txt`); the top row of the outline of the
+  message differs by a few pixels (13 in `ex2`), the lit state of the exchange entry for humans and the state after an exchange and a better offer
+  (saves recorded) are not compared yet.
 - Two pictures differ from their captures by one palette entry (*not examined*): the area behind the lines of the battle report in a game of two humans,
   and 217 dark pixels around the ambassador of race 5 when a scene changes sides. The cases are kept in `local/refs/ui-hotseat/open-291.txt`.
 - Not recorded: the news for several humans, a human whose empire falls during the game, the fades and the pulse of the new screens, sounds.
