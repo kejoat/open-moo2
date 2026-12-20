@@ -13,7 +13,7 @@
 namespace openmoo2::ui::info {
 namespace {
 
-constexpr std::array<Plate, 1> kPlates{{{218, 60, 612, 414}}};
+constexpr Plate kPlate{218, 60, 612, 414};
 constexpr std::size_t kMsgNone = 16;
 constexpr std::size_t kMsgHeading = 26;
 constexpr std::size_t kAndWord = 24;           // message of KENTEXT1.LBX
@@ -24,7 +24,6 @@ constexpr std::size_t kHullNames = 542;        // six hull classes in the name l
 constexpr std::int32_t kListTop = 96;
 constexpr std::int32_t kListBottom = 408;
 constexpr std::int32_t kEntryGap = 8;
-constexpr std::int32_t kEntryWidth = 345;
 constexpr std::int32_t kMarkX = kListX + 13;  // the list mark
 constexpr std::int32_t kTextX = kMarkX + 13;
 constexpr render::Point kArrowUpAt{592, 84};
@@ -110,12 +109,13 @@ std::string message_text(const sim::SummaryMessage& message, const Texts& texts)
     return out;
 }
 
-render::ParagraphLayout layout_of(const InfoArt& art, const std::string& text, const Colours& colours) {
+render::ParagraphLayout layout_of(const InfoArt& art, const std::string& text, const Colours& colours,
+                                  const InfoPlaces& places) {
     render::ParagraphStyle paragraph;
     paragraph.font = 4;
     paragraph.colours.fill(colours);
     paragraph.outline_style = 0;
-    return render::layout_paragraph(*art.fonts, paragraph, text, kEntryWidth);
+    return render::layout_paragraph(*art.fonts, paragraph, text, places.message_width());
 }
 
 int chosen_message(const InfoState& state) {
@@ -146,24 +146,34 @@ std::string load_summary(Assets& assets, const sim::InfoView& view, InfoArt& art
         InfoListEntry entry;
         entry.text = std::move((*lines)[k]);
         entry.colony = view.messages[k].colony;
-        // The list counts in rows of ten pixels although the lines stand further apart.
-        const auto layout = layout_of(art, entry.text, kNormal);
-        entry.height = static_cast<std::int32_t>(layout.lines.size()) * layout.pitch / 10 * 10;
         art.summary.messages.push_back(std::move(entry));
     }
-    place_entries(art.summary.messages, kListTop, kListBottom, kEntryGap);
+    place_summary(art, {});
     return {};
+}
+
+void place_summary(InfoArt& art, const InfoPlaces& places) {
+    for (InfoListEntry& entry : art.summary.messages) {
+        // The list counts in rows of ten pixels although the lines stand further apart.
+        const auto layout = layout_of(art, entry.text, kNormal, places);
+        entry.height = static_cast<std::int32_t>(layout.lines.size()) * layout.pitch / 10 * 10;
+    }
+    place_entries(art.summary.messages, kListTop, kListBottom, kEntryGap);
 }
 
 void draw_summary_page(Surface& surface, const InfoArt& art, const InfoState& state) {
     const render::FontSet& fonts = *art.fonts;
-    draw_plates(surface, kPlates);
-    print_centred(surface, fonts, style(4, kNormal), 414, 66, art.summary.heading);
-    line(surface, {238, 81}, {580, 81}, kNormal[4]);
+    const InfoPlaces& places = state.places;
+    Plate plate = kPlate;
+    plate.x2 += places.extra();
+    draw_plates(surface, std::array{plate});
+    print_centred(surface, fonts, style(4, kNormal), 414 + places.middle(), 66, art.summary.heading);
+    line(surface, {238, 81}, {580 + places.extra(), 81}, kNormal[4]);
     const auto& messages = art.summary.messages;
-    draw_arrows(surface, art, kArrowUpAt, kArrowDownAt, state.summary_page, page_count(messages));
+    draw_arrows(surface, art, {kArrowUpAt.x + places.extra(), kArrowUpAt.y},
+                {kArrowDownAt.x + places.extra(), kArrowDownAt.y}, state.summary_page, page_count(messages));
     if (messages.empty()) {
-        print_centred(surface, fonts, style(4, kNormal), 414, 216, art.summary.none);
+        print_centred(surface, fonts, style(4, kNormal), 414 + places.middle(), 216, art.summary.none);
         return;
     }
     for (std::size_t k = 0; k < messages.size(); ++k) {
@@ -173,13 +183,13 @@ void draw_summary_page(Surface& surface, const InfoArt& art, const InfoState& st
         }
         const Colours& colours = static_cast<int>(k) == chosen_message(state) ? kChosen : kNormal;
         print(surface, fonts, style(4, colours), {kMarkX, entry.y}, "^");
-        render::draw_paragraph(surface.pixels(), fonts, layout_of(art, entry.text, colours), {kTextX, entry.y},
+        render::draw_paragraph(surface.pixels(), fonts, layout_of(art, entry.text, colours, places), {kTextX, entry.y},
                                nullptr);
     }
 }
 
 int message_at(const InfoArt& art, const InfoState& state, render::Point at) {
-    return list_entry_at(art.summary.messages, state.summary_page, kListX, kEntryWidth, at);
+    return list_entry_at(art.summary.messages, state.summary_page, kListX, state.places.message_width(), at);
 }
 
 void hover_summary(const InfoArt& art, InfoState& state, render::Point at) {
@@ -199,6 +209,7 @@ void turn_summary_page(const InfoArt& art, InfoState& state, int step) {
 }
 
 void click_summary(const InfoArt& art, InfoState& state, render::Point at) {
+    at.x -= state.places.extra();
     if (sprite_hit(art.arrows[0], kArrowUpAt, at)) {
         turn_summary_page(art, state, -1);
     } else if (sprite_hit(art.arrows[1], kArrowDownAt, at)) {

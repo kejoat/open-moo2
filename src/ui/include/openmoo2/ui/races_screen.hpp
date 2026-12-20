@@ -22,6 +22,7 @@
 #include "openmoo2/sim/races_screen_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/wide_races.hpp"
 
 namespace openmoo2::ui {
 
@@ -74,6 +75,9 @@ enum class RacesMode : std::uint8_t { none, audience, report, declare_war, ignor
 struct RacesState {
     std::int32_t hover = -1;  // the panel under the pointer, -1 none
     RacesMode mode = RacesMode::none;
+    // A canvas wider than 640 columns: where the parts stand, and the background in that width.
+    RacesPlaces places{};
+    std::shared_ptr<const render::Sprite> wide_background{};
 };
 
 // The bottom right buttons (their pictures' rectangles) in the order of RacesMode without `none`.
@@ -81,7 +85,7 @@ inline constexpr std::array<render::Rect, 4> kRacesButtons{
     render::Rect{334, 423, 87, 17}, render::Rect{429, 423, 87, 17}, render::Rect{334, 444, 88, 17},
     render::Rect{429, 444, 87, 17}};
 // The portrait picture of panel k (76 x 88).
-[[nodiscard]] render::Rect races_portrait_rect(std::size_t panel) noexcept;
+[[nodiscard]] render::Rect races_portrait_rect(std::size_t panel, const RacesPlaces& places = {}) noexcept;
 
 void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& view, const RacesState& state);
 
@@ -90,7 +94,8 @@ public:
     RacesScreen(sim::RacesView view, std::shared_ptr<const RacesArt> art);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "races"; }
-    [[nodiscard]] ScreenHelp help() const override { return help::races(); }
+    [[nodiscard]] ScreenHelp help() const override { return state_.places.help(); }
+    [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
 
@@ -112,6 +117,9 @@ public:
     using SpyModeHandler = std::function<void(std::uint8_t empire, std::uint8_t mode)>;
     void set_spy_mode_handler(SpyModeHandler handler) { spy_handler_ = std::move(handler); }
     Transition tick() override;
+
+protected:
+    void canvas_changed() override;
 
 private:
     sim::RacesView view_;

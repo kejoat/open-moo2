@@ -434,6 +434,7 @@ TEST_CASE("wide ship design: clicks, boxes and help follow the layout", "[ui][sh
         auto wide = make();
         wide.set_canvas_width(w);
         const auto same = [&](render::Point wide_at, render::Point at) {
+            CAPTURE(at.x, at.y);
             CHECK(wide.help().record_at(wide_at) == narrow.help().record_at(at));
             CHECK(narrow.help().record_at(at).has_value());
         };
@@ -452,7 +453,7 @@ TEST_CASE("wide ship design: clicks, boxes and help follow the layout", "[ui][sh
             click(*screen, 100, 176);
             REQUIRE(screen->weapon_box() != nullptr);
         }
-        same({320 + e / 2, 240}, {320, 240});
+        same({152 + e / 2, 273}, {152, 273});  // a filter of the box
         same({0, 470}, {0, 470});
         same({w - 1, 5}, {639, 5});
     }

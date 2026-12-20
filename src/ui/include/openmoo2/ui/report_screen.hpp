@@ -24,6 +24,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/wide_info.hpp"
 
 namespace openmoo2::ui {
 
@@ -81,6 +82,8 @@ struct ReportState {
     std::array<int, kReportTabs> chosen{-1, -1, -1,
                                         -1};        // per tab: the chosen entry counted over all groups; -1 = the first
     std::array<int, kReportTabs> page{1, 1, 1, 1};  // per tab: the shown page of the list
+    TechnologyPlaces places{};                      // on a canvas wider than 640 columns
+    std::shared_ptr<const render::Sprite> wide_background{};  // the race report's frame in that width
 };
 
 // The chosen entry of tab `tab` as (group, entry), or nullopt when the tab lists nothing.
@@ -98,6 +101,8 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
 [[nodiscard]] std::string load_technology_lists(Assets& assets,
                                                 const std::array<std::vector<sim::ReportGroup>, kReportTabs>& tabs,
                                                 const std::array<bool, 256>& viewer_knows, ReportArt& art);
+// The lists on a canvas of another width: the chosen entries stay, each tab shows the page with its own.
+void place_technology_lists(const ReportArt& art, ReportState& state, std::int32_t canvas_width);
 void draw_technology_lists(Surface& surface, const ReportArt& art, const ReportState& state);
 // A left click on a tab, an arrow or an entry; true when a tab was clicked.
 // One page forwards or back (`step` 1 or -1) when there is one; the new page starts with its first entry chosen.
@@ -118,12 +123,16 @@ public:
                  std::shared_ptr<std::size_t> remembered = nullptr);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "report"; }
-    [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kRaceReport); }
+    [[nodiscard]] ScreenHelp help() const override;
+    [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
     Transition tick() override;
 
     [[nodiscard]] const ReportState& state() const noexcept { return state_; }
+
+protected:
+    void canvas_changed() override;
 
 private:
     sim::ReportView view_;
