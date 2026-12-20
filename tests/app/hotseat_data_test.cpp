@@ -11,7 +11,8 @@
 // button stays down), `move:x,y`, `k:X` a key (a character, or esc enter back del left right), `text:ABC` types over
 // the name of the ruler, `tick:N`, `region:x,y,w,h`, `ignore:x,y,w,h` (the capture's pointer), `phase:N` (the
 // hologram of an audience runs on a clock of the original that a capture cannot be started with: up to N more ticks are
-// tried at the end, and the case holds when the picture equals the capture at one of them).
+// tried at the end, every third one, because a picture of the hologram stays for six at least, and the case holds when
+// the picture equals the capture at one of them).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -184,8 +185,9 @@ TEST_CASE("hotseat: the screens equal DOSBox captures of the original (needs MOO
         std::vector<std::uint8_t> own, best_own;
         int best = -1;
         int best_phase = 0;
-        for (int at_phase = 0; at_phase <= phase; ++at_phase) {
-            if (at_phase > 0) {
+        constexpr int kPhaseStep = 3;
+        for (int at_phase = 0; at_phase <= phase; at_phase += kPhaseStep) {
+            for (int k = 0; at_phase > 0 && k < kPhaseStep; ++k) {
                 stack.tick();
             }
             stack.draw(surface);

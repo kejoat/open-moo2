@@ -103,8 +103,8 @@ struct AudienceArt {
     std::string exchange_heading{}, exchange_question{}, exchange_offer{}, exchange_agreed{};
     // Talks of two humans (docs/re/hotseat.md): the other human's picker of what he wants (JIMTEXT2 4), what the
     // asker said (48: code 0x80 the asker, 0x83 the technology), the refused exchange (50), the menu of a better offer
-    // (JIMTEXT2 54, 52, 53, 64 and cancel) with its message (51, code 0x80 the one who asked for more) and the
-    // question "do you accept" (9).
+    // (JIMTEXT2 54, 52, 53, 64 and cancel; what he cannot give is left out) with its message (51, code 0x80 the one who
+    // asked for more) and the question "do you accept" (9).
     std::string exchange_answer_heading{}, exchange_wanted{}, exchange_refused{}, better_wanted{}, accept_heading{};
     AudienceMenuText better_menu{};
     // The request of an empire that came by itself (AudienceView::request): its text and the answers.
@@ -123,7 +123,8 @@ enum class AudienceLevel : std::uint8_t {
     confirm_war,
     confirm_surrender,
     counter,
-    better,        // a human asked for a better offer: what the proposer adds (system, technology, money)
+    better,        // a human asked for a better offer: what the proposer adds (state.pick: system, technology, money)
+    system_ask,    // a system is the better offer: state.system with accept and reject (state.pick)
     demand,        // the demand's entries
     gift,          // the gift's entries
     pick,          // a list to pick from: an empire, a technology, an amount (state.pick)
@@ -166,6 +167,15 @@ struct AudiencePointer {
 };
 
 // What changes while the scene is open (presentation state).
+// A system one human offers another as the better offer (docs/re/hotseat.md): the lines under the map of the stars.
+struct AudienceSystem {
+    std::string name{};                  // JIMTEXT2 58 with the star
+    std::string colonists{};             // JIMTEXT2 56 with the number of the owner's colonists there
+    std::vector<std::string> planets{};  // "size, climate" of his colonies
+    bool home = false;                   // his capital is one of them: brighter lines
+    std::string heading{}, accept{}, reject{}, question{};  // JIMTEXT 75, 79, 80, 78
+};
+
 struct AudienceState {
     std::int32_t frame = 0;  // 0 .. 37: the entrance; then 38 + n: n hologram frames since its start
     std::int32_t room = kAudienceEntranceFrames - 1;  // the last frame the entrance drew: a click ends it early
@@ -183,6 +193,8 @@ struct AudienceState {
     bool second_heading = false;  // the counter-offer's question has its other wording
     bool closing = false;         // the empire's last words: no menu any more
     bool map_pick = false;        // the pick level is the map of the stars (system pickers): draw the box with the dots
+    bool restarted = false;  // the sides changed: the whole first picture of the room was drawn before the hologram
+    std::optional<AudienceSystem> system{};  // the system offered (level system_ask)
 };
 
 // What the app gives the scene: `send` applies a command (or, with `preview`, only says what it would do), `refresh`
@@ -198,6 +210,7 @@ struct AudienceHandlers {
     std::function<std::unique_ptr<Screen>(const sim::Command&, const std::vector<std::uint16_t>& choices,
                                           std::function<void(int)> answered)>
         ask_human{};
+    std::function<AudienceSystem(std::int32_t star)> describe_system{};  // what the question about a system shows
 };
 
 // The text of a message with the placeholder codes 0x80 (viewer's leader), 0x81 (viewer's race), 0x82 (the other race)
@@ -228,6 +241,8 @@ public:
     // The original shows a picture every 2 ticks of the 18.2 Hz clock (static, the entrance loop: start of the pass,
     // wait for 2 ticks); the screen clock runs at 60 ticks a second, so a frame takes 6.6 of them (at most this many).
     static constexpr std::int32_t kTicksPerFrame = 7;
+    // Adds a screen tick to `clock`; true when the next picture is due.
+    [[nodiscard]] static bool next_frame(std::int32_t& clock) noexcept;
 
     AudienceScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art);
 
@@ -263,6 +278,9 @@ private:
     void begin_better(const sim::Command& proposal);
     void restart_scene();
     void finish_better(std::int32_t value);
+    void decline_better();
+    void ask_system(const sim::Command& proposal);
+    void leave_pick();
     void fill_pick_page();
     void pick_chosen(std::size_t entry);
     void map_clicked(render::Point at);
@@ -306,6 +324,7 @@ private:
     bool pick_is_exchange_ = false;  // the list is the exchange's: the values are line numbers of view_.offers.exchange
     std::pair<std::uint16_t, std::uint16_t> exchange_pair_{};  // what the "is it a trade" question is about
     std::optional<sim::Command> better_{};                     // the proposal a human wants a better offer for
+    std::vector<std::uint8_t> better_kinds_{};                 // per entry of its menu: the kind of gift
     std::uint8_t pick_kind_ = 0;
     std::vector<std::int32_t> pick_values_{};
     std::vector<std::string> pick_labels_{};
