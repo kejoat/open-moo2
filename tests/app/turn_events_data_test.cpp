@@ -137,7 +137,11 @@ TEST_CASE("the events of a turn equal the windows the program shows", "[app][log
         const int arrivals = count(app::StopCause::arrival, EventKind::fleet);
         const int statements = count(app::StopCause::diplomacy, EventKind::diplomacy);
         const int requests = count(app::StopCause::question, EventKind::diplomacy);
-        const int levels = count(app::StopCause::leader, EventKind::leader);
+        int joins = 0;  // an officer at an arrival: his notice opens first, then the report again
+        for (const app::CollectedEvent& e : turn.events) {
+            joins += e.event.kind == EventKind::leader && e.event.place == EventPlace::star ? 1 : 0;
+        }
+        const int levels = count(app::StopCause::leader, EventKind::leader) - joins;
         const int spies = count(app::StopCause::spy, EventKind::spy);
         if (count(app::StopCause::question, EventKind::colony) + count(app::StopCause::question, EventKind::research) +
                 count(app::StopCause::question, EventKind::fleet) + count(app::StopCause::question, EventKind::leader) +
@@ -152,9 +156,9 @@ TEST_CASE("the events of a turn equal the windows the program shows", "[app][log
         };
         INFO("arrivals " << arrivals << " statements " << statements << " requests " << requests << " levels " << levels
                          << " spies " << spies);
-        CHECK(shown("arrival-report") == arrivals);
+        CHECK(shown("arrival-report") == arrivals + joins);
         CHECK(shown("audience") == statements + requests);
-        CHECK(shown("leader-notice") >= levels);  // a joining officer has a notice of its own
+        CHECK(shown("leader-notice") >= levels);  // an officer at an arrival has his notice inside the report
         checked += 1;
         events_seen += static_cast<int>(turn.events.size());
     }

@@ -719,6 +719,18 @@
    }
   },
   {
+   "id": "ui-turn-events",
+   "why": "the events of a turn (message log, run turns) against the windows after a turn, and a run against single turns",
+   "tests": [
+    "the events of a turn equal*",
+    "a run of turns over real*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_TURN_WINDOW_CASES": "refs:ui-turn-windows/cases.txt"
+   }
+  },
+  {
    "id": "ui-turn-windows-de",
    "why": "the windows after a turn with German data",
    "tests": [
