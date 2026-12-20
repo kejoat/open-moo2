@@ -17,6 +17,7 @@
 
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/ui/frame_sides.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -54,6 +55,7 @@ public:
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] const RulesState& state() const noexcept { return state_; }
     [[nodiscard]] const ListScroller& scroller() const noexcept { return scroller_; }
 
@@ -97,6 +99,7 @@ private:
     std::vector<RulesLine> lines_{};
     ListScroller scroller_;
     ButtonRow buttons_;
+    FrameSides sides_;
 };
 
 // Layout (screen pixels), shared by the screen and the tests.

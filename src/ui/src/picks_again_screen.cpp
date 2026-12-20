@@ -62,7 +62,8 @@ PicksAgainScreen::PicksAgainScreen(std::shared_ptr<const PicksAgainArt> art, con
       state_(art_->sheet->rules, owned),
       // The original leaves the box where the map's boxes are.
       introduction_(std::make_unique<NoticeBoxScreen>(art_->notice, art_->sheet->fonts, art_->introduction,
-                                                      kNoticeTextBaseMap, kNoticeMapShift)) {}
+                                                      kNoticeTextBaseMap, kNoticeMapShift)),
+      sides_(pipe_frame_sides(art_->sheet->background, PipeDevice::buttons)) {}
 
 bool PicksAgainScreen::on_accept(render::Point at) const {
     const render::Size size = art_->sheet->buttons[1]->size;

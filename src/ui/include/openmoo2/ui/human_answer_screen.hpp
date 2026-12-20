@@ -26,6 +26,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const render::Framebuffer8* side_picture() const override;
 
 private:
     Transition close(bool yes);
@@ -33,6 +34,7 @@ private:
     sim::AudienceView view_;
     std::shared_ptr<const AudienceArt> art_;
     AudienceState state_{};
+    mutable render::Framebuffer8 side_{kScreenSize};
     std::function<void(bool)> answered_;
     std::int32_t ticks_ = 0;
     bool told_ = false;

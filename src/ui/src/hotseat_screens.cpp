@@ -128,7 +128,7 @@ bool multiplayer_button_enabled(MultiplayerMode mode, MultiplayerButton button) 
 
 MultiplayerSetupScreen::MultiplayerSetupScreen(std::shared_ptr<const MultiplayerSetupArt> art, MultiplayerMode mode,
                                                Action action)
-    : art_(std::move(art)), mode_(mode), action_(std::move(action)) {}
+    : art_(std::move(art)), mode_(mode), action_(std::move(action)), sides_(pipe_frame_sides(art_->base.console)) {}
 
 std::optional<std::size_t> MultiplayerSetupScreen::button_at(render::Point p) const {
     for (std::size_t b = 0; b < kMultiplayerButtons; ++b) {
@@ -217,7 +217,11 @@ Expected<std::shared_ptr<const HotseatSetupArt>, std::string> load_hotseat_setup
 
 HotseatSetupScreen::HotseatSetupScreen(std::shared_ptr<const HotseatSetupArt> art, int humans, int players,
                                        Action action)
-    : art_(std::move(art)), humans_(humans), players_(players), action_(std::move(action)) {}
+    : art_(std::move(art)),
+      humans_(humans),
+      players_(players),
+      action_(std::move(action)),
+      sides_(pipe_frame_sides(art_->base.console)) {}
 
 std::optional<std::size_t> HotseatSetupScreen::button_at(render::Point p) const {
     for (std::size_t b = 0; b < art_->buttons.size(); ++b) {
@@ -320,7 +324,10 @@ void HandOverScreen::draw(Surface& surface) {
 }
 
 NextPlayerScreen::NextPlayerScreen(std::shared_ptr<const NextPlayerArt> art, std::vector<SeatRow> rows, Choose choose)
-    : art_(std::move(art)), rows_(std::move(rows)), choose_(std::move(choose)) {}
+    : art_(std::move(art)),
+      rows_(std::move(rows)),
+      choose_(std::move(choose)),
+      sides_(pipe_frame_sides(art_->base.console)) {}
 
 std::int32_t NextPlayerScreen::top() const noexcept {
     const auto rows = static_cast<std::int32_t>(rows_.size());

@@ -177,25 +177,34 @@ void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t ste
 
 }  // namespace
 
-void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuState& state) {
-    start_screen(surface, art.base_palette, art.pointer_images);
-    if (art.palette_part) {
-        surface.apply(*art.palette_part);
-    }
+static void draw_menu_background(Surface& surface, const MainMenuArt& art) {
     surface.draw(*art.backdrop, {0, 0});
     for (const auto& frame : art.title) {  // the key frame, then the delta frames up to the last one
         surface.draw(*frame, {0, 0});
     }
+}
+
+void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuState& state, const MainMenuPlaces& places,
+                    const render::Framebuffer8* wide) {
+    start_screen(surface, art.base_palette, art.pointer_images);
+    if (art.palette_part) {
+        surface.apply(*art.palette_part);
+    }
+    if (wide != nullptr) {
+        surface.pixels().blit(*wide, {0, 0});
+    } else {
+        draw_menu_background(surface, art);
+    }
     for (std::size_t b = 0; b < kMenuButtons; ++b) {
         const bool hover = state.hover && static_cast<std::size_t>(*state.hover) == b;
         const std::size_t look = !state.enabled[b] ? 2 : (hover ? 1 : 0);
-        surface.draw(*art.buttons[b][look], {kMenuButtonX, kMenuButtonY[b]});
+        surface.draw(*art.buttons[b][look], {kMenuButtonX + places.menu_x(), kMenuButtonY[b]});
     }
     render::TextStyle version;
     version.font = 1;
     version.colours[0] = 208;
     version.colours[1] = 215;
-    render::draw_text(surface.pixels(), *art.fonts, version, {492, 433}, "Version 1.31", nullptr);
+    render::draw_text(surface.pixels(), *art.fonts, version, {492 + places.menu_x(), 433}, "Version 1.31", nullptr);
     if (state.credit_step >= 0) {
         draw_credit_roll(surface, art, state.credit_step);
     }
@@ -207,7 +216,8 @@ MainMenuScreen::MainMenuScreen(std::shared_ptr<const MainMenuArt> art, Action ac
 std::optional<MenuButton> MainMenuScreen::button_at(render::Point p) const {
     for (std::size_t b = 0; b < kMenuButtons; ++b) {
         const auto& s = *art_->buttons[b][0];
-        if (render::Rect{kMenuButtonX, kMenuButtonY[b], s.size.w, s.size.h}.contains(p) && state_.enabled[b]) {
+        if (render::Rect{kMenuButtonX + places_.menu_x(), kMenuButtonY[b], s.size.w, s.size.h}.contains(p) &&
+            state_.enabled[b]) {
             return static_cast<MenuButton>(b);
         }
     }
@@ -251,8 +261,26 @@ Transition MainMenuScreen::tick() {
     return Transition::stay();
 }
 
+void MainMenuScreen::canvas_changed() {
+    places_ = MainMenuPlaces::for_width(canvas_width());
+    painting_ = {};
+    state_.hover.reset();
+    pressed_.reset();
+}
+
 void MainMenuScreen::draw(Surface& surface) {
-    draw_main_menu(surface, *art_, state_);
+    if (surface.width() == kScreenSize.w) {
+        draw_main_menu(surface, *art_, state_);
+        return;
+    }
+    if (painting_.width() == 0) {
+        Surface finished;
+        draw_menu_background(finished, *art_);
+        Surface bare;
+        bare.draw(*art_->backdrop, {0, 0});
+        painting_ = make_wide_menu_painting(finished.pixels(), bare.pixels(), places_.width);
+    }
+    draw_main_menu(surface, *art_, state_, places_, &painting_);
 }
 
 // ---- new game options ------------------------------------------------------------------------------------------
@@ -382,7 +410,7 @@ void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const
 }
 
 NewGameOptionsScreen::NewGameOptionsScreen(std::shared_ptr<const NewGameOptionsArt> art, Accept accept)
-    : art_(std::move(art)), accept_(std::move(accept)) {}
+    : art_(std::move(art)), accept_(std::move(accept)), sides_(pipe_frame_sides(art_->frame)) {}
 
 std::optional<std::size_t> NewGameOptionsScreen::button_at(render::Point p) const {
     const std::array<render::Point, 2> at{kOptionsCancelAt, kOptionsAcceptAt};
@@ -573,7 +601,7 @@ void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSele
 }
 
 RaceSelectScreen::RaceSelectScreen(std::shared_ptr<const RaceSelectArt> art, Choose choose, bool picture_mode)
-    : art_(std::move(art)), choose_(std::move(choose)) {
+    : art_(std::move(art)), choose_(std::move(choose)), sides_(pipe_frame_sides(art_->frame)) {
     state_.picture_mode = picture_mode;
     if (picture_mode) {
         state_.highlight = kRaceButtons - 1;  // the pointer comes from the custom button: its portrait shows
@@ -771,7 +799,9 @@ bool ruler_name_has_room(const RulerNameArt& art, const std::string& name) {
 }
 
 RulerNameScreen::RulerNameScreen(std::shared_ptr<const RulerNameArt> art, std::string default_name, Accept accept)
-    : art_(std::move(art)), accept_(std::move(accept)) {
+    : art_(std::move(art)),
+      accept_(std::move(accept)),
+      sides_(pipe_frame_sides(art_->frame, PipeDevice::plain, art_->frame_cover, kCoverAt)) {
     state_.name = std::move(default_name);
 }
 
@@ -1016,7 +1046,9 @@ void draw_banner_select(Surface& surface, const BannerArt& art, const std::array
 }
 
 BannerScreen::BannerScreen(std::shared_ptr<const BannerArt> art, Choose choose)
-    : art_(std::move(art)), choose_(std::move(choose)) {}
+    : art_(std::move(art)),
+      choose_(std::move(choose)),
+      sides_(pipe_frame_sides(art_->frame, PipeDevice::plain, art_->frame_cover, kCoverAt)) {}
 
 std::optional<std::size_t> BannerScreen::banner_at(render::Point p) const {
     for (std::size_t c = 0; c < sim::kBannerCount; ++c) {
@@ -1345,7 +1377,9 @@ bool custom_name_has_room(const CustomRaceArt& art, const std::string& name, cha
 
 CustomRaceScreen::CustomRaceScreen(std::shared_ptr<const CustomRaceArt> art, const sim::CustomRace& start,
                                    Accept accept)
-    : art_(std::move(art)), accept_(std::move(accept)) {
+    : art_(std::move(art)),
+      accept_(std::move(accept)),
+      sides_(pipe_frame_sides(art_->background, PipeDevice::buttons)) {
     state_.race = start;
     state_.name = art_->race_name;
 }

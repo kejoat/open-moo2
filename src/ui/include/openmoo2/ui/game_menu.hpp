@@ -23,6 +23,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/frame_sides.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -150,6 +151,8 @@ public:
     void draw(Surface& surface) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] const GameMenuState& state() const noexcept { return state_; }
+    // Over the main menu: its painting as wide as the menu shows it.
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return art_->main_menu ? &sides_ : nullptr; }
 
 private:
     Transition key(const InputEvent& event);
@@ -182,6 +185,7 @@ private:
     std::int32_t slide_step_ = 0;
     bool closing_ = false;
     std::int32_t ticks_ = 0;
+    FrameSides sides_;
 };
 
 // The original's warning box (message_box.hpp) as a screen of its own: any key or click closes it.

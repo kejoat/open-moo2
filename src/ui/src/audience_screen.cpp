@@ -600,15 +600,8 @@ void draw_cut_room(render::Framebuffer8& out, const AudienceArt& art, std::size_
 
 }  // namespace
 
-void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view,
-                   const AudienceState& state) {
-    surface.clear_clip();
-    if (art.blend_colours) {
-        surface.set_blend_colours(*art.blend_colours);
-    }
-    if (art.palette) {
-        surface.apply(*art.palette);
-    }
+// The room with the hologram, without any text.
+void draw_audience_room(render::Framebuffer8& out, const AudienceArt& art, const AudienceState& state) {
     const auto entrance = static_cast<std::int32_t>(kAudienceEntranceFrames);
     const std::int32_t frame = std::max<std::int32_t>(0, state.frame);
     const render::Framebuffer8* picture = nullptr;
@@ -626,14 +619,26 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
         picture = &art.loop[loop];
     }
     if (picture) {
-        surface.pixels().blit(*picture, {0, 0});
+        out.blit(*picture, {0, 0});
         if (picture != &art.still && frame >= entrance && state.room < entrance - 1) {
-            draw_cut_room(surface.pixels(), art, static_cast<std::size_t>(state.room), loop);
+            draw_cut_room(out, art, static_cast<std::size_t>(state.room), loop);
         }
     } else {
-        surface.fill(0);
+        out.fill(0);
     }
-    if ((frame < entrance && !state.empty_room) || !art.fonts) {
+}
+
+void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view,
+                   const AudienceState& state) {
+    surface.clear_clip();
+    if (art.blend_colours) {
+        surface.set_blend_colours(*art.blend_colours);
+    }
+    if (art.palette) {
+        surface.apply(*art.palette);
+    }
+    draw_audience_room(surface.pixels(), art, state);
+    if ((state.frame < static_cast<std::int32_t>(kAudienceEntranceFrames) && !state.empty_room) || !art.fonts) {
         return;  // no texts while the room still builds up
     }
     const render::FontSet& fonts = *art.fonts;
@@ -1417,6 +1422,11 @@ void AudienceScreen::track_message() {
         tracked_message_ = state_.message;
         state_.message_frames = 0;
     }
+}
+
+const render::Framebuffer8* AudienceScreen::side_picture() const {
+    draw_audience_room(side_, *art_, state_);
+    return &side_;
 }
 
 void AudienceScreen::draw(Surface& surface) {

@@ -17,9 +17,7 @@ constexpr std::string_view kScoreArchive = "SCORE.LBX";
 constexpr std::string_view kRaceIconArchive = "RACEICON.LBX";
 constexpr std::size_t kFont = 4;
 constexpr std::size_t kPlayableRaces = 13;
-constexpr std::int32_t kRight = 500;  // right edge of the numbers
-constexpr std::int32_t kDotGap = 4;   // blank before the first dot of a row
-constexpr std::int32_t kLeft = 144;   // left edge of the row labels
+constexpr std::int32_t kDotGap = 4;  // blank before the first dot of a row
 
 using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 
@@ -64,21 +62,23 @@ void text_right(Surface& surface, const render::FontSet& fonts, std::int32_t x, 
 }
 
 // A row: the label on the left, dots up to the number, the number right-aligned (the original's leader line).
-void row(Surface& surface, const render::FontSet& fonts, std::int32_t y, const std::string& label, int value,
-         bool total = false) {
+void row(Surface& surface, const render::FontSet& fonts, const ScorePlaces& places, std::int32_t y,
+         const std::string& label, int value, bool total = false) {
+    const std::int32_t left = places.left();
+    const std::int32_t right = places.right();
     const std::string number = std::format("{}", value);
-    text_at(surface, fonts, kLeft, y, label);
+    text_at(surface, fonts, left, y, label);
     const render::TextStyle s = style(0xD0);
     const std::int32_t dot = std::max(1, render::text_width(fonts, s, "."));
-    const std::int32_t from = kLeft + render::text_width(fonts, s, label) + kDotGap;
+    const std::int32_t from = left + render::text_width(fonts, s, label) + kDotGap;
     const std::int32_t width = render::text_width(fonts, s, number);
-    const std::int32_t to = total ? kRight - 1 - width : kRight - width - 5;
+    const std::int32_t to = total ? right - 1 - width : right - width - 5;
     std::int32_t x = from;
     for (; x < to; x += dot) {
         dot_at(surface, fonts, x, y);
     }
     // The total stands where its dots end, so its place depends on the label's width; the others are right-aligned.
-    text_at(surface, fonts, total ? x : kRight - width, y, number);
+    text_at(surface, fonts, total ? x : right - width, y, number);
 }
 
 std::string with_number(const std::string& format, int n) {
@@ -307,13 +307,16 @@ Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& as
     return std::shared_ptr<const ScoreArt>{std::move(art)};
 }
 
-void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& view) {
+void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& view, const ScorePlaces& places,
+                const render::Framebuffer8* wide) {
     surface.clear_clip();
     surface.fill(0);
     if (art.palette) {
         surface.apply(*art.palette);
     }
-    if (art.background) {
+    if (wide != nullptr) {
+        surface.pixels().blit(*wide, {0, 0});
+    } else if (art.background) {
         surface.draw(*art.background, {0, 0});
     }
     if (!art.fonts) {
@@ -322,9 +325,9 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
     const render::FontSet& fonts = *art.fonts;
     const auto count = [](std::size_t n) { return static_cast<int>(n); };
     std::int32_t y = 143;
-    row(surface, fonts, y, with_number(art.time, view.turns), view.parts.time);
+    row(surface, fonts, places, y, with_number(art.time, view.turns), view.parts.time);
     y += 22;
-    row(surface, fonts, y, with_number(art.people, view.people), view.parts.people);
+    row(surface, fonts, places, y, with_number(art.people, view.people), view.parts.people);
     // The people icons: up to 16 in a row, 22 pixels apart, shuffled with a job picture each.
     const std::vector<ScoreIcon> layout = score_icon_layout(view);
     std::int32_t slot = 0;
@@ -334,20 +337,21 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
         }
         const std::size_t race = std::min<std::size_t>(icon.race, art.pop_icons.size() - 1);
         if (race < art.pop_icons.size() && art.pop_icons[race][icon.job]) {
-            surface.draw(*art.pop_icons[race][icon.job], {kLeft - 3 + slot * 22, y + 15});
+            surface.draw(*art.pop_icons[race][icon.job], {places.left() - 3 + slot * 22, y + 15});
         }
         ++slot;
     }
     y += 45;
     const std::size_t dead = view.eliminated.size();
     const std::string& elim = dead == 0 ? art.none_eliminated : dead == 1 ? art.one_eliminated : art.many_eliminated;
-    row(surface, fonts, y, dead == 0 ? elim : with_number(elim, count(dead)), view.parts.conquest);
+    row(surface, fonts, places, y, dead == 0 ? elim : with_number(elim, count(dead)), view.parts.conquest);
     for (std::size_t i = 0; i < dead && i < 8; ++i) {
-        draw_eliminated(surface, art, fonts, view.eliminated[i], {140 + static_cast<std::int32_t>(i) * 44, y + 13});
+        draw_eliminated(surface, art, fonts, view.eliminated[i],
+                        {places.left() - 4 + static_cast<std::int32_t>(i) * 44, y + 13});
     }
     y += 67;
     const std::string& cap = view.captured_colonists == 1 ? art.one_captured : art.many_captured;
-    row(surface, fonts, y, with_number(cap, view.captured_colonists), view.parts.captured);
+    row(surface, fonts, places, y, with_number(cap, view.captured_colonists), view.parts.captured);
     // The gold icons show the races the colonists were taken from.
     slot = 0;
     for (const ScoreIcon& icon : layout) {
@@ -356,28 +360,28 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
         }
         const std::size_t race = std::min<std::size_t>(icon.race, art.gold_icons.size() - 1);
         if (race < art.gold_icons.size() && art.gold_icons[race]) {
-            surface.draw(*art.gold_icons[race], {kLeft - 3 + slot * 22, y + 15});
+            surface.draw(*art.gold_icons[race], {places.left() - 3 + slot * 22, y + 15});
         }
         ++slot;
     }
     y += 45;
-    row(surface, fonts, y, art.technology, view.parts.tech);
+    row(surface, fonts, places, y, art.technology, view.parts.tech);
     y += 17;
-    row(surface, fonts, y, art.orion, view.parts.orion);
+    row(surface, fonts, places, y, art.orion, view.parts.orion);
     y += 17;
-    row(surface, fonts, y, art.antares, view.parts.antares);
+    row(surface, fonts, places, y, art.antares, view.parts.antares);
     if (view.council_part > 0) {
         y += 17;
-        row(surface, fonts, y, art.council, view.parts.council);
+        row(surface, fonts, places, y, art.council, view.parts.council);
     }
     y += 23;
     // The total, with a rule of three rows over the number.
-    row(surface, fonts, y, art.total, view.parts.score, true);
+    row(surface, fonts, places, y, art.total, view.parts.score, true);
     const std::string total = std::format("{}", view.parts.score);
     const std::int32_t width = render::text_width(fonts, style(0xD0), total) + 3;
     const std::array<std::uint8_t, 3> rule{0xD1, 0xD2, 0xD1};
     for (std::int32_t i = 0; i < 3; ++i) {
-        for (std::int32_t x = kRight + 1 - width; x < kRight; ++x) {
+        for (std::int32_t x = places.right() + 1 - width; x < places.right(); ++x) {
             surface.pixels().put({x, y - 4 + i}, rule[static_cast<std::size_t>(i)]);
         }
     }
@@ -442,13 +446,16 @@ render::TextStyle fitted_word(const render::FontSet& fonts, render::TextStyle s,
 
 }  // namespace
 
-void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall) {
+void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall, const ScorePlaces& places,
+               const render::Framebuffer8* wide) {
     surface.clear_clip();
     surface.fill(0);
     if (art.palette) {
         surface.apply(*art.palette);
     }
-    if (art.background) {
+    if (wide != nullptr) {
+        surface.pixels().blit(*wide, {0, 0});
+    } else if (art.background) {
         surface.draw(*art.background, {0, 0});
     }
     if (!art.fonts) {
@@ -464,8 +471,9 @@ void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall
         std::size_t font = kFont;
         race.hspace = level.hspace = kWordSpacing;
         for (const sim::HallEntry& e : hall.entries) {
-            for (auto [column, text, width] : {std::tuple{&race, std::string_view{e.race_name}, kRaceWidth},
-                                               std::tuple{&level, difficulty_word(art, e), kDifficultyWidth}}) {
+            for (auto [column, text, width] :
+                 {std::tuple{&race, std::string_view{e.race_name}, kRaceWidth + places.race_growth()},
+                  std::tuple{&level, difficulty_word(art, e), kDifficultyWidth + places.level_growth()}}) {
                 const render::TextStyle fitted = fitted_word(fonts, race, text, width);
                 font = std::min(font, fitted.font);
                 column->hspace = std::min(column->hspace, fitted.hspace);
@@ -479,10 +487,26 @@ void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall
         const sim::HallEntry& e = hall.entries[sim::kHallEntries - 1 - i];
         const std::int32_t y = 135 + 29 * static_cast<std::int32_t>(i);
         text_at(surface, fonts, 164, y, e.leader, 0xEF, 0xF4);
-        render::draw_text(surface.pixels(), fonts, race, {292, word_y + y}, e.race_name, nullptr);
-        render::draw_text(surface.pixels(), fonts, level, {364, word_y + y}, difficulty_word(art, e), nullptr);
-        text_right(surface, fonts, 501, y, std::format("{}", e.score), 0xEF, 0xF4);
+        render::draw_text(surface.pixels(), fonts, race, {places.race_x(), word_y + y}, e.race_name, nullptr);
+        render::draw_text(surface.pixels(), fonts, level, {places.level_x(), word_y + y}, difficulty_word(art, e),
+                          nullptr);
+        text_right(surface, fonts, places.points_right(), y, std::format("{}", e.score), 0xEF, 0xF4);
     }
+}
+
+// The background for a wide surface, made once into `kept`; null at 640 columns.
+static const render::Framebuffer8* wide_background(render::Framebuffer8& kept, const Surface& surface,
+                                                   const std::shared_ptr<const render::Sprite>& picture,
+                                                   const ScorePlaces& places, bool table) {
+    if (surface.width() == kScreenSize.w || !picture) {
+        return nullptr;
+    }
+    if (kept.width() == 0) {
+        render::Framebuffer8 original(kScreenSize, 0);
+        render::draw_sprite(original, *picture, {0, 0}, nullptr);
+        kept = make_wide_score_background(original, places, table);
+    }
+    return &kept;
 }
 
 ScoreScreen::ScoreScreen(sim::ScoreView view, std::shared_ptr<const ScoreArt> art, std::function<Transition()> next,
@@ -509,13 +533,21 @@ Transition ScoreScreen::tick() {
     return Transition::stay();
 }
 
+void ScoreScreen::canvas_changed() {
+    places_ = ScorePlaces::for_width(canvas_width());
+    background_ = {};
+}
+
 void ScoreScreen::draw(Surface& surface) {
-    draw_score(surface, *art_, view_);
+    draw_score(surface, *art_, view_, places_, wide_background(background_, surface, art_->background, places_, false));
     if (message_open_ && art_->warning_box && art_->fonts) {
         // The lights step 0..6 and back, one frame per pass of the box's loop (two timer ticks, 9.1 a second).
         const std::size_t phase = light_passes_ % (2 * (kWarningBoxFrames - 1));
         const std::size_t frame = phase < kWarningBoxFrames ? phase : 2 * (kWarningBoxFrames - 1) - phase;
-        draw_warning_box(surface, *art_->warning_box, *art_->fonts, message_, frame);
+        Surface middle;  // the box stands in the middle in its own size
+        middle.take_frame(surface, places_.extra() / 2);
+        draw_warning_box(middle, *art_->warning_box, *art_->fonts, message_, frame);
+        middle.give_frame(surface, places_.extra() / 2);
     }
 }
 
@@ -531,8 +563,13 @@ Transition HallScreen::handle(const InputEvent& event) {
     return next_ ? next_() : Transition::pop();
 }
 
+void HallScreen::canvas_changed() {
+    places_ = ScorePlaces::for_width(canvas_width());
+    background_ = {};
+}
+
 void HallScreen::draw(Surface& surface) {
-    draw_hall(surface, *art_, hall_);
+    draw_hall(surface, *art_, hall_, places_, wide_background(background_, surface, art_->background, places_, true));
 }
 
 }  // namespace openmoo2::ui

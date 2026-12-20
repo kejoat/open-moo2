@@ -24,6 +24,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/wide_paintings.hpp"
 
 namespace openmoo2::ui {
 
@@ -74,7 +75,9 @@ struct ScoreIcon {
 // must not touch the simulation's stream), so a screen draws the same every time.
 [[nodiscard]] std::vector<ScoreIcon> score_icon_layout(const sim::ScoreView& view);
 
-void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& view);
+// `wide`: the background for `places`; without it the original's picture is drawn.
+void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& view, const ScorePlaces& places = {},
+                const render::Framebuffer8* wide = nullptr);
 
 struct HallArt {
     std::optional<formats::PalettePart> palette{};
@@ -86,7 +89,8 @@ struct HallArt {
 
 [[nodiscard]] Expected<std::shared_ptr<const HallArt>, std::string> load_hall_art(Assets& assets);
 
-void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall);
+void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall, const ScorePlaces& places = {},
+               const render::Framebuffer8* wide = nullptr);
 
 // The score screen: a key or click goes on (the original waits for a click; docs/re/hall-of-fame.md). With a
 // `message` (the hall of fame's "well done" text with the leader's name) the first click opens it in the warning box
@@ -99,11 +103,17 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] bool message_open() const noexcept { return message_open_; }
+
+protected:
+    void canvas_changed() override;
 
 private:
     sim::ScoreView view_;
     std::shared_ptr<const ScoreArt> art_;
+    ScorePlaces places_{};
+    render::Framebuffer8 background_{};  // for a canvas wider than 640 columns, made when first drawn
     std::function<Transition()> next_;
     std::string message_;
     bool message_open_ = false;
@@ -118,10 +128,16 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "hall-of-fame"; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
+    [[nodiscard]] bool wide() const noexcept override { return true; }
+
+protected:
+    void canvas_changed() override;
 
 private:
     sim::HallOfFame hall_;
     std::shared_ptr<const HallArt> art_;
+    ScorePlaces places_{};
+    render::Framebuffer8 background_{};
     std::function<Transition()> next_;
 };
 

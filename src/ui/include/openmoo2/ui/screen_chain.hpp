@@ -30,9 +30,17 @@ public:
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     [[nodiscard]] ScreenHelp help() const override { return current_ ? current_->help() : ScreenHelp{}; }
     void draw(Surface& surface) override;
+    [[nodiscard]] bool wide() const noexcept override { return current_ && current_->wide(); }
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return current_ ? current_->sides() : nullptr; }
+    [[nodiscard]] const render::Framebuffer8* side_picture() const override {
+        return current_ ? current_->side_picture() : nullptr;
+    }
 
     [[nodiscard]] const Screen* current() const noexcept { return current_.get(); }
     [[nodiscard]] std::size_t stages_started() const noexcept { return started_; }
+
+protected:
+    void canvas_changed() override;
 
 private:
     Transition advance();

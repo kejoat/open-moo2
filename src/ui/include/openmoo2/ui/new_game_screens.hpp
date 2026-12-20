@@ -26,9 +26,11 @@
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/frame_sides.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/wide_paintings.hpp"
 
 namespace openmoo2::ui {
 
@@ -74,26 +76,35 @@ struct MainMenuState {
     std::int32_t credit_step = -1;                                                 // -1 = the roll has not started
 };
 
-void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuState& state);
+// `wide`: the finished background (the painting with the title and the menu's monitor) for `places`; without it the
+// original's is drawn.
+void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuState& state,
+                    const MainMenuPlaces& places = {}, const render::Framebuffer8* wide = nullptr);
 
 class MainMenuScreen final : public Screen {
 public:
     using Action = std::function<Transition(MenuButton)>;
     MainMenuScreen(std::shared_ptr<const MainMenuArt> art, Action action);
     [[nodiscard]] std::string_view name() const noexcept override { return "main-menu"; }
-    [[nodiscard]] ScreenHelp help() const override { return help::main_menu(); }
+    [[nodiscard]] ScreenHelp help() const override { return places_.help(); }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] const MainMenuState& state() const noexcept { return state_; }
     // A button without use is grey and cannot be pressed: Continue and Load without saves.
     void set_enabled(MenuButton button, bool enabled) { state_.enabled[static_cast<std::size_t>(button)] = enabled; }
+
+protected:
+    void canvas_changed() override;
 
 private:
     [[nodiscard]] std::optional<MenuButton> button_at(render::Point p) const;
     std::shared_ptr<const MainMenuArt> art_;
     Action action_;
     MainMenuState state_{};
+    MainMenuPlaces places_{};
+    render::Framebuffer8 painting_{};  // the background for a canvas wider than 640 columns, made when first drawn
     std::optional<MenuButton> pressed_{};
     std::int32_t ticks_ = 0;
 };
@@ -149,6 +160,7 @@ public:
     }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] const NewGameOptionsState& state() const noexcept { return state_; }
 
 private:
@@ -156,6 +168,7 @@ private:
     std::shared_ptr<const NewGameOptionsArt> art_;
     Accept accept_;
     NewGameOptionsState state_{};
+    FrameSides sides_;
 };
 
 // ---- race selection --------------------------------------------------------------------------------------------
@@ -219,6 +232,7 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::race_select(); }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] const RaceSelectState& state() const noexcept { return state_; }
     // Opens the screen as the original does after the options: the portrait appears with the first tick (after the
     // fade-in, which does not tick the screen).
@@ -240,6 +254,7 @@ private:
     std::function<Transition()> cancel_{};
     RaceSelectState state_{};
     bool portrait_pending_ = false;
+    FrameSides sides_;
 };
 
 // ---- ruler name ------------------------------------------------------------------------------------------------
@@ -295,6 +310,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] const RulerNameState& state() const noexcept { return state_; }
 
 private:
@@ -304,6 +320,7 @@ private:
     RulerNameState state_{};
     bool pressed_ = false;
     std::int32_t ticks_ = 0;
+    FrameSides sides_;
 };
 
 // ---- home star name prompt -------------------------------------------------------------------------------------
@@ -408,6 +425,7 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kBannerChoice); }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
 
 private:
     [[nodiscard]] std::optional<std::size_t> banner_at(render::Point p) const;
@@ -416,6 +434,7 @@ private:
     std::array<bool, sim::kBannerCount> taken_{};
     std::function<Transition()> cancel_{};
     std::optional<std::size_t> pressed_{};
+    FrameSides sides_;
 };
 
 // ---- custom race -----------------------------------------------------------------------------------------------
@@ -508,6 +527,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] const CustomRaceState& state() const noexcept { return state_; }
 
 private:
@@ -519,6 +539,7 @@ private:
     PassClock passes_{PassClock::kHalfTimerPasses};
     sim::CustomRace kept_{};                // the race to return to when the refusal box closes
     std::optional<std::size_t> pressed_{};  // 0 clear, 1 accept
+    FrameSides sides_;
 };
 
 }  // namespace openmoo2::ui

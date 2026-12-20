@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "wide_stage.hpp"
 
+#include <algorithm>
+
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/ui/pointer.hpp"
 
@@ -30,7 +32,40 @@ void draw_pointer_rgba(render::Rgba32Image& picture, const WideStage::Pointer& p
     }
 }
 
+constexpr std::int32_t kMirrorReach = 240;  // the mirror image is black from here on
+
+// Everything outside of `hole` shows the mirror image of `side`, which stands in the hole.
+void draw_mirror(render::Rgba32Image& picture, const render::Framebuffer8& side, const formats::Palette& palette,
+                 render::Rect hole) {
+    const auto mirrored = [](std::int32_t v, std::int32_t size) {  // the axis is the outer edge of the last pixel
+        return v < 0 ? -1 - v : (v >= size ? 2 * size - 1 - v : v);
+    };
+    const auto away = [](std::int32_t v, std::int32_t size) { return std::max({-v, v - size + 1, 0}); };
+    std::size_t at = 0;
+    for (std::int32_t y = 0; y < picture.size.h; ++y) {
+        for (std::int32_t x = 0; x < picture.size.w; ++x, at += 4) {
+            const render::Point p{x - hole.x, y - hole.y};
+            const std::int32_t distance = std::max(away(p.x, hole.w), away(p.y, hole.h));
+            if (distance == 0) {
+                continue;
+            }
+            const std::int32_t percent = mirror_brightness(distance);
+            formats::Rgb c{};
+            if (percent > 0) {
+                c = palette.colors[side.at({mirrored(p.x, hole.w), mirrored(p.y, hole.h)})];
+            }
+            picture.bytes[at] = static_cast<std::uint8_t>(c.r * percent / 100);
+            picture.bytes[at + 1] = static_cast<std::uint8_t>(c.g * percent / 100);
+            picture.bytes[at + 2] = static_cast<std::uint8_t>(c.b * percent / 100);
+        }
+    }
+}
+
 }  // namespace
+
+std::int32_t mirror_brightness(std::int32_t distance) noexcept {
+    return std::clamp(100 * (kMirrorReach + 1 - distance) / kMirrorReach, 0, 100);
+}
 
 bool uses_wide_stage(const Options& options, Widescreen setting) noexcept {
     if (options.presentation == Presentation::classic) {
@@ -70,7 +105,8 @@ render::Point picture_origin(render::Size stage, std::int32_t columns) noexcept 
 }
 
 const render::Rgba32Image& WideStage::compose(const ui::Surface& surface, render::Size stage, ui::Backdrop* backdrop,
-                                              std::int32_t fade_level, const std::optional<Pointer>& pointer) {
+                                              std::int32_t fade_level, const std::optional<Pointer>& pointer,
+                                              const render::Framebuffer8* side) {
     const render::Point at = picture_origin(stage, surface.width());
     const render::Rect hole{at.x, at.y, surface.width(), render::kClassicSize.h};
     const formats::Palette palette = surface.rgb_palette(fade_level);
@@ -80,12 +116,16 @@ const render::Rgba32Image& WideStage::compose(const ui::Surface& surface, render
     canvas_.blit(surface.pixels(), at);
     render::to_rgba32(canvas_, palette, picture_);
     if (stage != surface.pixels().size()) {
-        static const render::Rgba32Image kNone{};
-        const render::Rgba32Image& around = backdrop != nullptr ? backdrop->picture(stage, hole) : kNone;
-        if (around.size == stage) {
-            render::draw_surround(picture_, around, hole, fade_level);
+        if (side != nullptr && side->width() == hole.w && side->height() == hole.h) {
+            draw_mirror(picture_, *side, palette, hole);  // the palette holds the fade already
         } else {
-            render::draw_surround(picture_, picture_, hole, 0);  // black
+            static const render::Rgba32Image kNone{};
+            const render::Rgba32Image& around = backdrop != nullptr ? backdrop->picture(stage, hole) : kNone;
+            if (around.size == stage) {
+                render::draw_surround(picture_, around, hole, fade_level);
+            } else {
+                render::draw_surround(picture_, picture_, hole, 0);  // black
+            }
         }
     }
     if (pointer && pointer->images != nullptr) {

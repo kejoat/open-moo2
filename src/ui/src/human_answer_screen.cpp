@@ -71,6 +71,11 @@ Transition HumanAnswerScreen::tick() {
     return Transition::stay();
 }
 
+const render::Framebuffer8* HumanAnswerScreen::side_picture() const {
+    draw_audience_room(side_, *art_, state_);
+    return &side_;
+}
+
 void HumanAnswerScreen::draw(Surface& surface) {
     draw_audience(surface, *art_, view_, state_);
 }

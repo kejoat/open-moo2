@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/wide_paintings.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <vector>
+
+#include "openmoo2/ui/wide_lists.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+// ---- the main menu's painting ---------------------------------------------------------------------------------
+
+constexpr std::int32_t kSpaceTop = 38, kSpaceBottom = 445;  // the rows inside the frame
+// The way from the top to the bottom between the ships and the station: through black space, round the nebula, which
+// stays whole at the left, and along the lower edge of the station's arm, which points at the ships.
+constexpr std::array<render::Point, 18> kCut{{{373, 0},
+                                              {373, 165},
+                                              {342, 178},
+                                              {342, 239},
+                                              {294, 240},
+                                              {296, 249},
+                                              {299, 250},
+                                              {311, 254},
+                                              {323, 257},
+                                              {337, 260},
+                                              {345, 263},
+                                              {349, 268},
+                                              {349, 298},
+                                              {345, 300},
+                                              {325, 310},
+                                              {312, 315},
+                                              {297, 318},
+                                              {297, 480}}};
+// The arm hides a piece of the nebula. In the left part this piece is filled from the rows above and below it.
+constexpr std::int32_t kArmTop = 240, kArmBottom = 264, kArmLeft = 294, kArmRight = 342;
+// A piece of the painting with nothing but stars, and the squares of it that fill the new space.
+constexpr render::Rect kStars{490, 345, 108, 80};
+constexpr std::int32_t kSquare = 12;
+// The device at the bottom stands in front of the painting from row 432 on. Where it goes away, the space goes on and
+// the foot of the station, which ended there, gets these rows from its own last ones.
+constexpr std::int32_t kDeviceTop = 432, kDeviceLeft = 160, kDeviceRight = 480;
+constexpr std::int32_t kDeviceBodyLeft = 182, kDeviceBodyRight = 460;
+
+// The lower edge of the arm in a column.
+std::int32_t arm_end(std::int32_t x) noexcept {
+    std::int32_t y = kArmTop + 1;
+    while (y < kArmBottom && menu_painting_cut(y) <= x) {
+        ++y;
+    }
+    return y;
+}
+
+// Squares of the star piece from changing places, the same ones for every call.
+class StarSquares {
+public:
+    StarSquares(const render::Framebuffer8& painting, std::int32_t width)
+        : painting_(&painting), columns_(width / kSquare + 1) {
+        std::uint32_t seed = 1;
+        const auto next = [&seed](std::int32_t below) {
+            seed = seed * 1103515245U + 12345U;
+            return static_cast<std::int32_t>((seed >> 16U) % static_cast<std::uint32_t>(below));
+        };
+        const std::int32_t rows = kScreenSize.h / kSquare + 1;
+        for (std::int32_t n = 0; n < rows * columns_; ++n) {
+            const std::int32_t x = kStars.x + next(kStars.w - kSquare);
+            from_.push_back({x, kStars.y + next(kStars.h - kSquare)});
+        }
+    }
+    [[nodiscard]] std::uint8_t at(std::int32_t x, std::int32_t y) const {
+        const render::Point from = from_[static_cast<std::size_t>(y / kSquare * columns_ + x / kSquare)];
+        return painting_->at({from.x + x % kSquare, from.y + y % kSquare});
+    }
+
+private:
+    const render::Framebuffer8* painting_;
+    std::int32_t columns_;
+    std::vector<render::Point> from_{};
+};
+
+}  // namespace
+
+MainMenuPlaces MainMenuPlaces::for_width(std::int32_t canvas_width) noexcept {
+    return {.width = std::max(canvas_width / 2 * 2, kScreenSize.w)};
+}
+
+ScreenHelp MainMenuPlaces::help() const {
+    ScreenHelp out = help::main_menu();
+    for (HelpArea& a : out.areas) {
+        a.x1 = static_cast<std::int16_t>(a.x1 + menu_x());
+        a.x2 = static_cast<std::int16_t>(a.x2 + menu_x());
+    }
+    return out;
+}
+
+std::int32_t menu_painting_cut(std::int32_t y) noexcept {
+    std::size_t to = 1;
+    while (to + 1 < kCut.size() && y >= kCut.at(to).y) {
+        ++to;
+    }
+    const render::Point a = kCut.at(to - 1);
+    const render::Point b = kCut.at(to);
+    return a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y);
+}
+
+render::Framebuffer8 make_wide_menu_painting(const render::Framebuffer8& picture, const render::Framebuffer8& painting,
+                                             std::int32_t width) {
+    const std::int32_t extra = width - kScreenSize.w;
+    const std::int32_t half = extra / 2;
+    // The frame is the one of the new-game screens; the rows between the rails are painted below.
+    const std::array<PictureBand, 2> rails{{{0,
+                                             kSpaceTop,
+                                             {{.at = 130, .count = half, .from = 99, .length = 31},
+                                              {.at = 509, .count = extra - half, .from = 509, .length = 29}}},
+                                            {kSpaceBottom,
+                                             kScreenSize.h,
+                                             {{.at = 135, .count = half, .from = 118, .length = 17},
+                                              {.at = 490, .count = extra - half, .from = 490, .length = 16}}}}};
+    render::Framebuffer8 out = make_wide_picture(picture, rails, width);
+    const StarSquares stars(painting, width);
+    for (std::int32_t y = kSpaceTop; y < kSpaceBottom; ++y) {
+        const std::int32_t cut = menu_painting_cut(y);
+        const bool device_row = y >= kDeviceTop;
+        for (std::int32_t x = 0; x < width; ++x) {
+            const std::int32_t right = x - extra;
+            const std::int32_t device = x - half;
+            std::uint8_t c = 0;
+            if (device_row && device >= kDeviceBodyLeft && device < kDeviceBodyRight) {
+                c = picture.at({device, y});
+            } else if (x < cut) {
+                c = device_row && x >= kDeviceLeft ? stars.at(x, y) : picture.at({x, y});
+            } else if (right >= cut) {
+                const bool hidden = device_row && right < kDeviceRight;
+                c = hidden ? painting.at({right, 2 * kDeviceTop - 1 - y}) : picture.at({right, y});
+            } else if (y >= kArmTop && y < kArmBottom && x >= kArmLeft && x < kArmRight) {
+                const std::int32_t end = arm_end(x);
+                c = painting.at({x, y < (kArmTop + end) / 2 ? 2 * kArmTop - 1 - y : 2 * end - 1 - y});
+            } else {
+                c = stars.at(x, y);
+            }
+            out.put({x, y}, c);
+        }
+    }
+    return out;
+}
+
+// ---- score and hall of fame -------------------------------------------------------------------------------------
+
+ScorePlaces ScorePlaces::for_width(std::int32_t canvas_width) noexcept {
+    return {.width = std::max(canvas_width / 2 * 2, kScreenSize.w)};
+}
+
+render::Framebuffer8 make_wide_score_background(const render::Framebuffer8& picture, const ScorePlaces& places,
+                                                bool table) {
+    const std::int32_t extra = places.extra();
+    const std::int32_t half = extra / 2;
+    constexpr std::int32_t kPlateLeft = 162, kPlateRight = 478;  // the plate of the title is cut beside the lettering
+    const auto middle = [extra](std::int32_t top, std::int32_t bottom, std::int32_t from, std::int32_t length) {
+        return PictureBand{top, bottom, {{.at = 320, .count = extra, .from = from, .length = length}}};
+    };
+    PictureBand field = middle(130, 416, 320, 1);
+    if (table) {
+        field.inserts = {{.at = 200, .count = places.leader_growth(), .from = 200, .length = 60},
+                         {.at = 320, .count = places.race_growth(), .from = 320, .length = 30},
+                         {.at = 400, .count = places.level_growth(), .from = 400, .length = 40},
+                         {.at = 470, .count = places.points_growth(), .from = 470, .length = 20}};
+    }
+    const std::array<PictureBand, 7> bands{{middle(0, 36, 252, 140),
+                                            {36,
+                                             78,
+                                             {{.at = kPlateLeft, .count = half, .from = 159, .length = 5},
+                                              {.at = kPlateRight, .count = extra - half, .from = 474, .length = 5}}},
+                                            middle(78, 96, 225, 190),
+                                            middle(96, 130, 248, 143),
+                                            field,
+                                            middle(416, 433, 214, 103),
+                                            {433,
+                                             kScreenSize.h,
+                                             {{.at = 154, .count = half, .from = 132, .length = 22},
+                                              {.at = 507, .count = extra - half, .from = 507, .length = 23}}}}};
+    render::Framebuffer8 out = make_wide_picture(picture, bands, places.width);
+    // The inner part of the title's plate has no plain columns: its new columns show the same metal from the strip
+    // below the plate, up and down again.
+    constexpr std::int32_t kInnerTop = 43, kInnerBottom = 70, kStripTop = 79, kStripRows = 17;
+    constexpr std::int32_t kStripLeft = 225, kStripColumns = 190;
+    for (std::int32_t y = kInnerTop; y < kInnerBottom; ++y) {
+        const std::int32_t k = y - kInnerTop;
+        const std::int32_t row = kStripTop + (k < kStripRows ? k : 2 * kStripRows - 1 - k);
+        for (std::int32_t n = 0; n < half; ++n) {
+            out.put({kPlateLeft + n, y}, picture.at({kStripLeft + n % kStripColumns, row}));
+        }
+        for (std::int32_t n = 0; n < extra - half; ++n) {
+            out.put({kPlateRight + half + n, y}, picture.at({kStripLeft + n % kStripColumns, row}));
+        }
+    }
+    return out;
+}
+
+}  // namespace openmoo2::ui
