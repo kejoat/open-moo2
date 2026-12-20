@@ -507,3 +507,28 @@ TEST_CASE("empire requests: the order has a text form", "[sim][commands]") {
     CHECK(!parse_command("answer 2 5 2 0").has_value());
     CHECK(!parse_command("answer 2 5 1").has_value());
 }
+
+TEST_CASE("turn windows: the arrival report, the idle colony and the colonise answer draw no random number",
+          "[sim][reports][draws]") {
+    // Recorded in the original (docs/re/turn-reports.md "Draws of the windows", #314): none of these windows leaves a
+    // different generator state behind, so the remake's orders must not draw either.
+    constexpr std::uint32_t kSeed = 0x76E3D32E;
+    const TurnRules rules = classic_rules();
+    auto t = quiet_state();
+    t->rng.set_seed(kSeed);
+    t->stars.w8(2, 0x34, 3);
+    t->stars.w8(2, 0x28, 60);  // a find
+    t->num_colonies = 1;
+    t->colonies.w8(0, 0, kMe);
+    t->colonies.w16(0, 0x115, 0xFFFF);  // idle
+    REQUIRE(next_arrival_report(*t, kMe));
+    REQUIRE(apply_command(*t, rules, read(ReadReport::Kind::arrival, 2)).ok());
+    CHECK(t->rng.seed() == kSeed);
+    REQUIRE(next_idle_colony(*t, kMe));
+    read_turn_windows(*t, rules, kMe);
+    CHECK(t->rng.seed() == kSeed);
+    // an answer for a ship that does not wait is refused and touches nothing
+    (void)apply_command(*t, rules, {.player = kMe, .order = ColoniseShip{.ship = 0, .accept = false}});
+    (void)apply_command(*t, rules, {.player = kMe, .order = SettleStar{.star = 0, .planet = -1}});
+    CHECK(t->rng.seed() == kSeed);
+}
