@@ -39,11 +39,17 @@ Start OpenMOO2. Without imported game data it opens the **import screen** (also 
 
 1. It looks for installed copies by itself (GOG, Steam, Heroic, Lutris, Wine prefixes, discs in drives) and lists them
    with a colour mark and one word each: *ready*, *ready, with differences*, *incomplete*, *not recognised*, *cannot be
-   read*. The text box below says in plain words what was found in the selected copy, what is missing and what it means.
+   read*, *damaged*. The text box below says in plain words what was found in the selected copy, what is missing and what
+   it means. While a copy is being looked at, a bar and the name of the file in work show the progress and **Stop
+   checking** (Esc) drops that check; the window never freezes.
 2. Not found, or you have another one? **Folder...** (the folder of an installed game), **Disc image...** (ISO, BIN/CUE,
    IMG/CCD, MDS/MDF, or an official patch archive) and **Disc drive** add it to the list; the system's file dialogs open.
-   The program only reads what you give it. A disc image is read through a temporary folder (about 330 MB for the retail
-   CD) that is removed again.
+   The program only reads what you give it. A disc image is read once, through a temporary folder (about 330 MB for the
+   retail CD) that stays until the import is done (or the copy is removed from the list) and is removed then.
+   *Damaged* means that a data file is cut off or not an archive (a broken download or copy), which is something else
+   than *with differences* (another version, a patch, a modification: that still imports). A damaged copy cannot be
+   imported alone: add a second copy that has those files in good order (the disc, another install) and the import
+   takes exactly those files from it; the list says so ("ready, damaged files are replaced").
 3. **Import** (Enter) copies and verifies the files of the selected copy into the program's own data folder; the other
    ready copies in the list supply the exact English 1.31 texts where the selected one has older ones. A bar shows the
    progress; **Stop** (Esc) ends it, what is copied stays and a new import carries on from there.
@@ -53,7 +59,13 @@ Start OpenMOO2. Without imported game data it opens the **import screen** (also 
 Keys: Up/Down/Home/End choose a copy, Delete removes it from the list, `F`, `I` and `D` (German: `O`, `A`, `L`) add a
 folder, an image or a drive, Enter imports or continues, Esc leaves; the mouse does the same; F11 switches full screen.
 The screen speaks English or German like the rest of the program (`--language en|de`, the settings, else the system's
-language).
+language), and so does everything the importer says itself (errors, notes, differences).
+
+**Another copy later.** In the Remake, the settings screen (F10, group "Game") has the row **Other copy of the game...**.
+It asks first: the running game is saved to the auto-save slot (when a game is running), then the import screen opens
+over the game, in the same window. **Cancel** (Esc) goes back with nothing changed. After an import the only way on is
+**Restart the game**: the program restarts with the new data and plays the start-up videos as usual (unless switched
+off). The same screen is `--import-screen` on the command line.
 
 The screen opens by itself only when a person starts the program without usable data. It never opens in headless,
 scripted or direct-entry runs (`--headless`, `--frames`, `--input-script`, `--snap`, `--load`, `--tactical`) or when a

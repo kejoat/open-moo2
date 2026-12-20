@@ -164,6 +164,12 @@ std::vector<SettingRow> make_rows() {
         [](const ComfortSettings& v) { return v.language == Language::german ? 1 : 0; },
         [](ComfortSettings& v, int german) { v.language = german != 0 ? Language::german : Language::english; },
         kLanguageChoices});
+    rows.push_back({G::game, SettingKind::action, {"Other copy of the game...", "Andere Kopie des Spiels..."},
+        {"Opens the screen that imports the data of your own copy of the game again (another folder, disc or disc "
+         "image). The running game is saved first and the program restarts after the import.",
+         "Öffnet den Bildschirm, der die Daten deiner eigenen Kopie des Spiels erneut einliest (anderer Ordner, "
+         "Disc oder Abbild). Das laufende Spiel wird vorher gespeichert; nach dem Import startet das Programm neu."},
+        [](const ComfortSettings&) { return 0; }, [](ComfortSettings&, int) {}, {}, "import"});
     // clang-format on
     return rows;
 }
@@ -226,6 +232,8 @@ bool step_setting(ComfortSettings& values, const SettingRow& row, int direction)
     const int now = row.get(values);
     int next = now;
     switch (row.kind) {
+        case SettingKind::action:
+            break;  // nothing to step: the screen acts on a click
         case SettingKind::on_off:
             next = direction == 0 ? 1 - now : (direction > 0 ? 1 : 0);
             break;
@@ -400,6 +408,13 @@ void SettingsScreen::move_focus(int direction) {
     }
 }
 
+Transition SettingsScreen::act(std::size_t row) {
+    if (!action_) {
+        return Transition::stay();
+    }
+    return action_(rows_[row].action);
+}
+
 Transition SettingsScreen::key(const InputEvent& e) {
     const auto step = [&](int direction) {
         if (focus_ && step_setting(values_, rows_[*focus_], direction)) {
@@ -426,6 +441,9 @@ Transition SettingsScreen::key(const InputEvent& e) {
             step(1);
             break;
         case Key::space:
+            if (focus_ && rows_[*focus_].kind == SettingKind::action) {
+                return act(*focus_);
+            }
             step(0);
             break;
         case Key::page_up:
@@ -511,6 +529,8 @@ Transition SettingsScreen::handle(const InputEvent& e) {
                 volume_drag_ = row;
                 set_volume(*row, e.pos.x);
             }
+        } else if (rows_[*row].kind == SettingKind::action) {
+            return act(*row);
         } else if (step_setting(values_, rows_[*row], 0)) {
             changed();
         }
@@ -565,6 +585,8 @@ void SettingsScreen::draw(Surface& surface) {
                 painter.text(kLabel, {panel.at.x + kValueRight, text_at.y}, setting_choice_label(values_, row).in(lang),
                              TextPlace::right);
                 break;
+            case SettingKind::action:
+                break;  // only the label: a click does it
         }
     }
     draw_scroll_bar(surface, art.scroll, scroller_);

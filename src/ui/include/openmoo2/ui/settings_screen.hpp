@@ -33,6 +33,7 @@ enum class SettingKind : std::uint8_t {
     volume,  // 0 .. 100 in steps of 10: ten segments
     choice,  // one of a few named values: shown at the right, a click takes the next one
     on_off,  // the switch in the left column
+    action,  // no value: a click (or Space) asks the screen's action handler to do `SettingRow::action` (#292)
 };
 
 struct SettingChoice {
@@ -48,6 +49,7 @@ struct SettingRow {
     std::function<int(const ComfortSettings&)> get{};
     std::function<void(ComfortSettings&, int)> set{};
     std::span<const SettingChoice> choices{};  // choice rows only
+    std::string_view action{};                 // action rows only: what the handler is told ("import")
 };
 
 // Rows for members of ComfortSettings (or of a struct in it).
@@ -113,6 +115,10 @@ public:
     [[nodiscard]] const ListScroller& scroller() const noexcept { return scroller_; }
     // The line shown at `visible_line`, or null below the end of the list.
     [[nodiscard]] const SettingsLine* line_at(std::size_t visible_line) const noexcept;
+    // What an action row does (the app opens the import screen from here): gets the row's `action`; without a handler
+    // the row does nothing. The transition it returns is the screen's (a box, a screen to push).
+    using ActionHandler = std::function<Transition(std::string_view action)>;
+    void set_action_handler(ActionHandler handler) { action_ = std::move(handler); }
 
 private:
     Transition close();
@@ -125,6 +131,7 @@ private:
     void set_volume(std::size_t row, std::int32_t pointer_x);
     void move_focus(int direction);
     Transition key(const InputEvent& event);
+    Transition act(std::size_t row);
 
     std::shared_ptr<const MetalArt> art_;
     ComfortSettings values_;
@@ -135,6 +142,7 @@ private:
     ButtonRow buttons_;
     std::optional<std::size_t> focus_{};
     std::optional<std::size_t> volume_drag_{};  // the volume row that follows the pointer
+    ActionHandler action_{};
 };
 
 }  // namespace openmoo2::ui
