@@ -54,8 +54,8 @@ constexpr std::int32_t kEntryPitch = 21;
 constexpr std::int32_t kMapHeadingY = 117;
 constexpr std::int32_t kMapEntryY = 141;
 // The question about an offered system: two entries over the map, the system's lines under it (0x1C8D9).
-constexpr std::int32_t kSystemHeadingY = 101, kSystemEntryY = 122;
-constexpr std::int32_t kSystemNameY = 287, kSystemColonistsY = 291, kSystemPlanetPitch = 14;
+constexpr std::int32_t kSystemHeadingY = 102, kSystemEntryY = 123;
+constexpr std::int32_t kSystemNameY = 287, kSystemColonistsY = 309, kSystemPlanetPitch = 14;
 constexpr std::size_t kSystemFont = 3;
 constexpr std::int32_t kMoneyEntryY = 135;
 constexpr std::int32_t kMoneyEntryPitch = 17;
@@ -697,8 +697,10 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
     }
     if (state.system) {
         render::TextStyle line = style_of(state.system->home ? colours_of(0xFA, 0xFF) : colours_of(0xF8, 0xFD));
+        line.outline_style = 1;  // the shadow of the map picker's lines
+        line.outline_colour = 0xF8;
         print_at(surface, fonts, line, kHeadingX, kSystemNameY, state.system->name);
-        std::int32_t y = kSystemColonistsY + fonts.faces[kHeaderFont].height;
+        std::int32_t y = kSystemColonistsY;
         line.font = kSystemFont;
         print_at(surface, fonts, line, kHeadingX, y, state.system->colonists);
         for (const std::string& planet : state.system->planets) {
@@ -854,13 +856,15 @@ bool AudienceScreen::ask_human_entry(const sim::Command& command, const std::vec
     if (!handlers_.ask_human || command.consent) {
         return false;
     }
-    other_side_ = handlers_.ask_human(command, choices, [this, then = std::move(then)](int entry) {
-        restart_scene();  // the scene changes back: a new one, as the other side's was
-        then(entry);
-        state_.past.clear();  // it starts with the new words
-        tracked_message_ = state_.message;
-        state_.message_frames = 0;
-    });
+    other_side_ =
+        handlers_.ask_human(command, choices, pointer_, [this, then = std::move(then)](int entry, render::Point at) {
+            pointer_ = at;
+            restart_scene();  // the scene changes back: a new one, as the other side's was
+            then(entry);
+            state_.past.clear();  // it starts with the new words
+            tracked_message_ = state_.message;
+            state_.message_frames = 0;
+        });
     return other_side_ != nullptr;
 }
 
@@ -1369,7 +1373,7 @@ void AudienceScreen::exchange_human(std::uint16_t take) {
 void AudienceScreen::choose(std::size_t entry) {
     const bool asks_first = state_.level == AudienceLevel::main &&
                             (view_.messages[entry] == 36 || view_.messages[entry] == 37);  // war, surrender
-    if (!asks_first) {
+    if (!asks_first && state_.level != AudienceLevel::better) {  // (the words about a better offer stay)
         state_.message = " ";  // a click on any other menu entry clears the message line (captured)
     }
     const std::uint8_t other = view_.empire;

@@ -19,11 +19,12 @@ namespace openmoo2::ui {
 class HumanAnswerScreen final : public Screen {
 public:
     // `art.counter_menu` holds the answers, the first one is the yes; without entries the message is only shown and any
-    // click or key closes it. `answered` is called once, right before the screen closes, with the number of the entry.
+    // click or key closes it. `answered` is called once, right before the screen closes, with the number of the entry
+    // and the pointer's place; `pointer` is where it is now: the entry under it is lit.
     // With `picker` the entries are a long list over pages ("previous page", "next page" as in the audience): the
     // last one is the cancel, `answered` gets -1 for it and the place in the list otherwise.
     HumanAnswerScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art, std::string message,
-                      std::function<void(int)> answered, bool picker = false);
+                      render::Point pointer, HumanAnswer answered, bool picker = false);
     [[nodiscard]] std::string_view name() const noexcept override { return "human-answer"; }
     [[nodiscard]] int music_theme() const noexcept override { return view_.race < 13 ? view_.race + 1 : 0; }
     Transition handle(const InputEvent& event) override;
@@ -38,7 +39,8 @@ private:
     sim::AudienceView view_;
     std::shared_ptr<const AudienceArt> art_;
     AudienceState state_{};
-    std::function<void(int)> answered_;
+    HumanAnswer answered_;
+    render::Point pointer_{};
     std::int32_t ticks_ = 0;
     bool told_ = false;
     bool picker_ = false;

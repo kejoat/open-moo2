@@ -12,12 +12,14 @@
 // the name of the ruler, `tick:N`, `region:x,y,w,h`, `ignore:x,y,w,h` (the capture's pointer), `phase:N` (the
 // hologram of an audience runs on a clock of the original that a capture cannot be started with: up to N more ticks are
 // tried at the end, every third one, because a picture of the hologram stays for six at least, and the case holds when
-// the picture equals the capture at one of them).
+// the picture equals the capture at one of them), `skip:N` the game's
+// generator makes N steps (what the scene of a talk draws in the original; the wording of an answer depends on it).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -27,6 +29,8 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/rng.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -164,6 +168,14 @@ TEST_CASE("hotseat: the screens equal DOSBox captures of the original (needs MOO
         while (words >> word) {
             if (word.starts_with("phase:")) {
                 phase = std::stoi(word.substr(6));
+            } else if (word.starts_with("skip:")) {
+                auto next = std::make_shared<save::SaveFile>(*session.save);
+                sim::Rng rng(next->header.rng_seed);
+                for (int k = std::stoi(word.substr(5)); k > 0; --k) {
+                    (void)rng.next_raw();
+                }
+                next->header.rng_seed = rng.seed();
+                session.save = std::move(next);
             } else if (word.starts_with("region:")) {
                 region = rect(word.substr(7));
             } else if (word.starts_with("ignore:")) {

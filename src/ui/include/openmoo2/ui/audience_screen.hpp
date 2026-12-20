@@ -197,6 +197,8 @@ struct AudienceState {
     std::optional<AudienceSystem> system{};  // the system offered (level system_ask)
 };
 
+using HumanAnswer = std::function<void(int entry, render::Point pointer)>;
+
 // What the app gives the scene: `send` applies a command (or, with `preview`, only says what it would do), `refresh`
 // returns the scene's view from the changed game (usable entries, whether the empire still talks).
 struct AudienceHandlers {
@@ -206,9 +208,9 @@ struct AudienceHandlers {
     // he is shown the order and answers it; he calls `answered` before it closes. Unset for a computer player.
     // `choices` are the technologies a technology exchange's answer is picked from; `answered` gets the number of the
     // chosen entry (a proposal: 0 accept, 1 reject, 2 needs a better offer; an exchange: the place in `choices`, -1
-    // cancel).
+    // cancel) and where the pointer is: the menu that opens next lights the entry under it, as here under `pointer`.
     std::function<std::unique_ptr<Screen>(const sim::Command&, const std::vector<std::uint16_t>& choices,
-                                          std::function<void(int)> answered)>
+                                          render::Point pointer, HumanAnswer answered)>
         ask_human{};
     std::function<AudienceSystem(std::int32_t star)> describe_system{};  // what the question about a system shows
 };
