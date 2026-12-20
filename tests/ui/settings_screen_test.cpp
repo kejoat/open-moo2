@@ -94,6 +94,10 @@ TEST_CASE("settings: every row of the table is complete", "[ui][settings]") {
         if (i > 0) {
             CHECK(rows[i - 1].group <= r.group);  // one heading per group
         }
+        if (r.kind == SettingKind::action) {  // no value: it only names what it asks the app to do
+            CHECK_FALSE(r.action.empty());
+            continue;
+        }
         // A click changes exactly this value, and stepping back restores it.
         ComfortSettings v;
         CHECK(ui::step_setting(v, r, r.kind == SettingKind::volume ? -1 : 0));
@@ -401,4 +405,30 @@ TEST_CASE("settings: the widescreen row has three choices (#164)", "[ui][setting
         f.click(at);
         CHECK(f.screen.values().widescreen == expected);
     }
+}
+
+TEST_CASE("settings: the row 'other copy of the game' asks the app, it changes no value", "[ui][settings]") {
+    Fixture f;
+    std::vector<std::string> asked;
+    f.screen.set_action_handler([&asked](std::string_view action) {
+        asked.emplace_back(action);
+        return ui::Transition::stay();
+    });
+    const std::size_t line = f.line_of("Other copy of the game...");
+    REQUIRE(line < ui::kSettingsLinesVisible);
+    // A click on the row, and Space with the row chosen by the keys, both ask once; nothing is "changed".
+    f.click(middle(ui::settings_line_rect(line)));
+    REQUIRE(asked.size() == 1);
+    CHECK(asked[0] == "import");
+    CHECK(f.changes == 0);
+    f.screen.handle(key(ui::Key::space));
+    CHECK(asked.size() == 2);
+    // Without a handler (a screen of a test, Classic has no settings screen) the row does nothing.
+    Fixture bare;
+    CHECK(bare.click(middle(ui::settings_line_rect(bare.line_of("Other copy of the game...")))) == Kind::stay);
+    CHECK(bare.changes == 0);
+    // The question comes with the row's own help text in both languages.
+    const ui::SettingRow& row = row_named("Other copy of the game...");
+    CHECK(row.kind == ui::SettingKind::action);
+    CHECK_FALSE(row.help.de.empty());
 }

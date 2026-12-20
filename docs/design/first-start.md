@@ -30,8 +30,37 @@ picture and rules, and before the import there is none; the Classic flag only de
   import (offered again; the importer skips what is already right).
 - **Portable mode:** `portable.txt` next to the executable. The data folder, the saves and the settings file move into
   `userdata`; `OPENMOO2_DATA_DIR` and `OPENMOO2_CONFIG_DIR` still win.
-- **Disc images are read twice** (once to check, once to import) so the check never leaves anything behind; the scratch
-  folder is removed after each. A single read would need the importer to take a prepared source (open point).
+- **Disc images are read once** (#292, round 2): `check_source()` keeps the extracted image (`SourceCheck::prepared`, a
+  `shared_ptr` to the `PreparedSource`) and the import takes it with the detection (`ImportOptions::prepared` and
+  `::detection`): no second extraction, no second hash pass. The scratch folder goes when the entry is removed, when the
+  import is done or when the flow ends. Cost: the ~330 MB stay on disk while the image is listed.
+- **Time** (measured on the owner's PC, 373 files / 325 MB, headless): a check hashes every file once, and the import
+  copies without hashing and reads the copy back once (one hash per copy compares with the source's hash from the
+  check, so it proves the write and that the source did not change). That is two passes over the data instead of four.
+  The debug build is slow (the tests use it, about 3 minutes for the passes before, see `findings.md` in the notes), a
+  release build needs seconds. Progress: the importer's `progress(stage, done, total)` and the new `FileFn` hook (the
+  name of the file in work) feed the bar and the line under it; both may throw `ImportError("cancelled")`, which is how
+  the Stop button ends a check or an import at the next file.
+- **Damaged is not different** (#292): `formats::check_lbx_layout` reads the header and the offset table of every
+  archive (a few KB per file) and compares the table's last offset with the real size: cut off, truncated table, not an
+  archive, unreadable = *damaged*; a file with an unknown hash and a sound structure stays *different*. `Detection::damaged`
+  lists the damaged files the best edition needs; `SourceCheck::importable()` is false for such a copy, `damaged()` true.
+  `ImportFlow` marks it as repairable when other entries of the list hold a good, known file for every damaged one
+  (`EntryRepair`); the importer then takes those files (`ImportResult::damaged_replaced`) and refuses with
+  `damaged-files` otherwise. See `docs/tools/import.md`.
+- **Language of the importer's own sentences**: `ImportError` and the notes carry a `key` and the `args` next to the
+  English text (`content::Message`); `content/message_text.*` turns them into German (`localized_text`), the screen asks
+  for that. A key it does not know gives the English text. English stays the text the tool prints.
+- **Full disk**: before a file is copied the importer asks the file system for the free space (or
+  `ImportOptions::simulated_free_bytes` in tests) and stops with `not-enough-space` (numbers in the message) instead of
+  writing half a file; a write error removes the `.part` file.
+- **Opened again from the settings** (`app/reimport.*`): the settings table has a row kind `action`
+  ("Other copy of the game..."); `SettingsScreen::set_action_handler` hands the click to the app, which asks (a
+  `ConfirmBoxScreen`), writes the auto-save of a running game, and pushes `ReimportScreen` (an `ImportScreen` plus its
+  `ImportFlow` and the system dialogs) over the stack in the same window. `ImportScreenHost::leave` marks that mode:
+  Cancel/Esc pops back with nothing changed, the page after a successful import has only "Restart the game", which
+  ends `run_once`; `run()` starts it again with the new data (and without `--import-screen`). The importer replaces
+  files of the data folder while the old game is still on the screen, so the game does not go on after an import.
 - **The player's copy is only read** (the importer opens sources read-only; the tests compare hashes before and after).
 
 ## Tests
@@ -43,5 +72,4 @@ fixtures are synthetic folders and disc images with a made-up edition table; no 
 
 ## Not yet
 
-- Opening the screen again from the settings screen (a row of kind "action" is needed there; today `--import-screen`).
-- Start-up videos on the very first start (they play from the second start; the first goes straight to the main menu).
+- Nothing known; see the issue for the clean-system test by someone else.

@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/reimport.hpp"
+
+#include <format>
+#include <utility>
+
+#include "openmoo2/app/first_start.hpp"
+#include "openmoo2/app/import_screen.hpp"
+#include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/platform/dialogs.hpp"
+#include "openmoo2/platform/window.hpp"
+#include "openmoo2/ui/message_box.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+// The import screen and everything it needs (its flow with the worker, the system dialogs), as one screen.
+class ReimportScreen final : public ui::Screen {
+public:
+    ReimportScreen(FlowConfig config, platform::Window* window, std::function<void()> restart)
+        : window_(window), language_(config.language), flow_(std::move(config)), restart_(std::move(restart)) {
+        ImportScreenHost host;
+        const Language language = language_;
+        if (window_ != nullptr) {
+            host.choose_folder = [this] { dialog_.open_folder(*window_, {}); };
+            host.choose_image = [this, language] {
+                dialog_.open_file(
+                    *window_, language == Language::german ? "Disc-Abbilder und Patches" : "Disc images and patches",
+                    "iso;cue;bin;img;ccd;mds;mdf;zip", {});
+            };
+            host.poll_dialog = [this]() -> std::optional<std::filesystem::path> {
+                if (auto answer = dialog_.take()) {
+                    if (!answer->error.empty()) {
+                        OPENMOO2_LOG_WARN("app", "file dialog: {}", answer->error);
+                    }
+                    return answer->path;
+                }
+                return std::nullopt;
+            };
+        }
+        host.leave = [] { return ui::Transition::pop(); };
+        host.start_game = [this] {
+            restart_();
+            return ui::Transition::quit();
+        };
+        screen_ = std::make_unique<ImportScreen>(flow_, language, std::move(host));
+        flow_.search();
+    }
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "import"; }
+    ui::Transition handle(const ui::InputEvent& event) override { return screen_->handle(event); }
+    ui::Transition tick() override { return screen_->tick(); }
+    void draw(ui::Surface& surface) override { screen_->draw(surface); }
+    [[nodiscard]] ui::ClickSound click_sound(render::Point) const override { return ui::ClickSound::none; }
+    [[nodiscard]] const ImportScreen& inner() const noexcept { return *screen_; }
+
+private:
+    platform::Window* window_;
+    platform::FileDialog dialog_;
+    Language language_;
+    ImportFlow flow_;
+    std::function<void()> restart_;
+    std::unique_ptr<ImportScreen> screen_;
+};
+
+}  // namespace
+
+std::unique_ptr<ui::Screen> make_reimport_screen(FlowConfig config, platform::Window* window,
+                                                 std::function<void()> restart) {
+    return std::make_unique<ReimportScreen>(std::move(config), window, std::move(restart));
+}
+
+ui::Transition ask_reimport(Session& session, const Options& options, platform::Window& window,
+                            std::function<void()> restart) {
+    const bool de = session.language == Language::german;
+    if (!session.assets) {
+        return ui::Transition::stay();
+    }
+    auto art = ui::load_confirm_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    if (!art || !fonts) {
+        OPENMOO2_LOG_WARN("app", "question about another copy of the game: {}", !art ? art.error() : fonts.error());
+        return ui::Transition::stay();
+    }
+    FlowConfig config;
+    config.data_dir = first_start_data_dir(options);
+    config.language = session.language;
+    const std::string text =
+        session.in_game
+            ? (de ? "Eine andere Kopie der Spieldaten wählen? Das laufende Spiel wird vorher gespeichert (Platz für "
+                    "den automatischen Spielstand), nach dem Import startet das Programm neu. Brichst du auf dem "
+                    "nächsten Bildschirm ab, ändert sich nichts."
+                  : "Choose another copy of the game data? The running game is saved first (auto-save slot) and the "
+                    "program restarts after the import. If you cancel on the next screen, nothing changes.")
+            : (de ? "Eine andere Kopie der Spieldaten wählen? Nach dem Import startet das Programm neu. Brichst du auf "
+                    "dem nächsten Bildschirm ab, ändert sich nichts."
+                  : "Choose another copy of the game data? The program restarts after the import. If you cancel on the "
+                    "next screen, nothing changes.");
+    auto open = [config, restart, &window]() mutable {
+        return ui::Transition::push(make_reimport_screen(std::move(config), &window, std::move(restart)));
+    };
+    auto question = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, text, nullptr,
+                                                           ui::box_text_base(ui::kQuestionKindBase, 0));
+    // The answer comes through the follow-up: it replaces the box by the next one (or the screen), without a gap.
+    question->set_follow_up([&session, de, art = *art, fonts = *fonts, open](bool yes) mutable -> ui::Transition {
+        if (!yes) {
+            return ui::Transition::stay();
+        }
+        if (session.in_game) {
+            if (const std::string err = write_auto_save(session); !err.empty()) {
+                OPENMOO2_LOG_WARN("app", "the game could not be saved before another copy is chosen: {}", err);
+                auto again = std::make_unique<ui::ConfirmBoxScreen>(
+                    art, fonts,
+                    de ? std::format("Das Spiel konnte nicht gespeichert werden: {} Trotzdem weiter?", err)
+                       : std::format("The game could not be saved: {} Go on anyway?", err),
+                    nullptr, ui::box_text_base(ui::kQuestionKindBase, 0));
+                again->set_follow_up([open](bool go) mutable { return go ? open() : ui::Transition::stay(); });
+                return ui::Transition::push(std::move(again));
+            }
+        }
+        return open();
+    });
+    return ui::Transition::push(std::move(question));
+}
+
+}  // namespace openmoo2::app

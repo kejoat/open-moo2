@@ -38,6 +38,7 @@
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/input_script.hpp"
+#include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/turn_events.hpp"
@@ -3427,7 +3428,8 @@ ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& s
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session& session, const ComfortSettings& values,
-                                                                        ui::SettingsHandler handler) {
+                                                                        ui::SettingsHandler handler,
+                                                                        ui::SettingsScreen::ActionHandler action = {}) {
     if (!session.assets) {
         return Unexpected<std::string>{"the settings screen needs the game's pictures: no data folder is open"};
     }
@@ -3437,8 +3439,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session&
     }
     ComfortSettings shown = values;
     shown.language = session.language;  // --language over the file
-    return std::unique_ptr<ui::Screen>{
-        std::make_unique<ui::SettingsScreen>(std::move(*art), shown, std::move(handler))};
+    auto screen = std::make_unique<ui::SettingsScreen>(std::move(*art), shown, std::move(handler));
+    screen->set_action_handler(std::move(action));
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content::DataFiles& files,
@@ -3477,7 +3480,9 @@ Expected<std::shared_ptr<const content::GameRules>, std::string> load_rules(cons
     return std::make_shared<const content::GameRules>(std::move(*rules));
 }
 
-int run(const Options& cli_options) {
+// One run of the program; `restart_after_import` is set when the player chose another copy of the game in the settings
+// and imported it: run() then starts the program again with the new data (#292).
+static int run_once(const Options& cli_options, bool& restart_after_import) {
     // Comfort settings (#161): the file of the user, then the command line on top. Headless runs read no file unless
     // --settings names one, so tests never depend on or change the user's settings.
     std::filesystem::path settings_file;
@@ -3922,12 +3927,19 @@ int run(const Options& cli_options) {
             }
         }
     };
+    // The settings row "Other copy of the game" (#292): the question, the save, the import screen over the game.
+    const ui::SettingsScreen::ActionHandler settings_action = [&](std::string_view action) -> ui::Transition {
+        if (action != "import") {
+            return ui::Transition::stay();
+        }
+        return ask_reimport(session, options, window, [&restart_after_import] { restart_after_import = true; });
+    };
     const auto open_settings = [&]() {
         if (classic_mode || stack.fading() || stack.empty() || stack.top()->name() == "settings" ||
             stack.top()->name() == "help-box" || stack.top()->name() == "video") {
             return false;
         }
-        auto screen = open_settings_screen(session, stored, on_settings);
+        auto screen = open_settings_screen(session, stored, on_settings, settings_action);
         if (!screen) {
             OPENMOO2_LOG_INFO("app", "settings screen not opened: {}", screen.error());
             return false;
@@ -3951,7 +3963,7 @@ int run(const Options& cli_options) {
     };
     if (!classic_mode) {
         menu_host.remake_settings = [&]() -> ui::Transition {
-            auto screen = open_settings_screen(session, stored, on_settings);
+            auto screen = open_settings_screen(session, stored, on_settings, settings_action);
             if (!screen) {
                 OPENMOO2_LOG_WARN("app", "settings screen not opened: {}", screen.error());
                 return ui::Transition::stay();
@@ -4155,6 +4167,22 @@ int run(const Options& cli_options) {
         return 1;
     }
     return 0;
+}
+
+int run(const Options& cli_options) {
+    Options options = cli_options;
+    bool restart = false;
+    int code = run_once(options, restart);
+    while (restart && code == 0) {
+        // The player imported another copy from the settings: the same program again, now with the new data. What
+        // asked for the screen on the command line was done already.
+        restart = false;
+        options.import_screen = false;
+        options.import_sources.clear();
+        OPENMOO2_LOG_INFO("app", "restarting after the import of another copy of the game");
+        code = run_once(options, restart);
+    }
+    return code;
 }
 
 int main_entry(std::span<const std::string_view> args) {
