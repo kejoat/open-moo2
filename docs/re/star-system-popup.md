@@ -25,7 +25,7 @@ by the remake's data-gated test); *static* = read in the code only; *hypothesis*
   | otherwise (also sx = 253 or sy = 200) | | 22 | 22 |
 
   Verified: star at (244,104) gave (180,148); star at (461,130) gave (22,148). The other rows are static.
-- **Explored or not** (the system-visibility check, static; hypothesis that it is the explored bit of the viewer): an
+- **Explored or not** (the system-visibility check, static + *verified* 2026-12-20 #272: the viewer's explored bit **or** an all-seeing viewer, player byte +0x8BA or the lore byte +0xE75, and the star is not a black hole; the galaxy map still names such stars in brackets): an
   explored star shows the system view below; an unexplored one the *description variant*: the same frame, title =
   H string 363 (verified), and below the title a paragraph with H string `15 + star class` (class 4 = the red star
   of the capture; verified for that class). If the viewer has met an empire that owns a colony there, the title is

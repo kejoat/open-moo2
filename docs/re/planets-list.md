@@ -66,7 +66,7 @@ row clicks order ships, in the remake too (see "Sending ships").
   Ties are **not stable**: the order is whatever the library's sort leaves; the remake reproduces that sort exactly
   (`sim::watcom_qsort`: shell sort with the gaps 3 and 1 below 16 elements, else three-way partition with a pivot of
   median of 3 / 9). *Verified* for all three buttons on a list of 21 planets (capture after each button; pixel
-  equal). Pressing another sort button sorts the list as it is (not from planet order) and forgets the scanned star.
+  equal). Pressing another sort button sorts the list as it is (not from planet order) and forgets the scanned star. A rebuild with a changed count forgets it too; afterwards the pointer scans again, so a pointer that crosses rows on its way (a straight move from a button to the top of the screen) leaves the last row's star scanned (*verified* 2026-12-20, #272, English and German).
 - **Gravity penalty** (the `-NN%` line below the gravity word): for the viewer's race, with light gravity pick (player byte
   +0x8A9), heavy gravity pick (+0x8AA), else "normal" race, and the planet's gravity 0 low, 1 normal, 2 heavy:
   50 for (light gravity race, heavy) and (normal race, heavy) and (heavy gravity race, low); 25 for (light gravity race, normal)
