@@ -1285,6 +1285,14 @@ void GalaxyMapScreen::draw(Surface& surface) {
                                             overlays_.settings.any() ? &overlays_ : nullptr, trip_ ? &*trip_ : nullptr,
                                             wide_frame_ ? &*wide_frame_ : nullptr);
         screen_palette_ = surface.palette();
+        constexpr render::Point kFirstBanner{73, 5};
+        constexpr std::int32_t kBannerPitch = 11;
+        for (std::size_t b = 0; b < done_banners_.banners.size(); ++b) {
+            const std::size_t frame =
+                done_banners_.flying ? viewport_.animation % DoneBanners::kFrames : DoneBanners::kStill;
+            surface.draw(*done_banners_.banners[b][frame],
+                         {kFirstBanner.x + kBannerPitch * static_cast<std::int32_t>(b), kFirstBanner.y});
+        }
     }
 }
 

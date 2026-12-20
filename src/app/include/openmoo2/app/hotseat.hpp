@@ -13,6 +13,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::app {
@@ -44,6 +45,12 @@ struct SeatMemory {
 // The human `empire` sits down: the session shows his game. Returns his map with the windows of the turn.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, std::uint16_t empire,
                                                                            const std::string& name);
+
+// Marks the turn of the human at the computer as over; true when every human is done.
+[[nodiscard]] bool finish_seat(Session& session);
+
+// The banners of those whose turn is over, for the map's upper frame.
+void show_done_banners(Session& session, ui::GalaxyMapScreen& map);
 
 // TURN of the human at the computer: the next one's turn, or the turn itself when he was the last.
 [[nodiscard]] ui::Transition end_seat(Session& session, const std::string& name);

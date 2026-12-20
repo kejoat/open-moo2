@@ -296,6 +296,12 @@ void record_history(TurnState& state, const EconomyRules& economy);
 // not ported: the remake produces no such reports. Public for the unit test.
 void update_reports_done(TurnState& state);
 
+// Several humans at one computer (game mode 1, docs/re/hotseat.md): the reports of a turn belong to the human at the
+// computer (`current_player`) and wait until each of them sits down, so a turn's end leaves them alone.
+inline constexpr int kHotseatMode = 1;
+// `player` sits down: he is the current player, the stars show the owners he knows, and his reports are probed.
+void take_seat(TurnState& state, const TurnRules& rules, PlayerId player);
+
 // Marks the stars without a colonise question on the way to the first star that has one (commands_colonise.cpp);
 // returns whether a star asks.
 bool mark_settled_stars(TurnState& state, int player);
