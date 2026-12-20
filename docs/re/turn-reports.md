@@ -52,6 +52,8 @@ when its screen is closed does not open a second time in a row.
 | 11 | statement of an empire | `rnd(3)`, `rnd(w)`, `rnd(w)`; the last one is the wording shown ([`diplomacy-audience.md`](diplomacy-audience.md) "Statements") | the order `ReadReport` of the message |
 | 11 | request of an empire | `rnd(3)` and one wording each for the message, the greeting and the question, one more for a reply ("An empire asks" there) | the order `AnswerEmpire` |
 | 12 | turn summary | none | - |
+| 15 | arrival report of a star (also with a find), colonise question (planet choice, confirmation, preselected question) | **none** (*verified* 2026-12-20, 1.31 English, animations on: every call of the generator recorded; the state is the same before, while the window stands over several passes and after it is closed) | - |
+| 13 | colony screen of a colony that builds nothing | the screen sets the generator to a private seed for its landscape and puts the saved state back when it is left: **no net draw** (*verified* 2026-12-20 for the colony screen that opens on a new colony; check 13 opens the same screen, *hypothesis*) | - |
 | - | the map itself, a quiet turn | none after the last step of the turn | - |
 
 Proof: two games of 26 turns in all, played in the original with a save after every turn (6 statements, 3 finished fields, 2 rejected leader offers, a turn
