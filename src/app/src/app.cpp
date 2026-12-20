@@ -1247,6 +1247,10 @@ ui::GalaxyMapScreen::ValuesSource map_values_source(Session& session) {
                 OPENMOO2_LOG_WARN("app", "map values: {}", fresh.error().message);
             }
         }
+        if (values && session.command_count.of == of) {
+            values->command_points = session.command_count.total;
+            values->command_used = session.command_count.used;
+        }
         return values;
     };
 }

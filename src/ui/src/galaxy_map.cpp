@@ -1255,6 +1255,18 @@ void GalaxyMapScreen::run_clock(std::optional<render::Point> pointer) {
     }
     viewport_.black_hole_frame =
         static_cast<std::uint8_t>(ticks_ * kBlackHoleFramesPer600Ticks / 600U % kBlackHoleFrames);
+    apply_held_counters();
+}
+
+void GalaxyMapScreen::hold_counters(const HeldCounters& held) noexcept {
+    held_ = held;
+    apply_held_counters();
+}
+
+void GalaxyMapScreen::apply_held_counters() noexcept {
+    viewport_.animation = held_.lines.value_or(viewport_.animation);
+    viewport_.value_pulse = held_.pulse.value_or(viewport_.value_pulse);
+    viewport_.black_hole_frame = held_.black_hole.value_or(viewport_.black_hole_frame);
 }
 
 void GalaxyMapScreen::set_overlays(const OverlaySettings* settings, sim::MapOverlayView data) {

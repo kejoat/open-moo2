@@ -4,8 +4,11 @@
 // need a click, the vote and the answer need a choice, a count without a result ends the meeting.
 #include "openmoo2/ui/council_screen.hpp"
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
+#include <utility>
+#include <vector>
 
 #include "speed_fixture.hpp"
 
@@ -318,13 +321,13 @@ TEST_CASE("council screen: the animation runs one frame per two ticks of the 18.
     for (int i = 0; i < 60; ++i) {
         screen.tick();
     }
-    CHECK(screen.state().chamber_frame == 9);
+    CHECK(screen.state().chamber_frame == 1);  // the first picture shows frame 1, after 9 comes 1 again (never 0)
     CHECK(screen.state().head_frame[0] == 0);  // nobody speaks
     CHECK(screen.state().banner_frame[0] == 0);
-    for (int i = 0; i < 60; ++i) {
+    for (int i = 0; i < 53; ++i) {  // 113 screen ticks: 17 steps
         screen.tick();
     }
-    CHECK(screen.state().chamber_frame == 8);  // 18 steps: wrapped at 10
+    CHECK(screen.state().chamber_frame == 9);
 }
 
 TEST_CASE("council screen: only the speaker's head and the voting candidate's banner move on", "[ui][council]") {
@@ -355,7 +358,61 @@ TEST_CASE("council screen: only the speaker's head and the voting candidate's ba
     v.candidate = {0, 2};
     ui::animate_council(art, v, state);
     CHECK(state.banner_frame[0] == 1);  // the human's menu moves his banner
-    CHECK(state.chamber_frame == 4);
+    CHECK(state.chamber_frame == 5);
+    state.stage = ui::CouncilStage::vote_cast;
+    ui::animate_council(art, v, state);
+    CHECK(state.banner_frame[0] == 2);  // it goes on until the count
+    state.stage = ui::CouncilStage::no_result;
+    ui::animate_council(art, v, state);
+    CHECK(state.banner_frame[0] == 2);
+}
+
+TEST_CASE("council screen: a human voter's own head speaks from his menu until the count", "[ui][council]") {
+    ui::CouncilArt art;
+    const std::vector<std::shared_ptr<const render::Sprite>> ten(10, std::make_shared<const render::Sprite>());
+    art.speaking_frames[0] = ten;
+    art.speaking_frames[1] = ten;
+    art.banner_frames = {ten, ten};
+    sim::CouncilView v = view();
+    v.candidate = {4, 2};
+    v.voters.resize(2);
+    v.voters[0].empire = 5;
+    v.voters[1].empire = v.human;
+    ui::CouncilState state;
+    for (const auto stage : {ui::CouncilStage::vote_menu, ui::CouncilStage::vote_cast}) {
+        state.stage = stage;
+        ui::animate_council(art, v, state);
+    }
+    CHECK(state.head_frame[1] == 2);
+    CHECK(state.head_frame[0] == 0);
+    CHECK(state.banner_frame == std::array<std::size_t, 2>{});
+    state.stage = ui::CouncilStage::result;
+    ui::animate_council(art, v, state);
+    CHECK(state.head_frame[1] == 2);
+}
+
+TEST_CASE("council screen: a frame of the chamber lies on frame 0 alone", "[ui][council]") {
+    const auto dot = [](std::int32_t x, std::uint8_t colour) {
+        render::Sprite s;
+        s.size = {8, 1};
+        s.coding = render::Sprite::Coding::raw;
+        s.bytes.assign(8, 0);
+        s.bytes[static_cast<std::size_t>(x)] = colour;
+        return std::make_shared<const render::Sprite>(std::move(s));
+    };
+    ui::CouncilArt art;
+    art.chamber = dot(0, 5);
+    art.chamber_frames = {art.chamber, dot(1, 6), dot(2, 7)};
+    ui::CouncilState state;
+    state.chamber_frame = 2;
+    ui::Surface surface;
+    ui::draw_council(surface, art, view(), state);
+    CHECK(surface.pixels().at({0, 0}) == 5);
+    CHECK(surface.pixels().at({1, 0}) == 0);  // not frame 1 as well
+    CHECK(surface.pixels().at({2, 0}) == 7);
+    state.still = true;
+    ui::draw_council(surface, art, view(), state);
+    CHECK(surface.pixels().at({2, 0}) == 0);  // animations off: frame 0
 }
 
 TEST_CASE("council screen: with the animations off the chamber stays, the speaker's head still moves",
@@ -369,7 +426,7 @@ TEST_CASE("council screen: with the animations off the chamber stays, the speake
     state.stage = ui::CouncilStage::ai_vote;
     state.steps = {{1, 5, 1, 2}};
     ui::animate_council(art, view(), state);
-    CHECK(state.chamber_frame == 0);
+    CHECK(state.chamber_frame == 1);
     CHECK(state.head_frame[1] == 1);
 }
 

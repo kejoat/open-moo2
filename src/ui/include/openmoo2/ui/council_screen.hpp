@@ -55,8 +55,8 @@ struct CouncilArt {
     // k the one of the voter in seat k; `ceremony_text` the 14 congratulations. Empty = no ceremony.
     std::vector<std::shared_ptr<const render::Sprite>> figure{};
     std::vector<std::string> ceremony_text{};
-    // All frames of the animated pictures, frame 0 first (empty = only the single frame above). The chamber's frames
-    // are deltas: frame f is frames 0 .. f drawn in order.
+    // All frames of the animated pictures, frame 0 first (empty = only the single frame above). The chamber's
+    // frames 1 .. 9 hold their changes against frame 0.
     std::vector<std::shared_ptr<const render::Sprite>> chamber_frames{};
     std::array<std::vector<std::shared_ptr<const render::Sprite>>, kCouncilSeats> speaking_frames{};
     std::array<std::vector<std::shared_ptr<const render::Sprite>>, 2> banner_frames{};
@@ -121,15 +121,15 @@ struct CouncilState {
     // each seat's speaking head, of each banner and of each ceremony figure.
     std::int32_t clock = 0;
     bool still = false;  // the settings' animations are off: the chamber stays, no figures (game-menu.md "Animations")
-    std::size_t chamber_frame = 0;
+    std::size_t chamber_frame = 1;  // 1 .. 9 go round
     std::array<std::size_t, kCouncilSeats> head_frame{};
     std::array<std::size_t, 2> banner_frame{};
     std::vector<std::size_t> figure_frame{};
 };
 
 // One animation step (every two ticks of the 18.2 Hz clock): the chamber always moves on; the speaking voter's head,
-// the banner of the candidate who votes now (also the human's, while his menu is up) and the ceremony's figure move
-// on too, everything else stays on its frame (verified 2026-12-18 on the speaking head and the banners).
+// the banner of the candidate who votes now (the human's own from his menu until the count) and the ceremony's figure
+// move on too, everything else stays on its frame (verified 2026-12-20 with the original's own counters).
 void animate_council(const CouncilArt& art, const sim::CouncilView& view, CouncilState& state);
 
 void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state);

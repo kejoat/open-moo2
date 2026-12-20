@@ -88,10 +88,8 @@ digit; the separator is a comma in the other languages, *hypothesis*). Vote titl
 candidates; vote message: the empire voted for and the votes; abstain message: the human's race and votes; result: the
 winner and the year. The answer menu uses message 0x1C as the title and 0x1A / 0x1B as rows (accept, refuse).
 
-**Not exact / open:** the chamber's 10 frames, the speaking heads' and the banners' animation are not played (frame 0 is
-drawn, so a few background pixels differ from a capture; the speaking voter shows the speaking head's first frame); the
 What each empire votes depends on the generator state, so a remake run shows other votes than a capture of the original
-from another state.
+from another state. The animation: section 5.
 
 ## 4. The winner's ceremony (`ceremony` stage; routine 0x169C9, *verified* 2026-12-18)
 
@@ -107,19 +105,23 @@ with the game's generator, the remake with a private one: the simulation's strea
 loads the pictures and texts only when the human is a candidate; data-gated test against a capture of the first
 figure (`tests/ui/council_screen_data_test.cpp`: text pixels equal; the figure itself equals frame 0 of the entry).
 
-## 5. Animation (*verified* for the pace and the speaking head, 2026-12-18; the rest *hypothesis*)
+## 5. Animation (*verified* 2026-12-20, every pixel)
 
 The waiting loops of the screen (opening, statements, the votes, the result, the ceremony) draw the screen, switch the
 video page and wait for **two ticks of the 18.2 Hz BIOS timer** (about 110 ms), so every animated picture advances
-one frame per loop, 9.1 frames a second, and wraps from its last frame (9) to 0. Measured: 28 headless snapshots
-of a speaking voter with the timer read before and after each (intervals from 24 to 97 timer ticks): the speaking
-head's frame is `(ticks / 2) mod 10` within the error of the snapshot instant; a rate of one frame per 10 ticks is ruled
-out by the different intervals. **Which pictures move** (the draw routine advances a sprite when it draws it, and puts
-a banner's counter back unless that candidate votes): the speaking voter's head (10 frames; the idle heads have one
-frame), the banner of the candidate who votes now (verified: while the human's menu is up his banner runs through
-its frames and the other one stands still; after the votes both stand on the frame they reached), the chamber (10 frames,
-delta frames that the original draws onto its two alternating video pages, so a snapshot shows a mixture of two
-compositions; the remake composes frames 0..f in order, *hypothesis* for the exact look), and the ceremony's figure (10
-frames). The counters start at frame 0 and keep their value when their picture stops moving (*hypothesis* for the
-start; the first snapshot of a speaker already showed a later frame). `ui::CouncilScreen::tick` runs it from the
-60 Hz screen clock with the same clock arithmetic as the audience scene.
+one frame per loop, 9.1 frames a second. Every picture has its own counter; drawing a picture steps it on.
+
+| Picture | Frames | When it moves | Set back |
+|---|---|---|---|
+| chamber | frame 0 is the ground, **every other frame holds its changes against frame 0** (not against the frame before). The first picture shows frame 1; then 1 .. 9 go round, 0 never comes back | always (not with the animations switched off: frame 0) | per meeting |
+| head of a voter | 0 .. 9; the idle head is another picture with one frame | while he speaks. **The human's own head** (when he is no candidate) speaks from his menu until the count | never, it keeps its frame |
+| banner of a candidate | 0 .. 9 | while he votes for himself; the human candidate's from his menu **until the count** (also under the message with his vote) | never |
+| figure of the ceremony | 0 .. 9 alone over the chamber | while it speaks | per figure |
+
+How it was checked: two meetings of five and eight empires (the human a candidate in one, the third voter in the other) and two
+forced rulings (accepted and refused). Votes, totals, the voters' order and all counters were read from the memory of the running
+original right before and after every picture (the counters: file animation slot 0 at the pointer 0x1A86FC, word +4; heads at the
+pointers 0x192060, banners at 0x192058, word +4 each; the next frame to draw, so the picture shows one less for what moves).
+454 pictures with every stage, chamber frame and head, banner and figure frame: **0 of 307,200 pixels differ** outside the mouse pointer. 59
+more pictures were caught in the middle of the switch to the next one (upper part new, lower part old). The older captures fit at exactly one frame
+of the chamber, too. `ui::CouncilScreen::tick` runs the steps from the 60 Hz screen clock.

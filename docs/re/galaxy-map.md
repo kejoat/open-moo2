@@ -356,8 +356,9 @@ the display (turns and chance of [`research.md`](research.md)). The app asks aga
 - **Colours**: slot 0 = 14, slot 2 = 15, the others 23; outline style 4 in colour 2 (1 for slot 0 pixels). In the fonts 0 and 1 slot 2 is 23 too. The total
   of the command points has no outline, that of the freighters has one.
 - **Negative values are red**: 75 (slot 0), 76, 77, outline 73. They pulse: a counter runs from 0 to 8 and back, one step per map pass, and
-  counter x 4 / 7 is added to the slots 1 to 7. The totals in brackets stay grey. The remake steps the counter with the map's
-  animation clock (the original's rate depends on the machine).
+  counter x 4 / 7 is added to the slots 1 to 7. The totals in brackets stay grey. The counter is the byte 0x191F07, its direction (1 or 0xFF)
+  0x191F06; it and the line counter 0x19195E take one step in every pass, so all 16 steps of a round were recorded with their values and the
+  whole screen is equal in each (*verified* 2026-12-20, #235; the picture on the screen is the one of the step before).
 - Quirk: the treasury takes the colour slots of the font the *income* was fitted to (visible only when the two fonts differ).
 
 **Research box**, first rule that applies:
@@ -430,7 +431,7 @@ its number is not 0:
 | maintenance | in brackets R 58 and `0 BC`, or `0 * total + rate * missing : cost BC`; nothing when no point is used |
 
 19 hyphens stand after the total and after the points used. The rate is 10 BC per missing point for a human, 12 - difficulty for an AI. Opening the box recalculates the points (a
-save with edited ships shows new numbers on the panel from then on). Any key or left click closes it.
+save with edited ships shows new numbers on the panel from then on: eight captures, #235; `Session::command_count` in the remake). Any key or left click closes it.
 
 **Freighter box** (0x8b519).
 
