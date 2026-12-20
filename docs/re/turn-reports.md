@@ -349,7 +349,7 @@ after the popup (0xC8209). The popup has three modes (word 0x17B1C8): 0 new leve
 star for whom there is no room (E 0x249). All three show the same box, `MAINPUPS.LBX` entry 0x33 (309 x 223, the hire popup without the button row), centred on the
 screen: the portrait at (13, 55), the skill lines of the hire popup (their values 6 pixels further right, as after a turn), the full name in the top row and the
 sentence in the lower one with the leader's rank name. A click or a key closes it. *Verified*: mode 0 for a colony leader and for a ship officer. Modes 1 and 2
-are *hypothesis* (same routine; the remake shows the popup over the arrival report of the star where the leader waited, where it used to show a notice box).
+were *hypothesis* (same routine; mode 1 *verified* 2026-12-20 in a crafted save: the popup stands over the arrival report of the star; the remake shows the popup over the arrival report of the star where the leader waited, where it used to show a notice box).
 
 **Check 10, the spy reports** (0xFE359, list at save 0x31C10, [`formats/save.md`](formats/save.md)). Every record is told twice by the turn (once for each side
 of a deed, 0xFD846). A record is shown to the empire in its +1 (s16) once and marked with 0xFFFF; the list is emptied at the start of the next turn. Fields:

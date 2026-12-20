@@ -45,7 +45,7 @@ from moo2rng import Moo2Rng  # noqa: E402
 from movement_unit_cases import Strict, effect_row  # noqa: E402
 
 SEED_OFFSET = 0x257
-MODE_OFFSET = 0x32698      # the game mode byte (address of the data segment - 0x15F8A2); the hyperspace-flux switch is not in a save: 0
+MODE_OFFSET = 0x2D         # the game mode byte of the header (docs/re/hotseat.md); the hyperspace-flux switch is not in a save: 0
 MAX_GROUPS = 4
 
 
