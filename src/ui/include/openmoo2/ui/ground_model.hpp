@@ -65,19 +65,29 @@ struct BeamPixel {
     render::Point at{};
     std::uint8_t colour = 0;
 };
-// The pixels of a beam inside the 640x480 picture.
-[[nodiscard]] std::vector<BeamPixel> ground_beam_pixels(const GroundBeam& beam);
+// The pixels of a beam inside the picture of `width` columns.
+[[nodiscard]] std::vector<BeamPixel> ground_beam_pixels(const GroundBeam& beam, std::int32_t width = 640);
+
+// A shot: where it starts and ends, and how many passes it is old. The beam is a part of this line.
+struct GroundShot {
+    render::Point muzzle{};
+    render::Point aim{};
+    std::int32_t passes = 0;
+    std::uint8_t rifle = 0;
+    std::uint32_t seed = 0;
+};
+[[nodiscard]] GroundBeam ground_beam(const GroundShot& shot);
 
 // One picture of a pass, in drawing order.
 struct GroundDraw {
     enum class Kind : std::uint8_t { unit, beam, explosion };
     Kind kind = Kind::unit;
-    render::Point at{};  // top left corner (unit, explosion)
-    std::uint8_t side = 0;
+    render::Point at{};     // top left corner (unit, explosion)
+    std::uint8_t side = 0;  // an explosion has the side of the one who fell
     std::int8_t cls = 0;
     UnitState state = UnitState::none;
     std::int32_t frame = 0;
-    GroundBeam beam{};
+    GroundShot shot{};
 };
 
 class GroundModel {
@@ -118,6 +128,7 @@ private:
     struct Explosion {
         render::Point at{};
         std::int32_t frame = 0;
+        std::uint8_t side = 0;
     };
     using Units = std::array<GroundUnit, kGroundSlots>;
 

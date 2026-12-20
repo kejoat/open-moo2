@@ -9,7 +9,7 @@ out of scope (open-decisions D1). Remake only; Classic keeps 640x480 and its pix
 
 | Word | Meaning |
 |---|---|
-| surface | what the screens draw into (`ui::Surface`): 480 rows; 640 columns, or the canvas width while the map, the colonies list, the planets list, the fleets screen, the leaders screen, the build screen, the colony screen or the battle screen is shown |
+| surface | what the screens draw into (`ui::Surface`): 480 rows; 640 columns, or the canvas width while a wide screen is shown |
 | canvas width | how many columns the window has room for, 640..1280, always even (`render::widescreen_canvas_width`) |
 | stage | everything the window shows, in canvas pixels: the surface in the middle, the backdrop around it |
 | backdrop | the picture around a surface that does not fill the stage |
@@ -53,7 +53,8 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 ## Screens
 
 - A screen says with `Screen::wide()` that it can use the extra width: the galaxy map, the colonies list, the
-  planets list, the fleets screen, the leaders screen, the build screen, the colony screen and the battle screen do. The screen stack sets
+  planets list, the fleets screen, the leaders screen, the build screen, the colony screen, the battle screen, the landing scene and the
+  ground combat do. The screen stack sets
   `Screen::canvas_width()` before any input or drawing and calls `canvas_changed()` when it changes.
 - The **bottom visible screen** decides: if it is wide, the surface has the canvas width; if not, the surface is the
   640x480 one, drawn by exactly the code of before.
@@ -319,6 +320,21 @@ Tried, looked at in full size and not taken:
 | the whole panel in the middle, metal at both sides | two empty plates at the edges, where the eye looks for something |
 | a wider list of weapons | eight short lines in a black box of up to 790 columns |
 
+## The landing scene and the ground combat
+
+`ui::ScenePlaces` (`ui/wide_scenes.hpp`). Both stand on the colony screen's landscape, continued as there (`wide_colony_backdrop`), so the
+colony screen that follows a landing shows the same hills.
+
+- **Landing**: the landers come down in the middle, where they do in the original, with the title above them. The planet's facts stand at the
+  left edge of the window. The prompt for the star's name stands in the middle; it is drawn in a 640x480 frame as a popup is.
+- **Ground combat**: the attackers stand at the left edge of the window, the defenders at the right edge, each with its own summary box
+  above it. The colony's buildings and the title stand in the middle, the cut-off ends of the two outermost buildings included.
+- The model of the fight (`GroundModel`) does not know how wide the window is: every soldier walks, fires and falls in the same pass at every width, and
+  the defenders are drawn `extra` columns further to the right. New troops so come in at the edges of the window. With the armies in the middle they
+  would appear out of nothing on open ground.
+- **Shots** go over the longer way in the same five passes, so they fly faster. The part of a shot that is seen keeps its length.
+  The original draws no level beam; with more columns parts of a shot are level more often, so there they are drawn.
+
 ## Tools
 
 `--snap`, `--snap-at` and `--input-script` work at 640x480 unless `--canvas-width` is given ([`../tools/input-script.md`](../tools/input-script.md)):
@@ -331,7 +347,7 @@ Runs with `--headless`, `--snap`, `--snap-at` or `--input-script` ignore the set
 
 ## Limits
 
-- Ground combat, the council and all others do not use the extra width. Each would need a layout of its own.
+- The council, the audience and all others do not use the extra width. Each would need a layout of its own.
 - In a battle only columns are added. More rows would need a smaller panel.
 - The original's panel readouts are not drawn on the map yet; they will use `MapLayout` positions.
 - Nothing that is a rule depends on the visible area: the map is a view only.
@@ -345,7 +361,7 @@ list names the wheel and the arrow keys.
 1. Is `crisp` the right default, or should the program start with `off`?
 2. 1920x1080: strips above and below with square pixels (`crisp`, chosen) or a filled height (`fill`)?
 3. Scrolling when the pointer touches the window's edge: wanted? (Not built: it disturbs in a window.)
-4. Ground combat and the council: wanted in a wide layout? Proposal: no, their scenes are single pictures.
+4. The council: wanted in a wide layout? Proposal: no, its scene is a single picture.
 5. The added columns of the two lists follow the widescreen setting and have no switch of their own. Proposal: keep it so.
 6. Sorting by morale, growth, distance or owner: wanted? (Not built: the sort buttons are pictures of the game, new ones
    would have to be put together from them.)
@@ -354,3 +370,5 @@ list names the wheel and the arrow keys.
 8. The build screen shows a long building list in two columns. Proposal: keep it; the alternative is the original's one
    column in small letters, with all the extra width for the description.
 9. The battle's panel is spread over the window. Proposal: keep it; the alternative is one piece in the middle.
+10. Ground combat: the armies and their boxes stand at the edges of the window. Proposal: keep it; the alternative is the original's distance in
+    the middle, where new troops would appear on open ground.

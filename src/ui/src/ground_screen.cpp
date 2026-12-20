@@ -266,10 +266,14 @@ Expected<std::shared_ptr<const GroundArt>, std::string> load_ground_art(Assets& 
         }
     }
     art->alt_armour = sides[1].alt_armour;
-    if (auto buildings = load_building_sprites(assets, build_battlefield_layout(view))) {
+    const ColonyLayout layout = build_battlefield_layout(view);
+    auto buildings = load_building_sprites(assets, layout);
+    auto edges = load_edge_buildings(assets, layout);
+    if (buildings && edges) {
         art->buildings = std::move(*buildings);
+        art->edge_buildings = std::move(*edges);
     } else {
-        fail(buildings.error());
+        fail(!buildings ? buildings.error() : edges.error());
     }
     art->explosion = frames(kColonyArchive, kExplosionEntry, 2);
     if (!error.empty()) {
@@ -348,12 +352,13 @@ namespace {
 
 // What the summary boxes say: heading, items and bonuses, and a column for every class with troops left.
 void draw_boxes_text(Surface& surface, const GroundArt& art, const GroundTexts& texts, const GroundModel& model,
-                     const std::array<std::vector<GroundLine>, 2>& lines) {
+                     const std::array<std::vector<GroundLine>, 2>& lines, const ScenePlaces& places) {
     const render::FontSet& fonts = *art.fonts;
     for (std::size_t side = 0; side < 2; ++side) {
         const render::TextStyle style = player_text_style(art.colour[side], kHeadingFont);
-        const std::int32_t x0 = kGroundBoxX[side];
-        centred_text(surface, fonts, style, side == 0 ? 130 : 508, kGroundHeadingY, texts.heading[side]);
+        const std::int32_t x0 = kGroundBoxX[side] + places.side_x(side);
+        centred_text(surface, fonts, style, (side == 0 ? 130 : 508) + places.side_x(side), kGroundHeadingY,
+                     texts.heading[side]);
         std::int32_t y = kGroundHeadingY + kGroundItemPitch;
         for (const GroundLine& l : lines[side]) {
             render::draw_text(surface.pixels(), fonts, style, {x0 + kItemNameX, y}, l.name, nullptr);
@@ -384,29 +389,28 @@ void draw_boxes_text(Surface& surface, const GroundArt& art, const GroundTexts& 
 }  // namespace
 
 void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts& texts, const GroundModel& model,
-                       const std::array<std::vector<GroundLine>, 2>& lines) {
+                       const std::array<std::vector<GroundLine>, 2>& lines, const ScenePlaces& places) {
     draw_colony_backdrop(surface, *art.colony);
     if (art.frame_palette) {
         surface.apply(*art.frame_palette);
     }
     for (std::size_t side = 0; side < 2; ++side) {
-        const std::int32_t x0 = kGroundBoxX[side];
+        const std::int32_t x0 = kGroundBoxX[side] + places.side_x(side);
         // the original's rectangles: (2,41)-(259,184) and (379,41)-(637,184)
-        darken(surface,
-               side == 0 ? render::Rect{2, kGroundBoxY + 1, 258, 144} : render::Rect{379, kGroundBoxY + 1, 259, 144});
+        darken(surface, side == 0 ? render::Rect{2, kGroundBoxY + 1, 258, 144}
+                                  : render::Rect{379 + places.side_x(1), kGroundBoxY + 1, 259, 144});
         if (art.frame) {
             surface.draw(*art.frame, {x0, kGroundBoxY});
         }
     }
     if (art.fonts) {
-        draw_boxes_text(surface, art, texts, model, lines);
+        draw_boxes_text(surface, art, texts, model, lines, places);
     }
-    surface.set_clip(kWholeScreen);
-    for (const auto& [a, b] : cell_draw_order()) {
-        if (const auto& building = art.buildings[a][b]) {
-            surface.draw(*building, {0, 0});
-        }
-    }
+    ColonyScreenArt town;
+    town.places = ColonyPlaces::landscape_at(places.middle());
+    town.buildings = art.buildings;
+    town.edge_buildings = art.edge_buildings;
+    draw_colony_buildings(surface, town);
     surface.clear_clip();
     if (!art.fonts) {
         return;
@@ -414,14 +418,18 @@ void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts
     const std::string& title = !model.end_title()         ? texts.title_fight
                                : model.block(0)[0x16] < 4 ? texts.title_attacker_won
                                                           : texts.title_attacker_lost;
-    centred_text(surface, *art.fonts, title_style(model.end_title()), kGroundTitleCentreX, kGroundTitleY, title);
+    centred_text(surface, *art.fonts, title_style(model.end_title()), kGroundTitleCentreX + places.middle(),
+                 kGroundTitleY, title);
 }
 
-void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundModel& model) {
-    surface.set_clip(kWholeScreen);
+void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundModel& model, const ScenePlaces& places) {
+    surface.set_clip(whole_surface(surface));
     for (const GroundDraw& d : model.picture()) {
         if (d.kind == GroundDraw::Kind::beam) {
-            for (const BeamPixel& p : ground_beam_pixels(d.beam)) {
+            GroundShot shot = d.shot;
+            shot.muzzle.x += places.side_x(d.side);
+            shot.aim.x += places.side_x(1U - d.side);
+            for (const BeamPixel& p : ground_beam_pixels(ground_beam(shot), surface.width())) {
                 surface.pixels().put(p.at, p.colour);
             }
             continue;
@@ -434,7 +442,7 @@ void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundMode
                 ? art.explosion
                 : art.units[d.side][static_cast<std::size_t>(d.cls)][static_cast<std::size_t>(d.state) - 1];
         if (std::cmp_less(d.frame, frames.size())) {
-            surface.draw(*frames[static_cast<std::size_t>(d.frame)], d.at);
+            surface.draw(*frames[static_cast<std::size_t>(d.frame)], {d.at.x + places.side_x(d.side), d.at.y});
         }
     }
     surface.clear_clip();
@@ -445,12 +453,23 @@ void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundMode
 GroundScreen::GroundScreen(std::shared_ptr<const GroundArt> art, GroundTexts texts,
                            std::array<std::vector<GroundLine>, 2> lines, const sim::InvasionResult& replay, Done done,
                            Sound sound)
-    : art_(std::move(art)),
+    : given_(std::move(art)),
+      art_(given_),
       texts_(std::move(texts)),
       lines_(std::move(lines)),
       model_(replay, {.horizon = kGroundHorizon, .alt_armour = art_->alt_armour}),
       done_(std::move(done)),
       sound_(std::move(sound)) {}
+
+void GroundScreen::canvas_changed() {
+    places_ = ScenePlaces::for_width(canvas_width());
+    art_ = given_;
+    if (places_.extra() > 0) {
+        auto placed = std::make_shared<GroundArt>(*given_);
+        placed->colony = colony_landscape_art(*given_->colony, places_.middle());
+        art_ = std::move(placed);
+    }
+}
 
 Transition GroundScreen::handle(const InputEvent& event) {
     const bool press = event.type == InputEvent::Type::mouse_down || event.type == InputEvent::Type::key_down;
@@ -486,8 +505,8 @@ Transition GroundScreen::tick() {
 }
 
 void GroundScreen::draw(Surface& surface) {
-    draw_ground_scene(surface, *art_, texts_, model_, lines_);
-    draw_ground_troops(surface, *art_, model_);
+    draw_ground_scene(surface, *art_, texts_, model_, lines_, places_);
+    draw_ground_troops(surface, *art_, model_, places_);
 }
 
 }  // namespace openmoo2::ui
