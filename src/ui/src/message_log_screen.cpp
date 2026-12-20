@@ -341,7 +341,7 @@ void MessageLogScreen::draw(Surface& surface) {
         const std::int32_t y = r.y + kTextDown;
         const bool lit = focus_ && *focus_ == i;
         const TextLook& look = lit ? kHelp : kLabel;
-        painter.text(kSigns[static_cast<std::size_t>(e.kind)], {panel.at.x + kSignX, y},
+        painter.text(kSigns[static_cast<std::size_t>(e.kind)], {panel.at.x + kSignX, y - 2},
                      std::string(1, event_kind_sign(e.kind, german)));
         painter.text(look, {panel.at.x + kTurnRight, y}, std::format("{}{}", german ? "Z" : "T", e.turn),
                      TextPlace::right);
