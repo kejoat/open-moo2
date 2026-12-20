@@ -227,6 +227,12 @@ TEST_CASE("research box: input - hover, pick, cancel, escape", "[ui][research]")
         e.pos = {x, y};
         return screen.handle(e);
     };
+    const auto up = [&](std::int32_t x, std::int32_t y) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_up;
+        e.pos = {x, y};
+        return screen.handle(e);
+    };
     CHECK(move(200, 60).kind == ui::Transition::Kind::stay);
     REQUIRE(screen.state().slot);
     CHECK(*screen.state().slot == 0);
@@ -250,8 +256,10 @@ TEST_CASE("research box: input - hover, pick, cancel, escape", "[ui][research]")
     CHECK_FALSE(screen.state().slot);
     // without a pick handler a click on a line changes nothing
     CHECK(click(200, 76).kind == ui::Transition::Kind::stay);
+    CHECK(up(200, 76).kind == ui::Transition::Kind::stay);
     CHECK(screen.state().slot);
-    // with one the picked slot blinks (plain, highlighted, plain), then the handler gets field and app
+    // with one the line under the pointer is picked when the button is let go; the slot blinks (plain, highlighted
+    // without brackets, plain) while the pulse stands still, then the handler gets field and app
     std::uint8_t field = 0;
     std::uint16_t app = 0;
     screen.set_pick_handler([&](std::uint8_t f, std::uint16_t a) {
@@ -259,8 +267,18 @@ TEST_CASE("research box: input - hover, pick, cancel, escape", "[ui][research]")
         app = a;
         return ui::Transition::pop();
     });
-    CHECK(click(200, 92).kind == ui::Transition::Kind::stay);
+    CHECK(click(400, 160).kind == ui::Transition::Kind::stay);
+    const std::uint32_t pressed_frame = screen.state().frame;
+    for (int t = 0; t < 10; ++t) {
+        (void)screen.tick();
+    }
+    CHECK(screen.state().slot == std::optional<std::size_t>{3});
+    CHECK(screen.state().marks);
+    CHECK(screen.state().frame == pressed_frame + 5);  // half the speed while the button is down
+    move(200, 92);
+    CHECK(up(200, 92).kind == ui::Transition::Kind::stay);
     CHECK_FALSE(screen.state().slot);
+    CHECK_FALSE(screen.state().marks);
     int ticks = 0;
     int lit = 0;
     ui::Transition done;
@@ -271,16 +289,11 @@ TEST_CASE("research box: input - hover, pick, cancel, escape", "[ui][research]")
     }
     CHECK(done.kind == ui::Transition::Kind::pop);
     CHECK(ticks == 39);
+    CHECK(screen.state().frame == pressed_frame + 5);
     CHECK(lit == 13);
     CHECK(field == 29);
     CHECK(app == 66);
     // the cancel button closes the box when it is let go over it, escape at once; other clicks do nothing
-    const auto up = [&](std::int32_t x, std::int32_t y) {
-        ui::InputEvent e;
-        e.type = ui::InputEvent::Type::mouse_up;
-        e.pos = {x, y};
-        return screen.handle(e);
-    };
     CHECK(click(300, 460).kind == ui::Transition::Kind::stay);
     CHECK(screen.state().cancel_pressed);
     CHECK(up(300, 440).kind == ui::Transition::Kind::stay);
@@ -355,6 +368,8 @@ TEST_CASE("research advisor: the same box over the scientist, 81 pixels further 
     });
     const render::Point slot{ui::kResearchSlotOrigin[0].x + ui::kResearchAdvisorDx, ui::kResearchSlotOrigin[0].y};
     e.pos = {slot.x + 15, slot.y + 60};  // the second line
+    (void)screen.handle(e);
+    e.type = ui::InputEvent::Type::mouse_up;
     (void)screen.handle(e);
     ui::Transition done = ui::Transition::stay();
     for (int i = 0; i < 60 && done.kind == ui::Transition::Kind::stay; ++i) {

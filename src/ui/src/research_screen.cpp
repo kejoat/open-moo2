@@ -266,6 +266,9 @@ void draw_slot_highlight(Surface& surface, const ResearchBoxArt& art, const Rese
     fb.fill_rect({box.x, box.y + box.h - 1, box.w, 1}, c);
     fb.fill_rect({box.x, box.y, 1, box.h}, c);
     fb.fill_rect({box.x + box.w - 1, box.y, 1, box.h}, c);
+    if (!state.marks) {
+        return;
+    }
     const std::size_t first = slot.all_lines ? 0 : current;
     const std::size_t last = slot.all_lines ? slot.lines.size() : current + 1;
     for (std::size_t i = first; i < last && i < slot.lines.size(); ++i) {
@@ -449,9 +452,7 @@ void ResearchBoxScreen::press(render::Point at) noexcept {
     } else if (!advisor() && kResearchCancelRect.contains(at)) {
         state_.cancel_pressed = true;
     } else if (state_.slot && pick_ && !view_.slots[*state_.slot].lines.empty()) {
-        picked_ = *state_.slot;
-        pick_ticks_ = 3 * kTimerTicks4;
-        state_.slot.reset();
+        pick_armed_ = true;
     }
 }
 
@@ -462,6 +463,15 @@ Transition ResearchBoxScreen::release(render::Point at) {
     }
     if (std::exchange(state_.cancel_pressed, false) && kResearchCancelRect.contains(at)) {
         return Transition::pop();
+    }
+    if (std::exchange(pick_armed_, false)) {
+        hover(at);  // the line under the pointer now counts, not the one where the button went down
+        if (state_.slot && pick_ && !view_.slots[*state_.slot].lines.empty()) {
+            picked_ = *state_.slot;
+            pick_ticks_ = 3 * kTimerTicks4;
+            state_.slot.reset();
+            state_.marks = false;
+        }
     }
     if (state_.header_pressed) {
         if (header_at(at) == state_.header_pressed) {
@@ -510,7 +520,11 @@ void ResearchBoxScreen::close_list() noexcept {
 }
 
 Transition ResearchBoxScreen::tick() {
-    ++state_.frame;
+    // The highlight pulses at half speed while a line is pressed and stands still while the picked slot blinks.
+    half_tick_ = pick_armed_ && !half_tick_;
+    if (pick_ticks_ == 0 && !half_tick_) {
+        ++state_.frame;
+    }
     if (state_.list) {
         state_.list->marked = false;  // the help box has closed
     }
@@ -527,6 +541,7 @@ Transition ResearchBoxScreen::tick() {
         // Plain, highlighted, plain, each for four timer ticks; then the choice is made.
         state_.slot = pick_ticks_ / kTimerTicks4 == 1 ? std::optional{picked_} : std::nullopt;
         if (pick_ticks_ == 0) {
+            state_.marks = true;
             const sim::ResearchSlot& slot = view_.slots[picked_];
             return pick_(slot.field, slot.lines[std::min(state_.line[picked_], slot.lines.size() - 1)].app);
         }
