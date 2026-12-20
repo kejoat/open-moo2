@@ -121,13 +121,14 @@ the player's empire) tells the empire's name and the new stardate, with the TURN
 
 Seen: 3500.2 to 3500.7 without a click; the remake with another game 3500.2 to 3501.2, then a leader's offer stopped it.
 
-### Growing boxes (*verified* 2026-12-19; pace *hypothesis*)
+### Growing boxes (*verified* 2026-12-19 and 12-20)
 
 With switch 3 on, the star box and the fleet panel (not the help boxes) start as a frame at the star's place or at the fleet icon (+3, +3): ten
 steps in which the far corner runs to the box's place and the size goes up by a tenth each, then the frame around the box's place, then the box. The
 frame is 3 pixels thick, its colours 14, 16 .. 28 wander up and down at random ("crackle"); the draws come from the game's generator, which is put
-back afterwards, so the game does not change. Four frozen steps are equal pixel for pixel. One step per screen refresh is assumed. A box that
-comes back after an order does not grow again in the remake (*hypothesis* for the original). While the frame grows the original shows three pixels of the TURN button at (544, 443) differently.
+back afterwards, so the game does not change. All eleven steps of a star box and of a fleet panel are equal pixel for pixel (2026-12-20, #235; recorded
+while they ran, 234 pictures of 53 openings). The whole growth takes about 0.15 to 0.2 s: one step per screen refresh. A box that
+comes back after an order does not grow again in the remake (*hypothesis* for the original). While the frame grows the map shows only the frame's picture of the TURN button (three pixels at (544, 443); done in the remake, #235).
 
 ### Animations (*verified* 2026-12-19 unless marked)
 

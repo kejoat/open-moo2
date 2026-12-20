@@ -4,14 +4,13 @@
 // data and saves, owner's PC only; docs/re/fleet-panel.md "Verification"). Runs when MOO2_LBX_DIR names the data
 // folder and OPENMOO2_PANEL_CASES a local text file with one case per line:
 //
-//   <save.GAM> <capture.png> [click=x,y] [hover=x,y] [plan=ok:ETA|range:GAP|hole|immobile|flux] [ignore=x,y,w,h]...
-//
-// (the title's outline and the rows where a button meets the frame are ignored automatically: known gaps)
+//   <save.GAM> <capture.png> [click=x,y] [hover=x,y] [plan=ok:ETA|range:GAP|hole|immobile|flux] [pulse=N]
+//                          [ignore=x,y,w,h]...
 //
 // The steps replay in order on the galaxy map of the save (a click on a fleet icon opens the panel); `plan=` is what
 // the trip planner answers for every hovered star (the planner itself is tested in commands_test.cpp). Every pixel of
-// the 640x480 screen is compared with the capture except the `ignore` rectangles (the pointer, the right panel's
-// readouts that the map does not draw yet, the dashed line whose pattern moves with a timer).
+// the 640x480 screen is compared with the capture except the `ignore` rectangles (the pointer, the dashed line whose
+// pattern moves with a timer). pulse: the counter of the glow of the right panel's negative values in the capture.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -24,9 +23,11 @@
 #include "diff_dump.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/save/fleet_panel.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/map_values.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 
@@ -73,6 +74,8 @@ TEST_CASE("fleet panel: the panel equals DOSBox captures of the original (needs 
     REQUIRE(cases);
     content::DataFiles files{content::from_utf8(dir)};
     ui::Assets assets(files);
+    const auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules);
     std::string line;
     int checked = 0;
     while (std::getline(cases, line)) {
@@ -86,6 +89,7 @@ TEST_CASE("fleet panel: the panel equals DOSBox captures of the original (needs 
         std::vector<render::Rect> ignore;
         std::vector<ui::InputEvent> steps;
         std::optional<sim::MovePlan> plan;
+        ui::GalaxyMapScreen::HeldCounters held;
         std::string word;
         while (words >> word) {
             ui::InputEvent e;
@@ -101,6 +105,8 @@ TEST_CASE("fleet panel: the panel equals DOSBox captures of the original (needs 
                 steps.push_back(e);
             } else if (word.rfind("plan=", 0) == 0) {
                 plan = parse_plan(word.substr(5));
+            } else if (word.rfind("pulse=", 0) == 0) {
+                held.pulse = static_cast<std::uint8_t>(std::stoi(word.substr(6)));
             } else {
                 REQUIRE(word.rfind("ignore=", 0) == 0);
                 std::stringstream numbers(word.substr(7));
@@ -121,10 +127,14 @@ TEST_CASE("fleet panel: the panel equals DOSBox captures of the original (needs 
         REQUIRE(block);
         const sim::PlayerId viewer = block->current_player;
         sim::GalaxyView view = sim::galaxy_view(*game, viewer);
+        const auto values = save::to_map_values(*save, viewer, rules->research, save_path);
+        REQUIRE(values);
+        view.values = *values;
         auto map_art = ui::load_galaxy_map_art(assets, view);
         REQUIRE(map_art);
         ui::GalaxyMapScreen map(std::move(view),
                                 ui::MapViewport::whole_galaxy(block->whole_galaxy_scale, block->zoom_cap), *map_art);
+        map.hold_counters(held);
         std::unique_ptr<ui::Screen> panel;
         map.set_fleet_handler([&](ui::GalaxyMapScreen& galaxy, std::size_t icon, render::Point anchor) {
             auto pv = save::to_fleet_panel_view(*save, viewer, icon, save_path);

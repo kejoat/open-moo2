@@ -109,17 +109,20 @@ TEST_CASE("star system popup: layers, ring piercing, palette and shading", "[ui]
     // markers: own colony marker left of the planet, outpost marker without the 2 pixel shift
     CHECK(at(s, 110, 130) == 42);
     CHECK(at(s, 35, 115) == 53);
-    // the ring of orbit 0 (row 80 of its picture = box row 139) is cut around the planet block, whole elsewhere
+    // the planet block (frame 0) is drawn with a colour of the planets' palette (colours 192..255; the 66 collected
+    // colours are reduced to 64 by the median cut), the shaded pixel with a colour of the screen palette
+    CHECK(at(s, 127, 141) >= 192);
+    CHECK(at(s, 126, 140) >= 32);
+    // the ring of orbit 0 (row 80 of its picture = box row 139) is cut around the planet block, whole elsewhere; the
+    // cut takes the frame before the drawn one, so the block of frame 0 cuts the ring when frame 1 is drawn
+    s.fill(3);
+    ui::draw_star_system_popup(s, *art, kOrigin, 1);
     CHECK(at(s, 150, 139) == 70);
     // the cut is the planet sprite grown by two pixels along rows and columns (a diamond, not a square)
     CHECK(at(s, 125, 139) != 70);
     CHECK(at(s, 132, 139) != 70);
     CHECK(at(s, 133, 139) == 70);
     CHECK(at(s, 124, 139) == 70);
-    // the planet block (frame 0) is drawn with a colour of the planets' palette (colours 192..255; the 66 collected
-    // colours are reduced to 64 by the median cut), the shaded pixel with a colour of the screen palette
-    CHECK(at(s, 127, 141) >= 192);
-    CHECK(at(s, 126, 140) >= 32);
 }
 
 TEST_CASE("star system popup: an asteroid field adds the colours of its stored climate and size (#263)",

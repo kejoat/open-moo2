@@ -168,6 +168,7 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
                 trip = ui::TripLine{
                     .icon = static_cast<std::size_t>(v[0]), .star = static_cast<std::size_t>(v[1]), .green = v[2] != 0};
             } else if (word.starts_with("grow=")) {
+                viewport.turn_button = false;
                 std::stringstream fields(word.substr(5));
                 for (std::int32_t& number : grow) {
                     std::string field;
