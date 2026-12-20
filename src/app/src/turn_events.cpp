@@ -25,6 +25,7 @@
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
 #include "openmoo2/ui/info_screen.hpp"
+#include "turn_windows.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -402,7 +403,13 @@ CollectedTurn collect_turn_events(Session& session) {
             break;
         }
         const std::string name = clean(leader_name(ts.leaders, *leader));
-        std::string text = e_text(session, kEStringLeaderLevel, std::array<FormatArg, 1>{std::string_view{name}});
+        // The window's own sentence (his rank and name); a stripped blank at the front would stand out in the list.
+        std::string text = clean(leader_level_sentence(session, static_cast<std::uint8_t>(*leader)));
+        text.erase(0, text.find_first_not_of(' ') == std::string::npos ? text.size() : text.find_first_not_of(' '));
+        if (text.empty()) {
+            text = e_text(session, kEStringLeaderLevel, std::array<FormatArg, 1>{std::string_view{name}});
+            text.erase(0, text.find_first_not_of(' ') == std::string::npos ? text.size() : text.find_first_not_of(' '));
+        }
         if (text.empty()) {
             text = fmt(tr(session, "{} has reached a new level.", "{} hat eine neue Stufe erreicht."), name);
         }

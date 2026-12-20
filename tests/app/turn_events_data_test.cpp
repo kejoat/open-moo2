@@ -141,6 +141,9 @@ TEST_CASE("the events of a turn equal the windows the program shows", "[app][log
         for (const app::CollectedEvent& e : turn.events) {
             joins += e.event.kind == EventKind::leader && e.event.place == EventPlace::star ? 1 : 0;
         }
+        for (const app::CollectedEvent& e : turn.events) {
+            CHECK((e.event.text.empty() || e.event.text.front() != ' '));  // no blank in front of a line (#293)
+        }
         const int levels = count(app::StopCause::leader, EventKind::leader) - joins;
         const int spies = count(app::StopCause::spy, EventKind::spy);
         if (count(app::StopCause::question, EventKind::colony) + count(app::StopCause::question, EventKind::research) +
