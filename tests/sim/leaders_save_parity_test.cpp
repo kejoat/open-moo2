@@ -254,7 +254,7 @@ TEST_CASE("leaders, events, council and end of the game: the C++ ports reproduce
             start.next_turn = s16_at(raw, 0x32842);
             start.current = human;
             start.difficulty = eco.difficulty;
-            start.mode = raw[0x32698];
+            start.mode = raw[0x2D];
             start.star_count = nstars;
             start.stardate = stardate;
             for (int s = 0; s < nstars; ++s) {

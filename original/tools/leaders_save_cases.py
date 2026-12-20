@@ -48,7 +48,7 @@ from moo2rng import Moo2Rng  # noqa: E402
 
 SEED_OFFSET, STARDATE_OFFSET, STAR_COUNT_OFFSET = 0x257, 0x29, 0x17AD1
 BASE = 0x15F8A2          # save offset = address of the original's data - BASE
-SESSION, NEXT_TURN, WINNER, CURRENT, MODE = 0x32840, 0x32842, 0x3283E, 0x320FA, 0x32698
+SESSION, NEXT_TURN, WINNER, CURRENT, MODE = 0x32840, 0x32842, 0x3283E, 0x320FA, 0x2D
 OPT_EVENTS, OPT_INVADERS = 0x3233C, 0x3240D
 # the stardate of the last event and the evaluation counter are not in the save: fixed inputs of the stage
 LAST_EVENT_AGO, DELAY = 100, 5

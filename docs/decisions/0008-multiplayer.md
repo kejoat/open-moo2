@@ -49,6 +49,8 @@ runs even single-player games through its server), or asynchronous turn exchange
 - The player view (ADR 0005) is built in 1.0 and used by hotseat (no peeking at the previous player's screens).
 - A `net` module and a server mode of the executable come after 1.0 with their own design document and ADR.
 
+- Hotseat is made (2026-12-20, #291): what the original does and what the Remake hides is in [`../re/hotseat.md`](../re/hotseat.md).
+
 ## Open questions for the owner
 
 1. ~~Hotseat only for 1.0?~~ Yes, decided 2026-12-13.

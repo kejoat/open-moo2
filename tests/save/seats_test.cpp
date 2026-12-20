@@ -75,8 +75,9 @@ void give_orders(sim::TurnState& state, const sim::TurnRules& rules, std::uint16
         bool chosen = false;
         for (int field = 1; field < 83 && !chosen; ++field) {
             for (int app = 1; app < 212 && !chosen; ++app) {
-                chosen = give(sim::ChooseResearch{.field = static_cast<std::uint8_t>((field + roll) % 82 + 1),
-                                                  .app = static_cast<std::uint16_t>(app)});
+                chosen = give(sim::ChooseResearch{
+                    .field = static_cast<std::uint8_t>((static_cast<std::uint32_t>(field) + roll) % 82 + 1),
+                    .app = static_cast<std::uint16_t>(app)});
             }
         }
         CHECK(chosen);

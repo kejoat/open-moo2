@@ -57,7 +57,7 @@ buttons, the version text. The reference composition is `docs/tools/viewer-compo
   window of the roll shows the same background at four steps); the only moving part of the menu is the credit roll. Between some screens the original fades
   the whole picture through the palette, see "Fades" below.
 - **Pointer:** the normal pointer (palette 5's cursor 1).
-- New game opens the options screen; quit game ends the program. The other buttons were not clicked.
+- New game opens the options screen; quit game ends the program. Multi player: [`hotseat.md`](hotseat.md).
 
 ## New game options (`NEWGAME.LBX` and `RACEOPT.LBX`, base palette 9)
 
