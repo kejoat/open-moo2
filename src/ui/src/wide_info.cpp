@@ -40,16 +40,16 @@ std::int32_t InfoPlaces::topic_text() const noexcept {
     return std::min(381 + extra(), kLongestLine);
 }
 
-int InfoPlaces::entry_columns() const noexcept {
-    return extra() >= kSecondEntries ? 2 : 1;
+int InfoPlaces::entry_columns(std::size_t pages) const noexcept {
+    return pages > 1 && extra() >= kSecondEntries ? 2 : 1;
 }
 
-std::int32_t InfoPlaces::entries() const noexcept {
-    return entry_columns() == 2 ? kEntryColumn : std::min(extra() / 4, 60);
+std::int32_t InfoPlaces::entries(int columns) const noexcept {
+    return columns == 2 ? kEntryColumn : std::min(extra() / 4, 60);
 }
 
-std::int32_t InfoPlaces::entry_text() const noexcept {
-    return std::min(186 + extra() - entries(), kLongestLine);
+std::int32_t InfoPlaces::entry_text(int columns) const noexcept {
+    return std::min(186 + extra() - entries(columns), kLongestLine);
 }
 
 render::Sprite make_wide_info_background(const render::Sprite& background, std::int32_t width) {

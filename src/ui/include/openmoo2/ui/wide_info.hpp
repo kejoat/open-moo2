@@ -52,9 +52,10 @@ struct InfoPlaces {
     // Reference: the lists of categories and topics, a topic's text, the entries of a category and the chosen one.
     [[nodiscard]] std::int32_t half() const noexcept { return extra() / 2; }
     [[nodiscard]] std::int32_t topic_text() const noexcept;  // the width of the text, which stands in the middle
-    [[nodiscard]] int entry_columns() const noexcept;
-    [[nodiscard]] std::int32_t entries() const noexcept;     // how much wider the list is
-    [[nodiscard]] std::int32_t entry_text() const noexcept;  // the width of the text
+    // `pages`: of the category in the original's layout, `columns`: of its list.
+    [[nodiscard]] int entry_columns(std::size_t pages) const noexcept;
+    [[nodiscard]] std::int32_t entries(int columns) const noexcept;     // how much wider the list is
+    [[nodiscard]] std::int32_t entry_text(int columns) const noexcept;  // the width of the text
 
     friend bool operator==(const InfoPlaces&, const InfoPlaces&) = default;
 };

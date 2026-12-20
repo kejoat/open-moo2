@@ -97,7 +97,8 @@ TEST_CASE("wide information: the places fill the canvas and are the original's a
         REQUIRE(p.card_columns() >= 2);
         REQUIRE(p.card_pitch() >= 196);
         REQUIRE(223 + p.card_columns() * p.card_pitch() - 9 <= 606 + p.extra());
-        REQUIRE(p.entry_text() >= 186);
+        REQUIRE(p.entry_text(p.entry_columns(1)) >= 186);
+        REQUIRE(p.entry_text(p.entry_columns(3)) >= 186);
         REQUIRE(p.topic_text() >= 381);
         for (const int pages : {1, 2, 3, 6}) {
             const auto t = ui::TechnologyPlaces::for_width(w, pages);
@@ -107,6 +108,8 @@ TEST_CASE("wide information: the places fill the canvas and are the original's a
         }
     }
     CHECK(ui::InfoPlaces::for_width(854).cards() == 6);
+    CHECK(ui::InfoPlaces::for_width(1280).entry_columns(1) == 1);
+    CHECK(ui::InfoPlaces::for_width(1280).entry_columns(2) == 2);
     CHECK(ui::InfoPlaces::for_width(1066).cards() == 8);
     CHECK(ui::TechnologyPlaces::for_width(854, 5).columns == 2);
     CHECK(ui::TechnologyPlaces::for_width(1280, 5).columns == 3);
@@ -169,18 +172,19 @@ TEST_CASE("wide information: clicks and the pointer follow the pages", "[ui][inf
         ui::InfoScreen reference = info_on(ui::InfoPage::reference);
         reference.set_canvas_width(w);
         const ui::InfoPlaces& p = reference.state().places;
+        const int columns = p.entry_columns(3);
         reference.handle(move(421 + e / 2, 120));
         CHECK(reference.state().hovered == ui::kInfoTopicHover + 1);
         reference.handle(click(411 + e / 2, 105));
         REQUIRE(reference.state().category == 0);
-        if (p.entry_columns() == 2) {
-            reference.handle(move(230 + p.entries(), 100));
+        if (columns == 2) {
+            reference.handle(move(230 + p.entries(columns), 100));
             CHECK(reference.state().chosen_entry == 1);
         }
         for (int k = 0; k < 5; ++k) {
-            reference.handle(click(403 + p.entries(), 400));
+            reference.handle(click(403 + p.entries(columns), 400));
         }
-        CHECK(reference.state().category_page == (p.entry_columns() == 2 ? 1U : 2U));
+        CHECK(reference.state().category_page == (columns == 2 ? 1U : 2U));
         CHECK(reference.state().chosen_entry == 2);
         reference.handle(move(230, 120));
         CHECK(reference.state().chosen_entry == 3);
