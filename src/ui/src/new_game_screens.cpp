@@ -1159,7 +1159,8 @@ const std::array<CustomOption, 9 * 3 + 4 + 22>& custom_options() {
 
 Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art(Assets& assets,
                                                                                  const sim::RaceRules& rules,
-                                                                                 std::uint8_t race) {
+                                                                                 std::uint8_t race,
+                                                                                 bool after_picture_choice) {
     auto art = std::make_shared<CustomRaceArt>();
     art->rules = rules;
     Loader l(assets, "custom race");
@@ -1210,6 +1211,19 @@ Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art
             screen[art->background_palette->start + i] = art->background_palette->colours[i];
         }
     }
+    // The picture choice before the screen leaves its portrait's colours in the palette (from colour 128 up, the
+    // frame's 160 colours on top): the box's greys are the nearest of them (#284).
+    if (after_picture_choice) {
+        art->portrait_palette = l.palette_part(kRaceSel, kRaceSelPortrait + race % kRaceButtons);
+    }
+    if (art->portrait_palette) {
+        for (std::size_t i = 0;
+             i < art->portrait_palette->colours.size() && art->portrait_palette->start + i < screen.size(); ++i) {
+            if (art->portrait_palette->start + i >= 160) {
+                screen[art->portrait_palette->start + i] = art->portrait_palette->colours[i];
+            }
+        }
+    }
     if (auto box = load_warning_box_art(assets, screen)) {
         art->warning_box = *box;
     } else {
@@ -1224,6 +1238,9 @@ Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art
 void draw_race_sheet(Surface& surface, const CustomRaceArt& art,
                      const std::function<RaceOptionLook(const CustomOption&)>& look_of, int picks, int score_percent) {
     start_screen(surface, art.base_palette, art.pointer_images);
+    if (art.portrait_palette) {
+        surface.apply(*art.portrait_palette);
+    }
     if (art.background_palette) {
         surface.apply(*art.background_palette);
     }

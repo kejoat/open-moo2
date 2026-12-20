@@ -21,9 +21,11 @@ int stat_cost(const RaceRules& r, std::size_t group, std::size_t option) noexcep
     return r.stat_cost[group][option];
 }
 
-// Whether an option of this cost would take the penalties beyond their limit.
+// Whether an option of this cost would take the penalties beyond their limit. The original asks every option, also
+// those that cost picks: that only shows while a refusal box stands, when the screen displays the state of the refused
+// click (penalties 14: the options of cost 0 to 3 look closed).
 bool beyond_limit(const CustomRace& race, const RaceRules& rules, int cost) noexcept {
-    return cost < 0 && race.penalties(rules) - cost > kCustomRacePenaltyLimit;
+    return race.penalties(rules) - cost > kCustomRacePenaltyLimit;
 }
 
 }  // namespace

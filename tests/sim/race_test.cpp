@@ -172,6 +172,23 @@ TEST_CASE("custom race: the penalty limit and the rock_eater food rule refuse a 
     CHECK_FALSE(p.ability[11]);
 }
 
+TEST_CASE("custom race: while a refusal box stands, the options that cost 0 to 3 look closed (#284)", "[sim][race]") {
+    const RaceRules rules = classic_race_rules();
+    CustomRace c;
+    (void)c.click_stat(rules, 0, 0);  // -4
+    (void)c.click_stat(rules, 5, 0);  // -2
+    (void)c.click_stat(rules, 6, 0);  // -2
+    CustomRace shown;
+    REQUIRE(c.click_ability(rules, 10, &shown) == CustomRace::Click::refused_penalties);  // -6: the sum would be 14
+    // The screen draws the state of the click: the original asks every option whether it fits under the limit of 10
+    // (14 - cost), so the cheap ones are closed although there are 24 picks; a dearer one is open.
+    CHECK(shown.picks_left(rules) == 24);
+    CHECK(shown.stat_look(rules, 3, 1) == PickLook::disabled);   // +1 science, cost 3
+    CHECK(shown.stat_look(rules, 3, 2) == PickLook::available);  // +2 science, cost 6
+    // Without the box (the state kept) nothing closes below the limit.
+    CHECK(c.stat_look(rules, 3, 1) == PickLook::available);
+}
+
 TEST_CASE("custom race: the pick bytes of a premade race round-trip", "[sim][race]") {
     std::array<std::int8_t, kPickBytes> picks{};
     picks[0] = 4;    // democracy
