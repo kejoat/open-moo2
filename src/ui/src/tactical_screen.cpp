@@ -327,6 +327,7 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
     if (setup.planet_type >= 0) {
         const std::size_t block = static_cast<std::size_t>(setup.planet_type) * kPlanetsPerType;
         art->planet = load(kPlanetArchive, block + static_cast<std::size_t>(setup.planet_size));
+        art->planet_portrait = load(kPlanetArchive, block);
         if (auto p = assets.picture(kPlanetArchive, block + 5); p && (*p)->palette) {
             put_part(art->palette, *(*p)->palette, 0);
         } else {
@@ -383,7 +384,13 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
                 }
             }
         }
-        if (auto beams = load_tactical_beam_art(assets, art->palette)) {
+        constexpr std::size_t kMapPalette = 0;
+        std::shared_ptr<const formats::Vga6Palette> before = setup.screen_before;
+        if (!before) {
+            const auto map = assets.font_palette(kMapPalette);
+            before = std::make_shared<formats::Vga6Palette>(map ? (*map)->colours : art->palette);
+        }
+        if (auto beams = load_tactical_beam_art(assets, art->palette, *before)) {
             art->beams = std::move(*beams);
         } else {
             fail(beams.error());
@@ -407,7 +414,7 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
 
 std::shared_ptr<const render::Sprite> tactical_portrait(const TacticalArt& art, const TacticalSetup& setup, int ship) {
     if (ship == 0) {
-        return art.planet;
+        return art.planet_portrait;
     }
     for (const TacticalShip& s : setup.ships) {
         if (s.slot == ship) {

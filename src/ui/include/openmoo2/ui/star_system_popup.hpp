@@ -179,6 +179,9 @@ inline constexpr render::Point kArrivalReportOrigin{147, 104};
 void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
                             std::uint32_t frame_counter, const PopupHover& hover = {});
 
+// Colours 192..255 of `palette` as the box of `art` sets them: those of its planets.
+void popup_planet_colours(const StarSystemPopupArt& art, formats::Vga6Palette& palette);
+
 // Which planet, fleet icon or gate icon the pointer is on in a box drawn at `origin` (the original keeps the last
 // matching planet field; fleet and gate fields win over planets). Keeps the animation phases of `previous`.
 [[nodiscard]] PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, render::Point pos,

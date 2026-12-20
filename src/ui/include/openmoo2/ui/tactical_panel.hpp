@@ -73,6 +73,7 @@ inline constexpr render::Point kTacticalRadarAt{500, 364};  // the radar's cell 
 inline constexpr render::ClipRect kTacticalRadar{502, 360, 626, 471};
 
 struct TacticalOptionsArt;
+struct BattlePortraitArt;
 struct TacticalPanelArt {
     std::shared_ptr<const render::FontSet> fonts{};
     TacticalTexts texts{};
@@ -83,6 +84,8 @@ struct TacticalPanelArt {
     std::shared_ptr<const render::Sprite> star{};
     std::shared_ptr<const render::Sprite> bar_line{};
     std::shared_ptr<const render::Sprite> bars{};
+    std::shared_ptr<const render::Sprite> bar_full{};     // the lower bar of a monster or planet
+    std::shared_ptr<const render::Sprite> bar_monster{};  // the upper bar of a monster
     std::shared_ptr<const render::Sprite> bar_lost{};
     std::array<std::shared_ptr<const render::Sprite>, 5> warning{};  // missile impact: in the radar's place
     std::shared_ptr<const render::Sprite> warning_word{};
@@ -95,7 +98,8 @@ struct TacticalPanelArt {
     std::array<std::vector<Burning>, 2> fighters{};
     std::shared_ptr<const NoticeBoxArt> notice{};
     std::shared_ptr<const ConfirmBoxArt> confirm{};
-    std::shared_ptr<const TacticalOptionsArt> options{};  // the options panel (tactical_options.hpp)
+    std::shared_ptr<const BattlePortraitArt> portraits{};  // shield outlines, the colony's lines
+    std::shared_ptr<const TacticalOptionsArt> options{};   // the options panel (tactical_options.hpp)
 };
 [[nodiscard]] Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_panel_art(Assets& assets);
 
@@ -116,9 +120,14 @@ struct TacticalPanelShip {
     std::string name{};
     int stars = 0;
     bool officer = false;
-    int armour_lost = 0;     // hidden pixels from both ends of the armour bar (44 = all)
-    int structure_lost = 0;  // hidden pixels from the left end (44 = all)
-    int systems_lost = 0;    // hidden pixels from the right end (44 = all)
+    // The two bars. A ship: armour; structure at the left and systems at the right. A monster: systems; structure. The
+    // planet: an empty one; its defences.
+    enum class Bars : std::uint8_t { ship, monster, planet };
+    Bars bars = Bars::ship;
+    int upper_lost = 0;      // hidden pixels from both ends of the upper bar (44 = all)
+    int lower_lost = 0;      // the same of the lower bar of a monster or planet
+    int structure_lost = 0;  // hidden pixels from the left end of a ship's lower bar (44 = all)
+    int systems_lost = 0;    // hidden pixels from its right end (44 = all)
     friend bool operator==(const TacticalPanelShip&, const TacticalPanelShip&) = default;
 };
 // A missile, torpedo or fighter stack under the pointer.
@@ -153,7 +162,8 @@ struct TacticalTarget {
     int stack = -1;
 };
 [[nodiscard]] TacticalPanelShip tactical_panel_ship(const sim::TacticalState& state, int ship,
-                                                    const sim::DesignRules* design);
+                                                    const sim::DesignRules* design,
+                                                    const sim::CombatRules* combat = nullptr);
 // `ship`: the record the panel shows (the current ship, or a scanned one). `battle` (null before the battle has begun)
 // tells which weapon slots of the current ship would fire at `target`.
 [[nodiscard]] TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::TacticalBattle* battle,

@@ -1235,6 +1235,10 @@ std::vector<std::string> wrap_paragraph(const render::FontSet& fonts, const rend
     return lines;
 }
 
+void popup_planet_colours(const StarSystemPopupArt& art, formats::Vga6Palette& palette) {
+    build_planet_palette(art.planets, palette);
+}
+
 void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
                             std::uint32_t frame_counter, const PopupHover& hover) {
     const std::optional<render::ClipRect> saved_clip = surface.clip();

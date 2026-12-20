@@ -180,6 +180,12 @@ PlanetGarrison planet_garrison(const TacticalState& state) {
     return g;
 }
 
+int planet_structure(const TacticalState& state, const CombatRules& combat, const DesignRules& design) {
+    constexpr int kArmourPercent = 1;
+    const TechLookups best(state.combat.players, design, combat);
+    return 100 + cell(design.armour, best.armour(state.combat.ships.u8(0, sf::owner)), kArmourPercent);
+}
+
 ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules& combat, const DesignRules& design,
                                   int index) {
     ShipWindowView v;
@@ -195,10 +201,9 @@ ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules&
     fill(v, c.players, c.leaders, design, combat, station_of(c.colony_tab, c.colony_slot));
     if (v.planet) {
         v.garrison = planet_garrison(state);
-        constexpr int kArmourPercent = 1;
         const int owner = v.record.u8(0, sf::owner);
         const TechLookups best(c.players, design, combat);
-        v.best_armour_structure = 100 + cell(design.armour, best.armour(owner), kArmourPercent);
+        v.best_armour_structure = planet_structure(state, combat, design);
         const int shield = best.shield(owner);
         v.best_shield = owner == kOwnerNone || shield >= static_cast<int>(combat.shield_level.size())
                             ? 0

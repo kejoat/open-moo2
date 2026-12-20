@@ -3,6 +3,8 @@
 #include "openmoo2/render/blend.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <iterator>
 #include <numeric>
 
 namespace openmoo2::render {
@@ -23,16 +25,29 @@ void grow(Box& box, int end) {
     box.hi = box.hi < 0x35 ? box.hi + kStep : end;
 }
 
-using Order = std::array<std::uint8_t, 256>;
+// The original's list for the search: the colours 0..254 by red (255 is never found), and where each red begins. A red
+// that no colour has begins where the next lower one does, so a search window can begin below its low end and end
+// before the last red inside it (the same list as ui::ColourFinder, docs/re/star-system-popup.md "Palette quantiser").
+struct RedList {
+    static constexpr std::size_t kSorted = 255;
+    std::array<std::uint8_t, kSorted> order{};
+    std::array<std::size_t, 65> start{};
+};
 
-Order red_order(const formats::Vga6Palette& palette) {
-    Order order{};
-    std::iota(order.begin(), order.end(), std::uint8_t{0});
-    std::ranges::stable_sort(order, [&](std::uint8_t x, std::uint8_t y) { return palette[x].r < palette[y].r; });
-    return order;
+RedList red_list(const formats::Vga6Palette& palette) {
+    RedList out;
+    std::iota(out.order.begin(), out.order.end(), std::uint8_t{0});
+    std::ranges::stable_sort(out.order, [&](std::uint8_t x, std::uint8_t y) { return palette[x].r < palette[y].r; });
+    for (std::size_t red = 1; red < 64; ++red) {
+        const auto at = std::ranges::find_if(out.order, [&](std::uint8_t i) { return palette[i].r == red; });
+        out.start[red] =
+            at == out.order.end() ? out.start[red - 1] : static_cast<std::size_t>(std::distance(out.order.begin(), at));
+    }
+    out.start[64] = RedList::kSorted;
+    return out;
 }
 
-std::uint8_t closest_in(const formats::Vga6Palette& palette, const Order& order, int r, int g, int b) {
+std::uint8_t closest_in(const formats::Vga6Palette& palette, const RedList& list, int r, int g, int b) {
     Box br{r, r};
     Box bg{g, g};
     Box bb{b, b};
@@ -42,10 +57,11 @@ std::uint8_t closest_in(const formats::Vga6Palette& palette, const Order& order,
         grow(bb, 0x3F);
         int best = kStartBest;
         int found = -1;
-        for (const std::uint8_t i : order) {
+        for (std::size_t k = list.start.at(static_cast<std::size_t>(br.lo));
+             k < list.start.at(static_cast<std::size_t>(br.hi)); ++k) {
+            const std::uint8_t i = list.order.at(k);
             const formats::Vga6& c = palette[i];
-            // red: from the low limit up to, not including, the high limit (the original walks a sorted list)
-            if (c.r < br.lo || c.r >= br.hi || c.g < bg.lo || c.g > bg.hi || c.b < bb.lo || c.b > bb.hi) {
+            if (c.g < bg.lo || c.g > bg.hi || c.b < bb.lo || c.b > bb.hi) {
                 continue;
             }
             const int dr = c.r - r;
@@ -131,30 +147,30 @@ formats::Vga6 from_hls(const Hls& c) {
 
 }  // namespace
 
-BrightenTables make_brighten_tables(const formats::Vga6Palette& palette,
-                                    const std::array<int, kBlendClasses>& percents) {
+BrightenTables make_brighten_tables(const formats::Vga6Palette& palette, const std::array<int, kBlendClasses>& percents,
+                                    const formats::Vga6Palette& listed) {
     BrightenTables out{};
-    const Order order = red_order(palette);
+    const RedList list = red_list(listed);
     for (std::size_t i = 0; i < palette.size(); ++i) {
         const Hls base = to_hls(palette[i]);
         for (std::size_t k = 0; k < kBlendClasses; ++k) {
             Hls c = base;
             c.l = std::min(kWhole, base.l + percents[k] * 10 * base.l / kWhole);
             const formats::Vga6 rgb = from_hls(c);
-            out[k][i] = closest_in(palette, order, rgb.r, rgb.g, rgb.b);
+            out[k][i] = closest_in(palette, list, rgb.r, rgb.g, rgb.b);
         }
     }
     return out;
 }
 
 std::uint8_t closest_colour(const formats::Vga6Palette& palette, int r, int g, int b) {
-    return closest_in(palette, red_order(palette), r, g, b);
+    return closest_in(palette, red_list(palette), r, g, b);
 }
 
 BlendTable make_blend_table(const formats::Vga6Palette& palette,
                             const std::array<formats::BlendColour, formats::kFontBlendCount>& colours) {
     BlendTable t;
-    const Order order = red_order(palette);
+    const RedList list = red_list(palette);
     for (std::size_t k = 0; k < kBlendClasses; ++k) {
         formats::BlendColour c = colours[k];
         if (k == 0) {
@@ -163,10 +179,10 @@ BlendTable make_blend_table(const formats::Vga6Palette& palette,
         for (std::size_t x = 0; x < 256; ++x) {
             std::uint8_t v = static_cast<std::uint8_t>(x);
             if (c.percent == 100) {
-                v = closest_in(palette, order, c.r, c.g, c.b);
+                v = closest_in(palette, list, c.r, c.g, c.b);
             } else if (c.percent != 0) {
                 const int p = c.percent;
-                v = closest_in(palette, order, (palette[x].r * (100 - p) + c.r * p) / 100,
+                v = closest_in(palette, list, (palette[x].r * (100 - p) + c.r * p) / 100,
                                (palette[x].g * (100 - p) + c.g * p) / 100, (palette[x].b * (100 - p) + c.b * p) / 100);
             }
             t.map[k * 256 + x] = v;

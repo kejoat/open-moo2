@@ -159,7 +159,7 @@ void draw_number(Surface& surface, const TacticalPanelArt& panel, const Op& op) 
 }  // namespace
 
 Expected<std::shared_ptr<const TacticalBeamArt>, std::string> load_tactical_beam_art(
-    Assets& assets, const formats::Vga6Palette& palette) {
+    Assets& assets, const formats::Vga6Palette& palette, const formats::Vga6Palette& listed) {
     auto art = std::make_shared<TacticalBeamArt>();
     const auto colours = assets.picture(kBeamArchive, 0);
     if (!colours || !(*colours)->palette) {
@@ -206,7 +206,7 @@ Expected<std::shared_ptr<const TacticalBeamArt>, std::string> load_tactical_beam
     for (std::size_t k = 0; k < percents.size(); ++k) {
         percents.at(k) = 30 + 4 * static_cast<int>(k);
     }
-    art->brightened = render::make_brighten_tables(palette, percents);
+    art->brightened = render::make_brighten_tables(palette, percents, listed);
     // The glass is made after the beams' own colours have been cleared.
     formats::Vga6Palette cleared = palette;
     std::fill_n(cleared.begin() + kBeamColours, 32, formats::Vga6{});
