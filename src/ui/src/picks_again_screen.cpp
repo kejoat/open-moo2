@@ -34,7 +34,7 @@ RaceOptionLook look_of(const sim::PicksAgain& state, const sim::RaceRules& rules
 
 Expected<std::shared_ptr<const PicksAgainArt>, std::string> load_picks_again_art(Assets& assets,
                                                                                  const sim::RaceRules& rules) {
-    auto sheet = load_custom_race_art(assets, rules, 0);
+    auto sheet = load_custom_race_art(assets, rules, 0, false);
     if (!sheet) {
         return Unexpected<std::string>{sheet.error()};
     }

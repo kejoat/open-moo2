@@ -449,9 +449,10 @@ struct CustomOption {
 struct CustomRaceArt {
     formats::Vga6Palette base_palette{};  // FONTS.LBX palette 9
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
-    std::optional<formats::PalettePart> background_palette{};      // RACEOPT.LBX 4: colours 0..159
-    std::shared_ptr<const render::Sprite> background{};            // RACEOPT.LBX 4
-    std::shared_ptr<const render::Sprite> name_bar{};              // PATCH13.LBX 0
+    std::optional<formats::PalettePart> background_palette{};  // RACEOPT.LBX 4: colours 0..159
+    std::optional<formats::PalettePart> portrait_palette{};    // left from the picture choice, under the 160 colours
+    std::shared_ptr<const render::Sprite> background{};        // RACEOPT.LBX 4
+    std::shared_ptr<const render::Sprite> name_bar{};          // PATCH13.LBX 0
     std::array<std::shared_ptr<const render::Sprite>, 3> boxes{};  // RACEOPT.LBX 1 (available, selected), 5 (disabled)
     std::array<std::shared_ptr<const render::Sprite>, 2> buttons{};  // RACEOPT.LBX 2 clear, 3 accept
     std::shared_ptr<const render::FontSet> fonts{};
@@ -465,7 +466,7 @@ struct CustomRaceArt {
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art(
-    Assets& assets, const sim::RaceRules& rules, std::uint8_t race);
+    Assets& assets, const sim::RaceRules& rules, std::uint8_t race, bool after_picture_choice = true);
 
 inline constexpr std::size_t kCustomNameMaxChars = 15;    // the name field takes at most 15 characters ...
 inline constexpr std::int32_t kCustomNameMaxWidth = 152;  // ... whose advances (with the new one) sum to 152 at most
