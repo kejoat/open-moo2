@@ -223,16 +223,18 @@ TEST_CASE("detect: exact, close, incomplete, unknown", "[content][import]") {
     {
         const fs::path d = root / "close";
         for (int i = 0; i < 20; ++i) {
-            write_file(d / ("MOD" + std::to_string(i) + ".LBX"), "mod");
+            write_file(d / ("MOD" + std::to_string(i) + ".LBX"), dummy("MOD" + std::to_string(i)));
         }
         // Table with 20 more files so that 1 differing file stays below 10 %.
         c::EditionTable big = table;
         for (int i = 0; i < 20; ++i) {
             const std::string n = "MOD" + std::to_string(i) + ".LBX";
-            big.files.push_back({n, 3, openmoo2::sha256_hex("mod"), 3U});
+            big.files.push_back({n, dummy("MOD" + std::to_string(i)).size(),
+                                 openmoo2::sha256_hex(dummy("MOD" + std::to_string(i))), 3U});
         }
         make_game(d, 0);
-        write_file(d / "MOD3.LBX", "MOD");  // same size, different content
+        write_file(d / "MOD3.LBX",
+                   dummy("MOD3").replace(20, 3, "MOD"));  // same size, different content (a sound archive)
         const c::Detection close = c::detect(d, big);
         CHECK(close.match == c::Match::close);
         CHECK(close.importable());

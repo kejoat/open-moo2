@@ -165,10 +165,9 @@ std::vector<SettingRow> make_rows() {
         [](ComfortSettings& v, int german) { v.language = german != 0 ? Language::german : Language::english; },
         kLanguageChoices});
     rows.push_back({G::game, SettingKind::action, {"Other copy of the game...", "Andere Kopie des Spiels..."},
-        {"Opens the screen that imports the data of your own copy of the game again (another folder, disc or disc "
-         "image). The running game is saved first and the program restarts after the import.",
-         "Öffnet den Bildschirm, der die Daten deiner eigenen Kopie des Spiels erneut einliest (anderer Ordner, "
-         "Disc oder Abbild). Das laufende Spiel wird vorher gespeichert; nach dem Import startet das Programm neu."},
+        {"Imports another copy of your game. The running game is saved first; the program restarts afterwards.",
+         "Liest eine andere Kopie deines Spiels ein. Das laufende Spiel wird vorher gespeichert, danach startet das "
+         "Programm neu."},
         [](const ComfortSettings&) { return 0; }, [](ComfortSettings&, int) {}, {}, "import"});
     // clang-format on
     return rows;

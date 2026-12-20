@@ -34,13 +34,16 @@ picture and rules, and before the import there is none; the Classic flag only de
   `shared_ptr` to the `PreparedSource`) and the import takes it with the detection (`ImportOptions::prepared` and
   `::detection`): no second extraction, no second hash pass. The scratch folder goes when the entry is removed, when the
   import is done or when the flow ends. Cost: the ~330 MB stay on disk while the image is listed.
-- **Time** (measured on the owner's PC, 373 files / 325 MB, headless): a check hashes every file once, and the import
-  copies without hashing and reads the copy back once (one hash per copy compares with the source's hash from the
-  check, so it proves the write and that the source did not change). That is two passes over the data instead of four.
-  The debug build is slow (the tests use it, about 3 minutes for the passes before, see `findings.md` in the notes), a
-  release build needs seconds. Progress: the importer's `progress(stage, done, total)` and the new `FileFn` hook (the
-  name of the file in work) feed the bar and the line under it; both may throw `ImportError("cancelled")`, which is how
-  the Stop button ends a check or an import at the next file.
+- **Time** (measured on the owner's PC, 373 files / 325 MB, own copy read-only): a check hashes every file once; the
+  import copies without hashing and reads the copy back once, comparing with the hash from the check (that proves the
+  write and that the source did not change): two passes over the data where there were four (check, a second
+  detection inside the import, hash while copying, read-back). Release build, headless first start: check 1.8 s, copy
+  and verify 4.2 s, 6 s from start to "import finished" (`openmoo2-tool import run` 6.7 s). Debug build
+  (`openmoo2-tool import run`): 83 s before, 51 s after; the debug SHA-256 is about 15 times slower than the release
+  one, which is where the "about a minute" of the independent test came from. Progress: the importer's
+  `progress(stage, done, total)` and the `FileFn` hook (the name of the file in work) feed the bar and the line under
+  it; both may throw `ImportError("cancelled")`, which is how the Stop button ends a check or an import at the next
+  file.
 - **Damaged is not different** (#292): `formats::check_lbx_layout` reads the header and the offset table of every
   archive (a few KB per file) and compares the table's last offset with the real size: cut off, truncated table, not an
   archive, unreadable = *damaged*; a file with an unknown hash and a sound structure stays *different*. `Detection::damaged`
