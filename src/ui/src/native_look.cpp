@@ -779,6 +779,8 @@ std::string upper_utf8(std::string_view utf8) {
             const auto next = static_cast<unsigned char>(out[i + 1]);
             if (next >= 0xA0U && next <= 0xBEU && next != 0xB7U) {  // the lower-case letters of Latin-1
                 out[i + 1] = static_cast<char>(next - 0x20U);
+            } else if (next == 0x9FU) {  // sharp s: two capitals, as long as its two bytes
+                out[i] = out[i + 1] = 'S';
             }
             ++i;
         }

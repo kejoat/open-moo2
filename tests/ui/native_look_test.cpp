@@ -188,7 +188,7 @@ TEST_CASE("native look: buttons act on the release over the pressed button", "[u
 
 TEST_CASE("native look: capitals with umlauts", "[ui][native]") {
     CHECK(ui::upper_utf8("Accept") == "ACCEPT");
-    CHECK(ui::upper_utf8("Zurück, Öl, größer") == "ZURÜCK, ÖL, GRÖßER");
+    CHECK(ui::upper_utf8("Zurück, Öl, größer") == "ZURÜCK, ÖL, GRÖSSER");
 }
 
 TEST_CASE("native look: the help box closes with the next click or key", "[ui][native]") {
