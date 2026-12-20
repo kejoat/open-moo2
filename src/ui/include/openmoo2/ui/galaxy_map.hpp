@@ -223,6 +223,14 @@ public:
     bool navigate(const InputEvent& event);
 
     [[nodiscard]] const MapViewport& viewport() const noexcept { return viewport_; }
+    // Comparison with captures: the original's counters run from the program's start, so a capture shows any phase of
+    // them. A value given here stays at every drawing, whatever this screen's clock does.
+    struct HeldCounters {
+        std::optional<std::uint8_t> lines{};       // MapViewport::animation
+        std::optional<std::uint8_t> pulse{};       // MapViewport::value_pulse
+        std::optional<std::uint8_t> black_hole{};  // MapViewport::black_hole_frame
+    };
+    void hold_counters(const HeldCounters& held) noexcept;
     [[nodiscard]] const GalaxyMapArt* art() const noexcept { return art_.get(); }
     // What a box over the map does with a click or key that is not its own (docs/re/galaxy-map.md "With a box open").
     [[nodiscard]] BoxPass pass_for(const InputEvent& event);
@@ -423,6 +431,8 @@ private:
     MapOverlays overlays_{};
     std::uint32_t ticks_ = 0;  // screen ticks (black hole frames)
     PassClock passes_{};
+    void apply_held_counters() noexcept;
+    HeldCounters held_{};
     std::uint32_t pass_count_ = 0;  // passes of the original since the screen opened
     std::shared_ptr<const GalaxyMapArt> art_;
 };

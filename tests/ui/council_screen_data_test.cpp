@@ -10,10 +10,18 @@
 //
 // `stage` is a CouncilStage name (opening, speech, vote_menu, vote_cast, result, answer_menu, no_result, refused),
 // `human=1` makes the first candidate the human. The leaders' names come from the case file (a local file: they are the
-// player's data and never belong into the repository). The chamber is animated in the original, so only the pixels in
+// player's data and never belong into the repository). Without the frames of the animated pictures only the pixels in
 // the three text colours of either picture are compared (the outline and the background are not), outside the `ignore`
-// rectangles.
+// rectangles. With them every pixel counts:
+//
+//   chamber=<0..9> heads=<frame of every seat> banners=<frame>,<frame> cand=<empire>,<empire> empires=<of every voter>
+//   total=<votes> tally=<a>,<b> own=<the human's votes> [figure=<0..9>]
+//   [steps=<seat or -1>:<empire>:<choice>:<votes>,... at=<n>]
+//
+// These are the original's own counters and votes at the moment of the capture, read from its memory. The human is
+// empire 0; `steps` are the votes of the others in their order and `at` the one shown (stage ai_vote).
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -48,7 +56,7 @@ ui::CouncilStage stage_of(const std::string& name) {
         {"vote_menu", ui::CouncilStage::vote_menu}, {"vote_cast", ui::CouncilStage::vote_cast},
         {"result", ui::CouncilStage::result},       {"answer_menu", ui::CouncilStage::answer_menu},
         {"no_result", ui::CouncilStage::no_result}, {"ceremony", ui::CouncilStage::ceremony},
-        {"refused", ui::CouncilStage::refused},
+        {"refused", ui::CouncilStage::refused},     {"ai_vote", ui::CouncilStage::ai_vote},
     };
     const auto it = names.find(name);
     REQUIRE(it != names.end());
@@ -114,8 +122,22 @@ TEST_CASE("council screens: equal DOSBox captures of the original (needs MOO2_LB
         }
         view.human_race = view.candidate_race[0];
         view.human_leader = leaders[0];
-        view.human_votes = 1;
-        view.total = 1;
+        const auto list_of = [&](const std::string& key) {
+            std::vector<int> out;
+            for (const std::string& n : split(opt.contains(key) ? opt[key] : "", ',')) {
+                out.push_back(std::stoi(n));
+            }
+            return out;
+        };
+        const auto pair_of = [&](const std::string& key, std::array<int, 2> other) {
+            const std::vector<int> v = list_of(key);
+            REQUIRE((v.empty() || v.size() == 2));
+            return v.empty() ? other : std::array<int, 2>{v[0], v[1]};
+        };
+        view.candidate = pair_of("cand", view.candidate);
+        view.human_votes = opt.contains("own") ? std::stoi(opt["own"]) : 1;
+        view.total = opt.contains("total") ? std::stoi(opt["total"]) : 1;
+        view.tally = pair_of("tally", {0, 0});
         view.stardate_x10 = opt.contains("stardate") ? std::stoll(opt["stardate"]) : 35030;
         int empire = 3;
         if (opt.contains("voters")) {
@@ -125,6 +147,15 @@ TEST_CASE("council screens: equal DOSBox captures of the original (needs MOO2_LB
                 v.race = std::stoi(r);
                 v.votes = 1;
                 view.voters.push_back(v);
+            }
+        }
+        if (const auto empires = list_of("empires"); !empires.empty()) {
+            REQUIRE(empires.size() == view.voters.size());
+            for (std::size_t k = 0; k < empires.size(); ++k) {
+                view.voters[k].empire = empires[k];
+                if (empires[k] == view.human) {
+                    view.human_race = view.voters[k].race;
+                }
             }
         }
         auto art = ui::load_council_art(assets, view);
@@ -140,7 +171,24 @@ TEST_CASE("council screens: equal DOSBox captures of the original (needs MOO2_LB
         if (state.outcome.winner >= 0) {
             state.outcome.winner = view.candidate[static_cast<std::size_t>(state.outcome.winner)];
         }
-        state.outcome.tally = {1, 1};
+        state.outcome.tally = pair_of("tally", {1, 1});
+        const bool whole = opt.contains("chamber");
+        if (whole) {
+            state.chamber_frame = static_cast<std::size_t>(std::stoi(opt["chamber"]));
+            const auto heads = list_of("heads");
+            REQUIRE(heads.size() == view.voters.size());
+            for (std::size_t k = 0; k < heads.size(); ++k) {
+                state.head_frame[k] = static_cast<std::size_t>(heads[k]);
+            }
+            const auto banners = pair_of("banners", {0, 0});
+            state.banner_frame = {static_cast<std::size_t>(banners[0]), static_cast<std::size_t>(banners[1])};
+        }
+        for (const std::string& s : split(opt["steps"], ',')) {
+            const auto v = split(s, ':');
+            REQUIRE(v.size() == 4);
+            state.steps.push_back({std::stoi(v[0]), std::stoi(v[1]), std::stoi(v[2]), std::stoi(v[3])});
+        }
+        state.step = opt.contains("at") ? static_cast<std::size_t>(std::stoi(opt["at"])) : 0;
         state.still = opt.contains("still");  // animations off: every pixel counts, not only the texts
         if (opt.contains("step")) {
             state.ceremony_step = static_cast<std::size_t>(std::stoi(opt["step"]));
@@ -149,6 +197,9 @@ TEST_CASE("council screens: equal DOSBox captures of the original (needs MOO2_LB
             for (const std::string& m : split(opt["messages"], ',')) {
                 state.ceremony_messages.push_back(std::stoi(m));
             }
+        }
+        if (opt.contains("figure")) {
+            state.figure_frame.assign(state.ceremony_step + 1, static_cast<std::size_t>(std::stoi(opt["figure"])));
         }
         ui::Surface surface;
         ui::draw_council(surface, **art, view, state);
@@ -200,7 +251,7 @@ TEST_CASE("council screens: equal DOSBox captures of the original (needs MOO2_LB
                     return (r == 239 && g == 162 && b == 12) || (r == 255 && g == 178 && b == 8) ||
                            (r == 69 && g == 45 && b == 4);
                 };
-                if (!state.still && !is_text(c.r, c.g, c.b) &&
+                if (!whole && !state.still && !is_text(c.r, c.g, c.b) &&
                     !is_text(png->rgb[at], png->rgb[at + 1], png->rgb[at + 2])) {
                     continue;
                 }

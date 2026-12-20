@@ -148,6 +148,14 @@ struct Session {
     // Zoom and scroll of the galaxy map (Remake); kept over a turn end, reset with a loaded or new game.
     ui::MapCamera map_camera{};
     ui::MapZoomView map_zoom{};  // the same of Classic
+    // The command points the command summary counted: the map's panel shows them from then on, until an order or a turn
+    // makes another save (`of`) with its own sums (docs/re/galaxy-map.md "The boxes behind the panel values").
+    struct CommandCount {
+        std::shared_ptr<const save::SaveFile> of{};
+        std::int16_t total = 0;
+        std::int16_t used = 0;
+    };
+    CommandCount command_count{};
     // Called after a turn end in which the end-of-game checks found the game over (docs/re/council.md section 6). The
     // score screen and the end clips are not ported: without a hook the program only logs it and the turns go on.
     std::function<void(const GameEnd&)> game_over_hook{};
@@ -217,6 +225,7 @@ struct Session {
         rules_choice_pending = false;
         map_camera = {};
         map_zoom = {};
+        command_count = {};
     }
     // The mode the program runs in (the start parameter): every game starts or is loaded in it, whatever the last one
     // was. Unset in tests: `game_mode` is used as it stands.

@@ -8,7 +8,12 @@
 //
 // Steps: `click:x,y`, `rclick:x,y`, `down:x,y` (the button stays down), `move:x,y`, `k:X` a key (a character, esc or
 // f1..f10, alt+f1..), `tick:N`, `ignore:x,y,w,h` (the capture's mouse pointer), `until:N` after the last step (the
-// capture shows an unknown phase of the animations: up to N ticks until the screen is equal). The whole screen is
+// capture shows an unknown phase of the animations: up to N ticks until the screen is equal), and first of all
+// `lines:N` (0..7), `pulse:N` (0..8), `hole:N` (0..15): the values of the original's counters for the movement lines,
+// the glow of the negative values and the black holes in the capture (they run from the program's start).
+// `planets:N` (0..1599): the counter of the turning planets in a star system box at the capture, `planets:any` tries
+// them all after the steps and the ticks of `until` without the planets' rectangle `box:x,y,w,h`, and prints the one
+// that fits best. The whole screen is
 // compared; the game runs in Classic without options. OPENMOO2_SCREEN_DUMP: diff_dump.hpp.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -16,6 +21,7 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -27,6 +33,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -125,20 +132,43 @@ TEST_CASE("map boxes: the screen equals DOSBox captures of the original (needs M
         stack.set_help_opener([&session](std::size_t record, ui::HelpLook look) {
             return ui::open_help_window(*session.assets, record, look);
         });
+        auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(map->get());
+        REQUIRE(galaxy != nullptr);
+        ui::GalaxyMapScreen::HeldCounters held;
         stack.push(std::move(*map));
         ui::Surface surface;
         stack.draw(surface);
         speed_test::expect_stack_is_still(stack, surface);
         std::vector<render::Rect> ignore;
         int until = 0;
+        std::optional<std::uint32_t> planets;
+        std::optional<render::Rect> any_planets;
         while (words >> word) {
             if (word.starts_with("ignore:")) {
                 const auto r = numbers(word.substr(7), 4);
                 ignore.push_back({r[0], r[1], r[2], r[3]});
                 continue;
             }
+            if (word.starts_with("planets:") && word != "planets:any") {
+                planets = static_cast<std::uint32_t>(std::stoi(word.substr(8)));
+                continue;
+            }
+            if (word.starts_with("box:")) {
+                const auto r = numbers(word.substr(4), 4);
+                any_planets = {r[0], r[1], r[2], r[3]};
+                continue;
+            }
+            if (word == "planets:any") {
+                continue;
+            }
             if (word.starts_with("until:")) {
                 until = std::stoi(word.substr(6));
+                continue;
+            }
+            if (word.starts_with("lines:") || word.starts_with("pulse:") || word.starts_with("hole:")) {
+                const auto value = static_cast<std::uint8_t>(std::stoi(word.substr(word.find(':') + 1)));
+                (word[0] == 'l' ? held.lines : (word[0] == 'p' ? held.pulse : held.black_hole)) = value;
+                galaxy->hold_counters(held);
                 continue;
             }
             run_step(stack, word);
@@ -178,12 +208,40 @@ TEST_CASE("map boxes: the screen equals DOSBox captures of the original (needs M
             best = differ;
             nearest = surface;
         };
-        compare();
-        for (int left = until; left > 0 && differ != 0; --left) {
-            stack.tick();
+        const auto set_planets = [&](std::uint32_t value) {
+            session.assets->running_frames()->system = value;
             stack.draw(surface);
+        };
+        if (planets) {
+            set_planets(*planets);
+        }
+        if (any_planets) {
+            ignore.push_back(*any_planets);
+        }
+        compare();
+        int ticks = 0;
+        for (; ticks < until && differ != 0; ++ticks) {
+            stack.tick();
+            if (planets) {
+                set_planets(*planets);
+            } else {
+                stack.draw(surface);
+            }
             speed_test::expect_stack_is_still(stack, surface);
             compare();
+        }
+        if (any_planets) {
+            WARN(capture << ": " << ticks << " ticks, " << best << " pixels differ without the planets");
+            ignore.pop_back();
+            best = 640 * 480 + 1;
+            std::uint32_t found = 0;
+            for (std::uint32_t value = 0; value < 1600 && best != 0; ++value) {
+                const int before = best;
+                set_planets(value);
+                compare();
+                found = best < before ? value : found;
+            }
+            WARN(capture << ": planets " << found);
         }
         const formats::Palette pal = nearest.rgb_palette();
         test::dump_screen_case(capture, nearest, pal, *png);

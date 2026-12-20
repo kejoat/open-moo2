@@ -128,6 +128,10 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
             } else if (word == "pulse=any") {
                 dials.push_back({key, ui::kValuePulseTop + 1,
                                  [](ui::MapViewport& m, int k) { m.value_pulse = static_cast<std::uint8_t>(k); }});
+            } else if (key == "pulse" && v.size() == 1) {  // the counter's value at the picture
+                viewport.value_pulse = static_cast<std::uint8_t>(v[0]);
+            } else if (key == "hole" && v.size() == 1) {
+                viewport.black_hole_frame = static_cast<std::uint8_t>(v[0]);
             } else if (word == "hole=any") {
                 dials.push_back({key, static_cast<int>(ui::kBlackHoleFrames),
                                  [](ui::MapViewport& m, int k) { m.black_hole_frame = static_cast<std::uint8_t>(k); }});

@@ -101,6 +101,9 @@ ui::Transition summary_box(Session& session, sim::TurnState& state, const sim::T
         return failed("command summary", !art ? art.error() : fonts.error());
     }
     const sim::CommandSummary summary = sim::command_summary(state, rules, static_cast<sim::PlayerId>(session.viewer));
+    session.command_count = {.of = session.save,
+                             .total = static_cast<std::int16_t>(summary.total),
+                             .used = static_cast<std::int16_t>(summary.used)};
     return ui::Transition::push(std::make_unique<ui::SummaryBoxScreen>(*art, *fonts, r_text(session, kRTitle),
                                                                        command_summary_text(session, state, summary)));
 }

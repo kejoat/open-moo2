@@ -71,7 +71,12 @@ The other three (*verified* 2026-12-19, save bytes equal; #248):
 | transport | the fleet orbits a star with an own colony and has transports | the marked transports land their marines (4 infantry each) in grid order until the barracks are full; each unloaded ship is gone (`UnloadTransports`). More than one own colony there: the planet choice with E 463 as title, a planet that does not fit E 571. No transport marked: H 0x20, the wrong text (option `fix.ui.no_transport_text` shows H 0xE3) |
 | attack | the star's portal byte +0x40 has the empire's bit, the first ship in table order is a warship and not already ordered there | asks with the number of marked ships; YES orders them through the portal to the extra star (`PortalAttack`); NO leaves the marks. Nothing marked: H 0xE6 (*static*) |
 
-Black rows (*verified* 2026-12-19, #285, corrected #235 with 28 captures): before it draws the pictures the original blacks out, for every button, the last row of the frame piece above it and its own first row, and its own last row and the one below it (four rows, from 4 pixels in from the button's left edge for the button's width less 11 pixels: the pipe at the right edge and the last pixels before it show the map), so the map's stars do not show there. A panel with **one** button (CLOSE only: a foreign fleet, a fleet in transit) at the lower edge also blacks rows 420 and 421, a panel with several buttons keeps them (*verified*, cause not known; the earlier idea 'F1 against click' was wrong: the captures differ by the number of buttons). A few corner pixels of the pictures stay black (list in `draw_fleet_panel`: small box dx/dy 5,2 7,30 9,30 and, with one button, 4,30 and 188,3; large 7,1 and 8,29). Not reproduced: on panels at the top or on the left side the corner that faces the middle of the map (about 11 pixels, e.g. columns 4 to 8, rows 1 to 4 of the button's top left on a right-hand panel at the top): the picture's colours show in the remake; those spots stay masked as small rectangles in the case lists.
+Black areas (*verified* 2026-12-20, #235; 28 panel captures, 12 whole screens): before it draws the pictures the original blacks out the place
+of a button with the row above and the row below it, from 4 pixels in from the button's left edge for the button's width less 11 pixels (the
+pipe at the right edge and the last pixels before it show the map). So the map's stars do not show where a button picture is transparent: in its round corners.
+**The last of several buttons (CLOSE) is left out**: it has black only in the two rows its neighbour's area covers, its corners show the map, and at the
+lower edge rows 420 and 421 keep it. The only button of a panel (a foreign fleet, a fleet in transit) is blacked out. Nothing is cleared under the other pieces: the map shows through the
+transparent corners of the frame.
 
 ## Texts and colours (*verified*)
 
@@ -131,7 +136,7 @@ by `MoveShips`. Check: the order case "reroute" (every byte of the ship records 
 
 ## Not done / open
 
-- The corner pixels of the buttons on panels at the top or the left side ("Black rows" above), and the black between the buttons of a large box with six buttons.
+- The black between the buttons of a large box with six buttons (no capture).
 - The colonise and outpost buttons also look at the destination of an ordered fleet, so the outpost button shows for the extra star
   (*verified* once); not reproduced.
 - The selected fleet's icon blinking on the map.

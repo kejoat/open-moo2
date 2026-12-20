@@ -207,6 +207,29 @@ std::array<int, 2> shown_tally(const sim::CouncilView& view, const CouncilState&
     return t;
 }
 
+// Who votes at this moment: one of the others in his turn, the human from his menu until the count; -1 nobody.
+int voting_empire(const sim::CouncilView& view, const CouncilState& state) {
+    if (state.stage == CouncilStage::vote_menu || state.stage == CouncilStage::vote_cast) {
+        return view.human;
+    }
+    const bool voting = state.stage == CouncilStage::ai_vote && state.step < state.steps.size();
+    return voting ? state.steps[state.step].empire : -1;
+}
+
+// The seat of that empire, -1 when it has none (a candidate).
+int speaking_seat(const sim::CouncilView& view, const CouncilState& state) {
+    const int empire = voting_empire(view, state);
+    if (empire >= 0 && state.stage == CouncilStage::ai_vote) {
+        return state.steps[state.step].voter;
+    }
+    for (std::size_t k = 0; empire >= 0 && k < view.voters.size() && k < kCouncilSeats; ++k) {
+        if (view.voters[k].empire == empire) {
+            return static_cast<int>(k);
+        }
+    }
+    return -1;
+}
+
 std::string stage_text(const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state) {
     CouncilTextArgs args;
     std::size_t message = 0;
@@ -453,13 +476,12 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
     if (art.palette) {
         surface.apply(*art.palette);
     }
-    if (!art.chamber_frames.empty()) {
-        // The delta frames: frame f is frames 0 .. f drawn in order.
-        for (std::size_t f = 0; f <= std::min(state.chamber_frame, art.chamber_frames.size() - 1); ++f) {
-            surface.draw(*art.chamber_frames[f], {0, 0});
-        }
-    } else if (art.chamber) {
+    if (art.chamber) {
         surface.draw(*art.chamber, {0, 0});
+    }
+    // Every frame holds its changes against frame 0, not against the frame before it.
+    if (!state.still && state.chamber_frame > 0 && state.chamber_frame < art.chamber_frames.size()) {
+        surface.draw(*art.chamber_frames[state.chamber_frame], {0, 0});
     }
     if (state.stage == CouncilStage::ceremony) {
         // No head line and no banners: the voters whose figure has not come yet sit in their windows (idle heads, a
@@ -485,8 +507,7 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
         return;
     }
     // The voter who speaks now shows the speaking head on its current frame.
-    const bool speaking = state.stage == CouncilStage::ai_vote && state.step < state.steps.size();
-    const int speaker = speaking ? state.steps[state.step].voter : -1;
+    const int speaker = speaking_seat(view, state);
     for (std::size_t k = 0; k < view.voters.size() && k < kCouncilSeats; ++k) {
         const auto* head = &art.idle[k];
         if (static_cast<int>(k) == speaker && art.speaking[k]) {
@@ -539,22 +560,17 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
 void animate_council(const CouncilArt& art, const sim::CouncilView& view, CouncilState& state) {
     const auto next = [](std::size_t frame, std::size_t count) { return count > 1 ? (frame + 1) % count : 0; };
     if (!state.still) {
-        state.chamber_frame = next(state.chamber_frame, art.chamber_frames.size());
+        // Frame 0 is only the ground of the others: the frames 1 .. 9 go round.
+        state.chamber_frame = std::max<std::size_t>(next(state.chamber_frame, art.chamber_frames.size()), 1);
     }
-    const bool voting = state.stage == CouncilStage::ai_vote && state.step < state.steps.size();
-    if (voting) {
-        const CouncilVoteStep& step = state.steps[state.step];
-        if (step.voter >= 0 && static_cast<std::size_t>(step.voter) < kCouncilSeats) {
-            const auto k = static_cast<std::size_t>(step.voter);
-            state.head_frame[k] = next(state.head_frame[k], art.speaking_frames[k].size());
-        }
+    // The empire that votes now: its head or, for a candidate, its banner moves.
+    const int voting = voting_empire(view, state);
+    if (const int seat = speaking_seat(view, state); seat >= 0) {
+        const auto k = static_cast<std::size_t>(seat);
+        state.head_frame[k] = next(state.head_frame[k], art.speaking_frames[k].size());
     }
     for (std::size_t side = 0; side < 2; ++side) {
-        // The candidate who votes now (a candidate's own vote, or the human's menu) is the one whose banner moves.
-        const bool own_vote =
-            voting && state.steps[state.step].voter < 0 && state.steps[state.step].empire == view.candidate[side];
-        const bool human_menu = state.stage == CouncilStage::vote_menu && view.candidate[side] == view.human;
-        if (own_vote || human_menu) {
+        if (voting >= 0 && voting == view.candidate[side]) {
             state.banner_frame[side] = next(state.banner_frame[side], art.banner_frames[side].size());
         }
     }

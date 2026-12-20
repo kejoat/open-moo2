@@ -329,19 +329,16 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
     if (large) {
         surface.pixels().fill_rect(track, 0);  // black, the pictures leave it open
     }
-    // The original blacks out two rows at the top and two at the bottom of every button before it draws the pictures
-    // (the last row of the frame piece above and the first of the button; the last of the button and the one below):
-    // the map's stars do not show there where a picture is transparent. The rows stop 8 pixels short of the button's
-    // width (verified with 28 captures: the pipe at the right edge and the last pixels before it show the map).
-    // A panel with one button only (the fleet of another empire, or a fleet in transit) also blacks the two last rows
-    // of the map window, one with several buttons does not (verified; the cause is not known).
-    for (std::size_t k = 0; k < layout.buttons.size(); ++k) {
+    // The original blacks out the place of every button with the row above and the row below it before it draws the
+    // pictures: the map does not show where a picture is transparent. The area stops 8 pixels short of the button's
+    // width (verified with 33 captures: the pipe at the right edge and the last pixels before it show the map).
+    // The last of several buttons (CLOSE) is left out, so it has black only in the two rows its neighbour's area covers
+    // and keeps the last rows of the map window (verified; the cause is not known).
+    const std::size_t cleared = std::max<std::size_t>(layout.buttons.size(), 2) - 1;
+    for (std::size_t k = 0; k < std::min(cleared, layout.buttons.size()); ++k) {
         const render::Rect b = layout.button(k);
-        for (const std::int32_t y : {b.y - 1, b.y, b.y + b.h - 1, b.y + b.h}) {
-            if (y >= kMapTop && (layout.buttons.size() == 1 || y < kMapBottom - 1)) {
-                surface.pixels().fill_rect({b.x + 4, y, b.w - 11, 1}, 0);
-            }
-        }
+        const std::int32_t top = std::max(b.y - 1, kMapTop);
+        surface.pixels().fill_rect({b.x + 4, top, b.w - 11, b.y + b.h + 1 - top}, 0);
     }
     draw_sprite(surface, large ? art.name_large : art.name_small, {box.x, box.y});
     surface.set_clip({0, std::max(box.y + kPanelNameHeight, kMapTop), window.x2,
@@ -354,24 +351,6 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
     for (std::size_t k = 0; k < layout.buttons.size(); ++k) {
         const auto& frames = art.buttons[large ? 1 : 0][static_cast<std::size_t>(layout.buttons[k])];
         draw_sprite(surface, frames[0], {layout.button(k).x, layout.button(k).y});
-    }
-    // Pixels of the buttons' round corners that the original keeps black although the picture has colour there
-    // (found by comparing 28 captures; the rest of the corners is black in the pictures already). The last two pixels
-    // of the small list belong to panels with a single button only, like the black rows at the lower edge.
-    constexpr std::array<render::Point, 3> kSmallCorners = {{{5, 2}, {7, 30}, {9, 30}}};
-    constexpr std::array<render::Point, 2> kSingleCorners = {{{4, 30}, {188, 3}}};
-    constexpr std::array<render::Point, 2> kLargeCorners = {{{7, 1}, {8, 29}}};
-    for (std::size_t k = 0; k < layout.buttons.size(); ++k) {
-        const render::Rect b = layout.button(k);
-        const auto black = [&](const render::Point& c) { surface.pixels().put({b.x + c.x, b.y + c.y}, 0); };
-        if (large) {
-            std::ranges::for_each(kLargeCorners, black);
-        } else {
-            std::ranges::for_each(kSmallCorners, black);
-            if (layout.buttons.size() == 1) {
-                std::ranges::for_each(kSingleCorners, black);
-            }
-        }
     }
     if (view.own()) {
         draw_sprite(surface, art.all[0], {layout.all_button().x, layout.all_button().y});
