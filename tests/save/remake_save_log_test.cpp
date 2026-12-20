@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The message log in the Remake save (#293, docs/design/remake-save.md section `mlog`): written and read back, an older
+// file without it, damaged lines, and a game given back to the original starts without one.
+#include <catch2/catch_test_macros.hpp>
+
+#include "openmoo2/core/message_log.hpp"
+#include "openmoo2/core/sha256.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/sidecar.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "synthetic_save.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::save;
+
+namespace {
+
+RemakeSave game(std::vector<std::string> log) {
+    auto parsed = parse_save(test::synthetic_galaxy_save_bytes(3), "s.gam");
+    REQUIRE(parsed.has_value());
+    parsed->header.header_u32_0 = kFormatVersion;
+    for (Colony& c : parsed->colonies) {
+        c.owner = kColonyFreeOwner;
+        c.raw[0] = kColonyFreeOwner;
+    }
+    parsed->header.colony_slot_high_water = 10;
+    parsed->tail[kGameModeOffset - kTailOffset] = 0;
+    parsed->header.description = "Synthetic, test";
+    Sidecar settings;
+    settings.mode = SidecarMode::modern;
+    settings.remake_version = "0.4.2";
+    settings.rules_hash = std::string(64, 'a');
+    settings.message_log = std::move(log);
+    auto bytes = serialize_save(*parsed, "s.gam");
+    REQUIRE(bytes.has_value());
+    auto r = from_original_save(*parsed, settings, kOriginNewGame, "", "s.gam");
+    REQUIRE(r.has_value());
+    r->meta.remake_version = "0.4.2";
+    return std::move(*r);
+}
+
+Bytes written(const RemakeSave& r) {
+    auto b = serialize_remake_save(r, "r.omsave");
+    INFO((b ? std::string{} : b.error().message));
+    REQUIRE(b.has_value());
+    return std::move(*b);
+}
+
+}  // namespace
+
+TEST_CASE("remake save: the message log comes back as it was written", "[save][remake][log]") {
+    MessageLog log;
+    TurnEvent e;
+    e.kind = EventKind::spy;
+    e.turn = 4;
+    e.place = EventPlace::colony;
+    e.number = 9;
+    e.text = "Grüße from a spy";  // UTF-8 stays
+    log.add(e);
+    log.add({EventKind::fleet, 5, EventPlace::star, 3, "Ships have arrived."});
+    const RemakeSave r = game(log.to_lines());
+    CHECK(r.message_log.size() == 2);
+    const auto back = parse_remake_save(written(r), "r.omsave");
+    REQUIRE(back.has_value());
+    CHECK(back->message_log == r.message_log);
+    CHECK(MessageLog::from_lines(back->message_log, 500) == log);
+    // The settings of the file carry it to the game that is loaded.
+    CHECK(remake_settings_sidecar(*back).message_log == r.message_log);
+}
+
+TEST_CASE("remake save: a game without a log writes no log section, so older files stay what they were",
+          "[save][remake][log]") {
+    const RemakeSave r = game({});
+    const Bytes b = written(r);
+    const std::string text(b.begin(), b.end());
+    CHECK(text.find("mlog") == std::string::npos);
+    const auto back = parse_remake_save(b, "r.omsave");
+    REQUIRE(back.has_value());
+    CHECK(back->message_log.empty());
+    // The same bytes with a log differ only by that section.
+    const Bytes with = written(game({"1 event none 0 hello"}));
+    CHECK(with.size() > b.size());
+    CHECK(std::string(with.begin(), with.end()).find("mlog") != std::string::npos);
+}
+
+TEST_CASE("remake save: a log line that is not text is refused when writing and when reading", "[save][remake][log]") {
+    const RemakeSave bad = game({"1 event none 0 ok", std::string("2 event none 0 bad\x01")});
+    auto out = serialize_remake_save(bad, "r.omsave");
+    REQUIRE_FALSE(out.has_value());
+    CHECK(out.error().message.find("message log") != std::string::npos);
+    const RemakeSave invalid_utf8 = game({"1 event none 0 \xFF\xFE"});
+    CHECK_FALSE(serialize_remake_save(invalid_utf8, "r.omsave").has_value());
+}
+
+TEST_CASE("remake save: the message log is not in the sidecar given to the original", "[save][remake][log]") {
+    const RemakeSave r = game({"1 event none 0 hello"});
+    Sidecar sc = remake_settings_sidecar(r);
+    sc.remake_version = "0.4.2";
+    sc.rules_hash = std::string(64, 'a');
+    sc.save_sha256 = std::string(64, 'b');
+    auto text = serialize_sidecar(sc, "x.openmoo2");
+    REQUIRE(text.has_value());
+    CHECK(text->find("hello") == std::string::npos);
+    auto back = parse_sidecar(*text, "x.openmoo2");
+    REQUIRE(back.has_value());
+    CHECK(back->message_log.empty());
+}

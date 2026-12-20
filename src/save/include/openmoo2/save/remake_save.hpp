@@ -133,7 +133,8 @@ struct RemakeSave {
     std::vector<std::pair<std::string, std::string>> rand_unknown{};
     std::vector<RemakeTable> tables{};
     std::vector<RemakeBlob> blobs{};
-    std::vector<std::string> journal{};  // "<stardate x 10> <command text>", oldest first
+    std::vector<std::string> journal{};      // "<stardate x 10> <command text>", oldest first
+    std::vector<std::string> message_log{};  // `mlog`: one line per message of the message log (#293), oldest first
     std::vector<RemakeSection> unknown_sections{};
     bool from_newer = false;  // minor version above the reader's: the caller warns
 

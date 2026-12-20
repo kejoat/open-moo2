@@ -11,6 +11,13 @@ namespace openmoo2 {
 
 inline constexpr int kAutosaveSlotsMin = 1;
 inline constexpr int kAutosaveSlotsMax = 10;
+// Run turns (#294): how many turns one run may take at most; message log (#293): how many messages it keeps.
+inline constexpr int kRunLimitMin = 1;
+inline constexpr int kRunLimitMax = 100;
+inline constexpr int kRunLimitDefault = 20;
+inline constexpr int kLogKeepMin = 50;
+inline constexpr int kLogKeepMax = 2000;
+inline constexpr int kLogKeepDefault = 500;
 
 struct ComfortFeatures {
     // On by default: nothing looks or happens differently until the player presses the key or turns the wheel.
@@ -22,6 +29,21 @@ struct ComfortFeatures {
     bool turn_warning = false;  // a question before ending a turn with idle colonies or without a research project
     bool tooltips = false;      // a short explanation when the pointer rests on a picture without a text
     int autosave_slots = 1;     // how many files "auto-save every turn" keeps (1 = the last turn only)
+    // The message log (#293) and "run turns" (#294). A key and a window that wait for the player: on by default.
+    bool message_log = true;  // M opens the log of the last turns; the turns are recorded
+    bool run_turns = true;    // Shift + T ends turns one after the other until something wants the player
+    int log_keep = kLogKeepDefault;
+    int run_limit = kRunLimitDefault;
+    // What stops a run, besides every question (a research choice, an empty build list, a colonise question, an offer
+    // or a request of an empire, conquered people, a tactical battle, the end of the game), which always stops it.
+    bool stop_arrivals = true;   // a ship of the empire arrived at a star
+    bool stop_fleets = true;     // a fleet of another empire is new at a star with a colony of the empire
+    bool stop_battles = true;    // a battle was fought, a colony or ships were lost
+    bool stop_diplomacy = true;  // an empire says something, a treaty changes
+    bool stop_leaders = true;    // a leader reached a new level, was dismissed or joins
+    bool stop_spies = true;      // a report of the spies
+    bool stop_events = true;     // a random event, a monster, a wave of invaders
+    bool stop_summary = true;    // the turn summary opens (the player's own switches of the original decide that)
 
     // Every comfort off: what Classic uses.
     [[nodiscard]] static constexpr ComfortFeatures none() noexcept {
@@ -31,7 +53,19 @@ struct ComfortFeatures {
                 .wheel_lists = false,
                 .turn_warning = false,
                 .tooltips = false,
-                .autosave_slots = kAutosaveSlotsMin};
+                .autosave_slots = kAutosaveSlotsMin,
+                .message_log = false,
+                .run_turns = false,
+                .log_keep = kLogKeepDefault,
+                .run_limit = kRunLimitDefault,
+                .stop_arrivals = false,
+                .stop_fleets = false,
+                .stop_battles = false,
+                .stop_diplomacy = false,
+                .stop_leaders = false,
+                .stop_spies = false,
+                .stop_events = false,
+                .stop_summary = false};
     }
     friend bool operator==(const ComfortFeatures&, const ComfortFeatures&) = default;
 };
@@ -46,7 +80,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 6> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 16> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; F1 shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; F1 zeigt die Liste der Tasten."},
@@ -64,6 +98,36 @@ inline constexpr std::array<ComfortFlag, 6> kComfortFlags{{
     {"tooltips", &ComfortFeatures::tooltips, "Tooltips", "Kurzhilfen",
      "Explain a picture without a text when the pointer rests on it.",
      "Erklärt Bilder ohne Text, sobald der Mauszeiger darauf ruht."},
+    {"message_log", &ComfortFeatures::message_log, "Message log", "Meldungsprotokoll",
+     "M opens the messages of the last turns, newest first; a click goes to the place.",
+     "M öffnet die Meldungen der letzten Spielzüge, die neuesten zuerst; ein Klick führt zum Ort."},
+    {"run_turns", &ComfortFeatures::run_turns, "Run turns", "Spielzüge durchlaufen",
+     "Shift + T ends turns one after the other until something wants you; any key or click stops it.",
+     "Umschalt + T beendet Spielzüge nacheinander, bis etwas dich braucht; jede Taste oder Klick hält es an."},
+    {"stop_arrivals", &ComfortFeatures::stop_arrivals, "Running stops: arrivals", "Durchlauf hält: Ankünfte",
+     "Running turns stops when one of your ships has arrived at a star.",
+     "Der Durchlauf hält an, wenn eines deiner Schiffe an einem Stern angekommen ist."},
+    {"stop_fleets", &ComfortFeatures::stop_fleets, "Running stops: other fleets", "Durchlauf hält: fremde Flotten",
+     "Running turns stops when a fleet of another empire is new at a star with your colony.",
+     "Der Durchlauf hält an, wenn eine fremde Flotte neu an einem Stern mit deiner Kolonie steht."},
+    {"stop_battles", &ComfortFeatures::stop_battles, "Running stops: battles", "Durchlauf hält: Kämpfe",
+     "Running turns stops after a battle, a lost colony or lost ships.",
+     "Der Durchlauf hält nach einem Kampf, einer verlorenen Kolonie oder verlorenen Schiffen an."},
+    {"stop_diplomacy", &ComfortFeatures::stop_diplomacy, "Running stops: diplomacy", "Durchlauf hält: Diplomatie",
+     "Running turns stops when another empire speaks to you or a treaty changes.",
+     "Der Durchlauf hält an, wenn ein anderes Reich zu dir spricht oder sich ein Vertrag ändert."},
+    {"stop_leaders", &ComfortFeatures::stop_leaders, "Running stops: leaders", "Durchlauf hält: Anführer",
+     "Running turns stops when a leader reaches a new level, is dismissed or joins you.",
+     "Der Durchlauf hält an, wenn ein Anführer eine neue Stufe erreicht, entlassen wird oder zu dir stößt."},
+    {"stop_spies", &ComfortFeatures::stop_spies, "Running stops: spies", "Durchlauf hält: Spione",
+     "Running turns stops when your spies or those of others report something.",
+     "Der Durchlauf hält an, wenn deine Spione oder die anderer etwas melden."},
+    {"stop_events", &ComfortFeatures::stop_events, "Running stops: events", "Durchlauf hält: Ereignisse",
+     "Running turns stops at a random event, a monster or a wave of invaders.",
+     "Der Durchlauf hält bei einem Zufallsereignis, einem Monster oder einer Invasionswelle an."},
+    {"stop_summary", &ComfortFeatures::stop_summary, "Running stops: turn summary", "Durchlauf hält: Übersicht",
+     "Running turns stops when the turn summary would open by itself.",
+     "Der Durchlauf hält an, wenn sich die Übersicht des Spielzugs von selbst öffnen würde."},
 }};
 
 }  // namespace openmoo2

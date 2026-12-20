@@ -9,6 +9,7 @@
 
 #include "battle_questions.hpp"
 #include "event_films.hpp"
+#include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
@@ -243,6 +244,7 @@ StoryValues story_values(const sim::StoryArgs& g, int viewer, const StoryNames& 
 void collect_turn_reports(Session& session, sim::TurnState& state) {
     session.pending_reports.clear();
     session.pending_news.clear();
+    session.news_events.clear();
     session.pending_invaders = sim::invader_notice(state.ships, state.num_ships, state.stars, state.stardate,
                                                    state.invaders.last_attack, session.viewer, state.rng);
     if (!session.files || !session.assets || !session.save) {
@@ -318,6 +320,7 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
                               it.kind, it.story_entry, done.missing_code);
             continue;
         }
+        session.news_events.push_back(news_event(session, state, it.args, done.text));  // the message log (#293)
         session.pending_news.push_back(
             {it.kind,
              broadcast ? message_entry(files, archive, static_cast<std::size_t>(it.intro_entry)) : std::string{},

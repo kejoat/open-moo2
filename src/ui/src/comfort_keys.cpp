@@ -15,7 +15,8 @@ constexpr std::array<std::string_view, 11> kMainScreens{
     "fleet-panel", "research-box",  "star-system-popup", "info"};
 
 // Screens where F1 has no effect: the list itself, the settings, their help boxes and what plays by itself.
-constexpr std::array<std::string_view, 5> kNoHelp{"video", "settings", "help-box", "key-help", "turn-battles"};
+constexpr std::array<std::string_view, 7> kNoHelp{"video",        "settings",  "help-box",   "key-help",
+                                                  "turn-battles", "run-turns", "message-log"};
 
 constexpr std::array<std::string_view, 7> kWheelLists{"colonies-list", "planets-list", "fleets",     "fleet-panel",
                                                       "refit-ships",   "info",         "ship-design"};
@@ -34,7 +35,7 @@ constexpr std::array<LetterKey, 8> kMapLetters{{{'c', ComfortAction::colonies},
                                                 {'s', ComfortAction::research},
                                                 {'t', ComfortAction::end_turn}}};
 
-constexpr std::array<KeyHelp, 19> kHelp{{
+constexpr std::array<KeyHelp, 21> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -45,6 +46,9 @@ constexpr std::array<KeyHelp, 19> kHelp{{
     {"S  or  F8", "S  oder  F8", "Research", "Forschung", &ComfortFeatures::screen_keys},
     {"D", "D", "Ship design", "Schiffsentwurf", nullptr},
     {"T", "T", "End the turn", "Spielzug beenden", &ComfortFeatures::screen_keys},
+    {"M", "M", "Message log", "Meldungsprotokoll", &ComfortFeatures::message_log},
+    {"Shift + T", "Umschalt + T", "Run turns until something happens", "Spielzüge durchlaufen, bis etwas geschieht",
+     &ComfortFeatures::run_turns},
     {"G", "G", "Save, load, quit", "Speichern, laden, beenden", nullptr},
     {"Tab", "Tab", "Next colony that builds nothing", "Nächste Kolonie ohne Bauauftrag", &ComfortFeatures::idle_keys},
     {"Shift + Tab", "Umschalt + Tab", "Next fleet without orders", "Nächste Flotte ohne Befehl",
@@ -133,6 +137,14 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
             return ComfortAction::next_colony;
         }
         return std::nullopt;
+    }
+    if (event.key == Key::character && screen == kMap) {
+        if (on.run_turns && event.shift && event.character == 't') {
+            return ComfortAction::run_turns;
+        }
+        if (on.message_log && !event.shift && event.character == 'm') {
+            return ComfortAction::message_log;
+        }
     }
     if (event.key == Key::character && on.screen_keys && screen == kMap) {
         const auto found = std::ranges::find(kMapLetters, event.character, &LetterKey::letter);

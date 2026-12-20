@@ -187,6 +187,10 @@ ComfortParse parse_comfort_settings(std::string_view text) {
             flag(s.overlays.list_growth);
         } else if (key == "autosave_slots") {
             number(s.comforts.autosave_slots, kAutosaveSlotsMin, kAutosaveSlotsMax);
+        } else if (key == "log_keep") {
+            number(s.comforts.log_keep, kLogKeepMin, kLogKeepMax);
+        } else if (key == "run_limit") {
+            number(s.comforts.run_limit, kRunLimitMin, kRunLimitMax);
         } else if (const auto comfort = std::ranges::find(kComfortFlags, key, &ComfortFlag::key);
                    comfort != kComfortFlags.end()) {
             flag(s.comforts.*(comfort->member));
@@ -227,6 +231,10 @@ std::string format_comfort_settings(const ComfortSettings& s) {
     }
     more += std::format("# How many files auto_save_every_turn keeps, {} to {}.\nautosave_slots = {}\n",
                         kAutosaveSlotsMin, kAutosaveSlotsMax, s.comforts.autosave_slots);
+    more += std::format("# How many messages the log keeps, {} to {}.\nlog_keep = {}\n", kLogKeepMin, kLogKeepMax,
+                        s.comforts.log_keep);
+    more += std::format("# How many turns one run of turns may take at most, {} to {}.\nrun_limit = {}\n", kRunLimitMin,
+                        kRunLimitMax, s.comforts.run_limit);
     std::string remembered;
     if (s.last_rules_classic || s.last_rules_remake) {
         remembered =

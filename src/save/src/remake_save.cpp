@@ -144,6 +144,11 @@ bool is_journal_line(std::string_view s) {
     return !s.empty() && s.size() <= kSidecarCommandMax &&
            std::ranges::all_of(s, [](char ch) { return ch >= 0x20 && ch <= 0x7E; });
 }
+constexpr std::size_t kLogLineMax = 1024;
+bool is_log_line(std::string_view s) {
+    return !s.empty() && s.size() <= kLogLineMax &&
+           std::ranges::all_of(s, [](char ch) { return static_cast<unsigned char>(ch) >= 0x20 && ch != 0x7F; });
+}
 bool is_tag_char(char c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == ' ';
 }
@@ -432,6 +437,12 @@ private:
                 return e;
             }
             return journal(s);
+        }
+        if (tag == "mlog") {
+            if (auto e = once(s, seen_mlog_)) {
+                return e;
+            }
+            return message_log(s);
         }
         if (is_critical(s.tag)) {
             return err(RemakeErrorCode::unknown_section, s.at,
@@ -736,12 +747,41 @@ private:
         return std::nullopt;
     }
 
+    // The message log (#293): UTF-8 lines; a line that is not printable text is an error, what a line means is the
+    // reader's of the log (core/message_log.hpp), which skips lines it does not know.
+    std::optional<RemakeError> message_log(const Section& s) {
+        if (s.payload.size() > kRemakeMaxTextSection) {
+            return err(RemakeErrorCode::too_large, s.at,
+                       std::format("message log of {} bytes, at most {}", s.payload.size(), kRemakeMaxTextSection));
+        }
+        const std::string_view text(reinterpret_cast<const char*>(s.payload.data()),  // NOLINT(*-reinterpret-cast)
+                                    s.payload.size());
+        std::size_t pos = 0;
+        int line_no = 0;
+        while (pos < text.size()) {
+            const std::size_t eol = std::min(text.find('\n', pos), text.size());
+            const std::string_view line = text.substr(pos, eol - pos);
+            pos = eol + 1;
+            ++line_no;
+            if (line.empty()) {
+                continue;
+            }
+            if (!is_log_line(line) || !decode_utf8(line)) {
+                return err(RemakeErrorCode::bad_value, s.at,
+                           std::format("message log line {}: not text (UTF-8, 1..{} bytes, no control characters)",
+                                       line_no, kLogLineMax));
+            }
+            out_.message_log.emplace_back(line);
+        }
+        return std::nullopt;
+    }
+
     Span data_;
     std::string_view name_;
     RemakeReadOptions opt_;
     std::vector<Section> sections_{};
     RemakeSave out_{};
-    bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false;
+    bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false, seen_mlog_ = false;
 };
 
 // ---- writing ----
@@ -886,6 +926,10 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     for (const std::string& line : save.journal) {
         e = e ? e : check(is_journal_line(line), name, std::format("journal line \"{}\" is not a command line", line));
     }
+    for (const std::string& line : save.message_log) {
+        e = e ? e
+              : check(is_log_line(line) && decode_utf8(line), name, "a message log line is not printable UTF-8 text");
+    }
     if (e) {
         return Unexpected{*e};
     }
@@ -1014,9 +1058,22 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         }
         w.section(out, "jrnl", journal);
     }
+    if (!save.message_log.empty()) {
+        std::string log;
+        for (const std::string& line : save.message_log) {
+            log += line;
+            log += '\n';
+        }
+        if (log.size() > kRemakeMaxTextSection) {
+            return Unexpected{
+                make_error(RemakeErrorCode::too_large, name, 0,
+                           std::format("a message log of {} bytes, at most {}", log.size(), kRemakeMaxTextSection))};
+        }
+        w.section(out, "mlog", log);
+    }
     for (const RemakeSection& s : save.unknown_sections) {
         const std::string tag = tag_text(s.tag);
-        if (!std::ranges::all_of(s.tag, is_tag_char) || is_critical(s.tag) || tag == "jrnl") {
+        if (!std::ranges::all_of(s.tag, is_tag_char) || is_critical(s.tag) || tag == "jrnl" || tag == "mlog") {
             return Unexpected{make_error(RemakeErrorCode::bad_value, name, 0,
                                          std::format("kept section \"{}\" is not an ancillary section", tag))};
         }
@@ -1061,6 +1118,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.meta.options = settings->options;
         out.meta.rules_hash = settings->rules_hash;
         out.journal = settings->journal;
+        out.message_log = settings->message_log;
         out.invader_prices = settings->invader_prices;
     }
     out.meta.origin = origin;
@@ -1216,6 +1274,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.options = save.meta.options;
     sc.rules_hash = save.meta.rules_hash;
     sc.journal = save.journal;
+    sc.message_log = save.message_log;
     sc.invader_prices = save.invader_prices;
     return sc;
 }

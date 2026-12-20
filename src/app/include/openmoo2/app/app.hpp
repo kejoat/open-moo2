@@ -14,10 +14,12 @@
 #include <vector>
 
 #include "openmoo2/app/options.hpp"
+#include "openmoo2/app/run_state.hpp"
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/message_log.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
@@ -142,6 +144,12 @@ struct Session {
     OverlaySettings overlays{};
     // The comforts in force (#234, effective settings: all off in Classic); run() keeps them current.
     ComfortFeatures comforts = ComfortFeatures::none();
+    // The message log of the game (#293, Remake only) and the state of "run turns" (#294); both only in memory and in
+    // the Remake's own save (the log), never a rule.
+    MessageLog log{};
+    RunState run{};
+    std::uint8_t log_filter = kAllEventKinds;  // the kinds the log window shows; kept while the program runs
+    std::vector<TurnEvent> news_events{};      // the events of the turn's news (the places the stories name), #293
     // What the ship design screen keeps between its openings while the program runs, as in the original.
     std::shared_ptr<ui::DesignScreenMemory> design_memory = std::make_shared<ui::DesignScreenMemory>();
     bool turn_confirmed = false;  // the question before this turn was answered with YES: do not ask again
@@ -217,6 +225,9 @@ struct Session {
         rules_choice_pending = false;
         map_camera = {};
         map_zoom = {};
+        log = MessageLog{};
+        run = {};
+        news_events.clear();
     }
     // The mode the program runs in (the start parameter): every game starts or is loaded in it, whatever the last one
     // was. Unset in tests: `game_mode` is used as it stands.

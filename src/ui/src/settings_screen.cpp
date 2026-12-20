@@ -39,6 +39,13 @@ constexpr std::array<SettingChoice, kAutosaveSlotsMax> kSlotChoices{{{1, {"1", "
                                                                      {9, {"9", "9"}},
                                                                      {10, {"10", "10"}}}};
 static_assert(kSlotChoices.front().value == kAutosaveSlotsMin && kSlotChoices.back().value == kAutosaveSlotsMax);
+constexpr std::array<SettingChoice, 5> kLogKeepChoices{{{100, {"100", "100"}},
+                                                        {200, {"200", "200"}},
+                                                        {500, {"500", "500"}},
+                                                        {1000, {"1000", "1000"}},
+                                                        {2000, {"2000", "2000"}}}};
+constexpr std::array<SettingChoice, 5> kRunLimitChoices{
+    {{5, {"5", "5"}}, {10, {"10", "10"}}, {20, {"20", "20"}}, {50, {"50", "50"}}, {100, {"100", "100"}}}};
 constexpr std::array<SettingChoice, 3> kWidescreenChoices{{{static_cast<int>(Widescreen::off), {"Off", "Aus"}},
                                                            {static_cast<int>(Widescreen::crisp), {"Crisp", "Scharf"}},
                                                            {static_cast<int>(Widescreen::fill), {"Fill", "Füllend"}}}};
@@ -124,6 +131,19 @@ std::vector<SettingRow> make_rows() {
         rows.push_back(switch_row(G::controls, {f.english, f.german}, {f.help_english, f.help_german},
                                   &ComfortSettings::comforts, f.member));
     }
+
+    rows.push_back({G::controls, SettingKind::choice, {"Messages kept in the log", "Meldungen im Protokoll"},
+        {"How many messages the message log keeps; the oldest are dropped.",
+         "So viele Meldungen behält das Protokoll; die ältesten fallen weg."},
+        [](const ComfortSettings& v) { return v.comforts.log_keep; },
+        [](ComfortSettings& v, int keep) { v.comforts.log_keep = std::clamp(keep, kLogKeepMin, kLogKeepMax); },
+        kLogKeepChoices});
+    rows.push_back({G::controls, SettingKind::choice, {"Turns in one run", "Spielzüge je Durchlauf"},
+        {"The most turns that run on after one another when you run turns.",
+         "Die meisten Spielzüge, die beim Durchlauf nacheinander enden."},
+        [](const ComfortSettings& v) { return v.comforts.run_limit; },
+        [](ComfortSettings& v, int turns) { v.comforts.run_limit = std::clamp(turns, kRunLimitMin, kRunLimitMax); },
+        kRunLimitChoices});
 
     rows.push_back(switch_row(G::game, {"Save every turn", "Jeden Spielzug speichern"},
         {"Before every end of turn the game is saved in a slot of its own, beside the original's automatic save.",

@@ -39,6 +39,7 @@
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/stream.hpp"
@@ -582,6 +583,7 @@ save::Sidecar make_sidecar(const Session& session) {
         sc.options = session.sidecar->options;
     }
     sc.journal = session.journal;
+    sc.message_log = session.log.to_lines();
     if (invader_tables_saved(session) && session.invader_prices) {
         sc.invader_prices = format_invader_prices(*session.invader_prices);
     }
@@ -676,6 +678,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.game_mode = save_read->mode();
     session.sidecar = std::move(save_read->sidecar);
     session.journal = session.sidecar ? session.sidecar->journal : std::vector<std::string>{};
+    // A game from an original save, or a Remake save of before the log, starts with an empty log (#293).
+    session.log = session.sidecar ? MessageLog::from_lines(session.sidecar->message_log,
+                                                           static_cast<std::size_t>(session.comforts.log_keep))
+                                  : MessageLog{static_cast<std::size_t>(session.comforts.log_keep)};
     // fix.invaders.tables_in_save: the game goes on with the tables it was saved with (none saved = the rule values).
     // Without the option the tables stay in the program's memory over a load, as in the original.
     if (invader_tables_saved(session)) {
@@ -743,6 +749,17 @@ static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules&
 static sim::ViewOptions session_view_options(const Session& session) {
     const auto ids = active_rule_options(session);
     return sim::view_options_from(std::vector<std::string>(ids.begin(), ids.end()));
+}
+
+std::optional<sim::GalaxyView> session_galaxy_view(const Session& session) {
+    if (!session.save) {
+        return std::nullopt;
+    }
+    auto state = save::to_game_state(*session.save, session.save_name);
+    if (!state) {
+        return std::nullopt;
+    }
+    return sim::galaxy_view(*state, session.viewer, session_view_options(session));
 }
 
 namespace {
@@ -2358,6 +2375,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
             session.game_over_hook(end);
         }
     }
+    record_turn_events(session);  // the message log (#293): reads only, so it is in the save written below
     if (!session.save_to.empty()) {
         if (std::string err = write_game_save(session, *session.save, session.save_to); !err.empty()) {
             return err;

@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The message log window (#293) and the box of a run of turns (#294): filter, scrolling, jumps, keys. No game data:
+// without pictures the screens work the same and draw nothing.
+#include "openmoo2/ui/message_log_screen.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "openmoo2/ui/run_status_screen.hpp"
+
+using namespace openmoo2;
+using Kind = ui::Transition::Kind;
+
+namespace {
+
+ui::InputEvent mouse(ui::InputEvent::Type type, render::Point p, ui::MouseButton button = ui::MouseButton::left) {
+    ui::InputEvent e;
+    e.type = type;
+    e.pos = p;
+    e.button = button;
+    return e;
+}
+ui::InputEvent key(ui::Key k, char c = 0) {
+    ui::InputEvent e;
+    e.key = k;
+    e.character = c;
+    return e;
+}
+render::Point middle(render::Rect r) {
+    return {r.x + r.w / 2, r.y + r.h / 2};
+}
+std::vector<TurnEvent> events(int count) {
+    std::vector<TurnEvent> out;
+    for (int i = 0; i < count; ++i) {  // newest first
+        TurnEvent e;
+        e.kind = static_cast<EventKind>(i % static_cast<int>(kEventKindCount));
+        e.turn = count - i;
+        e.text = "message " + std::to_string(i);
+        e.place = i % 2 == 0 ? EventPlace::star : EventPlace::none;
+        e.number = i;
+        out.push_back(e);
+    }
+    return out;
+}
+
+struct Fixture {
+    std::vector<TurnEvent> jumped{};
+    std::vector<std::uint8_t> filters{};
+    ui::MessageLogScreen screen;
+    explicit Fixture(int count = 40, std::uint8_t mask = kAllEventKinds)
+        : screen(
+              nullptr, events(count), Language::english, mask,
+              [this](const TurnEvent& e) {
+                  jumped.push_back(e);
+                  return ui::Transition::push(std::make_unique<ui::RunStatusScreen>(nullptr, "", "", nullptr, nullptr));
+              },
+              [this](std::uint8_t m) { filters.push_back(m); }) {}
+};
+
+}  // namespace
+
+TEST_CASE("message log window: the filter shows only the chosen kinds", "[ui][log]") {
+    Fixture f(70);
+    CHECK(f.screen.shown().size() == 70);
+    f.screen.handle(key(ui::Key::character, '3'));  // hide the third kind (fleets)
+    CHECK(f.screen.shown().size() == 60);
+    CHECK(f.screen.mask() == (kAllEventKinds & ~(1U << 2)));
+    for (const TurnEvent& e : f.screen.shown()) {
+        CHECK(e.kind != EventKind::fleet);
+    }
+    REQUIRE(f.filters.size() == 1);
+    f.screen.handle(key(ui::Key::character, '0'));  // all kinds again
+    CHECK(f.screen.shown().size() == 70);
+    CHECK(f.filters.size() == 2);
+    // The switch of a kind is a click on it.
+    f.screen.handle(mouse(ui::InputEvent::Type::mouse_down, middle(ui::log_chip_rect(0))));
+    CHECK(f.screen.shown().size() == 60);
+    CHECK(f.screen.shown().front().kind != EventKind::colony);
+}
+
+TEST_CASE("message log window: a click on a message with a place goes there, one without does not", "[ui][log]") {
+    Fixture f;
+    // Row 0 has a star, row 1 has none.
+    ui::Transition none = f.screen.handle(mouse(ui::InputEvent::Type::mouse_down, middle(ui::log_row_rect(1))));
+    CHECK(none.kind == Kind::stay);
+    CHECK(f.jumped.empty());
+    ui::Transition go = f.screen.handle(mouse(ui::InputEvent::Type::mouse_down, middle(ui::log_row_rect(0))));
+    CHECK(go.kind == Kind::replace);  // the log makes room for the place
+    REQUIRE(f.jumped.size() == 1);
+    CHECK(f.jumped.front().text == "message 0");
+    CHECK(f.jumped.front().place == EventPlace::star);
+}
+
+TEST_CASE("message log window: the wheel, the keys and the filter scroll the list", "[ui][log]") {
+    Fixture f(60);
+    CHECK(f.screen.scroller().first() == 0);
+    ui::InputEvent wheel = mouse(ui::InputEvent::Type::mouse_wheel, middle(ui::log_row_rect(3)));
+    wheel.wheel = -1;
+    wheel.button = ui::MouseButton::middle;
+    f.screen.handle(wheel);
+    CHECK(f.screen.scroller().first() == 3);
+    f.screen.handle(key(ui::Key::end));
+    CHECK(f.screen.scroller().first() == 60 - ui::kLogRowsVisible);
+    f.screen.handle(key(ui::Key::home));
+    CHECK(f.screen.scroller().first() == 0);
+    f.screen.handle(mouse(ui::InputEvent::Type::mouse_move, middle(ui::log_row_rect(0))));
+    REQUIRE(f.screen.focus());
+    CHECK(*f.screen.focus() == 0);
+    f.screen.handle(key(ui::Key::down));
+    CHECK(*f.screen.focus() == 1);
+    // Enter goes to the message with the focus when it has a place; this one has none: it closes.
+    CHECK(f.screen.handle(key(ui::Key::enter)).kind == Kind::pop);
+    f.screen.handle(key(ui::Key::up));
+    CHECK(f.screen.handle(key(ui::Key::enter)).kind == Kind::replace);  // the first one has a star
+}
+
+TEST_CASE("message log window: Escape, M, a right click and a click beside close it", "[ui][log]") {
+    Fixture f;
+    CHECK(f.screen.handle(key(ui::Key::escape)).kind == Kind::pop);
+    CHECK(f.screen.handle(key(ui::Key::character, 'm')).kind == Kind::pop);
+    CHECK(f.screen.handle(mouse(ui::InputEvent::Type::mouse_down, {5, 5})).kind == Kind::pop);
+    CHECK(f.screen.handle(mouse(ui::InputEvent::Type::mouse_down, middle(ui::log_row_rect(0)), ui::MouseButton::right))
+              .kind == Kind::pop);
+}
+
+TEST_CASE("message log window: the buttons", "[ui][log]") {
+    Fixture f(10, static_cast<std::uint8_t>(0b0000011));
+    CHECK(f.screen.shown().size() < 10);
+    // ALL KINDS acts on the release.
+    f.screen.handle(mouse(ui::InputEvent::Type::mouse_down, middle(ui::log_button_rect(0))));
+    f.screen.handle(mouse(ui::InputEvent::Type::mouse_up, middle(ui::log_button_rect(0))));
+    CHECK(f.screen.shown().size() == 10);
+    f.screen.handle(mouse(ui::InputEvent::Type::mouse_down, middle(ui::log_button_rect(1))));
+    CHECK(f.screen.handle(mouse(ui::InputEvent::Type::mouse_up, middle(ui::log_button_rect(1)))).kind == Kind::pop);
+}
+
+TEST_CASE("message log window: an empty log is a window with nothing in it", "[ui][log]") {
+    Fixture f(0);
+    CHECK(f.screen.shown().empty());
+    f.screen.handle(key(ui::Key::down));
+    CHECK_FALSE(f.screen.focus());
+    CHECK(f.screen.handle(key(ui::Key::escape)).kind == Kind::pop);
+}
+
+TEST_CASE("run box: it waits one tick, then takes the step; any key or click stops it", "[ui][run]") {
+    int steps = 0;
+    int stops = 0;
+    ui::RunStatusScreen box(
+        nullptr, "t", "x",
+        [&] {
+            ++steps;
+            return ui::Transition::pop();
+        },
+        [&] { ++stops; });
+    CHECK(box.handle(mouse(ui::InputEvent::Type::mouse_move, {10, 10})).kind == Kind::stay);
+    CHECK(stops == 0);
+    CHECK(box.tick().kind == Kind::pop);  // without pictures nothing is drawn, so nothing waits for a picture
+    CHECK(steps == 1);
+
+    ui::RunStatusScreen other(
+        nullptr, "t", "x",
+        [&] {
+            ++steps;
+            return ui::Transition::pop();
+        },
+        [&] { ++stops; });
+    CHECK(other.handle(key(ui::Key::space)).kind == Kind::pop);
+    CHECK(stops == 1);
+    ui::RunStatusScreen click(nullptr, "t", "x", nullptr, [&] { ++stops; });
+    CHECK(click.handle(mouse(ui::InputEvent::Type::mouse_down, {1, 1})).kind == Kind::pop);
+    CHECK(stops == 2);
+}
