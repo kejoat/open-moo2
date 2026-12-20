@@ -45,7 +45,8 @@ void draw_tactical_boarding(Surface& surface, const TacticalPanelArt& art, const
     }
     const sim::BoardingReport& r = box.report;
     const render::FontSet& fonts = *art.fonts;
-    const NoticeLayout geo = draw_notice_frame(surface, *art.notice, kLines * kPitch - 1);
+    const std::int32_t dx = (surface.width() - 640) / 2;  // a wide canvas: the box stays in the middle
+    const NoticeLayout geo = draw_notice_frame(surface, *art.notice, kLines * kPitch - 1, 0, {dx, 0});
     render::TextStyle ts;
     ts.font = kFont;
     ts.colours = notice_text_ramp(*art.notice, surface, kNoticeTextBaseMap);
@@ -56,11 +57,11 @@ void draw_tactical_boarding(Surface& surface, const TacticalPanelArt& art, const
     title.colours = notice_title_ramp(*art.notice, surface, kNoticeTextBaseMap);
     const std::string head = art.texts.message(tm_boarding::title) + box.name;
     render::draw_text(surface.pixels(), fonts, title,
-                      {kCentre - render::text_width(fonts, title, head) / 2, geo.at.y + kTitleTop}, head, nullptr);
+                      {dx + kCentre - render::text_width(fonts, title, head) / 2, geo.at.y + kTitleTop}, head, nullptr);
 
     const std::int32_t top = geo.at.y + kTextTop;
     const auto put = [&](std::int32_t x, int line, const std::string& s) {
-        render::draw_text(surface.pixels(), fonts, ts, {x, top + line * kPitch}, s, nullptr);
+        render::draw_text(surface.pixels(), fonts, ts, {dx + x, top + line * kPitch}, s, nullptr);
     };
     const auto right = [&](std::int32_t edge, int line, int value) {
         const std::string s = std::to_string(value);

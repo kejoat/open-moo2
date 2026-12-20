@@ -444,7 +444,20 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
 
     // Three layers, each at its offset and the three wrapped copies (-640, -480): the nebula or space, the stars and
     // the small stars move at different speeds when the view scrolls. A wide canvas needs one more copy to the right.
+    // The move boxes lie on the space or nebula picture, under the layers of stars (verified, 2026-12-20).
+    const auto draw_legal_boxes = [&]() {
+        for (const render::ClipRect& box : setup.legal_boxes) {
+            for (std::int32_t y = box.y1; y <= box.y2 && y <= map.y2; ++y) {
+                for (std::int32_t x = box.x1; x <= box.x2; ++x) {
+                    surface.pixels().put({x, y}, setup.nebula ? 0 : kLegalBoxColour);
+                }
+            }
+        }
+    };
     for (std::size_t k = 0; k < kTacticalLayerCount; ++k) {
+        if (k == 1) {
+            draw_legal_boxes();
+        }
         if (!art.layers[k] || setup.over_picture) {
             continue;
         }
@@ -460,16 +473,11 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
         }
     }
 
-    for (const render::ClipRect& box :
-         setup.legal_boxes) {  // options panel (hypothesis: before the grid and the ships)
-        for (std::int32_t y = box.y1; y <= box.y2 && y <= kTacticalMapClip.y2; ++y) {
-            for (std::int32_t x = box.x1; x <= box.x2; ++x) {
-                surface.pixels().put({x, y}, setup.nebula ? 0 : kLegalBoxColour);
-            }
-        }
-    }
     if (setup.grid_lines) {
         draw_tactical_grid(surface);
+    }
+    if (setup.arcs_at) {
+        draw_tactical_arcs(surface, *setup.arcs_at, setup.arcs_facing);
     }
 
     const auto cell_x = [&](std::int32_t x) { return (x - setup.view_x) * kTacticalCell; };
@@ -1069,13 +1077,23 @@ Transition TacticalScreen::click_options(const TacticalOptionsHit& hit) {
 void TacticalScreen::apply_switches(TacticalSetup& setup, const sim::TacticalState& state) const {
     setup.grid_lines = options_.switches[TacticalSwitch::grid];
     setup.legal_boxes.clear();
+    setup.arcs_at.reset();
+    if (options_.switches[TacticalSwitch::shields] && state.current > 0 && state.current < state.combat.count) {
+        const sim::RecordTable& S = state.combat.ships;
+        const std::int32_t half =
+            (static_cast<std::int32_t>(ring_size(S.u8(state.current, sim::sf::hull_class))) + 1) * kTacticalCell / 2;
+        setup.arcs_at = render::Point{(S.u8(state.current, sim::sf::grid_x) - state.view_x) * kTacticalCell + half,
+                                      (S.u8(state.current, sim::sf::grid_y) - state.view_y) * kTacticalCell + half};
+        setup.arcs_facing = S.u8(state.current, 0x23);
+    }
     if (!options_.switches[TacticalSwitch::legal_boxes] || state.current <= 0 || state.current >= state.combat.count) {
         return;
     }
     const std::int32_t size =
         (static_cast<std::int32_t>(ring_size(state.combat.ships.u8(state.current, sim::sf::hull_class))) + 1) *
         kTacticalCell;
-    for (std::int32_t x = 0; x < kTacticalViewCells; ++x) {
+    const std::int32_t columns = std::max(kTacticalViewCells, (canvas_width() + kTacticalCell - 1) / kTacticalCell);
+    for (std::int32_t x = 0; x < columns; ++x) {
         for (std::int32_t y = 0; y < kTacticalViewRows; ++y) {
             const std::int32_t gx = x + state.view_x, gy = y + state.view_y;
             if (gx < sim::kTacticalGridW && gy < sim::kTacticalGridH &&

@@ -36,10 +36,15 @@ inline constexpr std::int32_t kOptionsOpenY = 0x12A;    // the picture's top row
 inline constexpr std::int32_t kOptionsClosedY = 0x1BD;  // where it starts and ends (below the panel's buttons)
 inline constexpr std::int32_t kOptionsStep = 7;         // pixels per drawn page of the slide
 inline constexpr std::int32_t kLampX = 0x10B;
-inline constexpr std::int32_t kLampRow = 0x10;                    // distance of the lamps
-inline constexpr std::int32_t kLampFirst = 0x58;                  // the first lamp below the picture's top row
+inline constexpr std::int32_t kLampRow = 0x10;    // distance of the lamps
+inline constexpr std::int32_t kLampFirst = 0x58;  // the first lamp below the picture's top row
+// The click zones of the lamps, measured in the original (2026-12-20): x 268..413 for every lamp, y rows (first and
+// last pixel) of the five lamps, which do not lie 16 apart.
+inline constexpr std::int32_t kLampZoneX1 = 268, kLampZoneX2 = 413;
+inline constexpr std::array<std::array<std::int32_t, 2>, 5> kLampZoneY{
+    {{389, 402}, {404, 418}, {421, 434}, {437, 450}, {454, 467}}};
 inline constexpr render::Point kOptionsInfoAt{0x12A, 0x12D};      // the button that closes the panel
-inline constexpr render::Point kOptionsDestructAt{0x11C, 0x15C};  // the self destruct button
+inline constexpr render::Point kOptionsDestructAt{0x11B, 0x15C};  // the self destruct button
 inline constexpr std::int32_t kOptionsPictureW = 170, kOptionsPictureH = 180;
 inline constexpr std::int32_t kGridColour = 4;
 
@@ -84,5 +89,9 @@ private:
 void draw_tactical_options(Surface& surface, const TacticalOptionsArt& art, const TacticalOptionsPanel& panel);
 // The grid lines over the map (colour 4, every 20 pixels).
 void draw_tactical_grid(Surface& surface);
+// The shield switch: from the middle of the selected ship the lines between its four shield arcs (colour 0x54), up to
+// the edges of the map. At a facing that is a multiple of four they are the diagonals (*verified*); for the other
+// facings the angle is the facing plus 45 degrees, clockwise from up (*hypothesis*).
+void draw_tactical_arcs(Surface& surface, render::Point middle, int facing);
 
 }  // namespace openmoo2::ui
