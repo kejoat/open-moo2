@@ -159,7 +159,7 @@ MessageLog MessageLog::from_lines(std::span<const std::string> lines, std::size_
 std::vector<TurnEvent> MessageLog::newest_first(std::uint8_t mask) const {
     std::vector<TurnEvent> out;
     for (auto it = events_.rbegin(); it != events_.rend(); ++it) {
-        if (((mask >> static_cast<unsigned>(it->kind)) & 1U) != 0) {
+        if (((static_cast<unsigned>(mask) >> static_cast<unsigned>(it->kind)) & 1U) != 0) {
             out.push_back(*it);
         }
     }
