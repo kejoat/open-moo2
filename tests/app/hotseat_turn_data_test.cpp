@@ -81,7 +81,8 @@ std::string differences(const std::vector<std::uint8_t>& ours, const std::vector
     std::string out;
     int found = 0;
     for (std::size_t i = 0; i < ours.size() && i < theirs.size(); ++i) {
-        if (ours[i] != theirs[i] && i != left_out && !is_free(i) && !same_empty_queue(i, ours[i], theirs[i]) && ++found <= 40) {
+        if (ours[i] != theirs[i] && i != left_out && !is_free(i) && !same_empty_queue(i, ours[i], theirs[i]) &&
+            ++found <= 40) {
             out += std::format("\n  {} {:02X}/{:02X}", place(i), ours[i], theirs[i]);
         }
     }
