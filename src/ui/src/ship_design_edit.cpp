@@ -9,6 +9,7 @@
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
+#include "openmoo2/ui/wide_columns.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -50,7 +51,7 @@ void darken(Surface& surface) {
     if (const render::BlendTable* table = surface.blend_table()) {
         // The original's rectangle ends one column early.
         for (std::int32_t y = 0; y < kScreenSize.h; ++y) {
-            for (std::int32_t x = 0; x < kScreenSize.w - 1; ++x) {
+            for (std::int32_t x = 0; x < surface.width() - 1; ++x) {
                 surface.pixels().put({x, y}, table->apply(0, surface.pixels().at({x, y})));
             }
         }
@@ -74,6 +75,16 @@ ShipDesignScreen::ShipDesignScreen(sim::DesignEditor design, std::shared_ptr<con
 void ShipDesignScreen::set_memory(std::shared_ptr<DesignScreenMemory> memory) {
     memory_ = std::move(memory);
     design_.set_name_changed(memory_->name_changed);
+}
+
+void ShipDesignScreen::canvas_changed() {
+    places_ = DesignPlaces::for_width(canvas_width());
+    wide_background_ =
+        places_.extra() > 0 && art_->background
+            ? std::make_shared<const render::Sprite>(make_wide_design_background(*art_->background, places_))
+            : nullptr;
+    under_ = {};
+    darkened_ = {};
 }
 
 bool ShipDesignScreen::can_build() const {
@@ -107,33 +118,35 @@ ShipDesignScreen::Hit ShipDesignScreen::hit(Point at) const {
                 return {Part::minus, w.slot};
             }
         }
-        if ((filled || design_.weapon_known()) && corners(77, y, 556, y + kRowPitch).contains(at)) {
+        if ((filled || design_.weapon_known()) && corners(77, y, 556 + places_.right_x(), y + kRowPitch).contains(at)) {
             return {Part::weapon, row};
         }
     }
     for (int row = 0; row < sim::kDesignPartSlots; ++row) {
         const int y = kSpecialRows + kRowPitch * row;
         if ((row < static_cast<int>(view.specials.size()) || design_.special_known()) &&
-            corners(17, y, 623, y + kRowPitch).contains(at)) {
+            corners(17, y, 623 + places_.right_x(), y + kRowPitch).contains(at)) {
             return {Part::special, row};
         }
     }
-    if (kShieldField.contains(at)) {
+    const Point in_panel{
+        at.x < kShieldField.x + places_.shield_x() ? -1 : std::max(at.x - places_.right_x(), kShieldField.x), at.y};
+    if (kShieldField.contains(in_panel)) {
         return {Part::shield};
     }
-    if (kComputerField.contains(at)) {
+    if (kComputerField.contains(in_panel)) {
         return {Part::computer};
     }
     if (kNameField.contains(at)) {
         return {Part::name};
     }
-    if (Rect{kDesignClearAt.x, kDesignClearAt.y, 68, 23}.contains(at)) {
+    if (Rect{kDesignClearAt.x + places_.clear_x(), kDesignClearAt.y, 68, 23}.contains(at)) {
         return {Part::clear};
     }
-    if (Rect{kDesignCancelAt.x, kDesignCancelAt.y, 68, 23}.contains(at)) {
+    if (Rect{kDesignCancelAt.x + places_.cancel_x(), kDesignCancelAt.y, 68, 23}.contains(at)) {
         return {Part::cancel};
     }
-    if (can_build() && Rect{kDesignBuildAt.x, kDesignBuildAt.y, 70, 23}.contains(at)) {
+    if (can_build() && Rect{kDesignBuildAt.x + places_.build_x(), kDesignBuildAt.y, 70, 23}.contains(at)) {
         return {Part::build};
     }
     return {};
@@ -534,6 +547,7 @@ void ShipDesignScreen::accept_weapon() {
 }
 
 DesignBoxHit ShipDesignScreen::box_hit(Point at) const {
+    at.x -= places_.middle();  // the boxes stand in the middle
     return part_ ? part_->hit(at) : special_ ? special_->hit(at) : weapon_ ? weapon_->hit(at) : DesignBoxHit{};
 }
 
@@ -647,23 +661,29 @@ void ShipDesignScreen::box_release(const DesignBoxHit& h) {
 void ShipDesignScreen::draw(Surface& surface) {
     if (box_open()) {
         behind_.under = &under_;
+        behind_.places = places_;
+        behind_.wide_background = wide_background_.get();
         draw_ship_design(surface, *art_, behind_view_, behind_);
         darken(surface);
         darkened_ = surface.pixels();
         if (art_->fonts) {
             const DesignBoxLook look{.hover = box_hit(pointer_), .pressed = box_pressed_, .pulse = pulse_of(ticks_)};
-            if (part_) {
-                part_->draw(surface, art_->boxes, *art_->fonts, art_->texts, look);
-            } else if (special_) {
-                special_->draw(surface, art_->boxes, *art_->fonts, art_->texts, look);
-            } else {
-                weapon_->draw(surface, art_->boxes, *art_->fonts, art_->texts, look);
-            }
+            in_middle(surface, [&](Surface& frame) {
+                if (part_) {
+                    part_->draw(frame, art_->boxes, *art_->fonts, art_->texts, look);
+                } else if (special_) {
+                    special_->draw(frame, art_->boxes, *art_->fonts, art_->texts, look);
+                } else {
+                    weapon_->draw(frame, art_->boxes, *art_->fonts, art_->texts, look);
+                }
+            });
         }
     } else {
         ShipDesignLook look;
         const Hit h = hit(pointer_);
         look.under = &under_;
+        look.places = places_;
+        look.wide_background = wide_background_.get();
         look.typing = typing_;
         look.cursor = (ticks_ / kCursorTicks) % 2 == 0;
         look.hover_weapon = h.part == Part::weapon ? h.index : -1;
@@ -700,15 +720,15 @@ void ShipDesignScreen::draw(Surface& surface) {
                     break;
                 case Part::clear:
                     look.pressed = art_->clear;
-                    look.pressed_at = kDesignClearAt;
+                    look.pressed_at = {kDesignClearAt.x + places_.clear_x(), kDesignClearAt.y};
                     break;
                 case Part::cancel:
                     look.pressed = art_->cancel;
-                    look.pressed_at = kDesignCancelAt;
+                    look.pressed_at = {kDesignCancelAt.x + places_.cancel_x(), kDesignCancelAt.y};
                     break;
                 case Part::build:
                     look.pressed = art_->build;
-                    look.pressed_at = kDesignBuildAt;
+                    look.pressed_at = {kDesignBuildAt.x + places_.build_x(), kDesignBuildAt.y};
                     break;
                 default:
                     break;
@@ -719,13 +739,17 @@ void ShipDesignScreen::draw(Surface& surface) {
         draw_ship_design(surface, *art_, view, look);
     }
     if (!notice_.empty() && art_->notice && art_->fonts) {
-        draw_notice_box(surface, *art_->notice, *art_->fonts, notice_, kNoticeTextBaseMap);
+        in_middle(surface, [&](Surface& frame) {
+            draw_notice_box(frame, *art_->notice, *art_->fonts, notice_, kNoticeTextBaseMap);
+        });
     }
     if (!warning_.empty() && art_->warning && art_->fonts) {
         constexpr int kLast = static_cast<int>(kWarningBoxFrames) - 1;  // the lights run 0..6 and back
         const int step = (warning_tick_ / kWarningFrameTicks) % (2 * kLast);
-        draw_warning_box(surface, *art_->warning, *art_->fonts, warning_,
-                         static_cast<std::size_t>(step <= kLast ? step : 2 * kLast - step));
+        in_middle(surface, [&](Surface& frame) {
+            draw_warning_box(frame, *art_->warning, *art_->fonts, warning_,
+                             static_cast<std::size_t>(step <= kLast ? step : 2 * kLast - step));
+        });
     }
 }
 

@@ -29,6 +29,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/wide_design.hpp"
 
 namespace openmoo2::ui {
 
@@ -62,6 +63,7 @@ struct ShipDesignTexts {
     std::string special_taken{};                  // format with the system's name (message 65)
     std::string special_taken_short{};            // the same for two systems of one name (message 66)
     std::string special_excluded{};               // format: article, name, article, name (message 67)
+    bool german = false;                          // the language of our own two headings
     std::string no_arc{};                         // format: weapons of this kind have no arc (message 79)
 
     [[nodiscard]] std::string h_string(std::size_t number) const;
@@ -111,6 +113,9 @@ struct ShipDesignLook {
     const render::Framebuffer8* under = nullptr;
     std::shared_ptr<const render::Sprite> pressed{};  // a button held down
     render::Point pressed_at{};
+    // A canvas wider than 640 columns: where the parts stand, and the background in that width.
+    DesignPlaces places{};
+    const render::Sprite* wide_background = nullptr;
 };
 
 // Draws the whole screen for one view (separate from the screen class so tests and the comparison with captures can
@@ -144,11 +149,13 @@ public:
             return {};
         }
         if (box_open()) {
-            return weapon_ ? weapon_->help() : special_ ? special_->help() : part_->help();
+            return places_.box_help(weapon_ ? weapon_->help() : special_ ? special_->help() : part_->help());
         }
         const sim::ShipDesignView v = design_.view();
-        return help::ship_design(v.weapons.size(), v.specials.size());
+        return places_.help(v.weapons.size(), v.specials.size());
     }
+    [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] const DesignPlaces& places() const noexcept { return places_; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
@@ -165,6 +172,9 @@ public:
     void keep_alive(std::shared_ptr<const void> source) { source_ = std::move(source); }
     // Shared with the program, which keeps it for the next opening; call it before the first input.
     void set_memory(std::shared_ptr<DesignScreenMemory> memory);
+
+protected:
+    void canvas_changed() override;
 
 private:
     // The things on the main screen a click can hit.
@@ -219,6 +229,8 @@ private:
     Store store_;
     sim::DesignSpec start_{};  // what the slot held: the number keys only leave an unchanged design
 
+    DesignPlaces places_{};
+    std::shared_ptr<const render::Sprite> wide_background_{};
     std::optional<DesignPartBox> part_{};
     std::optional<DesignSpecialBox> special_{};
     std::optional<DesignWeaponBox> weapon_{};

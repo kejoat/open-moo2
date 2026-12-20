@@ -116,6 +116,7 @@ openmoo2_add_module(ui
         src/wide_build.cpp
         src/wide_colony.cpp
         src/wide_columns.cpp
+        src/wide_design.cpp
         src/wide_fleets.cpp
         src/wide_landscape.cpp
         src/wide_leaders.cpp
