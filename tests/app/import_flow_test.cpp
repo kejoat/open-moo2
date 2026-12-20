@@ -82,7 +82,7 @@ TEST_CASE("import flow: adds a folder, a disc image, refuses doubles, removes", 
     CHECK_FALSE(s.entries[2].readable);  // a folder without game files
     CHECK_FALSE(s.entries[3].readable);
     CHECK(s.notice == app::FlowNotice::already_listed);
-    CHECK(fs::is_empty(root / "scratch"));  // the image's scratch copy is gone again
+    CHECK_FALSE(fs::is_empty(root / "scratch"));  // the image's extracted files wait for the import (once is enough)
 
     flow.select(1);
     CHECK(flow.snapshot().selected == 1);
@@ -93,6 +93,10 @@ TEST_CASE("import flow: adds a folder, a disc image, refuses doubles, removes", 
     CHECK(s.selected == 0);
     flow.select(99);  // out of range: ignored
     CHECK(flow.snapshot().selected == 0);
+    flow.remove(0);  // the disc image: its scratch copy goes with it
+    s = flow.snapshot();
+    CHECK(s.entries.size() == 2);
+    CHECK(fs::is_empty(root / "scratch"));
 }
 
 TEST_CASE("import flow: the drive button says so when there is no disc, and lists one that is there",

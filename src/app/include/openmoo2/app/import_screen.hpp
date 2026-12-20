@@ -25,9 +25,23 @@ struct ImportScreenHost {
     std::function<void()> choose_image{};  // the same for a disc image (or a patch archive)
     std::function<std::optional<std::filesystem::path>()> poll_dialog{};  // the chosen path once, else nothing
     std::function<ui::Transition()> start_game{};  // after a successful import; empty = the screen ends (started())
+    // Set when the screen was opened again from the settings of the running program: leaving (Cancel, Esc) goes back to
+    // the game with nothing changed, and after a successful import the only way on is `start_game` (a restart).
+    std::function<ui::Transition()> leave{};
 };
 
-enum class ImportButton : std::uint8_t { folder, image, drive, remove, import_now, quit, start, back, cancel };
+enum class ImportButton : std::uint8_t {
+    folder,
+    image,
+    drive,
+    remove,
+    import_now,
+    quit,
+    start,
+    back,
+    cancel,
+    stop_check  // while a copy is being checked: stops the check
+};
 
 // Where things stand on the 640x480 picture; the tests check that the German texts fit these boxes.
 namespace import_layout {
@@ -53,6 +67,8 @@ public:
     ImportScreen(ImportFlow& flow, Language language, ImportScreenHost host);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "import"; }
+    // True while a copy is being looked at or the list is being searched (the Stop button is shown).
+    [[nodiscard]] bool checking() const noexcept { return view_.searching || !view_.busy.empty(); }
     ui::Transition handle(const ui::InputEvent& event) override;
     ui::Transition tick() override;
     void draw(ui::Surface& surface) override;
@@ -60,6 +76,8 @@ public:
 
     // The player pressed "Start the game" (or Enter on that page) and no start_game function took over.
     [[nodiscard]] bool started() const noexcept { return started_; }
+    // Opened from the settings of the running program (host.leave is set).
+    [[nodiscard]] bool reopened() const noexcept { return static_cast<bool>(host_.leave); }
     // The buttons that are shown (and enabled) on the current page, for tests and the drawing.
     struct ShownButton {
         ImportButton id{};
@@ -73,6 +91,7 @@ public:
 
 private:
     ui::Transition press(ImportButton button);
+    ui::Transition leave();
     [[nodiscard]] std::string detail_text() const;
 
     ImportFlow& flow_;

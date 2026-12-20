@@ -36,6 +36,35 @@ bool same_place(const fs::path& a, const fs::path& b) {
     return a.lexically_normal() == b.lexically_normal();
 }
 
+// Which other entries of the list have a good file for every damaged file of entry `index`.
+EntryRepair repair_for(const std::vector<content::SourceCheck>& entries, std::size_t index) {
+    EntryRepair out;
+    const content::SourceCheck& check = entries[index];
+    if (!check.damaged()) {
+        return out;
+    }
+    out.complete = true;
+    for (const content::DamagedFile& bad : check.detection.damaged) {
+        bool found = false;
+        for (std::size_t j = 0; j < entries.size(); ++j) {
+            if (j == index || !entries[j].readable) {
+                continue;
+            }
+            for (const content::SourceFile& f : entries[j].detection.files) {
+                if (f.name == bad.name && f.damage.empty() && f.known) {
+                    found = true;
+                    if (std::ranges::find(out.from, entries[j].label) == out.from.end()) {
+                        out.from.push_back(entries[j].label);
+                    }
+                    break;
+                }
+            }
+        }
+        out.complete = out.complete && found;
+    }
+    return out;
+}
+
 content::Candidate given_candidate(const fs::path& p) {
     const content::SourceKind kind = content::is_disc_image_path(p)      ? content::SourceKind::disc_image
                                      : content::is_patch_archive_path(p) ? content::SourceKind::patch_archive
@@ -102,6 +131,12 @@ void ImportFlow::worker_loop() {
             const std::scoped_lock lock(mutex_);
             running_ = false;
             state_.busy.clear();
+            if (state_.phase == FlowPhase::choose) {
+                state_.stage.clear();
+                state_.file.clear();
+                state_.done = 0;
+                state_.total = 0;
+            }
         }
         idle_.notify_all();
     }
@@ -112,8 +147,45 @@ void ImportFlow::wait_idle() const {
     idle_.wait(lock, [this] { return (tasks_.empty() && !running_) || stop_; });
 }
 
+content::PrepareOptions ImportFlow::check_options() {
+    content::PrepareOptions po;
+    po.scratch_dir = config_.scratch_dir;
+    po.progress = [this](std::string_view stage, std::size_t done, std::size_t total) {
+        if (cancel_) {
+            throw content::ImportError("cancelled", "the check was stopped", "cancelled");
+        }
+        const std::scoped_lock lock(mutex_);
+        state_.stage = std::string{stage};
+        state_.done = done;
+        state_.total = total;
+    };
+    po.on_file = [this](std::string_view name) {
+        if (config_.on_file_hook) {
+            config_.on_file_hook(name);
+        }
+        if (cancel_) {
+            throw content::ImportError("cancelled", "the check was stopped", "cancelled");
+        }
+        const std::scoped_lock lock(mutex_);
+        state_.file = std::string{name};
+    };
+    return po;
+}
+
+bool ImportFlow::ready_locked(std::size_t index) const {
+    if (index >= state_.entries.size()) {
+        return false;
+    }
+    const content::SourceCheck& c = state_.entries[index];
+    return c.importable() || (c.damaged() && repair_for(state_.entries, index).complete);
+}
+
 void ImportFlow::add_checked(content::SourceCheck check) {
     const std::scoped_lock lock(mutex_);
+    if (check.error_code == "cancelled") {
+        state_.notice = FlowNotice::check_stopped;
+        return;
+    }
     for (const content::SourceCheck& have : state_.entries) {
         if (same_place(have.source.root, check.source.root)) {
             state_.notice = FlowNotice::already_listed;
@@ -122,8 +194,7 @@ void ImportFlow::add_checked(content::SourceCheck check) {
     }
     const bool usable = check.importable();
     state_.entries.push_back(std::move(check));
-    const bool selected_usable =
-        state_.selected < state_.entries.size() - 1 && state_.entries[state_.selected].importable();
+    const bool selected_usable = state_.selected < state_.entries.size() - 1 && ready_locked(state_.selected);
     if (usable && !selected_usable) {
         state_.selected = state_.entries.size() - 1;
     }
@@ -135,15 +206,17 @@ void ImportFlow::search() {
         state_.searching = true;
     }
     post([this] {
+        cancel_ = false;
         std::vector<content::Candidate> found = config_.finder();
         for (const content::Candidate& c : found) {
+            if (cancel_) {
+                break;
+            }
             {
                 const std::scoped_lock lock(mutex_);
                 state_.busy = content::to_utf8(c.root);
             }
-            content::PrepareOptions po;
-            po.scratch_dir = config_.scratch_dir;
-            add_checked(content::check_source(c, *config_.table, po));
+            add_checked(content::check_source(c, *config_.table, check_options()));
         }
         const std::scoped_lock lock(mutex_);
         state_.searching = false;
@@ -156,13 +229,12 @@ void ImportFlow::add_source(const fs::path& path) {
         state_.notice = FlowNotice::none;
     }
     post([this, path] {
+        cancel_ = false;
         {
             const std::scoped_lock lock(mutex_);
             state_.busy = content::to_utf8(path);
         }
-        content::PrepareOptions po;
-        po.scratch_dir = config_.scratch_dir;
-        add_checked(content::check_source(given_candidate(path), *config_.table, po));
+        add_checked(content::check_source(given_candidate(path), *config_.table, check_options()));
     });
 }
 
@@ -172,6 +244,7 @@ void ImportFlow::add_drives() {
         state_.notice = FlowNotice::none;
     }
     post([this] {
+        cancel_ = false;
         const std::vector<content::Candidate> drives = config_.drives();
         if (drives.empty()) {
             const std::scoped_lock lock(mutex_);
@@ -179,13 +252,14 @@ void ImportFlow::add_drives() {
             return;
         }
         for (const content::Candidate& c : drives) {
+            if (cancel_) {
+                break;
+            }
             {
                 const std::scoped_lock lock(mutex_);
                 state_.busy = content::to_utf8(c.root);
             }
-            content::PrepareOptions po;
-            po.scratch_dir = config_.scratch_dir;
-            add_checked(content::check_source(c, *config_.table, po));
+            add_checked(content::check_source(c, *config_.table, check_options()));
         }
     });
 }
@@ -211,15 +285,13 @@ void ImportFlow::select(std::size_t index) {
 
 bool ImportFlow::can_import() const {
     const std::scoped_lock lock(mutex_);
-    return state_.phase == FlowPhase::choose && state_.selected < state_.entries.size() &&
-           state_.entries[state_.selected].importable() && !running_ && tasks_.empty();
+    return state_.phase == FlowPhase::choose && ready_locked(state_.selected) && !running_ && tasks_.empty();
 }
 
 void ImportFlow::start_import() {
     {
         const std::scoped_lock lock(mutex_);
-        const bool ok = state_.phase == FlowPhase::choose && state_.selected < state_.entries.size() &&
-                        state_.entries[state_.selected].importable();
+        const bool ok = state_.phase == FlowPhase::choose && ready_locked(state_.selected);
         if (!ok) {
             state_.notice = FlowNotice::nothing_to_import;
             return;
@@ -236,10 +308,18 @@ void ImportFlow::start_import() {
 
 void ImportFlow::run_import() {
     content::ImportOptions io;
+    std::shared_ptr<const content::PreparedSource> prepared;
+    content::Detection detection;
     {
         const std::scoped_lock lock(mutex_);
         const content::SourceCheck& main = state_.entries[state_.selected];
         io.source = main.source.root;
+        // What the check has found is used again: the image is not extracted a second time, the files are not
+        // hashed a second time.
+        prepared = main.prepared;
+        detection = main.detection;
+        io.prepared = prepared.get();
+        io.detection = &detection;
         for (std::size_t i = 0; i < state_.entries.size(); ++i) {
             const content::SourceCheck& other = state_.entries[i];
             if (i != state_.selected && other.readable) {
@@ -250,15 +330,13 @@ void ImportFlow::run_import() {
         io.scratch_dir = config_.scratch_dir;
         state_.busy = content::to_utf8(io.source);
     }
-    io.progress = [this](std::string_view stage, std::size_t done, std::size_t total) {
-        if (cancel_) {
-            throw content::ImportError("cancelled", "the import was stopped");
-        }
-        const std::scoped_lock lock(mutex_);
-        state_.stage = std::string{stage};
-        state_.done = done;
-        state_.total = total;
-    };
+    std::uint64_t free_left = config_.simulated_free_bytes.value_or(0);
+    if (config_.simulated_free_bytes) {
+        io.simulated_free_bytes = &free_left;
+    }
+    const content::PrepareOptions hooks = check_options();
+    io.progress = hooks.progress;
+    io.on_file = hooks.on_file;
     try {
         content::ImportResult result = content::import_data(io, *config_.table);
         const content::UiLanguage lang =
@@ -270,6 +348,9 @@ void ImportFlow::run_import() {
         state_.result = std::move(result);
         state_.classic_warning = std::move(warning);
         state_.phase = FlowPhase::done;
+        for (content::SourceCheck& entry : state_.entries) {
+            entry.prepared.reset();  // the extracted disc images are not needed any more
+        }
     } catch (const content::ImportError& e) {
         const std::scoped_lock lock(mutex_);
         if (e.code() == "cancelled") {
@@ -280,6 +361,7 @@ void ImportFlow::run_import() {
             state_.phase = FlowPhase::failed;
             state_.error_code = e.code();
             state_.error = e.what();
+            state_.error_message = e.message();
         }
     } catch (const std::exception& e) {
         OPENMOO2_LOG_ERROR("app", "import failed: {}", e.what());
@@ -287,11 +369,17 @@ void ImportFlow::run_import() {
         state_.phase = FlowPhase::failed;
         state_.error_code = "io-error";
         state_.error = e.what();
+        state_.error_message = {"", {}, e.what()};
     }
 }
 
 void ImportFlow::cancel() {
     cancel_ = true;
+    const std::scoped_lock lock(mutex_);
+    if (state_.phase != FlowPhase::importing) {
+        tasks_.clear();  // checks queued behind the running one are dropped (the import task itself must still run)
+    }
+    state_.searching = false;
 }
 
 void ImportFlow::back_to_list() {
@@ -300,6 +388,7 @@ void ImportFlow::back_to_list() {
         state_.phase = FlowPhase::choose;
         state_.error.clear();
         state_.error_code.clear();
+        state_.error_message = {};
     }
 }
 
@@ -310,7 +399,12 @@ void ImportFlow::set_state_for_test(FlowSnapshot state) {
 
 FlowSnapshot ImportFlow::snapshot() const {
     const std::scoped_lock lock(mutex_);
-    return state_;
+    FlowSnapshot out = state_;
+    out.repair.clear();
+    for (std::size_t i = 0; i < out.entries.size(); ++i) {
+        out.repair.push_back(repair_for(out.entries, i));
+    }
+    return out;
 }
 
 }  // namespace openmoo2::app
