@@ -5,6 +5,8 @@
 #include "openmoo2/ui/planets_list_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <optional>
 #include <vector>
 
 #include "speed_fixture.hpp"
@@ -89,6 +91,72 @@ TEST_CASE("planets list: switching a restriction rebuilds the list and pulls the
     CHECK(s.thumb == 407 - 800 * 407 / 1000);
     ui::planets_list_toggle_filter(s, view, ui::PlanetsFilter::non_hostile);
     CHECK(s.list.order.size() == 50);
+}
+
+TEST_CASE("planets list: a planet settled from the list leaves it and the other rows keep their planets (#313)",
+          "[ui][planets]") {
+    const sim::PlanetsListView before = crowd(9);
+    sim::PlanetsListView now = before;
+    now.planets.erase(now.planets.begin() + 4);
+    const ui::PlanetsListState start = ui::planets_list_initial_state(before);
+    std::vector<std::uint16_t> wanted;
+    for (const std::size_t i : start.list.order) {
+        if (before.planets[i].planet != 4) {
+            wanted.push_back(before.planets[i].planet);
+        }
+    }
+
+    SECTION("the rows") {
+        ui::PlanetsListState s = start;
+        s.first = 1;  // the last page of nine planets
+        s.hover_row = 7;
+        s.scanned_star = 2;
+        s.scan_by_ship = true;
+        ui::planets_list_view_changed(s, before, now);
+        std::vector<std::uint16_t> rows;
+        for (const std::size_t i : s.list.order) {
+            REQUIRE(i < now.planets.size());
+            rows.push_back(now.planets[i].planet);
+        }
+        CHECK(rows == wanted);
+        CHECK(s.first == 0);
+        CHECK(s.hover_row == -1);
+        CHECK(s.scanned_star == -1);
+        CHECK_FALSE(s.scan_by_ship);
+    }
+    SECTION("the same planets change nothing") {
+        ui::PlanetsListState s = start;
+        s.hover_row = 3;
+        ui::planets_list_view_changed(s, before, before);
+        CHECK(s.list.order == start.list.order);
+        CHECK(s.hover_row == 3);
+    }
+    SECTION("the last planet") {
+        ui::PlanetsListState s = ui::planets_list_initial_state(crowd(1));
+        ui::planets_list_view_changed(s, crowd(1), sim::PlanetsListView{});
+        CHECK(s.list.order.empty());
+        CHECK(s.first == 0);
+    }
+    SECTION("the open screen goes on") {
+        auto art = std::make_shared<const ui::PlanetsListArt>();
+        ui::PlanetsListScreen screen(before, art);
+        bool changed = true;
+        screen.set_refresh([&]() -> std::optional<ui::PlanetsListScreen::Update> {
+            if (!changed) {
+                return std::nullopt;
+            }
+            changed = false;
+            return ui::PlanetsListScreen::Update{.view = now, .art = art};
+        });
+        screen.tick();
+        for (std::int32_t y = 0; y < 480; y += 10) {  // over every row
+            ui::InputEvent move;
+            move.type = ui::InputEvent::Type::mouse_move;
+            move.pos = {200, y};
+            screen.handle(move);
+        }
+        CHECK(screen.state().list.order.size() == 8);
+    }
 }
 
 TEST_CASE("planets list: clicking a star scrolls to its first listed planet", "[ui][planets]") {

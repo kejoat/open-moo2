@@ -695,6 +695,28 @@ void fix_first_row(PlanetsListState& state) {
 
 }  // namespace
 
+void planets_list_view_changed(PlanetsListState& state, const sim::PlanetsListView& before,
+                               const sim::PlanetsListView& now) {
+    if (std::ranges::equal(before.planets, now.planets, {}, &sim::PlanetsListPlanet::planet,
+                           &sim::PlanetsListPlanet::planet)) {
+        return;
+    }
+    std::vector<std::size_t> kept;
+    kept.reserve(state.list.order.size());
+    for (const std::size_t i : state.list.order) {
+        const auto it = std::ranges::find(now.planets, before.planets[i].planet, &sim::PlanetsListPlanet::planet);
+        if (it != now.planets.end()) {
+            kept.push_back(static_cast<std::size_t>(it - now.planets.begin()));
+        }
+    }
+    state.list.order = std::move(kept);
+    state.hover_row = -1;
+    state.last_row = -1;
+    state.scanned_star = -1;  // as after a restriction; the ship of the shown trip may be used up
+    state.scan_by_ship = false;
+    fix_first_row(state);
+}
+
 bool planets_list_show_star(PlanetsListState& state, const sim::PlanetsListView& view, std::size_t star) {
     const auto& order = state.list.order;
     const auto it =
@@ -1194,6 +1216,7 @@ Transition PlanetsListScreen::tick() {
     // Only the screen on top ticks: while a question or a message is open the list stays as it was, as in the original.
     if (refresh_) {
         if (auto fresh = refresh_()) {
+            planets_list_view_changed(state_, view_, fresh->view);
             view_ = std::move(fresh->view);
             art_ = std::move(fresh->art);
             check_buttons_ = true;

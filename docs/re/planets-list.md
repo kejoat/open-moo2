@@ -258,7 +258,8 @@ given again. This matches the reading of the movement pass (`fleet-movement.md`,
 comes only after an arrival. **Classic keeps it** (the list lays the course, nothing settles). **The Remake** asks at once with
 the colonise question of the ordered planet (R string 175 for a colony ship, 176 for an outpost ship); YES founds through the
 command of the fleet panel's button (`FoundByShip`, then the landing scene), NO gives no order at all and leaves the ship as it
-was (`app::send_settles_here`).
+was (`app::send_settles_here`). The settled planet leaves the list at once; the other rows keep their planets and their order
+(`ui::planets_list_view_changed`).
 
 **Trip planner and the nearest ship.** For every ship of the summary and every star the original runs the trip planner
 (`fleet-movement.md` "The trip planner": the eta in turns and an ok flag, plus a *blocked* flag when a black hole lane

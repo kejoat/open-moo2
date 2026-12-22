@@ -157,6 +157,10 @@ void planets_list_scroll(PlanetsListState& state, std::int32_t rows);
 // Switches a restriction and rebuilds the list like the original (only a changed number of planets replaces and sorts
 // the list), then fixes the first row and the thumb.
 void planets_list_toggle_filter(PlanetsListState& state, const sim::PlanetsListView& view, PlanetsFilter filter);
+// A command took planets out of the view (a colony founded from the list, Remake only): the rows hold indices into the
+// view, so they are moved to the same planets in the new one and the vanished planets leave the list.
+void planets_list_view_changed(PlanetsListState& state, const sim::PlanetsListView& before,
+                               const sim::PlanetsListView& now);
 // Scrolls the list to the first listed planet of `star` (a click on the star map); false when it has none.
 bool planets_list_show_star(PlanetsListState& state, const sim::PlanetsListView& view, std::size_t star);
 void planets_list_set_sort(PlanetsListState& state, const sim::PlanetsListView& view, sim::PlanetsSort sort);
