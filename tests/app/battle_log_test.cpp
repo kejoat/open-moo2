@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The lines of the battle step in the message log (#293): an attack on the player, a battle's report, a bombing, an
+// invasion; whose log they go to and where a click on them leads. Synthetic data.
+#include "../../src/app/src/battle_log.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+
+#include "../save/synthetic_save.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/turn_events.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/seats.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+using namespace openmoo2;
+using Kind = app::BattleQuestion::Kind;
+
+namespace {
+
+constexpr int kPlanet = 5, kStar = 3, kColony = 2;
+
+// Empire 0 owns colony 2 on planet 5 of star 3; the battle step holds the tables, the turn's own are empty.
+struct Battle {
+    app::Session session;
+    std::shared_ptr<save::SaveFile> save;
+    sim::TurnState turn;
+    sim::EconomyState tables;
+
+    explicit Battle(bool hotseat = false) {
+        auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+        REQUIRE(parsed.has_value());
+        save = std::make_shared<save::SaveFile>(std::move(*parsed));
+        save->header.stardate_x10 = 35012;
+        save->header.raw[save::kDifficultyOffset] = 2;
+        for (auto& c : save->colonies) {
+            c.owner = save::kColonyFreeOwner;
+            c.raw[0] = save::kColonyFreeOwner;
+        }
+        save->header.colony_slot_high_water = 10;
+        save::set_game_mode(*save, hotseat ? save::GameMode::hotseat : save::GameMode::single);
+        const std::array<const char*, 5> races{"Reds", "Blues", "Greens", "Whites", "Browns"};
+        for (std::size_t p = 0; p < save->players.size(); ++p) {
+            save->players[p].race = p < races.size() ? races.at(p) : "";
+            save->players[p].raw[save::kSeatEliminatedOffset] = p < 5 ? 0 : 1;
+            save->players[p].raw[save::kSeatControlOffset] = p == 0 || (hotseat && p < 3) ? save::kHumanControl : 0;
+        }
+        session.save = save;
+        session.comforts = ComfortFeatures{};
+        session.viewer = 0;
+        auto economy = save::to_economy_state(*save);
+        REQUIRE(economy.has_value());
+        tables = std::move(*economy);
+        tables.colonies.w8(kColony, 0, 0);
+        tables.colonies.w16(kColony, 2, kPlanet);
+        tables.planets.w8(kPlanet, 2, kStar);
+        if (hotseat) {
+            session.seats = std::make_shared<app::SeatMemory>();
+            session.seats->at_computer = 0;
+        }
+    }
+    app::BattleQuestion ask(Kind kind) {
+        app::BattleQuestion q;
+        q.kind = kind;
+        q.turn = &turn;
+        q.tables = &tables;
+        q.colony = kColony;
+        q.attacker = 1;
+        q.defender = 0;
+        return q;
+    }
+    void log(const app::BattleQuestion& q) { app::log_battle(session, q, *save, "Place"); }
+    // The one line of a log.
+    static TurnEvent only(const MessageLog& log) {
+        REQUIRE(log.size() == 1);
+        return log.events().front();
+    }
+};
+
+}  // namespace
+
+TEST_CASE("battle log: an attack on the player leaves a line that leads to the star", "[app][log]") {
+    Battle b;
+    app::BattleQuestion q = b.ask(Kind::attacked);
+    q.star = kStar;
+    b.log(q);
+    const TurnEvent e = Battle::only(b.session.log);
+    CHECK(e.text == "You are attacked at Place by Blues.");
+    CHECK(e.kind == EventKind::fleet);
+    CHECK(e.turn == 12);
+    const auto view = app::session_galaxy_view(b.session);
+    REQUIRE(view.has_value());
+    const bool known = app::event_place_known(b.session, *view, {EventKind::fleet, 12, EventPlace::star, kStar, {}});
+    CHECK(e.place == (known ? EventPlace::star : EventPlace::none));
+
+    b.session.log.clear();
+    b.session.language = Language::german;
+    q.attacker = 8;  // the invaders
+    b.log(q);
+    CHECK(Battle::only(b.session.log).text == "Du wirst bei Place von Invasoren angegriffen.");
+    b.session.log.clear();
+    q.attacker = 10;
+    b.log(q);
+    CHECK(Battle::only(b.session.log).text == "Du wirst bei Place von Monster angegriffen.");
+}
+
+TEST_CASE("battle log: a bombing and an invasion name the attacker and lead to the colony while it is his",
+          "[app][log]") {
+    Battle b;
+    app::BattleQuestion q = b.ask(Kind::bombed);
+    CHECK(app::battle_place_of(q).star == kStar);  // from the lent tables
+    b.log(q);
+    TurnEvent e = Battle::only(b.session.log);
+    CHECK(e.text == "Place was bombed by Blues.");
+    CHECK(e.place == EventPlace::colony);
+    CHECK(e.number == kColony);
+
+    b.session.log.clear();
+    q = b.ask(Kind::invasion);
+    b.log(q);
+    e = Battle::only(b.session.log);
+    CHECK(e.text == "Invasion of Place by Blues: the colony holds.");
+    CHECK(e.place == EventPlace::colony);
+
+    b.session.log.clear();
+    q.won = true;
+    b.tables.colonies.w8(kColony, 0, 1);  // it is the attacker's now
+    b.log(q);
+    e = Battle::only(b.session.log);
+    CHECK(e.text == "Invasion of Place by Blues: the colony is lost.");
+    CHECK(e.place != EventPlace::colony);
+
+    // The player is the attacker.
+    b.session.log.clear();
+    q.attacker = 0;
+    b.tables.colonies.w8(kColony, 0, 0);
+    b.log(q);
+    e = Battle::only(b.session.log);
+    CHECK(e.text == "Invasion of Place by Reds: the colony is taken.");
+    CHECK(e.place == EventPlace::colony);
+    b.session.log.clear();
+    q.won = false;
+    b.tables.colonies.w8(kColony, 0, 1);
+    b.log(q);
+    CHECK(Battle::only(b.session.log).text == "Invasion of Place by Reds: the invasion failed.");
+    b.session.log.clear();
+    b.session.language = Language::german;
+    b.log(q);
+    CHECK(Battle::only(b.session.log).text == "Invasion von Place durch Reds: die Invasion scheiterte.");
+}
+
+TEST_CASE("battle log: the report counts the losses of both sides", "[app][log]") {
+    Battle b;
+    app::BattleQuestion q = b.ask(Kind::report);
+    q.summary.attacker = 1;
+    q.summary.defender = 0;
+    q.summary.star = kStar;
+    q.summary.colony = -1;
+    q.summary.result = -1;
+    q.summary.attacker_killed = {1, 2, 0, 0, 0, 0};
+    q.summary.defender_killed = {0, 0, 1, 0, 0, 0};
+    b.log(q);
+    CHECK(Battle::only(b.session.log).text == "Battle at Place: Blues against Reds, the defender won. Losses 3 and 1.");
+}
+
+TEST_CASE("battle log: questions leave no line, nor does a switched off log", "[app][log]") {
+    Battle b;
+    for (const Kind kind : {Kind::target, Kind::choice, Kind::bombing, Kind::monster, Kind::film}) {
+        b.log(b.ask(kind));
+    }
+    CHECK(b.session.log.empty());
+    b.session.comforts = ComfortFeatures::none();  // Classic
+    b.log(b.ask(Kind::attacked));
+    CHECK(b.session.log.empty());
+}
+
+TEST_CASE("battle log: with several humans only those who took part are told", "[app][log][hotseat]") {
+    Battle b(true);  // humans 0 (at the computer), 1 and 2
+    b.log(b.ask(Kind::attacked));
+    auto& views = b.session.seats->views;
+    CHECK(b.session.log.size() == 1);  // the attacked one only
+    CHECK(views[0].log.empty());       // his log is in the session while he sits there
+    CHECK(views[1].log.empty());
+    CHECK(views[2].log.empty());
+
+    b.session.log.clear();
+    b.session.seats->at_computer = 2;  // the uninvolved one ended the turn
+    b.session.viewer = 2;
+    app::BattleQuestion q = b.ask(Kind::invasion);
+    b.log(q);
+    CHECK(b.session.log.empty());
+    CHECK(b.session.viewer == 2);
+    CHECK(Battle::only(views[0].log).text == "Invasion of Place by Blues: the colony holds.");
+    CHECK(Battle::only(views[1].log).text == "Invasion of Place by Blues: the invasion failed.");
+    CHECK(Battle::only(views[0].log).place == EventPlace::colony);
+    CHECK(Battle::only(views[1].log).place != EventPlace::colony);
+}

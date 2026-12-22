@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "battle_log.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <numeric>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/turn_events.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/seats.hpp"
+#include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/ground.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+using Kind = BattleQuestion::Kind;
+
+constexpr int kEmpires = 8;
+constexpr int kInvaders = 8;  // the side of the invaders; the ones above are monsters
+constexpr int kColonyPlanet = 0x02;
+constexpr int kPlanetStar = 0x02;
+constexpr int kFirstStardate = 35000;
+
+// The owner of the colony in the tables of the battle step, -1 = none.
+int owner_now(const BattleQuestion& q, int colony) {
+    return colony >= 0 && colony < q.tables->colonies.count() ? q.tables->colonies.i8(colony, 0) : -1;
+}
+
+// The empire that held the colony before the invasion.
+int invaded_empire(const Session& session, const BattleQuestion& q) {
+    if (!q.won) {
+        return owner_now(q, q.colony);
+    }
+    if (q.replay.attacker != sim::ground::Block{}) {
+        return sim::ground::word(q.replay.defender, 0);
+    }
+    const auto c = static_cast<std::size_t>(q.colony);
+    return q.colony >= 0 && c < session.save->colonies.size() ? session.save->colonies[c].owner : -1;
+}
+
+// The sides whose humans are told.
+std::array<int, 2> told_sides(const Session& session, const BattleQuestion& q) {
+    switch (q.kind) {
+        case Kind::attacked:
+            return {q.defender, -1};
+        case Kind::report:
+            return {q.summary.attacker, q.summary.defender};
+        case Kind::bombed:
+            return {q.attacker, owner_now(q, q.colony)};
+        case Kind::invasion:
+            return {q.attacker, invaded_empire(session, q)};
+        default:
+            return {-1, -1};
+    }
+}
+
+// The line as `reader` gets it.
+std::string sentence(const Session& session, const BattleQuestion& q, const save::SaveFile& game,
+                     const std::string& place, int reader) {
+    const bool german = session.language == Language::german;
+    const auto tr = [&](std::string_view en, std::string_view de) { return std::string{german ? de : en}; };
+    const auto side = [&](int p) {
+        if (p >= 0 && p < kEmpires) {
+            const auto k = static_cast<std::size_t>(p);
+            return k < game.players.size() ? game.players[k].race : std::string{};
+        }
+        return p == kInvaders ? tr("invaders", "Invasoren") : tr("monsters", "Monster");
+    };
+    const std::string attacker = side(q.kind == Kind::report ? q.summary.attacker : q.attacker);
+    if (q.kind == Kind::attacked) {
+        return german ? std::format("Du wirst bei {} von {} angegriffen.", place, attacker)
+                      : std::format("You are attacked at {} by {}.", place, attacker);
+    }
+    if (q.kind == Kind::bombed) {
+        return german ? std::format("{} wurde von {} bombardiert.", place, attacker)
+                      : std::format("{} was bombed by {}.", place, attacker);
+    }
+    if (q.kind == Kind::invasion) {
+        const bool mine = q.attacker == reader;
+        const std::string how = q.won ? (mine ? tr("the colony is taken", "die Kolonie ist erobert")
+                                              : tr("the colony is lost", "die Kolonie ist verloren"))
+                                      : (mine ? tr("the invasion failed", "die Invasion scheiterte")
+                                              : tr("the colony holds", "die Kolonie hält stand"));
+        return german ? std::format("Invasion von {} durch {}: {}.", place, attacker, how)
+                      : std::format("Invasion of {} by {}: {}.", place, attacker, how);
+    }
+    const auto sum = [](const auto& a) { return std::accumulate(a.begin(), a.end(), 0); };
+    const std::string result = q.summary.result > 0   ? tr("the attacker won", "der Angreifer siegte")
+                               : q.summary.result < 0 ? tr("the defender won", "der Verteidiger siegte")
+                                                      : tr("nobody won", "keiner siegte");
+    const std::string defender = side(q.summary.defender);
+    const int lost_a = sum(q.summary.attacker_killed);
+    const int lost_d = sum(q.summary.defender_killed);
+    return german ? std::format("Kampf bei {}: {} gegen {}, {}. Verluste {} und {}.", place, attacker, defender, result,
+                                lost_a, lost_d)
+                  : std::format("Battle at {}: {} against {}, {}. Losses {} and {}.", place, attacker, defender, result,
+                                lost_a, lost_d);
+}
+
+// The place a click goes to for the reader: his colony, as long as it is his, else the star when he knows it.
+void set_place(Session& session, const BattleQuestion& q, int reader, TurnEvent& event) {
+    const BattlePlace at = battle_place_of(q);
+    // An attack may still cost him the colony, so its line leads to the star.
+    if (q.kind != Kind::attacked && owner_now(q, at.colony) == reader) {
+        event.place = EventPlace::colony;
+        event.number = at.colony;
+        return;
+    }
+    const std::uint16_t viewer = std::exchange(session.viewer, static_cast<std::uint16_t>(reader));
+    const auto view = session_galaxy_view(session);
+    if (at.star >= 0 && view &&
+        event_place_known(session, *view, {EventKind::fleet, event.turn, EventPlace::star, at.star, {}})) {
+        event.place = EventPlace::star;
+        event.number = at.star;
+    }
+    session.viewer = viewer;
+}
+
+// The log of one human of a hot seat: the session's while he sits at the computer, else the one in his drawer.
+MessageLog& log_of(Session& session, int empire) {
+    SeatMemory& seats = *session.seats;
+    return seats.at_computer && *seats.at_computer == empire ? session.log
+                                                             : seats.views[static_cast<std::size_t>(empire)].log;
+}
+
+}  // namespace
+
+bool leaves_log_line(const BattleQuestion& q) noexcept {
+    return q.kind == Kind::attacked || q.kind == Kind::report || q.kind == Kind::bombed || q.kind == Kind::invasion;
+}
+
+BattlePlace battle_place_of(const BattleQuestion& q) {
+    BattlePlace at{.colony = q.colony, .star = q.star};
+    if (q.kind == Kind::report) {
+        at = {.colony = q.summary.colony, .star = q.summary.star};
+    }
+    // The colonies and planets are lent to the battle step: the turn's own tables are empty meanwhile.
+    if (at.star < 0 && at.colony >= 0 && at.colony < q.tables->colonies.count()) {
+        const int planet = q.tables->colonies.i16(at.colony, kColonyPlanet);
+        at.star = planet >= 0 && planet < q.tables->planets.count() ? q.tables->planets.u8(planet, kPlanetStar) : -1;
+    }
+    return at;
+}
+
+void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile& game, const std::string& place) {
+    if (!session.comforts.message_log || !leaves_log_line(q)) {
+        return;
+    }
+    const auto add = [&](MessageLog& log, int reader) {
+        TurnEvent event{.kind = EventKind::fleet,
+                        .turn = static_cast<int>(game.header.stardate_x10) - kFirstStardate,
+                        .place = EventPlace::none,
+                        .number = 0,
+                        .text = sentence(session, q, game, place, reader)};
+        std::ranges::replace_if(event.text, [](char c) { return static_cast<unsigned char>(c) < 0x20; }, ' ');
+        set_place(session, q, reader, event);
+        log.set_limit(static_cast<std::size_t>(session.comforts.log_keep));
+        log.add(std::move(event));
+    };
+    if (!hotseat_game(session) || !session.seats) {
+        add(session.log, session.viewer);
+        return;
+    }
+    const std::array<int, 2> sides = told_sides(session, q);
+    for (const save::Seat& seat : save::living_seats(*session.save)) {
+        if (std::ranges::find(sides, static_cast<int>(seat.empire)) != sides.end()) {
+            add(log_of(session, seat.empire), seat.empire);
+        }
+    }
+}
+
+}  // namespace openmoo2::app
