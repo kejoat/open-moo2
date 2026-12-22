@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "openmoo2/app/build_lists.hpp"
+#include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -202,6 +203,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     ++session.revision;
     if (first_look) {
         bring_in_waiting(session);  // before the reports, so no colony with something to come asks for orders
+        tell_scouts(session, run_scouts(session));
         record_seat_events(session);
         drawer.fleets_noted = true;
     } else if (!drawer.fleets_noted) {

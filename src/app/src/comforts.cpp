@@ -332,6 +332,9 @@ void Comforts::run(ui::ComfortAction action) {
         case ui::ComfortAction::mark_class:
             mark_ships(ui::FleetMark::one_class);
             return;
+        case ui::ComfortAction::explore:
+            toggle_exploring();
+            return;
         case ui::ComfortAction::same_destination:
             send_to_last_destination();
             return;

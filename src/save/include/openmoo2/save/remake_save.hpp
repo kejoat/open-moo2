@@ -137,6 +137,7 @@ struct RemakeSave {
     std::vector<std::string> message_log{};  // `mlog`: one line per message of the message log (#293), oldest first
     std::vector<std::string> map_notes{};    // `note`: the players' notes on the map (#304)
     std::vector<std::string> build_waits{};  // `bwai`: what waits outside the build queues (#295), a line per colony
+    std::vector<std::string> scouts{};       // `xplr`: the exploring ships (#301), a line per ship
     std::vector<RemakeSection> unknown_sections{};
     bool from_newer = false;  // minor version above the reader's: the caller warns
 

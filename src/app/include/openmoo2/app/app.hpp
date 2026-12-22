@@ -22,6 +22,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/map_notes.hpp"
 #include "openmoo2/core/message_log.hpp"
+#include "openmoo2/core/scouts.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
@@ -229,6 +230,7 @@ struct Session {
         turn_box.reset();
         last_destination.reset();
         build_waits.clear();
+        scouts.clear();
         seats.reset();
         pending_landing.reset();
         pending_reports.clear();
@@ -295,6 +297,8 @@ struct Session {
     std::vector<BuildList> build_lists{};
     std::function<void(const std::vector<BuildList>&)> remember_build_lists{};
     std::vector<BuildWait> build_waits{};
+    // The ships that explore by themselves (#301), of every human.
+    std::vector<Scout> scouts{};
     struct EditionCheck;
     std::unique_ptr<EditionCheck> edition_check;
     // Starts the edition check of the data folder on its own thread (warnings arrive in the log when it is done).

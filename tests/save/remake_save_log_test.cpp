@@ -108,6 +108,19 @@ TEST_CASE("remake save: the message log is not in the sidecar given to the origi
     CHECK(back->message_log.empty());
 }
 
+TEST_CASE("remake save: the exploring ships come back (#301)", "[save][remake][scouts]") {
+    RemakeSave r = game({});
+    const Bytes without = written(r);
+    CHECK(std::string(without.begin(), without.end()).find("xplr") == std::string::npos);
+    r.scouts = {"0 12 3735928559", "1 7 1"};
+    const auto back = parse_remake_save(written(r), "r.omsave");
+    REQUIRE(back.has_value());
+    CHECK(back->scouts == r.scouts);
+    CHECK(remake_settings_sidecar(*back).scouts == r.scouts);
+    r.scouts = {"0 1 2\n1 2 3"};
+    CHECK_FALSE(serialize_remake_save(r, "r.omsave").has_value());
+}
+
 TEST_CASE("remake save: what waits outside the build queues comes back (#295)", "[save][remake][build-lists]") {
     RemakeSave r = game({});
     const Bytes without = written(r);

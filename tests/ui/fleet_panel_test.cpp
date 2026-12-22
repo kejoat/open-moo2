@@ -78,6 +78,37 @@ TEST_CASE("fleet panel: the box grows with the rows and the buttons and sits at 
     CHECK(ui::fleet_panel_layout(view_with(3), {253, 100}).box.y == 22);
 }
 
+TEST_CASE("fleet panel: the strip of our own sits beside the box and takes its clicks", "[ui][fleet-panel][scouts]") {
+    int pressed = 0;
+    bool shown = false;
+    ui::FleetPanelHooks hooks;
+    hooks.footer = [&](const ui::FleetPanel&, std::optional<std::size_t>) -> std::optional<ui::PanelFooter> {
+        if (!shown) {
+            return std::nullopt;
+        }
+        return ui::PanelFooter{.size = {210, 40}, .open = [&pressed](ui::FleetPanel&) {
+                                   ++pressed;
+                                   return ui::Transition::stay();
+                               }};
+    };
+    ui::FleetPanel panel(view_with(3), test_art(), {100, 300}, hooks);  // the box goes to the top: room below
+    CHECK_FALSE(panel.footer());
+    shown = true;
+    const auto strip = panel.footer();
+    REQUIRE(strip);
+    const render::Rect box = panel.layout().box;
+    CHECK(strip->second.y == box.y + box.h);
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {strip->second.x + 5, strip->second.y + 5};
+    (void)panel.handle(click);
+    CHECK(pressed == 1);
+    // A box at the lower border of the map window has its strip above it.
+    ui::FleetPanel low(view_with(3), test_art(), {100, 100}, hooks);
+    CHECK(low.footer()->second.y + 40 == low.layout().box.y);
+}
+
 // #285: the original puts the box on the right side at 527 less the width of the panel shown before (200 before the
 // first), then pushes it in when it would pass the border; fix.ui.panel_place keeps the first place.
 TEST_CASE("fleet panel: on the right side the place follows the width of the panel before", "[ui][fleet-panel]") {

@@ -5,6 +5,7 @@
 
 #include "fleet_handlers.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
@@ -53,6 +54,29 @@ void Comforts::send_to_last_destination() {
     } else if (panel != nullptr && plan && !plan->ok && plan->out_of_range) {
         // The fleets screen has a box for it; the panel only says so while the pointer is on the star.
         message(std::format("{} is out of reach", name), std::format("{} ist außer Reichweite", name));
+    }
+}
+
+void Comforts::toggle_exploring() {
+    auto* panel = dynamic_cast<ui::FleetPanel*>(stack_.top());
+    auto* screen = dynamic_cast<ui::FleetsScreen*>(stack_.top());
+    if (panel == nullptr && screen == nullptr) {
+        return;
+    }
+    const std::vector<std::uint16_t> ships = panel != nullptr ? panel->marked_slots() : screen->selected_slots();
+    if (ships.empty()) {
+        message("No ship is marked", "Kein Schiff ist markiert");
+        return;
+    }
+    const ScoutReport report = toggle_scouts(session_, ships);
+    const std::string words = scout_words(session_, report);
+    if (words.empty()) {
+        message("Only warships can explore by themselves", "Nur Kriegsschiffe können selbst erkunden");
+    } else {
+        message(words, words);
+    }
+    if (panel != nullptr && report.sent > 0) {
+        stack_.request(panel->renew());
     }
 }
 
