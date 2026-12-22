@@ -283,7 +283,7 @@ of the fleet whose panel is open plays its 8 frames. These are counters of the d
 The map goes on under the star box and the fleet panel (pointer marks, lines, black holes); under message boxes it stands still.
 
 Lines and black holes have counters of their own. The remake moves the lines like the original, once a timer tick (18.2 a second, #277); before that it did 10 steps a second, and
-some pairs of line step and black hole frame that the original shows never came together (tried over the whole common period of 1680 ticks). Picture cases name both counters instead (`lines:N hole:N` of
+some pairs of line step and black hole frame that the original shows never came together (tried over the whole common period of 1680 ticks). Picture cases name both counters instead (`lines:N hole:N before:N` of
 `tests/app/map_boxes_data_test.cpp`).
 
 **A message box stops the map in another layer order.** The picture under it is the one the background routine makes: there the wormhole and relocation lines lie *under*
@@ -497,8 +497,9 @@ the ship design screen.
 **F9, distances** (verified, five captures). The pointer asks "from", the click on a star sets it and the pointer asks "to"; from then on the last star the pointer touched is the other end. A dashed
 green line joins them and the text (H strings) stands 10 pixels right of the second star, or ends 5 pixels before the window's edge: font 2, colours 112, 114, 113, black outline. When a
 black hole blocks the way the text is red and in font 1. F9, Escape or a right click end it. The map lies under it in another order: wormhole and relocation lines, stars,
-gate marks, names, black holes, icons; no movement lines. A black hole shows the **frame before under the current one** (the outer pixels of the earlier frame stay visible where the
-current one is transparent; *verified* 2026-12-22, every pixel of the hole in two captures).
+gate marks, names, black holes, icons; no movement lines. A black hole can show the **frame before under the current one** (the outer pixels of the earlier
+frame stay visible where the current one is transparent): *verified* 2026-12-22, every pixel of the hole in three captures; a fourth shows one frame alone. So the two are seen
+together only for a moment, most likely in the pass in which the frame steps (*hypothesis*; the remake does that).
 
 **With a box open** (star box or fleet panel) the map stays usable:
 

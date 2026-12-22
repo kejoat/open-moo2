@@ -694,12 +694,13 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
             continue;
         }
         const std::size_t frames = art.black_hole_frames[step];
-        const std::size_t frame = frames == 0 ? 0 : (viewport.black_hole_frame + hole_ordinal++) % frames;
+        const std::size_t frame = frames == 0 ? 0 : (viewport.black_hole_frame + hole_ordinal) % frames;
+        const std::size_t before = frames == 0 ? 0 : (viewport.black_hole_before + hole_ordinal) % frames;
+        ++hole_ordinal;
         if (frames != 0 && art.black_holes[step][frame]) {
             const render::Point c = viewport.to_screen(s.x, s.y);
-            // While measuring the original shows the frame before under the current one (verified, galaxy-map.md).
-            const std::size_t before = (frame + frames - 1) % frames;
-            if (viewport.measuring && art.black_holes[step][before]) {
+            // While measuring, the pass that steps the frame shows the old one below the new one (galaxy-map.md).
+            if (viewport.measuring && before != frame && art.black_holes[step][before]) {
                 surface.draw(*art.black_holes[step][before], centred(*art.black_holes[step][before], c));
             }
             const render::Sprite& sprite = *art.black_holes[step][frame];
@@ -1256,6 +1257,7 @@ void GalaxyMapScreen::run_clock(std::optional<render::Point> pointer) {
     ++ticks_;
     if (passes_.tick()) {
         ++pass_count_;
+        viewport_.black_hole_before = viewport_.black_hole_frame;
         viewport_.marks.pass(view_, trip_ ? std::optional{trip_->star} : std::nullopt);
         viewport_.animation = static_cast<std::uint8_t>((viewport_.animation + 1) & 7U);
         viewport_.value_pulse = value_pulse(pass_count_);
@@ -1274,6 +1276,8 @@ void GalaxyMapScreen::apply_held_counters() noexcept {
     viewport_.animation = held_.lines.value_or(viewport_.animation);
     viewport_.value_pulse = held_.pulse.value_or(viewport_.value_pulse);
     viewport_.black_hole_frame = held_.black_hole.value_or(viewport_.black_hole_frame);
+    viewport_.black_hole_before =
+        held_.black_hole_before.value_or(held_.black_hole.value_or(viewport_.black_hole_before));
 }
 
 void GalaxyMapScreen::set_overlays(const OverlaySettings* settings, sim::MapOverlayView data) {

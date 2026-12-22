@@ -84,12 +84,14 @@ struct MapViewport {
     std::uint16_t whole_scale = 0;  // the scale that shows the whole galaxy; star names stay inside the window there
     std::uint8_t animation = 0;     // the original's animation counter 0..7: where the movement lines' pattern is
     std::uint8_t black_hole_frame = 0;  // 0..15: the frame of the black hole animation
-    std::uint8_t value_pulse = 0;       // 0..8: the glow of the panel's negative values
-    bool relocation_lines = true;       // the settings' switch (GameOptions::relocation_lines)
-    MapMarks marks{};                   // names and icons the pointer and the open boxes mark
-    bool turn_button = true;            // false: only the frame's picture of it (Screen::disables_map)
-    bool lines_below_nebulae = false;   // the map's first pass, frozen by a message box
-    bool measuring = false;             // F9: names over the stars and marks, no movement lines
+    std::uint8_t black_hole_before =
+        0;                             // the frame the pass before showed (seen below the current one while measuring)
+    std::uint8_t value_pulse = 0;      // 0..8: the glow of the panel's negative values
+    bool relocation_lines = true;      // the settings' switch (GameOptions::relocation_lines)
+    MapMarks marks{};                  // names and icons the pointer and the open boxes mark
+    bool turn_button = true;           // false: only the frame's picture of it (Screen::disables_map)
+    bool lines_below_nebulae = false;  // the map's first pass, frozen by a message box
+    bool measuring = false;            // F9: names over the stars and marks, no movement lines
 
     // The part of the galaxy `camera` shows on the map window of `layout` (the rest as in `*this`).
     [[nodiscard]] MapViewport seen_by(const MapCamera& camera, const MapExtent& extent,
@@ -228,7 +230,8 @@ public:
     struct HeldCounters {
         std::optional<std::uint8_t> lines{};       // MapViewport::animation
         std::optional<std::uint8_t> pulse{};       // MapViewport::value_pulse
-        std::optional<std::uint8_t> black_hole{};  // MapViewport::black_hole_frame
+        std::optional<std::uint8_t> black_hole{};  // MapViewport::black_hole_frame, also black_hole_before
+        std::optional<std::uint8_t> black_hole_before{};
     };
     void hold_counters(const HeldCounters& held) noexcept;
     [[nodiscard]] const GalaxyMapArt* art() const noexcept { return art_.get(); }

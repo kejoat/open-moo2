@@ -9,12 +9,12 @@
 // Steps: `click:x,y`, `rclick:x,y`, `down:x,y` (the button stays down), `move:x,y`, `k:X` a key (a character, esc or
 // f1..f10, alt+f1..), `tick:N`, `ignore:x,y,w,h` (the capture's mouse pointer), `until:N` after the last step (the
 // capture shows an unknown phase of the animations: up to N ticks until the screen is equal), and first of all
-// `lines:N` (0..7), `pulse:N` (0..8), `hole:N` (0..15): the values of the original's counters for the movement lines,
-// the glow of the negative values and the black holes in the capture (they run from the program's start).
-// `planets:N` (0..1599): the counter of the turning planets in a star system box at the capture, `planets:any` tries
-// them all after the steps and the ticks of `until` without the planets' rectangle `box:x,y,w,h`, and prints the one
-// that fits best. The whole screen is
-// compared; the game runs in Classic without options. OPENMOO2_SCREEN_DUMP: diff_dump.hpp.
+// `lines:N` (0..7), `pulse:N` (0..8), `hole:N`, `before:N` (0..15, F9 shows the frame before under the current one):
+// the values of the original's counters for the movement lines, the glow of the negative values and the black holes in
+// the capture (they run from the program's start). `planets:N` (0..1599): the counter of the turning planets in a star
+// system box at the capture, `planets:any` tries them all after the steps and the ticks of `until` without the planets'
+// rectangle `box:x,y,w,h`, and prints the one that fits best. The whole screen is compared; the game runs in Classic
+// without options. OPENMOO2_SCREEN_DUMP: diff_dump.hpp.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -165,9 +165,13 @@ TEST_CASE("map boxes: the screen equals DOSBox captures of the original (needs M
                 until = std::stoi(word.substr(6));
                 continue;
             }
-            if (word.starts_with("lines:") || word.starts_with("pulse:") || word.starts_with("hole:")) {
+            if (word.starts_with("lines:") || word.starts_with("pulse:") || word.starts_with("hole:") ||
+                word.starts_with("before:")) {
                 const auto value = static_cast<std::uint8_t>(std::stoi(word.substr(word.find(':') + 1)));
-                (word[0] == 'l' ? held.lines : (word[0] == 'p' ? held.pulse : held.black_hole)) = value;
+                (word[0] == 'l'   ? held.lines
+                 : word[0] == 'p' ? held.pulse
+                 : word[0] == 'h' ? held.black_hole
+                                  : held.black_hole_before) = value;
                 galaxy->hold_counters(held);
                 continue;
             }

@@ -159,13 +159,13 @@ whose mark bytes were stale).
 **Boxes** (all 11 x 12 pixels: x centre - 5 .. + 5, y centre - 5 .. + 6; *verified* 2026-12-16, this corrects the first row of
 the earlier note, which was never compared): the **scanned star** (the star the pointer was last on; it stays when the pointer
 leaves) is boxed in colour `0x71`; on the colony page the **displayed star** is boxed in `0x6E + flash` when it is also the chosen
-star, else in `0x1E` (*static*, see "Flash").
+star, else in `0x1E` (*static*, see "Flash"). The displayed star's box lies **under** the fleet icons (*verified* 2026-12-22).
 
 **Small fleet icons:** positions and slot rule of the fleets screen's map ([`fleets-screen.md`](fleets-screen.md) "Small map", here with the
 box x 306, y 235, 318 x 169 and the divisors 506000 / 318 and 400000 / 169), drawn over the stars on both pages, the last icon of
 the list first. The **pictures are this screen's own**: entry 115 + picture number (colours 0..7, 123 for owner 8, 124..129 for the
 monsters), 8 frames (monsters 7), the same shapes as entry 19 + of the fleets screen in brighter colours. All icons show frame 0; only the
-shown fleet's icon of the ship page blinks. *Verified* 2026-12-22 (#235: every icon of four captures of one save with six colours, pixel-equal; the
+shown fleet's icon of the ship page blinks. *Verified* 2026-12-22 (#235: every icon in 56 captures of three saves, six colours; the blinking one in three, pixel-equal; the
 earlier note of "other frames" came from comparing with the fleets screen's pictures).
 
 ## Scanned star and the click on a star (issue #154)
