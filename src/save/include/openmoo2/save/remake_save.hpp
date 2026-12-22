@@ -135,6 +135,7 @@ struct RemakeSave {
     std::vector<RemakeBlob> blobs{};
     std::vector<std::string> journal{};      // "<stardate x 10> <command text>", oldest first
     std::vector<std::string> message_log{};  // `mlog`: one line per message of the message log (#293), oldest first
+    std::vector<std::string> build_waits{};  // `bwai`: what waits outside the build queues (#295), a line per colony
     std::vector<RemakeSection> unknown_sections{};
     bool from_newer = false;  // minor version above the reader's: the caller warns
 

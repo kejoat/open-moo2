@@ -4,7 +4,7 @@
 # So far: the RNG (header only), the galaxy records and the player view of the read-only galaxy map (#61).
 openmoo2_add_module(sim SOURCES src/player_view.cpp src/galaxy_rules.cpp src/galaxy_generator.cpp
     src/economy_rules.cpp src/planet_prospects.cpp src/economy.cpp src/economy_growth.cpp src/economy_empire.cpp src/economy_turn.cpp
-    src/economy_production.cpp src/commands.cpp src/commands_colonise.cpp src/turn_windows.cpp src/commands_diplomacy.cpp src/colonist_transport.cpp src/commands_design.cpp src/colony_orders.cpp src/commands_empire.cpp src/commands_fleet.cpp src/command_summary.cpp src/colony_breakdown.cpp src/diplomacy_player.cpp src/diplomacy_galaxy.cpp src/report_tabs.cpp src/build_screen_view.cpp src/combat_rules.cpp src/combat_core.cpp src/combat_damage.cpp src/combat_missile.cpp
+    src/economy_production.cpp src/commands.cpp src/commands_colonise.cpp src/turn_windows.cpp src/commands_diplomacy.cpp src/colonist_transport.cpp src/commands_design.cpp src/colony_orders.cpp src/commands_empire.cpp src/commands_fleet.cpp src/command_summary.cpp src/colony_breakdown.cpp src/diplomacy_player.cpp src/diplomacy_galaxy.cpp src/report_tabs.cpp src/build_screen_view.cpp src/build_plan.cpp src/combat_rules.cpp src/combat_core.cpp src/combat_damage.cpp src/combat_missile.cpp
     src/combat_auto.cpp src/combat_strategic.cpp src/battles.cpp src/colony_attack.cpp src/colony_loss.cpp src/colony_popup.cpp src/star_colonies.cpp
     src/combat_special.cpp src/ground.cpp src/combat_ground.cpp
     src/tactical_geometry.cpp src/tactical_ai.cpp src/tactical_play.cpp src/tactical_turn.cpp src/tactical_order.cpp src/tactical_text.cpp

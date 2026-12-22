@@ -107,3 +107,16 @@ TEST_CASE("remake save: the message log is not in the sidecar given to the origi
     REQUIRE(back.has_value());
     CHECK(back->message_log.empty());
 }
+
+TEST_CASE("remake save: what waits outside the build queues comes back (#295)", "[save][remake][build-lists]") {
+    RemakeSave r = game({});
+    const Bytes without = written(r);
+    CHECK(std::string(without.begin(), without.end()).find("bwai") == std::string::npos);
+    r.build_waits = {"0 3 9 4 trade", "1 5 7"};
+    const auto back = parse_remake_save(written(r), "r.omsave");
+    REQUIRE(back.has_value());
+    CHECK(back->build_waits == r.build_waits);
+    CHECK(remake_settings_sidecar(*back).build_waits == r.build_waits);
+    r.build_waits = {"0 3 9\n1 5 7"};
+    CHECK_FALSE(serialize_remake_save(r, "r.omsave").has_value());
+}

@@ -17,6 +17,7 @@
 #include "openmoo2/app/run_state.hpp"
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/stream.hpp"
+#include "openmoo2/core/build_lists.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/message_log.hpp"
@@ -224,6 +225,7 @@ struct Session {
         idle_colony_shown.reset();
         turn_box.reset();
         last_destination.reset();
+        build_waits.clear();
         seats.reset();
         pending_landing.reset();
         pending_reports.clear();
@@ -284,6 +286,11 @@ struct Session {
     FleetFilters fleet_filters{};
     // The star the player sent ships to last, for the key that sends others there (#296); one per human.
     std::optional<std::uint16_t> last_destination{};
+    // The player's build lists (#295, settings) with the way to store a change (set by run()), and what waits at the
+    // colonies outside the original's queues: part of the game, every entry belongs to one empire.
+    std::vector<BuildList> build_lists{};
+    std::function<void(const std::vector<BuildList>&)> remember_build_lists{};
+    std::vector<BuildWait> build_waits{};
     struct EditionCheck;
     std::unique_ptr<EditionCheck> edition_check;
     // Starts the edition check of the data folder on its own thread (warnings arrive in the log when it is done).

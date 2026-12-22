@@ -297,6 +297,10 @@ inline constexpr TextLook kHelpBoxText{.font = 2, .shade = {0, 14, 0}, .body = {
 render::Point draw_help_box(Surface& surface, const NativePainter& painter, const NoticeBoxArt& art,
                             std::string_view title, std::size_t lines);
 
+// The UTF-8 text shortened with "..." to fit `width` pixels.
+[[nodiscard]] std::string shortened(const NativePainter& painter, const TextLook& look, std::string text,
+                                    std::int32_t width);
+
 // Capital letters, the umlauts included (button labels and dialog titles of the original are in capitals).
 [[nodiscard]] std::string upper_utf8(std::string_view utf8);
 

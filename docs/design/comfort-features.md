@@ -38,7 +38,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K7 | **Zoom and scroll the map** with the wheel and the keys | medium, high in large galaxies | M | on | built with the wide map (#164, [`widescreen.md`](widescreen.md)), not here |
 | K8 | **Tooltips** where the original shows only a picture | high for new players | S | off | **built** (`tooltips`): the map's panel, the colony screen, the lists |
 | K9 | **Run turns**: end turns one after the other until something wants the player (Shift + T) | medium | M | on | **built** (`run_turns`, `stop_*`, #294, [`message-log.md`](message-log.md)) |
-| K10 | Default build list for new colonies | high | L | off | planned: #295; it gives orders, so it belongs to the commands (and to network play), not to the view |
+| K10 | **Build lists**: own named lists put on one or several colonies and on new ones | high | L | on | **built** (`build_lists`, #295, [`build-lists.md`](build-lists.md)) |
 | K14 | **Colonies list**: a right click on a name shows the planet (picture and description), the stars of the small map can be hovered and clicked | medium | S | on | **built** (#251). Both exist in the original's code but never appear there ([`colonies-list.md`](../re/colonies-list.md)); Classic leaves them out |
 | K11 | Own keys (change the key of an action) | medium | M | - | planned: #299 |
 | K12 | Load and save screen of the Remake with all files and their turn | high | M | - | the game menu (#236): a missing screen, not a switch |
@@ -86,6 +86,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | Tab | the build screen of the next colony that builds nothing |
 | Shift + Tab | the next own fleet that stands at a star without an order |
 | F5, F9 | quick save, quick load |
+| Q | colony, build screen, colonies list: the build lists (#295) |
 | A, N, W, K, O | fleet panel and fleets screen: the ships of the shown fleet (#296, below) |
 | F10, F11 | settings, full screen (from before) |
 | G, Escape on the map | the GAME menu (#236; Escape in Remake only, the original ignores it there) |

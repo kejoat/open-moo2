@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// How a build list meets the seven places of a colony's build queue (#295, docs/design/build-lists.md). Only works out
+// the queue; the order itself is a SetBuildQueue command like that of the build screen.
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <vector>
+
+#include "openmoo2/sim/build_screen_view.hpp"
+
+namespace openmoo2::sim {
+
+struct BuildPlan {
+    std::array<std::int16_t, kQueueSlots> queue{};
+    int added = 0;                        // items that found a place
+    std::vector<std::int16_t> waiting{};  // cannot be built yet, or no place is free: in the order of the list
+};
+
+// `items` in the order they shall be built (tidy_build_items). `built` says whether the colony has a building already.
+// What is built or queued already is left out. A new item goes behind the others, but before the first one that never
+// ends (trade goods, housing, a repeated item); the queue's own items keep their order.
+[[nodiscard]] BuildPlan plan_build_list(const BuildScreenView& view, const std::vector<std::int16_t>& items,
+                                        const std::function<bool(std::int16_t)>& built);
+
+}  // namespace openmoo2::sim

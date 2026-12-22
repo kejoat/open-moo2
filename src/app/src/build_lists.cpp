@@ -1,0 +1,281 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/build_lists.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <format>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
+
+#include "build_screen_parts.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/save/colonies_list.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/sim/build_plan.hpp"
+#include "openmoo2/ui/build_lists_screen.hpp"
+#include "openmoo2/ui/build_screen.hpp"
+#include "openmoo2/ui/colonies_list_screen.hpp"
+#include "openmoo2/ui/colony_screen.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::size_t kOutpostByte = 6;  // colony: not 0 = an outpost
+
+// A colony of the viewer that builds.
+bool own_colony(const Session& session, std::size_t colony) {
+    if (!session.save || colony >= session.save->colonies.size()) {
+        return false;
+    }
+    const save::Colony& c = session.save->colonies[colony];
+    return c.used() && c.owner == session.viewer && c.raw[kOutpostByte] == 0;
+}
+
+void set_waiting(Session& session, std::uint16_t colony, std::vector<std::int16_t> items) {
+    forget_waiting(session, colony);
+    if (!items.empty()) {
+        session.build_waits.push_back(
+            {.empire = static_cast<std::uint8_t>(session.viewer), .colony = colony, .items = std::move(items)});
+    }
+}
+
+std::optional<sim::ColoniesListView> colonies_of(const Session& session) {
+    if (!session.save || !session.rules) {
+        return std::nullopt;
+    }
+    auto view = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy);
+    if (!view) {
+        OPENMOO2_LOG_WARN("app", "build lists: {}", view.error().message);
+        return std::nullopt;
+    }
+    return std::move(*view);
+}
+
+// The frame, the names of all items and the language of the windows.
+std::optional<ui::BuildListsArt> load_art(const Session& session, ui::ColoniesListTexts& texts) {
+    auto metal = ui::load_metal_art(*session.assets);
+    auto e = session.assets->e_strings();
+    auto tech = session.assets->tech_names();
+    if (!metal || !e || !tech) {
+        OPENMOO2_LOG_WARN("app", "build lists: {}", !metal ? metal.error() : !e ? e.error() : tech.error());
+        return std::nullopt;
+    }
+    texts = {.e = *e, .tech = *tech};
+    ui::BuildListsArt art{.metal = std::move(*metal), .names = {}, .language = session.language};
+    for (std::int16_t code = kListHousing; code <= kListLastBuilding; ++code) {
+        if (build_list_item(code)) {
+            sim::ColoniesListRow row;
+            row.item = code;
+            art.names[code] = texts.item_name(row);
+        }
+    }
+    return art;
+}
+
+// A name of the game as the windows print it: the fonts of the game leave out what is not a letter to them.
+std::string printed(std::string_view name) {
+    std::string out;
+    std::ranges::copy_if(name, std::back_inserter(out), [](char c) { return c >= 0x20 && c < 0x7F; });
+    return out;
+}
+
+std::string result_text(const std::string& list, std::size_t colonies, const ListResult& r, bool german) {
+    if (colonies == 1) {
+        return german ? std::format("{}: {} bestellt, {} warten", list, r.added, r.waiting)
+                      : std::format("{}: {} ordered, {} waiting", list, r.added, r.waiting);
+    }
+    return german ? std::format("{}: {} Kolonien, {} bestellt, {} warten", list, colonies, r.added, r.waiting)
+                  : std::format("{}: {} colonies, {} ordered, {} waiting", list, colonies, r.added, r.waiting);
+}
+
+}  // namespace
+
+const BuildWait* waiting_at(const Session& session, std::uint16_t colony) noexcept {
+    const auto it = std::ranges::find_if(
+        session.build_waits, [&](const BuildWait& w) { return w.empire == session.viewer && w.colony == colony; });
+    return it == session.build_waits.end() ? nullptr : &*it;
+}
+
+void forget_waiting(Session& session, std::uint16_t colony) {
+    std::erase_if(session.build_waits,
+                  [&](const BuildWait& w) { return w.empire == session.viewer && w.colony == colony; });
+}
+
+ListResult put_on_colony(Session& session, std::uint16_t colony, const std::vector<std::int16_t>& items) {
+    if (!session.rules || !own_colony(session, colony)) {
+        return {};
+    }
+    const auto view = read_build_view(session, colony);
+    if (!view) {
+        OPENMOO2_LOG_WARN("app", "build list for colony {}: {}", colony, view.error());
+        return {};
+    }
+    const save::Colony& record = session.save->colonies[colony];
+    const auto built = [&](std::int16_t code) {
+        return record.raw[save::kColonyBuildingOffset + static_cast<std::size_t>(code)] != 0;
+    };
+    sim::BuildPlan plan = sim::plan_build_list(*view, items, built);
+    if (plan.added > 0) {
+        const sim::CommandResult r = issue_command(
+            session, sim::Command{.player = session.viewer,
+                                  .order = sim::SetBuildQueue{
+                                      .colony = colony, .items = plan.queue, .autobuild = view->autobuild}});
+        if (!r.ok()) {  // nothing is lost: all of it waits for the next turn
+            OPENMOO2_LOG_WARN("app", "build list for colony {} refused: {}", colony, r.message);
+            plan = {.queue = {}, .added = 0, .waiting = items};
+        }
+    }
+    const ListResult result{.added = plan.added, .waiting = static_cast<int>(plan.waiting.size())};
+    set_waiting(session, colony, std::move(plan.waiting));
+    return result;
+}
+
+void bring_in_waiting(Session& session) {
+    if (!session.comforts.build_lists || !session.save) {
+        return;
+    }
+    std::erase_if(session.build_waits,
+                  [&](const BuildWait& w) { return w.empire == session.viewer && !own_colony(session, w.colony); });
+    const std::vector<BuildWait> waits = session.build_waits;
+    for (const BuildWait& w : waits) {
+        if (w.empire == session.viewer) {
+            const ListResult r = put_on_colony(session, w.colony, w.items);
+            OPENMOO2_LOG_DEBUG("app", "colony {}: {} waiting items ordered, {} still wait", w.colony, r.added,
+                               r.waiting);
+        }
+    }
+}
+
+void start_new_colony(Session& session, std::uint16_t planet) {
+    if (!session.comforts.build_lists || session.build_lists.empty() || !session.save ||
+        planet >= session.save->planets.size()) {
+        return;
+    }
+    const std::uint16_t colony = session.save->planets[planet].colony;
+    if (!own_colony(session, colony)) {
+        return;
+    }
+    forget_waiting(session, colony);  // of a colony that was here before
+    if (const BuildList* list =
+            build_list_for_new_colony(session.build_lists, session.save->planets[planet].richness)) {
+        const ListResult r = put_on_colony(session, colony, list->items);
+        OPENMOO2_LOG_INFO("app", "new colony {}: a build list with {} ordered and {} waiting", colony, r.added,
+                          r.waiting);
+    }
+}
+
+std::vector<std::string> build_wait_lines(const Session& session) {
+    std::vector<std::string> lines;
+    for (const BuildWait& w : session.build_waits) {
+        lines.push_back(format_build_wait(w));
+    }
+    return lines;
+}
+
+void restore_build_waits(Session& session) {
+    session.build_waits.clear();
+    if (!session.sidecar) {
+        return;
+    }
+    for (const std::string& line : session.sidecar->build_waits) {
+        if (auto wait = parse_build_wait(line)) {
+            session.build_waits.push_back(std::move(*wait));
+        } else {
+            OPENMOO2_LOG_WARN("app", "waiting build items: '{}' is not understood", line);
+        }
+    }
+}
+
+ui::Transition open_build_lists(Session& session, ui::Screen& top,
+                                std::function<void(const std::string&, const std::string&)> say) {
+    if (!session.comforts.build_lists || !session.save || !session.assets || !session.rules) {
+        return ui::Transition::stay();
+    }
+    // The colony the window belongs to; the colonies list has none, so the player chooses there.
+    auto* build = dynamic_cast<ui::BuildScreen*>(&top);
+    std::optional<std::uint16_t> colony;
+    if (build != nullptr) {
+        colony = build->editor().command().colony;
+    } else if (const auto* screen = dynamic_cast<const ui::ColonyScreen*>(&top)) {
+        colony = screen->view().colony;
+        if (!own_colony(session, *colony)) {
+            return ui::Transition::stay();  // an outpost, or a colony of another empire
+        }
+    }
+    const auto view = colonies_of(session);
+    ui::ColoniesListTexts texts;
+    auto art = load_art(session, texts);
+    if (!view || !art) {
+        return ui::Transition::stay();
+    }
+
+    ui::BuildListsScreen::Place place;
+    if (colony) {
+        const auto row = std::ranges::find(view->rows, *colony, &sim::ColoniesListRow::colony);
+        place.where = row != view->rows.end() ? printed(row->planet_name) : std::string{};
+        const auto& saved = session.save->colonies[*colony].queue;
+        if (build != nullptr) {
+            const auto& queue = build->editor().queue();
+            place.queue.assign(queue.begin(), queue.end());
+        } else {
+            place.queue.assign(saved.begin(), saved.begin() + sim::kQueueSlots);
+        }
+        if (const BuildWait* wait = waiting_at(session, *colony)) {
+            place.waiting = wait->items;
+            place.queue.insert(place.queue.end(), wait->items.begin(), wait->items.end());
+        }
+    }
+
+    ui::BuildListsScreen::Hooks hooks;
+    hooks.changed = [&session](const std::vector<BuildList>& lists) {
+        session.build_lists = lists;
+        if (session.remember_build_lists) {
+            session.remember_build_lists(lists);
+        }
+    };
+    const auto put = [&session, say = std::move(say)](const BuildList& list, const std::vector<std::uint16_t>& on) {
+        ListResult all;
+        for (const std::uint16_t c : on) {
+            const ListResult r = put_on_colony(session, c, list.items);
+            all.added += r.added;
+            all.waiting += r.waiting;
+        }
+        say(result_text(list.name, on.size(), all, false), result_text(list.name, on.size(), all, true));
+    };
+    if (colony) {
+        hooks.forget = [&session, c = *colony] { forget_waiting(session, c); };
+        hooks.use = [&session, build, put, c = *colony](const BuildList& list) -> ui::Transition {
+            // The edits of the build screen count as if OK had been pressed; it then shows the new queue.
+            if (build != nullptr && !store_build_edits(session, *build)) {
+                return ui::Transition::pop();
+            }
+            put(list, {c});
+            if (build != nullptr) {
+                show_build_queue(session, *build);
+            }
+            return ui::Transition::pop();
+        };
+    } else if (!view->rows.empty()) {
+        std::vector<ui::BuildTargetsScreen::Colony> rows;
+        for (const sim::ColoniesListRow& row : view->rows) {
+            rows.push_back({.colony = row.colony, .name = printed(row.planet_name), .note = texts.item_name(row)});
+        }
+        std::ranges::sort(rows, {}, &ui::BuildTargetsScreen::Colony::name);
+        hooks.use = [art = *art, rows = std::move(rows), put](const BuildList& list) -> ui::Transition {
+            return ui::Transition::replace(std::make_unique<ui::BuildTargetsScreen>(
+                art, list.name, rows, [put, list](const std::vector<std::uint16_t>& on) {
+                    put(list, on);
+                    return ui::Transition::pop();
+                }));
+        };
+    }
+    return ui::Transition::push(std::make_unique<ui::BuildListsScreen>(std::move(*art), session.build_lists,
+                                                                       std::move(place), std::move(hooks)));
+}
+
+}  // namespace openmoo2::app

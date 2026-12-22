@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The build lists at work (#295, docs/design/build-lists.md): put on colonies, given to new ones, and what waits
+// outside the original's queue brought in at the start of a turn. Every change of a queue is a SetBuildQueue command.
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/core/build_lists.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::app {
+
+struct ListResult {
+    int added = 0;    // items that went into the queue
+    int waiting = 0;  // items that wait for their turn
+};
+
+// Puts `items` on a colony of the viewer: behind what is ordered, what stands or is ordered already left out. What does
+// not fit or cannot be built yet waits, instead of what waited there before.
+ListResult put_on_colony(Session& session, std::uint16_t colony, const std::vector<std::int16_t>& items);
+// What waits at the colony, null = nothing.
+[[nodiscard]] const BuildWait* waiting_at(const Session& session, std::uint16_t colony) noexcept;
+void forget_waiting(Session& session, std::uint16_t colony);
+
+// The start of a turn of the viewer: what waits at his colonies goes into their queues as far as it can. Colonies he
+// lost are forgotten. Off with the comfort `build_lists`.
+void bring_in_waiting(Session& session);
+// The viewer has just founded a colony on `planet`: the list for such colonies is put on it, if there is one.
+void start_new_colony(Session& session, std::uint16_t planet);
+
+// The lines of the Remake save and back; lines that are not understood are skipped.
+[[nodiscard]] std::vector<std::string> build_wait_lines(const Session& session);
+void restore_build_waits(Session& session);
+
+// The window of the lists over `top` (the build screen, the colony screen or the colonies list). `say` shows a message
+// (English, German).
+[[nodiscard]] ui::Transition open_build_lists(Session& session, ui::Screen& top,
+                                              std::function<void(const std::string&, const std::string&)> say);
+
+}  // namespace openmoo2::app

@@ -7,6 +7,7 @@
 #include <system_error>
 #include <utility>
 
+#include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -297,6 +298,10 @@ void Comforts::run(ui::ComfortAction action) {
             if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(stack_.top())) {
                 stack_.request(start_run(session_, *map));
             }
+            return;
+        case ui::ComfortAction::build_lists:
+            stack_.request(open_build_lists(session_, *stack_.top(),
+                                            [this](const std::string& en, const std::string& de) { message(en, de); }));
             return;
         case ui::ComfortAction::mark_all:
             mark_ships(ui::FleetMark::all);

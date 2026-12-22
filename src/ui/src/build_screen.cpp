@@ -1082,6 +1082,14 @@ void BuildScreen::designs_changed(sim::BuildScreenView view, std::shared_ptr<con
     art_ = std::move(art);
 }
 
+void BuildScreen::queue_changed(sim::BuildScreenView view) {
+    view_ = std::move(view);
+    editor_ = BuildQueueEditor(view_);
+    state_.hover_code = BuildScreenState::kNoHover;
+    state_.queue_slot = -1;
+    state_.design_mode = false;
+}
+
 Transition BuildScreen::on_ok() {
     const int marker = editor_.first_marker_before_item();
     if (marker < 0 || !art_ || !art_->confirm) {

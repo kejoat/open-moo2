@@ -59,22 +59,6 @@ constexpr std::array<TextLook, kEventKindCount> kSigns{{
     {.font = 3, .shade = {26, 26, 28}, .body = {56, 56, 58}, .outline = 4},  // events
 }};
 
-// The text shortened with "..." to fit `width` pixels.
-std::string fit(const NativePainter& painter, const TextLook& look, std::string text, std::int32_t width) {
-    if (painter.width(look, text) <= width) {
-        return text;
-    }
-    while (!text.empty()) {
-        do {  // whole characters only
-            text.pop_back();
-        } while (!text.empty() && (static_cast<unsigned char>(text.back()) & 0xC0U) == 0x80U);
-        if (painter.width(look, text + "...") <= width) {
-            break;
-        }
-    }
-    return text + "...";
-}
-
 constexpr Bilingual kPlaceHint[]{{"", ""},
                                  {"Click: go to the star.", "Klick: zum Stern."},
                                  {"Click: go to the colony.", "Klick: zur Kolonie."},
@@ -373,7 +357,7 @@ void MessageLogScreen::draw(Surface& surface) {
         painter.text(look, {panel.at.x + kTurnRight, y}, std::format("{}{}", german ? "Z" : "T", e.turn),
                      TextPlace::right);
         painter.text(look, {panel.at.x + kTextX, y},
-                     fit(painter, look, e.text, panel.at.x + kTextRight - (panel.at.x + kTextX)));
+                     shortened(painter, look, e.text, panel.at.x + kTextRight - (panel.at.x + kTextX)));
         if (e.place != EventPlace::none) {
             painter.text(look, {panel.at.x + kMarkRight, y}, ">", TextPlace::right);
         }

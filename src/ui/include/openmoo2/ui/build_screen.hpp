@@ -207,6 +207,8 @@ public:
     // A design was stored while the screen was open: the lists, prices and pictures of `view` replace the old ones, the
     // edited queue stays.
     void designs_changed(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art);
+    // The game has another queue for the colony now (a build list was put on it, #295): the edits start again from it.
+    void queue_changed(sim::BuildScreenView view);
 
     [[nodiscard]] const BuildQueueEditor& editor() const noexcept { return editor_; }
     [[nodiscard]] const BuildScreenState& state() const noexcept { return state_; }
