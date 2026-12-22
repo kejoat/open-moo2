@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/app/undo.hpp"
 
+#include <algorithm>
+#include <iterator>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -223,13 +225,16 @@ void UndoHistory::observe(const Session& session) {
     ended_ = false;
 }
 
-void UndoHistory::absorb(const Session& session) {
+void UndoHistory::absorb(const Session& session, Again again) {
     if (!session.comforts.undo_orders || !session.save) {
         reset();
         return;
     }
     base_ = state_of(session);
     noted_.reset();
+    if (again && !steps_.empty()) {
+        steps_.back().after.push_back(std::move(again));
+    }
 }
 
 std::optional<UndoWhat> UndoHistory::take_back(Session& session) {
@@ -248,7 +253,14 @@ std::optional<UndoWhat> UndoHistory::take_back(Session& session) {
     session.last_destination = step.before.destination;
     session.replay.back_to(step.before.replay);
     ++session.revision;  // the screens build their views again
-    base_ = std::move(step.before);
+    for (const Again& again : step.after) {
+        again(session);
+    }
+    if (!steps_.empty()) {  // it happened after the earlier orders as well
+        std::ranges::move(step.after, std::back_inserter(steps_.back().after));
+    }
+    base_ = state_of(session);
+    noted_.reset();
     OPENMOO2_LOG_INFO("app", "order taken back ({}), {} more steps", undo_what_text(step.what, false), steps_.size());
     return step.what;
 }

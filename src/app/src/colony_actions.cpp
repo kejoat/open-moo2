@@ -471,34 +471,37 @@ bool question_on_entry(const Visit& v) {
 
 // ---- leaving ----
 
-// Leaving the colony: the colonists in hand work on, and an empty slot 0 of the viewer's own colony turns into trade
-// goods (docs/re/build-queue.md).
-void tidy_up(Visit& v) {
-    hold_colonists(v, std::nullopt);
-    const Session& s = v.session;
-    if (!s.save || v.colony >= s.save->colonies.size() || s.save->colonies[v.colony].raw[kColonyOwner] != s.viewer) {
+// An empty slot 0 of the viewer's own colony turns into trade goods (docs/re/build-queue.md).
+void fill_empty_slot(Session& s, std::uint16_t colony) {
+    if (!s.save || colony >= s.save->colonies.size() || s.save->colonies[colony].raw[kColonyOwner] != s.viewer) {
         return;
     }
-    if (colony_word(*s.save, v.colony, kColonyQueue) != sim::kQueueEmpty) {
+    if (colony_word(*s.save, colony, kColonyQueue) != sim::kQueueEmpty) {
         return;
     }
     sim::SetBuildQueue queue{
-        .colony = v.colony, .items = {}, .autobuild = s.save->colonies[v.colony].raw[kColonyAutobuild] != 0};
+        .colony = colony, .items = {}, .autobuild = s.save->colonies[colony].raw[kColonyAutobuild] != 0};
     queue.items.fill(sim::kQueueEmpty);
     // The queue is compacted: the first item that is not empty moves to slot 0, else trade goods.
     std::size_t out = 0;
     for (std::size_t k = 0; k < sim::kQueueSlots; ++k) {
-        if (const std::int16_t q = colony_word(*s.save, v.colony, kColonyQueue + 2 * k); q != sim::kQueueEmpty) {
+        if (const std::int16_t q = colony_word(*s.save, colony, kColonyQueue + 2 * k); q != sim::kQueueEmpty) {
             queue.items[out++] = q;
         }
     }
     if (out == 0) {
         queue.items[0] = sim::kQueueTradeGoods;
     }
-    // The program's own order, not a step of its own: it goes back with what the player did before.
+    (void)issue_command(s, sim::Command{.player = s.viewer, .order = queue});
+}
+
+// Leaving the colony: the colonists in hand work on, and an empty build list is filled.
+void tidy_up(Visit& v) {
+    hold_colonists(v, std::nullopt);
+    // The program's own order, not a step of its own. Taking back an order may empty the list again: once more then.
     v.session.undo.observe(v.session);
-    (void)order(v, queue);
-    v.session.undo.absorb(v.session);
+    fill_empty_slot(v.session, v.colony);
+    v.session.undo.absorb(v.session, [colony = v.colony](Session& s) { fill_empty_slot(s, colony); });
 }
 
 ui::Transition set_autobuild(const Visit& v, bool autobuild) {

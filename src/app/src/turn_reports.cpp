@@ -412,7 +412,11 @@ ui::Transition next_turn_summary(Session& session) {
     auto shown = std::make_shared<save::SaveFile>(*session.save);
     save::set_messages_shown(*shown, session.viewer);
     session.save = std::move(shown);
-    session.undo.absorb(session);
+    session.undo.absorb(session, [](Session& s) {
+        auto again = std::make_shared<save::SaveFile>(*s.save);
+        save::set_messages_shown(*again, s.viewer);
+        s.save = std::move(again);
+    });
     OPENMOO2_LOG_INFO("app", "turn summary: {} records", rows.size());
     return ui::Transition::push(std::make_unique<ui::TurnSummaryScreen>(
         *art, std::move(rows), [&session, colonies = std::move(colonies)](std::size_t row) -> ui::Transition {
