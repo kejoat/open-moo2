@@ -29,12 +29,14 @@ function(openmoo2_configure_target target)
             -Wnon-virtual-dtor -Woverloaded-virtual -Wnull-dereference -Wimplicit-fallthrough)
         if(OPENMOO2_WARNINGS_AS_ERRORS)
             target_compile_options(${target} PRIVATE -Werror)
-            # GCC's -Wnull-dereference and -Warray-bounds give false positives inside libstdc++ once the optimiser
+            # GCC's -Wnull-dereference, -Warray-bounds and -Wmaybe-uninitialized (std::optional) give false positives
+            # inside libstdc++ once the optimiser
             # inlines it (release builds); keep them as warnings there. Debug builds still treat them as errors.
             if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
                 target_compile_options(${target} PRIVATE
                     $<$<NOT:$<CONFIG:Debug>>:-Wno-error=null-dereference>
-                    $<$<NOT:$<CONFIG:Debug>>:-Wno-error=array-bounds>)
+                    $<$<NOT:$<CONFIG:Debug>>:-Wno-error=array-bounds>
+                    $<$<NOT:$<CONFIG:Debug>>:-Wno-error=maybe-uninitialized>)
             endif()
         endif()
     endif()
