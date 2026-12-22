@@ -1,0 +1,389 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/replay_record.hpp"
+
+#include <algorithm>
+#include <format>
+#include <limits>
+#include <string_view>
+#include <utility>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/core/version.hpp"
+#include "openmoo2/ui/assets.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::string_view kMagic = "RPL1";
+constexpr std::size_t kMaxImage = std::size_t{4} << 20U;
+constexpr std::size_t kMaxEntries = 1'000'000;
+constexpr std::size_t kGap = 6;  // shorter runs of equal bytes are cheaper to store than to skip
+
+void put_number(ReplayBytes& out, std::uint64_t value) {
+    while (value >= 0x80) {
+        out.push_back(static_cast<std::uint8_t>(value | 0x80U));
+        value >>= 7U;
+    }
+    out.push_back(static_cast<std::uint8_t>(value));
+}
+
+void put_bytes(ReplayBytes& out, std::span<const std::uint8_t> bytes) {
+    put_number(out, bytes.size());
+    out.insert(out.end(), bytes.begin(), bytes.end());
+}
+
+void put_text(ReplayBytes& out, std::string_view text) {
+    put_number(out, text.size());
+    out.insert(out.end(), text.begin(), text.end());
+}
+
+// Reads with every length checked; after the first failure everything reads as zero.
+class Reader {
+public:
+    explicit Reader(std::span<const std::uint8_t> data) : data_(data) {}
+
+    [[nodiscard]] bool ok() const noexcept { return ok_; }
+    [[nodiscard]] bool at_end() const noexcept { return pos_ == data_.size(); }
+
+    std::uint64_t number() {
+        std::uint64_t value = 0;
+        for (unsigned shift = 0; shift < 63; shift += 7) {
+            const std::uint8_t b = byte();
+            value |= std::uint64_t{b & 0x7FU} << shift;
+            if (b < 0x80) {
+                return value;
+            }
+        }
+        ok_ = false;
+        return 0;
+    }
+    std::uint8_t byte() {
+        if (!ok_ || pos_ >= data_.size()) {
+            ok_ = false;
+            return 0;
+        }
+        return data_[pos_++];
+    }
+    std::span<const std::uint8_t> take(std::uint64_t size) {
+        if (!ok_ || size > data_.size() - pos_) {
+            ok_ = false;
+            return {};
+        }
+        const auto out = data_.subspan(pos_, static_cast<std::size_t>(size));
+        pos_ += static_cast<std::size_t>(size);
+        return out;
+    }
+    ReplayBytes bytes() {
+        const auto span = take(number());
+        return {span.begin(), span.end()};
+    }
+    std::string text() {
+        const auto span = take(number());
+        return {span.begin(), span.end()};
+    }
+    Sha256Digest digest() {
+        Sha256Digest out{};
+        const auto span = take(out.size());
+        std::ranges::copy(span, out.begin());
+        return out;
+    }
+
+private:
+    std::span<const std::uint8_t> data_;
+    std::size_t pos_ = 0;
+    bool ok_ = true;
+};
+
+std::string current_version() {
+    const Version v = version();
+    return std::format("{}.{}.{}", v.major, v.minor, v.patch);
+}
+
+bool records(const Session& session) {
+    return session.comforts.replays && session.game_mode == save::SidecarMode::modern && session.save && session.rules;
+}
+
+}  // namespace
+
+ReplayBytes replay_patch(std::span<const std::uint8_t> from, std::span<const std::uint8_t> to) {
+    ReplayBytes out;
+    const std::size_t size = std::min(from.size(), to.size());
+    std::size_t done = 0;  // the end of the run before
+    std::size_t i = 0;
+    while (i < size) {
+        if (from[i] == to[i]) {
+            ++i;
+            continue;
+        }
+        std::size_t end = i + 1;
+        for (std::size_t k = end; k < size && k < end + kGap; ++k) {
+            if (from[k] != to[k]) {
+                end = k + 1;
+            }
+        }
+        put_number(out, i - done);
+        put_bytes(out, to.subspan(i, end - i));
+        done = i = end;
+    }
+    return out;
+}
+
+bool apply_replay_patch(ReplayBytes& image, std::span<const std::uint8_t> patch) {
+    Reader in(patch);
+    std::size_t at = 0;
+    while (!in.at_end()) {
+        const std::uint64_t skip = in.number();
+        const auto run = in.take(in.number());
+        if (!in.ok() || skip > image.size() - at || run.size() > image.size() - at - skip) {
+            return false;
+        }
+        at += static_cast<std::size_t>(skip);
+        std::ranges::copy(run, image.begin() + static_cast<std::ptrdiff_t>(at));
+        at += run.size();
+    }
+    return true;
+}
+
+ReplayBytes replay_image(const save::SaveFile& game) {
+    auto bytes = save::serialize_save(game, "replay");
+    if (!bytes) {
+        OPENMOO2_LOG_WARN("app", "replay: {}", bytes.error().message);
+        return {};
+    }
+    return {bytes->begin(), bytes->end()};
+}
+
+Sha256Digest replay_digest(std::span<const std::uint8_t> image) {
+    Sha256 sha;
+    sha.update(image);
+    return sha.finish();
+}
+
+ReplayBytes encode_replay(const ReplayRecord& r, const Sha256Digest& end) {
+    ReplayBytes out(kMagic.begin(), kMagic.end());
+    put_text(out, r.version);
+    put_text(out, r.rules_hash);
+    put_number(out, r.language);
+    put_number(out, r.options.size());
+    for (const std::string& o : r.options) {
+        put_text(out, o);
+    }
+    put_number(out, r.planet_slots);
+    put_number(out, r.star_slots);
+    put_number(out, r.image_size);
+    put_bytes(out, r.start);
+    put_text(out, r.invader_prices);
+    put_number(out, r.entries.size());
+    for (const ReplayEntry& e : r.entries) {
+        out.push_back(static_cast<std::uint8_t>(e.kind));
+        put_number(out, e.stardate);
+        put_number(out, e.rng);
+        put_bytes(out, e.data);
+        if (e.kind == ReplayEntry::Kind::turn || e.kind == ReplayEntry::Kind::taken) {
+            put_number(out, e.options);
+            put_number(out, static_cast<std::uint64_t>(std::int64_t{e.council_winner} + 1));
+            out.push_back(e.over ? 1 : 0);
+            put_text(out, e.invader_prices);
+            out.insert(out.end(), e.after.begin(), e.after.end());
+        }
+    }
+    out.insert(out.end(), end.begin(), end.end());
+    return out;
+}
+
+Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> bytes) {
+    const auto damaged = [](std::string_view what) {
+        return Unexpected<std::string>{std::format("the recording is damaged ({})", what)};
+    };
+    Reader in(bytes);
+    const auto magic = in.take(kMagic.size());
+    if (!in.ok() || !std::ranges::equal(magic, kMagic)) {
+        return damaged("start");
+    }
+    ReadReplay out;
+    ReplayRecord& r = out.record;
+    r.version = in.text();
+    r.rules_hash = in.text();
+    r.language = static_cast<std::uint32_t>(in.number());
+    for (std::uint64_t n = in.number(); n > 0 && in.ok(); --n) {
+        r.options.push_back(in.text());
+    }
+    r.planet_slots = static_cast<std::uint32_t>(in.number());
+    r.star_slots = static_cast<std::uint32_t>(in.number());
+    r.image_size = static_cast<std::uint32_t>(in.number());
+    r.start = in.bytes();
+    r.invader_prices = in.text();
+    const std::uint64_t count = in.number();
+    if (!in.ok() || r.image_size > kMaxImage || count > kMaxEntries) {
+        return damaged("header");
+    }
+    for (std::uint64_t n = 0; n < count && in.ok(); ++n) {
+        ReplayEntry e;
+        const std::uint8_t kind = in.byte();
+        if (kind > static_cast<std::uint8_t>(ReplayEntry::Kind::change)) {
+            return damaged("entry kind");
+        }
+        e.kind = static_cast<ReplayEntry::Kind>(kind);
+        e.stardate = static_cast<std::uint32_t>(in.number());
+        e.rng = static_cast<std::uint32_t>(in.number());
+        e.data = in.bytes();
+        if (e.kind == ReplayEntry::Kind::turn || e.kind == ReplayEntry::Kind::taken) {
+            e.options = static_cast<std::uint16_t>(in.number());
+            e.council_winner = static_cast<std::int32_t>(static_cast<std::int64_t>(in.number()) - 1);
+            e.over = in.byte() != 0;
+            e.invader_prices = in.text();
+            e.after = in.digest();
+        }
+        r.entries.push_back(std::move(e));
+    }
+    out.end = in.digest();
+    if (!in.ok() || !in.at_end()) {
+        return damaged("length");
+    }
+    return out;
+}
+
+void ReplayRecorder::reset() noexcept {
+    record_.reset();
+    anchor_.reset();
+}
+
+void ReplayRecorder::start(const Session& session) {
+    const ReplayBytes image = replay_image(*session.save);
+    if (image.empty()) {
+        return;
+    }
+    const save::SaveLayout layout = save::SaveLayout::of(*session.save);
+    ReplayRecord r;
+    r.version = current_version();
+    r.rules_hash = session.rules->rules_hash;
+    if (session.assets) {
+        r.language = static_cast<std::uint32_t>(session.assets->language());
+    }
+    if (session.sidecar) {
+        r.options = session.sidecar->options;
+    }
+    r.planet_slots = static_cast<std::uint32_t>(layout.planet_slots);
+    r.star_slots = static_cast<std::uint32_t>(layout.star_slots);
+    r.image_size = static_cast<std::uint32_t>(image.size());
+    r.start = replay_patch(ReplayBytes(image.size(), 0), image);
+    if (session.invader_prices) {
+        r.invader_prices = format_invader_prices(*session.invader_prices);
+    }
+    record_ = std::move(r);
+    anchor_ = session.save;
+}
+
+void ReplayRecorder::load(const Session& session, std::span<const std::uint8_t> bytes) {
+    reset();
+    if (!records(session)) {
+        return;
+    }
+    if (!bytes.empty()) {
+        auto read = parse_replay(bytes);
+        if (!read) {
+            OPENMOO2_LOG_WARN("app", "replay: {}; a new recording starts", read.error());
+        } else if (const ReplayBytes image = replay_image(*session.save); replay_digest(image) != read->end) {
+            OPENMOO2_LOG_WARN("app", "replay: the recording ends with another game; a new one starts");
+        } else {
+            record_ = std::move(read->record);
+            anchor_ = session.save;
+            return;
+        }
+    }
+    start(session);
+}
+
+void ReplayRecorder::catch_up(const Session& session) {
+    if (!records(session)) {
+        reset();
+        return;
+    }
+    if (!record_) {
+        start(session);
+        return;
+    }
+    if (anchor_ == session.save) {
+        return;
+    }
+    const ReplayBytes from = replay_image(*anchor_);
+    const ReplayBytes to = replay_image(*session.save);
+    if (from.size() != to.size() || to.empty()) {
+        start(session);
+        return;
+    }
+    if (ReplayBytes patch = replay_patch(from, to); !patch.empty()) {
+        record_->entries.push_back({.kind = ReplayEntry::Kind::change,
+                                    .stardate = session.save->header.stardate_x10,
+                                    .rng = session.save->header.rng_seed,
+                                    .data = std::move(patch)});
+    }
+    anchor_ = session.save;
+}
+
+void ReplayRecorder::ordered(const Session& session, const sim::Command& command) {
+    if (!records(session) || !record_) {
+        return;
+    }
+    const std::string text = sim::to_text(command);
+    record_->entries.push_back({.kind = ReplayEntry::Kind::order,
+                                .stardate = session.save->header.stardate_x10,
+                                .rng = session.save->header.rng_seed,
+                                .data = {text.begin(), text.end()}});
+    anchor_ = session.save;
+}
+
+void ReplayRecorder::turned(const Session& session, ReplayEntry entry, const save::SaveFile& before) {
+    if (!records(session) || !record_) {
+        return;
+    }
+    const ReplayBytes to = replay_image(*session.save);
+    entry.stardate = before.header.stardate_x10;
+    entry.rng = session.save->header.rng_seed;
+    if (entry.kind == ReplayEntry::Kind::taken) {
+        entry.data = replay_patch(replay_image(before), to);
+    }
+    entry.after = replay_digest(to);
+    record_->entries.push_back(std::move(entry));
+    anchor_ = session.save;
+}
+
+ReplayBytes ReplayRecorder::encode(const Session& session) const {
+    if (!records(session) || !record_) {
+        return {};
+    }
+    const ReplayBytes to = replay_image(*session.save);
+    if (anchor_ == session.save) {
+        return encode_replay(*record_, replay_digest(to));
+    }
+    // Marks made since the last step go with the save, without changing the recorder.
+    const ReplayBytes from = replay_image(*anchor_);
+    if (from.size() != to.size()) {
+        return {};
+    }
+    ReplayRecord r = *record_;
+    if (ReplayBytes patch = replay_patch(from, to); !patch.empty()) {
+        r.entries.push_back({.kind = ReplayEntry::Kind::change,
+                             .stardate = session.save->header.stardate_x10,
+                             .rng = session.save->header.rng_seed,
+                             .data = std::move(patch)});
+    }
+    return encode_replay(r, replay_digest(to));
+}
+
+ReplayRecorder::Mark ReplayRecorder::mark() const {
+    return {.entries = record_ ? record_->entries.size() : 0, .anchor = anchor_};
+}
+
+void ReplayRecorder::back_to(const Mark& mark) {
+    if (!record_ || mark.entries > record_->entries.size() || !mark.anchor) {
+        return;
+    }
+    record_->entries.resize(mark.entries);
+    anchor_ = mark.anchor;
+}
+
+}  // namespace openmoo2::app

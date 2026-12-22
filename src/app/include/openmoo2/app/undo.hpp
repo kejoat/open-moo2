@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/core/build_lists.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/commands.hpp"
@@ -89,6 +90,7 @@ private:
         std::vector<BuildWait> waits{};
         std::optional<std::uint16_t> destination{};
         std::uint16_t viewer = 0;
+        ReplayRecorder::Mark replay{};
     };
     struct Step {
         State before{};

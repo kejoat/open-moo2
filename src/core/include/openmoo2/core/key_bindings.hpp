@@ -51,7 +51,7 @@ struct KeyAction {
     std::array<KeyScope, 2> scope;
 };
 
-inline constexpr std::array<KeyAction, 29> kKeyActions{{
+inline constexpr std::array<KeyAction, 30> kKeyActions{{
     {"help", "List of keys", "Liste der Tasten", {key_f(1), {}}, {KeyScope::help, KeyScope::help}},
     {"colonies", "Colonies", "Kolonien", {key_of('c'), key_f(2)}, {KeyScope::map, KeyScope::main}},
     {"planets", "Planets", "Planeten", {key_of('p'), key_f(3)}, {KeyScope::map, KeyScope::main}},
@@ -105,6 +105,7 @@ inline constexpr std::array<KeyAction, 29> kKeyActions{{
      {KeyScope::fleets, KeyScope::fleets}},
     {"build_lists", "Build lists", "Baulisten", {key_of('q'), {}}, {KeyScope::lists, KeyScope::lists}},
     {"undo", "Take back an order", "Befehl zurücknehmen", {key_of('u'), {}}, {KeyScope::map_fleet, KeyScope::lists}},
+    {"replay", "Watch the game again", "Spiel noch einmal ansehen", {key_of('v'), {}}, {KeyScope::map, KeyScope::map}},
 }};
 
 // The player's keys of every action, two per action; the default is the program's own.

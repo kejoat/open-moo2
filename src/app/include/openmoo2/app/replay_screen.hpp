@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Watching a recorded game (#300, docs/design/replay.md): the galaxy map of the replay with a bar of its own over the
+// map's buttons. Nothing of the map below can be clicked. Remake only.
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::app {
+
+enum class ReplayButton : std::uint8_t { play, back_ten, back, forward, forward_ten, speed, view, leave };
+inline constexpr std::size_t kReplayButtons = 8;
+inline constexpr int kReplaySpeeds = 3;
+inline constexpr int kReplayViewAll = -1;
+
+// The replay screen over the running game, or a box that says why the game cannot be watched.
+[[nodiscard]] ui::Transition open_replay(Session& session);
+
+class ReplayScreen final : public ui::Screen {
+public:
+    // Of the running game; the error is a sentence for the player.
+    [[nodiscard]] static Expected<std::unique_ptr<ReplayScreen>, std::string> open(const Session& running);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "replay"; }
+    [[nodiscard]] bool wide() const noexcept override { return true; }
+    ui::Transition handle(const ui::InputEvent& event) override;
+    ui::Transition tick() override;
+    void draw(ui::Surface& surface) override;
+
+    [[nodiscard]] ReplayPlayer& player() noexcept { return *player_; }
+    [[nodiscard]] bool playing() const noexcept { return playing_; }
+    [[nodiscard]] int speed() const noexcept { return speed_; }
+    // The empire shown, or kReplayViewAll (the whole map, only after the game's end).
+    [[nodiscard]] int view() const noexcept { return view_; }
+    // The line above the buttons.
+    [[nodiscard]] std::string status() const;
+    [[nodiscard]] render::Rect button(ReplayButton b) const;
+    void press(ReplayButton b);
+
+private:
+    ReplayScreen(std::unique_ptr<ReplayPlayer> player, std::shared_ptr<const ui::MetalArt> art, std::uint16_t viewer);
+    void refresh();
+    [[nodiscard]] std::string label(ReplayButton b) const;
+    [[nodiscard]] bool enabled(ReplayButton b) const;
+    void canvas_changed() override;
+
+    std::unique_ptr<ReplayPlayer> player_;
+    std::shared_ptr<const ui::MetalArt> art_;
+    std::unique_ptr<ui::Screen> map_{};
+    std::uint16_t own_ = 0;  // the player who watches
+    int view_ = 0;
+    int empires_ = 1;
+    int speed_ = 0;
+    int ticks_ = 0;
+    bool playing_ = false;
+    bool leaving_ = false;
+    ui::ButtonRow row_;
+};
+
+}  // namespace openmoo2::app

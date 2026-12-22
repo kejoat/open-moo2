@@ -32,6 +32,7 @@ struct ComfortFeatures {
     bool scouts = true;            // a key lets ships explore by themselves (#301)
     bool battle_forecast = false;  // how a battle would probably end, before the attack (#303)
     bool undo_orders = true;       // U takes back the orders of the turn (#302)
+    bool replays = true;       // the game is recorded and can be watched again (#300)
     // Off by default: they show something the player did not ask for.
     bool turn_warning = false;  // a question before ending a turn with idle colonies or without a research project
     bool tooltips = false;      // a short explanation when the pointer rests on a picture without a text
@@ -65,6 +66,7 @@ struct ComfortFeatures {
                 .scouts = false,
                 .battle_forecast = false,
                 .undo_orders = false,
+                .replays = false,
                 .turn_warning = false,
                 .tooltips = false,
                 .autosave_slots = kAutosaveSlotsMin,
@@ -94,7 +96,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 23> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 24> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; F1 shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; F1 zeigt die Liste der Tasten."},
@@ -127,6 +129,9 @@ inline constexpr std::array<ComfortFlag, 23> kComfortFlags{{
     {"undo_orders", &ComfortFeatures::undo_orders, "Take back orders", "Befehle zurücknehmen",
      "U on the map, a colony or the colonies list takes back the last order of the turn.",
      "U auf der Karte, bei einer Kolonie oder in der Kolonieliste nimmt den letzten Befehl zurück."},
+    {"replays", &ComfortFeatures::replays, "Watch the game again", "Spiel noch einmal ansehen",
+     "Records the game in its save; V on the map plays it again, only to watch.",
+     "Zeichnet das Spiel im Spielstand auf; V auf der Karte spielt es zum Zusehen noch einmal ab."},
     {"turn_warning", &ComfortFeatures::turn_warning, "Ask before a forgotten order", "Frage bei vergessenem Auftrag",
      "Ask before a turn ends while a colony builds nothing or no research is chosen.",
      "Fragt vor dem Ende des Spielzugs nach, wenn eine Kolonie nichts baut oder nichts erforscht wird."},

@@ -448,6 +448,13 @@ private:
             }
             return message_log(s);
         }
+        if (tag == "rply") {
+            if (auto e = once(s, seen_rply_)) {
+                return e;
+            }
+            out_.replay.assign(s.payload.begin(), s.payload.end());
+            return std::nullopt;
+        }
         if (tag == "note") {
             if (auto e = once(s, seen_note_)) {
                 return e;
@@ -877,7 +884,7 @@ private:
     std::vector<Section> sections_{};
     RemakeSave out_{};
     bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false, seen_mlog_ = false,
-         seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false;
+         seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false;
 };
 
 // ---- writing ----
@@ -1205,10 +1212,13 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         }
         w.section(out, "xplr", scouts);
     }
+    if (!save.replay.empty()) {
+        w.section(out, "rply", save.replay);
+    }
     for (const RemakeSection& s : save.unknown_sections) {
         const std::string tag = tag_text(s.tag);
         if (!std::ranges::all_of(s.tag, is_tag_char) || is_critical(s.tag) || tag == "jrnl" || tag == "mlog" ||
-            tag == "bwai" || tag == "note" || tag == "xplr") {
+            tag == "bwai" || tag == "note" || tag == "xplr" || tag == "rply") {
             return Unexpected{make_error(RemakeErrorCode::bad_value, name, 0,
                                          std::format("kept section \"{}\" is not an ancillary section", tag))};
         }
@@ -1257,6 +1267,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.map_notes = settings->map_notes;
         out.build_waits = settings->build_waits;
         out.scouts = settings->scouts;
+        out.replay = settings->replay;
         out.invader_prices = settings->invader_prices;
     }
     out.meta.origin = origin;
@@ -1416,6 +1427,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.map_notes = save.map_notes;
     sc.build_waits = save.build_waits;
     sc.scouts = save.scouts;
+    sc.replay = save.replay;
     sc.invader_prices = save.invader_prices;
     return sc;
 }

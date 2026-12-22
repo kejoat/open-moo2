@@ -9,6 +9,7 @@
 
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/find_notes.hpp"
+#include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -319,6 +320,9 @@ void Comforts::run(ui::ComfortAction action) {
         case ui::ComfortAction::build_lists:
             stack_.request(open_build_lists(session_, *stack_.top(),
                                             [this](const std::string& en, const std::string& de) { message(en, de); }));
+            return;
+        case ui::ComfortAction::replay:
+            stack_.request(open_replay(session_));
             return;
         case ui::ComfortAction::undo:
             take_back_order();

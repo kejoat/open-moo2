@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/replay_player.hpp"
+
+#include <algorithm>
+#include <format>
+#include <utility>
+
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/core/version.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/sim/commands.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::size_t kKeepEvery = 25;  // turns between two kept games, for jumping back
+
+std::string program_version() {
+    const Version v = version();
+    return std::format("{}.{}.{}", v.major, v.minor, v.patch);
+}
+
+bool is_turn(const ReplayEntry& e) {
+    return e.kind == ReplayEntry::Kind::turn || e.kind == ReplayEntry::Kind::taken;
+}
+
+std::string date(std::uint32_t stardate) {
+    return std::format("{}.{}", stardate / 10, stardate % 10);
+}
+
+}  // namespace
+
+Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Session& running) {
+    const ReplayRecord* record = running.replay.record();
+    if (record == nullptr) {
+        return Unexpected<std::string>{running.language == Language::german ? "Dieses Spiel wurde nicht aufgezeichnet."
+                                                                            : "This game has not been recorded."};
+    }
+    return open(running, ReplayRecord{*record});
+}
+
+Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Session& running, ReplayRecord record) {
+    const bool german = running.language == Language::german;
+    const auto refuse = [german](const char* en, const char* de) { return Unexpected<std::string>{german ? de : en}; };
+    if (!running.rules || !running.files) {
+        return refuse("The game data are not loaded.", "Die Spieldaten sind nicht geladen.");
+    }
+    if (record.version != program_version()) {
+        return Unexpected<std::string>{std::format(
+            "{} {}{} {}.", german ? "Die Aufzeichnung stammt von Version" : "The recording was made by version",
+            record.version, german ? "; dies ist Version" : "; this is version", program_version())};
+    }
+    if (record.rules_hash != running.rules->rules_hash) {
+        return refuse("The recording was made with other rules and cannot be played again.",
+                      "Die Aufzeichnung entstand mit anderen Regeln und kann nicht noch einmal abgespielt werden.");
+    }
+    std::unique_ptr<ReplayPlayer> p(new ReplayPlayer());
+    Session& s = p->shadow_;
+    s.files = std::make_unique<content::DataFiles>(running.files->dir());
+    if (!s.files->error().empty()) {
+        return Unexpected<std::string>{s.files->error()};
+    }
+    s.language = running.language;
+    s.language_chosen = true;
+    s.rules = running.rules;
+    s.game_mode = save::SidecarMode::modern;
+    s.sidecar = save::Sidecar{};
+    s.sidecar->mode = save::SidecarMode::modern;
+    s.sidecar->options = record.options;
+    s.sidecar->rules_hash = record.rules_hash;
+    s.save_name = running.save_name;
+    open_assets(s);
+    if (record.language != static_cast<std::uint32_t>(s.assets->language())) {
+        return refuse("The recording was made with game data of another language and cannot be played again.",
+                      "Die Aufzeichnung entstand mit Spieldaten einer anderen Sprache und kann nicht noch einmal "
+                      "abgespielt werden.");
+    }
+    p->record_ = std::move(record);
+    for (std::size_t i = 0; i < p->record_.entries.size(); ++i) {
+        if (is_turn(p->record_.entries[i])) {
+            p->turn_ends_.push_back(i);
+        }
+    }
+    Kept start;
+    start.image.assign(p->record_.image_size, 0);
+    start.prices = parse_invader_prices(p->record_.invader_prices);
+    if (!apply_replay_patch(start.image, p->record_.start) || !p->load(start.image)) {
+        return refuse("The recording is damaged and cannot be played again.",
+                      "Die Aufzeichnung ist beschädigt und kann nicht noch einmal abgespielt werden.");
+    }
+    s.invader_prices = start.prices;
+    p->kept_.emplace(0, std::move(start));
+    return p;
+}
+
+bool ReplayPlayer::load(const ReplayBytes& image) {
+    const save::SaveLayout layout{.planet_slots = record_.planet_slots, .star_slots = record_.star_slots};
+    auto parsed = save::parse_save(image, "replay", layout);
+    if (!parsed) {
+        OPENMOO2_LOG_WARN("app", "replay: {}", parsed.error().message);
+        return false;
+    }
+    shadow_.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
+    if (auto state = save::to_game_state(*shadow_.save, "replay")) {
+        shadow_.viewer = state->current_player;
+    }
+    ++shadow_.revision;
+    return true;
+}
+
+bool ReplayPlayer::game_over() const noexcept {
+    return !turn_ends_.empty() && record_.entries[turn_ends_.back()].over;
+}
+
+bool ReplayPlayer::fail(const ReplayEntry& entry, std::uint32_t got) {
+    const bool german = shadow_.language == Language::german;
+    std::string what;
+    if (got != entry.rng) {
+        what = german ? std::format("Zufallsstand {} statt {}", got, entry.rng)
+                      : std::format("random state {} instead of {}", got, entry.rng);
+    } else {
+        // The first bytes of the two checksums, enough to tell them apart in a report.
+        const Sha256Digest now = replay_digest(replay_image(*shadow_.save));
+        what = german ? std::format("Prüfwert {} statt {}", to_hex(now).substr(0, 8), to_hex(entry.after).substr(0, 8))
+                      : std::format("checksum {} instead of {}", to_hex(now).substr(0, 8),
+                                    to_hex(entry.after).substr(0, 8));
+    }
+    problem_ = std::format("{} {} ({} {}): {}.", german ? "Abweichung in Zug" : "Difference in turn", turn_ + 1,
+                           german ? "Sternzeit" : "stardate", date(entry.stardate), what);
+    OPENMOO2_LOG_WARN("app", "replay: {}", problem_);
+    return false;
+}
+
+bool ReplayPlayer::step() {
+    if (!problem_.empty() || at_end()) {
+        return false;
+    }
+    const ReplayEntry& entry = record_.entries[next_];
+    switch (entry.kind) {
+        case ReplayEntry::Kind::order: {
+            const std::string text(entry.data.begin(), entry.data.end());
+            auto command = sim::parse_command(text);
+            if (!command || !issue_command(shadow_, *command).ok() || shadow_.save->header.rng_seed != entry.rng) {
+                return fail(entry, shadow_.save->header.rng_seed);
+            }
+            break;
+        }
+        case ReplayEntry::Kind::turn: {
+            unpack_game_options(entry.options, shadow_.options);
+            shadow_.council_winner = entry.council_winner;
+            if (const std::string error = end_turn(shadow_); !error.empty()) {
+                OPENMOO2_LOG_WARN("app", "replay: {}", error);
+                return fail(entry, shadow_.save->header.rng_seed);
+            }
+            shadow_.pending_reports.clear();
+            shadow_.pending_news.clear();
+            shadow_.pending_effects.clear();
+            shadow_.pending_invaders.reset();
+            shadow_.game_end.reset();
+            if (replay_digest(replay_image(*shadow_.save)) != entry.after) {
+                return fail(entry, shadow_.save->header.rng_seed);
+            }
+            break;
+        }
+        case ReplayEntry::Kind::taken:
+        case ReplayEntry::Kind::change: {
+            ReplayBytes image = replay_image(*shadow_.save);
+            if (!apply_replay_patch(image, entry.data) || !load(image)) {
+                return fail(entry, shadow_.save->header.rng_seed);
+            }
+            if (entry.kind == ReplayEntry::Kind::taken) {
+                shadow_.invader_prices = parse_invader_prices(entry.invader_prices);
+                if (replay_digest(replay_image(*shadow_.save)) != entry.after) {
+                    return fail(entry, shadow_.save->header.rng_seed);
+                }
+            }
+            break;
+        }
+    }
+    ++next_;
+    if (is_turn(entry)) {
+        ++turn_;
+        if (turn_ % kKeepEvery == 0 && !kept_.contains(turn_)) {
+            kept_.emplace(turn_, Kept{next_, replay_image(*shadow_.save), shadow_.invader_prices});
+        }
+    }
+    return true;
+}
+
+bool ReplayPlayer::next_turn() {
+    const std::size_t from = turn_;
+    bool played = false;
+    while (turn_ == from && step()) {
+        played = true;
+    }
+    return played;
+}
+
+bool ReplayPlayer::go_to(std::size_t turn) {
+    turn = std::min(turn, turns() - 1);
+    auto from = kept_.upper_bound(turn);
+    --from;  // turn 0 is always kept
+    if (turn < turn_ || from->first > turn_) {
+        if (!load(from->second.image)) {
+            return false;
+        }
+        shadow_.invader_prices = from->second.prices;
+        next_ = from->second.entry;
+        turn_ = from->first;
+        problem_.clear();
+    }
+    while (turn_ < turn) {
+        if (!next_turn()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+}  // namespace openmoo2::app

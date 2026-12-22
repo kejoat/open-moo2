@@ -239,11 +239,13 @@ TEST_CASE("undo: real orders on real games come back byte for byte (needs MOO2_S
             s.undo.reset();
             s.undo.observe(s);
             const auto before = s.save;
-            const auto bytes = bytes_of(s);
             const std::size_t journal = s.journal.size();
             if (!app::issue_command(s, command).ok()) {
-                return false;
+                return false;  // refused: the game is untouched
             }
+            app::Session untouched;
+            untouched.save = before;  // immutable, so its bytes can be taken after the order
+            const auto bytes = bytes_of(untouched);
             s.undo.observe(s);
             const std::string text = sim::to_text(command);
             const std::string kind = text.substr(0, text.find(' '));

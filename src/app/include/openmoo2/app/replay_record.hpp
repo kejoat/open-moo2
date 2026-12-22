@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What a game keeps so that it can be watched again (#300, docs/design/replay.md): the game it started from (or the
+// save it was loaded from), then every order and every turn end. It is part of the Remake's save (section `rply`) and
+// holds nothing the rules read.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/sha256.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/invaders.hpp"
+
+namespace openmoo2::app {
+
+struct Session;
+
+using ReplayBytes = std::vector<std::uint8_t>;
+
+// The bytes of `to` that differ from `from` (same size): pairs of "so many stay" and "these follow".
+[[nodiscard]] ReplayBytes replay_patch(std::span<const std::uint8_t> from, std::span<const std::uint8_t> to);
+// False when the patch does not fit the image (a damaged recording).
+[[nodiscard]] bool apply_replay_patch(ReplayBytes& image, std::span<const std::uint8_t> patch);
+
+struct ReplayEntry {
+    enum class Kind : std::uint8_t {
+        order,   // the text of a command
+        turn,    // a turn end that is computed again, with the checksum of the game after it
+        taken,   // a turn in which the player decided something (battles, the council): taken as it was
+        change,  // what the program changed by itself (marks of the screens)
+    };
+    Kind kind = Kind::order;
+    std::uint32_t stardate = 0;  // x 10, before the step
+    std::uint32_t rng = 0;       // the generator after the step
+    // order: the text. turn: nothing. taken, change: the patch.
+    ReplayBytes data{};
+    // turn, taken
+    std::uint16_t options = 0;  // the switches of the original's settings, one bit each
+    std::int32_t council_winner = -1;
+    bool over = false;             // the game ended with this turn
+    std::string invader_prices{};  // taken: the invaders' tables after it
+    Sha256Digest after{};          // turn: the game after it
+};
+
+struct ReplayRecord {
+    std::string version{};  // of the program that recorded
+    std::string rules_hash{};
+    std::uint32_t language = 0;  // of the game data: a turn takes names from them
+    std::vector<std::string> options{};
+    std::uint32_t planet_slots = 0;
+    std::uint32_t star_slots = 0;
+    std::uint32_t image_size = 0;
+    ReplayBytes start{};  // a patch from an empty image
+    std::string invader_prices{};
+    std::vector<ReplayEntry> entries{};
+};
+
+[[nodiscard]] ReplayBytes encode_replay(const ReplayRecord& record, const Sha256Digest& end);
+struct ReadReplay {
+    ReplayRecord record;
+    Sha256Digest end{};  // the game the recording was saved with
+};
+[[nodiscard]] Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> bytes);
+
+// The bytes of a save as they stand in memory; empty when it cannot be written.
+[[nodiscard]] ReplayBytes replay_image(const save::SaveFile& game);
+[[nodiscard]] Sha256Digest replay_digest(std::span<const std::uint8_t> image);
+
+// The invaders' tables as one text (save::is_invader_prices), as sidecar and recording keep them.
+[[nodiscard]] std::string format_invader_prices(const sim::InvaderPrices& prices);
+[[nodiscard]] std::optional<sim::InvaderPrices> parse_invader_prices(const std::string& text);
+
+// The recorder of the running game (Session::replay). Off (comfort `replays`), it keeps nothing.
+class ReplayRecorder {
+public:
+    // Where the recording stands, for taking an order back (#302).
+    struct Mark {
+        std::size_t entries = 0;
+        std::shared_ptr<const save::SaveFile> anchor{};
+    };
+
+    void reset() noexcept;
+    // Continues the recording of a loaded save, when it belongs to it; otherwise a new one starts from this game.
+    void load(const Session& session, std::span<const std::uint8_t> bytes);
+    // Before an order or a turn: the recording catches up with the game (starting one when there is none).
+    void catch_up(const Session& session);
+    void ordered(const Session& session, const sim::Command& command);
+    // After a turn end. `entry` holds what the turn was given; `before` is the game it started from.
+    void turned(const Session& session, ReplayEntry entry, const save::SaveFile& before);
+    // For the save: empty when nothing is recorded.
+    [[nodiscard]] ReplayBytes encode(const Session& session) const;
+
+    [[nodiscard]] Mark mark() const;
+    void back_to(const Mark& mark);
+
+    [[nodiscard]] bool recording() const noexcept { return record_.has_value(); }
+    [[nodiscard]] const ReplayRecord* record() const noexcept { return record_ ? &*record_ : nullptr; }
+
+private:
+    void start(const Session& session);
+
+    std::optional<ReplayRecord> record_{};
+    std::shared_ptr<const save::SaveFile> anchor_{};  // the game after the last entry
+};
+
+}  // namespace openmoo2::app

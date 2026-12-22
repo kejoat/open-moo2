@@ -168,6 +168,10 @@ std::vector<SettingRow> make_rows() {
             v.comforts.autosave_slots = std::clamp(slots, kAutosaveSlotsMin, kAutosaveSlotsMax);
         },
         kSlotChoices});
+    rows.push_back({G::game, SettingKind::action, {"Watch the game again...", "Spiel ansehen..."},
+        {"Plays this game again from its first recorded turn, only to watch. Also the key V on the map.",
+         "Spielt dieses Spiel ab dem ersten aufgezeichneten Zug noch einmal, nur zum Zusehen. Auch Taste V."},
+        [](const ComfortSettings&) { return 0; }, [](ComfortSettings&, int) {}, {}, "replay"});
     rows.push_back({G::game, SettingKind::choice, {"Language", "Sprache"},
         {"The language of the screens OpenMOO2 adds. The texts of the game come from your game data.",
          "Die Sprache der Fenster, die OpenMOO2 hinzufügt. Die Texte des Spiels kommen aus deinen Spieldaten."},
