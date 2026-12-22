@@ -34,29 +34,38 @@ number:
 | Orion | 0x15B | Orion part | always |
 | Antares | 0x153 | Antares part | always |
 | council | 0x156 | council part | only when the part is above 0 |
-| total | 0x157 | the final score (after the race modifier) | always; a three-row rule over the number; the number starts where its dots end, up to two pixels after the place at x 499 - its width (0x9DC76, German and English captures, #272). *Static*: with a race modifier the original prints base, factor and result instead of the result alone; the remake prints the result (open) |
+| total | 0x157 | the final score (after the race modifier) | always; a three-row rule over the number; the number starts where its dots end, up to two pixels after the place at x 499 - its width (0x9DC76, German and English captures, #272). With a race modifier the working stands before the result, `(sum x factor) result`; the factor is percent / 100 "." percent % 100 without a leading zero for the hundredths (205 % = "2.5"), below 100 % only "." percent (*verified* 2026-12-22 for 240 %) |
 
-Row tops (pixels): 143, +22, +45, +67, +45, +17, +17, +17, (+17 when the council row shows), then +23 for the total.
+Row tops (pixels, all rows filled; lower without pictures, see "Icon rows"): 143, +22, +45, +67, +45, +17, +17, +17, (+17 when the council row shows), then +23 for the total.
 The H strings are the game's message pool ([`labels.csv`](labels.csv) `message_text`), the same table the HStrings
 reader serves.
 
-* **People icons:** `RACEICON.LBX` entry `race * 13 + 2 * job + 1` (28 x 28, the colony screen's population icons),
-  22 pixels apart from x 141; per race `(n * 160 / people + 5) / 10` icons, at most 16 in all (a race below a tenth of
-  the people gets none), the icon list is shuffled with the game's random generator (so a capture is never equal
-  twice) and each icon is a farmer, worker or scientist picture. The remake shuffles the race counts and picks a job
-  picture per icon with its own fixed stream that depends only on the screen's numbers (`score_icon_layout`; a screen
-  must not draw from the simulation's generator, same as the council ceremony's order): counts and races match, the
-  order and jobs cannot match a capture.
-* **Captured icons:** the gold icons (`RACEICON.LBX` entry `race * 13 + 12`) of the conquered inhabitants; the original
-  mixes races; the remake spreads the eliminated empires' races evenly (own race when none) and shuffles them.
+* **Icon rows** (*static* 0x9FCF0, 0x9FF36, 0x9D816, 0x9E3D1 and *verified* 2026-12-22 on two captures and a memory image
+  of the screen's work block, #235). Both rows are drawn by lot with the game's random generator; its state is put
+  back afterwards, so each row starts from the state the turn left and play is not touched. The remake draws from a
+  copy of its generator with the same rule: the rows equal the captures pixel for pixel.
+  * **People:** `RACEICON.LBX` pictures of the colony screen (28 x 28; job, conquered ones golden), 22 pixels apart from
+    x 140, 13 pixels under the row's top. All inhabitants of the empire go into a list, which is shuffled by n swaps of the entries rnd(n) and rnd(n).
+    Each race gets `(count * 160 / people + 5) / 10` icons, in ascending race number, at most 16 in all (a race below
+    a tenth of the row gets none); each icon shows the next inhabitant of that race in the list. A race with fewer
+    inhabitants than icons (any empire with fewer than 16 people) runs out: the routine meant to repeat one tests the
+    wrong variable, and every icon left shows the first inhabitant of the first colony of the game, whoever owns it.
+  * **Captured colonists:** `min(16, captured)` golden icons (entry `race * 13 + 12`); for each one an empire is drawn
+    with 5 parts for an empire this one eliminated and 2 for one it declared war on (player byte +0x60F + k = 1), and
+    the races are sorted. Without such an empire there is no icon at all. With fewer than 16 the unused places (0) are
+    sorted in front, so race 0 stands there instead of the right ones.
+  * `fix.ui.score_icons` repeats the race's own inhabitants and leaves the unused places out (bug B14 in
+    [`original-bugs.md`](original-bugs.md)).
+  * A row without icons is lower: 20 instead of 45 pixels to the next row; without an eliminated empire 17 instead of 67.
 * **Eliminated boxes:** the portrait of the empire's race (40 x 46) at +2, +2 in a box of 43 x 49 pixels at x 140 + 44 k
   (outer ring (27, 26, 22), inner ring (13, 13, 12), 6-bit colours), the red cross at +1, +1, the stardate word
-  as `stamp / 10 "." stamp % 10` at the top and the empire's leader name at the bottom, small font (1), bright orange.
+  as `stamp / 10 "." stamp % 10` at the top and the empire's leader name at the bottom, small font (1) in the colours of
+  the rows, outline style 4 with colour 2 (1 for the outline of slot-0 pixels, as the star names), both under the cross; the two rings come last (*verified* 2026-12-22).
 
-*Verification* (live 2026-12-17; the capture and the save are local files, never committed): 640 x 480 pixels,
-7 of 10 rows exact; the data-gated test `tests/ui/score_screen_data_test.cpp` (`OPENMOO2_SCORE_CASES`) compares with
-`max_differ`: about 640 of 307,200 pixels differ in the eliminated boxes (the dark ground the original draws behind the
-small texts) and the icon rows are excluded.
+*Verification* (2026-12-17 and 2026-12-22; captures and saves are local files, never committed): the data-gated test
+`tests/ui/score_screen_data_test.cpp` (`OPENMOO2_SCORE_CASES`) compares whole screens of two games, one in both languages, the icon rows
+included (`seed=<hex>` gives the generator's state when the screen came up). Every pixel is equal outside the mouse pointer but 22: a purple ramp of the
+scientists' icon (palette entries 121..124 of the picture) is blue-grey in the captures; the cause is not known.
 
 ## 3. The hall of fame table (SCORE.LBX entry 15, live)
 

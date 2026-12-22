@@ -4,13 +4,13 @@
 // player's own data and saves, owner's PC only; docs/re/hall-of-fame.md "Verification"). Runs when MOO2_LBX_DIR names
 // the data folder and OPENMOO2_SCORE_CASES a local text file with one case per line:
 //
-//   score <save.GAM> <capture.png> empire=<n> turn_add=<k> [max_differ=<n>] [ignore=x,y,w,h]...
+//   score <save.GAM> <capture.png> empire=<n> turn_add=<k> [seed=<hex>] [max_differ=<n>] [ignore=x,y,w,h]...
 //   hall  <HOF.M2> <capture.png> [max_differ=<n>] [ignore=x,y,w,h]...
 //
 // Every pixel of the 640x480 screen is compared with the capture except the `ignore` rectangles (the capture's mouse
-// pointer, the randomly shuffled people icons). `max_differ` (default 0) tolerates the known approximations
-// (docs/re/hall-of-fame.md "Verification": the dark ground behind the small texts of the eliminated boxes, the
-// scattered one-pixel differences of the table rows).
+// pointer; the icon rows where the state of the random generator is not known, `seed=<hex>`). `max_differ` (default 0)
+// tolerates the known approximations (docs/re/hall-of-fame.md "Verification": the dark ground behind the small texts of
+// the eliminated boxes, the scattered one-pixel differences of the table rows).
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -133,10 +133,13 @@ TEST_CASE("score screen and hall of fame: equal DOSBox captures of the original 
         int empire = 0;
         int turn_add = 0;
         int max_differ = 0;
+        std::uint32_t seed = 0;  // the generator's state when the screen came up: the icon rows are drawn by lot
         std::string word;
         while (words >> word) {
             if (word.rfind("empire=", 0) == 0) {
                 empire = std::stoi(word.substr(7));
+            } else if (word.rfind("seed=", 0) == 0) {
+                seed = static_cast<std::uint32_t>(std::stoul(word.substr(5), nullptr, 16));
             } else if (word.rfind("max_differ=", 0) == 0) {
                 max_differ = std::stoi(word.substr(11));
             } else if (word.rfind("turn_add=", 0) == 0) {
@@ -160,6 +163,7 @@ TEST_CASE("score screen and hall of fame: equal DOSBox captures of the original 
             auto state = save::to_turn_state(*save, input);
             REQUIRE(state);
             state->stardate += turn_add;
+            state->rng.set_seed(seed);
             std::array<std::uint8_t, 64> costs{};
             auto entry = files.entry("RACESTUF.LBX", 6);
             REQUIRE(entry);

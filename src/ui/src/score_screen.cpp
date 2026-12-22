@@ -9,6 +9,7 @@
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/pop_icons.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -17,7 +18,9 @@ constexpr std::string_view kScoreArchive = "SCORE.LBX";
 constexpr std::string_view kRaceIconArchive = "RACEICON.LBX";
 constexpr std::size_t kFont = 4;
 constexpr std::size_t kPlayableRaces = 13;
-constexpr std::int32_t kDotGap = 4;  // blank before the first dot of a row
+constexpr std::size_t kRaceIconStride = 13, kGoldIcon = 12;  // RACEICON.LBX entries of a race
+constexpr std::size_t kLastRaceIcon = 170;                   // two more after the races: those of no empire
+constexpr std::int32_t kDotGap = 4;                          // blank before the first dot of a row
 
 using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 
@@ -63,22 +66,39 @@ void text_right(Surface& surface, const render::FontSet& fonts, std::int32_t x, 
 
 // A row: the label on the left, dots up to the number, the number right-aligned (the original's leader line).
 void row(Surface& surface, const render::FontSet& fonts, const ScorePlaces& places, std::int32_t y,
-         const std::string& label, int value, bool total = false) {
+         const std::string& label, const std::string& number, bool total = false) {
     const std::int32_t left = places.left();
     const std::int32_t right = places.right();
-    const std::string number = std::format("{}", value);
     text_at(surface, fonts, left, y, label);
     const render::TextStyle s = style(0xD0);
     const std::int32_t dot = std::max(1, render::text_width(fonts, s, "."));
     const std::int32_t from = left + render::text_width(fonts, s, label) + kDotGap;
     const std::int32_t width = render::text_width(fonts, s, number);
-    const std::int32_t to = total ? right - 1 - width : right - width - 5;
+    const std::int32_t to = total ? right - 1 - width : right - width - 4;
     std::int32_t x = from;
     for (; x < to; x += dot) {
         dot_at(surface, fonts, x, y);
     }
     // The total stands where its dots end, so its place depends on the label's width; the others are right-aligned.
     text_at(surface, fonts, total ? x : right - width, y, number);
+}
+
+void row(Surface& surface, const render::FontSet& fonts, const ScorePlaces& places, std::int32_t y,
+         const std::string& label, int value) {
+    row(surface, fonts, places, y, label, std::format("{}", value));
+}
+
+// The final score; a race modifier shows its working. The factor's hundredths are printed as a plain number, like the
+// original does (205 % = "2.5").
+std::string total_text(const sim::FinalScore& parts) {
+    const int sum = static_cast<std::int16_t>(parts.total);
+    const int score = static_cast<std::int16_t>(parts.score);
+    if (sum == score) {
+        return std::format("{}", score);
+    }
+    const std::string factor = parts.percent < 100 ? std::format(".{}", parts.percent)
+                                                   : std::format("{}.{}", parts.percent / 100, parts.percent % 100);
+    return std::format("({} x {}) {}", sum, factor, score);
 }
 
 std::string with_number(const std::string& format, int n) {
@@ -116,74 +136,31 @@ void draw_eliminated(Surface& surface, const ScoreArt& art, const render::FontSe
             fb.put({at.x + 42 - inset, at.y + j}, value);
         }
     };
-    ring(0, outer);
-    ring(1, inner);
-    if (art.cross) {
-        surface.draw(*art.cross, {at.x + 1, at.y + 1});
-    }
-    // Small text on a dark ground: the stardate over the picture's top, the race name over its bottom.
+    // Small text on a dark ground: the stardate over the picture's top, the race name over its bottom; a name wider
+    // than the picture starts at its left edge and is cut off.
+    constexpr std::int32_t kWidth = 40, kHeight = 46;
+    const render::ClipRect inside{at.x + 2, at.y + 2, at.x + 2 + kWidth, at.y + 2 + kHeight};
     const auto small = [&](std::int32_t y, const std::string& text) {
         render::TextStyle s;
         s.font = 1;
-        s.colours.fill(0xD2);
-        s.outline_style = 1;
-        s.outline_colour = 0;
+        s.colours = ramp(0xD0);
+        s.outline_style = 4;
+        s.outline_colour = 2;
+        s.outline_slot0 = std::uint8_t{1};
         const std::int32_t w = render::text_width(fonts, s, text);
-        const std::int32_t x = at.x + (43 - w) / 2 + 1;
-        render::draw_text(surface.pixels(), fonts, s, {x, y}, text, nullptr);
+        const std::int32_t x = at.x + 2 + (w > kWidth ? 1 : kWidth / 2 - w / 2);
+        render::draw_text(surface.pixels(), fonts, s, {x, y}, text, &inside);
     };
     small(at.y + 3, std::format("{}.{}", e.stamp / 10, e.stamp % 10));
     small(at.y + 38, e.leader);
+    if (art.cross) {
+        surface.draw(*art.cross, {at.x + 1, at.y + 1});
+    }
+    ring(0, outer);
+    ring(1, inner);
 }
 
 }  // namespace
-
-std::vector<ScoreIcon> score_icon_layout(const sim::ScoreView& view) {
-    // The original shuffles both rows and picks a job picture per inhabitant with the game's generator, so no two
-    // captures are equal. A screen must not draw from the simulation's stream: this stream depends only on what the
-    // screen shows (same idea as the council ceremony's order), so a screen looks the same every time it is drawn.
-    constexpr std::uint64_t kSeed = 0x5C0DE1C0, kTurns = 0x9E3779B97F4A7C15, kPeople = 0xD1B54A32D192ED03,
-                            kScore = 0x8CB92BA72F3D8DD7;
-    std::uint64_t x =
-        kSeed + static_cast<std::uint64_t>(view.turns) * kTurns + static_cast<std::uint64_t>(view.people) * kPeople +
-        static_cast<std::uint64_t>(view.parts.score) * kScore + static_cast<std::uint64_t>(view.captured_colonists);
-    constexpr std::uint64_t kMixA = 0xBF58476D1CE4E5B9, kMixB = 0x94D049BB133111EB;
-    const auto next = [&x](std::size_t bound) {
-        x ^= x >> 30;
-        x *= kMixA;
-        x ^= x >> 27;
-        x *= kMixB;
-        x ^= x >> 31;
-        return static_cast<std::size_t>(x % bound);
-    };
-    const auto shuffle = [&next](std::vector<ScoreIcon>& icons) {
-        for (std::size_t i = icons.size(); i > 1; --i) {
-            std::swap(icons[i - 1], icons[next(i)]);
-        }
-    };
-    std::vector<ScoreIcon> layout;
-    for (std::uint8_t race : view.people_icons) {
-        layout.push_back({race, static_cast<std::uint8_t>(next(3)), false});
-    }
-    shuffle(layout);
-    // The colonists row: the races of the eliminated empires side by side (own race when none), counted per race.
-    const int gold = std::min(sim::kScoreMaxIcons, view.captured_colonists);
-    std::vector<std::size_t> sources;
-    for (const sim::ScoreEliminated& e : view.eliminated) {
-        sources.push_back(static_cast<std::size_t>(e.race));
-    }
-    if (sources.empty()) {
-        sources.push_back(static_cast<std::size_t>(view.race));
-    }
-    std::vector<ScoreIcon> captured;
-    for (int i = 0; i < gold; ++i) {
-        const std::size_t race = sources[static_cast<std::size_t>(i) * sources.size() / static_cast<std::size_t>(gold)];
-        captured.push_back({static_cast<std::uint8_t>(race), 0, true});
-    }
-    shuffle(captured);
-    layout.insert(layout.end(), captured.begin(), captured.end());
-    return layout;
-}
 
 Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& assets) {
     auto art = std::make_shared<ScoreArt>();
@@ -230,26 +207,23 @@ Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& as
         return fail(cross.error());
     }
     art->cross = *cross;
+    std::vector<std::size_t> entries{kLastRaceIcon - 1, kLastRaceIcon};
     for (std::size_t r = 0; r < kPlayableRaces; ++r) {  // race 13 (the extra enemy) has no icons
         auto portrait = assets.sprite(kScoreArchive, kScorePortrait + r);
         if (!portrait) {
             return fail(portrait.error());
         }
         art->portraits.push_back(*portrait);
-        std::array<std::shared_ptr<const render::Sprite>, 3> jobs{};
-        for (std::size_t job = 0; job < jobs.size(); ++job) {
-            auto icon = assets.sprite(kRaceIconArchive, r * 13 + 2 * job + 1);
-            if (!icon) {
-                return fail(icon.error());
-            }
-            jobs[job] = remapped(*icon);
+        for (const std::size_t icon : {std::size_t{1}, std::size_t{3}, std::size_t{5}, kGoldIcon}) {
+            entries.push_back(r * kRaceIconStride + icon);
         }
-        art->pop_icons.push_back(jobs);
-        auto gold = assets.sprite(kRaceIconArchive, r * 13 + 12);
-        if (!gold) {
-            return fail(gold.error());
+    }
+    for (const std::size_t entry : entries) {
+        auto icon = assets.sprite(kRaceIconArchive, entry);
+        if (!icon) {
+            return fail(icon.error());
         }
-        art->gold_icons.push_back(remapped(*gold));
+        art->pop_icons.emplace(entry, remapped(*icon));
     }
     auto estrings = assets.e_strings();
     if (!estrings) {
@@ -328,20 +302,17 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
     row(surface, fonts, places, y, with_number(art.time, view.turns), view.parts.time);
     y += 22;
     row(surface, fonts, places, y, with_number(art.people, view.people), view.parts.people);
-    // The people icons: up to 16 in a row, 22 pixels apart, shuffled with a job picture each.
-    const std::vector<ScoreIcon> layout = score_icon_layout(view);
-    std::int32_t slot = 0;
-    for (const ScoreIcon& icon : layout) {
-        if (icon.gold) {
-            continue;
+    // Up to 16 icons under the row, 22 pixels apart; a row without them takes less room.
+    const auto icon_at = [&](std::size_t slot, std::size_t entry) {
+        if (const auto icon = art.pop_icons.find(entry); icon != art.pop_icons.end() && icon->second) {
+            surface.draw(*icon->second, {places.left() - 4 + static_cast<std::int32_t>(slot) * 22, y + 13});
         }
-        const std::size_t race = std::min<std::size_t>(icon.race, art.pop_icons.size() - 1);
-        if (race < art.pop_icons.size() && art.pop_icons[race][icon.job]) {
-            surface.draw(*art.pop_icons[race][icon.job], {places.left() - 3 + slot * 22, y + 15});
-        }
-        ++slot;
+    };
+    const auto height = [](bool icons) { return icons ? 45 : 20; };
+    for (std::size_t i = 0; i < view.people_icons.size(); ++i) {
+        icon_at(i, pop_icon_entry(view.people_icons[i]));
     }
-    y += 45;
+    y += height(!view.people_icons.empty());
     const std::size_t dead = view.eliminated.size();
     const std::string& elim = dead == 0 ? art.none_eliminated : dead == 1 ? art.one_eliminated : art.many_eliminated;
     row(surface, fonts, places, y, dead == 0 ? elim : with_number(elim, count(dead)), view.parts.conquest);
@@ -349,22 +320,14 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
         draw_eliminated(surface, art, fonts, view.eliminated[i],
                         {places.left() - 4 + static_cast<std::int32_t>(i) * 44, y + 13});
     }
-    y += 67;
+    y += dead == 0 ? 17 : 67;
     const std::string& cap = view.captured_colonists == 1 ? art.one_captured : art.many_captured;
     row(surface, fonts, places, y, with_number(cap, view.captured_colonists), view.parts.captured);
-    // The gold icons show the races the colonists were taken from.
-    slot = 0;
-    for (const ScoreIcon& icon : layout) {
-        if (!icon.gold) {
-            continue;
-        }
-        const std::size_t race = std::min<std::size_t>(icon.race, art.gold_icons.size() - 1);
-        if (race < art.gold_icons.size() && art.gold_icons[race]) {
-            surface.draw(*art.gold_icons[race], {places.left() - 3 + slot * 22, y + 15});
-        }
-        ++slot;
+    // The golden icons show the races the colonists were taken from.
+    for (std::size_t i = 0; i < view.captured_icons.size(); ++i) {
+        icon_at(i, view.captured_icons[i] * kRaceIconStride + kGoldIcon);
     }
-    y += 45;
+    y += height(!view.captured_icons.empty());
     row(surface, fonts, places, y, art.technology, view.parts.tech);
     y += 17;
     row(surface, fonts, places, y, art.orion, view.parts.orion);
@@ -376,12 +339,12 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
     }
     y += 23;
     // The total, with a rule of three rows over the number.
-    row(surface, fonts, places, y, art.total, view.parts.score, true);
-    const std::string total = std::format("{}", view.parts.score);
+    const std::string total = total_text(view.parts);
+    row(surface, fonts, places, y, art.total, total, true);
     const std::int32_t width = render::text_width(fonts, style(0xD0), total) + 3;
     const std::array<std::uint8_t, 3> rule{0xD1, 0xD2, 0xD1};
     for (std::int32_t i = 0; i < 3; ++i) {
-        for (std::int32_t x = places.right() + 1 - width; x < places.right(); ++x) {
+        for (std::int32_t x = places.right() + 1 - width; x < places.right() - 1; ++x) {
             surface.pixels().put({x, y - 4 + i}, rule[static_cast<std::size_t>(i)]);
         }
     }

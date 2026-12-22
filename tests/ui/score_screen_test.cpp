@@ -58,39 +58,3 @@ TEST_CASE("score screen: drawing without fonts or pictures does not fail", "[ui]
     ui::draw_hall(surface, ui::HallArt{}, sim::HallOfFame{});
     SUCCEED();
 }
-
-TEST_CASE("score screen: the icon rows keep their counts and races, are shuffled and stay the same per view",
-          "[ui][score]") {
-    sim::ScoreView view;
-    view.turns = 300;
-    view.people = 100;
-    view.captured_colonists = 5;
-    view.people_icons = {0, 0, 0, 0, 0, 3, 3, 3, 7, 7, 7, 7, 7, 7, 9, 9};
-    view.eliminated.push_back({1, 4, 0, {}});
-    view.eliminated.push_back({2, 6, 0, {}});
-    const auto layout = ui::score_icon_layout(view);
-    CHECK(layout == ui::score_icon_layout(view));
-    std::array<int, 14> people{}, gold{};
-    int total_people = 0, total_gold = 0;
-    bool shuffled = false;
-    for (std::size_t i = 0; i < layout.size(); ++i) {
-        const ui::ScoreIcon& icon = layout[i];
-        CHECK(icon.job < 3);
-        if (icon.gold) {
-            ++gold[icon.race];
-            ++total_gold;
-        } else {
-            ++people[icon.race];
-            ++total_people;
-            shuffled = shuffled || (i < view.people_icons.size() && icon.race != view.people_icons[i]);
-        }
-    }
-    CHECK(total_people == 16);
-    CHECK(people[0] == 5);
-    CHECK(people[7] == 6);
-    CHECK(total_gold == 5);
-    CHECK(gold[4] + gold[6] == 5);
-    CHECK(shuffled);
-    view.turns = 301;
-    CHECK_FALSE(layout == ui::score_icon_layout(view));
-}

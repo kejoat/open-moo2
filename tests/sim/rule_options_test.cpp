@@ -45,7 +45,8 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.panel_after_order",
                                                      "fix.ui.panel_place",
                                                      "fix.ui.race_selection_custom_button",
-                                                     "fix.ui.redraw_bounds_checks"};
+                                                     "fix.ui.redraw_bounds_checks",
+                                                     "fix.ui.score_icons"};
     // Remake "Recommended" = every fix; those that change the results of play are not
     // Classic "Recommended" (they change the results of every game) but are in "All".
     const std::vector<std::string> implemented_fixes{"fix.ai.colony_worth_flags",
@@ -81,7 +82,8 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.panel_after_order",
                                                      "fix.ui.panel_place",
                                                      "fix.ui.race_selection_custom_button",
-                                                     "fix.ui.redraw_bounds_checks"};
+                                                     "fix.ui.redraw_bounds_checks",
+                                                     "fix.ui.score_icons"};
     // ... and the one rule change the owner wants on (open-decisions 0.1 item 3).
     std::vector<std::string> remake_recommended = implemented_fixes;
     remake_recommended.emplace_back("opt.combat.special_destroys_with_initiative");

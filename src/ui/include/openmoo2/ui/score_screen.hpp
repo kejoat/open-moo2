@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -47,10 +48,8 @@ struct ScoreArt {
     std::shared_ptr<const render::Sprite> background{};
     std::shared_ptr<const render::Sprite> cross{};
     std::vector<std::shared_ptr<const render::Sprite>> portraits{};  // by race number
-    // RACEICON.LBX: the population icons (entry race * 13 + 2 * job + 1, job 0 farmer, 1 worker, 2 scientist) and the
-    // gold icon of a conquered inhabitant (entry race * 13 + 12), by race number.
-    std::vector<std::array<std::shared_ptr<const render::Sprite>, 3>> pop_icons{};
-    std::vector<std::shared_ptr<const render::Sprite>> gold_icons{};
+    // RACEICON.LBX pictures of the inhabitants by entry (pop_icon_entry), the golden ones of the conquered included.
+    std::map<std::size_t, std::shared_ptr<const render::Sprite>> pop_icons{};
     std::vector<std::string> race_names{};  // E strings, by race number
     std::shared_ptr<const render::FontSet> fonts{};
     // The row formats (H strings): "%d" is the number of the row where it has one.
@@ -61,19 +60,6 @@ struct ScoreArt {
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& assets);
-
-// One picture of the people row or the colonists row (`gold`): the race and, for people, the job picture (0 farmer,
-// 1 worker, 2 scientist). Both rows come shuffled, people first, then the colonists, in the order they are drawn.
-struct ScoreIcon {
-    std::uint8_t race = 0;
-    std::uint8_t job = 0;
-    bool gold = false;
-    bool operator==(const ScoreIcon&) const = default;
-};
-
-// The shuffled rows, from a stream that depends only on the view (the original uses the game's generator; a screen
-// must not touch the simulation's stream), so a screen draws the same every time.
-[[nodiscard]] std::vector<ScoreIcon> score_icon_layout(const sim::ScoreView& view);
 
 // `wide`: the background for `places`; without it the original's picture is drawn.
 void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& view, const ScorePlaces& places = {},

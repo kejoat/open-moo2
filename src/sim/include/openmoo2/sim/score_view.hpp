@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/turn.hpp"
 
@@ -28,10 +29,11 @@ struct ScoreEliminated {
 struct ScoreView {
     int empire = 0;
     FinalScore parts{};
-    int turns = 0;                           // stardate counter minus the start stardate
-    int people = 0;                          // inhabitants of the empire's colonies
-    int captured_colonists = 0;              // the word of the player record (shown before scaling)
-    std::vector<std::uint8_t> people_icons;  // race number per icon, at most kScoreMaxIcons, grouped by race
+    int turns = 0;                             // stardate counter minus the start stardate
+    int people = 0;                            // inhabitants of the empire's colonies
+    int captured_colonists = 0;                // the word of the player record (shown before scaling)
+    std::vector<PopSight> people_icons;        // the inhabitant each icon shows, at most kScoreMaxIcons, by race
+    std::vector<std::uint8_t> captured_icons;  // race number per golden icon, at most kScoreMaxIcons, ascending
     std::vector<ScoreEliminated> eliminated;
     int race = 0;          // the empire's own race number
     int difficulty = 0;    // the game's difficulty (0 = easiest)
@@ -41,11 +43,16 @@ struct ScoreView {
     std::string race_name{};
 };
 
-// The icons of the people row: for each race with people, `(n * 160 / people + 5) / 10` icons (at most 16 in all),
-// races in ascending number (the original shuffles the icons with its random generator, the remake keeps them grouped).
-[[nodiscard]] std::vector<std::uint8_t> score_people_icons(const std::array<int, kScoreRaces>& by_race, int people);
+// How many icons each race gets in the people row: `(n * 160 / people + 5) / 10`, at most 16 in all, races in ascending
+// number (docs/re/hall-of-fame.md "Icon rows").
+[[nodiscard]] std::array<int, kScoreRaces> score_icon_counts(const std::array<int, kScoreRaces>& by_race, int people);
 
+// The icon rows are drawn by lot from a copy of the game's generator, as the original does, which restores its own
+// afterwards: the state is not touched. `fix_icon_rows` (fix.ui.score_icons): inhabitants repeat when a race has fewer
+// than its icons (the original then shows an inhabitant of the first colony of the game), and fewer than 16 captured
+// colonists keep their races (the original shows race 0 first).
 [[nodiscard]] ScoreView make_score_view(const TurnState& state, const EndgameRules& rules,
-                                        const std::array<std::uint8_t, 64>& race_costs, int empire);
+                                        const std::array<std::uint8_t, 64>& race_costs, int empire,
+                                        bool fix_icon_rows = false);
 
 }  // namespace openmoo2::sim
