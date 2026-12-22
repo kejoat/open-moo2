@@ -2573,6 +2573,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     host.commit = [&session](const std::vector<sim::LeaderStep>& steps) {
         (void)issue_command(session,
                             sim::Command{.player = session.viewer, .order = sim::LeaderOrders{.steps = steps}});
+        if (steps.empty()) {
+            session.undo.absorb(session);  // a visit without an order is nothing to take back (#302)
+        }
     };
     screen->set_host(std::move(host));
     return std::unique_ptr<ui::Screen>{std::move(screen)};
