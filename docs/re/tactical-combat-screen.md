@@ -150,6 +150,11 @@ portrait, damage bars, weapon list, systems list, buttons, tabs, radar and point
   **While SCAN or BOARD is lit** the pointer over a ship or stack changes nothing in the panel either: no target window, and the weapon
   lines are not lit as "fires at the target under the pointer" (*verified* 2026-12-20, English recording of a base in a battle inside a turn:
   pointer over an enemy ship, over an own ship, over the base itself; `pending-252g.txt`, #252).
+- **The portrait is older than the ship:** the panel is only made again with the whole screen (0x2c601): for the next ship, by a move or
+  an order that changes the move points, a refused order, the grid and move box switches and every jump of the view, so also a click on
+  the radar. Not by SCAN, BOARD, scrolling, a weapon's switch or the tabs. A ship without a drive (a base) turns by two steps when its side's turn
+  starts, after the panel was drawn, so its portrait keeps the facing from before until then. *Verified* 2026-12-22 (English and German
+  recordings: no pixel changes with SCAN and BOARD, the portrait changes with the click on the radar; #252).
 - **Radar** (0x2f172): cell x 1.5 at (500, 364). Ships are blobs of 2, 3, 4 or 5 pixels (hull class 0, 1..2, 3, 4..5) in the
   side's colour ramp, the current one pulses (+0, 2, 5, 2, two ticks each) and is drawn last; the colony's picture pulses in its own turn, too (its sixteen colours from 0x60 on go down by the same numbers, not below 0x60); stacks single dots of colour 0x1c; the colony a small planet picture
   (`COMBAT.LBX` 0x36 + colour x 4 + planet size, at - (7 - size)), the smallest size a blob of 4. The view is four corners of 8 pixels, 50 x 29,

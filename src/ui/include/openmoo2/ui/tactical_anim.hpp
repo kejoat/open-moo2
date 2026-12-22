@@ -45,6 +45,7 @@ struct TacticalFrame {
     // A fighter stack that is drawn apart (an attack): its units stand where the stack is, without their tremble.
     std::shared_ptr<const sim::RecordTable> fighters{};
     int fighter = -1;
+    std::vector<TacticalEffectOp> below{};     // beams of special devices, under all ships
     std::vector<TacticalEffectOp> ops{};       // explosions, over the ship that is drawn apart
     std::int32_t ops_tick = 0;                 // of the engines of the ships among them
     std::optional<TacticalBeamFrame> beams{};  // drawn over everything on the map
@@ -92,6 +93,14 @@ public:
     void pop() { frames_.pop_front(); }
     void clear();
 
+    // Ships without a drive turn at the start of a side's turn, after the panel was drawn for the ship whose turn it
+    // is. The original draws the portrait again only when it makes the whole screen again (an order that moves, turns
+    // or fires, a click on the radar, the next ship; not SCAN, BOARD, scrolling or a weapon's
+    // switch), so until then it shows the facing from before (#252). The facing the portrait of `ship` still shows;
+    // none: its own.
+    [[nodiscard]] std::optional<int> portrait_facing(int ship) const;
+    void panel_drawn() { old_facing_.reset(); }
+
 private:
     // The state without the ship `hidden`; the panel still shows it with its old facing `panel_facing` (the original
     // draws the panel only before the turn).
@@ -99,6 +108,7 @@ private:
                                                              int panel_facing);
     [[nodiscard]] static std::shared_ptr<const sim::RecordTable> attackers(const sim::TacticalState& state, int ship);
 
+    [[nodiscard]] TacticalSetup setup_of(const sim::TacticalState& state) const;
     // The state as it is, with everything in its place.
     [[nodiscard]] std::shared_ptr<const TacticalScene> whole(const sim::TacticalState& state);
     // The same without a ship that is drawn apart; the stacks aimed at it are drawn with the others.
@@ -118,6 +128,9 @@ private:
     void record_volley(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_stacks(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_break_up(const sim::TacticalEvent& event, const sim::TacticalState& state);
+    void record_device(const sim::TacticalEvent& event, const sim::TacticalState& state);
+    void record_cloak(const sim::TacticalEvent& event, const sim::TacticalState& state);
+    void record_teleport(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_blast(const sim::TacticalEvent& event, const sim::TacticalState& state);
 
     MakeSetup make_setup_;
@@ -136,6 +149,11 @@ private:
     bool held_ = false;            // the ship is towed or tows one: the whole picture is drawn for every step
     std::int32_t still_tick_ = 0;  // the tick of the flight's still background
     std::shared_ptr<const TacticalScene> background_{};
+    struct OldFacing {
+        int ship = -1;
+        int facing = 0;
+    };
+    std::optional<OldFacing> old_facing_{};
     int turning_ = -1;  // a ship that turns where it is, and what the panel showed before
     std::shared_ptr<const TacticalScene> before_turn_{};
     std::shared_ptr<const TacticalScene> before_fire_{};  // what the panel shows during a volley

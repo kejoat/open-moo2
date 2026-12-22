@@ -276,15 +276,19 @@ void TacticalBattle::side_finish() {
             }
         }
         if (S.u8(i, sf::cloak_state) == 3) {
+            tell_cloak(i, 1);
             S.w8(i, sf::cloak_state, 1);
         }
         if (S.u8(i, sf::cloak_state) == 4) {
             S.w8(i, kCloakTimer, S.u8(i, kCloakTimer) - 1);
             if (S.u8(i, kCloakTimer) == 0) {
+                tell_cloak(i, 5);
+                tell_cloak(i, 1);
                 S.w8(i, sf::cloak_state, 1);
             }
         }
         if (S.u8(i, sf::cloak_state) == 7) {
+            tell_cloak(i, 4);
             S.w8(i, sf::cloak_state, 4);
             for (int k = 0; k < kTacticalStacks; ++k) {
                 if (stacks().i16(k, mf::weapon) > 0 && stacks().i16(k, mf::target) == i &&

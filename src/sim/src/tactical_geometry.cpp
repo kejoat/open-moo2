@@ -156,6 +156,11 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
             tell_energy(a, t, done);
         }
     };
+    h.device_used = [this](const DeviceUse& use) {
+        if (listener_ && effects_on()) {
+            tell_device(use);
+        }
+    };
     h.boarding_report = [this](const BoardingReport& r) {
         if (listener_) {  // the box does not depend on the effects switch
             tell({.kind = TacticalEvent::Kind::boarding, .ship = r.ship, .target = r.target, .boarding = r});

@@ -24,6 +24,7 @@ public:
     static int move_ship(TacticalBattle& tb, int i, int x, int y) { return tb.move_ship(i, x, y); }
     static void turn_to_face(TacticalBattle& tb, int i, int x, int y) { tb.turn_to_face(i, x, y); }
     static void move_stacks(TacticalBattle& tb, int side) { tb.move_stacks(side); }
+    static void cloak(TacticalBattle& tb, int i, int change) { tb.tell_cloak(i, change); }
     static void raid(TacticalBattle& tb, int i, int t, int marines) { tb.combat().resolve_raid(i, t, marines); }
     static void capture(TacticalBattle& tb, int i, int t, int marines) {
         tb.combat().resolve_capture(i, t, marines, tb.ships().u8(t, sf::grid_x) * 20,

@@ -41,8 +41,18 @@ void draw_tactical_ship(Surface& surface, const TacticalArt& art, const Tactical
 void draw_tactical_tractors(Surface& surface, const TacticalArt& art, const TacticalSetup& setup);
 
 // A picture laid along the line from `a` to `b`: its left edge at `a`, as long as the line, turned in whole degrees.
-// Values from 0xF0 on are classes of `glass`.
+// Values from 0xF0 on are classes of `glass`; null: they are colours as well.
 void draw_sprite_line(Surface& surface, const render::Sprite& picture, render::Point a, render::Point b,
-                      const render::BlendTable& glass);
+                      const render::BlendTable* glass);
+
+// A ship's picture that gets dark or bright again (0x33dc3): `level` 0 is the ship as it is, 6 the cloak that keeps it
+// dark, more leaves nothing in the end. `map`: which of the sixteen pictures of the darkness.
+void draw_tactical_cloaking(Surface& surface, const TacticalArt& art, const render::Sprite& ship, render::Point at,
+                            std::int32_t level, std::int32_t map);
+
+// The glass ball round a ship that a field holds, with the ship's middle at `middle`; less than 100 `percent`: it is
+// still growing.
+void draw_tactical_field(Surface& surface, const TacticalArt& art, const TacticalShip& ship, render::Point middle,
+                         std::int32_t percent);
 
 }  // namespace openmoo2::ui

@@ -45,7 +45,7 @@ std::shared_ptr<const TacticalScene> TacticalPlayer::scene(const sim::TacticalSt
     auto s = std::make_shared<TacticalScene>();
     s->state = state;
     s->state.combat.ships.w8(hidden, kFacing, panel_facing);
-    s->setup = make_setup_(s->state);
+    s->setup = setup_of(s->state);
     s->setup.hidden = hidden;
     s->setup.stacks_apart = true;
     return s;
@@ -73,7 +73,22 @@ void TacticalPlayer::clear() {
     turning_ = -1;
 }
 
+std::optional<int> TacticalPlayer::portrait_facing(int ship) const {
+    return old_facing_ && old_facing_->ship == ship ? std::optional<int>{old_facing_->facing} : std::nullopt;
+}
+
+TacticalSetup TacticalPlayer::setup_of(const sim::TacticalState& state) const {
+    TacticalSetup setup = make_setup_(state);
+    setup.portrait_facing = portrait_facing(state.current);
+    return setup;
+}
+
 void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::TacticalState& state) {
+    if (event.kind == Kind::panel) {
+        panel_drawn();
+    } else if (event.kind == Kind::turn_step && state.order_snap != 0 && event.ship == state.current && !old_facing_) {
+        old_facing_ = {.ship = event.ship, .facing = event.from};
+    }
     if (!on_) {
         return;
     }
@@ -155,11 +170,15 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             background_.reset();
             break;
         case Kind::fire_begin:
-            // The panel is drawn before the shots and shows the weapons as they were until the volley is over.
-            before_fire_ = std::make_shared<TacticalScene>(TacticalScene{make_setup_(state), state});
+            // The panel is drawn before the shots and shows the weapons as they were until the volley is over; point
+            // defence shoots with the panel (and its radar) from before the stacks have started.
+            if (event.answer && flying_ < 0 && before_fire_) {
+                break;
+            }
+            before_fire_ = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
             break;
         case Kind::view: {
-            before_fire_ = std::make_shared<TacticalScene>(TacticalScene{make_setup_(state), state});
+            before_fire_ = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
             TacticalFrame f;
             f.scene = before_fire_;
             f.tick = tick_++;
@@ -167,7 +186,7 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             break;
         }
         case Kind::raid_begin:  // the panel stays as it is now while the ship breaks up
-            before_fire_ = std::make_shared<TacticalScene>(TacticalScene{make_setup_(state), state});
+            before_fire_ = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
             break;
         case Kind::raid:
         case Kind::boarding: {
@@ -185,9 +204,9 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
                 // The panel was not drawn again: on its radar the captured ship still has its old side's colours.
                 sim::TacticalState before = state;
                 before.combat.ships.w8(event.target, sim::sf::owner, event.boarding.side);
-                f.panel = std::make_shared<TacticalScene>(TacticalScene{make_setup_(before), before});
+                f.panel = std::make_shared<TacticalScene>(TacticalScene{setup_of(before), before});
             }
-            f.scene = std::make_shared<TacticalScene>(TacticalScene{make_setup_(state), state});
+            f.scene = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
             f.tick = tick_++;
             f.modal = box->raid ? box->raid->wait : box->report.wait;
             f.wait = f.modal ? 0 : kBoardingBoxTicks;
@@ -214,6 +233,19 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
         case Kind::blast_step:
         case Kind::blast_harm:
             record_blast(event, state);
+            break;
+        case Kind::device:
+            record_device(event, state);
+            break;
+        case Kind::cloak:
+            if (event.visible) {
+                record_cloak(event, state);
+            }
+            break;
+        case Kind::teleport:
+            record_teleport(event, state);
+            break;
+        case Kind::panel:
             break;
     }
 }
@@ -281,14 +313,20 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
                          art.clock, setup.view_x);
     surface.clear_clip();
     const sim::TacticalState& known = in_panel != nullptr ? in_panel->state : state;
+    const std::optional<std::int32_t> facing = (in_panel != nullptr ? in_panel->setup : setup).portrait_facing;
+    std::optional<sim::TacticalState> before{};  // the outlines of the shield follow the facing, too
+    if (facing && shown >= 0 && shown < known.combat.count) {
+        before = known;
+        before->combat.ships.w8(shown, kFacing, *facing);
+    }
     TacticalPanel panel =
         tactical_panel(known, battle, *art.combat, art.design, art.panel->texts, shown, art.specials, target);
     panel.view_x = in_panel != nullptr ? in_panel->setup.view_x : setup.view_x;
     panel.view_cells = surface.width() / kTacticalCell;
     draw_on_tactical_panel(surface, [&](Surface& on) {
-        draw_tactical_panel(on, *art.panel, panel, known, *art.combat, setup.tick,
+        draw_tactical_panel(on, *art.panel, panel, before ? *before : known, *art.combat, setup.tick,
                             [&](int ship) -> std::shared_ptr<const render::Sprite> {
-                                return tactical_portrait(*art.map, setup, ship);
+                                return tactical_portrait(*art.map, setup, ship, ship == shown ? facing : std::nullopt);
                             });
     });
 }
@@ -303,6 +341,7 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
         setup.over_picture = true;
     }
     setup.tick = frame.tick;
+    setup.below = frame.below;
     draw_tactical_state(surface, art, setup, scene.state, scene.state.current, nullptr, {}, frame.panel.get());
     if (frame.list_empty) {
         draw_on_tactical_panel(surface, [](Surface& on) {

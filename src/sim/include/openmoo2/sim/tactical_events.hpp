@@ -71,11 +71,18 @@ struct TacticalEvent {
         boarding,    // a capture stack boarded a ship: `boarding` tells the numbers of the box that follows
         raid_begin,  // the marines of `ship` raid `target`; nothing has happened yet
         raid,        // a raid is over: `raid` tells the lines of the box that follows
+        device,      // `ship` uses the special `weapon` at `target`; nothing has happened to it yet. `roll`: how many
+                     // facings weapon 0x22 makes it spin
+        cloak,  // the look of `ship` changes: `roll` 1 it gets dark, 2 bright again, 4 it goes out of sight, 5 it comes
+                // back dark; `target`: it fires at that one (else -1)
+        teleport,  // `ship` leaves pixel (x, y) and appears at (x2, y2)
+        panel,     // the whole screen is made again, with the portrait of the current ship (nothing to show by itself)
     };
     Kind kind = Kind::flight_begin;
     int ship = -1;
     int target = -1;
     bool at_stack = false;
+    bool answer = false;  // fire_begin: point defence, while the stacks or a ship are on their way
     bool visible = true;  // a part of the ship (turn_step) or a stack that flies (stacks_step) is in the view
     int x = 0;            // pixels of the whole map, 20 a cell
     int y = 0;

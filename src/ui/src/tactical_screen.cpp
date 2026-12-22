@@ -426,12 +426,14 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
     return std::shared_ptr<const TacticalArt>{std::move(art)};
 }
 
-std::shared_ptr<const render::Sprite> tactical_portrait(const TacticalArt& art, const TacticalSetup& setup, int ship) {
+std::shared_ptr<const render::Sprite> tactical_portrait(const TacticalArt& art, const TacticalSetup& setup, int ship,
+                                                        std::optional<std::int32_t> facing) {
     if (ship == 0) {
         return art.planet_portrait;
     }
-    for (const TacticalShip& s : setup.ships) {
+    for (TacticalShip s : setup.ships) {
         if (s.slot == ship) {
+            s.facing = facing.value_or(s.facing);
             const auto it = art.ships.find(ship_key(s, 0, s.owner != setup.attacker));
             return it == art.ships.end() ? nullptr : it->second;
         }
@@ -499,6 +501,7 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
     if (setup.grid_lines) {
         draw_tactical_grid(surface);
     }
+    draw_tactical_effects(surface, art, setup, setup.tick, setup.below);
     draw_tactical_tractors(surface, art, setup);
     if (setup.arcs_at) {
         draw_tactical_arcs(surface, art.fonts.get(), *setup.arcs_at, setup.arcs_facing, setup.arcs_class);
@@ -841,6 +844,9 @@ void TacticalScreen::update() {
     }
     setup_ = tactical_setup_at(s, setup_.viewer, waiting() ? mouse_ : std::nullopt, camera_.get());
     setup_.tick = tick;
+    if (player_) {
+        setup_.portrait_facing = player_->portrait_facing(s.current);
+    }
     apply_switches(setup_, s);
 }
 
@@ -1112,7 +1118,10 @@ void TacticalScreen::flip(TacticalSwitch which) {
             s.saved_cc = on ? 1 : 0;
             break;
         case TacticalSwitch::legal_boxes:
-        case TacticalSwitch::grid:
+        case TacticalSwitch::grid:  // the original makes the whole screen again for these two
+            if (player_) {
+                player_->panel_drawn();
+            }
             break;
     }
     update();

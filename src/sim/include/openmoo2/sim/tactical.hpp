@@ -350,6 +350,8 @@ private:
         }
     }
     void tell_redrawn(int i) const;  // the whole screen is drawn anew after ship `i` is gone
+    void tell_cloak(int i, int change, int target = -1) const;
+    void tell_device(const DeviceUse& use) const;
     void tell_energy(int a, int t, const ShipDamageResult& done) const;  // stored energy as a volley of its own
     [[nodiscard]] int officer_level(int officer) const;
     [[nodiscard]] int on_screen(int x, int y) const;
@@ -427,7 +429,8 @@ private:
     int part_ = 0;
     int side_ = 0;
     int phase_ = 0;
-    int no_ship_ = 0;  // the turn order's answer: 1 = no ship is left
+    int no_ship_ = 0;         // the turn order's answer: 1 = no ship is left
+    bool defending_ = false;  // point defence is shooting
     int round_result_ = 0;
     int turns_ = 0;  // ship turns of this side turn (guard against an endless list)
     std::string unsupported_;

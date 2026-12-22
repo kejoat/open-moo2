@@ -8,7 +8,7 @@ would show on the screen is kept.
         [--set ADDR=VALUE ...] [--record SLOT:OFFSET:SIZE=VALUE ...] [--pointer X,Y] [--view X,Y] [--png N,N..|all]
         [--as-is] [--before ACTION,ARG,...] [--special NAME,...]
         {move SHIP X Y | turn SHIP X Y | fire SHIP TARGET | stacks SIDE | raid SHIP TARGET MARINES |
-         capture SHIP TARGET MARINES | call ADDR [REG=VALUE ...]}
+         capture SHIP TARGET MARINES | cloak SHIP CHANGE | call ADDR [REG=VALUE ...]}
 
 The dump is mapped as in `tactical_ref.py`, but here the drawing, the page flips and the picture loader run: the
 loader is fed from the player's installed data. A "frame" is the off page (640 x 480, one byte per pixel) at the moment
@@ -58,6 +58,7 @@ BOX_INPUT = 0xA644D                                   # waits until a text box i
 LOAD_SPECIALS, LOAD_CLOAK = (0x4864A, 0x489CD), (0x48585, 0x485A9)
 SPECIAL_FLAGS = {'tractor': 0x4A, 'hole': 0x1A, 'web': 0x16}        # its local switches, from its frame pointer
 FIRST_PAGE_DRAW, GLASS_RESTORE, SHIELD_GLASS = 0x12B65C, 0x1320E9, 0x18A950
+CLOAK = 0xACB4A
 RAID, CAPTURE = 0x37308, 0x37DA8                      # a raid, a boarding to take the ship, with their boxes
 DRAW_STATE = {0x1918F6: 1}                            # combat effects on
 
@@ -288,6 +289,10 @@ class Frames:
         count = self.o.alloc(16)
         self.o.w16(count, marines)
         self.call(RAID, eax=ship, edx=target, ebx=count)
+
+    def cloak(self, ship: int, change: int) -> None:
+        """A ship gets dark (1) or bright again (2), goes out of sight (4) or comes back dark (5)."""
+        self.call(CLOAK, eax=ship, edx=change)
 
     def capture(self, ship: int, target: int, marines: int) -> None:
         t = self.record(target)

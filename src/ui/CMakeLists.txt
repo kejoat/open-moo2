@@ -49,7 +49,7 @@ openmoo2_add_module(ui
         src/tactical_panel.cpp
         src/tactical_options.cpp
         src/tactical_anim.cpp
-        src/tactical_aura.cpp src/tactical_devices.cpp
+        src/tactical_aura.cpp src/tactical_devices.cpp src/tactical_device_use.cpp
         src/tactical_beam_draw.cpp
         src/tactical_beams.cpp
         src/tactical_bolts.cpp

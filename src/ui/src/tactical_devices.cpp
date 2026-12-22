@@ -42,15 +42,16 @@ int hole_entry(int hull) {
     return kHoleLast - (hull + 1) / 2;
 }
 
-void put(Surface& surface, Point p, std::uint8_t value, const render::BlendTable& glass) {
+void put(Surface& surface, Point p, std::uint8_t value, const render::BlendTable* glass) {
     constexpr std::uint8_t kGlass = 0xF0;
     const auto& clip = surface.clip();
     if (value == 0 || p.x < 0 || p.y < 0 || p.x >= surface.pixels().width() || p.y >= surface.pixels().height() ||
         (clip && (p.x < clip->x1 || p.x > clip->x2 || p.y < clip->y1 || p.y > clip->y2))) {
         return;
     }
-    surface.pixels().put(
-        p, value < kGlass ? value : glass.apply(static_cast<std::uint8_t>(value - kGlass), surface.pixels().at(p)));
+    surface.pixels().put(p, value < kGlass || glass == nullptr
+                                ? value
+                                : glass->apply(static_cast<std::uint8_t>(value - kGlass), surface.pixels().at(p)));
 }
 
 // The columns and rows from the first to the last pixel that is not empty.
@@ -69,6 +70,24 @@ render::Size filled_size(const Sprite& s) {
     return x2 < 0 ? s.size : render::Size{x2 - x1 + 1, y2 - y1 + 1};
 }
 
+// Made smaller by leaving out rows and columns, in steps of 1/256.
+Sprite shrunk(const Sprite& s, std::int32_t percent) {
+    Sprite out;
+    out.coding = Sprite::Coding::raw;
+    out.size = {s.size.w * percent / 100, s.size.h * percent / 100};
+    if (s.coding != Sprite::Coding::raw || out.size.w < 1 || out.size.h < 1) {
+        out.size = {};
+        return out;
+    }
+    const std::int32_t step = 0x6400 / percent;
+    for (std::int32_t y = 0; y < out.size.h; ++y) {
+        for (std::int32_t x = 0; x < out.size.w; ++x) {
+            out.bytes.push_back(s.bytes[static_cast<std::size_t>((y * step >> 8) * s.size.w + (x * step >> 8))]);
+        }
+    }
+    return out;
+}
+
 // Mirrored as asked, its corner half of its size before `middle`: the whole size or that of the filled part.
 void draw_glass(Surface& surface, const Sprite* s, Point middle, const render::BlendTable& glass, bool flip_x,
                 bool flip_y, bool filled) {
@@ -81,7 +100,7 @@ void draw_glass(Surface& surface, const Sprite* s, Point middle, const render::B
     for (std::int32_t y = 0; y < h; ++y) {
         for (std::int32_t x = 0; x < w; ++x) {
             const std::size_t at = static_cast<std::size_t>((flip_y ? h - 1 - y : y) * w + (flip_x ? w - 1 - x : x));
-            put(surface, {middle.x - by.w / 2 + x, middle.y - by.h / 2 + y}, s->bytes[at], glass);
+            put(surface, {middle.x - by.w / 2 + x, middle.y - by.h / 2 + y}, s->bytes[at], &glass);
         }
     }
 }
@@ -107,8 +126,8 @@ std::uint8_t darkened(std::uint8_t colour, int steps) {
     return 0;
 }
 
-Sprite cloaking(const Sprite& ship, const Sprite* map) {
-    constexpr int kMore = 2, kDarkest = 15;
+Sprite cloaking(const Sprite& ship, const Sprite* map, int level) {
+    constexpr int kFull = 4, kDarkest = 15;
     Sprite out = ship;
     if (map == nullptr || ship.coding != Sprite::Coding::raw || map->coding != Sprite::Coding::raw) {
         return out;
@@ -117,7 +136,8 @@ Sprite cloaking(const Sprite& ship, const Sprite* map) {
         for (std::int32_t x = 0; x < std::min(ship.size.w, map->size.w); ++x) {
             std::uint8_t& c = out.bytes[static_cast<std::size_t>(y * ship.size.w + x)];
             const int dark = map->bytes[static_cast<std::size_t>(y * map->size.w + x)];
-            c = darkened(c, std::min(dark + kMore, kDarkest));
+            const int steps = level <= kFull ? level * dark / kFull : dark + level - kFull;
+            c = darkened(c, std::min(steps, kDarkest));
         }
     }
     return out;
@@ -281,10 +301,8 @@ void draw_tactical_ship(Surface& surface, const TacticalArt& art, const Tactical
     }
     draw_tactical_energy(surface, art, ship, cell, tick, apart);
     if (ship.cloak == Cloak::half && art.devices) {
-        constexpr std::int32_t kMoods = 16;
-        const auto& maps = art.devices->cloak;
-        const auto frame = static_cast<std::size_t>((tick + 2 * ship.slot) % kMoods);
-        surface.draw(cloaking(picture, maps.empty() ? nullptr : maps.at(std::min(frame, maps.size() - 1)).get()), at);
+        constexpr std::int32_t kKept = 6;
+        draw_tactical_cloaking(surface, art, picture, at, kKept, tick + 2 * ship.slot);
     } else {
         surface.draw(picture, at);
     }
@@ -300,10 +318,7 @@ void draw_tactical_ship(Surface& surface, const TacticalArt& art, const Tactical
         case Hold::none:
             break;
         case Hold::field:
-            if (art.beams) {
-                draw_glass(surface, devices.picture(kField.at(hull_of(ship)) + facing.step, 0), middle,
-                           art.beams->glass, facing.quarter == 1, facing.quarter == 3, true);
-            }
+            draw_tactical_field(surface, art, ship, middle, 100);
             break;
         case Hold::web: {
             // The quarters are counted from another facing than the ship's: straight up it is the first picture.
@@ -325,6 +340,32 @@ void draw_tactical_ship(Surface& surface, const TacticalArt& art, const Tactical
             break;
         }
     }
+}
+
+void draw_tactical_cloaking(Surface& surface, const TacticalArt& art, const Sprite& ship, Point at, std::int32_t level,
+                            std::int32_t map) {
+    constexpr std::int32_t kMaps = 16;
+    if (level <= 0 || !art.devices || art.devices->cloak.empty()) {
+        surface.draw(ship, at);
+        return;
+    }
+    const auto& maps = art.devices->cloak;
+    const auto frame = std::min(static_cast<std::size_t>(map % kMaps), maps.size() - 1);
+    surface.draw(cloaking(ship, maps.at(frame).get(), level), at);
+}
+
+void draw_tactical_field(Surface& surface, const TacticalArt& art, const TacticalShip& ship, Point middle,
+                         std::int32_t percent) {
+    if (!art.devices || !art.beams) {
+        return;
+    }
+    const TacticalFacing facing = tactical_facing(ship.facing);
+    const Sprite* ball = art.devices->picture(kField.at(hull_of(ship)) + facing.step, 0);
+    if (ball == nullptr) {
+        return;
+    }
+    const Sprite small = percent < 100 ? shrunk(*ball, percent) : *ball;
+    draw_glass(surface, &small, middle, art.beams->glass, facing.quarter == 1, facing.quarter == 3, true);
 }
 
 void draw_tactical_tractors(Surface& surface, const TacticalArt& art, const TacticalSetup& setup) {
@@ -350,7 +391,7 @@ void draw_tactical_tractors(Surface& surface, const TacticalArt& art, const Tact
         constexpr int kStill = 6, kFlicker = 4, kFlickers = 3;
         const int frame = apart && setup.hidden_flies ? setup.tick % kFlickers + kFlicker : kStill;
         if (const Sprite* beam = art.devices->picture(kTractor, frame)) {
-            draw_sprite_line(surface, *beam, middle(s), middle(*held), art.devices->tractor);
+            draw_sprite_line(surface, *beam, middle(s), middle(*held), &art.devices->tractor);
         }
     };
     for (const bool again : {false, true}) {
@@ -360,7 +401,7 @@ void draw_tactical_tractors(Surface& surface, const TacticalArt& art, const Tact
     }
 }
 
-void draw_sprite_line(Surface& surface, const Sprite& picture, Point a, Point b, const render::BlendTable& glass) {
+void draw_sprite_line(Surface& surface, const Sprite& picture, Point a, Point b, const render::BlendTable* glass) {
     const std::int32_t w = picture.size.w;
     const std::int32_t h = picture.size.h;
     const std::int32_t dx = b.x - a.x;

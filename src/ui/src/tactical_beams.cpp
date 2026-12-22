@@ -424,7 +424,7 @@ void Plan::spread(Slot& slot) {
         const int n = std::min(diameter() / 2, half);
         const int x = rnd(n) - n / 2;
         slot.spread = {x, rnd(n) - n / 2};
-    } else if (e_.target == 0 && !e_.at_stack && s.damage == 0) {
+    } else if (e_.target == 0 && s.damage == 0) {  // the planet; the original takes stack 0 for it, too
         const int n = std::min(half, 30);
         past(n, n / 4);
     } else if (e_.at_stack && s.damage == 0) {

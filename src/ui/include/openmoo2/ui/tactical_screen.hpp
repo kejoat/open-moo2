@@ -32,6 +32,7 @@
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/tactical_effects.hpp"
 #include "openmoo2/ui/tactical_options.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 
@@ -96,7 +97,9 @@ struct TacticalSetup {
     bool sees_cloaked = false;   // it is the viewer's turn: cloaked ships show their outlines
     bool nebula = false;         // the battle is inside a nebula: the opaque nebula picture is the first layer
     std::int32_t selected = -1;  // slot of the selected ship, -1 none
-    std::int32_t hover_x = -1;   // grid cell under the pointer (-1: none): the pointer's box
+    std::optional<std::int32_t> portrait_facing{};  // the panel's portrait of that ship is older and has this facing
+    std::vector<TacticalEffectOp> below{};          // beams of special devices, under all ships
+    std::int32_t hover_x = -1;                      // grid cell under the pointer (-1: none): the pointer's box
     std::int32_t hover_y = -1;
     std::int32_t hover_size = 1;               // edge of the box in cells
     std::optional<render::Point> hidden_at{};  // where it is (pixels of the map): its towing beams reach there
@@ -176,9 +179,10 @@ struct TacticalMover {
     std::int32_t tick = 0;  // its engine's frame
     friend bool operator==(const TacticalMover&, const TacticalMover&) = default;
 };
-// The picture of a record for the panel's portrait window.
+// The picture of a record for the panel's portrait window; `facing`: another one than its own.
 [[nodiscard]] std::shared_ptr<const render::Sprite> tactical_portrait(const TacticalArt& art,
-                                                                      const TacticalSetup& setup, int ship);
+                                                                      const TacticalSetup& setup, int ship,
+                                                                      std::optional<std::int32_t> facing = {});
 void draw_tactical_mover(Surface& surface, const TacticalArt& art, const TacticalSetup& setup,
                          const TacticalMover& mover);
 
