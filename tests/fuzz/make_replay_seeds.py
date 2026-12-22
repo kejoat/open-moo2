@@ -24,10 +24,10 @@ def patch(skip, run):
     return number(skip) + text(run)
 
 
-def entry(kind, data, turn=False):
+def entry(kind, data, turn=False, winner=0):
     out = bytes([kind]) + number(35000) + number(12345) + text(data)
     if turn:
-        out += number(0x1FFF) + number(0) + bytes([0]) + text(b"") + bytes(32)
+        out += number(0x1FFF) + number(winner) + bytes([0]) + text(b"") + bytes(32)
     return out
 
 
@@ -41,6 +41,7 @@ SEEDS = {
     "empty-game.seed": record([]),
     "turns.seed": record([entry(ORDER, b"research 0 41 96"), entry(TURN, b"", True),
                           entry(TAKEN, patch(3, b"ab"), True), entry(CHANGE, patch(60, b"cd"))]),
+    "field-too-large.seed": record([entry(TURN, b"", True, winner=(1 << 63) - 1)]),
     "patch-too-far.seed": record([entry(CHANGE, patch(1000, b"x"))]),
     "huge-image.seed": record([], image=1 << 40),
     "huge-slots.seed": record([], slots=(1 << 31, 1 << 31)),

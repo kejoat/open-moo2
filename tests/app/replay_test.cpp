@@ -92,6 +92,15 @@ TEST_CASE("replay: a recording is read back as written, and a cut one is refused
     }
 }
 
+TEST_CASE("replay: a field larger than it can be is damage (found by fuzz_replay)", "[app][replay]") {
+    app::ReplayRecord r = sample_record();
+    r.entries.back().council_winner = 100;
+    CHECK_FALSE(app::parse_replay(app::encode_replay(r, Sha256Digest{})).has_value());
+    r = sample_record();
+    r.planet_slots = 1U << 30U;
+    CHECK_FALSE(app::parse_replay(app::encode_replay(r, Sha256Digest{})).has_value());
+}
+
 TEST_CASE("replay: a damaged, cut or foreign recording never stops a game from loading", "[app][replay]") {
     auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());

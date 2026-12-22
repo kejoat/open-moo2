@@ -4,6 +4,7 @@
 // What a game keeps so that it can be watched again (#300, docs/design/replay.md): the game it started from (or the
 // save it was loaded from), then every order and every turn end. It is part of the Remake's save (section `rply`) and
 // holds nothing the rules read.
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -101,6 +102,10 @@ public:
     [[nodiscard]] Mark mark() const;
     void back_to(const Mark& mark);
 
+    // The recorded game has ended: it can be watched from the main menu too.
+    [[nodiscard]] bool finished() const noexcept {
+        return record_ && std::ranges::any_of(record_->entries, [](const ReplayEntry& e) { return e.over; });
+    }
     [[nodiscard]] bool recording() const noexcept { return record_.has_value(); }
     [[nodiscard]] const ReplayRecord* record() const noexcept { return record_ ? &*record_ : nullptr; }
 

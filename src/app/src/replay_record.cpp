@@ -22,6 +22,8 @@ constexpr std::size_t kMaxImage = std::size_t{4} << 20U;
 constexpr std::size_t kMaxEntries = 1'000'000;
 constexpr std::size_t kMaxRecord = std::size_t{128} << 20U;  // half of the largest Remake save
 constexpr std::uint64_t kMaxOptions = 1024;
+constexpr std::uint64_t kAny = 0xFFFF'FFFF;
+constexpr std::uint64_t kMaxEmpires = 16;
 constexpr std::uint32_t kMaxSlots = 10'000;  // planet and star slots of the largest galaxies are far below
 constexpr std::size_t kGap = 6;              // shorter runs of equal bytes are cheaper to store than to skip
 
@@ -62,6 +64,12 @@ public:
         }
         ok_ = false;
         return 0;
+    }
+    // A field of at most `most`: anything larger is damage (and could not be written again as it was read).
+    std::uint32_t upto(std::uint64_t most) {
+        const std::uint64_t value = number();
+        ok_ = ok_ && value <= most;
+        return ok_ ? static_cast<std::uint32_t>(value) : 0;
     }
     std::uint8_t byte() {
         if (!ok_ || pos_ >= data_.size()) {
@@ -213,7 +221,7 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     ReplayRecord& r = out.record;
     r.version = in.text();
     r.rules_hash = in.text();
-    r.language = static_cast<std::uint32_t>(in.number());
+    r.language = in.upto(kAny);
     const std::uint64_t options = in.number();
     if (options > kMaxOptions) {
         return damaged("options");
@@ -221,14 +229,13 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     for (std::uint64_t n = 0; n < options && in.ok(); ++n) {
         r.options.push_back(in.text());
     }
-    r.planet_slots = static_cast<std::uint32_t>(in.number());
-    r.star_slots = static_cast<std::uint32_t>(in.number());
-    r.image_size = static_cast<std::uint32_t>(in.number());
+    r.planet_slots = in.upto(kMaxSlots);
+    r.star_slots = in.upto(kMaxSlots);
+    r.image_size = in.upto(kMaxImage);
     r.start = in.bytes();
     r.invader_prices = in.text();
     const std::uint64_t count = in.number();
-    if (!in.ok() || r.image_size > kMaxImage || r.planet_slots > kMaxSlots || r.star_slots > kMaxSlots ||
-        count > kMaxEntries) {
+    if (!in.ok() || count > kMaxEntries) {
         return damaged("header");
     }
     for (std::uint64_t n = 0; n < count && in.ok(); ++n) {
@@ -238,12 +245,12 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
             return damaged("entry kind");
         }
         e.kind = static_cast<ReplayEntry::Kind>(kind);
-        e.stardate = static_cast<std::uint32_t>(in.number());
-        e.rng = static_cast<std::uint32_t>(in.number());
+        e.stardate = in.upto(kAny);
+        e.rng = in.upto(kAny);
         e.data = in.bytes();
         if (e.kind == ReplayEntry::Kind::turn || e.kind == ReplayEntry::Kind::taken) {
-            e.options = static_cast<std::uint16_t>(in.number());
-            e.council_winner = static_cast<std::int32_t>(static_cast<std::int64_t>(in.number()) - 1);
+            e.options = static_cast<std::uint16_t>(in.upto(0xFFFF));
+            e.council_winner = static_cast<std::int32_t>(in.upto(kMaxEmpires)) - 1;  // 0 = none
             e.over = in.byte() != 0;
             e.invader_prices = in.text();
             e.after = in.digest();
