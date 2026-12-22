@@ -319,7 +319,7 @@ TEST_CASE("undo: real orders on real games come back byte for byte (needs MOO2_S
             try_order({.order = sim::RenameShip{.ship = ship, .name = "Undo"}});
             try_order({.order = sim::ScrapShips{.ships = {ship}}});
         }
-        for (std::uint16_t star = 0; star + 1 < game.stars.size(); ++star) {
+        for (std::uint16_t star = 0; static_cast<std::size_t>(star) + 1 < game.stars.size(); ++star) {
             if (try_order({.order = sim::RelocateShips{.from = static_cast<std::int16_t>(star),
                                                        .to = static_cast<std::int16_t>(star + 1)}})) {
                 break;

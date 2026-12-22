@@ -69,7 +69,7 @@ ui::Transition open_replay(Session& session) {
 
 ReplayScreen::ReplayScreen(std::unique_ptr<ReplayPlayer> player, std::shared_ptr<const ui::MetalArt> art,
                            std::uint16_t viewer)
-    : player_(std::move(player)), art_(std::move(art)), own_(viewer), view_(viewer), row_(rects(ui::kScreenSize.w)) {
+    : player_(std::move(player)), art_(std::move(art)), view_(viewer), row_(rects(ui::kScreenSize.w)) {
     refresh();
 }
 

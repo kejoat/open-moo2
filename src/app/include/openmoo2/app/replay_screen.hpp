@@ -52,7 +52,6 @@ private:
     std::unique_ptr<ReplayPlayer> player_;
     std::shared_ptr<const ui::MetalArt> art_;
     std::unique_ptr<ui::Screen> map_{};
-    std::uint16_t own_ = 0;  // the player who watches
     int view_ = 0;
     int empires_ = 1;
     int speed_ = 0;
