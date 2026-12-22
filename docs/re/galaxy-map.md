@@ -283,7 +283,8 @@ of the fleet whose panel is open plays its 8 frames. These are counters of the d
 The map goes on under the star box and the fleet panel (pointer marks, lines, black holes); under message boxes it stands still.
 
 Lines and black holes have counters of their own. The remake moves the lines like the original, once a timer tick (18.2 a second, #277); before that it did 10 steps a second, and
-some pairs of line step and black hole frame that the original shows never came together (tried over the whole common period of 1680 ticks). Picture cases with both leave out the 42 x 42 pixels of the black hole.
+some pairs of line step and black hole frame that the original shows never came together (tried over the whole common period of 1680 ticks). Picture cases name both counters instead (`lines:N hole:N` of
+`tests/app/map_boxes_data_test.cpp`).
 
 **A message box stops the map in another layer order.** The picture under it is the one the background routine makes: there the wormhole and relocation lines lie *under*
 the nebulae, while in every live pass they lie over them. Seen in the captures of F10, of all Alt keys and of F4; the remake does the same.
@@ -389,7 +390,9 @@ text at y 21 and 22, two (76 and 73) below it.
 
 **TURN button:** the main screen draws `BUFFER0.LBX` 2 at (544, 441) over the frame; it differs from the frame picture in three pixels at its left edge. The
 remake draws it too. A box with fields of its own (freighters, tax, command summary, zoom, F9) shows only the frame's picture there, and so do the question and the notice that
-follow the freighter box (*verified* 2026-12-19); F10, the Alt keys, the star box and the fleet panel show the button. Known difference: behind the home name prompt of a new game the original has not drawn it yet (two captures), the remake has.
+follow the freighter box (*verified* 2026-12-19); F10, the Alt keys, the star box and the fleet panel show the button. The windows after a turn (arrival, leader, summary list and its film, the questions of a battle and its reports), a player's hand-over in hotseat play and the home name prompt of a new game
+also stand over the frame's picture: the original draws the button when the map takes over (*verified* 2026-12-22 on more than 50 captures, #235). The three notices of the spies show the button. The colonise
+question is taken to be like the other windows (*hypothesis*).
 
 **Wide canvas** (Remake): values, click targets and the TURN picture move with the panel (`MapLayout`,
 [`../design/widescreen.md`](../design/widescreen.md)). The tooltips of the panel read the same `GalaxyView::values`.
@@ -494,7 +497,8 @@ the ship design screen.
 **F9, distances** (verified, five captures). The pointer asks "from", the click on a star sets it and the pointer asks "to"; from then on the last star the pointer touched is the other end. A dashed
 green line joins them and the text (H strings) stands 10 pixels right of the second star, or ends 5 pixels before the window's edge: font 2, colours 112, 114, 113, black outline. When a
 black hole blocks the way the text is red and in font 1. F9, Escape or a right click end it. The map lies under it in another order: wormhole and relocation lines, stars,
-gate marks, names, black holes, icons; no movement lines.
+gate marks, names, black holes, icons; no movement lines. A black hole shows the **frame before under the current one** (the outer pixels of the earlier frame stay visible where the
+current one is transparent; *verified* 2026-12-22, every pixel of the hole in two captures).
 
 **With a box open** (star box or fleet panel) the map stays usable:
 

@@ -258,6 +258,7 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             ui::MapViewport viewport = ui::MapViewport::whole_galaxy(kScale[settings.galaxy_size % 4],
                                                                      static_cast<std::int16_t>(settings.galaxy_size));
             viewport.black_hole_frame = static_cast<std::uint8_t>(value("hole").empty() ? 0 : std::stoi(value("hole")));
+            viewport.turn_button = value("prompt").empty();
             ui::draw_galaxy_map(surface, **art, view, viewport);
             if (!value("prompt").empty()) {
                 auto prompt_art = ui::load_home_prompt_art(assets);
@@ -268,15 +269,13 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
                 prompt_state.cursor_on = value("cursor") == "1";
                 ui::draw_home_prompt(surface, **prompt_art, prompt_state);
             }
-            // This view has no panel values (the case has no save to read them from). The last rectangle: behind the
-            // name prompt the original has not drawn the TURN picture over the frame yet, three pixels differ.
+            // This view has no panel values (the case has no save to read them from).
             for (const render::Rect& r : std::vector<render::Rect>{{545, 25, 75, 17},
                                                                    {545, 90, 75, 30},
                                                                    {545, 175, 75, 20},
                                                                    {545, 250, 75, 20},
                                                                    {545, 325, 75, 20},
-                                                                   {545, 385, 75, 32},
-                                                                   {544, 443, 1, 3}}) {
+                                                                   {545, 385, 75, 32}}) {
                 ignore.push_back(r);
             }
         } else {

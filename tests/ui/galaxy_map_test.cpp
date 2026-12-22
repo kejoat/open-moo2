@@ -4,6 +4,7 @@
 #include "openmoo2/ui/galaxy_map.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
 #include <string>
 
 #include "galaxy_fixture.hpp"
@@ -533,4 +534,58 @@ TEST_CASE("galaxy map: a draw never moves anything, the picture follows the scre
     speed_test::check_screen_speed([] {
         return std::make_unique<ui::GalaxyMapScreen>(sim::GalaxyView{}, ui::MapViewport::whole_galaxy(15, 1), nullptr);
     });
+}
+
+TEST_CASE("galaxy map: while F9 measures a black hole keeps the frame before under the current one", "[ui][galaxy]") {
+    ui::GalaxyMapArt art;
+    const auto pixel = [](std::size_t at, std::uint8_t colour) {
+        auto sprite = std::make_shared<render::Sprite>();
+        sprite->size = {3, 1};
+        sprite->coding = render::Sprite::Coding::raw;
+        sprite->bytes.assign(3, 0);
+        sprite->bytes[at] = colour;
+        sprite->bytes[1] = colour;
+        return sprite;
+    };
+    art.black_holes[1][0] = pixel(0, 70);
+    art.black_holes[1][1] = pixel(2, 71);
+    art.black_hole_frames[1] = 2;
+    ui::MapViewport viewport = ui::MapViewport::whole_galaxy(15, 1);
+    viewport.black_hole_frame = 1;  // a sprite is centred by its width, so the row is one above the centre
+    for (const bool measuring : {false, true}) {
+        viewport.measuring = measuring;
+        ui::Surface s;
+        ui::draw_galaxy_map(s, art, test_view(), viewport);
+        CHECK(s.pixels().at({220, 220}) == (measuring ? 70 : 0));
+        CHECK(s.pixels().at({221, 220}) == 71);
+        CHECK(s.pixels().at({222, 220}) == 71);
+    }
+}
+
+TEST_CASE("galaxy map: the windows after a turn stand over the frame's own TURN button until the map ticks (#235)",
+          "[ui][galaxy]") {
+    auto art = std::make_shared<ui::GalaxyMapArt>();
+    auto button = std::make_shared<render::Sprite>();
+    button->size = {1, 1};
+    button->coding = render::Sprite::Coding::raw;
+    button->bytes = {77};
+    art->turn_button = button;
+    ui::GalaxyMapScreen screen(test_view(), ui::MapViewport::whole_galaxy(15, 1), art);
+    const auto drawn = [&] {
+        ui::Surface s;
+        screen.draw(s);
+        std::size_t count = 0;
+        for (std::int32_t y = 0; y < 480; ++y) {
+            for (std::int32_t x = 0; x < 640; ++x) {
+                count += s.pixels().at({x, y}) == 77 ? 1U : 0U;
+            }
+        }
+        return count;
+    };
+    CHECK(drawn() == 1);
+    screen.set_turn_picture(false);
+    CHECK(drawn() == 0);
+    static_cast<void>(screen.tick());
+    CHECK(screen.turn_picture());
+    CHECK(drawn() == 1);
 }

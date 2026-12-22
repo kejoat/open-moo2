@@ -398,7 +398,8 @@ private:
             session_.save = own;
             if (map && *map) {
                 backdrop_ = std::move(*map);
-                if (const auto* shown = dynamic_cast<const ui::GalaxyMapScreen*>(backdrop_.get())) {
+                if (auto* shown = dynamic_cast<ui::GalaxyMapScreen*>(backdrop_.get())) {
+                    shown->set_turn_picture(false);
                     q.panel_style = [shown] { return shown->panel_text_style(); };  // below the dialog as long as it
                 }
             } else if (!map) {

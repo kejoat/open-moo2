@@ -1578,6 +1578,7 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.save) {
         return ui::Transition::stay();
     }
+    map.set_turn_picture(false);
     // The next window follows when this one is closed.
     const auto again = [&session, &map] {
         map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
@@ -1627,6 +1628,7 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         return show(std::move(*window));
     }
     if (auto window = spy_window(session)) {
+        map.set_turn_picture(true);  // the only window after a turn with it (three captures)
         return show(std::move(*window));
     }
     if (auto window = message_window(session)) {
@@ -1642,6 +1644,7 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         return show(std::move(*window));
     }
     finish_turn_windows(session);
+    map.set_turn_picture(true);
     return open_turn_box(session, map);
 }
 
@@ -2218,7 +2221,8 @@ void prepare_end_of_game(Session& session, const sim::TurnState& state, const Ga
         }
     }
     for (const int who : end.score_empires) {
-        session.end_scores.push_back(sim::make_score_view(state, session.rules->endgame, costs, who));
+        session.end_scores.push_back(sim::make_score_view(state, session.rules->endgame, costs, who,
+                                                          rule_option_on(session, "fix.ui.score_icons")));
     }
 }
 

@@ -30,6 +30,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/ui/event_clip_screen.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/invader_room_screen.hpp"
 #include "openmoo2/ui/turn_summary_screen.hpp"
 
@@ -168,6 +169,9 @@ TEST_CASE("turn summary and invaders' room equal DOSBox captures of the original
             auto map = app::open_galaxy_map(options, session);
             INFO((map ? std::string{} : map.error()));
             REQUIRE(map);
+            if (auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(map->get())) {
+                galaxy->set_turn_picture(false);  // as turn_prompt does before it opens these windows
+            }
             if (kind == "clip") {
                 audio::NullSink sink;
                 session.audio_sink = &sink;

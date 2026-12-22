@@ -40,6 +40,7 @@ void ask_home_star_name(Session& session, ui::GalaxyMapScreen& map, std::size_t 
         return;
     }
     map.set_start_prompt([art = std::move(*art), name = std::move(name), &session, star](ui::GalaxyMapScreen& self) {
+        self.set_turn_picture(false);
         return ui::Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
             art, name, [&self, &session, star](const std::string& chosen) -> ui::Transition {
                 self.rename_own_star(chosen);
