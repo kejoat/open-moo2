@@ -14,7 +14,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 48> kRegistry{{
+constexpr std::array<RuleOptionDef, 49> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -247,6 +247,11 @@ constexpr std::array<RuleOptionDef, 48> kRegistry{{
      "remake clips every drawing: no effect beyond the menu.",
      "1.31: 14 Zeichenroutinen prüfen ihre Grenzen nicht und können außerhalb des Bildschirms zeichnen. Fix: Sie "
      "werden geprüft. Der Nachbau beschneidet jedes Zeichnen: keine Wirkung über das Menü hinaus."},
+    {"fix.ui.score_icons", F, true, true, "Icon rows of the score screen", "Symbolreihen der Punktetafel",
+     "1.31: an empire with fewer than 16 inhabitants shows one of another colony in the rest of its row, and fewer "
+     "than 16 captured colonists show a wrong race. Fix: both rows show only the right ones.",
+     "1.31: Ein Reich mit weniger als 16 Einwohnern zeigt im Rest der Reihe einen aus einer fremden Kolonie, und "
+     "weniger als 16 gefangene Kolonisten zeigen ein falsches Volk. Fix: Beide Reihen zeigen nur die richtigen."},
     {"opt.combat.special_destroys_with_initiative", O, true, true, "Destroying specials with ship initiative",
      "Zerstörende Spezialwaffen mit Schiffsinitiative",
      "1.31: with ship initiative on, a ship-destroying special weapon only holds the target. Option: it destroys it "
