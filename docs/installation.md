@@ -33,6 +33,12 @@ nothing is published yet.
   `./OpenMOO2-<version>-x86_64.AppImage --tool import detect` runs the command line tool.
 - **macOS:** only built in CI to see that it compiles; no package, not tested.
 
+**What the system needs.** Windows 10 version 1903 or later, or Windows 11, 64 bit; the Visual C++ runtime is inside
+the package, nothing else has to be installed. Linux: 64-bit x86 with a desktop (X11 or Wayland) and a C library at
+least as new as the one of the system the package was built on (the CI builds on Ubuntu 24.04). The package's own
+short readme (`docs\README.txt`, in the AppImage `usr/share/doc/OpenMOO2/README.txt`) says the same in English and
+German.
+
 ## The first start
 
 Start OpenMOO2. Without imported game data it opens the **import screen** (also the first thing you see in Classic):

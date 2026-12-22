@@ -13,8 +13,8 @@ Libraries (fetched with vcpkg, not part of this repository; versions pinned by t
 | [cpptrace](https://github.com/jeremy-rifkin/cpptrace) | stack traces in crash reports (core, private) | MIT |
 | [Catch2](https://github.com/catchorg/Catch2) | unit tests only | BSL-1.0 |
 
-Their licence texts come with the packages under `vcpkg_installed/<triplet>/share/<port>/copyright`. Release packages
-will ship them (work item of the packaging milestone).
+Release packages ship the licence text of every library that is part of the programs, as vcpkg recorded it for that
+build (folder `licenses`, `<library>.txt`: on Linux also the libraries cpptrace brings along).
 
 ## Website (`website/`, issue #64)
 

@@ -8,5 +8,6 @@ openmoo2_add_module(cli SOURCES src/tool.cpp src/lbx_commands.cpp src/import_com
                     DEPS openmoo2::core openmoo2::formats openmoo2::content openmoo2::save)
 
 add_executable(openmoo2-tool src/main.cpp)
+openmoo2_windows_program(openmoo2-tool "OpenMOO2 command line tool")
 target_link_libraries(openmoo2-tool PRIVATE openmoo2::cli)
 openmoo2_configure_target(openmoo2-tool)

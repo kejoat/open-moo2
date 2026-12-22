@@ -131,7 +131,11 @@ The Windows setup (Inno Setup 7, per user, portable option, unattended mode, sta
 and the Linux AppImage are built from a release build; one version number (`project(VERSION)` in `CMakeLists.txt`) feeds
 `--version`, the setup and the AppImage. `cmake --install <build> --prefix <stage>` produces the layout of
 `cmake/OpenMOO2Install.cmake` (programs, rule tables, licence, third-party notices, the licence of every vcpkg library,
-desktop entry and icons); the packaging scripts take it from there. No game data goes into a package.
+desktop entry and icons); the packaging scripts take it from there. No game data goes into a package. The package's
+readme is `packaging/README.txt` (English and German). On Windows the two programs carry an icon, a version resource
+and a manifest that makes paths and arguments UTF-8 (`cmake/OpenMOO2WindowsProgram.cmake`); builds other than Debug
+keep no source or symbol folder of the build machine in our own code (libraries from vcpkg still name their build
+folders), and the AppImage's programs are stripped.
 
 ```powershell
 .\build.ps1 configure -Preset windows-release -BuildDir local\build\windows-release
