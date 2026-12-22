@@ -37,7 +37,15 @@ Its own ships and, with AUTO, the player's. *Verified* with a recorded battle (s
 
 - **Pictures:** one when the ship's turn starts, one more when the view has to jump to it, then one after each of its weapon slots, whether that
   slot fired or not (0x455a4, 0x2f4ee). The next ship follows at once, also over the end of a round. Making the whole screen again (0x2c601)
-  always shows it as a picture of its own, so a turn on the spot to face the target (0x3fa61) ends with one more picture after its steps.
+  always shows it as a picture of its own: after a turn on the spot to face the target (0x3fa61), after a jump of the view, after the box of
+  a boarding or a raid. A box that was closed also leaves the word 0x19194C, so the ship's turn ends with one picture more (0x4337b), with the
+  ship's own panel and after the draw of the self-destruct check.
+- **The stored screen** (0x124dec stores, 0x124d41 brings it back): a flight stores its still picture, with the other ships and stacks in it, and it
+  stays until the whole screen is made again. The pictures of a launch and those after a weapon slot (0xaf4b8, 0x2f4ee) draw all ships and stacks
+  over it once more, so an engine or a trembling fighter shows two of its frames at once.
+- **Stacks aimed at a turning ship** are drawn with the ship over the still picture. That picture only leaves them out when it is the current ship
+  that moves (0x3c3aa); when another one turns, as before its retreat, they are in both and show two frames at once. *Verified.*
+- **Colours of the weapon list:** when AUTO was just switched on, no line is lit or dark any more from the second picture on.
 - **The panel** is made when the ship's turn starts and when the whole screen is made again, not for each shot or step. Only after a shot the
   weapon list and the systems list are drawn once more, but on the page behind: they change in the second picture after the shot. The portrait
   and its bars stay.
@@ -172,6 +180,8 @@ of the stardate. The units are drawn from stack 299 down to 0. Every unit drawn 
 unit n has frame (start + n) modulo the number of frames (4; weapon 19: 6). The start is 0, but (tick + stack) modulo 3 for a stack that is
 aimed at the current ship and for weapon 19. *Verified* for missiles and torpedoes.
 
+A stack is drawn as a whole or not at all: only when the cell of its middle is on the screen (0x3ce4f). *Verified* with fighters at the left edge.
+
 ## States of a ship
 
 What special devices leave on a ship is part of every picture of the map (the routine that draws a ship, 0x30062, and the background).
@@ -220,6 +230,21 @@ target like the towing beam. With the fast speed option every second picture is 
   ship that fires or boards.
 - **Teleporter** (0x3e598): 10 pictures without a wait, the ship loses 10 percent more of its pixels in each at the old place and gets them at the
   new one; sound 55, lower by 2500 for each hull class above 2. In the first one the list of weapons is a black box. Each partly dissolved picture takes a draw from the game's random stream ([Q8](original-bugs.md)).
+
+## Retreat (`0x32d94`)
+
+A ship that retreats leaves at the start of its side's turn, whoever plays it. The panel stays as it was last made. *Verified* with recorded
+battles for ships of both sides (hull class 0, 20 pictures each).
+
+- One picture with the view at the ship (another before it when no corner of the ship was on the screen). It turns towards its side's edge,
+  facing 8 for the attacker and 0 for the defender, one picture a step.
+- Then a flash opens in front of it: `CMBTSFX.LBX` entry 0x2A, 20 pictures of 59 x 157, one a tick, with colours 144..175 of its own that stay
+  afterwards. The gap between the ship and the flash is 28 pixels for the attacker and 31 for the defender, counted from half the width of the ship's picture
+  (without its empty border). The flash is kept 4 pixels away from the upper and left edge and inside the map on the right.
+- The ship flies into it: 9 (attacker) or 10 (defender) pixels a picture for the first five, then 8. It is cut off at the middle of the flash
+  (column 33 of the flash, 30 for the defender), so it vanishes there; the flash closes without it.
+- Sound: entry 52, 2500 samples a second lower for each hull class above 2 and higher below. With the fast speed option or in a network game every
+  third picture and three times the way (*static*).
 
 ## Fighters (`tactical_fighter_attack_fx`, 0x3e1a4)
 
@@ -321,9 +346,19 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
   remake does. So they are no fault of the remake; that both are drawn after the flip is a *hypothesis*.
 - **The random state** at the end of all 37 ship turns of that recording is the same. For the last ship of a round the recording's last picture is
   older than the draws at the end of the side's turn that follow; with these the state equals the one of the next recorded picture (7 of 7).
+- **Five more battles with AUTO on both sides** (German 1.31, 2026-12-22/23), compared from the first picture to the last one before the game leaves the
+  battle. In each the first four or five pictures differ, while the player's ship waits for its first order (see above); everything else but the lit
+  button below has no differing pixel, in the same order:
+  - a retreat on each side: 248 of 253;
+  - raids with the transporter: 102 of 111; four others are the box with the CLOSE button lit by the key that closed it (the remake closes at once);
+  - two ships launch fighters, which fly, attack and come back: 474 of 478 (the clock that seeds their tremble stood still for the recording);
+  - raids and captures, among them the computer taking a ship of the player: 118 of 127, five of the others are lit CLOSE buttons;
+  - a capture that ends the battle: 14 of 20, one of the others is a lit CLOSE button.
+  - The retreat of the last ship ends four of them. The random state at the start of every ship turn is the same in all five.
 
 ## Open
 
+- After a message box in front of a monster's turn (0x77423) the turn probably ends with one more picture as well (word 0x19194C): *hypothesis*, not built.
 - The boxes after a boarding and a raid are in [`tactical-boarding.md`](tactical-boarding.md).
 - The pixels a teleporting ship loses are not the original's: it picks them with a table of noise from its program, the remake with noise of its own.
 - The routine that sends an enemy ship to a random place (0xabff3, with a beam of entry 0x0F) has no caller that was seen and is not built.

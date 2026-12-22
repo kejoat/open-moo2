@@ -533,6 +533,7 @@ TEST_CASE("tactical screen: a recorded battle shows the original's pictures in t
         auto panel = ui::load_tactical_panel_art(assets);
         REQUIRE(panel);
         run->panel = std::move(*panel);
+        run->time_of_day = 0;  // recorded with a clock that stands still
         auto setup = ui::tactical_setup_from_state(run->state, c.viewer);
         auto art = ui::load_tactical_art(assets, setup);
         REQUIRE(art);
@@ -572,7 +573,9 @@ TEST_CASE("tactical screen: a recorded battle shows the original's pictures in t
         };
         bool ordered = false;
         constexpr int kLongest = 200'000;
-        for (int t = 0; t < kLongest && !screen.ended() && ours.size() < pictures.size() + pictures.size() / 4; ++t) {
+        for (int t = 0; t < kLongest && (!screen.ended() || screen.animating()) &&
+                        ours.size() < pictures.size() + pictures.size() / 4;
+             ++t) {
             screen.tick();
             if (screen.waiting() && !ordered) {
                 look();
@@ -584,6 +587,12 @@ TEST_CASE("tactical screen: a recorded battle shows the original's pictures in t
                 ordered = true;
             }
             look();
+            if (screen.box_waiting()) {  // the report of a boarding or a raid
+                ui::InputEvent e;
+                e.type = ui::InputEvent::Type::key_down;
+                e.key = ui::Key::escape;
+                screen.handle(e);
+            }
         }
         std::size_t next = 0;  // each picture is looked for among all that follow the one found before it
         for (std::size_t n = 0; n < pictures.size(); ++n) {
@@ -680,6 +689,82 @@ TEST_CASE("tactical screen: a turn of the computer's ship ends with a picture of
     }
     CHECK(turns > 0);
     CHECK(pictures == turns);
+}
+
+// Making the screen again shows it wherever it happens: after a retreat's jump of the view, and once more at the end of
+// a ship's turn when a box was closed in it (0x4337b).
+TEST_CASE("tactical screen: a retreat and a raid of the computer tell their pictures", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    namespace sf = sim::sf;
+    const auto start = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(start.has_value());
+    constexpr int kHuman = 0x64;
+    const auto play = [&](const auto& change, int passes) {
+        sim::TacticalState s = start->state;
+        s.effects = 1;
+        s.fast_forward = 0;
+        s.auto_attacker = 1;
+        s.auto_defender = 1;
+        s.side_auto = 1;
+        change(s);
+        sim::TacticalBattle battle(s, classic().combat, classic().tactical, start->pictures);
+        std::vector<sim::TacticalEvent> told;
+        battle.on_event([&](const sim::TacticalEvent& e, const sim::TacticalState&) { told.push_back(e); });
+        for (int k = 0; k < passes && battle.step() != sim::TacticalBattle::Step::waiting; ++k) {
+        }
+        return told;
+    };
+    const auto leaves = play(
+        [](sim::TacticalState& s) {
+            for (int i = 1; i < s.combat.count; ++i) {
+                sim::RecordTable& S = s.combat.ships;
+                S.w8(i, sf::retreating, 1);
+                S.w8(i, sf::drive, 1);  // a ship without speed would not retreat
+                S.w8(i, sf::base_speed, 10);
+                S.w16(i, sf::drive_max, 40);
+                S.w16(i, sf::drive_hp, 40);
+            }
+        },
+        40);
+    const auto leave = std::ranges::find(leaves, Kind::leave, &sim::TacticalEvent::kind);
+    REQUIRE(leave != leaves.end());
+    CHECK(leave->ship > 0);
+    CHECK(leave->computer);  // the panel stays
+    CHECK(std::find_if(leaves.begin(), leave, [](const auto& e) { return e.kind == Kind::drawn; }) != leave);
+
+    // Everybody can raid from afar, and nobody can shoot.
+    const auto raids = play(
+        [](sim::TacticalState& s) {
+            constexpr int kTransporter = 0x23;
+            for (int i = 1; i < s.combat.count; ++i) {
+                sim::RecordTable& S = s.combat.ships;
+                const int at = sf::specials + kTransporter / 8;
+                S.w8(i, at, S.u8(i, at) | 1 << kTransporter % 8);
+                S.w8(i, sf::marines, 20);
+                S.w8(i, sf::drive, 1);
+                S.w16(i, sf::drive_max, 40);
+                S.w16(i, sf::drive_hp, 40);
+                for (int f = 0; f < 4; ++f) {
+                    S.w16(i, sf::shield_facing + 2 * f, 0);
+                }
+                S.w8(i, sf::grid_x, 28 + 2 * i);
+                S.w8(i, sf::grid_y, 34);
+                for (int k = 0; k < 8; ++k) {
+                    S.w16(i, sf::weapon(k, sf::w_id), 0);
+                }
+                if (S.u8(i, sf::owner) < 8) {
+                    s.combat.players.w8(S.u8(i, sf::owner), sim::pf::control, kHuman);
+                }
+            }
+        },
+        40);
+    const auto raid = std::ranges::find_if(raids, [](const auto& e) {
+        return (e.kind == Kind::raid && e.raid.wait) || (e.kind == Kind::boarding && e.boarding.wait);
+    });
+    REQUIRE(raid != raids.end());
+    REQUIRE(raids.end() - raid > 2);
+    CHECK(raid[1].kind == Kind::panel);
+    CHECK(raid[2].kind == Kind::drawn);
 }
 
 TEST_CASE("tactical panel: tabs and AUTO follow the word that is set after a ship's first picture", "[ui][tactical]") {
@@ -878,5 +963,51 @@ TEST_CASE("tactical screen: shown missiles and explosions do the same as others"
     for (const Kind k : {Kind::launch, Kind::stacks_step, Kind::stack_hit, Kind::break_up}) {
         INFO("kind " << static_cast<int>(k));
         CHECK(seen[k] > 0);
+    }
+}
+
+// The still picture of a flight stays the stored screen (0x3ee0f, 0x124dec): until the screen is made again every
+// picture with stacks draws all ships over the ones of that moment.
+TEST_CASE("tactical screen: after a computer's flight pictures are drawn over its still one (#252)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    const sim::TacticalState& s = file->state;
+    ui::TacticalPlayer player([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+    player.enable(true);
+    const auto last_under = [&](const sim::TacticalEvent& event) {
+        while (!player.empty()) {
+            player.pop();
+        }
+        player.record(event, s);
+        REQUIRE_FALSE(player.empty());
+        return player.front().under != nullptr;
+    };
+    const sim::TacticalEvent step{.kind = Kind::stacks_step, .visible = true};
+    const sim::TacticalEvent drawn{.kind = Kind::drawn, .ship = 1};
+    player.record({.kind = Kind::panel, .ship = 1}, s);
+    CHECK_FALSE(last_under(step));
+    player.record({.kind = Kind::flight_begin, .ship = 1, .computer = true}, s);
+    player.record({.kind = Kind::flight_end, .ship = 1, .computer = true}, s);
+    CHECK(last_under(step));
+    CHECK(last_under(drawn));
+    player.record({.kind = Kind::panel, .ship = 1}, s);
+    CHECK_FALSE(last_under(drawn));
+    CHECK_FALSE(last_under(step));
+}
+
+TEST_CASE("tactical screen: the stacks aimed at a turning ship leave the still picture only for the current one (#252)",
+          "[ui][tactical]") {
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::TacticalState s = file->state;
+    for (const int current : {1, 2}) {
+        s.current = current;
+        ui::TacticalPlayer player([](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); });
+        player.enable(true);
+        player.record({.kind = sim::TacticalEvent::Kind::turn_step, .ship = 1, .facing = 1, .from = 0}, s);
+        REQUIRE_FALSE(player.empty());
+        CHECK(player.front().scene->setup.hidden == 1);
+        CHECK(player.front().scene->setup.stacks_apart == (current == 1));
     }
 }

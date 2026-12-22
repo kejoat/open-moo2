@@ -127,6 +127,31 @@ TEST_CASE("tactical screen: the human side's ship waits for orders, the buttons 
     CHECK((screen->ended() || s.current != first || s.round > 0));
 }
 
+// Verified with a recording (German 1.31): the reasons against a boarding come in the red-lit box, others in a notice.
+TEST_CASE("tactical screen: a refused boarding opens the warning box, a refused retreat a notice (#252)",
+          "[ui][tactical]") {
+    using Order = sim::TacticalOrder::Kind;
+    auto run = human_run();
+    run->panel = std::make_shared<ui::TacticalPanelArt>();
+    sim::RecordTable& ships = run->state.combat.ships;
+    for (int k = 1; k < run->state.combat.count; ++k) {
+        ships.w8(k, sf::drive, 0);
+    }
+    auto art = std::make_shared<ui::TacticalArt>();
+    art->warning = std::make_shared<ui::WarningBoxArt>();
+    auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
+    ui::TacticalScreen screen(std::move(setup), std::move(art), std::move(run));
+    ticks_to_wait(screen);
+    REQUIRE(screen.waiting());
+    const auto retreat = screen.order({Order::retreat});
+    REQUIRE(retreat.next);
+    CHECK(retreat.next->name() == "notice-box");
+    key(screen, 'b');
+    const auto board = screen.order({Order::capture, screen.run()->state.current, 0});
+    REQUIRE(board.next);
+    CHECK(board.next->name() == "warning-box");
+}
+
 TEST_CASE("tactical screen: a base's portrait keeps its facing until the screen is made again (#252)",
           "[ui][tactical]") {
     constexpr int kFacing = 0x23;

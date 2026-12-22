@@ -194,6 +194,7 @@ void TacticalCamera::follow(const sim::TacticalEvent& event, const sim::Tactical
             [[fallthrough]];
         case Kind::flight_begin:
         case Kind::teleport:
+        case Kind::leave:
         case Kind::turn_begin:
         case Kind::launch:
         case Kind::stack_field:

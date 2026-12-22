@@ -234,4 +234,36 @@ void TacticalPlayer::record_teleport(const sim::TacticalEvent& event, const sim:
     pending_.push_back(fade(Sound::teleport));
 }
 
+// A ship that retreats: a flash opens in front of it, the ship flies into it and the flash closes (0x32d94).
+void TacticalPlayer::record_leave(const sim::TacticalEvent& event, const sim::TacticalState& state) {
+    constexpr int kFastStep = 3, kSlowFrames = 5, kPitch = -2500, kPlainHull = 2;
+    constexpr int kAttackerWay = 0x1C, kDefenderWay = 0x1F;  // from the ship's edge to the flash
+    const sim::RecordTable& S = state.combat.ships;
+    const bool attacks = S.u8(event.ship, sf::owner) == (state.combat.attacker_player & 0xFFFF);
+    const int way = attacks ? kAttackerWay : kDefenderWay;
+    const int step = fast(state) ? kFastStep : 1;
+    Op leaving{.kind = Op::Kind::leaving,
+               .at = {event.x - state.view_x * kTacticalCell, event.y - state.view_y * kTacticalCell},
+               .entry = kEffectRetreat,
+               .glass = Op::kOpaque,
+               .ship = event.ship,
+               .turn = event.centre};
+    const auto still = without(state, event.ship);
+    use_colours(kEffectRetreat);
+    pending_.push_back({.effect = Sound::retreat, .pitch = (S.u8(event.ship, sf::hull_class) - kPlainHull) * kPitch});
+    for (int k = 0; k < pictures(kEffectRetreat); k += step) {
+        TacticalFrame f = frame_of(state, 1);
+        f.scene = still;
+        f.panel = lists_ ? lists_ : made_;
+        f.status = lists_ ? made_ : nullptr;
+        leaving.frame = k;
+        f.ops = {leaving};
+        f.ops_tick = tick_;
+        f.effects = std::exchange(pending_, {});
+        frames_.push_back(std::move(f));
+        const int pixels = (k < kSlowFrames ? way / 3 : way / 4 + 1) * step;
+        leaving.to.x += attacks ? -pixels : pixels;
+    }
+}
+
 }  // namespace openmoo2::ui

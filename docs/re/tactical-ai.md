@@ -353,7 +353,7 @@ player trait bytes, so that the rare paths run).
 - **Retreat** (`combat_retreat_ship` 0x45964): with the effects on the view snaps to the ship when no corner of it is on
   screen (0x33b19) and it flies off the map (0x32d94): the view snaps to it again and it turns towards its side's edge
   (facing 8 for the attacker, 0 for the defender) one step at a time with the enemies' point defence firing at every step
-  (0x3f628, the last 16 draws of the recorded battle); the departure animation has no rules. Then the state part
+  (0x3f628, the last 16 draws of the recorded battle); the departure animation ([`tactical-animations.md`](tactical-animations.md), "Retreat") has no rules. Then the state part
   ([`combat.md`](combat.md) 8).
 - **Stack flight** (`tactical_move_stacks` 0x44ea4): without a stack in flight only the turn counters +0x17 change (a live
   non-fighter stack aimed at a ship counts up when its target belongs to the side, or, in the defender's turn, when it was

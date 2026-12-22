@@ -169,6 +169,7 @@ struct TacticalArt {
     std::array<std::vector<std::shared_ptr<const render::Sprite>>, 6> energy{};  // the same; [hull class][frame]
     std::shared_ptr<const TacticalEffectArt> effects{};                          // the same
     std::shared_ptr<const TacticalDeviceArt> devices{};                          // the same
+    std::shared_ptr<const WarningBoxArt> warning{};                              // the same: refuses a boarding
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Assets& assets,
@@ -224,6 +225,7 @@ struct TacticalRun {
     int close_after = 0;
     bool animations = true;                                  // off: the ships jump to their new cells
     std::function<void(const audio::EffectOrder&)> sound{};  // plays the battle's sounds; null = silent
+    std::optional<std::int32_t> time_of_day{};  // a clock that stands still for the tremble of fighters (tests)
 };
 
 // The set-up the screen draws for a battle state (viewer = the human side): sides, view, layer offsets, nebula, the
@@ -311,6 +313,7 @@ private:
     Transition click_panel(render::Point at);
     Transition board(int ship);
     Transition notice(int message);
+    Transition refused(sim::TacticalRefusal refusal);
     Transition ask(int message, const sim::TacticalOrder& order, bool close_options = false);
     [[nodiscard]] TacticalTarget target() const;
     [[nodiscard]] TacticalPick pick(render::Point at) const;

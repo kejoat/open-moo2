@@ -474,6 +474,45 @@ TEST_CASE("tactical panel: the radar shows the current ship also where it is now
     CHECK(seen({.state = &now, .pulse_kept = kDark}, kTo, 0) == bright);
 }
 
+// A stack is drawn as a whole or not at all, by the cell of its middle (0x3ce4f).
+TEST_CASE("tactical panel: a stack whose middle is off the map is not drawn at all (#252)", "[ui][tactical]") {
+    constexpr int kFighter = 0x1C, kView = 20, kSide = 24, kPictures = 4 * 16;
+    ui::TacticalPanelArt art;
+    render::Sprite block;
+    block.size = {kSide, kSide};
+    block.coding = render::Sprite::Coding::raw;
+    block.bytes.assign(static_cast<std::size_t>(kSide * kSide), 9);
+    for (auto& side : art.fighters) {
+        side.assign(kPictures, {std::make_shared<const render::Sprite>(block)});
+    }
+    sim::TacticalState s = two_ships(25, 55);
+    s.view_x = kView;
+    s.view_y = kView;
+    const auto drawn = [&](int x, int y) {
+        sim::RecordTable& K = s.combat.stacks;
+        K.w16(0, mf::weapon, kFighter);
+        K.w16(0, mf::count, 4);
+        K.w16(0, mf::x, x);
+        K.w16(0, mf::y, y);
+        ui::Surface surface;
+        ui::draw_tactical_stacks(surface, art, s, classic().combat, 1, -1, -1, std::nullopt);
+        for (std::int32_t row = 0; row < ui::kScreenSize.h; ++row) {
+            if (std::ranges::count(std::as_const(surface).pixels().row(row), std::uint8_t{9}) > 0) {
+                return true;
+            }
+        }
+        return false;
+    };
+    constexpr int kLeft = kView * 20, kRight = kLeft + 640, kBottom = kLeft + 18 * 20;
+    CHECK(drawn(kLeft, kLeft + 100));
+    CHECK_FALSE(drawn(kLeft - 1, kLeft + 100));
+    CHECK(drawn(kRight - 1, kLeft + 100));
+    CHECK_FALSE(drawn(kRight, kLeft + 100));
+    CHECK(drawn(kLeft + 100, kLeft));
+    CHECK_FALSE(drawn(kLeft + 100, kLeft - 1));
+    CHECK_FALSE(drawn(kLeft + 100, kBottom));
+}
+
 // The grid, the move boxes, the shield arcs and the pointer's box stand where they stand at 640 columns, seen from the
 // ship (#252: the first two overlays took the battle's own view instead of the screen's).
 TEST_CASE("wide battle: the options' overlays stay at the ship, also at both ends of the field",

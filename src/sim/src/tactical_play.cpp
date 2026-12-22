@@ -133,6 +133,13 @@ void TacticalBattle::tell_drawn() const {
     }
 }
 
+void TacticalBattle::screen_rebuild_shown() {
+    screen_rebuild();
+    if (computer_plays_) {  // else the next picture of the waiting screen shows it
+        tell_drawn();
+    }
+}
+
 void TacticalBattle::tell_redrawn(int i) const {
     if (effects_on()) {
         tell({.kind = TacticalEvent::Kind::view, .ship = i});
@@ -819,11 +826,14 @@ void TacticalBattle::retreat_ship(int i) {
     i = s16(i);
     if (rules_effects()) {
         // the flight off the map: the ship turns towards its side's edge with the enemies' point defence firing
+        const bool played = std::exchange(computer_plays_, true);
         if (effects_on()) {
             if (partly_on_screen(i) == 0) {
                 snap_view(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y));
+                tell_drawn();
             }
             snap_view(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y));
+            tell_drawn();
         }
         const int facing = S.u8(i, sf::owner) == (s_.combat.attacker_player & 0xFFFF) ? 8 : 0;
         if (S.u8(i, kFacing) != facing) {
@@ -833,7 +843,16 @@ void TacticalBattle::retreat_ship(int i) {
         }
         if (c_.is_dead(i) == 0) {
             s_.moving = i;
+            if (effects_on()) {
+                tell({.kind = TacticalEvent::Kind::leave,
+                      .ship = i,
+                      .x = S.u8(i, sf::grid_x) * 20,
+                      .y = S.u8(i, sf::grid_y) * 20,
+                      .centre = center_offsets(i).first,
+                      .facing = facing});
+            }
         }
+        computer_plays_ = played;
     }
     if (c_.is_dead(i) == 0) {
         S.w8(i, sf::removed, 5);
@@ -1017,10 +1036,7 @@ void TacticalBattle::turn_to_face(int i, int x, int y) {
     }
     rotate(i, f, (S.u8(i, sf::grid_x) - s_.view_x) * 20, (S.u8(i, sf::grid_y) - s_.view_y) * 20);
     fill_grid(i);
-    screen_rebuild();
-    if (computer_plays_) {
-        tell_drawn();  // making the screen again shows it, too
-    }
+    screen_rebuild_shown();
 }
 
 int TacticalBattle::move_ship(int i, int x, int y) {
@@ -1583,7 +1599,7 @@ void TacticalBattle::monster_control(int t) {
     }
     take_ship(t, S.u8(t, sf::grid_x) * 20, S.u8(t, sf::grid_y) * 20);
     S.w8(t, sf::departed, 0);
-    screen_rebuild();  // after the message
+    screen_rebuild_shown();  // after the message
 }
 
 void TacticalBattle::take_ship(int t, int x, int y) {

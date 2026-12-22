@@ -231,6 +231,7 @@ void TacticalBattle::ship_turn() {
         return;
     }
     s_.refresh = 0;
+    box_closed_ = false;
     if (!computer_ship()) {
         if (!c_.in_stasis(s_.current)) {  // a destroyed ship is done
             set_flag48(s_.current, 2);
@@ -244,6 +245,10 @@ void TacticalBattle::ship_turn() {
     }
     computer_plays_ = true;
     ai_ship_turn();
+    if (!stopped() && box_closed_ && s_.fast_forward == 0) {  // only shown: the next turn fills the grid itself
+        tell({.kind = TacticalEvent::Kind::panel, .ship = s_.current});
+        tell_drawn();
+    }
     computer_plays_ = false;
     if (stopped()) {
         return;
