@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <format>
+#include <memory>
 #include <string_view>
 #include <utility>
 
@@ -429,7 +430,7 @@ void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts
 
 void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundModel& model, const ScenePlaces& places) {
     surface.set_clip(whole_surface(surface));
-    std::optional<CalmFlashes> flashes;  // beams and explosions, weakened with `calm`
+    std::unique_ptr<CalmFlashes> flashes;  // beams and explosions, weakened with `calm`
     const auto settle = [&]() {
         if (flashes) {
             flashes->soften(surface);
@@ -440,7 +441,7 @@ void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundMode
         if (d.kind == GroundDraw::Kind::unit) {
             settle();
         } else if (!flashes) {
-            flashes.emplace(surface);
+            flashes = std::make_unique<CalmFlashes>(surface);
         }
         if (d.kind == GroundDraw::Kind::beam) {
             GroundShot shot = d.shot;

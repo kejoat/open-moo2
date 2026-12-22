@@ -48,7 +48,7 @@ start **no run at all** (`paths-ignore`, owner rule 2026-12-16 as in a4 #381; ru
 locally before such a push); `changes` (docs-only change sets inside a dispatched run skip the tests and builds), `guard` (rejects
 game files, the owner's original media folders, `local/`, AI/workflow files and provenance words;
 `scripts/ci/check_no_game_data.py`), `tests` (`py_compile`, `unittest discover original/tools/tests`, the layer check
-`scripts/ci/check_layers.py`), `linux` (build + ctest of `linux-gcc-debug` and the ASan/UBSan preset
+`scripts/ci/check_layers.py`), `linux` (build + ctest of `linux-gcc-debug`, `linux-gcc-release` (the build of the packages) and the ASan/UBSan preset
 `linux-clang-sanitize`), `windows` (`windows-debug`), and the single required check **`gate (required jobs)`**: it
 passes only if every other job succeeded or was skipped on purpose. Triggers: push to `main` and manual runs only.
 
