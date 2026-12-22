@@ -8,6 +8,8 @@
 #include <utility>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 
 namespace openmoo2::ui {
@@ -357,8 +359,11 @@ void draw_boxes_text(Surface& surface, const GroundArt& art, const GroundTexts& 
     for (std::size_t side = 0; side < 2; ++side) {
         const render::TextStyle style = player_text_style(art.colour[side], kHeadingFont);
         const std::int32_t x0 = kGroundBoxX[side] + places.side_x(side);
-        centred_text(surface, fonts, style, (side == 0 ? 130 : 508) + places.side_x(side), kGroundHeadingY,
-                     texts.heading[side]);
+        const std::int32_t heading = (side == 0 ? 130 : 508) + places.side_x(side);
+        const std::int32_t width = centred_text(surface, fonts, style, heading, kGroundHeadingY, texts.heading[side]);
+        // With `signs`: which empire the side is, left of its heading (the troops stand in its colour only).
+        draw_empire_sign(surface, {heading - width / 2 - kSignBox, kGroundHeadingY + kSignSize / 2 + 1},
+                         art.colour[side]);
         std::int32_t y = kGroundHeadingY + kGroundItemPitch;
         for (const GroundLine& l : lines[side]) {
             render::draw_text(surface.pixels(), fonts, style, {x0 + kItemNameX, y}, l.name, nullptr);
@@ -424,7 +429,19 @@ void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts
 
 void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundModel& model, const ScenePlaces& places) {
     surface.set_clip(whole_surface(surface));
+    std::optional<CalmFlashes> flashes;  // beams and explosions, weakened with `calm`
+    const auto settle = [&]() {
+        if (flashes) {
+            flashes->soften(surface);
+            flashes.reset();
+        }
+    };
     for (const GroundDraw& d : model.picture()) {
+        if (d.kind == GroundDraw::Kind::unit) {
+            settle();
+        } else if (!flashes) {
+            flashes.emplace(surface);
+        }
         if (d.kind == GroundDraw::Kind::beam) {
             GroundShot shot = d.shot;
             shot.muzzle.x += places.side_x(d.side);
@@ -445,6 +462,7 @@ void draw_ground_troops(Surface& surface, const GroundArt& art, const GroundMode
             surface.draw(*frames[static_cast<std::size_t>(d.frame)], {d.at.x + places.side_x(d.side), d.at.y});
         }
     }
+    settle();
     surface.clear_clip();
 }
 

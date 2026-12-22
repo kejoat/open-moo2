@@ -11,6 +11,7 @@
 #include <string_view>
 #include <utility>
 
+#include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/tactical_beams.hpp"
 #include "openmoo2/ui/tactical_effects.hpp"
 #include "tactical_aura.hpp"
@@ -304,8 +305,10 @@ Expected<std::shared_ptr<const TacticalDeviceArt>, std::string> load_tactical_de
     return std::shared_ptr<const TacticalDeviceArt>{std::move(art)};
 }
 
-void draw_tactical_ship(Surface& surface, const TacticalArt& art, const TacticalSetup& setup, const TacticalShip& ship,
-                        const Sprite& picture, Point cell, std::int32_t tick, bool apart) {
+namespace {
+
+void draw_ship_and_devices(Surface& surface, const TacticalArt& art, const TacticalSetup& setup,
+                           const TacticalShip& ship, const Sprite& picture, Point cell, std::int32_t tick, bool apart) {
     const Point o = tactical_ship_offset(ship.hull, ship.facing);
     const Point at{cell.x + o.x, cell.y + o.y};
     using Cloak = TacticalShip::Cloak;
@@ -355,6 +358,31 @@ void draw_tactical_ship(Surface& surface, const TacticalArt& art, const Tactical
             break;
         }
     }
+}
+
+}  // namespace
+
+void draw_tactical_ship_sign(Surface& surface, const TacticalArt& art, const TacticalSetup& setup,
+                             const TacticalShip& ship, const Sprite& picture, Point cell) {
+    // The sign of the side the ship fights for (a captured one keeps its picture's colours). Monsters have none, and
+    // neither has a hidden ship that the player may not see.
+    constexpr std::int32_t kEmpireSides = 8;
+    if (ship.owner >= kEmpireSides || (ship.cloak == TacticalShip::Cloak::hidden && !setup.sees_cloaked)) {
+        return;
+    }
+    const auto side = setup.sides.find(ship.owner);
+    const std::int32_t colour = side != setup.sides.end() ? side->second : ship.colour;
+    // Placed by the picture that does not move with the engines.
+    const auto still = tactical_portrait(art, setup, ship.slot, ship.facing);
+    const Point o = tactical_ship_offset(ship.hull, ship.facing);
+    draw_battle_sign_beside(surface, still ? *still : picture, {cell.x + o.x, cell.y + o.y},
+                            static_cast<std::size_t>(colour));
+}
+
+void draw_tactical_ship(Surface& surface, const TacticalArt& art, const TacticalSetup& setup, const TacticalShip& ship,
+                        const Sprite& picture, Point cell, std::int32_t tick, bool apart) {
+    draw_ship_and_devices(surface, art, setup, ship, picture, cell, tick, apart);
+    draw_tactical_ship_sign(surface, art, setup, ship, picture, cell);
 }
 
 void draw_tactical_cloaking(Surface& surface, const TacticalArt& art, const Sprite& ship, Point at, std::int32_t level,

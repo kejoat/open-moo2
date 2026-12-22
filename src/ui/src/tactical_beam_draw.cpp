@@ -9,6 +9,7 @@
 
 #include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_beams.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
@@ -235,7 +236,20 @@ void draw_beam_frame(Surface& surface, const TacticalArt& map, const TacticalPan
     std::ranges::copy(frame.colours, palette.begin() + kBeamColours);
     surface.set_palette(palette);
     const auto clip = surface.clip();
+    // With `calm` the flashes are drawn and then weakened; what is not one stays as it is.
+    std::optional<CalmFlashes> flashes;
+    const auto settle = [&]() {
+        if (flashes) {
+            flashes->soften(surface);
+            flashes.reset();
+        }
+    };
     for (Op op : frame.ops) {
+        if (!(op.kind != Op::Kind::number)) {
+            settle();
+        } else if (!flashes) {
+            flashes.emplace(surface);
+        }
         op.at.x += setup.shift;
         op.to.x += setup.shift;
         std::shared_ptr<const Sprite> picture;
@@ -279,6 +293,7 @@ void draw_beam_frame(Surface& surface, const TacticalArt& map, const TacticalPan
                 break;
         }
     }
+    settle();
 }
 
 }  // namespace openmoo2::ui

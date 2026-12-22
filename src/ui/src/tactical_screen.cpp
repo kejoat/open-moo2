@@ -10,6 +10,8 @@
 #include <utility>
 
 #include "openmoo2/formats/picture.hpp"
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/tactical_anim.hpp"
 #include "openmoo2/ui/tactical_beams.hpp"
@@ -517,6 +519,11 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
             if (art.planet) {
                 const bool offset = setup.planet_size == 2;
                 surface.draw(*art.planet, {cell_x(s.x) + (offset ? 9 : 0), cell_y(s.y) + (offset ? 7 : 0)});
+                if (const auto side = setup.sides.find(s.owner); side != setup.sides.end() && s.owner < kMonsterSide) {
+                    draw_battle_sign_beside(surface, *art.planet,
+                                            {cell_x(s.x) + (offset ? 9 : 0), cell_y(s.y) + (offset ? 7 : 0)},
+                                            static_cast<std::size_t>(side->second));
+                }
             }
             continue;
         }
@@ -533,10 +540,24 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
             if (s.slot != setup.selected || s.removed || s.owner != setup.viewer) {
                 continue;
             }
-            const auto& ring = art.rings[ring_size(s.hull)][static_cast<std::size_t>(wrap(setup.tick / 2, 4))];
+            const std::int32_t step = access_look().calm ? 0 : wrap(setup.tick / 2, 4);
+            const auto& ring = art.rings[ring_size(s.hull)][static_cast<std::size_t>(step)];
             if (ring) {
                 const render::Point o = ring_offset(s.hull);
                 surface.draw(*ring, {cell_x(s.x) + o.x, cell_y(s.y) + o.y});
+            }
+        }
+    }
+
+    // With `signs`: the shapes once more, over the ring and over a neighbour's picture.
+    if (access_look().signs) {
+        for (const TacticalShip& s : setup.ships) {
+            if (s.removed || s.slot == setup.hidden || s.slot == 0) {
+                continue;
+            }
+            const auto key = ship_key(s, ship_picture_frame(s, setup.tick), s.owner != setup.attacker);
+            if (const auto it = art.ships.find(key); it != art.ships.end() && it->second) {
+                draw_tactical_ship_sign(surface, art, setup, s, *it->second, {cell_x(s.x), cell_y(s.y)});
             }
         }
     }
@@ -1321,14 +1342,17 @@ Transition TacticalScreen::handle(const InputEvent& event) {
     }
     mouse_ = event.pos;
     options_.shift = (canvas_width() - kScreenSize.w) / 2;
+    // An enlarged options panel takes its clicks where it is seen.
+    const render::Point on_options =
+        options_zoom_ && options_.is_open() ? zoom_source(*options_zoom_, event.pos) : event.pos;
     if (event.button == MouseButton::left && options_.is_open()) {
-        if (const TacticalOptionsHit hit = options_.hit(event.pos); hit.what != TacticalOptionsHit::What::nothing) {
+        if (const TacticalOptionsHit hit = options_.hit(on_options); hit.what != TacticalOptionsHit::What::nothing) {
             return click_options(hit);
         }
     }
-    if (options_.shown() && event.pos.x >= kOptionsX + options_.shift &&
-        event.pos.x < kOptionsX + options_.shift + kOptionsPictureW && event.pos.y >= options_.y() &&
-        event.pos.y < options_.y() + kOptionsPictureH) {
+    if (options_.shown() && on_options.x >= kOptionsX + options_.shift &&
+        on_options.x < kOptionsX + options_.shift + kOptionsPictureW && on_options.y >= options_.y() &&
+        on_options.y < options_.y() + kOptionsPictureH) {
         return Transition::stay();  // the picture covers what is under it
     }
     if (event.pos.y >= kTacticalPanelAt.y) {
@@ -1351,7 +1375,8 @@ Transition TacticalScreen::handle(const InputEvent& event) {
 
 int TacticalScreen::pointer_cursor(render::Point at) const noexcept {
     constexpr int kClock = 15, kScanShip = 13, kScan = 14, kBoardShip = 3, kBlank = 2, kFire = 12, kMove = 4;
-    if (!playable() || !battle_ || at.y >= kTacticalPanelAt.y) {
+    if (!playable() || !battle_ || at.y >= kTacticalPanelAt.y ||
+        (options_zoom_ && options_.is_open() && options_zoom_->dest.contains(at))) {
         return kPointerNormal;
     }
     if (animating() || !battle_->waiting()) {
@@ -1433,8 +1458,17 @@ void TacticalScreen::draw(Surface& surface) {
         const int shown = r.state.current;
         draw_tactical_state(surface, art, setup_, r.state, shown, battle_.get(), target());
     }
+    options_zoom_.reset();
     if (r.panel->options) {
-        draw_tactical_options(surface, *r.panel->options, options_);
+        const auto panel = [&](Surface& on) { draw_tactical_options(on, *r.panel->options, options_); };
+        if (access_look().large_boxes && options_.is_open()) {
+            options_zoom_ = draw_zoomed_box(surface, panel, ZoomCopy::painted);
+            if (!options_zoom_) {
+                panel(surface);
+            }
+        } else {
+            panel(surface);
+        }
     }
 }
 

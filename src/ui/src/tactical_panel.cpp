@@ -6,6 +6,8 @@
 #include <format>
 
 #include "openmoo2/sim/ship_window.hpp"
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/battle_portrait.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/tactical_options.hpp"
@@ -124,6 +126,34 @@ void blip(Surface& surface, std::int32_t x, std::int32_t y, int size, int ramp) 
 
 render::Point radar_at(int cell_x, int cell_y) {
     return {kTacticalRadarAt.x + cell_x * 3 / 2, kTacticalRadarAt.y + cell_y * 3 / 2};
+}
+
+// The style of a line of the lists; with `line_colours` blue for what works and orange for what is out of order.
+render::TextStyle shown_style(const Surface& surface, Look look) {
+    render::TextStyle s = line_style(look);
+    if (look != Look::used) {
+        access_battle_text(surface, s, look != Look::off, look == Look::lit);
+    }
+    return s;
+}
+
+// With `signs`: what the colours of a line say, as a mark left of it.
+BattleMark mark_of(const TacticalPanelLine& l) {
+    if (l.look == Look::off || l.count_look == Look::off) {
+        return BattleMark::out;
+    }
+    if (l.look == Look::used || l.count_look == Look::used) {
+        return BattleMark::used;
+    }
+    return l.look == Look::lit ? BattleMark::reaches : BattleMark::none;
+}
+
+// With `signs`: the shape of its empire at a stack of fighters, whose pictures differ in colour only.
+void fighter_sign(Surface& surface, const sim::TacticalState& state, const sim::RecordTable& K, int stack,
+                  render::Point at) {
+    if (const auto colour = battle_side_colour(state, K.i16(stack, mf::owner))) {
+        draw_battle_sign(surface, at, 20, *colour);
+    }
 }
 
 int weapon_kind(const sim::CombatRules& rules, int weapon) {
@@ -655,8 +685,11 @@ void draw_stack(Surface& surface, const TacticalPanelArt& art, const sim::Tactic
                 std::int32_t left) {
     const int weapon = K.i16(m, mf::weapon);
     const int kind = weapon_kind(rules, weapon);
-    put_units(surface, art, state, K, kind, m, tick, {K.i16(m, mf::x) - left * 20, K.i16(m, mf::y) - state.view_y * 20},
-              clock);
+    const render::Point at{K.i16(m, mf::x) - left * 20, K.i16(m, mf::y) - state.view_y * 20};
+    put_units(surface, art, state, K, kind, m, tick, at, clock);
+    if (kind == 4) {
+        fighter_sign(surface, state, K, m, at);
+    }
 }
 }  // namespace
 
@@ -674,9 +707,10 @@ void draw_tactical_stacks(Surface& surface, const TacticalPanelArt& art, const s
 void draw_tactical_fighters(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                             const sim::RecordTable& stacks, std::int32_t tick, int stack,
                             std::optional<std::int32_t> left) {
-    put_units(
-        surface, art, state, stacks, 4, stack, tick,
-        {stacks.i16(stack, mf::x) - left.value_or(state.view_x) * 20, stacks.i16(stack, mf::y) - state.view_y * 20});
+    const render::Point at{stacks.i16(stack, mf::x) - left.value_or(state.view_x) * 20,
+                           stacks.i16(stack, mf::y) - state.view_y * 20};
+    put_units(surface, art, state, stacks, 4, stack, tick, at);
+    fighter_sign(surface, state, stacks, stack, at);
 }
 
 void draw_tactical_attackers(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
@@ -710,12 +744,21 @@ void draw_panel_ship(Surface& surface, const TacticalPanelArt& art, const Tactic
         draw_battle_portrait(surface, *art.portraits, *picture, state.combat.ships, ship.ship,
                              ship.ship == 0 ? &garrison : nullptr, {x, kPortraitY});
     }
+    // With `signs`: whose it is, in the lower right corner of its window.
+    const int side = ship.ship == 0 ? state.combat.defender_player : state.combat.ships.u8(ship.ship, sf::owner);
+    if (const auto colour = battle_side_colour(state, side)) {
+        draw_battle_sign(surface, {window.x2 - kSignBox, window.y2 - kSignBox}, kSignBox, *colour);
+    }
     using Bars = TacticalPanelShip::Bars;
     put(surface, art.bar_line, {x - 1, kPortraitY - 1});
     put(surface, art.bars, {x, kPortraitY + 0x4E});
     const auto lost = [&](std::int32_t x1, std::int32_t x2, std::int32_t y) {
         surface.set_clip({x1, 0, x2, kScreenSize.h - 1});
         put(surface, art.bar_lost, {x + 1, y});
+        if (art.bar_lost) {
+            draw_lost_bar(surface, {std::max(x1, x + 1), y, std::min(x2, x + art.bar_lost->size.w),
+                                    y + art.bar_lost->size.h - 1});
+        }
         surface.clear_clip();
     };
     constexpr std::int32_t kUpper = kPortraitY + 0x4F, kLower = kPortraitY + 0x55;
@@ -794,32 +837,53 @@ void radar_planet(Surface& surface, const TacticalPanelArt& art, const sim::Tact
     }
 }
 
-void radar_ship(Surface& surface, const sim::TacticalState& state, int i, int darker) {
+void radar_ship(Surface& surface, const sim::TacticalState& state, int i, int darker, int viewer) {
     const sim::RecordTable& S = state.combat.ships;
     const int hull = S.u8(i, sf::hull_class);
     const int ramp = S.u8(i, sf::owner) == (state.combat.attacker_player & 0xFF) ? 0x20 : 0x60;
     const int size = hull > 3 ? 5 : (hull == 0 ? 2 : (hull < 3 ? 3 : 4));
     const render::Point at = radar_at(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y));
-    blip(surface, at.x, at.y, size, ramp + darker);
+    if (!radar_crossed(viewer < 0 || S.u8(i, sf::owner) == viewer)) {
+        blip(surface, at.x, at.y, size, ramp + darker);
+        return;
+    }
+    constexpr int kBright = 9;  // the brightest of the ramp in a blob
+    const std::int32_t cross = radar_cross_size(size);
+    for (std::int32_t dy = 0; dy < cross; ++dy) {
+        for (std::int32_t dx = 0; dx < cross; ++dx) {
+            if (radar_cross_pixel(cross, dx, dy)) {
+                dot(surface, at.x + dx, at.y + dy, ramp + darker + kBright);
+            }
+        }
+    }
 }
 
-// The one whose turn it is, over everything else.
-void radar_current(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state, int pulse) {
+// The one whose turn it is, over everything else. `mark`: with the frame of a held pulse (#297).
+void radar_current(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state, int pulse,
+                   int viewer, bool mark) {
+    const sim::RecordTable& S = state.combat.ships;
+    if (state.current < 0 || state.current >= S.count()) {
+        return;
+    }
     if (state.current == 0) {
         radar_planet(surface, art, state, pulse);
-    } else if (state.current > 0 && state.current < state.combat.ships.count()) {
-        radar_ship(surface, state, state.current, pulse);
+    } else {
+        radar_ship(surface, state, state.current, pulse, viewer);
+    }
+    if (mark) {
+        const int size = state.current == 0 ? 5 : std::clamp<int>(S.u8(state.current, sf::hull_class) + 2, 2, 5);
+        draw_radar_current(surface, radar_at(S.u8(state.current, sf::grid_x), S.u8(state.current, sf::grid_y)), size);
     }
 }
 
 // The colony, the ships and the stacks. `pulse`: the current ship is that many colours darker and over everything else.
 void radar_things(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
-                  std::optional<int> pulse) {
+                  std::optional<int> pulse, int viewer, bool mark_current) {
     const sim::RecordTable& S = state.combat.ships;
     radar_planet(surface, art, state, state.current == 0 ? pulse.value_or(0) : 0);
     for (int i = 1; i < state.combat.count && i < S.count(); ++i) {
         if (S.u8(i, sf::removed) == 0) {
-            radar_ship(surface, state, i, 0);
+            radar_ship(surface, state, i, 0, viewer);
         }
     }
     const sim::RecordTable& K = state.combat.stacks;
@@ -830,22 +894,24 @@ void radar_things(Surface& surface, const TacticalPanelArt& art, const sim::Tact
         }
     }
     if (pulse) {
-        radar_current(surface, art, state, *pulse);
+        radar_current(surface, art, state, *pulse, viewer, mark_current);
     }
 }
 
 void draw_radar(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,
                 const sim::TacticalState& state, std::int32_t tick, const TacticalRadarNow& now) {
     constexpr std::array<int, 4> kPulse{0, 2, 5, 2};  // the current ship's blob pulses
-    const auto pulse_of = [&](std::int32_t t) { return kPulse[static_cast<std::size_t>(t / 2 % 4)]; };
+    const auto pulse_of = [&](std::int32_t t) {       // held, the frame round it says which ship it is
+        return access_look().calm ? 0 : kPulse[static_cast<std::size_t>(t / 2 % 4)];
+    };
     if (now.state == nullptr) {
-        radar_things(surface, art, state, pulse_of(tick));
+        radar_things(surface, art, state, pulse_of(tick), panel.viewer, true);
     } else {  // things keep their places from when the panel was made, but what is drawn now
-        radar_things(surface, art, state, now.pulse_kept ? pulse_of(*now.pulse_kept) : 0);
+        radar_things(surface, art, state, now.pulse_kept ? pulse_of(*now.pulse_kept) : 0, panel.viewer, false);
         if (now.all) {
-            radar_things(surface, art, *now.state, std::nullopt);
+            radar_things(surface, art, *now.state, std::nullopt, panel.viewer, false);
         } else {
-            radar_current(surface, art, *now.state, pulse_of(tick));
+            radar_current(surface, art, *now.state, pulse_of(tick), panel.viewer, true);
         }
     }
     // The view: four corners.
@@ -885,7 +951,8 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
         }
     }
     if (state.step_word == 1) {
-        put(surface, art.warning[static_cast<std::size_t>(tick / 4) % art.warning.size()], {500, 0x16B});
+        const std::size_t frame = access_look().calm ? 0 : static_cast<std::size_t>(tick / 4) % art.warning.size();
+        put(surface, art.warning[frame], {500, 0x16B});
         put(surface, art.warning_word, {0x211, 0x197});
     } else {
         draw_radar(surface, art, panel, state, tick, radar_now);
@@ -896,11 +963,13 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
     draw_panel_ship(surface, art, panel.left, kLeftX, kNameX, state, portrait);
     std::int32_t y = kListY;
     for (const TacticalPanelLine& l : panel.lines) {
-        const render::TextStyle s = line_style(l.look);
+        const render::TextStyle s = shown_style(surface, l.look);
         if (!l.count.empty()) {
-            print_right(surface, fonts, line_style(l.count_look), kCountRight, y, l.count);
+            print_right(surface, fonts, shown_style(surface, l.count_look), kCountRight, y, l.count);
         }
         print(surface, fonts, s, panel.specials ? kSpecialX : kWeaponX, y, l.text);
+        const Look told = l.count_look == Look::off ? Look::off : l.look;
+        draw_battle_mark(surface, {kTacticalList.x1 + 1, y + 1}, mark_of(l), shown_style(surface, told).colours[1]);
         y += kTacticalRowH;
     }
     if (panel.specials && panel.lines.empty()) {

@@ -106,11 +106,16 @@ render::LinePattern access_line(const Surface& surface, bool good, const render:
     return out;
 }
 
-std::uint8_t access_mark(const Surface& surface, bool good, std::uint8_t original) noexcept {
+std::uint8_t access_shade(const Surface& surface, bool good, std::size_t step, std::uint8_t original) noexcept {
     if (!g_switches.line_colours) {
         return original;
     }
-    return closest(surface, good ? kBlue[2] : kOrange[2]);
+    const auto& shades = good ? kBlue : kOrange;
+    return closest(surface, shades[std::min(step, shades.size() - 1)]);
+}
+
+std::uint8_t access_mark(const Surface& surface, bool good, std::uint8_t original) noexcept {
+    return access_shade(surface, good, 2, original);
 }
 
 }  // namespace openmoo2::ui

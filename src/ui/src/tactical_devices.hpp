@@ -37,6 +37,10 @@ struct TacticalDeviceArt {
 void draw_tactical_ship(Surface& surface, const TacticalArt& art, const TacticalSetup& setup, const TacticalShip& ship,
                         const render::Sprite& picture, render::Point cell, std::int32_t tick, bool apart);
 
+// With `signs`: the shape of its side beside the ship; also drawn again over the ring of the selected one.
+void draw_tactical_ship_sign(Surface& surface, const TacticalArt& art, const TacticalSetup& setup,
+                             const TacticalShip& ship, const render::Sprite& picture, render::Point cell);
+
 // The beams of the ships that hold another one, below all ships.
 void draw_tactical_tractors(Surface& surface, const TacticalArt& art, const TacticalSetup& setup);
 
