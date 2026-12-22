@@ -270,7 +270,9 @@ Tried with several planets, looked at in full size and not taken:
 | the copy turned around, with the same search | the best cut is always the mirror's axis |
 | another picture of the same kind of planet | other ground, other sea level, other colours: an island in foreign land |
 
-What is left to see: on a bare planet a landmark (a bright hill) can be seen twice, about 500 columns apart.
+4. What is clearly **brighter than its rows** (a hill in the light) is darkened in the copies, from 48 columns behind the cut on, to a
+   little above the light of the rows. So a bare planet's landmark stands out once, in the original's picture, and the copy is a
+   dark hill among others.
 
 ## The battle screen
 
@@ -431,7 +433,8 @@ Council, audience (also the answer of a second human), news studio and the invad
 its **mirror image, which gets dark**: full light beside the painting, black after 240 pixels (`app::mirror_brightness`). The axis is hardly seen,
 because both sides are equal there: in the council it becomes the corner of a pillar, in the audience the slanting beams meet like a vault.
 It is made from the bare painting of the moment (`Screen::side_picture`), without texts, heads and banners, in RGB with the screen's palette; so
-flickering light and fades go on at the sides. It is dark before the figures in the painting's middle would come back.
+flickering light and fades go on at the sides. The news studio's wall screen is cut off by the painting's edge; its mirror image would be a
+second half screen, so the side picture first closes the screen with its own left end and carries the wall on (`ui::prepare_news_side`). It is dark before the figures in the painting's middle would come back.
 
 Looked at in full size at 854 and 1280 columns and not taken:
 
