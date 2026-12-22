@@ -223,6 +223,7 @@ struct Session {
         council_plan.reset();
         idle_colony_shown.reset();
         turn_box.reset();
+        last_destination.reset();
         seats.reset();
         pending_landing.reset();
         pending_reports.clear();
@@ -281,6 +282,8 @@ struct Session {
         bool combat = true;
     };
     FleetFilters fleet_filters{};
+    // The star the player sent ships to last, for the key that sends others there (#296); one per human.
+    std::optional<std::uint16_t> last_destination{};
     struct EditionCheck;
     std::unique_ptr<EditionCheck> edition_check;
     // Starts the edition check of the data folder on its own thread (warnings arrive in the log when it is done).

@@ -30,6 +30,11 @@ enum class ComfortAction : std::uint8_t {
     quick_load,
     message_log,  // the message log (#293)
     run_turns,    // end turns one after the other until something wants the player (#294)
+    mark_all,     // the ships of the shown fleet (#296): all, none, those able to fight, one class
+    mark_none,
+    mark_armed,
+    mark_class,
+    same_destination,  // the marked ships go where the last ones were sent
 };
 
 // True for the screens of a running game that close with Escape and leave nothing unfinished: the galaxy map, the lists

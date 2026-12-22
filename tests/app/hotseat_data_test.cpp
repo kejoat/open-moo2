@@ -288,10 +288,12 @@ TEST_CASE("hotseat: the Remake calls a human to his battle and hides the game of
     CHECK(session.viewer == 1);
     session.map_camera.scale = 10;
     session.fleet_filters.combat = false;
+    session.last_destination = 3;
     run_step(stack, "click:576,455");
     REQUIRE(shown() == "next-player");
     CHECK(session.map_camera.scale == 0);  // nothing of him stays while nobody has sat down
     CHECK(session.fleet_filters.combat);
+    CHECK_FALSE(session.last_destination.has_value());
     CHECK(rows()[1].done);
     run_step(stack, "click:250,258");  // he cannot come back
     REQUIRE(shown() == "next-player");
@@ -316,4 +318,5 @@ TEST_CASE("hotseat: the Remake calls a human to his battle and hides the game of
     CHECK(session.viewer == 1);
     CHECK(session.map_camera.scale == 10);
     CHECK_FALSE(session.fleet_filters.combat);
+    CHECK(session.last_destination == 3);
 }

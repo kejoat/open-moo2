@@ -66,6 +66,7 @@ struct FleetsShip {
     std::uint8_t picture = 0;   // the ship's picture number inside the colour's block (ship byte +0x5C)
     std::uint8_t hull = 0;      // hull class (ship byte +0x10)
     std::uint8_t kind = 0;      // ship byte +0x11: 0 ordinary, 1 colony ship, 2 transport, 4 outpost ship
+    bool armed = false;         // a warship with at least one weapon
     std::int32_t hits = 0;      // current hit points (armour + structure left)
     std::int32_t max_hits = 0;  // maximum hit points; the damage bar is drawn when `hits` differs
     std::string name{};         // the ship's own name (monster fleets show the first ship's name as the title)

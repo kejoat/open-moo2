@@ -78,6 +78,12 @@ std::vector<sim::FleetsStar> star_facts(const SaveFile& save, sim::PlayerId view
     return out;
 }
 
+// The first weapon slot is filled: the original's list of weapons ends at the first empty one.
+bool has_weapon(const Ship& ship) {
+    constexpr std::size_t kFirstWeapon = 0x1C;  // s16 weapon, u8 count
+    return (ship.raw[kFirstWeapon + 1] & 0x80U) == 0 && ship.raw[kFirstWeapon + 2] != 0;
+}
+
 }  // namespace
 
 // The owner mark the original stores in star byte +0x14 whenever it redraws its icons: the viewer when it has a colony
@@ -169,6 +175,7 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
             ship.hull = s.raw[kShipHullOffset];
             ship.name = s.name;
             ship.kind = s.raw[kShipKindOffset];
+            ship.armed = ship.kind == 0 && has_weapon(s);
             ships.push_back(ship);
         }
         sim::sort_fleet_ships(ships);

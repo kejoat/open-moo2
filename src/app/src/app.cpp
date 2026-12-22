@@ -1257,6 +1257,9 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     session.save = std::move(next);
     ++session.revision;
     session.journal.push_back(std::format("{} {}", state->stardate, text));
+    if (const auto* move = std::get_if<sim::MoveShips>(&command.order)) {
+        session.last_destination = move->star;
+    }
     OPENMOO2_LOG_INFO("app", "command '{}' applied: {}", text, result.message);
     return result;
 }

@@ -13,6 +13,7 @@ openmoo2_add_module(app
         src/fleet_handlers.cpp
         src/colony_boxes.cpp
         src/comforts.cpp
+        src/comforts_fleets.cpp
         src/game_menu.cpp
         src/game_sound.cpp
         src/first_start.cpp

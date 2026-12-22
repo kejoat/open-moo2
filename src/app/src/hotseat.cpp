@@ -62,6 +62,7 @@ void store_view(Session& session) {
     view.report_tab = session.report_tab;
     view.colony_scroll = session.colony_scroll;
     view.fleet_filters = session.fleet_filters;
+    view.last_destination = session.last_destination;
     view.design_memory = session.design_memory;
     view.log = session.log;
 }
@@ -74,6 +75,7 @@ void show_view(Session& session, const SeatView& view) {
     session.report_tab = view.report_tab;
     session.colony_scroll = view.colony_scroll;
     session.fleet_filters = view.fleet_filters;
+    session.last_destination = view.last_destination;
     session.design_memory = view.design_memory;
     session.log = view.log;  // his own log; nothing of the human before stays
     session.log.set_limit(static_cast<std::size_t>(session.comforts.log_keep));
