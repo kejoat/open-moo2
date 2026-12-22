@@ -267,7 +267,7 @@ void KeyPageScreen::draw(Surface& surface) {
                 text += " !";  // a sign, not only the colour
             }
             if (focus_ == cell) {
-                text = "[" + text + "]";
+                text = "(" + text + ")";  // no square brackets: German fonts have umlauts on their codes
             }
             painter.text(twice ? kTwice : kKey, {key_page_cell_rect(v, slot).x, r.y + kTextDown}, text);
         }
