@@ -156,12 +156,15 @@ std::string record_text(int empire, const MessageRecord& b) {
     o << empire << ":";
     const auto kind = static_cast<MessageKind>(b[0]);
     const bool beast = kind == MessageKind::warp_beast;
-    // The routines of three more kinds set their values only, the rest is what the stack held: bytes 2..5 of spy_caught
-    // (0x101768), 2..6 of retreat_losses (0xE72EC), 2..4 of artifacts.
+    // The routines of five more kinds set their values only, the rest is what the stack held: bytes 2..5 of spy_caught
+    // (0x101768), 2..6 of retreat_losses (0xE72EC), 2..4 of artifacts, 2 of the two
+    // monster records.
     const std::size_t end = beast                                 ? 8
                             : kind == MessageKind::spy_caught     ? 6
                             : kind == MessageKind::retreat_losses ? 7
                             : kind == MessageKind::artifacts      ? 5
+                            : kind == MessageKind::monster_born   ? 3
+                            : kind == MessageKind::monster_left   ? 3
                                                                   : b.size();
     const bool no_ship = beast && b[2] == 0xFF && b[3] == 0xFF;
     for (std::size_t i = 0; i < end; ++i) {
@@ -309,6 +312,7 @@ TEST_CASE("turn loop: every step of a turn equals the original's", "[turn][steps
         }
         ts.colony_ship_name = "colony";
         ts.transport_name = "transport";
+        ts.scout_name = "scout";
         ts.outpost_ship_name = "outpost";
         ts.invader_names = {"size0", "size1", "size2", "size3", "size4"};
         // the text pointers 0x18A66C..0x18A67C

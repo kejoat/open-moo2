@@ -328,6 +328,16 @@ TEST_CASE("economy: with the building routines a finished building is present an
     CHECK(s.colonies.u8(0, 0x135) == 0);
     CHECK(s.colonies.u16(0, 0x115) == 7);
     CHECK(s.colonies.u16(0, 0x117) == 0xFFFF);
+    // Item 44 (a better planet type) by the effective type: 2 by the orbit (the first gives 3), 5, 6 and 7 give 8.
+    const int world = s.colonies.i16(0, 2);
+    s.stars.w16(s.planets.u8(world, 2), 0x4A, world);
+    for (const auto& [from, to] : {std::pair{2, 3}, {3, 7}, {4, 6}, {5, 8}, {6, 8}, {7, 8}}) {
+        CAPTURE(from);
+        s.colonies.w8(0, 0xE2, from);
+        s.planets.w8(world, 8, from);
+        econ.add_building(0, 44);
+        CHECK(s.planets.u8(world, 8) == to);
+    }
     // Each slot is closed once: two empty slots in a row leave one of them (the original's loop).
     queue({0xFFFF, 0xFFFF, 7});
     econ.close_queue_gaps(0);

@@ -607,9 +607,9 @@ void Economy::add_building(int c, int id) {
             pl.w8(planet, kPlFlags, pl.u8(planet, kPlFlags) | 2);
             present = false;
             break;
-        case 44: {  // terraforming by the effective type: 2 and 6 by the orbit (inner 3, outer 4, middle a draw)
+        case 44: {  // terraforming by the effective type: 2 by the orbit (inner 3, outer 4, middle a draw)
             const int t = col.u8(c, cEffectiveType);
-            if (t == 2 || t == 6) {
+            if (t == 2) {
                 const auto orbit = [&](int k) { return st.i16(star, kStarOrbit0 + 2 * k); };
                 if (orbit(0) == planet || orbit(1) == planet) {
                     pl.w8(planet, kPlType, 3);
@@ -622,7 +622,7 @@ void Economy::add_building(int c, int id) {
                 pl.w8(planet, kPlType, 7);
             } else if (t == 4) {
                 pl.w8(planet, kPlType, 6);
-            } else if (t == 5 || t == 7) {
+            } else if (t >= 5 && t <= 7) {
                 pl.w8(planet, kPlType, 8);
             }
             pl.w8(planet, kPlTerraformed, pl.u8(planet, kPlTerraformed) + 1);

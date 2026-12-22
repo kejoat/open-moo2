@@ -261,6 +261,8 @@ class Game:
                 self.click(TURN, 0.2)
                 self.move(*PARK)
                 continue
+            if len(answers) > 60:       # the game is over: the credits run behind the main menu
+                raise Stuck(f'turn {turn}: more than 60 screens, the game has probably ended')
             a = self.answer(rgb, count)
             p = self.picture(f'lr-{turn:03d}-{len(answers)}', rgb)
             answers.append((p.name, a))

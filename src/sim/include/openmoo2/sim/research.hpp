@@ -35,7 +35,7 @@ enum class ResearchEffectKind : std::uint8_t {
     recalc_design_lists,
     all_colonies_update,
     recalc_colonies,
-    extra_recalc
+    extra_recalc  // a starting field of a pre-warp game: the empire's designs are written anew (0x54FBF)
 };
 struct ResearchEffect {
     ResearchEffectKind kind{};
@@ -54,6 +54,8 @@ struct ResearchState {
     // empire's ship designs right there, before the rest of the gain (an AI draws its design rolls, then a
     // Random_research reveal draws): a caller that owns the designs sets it to keep that draw order (#192).
     std::function<void(int player)> on_design_lists{};
+    // Called for the other kinds, inside the gain as well: the rest of the turn's step reads the new values.
+    std::function<void(ResearchEffectKind kind, int player)> on_recalculation{};
 };
 
 class Research {
@@ -141,6 +143,8 @@ private:
         s_.effects.push_back({kind, player, value});
         if (kind == ResearchEffectKind::recalc_design_lists && s_.on_design_lists) {
             s_.on_design_lists(player);
+        } else if (kind != ResearchEffectKind::recalc_design_lists && s_.on_recalculation) {
+            s_.on_recalculation(kind, player);
         }
     }
     [[nodiscard]] int u8(int p, int off) const { return s_.players.u8(p, off); }

@@ -798,7 +798,8 @@ void ships_refresh(TurnState& ts, const std::array<int, 8>& drive, const std::fu
     auto& sh = ts.ships;
     for (int s = 0; s < ts.num_ships; ++s) {
         const int owner = sh.i8(s, kShipOwner);
-        if (owner < 0 || sh.u8(s, kShipMode) != 0) {
+        const bool roaming = owner > 8;  // monsters are repaired wherever they are, in flight as well
+        if (owner < 0 || (!roaming && sh.u8(s, kShipMode) != 0)) {
             continue;
         }
         if (owner < 8) {
@@ -811,8 +812,8 @@ void ships_refresh(TurnState& ts, const std::array<int, 8>& drive, const std::fu
             }
         }
         const int star = sh.i16(s, kShipStar);
-        if (owner > 8 || star < 0 || star >= kStars || sh.u8(s, kShipKind) != 0 ||
-            !bit(ts.stars.u8(star, kStarColonies + owner / 8), owner % 8)) {
+        if (!roaming && (star < 0 || star >= kStars || sh.u8(s, kShipKind) != 0 ||
+                         !bit(ts.stars.u8(star, kStarColonies + owner / 8), owner % 8))) {
             continue;
         }
         sh.w16(s, 0x7D, 0);

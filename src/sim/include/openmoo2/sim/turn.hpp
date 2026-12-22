@@ -233,11 +233,13 @@ struct TurnState {
     int galaxy_height = 0;
     int map_scale = 0;
     // Texts of the player's own data the AI's design routines copy into designs (never in the rules): the hull class
-    // names (class 5 is the largest AI design) and the names of the colony ship and transport designs. Empty is fine.
+    // names (class 5 is the largest AI design) and the names of the colony ship, transport and scout designs. Empty is
+    // fine.
     std::vector<std::string> hull_names{};
     std::string colony_ship_name{};
     std::string transport_name{};
     std::string outpost_ship_name{};
+    std::string scout_name{};  // the first design with Tactical Combat on
     // The texts of the tactical screen from the player's own data (the program fills them; empty is fine): the planet
     // names by planet slot as the game prints them, and the names of the orbital bases of kinds 6..8 (index kind - 6).
     std::vector<std::string> planet_names{};

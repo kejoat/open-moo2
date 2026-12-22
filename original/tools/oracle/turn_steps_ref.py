@@ -48,7 +48,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent.parent))
 from oracle import battle_search_ref as BS  # noqa: E402
 from oracle.check_rnd import default_exe  # noqa: E402
-from oracle.emu import OracleError  # noqa: E402
+from oracle.emu import STACK_BASE, STACK_SIZE, OracleError  # noqa: E402
 from oracle.save_state import SETTINGS_FILE, SETTINGS_LIVE, TABLES, TAIL, TAIL_START  # noqa: E402
 from lbx import parse_lbx  # noqa: E402
 from turn_seq_steps import STEPS  # noqa: E402
@@ -66,7 +66,7 @@ EVENTS, EVENT_REC = 0x192BA4, 9
 # bits of the pointer's address); the C++ test uses the same for the texts that reach a record.
 TEXT_POINTERS = range(0x18A630, 0x18A844, 4)
 # text table entries 0x2A and 0x48: the ship name formats (name and number, with and without a space)
-F_TEXT_ENTRY, F_SPRINTF = 0xCDF5C, 0x1265F2   # sprintf: the C library's uses far pointers the emulator cannot load
+F_TEXT_ENTRY, F_MESSAGE_COPY, F_SPRINTF = 0xCDF5C, 0x58F1E, 0x1265F2   # sprintf: the C library's uses far pointers the emulator cannot load
 F_SHIP_NAME = 0x6C897                           # reads the ship name list from an archive: neutral names `nINDEX`
 # The names of the colony ship, transport and outpost ship designs: 16 bytes per language in the program.
 DESIGN_NAMES = {0x174FEE: b"colony", 0x17504E: b"transport", 0x17510E: b"outpost"}
@@ -142,6 +142,7 @@ class TurnRunner(BS.Runner):
 
     def prepare(self, save: bytes) -> None:
         o = self.o
+        o.write(STACK_BASE, bytes(STACK_SIZE))  # unset stack bytes (the defence planner reads some) are 0, not a leftover
         self.st.load(save)
         for k, (_x, _y, pic) in enumerate(self.nebulae(save)):
             o.write(self.grids[k], pic)
@@ -168,6 +169,7 @@ class TurnRunner(BS.Runner):
             oo.write(at, NAME_FORMATS.get(k, b"text") + b"\0")
             return at
         o.replace(F_TEXT_ENTRY, text_entry)
+        o.replace(F_MESSAGE_COPY, lambda oo, r: oo.write(r["edx"], b"scout\0"))    # the first design's name
 
         def ship_name(oo, r):                   # (race, hull class, picture, out): record of the ship name list
             k = BS.s16(r["eax"]) * 48 + BS.s16(r["edx"]) * 8 + BS.s16(r["ebx"])

@@ -41,6 +41,22 @@ TEST_CASE("turn state: an unchanged state writes a byte-identical save", "[save]
     CHECK(*before == *after);
 }
 
+TEST_CASE("turn state: the event and invader options come from the settings block of the save", "[save][turn]") {
+    for (const int events : {0, 1}) {
+        for (const int invaders : {0, 1}) {
+            auto b = *save::serialize_save(valid_save());
+            b[0x30] = static_cast<std::uint8_t>(events);
+            b[0x101] = static_cast<std::uint8_t>(invaders);
+            const auto parsed = save::parse_save(b, "s.gam");
+            REQUIRE(parsed.has_value());
+            const auto state = save::to_turn_state(*parsed);
+            REQUIRE(state.has_value());
+            CHECK(state->event_world.opt_events == events);
+            CHECK(state->event_world.opt_invaders == invaders);
+        }
+    }
+}
+
 TEST_CASE("turn state: changed tables, stardate, generator and globals reach the save", "[save][turn]") {
     save::SaveFile s = valid_save();
     auto state = save::to_turn_state(s);

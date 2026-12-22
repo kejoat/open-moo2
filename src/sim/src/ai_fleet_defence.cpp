@@ -429,6 +429,7 @@ void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& inde
             }
         }
     }
+    defence_stale_ = first_cover;  // the next empire of the pass finds these bytes on the stack
 }
 
 std::vector<AiFleets::Threat> AiFleets::defence_threats(StarIndex& index) {

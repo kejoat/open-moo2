@@ -436,6 +436,21 @@ TEST_CASE("turn small: ships in orbit take the best drive and are repaired at an
     CHECK(t.ships.u16(1, kDamage) == 30);
     CHECK(t.ships.u8(1, kLeft) == 2);
     CHECK(t.ships.u8(2, kDrive) == 1);
+
+    // A monster is whole again after every turn, at a foreign star and in flight as well; its drive stays.
+    set_ship(t, 0, 9, 1, 0);
+    set_ship(t, 1, 10, 0, 1);
+    for (const int s : {0, 1}) {
+        t.ships.w8(s, kDrive, 1);
+        t.ships.w16(s, kDamage, 30);
+        t.ships.w8(s, kLeft, 2);
+    }
+    ships_refresh(t, {3, 0, 0, 0, 0, 0, 0, 0}, [](int drive, int) { return 2 * drive; });
+    for (const int s : {0, 1}) {
+        CHECK(t.ships.u8(s, kDrive) == 1);
+        CHECK(t.ships.u16(s, kDamage) == 0);
+        CHECK(t.ships.u8(s, kLeft) == 5);
+    }
 }
 
 TEST_CASE("turn small: the hold mark goes when an empire is alone at the star (#192)", "[sim][turn]") {

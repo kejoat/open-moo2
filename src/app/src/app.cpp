@@ -1225,6 +1225,10 @@ static void fill_ship_texts(const Session& session, sim::TurnState& state) {
         state.outpost_ship_name = text(192);
         state.transport_name = text(272);
     }
+    constexpr std::size_t kScoutNameMessage = 4;
+    if (auto scout = session.assets->language_message("KENTEXT1.LBX", kScoutNameMessage)) {
+        state.scout_name = std::move(*scout);
+    }
     if (auto e = session.assets->e_strings()) {
         const auto format = [&](std::size_t k) {
             const auto s = (*e)->at(k);

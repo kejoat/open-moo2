@@ -269,8 +269,13 @@ void with_diplomacy(Ctx& c, Fn fn) {
     ts.diplomacy.messages.clear();
 }
 
-// The losses of a retreat as a record: star, reason, ships and leaders lost.
+// The losses of a retreat as a record (star, reason, ships and leaders lost) and the news of the special 11.
 void movement_message(Ctx& c, const MovementEffect& e) {
+    if (e.kind == MovementEffectKind::special_star && !e.v.empty()) {  // 0x233B8: the first ship at such a star
+        constexpr int kNewsSlot = 32;                                  // event slot: empire, state 1 (news)
+        c.ts.events.w8(kNewsSlot, 0, static_cast<int>(e.v[0]));
+        c.ts.events.w8(kNewsSlot, 1, 1);
+    }
     if (e.kind == MovementEffectKind::message && e.v.size() == 5) {
         c.message(e.v[0],
                   make_message(MessageKind::retreat_losses).b(2, e.v[1]).b(3, e.v[2]).w(4, e.v[3]).b(6, e.v[4]));
@@ -949,9 +954,9 @@ void ai_research_pass(Ctx& c) {
     });
 }
 
-// The ship design update of an empire (`update_player_ship_designs`): strategic designs with Tactical Combat off; with
-// it on a human's slots are refreshed and an AI designs its five warship classes (draws).
-void design_update(Ctx& c, int p) {
+// The ship design routines on the loop's tables and generator.
+template <class Fn>
+void with_ship_design(Ctx& c, Fn fn) {
     TurnState& ts = c.ts;
     DesignState ds;
     Lend lend;
@@ -964,9 +969,26 @@ void design_update(Ctx& c, int p) {
     ds.stardate = static_cast<int>(ts.stardate);
     ds.rng = ts.rng;
     ds.ship_names = &ts.ship_names;
+    ds.scout_name = ts.scout_name;
     ShipDesign sd(c.r.design, ds);
-    sd.update_player_ship_designs(p, ts.hull_names, is_ai(ts, p), ts.difficulty, ts.no_design_global);
+    fn(sd);
     ts.rng = ds.rng;
+}
+
+// The ship design update of an empire (0x57112, `update_player_ship_designs`): strategic designs with Tactical Combat
+// off; with it on a human's slots are refreshed and an AI designs its five warship classes (draws).
+void design_update(Ctx& c, int p) {
+    with_ship_design(c, [&c, p, ai = is_ai(c.ts, p)](ShipDesign& sd) {
+        sd.update_player_ship_designs(p, c.ts.hull_names, ai, c.ts.difficulty, c.ts.no_design_global);
+    });
+}
+
+// The designs of a new game (0x54FBF). The original writes them again, over whatever an empire has, when it completes
+// the fields a pre-warp game starts with (0x16, 0x37 and 0x39).
+void first_designs(Ctx& c, int p) {
+    with_ship_design(c, [&c, p](ShipDesign& sd) {
+        sd.init_player_ship_designs(p, c.ts.hull_names, c.ts.options.civilization_level == 2, c.ts.difficulty);
+    });
 }
 
 // Research with the design update inside the gains: every gained app that recomputes the design lists runs the
@@ -977,31 +999,50 @@ void design_update(Ctx& c, int p) {
 template <class Fn>
 void with_research_designs(Ctx& c, Fn fn) {
     ResearchState& st = c.ts.research_shell;
-    st.on_design_lists = [&c, &st](int player) {
-        // The loop's player table and generator are lent to the research shell: hand them back for the update.
+    // The loop's player table and generator are lent to the research shell: hand them back for each of these.
+    const auto lent_back = [&c, &st](const auto& body) {
         std::swap(st.players, c.ts.players);
         c.ts.rng = st.rng;
-        design_update(c, player);
-        with_movement(c, [](Movement& m) {
-            m.update_empires();
-            return true;
-        });
+        body();
         st.rng = c.ts.rng;
         std::swap(st.players, c.ts.players);
     };
+    st.on_design_lists = [&c, &lent_back](int player) {
+        lent_back([&c, player] {
+            design_update(c, player);
+            with_movement(c, [](Movement& m) {
+                m.update_empires();
+                return true;
+            });
+        });
+    };
+    st.on_recalculation = [&c, &lent_back](ResearchEffectKind kind, int player) {
+        lent_back([&c, kind, player] {
+            if (kind == ResearchEffectKind::extra_recalc) {
+                first_designs(c, player);
+                return;
+            }
+            if (kind == ResearchEffectKind::recalc_colonies) {
+                with_ai(c, [player](Ai& ai) { ai.player_calculations(player); });
+                return;
+            }
+            for (int s = c.ts.num_stars - 1; s >= 0; --s) {
+                recalc_star_marks(c.ts.stars, c.ts.planets, c.ts.colonies, c.ts.players, s);
+            }
+        });
+    };
     with_research(c, fn);
     st.on_design_lists = nullptr;
+    st.on_recalculation = nullptr;
 }
 
-// A technology gain (0xE4204) with everything the original runs inside it: the design update (with_research_designs),
-// the star marks (with_research), and the recalculation of the empire's colonies and sums.
+// A technology gain (0xE4204) with everything the original runs inside it (with_research_designs).
 void gain_technology(Ctx& c, int player, int tech) {
     with_research_designs(c, [&c, player, tech](Research& r) {
         if (!r.gain_app(player, tech)) {
             c.fail("research", "a technology gain the original would not leave");
         }
     });
-    with_ai(c, [player](Ai& ai) { ai.player_calculations(player); });
 }
 
 bool leader_tech_gate(Ctx& c, int player, int tech) {
@@ -1164,7 +1205,6 @@ void apply_event_effect(Ctx& c, const EventEffect& e) {
                     c.fail("research", "a research completion the original would not leave");
                 }
             });
-            with_ai(c, [&v](Ai& ai) { ai.player_calculations(v(0)); });
             break;
         }
         case EventEffectKind::recalc: {
@@ -2036,6 +2076,9 @@ void battle_step(Ctx& c) {
         }
     });
     withdraw(c, [](Movement& m) { return m.retreat_pass(); });
+    if (!c.hooks.battles_alone) {
+        refresh_owner_marks(c);  // the end of the retreat pass: a colony that joins below is marked by step 29 only
+    }
     DiscoveryEffects fx;
     fx.join = [&c](int star, int empire) {
         bool ok = false;
@@ -2047,9 +2090,6 @@ void battle_step(Ctx& c) {
         // so the update runs inside every gain, not at the research check of step 31 (#192).
         std::array<int, 2> techs{};
         with_research_designs(c, [empire, &techs](Research& r) { techs = r.artifact_technologies(empire); });
-        if (techs[0] != 0 || techs[1] != 0) {  // as every gain (gain_technology): the colonies and sums follow at once
-            with_ai(c, [empire](Ai& ai) { ai.player_calculations(empire); });
-        }
         // quirk: with two technologies of which the second finds nothing left, the original says nothing at all
         if (techs[0] != 0) {
             c.message(empire, make_message(MessageKind::artifacts).b(2, star).b(3, techs[0]).b(4, techs[1]));
@@ -2354,9 +2394,6 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     break;
                 case kStepTurnBattleSearch:
                     battle_step(c);
-                    if (!c.hooks.battles_alone) {
-                        refresh_owner_marks(c);
-                    }
                     break;
                 case kStepLeaderCrewTrainingStep:
                     crew_training(ts, c.r.small, c.r.leaders);
@@ -2388,6 +2425,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     break;
                 case kStepSupplyRecallPass:
                     withdraw(c, [](Movement& m) { return m.recall_pass(); });
+                    refresh_owner_marks(c);
                     break;
                 case kStepDiplomacyPendingActions:
                     with_diplomacy(c, [](Diplomacy& d) { d.pending_actions(); });
@@ -2750,6 +2788,7 @@ void apply_tech_gain_effects(TurnState& ts, const TurnRules& rules, const std::v
                 });
                 break;
             case ResearchEffectKind::extra_recalc:
+                first_designs(c, e.player);
                 break;
         }
     }

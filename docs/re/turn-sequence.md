@@ -865,3 +865,24 @@ fields' app lists, the technology type bytes, the hull name pointers: neutral na
 0x127776. The recorded turns of section 3a stay at 9 of 10 (the tables of the three turn pairs identical). A bug of the
 port found on the way: the damage write-back of an auto-resolve battle with Tactical Combat on read the design helper while
 the battle had the tables (every computer ship came back undamaged); fixed.
+
+## 10. Long games (2026-12-23)
+
+Method: `turn_steps_ref.py --chain N` lets the original's own turn code play N turns in a row from a start save (the
+oracle; a human who does nothing), and `original/tools/turncmp/longrun.py` records the running original, one save per turn.
+Every step of every turn is then compared with the C++ loop (`turn_steps_test.cpp`: draws, random state, all tables, the turn
+summary's records). Differences that only a long game showed, all repaired:
+
+| Step | Cause |
+|---|---|
+| 46 | The council's votes change what the candidates think of the voter at once, and a refused ruling hands empires over and starts the war ([`council.md`](council.md)) |
+| 22 | Item 44 (a better planet type): only the effective type 2 goes by the orbit; type 6 becomes 8, as 5 and 7 do |
+| 25, 31 | Every technology gain recalculates the star marks and the empire's colonies **inside** the gain, before the step goes on: command points and net income were one turn late |
+| 31 | Completing a starting field of a pre-warp game (0x16, 0x37, 0x39) writes the empire's designs anew, as for a new game (0x54FBF) |
+| 25, 29 | The owner marks of the stars (+0x14) are rebuilt at the end of the retreat pass, before the finds at the stars, and again at the end of step 29: a colony that joins an empire in step 25 is marked in step 29 |
+| 20 | The first ship at a star with the special 11 fills event slot 32 (empire, state 1), the news of that place |
+| 26 | The random events and the race 13 option are the settings bytes 0x30 and 0x101 of the save. The loop took events as always on and read the other one from a byte that is always 0, so a game **without random events had them** and the luck pick's divisor was 6 instead of 8 |
+| 39 | Ships of the owners above 8 (monsters) are repaired completely every turn, wherever they are |
+
+One undefined value is left: the first planner of step 14 may read stack bytes as "first covered turn"
+([`ai-fleet-planner.md`](ai-fleet-planner.md) section 5).

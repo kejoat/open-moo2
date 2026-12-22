@@ -309,3 +309,65 @@ TEST_CASE("turn links: technologies found at a star change the colonies' output 
     CHECK(known > 0);
     CHECK(t.colonies.u16(1, kGross) != kStale);
 }
+
+TEST_CASE("turn links: a completed field changes the colonies and the starting designs in the same step",
+          "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kFieldState = 0xC4, kField = 0x321, kPoints = 0x1EB, kGross = 0xED, kStale = 999, kDesigns = 0x326;
+    constexpr int kFirstDrive = 0x16, kOrdinary = 1;
+    for (const int field : {kFirstDrive, kOrdinary}) {
+        for (const bool complete : {true, false}) {
+            CAPTURE(field, complete);
+            TurnState t = two_empires();
+            t.players.w8(1, kController, kHuman);
+            t.scout_name = "scout";
+            t.hull_names = {"a", "b", "c", "d", "e", "f"};
+            t.players.w8(1, kFieldState + field, 2);
+            for (int a = 1; a < 204; ++a) {
+                t.players.w8(1, kTech + a, 1);
+            }
+            t.players.w8(1, kField, field);
+            t.players.w8(1, 0x322, static_cast<int>(rules.research.field_apps[static_cast<std::size_t>(field)][0]));
+            t.players.w32(1, kPoints, complete ? 1000000 : 0);
+            t.colonies.w16(1, kGross, kStale);
+            REQUIRE(run_only(t, rules, kStepTurnPlayerEconomyStep).ok);
+            CHECK((t.colonies.u16(1, kGross) == kStale) != complete);
+            // Only a starting field writes a human's designs anew: the first one is the scout again.
+            CHECK((t.players.u8(1, kDesigns) == 's') == (complete && field == kFirstDrive));
+        }
+    }
+}
+
+TEST_CASE("turn links: the recall pass marks the stars with their owners anew", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = two_empires();
+    constexpr int kOwnerMark = 0x14;
+    t.players.w8(0, kContact + 1, 1);
+    t.stars.w8(0, kOwnerMark, kNone8);
+    t.stars.w8(0, 0x33, 0xFF);
+    REQUIRE(run_only(t, rules, kStepSupplyRecallPass).ok);
+    CHECK(t.stars.u8(0, kOwnerMark) == 0);
+}
+
+TEST_CASE("turn links: the first ship at the star of the special 11 makes news", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kSpecial = 0x28, kVisited = 0x33, kNews = 32;
+    for (const int visited : {0, 1}) {
+        CAPTURE(visited);
+        TurnState t = two_empires();
+        t.stars.w8(1, kSpecial, 11);
+        t.stars.w8(1, kVisited, visited);
+        t.num_ships = 1;
+        t.ships.w8(0, 0x63, 1);
+        t.ships.w8(0, 0x64, 1);
+        t.ships.w16(0, 0x65, 501);
+        t.ships.w16(0, 0x67, 400);
+        t.ships.w16(0, 0x69, 200);
+        t.ships.w8(0, 0x6C, 1);
+        t.ships.w8(0, 0x6D, 1);
+        REQUIRE(run_only(t, rules, kStepFleetMovementPass).ok);
+        REQUIRE(t.ships.u8(0, 0x64) == 0);
+        CHECK(t.events.u8(kNews, 1) == (visited != 0 ? 0 : 1));
+        CHECK(t.events.u8(kNews, 0) == (visited != 0 ? 0 : 1));
+    }
+}

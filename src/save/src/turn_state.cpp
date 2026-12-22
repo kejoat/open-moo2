@@ -76,8 +76,8 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
         }
     }
 
-    t.event_world.opt_events = 1;
-    t.event_world.opt_invaders = tail_u8(save, kInvaderOptionOffset);
+    t.event_world.opt_events = save.header.raw[kEventOptionOffset];
+    t.event_world.opt_invaders = save.header.raw[kInvaderOptionOffset];
     t.event_world.mode = tail_u16(save, kCouncilSessionOffset);
     t.event_world.last_event = tail_u32(save, kLastEventOffset);
     t.event_world.delay = tail_u16(save, kEventDelayOffset);

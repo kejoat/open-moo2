@@ -287,6 +287,9 @@ redirected. Every other defender gets the move order (0xFFD08) and the fleet ind
   moves read a stack byte some earlier routine left there. Emulated planner runs show mostly 0, sometimes small positive
   values (a positive value larger than the trip's turns keeps a parked defender home). The model and the C++ port take
   0xFF (the defenders go, as with 0); the oracle check hands the real stack bytes to the model.
+  *2026-12-23*: nothing between two empires of one pass writes there, so an empire finds what the round of the empire
+  before it left (its first covered turns, 0xFF for a dropped record); the C++ port carries the bytes on within a pass
+  and starts every pass with 0xFF. What screens and earlier turns left before the first empire is not modelled.
 - A defender between stars (no star at its position) clears fleet index entry -1 of its empire, which is the previous
   empire's last entry; for empire 0 the original writes two bytes in front of the table (left out in model and port).
 - The rounds drop the last record, not the uncovered one; monsters on their way count from turn 0.
@@ -576,7 +579,7 @@ cases of the production step keep them off because the routine oracle stubs both
 
 - every building gets its presence byte except ids 17, 37, 44 and 48, which change the planet instead: 17 turns an
   effective type 8 planet into type 9 (food per farmer follows the climate table) and drops id 44 from the queue; 37 raises
-  the base food by 1 and sets bit 2 of the planet's +0x10; 44 terraforms by the effective type (2 and 6 by the orbit: the two
+  the base food by 1 and sets bit 2 of the planet's +0x10; 44 terraforms by the effective type (2 by the orbit: the two
   inner orbits give 3, the two outer 4, the middle one `rnd(2)`: 1 gives 3, else 4; 3 -> 7; 4 -> 6; 5, 6, 7 -> 8; the food byte
   follows the climate table and the terraform count +0xC rises); 48 turns the star's outermost gas giant (size 4), else its
   outermost asteroid field (size 3), into a planet (kind 3, type 2, normal gravity, richness 2, picture `rnd(3) - 1`, farm
