@@ -96,8 +96,9 @@ public:
     void ordered(const Session& session, const sim::Command& command);
     // After a turn end. `entry` holds what the turn was given; `before` is the game it started from.
     void turned(const Session& session, ReplayEntry entry, const save::SaveFile& before);
-    // For the save: empty when nothing is recorded.
-    [[nodiscard]] ReplayBytes encode(const Session& session) const;
+    // For the save `written`, which differs from the running game in its name and slot: the recording ends with the
+    // game as the file holds it. Empty when nothing is recorded.
+    [[nodiscard]] ReplayBytes encode(const Session& session, const save::SaveFile& written) const;
 
     [[nodiscard]] Mark mark() const;
     void back_to(const Mark& mark);

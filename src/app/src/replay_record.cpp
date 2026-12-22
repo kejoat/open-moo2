@@ -369,24 +369,21 @@ void ReplayRecorder::turned(const Session& session, ReplayEntry entry, const sav
     anchor_ = session.save;
 }
 
-ReplayBytes ReplayRecorder::encode(const Session& session) const {
+ReplayBytes ReplayRecorder::encode(const Session& session, const save::SaveFile& written) const {
     if (!records(session) || !record_) {
         return {};
     }
-    const ReplayBytes to = replay_image(*session.save);
-    if (anchor_ == session.save) {
-        return encode_replay(*record_, replay_digest(to));
-    }
-    // Marks made since the last step go with the save, without changing the recorder.
+    const ReplayBytes to = replay_image(written);
+    // Marks made since the last step and the name of the save go with it, without changing the recorder.
     const ReplayBytes from = replay_image(*anchor_);
-    if (from.size() != to.size()) {
+    if (from.size() != to.size() || to.empty()) {
         return {};
     }
     ReplayRecord r = *record_;
     if (ReplayBytes patch = replay_patch(from, to); !patch.empty()) {
         r.entries.push_back({.kind = ReplayEntry::Kind::change,
-                             .stardate = session.save->header.stardate_x10,
-                             .rng = session.save->header.rng_seed,
+                             .stardate = written.header.stardate_x10,
+                             .rng = written.header.rng_seed,
                              .data = std::move(patch)});
     }
     return encode_replay(r, replay_digest(to));

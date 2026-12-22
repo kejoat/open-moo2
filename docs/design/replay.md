@@ -26,7 +26,9 @@ taken as it was, since a tactical battle cannot be computed from the orders), or
 (marks of the screens). Taking an order back (#302) also removes its entry.
 
 The record goes into the Remake's own save, section `rply` ([`remake-save.md`](remake-save.md)); never into a save in
-the original's format. When a loaded save and its record do not end with the same game, a new record starts.
+the original's format. A save has a name and a slot of its own, which the running game does not have: the record in it
+ends with a change entry for them, so it always ends with the game the file holds. When a loaded save and its record do
+not end with the same game, a new record starts.
 
 `app/replay_player.hpp` plays it in a session of its own, without a save folder and without comforts, and compares
 after every step. It keeps the game every 25 turns for going back.

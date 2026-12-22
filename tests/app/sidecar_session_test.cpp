@@ -199,6 +199,47 @@ TEST_CASE("app: without the option the invaders' tables are not saved and a load
     CHECK(*reader.invader_prices == cut_tables());
 }
 
+TEST_CASE("app: a save under a name of its own keeps the recording of the game (#300)", "[app][sidecar][replay]") {
+    Fixture f = make_fixture("openmoo2-app-replay-save");
+    app::Session session = session_with_rules(save::SidecarMode::modern);
+    session.comforts = ComfortFeatures{};
+    session.save = std::make_shared<const save::SaveFile>(f.save);
+    session.replay.catch_up(session);
+    session.replay.ordered(session, sim::Command{.player = 0, .order = sim::SetTaxRate{.percent = 20}});
+    REQUIRE(session.replay.record() != nullptr);
+    REQUIRE(session.replay.record()->entries.size() == 1);
+
+    // Quick saves, automatic saves and slots carry a name and a slot number the running game does not have.
+    const fs::path target = app::game_save_path(session, f.save_path.parent_path(), "SAVE4");
+    for (const char* name : {"Quick save", "", "Sp\xE4t"}) {
+        INFO(name);
+        save::SaveFile copy = *session.save;
+        copy.header.description = name;
+        copy.header.save_counter = 3;
+        REQUIRE(app::write_game_save(session, copy, target).empty());
+        CHECK(session.replay.record()->entries.size() == 1);  // the running game's own recording stays as it is
+
+        app::Session loaded = session_with_rules(save::SidecarMode::modern);
+        loaded.comforts = ComfortFeatures{};
+        f.options.load = target.string();
+        const auto map = app::open_galaxy_map(f.options, loaded);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        REQUIRE(loaded.replay.record() != nullptr);
+        const auto& entries = loaded.replay.record()->entries;
+        REQUIRE_FALSE(entries.empty());  // empty: a new recording was started
+        CHECK(entries.front().kind == app::ReplayEntry::Kind::order);
+
+        // Saved again without playing on: still the same recording.
+        REQUIRE(app::write_game_save(loaded, *session.save, target).empty());
+        app::Session again = session_with_rules(save::SidecarMode::modern);
+        again.comforts = ComfortFeatures{};
+        REQUIRE(app::open_galaxy_map(f.options, again));
+        REQUIRE(again.replay.record() != nullptr);
+        CHECK_FALSE(again.replay.record()->entries.empty());
+    }
+}
+
 TEST_CASE("app: a save without a sidecar loads as Classic, a stale sidecar is ignored", "[app][sidecar]") {
     Fixture f = make_fixture("openmoo2-app-sidecar-classic");
     REQUIRE(save::write_original_save_file(f.save_path, f.save).has_value());

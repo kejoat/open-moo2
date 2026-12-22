@@ -400,7 +400,8 @@ struct CouncilPreview {
 
 // The sidecar the program writes next to a save of this session: program version, the game's mode, the rule set of
 // `session.rules` and (kept from the loaded sidecar) the overlays and options. save_sha256 is set when writing.
-[[nodiscard]] save::Sidecar make_sidecar(const Session& session);
+// `written` is the save it belongs to, when that is not the running game itself (its name and slot differ).
+[[nodiscard]] save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written = nullptr);
 // True when the game has the option fix.invaders.tables_in_save (#223): the invaders' tables go into the save's
 // settings and come back on load; a new game resets them.
 [[nodiscard]] bool invader_tables_saved(const Session& session);

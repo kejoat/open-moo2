@@ -614,7 +614,7 @@ std::optional<sim::InvaderPrices> parse_invader_prices(const std::string& text) 
     return p;
 }
 
-save::Sidecar make_sidecar(const Session& session) {
+save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written) {
     save::Sidecar sc;
     const Version v = version();
     sc.remake_version = std::format("{}.{}.{}", v.major, v.minor, v.patch);
@@ -628,7 +628,12 @@ save::Sidecar make_sidecar(const Session& session) {
     sc.map_notes = note_lines(session);
     sc.build_waits = build_wait_lines(session);
     sc.scouts = scout_lines(session);
-    sc.replay = session.replay.encode(session);
+    if (written == nullptr) {
+        written = session.save.get();
+    }
+    if (written != nullptr) {
+        sc.replay = session.replay.encode(session, *written);
+    }
     if (invader_tables_saved(session) && session.invader_prices) {
         sc.invader_prices = format_invader_prices(*session.invader_prices);
     }
@@ -644,7 +649,7 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
         return std::format("{}: cannot write the save sidecar, no rule tables are loaded", path.string());
     }
     if (session.game_mode == save::SidecarMode::classic) {
-        return save::write_save_with_sidecar(path, save, make_sidecar(session));
+        return save::write_save_with_sidecar(path, save, make_sidecar(session, &save));
     }
     std::string ext = path.extension().string();
     std::ranges::transform(ext, ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -671,7 +676,7 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
         }
     }
     const std::string origin = session.origin.empty() ? std::string{save::kOriginNewGame} : session.origin;
-    return save::write_remake_game(path, save, make_sidecar(session), origin, session.origin_sha256);
+    return save::write_remake_game(path, save, make_sidecar(session, &save), origin, session.origin_sha256);
 }
 
 std::filesystem::path game_save_path(const Session& session, const std::filesystem::path& dir, std::string_view stem) {

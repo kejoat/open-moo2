@@ -151,7 +151,7 @@ TEST_CASE("replay: nothing is recorded with the switch off or in Classic", "[app
     s.comforts = ComfortFeatures::none();
     s.replay.catch_up(s);
     CHECK_FALSE(s.replay.recording());
-    CHECK(s.replay.encode(s).empty());
+    CHECK(s.replay.encode(s, save::SaveFile{}).empty());
 }
 
 TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_DIR)", "[app][replay][data]") {
@@ -244,7 +244,7 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
         CHECK_FALSE(app::ReplayPlayer::open(s, old).has_value());
 
         // The recording goes into the Remake save and continues after loading it.
-        const app::ReplayBytes bytes = s.replay.encode(s);
+        const app::ReplayBytes bytes = s.replay.encode(s, *s.save);
         app::ReplayRecorder again;
         again.load(s, bytes);
         CHECK(again.record()->entries.size() == s.replay.record()->entries.size());
@@ -301,7 +301,7 @@ TEST_CASE("replay: size and time of a long game", "[.replay-perf]") {
     app::ReplayBytes record;
     const double encode_ms = ms([&] {
                                  for (int i = 0; i < 10; ++i) {
-                                     record = s.replay.encode(s);
+                                     record = s.replay.encode(s, *s.save);
                                  }
                              }) /
                              10;
