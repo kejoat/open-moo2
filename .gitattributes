@@ -7,3 +7,5 @@
 *.md text eol=lf
 *.sh text eol=lf
 *.csv text eol=lf
+# Go into the Linux package as they are: a carriage return breaks the start script (#292).
+packaging/linux/* text eol=lf

@@ -14,7 +14,8 @@ Libraries (fetched with vcpkg, not part of this repository; versions pinned by t
 | [Catch2](https://github.com/catchorg/Catch2) | unit tests only | BSL-1.0 |
 
 Release packages ship the licence text of every library that is part of the programs, as vcpkg recorded it for that
-build (folder `licenses`, `<library>.txt`: on Linux also the libraries cpptrace brings along).
+build (folder `licenses`, `<library>.txt`). The folder lists every library that was built for the package, on Linux also
+some that the program only loads from the system when it runs.
 
 ## Website (`website/`, issue #64)
 
