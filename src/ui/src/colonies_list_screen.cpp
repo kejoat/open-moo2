@@ -386,6 +386,9 @@ Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list
     art->return_button = load(kColsum, 1);
     art->scroll_up = load(kColsum, 2);
     art->scroll_down = load(kColsum, 3);
+    art->return_pressed = pressed_picture(assets, kColsum, 1);
+    art->up_pressed = pressed_picture(assets, kColsum, 2);
+    art->down_pressed = pressed_picture(assets, kColsum, 3);
     for (std::size_t i = 0; i < kSortCount; ++i) {
         art->sort_normal[i] = load(kColsum, 4 + i, 0);
         art->sort_selected[i] = load(kColsum, 4 + i, 1);
@@ -865,6 +868,21 @@ Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
         break;
     }
     return Transition::stay();
+}
+
+std::vector<HeldButton> ColoniesListScreen::held_buttons() const {
+    if (state_.summary) {
+        return {};  // the next click only closes the summary
+    }
+    std::vector<HeldButton> out{held_button(art_->return_pressed, moved(kListReturnAt, layout_.extra())),
+                                held_button(art_->up_pressed, moved(kListScrollUpAt, layout_.extra())),
+                                held_button(art_->down_pressed, moved(kListScrollDownAt, layout_.extra()))};
+    const auto chosen = static_cast<std::size_t>(state_.sort);
+    for (std::size_t i = 0; i < kSortCount; ++i) {
+        out.push_back(held_choice(art_->sort_selected[i], {layout_.sort_x(i), kListSortY}, art_->sort_normal[chosen],
+                                  {layout_.sort_x(chosen), kListSortY}));
+    }
+    return out;
 }
 
 Transition ColoniesListScreen::click(render::Point at) {

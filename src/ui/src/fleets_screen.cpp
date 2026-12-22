@@ -296,6 +296,9 @@ Expected<std::shared_ptr<const FleetsArt>, std::string> load_fleets_art(Assets& 
         art->support[frame] = load(kFleetArchive, kEntrySupport, frame);
         art->combat[frame] = load(kFleetArchive, kEntryCombat, frame);
     }
+    for (std::size_t k = 0; k < art->pressed.size(); ++k) {
+        art->pressed[k] = pressed_picture(assets, kFleetArchive, 2 + k);
+    }
     art->relocate_on = load(kFleetArchive, kEntryRelocate, 1);
     art->dim_relocate = load(kFleetArchive, kEntryDimRelocate);
     art->dim_all = load(kFleetArchive, kEntryDimAll);

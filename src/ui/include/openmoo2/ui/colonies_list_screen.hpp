@@ -102,6 +102,7 @@ struct ColoniesListArt {
     std::shared_ptr<const render::Sprite> return_button{};
     std::shared_ptr<const render::Sprite> scroll_up{};
     std::shared_ptr<const render::Sprite> scroll_down{};
+    std::shared_ptr<const render::Sprite> return_pressed{}, up_pressed{}, down_pressed{};
     std::array<std::shared_ptr<const render::Sprite>, kSortCount> sort_normal{};
     std::array<std::shared_ptr<const render::Sprite>, kSortCount> sort_selected{};
     std::array<std::shared_ptr<const render::Sprite>, kListRows> buy{};         // frame 0: BUY can be used
@@ -194,6 +195,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "colonies-list"; }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;

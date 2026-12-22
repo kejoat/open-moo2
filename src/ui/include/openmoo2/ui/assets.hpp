@@ -124,4 +124,12 @@ private:
     std::shared_ptr<const std::vector<std::string>> weapon_notes_;
 };
 
+// The second frame of a button's picture: how it looks while it is held down. Null when the picture has no such frame;
+// the button works without it.
+[[nodiscard]] inline std::shared_ptr<const render::Sprite> pressed_picture(Assets& assets, std::string_view archive,
+                                                                           std::size_t entry) {
+    auto sprite = assets.sprite(archive, entry, 1);
+    return sprite ? *sprite : nullptr;
+}
+
 }  // namespace openmoo2::ui

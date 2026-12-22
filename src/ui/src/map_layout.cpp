@@ -120,12 +120,12 @@ std::vector<std::int32_t> MapLayout::columns(std::int32_t y) const {
     return out;
 }
 
-WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout) {
+WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout, render::Point corner) {
     // A pixel is transparent when two drawings over different grounds differ there.
     render::Framebuffer8 on_zero(kScreenSize, 0);
     render::Framebuffer8 on_one(kScreenSize, 1);
-    render::draw_sprite(on_zero, frame, {0, 0}, &kWholeScreen);
-    render::draw_sprite(on_one, frame, {0, 0}, &kWholeScreen);
+    render::draw_sprite(on_zero, frame, corner, &kWholeScreen);
+    render::draw_sprite(on_one, frame, corner, &kWholeScreen);
     WideFrame out;
     out.width = layout.width;
     out.pixels.resize({layout.width, kScreenSize.h});
@@ -142,6 +142,32 @@ WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout) 
             const auto c = static_cast<std::size_t>(from[x]);
             to[x] = zero[c];
             out.opaque[static_cast<std::size_t>(y) * to.size() + x] = zero[c] == one[c] ? 1 : 0;
+        }
+    }
+    return out;
+}
+
+render::Sprite make_wide_part(const render::Sprite& part, const MapLayout& layout, render::Point corner) {
+    const WideFrame wide = make_wide_frame(part, layout, corner);
+    render::Sprite out;
+    out.size = wide.pixels.size();
+    const auto pixels = wide.pixels.pixels();
+    for (std::int32_t y = 0; y < out.size.h; ++y) {
+        const std::size_t row = static_cast<std::size_t>(y) * static_cast<std::size_t>(out.size.w);
+        for (std::int32_t x = 0; x < out.size.w; ++x) {
+            const std::size_t i = row + static_cast<std::size_t>(x);
+            if (wide.opaque[i] == 0) {
+                continue;
+            }
+            if (x == 0 || wide.opaque[i - 1] == 0) {
+                out.runs.push_back({.row = y,
+                                    .skip_from = x,
+                                    .column = x,
+                                    .offset = static_cast<std::uint32_t>(out.bytes.size()),
+                                    .count = 0});
+            }
+            ++out.runs.back().count;
+            out.bytes.push_back(pixels[i]);
         }
     }
     return out;

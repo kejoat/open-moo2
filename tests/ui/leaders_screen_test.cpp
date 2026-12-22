@@ -71,8 +71,9 @@ TEST_CASE("leaders screen: the pointer on a panel scans it, only listed leaders 
     CHECK(screen.state().hover == -1);
 }
 
-TEST_CASE("leaders screen: Escape leaves (Enter does nothing, as in the original), tabs need pictures to be hit",
-          "[ui][leaders]") {
+TEST_CASE(
+    "leaders screen: Escape leaves (Enter does nothing, as in the original), the tabs have mouse fields of their own",
+    "[ui][leaders]") {
     ui::LeadersScreen screen = make_screen();
     ui::InputEvent escape;
     escape.type = ui::InputEvent::Type::key_down;
@@ -81,9 +82,10 @@ TEST_CASE("leaders screen: Escape leaves (Enter does nothing, as in the original
     ui::InputEvent enter = escape;
     enter.key = ui::Key::enter;
     CHECK(screen.handle(enter).kind == ui::Transition::Kind::stay);
-    // Without pictures the tabs have no size, so a click cannot hit them: the page stays.
-    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 200, 20));
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 155, 20));  // a little beside the ship tab's picture
     CHECK(screen.state().page == 1);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 156, 11));
+    CHECK(screen.state().page == 0);
 }
 
 TEST_CASE("leaders screen: drawing without pictures or fonts leaves a black screen and does not fail",

@@ -329,6 +329,7 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
     keep(set(art->portrait, kRacesArchive, 32 + std::min<std::size_t>(view.race, 13)));
     keep(set(art->arrow_up, kReportArchive, 2));
     keep(set(art->arrow_down, kReportArchive, 3));
+    art->return_pressed = pressed_picture(assets, kReportArchive, 1);
     for (std::size_t t = 0; t < kReportTabs; ++t) {
         for (std::size_t f = 0; f < 2; ++f) {
             keep(set(art->tabs[t][f], kReportArchive, 6 + t, f));
@@ -517,6 +518,13 @@ void turn_technology_page(const ReportArt& art, ReportState& state, int step) {
     state.chosen[state.tab] = first;
 }
 
+void add_technology_buttons(const ReportArt& art, const ReportState& state, std::vector<HeldButton>& out) {
+    for (std::size_t t = 0; t < kReportTabs; ++t) {
+        out.push_back(
+            held_choice(art.tabs[t][1], {kTabX[t], kTabY}, art.tabs[state.tab][0], {kTabX[state.tab], kTabY}));
+    }
+}
+
 bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at) {
     const render::Point arrows{at.x - state.places.list, at.y};
     if (kArrowDown.contains(arrows) || kArrowUp.contains(arrows)) {
@@ -605,6 +613,12 @@ ScreenHelp ReportScreen::help() const {
     for (HelpArea& a : out.areas) {
         a.x2 = static_cast<std::int16_t>(a.x2 + state_.places.extra);
     }
+    return out;
+}
+
+std::vector<HeldButton> ReportScreen::held_buttons() const {
+    std::vector<HeldButton> out;
+    add_technology_buttons(*art_, state_, out);
     return out;
 }
 

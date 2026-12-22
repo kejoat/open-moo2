@@ -80,6 +80,7 @@ struct PlanetsListArt {
     std::shared_ptr<const render::Sprite> background{};  // PLNTSUM.LBX 0
     std::array<std::shared_ptr<const render::Sprite>, sim::kPlanetsSortCount> sort_normal{};
     std::array<std::shared_ptr<const render::Sprite>, sim::kPlanetsSortCount> sort_selected{};
+    std::array<std::shared_ptr<const render::Sprite>, sim::kPlanetsSortCount> sort_held{};
     std::array<std::shared_ptr<const render::Sprite>, kPlanetFilterCount> filter_off{};
     std::array<std::shared_ptr<const render::Sprite>, kPlanetFilterCount> filter_on{};
     std::array<std::shared_ptr<const render::Sprite>, 3> colony_button{};  // frames: unavailable, available, chosen
@@ -88,6 +89,7 @@ struct PlanetsListArt {
     std::shared_ptr<const render::Sprite> down{};
     std::shared_ptr<const render::Sprite> track{};
     std::shared_ptr<const render::Sprite> return_button{};
+    std::shared_ptr<const render::Sprite> up_pressed{}, down_pressed{}, return_pressed{};
     std::array<std::array<std::shared_ptr<const render::Sprite>, kPlanetsMapStarFrames>, 11>
         map_stars{};                                                         // 5 x 5 markers by class
     std::array<std::shared_ptr<const render::Sprite>, 8> ship_icons{};       // PLNTSUM 76..83: the row's ship icons
@@ -193,6 +195,7 @@ public:
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] const PlanetsListLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
 

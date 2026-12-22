@@ -75,6 +75,8 @@ struct FleetsArt {
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
     std::shared_ptr<const render::Sprite> background{};
     std::shared_ptr<const render::Sprite> dim_all{}, dim_relocate{}, dim_scrap{}, dim_leaders{};
+    // The second frames of FLEET.LBX 2..12 (entry - 2): the buttons held down.
+    std::array<std::shared_ptr<const render::Sprite>, 11> pressed{};
     std::shared_ptr<const render::Sprite> relocate_on{};                       // RELOCATE while the mode is on
     std::array<std::shared_ptr<const render::Sprite>, 2> support{}, combat{};  // frames: off, on
     std::shared_ptr<const render::Sprite> scanned_box{}, selected_box{};
@@ -187,6 +189,7 @@ public:
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] const FleetsLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;

@@ -334,10 +334,11 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
         }
     }
     art->government = {load(kColony2, kGovernmentEntry + view.government), kGovernmentIconAt};
-    art->change_button = {load(kPanels, kChangeEntry), kChangeButtonAt};
-    art->return_button = {load(kPanels, kReturnEntry), kReturnButtonAt};
+    art->change_button = {load(kPanels, kChangeEntry), kChangeButtonAt, pressed_picture(assets, kPanels, kChangeEntry)};
+    art->return_button = {load(kPanels, kReturnEntry), kReturnButtonAt, pressed_picture(assets, kPanels, kReturnEntry)};
     if (!view.officer_assigned) {
-        art->leaders_button = {load(kPanels, kLeadersEntry), kLeadersButtonAt};
+        art->leaders_button = {load(kPanels, kLeadersEntry), kLeadersButtonAt,
+                               pressed_picture(assets, kPanels, kLeadersEntry)};
     }
     if (panel != nullptr) {
         if (auto loaded = load_colony_panel_art(assets, view, *panel)) {
@@ -797,6 +798,22 @@ Transition ColonyScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     return event.button == MouseButton::left ? press(event.pos) : right_click(event.pos);
+}
+
+std::vector<HeldButton> ColonyScreen::held_buttons() const {
+    std::vector<HeldButton> out;
+    if (!art_) {
+        return out;
+    }
+    for (const PlacedSprite* b : {&art_->return_button, &art_->change_button, &art_->leaders_button}) {
+        out.push_back(held_button(b->pressed, b->at));
+    }
+    if (art_->panel) {
+        for (const ColonyPanelSprite* b : {&art_->panel->transport_button, &art_->panel->buy_button}) {
+            out.push_back(held_button(b->pressed, b->at));
+        }
+    }
+    return out;
 }
 
 Transition ColonyScreen::press(render::Point at) {

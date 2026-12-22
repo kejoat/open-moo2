@@ -420,8 +420,8 @@ Ending a turn in the program (issue #174): `save::apply_turn_state(SaveFile&, Tu
 globals the turn changes (last event stamp, event delay, council session, winner, next council turn); only differing
 bytes are written, so an unchanged state gives a byte-identical file. In the program `app::end_turn(Session&)` runs
 `run_turn` with `TurnRules` assembled from the session's rule tables, applies the result to a copy of the save and
-replaces `Session::save`; the galaxy map's TURN button (rectangle from captures, the original's mouse field was not
-examined: hypothesis) then rebuilds the map; `--turns N` and `--save-to FILE` do the same without a click and write the
+replaces `Session::save`; the galaxy map's TURN button (the original's mouse field,
+[`input-fields.md`](input-fields.md)) then rebuilds the map; `--turns N` and `--save-to FILE` do the same without a click and write the
 game with its sidecar. Known gaps: the unported steps stay hook points (battles, ship design rolls, council session
 dialogs); the AI data tables are rebuilt every turn (they are not in a save).
 

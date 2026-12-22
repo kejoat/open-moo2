@@ -693,6 +693,28 @@ void fix_first_row(PlanetsListState& state) {
     }
 }
 
+std::array<bool, kPlanetFilterCount> filters_on(const sim::PlanetsFilters& f) noexcept {
+    return {f.no_enemy, f.normal_gravity, f.non_hostile, f.mineral_rich, f.in_range};
+}
+
+// A chosen sort button as it looks over the bare background: its picture has holes, and the released picture that lies
+// below it while the button is held must not show through them.
+std::shared_ptr<const render::Sprite> over_background(const render::Sprite& background, const render::Sprite& top,
+                                                      render::Point at) {
+    render::Framebuffer8 ground(kScreenSize, 0);
+    render::draw_sprite(ground, background, {0, 0}, nullptr);
+    render::draw_sprite(ground, top, at, nullptr);
+    auto out = std::make_shared<render::Sprite>();
+    out->size = top.size;
+    out->coding = render::Sprite::Coding::raw;
+    for (std::int32_t y = 0; y < top.size.h; ++y) {
+        const auto row =
+            ground.row(at.y + y).subspan(static_cast<std::size_t>(at.x), static_cast<std::size_t>(top.size.w));
+        out->bytes.insert(out->bytes.end(), row.begin(), row.end());
+    }
+    return out;
+}
+
 }  // namespace
 
 void planets_list_view_changed(PlanetsListState& state, const sim::PlanetsListView& before,
@@ -831,6 +853,10 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
     for (std::size_t i = 0; i < sim::kPlanetsSortCount; ++i) {
         art->sort_normal[i] = load(kEntrySort + i, 0);
         art->sort_selected[i] = load(kEntrySort + i, 1);
+        if (art->background && art->sort_selected[i]) {
+            art->sort_held[i] =
+                over_background(*art->background, *art->sort_selected[i], {kPlanetSortX[i], kPlanetSortY});
+        }
     }
     for (std::size_t i = 0; i < kPlanetFilterCount; ++i) {
         art->filter_off[i] = load(kEntryFilter + i, 0);
@@ -844,6 +870,9 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
     art->down = load(kEntryDown);
     art->track = load(kEntryTrack);
     art->return_button = load(kEntryReturn);
+    art->up_pressed = pressed_picture(assets, kPlntsum, kEntryUp);
+    art->down_pressed = pressed_picture(assets, kPlntsum, kEntryDown);
+    art->return_pressed = pressed_picture(assets, kPlntsum, kEntryReturn);
     for (std::size_t i = 0; i < art->map_stars.size(); ++i) {
         for (std::size_t f = 0; f < kPlanetsMapStarFrames; ++f) {
             art->map_stars[i][f] = load(kEntryStars + i, f);
@@ -911,9 +940,7 @@ void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::P
         const bool on = static_cast<std::size_t>(state.sort) == i;
         draw_sprite(surface, on ? art.sort_selected[i] : art.sort_normal[i], {kPlanetSortX[i] + dx, kPlanetSortY});
     }
-    const std::array<bool, kPlanetFilterCount> filters{state.filters.no_enemy, state.filters.normal_gravity,
-                                                       state.filters.non_hostile, state.filters.mineral_rich,
-                                                       state.filters.in_range};
+    const std::array<bool, kPlanetFilterCount> filters = filters_on(state.filters);
     for (std::size_t i = 0; i < kPlanetFilterCount; ++i) {
         draw_sprite(surface, filters[i] ? art.filter_on[i] : art.filter_off[i],
                     {kPlanetFilterX + dx, kPlanetFilterY[i]});
@@ -957,6 +984,27 @@ void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::P
 
 PlanetsListScreen::PlanetsListScreen(sim::PlanetsListView view, std::shared_ptr<const PlanetsListArt> art)
     : view_(std::move(view)), art_(std::move(art)), state_(planets_list_initial_state(view_)) {}
+
+std::vector<HeldButton> PlanetsListScreen::held_buttons() const {
+    if (state_.warning_open) {
+        return {};
+    }
+    const std::int32_t dx = layout_.extra();
+    std::vector<HeldButton> out{held_button(art_->return_pressed, moved(kPlanetReturnAt, dx)),
+                                held_button(art_->up_pressed, moved(kPlanetUpAt, dx)),
+                                held_button(art_->down_pressed, moved(kPlanetDownAt, dx))};
+    const auto chosen = static_cast<std::size_t>(state_.sort);
+    for (std::size_t i = 0; i < sim::kPlanetsSortCount; ++i) {
+        out.push_back(held_choice(art_->sort_held[i], {kPlanetSortX[i] + dx, kPlanetSortY}, art_->sort_normal[chosen],
+                                  {kPlanetSortX[chosen] + dx, kPlanetSortY}));
+    }
+    const std::array<bool, kPlanetFilterCount> on = filters_on(state_.filters);
+    for (std::size_t i = 0; i < kPlanetFilterCount; ++i) {  // held, a restriction shows what it would become
+        out.push_back(
+            held_button(on[i] ? art_->filter_off[i] : art_->filter_on[i], {kPlanetFilterX + dx, kPlanetFilterY[i]}));
+    }
+    return out;
+}
 
 Transition PlanetsListScreen::handle(const InputEvent& event) {
     Transition next = handle_input(event);

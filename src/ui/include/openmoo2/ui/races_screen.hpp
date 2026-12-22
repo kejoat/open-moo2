@@ -55,6 +55,7 @@ struct RacesArt {
     // The chosen frames of the four buttons at the bottom right (RACES.LBX 8, 7, 60, 6: AUDIENCE, REPORT, DECLARE WAR,
     // IGNORE); the normal frames are part of the background.
     std::array<std::shared_ptr<const render::Sprite>, 4> chosen_buttons{};
+    std::shared_ptr<const render::Sprite> return_pressed{};  // 9, second frame
     std::shared_ptr<const render::FontSet> fonts{};
     RacesTexts texts{};
     unsigned language = 0;
@@ -80,6 +81,7 @@ struct RacesState {
     std::shared_ptr<const render::Sprite> wide_background{};
 };
 
+inline constexpr render::Point kRacesReturnAt{535, 433};  // the RETURN button, 73 x 18 (the original's mouse field)
 // The bottom right buttons (their pictures' rectangles) in the order of RacesMode without `none`.
 inline constexpr std::array<render::Rect, 4> kRacesButtons{
     render::Rect{334, 423, 87, 17}, render::Rect{429, 423, 87, 17}, render::Rect{334, 444, 88, 17},
@@ -97,6 +99,7 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return state_.places.help(); }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void draw(Surface& surface) override;
 
     [[nodiscard]] const RacesState& state() const noexcept { return state_; }

@@ -76,6 +76,7 @@ struct InfoArt {
     std::array<std::array<InfoSprite, 2>, sim::kInfoPages> page_buttons{};  // normal, chosen
     std::array<std::array<InfoSprite, 2>, sim::kHistoryGraphs> graph_buttons{};
     std::array<InfoSprite, 2> more_button{};
+    InfoSprite return_pressed{};  // INFO.LBX 2, second frame
     std::array<InfoSprite, 2> back_button{};
     std::array<InfoSprite, 2> arrows{};                    // up, down: nothing more in that direction
     std::array<InfoSprite, 2> arrow_buttons{};             // the same: there is more
@@ -145,6 +146,7 @@ public:
     [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
 

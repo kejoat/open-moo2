@@ -15,6 +15,7 @@ constexpr std::string_view kArchive = "INFO.LBX";
 constexpr std::string_view kTexts = "BILLTEXT.LBX";
 // Picture entries.
 constexpr std::size_t kPointerEntry = 1;  // its palette is the screen's
+constexpr std::size_t kReturnEntry = 2;
 constexpr std::size_t kPageButtonEntry = 3;
 constexpr std::size_t kGraphButtonEntry = 8;
 constexpr std::size_t kArrowEntry = 12;  // up, down
@@ -224,6 +225,7 @@ Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& asse
     art->technology.arrow_up = art->arrows[0];
     art->technology.arrow_down = art->arrows[1];
     art->technology.arrow_buttons = art->arrow_buttons;
+    art->return_pressed = pressed_picture(assets, kArchive, kReturnEntry);
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
         art->technology.fonts = *fonts;
@@ -393,6 +395,27 @@ Transition InfoScreen::leave() {
         keep_.page(state_.page);
     }
     return Transition::pop();
+}
+
+std::vector<HeldButton> InfoScreen::held_buttons() const {
+    std::vector<HeldButton> out{
+        held_button(art_->return_pressed, {kReturnField.x + state_.places.extra(), kReturnField.y})};
+    const auto page = static_cast<std::size_t>(state_.page);
+    for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
+        out.push_back(
+            held_choice(art_->page_buttons[p][1], kPageButtonAt[p], art_->page_buttons[page][0], kPageButtonAt[page]));
+    }
+    if (state_.page == InfoPage::history) {
+        for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
+            out.push_back(
+                held_button(art_->graph_buttons[g][state_.graphs[g] ? 0 : 1], {kGraphButtonX[g], kGraphButtonY}));
+        }
+    } else if (state_.page == InfoPage::technology) {
+        add_technology_buttons(art_->technology, state_.technology, out);
+    } else if (state_.page == InfoPage::races && view_.stat_empires.size() > state_.places.cards()) {
+        out.push_back(held_button(art_->more_button[1], {kMoreAt.x + state_.places.middle(), kMoreAt.y}));
+    }
+    return out;
 }
 
 Transition InfoScreen::click(render::Point at) {

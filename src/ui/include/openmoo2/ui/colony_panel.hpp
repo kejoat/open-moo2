@@ -57,6 +57,7 @@ struct ColonyFrameState {
 struct ColonyPanelSprite {
     std::shared_ptr<const render::Sprite> sprite{};
     render::Point at{};
+    std::shared_ptr<const render::Sprite> pressed{};  // of a button: held down
 };
 
 // One drawn group of the garrison row: `count` icons from slot `first`, or one icon and the number when `numbered`.

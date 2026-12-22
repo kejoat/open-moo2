@@ -39,29 +39,26 @@ inline constexpr render::Rect kResearchReadout = kValueBoxes[static_cast<std::si
 // Layout of the Classic galaxy map (640x480). On a wider canvas the map window is MapLayout::area() and the buttons
 // below are where MapLayout::place() puts them.
 inline constexpr std::int32_t kMapOrigin = 21;  // screen x and y of the view's top-left galaxy corner
-// The COLONIES button of the bottom bar (a picture part of the frame; the original's mouse field was not examined, the
-// rectangle is the button as it looks in captures): a left click opens the colonies list.
-inline constexpr render::Rect kGameButton{245, 4, 52, 16};  // the GAME plate of the upper frame
-inline constexpr render::Rect kColoniesButton{6, 428, 76, 46};
-// The PLANETS button next to it (same remark): a left click opens the planets list.
-inline constexpr render::Rect kPlanetsButton{85, 428, 74, 46};
-// The LEADERS button of the bottom bar (same remark): a left click opens the leaders screen.
-inline constexpr render::Rect kLeadersButton{313, 428, 74, 46};
-// The RACES button next to it (same remark; x 420 is read from captures): a left click opens the diplomacy screen.
-inline constexpr render::Rect kRacesButton{391, 428, 74, 46};
-// The INFO button at the right end of the row (same remark; a click at (495, 447) is verified): a left click opens the
-// information screen.
-inline constexpr render::Rect kInfoButton{469, 428, 60, 46};
-// The FLEETS button next to it (same remark): a left click opens the fleets screen.
-inline constexpr render::Rect kFleetsButton{160, 428, 76, 46};
-// The TURN button at the right end of the bottom bar (issue #174). The original's mouse field of it was not examined
-// and no document names its rectangle: this is the button as it looks in captures (hypothesis), a left click ends the
-// turn.
-inline constexpr render::Rect kTurnButton{543, 436, 92, 36};
-// The two parts of the ZOOM button in the middle of the bar (as they look in captures; hypothesis). They work only with
-// a camera (GalaxyMapScreen::set_camera), which Classic does not have.
-inline constexpr render::Rect kZoomInButton{246, 427, 54, 14};
-inline constexpr render::Rect kZoomOutButton{246, 455, 54, 19};
+// The buttons of the map: the original's own mouse fields, read from its running program (2026-12-22, English and
+// German 1.31; docs/re/input-fields.md).
+inline constexpr render::Rect kGameButton{249, 5, 59, 17};  // the GAME plate of the upper frame
+inline constexpr render::Rect kColoniesButton{17, 434, 63, 38};
+inline constexpr render::Rect kPlanetsButton{91, 434, 64, 38};
+inline constexpr render::Rect kFleetsButton{167, 434, 64, 38};
+inline constexpr render::Rect kZoomInButton{244, 428, 55, 16};
+inline constexpr render::Rect kZoomOutButton{244, 455, 55, 19};
+inline constexpr render::Rect kLeadersButton{312, 435, 68, 37};
+inline constexpr render::Rect kRacesButton{386, 435, 68, 37};
+inline constexpr render::Rect kInfoButton{462, 435, 65, 37};
+inline constexpr render::Rect kTurnButton{544, 441, 65, 26};
+// The buttons in the order of their pressed pictures (BUFFER0.LBX 1..10, second frame) and where these are drawn: those
+// of the bottom bar show their whole group.
+inline constexpr std::size_t kMapButtons = 10;
+inline constexpr std::array<render::Rect, kMapButtons> kMapButtonFields{
+    kGameButton,   kTurnButton,    kColoniesButton, kPlanetsButton, kFleetsButton,
+    kZoomInButton, kZoomOutButton, kLeadersButton,  kRacesButton,   kInfoButton};
+inline constexpr std::array<render::Point, kMapButtons> kMapButtonPictureAt{
+    {{249, 5}, {544, 441}, {0, 425}, {0, 425}, {0, 425}, {244, 428}, {244, 455}, {306, 425}, {306, 425}, {306, 425}}};
 inline constexpr std::size_t kSpriteSteps = 4;  // star sprite / nebula picture sizes (zoom steps)
 inline constexpr std::size_t kStarfieldLayers = 3;
 inline constexpr std::size_t kFleetPictures = 15;
@@ -120,6 +117,7 @@ struct GalaxyMapArt {
     std::optional<formats::PalettePart> frame_palette{};            // palette part of the frame picture
     std::shared_ptr<const render::Sprite> frame{};                  // BUFFER0.LBX 0
     std::shared_ptr<const render::Sprite> turn_button{};            // BUFFER0.LBX 2
+    std::array<std::shared_ptr<const render::Sprite>, kMapButtons> pressed{};         // BUFFER0.LBX 1..10, second frame
     std::array<std::shared_ptr<const render::Sprite>, kStarfieldLayers> starfield{};  // STARBG.LBX 0..2
     // STARBG.LBX 6 + 4 * kind + step; only the kinds of the view are loaded (others stay empty).
     std::array<std::array<std::shared_ptr<const render::Sprite>, kSpriteSteps>, sim::kNebulaKinds> nebulae{};
@@ -239,6 +237,7 @@ public:
     [[nodiscard]] BoxPass pass_for(const InputEvent& event);
     // The click on TURN or the original's key for it.
     [[nodiscard]] bool ends_turn(const InputEvent& event) const;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     // Opens the star's box as a click on it does.
     [[nodiscard]] Transition open_star(std::size_t star);
 
@@ -420,6 +419,7 @@ private:
     MapNavigator navigator_{};
     MapLayout map_layout_{};
     std::optional<WideFrame> wide_frame_{};
+    std::array<render::Sprite, kMapButtons> wide_pressed_{};  // the pressed buttons of a widened frame
     IconHit icon_hit_{};
     ValuesSource values_source_{};
     std::function<void(GalaxyMapScreen&)> refresh_{};

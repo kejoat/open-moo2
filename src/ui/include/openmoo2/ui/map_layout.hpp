@@ -38,7 +38,11 @@ struct WideFrame {
     render::Framebuffer8 pixels;
     std::vector<std::uint8_t> opaque;  // one byte per pixel, row-major
 };
-[[nodiscard]] WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout);
+[[nodiscard]] WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout,
+                                        render::Point corner = {});
+// A picture that covers a part of the frame with its corner at `corner` (a pressed button), widened as the frame is
+// there: a picture of the whole canvas, to be drawn at (0, 0).
+[[nodiscard]] render::Sprite make_wide_part(const render::Sprite& part, const MapLayout& layout, render::Point corner);
 void draw_wide_frame(render::Framebuffer8& fb, const WideFrame& frame) noexcept;
 
 // How far the 640 column frame of a popup that belongs to the map column `star_x` moves from the centred position

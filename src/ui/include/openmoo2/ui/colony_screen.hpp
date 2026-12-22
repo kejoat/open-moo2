@@ -60,6 +60,7 @@ inline constexpr std::array<std::int32_t, sim::kProductionKinds> kProductionRowY
 struct PlacedSprite {
     std::shared_ptr<const render::Sprite> sprite{};
     render::Point at{};
+    std::shared_ptr<const render::Sprite> pressed{};  // of a button: held down
 };
 
 // Everything the colony screen draws for one colony, loaded once (Assets); positions are already worked out.
@@ -189,6 +190,7 @@ public:
     [[nodiscard]] const ColonyPlaces& places() const noexcept { return places_; }
     // RETURN (the button, Escape, or Enter unless set_enter_clicks) goes back; BUY calls `buy`.
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void draw(Surface& surface) override;
 
     [[nodiscard]] const sim::ColonyView& view() const noexcept { return view_; }

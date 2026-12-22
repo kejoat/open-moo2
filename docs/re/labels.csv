@@ -2131,3 +2131,6 @@ address,name,comment
 0x000aa38d,beam_reflect_field_draw,"code: draws picture counter modulo count of BEAMS.LBX 0x59 + size x 5 + turn as glass. Verified by frame comparison 2026-12-22 (#252)."
 0x0017a481,beam_reflect_field_counter,"data: s16, pictures of the reflecting field shown since the program started (#252)."
 0x0017a48b,beam_reflect_state,"data: s16, 1 = a beam that is thrown back is awaited, 2 = it flies back (#252)."
+0x001171ab,scan_mouse_fields,"finds the field under the pointer, draws it pressed while the button is held and returns it on release; keys too (docs/re/input-fields.md). Static."
+0x0017c480,mouse_field_table,"data: pointer to the records of the screen's mouse fields, 0x37 bytes each (docs/re/input-fields.md). Verified."
+0x001abe0e,mouse_field_count,"data: s16, records in mouse_field_table, record 0 (empty) included. Verified."

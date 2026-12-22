@@ -53,6 +53,14 @@ ui::InputEvent press(render::Point at) {
     return mouse(ui::InputEvent::Type::mouse_down, at);
 }
 
+// Pressed and let go: the buttons act on the release (docs/re/input-fields.md).
+void click(ui::ScreenStack& stack, const ui::InputEvent& down) {
+    stack.handle(down);
+    ui::InputEvent up = down;
+    up.type = ui::InputEvent::Type::mouse_up;
+    stack.handle(up);
+}
+
 sim::ColoniesListView colonies() {
     sim::ColoniesListView view;
     for (std::uint16_t i = 0; i < 12; ++i) {
@@ -290,11 +298,11 @@ TEST_CASE("wide colonies list: every part is clicked where it is drawn", "[ui][c
         const std::size_t first = list.state().first;
         const auto up = span_of(s, 25, 207);
         REQUIRE(up);
-        stack.handle(press({(*up)[0] + 3, 25}));
+        click(stack, press({(*up)[0] + 3, 25}));
         CHECK(list.state().first == first - 1);
         const auto down = span_of(s, 330, 208);
         REQUIRE(down);
-        stack.handle(press({(*down)[0] + 3, 330}));
+        click(stack, press({(*down)[0] + 3, 330}));
         CHECK(list.state().first == first);
         stack.handle(press({ui::kListBarField.x + width - 640 + 2, ui::kListBarField.y}));
         CHECK(list.state().first == 0);
@@ -305,11 +313,11 @@ TEST_CASE("wide colonies list: every part is clicked where it is drawn", "[ui][c
             const std::int32_t x = layout.sort_x(b);
             CHECK(s.pixels().at({x + 10, 455}) >= 209);
             CHECK(s.pixels().at({x - 1, 455}) < 209);
-            stack.handle(press({x + 2, 455}));
+            click(stack, press({x + 2, 455}));
             CHECK(static_cast<std::size_t>(list.state().sort) == b);
         }
         // The name opens the colony, also in the part the column gained.
-        stack.handle(press({60 + layout.name_growth, 45}));
+        click(stack, press({60 + layout.name_growth, 45}));
         CHECK(opened.size() == 1);
         // A star of the map.
         const render::Point star = ui::list_map_star_at(list.view(), 1);
@@ -319,10 +327,10 @@ TEST_CASE("wide colonies list: every part is clicked where it is drawn", "[ui][c
         REQUIRE(back);
         CHECK((*back)[1] < width);
         if (width > 640) {
-            stack.handle(press({540, 455}));  // where RETURN was
+            click(stack, press({540, 455}));  // where RETURN was
             CHECK(stack.size() == 1);
         }
-        stack.handle(press({(*back)[0] + 5, 455}));
+        click(stack, press({(*back)[0] + 5, 455}));
         CHECK(stack.empty());
     }
 }
@@ -411,31 +419,31 @@ TEST_CASE("wide planets list: every part is clicked where it is drawn", "[ui][pl
         const auto down = span_of(s, ui::kPlanetDownAt.y + 5, 208);
         REQUIRE(down);
         CHECK((*down)[0] == ui::kPlanetDownAt.x + dx);
-        stack.handle(press({(*down)[0] + 3, ui::kPlanetDownAt.y + 5}));
+        click(stack, press({(*down)[0] + 3, ui::kPlanetDownAt.y + 5}));
         CHECK(list.state().first == 1);
         const auto up = span_of(s, ui::kPlanetUpAt.y + 5, 207);
         REQUIRE(up);
-        stack.handle(press({(*up)[0] + 3, ui::kPlanetUpAt.y + 5}));
+        click(stack, press({(*up)[0] + 3, ui::kPlanetUpAt.y + 5}));
         CHECK(list.state().first == 0);
 
         for (std::size_t b = 0; b < sim::kPlanetsSortCount; ++b) {
-            stack.handle(press({ui::kPlanetSortX[b] + dx + 5, ui::kPlanetSortY + 5}));
+            click(stack, press({ui::kPlanetSortX[b] + dx + 5, ui::kPlanetSortY + 5}));
             CHECK(static_cast<std::size_t>(list.state().sort) == b);
         }
         const auto filter = span_of(s, ui::kPlanetFilterY[2] + 5, 211);
         REQUIRE(filter);
         CHECK_FALSE(list.state().filters.non_hostile);
-        stack.handle(press({(*filter)[0] + 5, ui::kPlanetFilterY[2] + 5}));
+        click(stack, press({(*filter)[0] + 5, ui::kPlanetFilterY[2] + 5}));
         CHECK(list.state().filters.non_hostile);
 
         const render::Point star = ui::map_star_at(planets(), 1);
-        stack.handle(press({star.x + dx, star.y}));
+        click(stack, press({star.x + dx, star.y}));
         CHECK(list.state().scanned_star == 1);
 
         const auto back = span_of(s, ui::kPlanetReturnAt.y + 5, 206);
         REQUIRE(back);
         CHECK((*back)[1] < width);
-        stack.handle(press({(*back)[0] + 5, ui::kPlanetReturnAt.y + 5}));
+        click(stack, press({(*back)[0] + 5, ui::kPlanetReturnAt.y + 5}));
         CHECK(stack.empty());
     }
 }

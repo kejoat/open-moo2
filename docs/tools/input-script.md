@@ -41,7 +41,7 @@ One command per line, `#` starts a comment, blank lines are ignored.
 |---|---|
 | `at <tick> key <name>` | key press; `<name>`: `escape enter backspace tab space left right up down page_up page_down home end delete`, `f1`..`f12`, a lower-case letter, a digit, `+`, `-`, `ä` `ö` `ü` `ß` (the German keys, in UTF-8); prefix `shift+` `ctrl+` `alt+` allowed |
 | `at <tick> click <x> <y> [button]` | mouse move, press and release at the pixel; `x` 0..639 (up to N - 1 with `--canvas-width N`), `y` 0..479; button `left` (default), `right`, `middle` |
-| `at <tick> press <x> <y> [button]`, `at <tick> release <x> <y> [button]` | mouse move and press / move and release: a button held for some ticks, a drag (with `move` in between) |
+| `at <tick> press <x> <y> [button]`, `at <tick> release <x> <y> [button]` | mouse move and press / move and release: a button held for some ticks (drawn pressed), a drag (with `move` in between) |
 | `at <tick> move <x> <y>` | move the mouse only (hover) |
 | `at <tick> wheel <x> <y> <rows>` | mouse wheel at the pixel (#197): positive rows scroll up, negative down, 1..100 rows |
 
@@ -61,8 +61,8 @@ at 8  move 200 92     # hover: the slot outline and the bracket of the line unde
 at 14 key escape      # closes the box, the map is as before
 ```
 
-Ending a turn (#174): click the TURN button at the right end of the bottom bar (rectangle 543,436 92x36, read from
-captures, not from the original's mouse fields). The loop runs on the loaded game and the map is rebuilt; `--turns N`
+Ending a turn (#174): click the TURN button at the right end of the bottom bar (544,441 65x26, the original's
+mouse field, [`../re/input-fields.md`](../re/input-fields.md)). Buttons act on the release: after `press` the pictures show them pressed. The loop runs on the loaded game and the map is rebuilt; `--turns N`
 does the same N times before the first frame, `--save-to FILE` writes the game (Classic: original save + sidecar; Remake: Remake save) after every
 turn end (`--auto-save-dir DIR` also writes the original's auto-save, SAVE10.GAM, before every turn end whose stardate
 x 10 is a multiple of 4; the stardate shows at the top of the right panel):
