@@ -719,6 +719,15 @@ void draw_socket(NativePainter& painter, const MetalArt& art, render::Rect butto
                   {button.x - (kSocketButton.x - kSocketPart.x), button.y - (kSocketButton.y - kSocketPart.y)});
 }
 
+render::Rect console_middle_button() noexcept {
+    return {274, 444, 92, 21};
+}
+void draw_console_slot(NativePainter& painter) {
+    constexpr render::Rect kSlot{206, 442, 228, 26};  // the opening of the device
+    render::Framebuffer8& s = painter.surface().pixels();
+    s.fill_rect(kSlot, painter.colour({5, 5, 4}));
+    s.fill_rect({kSlot.x, kSlot.y, kSlot.w, 1}, painter.colour({2, 2, 2}));  // the shadow of the upper edge
+}
 void draw_button(NativePainter& painter, const ButtonArt& art, render::Rect r, std::string_view label, bool pressed,
                  bool enabled) {
     const std::size_t face = !enabled ? 2 : (pressed ? 1 : 0);
