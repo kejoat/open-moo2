@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <format>
+#include <memory>
 #include <string_view>
 #include <utility>
 
@@ -189,7 +190,7 @@ Expected<std::shared_ptr<const TacticalEffectArt>, std::string> load_tactical_ef
 void draw_tactical_effects(Surface& surface, const TacticalArt& map, const TacticalSetup& setup, std::int32_t tick,
                            const std::vector<TacticalEffectOp>& ops) {
     // With `calm` the flashes are drawn and then weakened; what is not one stays as it is.
-    std::optional<CalmFlashes> flashes;
+    std::unique_ptr<CalmFlashes> flashes;
     const auto settle = [&]() {
         if (flashes) {
             flashes->soften(surface);
@@ -200,7 +201,7 @@ void draw_tactical_effects(Surface& surface, const TacticalArt& map, const Tacti
         if (!(op.kind == Op::Kind::picture || op.kind == Op::Kind::centred || op.kind == Op::Kind::line)) {
             settle();
         } else if (!flashes) {
-            flashes.emplace(surface);
+            flashes = std::make_unique<CalmFlashes>(surface);
         }
         op.at.x += setup.shift;
         op.to.x += setup.shift;

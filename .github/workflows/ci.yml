@@ -150,8 +150,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # linux-clang-sanitize = ASan + UBSan
-        preset: [linux-gcc-debug, linux-clang-sanitize]
+        # linux-clang-sanitize = ASan + UBSan; linux-gcc-release = the build of the packages (package.yml): with
+        # optimisation gcc reports more, and warnings are errors
+        preset: [linux-gcc-debug, linux-gcc-release, linux-clang-sanitize]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install tools

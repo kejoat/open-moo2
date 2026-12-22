@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <format>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -237,7 +238,7 @@ void draw_beam_frame(Surface& surface, const TacticalArt& map, const TacticalPan
     surface.set_palette(palette);
     const auto clip = surface.clip();
     // With `calm` the flashes are drawn and then weakened; what is not one stays as it is.
-    std::optional<CalmFlashes> flashes;
+    std::unique_ptr<CalmFlashes> flashes;
     const auto settle = [&]() {
         if (flashes) {
             flashes->soften(surface);
@@ -248,7 +249,7 @@ void draw_beam_frame(Surface& surface, const TacticalArt& map, const TacticalPan
         if (!(op.kind != Op::Kind::number)) {
             settle();
         } else if (!flashes) {
-            flashes.emplace(surface);
+            flashes = std::make_unique<CalmFlashes>(surface);
         }
         op.at.x += setup.shift;
         op.to.x += setup.shift;
