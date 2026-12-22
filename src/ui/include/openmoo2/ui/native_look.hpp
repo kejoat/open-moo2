@@ -108,6 +108,7 @@ public:
     // Word wrap at `width` pixels; gives the lines in the fonts' own codes, so draw them with `line`.
     [[nodiscard]] std::vector<std::string> wrap(const TextLook& look, std::string_view utf8, std::int32_t width) const;
     void line(const TextLook& look, render::Point at, std::string_view font_text) const;
+    [[nodiscard]] std::int32_t line_width(const TextLook& look, std::string_view font_text) const;
     [[nodiscard]] Surface& surface() noexcept { return *surface_; }
 
 private:

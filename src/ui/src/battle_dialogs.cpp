@@ -131,6 +131,9 @@ Transition TargetDialog::tick() {
 
 void TargetDialog::draw(Surface& surface) {
     draw_star_system_popup(surface, *art_, kArrivalReportOrigin, art_->running->system, hover_);
+    if (footer_) {
+        footer_(surface);
+    }
 }
 
 // ---- the popup over a beaten colony

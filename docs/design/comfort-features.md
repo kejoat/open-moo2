@@ -54,7 +54,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | Watch replays of own games | #300 | 1.0 |
 | Scouts explore by themselves | #301 (**built**, [`scouts.md`](scouts.md)) | 1.0 |
 | Undo the last order | #302 | 1.0 |
-| Battle forecast before an attack | #303 | 1.0 |
+| Battle forecast before an attack | #303 (**built**, [`battle-forecast.md`](battle-forecast.md)) | 1.0 |
 | Own notes on the map | #304 (**built**, [`find-and-notes.md`](find-and-notes.md)) | 1.0 |
 | Encyclopedia with a technology tree | #305 | 1.0 |
 | Tutorial for new players | #306 | 1.0 |

@@ -43,7 +43,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'k', ComfortAction::mark_class},
                                                   {'o', ComfortAction::same_destination}}};
 
-constexpr std::array<KeyHelp, 29> kHelp{{
+constexpr std::array<KeyHelp, 28> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -57,8 +57,8 @@ constexpr std::array<KeyHelp, 29> kHelp{{
     {"M", "M", "Message log", "Meldungsprotokoll", &ComfortFeatures::message_log},
     {"Shift + T", "Umschalt + T", "Run turns", "Spielzüge durchlaufen", &ComfortFeatures::run_turns},
     {"J", "J", "Find by name", "Nach Namen suchen", &ComfortFeatures::find_by_name},
-    {"B", "B", "Your notes on the map", "Eigene Notizen auf der Karte", &ComfortFeatures::map_notes},
-    {"B", "B", "In a star's box: its note", "Im Sternfenster: seine Notiz", &ComfortFeatures::map_notes},
+    {"B", "B", "Your notes; in a star box, its note", "Notizen; im Sternfenster die des Sterns",
+     &ComfortFeatures::map_notes},
     {"G", "G", "Save, load, quit", "Speichern, laden, beenden", nullptr},
     {"Tab", "Tab", "Next colony that builds nothing", "Nächste Kolonie ohne Bauauftrag", &ComfortFeatures::idle_keys},
     {"Shift + Tab", "Umschalt + Tab", "Next fleet without orders", "Nächste Flotte ohne Befehl",

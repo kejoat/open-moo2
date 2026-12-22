@@ -36,7 +36,8 @@ openmoo2_add_module(app
         src/planets_undo.cpp
         src/send_here.cpp
         src/scouts.cpp
-        src/scout_panel.cpp
+        src/panel_extras.cpp
+        src/forecast.cpp
         src/reimport.cpp
         src/save_slots.cpp
         src/settings_effects.cpp
