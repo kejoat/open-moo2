@@ -24,6 +24,7 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/fleets_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/fleet_marks.hpp"
 #include "openmoo2/ui/fleets_panel.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -198,6 +199,10 @@ public:
     // The figures of the shown fleet (OverlaySettings::fleet_figures), read at every drawing; null = none.
     void set_overlays(const OverlaySettings* settings, Language language);
     [[nodiscard]] std::vector<std::uint16_t> selected_slots() const;
+    // The keys of #296: false when the ships take no orders now or none fits.
+    bool mark(FleetMark what);
+    // The marked ships go to the star, as after a click on it.
+    Transition send_to(std::size_t star);
 
 private:
     enum class After : std::uint8_t { nothing, move, scrap };  // what the next new view follows
@@ -244,6 +249,7 @@ private:
     FleetsLayout layout_{};
     render::Framebuffer8 wide_background_{};
     PassClock passes_{};          // the original steps the blinking icon and the lines once a timer tick
+    std::int32_t pointed_ = -1;   // the ship the pointer is on now (`hover_ship` keeps the last one)
     std::optional<bool> drag_{};  // the mark the held left button gives every ship it crosses
 };
 

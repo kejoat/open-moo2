@@ -26,6 +26,7 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/fleet_panel_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/fleet_marks.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/scroll_bar.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -180,6 +181,10 @@ public:
     // The fleet after an order of the buttons; the marks stay when it still has the same number of ships.
     void show(sim::FleetPanelView view);
     void clear_marks();  // the panel that comes back after an order has no ship marked
+    // The keys of #296: false when the ships take no orders or none fits.
+    bool mark(FleetMark what);
+    // The marked ships go to the star, as after a click on it (with the same boxes when they cannot).
+    Transition send_to(std::size_t star);
     // The box stays where it was once it is open, also when it gets shorter and when it comes back after another box.
     [[nodiscard]] render::Point place() const noexcept { return {layout_.box.x, layout_.box.y}; }
     void set_place(render::Point place) noexcept;

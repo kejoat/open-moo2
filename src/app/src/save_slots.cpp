@@ -133,7 +133,8 @@ struct RunningGame {
           origin(s.origin),
           origin_sha256(s.origin_sha256),
           map_camera(s.map_camera),
-          map_zoom(s.map_zoom) {}
+          map_zoom(s.map_zoom),
+          last_destination(s.last_destination) {}
     void restore(Session& s) && {
         s.save = std::move(save);
         s.save_name = std::move(save_name);
@@ -161,6 +162,7 @@ struct RunningGame {
         s.origin_sha256 = std::move(origin_sha256);
         s.map_camera = map_camera;
         s.map_zoom = map_zoom;
+        s.last_destination = last_destination;
     }
 
     decltype(Session::save) save;
@@ -189,6 +191,7 @@ struct RunningGame {
     decltype(Session::origin_sha256) origin_sha256;
     decltype(Session::map_camera) map_camera;
     decltype(Session::map_zoom) map_zoom;
+    decltype(Session::last_destination) last_destination;
 };
 
 // Creates the folder of a save; an error text when the program cannot or must not write there.

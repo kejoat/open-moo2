@@ -571,6 +571,55 @@ bool FleetPanel::hold_bar(const InputEvent& event) {
     return true;
 }
 
+bool FleetPanel::mark(FleetMark what) {
+    if (!takes_orders()) {
+        return false;
+    }
+    auto marks =
+        fleet_marks(view_.ships, what, state_.marked, hover_ship_, std::vector<bool>(view_.ships.size(), true));
+    if (!marks) {
+        return false;
+    }
+    state_.marked = std::move(*marks);
+    all_marked_ = marked_slots().size() == view_.ships.size();
+    hover(std::nullopt);  // the trip belonged to the ships marked before
+    return true;
+}
+
+Transition FleetPanel::send_to(std::size_t star) {
+    const std::vector<std::uint16_t> ships = marked_slots();
+    if (ships.empty() || !view_.own() || !hooks_.order) {
+        return Transition::stay();
+    }
+    hover(std::nullopt);  // the plan of the ships marked now, not an older one for the same star
+    hover(star);
+    if (plan_ && plan_->ok) {
+        const auto stays = std::ranges::find(state_.marked, false);
+        const auto unmarked = stays != state_.marked.end()
+                                  ? std::optional{static_cast<std::size_t>(std::distance(state_.marked.begin(), stays))}
+                                  : std::nullopt;
+        auto next = hooks_.order(ships, star, slots(), unmarked);
+        if (hooks_.set_line) {
+            hooks_.set_line(TripLineKind::none, 0);
+        }
+        if (!next) {
+            return close();
+        }
+        set_view(std::move(*next));
+        clear_marks();
+    } else if (plan_ && hooks_.message) {
+        // The original explains refusals by a black hole, immobile ships or a flux (not range) in a box.
+        if (plan_->blocked) {
+            return hooks_.message(h_text(*art_, 33));
+        } else if (plan_->no_drive) {
+            return hooks_.message(h_text(*art_, 35));
+        } else if (plan_->refused) {
+            return hooks_.message(h_text(*art_, 36));
+        }
+    }
+    return Transition::stay();
+}
+
 Transition FleetPanel::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         hover(std::nullopt);
@@ -685,33 +734,8 @@ Transition FleetPanel::handle(const InputEvent& event) {
                 return Transition::stay();
             }
         }
-        if (star && !ships.empty() && view_.own() && hooks_.order) {
-            hover(star);
-            if (plan_ && plan_->ok) {
-                const auto stays = std::ranges::find(state_.marked, false);
-                const auto unmarked =
-                    stays != state_.marked.end()
-                        ? std::optional{static_cast<std::size_t>(std::distance(state_.marked.begin(), stays))}
-                        : std::nullopt;
-                auto next = hooks_.order(ships, *star, slots(), unmarked);
-                if (hooks_.set_line) {
-                    hooks_.set_line(TripLineKind::none, 0);
-                }
-                if (!next) {
-                    return close();
-                }
-                set_view(std::move(*next));
-                clear_marks();
-            } else if (plan_ && hooks_.message) {
-                // The original explains refusals by a black hole, immobile ships or a flux (not range) in a box.
-                if (plan_->blocked) {
-                    return hooks_.message(h_text(*art_, 33));
-                } else if (plan_->no_drive) {
-                    return hooks_.message(h_text(*art_, 35));
-                } else if (plan_->refused) {
-                    return hooks_.message(h_text(*art_, 36));
-                }
-            }
+        if (star) {
+            return send_to(*star);
         }
     }
     return Transition::stay();

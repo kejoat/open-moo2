@@ -35,7 +35,15 @@ constexpr std::array<LetterKey, 8> kMapLetters{{{'c', ComfortAction::colonies},
                                                 {'s', ComfortAction::research},
                                                 {'t', ComfortAction::end_turn}}};
 
-constexpr std::array<KeyHelp, 21> kHelp{{
+// The ships of a fleet, on the fleet panel and the fleets screen, whose own keys come first (A marks all there too).
+constexpr std::string_view kFleetPanel = "fleet-panel", kFleets = "fleets";
+constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all},
+                                                  {'n', ComfortAction::mark_none},
+                                                  {'w', ComfortAction::mark_armed},
+                                                  {'k', ComfortAction::mark_class},
+                                                  {'o', ComfortAction::same_destination}}};
+
+constexpr std::array<KeyHelp, 24> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -52,6 +60,9 @@ constexpr std::array<KeyHelp, 21> kHelp{{
     {"Tab", "Tab", "Next colony that builds nothing", "Nächste Kolonie ohne Bauauftrag", &ComfortFeatures::idle_keys},
     {"Shift + Tab", "Umschalt + Tab", "Next fleet without orders", "Nächste Flotte ohne Befehl",
      &ComfortFeatures::idle_keys},
+    {"A / N", "A / N", "Fleet: mark all / none", "Flotte: alle / keine", &ComfortFeatures::fleet_keys},
+    {"W / K", "W / K", "Fleet: armed / one class", "Flotte: kampffähige / Klasse", &ComfortFeatures::fleet_keys},
+    {"O", "O", "Fleet: to the last destination", "Flotte: zum letzten Ziel", &ComfortFeatures::fleet_keys},
     {"Letters, Tab", "Buchstaben, Tab", "On the galaxy map only", "Nur auf der Sternenkarte",
      &ComfortFeatures::screen_keys},
     {"Wheel, + and -", "Mausrad, + und -", "Zoom the map", "Karte vergrößern", nullptr},
@@ -144,6 +155,13 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
         if (on.message_log && !event.shift && event.character == 'm') {
             return ComfortAction::message_log;
         }
+    }
+    if (event.key == Key::character && on.fleet_keys && !event.shift && (screen == kFleetPanel || screen == kFleets)) {
+        const auto found = std::ranges::find(kFleetLetters, event.character, &LetterKey::letter);
+        if (found != kFleetLetters.end() && (screen == kFleetPanel || found->action != ComfortAction::mark_all)) {
+            return found->action;
+        }
+        return std::nullopt;
     }
     if (event.key == Key::character && on.screen_keys && screen == kMap) {
         const auto found = std::ranges::find(kMapLetters, event.character, &LetterKey::letter);

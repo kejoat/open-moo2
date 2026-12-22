@@ -22,6 +22,7 @@
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/comfort_layer.hpp"
+#include "openmoo2/ui/fleet_marks.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 namespace openmoo2::ui {
@@ -80,6 +81,9 @@ private:
     void ask_quick_load();
     void jump_to_colony();
     void jump_to_fleet();
+    // The keys of a fleet's ships (#296) on the fleet panel or the fleets screen.
+    void mark_ships(ui::FleetMark what);
+    void send_to_last_destination();
     void message(std::string_view english, std::string_view german);
     // The tooltip of the top screen at a screen point, empty = none.
     std::string tooltip(render::Point at);

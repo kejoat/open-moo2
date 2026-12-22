@@ -42,7 +42,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K14 | **Colonies list**: a right click on a name shows the planet (picture and description), the stars of the small map can be hovered and clicked | medium | S | on | **built** (#251). Both exist in the original's code but never appear there ([`colonies-list.md`](../re/colonies-list.md)); Classic leaves them out |
 | K11 | Own keys (change the key of an action) | medium | M | - | planned: #299 |
 | K12 | Load and save screen of the Remake with all files and their turn | high | M | - | the game menu (#236): a missing screen, not a switch |
-| K13 | "Select all" and "repeat the last order" for fleets | medium | M | off | planned: #296 |
+| K13 | **Keys for the ships of a fleet**: mark all, none, those able to fight, one class; send them to the last destination | medium | M | on | **built** (`keys_fleets`, #296, below) |
 
 **Second list (owner, 2026-12-19),** from a comparison with the sister project and other remakes; each one has its issue:
 
@@ -86,6 +86,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | Tab | the build screen of the next colony that builds nothing |
 | Shift + Tab | the next own fleet that stands at a star without an order |
 | F5, F9 | quick save, quick load |
+| A, N, W, K, O | fleet panel and fleets screen: the ships of the shown fleet (#296, below) |
 | F10, F11 | settings, full screen (from before) |
 | G, Escape on the map | the GAME menu (#236; Escape in Remake only, the original ignores it there) |
 
@@ -94,6 +95,39 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
   be left by accident.
 - That the original opens its screens with the first letters of its buttons is remembered, not verified
   (*hypothesis*); the letters above follow the buttons' names.
+
+## The ships of a fleet (#296)
+
+What the original has ([`fleet-panel.md`](../re/fleet-panel.md), [`fleets-screen.md`](../re/fleets-screen.md)):
+
+| | Fleet panel on the map | Fleets screen |
+|---|---|---|
+| mark all | ALL button, mouse only; the setting for it opens the panel with all marked | ALL button, key A |
+| mark none | a second click on ALL | no: ship by ship |
+| one ship, several | click | click, or drag over several |
+| a kind of ship | no | two filters hide the warships or the support ships, which also unmarks them |
+| those able to fight, one class | no | no |
+| send | click on the star | click on the star of the small map |
+| the last destination again | no | no |
+
+So only this was missing, as keys (switch `keys_fleets`, on: nothing changes until a key is pressed):
+
+| Key | Effect |
+|---|---|
+| A | mark all ships (panel only; the fleets screen has the original's own A) |
+| N | mark none |
+| W | mark the ships able to fight: warships with at least one weapon |
+| K | mark one class: that of the ship under the pointer, otherwise the next class with every press |
+| O | the marked ships go to the star the last ones were sent to |
+
+- **Class** = warships of the same hull, or the colony ships, the transports, the outpost ships.
+- A key replaces the marks. When no ship fits, the marks stay. Ships hidden by the filters of the fleets screen are never
+  marked. Ships of others and fleets that take no orders ignore the keys.
+- **O is the click on that star**: the same check, the same order (`MoveShips`), the same boxes when it is refused. The
+  panel of the original says "out of range" only while the pointer is on the star, so the key says it in a message.
+- The last destination is the star of the last accepted move order, also one given by the mouse. It is not saved, a
+  loaded or new game starts without one, and in a hot seat every human has his own. An unexplored star is not named.
+- G keeps its meaning over the panel (the GAME menu).
 
 ## Details
 
@@ -125,6 +159,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | which key means what | `ui/comfort_keys.*` |
 | list of keys (a help box in the original's look, #233), messages and tooltips | `ui/key_help_screen.*`, `ui/comfort_layer.*`, `ui/tooltips.*` |
 | rows of the settings dialog | `ui/settings_screen.cpp` (`make_rows`, from the tables) |
+| marks of a fleet's ships (#296) | `ui/fleet_marks.*`, `FleetPanel::mark` / `send_to`, `FleetsScreen::mark` / `send_to`, `app/src/comforts_fleets.cpp` |
 | actions | `app/comforts.*` (`Comforts`), called from the main loop |
 
 A new switch needs one line in `kComfortFlags`; the settings file and the settings dialog follow from it.
@@ -132,4 +167,4 @@ A new switch needs one line in `kComfortFlags`; the settings file and the settin
 ## Tests
 
 `tests/core/comfort_settings_test.cpp`, `tests/ui/comfort_keys_test.cpp`, `tests/ui/comfort_layer_test.cpp`, `tests/ui/settings_screen_test.cpp`,
-`tests/ui/tooltips_test.cpp`, `tests/app/comforts_test.cpp`; the log and the run: [`message-log.md`](message-log.md).
+`tests/ui/tooltips_test.cpp`, `tests/ui/fleet_marks_test.cpp`, `tests/app/comforts_test.cpp`; the log and the run: [`message-log.md`](message-log.md).

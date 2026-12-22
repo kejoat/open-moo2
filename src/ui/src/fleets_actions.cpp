@@ -181,6 +181,7 @@ void FleetsScreen::show_icon(std::int32_t icon) {
     state_.icon = icon;
     state_.first_row = 0;
     state_.hover_ship = -1;
+    pointed_ = -1;
     state_.selected.assign(ships_in(view_, state_), false);
     state_.plan.reset();
 }
@@ -249,6 +250,7 @@ void FleetsScreen::bar_moved(std::int32_t row) {
     state_.first_row = state_.bar.first;
     if (row != state_.first_row) {
         state_.hover_ship = -1;
+        pointed_ = -1;
     }
 }
 
@@ -304,7 +306,8 @@ std::int32_t FleetsScreen::icon_at(render::Point at) const {
 
 // What the pointer is on stays scanned until it is on something else.
 void FleetsScreen::scan(render::Point at) {
-    if (const std::int32_t k = own_fleet() ? cell_at(at) : -1; k >= 0) {
+    pointed_ = own_fleet() ? cell_at(at) : -1;
+    if (const std::int32_t k = pointed_; k >= 0) {
         state_.hover_ship = k;
         state_.hover_star = -1;
         state_.hover_icon = -1;
@@ -536,6 +539,28 @@ Transition FleetsScreen::click_star(std::size_t star) {
     }
     after_ = After::move;
     return Transition::stay();
+}
+
+bool FleetsScreen::mark(FleetMark what) {
+    if (!own_fleet() || state_.mode != FleetsMode::orders) {
+        return false;
+    }
+    std::vector<bool> listed(ships_in(view_, state_), false);
+    for (const std::size_t k : fleets_listed(view_, state_)) {
+        listed[k] = true;
+    }
+    auto marks = fleet_marks(view_.ships[static_cast<std::size_t>(state_.icon)], what, state_.selected,
+                             pointed_ >= 0 ? std::optional{static_cast<std::size_t>(pointed_)} : std::nullopt, listed);
+    if (!marks) {
+        return false;
+    }
+    state_.selected = std::move(*marks);
+    plan_trip();
+    return true;
+}
+
+Transition FleetsScreen::send_to(std::size_t star) {
+    return state_.mode == FleetsMode::orders && star < view_.stars.size() ? click_star(star) : Transition::stay();
 }
 
 void FleetsScreen::set_mode(FleetsMode mode) {

@@ -298,6 +298,21 @@ void Comforts::run(ui::ComfortAction action) {
                 stack_.request(start_run(session_, *map));
             }
             return;
+        case ui::ComfortAction::mark_all:
+            mark_ships(ui::FleetMark::all);
+            return;
+        case ui::ComfortAction::mark_none:
+            mark_ships(ui::FleetMark::none);
+            return;
+        case ui::ComfortAction::mark_armed:
+            mark_ships(ui::FleetMark::armed);
+            return;
+        case ui::ComfortAction::mark_class:
+            mark_ships(ui::FleetMark::one_class);
+            return;
+        case ui::ComfortAction::same_destination:
+            send_to_last_destination();
+            return;
         default:
             open(action);
             return;

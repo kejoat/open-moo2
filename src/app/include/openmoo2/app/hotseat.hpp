@@ -28,6 +28,7 @@ struct SeatView {
     std::shared_ptr<std::size_t> report_tab = std::make_shared<std::size_t>(0);
     std::shared_ptr<ui::ColonyScroll> colony_scroll = std::make_shared<ui::ColonyScroll>();
     Session::FleetFilters fleet_filters{};
+    std::optional<std::uint16_t> last_destination{};
     std::shared_ptr<ui::DesignScreenMemory> design_memory = std::make_shared<ui::DesignScreenMemory>();
     MessageLog log{};           // his message log (#293): nobody else reads it
     bool fleets_noted = false;  // the fleets he knows at his colonies are taken (note_known_fleets)
