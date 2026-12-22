@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdlib>
+#include <limits>
 #include <vector>
 
 #include "openmoo2/render/blend.hpp"
@@ -146,6 +147,34 @@ CalmFlashes::CalmFlashes(const Surface& surface) {
     }
 }
 
+namespace {
+
+// The palette entry for a weakened flash: `flash` over `under`. A palette may have no entry near the usual mix (a wide
+// yellow beam then came out in purple and grey stripes), so nearby shares are tried too: the colour counts most.
+std::uint8_t weakened(const formats::Vga6Palette& palette, const formats::Vga6& flash, const formats::Vga6& under) {
+    constexpr int kFarthestShare = 25;
+    std::uint8_t best = 0;
+    int best_miss = std::numeric_limits<int>::max();
+    for (int off = -kFarthestShare; off <= kFarthestShare; off += 5) {
+        const int share = kCalmFlashPercent + off;
+        const auto mix = [share](int a, int b) { return (a * share + b * (100 - share) + 50) / 100; };
+        const int r = mix(flash.r, under.r);
+        const int g = mix(flash.g, under.g);
+        const int b = mix(flash.b, under.b);
+        for (std::size_t i = 0; i < 255; ++i) {  // entry 255 is never searched, as in the original
+            const formats::Vga6& c = palette[i];
+            const int miss = (c.r - r) * (c.r - r) + (c.g - g) * (c.g - g) + (c.b - b) * (c.b - b) + off * off / 8;
+            if (miss < best_miss) {
+                best_miss = miss;
+                best = static_cast<std::uint8_t>(i);
+            }
+        }
+    }
+    return best;
+}
+
+}  // namespace
+
 void CalmFlashes::soften(Surface& surface) const {
     if (!before_ || before_->size().w != surface.width()) {
         return;
@@ -155,16 +184,13 @@ void CalmFlashes::soften(Surface& surface) const {
     std::vector<std::int16_t> mixed(256 * 256, -1);
     const auto old = before_->pixels();
     const auto now = surface.pixels().pixels();
-    const auto mix = [](int a, int b) { return (a * kCalmFlashPercent + b * (100 - kCalmFlashPercent) + 50) / 100; };
     for (std::size_t i = 0; i < now.size() && i < old.size(); ++i) {
         if (now[i] == old[i]) {
             continue;
         }
         std::int16_t& slot = mixed[static_cast<std::size_t>(now[i]) * 256 + old[i]];
         if (slot < 0) {
-            const formats::Vga6& a = palette[now[i]];
-            const formats::Vga6& b = palette[old[i]];
-            slot = render::closest_colour(palette, mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b));
+            slot = weakened(palette, palette[now[i]], palette[old[i]]);
         }
         now[i] = static_cast<std::uint8_t>(slot);
     }

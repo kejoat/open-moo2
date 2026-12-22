@@ -305,6 +305,21 @@ TEST_CASE("access: off, the battle's additions change no pixel", "[ui][access]")
     CHECK(std::ranges::equal(surface.pixels().pixels(), before));
 }
 
+TEST_CASE("access: a calm flash keeps its colour when the palette has no entry at the usual share", "[ui][access]") {
+    formats::Vga6Palette palette{};  // black, a bright and a darker yellow, and a purple near the usual mix
+    palette[1] = {60, 60, 10};
+    palette[2] = {42, 42, 7};
+    palette[3] = {33, 22, 22};
+    ui::Surface surface;
+    surface.set_palette(palette);
+    surface.fill(0);
+    const Switches on({.calm = true});
+    const ui::CalmFlashes flashes(surface);
+    surface.pixels().put({5, 5}, 1);
+    flashes.soften(surface);
+    CHECK(surface.pixels().at({5, 5}) == 2);
+}
+
 TEST_CASE("access: calm flashes are weaker and the lost part of a bar is a line", "[ui][access]") {
     ui::Surface surface;
     surface.set_palette(cube());
