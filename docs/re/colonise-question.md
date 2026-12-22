@@ -167,6 +167,8 @@ target planet edited to four climate / scenery / size / gravity / mineral / spec
   climate word; the original takes a fixed two-word format for language 4), E 0x1F (the owner's maximum population of the
   planet, the economy routine 0xe0b4f), E 0x176 (mineral word), the gravity word, and for a planet special E 0x46 with the
   special's word (y 140). The word numbers are those of `ui/planet_words.hpp`.
+  A capture of the running original can show two frames at once (one had rows of frame 17 above and the shadow of frame 18 below): the frame
+  was caught while it was drawn, each part equals its frame (#235).
 * **Sounds:** `SOUND.LBX` 58 when the following frame number is 1 and 2 (the two landers' descent), 57 at 57 and 62 (touchdown;
   the matching descent voice is faded out first). On leaving all four voices fade (*static*).
 * **End:** one hidden field over the screen: any **left click** ends the scene, also in the middle of the animation, and so does a **right click** (*verified* 2026-12-18, #224: a right click on the finished scene opened the star name prompt); a key does nothing (*verified* 2026-12-18, #219: keys sent to the scene changed nothing, after a click the first key edited the default name: it is appended, not replaced; the prompt

@@ -54,7 +54,7 @@ map), 1 the ship page's box (330 x 189, the icon grid and its scroll bar), 2 the
 the ship tab (150 x 23 and 140 x 23, two frames: normal, chosen), 5 and 6 the scroll arrows, 7 and 8 the star arrows (prev, next:
 35 x 21), 9, 10, 11 HIRE, POOL, DISMISS (74 x 27, two frames), 12 RETURN (80 x 27), 13 the cancel-hire button, 14 and 15 the selection
 frames, 16 the scroll animation, 17 the hire-replace picture (237 x 30), 18, 19, 20 the **dull** HIRE, POOL, DISMISS (74 x 27, one
-frame), 21 + record the portrait (73 x 88), 88 + skill / 2 the skill icons (16 x 16, 27 of them), 115..129 small ship icons (animated),
+frame), 21 + record the portrait (73 x 88), 88 + skill / 2 the skill icons (16 x 16, 27 of them), 115..129 the map's small fleet icons,
 130..140 the star markers of the map (5 x 5, the same classes as the planets list), 141 and 142 the panel windows (292 x 109, used
 by the hire popup), 143 + record the **darkened** portraits (73 x 88).
 
@@ -161,12 +161,12 @@ the earlier note, which was never compared): the **scanned star** (the star the 
 leaves) is boxed in colour `0x71`; on the colony page the **displayed star** is boxed in `0x6E + flash` when it is also the chosen
 star, else in `0x1E` (*static*, see "Flash").
 
-**Small fleet icons:** the icons of the fleets screen's map ([`fleets-screen.md`](fleets-screen.md) "Small map": same pictures,
-same slot rule, here with the box x 306, y 235, 318 x 169 and the divisors 506000 / 318 and 400000 / 169) are drawn over the stars
-on both pages, the last icon of the list first. *Verified* positions (every icon of a 30-icon save, both pages). **Frames:** the
-captures show other frames than the fleets screen's frame 0 on several icons (a frame number per picture that grows while the
-screen is open, not reproduced: the remake draws frame 0 and lets only the shown fleet's icon blink); the data tests ignore those
-icon rectangles.
+**Small fleet icons:** positions and slot rule of the fleets screen's map ([`fleets-screen.md`](fleets-screen.md) "Small map", here with the
+box x 306, y 235, 318 x 169 and the divisors 506000 / 318 and 400000 / 169), drawn over the stars on both pages, the last icon of
+the list first. The **pictures are this screen's own**: entry 115 + picture number (colours 0..7, 123 for owner 8, 124..129 for the
+monsters), 8 frames (monsters 7), the same shapes as entry 19 + of the fleets screen in brighter colours. All icons show frame 0; only the
+shown fleet's icon of the ship page blinks. *Verified* 2026-12-22 (#235: every icon of four captures of one save with six colours, pixel-equal; the
+earlier note of "other frames" came from comparing with the fleets screen's pictures).
 
 ## Scanned star and the click on a star (issue #154)
 
@@ -246,11 +246,10 @@ variable, the explored bit set on the colony stars):
 | the seven earlier cases, now with the system display | the box (300, 10 .. 199) no longer ignored | 0 differ (the live2 colony page includes the fleet strip icon) |
 | colony page, 6 stars | sun class, 1..5 planets, gas giants, asteroid fields, own and foreign markers, wormhole text | 0 differ for 4 stars; one star 1 pixel, one star 175 pixels (still under study, see "Open") |
 | colony page, hover on a planet | brackets and info box | 0 differ |
-| colony page, hover on a map star | box 0x71, line under the map in the holder's colour | 0 differ outside the fleet icon rectangles |
-| ship page, 3 ships | grid cells, ship pictures, thumb in the picture | 0 differ outside the fleet icon rectangles |
+| colony page, hover on a map star | box 0x71, line under the map in the holder's colour | 0 differ |
+| ship page, 3 ships | grid cells, ship pictures, thumb in the picture | 0 differ |
 
-Ignored regions: the capture's mouse pointer, the flashing star box (it shows any flash value), the animated small fleet icons
-(frames, see "Star map"), and one pixel of the Spy skill icon whose stored value 255
+Ignored regions: the capture's mouse pointer, the flashing star box (it shows any flash value), and one pixel of the Spy skill icon whose stored value 255
 shows as grey (138, 138, 146) in the capture where the palette 0 of `FONTS.LBX` has white (the screen palette differs from palette
 0 in index 255; the cause is not known).
 
@@ -332,7 +331,7 @@ then holds them. The remake does the same in both modes (`save::set_leader_title
 - The planet rotation counter and the extra cases: one of six stars of the colony page differs in 175 pixels and one in 1 pixel
   (a planet whose frame phase is not the common counter's, hypothesis; to be measured).
 - The monster-sighting variant, the gate icons (no capture).
-- The small fleet icons' frames (see "Star map"); the movement lines of the ship page's map; the fleet icon of the ship page.
+- The movement lines of the ship page's map; the fleet icon of the ship page.
 - The arrows' stack order on the ship page.
 - The **initial star** of the colony page (the original: the star variable the opening screen left, the remake: the capital's).
 - One of the two recorded German question boxes: the first of three lines stands 1 px further left in the original; the other lines, the
