@@ -31,6 +31,11 @@ constexpr std::int32_t kShadeFade = 128;  // columns over which the copy finds b
 constexpr std::int32_t kShadeSeen = 6;    // a smaller difference is not seen
 constexpr std::int32_t kShadeFull = 32;   // from here on the two sides are different things (water and rock), not
 constexpr std::int32_t kShadeNone = 64;   // one ground in different light: less and less is taken over
+// A landmark (a bright hill) would be seen twice, so the copy shows less of what is lighter than its rows.
+constexpr std::int32_t kRowsY = 10;         // rows above and below that count
+constexpr std::int32_t kStandsOut = 12;     // so much lighter is ordinary ground; of the rest a part is left:
+constexpr std::int32_t kStandsOutLeft = 5;  // one part of so many
+constexpr std::int32_t kDimFade = 48;       // columns behind the cut over which this begins
 
 // The picture as indices and colours, with fast mean colours of its ground.
 class Ground {
@@ -65,8 +70,9 @@ public:
         }
         for (std::int32_t y = 0; y < kH; ++y) {
             for (std::int32_t x = 0; x < kW; ++x) {
-                shades_[at(x, y)] = mean(sums, x, y);
+                shades_[at(x, y)] = mean(sums, {x - kMeanX, x + kMeanX + 1}, {y - kMeanY, y + kMeanY + 1});
             }
+            row_light_[static_cast<std::size_t>(y)] = light(mean(sums, {0, kW}, {y - kRowsY, y + kRowsY + 1}));
         }
     }
 
@@ -76,6 +82,17 @@ public:
 
     // The mean colour of the ground round a place.
     [[nodiscard]] const Colour& shade(std::int32_t x, std::int32_t y) const { return shades_[at(x, y)]; }
+
+    // How light a place is and how light it is in a copy, both 0 .. 255 and the same for ordinary ground.
+    struct Dimmed {
+        std::int32_t from = 0;
+        std::int32_t to = 0;
+    };
+    [[nodiscard]] Dimmed dimmed(std::int32_t x, std::int32_t y) const {
+        const std::int32_t own = light(shade(x, y));
+        const std::int32_t ordinary = row_light_[static_cast<std::size_t>(y)] + kStandsOut;
+        return {own, own <= ordinary ? own : ordinary + (own - ordinary) / kStandsOutLeft};
+    }
 
     // The picture's own colour that is closest.
     [[nodiscard]] std::uint8_t closest(const Colour& wanted) const {
@@ -98,6 +115,7 @@ public:
 
 private:
     using Sum = std::array<std::int32_t, 4>;  // red, green, blue, ground pixels
+    static std::int32_t light(const Colour& c) { return (2 * c[0] + 5 * c[1] + c[2]) / 8; }
     static std::size_t cells(std::int32_t w, std::int32_t h) {
         return static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
     }
@@ -108,11 +126,15 @@ private:
         return static_cast<std::size_t>(y) * static_cast<std::size_t>(kW + 1) + static_cast<std::size_t>(x);
     }
 
-    static Colour mean(const std::vector<Sum>& sums, std::int32_t x, std::int32_t y) {
-        const std::int32_t x1 = std::max(0, x - kMeanX);
-        const std::int32_t x2 = std::min(kW, x + kMeanX + 1);
-        const std::int32_t y1 = std::max(0, y - kMeanY);
-        const std::int32_t y2 = std::min(kH, y + kMeanY + 1);
+    struct Range {
+        std::int32_t from = 0;
+        std::int32_t end = 0;
+    };
+    static Colour mean(const std::vector<Sum>& sums, Range columns, Range rows) {
+        const std::int32_t x1 = std::max(0, columns.from);
+        const std::int32_t x2 = std::min(kW, columns.end);
+        const std::int32_t y1 = std::max(0, rows.from);
+        const std::int32_t y2 = std::min(kH, rows.end);
         Sum s{};
         for (std::size_t c = 0; c < s.size(); ++c) {
             s[c] =
@@ -125,6 +147,7 @@ private:
     render::Framebuffer8 pixels_;
     std::vector<std::uint8_t> is_ground_;
     std::vector<Colour> shades_;
+    std::array<std::int32_t, static_cast<std::size_t>(kH)> row_light_{};
     std::array<Colour, 256> colours_{};
     std::array<bool, 256> used_{};
 };
@@ -244,15 +267,17 @@ std::vector<Colour> shade_steps(const Ground& g, const LandscapeJoin& join) {
     return out;
 }
 
-// The colour of the copy `away` columns behind the cut.
-std::uint8_t shaded(const Ground& g, std::uint8_t index, const Colour& light, std::int32_t away) {
-    if (away >= kShadeFade) {
-        return index;
-    }
+// The colour of the copy of a place, `away` columns behind the cut.
+std::uint8_t shaded(const Ground& g, render::Point place, const Colour& light, std::int32_t away) {
+    const std::uint8_t index = g.index(place.x, place.y);
+    const Ground::Dimmed dim = g.dimmed(place.x, place.y);
+    const std::int32_t fade = std::max(0, kShadeFade - away);
+    const std::int32_t part = std::min(away, kDimFade);
     Colour wanted = g.colour(index);
     std::int32_t most = 0;
     for (std::size_t c = 0; c < 3; ++c) {
-        const std::int32_t change = light[c] * (kShadeFade - away) / kShadeFade;
+        const std::int32_t less = wanted[c] * (dim.from - dim.to) * part / (std::max(1, dim.from) * kDimFade);
+        const std::int32_t change = light[c] * fade / kShadeFade - less;
         wanted[c] = std::clamp(wanted[c] + change, 0, 255);
         most = std::max(most, std::abs(change));
     }
@@ -296,10 +321,9 @@ render::Sprite continue_landscape(const render::Sprite& picture, const formats::
                                     .count = 0});
                 open = true;
             }
-            const std::uint8_t own = g.index(from, y);
-            out.bytes.push_back(right  ? shaded(g, own, light, x - cut)
-                                : left ? shaded(g, own, back, cut - join.step - 1 - x)
-                                       : own);
+            out.bytes.push_back(right  ? shaded(g, {from, y}, light, x - cut)
+                                : left ? shaded(g, {from, y}, back, cut - join.step - 1 - x)
+                                       : g.index(from, y));
             ++out.runs.back().count;
         }
     }

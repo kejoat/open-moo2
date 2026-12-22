@@ -211,6 +211,42 @@ TEST_CASE("wide landscape: the picture keeps its pixels between the cuts and get
     CHECK(std::abs(straight) > 3 * std::abs(joined));
 }
 
+TEST_CASE("wide landscape: a bright hill is less bright in the copies", "[ui][colony][wide]") {
+    render::Sprite picture = hills(97, 0);
+    const auto at_hill = [](std::int32_t x, std::int32_t y) { return x >= 120 && x < 200 && y >= 270 && y < 310; };
+    for (std::int32_t y = 270; y < 310; ++y) {
+        for (std::int32_t x = 120; x < 200; ++x) {
+            pixel(picture, x, y) = static_cast<std::uint8_t>(pixel(picture, x, y) + 120);
+        }
+    }
+    const formats::Vga6Palette palette = greys();
+    const ui::LandscapeJoin join = ui::join_landscape(picture, palette);
+    const render::Framebuffer8 original = drawn(picture);
+    const render::Framebuffer8 fb = drawn(ui::continue_landscape(picture, palette));
+    std::int64_t hill = 0;
+    std::int64_t ground = 0;
+    std::int64_t hill_copy = 0;
+    std::int64_t pixels = 0;
+    for (std::int32_t y = 280; y < 300; ++y) {
+        const std::int32_t cut = join.cut[static_cast<std::size_t>(y)];
+        for (std::int32_t x = 140; x < 180; ++x) {
+            REQUIRE(at_hill(x, y));
+            if (x + join.step < cut + 48) {
+                continue;  // the change begins at the cut
+            }
+            ++pixels;
+            hill += original.at({x, y});
+            ground += original.at({x + 194, y});  // the same place of the pattern
+            hill_copy += fb.at({ui::kLandscapeRoom + x + join.step, y});
+            REQUIRE(fb.at({ui::kLandscapeRoom + x, y}) == original.at({x, y}));
+        }
+    }
+    REQUIRE(pixels > 100);
+    CHECK(hill - ground > 100 * pixels);
+    CHECK(hill_copy - ground < 60 * pixels);
+    CHECK(hill_copy > ground);  // still a hill
+}
+
 TEST_CASE("wide colony: roads and buildings that the picture's edge cuts off get their other end",
           "[ui][colony][wide]") {
     ui::ColonyLayout layout;

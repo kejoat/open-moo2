@@ -19,6 +19,11 @@ constexpr unsigned kOutline = 4;  // all eight directions, black
 constexpr std::array<std::uint8_t, formats::kFontColourSlots> kColours{0xF8, 0xFE, 0xFD, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF};
 constexpr std::int32_t kTextCentre = 331, kTextWidth = 550, kTextMiddle = 445;
 
+// The screen on the wall that the studio's right edge cuts off, and the bare wall left of it.
+constexpr render::Rect kCutScreen{588, 209, 52, 49};
+constexpr std::int32_t kScreenEnd = 8;     // columns the mirror image adds to it: its frame and a little of its picture
+constexpr std::int32_t kWallColumns = 18;  // plain columns between it and the next screen
+
 // The text's top row: centred on a fixed row; two and three rows count a little less, longer texts more. The original's
 // height is one less than rows x line pitch (verified with texts of one to four rows).
 [[nodiscard]] std::int32_t text_top(std::int32_t height) noexcept {
@@ -69,6 +74,21 @@ Expected<std::shared_ptr<const NewsArt>, std::string> load_news_art(Assets& asse
     return std::shared_ptr<const NewsArt>{std::move(art)};
 }
 
+void prepare_news_side(render::Framebuffer8& studio) {
+    const std::int32_t edge = kCutScreen.x + kCutScreen.w;
+    for (std::int32_t y = kCutScreen.y; y < kCutScreen.y + kCutScreen.h; ++y) {
+        for (std::int32_t k = 0; k < kScreenEnd; ++k) {  // its left end, mirrored: the right one
+            studio.put({edge - kScreenEnd + k, y}, studio.at({kCutScreen.x + k, y}));
+        }
+        // The wall goes to and fro, so that it meets itself everywhere.
+        for (std::int32_t x = kCutScreen.x; x < edge - kScreenEnd; ++x) {
+            const std::int32_t n = (x - kCutScreen.x) % (2 * kWallColumns);
+            const std::int32_t back = n < kWallColumns ? n : 2 * kWallColumns - 1 - n;
+            studio.put({x, y}, studio.at({kCutScreen.x - 1 - back, y}));
+        }
+    }
+}
+
 void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page) {
     const std::size_t n = page / 2;
     if (n >= art.stories.size()) {
@@ -112,6 +132,8 @@ NewsScreen::NewsScreen(std::shared_ptr<const NewsArt> art, bool animated) : art_
 void NewsScreen::draw_frame() {
     if (art_ && state_.frame < art_->frames.size() && art_->frames[state_.frame]) {
         render::draw_sprite(picture_, *art_->frames[state_.frame], {0, 0}, nullptr);
+        side_ = picture_;
+        prepare_news_side(side_);
     }
 }
 
