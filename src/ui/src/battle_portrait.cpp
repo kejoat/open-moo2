@@ -9,6 +9,7 @@
 
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/combat.hpp"
+#include "openmoo2/ui/battle_access.hpp"
 #include "tactical_sprites.hpp"
 
 namespace openmoo2::ui {
@@ -199,7 +200,8 @@ void draw_battle_portrait(Surface& surface, const BattlePortraitArt& art, const 
     surface.draw(out, at);
     if (ships.i16(index, sf::speed) < 1) {
         constexpr std::int32_t kMiddle = 0x2D, kImmobileY = 0x46;
-        const render::TextStyle style = text_style(1, 0x48, 0x4A);
+        render::TextStyle style = text_style(1, 0x48, 0x4A);
+        access_battle_text(surface, style, false, false);  // red: orange with `line_colours`
         const std::string text = art.texts.message(kImmobile);
         print(style, kMiddle - render::text_width(*art.fonts, style, text) / 2, kImmobileY, text);
     }

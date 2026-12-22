@@ -7,6 +7,8 @@
 #include <iterator>
 #include <utility>
 
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/tactical_boarding.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
 
@@ -382,6 +384,7 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
     }
     panel.view_x = in_panel != nullptr ? in_panel->setup.view_x : setup.view_x;
     panel.view_cells = surface.width() / kTacticalCell;
+    panel.viewer = setup.viewer;
     // The computer's turn with a ship of a human player: the word that also stands for the missile warning is 2.
     const bool of_human = state.current >= 0 && state.current < state.combat.count &&
                           state.combat.ships.u8(state.current, sf::owner) < 8 &&
@@ -437,7 +440,12 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
     }
     surface.clear_clip();
     if (frame.boarding && art.panel != nullptr) {
-        draw_tactical_boarding(surface, *art.panel, *frame.boarding);
+        const auto box = [&](Surface& on) { draw_tactical_boarding(on, *art.panel, *frame.boarding); };
+        if (access_look().large_boxes) {  // any click closes it, wherever it is
+            static_cast<void>(draw_zoomed_box(surface, box));
+        } else {
+            box(surface);
+        }
     }
 }
 

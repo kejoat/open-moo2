@@ -9,6 +9,8 @@
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
 
@@ -333,12 +335,14 @@ void draw_colony_popup(Surface& surface, const ColonyPopupArt& art, const sim::C
     if (view.bombs >= 0) {
         right(art.bomb, count_text(bombing == nullptr ? art.estimate : art.strikes, view.bombs));
     }
+    const CalmFlashes calm(surface);
     for (const PopupFlash& f : flashes) {
         const auto& pictures = f.bio ? art.bio_cloud : art.explosion;
         if (f.frame < pictures.size() && pictures[f.frame]) {
             surface.draw(*pictures[f.frame], f.at);
         }
     }
+    calm.soften(surface);
     const sim::ColonyPopupButtons list = sim::colony_popup_buttons(view, bombing);
     for (int k = 0; k < list.count; ++k) {
         const ColonyPopupButton b = list.list.at(static_cast<std::size_t>(k));
@@ -538,7 +542,8 @@ void AttackNoticeScreen::draw(Surface& surface) {
     }
     // The lights step 0..6 and back, one frame per pass of the box's loop (two timer ticks, as on the other screens).
     const std::size_t phase = light_passes_ % (2 * (kWarningBoxFrames - 1));
-    const std::size_t frame = phase < kWarningBoxFrames ? phase : 2 * (kWarningBoxFrames - 1) - phase;
+    const std::size_t step = phase < kWarningBoxFrames ? phase : 2 * (kWarningBoxFrames - 1) - phase;
+    const std::size_t frame = access_look().calm ? kWarningBoxFrames - 1 : step;  // held, all lights on
     draw_warning_box(surface, *art_, *fonts_, text_, frame);
 }
 

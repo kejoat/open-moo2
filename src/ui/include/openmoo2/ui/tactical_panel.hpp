@@ -154,6 +154,7 @@ struct TacticalPanel {
     };
     std::vector<System> systems{};
     std::array<bool, kTacticalButtonCount> pressed{};
+    int viewer = -1;  // the side of the player at the screen: the radar's signs (#297); -1 = not known
     // The columns of the map the radar frames: the battle's own view (no value) or the one of a wide canvas.
     std::optional<std::int32_t> view_x{};
     std::int32_t view_cells = 32;

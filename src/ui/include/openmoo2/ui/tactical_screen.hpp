@@ -31,6 +31,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/tactical_effects.hpp"
 #include "openmoo2/ui/tactical_options.hpp"
@@ -322,7 +323,8 @@ private:
     std::optional<render::Point> mouse_{};
     bool specials_ = false;  // the specials tab of the panel
     TacticalOptionsPanel options_{};
-    bool fast_ = false;       // no pauses between the computer's ships (key z)
+    std::optional<BoxZoom> options_zoom_{};  // where the panel was drawn enlarged (#297, larger boxes)
+    bool fast_ = false;                      // no pauses between the computer's ships (key z)
     bool scan_open_ = false;  // the window of a scanned ship is open: the panel shows nothing under the pointer
     int scrolled_ = 0;        // passes the pointer has been at the screen's edge
     bool ended_ = false;

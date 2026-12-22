@@ -9,9 +9,10 @@
 namespace openmoo2::ui {
 namespace {
 
-constexpr std::array<std::string_view, 12> kBoxes{"help-box",      "confirm-box",   "notice-box",    "warning-box",
+constexpr std::array<std::string_view, 13> kBoxes{"help-box",      "confirm-box",   "notice-box",    "warning-box",
                                                   "key-help",      "tax-box",       "freighter-box", "planet-choice",
-                                                  "leader-notice", "research-help", "combat-report", "battle-attacked"};
+                                                  "leader-notice", "research-help", "combat-report", "battle-attacked",
+                                                  "tactical-board"};
 
 constexpr std::int32_t kMostFactor = 3;
 
@@ -37,7 +38,7 @@ std::optional<BoxZoom> zoom_for(render::Rect box, render::Size picture) noexcept
                    .factor = factor};
 }
 
-std::optional<BoxZoom> draw_zoomed_box(Surface& surface, const std::function<void(Surface&)>& draw) {
+std::optional<BoxZoom> draw_zoomed_box(Surface& surface, const std::function<void(Surface&)>& draw, ZoomCopy copy) {
     const Surface below = surface;
     // Drawn twice, over pictures that differ in every pixel: what is equal afterwards, the box has painted.
     Surface other = surface;
@@ -70,8 +71,10 @@ std::optional<BoxZoom> draw_zoomed_box(Surface& surface, const std::function<voi
     surface.pixels() = below.pixels();
     for (std::int32_t y = 0; y < zoom->dest.h; ++y) {
         for (std::int32_t x = 0; x < zoom->dest.w; ++x) {
-            surface.pixels().put({zoom->dest.x + x, zoom->dest.y + y},
-                                 drawn.pixels().at({zoom->box.x + x / zoom->factor, zoom->box.y + y / zoom->factor}));
+            const render::Point from{zoom->box.x + x / zoom->factor, zoom->box.y + y / zoom->factor};
+            if (copy == ZoomCopy::box || drawn.pixels().at(from) == other.pixels().at(from)) {
+                surface.pixels().put({zoom->dest.x + x, zoom->dest.y + y}, drawn.pixels().at(from));
+            }
         }
     }
     return zoom;

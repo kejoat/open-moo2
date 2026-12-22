@@ -38,6 +38,9 @@ void draw_empire_sign(Surface& surface, render::Point centre, std::size_t colour
 // or orange of the palette at hand, with `signs` the second kind dashed. `original` else.
 [[nodiscard]] render::LinePattern access_line(const Surface& surface, bool good,
                                               const render::LinePattern& original) noexcept;
+// The same in four steps from dim (0) to bright (3), for texts.
+[[nodiscard]] std::uint8_t access_shade(const Surface& surface, bool good, std::size_t step,
+                                        std::uint8_t original) noexcept;
 // The index of a mark that is green ("good") or red in the original look.
 [[nodiscard]] std::uint8_t access_mark(const Surface& surface, bool good, std::uint8_t original) noexcept;
 

@@ -12,6 +12,7 @@
 #include <set>
 
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/comfort_layer.hpp"
 #include "openmoo2/ui/map_values.hpp"
@@ -233,4 +234,94 @@ TEST_CASE("access: the enlarged box takes clicks where it is seen", "[ui][access
     click.pos = {5, 5};  // beside it: as it is
     stack.handle(click);
     CHECK(clicked == render::Point{5, 5});
+}
+
+TEST_CASE("access: the battle's lines in blue and orange stay apart, off they keep their colours", "[ui][access]") {
+    ui::Surface surface;
+    surface.set_palette(cube());
+    render::TextStyle original;
+    original.colours.fill(9);
+    render::TextStyle style = original;
+    ui::access_battle_text(surface, style, true, false);
+    CHECK(style.colours == original.colours);
+    const Switches on({.line_colours = true});
+    render::TextStyle out = original;
+    ui::access_battle_text(surface, out, false, false);
+    for (const bool bright : {false, true}) {
+        render::TextStyle good = original;
+        ui::access_battle_text(surface, good, true, bright);
+        for (const std::size_t slot : {std::size_t{0}, std::size_t{1}}) {
+            for (const Eye eye : {Eye::normal, Eye::protan, Eye::deutan, Eye::tritan}) {
+                INFO("bright " << bright << " slot " << slot << " eye " << static_cast<int>(eye));
+                CHECK(distance(surface.palette()[good.colours[slot]], surface.palette()[out.colours[slot]], eye) >
+                      40.0);
+            }
+        }
+    }
+}
+
+TEST_CASE("access: the marks of the battle's lists and the radar differ by shape", "[ui][access]") {
+    constexpr std::array kMarks{ui::BattleMark::none, ui::BattleMark::reaches, ui::BattleMark::used,
+                                ui::BattleMark::out};
+    for (std::size_t a = 0; a < kMarks.size(); ++a) {
+        for (std::size_t b = a + 1; b < kMarks.size(); ++b) {
+            int differ = 0;
+            for (std::int32_t y = 0; y < ui::kBattleMarkSize; ++y) {
+                for (std::int32_t x = 0; x < ui::kBattleMarkSize; ++x) {
+                    differ += ui::battle_mark_pixel(kMarks[a], x, y) != ui::battle_mark_pixel(kMarks[b], x, y) ? 1 : 0;
+                }
+            }
+            INFO("marks " << a << " and " << b);
+            CHECK(differ >= 6);
+        }
+    }
+    CHECK_FALSE(ui::radar_crossed(false));
+    const Switches on({.signs = true});
+    CHECK(ui::radar_crossed(false));
+    CHECK_FALSE(ui::radar_crossed(true));
+    for (std::int32_t size = 2; size <= 5; ++size) {  // a cross is no square: it leaves a side's middle out
+        const std::int32_t cross = ui::radar_cross_size(size);
+        CHECK(cross >= 3);
+        CHECK(ui::radar_cross_pixel(cross, 0, 0));
+        CHECK_FALSE(ui::radar_cross_pixel(cross, cross / 2, 0));
+    }
+}
+
+TEST_CASE("access: off, the battle's additions change no pixel", "[ui][access]") {
+    ui::Surface surface;
+    surface.set_palette(cube());
+    surface.fill(3);
+    const auto now = surface.pixels().pixels();
+    const std::vector<std::uint8_t> before(now.begin(), now.end());
+    ui::draw_battle_sign(surface, {100, 100}, 2, 1);
+    ui::draw_battle_mark(surface, {50, 50}, ui::BattleMark::out, 7);
+    ui::draw_radar_current(surface, {200, 200}, 3);
+    ui::draw_lost_bar(surface, {10, 10, 30, 14});
+    const ui::CalmFlashes flashes(surface);
+    surface.pixels().fill_rect({0, 0, 20, 20}, 216);
+    flashes.soften(surface);
+    CHECK(surface.pixels().at({5, 5}) == 216);
+    surface.pixels().fill_rect({0, 0, 20, 20}, 3);
+    CHECK(std::ranges::equal(surface.pixels().pixels(), before));
+}
+
+TEST_CASE("access: calm flashes are weaker and the lost part of a bar is a line", "[ui][access]") {
+    ui::Surface surface;
+    surface.set_palette(cube());
+    const std::uint8_t black = 1, white = 216;
+    surface.fill(black);
+    const Switches on({.signs = true, .calm = true});
+    const ui::CalmFlashes flashes(surface);
+    surface.pixels().put({5, 5}, white);
+    flashes.soften(surface);
+    const std::uint8_t mixed = surface.pixels().at({5, 5});
+    CHECK(mixed != white);
+    CHECK(mixed != black);  // weaker, not gone
+    CHECK(surface.pixels().at({6, 5}) == black);
+    surface.pixels().fill_rect({10, 10, 8, 5}, white);
+    ui::draw_lost_bar(surface, {10, 10, 17, 14});
+    CHECK(surface.pixels().at({12, 12}) == white);
+    CHECK(surface.pixels().at({12, 10}) == 0);
+    CHECK(surface.pixels().at({12, 14}) == 0);
+    CHECK(ui::is_zoomable_box("tactical-board"));
 }

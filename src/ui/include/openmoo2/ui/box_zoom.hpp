@@ -14,6 +14,10 @@
 
 namespace openmoo2::ui {
 
+// What of the box's frame is enlarged: everything in it, or only what the box has painted (a panel with a gap
+// beside its handle would take the map behind it along).
+enum class ZoomCopy : std::uint8_t { box, painted };
+
 struct BoxZoom {
     render::Rect box{};   // where the box draws itself, canvas pixels
     render::Rect dest{};  // where it is shown
@@ -28,7 +32,8 @@ struct BoxZoom {
 [[nodiscard]] std::optional<BoxZoom> zoom_for(render::Rect box, render::Size picture) noexcept;
 
 // Draws the box (`draw` draws it onto the surface it is given) over what `surface` holds, enlarged if it fits.
-[[nodiscard]] std::optional<BoxZoom> draw_zoomed_box(Surface& surface, const std::function<void(Surface&)>& draw);
+[[nodiscard]] std::optional<BoxZoom> draw_zoomed_box(Surface& surface, const std::function<void(Surface&)>& draw,
+                                                     ZoomCopy copy = ZoomCopy::box);
 
 // The point of the box that is shown at `at`; points beside the enlarged box stay as they are (they are beside the
 // box).

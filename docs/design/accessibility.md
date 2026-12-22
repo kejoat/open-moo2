@@ -36,7 +36,39 @@ Not changed, because something else says it too: negative figures (a minus sign)
 up, an arrow down, two lines, "!"), blockade and plague (a word), leader states (a text), the planets list's answers (a
 text), the colonies list's shipped-in food (a ring round the icon). The monsters and invaders have icons of their own.
 
-Open: in tactical and ground combat the two sides are told apart by place and facing; their drawing is unchanged.
+## In the battles
+
+The space battle, its boxes, the ground battle and the popup over a beaten colony. No switch of its own.
+
+| Place | What the colour said | What the switches add |
+|---|---|---|
+| battle map: ships, the colony | the side they fight for | `signs`: the empire's shape in the lower left corner of their cells; none for monsters, none for a hidden ship the player may not see; a captured ship takes its new side's |
+| battle map: fighter stacks | the side | `signs`: the shape at the stack |
+| portraits of the panel | the side of the ship shown | `signs`: the shape in the lower right corner of the window |
+| radar: ship blobs | the side (ramp of the pictures) | `signs`: ships that are not the viewer's are diagonal crosses, the viewer's stay squares |
+| weapon and systems lists | brighter green: reaches the target; red: out of order; the third shade: spent or switched off | `signs`: a triangle, a cross or a ring left of the line; `line_colours`: blue, and orange for out of order |
+| word over a ship that cannot move | red | `line_colours`: orange |
+| damage bars | how much is lost (grey instead of colour) | `signs`: the lost part is a thin line |
+| ground battle: headings of the two boxes | the empire | `signs`: its shape left of the heading |
+
+With `calm`: the current ship's blob on the radar no longer pulses (four white corners say which one it is), the ring
+round the selected ship and the missile warning stand still, the lights of the warning box before a battle are held.
+Explosions, beams, shields and reflecting fields (and in the ground battle the rifle beams and explosions, over a
+colony the bomb hits) are drawn at 55 percent over what lies under them: all of them are still there, and the damage
+numbers, sounds and timing are as ever.
+
+With `large_boxes`: the options panel, the boarding box, the report of a boarding or raid, the questions and messages of
+a battle, each where it fits (the options panel also at 640 columns, the others on a wide canvas).
+
+Left as they are, because shape, place or words say it too: the two boxes of the ground battle and its troops (attack
+left, defence right; each side stays in its half), the troop icons and names, the damage numbers (what the shield took
+stands 20 pixels to the left), missiles and torpedoes (the same pictures for both sides, their direction says where they
+go), the radar's dots for stacks (one colour for all), the move boxes and the grid, the shield arcs (letters), the
+outlines of a shield in the portrait (a side that is gone has none), pressed buttons and tabs (brightness), the pointer
+(its own pictures), the landing scene (one side only) and the target window before a battle. Engines, planets and
+portraits go on moving.
+
+Code: `ui/battle_access.*`; one call at each place in the battle's drawing.
 
 ## Colours
 
