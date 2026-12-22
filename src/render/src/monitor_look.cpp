@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/render/monitor_look.hpp"
+
+#include <algorithm>
+
+namespace openmoo2::render {
+
+MonitorValues monitor_values_for(MonitorValues wanted, std::int32_t shown_w, std::int32_t canvas_w,
+                                 bool cheap) noexcept {
+    const std::int64_t shown = std::int64_t{std::max(shown_w, 0)} * 100;
+    const std::int64_t canvas = std::max(canvas_w, 1);
+    if (shown < canvas * 199) {  // below 2 (a hundredth of play)
+        wanted.scanlines = 0;
+    }
+    if (shown < canvas * 300 || cheap) {
+        wanted.stripes = 0;
+    }
+    if (cheap) {
+        wanted.curve = 0;
+    }
+    return wanted;
+}
+
+GlowGeometry glow_geometry(std::int32_t window_height, bool cheap) noexcept {
+    // 1080p -> 8, 2160p -> 16: even, so the taps (2 window pixels each) tile the cell exactly.
+    std::int32_t divisor = std::clamp((std::max(window_height, 1) + 67) / 135, 4, 32) / 2 * 2;
+    std::int32_t taps = divisor / 2;
+    if (cheap) {
+        divisor = std::min(divisor * 2, 64);
+        taps = std::min(taps, 2);
+    }
+    return {divisor, taps};
+}
+
+void MonitorWatchdog::reset(bool cheap) noexcept {
+    seen_ = 0;
+    counted_ = 0;
+    sum_us_ = 0;
+    cheap_ = cheap;
+}
+
+MonitorWatchdog::Action MonitorWatchdog::feed(std::int64_t frame_us) noexcept {
+    if (budget_us_ <= 0 || frame_us < 0 || frame_us > 250'000) {
+        return Action::none;
+    }
+    if (seen_ < warmup_) {
+        ++seen_;
+        return Action::none;
+    }
+    sum_us_ += frame_us;
+    if (++counted_ < window_) {
+        return Action::none;
+    }
+    last_mean_us_ = sum_us_ / counted_;
+    counted_ = 0;
+    sum_us_ = 0;
+    if (last_mean_us_ <= budget_us_) {
+        return Action::none;
+    }
+    return cheap_ ? Action::switch_off : Action::go_cheap;
+}
+
+}  // namespace openmoo2::render

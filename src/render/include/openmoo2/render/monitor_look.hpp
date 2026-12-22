@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The pure part of the old monitor look (#307, docs/design/monitor-look.md): what of it a window can show, the size of
+// the glow's blur and the watch over the frame time. Adapted from OpenA4's display effects.
+#include <cstdint>
+
+#include "openmoo2/core/monitor_settings.hpp"
+
+namespace openmoo2::render {
+
+// What can be drawn when the picture is `shown_w` window pixels wide and `canvas_w` pixels of the game: scanlines need
+// 2 window pixels for every pixel of the game, colour stripes 3. `cheap`: the slow card's form, without stripes and
+// curve.
+[[nodiscard]] MonitorValues monitor_values_for(MonitorValues wanted, std::int32_t shown_w, std::int32_t canvas_w,
+                                               bool cheap) noexcept;
+
+// Glow target = window size / divisor and the taps per axis of its downsampling blur.
+struct GlowGeometry {
+    std::int32_t divisor = 8;
+    std::int32_t taps = 4;
+    friend bool operator==(const GlowGeometry&, const GlowGeometry&) = default;
+};
+[[nodiscard]] GlowGeometry glow_geometry(std::int32_t window_height, bool cheap) noexcept;
+
+// Fed with the time between two presents: a window of frames slower than the budget first asks for the cheap form,
+// then for no effect at all.
+class MonitorWatchdog {
+public:
+    enum class Action : std::uint8_t { none, go_cheap, switch_off };
+
+    explicit MonitorWatchdog(std::int64_t budget_us = 40'000, int window = 90, int warmup = 60) noexcept
+        : budget_us_(budget_us), window_(window), warmup_(warmup) {}
+    // Starts over (other values, other size). `cheap` = the cheap form is drawn already.
+    void reset(bool cheap) noexcept;
+    // Intervals above 250 ms (a turn's work, a minimised window) do not count.
+    Action feed(std::int64_t frame_us) noexcept;
+    [[nodiscard]] std::int64_t last_mean_us() const noexcept { return last_mean_us_; }
+
+private:
+    std::int64_t budget_us_;
+    int window_;
+    int warmup_;
+    int seen_ = 0;
+    int counted_ = 0;
+    std::int64_t sum_us_ = 0;
+    std::int64_t last_mean_us_ = 0;
+    bool cheap_ = false;
+};
+
+}  // namespace openmoo2::render

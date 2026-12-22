@@ -71,6 +71,7 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
     s.build_lists = stored.build_lists;  // kept, not used: the switch is off
     s.widescreen = Widescreen::off;
     s.save_dir = stored.save_dir;
+    s.monitor = stored.monitor;  // only the finished picture: Classic may have it (#307)
     s.game = stored.game;
     s.overlays = {};  // Classic shows the original's pictures only
     s.comforts = ComfortFeatures::none();
@@ -170,6 +171,16 @@ ComfortParse parse_comfort_settings(std::string_view text) {
             flag(s.auto_save_every_turn);
         } else if (key == "video_letterbox") {
             flag(s.video_letterbox);
+        } else if (key == "monitor_look") {
+            const auto name = std::ranges::find(kMonitorPresetNames, lower(value));
+            if (name != kMonitorPresetNames.end()) {
+                s.monitor.preset = static_cast<MonitorPreset>(name - kMonitorPresetNames.begin());
+            } else {
+                warn("off, light, strong or own");
+            }
+        } else if (const auto part = std::ranges::find(kMonitorParts, key, &MonitorPart::key);
+                   part != kMonitorParts.end()) {
+            number(s.monitor.own.*(part->member), 0, 100);
         } else if (key == "widescreen") {
             const std::string v = lower(value);
             if (v == "off") {
@@ -276,6 +287,13 @@ std::string format_comfort_settings(const ComfortSettings& s) {
     }
     more += "\n# Modern only: own keys (#299), one line per changed action: key_<action> = <key>, <key> or none.\n" +
             format_key_lines(s.keys);
+    more +=
+        "\n# The look of an old monitor: off, light, strong or own. Only the finished picture changes. It needs a "
+        "graphics\n# card. The five values below (0 to 100) are those of `own`.\n";
+    more += std::format("monitor_look = {}\n", kMonitorPresetNames[static_cast<std::size_t>(s.monitor.preset)]);
+    for (const MonitorPart& part : kMonitorParts) {
+        more += std::format("{} = {}\n", part.key, s.monitor.own.*(part.member));
+    }
     std::string remembered;
     if (s.last_rules_classic || s.last_rules_remake) {
         remembered =

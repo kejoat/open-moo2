@@ -61,6 +61,62 @@ constexpr TextLook kLabel{.font = 2,
 constexpr TextLook kHeading{.font = 3, .shade = {22, 22, 25}, .body = {41, 41, 44}, .outline = 4};
 constexpr TextLook kHelp{.font = 2, .shade = {0, 14, 0}, .body = {18, 36, 14}};
 
+constexpr std::array<SettingChoice, 4> kMonitorChoices{{{static_cast<int>(MonitorPreset::off), {"Off", "Aus"}},
+                                                        {static_cast<int>(MonitorPreset::light), {"Light", "Leicht"}},
+                                                        {static_cast<int>(MonitorPreset::strong), {"Strong", "Stark"}},
+                                                        {static_cast<int>(MonitorPreset::own), {"Own", "Eigenes"}}}};
+
+// The look of an old monitor (#307): the preset and its single values (changing one makes it the player's own).
+void add_monitor_rows(std::vector<SettingRow>& rows) {
+    constexpr auto kGroup = SettingGroup::monitor;
+    rows.push_back(
+        {kGroup,
+         SettingKind::choice,
+         {"Look", "Aussehen"},
+         {"The picture as on an old monitor. Only what you see changes. It needs a graphics card.",
+          "Das Bild wie auf einem alten Röhrenmonitor. Nur die Anzeige ändert sich. Braucht eine Grafikkarte."},
+         [](const ComfortSettings& v) { return static_cast<int>(v.monitor.preset); },
+         [](ComfortSettings& v, int preset) {
+             v.monitor.preset = static_cast<MonitorPreset>(std::clamp(preset, 0, static_cast<int>(MonitorPreset::own)));
+         },
+         kMonitorChoices,
+         {},
+         "monitor"});
+    const auto part = [&](Bilingual label, Bilingual help, int MonitorValues::* member) {
+        rows.push_back({kGroup,
+                        SettingKind::volume,
+                        label,
+                        help,
+                        [member](const ComfortSettings& v) { return v.monitor.values().*member; },
+                        [member](ComfortSettings& v, int percent) {
+                            v.monitor.set(member, std::clamp(percent, kVolumeMin, kVolumeMax));
+                        },
+                        {},
+                        {},
+                        "monitor"});
+    };
+    part({"Scanlines", "Bildzeilen"},
+         {"Dark gaps between the lines. They need a window at least twice as large as 640 x 480.",
+          "Dunkle Lücken zwischen den Zeilen. Dafür muss das Fenster mindestens doppelt so groß wie 640 x 480 sein."},
+         &MonitorValues::scanlines);
+    part({"Colour stripes", "Farbstreifen"},
+         {"The fine red, green and blue stripes of the screen. They need a window three times as large.",
+          "Die feinen roten, grünen und blauen Streifen der Bildröhre. Dafür braucht es dreifache Fenstergröße."},
+         &MonitorValues::stripes);
+    part({"Glow", "Leuchten"},
+         {"Bright parts of the picture bleed into what is around them.",
+          "Helle Stellen des Bildes strahlen in ihre Umgebung aus."},
+         &MonitorValues::glow);
+    part({"Dark corners", "Dunkle Ecken"},
+         {"The picture gets darker towards its edges and corners.",
+          "Zu den Rändern und Ecken hin wird das Bild dunkler."},
+         &MonitorValues::corners);
+    part({"Curve", "Wölbung"},
+         {"The picture bulges like the glass of a tube. The mouse follows what you see.",
+          "Das Bild wölbt sich wie das Glas einer Bildröhre. Die Maus folgt dem, was du siehst."},
+         &MonitorValues::curve);
+}
+
 std::vector<SettingRow> make_rows() {
     using G = SettingGroup;
     constexpr auto kOverlays = &ComfortSettings::overlays;
@@ -101,6 +157,8 @@ std::vector<SettingRow> make_rows() {
     rows.push_back(switch_row(G::display, {"Skip the intro", "Intro überspringen"},
         {"The game starts with the main menu, without the videos before it.",
          "Das Spiel beginnt mit dem Hauptmenü, ohne die Videos davor."}, &ComfortSettings::skip_intro));
+
+    add_monitor_rows(rows);
 
     for (const AccessFlag& f : kAccessFlags) {
         rows.push_back(switch_row(G::access, {f.english, f.german}, {f.help_english, f.help_german},
@@ -197,6 +255,8 @@ Bilingual setting_group_title(SettingGroup group) noexcept {
             return {"Sound", "Ton"};
         case SettingGroup::display:
             return {"Display", "Anzeige"};
+        case SettingGroup::monitor:
+            return {"Old monitor", "Alter Monitor"};
         case SettingGroup::access:
             return {"Accessibility", "Barrierefreiheit"};
         case SettingGroup::overlays:
@@ -369,6 +429,15 @@ void SettingsScreen::restore_defaults() {
     changed();
 }
 
+Bilingual SettingsScreen::explanation(std::size_t row) const {
+    if (note_) {
+        if (const auto said = note_(rows_[row])) {
+            return *said;
+        }
+    }
+    return rows_[row].help;
+}
+
 Transition SettingsScreen::close() {
     if (handler_) {
         handler_(values_, true);
@@ -527,8 +596,9 @@ Transition SettingsScreen::handle(const InputEvent& e) {
         }
         if (art_ && art_->help) {
             const SettingRow& r = rows_[*row];
-            return Transition::push(std::make_unique<HelpBoxScreen>(
-                art_->help, std::string{r.label.in(values_.language)}, std::string{r.help.in(values_.language)}));
+            return Transition::push(
+                std::make_unique<HelpBoxScreen>(art_->help, std::string{r.label.in(values_.language)},
+                                                std::string{explanation(*row).in(values_.language)}));
         }
         return Transition::stay();
     }
@@ -610,7 +680,7 @@ void SettingsScreen::draw(Surface& surface) {
     {
         constexpr Bilingual kHint{"Point at a setting to read what it does.",
                                   "Zeige auf eine Einstellung, um zu lesen, was sie bewirkt."};
-        const auto lines = painter.wrap(kHelp, (focus_ ? rows_[*focus_].help : kHint).in(lang), kHelpWidth);
+        const auto lines = painter.wrap(kHelp, (focus_ ? explanation(*focus_) : kHint).in(lang), kHelpWidth);
         for (std::size_t i = 0; i < lines.size() && i < kHelpLines; ++i) {
             painter.line(kHelp,
                          {panel.at.x + kHelpLeft, panel.at.y + kHelpDown + static_cast<std::int32_t>(i) * kHelpPitch},

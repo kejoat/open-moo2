@@ -219,3 +219,16 @@ TEST_CASE("the tactical option takes a battle set-up file and is refused without
     CHECK(parse({}).options.tactical.empty());
     CHECK_FALSE(parse({"--tactical"}).error.empty());
 }
+
+TEST_CASE("options: the old monitor look and its test pictures (#307)", "[app][monitor]") {
+    const auto parse = [](std::initializer_list<std::string_view> args) {
+        return app::parse_options(std::span<const std::string_view>{args.begin(), args.size()});
+    };
+    const app::ParseResult ok = parse({"--headless", "--monitor-look", "strong", "--window-shot", "3", "a.png"});
+    CHECK(ok.error.empty());
+    CHECK(ok.options.monitor_look == MonitorPreset::strong);
+    CHECK(ok.options.window_shot.size() == 1);
+    CHECK(parse({"--classic", "--monitor-look", "light"}).error.empty());
+    CHECK_FALSE(parse({"--monitor-look", "crt"}).error.empty());
+    CHECK_FALSE(parse({"--window-shot", "1", "a.png"}).error.empty());
+}

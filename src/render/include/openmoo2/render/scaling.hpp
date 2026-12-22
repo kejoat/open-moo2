@@ -53,6 +53,8 @@ struct Presentation {
     std::int32_t scale = 1;  // whole-number factor (dest = logical * scale); 0 when it is not a whole number
     bool smooth = false;     // linear filtering (fit mode only); nearest neighbour otherwise
     bool sharp = false;      // mode wide, not a whole number: enlarge to the next whole number, then reduce smoothly
+    // Curve of the old monitor look in percent (#307): the picture bulges, and the mouse is mapped to what is seen.
+    std::int32_t curve = 0;
     friend bool operator==(const Presentation&, const Presentation&) = default;
 };
 
@@ -64,6 +66,13 @@ struct Presentation {
 
 // output = drawable size of the window in pixels (not points; high-DPI aware).
 [[nodiscard]] Presentation compute_presentation(Size output, const ScalingSettings& settings) noexcept;
+
+// The bulge of the picture at curve 100: a point at the edge's middle stays, a corner moves 8 % further out.
+inline constexpr std::int32_t kCurvePercentAtFull = 8;
+
+// The window pixel whose content is shown at `window_pixel` of a curved picture (the shader's own formula, in whole
+// numbers). Points near the corners land outside dest: there the screen is black.
+[[nodiscard]] Point unbend(const Presentation& presentation, Point window_pixel) noexcept;
 
 // Window pixel -> canvas pixel (floor, so every window pixel maps to exactly one canvas pixel). Not clamped: the
 // result lies outside the canvas when the window pixel is on a bar. Returns {0, 0} for an empty dest.

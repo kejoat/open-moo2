@@ -8,6 +8,11 @@
     "spdlog",
     "cpptrace",
     "catch2",
-    "sdl3"
+    "sdl3",
+    {
+      "name": "sdl3",
+      "features": ["vulkan"],
+      "platform": "linux"
+    }
   ]
 }
