@@ -20,6 +20,8 @@ namespace {
 constexpr std::string_view kMagic = "RPL1";
 constexpr std::size_t kMaxImage = std::size_t{4} << 20U;
 constexpr std::size_t kMaxEntries = 1'000'000;
+constexpr std::size_t kMaxRecord = std::size_t{128} << 20U;  // half of the largest Remake save
+constexpr std::uint64_t kMaxOptions = 1024;
 constexpr std::uint32_t kMaxSlots = 10'000;  // planet and star slots of the largest galaxies are far below
 constexpr std::size_t kGap = 6;              // shorter runs of equal bytes are cheaper to store than to skip
 
@@ -199,6 +201,9 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     const auto damaged = [](std::string_view what) {
         return Unexpected<std::string>{std::format("the recording is damaged ({})", what)};
     };
+    if (bytes.size() > kMaxRecord) {
+        return damaged("size");
+    }
     Reader in(bytes);
     const auto magic = in.take(kMagic.size());
     if (!in.ok() || !std::ranges::equal(magic, kMagic)) {
@@ -209,7 +214,11 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     r.version = in.text();
     r.rules_hash = in.text();
     r.language = static_cast<std::uint32_t>(in.number());
-    for (std::uint64_t n = in.number(); n > 0 && in.ok(); --n) {
+    const std::uint64_t options = in.number();
+    if (options > kMaxOptions) {
+        return damaged("options");
+    }
+    for (std::uint64_t n = 0; n < options && in.ok(); ++n) {
         r.options.push_back(in.text());
     }
     r.planet_slots = static_cast<std::uint32_t>(in.number());

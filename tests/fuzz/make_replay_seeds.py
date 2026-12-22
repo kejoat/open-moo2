@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
+"""Writes the synthetic seed files of the recording's fuzz target into tests/fuzz/replay-seeds (no game data): small
+recordings in the form of docs/design/replay.md and a few broken variants. Run: py -3 -I tests/fuzz/make_replay_seeds.py"""
+from pathlib import Path
+
+ORDER, TURN, TAKEN, CHANGE = range(4)
+
+
+def number(value):
+    out = bytearray()
+    while value >= 0x80:
+        out.append((value & 0x7F) | 0x80)
+        value >>= 7
+    out.append(value)
+    return bytes(out)
+
+
+def text(data):
+    return number(len(data)) + data
+
+
+def patch(skip, run):
+    return number(skip) + text(run)
+
+
+def entry(kind, data, turn=False):
+    out = bytes([kind]) + number(35000) + number(12345) + text(data)
+    if turn:
+        out += number(0x1FFF) + number(0) + bytes([0]) + text(b"") + bytes(32)
+    return out
+
+
+def record(entries, image=64, slots=(360, 72)):
+    out = b"RPL1" + text(b"0.1.0") + text(b"a" * 64) + number(1) + number(1) + text(b"fix.popup.colony_ship_count")
+    out += number(slots[0]) + number(slots[1]) + number(image) + text(patch(0, bytes(range(32)))) + text(b"")
+    return out + number(len(entries)) + b"".join(entries) + bytes(32)
+
+
+SEEDS = {
+    "empty-game.seed": record([]),
+    "turns.seed": record([entry(ORDER, b"research 0 41 96"), entry(TURN, b"", True),
+                          entry(TAKEN, patch(3, b"ab"), True), entry(CHANGE, patch(60, b"cd"))]),
+    "patch-too-far.seed": record([entry(CHANGE, patch(1000, b"x"))]),
+    "huge-image.seed": record([], image=1 << 40),
+    "huge-slots.seed": record([], slots=(1 << 31, 1 << 31)),
+    "cut.seed": record([entry(TURN, b"", True)])[:-20],
+    "other-magic.seed": b"XXXX" + record([])[4:],
+    "nothing.seed": b"",
+}
+
+
+def main():
+    out = Path(__file__).resolve().parent / "replay-seeds"
+    out.mkdir(exist_ok=True)
+    for name, data in SEEDS.items():
+        (out / name).write_bytes(data)
+        print(f"{name}: {len(data)} bytes")
+
+
+if __name__ == "__main__":
+    main()

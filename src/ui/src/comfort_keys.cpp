@@ -85,6 +85,13 @@ bool is_main_screen(std::string_view screen) noexcept {
     return std::ranges::find(kMainScreens, screen) != kMainScreens.end();
 }
 
+bool is_order_screen(std::string_view screen) noexcept {
+    constexpr std::array<std::string_view, 7> kOrderScreens{
+        // not the fleets screen: U is the original's filter there
+        "galaxy-map", "fleet-panel", "colony", "colonies-list", "planets-list", "leaders", "races"};
+    return std::ranges::find(kOrderScreens, screen) != kOrderScreens.end();
+}
+
 bool is_wheel_list(std::string_view screen) noexcept {
     return std::ranges::find(kWheelLists, screen) != kWheelLists.end();
 }
@@ -156,7 +163,7 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
         return std::nullopt;
     }
     if (event.key == Key::character && on.undo_orders && !event.shift && event.character == 'u' &&
-        (screen == kMap || screen == kFleetPanel || screen == "colony" || screen == "colonies-list")) {
+        is_order_screen(screen)) {
         return ComfortAction::undo;
     }
     if (event.key == Key::character && screen == kMap) {
