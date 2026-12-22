@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/tech_tree_screen.hpp"
+
+#include <algorithm>
+#include <array>
+#include <utility>
+
+#include "metal_list.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::int32_t kMargin = 8;
+constexpr std::int32_t kPanelTop = 4;
+constexpr std::int32_t kPanelHeight = 472;
+constexpr std::int32_t kColumnWish = 176;  // a branch needs about this much
+constexpr std::int32_t kWheelStep = 3;
+
+constexpr TextLook look_of(formats::Vga6 body, formats::Vga6 shade) {
+    return {.font = 2, .shade = shade, .body = body, .outline = 4, .shade_outline = shade, .hspace = 1};
+}
+constexpr TextLook kField = look_of({52, 52, 55}, {20, 20, 22});
+constexpr TextLook kKnown = look_of({14, 52, 14}, {4, 20, 4});
+constexpr TextLook kRunning = look_of({63, 60, 12}, {26, 22, 0});
+
+struct Style {
+    const TextLook* look;
+    std::string_view mark;  // says the state without its colour
+};
+Style style_of(TreeLineKind kind) noexcept {
+    switch (kind) {
+        case TreeLineKind::field:
+            return {&kField, ""};
+        case TreeLineKind::cost:
+            return {&metal_list::kDim, ""};
+        case TreeLineKind::known:
+            return {&kKnown, "+"};
+        case TreeLineKind::researching:
+            return {&kRunning, ">"};
+        case TreeLineKind::passed_over:
+            return {&metal_list::kDim, "x"};
+        default:
+            return {&metal_list::kLabel, "-"};
+    }
+}
+
+}  // namespace
+
+TreeLayout tree_layout(std::int32_t width, std::size_t branches) noexcept {
+    TreeLayout l;
+    l.panel = {{kMargin, kPanelTop}, {width - 2 * kMargin - kMetalPanelSize.w, kPanelHeight - kMetalPanelSize.h}};
+    const render::Rect field = l.panel.list();
+    const std::int32_t inner = field.w - 16 - kScrollBarWidth;
+    l.columns =
+        std::clamp<std::size_t>(static_cast<std::size_t>(inner / kColumnWish), 1, std::max<std::size_t>(branches, 1));
+    l.column_width = inner / static_cast<std::int32_t>(l.columns);
+    l.headings = {field.x + 8, field.y + 6, inner, kTreeLine};
+    const std::int32_t top = l.headings.y + kTreeLine + 12;
+    l.rows = static_cast<std::size_t>((field.y + field.h - 22 - top) / kTreeLine);
+    l.body = {l.headings.x, top, inner, static_cast<std::int32_t>(l.rows) * kTreeLine};
+    l.bar = {field.x + field.w - kScrollBarWidth - 4, top, kScrollBarWidth, l.body.h};
+    l.legend = {l.headings.x, field.y + field.h - 16, field.w - 16, kTreeLine};
+    const std::int32_t middle = l.panel.rect().w / 2;
+    l.left = l.panel.button(middle - 140, 110);
+    l.pages = l.panel.button(middle, 110);
+    l.right = l.panel.button(middle + 140, 110);
+    return l;
+}
+
+TechTreeScreen::TechTreeScreen(std::shared_ptr<const MetalArt> art, std::vector<TreeBranch> branches, Language language,
+                               std::function<Transition(std::size_t)> open_page)
+    : art_(std::move(art)),
+      branches_(std::move(branches)),
+      language_(language),
+      open_page_(std::move(open_page)),
+      layout_(tree_layout(kScreenSize.w, branches_.size())),
+      buttons_({layout_.left, layout_.pages, layout_.right}),
+      scroll_(layout_.bar, layout_.rows) {
+    measure();
+    // The branch of the running project is in sight, and the first step still to do.
+    for (std::size_t b = 0; b < branches_.size(); ++b) {
+        if (std::ranges::any_of(branches_[b].lines,
+                                [](const TreeLine& t) { return t.kind == TreeLineKind::researching; })) {
+            turn(static_cast<std::int32_t>(b) - static_cast<std::int32_t>(layout_.columns) / 2);
+            break;
+        }
+    }
+    std::optional<std::size_t> row;
+    for (std::size_t c = 0; c < layout_.columns && first_ + c < branches_.size(); ++c) {
+        const std::vector<TreeLine>& lines = branches_[first_ + c].lines;
+        const auto found = std::ranges::find_if(lines, &TreeLine::unfinished);
+        if (found != lines.end()) {
+            const auto at = static_cast<std::size_t>(found - lines.begin());
+            row = row ? std::min(*row, at) : at;
+        }
+    }
+    scroll_.scroll_to(row.value_or(0));
+}
+
+void TechTreeScreen::measure() {
+    std::size_t most = 0;
+    for (const TreeBranch& b : branches_) {
+        most = std::max(most, b.lines.size());
+    }
+    scroll_.set_total(most);
+}
+
+void TechTreeScreen::turn(std::int32_t step) {
+    const auto last = static_cast<std::int32_t>(branches_.size() - std::min(branches_.size(), layout_.columns));
+    first_ = static_cast<std::size_t>(std::clamp(static_cast<std::int32_t>(first_) + step, 0, last));
+    buttons_.enable(0, first_ > 0);
+    buttons_.enable(2, static_cast<std::int32_t>(first_) < last);
+}
+
+void TechTreeScreen::canvas_changed() {
+    const std::size_t row = scroll_.first();
+    layout_ = tree_layout(canvas_width(), branches_.size());
+    buttons_ = ButtonRow{{layout_.left, layout_.pages, layout_.right}};
+    scroll_ = ListScroller{layout_.bar, layout_.rows};
+    measure();
+    scroll_.scroll_to(row);
+    turn(0);
+}
+
+const TreeLine* TechTreeScreen::line_at(render::Point at) const noexcept {
+    if (!layout_.body.contains(at) || layout_.column_width <= 0) {
+        return nullptr;
+    }
+    const std::size_t b = first_ + static_cast<std::size_t>((at.x - layout_.body.x) / layout_.column_width);
+    const std::size_t i = scroll_.first() + static_cast<std::size_t>((at.y - layout_.body.y) / kTreeLine);
+    return b < branches_.size() && i < branches_[b].lines.size() ? &branches_[b].lines[i] : nullptr;
+}
+
+Transition TechTreeScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down) {
+        const auto page = static_cast<std::int32_t>(layout_.rows) - 1;
+        switch (e.key) {
+            case Key::escape:
+            case Key::tab:
+            case Key::backspace:
+                return Transition::pop();
+            case Key::left:
+                turn(-1);
+                break;
+            case Key::right:
+                turn(1);
+                break;
+            case Key::up:
+                scroll_.scroll_by(-1);
+                break;
+            case Key::down:
+                scroll_.scroll_by(1);
+                break;
+            case Key::page_up:
+                scroll_.scroll_by(-page);
+                break;
+            case Key::page_down:
+                scroll_.scroll_by(page);
+                break;
+            case Key::home:
+                scroll_.scroll_to(0);
+                break;
+            case Key::end:
+                scroll_.scroll_by(1000);
+                break;
+            default:
+                break;
+        }
+        return Transition::stay();
+    }
+    const bool held = buttons_.active();
+    if (const auto button = buttons_.handle(e)) {
+        if (*button == 1) {
+            return Transition::pop();
+        }
+        turn(*button == 0 ? -1 : 1);
+        return Transition::stay();
+    }
+    if (held || buttons_.active()) {
+        return Transition::stay();
+    }
+    if (e.type == InputEvent::Type::mouse_wheel) {
+        scroll_.scroll_by(e.wheel > 0 ? -kWheelStep : kWheelStep);
+        return Transition::stay();
+    }
+    if (scroll_.handle(e)) {
+        return Transition::stay();
+    }
+    if (e.type != InputEvent::Type::mouse_down) {
+        return Transition::stay();
+    }
+    if (e.button == MouseButton::right) {
+        return Transition::pop();
+    }
+    if (e.button == MouseButton::left && open_page_) {
+        if (const TreeLine* line = line_at(e.pos); line != nullptr && line->page) {
+            return open_page_(*line->page);
+        }
+    }
+    return Transition::stay();
+}
+
+ClickSound TechTreeScreen::click_sound(render::Point at) const {
+    if (buttons_.at(at)) {
+        return ClickSound::button;
+    }
+    const TreeLine* line = line_at(at);
+    return line != nullptr && line->page ? ClickSound::field : ClickSound::none;
+}
+
+void TechTreeScreen::draw(Surface& surface) {
+    if (!art_) {
+        return;
+    }
+    const MetalArt& art = *art_;
+    surface.clear_clip();
+    surface.set_palette(art.palette);
+    surface.fill(0);
+    NativePainter painter(surface, art.palette, art.fonts.get());
+    constexpr Bilingual kHead{"Technology tree", "Forschungsbaum"};
+    draw_metal_panel(painter, art, layout_.panel, kHead.in(language_), 0);
+    draw_metal_rule(painter, art, layout_.panel, layout_.body.y - 9);
+    const auto fitted = [&](const TextLook& look, std::string text, std::int32_t width) {
+        while (!text.empty() && painter.line_width(look, text) > width) {
+            text.pop_back();
+        }
+        return text;
+    };
+    for (std::size_t c = 0; c < layout_.columns && first_ + c < branches_.size(); ++c) {
+        const TreeBranch& branch = branches_[first_ + c];
+        const std::int32_t x = layout_.body.x + static_cast<std::int32_t>(c) * layout_.column_width;
+        painter.line(kField, {x, layout_.headings.y}, fitted(kField, branch.heading, layout_.column_width - 6));
+        for (std::size_t v = 0; v < layout_.rows; ++v) {
+            const std::size_t i = scroll_.first() + v;
+            if (i >= branch.lines.size()) {
+                break;
+            }
+            const TreeLine& line = branch.lines[i];
+            if (line.kind == TreeLineKind::gap) {
+                continue;
+            }
+            const Style style = style_of(line.kind);
+            const std::int32_t y = layout_.body.y + static_cast<std::int32_t>(v) * kTreeLine;
+            const std::int32_t indent = line.kind == TreeLineKind::field ? 0 : 12;
+            if (!style.mark.empty()) {
+                painter.text(*style.look, {x + 2, y}, style.mark);
+            }
+            painter.line(*style.look, {x + indent, y},
+                         fitted(*style.look, line.text, layout_.column_width - indent - 6));
+        }
+    }
+    draw_scroll_bar(surface, art.scroll, scroll_);
+    constexpr std::array<std::pair<TreeLineKind, Bilingual>, 4> kLegend{
+        {{TreeLineKind::known, {"known", "bekannt"}},
+         {TreeLineKind::researching, {"in research", "in Forschung"}},
+         {TreeLineKind::open, {"open", "offen"}},
+         {TreeLineKind::passed_over, {"passed over", "übergangen"}}}};
+    std::int32_t x = layout_.legend.x;
+    for (const auto& [kind, word] : kLegend) {
+        const Style style = style_of(kind);
+        painter.text(*style.look, {x, layout_.legend.y}, style.mark);
+        x += 12;
+        x += painter.text(*style.look, {x, layout_.legend.y}, word.in(language_)) + 18;
+    }
+    constexpr std::array<Bilingual, 3> kButtons{{{"Left", "Links"}, {"Pages", "Seiten"}, {"Right", "Rechts"}}};
+    for (std::size_t b = 0; b < kButtons.size(); ++b) {
+        draw_socket(painter, art, buttons_.rect(b));
+        draw_button(painter, art.button, buttons_.rect(b), kButtons[b].in(language_), buttons_.held() == b,
+                    buttons_.enabled(b));
+    }
+}
+
+}  // namespace openmoo2::ui

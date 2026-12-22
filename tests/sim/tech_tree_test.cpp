@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The technology tree (#305): eight chains of the rule tables, and what one empire's record says about each entry.
+#include "openmoo2/sim/tech_tree.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/research_view.hpp"
+
+using namespace openmoo2;
+using State = sim::TreeAppState;
+
+namespace {
+
+sim::ResearchRules classic_rules() {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = sim::ResearchRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    return *rules;
+}
+
+}  // namespace
+
+TEST_CASE("tech tree: every chain ends in its repeatable field and no application stands twice", "[sim][research]") {
+    const sim::ResearchRules rules = classic_rules();
+    const auto tree = sim::tech_tree(rules, nullptr, 0);
+    std::vector<int> apps;
+    std::vector<int> fields;
+    for (const auto& branch : tree) {
+        REQUIRE(branch.size() > 3);
+        CHECK(branch.back().repeatable);
+        for (const sim::TreeStep& step : branch) {
+            fields.push_back(step.field);
+            CHECK(step.cost == rules.field_cost[static_cast<std::size_t>(step.field)]);
+            CHECK_FALSE(step.finished);
+            CHECK_FALSE(step.target);
+            for (const sim::TreeApp& app : step.apps) {
+                apps.push_back(app.app);
+                CHECK(app.state == State::open);
+            }
+        }
+    }
+    for (std::vector<int>* list : {&apps, &fields}) {
+        std::ranges::sort(*list);
+        CHECK(std::ranges::adjacent_find(*list) == list->end());
+    }
+    CHECK(fields.size() > 70);
+}
+
+TEST_CASE("tech tree: known, in research, passed over and open from the empire's own record", "[sim][research]") {
+    const sim::ResearchRules rules = classic_rules();
+    auto tree = sim::tech_tree(rules, nullptr, 0);
+    // The first two steps of the first branch that offer two applications or more.
+    const auto& branch = tree[0];
+    std::vector<sim::TreeStep> steps;
+    for (const sim::TreeStep& s : branch) {
+        if (!s.repeatable && s.apps.size() > 1 && !sim::is_special_research_field(s.field)) {
+            steps.push_back(s);
+        }
+    }
+    REQUIRE(steps.size() >= 2);
+    sim::ResearchState state{};
+    state.num_players = 2;
+    const auto set = [&](int offset, int value, int player = 0) { state.players.w8(player, offset, value); };
+    set(0xC4 + steps[0].field, 3);         // finished
+    set(0x117 + steps[0].apps[0].app, 3);  // with its first application
+    set(0x117 + steps[0].apps[1].app, 1);
+    set(0x117 + steps[1].apps[1].app, 3, 1);  // what another empire knows is not shown
+    set(0x321, steps[1].field);               // the running project
+    set(0x322, steps[1].apps[0].app);
+    set(0x1D1 + branch.back().field, 2);  // the repeatable field twice finished
+    tree = sim::tech_tree(rules, &state, 0);
+    const auto step = [&](int field) {
+        const auto found = std::ranges::find(tree[0], field, &sim::TreeStep::field);
+        REQUIRE(found != tree[0].end());
+        return *found;
+    };
+    const sim::TreeStep done = step(steps[0].field);
+    CHECK(done.finished);
+    CHECK(done.apps[0].state == State::known);
+    CHECK(done.apps[1].state == State::passed_over);
+    const sim::TreeStep running = step(steps[1].field);
+    CHECK(running.target);
+    CHECK(running.apps[0].state == State::researching);
+    CHECK(running.apps[1].state == State::open);
+    CHECK(tree[0].back().completions == 2);
+    CHECK(tree[0].back().cost ==
+          rules.field_cost[static_cast<std::size_t>(branch.back().field)] + 2 * rules.hyper_step);
+
+    set(0x8B5, 1);  // an empire that gets everything of a field
+    for (const sim::TreeApp& app : step(steps[1].field).apps) {
+        set(0x117 + app.app, 1);
+    }
+    tree = sim::tech_tree(rules, &state, 0);
+    for (const sim::TreeApp& app : step(steps[1].field).apps) {
+        CHECK(app.state == State::researching);
+    }
+}

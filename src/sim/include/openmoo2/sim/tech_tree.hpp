@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The technologies as a tree (#305, docs/design/encyclopedia.md): the eight branches of the research box, each a chain
+// of fields with their applications, and what one empire has of them. Read-only, pure; it reads the player's own record
+// only, nothing of another empire.
+#include <array>
+#include <cstdint>
+#include <vector>
+
+#include "openmoo2/sim/research.hpp"
+#include "openmoo2/sim/research_rules.hpp"
+
+namespace openmoo2::sim {
+
+enum class TreeAppState : std::uint8_t {
+    open,         // not yet obtained, the field not finished
+    known,        // the empire has it
+    researching,  // the running project gives it
+    passed_over,  // the field is finished without it: it comes only from others now
+};
+struct TreeApp {
+    int app = 0;
+    TreeAppState state = TreeAppState::open;
+    friend bool operator==(const TreeApp&, const TreeApp&) = default;
+};
+struct TreeStep {
+    int field = 0;
+    std::int32_t cost = 0;  // research points; a repeatable field: the next level
+    bool repeatable = false;
+    int completions = 0;    // how often a repeatable field was finished
+    bool finished = false;  // never set for a repeatable field
+    bool target = false;    // the running project
+    std::vector<TreeApp> apps{};
+    friend bool operator==(const TreeStep&, const TreeStep&) = default;
+};
+
+// The branches in the order of the research box's places. Without `state` (no game open) every field is open.
+[[nodiscard]] std::array<std::vector<TreeStep>, kResearchColumns> tech_tree(const ResearchRules& rules,
+                                                                            const ResearchState* state, int player);
+
+}  // namespace openmoo2::sim

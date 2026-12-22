@@ -9,6 +9,7 @@
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/key_map.hpp"
+#include "openmoo2/ui/tech_tree_screen.hpp"
 
 using namespace openmoo2;
 using Kind = ui::Transition::Kind;
@@ -111,4 +112,36 @@ TEST_CASE("encyclopedia: H on the map and over a help box, not with the switch o
     const auto seen = ui::apply_key_bindings("encyclopedia", h, bindings);  // unchanged while typing
     REQUIRE(seen);
     CHECK(seen->character == 'h');
+}
+
+TEST_CASE("technology tree: as many branches as fit, the others by turning; a line opens its page", "[ui][book]") {
+    std::vector<ui::TreeBranch> branches(8);
+    for (auto& b : branches) {
+        b.heading = "Branch";
+        for (std::size_t i = 0; i < 50; ++i) {
+            b.lines.push_back({.kind = ui::TreeLineKind::open, .text = "Line", .page = i});
+        }
+    }
+    branches[5].lines[20].kind = ui::TreeLineKind::researching;
+    branches[5].lines[10].unfinished = true;
+    CHECK(ui::tree_layout(640, 8).columns == 3);
+    CHECK(ui::tree_layout(854, 8).columns == 4);
+    CHECK(ui::tree_layout(1600, 8).columns == 8);
+    std::size_t opened = 99;
+    ui::TechTreeScreen s(nullptr, std::move(branches), Language::english, [&](std::size_t n) {
+        opened = n;
+        return ui::Transition::stay();
+    });
+    CHECK(s.first_branch() == 4);  // the running project in the middle
+    CHECK(s.first_row() == 10);
+    s.handle(key(ui::Key::right));
+    s.handle(key(ui::Key::right));
+    CHECK(s.first_branch() == 5);
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {s.layout().body.x + 4, s.layout().body.y + 2 * ui::kTreeLine + 1};
+    s.handle(click);
+    CHECK(opened == 12);
+    CHECK(s.handle(key(ui::Key::escape)).kind == Kind::pop);
 }
