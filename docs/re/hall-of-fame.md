@@ -64,8 +64,9 @@ reader serves.
 
 *Verification* (2026-12-17 and 2026-12-22; captures and saves are local files, never committed): the data-gated test
 `tests/ui/score_screen_data_test.cpp` (`OPENMOO2_SCORE_CASES`) compares whole screens of two games, one in both languages, the icon rows
-included (`seed=<hex>` gives the generator's state when the screen came up). Every pixel is equal outside the mouse pointer but 22: a purple ramp of the
-scientists' icon (palette entries 121..124 of the picture) is blue-grey in the captures; the cause is not known.
+included (`seed=<hex>` gives the generator's state when the screen came up). Every pixel is equal outside the mouse pointer. The
+icons are mapped to the screen's colours from the palette part of `COLONY2.LBX` picture 50 (colours 80..255; 0x9E3D1 asks the colony screens' picture
+choice for kind 13), not from the palette of the fonts: the two differ in the colours 120..127 only, which the scientists' icon uses.
 
 ## 3. The hall of fame table (SCORE.LBX entry 15, live)
 

@@ -16,6 +16,8 @@ namespace {
 
 constexpr std::string_view kScoreArchive = "SCORE.LBX";
 constexpr std::string_view kRaceIconArchive = "RACEICON.LBX";
+constexpr std::string_view kColonyArchive = "COLONY2.LBX";
+constexpr std::size_t kColonyPalettePicture = 50;
 constexpr std::size_t kFont = 4;
 constexpr std::size_t kPlayableRaces = 13;
 constexpr std::size_t kRaceIconStride = 13, kGoldIcon = 12;  // RACEICON.LBX entries of a race
@@ -175,8 +177,9 @@ Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& as
         return fail(background.error());
     }
     art->background = *background;
-    // The race icons are pictures of the colony screens' palette (FONTS.LBX palette 1); on this screen their colours
-    // are looked up in the screen palette, as the original does for pictures made for another palette.
+    // The race icons are pictures of the colony screens' palette; on this screen their colours are looked up in the
+    // screen palette, as the original does for pictures made for another palette. It takes the colours from 80 on from
+    // one of the colony screen's own pictures, whose entries 120..127 are not those of the palette in FONTS.LBX.
     std::array<std::uint8_t, 256> icon_remap{};
     for (std::size_t i = 0; i < icon_remap.size(); ++i) {
         icon_remap[i] = static_cast<std::uint8_t>(i);
@@ -186,13 +189,17 @@ Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& as
         for (std::size_t i = 0; i < art->palette->colours.size() && art->palette->start + i < screen.size(); ++i) {
             screen[art->palette->start + i] = art->palette->colours[i];
         }
-        if (auto colony_palette = assets.font_palette(1)) {
-            const ColourFinder finder(screen);
-            for (std::size_t i = 1; i < icon_remap.size(); ++i) {
-                icon_remap[i] = finder.closest((*colony_palette)->colours[i]);
-            }
-        } else {
-            return fail(colony_palette.error());
+        auto source = assets.picture(kColonyArchive, kColonyPalettePicture);
+        if (!source) {
+            return fail(source.error());
+        }
+        if (!(*source)->palette) {
+            return fail("the race icons' colours are missing (COLONY2.LBX 50 has no palette)");
+        }
+        const auto& part = *(*source)->palette;
+        const ColourFinder finder(screen);
+        for (std::size_t i = 0; i < part.colours.size() && part.start + i < icon_remap.size(); ++i) {
+            icon_remap[part.start + i] = finder.closest(part.colours[i]);
         }
     }
     const auto remapped = [&](const std::shared_ptr<const render::Sprite>& sprite) {
