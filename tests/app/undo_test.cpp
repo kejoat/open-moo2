@@ -293,6 +293,25 @@ TEST_CASE("undo: real orders on real games come back byte for byte (needs MOO2_S
             CHECK(s.save->header.rng_seed == before->header.rng_seed);
             return true;
         };
+        {  // a visit of the leaders screen after an order stays when the order goes back
+            const auto start = s.save;
+            const sim::Command visit{.player = me, .order = sim::LeaderOrders{}};
+            REQUIRE(app::issue_command(s, visit).ok());
+            const auto visited = bytes_of(s);
+            s.save = start;
+            s.journal.clear();
+            s.undo.reset();
+            s.undo.observe(s);
+            if (app::issue_command(s, {.player = me, .order = sim::SetTaxRate{.percent = 20}}).ok()) {
+                s.undo.observe(s);
+                REQUIRE(app::issue_command(s, visit).ok());
+                s.undo.absorb(s, [visit](app::Session& on) { (void)app::issue_command(on, visit); });
+                REQUIRE(s.undo.take_back(s).has_value());
+                CHECK(bytes_of(s) == visited);
+            }
+            s.save = start;
+            s.journal.clear();
+        }
         const save::SaveFile& game = *s.save;
         for (std::uint8_t percent = 0; percent <= 50; percent += 10) {
             try_order({.order = sim::SetTaxRate{.percent = percent}});

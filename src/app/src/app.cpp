@@ -2577,10 +2577,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
         return std::move(*next);
     };
     host.commit = [&session](const std::vector<sim::LeaderStep>& steps) {
-        (void)issue_command(session,
-                            sim::Command{.player = session.viewer, .order = sim::LeaderOrders{.steps = steps}});
+        const sim::Command command{.player = session.viewer, .order = sim::LeaderOrders{.steps = steps}};
+        (void)issue_command(session, command);
         if (steps.empty()) {
-            session.undo.absorb(session);  // a visit without an order is nothing to take back (#302)
+            // A visit without an order is nothing to take back (#302); it stays when an order before it goes back.
+            session.undo.absorb(session, [command](Session& s) { (void)issue_command(s, command); });
         }
     };
     screen->set_host(std::move(host));
