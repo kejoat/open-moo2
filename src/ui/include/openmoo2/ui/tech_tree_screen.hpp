@@ -40,6 +40,7 @@ struct TreeLayout {
     render::Rect left{};
     render::Rect pages{};
     render::Rect right{};
+    render::Rect close{};
     std::size_t columns = 0;  // branches in sight
     std::int32_t column_width = 0;
     std::size_t rows = 0;
@@ -49,14 +50,17 @@ inline constexpr std::int32_t kTreeLine = 13;
 
 class TechTreeScreen final : public Screen {
 public:
-    // `open_page` opens a page of the encyclopedia over the tree.
+    // `open_page` opens a page of the encyclopedia over the tree. Close sets `close_all`, so that the window below
+    // closes too; without it Close only closes the tree.
     TechTreeScreen(std::shared_ptr<const MetalArt> art, std::vector<TreeBranch> branches, Language language,
-                   std::function<Transition(std::size_t page)> open_page);
+                   std::function<Transition(std::size_t page)> open_page,
+                   std::shared_ptr<bool> close_all = std::make_shared<bool>(false));
 
     [[nodiscard]] std::string_view name() const noexcept override { return "tech-tree"; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    Transition tick() override;
     void draw(Surface& surface) override;
 
     [[nodiscard]] std::size_t first_branch() const noexcept { return first_; }
@@ -76,6 +80,7 @@ private:
     std::vector<TreeBranch> branches_;
     Language language_;
     std::function<Transition(std::size_t)> open_page_;
+    std::shared_ptr<bool> closing_;
     TreeLayout layout_;
     ButtonRow buttons_;
     ListScroller scroll_;

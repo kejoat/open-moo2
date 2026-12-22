@@ -12,12 +12,15 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/build_lists_screen.hpp"
+#include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/find_screen.hpp"
+#include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/key_page_screen.hpp"
 #include "openmoo2/ui/message_log_screen.hpp"
 #include "openmoo2/ui/note_screens.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
 #include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/tech_tree_screen.hpp"
 
 using namespace openmoo2;
 
@@ -58,6 +61,15 @@ TEST_CASE("button labels: every label of the own windows fits its button (needs 
         ComfortSettings settings;
         settings.language = language;
         ui::SettingsScreen(art, settings, {}).draw(surface);
+        const auto book = std::make_shared<const ui::Book>();
+        ui::EncyclopediaScreen(art, book, language, {}, {}).draw(surface);
+        ui::TechTreeScreen(art, std::vector<ui::TreeBranch>(8), language, {}).draw(surface);
+        auto help = ui::open_help_window(assets, 339, {}, true);
+        auto* box = dynamic_cast<ui::HelpWindow*>(help.get());
+        REQUIRE(box != nullptr);
+        box->set_more(339, art, language == Language::german ? "Enzyklopädie" : "Encyclopedia",
+                      [] { return ui::Transition::stay(); });
+        box->draw(surface);
     }
     CHECK(labels >= 40);
     INFO(wide);

@@ -35,7 +35,8 @@ Backspace with nothing typed) goes back.
 The "Tech tree" button. The eight branches of the research box side by side, each with its fields in order, their cost
 and what they offer. A sign says the state beside the colour: `+` known, `>` in research, `x` passed over (the field
 is finished without it), `-` open. Three branches fit at 640 columns, more on the wide canvas; Left / Right turn,
-Up / Down and the wheel scroll. A click on a technology opens its page.
+Up / Down and the wheel scroll. A click on a technology opens its page, whose Back
+leads to the tree again. Pages returns to the encyclopedia, Close closes the whole window.
 
 It shows **only the viewer's own research** and nothing the research screens do not tell. Without a game, and in a hot
 seat while nobody sits at the computer, every entry is open. An empire that cannot choose within a field sees the
