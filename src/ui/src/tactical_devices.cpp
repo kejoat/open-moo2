@@ -328,7 +328,6 @@ void draw_tactical_ship(Surface& surface, const TacticalArt& art, const Tactical
     const TacticalDeviceArt& devices = *art.devices;
     const std::int32_t half = tactical_ship_middle(ship.hull);
     const Point middle{cell.x + half, cell.y + half};
-    const TacticalFacing facing = tactical_facing(ship.facing);
     using Hold = TacticalShip::Hold;
     switch (ship.hold) {
         case Hold::none:
