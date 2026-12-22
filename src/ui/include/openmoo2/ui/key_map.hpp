@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The player's own keys at work (#299): a pressed key is turned into the key the program knows the action by, before
+// any screen or comfort sees it. So no screen needs to know about the choice.
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/core/key_bindings.hpp"
+#include "openmoo2/ui/input.hpp"
+
+namespace openmoo2::ui {
+
+// The screen of the keys themselves; no key is translated or taken there.
+inline constexpr std::string_view kKeyPageName = "key-page";
+
+[[nodiscard]] bool in_key_scope(KeyScope scope, std::string_view screen) noexcept;
+// The key of a press; none for keys that cannot be chosen.
+[[nodiscard]] KeyChord chord_of(const InputEvent& event) noexcept;
+// The event the program is to see: the same, one with the action's own key, or nothing when the pressed key was moved
+// away from its action.
+[[nodiscard]] std::optional<InputEvent> apply_key_bindings(std::string_view screen, const InputEvent& event,
+                                                           const KeyBindings& bindings);
+// The other actions that use the key in (action, slot) on some screen where this one works.
+[[nodiscard]] std::vector<std::size_t> key_conflicts(const KeyBindings& bindings, std::size_t action, std::size_t slot);
+// A key as the player reads it: "Umschalt + Tab".
+[[nodiscard]] std::string shown_key(const KeyChord& chord, Language language);
+// The key column of a line of the list of keys (comfort_keys' KeyHelp) with the player's own keys in it.
+[[nodiscard]] std::string bound_help_keys(std::string_view keys, const KeyBindings& bindings, Language language);
+
+}  // namespace openmoo2::ui

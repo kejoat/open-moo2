@@ -8,6 +8,8 @@ openmoo2_add_module(ui
     SOURCES
         src/access.cpp
         src/box_zoom.cpp
+    src/key_map.cpp
+    src/key_page_screen.cpp
         src/arrival_report_screen.cpp
         src/assets.cpp
         src/backdrop.cpp

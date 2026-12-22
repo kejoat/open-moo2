@@ -40,7 +40,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K9 | **Run turns**: end turns one after the other until something wants the player (Shift + T) | medium | M | on | **built** (`run_turns`, `stop_*`, #294, [`message-log.md`](message-log.md)) |
 | K10 | **Build lists**: own named lists put on one or several colonies and on new ones | high | L | on | **built** (`build_lists`, #295, [`build-lists.md`](build-lists.md)) |
 | K14 | **Colonies list**: a right click on a name shows the planet (picture and description), the stars of the small map can be hovered and clicked | medium | S | on | **built** (#251). Both exist in the original's code but never appear there ([`colonies-list.md`](../re/colonies-list.md)); Classic leaves them out |
-| K11 | Own keys (change the key of an action) | medium | M | - | planned: #299 |
+| K11 | Own keys (change the key of an action) | medium | M | - | **built**, #299 ([`key-bindings.md`](key-bindings.md)) |
 | K12 | Load and save screen of the Remake with all files and their turn | high | M | - | the game menu (#236): a missing screen, not a switch |
 | K13 | **Keys for the ships of a fleet**: mark all, none, those able to fight, one class; send them to the last destination | medium | M | on | **built** (`keys_fleets`, #296, below) |
 

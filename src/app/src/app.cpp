@@ -104,6 +104,8 @@
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/info_screen.hpp"
+#include "openmoo2/ui/key_map.hpp"
+#include "openmoo2/ui/key_page_screen.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -3564,7 +3566,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session&
     ComfortSettings shown = values;
     shown.language = session.language;  // --language over the file
     auto screen = std::make_unique<ui::SettingsScreen>(std::move(*art), shown, std::move(handler));
-    screen->set_action_handler(std::move(action));
+    // "Change the keys..." (#299) opens its page over this screen, which keeps the values and hands them on.
+    std::shared_ptr<const ui::MetalArt> keys_art = screen->art();
+    screen->set_action_handler([settings = screen.get(), keys_art, other = std::move(action)](std::string_view what) {
+        if (what != "keys") {
+            return other ? other(what) : ui::Transition::stay();
+        }
+        return ui::Transition::push(std::make_unique<ui::KeyPageScreen>(
+            keys_art, settings->key_bindings(), settings->values().language,
+            [settings](const KeyBindings& keys) { settings->set_key_bindings(keys); }));
+    });
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
@@ -4125,10 +4136,19 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             open_settings()) {
             return;
         }
-        if (comforts.key(ev)) {
+        // The player's own keys (#299): from here on the press is the program's own key for that action.
+        ui::InputEvent meant = ev;
+        if (!stack.empty()) {
+            const auto bound = ui::apply_key_bindings(stack.top()->name(), ev, comfort.keys);
+            if (!bound) {
+                return;  // the key was moved away from its action
+            }
+            meant = *bound;
+        }
+        if (comforts.key(meant)) {
             return;
         }
-        stack.handle(ev);
+        stack.handle(meant);
     };
     if (options.settings_screen && !open_settings()) {
         report_error("--settings-screen: the screen could not be opened (it needs the game's data folder)");

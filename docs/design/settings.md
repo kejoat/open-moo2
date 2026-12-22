@@ -39,6 +39,7 @@ no rule option and the Rules window does not list it.
 | `widescreen` | `off`, `crisp`, `fill` | `crisp` | more room for the galaxy map, the lists, the fleets, the leaders and the build screen, and a star field around the other screens (#164, [`widescreen.md`](widescreen.md)): `crisp` = whole-number scaling where that nearly fills the window, `fill` = always fill it, `off` = 640x480 with black bars; Modern only, forced off in Classic; takes effect at once | `app/src/wide_stage.hpp`, `app::run` |
 | `overlay_scan_range`, `overlay_colony_badges`, `overlay_fleet_ships`, `overlay_arrivals`, `overlay_list_growth` | true/false each | false | information layers on the galaxy map and the colonies list (#170, [`overlays.md`](overlays.md)); Modern only, forced off in Classic | `Session::overlays`, read by `GalaxyMapScreen` and `ColoniesListScreen` at every drawing |
 | `access_signs`, `access_line_colours`, `access_large_boxes`, `access_messages_stay`, `access_calm`, `access_no_fades` | true/false each | false | accessibility (#297, [`accessibility.md`](accessibility.md)); forced off in Classic; also offered on the first start | `ui::set_access_look`, `ui/access.*` |
+| `key_<action>` | two keys or `none` | the program's own | own keys (#299, [`key-bindings.md`](key-bindings.md)); only changed actions are written; Modern only | `ui::apply_key_bindings` |
 
 The other input extras of ADR 0004 (pointer style, own key bindings) are not part of this set: `--pointer` stays a command
 line option.
