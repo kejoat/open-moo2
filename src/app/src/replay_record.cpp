@@ -20,7 +20,8 @@ namespace {
 constexpr std::string_view kMagic = "RPL1";
 constexpr std::size_t kMaxImage = std::size_t{4} << 20U;
 constexpr std::size_t kMaxEntries = 1'000'000;
-constexpr std::size_t kGap = 6;  // shorter runs of equal bytes are cheaper to store than to skip
+constexpr std::uint32_t kMaxSlots = 10'000;  // planet and star slots of the largest galaxies are far below
+constexpr std::size_t kGap = 6;              // shorter runs of equal bytes are cheaper to store than to skip
 
 void put_number(ReplayBytes& out, std::uint64_t value) {
     while (value >= 0x80) {
@@ -217,7 +218,8 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     r.start = in.bytes();
     r.invader_prices = in.text();
     const std::uint64_t count = in.number();
-    if (!in.ok() || r.image_size > kMaxImage || count > kMaxEntries) {
+    if (!in.ok() || r.image_size > kMaxImage || r.planet_slots > kMaxSlots || r.star_slots > kMaxSlots ||
+        count > kMaxEntries) {
         return damaged("header");
     }
     for (std::uint64_t n = 0; n < count && in.ok(); ++n) {
