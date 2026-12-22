@@ -8,6 +8,7 @@
 #include <optional>
 #include <utility>
 
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/turn_events.hpp"
@@ -22,16 +23,6 @@
 namespace openmoo2::app {
 namespace {
 
-// The game's texts are ASCII (the fonts map the codes to letters), as in the message log.
-std::string clean(std::string_view text) {
-    std::string out;
-    for (const char c : text) {
-        const auto u = static_cast<unsigned char>(c);
-        out += u < 0x20 || u == 0x7F ? ' ' : (u >= 0x80 ? '?' : c);
-    }
-    return out;
-}
-
 std::string tr(const Session& s, std::string_view english, std::string_view german) {
     return std::string{s.language == Language::german ? german : english};
 }
@@ -42,7 +33,8 @@ bool star_name_known(const sim::GalaxyView& view, std::size_t star) {
 }
 
 std::string known_star_name(const Session& s, const sim::GalaxyView& view, std::size_t star) {
-    return star_name_known(view, star) ? clean(view.stars[star].name) : tr(s, "Unknown star", "Unbekannter Stern");
+    return star_name_known(view, star) ? data_name(s, view.stars[star].name)
+                                       : tr(s, "Unknown star", "Unbekannter Stern");
 }
 
 // The star a place lies at; nullopt for a place without one.
@@ -96,8 +88,8 @@ void add_leaders(Session& session, const sim::GalaxyView& view, std::vector<ui::
     }
     for (std::size_t kind = 0; kind < leaders->rows.size(); ++kind) {
         for (const sim::LeaderRow& row : leaders->rows[kind]) {
-            ui::FindEntry entry{.kind = ui::FindKind::leader, .name = clean(row.name)};
-            std::string where = clean(row.place);
+            ui::FindEntry entry{.kind = ui::FindKind::leader, .name = data_name(session, row.name)};
+            std::string where = data_name(session, row.place);
             if (row.status == 1 && row.place_index >= 0) {
                 entry.place = kind == 1 ? EventPlace::star : EventPlace::fleet;
                 entry.number = row.place_index;
@@ -108,7 +100,7 @@ void add_leaders(Session& session, const sim::GalaxyView& view, std::vector<ui::
                 where = row.status == 4 ? tr(session, "offers to join", "bietet sich an")
                                         : tr(session, "no post", "ohne Posten");
             }
-            entry.detail = row.title.empty() ? where : clean(row.title) + ", " + where;
+            entry.detail = row.title.empty() ? where : data_name(session, row.title) + ", " + where;
             out.push_back(std::move(entry));
         }
     }
@@ -124,11 +116,11 @@ void add_fleets(Session& session, const sim::GalaxyView& view, std::vector<ui::F
         ui::FindEntry entry{.kind = ui::FindKind::fleet, .place = EventPlace::fleet, .number = first};
         const bool own = fleet.owner == session.viewer;
         if (own) {
-            entry.name = clean(session.save->ships[first].name);
+            entry.name = data_name(session, session.save->ships[first].name);
         } else if (fleet.owner < session.save->players.size()) {
-            entry.name = clean(session.save->players[fleet.owner].race);
+            entry.name = data_name(session, session.save->players[fleet.owner].race);
         } else {
-            entry.name = clean(fleet.head_name);
+            entry.name = data_name(session, fleet.head_name);
         }
         const std::string ships = fleet.ships == 1 ? tr(session, "1 ship", "1 Schiff")
                                                    : std::format("{} {}", fleet.ships, tr(session, "ships", "Schiffe"));
@@ -224,7 +216,7 @@ std::vector<ui::FindEntry> find_entries(Session& session) {
     for (std::size_t i = 0; i < view->stars.size(); ++i) {
         if (star_name_known(*view, i)) {
             out.push_back({.kind = ui::FindKind::star,
-                           .name = clean(view->stars[i].name),
+                           .name = data_name(session, view->stars[i].name),
                            .place = EventPlace::star,
                            .number = static_cast<std::int32_t>(i)});
         }
@@ -234,7 +226,7 @@ std::vector<ui::FindEntry> find_entries(Session& session) {
                 save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy, session.save_name)) {
             for (const sim::ColoniesListRow& row : colonies->rows) {
                 out.push_back({.kind = ui::FindKind::colony,
-                               .name = clean(row.planet_name),
+                               .name = data_name(session, row.planet_name),
                                .place = EventPlace::colony,
                                .number = row.colony});
             }

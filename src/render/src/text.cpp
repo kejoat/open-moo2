@@ -138,6 +138,37 @@ FontSet with_composed_umlauts(FontSet fonts, bool german) {
     return fonts;
 }
 
+std::string font_text_to_utf8(std::string_view codes, bool german) {
+    // Latin-1 codes of the composed letters and, in the German fonts, the symbol that shows each of them.
+    struct Letter {
+        std::uint8_t latin1;
+        char symbol;
+    };
+    constexpr std::array<Letter, 7> kLetters{
+        {{0xC4, ']'}, {0xD6, '{'}, {0xDC, '$'}, {0xE4, '['}, {0xF6, '}'}, {0xFC, '#'}, {0xDF, '|'}}};
+    std::string out;
+    for (std::size_t i = 0; i < codes.size(); ++i) {
+        const auto b = static_cast<std::uint8_t>(codes[i]);
+        const auto next = static_cast<std::uint8_t>(i + 1 < codes.size() ? codes[i + 1] : 0);
+        if (b == 0xC3 && (next & 0xC0U) == 0x80) {
+            out += codes[i];
+            out += codes[++i];
+            continue;
+        }
+        const auto letter = std::ranges::find_if(
+            kLetters, [&](const Letter& l) { return b == l.latin1 || (german && codes[i] == l.symbol); });
+        if (letter != kLetters.end()) {
+            out += static_cast<char>(0xC3);
+            out += static_cast<char>(letter->latin1 - 0x40);
+        } else if (b < 0x20 || b == 0x7F) {
+            out += ' ';
+        } else {
+            out += b >= 0x80 ? '?' : codes[i];
+        }
+    }
+    return out;
+}
+
 std::string utf8_to_font_text(std::string_view utf8) {
     std::string out;
     for (std::size_t i = 0; i < utf8.size();) {

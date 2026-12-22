@@ -17,6 +17,7 @@ openmoo2_add_module(app
         src/find_notes.cpp
         src/encyclopedia.cpp
         src/comforts_fleets.cpp
+        src/data_names.cpp
         src/game_menu.cpp
         src/game_sound.cpp
         src/first_start.cpp

@@ -15,6 +15,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -39,6 +40,7 @@ void setup(Game& g, const std::string& name, save::SidecarMode mode) {
         c.raw[0] = save::kColonyFreeOwner;
     }
     parsed->header.colony_slot_high_water = 10;
+    parsed->stars[0].name = "M\xFCll";  // Latin-1, as the map draws it
     // Nobody has explored the stars of the second half, and no empire sees everything.
     for (std::size_t i = parsed->stars.size() / 2; i < parsed->stars.size(); ++i) {
         parsed->stars[i].raw[save::kStarExploredOffset] = 0;
@@ -80,12 +82,24 @@ TEST_CASE("app: the find window holds the stars whose names the player knows, no
     for (const ui::FindEntry& e : app::find_entries(g.session)) {
         if (e.kind == ui::FindKind::star) {
             found.push_back(e.number);
-            CHECK(e.name == view->stars[static_cast<std::size_t>(e.number)].name);
+            CHECK(e.name == render::font_text_to_utf8(view->stars[static_cast<std::size_t>(e.number)].name, false));
         }
         CHECK(app::event_place_known(g.session, *view, {.place = e.place, .number = e.number}));
     }
     CHECK(found == known);
     CHECK(known.size() < view->stars.size());  // unexplored stars without a known name are left out
+}
+
+TEST_CASE("app: a name with an umlaut is shown and found", "[app][find][notes]") {
+    Game g;
+    setup(g, "openmoo2-find-umlaut", save::SidecarMode::modern);
+    const std::vector<ui::FindEntry> entries = app::find_entries(g.session);
+    for (const std::string_view typed : {"mull", "muell", "Müll"}) {
+        const std::vector<std::size_t> found = ui::find_matches(entries, typed);
+        REQUIRE_FALSE(found.empty());
+        CHECK(entries[found.front()].name == "Müll");
+        CHECK(entries[found.front()].place == EventPlace::star);
+    }
 }
 
 TEST_CASE("app: the notes are kept in the Remake save, one set per empire", "[app][notes]") {

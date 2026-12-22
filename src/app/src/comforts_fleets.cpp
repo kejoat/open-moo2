@@ -5,6 +5,7 @@
 
 #include "fleet_handlers.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
@@ -44,7 +45,7 @@ void Comforts::send_to_last_destination() {
     std::string name = session_.language == Language::german ? "Das letzte Ziel" : "The last destination";
     const auto view = session_galaxy_view(session_);
     if (view && event_place_known(session_, *view, {.place = EventPlace::star, .number = static_cast<int>(star)})) {
-        name = view->stars[star].name;
+        name = data_name(session_, view->stars[star].name);
     }
     const auto plan = plan_ships(session_, ships, star);
     const auto before = session_.save;
