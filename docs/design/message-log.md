@@ -51,6 +51,11 @@ so their lines are written when the window opens (`app/src/battle_log.*`), all o
 | his colony is bombed, or he bombs one | the colony and the attacker | his colony, else the star |
 | an invasion | the attacker, taken / lost / held / failed as seen by the reader | the colony when it is his now, else the star |
 
+- A bombing by the player himself has no window of its own to hang the line on: it is written when the popup in which he
+  drops the bombs is closed. One colony bombed again in the same turn end is one line. A colony the bombs destroyed is
+  not a place to go to; the line leads to the star.
+- The turn number of a battle line is the date after the turn end, as on every other line of it (the battle step runs
+  before the date goes on). Lines of saves written before keep their number.
 - A place is only set when the reader knows it (see "Places").
 - **Hot seat**: the line goes only to the humans who took part, each with the words for his side, into the log in his own
   drawer (or the session's, when he sits at the computer). An attack is told to the attacked human only.

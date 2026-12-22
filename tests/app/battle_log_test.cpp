@@ -89,10 +89,10 @@ TEST_CASE("battle log: an attack on the player leaves a line that leads to the s
     const TurnEvent e = Battle::only(b.session.log);
     CHECK(e.text == "You are attacked at Place by Blues.");
     CHECK(e.kind == EventKind::fleet);
-    CHECK(e.turn == 12);
+    CHECK(e.turn == 13);  // the date after this turn end, as every other line of it
     const auto view = app::session_galaxy_view(b.session);
     REQUIRE(view.has_value());
-    const bool known = app::event_place_known(b.session, *view, {EventKind::fleet, 12, EventPlace::star, kStar, {}});
+    const bool known = app::event_place_known(b.session, *view, {EventKind::fleet, 13, EventPlace::star, kStar, {}});
     CHECK(e.place == (known ? EventPlace::star : EventPlace::none));
 
     b.session.log.clear();
@@ -196,4 +196,29 @@ TEST_CASE("battle log: with several humans only those who took part are told", "
     CHECK(Battle::only(views[1].log).text == "Invasion of Place by Blues: the invasion failed.");
     CHECK(Battle::only(views[0].log).place == EventPlace::colony);
     CHECK(Battle::only(views[1].log).place != EventPlace::colony);
+}
+
+TEST_CASE("battle log: a human's bombing is one line for him and for the bombed human", "[app][log][hotseat]") {
+    Battle b(true);  // humans 0 (at the computer), 1 and 2
+    app::BattleQuestion q = b.ask(Kind::bombing);
+    q.colony = -1;
+    q.attacker = -1;
+    q.choice.colony = kColony;
+    q.choice.attacker = 1;
+    sim::BombRecord record{};
+    q.bombing.record = &record;
+    app::log_human_bombing(b.session, q, *b.save, "Place");
+    app::log_human_bombing(b.session, q, *b.save, "Place");  // bombed again in the same turn
+    auto& views = b.session.seats->views;
+    CHECK(Battle::only(b.session.log).text == "Place was bombed by Blues.");  // the bombed one, at the computer
+    CHECK(Battle::only(b.session.log).place == EventPlace::colony);
+    CHECK(Battle::only(views[1].log).text == "Place was bombed by Blues.");  // the attacker
+    CHECK(Battle::only(views[1].log).place != EventPlace::colony);
+    CHECK(views[2].log.empty());
+
+    // The bombs destroy the colony: the line does not lead to it.
+    b.session.log.clear();
+    record[0x42] = 1;
+    app::log_human_bombing(b.session, q, *b.save, "Place");
+    CHECK(Battle::only(b.session.log).place != EventPlace::colony);
 }

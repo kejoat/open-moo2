@@ -672,6 +672,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
         const BattlePlace at = battle_place_of(q);
         log_battle(session, q, *snapshot, battle_place(session, q, *snapshot, at.colony, at.star));
     }
+    if (session.comforts.message_log && q.kind == BattleQuestion::Kind::bombing) {
+        const std::string place = battle_place(session, q, *snapshot, q.choice.colony, -1);
+        reply = [&session, q, snapshot, place, then = std::move(reply)](BattleAnswer answer) {
+            log_human_bombing(session, q, *snapshot, place);
+            then(answer);
+        };
+    }
     const sim::BattleFilm film = q.film;
     switch (q.kind) {
         case BattleQuestion::Kind::target:

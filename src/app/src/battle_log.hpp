@@ -13,6 +13,10 @@ namespace openmoo2::app {
 // of the humans who took part (an attack: the one who is attacked), never into another one's.
 void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile& game, const std::string& place);
 
+// A human's own bombing, when its popup (kind `bombing`) is answered: the hits have fallen by then, and the record says
+// whether the colony is gone. The same line as for a bombing by anybody else, for the attacker and a bombed human.
+void log_human_bombing(Session& session, const BattleQuestion& q, const save::SaveFile& game, const std::string& place);
+
 // Where the question's battle is: the colony slot and the star, -1 = none.
 struct BattlePlace {
     int colony = -1;
