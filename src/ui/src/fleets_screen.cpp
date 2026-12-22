@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/render/pattern_line.hpp"
+#include "openmoo2/ui/access.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -109,14 +110,15 @@ void draw_lines(Surface& surface, const FleetsArt& art, const sim::FleetsView& v
     if (state.plan && state.hover_star >= 0 && state.icon >= 0) {
         const auto star = static_cast<std::size_t>(state.hover_star);
         line(icon_end(static_cast<std::size_t>(state.icon)), star_end(star),
-             state.plan->ok && !view.stars[star].black_hole ? kGreenLine : kRedLine);
+             state.plan->ok && !view.stars[star].black_hole ? access_line(surface, true, kGreenLine)
+                                                            : access_line(surface, false, kRedLine));
     }
     for (std::size_t i = 0; i < view.icons.size(); ++i) {
         const sim::FleetSight& f = view.icons[i];
         const bool own = f.owner == view.viewer;
         const std::uint16_t goal = own ? f.route_to : f.line_to;
         if (goal < view.stars.size()) {
-            line(icon_end(i), star_end(goal), own ? kGreenLine : kRedLine);
+            line(icon_end(i), star_end(goal), access_line(surface, own, own ? kGreenLine : kRedLine));
         }
     }
 }
@@ -381,6 +383,8 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
     for (std::size_t i = view.icons.size(); i-- > 0;) {
         const auto& pics = art.small_icons[std::min<std::size_t>(view.icons[i].picture, kFleetsSmallPictures - 1)];
         draw_sprite(surface, pics[0], fleets_icon_at(view, art, i));
+        const render::Point at = fleets_icon_at(view, art, i);
+        draw_empire_sign(surface, {at.x, at.y + 7}, view.icons[i].picture);
     }
     // What the pointer is on: the star's line and the ship's data.
     if (state.hover_star >= 0) {

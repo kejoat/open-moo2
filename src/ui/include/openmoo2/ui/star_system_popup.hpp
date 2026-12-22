@@ -79,6 +79,7 @@ struct PopupPlanet {
     std::shared_ptr<const render::Sprite> ring{};
     std::shared_ptr<const render::Sprite> marker{};
     render::Point marker_corner{};
+    std::uint8_t marker_colour = 0;  // the owner's colour number, for the accessibility sign (#297)
     bool own = false;
     std::uint16_t colony = sim::kNoColony;
     std::vector<std::string> info{};        // the hover box's lines (top to bottom)

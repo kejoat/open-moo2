@@ -13,6 +13,7 @@
 
 #include "openmoo2/app/import_flow.hpp"
 #include "openmoo2/app/import_texts.hpp"
+#include "openmoo2/core/access_settings.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -28,6 +29,10 @@ struct ImportScreenHost {
     // Set when the screen was opened again from the settings of the running program: leaving (Cancel, Esc) goes back to
     // the game with nothing changed, and after a successful import the only way on is `start_game` (a restart).
     std::function<ui::Transition()> leave{};
+    // Accessibility (#297), offered on the first start: with `keep_access` set, the page after the import shows the
+    // switches (starting at `access`) and hands every change over.
+    AccessSettings access{};
+    std::function<void(const AccessSettings&)> keep_access{};
 };
 
 enum class ImportButton : std::uint8_t {
@@ -60,6 +65,10 @@ inline constexpr render::Size kSideButton{176, 30};
 inline constexpr render::Size kMainButton{200, 36};
 inline constexpr std::int32_t kButtonPad = 8;  // space left and right of a label inside a button
 [[nodiscard]] render::Rect button_rect(ImportButton button) noexcept;
+// The accessibility switches under the result of the first start: the box and the line of switch `i`.
+inline constexpr render::Rect kAccessBox{16, 252, 608, 160};
+inline constexpr std::int32_t kAccessPitch = 21;
+[[nodiscard]] render::Rect access_rect(std::size_t i) noexcept;
 }  // namespace import_layout
 
 class ImportScreen final : public ui::Screen {
@@ -88,10 +97,13 @@ public:
     [[nodiscard]] std::vector<ShownButton> buttons() const;
     // The text the detail box shows at the moment, as it is wrapped.
     [[nodiscard]] std::vector<std::string> detail_lines() const;
+    // True on the page that shows the accessibility switches.
+    [[nodiscard]] bool offers_access() const noexcept;
 
 private:
     ui::Transition press(ImportButton button);
     ui::Transition leave();
+    void flip_access(std::size_t i);
     [[nodiscard]] std::string detail_text() const;
 
     ImportFlow& flow_;

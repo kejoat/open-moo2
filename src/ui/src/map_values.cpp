@@ -6,6 +6,8 @@
 #include <format>
 #include <string_view>
 
+#include "openmoo2/ui/access.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -204,6 +206,9 @@ ValueFit fit_value_text(const render::FontSet& fonts, const std::string& text, s
 }
 
 std::uint8_t value_pulse(std::uint32_t steps) noexcept {
+    if (access_look().calm) {
+        return kValuePulseTop;
+    }
     const std::uint32_t at = steps % (2U * kValuePulseTop);
     return static_cast<std::uint8_t>(at <= kValuePulseTop ? at : 2U * kValuePulseTop - at);
 }

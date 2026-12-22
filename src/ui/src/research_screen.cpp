@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 
 namespace openmoo2::ui {
@@ -75,7 +76,8 @@ std::size_t research_line_at(render::Point origin, std::size_t lines, render::Po
 formats::Vga6 research_pulse(std::uint32_t frame) noexcept {
     // The red part goes up and down in steps of 8; the others follow it from (8, 32, 0) to (40, 63, 8).
     constexpr std::array<std::uint8_t, 8> kRed{9, 17, 25, 33, 39, 31, 23, 15};
-    const std::uint64_t step = std::uint64_t{frame} * 910 / 6000;  // two timer ticks of 1/18.2 s at 60 Hz
+    const std::uint64_t step =
+        access_look().calm ? 4U : std::uint64_t{frame} * 910 / 6000;  // two timer ticks of 1/18.2 s at 60 Hz
     const std::uint8_t red = kRed[step % kRed.size()];
     const int above = red - 8;
     return {red, static_cast<std::uint8_t>(32 + above * 31 / 32), static_cast<std::uint8_t>(above * 8 / 32)};

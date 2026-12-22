@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/access.hpp"
+
+#include <algorithm>
+#include <array>
+
+#include "openmoo2/render/blend.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+AccessSettings g_switches{};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): one screen, one player
+Language g_language = Language::english;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+
+// One row per line, bit 6 = the left column. Filled square, triangle up, diamond, ring, plus, cross, triangle down, two
+// bars: different in outline, not only in the middle.
+constexpr std::array<std::array<std::uint8_t, kSignSize>, kSignCount> kSigns{{
+    {0x7F, 0x7F, 0x7F, 0x7F, 0x7F, 0x7F, 0x7F},
+    {0x08, 0x08, 0x1C, 0x1C, 0x3E, 0x7F, 0x7F},
+    {0x08, 0x1C, 0x3E, 0x7F, 0x3E, 0x1C, 0x08},
+    {0x3E, 0x63, 0x41, 0x41, 0x41, 0x63, 0x3E},
+    {0x1C, 0x1C, 0x7F, 0x7F, 0x7F, 0x1C, 0x1C},
+    {0x63, 0x77, 0x3E, 0x1C, 0x3E, 0x77, 0x63},
+    {0x7F, 0x7F, 0x3E, 0x1C, 0x1C, 0x08, 0x08},
+    {0x7F, 0x7F, 0x00, 0x00, 0x00, 0x7F, 0x7F},
+}};
+
+// Blue and orange, far apart for every common kind of colour blindness (tests/ui/access_test.cpp), in 6-bit values,
+// from dim to bright.
+constexpr std::array<formats::Vga6, 4> kBlue{{{8, 24, 42}, {14, 32, 50}, {22, 42, 58}, {34, 52, 63}}};
+constexpr std::array<formats::Vga6, 4> kOrange{{{42, 22, 0}, {52, 30, 0}, {60, 40, 4}, {63, 50, 14}}};
+
+// The original's patterns go from dim to bright and back over eight pixels.
+constexpr std::array<std::size_t, 8> kShadeOf{0, 1, 2, 3, 3, 2, 1, 0};
+
+std::uint8_t closest(const Surface& surface, const formats::Vga6& c) noexcept {
+    return render::closest_colour(surface.palette(), c.r, c.g, c.b);
+}
+
+}  // namespace
+
+const AccessSettings& access_look() noexcept {
+    return g_switches;
+}
+
+void set_access_look(const AccessSettings& switches, Language language) noexcept {
+    g_switches = switches;
+    g_language = language;
+}
+
+Language access_language() noexcept {
+    return g_language;
+}
+
+bool sign_pixel(std::size_t colour, std::int32_t x, std::int32_t y) noexcept {
+    if (colour >= kSignCount || x < 0 || y < 0 || x >= kSignSize || y >= kSignSize) {
+        return false;
+    }
+    return ((kSigns[colour][static_cast<std::size_t>(y)] >> (kSignSize - 1 - x)) & 1) != 0;
+}
+
+void draw_empire_sign(Surface& surface, render::Point centre, std::size_t colour) {
+    if (!g_switches.signs || colour >= kSignCount) {
+        return;
+    }
+    const std::uint8_t black = closest(surface, {0, 0, 0});
+    const std::uint8_t white = closest(surface, {63, 63, 63});
+    const render::ClipRect area = surface.clip() ? *surface.clip() : whole_surface(surface);
+    const render::Point corner{centre.x - kSignSize / 2, centre.y - kSignSize / 2};
+    for (std::int32_t y = -1; y <= kSignSize; ++y) {
+        for (std::int32_t x = -1; x <= kSignSize; ++x) {
+            const render::Point at{corner.x + x, corner.y + y};
+            if (at.x < area.x1 || at.x > area.x2 || at.y < area.y1 || at.y > area.y2) {
+                continue;
+            }
+            if (sign_pixel(colour, x, y)) {
+                surface.pixels().put(at, white);
+                continue;
+            }
+            bool rim = false;
+            for (std::int32_t dy = -1; dy <= 1 && !rim; ++dy) {
+                for (std::int32_t dx = -1; dx <= 1 && !rim; ++dx) {
+                    rim = sign_pixel(colour, x + dx, y + dy);
+                }
+            }
+            if (rim) {
+                surface.pixels().put(at, black);
+            }
+        }
+    }
+}
+
+render::LinePattern access_line(const Surface& surface, bool good, const render::LinePattern& original) noexcept {
+    render::LinePattern out = original;
+    if (g_switches.line_colours) {
+        const auto& shades = good ? kBlue : kOrange;
+        for (std::size_t i = 0; i < out.size(); ++i) {
+            out[i] = closest(surface, shades[kShadeOf[i]]);
+        }
+    }
+    if (g_switches.signs && !good) {
+        const std::uint8_t gap = closest(surface, {0, 0, 0});
+        out[0] = out[1] = out[2] = gap;
+    }
+    return out;
+}
+
+std::uint8_t access_mark(const Surface& surface, bool good, std::uint8_t original) noexcept {
+    if (!g_switches.line_colours) {
+        return original;
+    }
+    return closest(surface, good ? kBlue[2] : kOrange[2]);
+}
+
+}  // namespace openmoo2::ui

@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
 
 namespace openmoo2::ui {
@@ -542,7 +543,7 @@ int list_pulse_red(int step) noexcept {
 void apply_list_pulse(Surface& surface, int step) {
     // The chosen entry's colour (palette entry 191); only its red part is measured, green and blue follow it as the
     // captures show (hypothesis).
-    const int r = list_pulse_red(step);
+    const int r = list_pulse_red(access_look().calm ? 0 : step);
     formats::Vga6Palette pal = surface.palette();
     pal[kSelectedColour] = {static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(r + 23),
                             static_cast<std::uint8_t>((r - 9) * 7 / 30)};

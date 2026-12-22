@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/fleet_figures.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/help_areas.hpp"
@@ -347,7 +348,8 @@ ScreenHelp FleetsScreen::help() const {
 Transition FleetsScreen::tick() {
     refresh();
     if (passes_.tick()) {
-        state_.flash_frame = (state_.flash_frame + 1) % static_cast<std::uint32_t>(kFleetsSmallFrames);
+        state_.flash_frame =
+            access_look().calm ? 0U : (state_.flash_frame + 1) % static_cast<std::uint32_t>(kFleetsSmallFrames);
         state_.line_phase = (state_.line_phase + 1) % kLinePhases;
     }
     return Transition::stay();

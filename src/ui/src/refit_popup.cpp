@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/design_info.hpp"
 
 namespace openmoo2::ui {
@@ -210,7 +211,8 @@ void draw_scroll_bar(Surface& surface, std::size_t count, std::size_t first) {
 formats::Vga6 refit_pulse(std::uint32_t frame) noexcept {
     // The green part steps by 2 from 17 to 39 and back (both ends twice), once per two timer ticks of 1/18.2 s.
     constexpr int kSteps = 12;
-    const auto step = static_cast<int>(std::uint64_t{frame} * 910 / 6000 % (2 * kSteps));
+    const auto step =
+        access_look().calm ? kSteps - 1 : static_cast<int>(std::uint64_t{frame} * 910 / 6000 % (2 * kSteps));
     const int above = 1 + 2 * (step < kSteps ? step : 2 * kSteps - 1 - step);
     return {static_cast<std::uint8_t>(19 + above * 13 / 24), static_cast<std::uint8_t>(16 + above),
             static_cast<std::uint8_t>(9 + above * 12 / 24)};

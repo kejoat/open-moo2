@@ -102,6 +102,11 @@ std::vector<SettingRow> make_rows() {
         {"The game starts with the main menu, without the videos before it.",
          "Das Spiel beginnt mit dem Hauptmenü, ohne die Videos davor."}, &ComfortSettings::skip_intro));
 
+    for (const AccessFlag& f : kAccessFlags) {
+        rows.push_back(switch_row(G::access, {f.english, f.german}, {f.help_english, f.help_german},
+                                  &ComfortSettings::access, f.member));
+    }
+
     rows.push_back(switch_row(G::overlays, {"Scanner range", "Scanreichweite"},
         {"Galaxy map: a ring shows how far your colonies can detect ships.",
          "Sternenkarte: Ein Ring zeigt, wie weit deine Kolonien Schiffe entdecken."},
@@ -183,6 +188,8 @@ Bilingual setting_group_title(SettingGroup group) noexcept {
             return {"Sound", "Ton"};
         case SettingGroup::display:
             return {"Display", "Anzeige"};
+        case SettingGroup::access:
+            return {"Accessibility", "Barrierefreiheit"};
         case SettingGroup::overlays:
             return {"Map and lists", "Karte und Listen"};
         case SettingGroup::controls:

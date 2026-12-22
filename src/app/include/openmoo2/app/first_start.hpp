@@ -28,7 +28,8 @@ enum class FirstStart : std::uint8_t {
 [[nodiscard]] std::filesystem::path first_start_data_dir(const Options& options);
 
 // Opens the import screen if it is wanted (or requested with --import-screen), runs it with its own window and returns
-// what happened. Needs the language the player works in.
-[[nodiscard]] FirstStart run_first_start(const Options& options, Language language);
+// what happened. Needs the language the player works in. With `access` (Modern), the last page offers the
+// accessibility switches and writes the choice there.
+[[nodiscard]] FirstStart run_first_start(const Options& options, Language language, AccessSettings* access = nullptr);
 
 }  // namespace openmoo2::app

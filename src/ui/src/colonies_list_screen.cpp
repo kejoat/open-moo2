@@ -10,6 +10,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colony_marks.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
@@ -1005,7 +1006,7 @@ Transition ColoniesListScreen::tick() {
         ++pass_count_;
     }
     state_.pass = pass_count_;
-    state_.pop_lit = (ticks_ / kTicksPerBlink) % 2 == 1;
+    state_.pop_lit = access_look().calm || (ticks_ / kTicksPerBlink) % 2 == 1;
     return Transition::stay();
 }
 

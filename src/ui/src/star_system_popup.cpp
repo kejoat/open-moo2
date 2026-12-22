@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "openmoo2/render/framebuffer.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 
 namespace openmoo2::ui {
@@ -1092,6 +1093,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
                 return Unexpected<std::string>{marker.error()};
             }
             p.marker = *marker;
+            p.marker_colour = std::min<std::uint8_t>(slot.owner_colour, 7);
             std::int32_t mx = p.corner.x;
             std::int32_t my = p.corner.y;
             if (p.kind == 1) {
@@ -1294,10 +1296,14 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
         for (const PopupPlanet& p : art.planets) {
             if (p.marker) {
                 surface.draw(*p.marker, {origin.x + p.marker_corner.x, origin.y + p.marker_corner.y});
+                draw_empire_sign(surface,
+                                 {origin.x + p.marker_corner.x + p.marker->size.w, origin.y + p.marker_corner.y},
+                                 p.marker_colour);
             }
         }
         if (hover.planet && *hover.planet < art.planets.size()) {
-            draw_brackets(surface, art, art.planets[*hover.planet], origin, clip, hover.bracket_frame);
+            draw_brackets(surface, art, art.planets[*hover.planet], origin, clip,
+                          access_look().calm ? 0U : hover.bracket_frame);
             draw_info_box(surface, art, art.planets[*hover.planet], origin, clip);
         }
         // A fleet icon under the pointer gets its tooltip first, then plays its frames; the others show frame 0.

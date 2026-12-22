@@ -8,6 +8,7 @@
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/access.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -302,6 +303,7 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
             draw_sprite(surface, art.cross, {place.portrait_x, place.portrait_y});
         }
         draw_frame(surface, place.portrait_x, place.portrait_y, std::min<std::size_t>(row.colour, 7));
+        draw_empire_sign(surface, {place.portrait_x + 8, place.portrait_y + 8}, std::min<std::size_t>(row.colour, 7));
         if (row.eliminated || !row.contact) {  // no slider: the knob rests at the bottom like in an empty panel
             draw_sprite(surface, art.mood_knob, {place.knob_x, place.bar_y + 75});
             continue;

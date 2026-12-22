@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/map_values.hpp"
 
 namespace openmoo2::ui {
@@ -357,6 +358,9 @@ std::string LeadersTexts::h_string(std::size_t number) const {
 }
 
 void leaders_advance_flash(LeadersState& state) noexcept {
+    if (access_look().calm) {
+        return;
+    }
     ++state.flash_incr;
     if (state.flash_incr % 25 == 0) {
         state.flash_dir = -state.flash_dir;
@@ -702,7 +706,9 @@ Transition LeadersScreen::tick() {
     if (!passes_.tick()) {
         return Transition::stay();
     }
-    ++state_.fleet_flash;
+    if (!access_look().calm) {
+        ++state_.fleet_flash;
+    }
     if (state_.page == 1) {
         art_->running->next_system();
         state_.system_frame = art_->running->system;

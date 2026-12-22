@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
 
@@ -135,7 +136,7 @@ void ComfortLayer::dismiss() noexcept {
 }
 
 void ComfortLayer::tick() {
-    if (message_ticks_ > 0 && --message_ticks_ == 0) {
+    if (!access_look().messages_stay && message_ticks_ > 0 && --message_ticks_ == 0) {
         message_.clear();
     }
     if (rest_ >= 0 && ++rest_ >= kTooltipDelayTicks) {

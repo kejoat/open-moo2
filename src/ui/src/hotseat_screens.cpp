@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "openmoo2/render/scaling.hpp"
+#include "openmoo2/ui/access.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -370,7 +371,7 @@ Transition NextPlayerScreen::handle(const InputEvent& e) {
 }
 
 Transition NextPlayerScreen::tick() {
-    if (hover_ && ++ticks_ % kPulseTicks == 0) {
+    if (!access_look().calm && hover_ && ++ticks_ % kPulseTicks == 0) {
         pulse_ += direction_;
         if (pulse_ >= kPulseLimit || pulse_ <= -kPulseLimit) {
             direction_ = -direction_;

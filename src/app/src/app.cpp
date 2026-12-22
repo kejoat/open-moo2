@@ -92,6 +92,7 @@
 #include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/build_screen.hpp"
@@ -3634,7 +3635,16 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             chosen                                                               ? comfort.language
             : content::ui_language_from_environment() == content::UiLanguage::de ? Language::german
                                                                                  : Language::english);
-        switch (run_first_start(options, language)) {
+        const AccessSettings before = stored.access;
+        const FirstStart started = run_first_start(options, language, classic_mode ? nullptr : &stored.access);
+        if (!(stored.access == before)) {  // chosen on the first start (#297)
+            comfort = effective_comfort_settings(stored, classic_mode);
+            if (const std::string err = settings_file.empty() ? std::string{} : save_settings(settings_file, stored);
+                !err.empty()) {
+                OPENMOO2_LOG_WARN("app", "{}", err);
+            }
+        }
+        switch (started) {
             case FirstStart::quit:
                 return 0;
             case FirstStart::failed:
@@ -3714,6 +3724,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     session.overlays = comfort.overlays;
     session.comforts = comfort.comforts;
     session.language = options.language.value_or(comfort.language);
+    ui::set_access_look(comfort.access, session.language);
     session.language_chosen = options.language.has_value() || comfort.language_chosen;
     session.last_rules_classic = comfort.last_rules_classic;
     session.last_rules_remake = comfort.last_rules_remake;
@@ -4050,6 +4061,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         session.turn_save_dir = turn_dir(comfort);
         session.overlays = comfort.overlays;
         session.comforts = comfort.comforts;
+        ui::set_access_look(comfort.access, session.language);
         if (final && !settings_file.empty()) {
             if (const std::string err = save_settings(settings_file, stored); !err.empty()) {
                 report_error(err);

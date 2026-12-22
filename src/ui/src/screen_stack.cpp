@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
 
 namespace openmoo2::ui {
@@ -87,6 +88,7 @@ void ScreenStack::handle(const InputEvent& event) {
     }
     InputEvent e = event;
     if (e.type != InputEvent::Type::key_down) {
+        e.pos = unzoomed(e.pos);
         pointer_ = e.pos;
         e.pos.x -= screens_.back()->frame_x();
     }
@@ -194,17 +196,33 @@ void ScreenStack::draw(Surface& surface) {
             continue;
         }
         Screen& s = *screens_[i];
-        if (s.wide() || surface.width() == kScreenSize.w) {
-            s.draw(surface);
+        if (i + 1 == screens_.size() && i > 0 && access_look().large_boxes && !s.opaque() && !s.wide() &&
+            is_zoomable_box(s.name())) {
+            zoom_ = draw_zoomed_box(surface, [&](Surface& target) { draw_one(s, target); });
+            zoomed_ = &s;
             continue;
         }
-        frame_.take_frame(surface, s.frame_x());
-        s.draw(frame_);
-        frame_.give_frame(surface, s.frame_x());
-        if (const FrameSides* sides = s.sides()) {
-            sides->put_around(surface, s.frame_x());
-        }
+        draw_one(s, surface);
     }
+}
+
+void ScreenStack::draw_one(Screen& s, Surface& surface) {
+    if (s.wide() || surface.width() == kScreenSize.w) {
+        s.draw(surface);
+        return;
+    }
+    frame_.take_frame(surface, s.frame_x());
+    s.draw(frame_);
+    frame_.give_frame(surface, s.frame_x());
+    if (const FrameSides* sides = s.sides()) {
+        sides->put_around(surface, s.frame_x());
+    }
+}
+
+render::Point ScreenStack::unzoomed(render::Point at) const noexcept {
+    return zoom_ && !screens_.empty() && zoomed_ == screens_.back().get() && access_look().large_boxes
+               ? zoom_source(*zoom_, at)
+               : at;
 }
 
 int ScreenStack::pointer_cursor(render::Point at) const noexcept {
@@ -212,7 +230,8 @@ int ScreenStack::pointer_cursor(render::Point at) const noexcept {
         return kPointerNone;
     }
     const Screen& top = *screens_.back();
-    return top.pointer_cursor({at.x - top.frame_x(), at.y});
+    const render::Point p = unzoomed(at);
+    return top.pointer_cursor({p.x - top.frame_x(), p.y});
 }
 
 ClickSound ScreenStack::click_sound(render::Point at) const {
@@ -220,7 +239,8 @@ ClickSound ScreenStack::click_sound(render::Point at) const {
         return ClickSound::none;
     }
     const Screen& top = *screens_.back();
-    return top.click_sound({at.x - top.frame_x(), at.y});
+    const render::Point p = unzoomed(at);
+    return top.click_sound({p.x - top.frame_x(), p.y});
 }
 
 void ScreenStack::pass_below(const Transition& t) {

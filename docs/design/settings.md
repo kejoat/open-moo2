@@ -38,6 +38,7 @@ no rule option and the Rules window does not list it.
 | `overlay_unexplored`, `overlay_colony_state`, `overlay_production`, `overlay_research_turns`, `overlay_list_net`, `overlay_distances`, `overlay_order_turns`, `overlay_ship_range`, `overlay_fleet_figures` | true/false each | false | the second group of information layers (#170, [`overlays.md`](overlays.md)); forced off in Classic | `Session::overlays`, `ui/more_overlays.*`, `ui/fleet_figures.*` |
 | `widescreen` | `off`, `crisp`, `fill` | `crisp` | more room for the galaxy map, the lists, the fleets, the leaders and the build screen, and a star field around the other screens (#164, [`widescreen.md`](widescreen.md)): `crisp` = whole-number scaling where that nearly fills the window, `fill` = always fill it, `off` = 640x480 with black bars; Modern only, forced off in Classic; takes effect at once | `app/src/wide_stage.hpp`, `app::run` |
 | `overlay_scan_range`, `overlay_colony_badges`, `overlay_fleet_ships`, `overlay_arrivals`, `overlay_list_growth` | true/false each | false | information layers on the galaxy map and the colonies list (#170, [`overlays.md`](overlays.md)); Modern only, forced off in Classic | `Session::overlays`, read by `GalaxyMapScreen` and `ColoniesListScreen` at every drawing |
+| `access_signs`, `access_line_colours`, `access_large_boxes`, `access_messages_stay`, `access_calm`, `access_no_fades` | true/false each | false | accessibility (#297, [`accessibility.md`](accessibility.md)); forced off in Classic; also offered on the first start | `ui::set_access_look`, `ui/access.*` |
 
 The other input extras of ADR 0004 (pointer style, own key bindings) are not part of this set: `--pointer` stays a command
 line option.
@@ -72,7 +73,7 @@ read no file unless `--settings` is given**, so tests never depend on or change 
 input script) or `--settings-screen` at the start (needs the data folder). It is a dialog over the running screen that looks
 like the original's own settings dialog and is built from its parts at run time (#233, [`native-look.md`](native-look.md)).
 
-The list is a **table** (`settings_rows()`): group (Sound, Display, Map and lists, Controls, Game), kind (volume, choice, switch), label and
+The list is a **table** (`settings_rows()`): group (Sound, Display, Accessibility, Map and lists, Controls, Game), kind (volume, choice, switch), label and
 explanation in both languages, and how to read and write the value. A new setting is one entry there;
 the switches of `kComfortFlags` (#234) and `kMoreOverlayFlags` (#170) in `core/` become rows by themselves. The explanation of the row
 under the pointer stands below the list; the right button opens it as a help box.
