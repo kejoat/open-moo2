@@ -82,6 +82,7 @@ bool uses_wide_stage(const Options& options, Widescreen setting) noexcept {
 render::ScalingSettings run_scaling(const Options& options, Widescreen setting) noexcept {
     render::ScalingSettings s = scaling_for(options.presentation);
     if (!uses_wide_stage(options, setting)) {
+        s.mode = render::AspectMode::fixed;  // 640x480 as large as whole pixels allow, as in Classic
         return s;
     }
     if (options.canvas_width > 0) {

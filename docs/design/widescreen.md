@@ -44,9 +44,8 @@ The setting value `fill` always uses rule 3 (no strips at 1080p, softer edges).
 
 ## The setting
 
-`widescreen = off | crisp | fill` in the comfort settings ([`settings.md`](settings.md)), default `crisp`; `off` is the
-presentation of before this change (the canvas follows the window at a whole-number zoom, the 640x480 screen centred, black
-bars). Forced to `off` in Classic. It is a view preference: never in a save, never a rule, and it takes effect at once.
+`widescreen = off | crisp | fill` in the comfort settings ([`settings.md`](settings.md)), default `crisp`; `off` is
+the 640x480 screen in the middle with black bars, as large as whole pixels allow (as in Classic). Forced to `off` in Classic. It is a view preference: never in a save, never a rule, and it takes effect at once.
 
 With the setting on, the automatic window size is a multiple of 854x480 instead of 640x480.
 

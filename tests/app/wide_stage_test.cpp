@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "../ui/galaxy_fixture.hpp"
@@ -40,9 +41,15 @@ TEST_CASE("widescreen: who gets more than 640 columns", "[app][scaling][wide]") 
     CHECK(layout(o, Widescreen::crisp, window).logical == render::Size{960, 540});
     CHECK(app::wide_canvas_width(o, Widescreen::crisp, layout(o, Widescreen::crisp, window)) == 960);
     CHECK(app::wide_canvas_width(o, Widescreen::fill, layout(o, Widescreen::fill, window)) == 854);
-    // Off: exactly the presentation without widescreen.
-    CHECK(layout(o, Widescreen::off, window) ==
-          render::compute_presentation(window, app::scaling_for(app::Presentation::modern)));
+    // Off: 640x480 with bars, as large as whole pixels allow, as in Classic.
+    for (const auto& [size, zoom] : {std::pair{window, 2}, std::pair{render::Size{1280, 960}, 2},
+                                     std::pair{render::Size{2560, 1440}, 3}, std::pair{render::Size{3840, 2160}, 4}}) {
+        CAPTURE(size.w, size.h);
+        const render::Presentation off = layout(o, Widescreen::off, size);
+        CHECK(off.logical == render::Size{640, 480});
+        CHECK(off.scale == zoom);
+        CHECK(off == render::compute_presentation(size, app::scaling_for(app::Presentation::classic)));
+    }
     CHECK(app::wide_canvas_width(o, Widescreen::off, layout(o, Widescreen::off, window)) == 640);
 
     app::Options classic;
