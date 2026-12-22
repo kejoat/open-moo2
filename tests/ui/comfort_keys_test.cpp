@@ -110,6 +110,23 @@ TEST_CASE("comfort keys: the list shows the keys that are switched on, in both l
     CHECK(help.handle(letter('x')).kind == ui::Transition::Kind::pop);
 }
 
+TEST_CASE("comfort keys: a list of keys longer than the box is scrolled", "[ui][comforts]") {
+    ui::KeyHelpScreen help(nullptr, nullptr, ComfortFeatures{}, Language::english);
+    const std::size_t lines = ui::key_help().size();
+    REQUIRE(lines > ui::kKeyHelpRows);
+    ui::InputEvent down;
+    down.type = ui::InputEvent::Type::key_down;
+    down.key = ui::Key::page_down;
+    CHECK(help.handle(down).kind == ui::Transition::Kind::stay);
+    CHECK(help.first() == lines - ui::kKeyHelpRows);  // the end, not past it
+    ui::InputEvent wheel;
+    wheel.type = ui::InputEvent::Type::mouse_wheel;
+    wheel.wheel = 1;
+    CHECK(help.handle(wheel).kind == ui::Transition::Kind::stay);
+    CHECK(help.first() == 0);
+    CHECK(help.handle(letter('x')).kind == ui::Transition::Kind::pop);  // any other key still closes it
+}
+
 TEST_CASE("comfort keys: the wheel switch covers the lists and nothing else", "[ui][comforts]") {
     for (const std::string_view list : {"colonies-list", "planets-list", "fleets", "fleet-panel", "info"}) {
         CHECK(ui::is_wheel_list(list));

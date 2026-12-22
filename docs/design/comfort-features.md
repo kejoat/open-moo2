@@ -76,7 +76,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 
 | Key | Effect |
 |---|---|
-| F1 | the list of keys |
+| F1 | the list of keys (more than 28 lines: wheel, arrow and page keys scroll it) |
 | C / F2, P / F3, F / F4, L / F6, R / F7, S / F8 | colonies, planets, fleets, leaders, races, research |
 | I | the information screen |
 | D | ship design (from before, always) |
