@@ -157,7 +157,7 @@ TEST_CASE("fleet marks: the keys work where ships are marked, behind their switc
         CHECK(ui::comfort_action(screen, letter('k'), on) == ComfortAction::mark_class);
         CHECK(ui::comfort_action(screen, letter('o'), on) == ComfortAction::same_destination);
         // The keys of the screens themselves and of the map below stay.
-        for (const char c : {'g', 's', 'r', 'l', 'u', 'c'}) {
+        for (const char c : {'g', 's', 'r', 'l', 'c'}) {
             CHECK_FALSE(ui::comfort_action(screen, letter(c), on));
         }
         for (char c = 'a'; c <= 'z'; ++c) {
@@ -165,6 +165,8 @@ TEST_CASE("fleet marks: the keys work where ships are marked, behind their switc
         }
     }
     CHECK(ui::comfort_action("fleet-panel", letter('a'), on) == ComfortAction::mark_all);
-    CHECK_FALSE(ui::comfort_action("fleets", letter('a'), on));  // the original's own key
+    CHECK(ui::comfort_action("fleet-panel", letter('u'), on) == ComfortAction::undo);  // the order just given (#302)
+    CHECK_FALSE(ui::comfort_action("fleets", letter('u'), on));                        // the screen's filter
+    CHECK_FALSE(ui::comfort_action("fleets", letter('a'), on));                        // the original's own key
     CHECK_FALSE(ui::comfort_action("galaxy-map", letter('o'), on));
 }

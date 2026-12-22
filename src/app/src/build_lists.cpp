@@ -160,6 +160,7 @@ void start_new_colony(Session& session, std::uint16_t planet) {
     if (!own_colony(session, colony)) {
         return;
     }
+    session.undo.end_chain(UndoEnd::settled);
     forget_waiting(session, colony);  // of a colony that was here before
     if (const BuildList* list =
             build_list_for_new_colony(session.build_lists, session.save->planets[planet].richness)) {

@@ -43,7 +43,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'k', ComfortAction::mark_class},
                                                   {'o', ComfortAction::same_destination}}};
 
-constexpr std::array<KeyHelp, 28> kHelp{{
+constexpr std::array<KeyHelp, 29> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -59,6 +59,7 @@ constexpr std::array<KeyHelp, 28> kHelp{{
     {"J", "J", "Find by name", "Nach Namen suchen", &ComfortFeatures::find_by_name},
     {"B", "B", "Your notes; in a star box, its note", "Notizen; im Sternfenster die des Sterns",
      &ComfortFeatures::map_notes},
+    {"U", "U", "Take back the last order", "Letzten Befehl zurücknehmen", &ComfortFeatures::undo_orders},
     {"G", "G", "Save, load, quit", "Speichern, laden, beenden", nullptr},
     {"Tab", "Tab", "Next colony that builds nothing", "Nächste Kolonie ohne Bauauftrag", &ComfortFeatures::idle_keys},
     {"Shift + Tab", "Umschalt + Tab", "Next fleet without orders", "Nächste Flotte ohne Befehl",
@@ -152,6 +153,10 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
             return ComfortAction::next_colony;
         }
         return std::nullopt;
+    }
+    if (event.key == Key::character && on.undo_orders && !event.shift && event.character == 'u' &&
+        (screen == kMap || screen == kFleetPanel || screen == "colony" || screen == "colonies-list")) {
+        return ComfortAction::undo;
     }
     if (event.key == Key::character && screen == kMap) {
         if (on.run_turns && event.shift && event.character == 't') {

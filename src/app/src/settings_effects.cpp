@@ -25,13 +25,16 @@ constexpr std::size_t kHOutpostNotice = 0xD9;  // "<planet> is an outpost": ther
 // Changes the running game outside a command: a mark of the screens, nothing a rule reads.
 template <typename Change>
 auto mark(Session& session, Change change) {
+    session.undo.observe(session);
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if constexpr (std::is_void_v<decltype(change(*next))>) {
         change(*next);
         session.save = std::move(next);
+        session.undo.absorb(session);
     } else {
         auto result = change(*next);
         session.save = std::move(next);
+        session.undo.absorb(session);
         return result;
     }
 }

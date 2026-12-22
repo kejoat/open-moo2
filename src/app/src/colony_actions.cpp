@@ -495,7 +495,10 @@ void tidy_up(Visit& v) {
     if (out == 0) {
         queue.items[0] = sim::kQueueTradeGoods;
     }
+    // The program's own order, not a step of its own: it goes back with what the player did before.
+    v.session.undo.observe(v.session);
     (void)order(v, queue);
+    v.session.undo.absorb(v.session);
 }
 
 ui::Transition set_autobuild(const Visit& v, bool autobuild) {

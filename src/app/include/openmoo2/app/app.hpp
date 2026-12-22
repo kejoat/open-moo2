@@ -15,6 +15,7 @@
 
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/app/run_state.hpp"
+#include "openmoo2/app/undo.hpp"
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/core/build_lists.hpp"
@@ -225,6 +226,7 @@ struct Session {
     // (`invader_prices`).
     void forget_game() {
         report_tab = std::make_shared<std::size_t>(0);
+        undo.reset();
         council_plan.reset();
         idle_colony_shown.reset();
         turn_box.reset();
@@ -292,6 +294,8 @@ struct Session {
     FleetFilters fleet_filters{};
     // The star the player sent ships to last, for the key that sends others there (#296); one per human.
     std::optional<std::uint16_t> last_destination{};
+    // The orders of this turn that can be taken back (#302, Remake only).
+    UndoHistory undo{};
     // The player's build lists (#295, settings) with the way to store a change (set by run()), and what waits at the
     // colonies outside the original's queues: part of the game, every entry belongs to one empire.
     std::vector<BuildList> build_lists{};

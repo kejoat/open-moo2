@@ -1262,6 +1262,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
             state->ship_names = std::move(*names);
         }
     }
+    const std::uint32_t generator = state->rng.seed();
     sim::CommandResult result =
         sim::apply_command(*state, *make_turn_rules(*session.rules, active_rule_options(session)), command);
     if (!result.ok()) {
@@ -1275,6 +1276,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     session.save = std::move(next);
     ++session.revision;
     session.journal.push_back(std::format("{} {}", state->stardate, text));
+    session.undo.ordered(command, state->rng.seed() != generator);
     if (const auto* move = std::get_if<sim::MoveShips>(&command.order)) {
         session.last_destination = move->star;
     }
@@ -2340,6 +2342,7 @@ Expected<std::optional<CouncilPreview>, std::string> preview_council(Session& se
 
 std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     OPENMOO2_LOG_SCOPE("app::end_turn", "save={}", session.save_name);
+    session.undo.end_chain(UndoEnd::turn);  // nothing of this turn comes back, not even a half done one
     auto prepared = prepare_turn(session);
     if (!prepared) {
         return prepared.error();
@@ -2476,6 +2479,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         }
         OPENMOO2_LOG_INFO("app", "game written to {}", log::path_str(session.save_to));
     }
+    session.undo.end_chain(UndoEnd::turn);  // also what the program ordered at the start of the new turn
     return {};
 }
 
@@ -3827,6 +3831,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             return 1;
         }
         base = std::move(*screen);
+        session.undo.observe(session);
         for (const std::string& order : options.orders) {
             // --order TEXT: player commands before the first frame (headless tests), as if given on the screens.
             auto command = sim::parse_command(order);
@@ -3838,6 +3843,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 report_error(std::format("--order \"{}\": {} ({})", order, r.message, sim::to_string(r.refusal)));
                 return 1;
             }
+            session.undo.observe(session);
         }
         if (options.turns > 0 || !options.orders.empty()) {
             // --turns N: the turn button pressed N times before the first frame (headless tests).
@@ -4164,6 +4170,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             return;
         }
         stack.handle(meant);
+        session.undo.observe(session);
     };
     if (options.settings_screen && !open_settings()) {
         report_error("--settings-screen: the screen could not be opened (it needs the game's data folder)");
@@ -4256,6 +4263,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     click_sound(m);
                     if (!comforts.mouse(m)) {
                         stack.handle(m);
+                        session.undo.observe(session);
                     }
                     break;
                 }
@@ -4290,6 +4298,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 click_sound(scripted);
                 if (!comforts.mouse(scripted)) {
                     stack.handle(scripted);
+                    session.undo.observe(session);
                 }
             }
         }
@@ -4300,10 +4309,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         if (options.headless) {
             stack.tick();
             comforts.tick();
+            session.undo.observe(session);
         } else {
             for (int n = pacer.due(Clock::now(), stack.top()); n > 0; --n) {
                 stack.tick();
                 comforts.tick();
+                session.undo.observe(session);
             }
         }
         sync_game_audio();

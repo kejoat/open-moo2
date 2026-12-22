@@ -320,6 +320,9 @@ void Comforts::run(ui::ComfortAction action) {
             stack_.request(open_build_lists(session_, *stack_.top(),
                                             [this](const std::string& en, const std::string& de) { message(en, de); }));
             return;
+        case ui::ComfortAction::undo:
+            take_back_order();
+            return;
         case ui::ComfortAction::mark_all:
             mark_ships(ui::FleetMark::all);
             return;
@@ -456,6 +459,29 @@ void Comforts::ask_quick_load() {
             }
         },
         ui::box_text_base(ui::kQuestionKindBase, 0)));
+}
+
+void Comforts::take_back_order() {
+    const ui::Screen* top = stack_.top();
+    // Colonists in the hand are not put down anywhere yet: nothing changes under them.
+    if (const auto* colony = dynamic_cast<const ui::ColonyScreen*>(top); colony != nullptr && colony->carrying()) {
+        return;
+    }
+    if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top); list != nullptr && list->state().carried) {
+        return;
+    }
+    // The fleet panel shows the ships as they were: it closes, the other screens build their views again.
+    if (top->name() == "fleet-panel" && back_to_map() == nullptr) {
+        return;
+    }
+    const bool german = session_.language == Language::german;
+    if (const auto what = session_.undo.take_back(session_)) {
+        const std::string_view thing = undo_what_text(*what, german);
+        message(std::format("Taken back: {}", undo_what_text(*what, false)),
+                std::format("Zurückgenommen: {}", german ? thing : undo_what_text(*what, true)));
+        return;
+    }
+    message(undo_end_text(session_.undo.end(), false), undo_end_text(session_.undo.end(), true));
 }
 
 void Comforts::jump_to_colony() {
