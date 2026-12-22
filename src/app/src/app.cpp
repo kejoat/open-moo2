@@ -42,6 +42,7 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/reimport.hpp"
+#include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/settings_store.hpp"
@@ -575,8 +576,6 @@ bool invader_tables_saved(const Session& session) {
            std::ranges::find(session.sidecar->options, "fix.invaders.tables_in_save") != session.sidecar->options.end();
 }
 
-namespace {
-
 // The sidecar text of the invaders' tables (save::is_invader_prices): the costs, the maxima, the cut flag.
 std::string format_invader_prices(const sim::InvaderPrices& p) {
     std::string out;
@@ -614,8 +613,6 @@ std::optional<sim::InvaderPrices> parse_invader_prices(const std::string& text) 
     return p;
 }
 
-}  // namespace
-
 save::Sidecar make_sidecar(const Session& session) {
     save::Sidecar sc;
     const Version v = version();
@@ -630,6 +627,7 @@ save::Sidecar make_sidecar(const Session& session) {
     sc.map_notes = note_lines(session);
     sc.build_waits = build_wait_lines(session);
     sc.scouts = scout_lines(session);
+    sc.replay = session.replay.encode(session);
     if (invader_tables_saved(session) && session.invader_prices) {
         sc.invader_prices = format_invader_prices(*session.invader_prices);
     }
@@ -744,6 +742,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         session.origin_sha256 = save_read->file_sha256;
     }
     auto save = std::make_shared<save::SaveFile>(std::move(save_read->save));
+    // The recording belongs to the file as it was read, before anything below touches the copy in memory.
+    const auto as_read = std::make_shared<const save::SaveFile>(*save);
     auto state = save::to_game_state(*save, options.load);
     if (!state) {
         return Unexpected<std::string>{state.error().message};
@@ -785,6 +785,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.save = save;
     session.save_name = options.load;
     session.viewer = state->current_player;
+    session.save = as_read;
+    session.replay.load(session, session.sidecar ? std::span<const std::uint8_t>{session.sidecar->replay}
+                                                 : std::span<const std::uint8_t>{});
+    session.save = save;
     restore_seat_logs(session);  // a hot seat: the log of every human
     note_known_fleets(session);  // the first turn after a load must not take known fleets for new ones
     if (hotseat_game(session)) {
@@ -1273,10 +1277,12 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {
         return failed(err->message);
     }
+    session.replay.catch_up(session);
     session.save = std::move(next);
     ++session.revision;
     session.journal.push_back(std::format("{} {}", state->stardate, text));
     session.undo.ordered(command, state->rng.seed() != generator);
+    session.replay.ordered(session, command);
     if (const auto* move = std::get_if<sim::MoveShips>(&command.order)) {
         session.last_destination = move->star;
     }
@@ -2340,6 +2346,30 @@ Expected<std::optional<CouncilPreview>, std::string> preview_council(Session& se
                                                         *state.council_snapshot, prepared->rules->council}};
 }
 
+namespace {
+
+// The turn's hooks, with a note of every question to the player whose answer changes the game.
+sim::TurnHooks watch_decisions(const sim::TurnHooks& hooks, bool& decided) {
+    sim::TurnHooks out = hooks;
+    const auto watch = [&decided](auto& hook) {
+        if (hook) {
+            hook = [&decided, inner = hook](auto&&... args) {
+                decided = true;
+                return inner(std::forward<decltype(args)>(args)...);
+            };
+        }
+    };
+    watch(out.tactical_play);
+    watch(out.battle_target);
+    watch(out.colony_choice);
+    watch(out.colony_bombing);
+    watch(out.monster_demand);
+    watch(out.tactical_battle);
+    return out;
+}
+
+}  // namespace
+
 std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     OPENMOO2_LOG_SCOPE("app::end_turn", "save={}", session.save_name);
     session.undo.end_chain(UndoEnd::turn);  // nothing of this turn comes back, not even a half done one
@@ -2349,6 +2379,14 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     auto state = std::move(prepared->state);
     const sim::TurnRules& rules = *prepared->rules;
+    // For the replay (#300): what the turn is given, and whether the player decides something in it.
+    session.replay.catch_up(session);
+    const auto before = session.save;
+    ReplayEntry recorded{.kind = ReplayEntry::Kind::turn,
+                         .options = pack_game_options(session.options),
+                         .council_winner = session.council_winner};
+    bool decided = session.council_plan.has_value();
+    const sim::TurnHooks watched = watch_decisions(hooks, decided);
     state->council_plan = session.council_plan;
     state->council.winner = session.council_winner;
     session.council_plan.reset();
@@ -2405,7 +2443,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (session.files) {
         state->effect_pictures = load_effect_pictures(*session.files);
     }
-    const sim::TurnReport report = sim::run_turn(*state, rules, hooks);
+    const sim::TurnReport report = sim::run_turn(*state, rules, watched);
     std::size_t ran = 0;
     for (const sim::StepRun& run : report.runs) {
         if (run.ran) {
@@ -2459,6 +2497,14 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     session.save = std::move(next);
     session.invader_prices = state->invaders.prices;
     ++session.revision;
+    recorded.over = end.over;
+    if (decided) {
+        recorded.kind = ReplayEntry::Kind::taken;
+        if (session.invader_prices) {
+            recorded.invader_prices = format_invader_prices(*session.invader_prices);
+        }
+    }
+    session.replay.turned(session, std::move(recorded), *before);
     session.pending_effects.push_back({.effect = audio::Effect::new_turn});
     if (end.over) {
         OPENMOO2_LOG_WARN("app", "the game is over after this turn ({}; final score of empire {})", end.reason,
@@ -4104,6 +4150,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     };
     // The settings row "Other copy of the game" (#292): the question, the save, the import screen over the game.
     const ui::SettingsScreen::ActionHandler settings_action = [&](std::string_view action) -> ui::Transition {
+        if (action == "replay") {
+            return open_replay(session);
+        }
         if (action != "import") {
             return ui::Transition::stay();
         }

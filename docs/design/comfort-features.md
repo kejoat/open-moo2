@@ -51,7 +51,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | **Message log** (M): read all reports again, jump to the place | #293 (**built**, [`message-log.md`](message-log.md)) | 1.0 |
 | Accessibility: colours for the colour-blind, larger text | #297 (**built**, [`accessibility.md`](accessibility.md)) | 1.0 |
 | Find a star, planet or leader by name | #298 (**built**, [`find-and-notes.md`](find-and-notes.md)) | 1.0 |
-| Watch replays of own games | #300 | 1.0 |
+| Watch replays of own games | #300 (**built**, [`replay.md`](replay.md)) | 1.0 |
 | Scouts explore by themselves | #301 (**built**, [`scouts.md`](scouts.md)) | 1.0 |
 | Undo the last order | #302 (**built**, [`undo.md`](undo.md)) | 1.0 |
 | Battle forecast before an attack | #303 (**built**, [`battle-forecast.md`](battle-forecast.md)) | 1.0 |
@@ -86,6 +86,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | B | the own notes on the map; in a star's box the star's note (#304) |
 | Shift + T | run turns until something wants the player (#294) |
 | U | map, fleet panel, colony, colonies list: take back the last order of the turn (#302, [`undo.md`](undo.md)) |
+| V | map: watch the game again (#300, [`replay.md`](replay.md)) |
 | Tab | the build screen of the next colony that builds nothing |
 | Shift + Tab | the next own fleet that stands at a star without an order |
 | F5, F9 | quick save, quick load |

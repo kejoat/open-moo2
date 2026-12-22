@@ -58,6 +58,7 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | `bwai` | text, ancillary | what waits outside the build queues (#295, [`build-lists.md`](build-lists.md)): `<empire> <colony> <items>`, one line per colony, printable ASCII. Written only when something waits; not in a save in the original's format |
 | `xplr` | text, ancillary | the ships that explore by themselves (#301, [`scouts.md`](scouts.md)): `<empire> <ship slot> <hash of the ship name>` per line, printable ASCII. Written only when a ship explores; not in a save in the original's format |
 | `note` | text, ancillary | the notes on the map (#304, [`find-and-notes.md`](find-and-notes.md)): per empire a line `@<empire>`, then one line per note, `<star> <sign> [<text>]`; UTF-8 without control characters. Written only when there is a note; not in the sidecar of an exported game |
+| `rply` | binary, ancillary | what the game keeps to be watched again (#300, [`replay.md`](replay.md)). Written only while recording; not in the sidecar of an exported game |
 | `SUMS` | binary, critical | SHA-256 of everything before |
 
 **`META` keys:**

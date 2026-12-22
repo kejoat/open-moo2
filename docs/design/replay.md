@@ -1,0 +1,37 @@
+# Watching a game again (#300)
+
+Status 2026-12-22. A comfort of the Remake ([`comfort-features.md`](comfort-features.md)): switch `replays` (on), key
+**V** on the galaxy map or "Watch the game again..." in the settings (also from the main menu after a game), off in
+Classic.
+
+## What the player gets
+
+The galaxy map plays the game from the first recorded turn, only to watch: nothing on it can be clicked, and nothing
+is written into a save. A bar at the bottom has Play / Pause, -10, -1, +1, +10 turns, three speeds, the view and Leave
+(keys: Space, Left / Right, Page Up / Page Down, + or -, V, Escape).
+
+While the game runs the map shows what the player who watches could see then. When the recording saw the end of the
+game, the view button goes through the empires and the whole map.
+
+The recording starts with a new game or with the first load of a save that has none. A recording of another program
+version, of other rules or of data in another language is refused with a sentence; when a turn gives another game than it did, the bar says at
+which stardate and with which value of the random state.
+
+## How it works
+
+`app/replay_record.hpp` keeps the game it started from and one entry per step: an order (its command text and the
+random state after it), a turn end (the switches of the original's settings, the council's winner and the checksum of
+the game after it), a turn in which the player decided something (battles, bombing, a choice; the game after it is
+taken as it was, since a tactical battle cannot be computed from the orders), or a change the program made by itself
+(marks of the screens). Taking an order back (#302) also removes its entry.
+
+The record goes into the Remake's own save, section `rply` ([`remake-save.md`](remake-save.md)); never into a save in
+the original's format. When a loaded save and its record do not end with the same game, a new record starts.
+
+`app/replay_player.hpp` plays it in a session of its own, without a save folder and without comforts, and compares
+after every step. It keeps the game every 25 turns for going back.
+
+## Tests
+
+`tests/app/replay_test.cpp`: the patches and the file form, damaged input; with `MOO2_SAVE_DIR` and `MOO2_LBX_DIR`
+games played for some turns and played again byte for byte, a difference reported, other versions and rules refused.

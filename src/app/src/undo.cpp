@@ -185,7 +185,8 @@ UndoHistory::State UndoHistory::state_of(const Session& session) {
             .journal = session.journal.size(),
             .waits = session.build_waits,
             .destination = session.last_destination,
-            .viewer = session.viewer};
+            .viewer = session.viewer,
+            .replay = session.replay.mark()};
 }
 
 void UndoHistory::observe(const Session& session) {
@@ -237,6 +238,7 @@ std::optional<UndoWhat> UndoHistory::take_back(Session& session) {
     }
     session.build_waits = step.before.waits;
     session.last_destination = step.before.destination;
+    session.replay.back_to(step.before.replay);
     ++session.revision;  // the screens build their views again
     base_ = std::move(step.before);
     OPENMOO2_LOG_INFO("app", "order taken back ({}), {} more steps", undo_what_text(step.what, false), steps_.size());

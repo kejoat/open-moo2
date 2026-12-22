@@ -6,6 +6,7 @@
 // takes them from a save; the remake keeps them in its own settings file (comfort_settings.hpp), in both modes.
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <string_view>
 
 namespace openmoo2 {
@@ -51,5 +52,21 @@ inline constexpr std::array<GameOptionField, kGameOptionCount> kGameOptionFields
     {"game_serious_reports", &GameOptions::serious_reports},
     {"ship_initiative", &GameOptions::ship_initiative},
 }};
+
+// The switches as one number, a bit each in the order above (a replay gives a turn the switches it ran with, #300).
+[[nodiscard]] constexpr std::uint16_t pack_game_options(const GameOptions& options) noexcept {
+    std::uint16_t bits = 0;
+    for (std::size_t i = 0; i < kGameOptionFields.size(); ++i) {
+        if (options.*kGameOptionFields[i].field) {
+            bits = static_cast<std::uint16_t>(bits | (1U << i));
+        }
+    }
+    return bits;
+}
+constexpr void unpack_game_options(std::uint16_t bits, GameOptions& into) noexcept {
+    for (std::size_t i = 0; i < kGameOptionFields.size(); ++i) {
+        into.*kGameOptionFields[i].field = ((bits >> i) & 1U) != 0;
+    }
+}
 
 }  // namespace openmoo2

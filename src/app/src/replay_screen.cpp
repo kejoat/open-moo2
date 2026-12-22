@@ -1,0 +1,311 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/replay_screen.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <utility>
+
+#include "openmoo2/app/turn_events.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::int32_t kBarTop = 428;
+constexpr std::int32_t kStatusDown = 6;
+constexpr std::int32_t kButtonsDown = 26;
+constexpr std::array<std::int32_t, kReplayButtons> kWidths{104, 46, 40, 40, 46, 88, 132, 90};
+constexpr std::int32_t kGap = 4;
+constexpr ui::TextLook kStatus{.font = 2, .shade = {0, 14, 0}, .body = {30, 54, 24}};
+constexpr std::array<int, kReplaySpeeds> kSpeedTicksTenths{15, 5, 1};  // a turn every 1.5 s, 0.5 s, 0.1 s
+
+std::vector<render::Rect> rects(std::int32_t canvas) {
+    std::int32_t total = -kGap;
+    for (const std::int32_t w : kWidths) {
+        total += w + kGap;
+    }
+    std::vector<render::Rect> out;
+    std::int32_t x = (canvas - total) / 2;
+    for (const std::int32_t w : kWidths) {
+        out.push_back({x, kBarTop + kButtonsDown, w, ui::kMetalButtonHeight});
+        x += w + kGap;
+    }
+    return out;
+}
+
+}  // namespace
+
+ui::Transition open_replay(Session& session) {
+    const bool de = session.language == Language::german;
+    const std::string_view title = de ? "Wiederholung" : "Replay";
+    std::string problem;
+    if (!session.in_game || !session.save) {
+        problem = de ? "Es läuft kein Spiel, das man ansehen könnte." : "There is no game to watch.";
+    } else if (!session.comforts.replays || session.game_mode != save::SidecarMode::modern) {
+        problem = de ? "Die Aufzeichnung ist nur im Remake-Modus und mit ihrem Schalter an."
+                     : "Recording works in Remake mode with its switch on only.";
+    } else {
+        session.replay.catch_up(session);
+        auto screen = ReplayScreen::open(session);
+        if (screen) {
+            return ui::Transition::push(std::move(*screen));
+        }
+        problem = screen.error();
+    }
+    OPENMOO2_LOG_WARN("app", "replay: {}", problem);
+    auto art = session.assets ? ui::load_metal_art(*session.assets)
+                              : Expected<std::shared_ptr<const ui::MetalArt>, std::string>{Unexpected<std::string>{""}};
+    if (!art || !(*art)->help) {
+        return ui::Transition::stay();
+    }
+    return ui::Transition::push(std::make_unique<ui::HelpBoxScreen>((*art)->help, std::string(title), problem));
+}
+
+ReplayScreen::ReplayScreen(std::unique_ptr<ReplayPlayer> player, std::shared_ptr<const ui::MetalArt> art,
+                           std::uint16_t viewer)
+    : player_(std::move(player)), art_(std::move(art)), own_(viewer), view_(viewer), row_(rects(ui::kScreenSize.w)) {
+    refresh();
+}
+
+Expected<std::unique_ptr<ReplayScreen>, std::string> ReplayScreen::open(const Session& running) {
+    auto player = ReplayPlayer::open(running);
+    if (!player) {
+        return Unexpected<std::string>{player.error()};
+    }
+    auto art = ui::load_metal_art(*(*player)->session().assets);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return std::unique_ptr<ReplayScreen>(new ReplayScreen(std::move(*player), std::move(*art), running.viewer));
+}
+
+void ReplayScreen::canvas_changed() {
+    row_ = ui::ButtonRow(rects(canvas_width()));
+    refresh();
+}
+
+void ReplayScreen::refresh() {
+    Session& s = player_->session();
+    auto map = build_galaxy_map(s, s.save_name);
+    if (!map) {
+        OPENMOO2_LOG_WARN("app", "replay: {}", map.error());
+        map_.reset();
+    } else {
+        map_ = std::move(*map);
+        map_->set_canvas_width(canvas_width());
+        if (auto state = save::to_game_state(*s.save, s.save_name)) {
+            empires_ = static_cast<int>(state->empires.size());
+        }
+        auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(map_.get());
+        const std::uint16_t current = s.viewer;  // build_galaxy_map set the player whose turn it is
+        if (view_ != kReplayViewAll) {
+            s.viewer = static_cast<std::uint16_t>(view_);
+            if (auto view = session_galaxy_view(s); view && galaxy != nullptr) {
+                galaxy->set_view(std::move(*view));
+            }
+        } else if (auto state = save::to_game_state(*s.save, s.save_name); state && galaxy != nullptr) {
+            s.viewer = current;
+            for (sim::Empire& e : state->empires) {
+                e.known = 0xFF;
+                e.all_seeing = true;
+                e.galactic_lore = true;
+            }
+            for (sim::Star& star : state->galaxy.stars) {
+                star.explored_by = 0xFF;
+            }
+            galaxy->set_view(sim::galaxy_view(*state, current, {}));
+        }
+    }
+    for (std::size_t i = 0; i < kReplayButtons; ++i) {
+        row_.enable(i, enabled(static_cast<ReplayButton>(i)));
+    }
+}
+
+bool ReplayScreen::enabled(ReplayButton b) const {
+    switch (b) {
+        case ReplayButton::play:
+        case ReplayButton::forward:
+        case ReplayButton::forward_ten:
+            return player_->turn() + 1 < player_->turns() && player_->problem().empty();
+        case ReplayButton::back:
+        case ReplayButton::back_ten:
+            return player_->turn() > 0;
+        case ReplayButton::view:
+            return player_->game_over();
+        case ReplayButton::speed:
+        case ReplayButton::leave:
+            return true;
+    }
+    return false;
+}
+
+std::string ReplayScreen::label(ReplayButton b) const {
+    const bool de = player_->session().language == Language::german;
+    switch (b) {
+        case ReplayButton::play:
+            return playing_ ? "Pause" : (de ? "Abspielen" : "Play");
+        case ReplayButton::back_ten:
+            return "-10";
+        case ReplayButton::back:
+            return "-1";
+        case ReplayButton::forward:
+            return "+1";
+        case ReplayButton::forward_ten:
+            return "+10";
+        case ReplayButton::speed:
+            return std::format("{} {}", de ? "Tempo" : "Speed", speed_ + 1);
+        case ReplayButton::view: {
+            if (view_ == kReplayViewAll) {
+                return de ? "Alles" : "All";
+            }
+            if (!player_->game_over()) {
+                return de ? "Eigene Sicht" : "Own view";
+            }
+            return std::format("{} {}", de ? "Sicht" : "View", view_ + 1);
+        }
+        case ReplayButton::leave:
+            return de ? "Beenden" : "Leave";
+    }
+    return {};
+}
+
+std::string ReplayScreen::status() const {
+    const Session& s = player_->session();
+    const bool de = s.language == Language::german;
+    if (!player_->problem().empty()) {
+        return player_->problem();
+    }
+    const std::uint32_t stardate = s.save ? s.save->header.stardate_x10 : 0;
+    std::string out = std::format(
+        "{}: {} {}/{}, {} {}.{}", de ? "Wiederholung, nur zum Zusehen" : "Replay, watching only", de ? "Zug" : "turn",
+        player_->turn() + 1, player_->turns(), de ? "Sternzeit" : "stardate", stardate / 10, stardate % 10);
+    if (view_ == kReplayViewAll) {
+        out += de ? ", ganze Karte" : ", whole map";
+    } else if (player_->game_over() && static_cast<std::size_t>(view_) < s.save->players.size()) {
+        const std::string& race = s.save->players[static_cast<std::size_t>(view_)].race;
+        if (std::ranges::all_of(race, [](char c) { return static_cast<unsigned char>(c) < 0x80; })) {
+            out += std::format(", {}", race);
+        }
+    }
+    return out;
+}
+
+render::Rect ReplayScreen::button(ReplayButton b) const {
+    return row_.rect(static_cast<std::size_t>(b));
+}
+
+void ReplayScreen::press(ReplayButton b) {
+    if (!enabled(b)) {
+        return;
+    }
+    const std::size_t turn = player_->turn();
+    switch (b) {
+        case ReplayButton::play:
+            playing_ = !playing_;
+            ticks_ = 0;
+            break;
+        case ReplayButton::back_ten:
+        case ReplayButton::back:
+            playing_ = false;
+            player_->go_to(turn - std::min<std::size_t>(turn, b == ReplayButton::back ? 1 : 10));
+            refresh();
+            break;
+        case ReplayButton::forward:
+        case ReplayButton::forward_ten:
+            playing_ = false;
+            player_->go_to(turn + (b == ReplayButton::forward ? 1 : 10));
+            refresh();
+            break;
+        case ReplayButton::speed:
+            speed_ = (speed_ + 1) % kReplaySpeeds;
+            break;
+        case ReplayButton::view: {
+            view_ = view_ == kReplayViewAll ? 0 : (view_ + 1 < empires_ ? view_ + 1 : kReplayViewAll);
+            refresh();
+            break;
+        }
+        case ReplayButton::leave:
+            leaving_ = true;
+            break;
+    }
+}
+
+ui::Transition ReplayScreen::handle(const ui::InputEvent& event) {
+    using Type = ui::InputEvent::Type;
+    if (event.type == Type::key_down) {
+        switch (event.key) {
+            case ui::Key::escape:
+                press(ReplayButton::leave);
+                break;
+            case ui::Key::space:
+                press(ReplayButton::play);
+                break;
+            case ui::Key::right:
+                press(ReplayButton::forward);
+                break;
+            case ui::Key::left:
+                press(ReplayButton::back);
+                break;
+            case ui::Key::page_down:
+                press(ReplayButton::forward_ten);
+                break;
+            case ui::Key::page_up:
+                press(ReplayButton::back_ten);
+                break;
+            case ui::Key::character:
+                if (event.character == '+' || event.character == '-') {
+                    press(ReplayButton::speed);
+                } else if (event.character == 'v') {
+                    press(ReplayButton::view);
+                }
+                break;
+            default:
+                break;
+        }
+    } else if (const auto clicked = row_.handle(event)) {
+        press(static_cast<ReplayButton>(*clicked));
+    }
+    return leaving_ ? ui::Transition::pop() : ui::Transition::stay();
+}
+
+ui::Transition ReplayScreen::tick() {
+    if (!playing_) {
+        return ui::Transition::stay();
+    }
+    const int wait =
+        std::max(1, ui::ScreenStack::kTicksPerSecond * kSpeedTicksTenths[static_cast<std::size_t>(speed_)] / 10);
+    if (++ticks_ >= wait) {
+        ticks_ = 0;
+        player_->next_turn();
+        if (player_->turn() + 1 >= player_->turns() || !player_->problem().empty()) {
+            playing_ = false;
+        }
+        refresh();
+    }
+    return ui::Transition::stay();
+}
+
+void ReplayScreen::draw(ui::Surface& surface) {
+    if (map_) {
+        map_->draw(surface);
+    }
+    ui::NativePainter painter(surface, art_->palette, art_->fonts.get());
+    const std::int32_t width = canvas_width();
+    surface.pixels().fill_rect({0, kBarTop, width, ui::kScreenSize.h - kBarTop}, painter.colour({0, 3, 4}));
+    surface.pixels().fill_rect({0, kBarTop, width, 1}, painter.colour({0, 30, 0}));
+    painter.text(kStatus, {width / 2, kBarTop + kStatusDown}, status(), ui::TextPlace::centre);
+    for (std::size_t i = 0; i < kReplayButtons; ++i) {
+        const render::Rect r = row_.rect(i);
+        ui::draw_socket(painter, *art_, r);
+        ui::draw_button(painter, art_->button, r, label(static_cast<ReplayButton>(i)), row_.held() == i,
+                        row_.enabled(i));
+    }
+}
+
+}  // namespace openmoo2::app

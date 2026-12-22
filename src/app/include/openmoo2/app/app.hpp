@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "openmoo2/app/options.hpp"
+#include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/run_state.hpp"
 #include "openmoo2/app/undo.hpp"
 #include "openmoo2/audio/game_audio.hpp"
@@ -227,6 +228,7 @@ struct Session {
     void forget_game() {
         report_tab = std::make_shared<std::size_t>(0);
         undo.reset();
+        replay.reset();
         council_plan.reset();
         idle_colony_shown.reset();
         turn_box.reset();
@@ -296,6 +298,8 @@ struct Session {
     std::optional<std::uint16_t> last_destination{};
     // The orders of this turn that can be taken back (#302, Remake only).
     UndoHistory undo{};
+    // What the game keeps to be watched again (#300, Remake only).
+    ReplayRecorder replay{};
     // The player's build lists (#295, settings) with the way to store a change (set by run()), and what waits at the
     // colonies outside the original's queues: part of the game, every entry belongs to one empire.
     std::vector<BuildList> build_lists{};
