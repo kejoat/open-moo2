@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The window "find by name" (#298): matching without case and umlauts, typing, choosing, and the keys. No game data:
+// without pictures the screen works the same and draws nothing.
+#include "openmoo2/ui/find_screen.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "openmoo2/ui/comfort_keys.hpp"
+#include "openmoo2/ui/text_input.hpp"
+
+using namespace openmoo2;
+using Kind = ui::Transition::Kind;
+
+namespace {
+
+ui::InputEvent key(ui::Key k, char c = 0, bool shift = false) {
+    ui::InputEvent e;
+    e.key = k;
+    e.character = c;
+    e.shift = shift;
+    return e;
+}
+ui::InputEvent letter(char c, bool shift = false) {
+    return key(ui::Key::character, c, shift);
+}
+ui::InputEvent click(render::Point p, ui::MouseButton button = ui::MouseButton::left) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.pos = p;
+    e.button = button;
+    return e;
+}
+
+std::vector<ui::FindEntry> entries() {
+    using ui::FindKind;
+    return {{.kind = FindKind::star, .name = "Borealis", .place = EventPlace::star, .number = 4},
+            {.kind = FindKind::star, .name = "Alnor", .place = EventPlace::star, .number = 1},
+            {.kind = FindKind::fleet, .name = "Scout", .detail = "1 ship, Alnor", .place = EventPlace::fleet},
+            {.kind = FindKind::leader, .name = "Jürgen Weiß", .detail = "no post"}};
+}
+
+}  // namespace
+
+TEST_CASE("find: upper and lower case and umlauts do not matter", "[ui][find]") {
+    CHECK(ui::text_matches("Jürgen", "jurg"));
+    CHECK(ui::text_matches("Jürgen", "JUERG"));
+    CHECK(ui::text_matches("Juergen", "jürg"));
+    CHECK(ui::text_matches("Weiß", "weiss"));
+    CHECK(ui::text_matches("ÄÖÜ", "äöü"));
+    CHECK(ui::text_matches("Alnor", "LNO"));
+    CHECK_FALSE(ui::text_matches("Alnor", "alnor x"));
+    CHECK(ui::text_starts_with("Éole", "eo"));
+    CHECK_FALSE(ui::text_starts_with("Alnor", "ln"));
+}
+
+TEST_CASE("find: typing makes a line, with capitals, umlauts and whole characters removed", "[ui][find]") {
+    std::string text;
+    CHECK(ui::type_into(text, letter('a', true), 10));
+    CHECK(ui::type_into(text, key(ui::Key::other, static_cast<char>(0xFC)), 10));
+    CHECK(ui::type_into(text, key(ui::Key::other, static_cast<char>(0xC4 + 0x20), true), 10));
+    CHECK(ui::type_into(text, key(ui::Key::space), 10));
+    CHECK(text == "AüÄ ");
+    CHECK(ui::type_into(text, key(ui::Key::backspace), 10));
+    CHECK(ui::type_into(text, key(ui::Key::backspace), 10));
+    CHECK(text == "Aü");
+    CHECK_FALSE(ui::type_into(text, key(ui::Key::other), 10));
+    CHECK_FALSE(ui::type_into(text, key(ui::Key::enter), 10));
+    CHECK(text == "Aü");
+}
+
+TEST_CASE("find: names that begin with the text come first, then by kind and name", "[ui][find]") {
+    const auto all = entries();
+    CHECK(ui::find_matches(all, "") == std::vector<std::size_t>{1, 0, 2, 3});
+    CHECK(ui::find_matches(all, "al") == std::vector<std::size_t>{1, 0, 2});  // Alnor, Borealis, the fleet at Alnor
+    CHECK(ui::find_matches(all, "zz").empty());
+}
+
+TEST_CASE("find window: typing narrows, Enter chooses, Escape closes", "[ui][find]") {
+    std::vector<ui::FindEntry> chosen;
+    ui::FindScreen screen(nullptr, entries(), Language::english, "Find", [&](const ui::FindEntry& e) {
+        chosen.push_back(e);
+        return ui::Transition::stay();
+    });
+    CHECK(screen.shown().size() == 4);
+    screen.handle(letter('b'));
+    screen.handle(letter('o'));
+    CHECK(screen.query() == "bo");
+    REQUIRE(screen.shown().size() == 1);
+    CHECK(screen.handle(key(ui::Key::enter)).kind == Kind::pop);
+    REQUIRE(chosen.size() == 1);
+    CHECK(chosen[0].number == 4);
+    screen.handle(key(ui::Key::backspace));
+    screen.handle(key(ui::Key::backspace));
+    screen.handle(key(ui::Key::down));
+    CHECK(screen.focus() == 1);
+    screen.handle(click({ui::find_row_rect(2).x + 30, ui::find_row_rect(2).y + 3}));
+    REQUIRE(chosen.size() == 2);
+    CHECK(chosen[1].name == "Scout");
+    CHECK(screen.handle(key(ui::Key::escape)).kind == Kind::pop);
+    CHECK(screen.handle(click({5, 5})).kind == Kind::pop);
+}
+
+TEST_CASE("comfort keys: J finds; its switch, none in Classic", "[ui][comforts][find]") {
+    ComfortFeatures on;
+    CHECK(ui::comfort_action("galaxy-map", letter('j'), on) == ui::ComfortAction::find);
+    CHECK_FALSE(ui::comfort_action("find", letter('j'), on));  // typed there
+    on.find_by_name = false;
+    CHECK_FALSE(ui::comfort_action("galaxy-map", letter('j'), on));
+    const ComfortFeatures classic = ComfortFeatures::none();
+    CHECK_FALSE(ui::comfort_action("galaxy-map", letter('j'), classic));
+}

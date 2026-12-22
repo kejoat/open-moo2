@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "openmoo2/app/build_lists.hpp"
+#include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -292,6 +293,11 @@ void Comforts::run(ui::ComfortAction action) {
         case ui::ComfortAction::message_log:
             if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(stack_.top())) {
                 stack_.request(open_message_log(session_, *map));
+            }
+            return;
+        case ui::ComfortAction::find:
+            if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(stack_.top())) {
+                stack_.request(open_find(session_, *map));
             }
             return;
         case ui::ComfortAction::run_turns:

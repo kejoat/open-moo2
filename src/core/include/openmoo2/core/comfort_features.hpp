@@ -21,12 +21,13 @@ inline constexpr int kLogKeepDefault = 500;
 
 struct ComfortFeatures {
     // On by default: nothing looks or happens differently until the player presses the key or turns the wheel.
-    bool screen_keys = true;  // keys for every main screen, F1 = the list of keys
-    bool idle_keys = true;    // jump to the next colony that builds nothing / the next fleet without orders
-    bool quick_save = true;   // F5 saves, F9 loads
-    bool wheel_lists = true;  // the mouse wheel scrolls the lists
-    bool fleet_keys = true;   // mark ships by kind and send them to the last destination (#296)
-    bool build_lists = true;  // named build lists for colonies (#295)
+    bool screen_keys = true;   // keys for every main screen, F1 = the list of keys
+    bool idle_keys = true;     // jump to the next colony that builds nothing / the next fleet without orders
+    bool quick_save = true;    // F5 saves, F9 loads
+    bool wheel_lists = true;   // the mouse wheel scrolls the lists
+    bool fleet_keys = true;    // mark ships by kind and send them to the last destination (#296)
+    bool build_lists = true;   // named build lists for colonies (#295)
+    bool find_by_name = true;  // J finds a star, colony, fleet or leader (#298)
     // Off by default: they show something the player did not ask for.
     bool turn_warning = false;  // a question before ending a turn with idle colonies or without a research project
     bool tooltips = false;      // a short explanation when the pointer rests on a picture without a text
@@ -55,6 +56,7 @@ struct ComfortFeatures {
                 .wheel_lists = false,
                 .fleet_keys = false,
                 .build_lists = false,
+                .find_by_name = false,
                 .turn_warning = false,
                 .tooltips = false,
                 .autosave_slots = kAutosaveSlotsMin,
@@ -84,7 +86,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 18> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 19> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; F1 shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; F1 zeigt die Liste der Tasten."},
@@ -102,6 +104,9 @@ inline constexpr std::array<ComfortFlag, 18> kComfortFlags{{
     {"build_lists", &ComfortFeatures::build_lists, "Build lists", "Baulisten",
      "Q on a colony, its build screen or the colonies list: your own build lists, also for new colonies.",
      "Q bei einer Kolonie, ihrer Bauliste oder der Kolonieliste: eigene Baulisten, auch für neue Kolonien."},
+    {"find_by_name", &ComfortFeatures::find_by_name, "Find by name", "Nach Namen suchen",
+     "J on the galaxy map: type a name of a star, colony, fleet or leader and go there.",
+     "J auf der Sternenkarte: Namen von Stern, Kolonie, Flotte oder Anführer tippen und hinspringen."},
     {"turn_warning", &ComfortFeatures::turn_warning, "Ask before a forgotten order", "Frage bei vergessenem Auftrag",
      "Ask before a turn ends while a colony builds nothing or no research is chosen.",
      "Fragt vor dem Ende des Spielzugs nach, wenn eine Kolonie nichts baut oder nichts erforscht wird."},

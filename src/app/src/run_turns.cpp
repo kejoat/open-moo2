@@ -6,6 +6,7 @@
 #include <memory>
 #include <utility>
 
+#include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_reports.hpp"
@@ -212,38 +213,7 @@ ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map) {
         OPENMOO2_LOG_WARN("app", "message log: {}", art.error());
         return ui::Transition::stay();
     }
-    auto jump = [&session, &map](const TurnEvent& event) -> ui::Transition {
-        if (const auto view = session_galaxy_view(session); !view || !event_place_known(session, *view, event)) {
-            return ui::Transition::stay();  // also a place stored in a save is checked now
-        }
-        switch (event.place) {
-            case EventPlace::star:
-                return static_cast<std::size_t>(event.number) < map.view().stars.size()
-                           ? map.open_star(static_cast<std::size_t>(event.number))
-                           : ui::Transition::stay();
-            case EventPlace::colony: {
-                auto screen = open_colony_screen(session, static_cast<std::uint16_t>(event.number));
-                if (!screen) {
-                    OPENMOO2_LOG_WARN("app", "message log: {}", screen.error());
-                    return ui::Transition::stay();
-                }
-                return ui::Transition::push(std::move(*screen));
-            }
-            case EventPlace::fleet: {
-                const auto icon = session.save ? save::fleet_of_slot(*session.save, map.view(),
-                                                                     static_cast<std::uint16_t>(event.number))
-                                               : std::nullopt;
-                return icon ? map.open_fleet(*icon) : ui::Transition::stay();
-            }
-            case EventPlace::empire: {
-                auto screen = open_diplomacy_screen(session);
-                return screen ? ui::Transition::push(std::move(*screen)) : ui::Transition::stay();
-            }
-            case EventPlace::none:
-                break;
-        }
-        return ui::Transition::stay();
-    };
+    auto jump = [&session, &map](const TurnEvent& event) { return jump_to_place(session, map, event); };
     auto changed = [&session](std::uint8_t mask) { session.log_filter = mask; };
     return ui::Transition::push(
         std::make_unique<ui::MessageLogScreen>(std::move(*art), session.log.newest_first(kFilterAll), session.language,

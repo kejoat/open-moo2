@@ -36,6 +36,7 @@ enum class ComfortAction : std::uint8_t {
     mark_class,
     same_destination,  // the marked ships go where the last ones were sent
     build_lists,       // the player's build lists (#295)
+    find,              // find a star, colony, fleet or leader by name (#298)
 };
 
 // True for the screens of a running game that close with Escape and leave nothing unfinished: the galaxy map, the lists

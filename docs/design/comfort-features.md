@@ -50,7 +50,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 |---|---|---|
 | **Message log** (M): read all reports again, jump to the place | #293 (**built**, [`message-log.md`](message-log.md)) | 1.0 |
 | Accessibility: colours for the colour-blind, larger text | #297 (**built**, [`accessibility.md`](accessibility.md)) | 1.0 |
-| Find a star, planet or leader by name | #298 | 1.0 |
+| Find a star, planet or leader by name | #298 (**built**, [`find-and-notes.md`](find-and-notes.md)) | 1.0 |
 | Watch replays of own games | #300 | 1.0 |
 | Scouts explore by themselves | #301 | 1.0 |
 | Undo the last order | #302 | 1.0 |
@@ -82,6 +82,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | D | ship design (from before, always) |
 | T | end the turn |
 | M | the message log (#293) |
+| J | find a star, colony, fleet or leader by name (#298) |
 | Shift + T | run turns until something wants the player (#294) |
 | Tab | the build screen of the next colony that builds nothing |
 | Shift + Tab | the next own fleet that stands at a star without an order |

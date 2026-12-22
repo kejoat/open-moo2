@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/find_notes.hpp"
+
+#include <algorithm>
+#include <format>
+#include <optional>
+#include <utility>
+
+#include "openmoo2/app/turn_events.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/save/colonies_list.hpp"
+#include "openmoo2/save/fleets.hpp"
+#include "openmoo2/save/leaders_screen.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+// The game's texts are ASCII (the fonts map the codes to letters), as in the message log.
+std::string clean(std::string_view text) {
+    std::string out;
+    for (const char c : text) {
+        const auto u = static_cast<unsigned char>(c);
+        out += u < 0x20 || u == 0x7F ? ' ' : (u >= 0x80 ? '?' : c);
+    }
+    return out;
+}
+
+std::string tr(const Session& s, std::string_view english, std::string_view german) {
+    return std::string{s.language == Language::german ? german : english};
+}
+
+bool star_name_known(const sim::GalaxyView& view, std::size_t star) {
+    return star < view.stars.size() &&
+           (view.stars[star].explored || view.stars[star].name_tone != sim::NameTone::hidden);
+}
+
+std::string known_star_name(const Session& s, const sim::GalaxyView& view, std::size_t star) {
+    return star_name_known(view, star) ? clean(view.stars[star].name) : tr(s, "Unknown star", "Unbekannter Stern");
+}
+
+// The star a place lies at; nullopt for a place without one.
+std::optional<std::size_t> star_of(const Session& s, const TurnEvent& event) {
+    const auto n = static_cast<std::size_t>(event.number);
+    if (!s.save || event.number < 0) {
+        return std::nullopt;
+    }
+    if (event.place == EventPlace::star) {
+        return n;
+    }
+    if (event.place == EventPlace::colony && n < s.save->colonies.size()) {
+        const auto planet = static_cast<std::size_t>(s.save->colonies[n].planet);
+        if (planet < s.save->planets.size()) {
+            return static_cast<std::size_t>(s.save->planets[planet].star);
+        }
+    }
+    return std::nullopt;
+}
+
+// A zoomed-in map moves so that the star is in its middle (as far as the galaxy's borders allow).
+void centre_on(Session& session, ui::GalaxyMapScreen& map, std::size_t star) {
+    if (session.map_camera.scale == 0 || star >= map.view().stars.size()) {
+        return;  // the whole galaxy is shown
+    }
+    session.map_camera.middle = {map.view().stars[star].x, map.view().stars[star].y};
+    map.set_camera(&session.map_camera);
+}
+
+std::shared_ptr<const ui::MetalArt> metal(Session& session) {
+    if (!session.assets) {
+        return nullptr;
+    }
+    auto art = ui::load_metal_art(*session.assets);
+    if (!art) {
+        OPENMOO2_LOG_WARN("app", "find and notes: {}", art.error());
+        return nullptr;
+    }
+    return std::move(*art);
+}
+
+void add_leaders(Session& session, const sim::GalaxyView& view, std::vector<ui::FindEntry>& out) {
+    if (!session.rules) {
+        return;
+    }
+    const auto leaders = save::to_leaders_view(*session.save, session.viewer, session.rules->economy,
+                                               session.rules->leaders, session.save_name);
+    if (!leaders) {
+        OPENMOO2_LOG_WARN("app", "find: {}", leaders.error().message);
+        return;
+    }
+    for (std::size_t kind = 0; kind < leaders->rows.size(); ++kind) {
+        for (const sim::LeaderRow& row : leaders->rows[kind]) {
+            ui::FindEntry entry{.kind = ui::FindKind::leader, .name = clean(row.name)};
+            std::string where = clean(row.place);
+            if (row.status == 1 && row.place_index >= 0) {
+                entry.place = kind == 1 ? EventPlace::star : EventPlace::fleet;
+                entry.number = row.place_index;
+                if (kind == 1) {
+                    where = known_star_name(session, view, static_cast<std::size_t>(row.place_index));
+                }
+            } else {
+                where = row.status == 4 ? tr(session, "offers to join", "bietet sich an")
+                                        : tr(session, "no post", "ohne Posten");
+            }
+            entry.detail = row.title.empty() ? where : clean(row.title) + ", " + where;
+            out.push_back(std::move(entry));
+        }
+    }
+}
+
+void add_fleets(Session& session, const sim::GalaxyView& view, std::vector<ui::FindEntry>& out) {
+    for (const sim::FleetSight& fleet : view.fleets) {
+        if (fleet.members.empty() || fleet.members.front() >= session.save->ships.size()) {
+            continue;
+        }
+        const std::uint16_t first = fleet.members.front();
+        ui::FindEntry entry{.kind = ui::FindKind::fleet, .place = EventPlace::fleet, .number = first};
+        const bool own = fleet.owner == session.viewer;
+        if (own) {
+            entry.name = clean(session.save->ships[first].name);
+        } else if (fleet.owner < session.save->players.size()) {
+            entry.name = clean(session.save->players[fleet.owner].race);
+        } else {
+            entry.name = clean(fleet.head_name);
+        }
+        const std::string ships = fleet.ships == 1 ? tr(session, "1 ship", "1 Schiff")
+                                                   : std::format("{} {}", fleet.ships, tr(session, "ships", "Schiffe"));
+        const std::string where = fleet.spot == sim::FleetSpot::in_transit || fleet.star >= view.stars.size()
+                                      ? tr(session, "in flight", "unterwegs")
+                                      : known_star_name(session, view, fleet.star);
+        entry.detail = ships + ", " + where;
+        out.push_back(std::move(entry));
+    }
+}
+
+}  // namespace
+
+std::vector<ui::FindEntry> find_entries(Session& session) {
+    std::vector<ui::FindEntry> out;
+    const auto view = session_galaxy_view(session);
+    if (!view || !session.save) {
+        return out;
+    }
+    for (std::size_t i = 0; i < view->stars.size(); ++i) {
+        if (star_name_known(*view, i)) {
+            out.push_back({.kind = ui::FindKind::star,
+                           .name = clean(view->stars[i].name),
+                           .place = EventPlace::star,
+                           .number = static_cast<std::int32_t>(i)});
+        }
+    }
+    if (session.rules) {
+        if (const auto colonies =
+                save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy, session.save_name)) {
+            for (const sim::ColoniesListRow& row : colonies->rows) {
+                out.push_back({.kind = ui::FindKind::colony,
+                               .name = clean(row.planet_name),
+                               .place = EventPlace::colony,
+                               .number = row.colony});
+            }
+        }
+    }
+    add_fleets(session, *view, out);
+    add_leaders(session, *view, out);
+    return out;
+}
+
+ui::Transition jump_to_place(Session& session, ui::GalaxyMapScreen& map, const TurnEvent& event) {
+    if (const auto view = session_galaxy_view(session); !view || !event_place_known(session, *view, event)) {
+        return ui::Transition::stay();  // also a place stored in a save is checked now
+    }
+    if (const auto star = star_of(session, event)) {
+        centre_on(session, map, *star);
+    }
+    switch (event.place) {
+        case EventPlace::star:
+            return static_cast<std::size_t>(event.number) < map.view().stars.size()
+                       ? map.open_star(static_cast<std::size_t>(event.number))
+                       : ui::Transition::stay();
+        case EventPlace::colony: {
+            auto screen = open_colony_screen(session, static_cast<std::uint16_t>(event.number));
+            if (!screen) {
+                OPENMOO2_LOG_WARN("app", "jump: {}", screen.error());
+                return ui::Transition::stay();
+            }
+            return ui::Transition::push(std::move(*screen));
+        }
+        case EventPlace::fleet: {
+            const auto icon =
+                session.save ? save::fleet_of_slot(*session.save, map.view(), static_cast<std::uint16_t>(event.number))
+                             : std::nullopt;
+            return icon ? map.open_fleet(*icon) : ui::Transition::stay();
+        }
+        case EventPlace::empire: {
+            auto screen = open_diplomacy_screen(session);
+            return screen ? ui::Transition::push(std::move(*screen)) : ui::Transition::stay();
+        }
+        case EventPlace::none:
+            break;
+    }
+    return ui::Transition::stay();
+}
+
+ui::Transition open_find(Session& session, ui::GalaxyMapScreen& map) {
+    auto art = session.comforts.find_by_name ? metal(session) : nullptr;
+    if (!art) {
+        return ui::Transition::stay();
+    }
+    auto pick = [&session, &map](const ui::FindEntry& e) -> ui::Transition {
+        if (e.place == EventPlace::none) {  // a leader without a post
+            auto screen = open_leaders_screen(session);
+            return screen ? ui::Transition::push(std::move(*screen)) : ui::Transition::stay();
+        }
+        return jump_to_place(session, map, {.place = e.place, .number = e.number});
+    };
+    return ui::Transition::push(
+        std::make_unique<ui::FindScreen>(std::move(art), find_entries(session), session.language,
+                                         tr(session, "Find by name", "Nach Namen suchen"), std::move(pick)));
+}
+
+}  // namespace openmoo2::app

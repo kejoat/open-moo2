@@ -36,6 +36,7 @@
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/first_start.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -512,6 +513,10 @@ ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept
     } else if (keycode == k::keypad_minus) {
         e.key = ui::Key::character;
         e.character = '-';
+    } else if (keycode == 0xDF || keycode == 0xE4 || keycode == 0xF6 || keycode == 0xFC) {
+        // The German keys of the sharp s and the umlauts, for the lines the Remake's windows let the player type; no
+        // key of the original's screens (Key::other has no effect there).
+        e.character = static_cast<char>(keycode);
     } else {
         switch (keycode) {
             case k::escape:

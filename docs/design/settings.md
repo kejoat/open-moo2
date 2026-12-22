@@ -28,6 +28,7 @@ no rule option and the Rules window does not list it.
 | `keys_fleets` | true/false | true | keys that mark the ships of a fleet and send them to the last destination, #296, [`comfort-features.md`](comfort-features.md); forced off in Classic | `ui::comfort_action`, `app::Comforts` |
 | `build_lists` | true/false | true | key Q: the player's build lists, #295, [`build-lists.md`](build-lists.md); forced off in Classic | `app::open_build_lists`, `app::bring_in_waiting` |
 | `build_list` | one line per list, at most 30 | none | the lists: which new colonies get it, the items, the name; kept in Classic and by **Defaults** | `Session::build_lists`, `core/build_lists.hpp` |
+| `find_by_name` | true/false | true | key J: find a star, colony, fleet or leader by name, #298, [`find-and-notes.md`](find-and-notes.md); forced off in Classic | `ui::comfort_action`, `app::open_find` |
 | `message_log`, `run_turns` | true/false each | true | the message log (key M) and running turns (Shift + T), #293 / #294, [`message-log.md`](message-log.md); forced off in Classic | `Session::log`, `Session::run`, `app::open_message_log`, `app::start_run` |
 | `stop_arrivals`, `stop_fleets`, `stop_battles`, `stop_diplomacy`, `stop_leaders`, `stop_spies`, `stop_events`, `stop_summary` | true/false each | true | what stops a run of turns besides every question (which always stops it); forced off in Classic | `app::run_after_turn` |
 | `log_keep` | 50..2000 | 500 | how many messages the log keeps (the settings page offers 100, 200, 500, 1000, 2000) | `MessageLog::set_limit` |
