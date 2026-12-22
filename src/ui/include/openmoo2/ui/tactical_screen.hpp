@@ -103,7 +103,10 @@ struct TacticalSetup {
     std::optional<std::int32_t> pulse_kept{};       // that panel's radar kept the current ship's blob of this tick
     std::optional<std::int32_t> portrait_facing{};  // the panel's portrait of that ship is older and has this facing
     std::vector<TacticalEffectOp> below{};          // beams of special devices, under all ships
-    std::int32_t hover_x = -1;                      // grid cell under the pointer (-1: none): the pointer's box
+    // The beams' colours where the picture gets them only after the effects (a beam frame follows): the calm
+    // weakening of the effects must choose from what will show.
+    std::optional<std::array<formats::Vga6, 32>> later_colours{};
+    std::int32_t hover_x = -1;  // grid cell under the pointer (-1: none): the pointer's box
     std::int32_t hover_y = -1;
     std::int32_t hover_size = 1;               // edge of the box in cells
     std::optional<render::Point> hidden_at{};  // where it is (pixels of the map): its towing beams reach there

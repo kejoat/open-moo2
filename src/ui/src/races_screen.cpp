@@ -409,6 +409,15 @@ render::Rect races_portrait_rect(std::size_t panel, const RacesPlaces& places) n
     return {p.portrait_x, p.portrait_y, 76, 88};
 }
 
+render::Rect races_field_rect(std::size_t panel, const RacesPlaces& places) noexcept {
+    const std::size_t k = std::min(panel, kPanels.size() - 1);
+    const PanelPlace p = panel_place(k, places);
+    // The right panels' portraits stand right of their plates, the left panels' left of them.
+    const std::int32_t left = std::min(p.portrait_x, p.box_x);
+    const std::int32_t right = std::max(p.portrait_x + 76, p.box_x + kBoxWidth + places.half());
+    return {left, p.portrait_y, right - left, p.strip_y + 14 - p.portrait_y};
+}
+
 RacesScreen::RacesScreen(sim::RacesView view, std::shared_ptr<const RacesArt> art)
     : view_(std::move(view)), art_(std::move(art)) {}
 

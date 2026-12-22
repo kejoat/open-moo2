@@ -320,6 +320,70 @@ TEST_CASE("access: a calm flash keeps its colour when the palette has no entry a
     CHECK(surface.pixels().at({5, 5}) == 2);
 }
 
+namespace {
+
+// A palette like a battle's: a ramp from black over red-brown and orange to a pale yellow, but no dim yellow, and
+// purples and greys right where the usual mix of yellow and dark blue lands.
+formats::Vga6Palette ramp_palette() {
+    formats::Vga6Palette p{};
+    const std::array<formats::Vga6, 16> colours{{{0, 0, 0},       // 0
+                                                 {3, 5, 10},      // 1 space
+                                                 {63, 60, 15},    // 2 yellow of the beam
+                                                 {48, 35, 0},     // 3 darker yellow
+                                                 {63, 31, 0},     // 4 orange
+                                                 {44, 13, 0},     // 5 red-brown
+                                                 {35, 33, 22},    // 6 greyish olive
+                                                 {30, 24, 38},    // 7 purple
+                                                 {25, 25, 27},    // 8 grey
+                                                 {63, 40, 63},    // 9 pink pulse
+                                                 {41, 27, 39},    // 10 dim pink
+                                                 {27, 14, 62},    // 11 blue-violet
+                                                 {40, 6, 4},      // 12 red beam
+                                                 {26, 3, 0},      // 13 dim red
+                                                 {63, 63, 63},    // 14 white
+                                                 {40, 40, 40}}};  // 15 light grey
+    std::ranges::copy(colours, p.begin());
+    return p;
+}
+
+std::uint8_t calmed(const formats::Vga6Palette& palette, std::uint8_t flash, std::uint8_t under,
+                    const formats::Vga6Palette* shown = nullptr) {
+    ui::Surface surface;
+    surface.set_palette(palette);
+    surface.fill(under);
+    const ui::CalmFlashes flashes(surface);
+    surface.pixels().put({5, 5}, flash);
+    flashes.soften(surface, shown);
+    return surface.pixels().at({5, 5});
+}
+
+}  // namespace
+
+TEST_CASE("access: a calm flash never changes its hue", "[ui][access]") {
+    const formats::Vga6Palette palette = ramp_palette();
+    const Switches on({.calm = true});
+    CHECK(calmed(palette, 2, 1) == 3);    // yellow stays yellow, weaker
+    CHECK(calmed(palette, 9, 1) == 10);   // pink, not the nearer blue-violet
+    CHECK(calmed(palette, 12, 1) == 13);  // red stays red
+    CHECK(calmed(palette, 14, 1) == 15);  // white becomes grey
+    CHECK(calmed(palette, 7, 1) == 7);    // nothing weaker of its hue: its own colour stays
+    for (std::uint8_t flash = 2; flash < 16; ++flash) {
+        const std::uint8_t out = calmed(palette, flash, 1);
+        INFO("flash " << int{flash} << " -> " << int{out});
+        CHECK(palette[out].r <= palette[flash].r);
+    }
+}
+
+TEST_CASE("access: a calm flash is chosen from the colours the picture ends up with", "[ui][access]") {
+    // Entry 2 is violet while the flash is drawn and yellow when the picture shows: the beam's colours of a volley.
+    formats::Vga6Palette early = ramp_palette();
+    early[2] = {28, 9, 61};
+    const formats::Vga6Palette shown = ramp_palette();
+    const Switches on({.calm = true});
+    CHECK(calmed(early, 2, 1, &shown) == 3);
+    CHECK(calmed(early, 2, 1) != 3);  // judged by the colours of the moment it would not be yellow
+}
+
 TEST_CASE("access: calm flashes are weaker and the lost part of a bar is a line", "[ui][access]") {
     ui::Surface surface;
     surface.set_palette(cube());

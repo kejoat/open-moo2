@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The box and the frame of the tutorial (#306, docs/design/tutorial.md), drawn over the finished picture. The box is
-// the metal dialog of the game menu, cut smaller; it never covers the framed place. Positions are pixels of the
-// picture. Without a box set, nothing is drawn and no event is taken.
+// the metal dialog of the game menu, cut smaller; it never covers the framed place nor what the step needs free, and
+// its buttons never lie on a button of the game. Positions are pixels of the picture. Without a box set, nothing is
+// drawn and no event is taken.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -22,14 +23,37 @@
 namespace openmoo2::ui {
 
 inline constexpr std::int32_t kTutorialBoxWidth = 320;
+// Where the wide box finds no place (beside the large fleet box at 640 columns).
+inline constexpr std::int32_t kTutorialNarrowWidth = 300;
+inline constexpr std::int32_t kTutorialButtonWidth = 140;
 inline constexpr std::size_t kTutorialLines = 6;
 inline constexpr std::int32_t kTutorialLinePitch = 13;
+
+// What a screen needs free.
+struct TutorialKeep {
+    std::vector<render::Rect> box{};      // no part of the tutorial box over these
+    std::vector<render::Rect> buttons{};  // no button of the tutorial over these; the box's body may lie there
+};
+
+// What of a screen depends on the game.
+struct TutorialLive {
+    std::optional<render::Rect> fleet_box{};  // where the open fleet box stands
+    std::size_t rows = 0;                     // empires of the race screen, colonies of the colonies list
+};
+
+// What `screen` (ui::Screen::name) needs free in a picture of `width` columns.
+[[nodiscard]] TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& live, std::int32_t width);
+
+// The words on the box's buttons; `last`: only the one that closes it.
+[[nodiscard]] std::vector<std::string> tutorial_button_labels(bool german, bool last);
+[[nodiscard]] std::vector<std::string> tutorial_offer_labels(bool german);
 
 struct TutorialBox {
     std::string title;
     std::string text;                  // UTF-8, at most kTutorialLines lines when wrapped
     std::vector<std::string> buttons;  // one or two
     std::optional<render::Rect> frame{};
+    TutorialKeep keep{};
     bool modal = false;  // a question: nothing below gets a click until it is answered
 };
 
@@ -39,9 +63,10 @@ struct TutorialLayout {
     std::vector<render::Rect> buttons{};
 };
 
-// Where the box stands: the `turn`-th of the places that leave `frame` free.
-[[nodiscard]] TutorialLayout tutorial_layout(const std::optional<render::Rect>& frame, render::Size screen,
-                                             std::size_t buttons, std::size_t turn);
+// Where the box stands: the `turn`-th of the places that leave `frame` and `keep` free; nullopt when there is none.
+[[nodiscard]] std::optional<TutorialLayout> tutorial_layout(const std::optional<render::Rect>& frame,
+                                                            const TutorialKeep& keep, render::Size screen,
+                                                            std::size_t buttons, std::size_t turn);
 
 // A part of one of the original's screens, in that screen's coordinates on a canvas of `width` columns; nullopt for
 // the places that depend on the game (a star, a fleet) and for `none`.
@@ -59,7 +84,8 @@ public:
     void show(TutorialBox box, render::Size screen);
     void hide() noexcept { box_.reset(); }
     [[nodiscard]] const std::optional<TutorialBox>& shown() const noexcept { return box_; }
-    [[nodiscard]] TutorialLayout layout() const;
+    // Empty when nothing is shown or there is no room for the box: then only the frame is drawn.
+    [[nodiscard]] std::optional<TutorialLayout> layout() const;
 
     // Mouse events. A click on a button answers with it, a click on the box's body moves the box.
     Answer handle(const InputEvent& event);

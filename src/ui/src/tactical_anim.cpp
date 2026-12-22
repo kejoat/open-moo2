@@ -437,6 +437,9 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
     }
     setup.tick = frame.tick;
     setup.below = frame.below;
+    if (frame.beams) {
+        setup.later_colours = frame.beams->colours;
+    }
     draw_tactical_state(surface, art, setup, scene.state, scene.state.current, nullptr, {}, frame.panel.get(),
                         frame.status.get());
     if (frame.list_empty) {

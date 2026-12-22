@@ -193,7 +193,11 @@ void draw_tactical_effects(Surface& surface, const TacticalArt& map, const Tacti
     std::unique_ptr<CalmFlashes> flashes;
     const auto settle = [&]() {
         if (flashes) {
-            flashes->soften(surface);
+            formats::Vga6Palette shown = surface.palette();
+            if (setup.later_colours) {
+                std::ranges::copy(*setup.later_colours, shown.begin() + kBeamColours);
+            }
+            flashes->soften(surface, &shown);
             flashes.reset();
         }
     };

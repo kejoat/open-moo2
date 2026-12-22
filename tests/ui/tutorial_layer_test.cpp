@@ -6,7 +6,13 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <string>
 #include <vector>
+
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/fleet_panel.hpp"
+#include "openmoo2/ui/native_look.hpp"
 
 using namespace openmoo2;
 
@@ -23,35 +29,110 @@ render::Point middle(const render::Rect& r) {
     return {r.x + r.w / 2, r.y + r.h / 2};
 }
 
-constexpr std::array<TutorialPlace, 8> kFixed{
-    TutorialPlace::new_game,    TutorialPlace::research,     TutorialPlace::colonies_entry, TutorialPlace::turn_button,
-    TutorialPlace::races_entry, TutorialPlace::colony_names, TutorialPlace::colony_item,    TutorialPlace::colonists};
+bool touches(const render::Rect& a, const render::Rect& b) {
+    return !render::intersect(a, b).empty();
+}
 
-}  // namespace
-
-TEST_CASE("tutorial box: it never covers the framed place, at 640 columns and wider", "[ui][tutorial]") {
-    for (const std::int32_t width : {640, 854, 1280}) {
-        const render::Size screen{width, 480};
-        for (const TutorialPlace place : kFixed) {
-            const auto frame = ui::tutorial_place_rect(place, width);
-            REQUIRE(frame);
-            CHECK(frame->x >= 0);
-            CHECK(frame->x + frame->w <= width);
-            for (std::size_t turn = 0; turn < 8; ++turn) {
-                const ui::TutorialLayout at = ui::tutorial_layout(frame, screen, 2, turn);
-                CHECK(render::intersect(at.box, *frame).empty());
-                CHECK(at.box.x >= 0);
-                CHECK(at.box.y >= 0);
-                CHECK(at.box.x + at.box.w <= width);
-                CHECK(at.box.y + at.box.h <= screen.h);
-                REQUIRE(at.buttons.size() == 2);
-                for (const render::Rect& button : at.buttons) {
-                    CHECK(render::intersect(button, at.box) == button);
+// Every fleet box the map can open: all sizes, with and without the extra buttons, all four quadrants and widths of
+// the box before it, at both ends of the room a wide picture gives the original's columns.
+std::vector<render::Rect> fleet_boxes(std::int32_t width) {
+    std::vector<render::Rect> out;
+    for (const std::size_t ships : {1U, 4U, 7U, 9U, 10U, 30U}) {
+        for (const bool all : {false, true}) {
+            sim::FleetPanelView view;
+            view.ships.resize(ships);
+            view.outpost = view.colonize = view.engage = view.transport = view.attack = all;
+            for (const render::Point anchor : {render::Point{100, 100}, {400, 100}, {100, 300}, {400, 300}}) {
+                for (const std::optional<std::int32_t> last :
+                     {std::optional<std::int32_t>{}, std::optional{198}, std::optional{217}}) {
+                    const render::Rect box = ui::fleet_panel_layout(view, anchor, last).box;
+                    for (const std::int32_t x : {0, (width - 640) / 2}) {
+                        out.push_back({box.x + x, box.y, box.w, box.h});
+                    }
                 }
-                CHECK(render::intersect(at.buttons[0], at.buttons[1]).empty());
             }
         }
     }
+    return out;
+}
+
+std::vector<ui::TutorialLive> situations(std::string_view screen, std::int32_t width) {
+    std::vector<ui::TutorialLive> out;
+    if (screen == "fleet-panel") {
+        for (const render::Rect& box : fleet_boxes(width)) {
+            out.push_back({.fleet_box = box});
+        }
+    } else if (screen == "races" || screen == "colonies-list") {
+        // With all seven empires listed the race screen has no room left (the next test).
+        for (std::size_t rows = 1; rows <= 6; ++rows) {
+            out.push_back({.rows = rows});
+        }
+    } else {
+        out.push_back({});
+    }
+    return out;
+}
+
+void check_places(const std::optional<render::Rect>& frame, const ui::TutorialKeep& keep, render::Size screen,
+                  std::size_t buttons) {
+    for (std::size_t turn = 0; turn < 8; ++turn) {
+        const auto at = ui::tutorial_layout(frame, keep, screen, buttons, turn);
+        REQUIRE(at);
+        CHECK(at->box.x >= 0);
+        CHECK(at->box.y >= 0);
+        CHECK(at->box.x + at->box.w <= screen.w);
+        CHECK(at->box.y + at->box.h <= screen.h);
+        if (frame) {
+            CHECK_FALSE(touches(at->box, *frame));
+        }
+        for (const render::Rect& r : keep.box) {
+            CHECK_FALSE(touches(at->box, r));
+        }
+        REQUIRE(at->buttons.size() == buttons);
+        for (const render::Rect& button : at->buttons) {
+            CHECK(render::intersect(button, at->box) == button);
+            for (const render::Rect& r : keep.buttons) {
+                CHECK_FALSE(touches(button, r));
+            }
+        }
+        if (buttons == 2) {
+            CHECK_FALSE(touches(at->buttons[0], at->buttons[1]));
+        }
+    }
+}
+
+}  // namespace
+
+TEST_CASE("tutorial box: on every screen of every step it leaves free what the step needs", "[ui][tutorial]") {
+    for (const std::int32_t width : {640, 854, 1066, 1280}) {
+        for (const TutorialEntry& entry : tutorial_steps()) {
+            for (const TutorialScreen& step : entry.screens) {
+                if (step.screen.empty()) {
+                    continue;
+                }
+                INFO("width " << width << ", step " << static_cast<int>(entry.step) << ", " << step.screen);
+                const auto frame = ui::tutorial_place_rect(step.place, width);
+                const std::size_t buttons = entry.step == TutorialStep::end ? 1 : 2;
+                for (const ui::TutorialLive& live : situations(step.screen, width)) {
+                    INFO("rows " << live.rows << ", fleet box "
+                                 << (live.fleet_box
+                                         ? std::to_string(live.fleet_box->x) + " " + std::to_string(live.fleet_box->y) +
+                                               " " + std::to_string(live.fleet_box->h)
+                                         : std::string{"none"}));
+                    check_places(frame, ui::tutorial_keep_free(step.screen, live, width), {width, 480}, buttons);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("tutorial box: with no room it is left out, only the frame stays", "[ui][tutorial]") {
+    const ui::TutorialKeep keep = ui::tutorial_keep_free("races", {.rows = 7}, 640);
+    CHECK_FALSE(ui::tutorial_layout(std::nullopt, keep, {640, 480}, 2, 0));
+    ui::TutorialLayer layer;
+    layer.show({.title = "T", .text = "text", .buttons = {"a", "b"}, .keep = keep}, {640, 480});
+    CHECK_FALSE(layer.layout());
+    CHECK_FALSE(layer.handle(mouse(ui::InputEvent::Type::mouse_down, {100, 300})).taken);
 }
 
 TEST_CASE("tutorial box: a button answers on release, the body moves the box, the rest passes", "[ui][tutorial]") {
@@ -59,7 +140,7 @@ TEST_CASE("tutorial box: a button answers on release, the body moves the box, th
     ui::TutorialLayer layer;
     CHECK_FALSE(layer.handle(mouse(Type::mouse_down, {100, 300})).taken);  // nothing shown
     layer.show({.title = "T 1/10", .text = "text", .buttons = {"a", "b"}}, {640, 480});
-    const ui::TutorialLayout first = layer.layout();
+    const ui::TutorialLayout first = layer.layout().value();
     const render::Point b = middle(first.buttons[1]);
     CHECK(layer.handle(mouse(Type::mouse_down, b)).taken);
     const ui::TutorialLayer::Answer released = layer.handle(mouse(Type::mouse_up, b));
@@ -74,7 +155,7 @@ TEST_CASE("tutorial box: a button answers on release, the body moves the box, th
     CHECK_FALSE(layer.handle(mouse(Type::mouse_move, middle(first.box))).taken);
     CHECK(layer.handle(mouse(Type::mouse_down, {first.box.x + 4, first.box.y + 4})).taken);
     CHECK(layer.handle(mouse(Type::mouse_up, {first.box.x + 4, first.box.y + 4})).taken);
-    CHECK_FALSE(layer.layout().box == first.box);
+    CHECK_FALSE(layer.layout().value().box == first.box);
 }
 
 TEST_CASE("tutorial box: a question takes every click", "[ui][tutorial]") {
@@ -95,4 +176,31 @@ TEST_CASE("tutorial box: hidden or without pictures it leaves the picture alone"
     layer.hide();
     layer.draw(surface);
     CHECK(std::equal(before.begin(), before.end(), surface.pixels().pixels().begin()));
+}
+
+TEST_CASE("tutorial box: every word fits inside its button (needs MOO2_LBX_DIR)", "[ui][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto art = ui::load_metal_art(assets);
+    REQUIRE(art);
+    ui::Surface surface;
+    surface.set_palette((*art)->palette);
+    const ui::NativePainter painter(surface, (*art)->palette, (*art)->fonts.get());
+    constexpr std::int32_t kBevel = 8;  // at each side of the button
+    for (const bool german : {false, true}) {
+        std::vector<std::string> words = ui::tutorial_offer_labels(german);
+        for (const bool last : {false, true}) {
+            const auto more = ui::tutorial_button_labels(german, last);
+            words.insert(words.end(), more.begin(), more.end());
+        }
+        for (const std::string& word : words) {
+            const std::int32_t width = painter.width((*art)->button.label, ui::upper_utf8(word));
+            INFO(word << ": " << width);
+            CHECK(width <= ui::kTutorialButtonWidth - 2 * kBevel);
+        }
+    }
 }

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/ui/battle_access.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <limits>
@@ -149,11 +150,56 @@ CalmFlashes::CalmFlashes(const Surface& surface) {
 
 namespace {
 
-// The palette entry for a weakened flash: `flash` over `under`. A palette may have no entry near the usual mix (a wide
-// yellow beam then came out in purple and grey stripes), so nearby shares are tried too: the colour counts most.
-std::uint8_t weakened(const formats::Vga6Palette& palette, const formats::Vga6& flash, const formats::Vga6& under) {
+// The hue of a colour in degrees; nullopt for greys and for what is too dark to show one.
+std::optional<int> hue_of(const formats::Vga6& c) {
+    const int high = std::max({c.r, c.g, c.b});
+    const int spread = high - std::min({c.r, c.g, c.b});
+    if (high < 8 || spread * 3 < high) {
+        return std::nullopt;
+    }
+    int hue = 0;
+    if (high == c.r) {
+        hue = 60 * (c.g - c.b) / spread;
+    } else if (high == c.g) {
+        hue = 120 + 60 * (c.b - c.r) / spread;
+    } else {
+        hue = 240 + 60 * (c.r - c.g) / spread;
+    }
+    return (hue + 360) % 360;
+}
+
+// Whether `c` may stand for a weakened `flash`: never another hue, never brighter and not much paler. A grey or white
+// flash takes greys only; what is nearly black has no hue to get wrong.
+bool keeps_hue(const formats::Vga6& c, const formats::Vga6& flash) {
+    const int high = std::max({c.r, c.g, c.b});
+    if (high > std::max({flash.r, flash.g, flash.b})) {
+        return false;
+    }
+    if (high < 8) {
+        return true;
+    }
+    const std::optional<int> hue = hue_of(c);
+    const std::optional<int> wanted = hue_of(flash);
+    if (!hue || !wanted) {
+        return !hue && !wanted;
+    }
+    // Saturation as spread over brightest channel: at least two thirds of the flash's.
+    const auto spread = [](const formats::Vga6& v) { return std::max({v.r, v.g, v.b}) - std::min({v.r, v.g, v.b}); };
+    if (spread(c) * std::max({flash.r, flash.g, flash.b}) * 3 < spread(flash) * high * 2) {
+        return false;
+    }
+    constexpr int kSameHue = 24;
+    const int apart = std::abs(*hue - *wanted);
+    return std::min(apart, 360 - apart) <= kSameHue;
+}
+
+// The palette entry for a weakened flash: `flash` over `under`. A palette may have no entry near the usual mix, so
+// nearby shares are tried too; only entries of the flash's hue count, and with none near the mix the flash's own
+// colour stays.
+std::uint8_t weakened(const formats::Vga6Palette& palette, std::uint8_t now, const formats::Vga6& under) {
     constexpr int kFarthestShare = 25;
-    std::uint8_t best = 0;
+    const formats::Vga6& flash = palette[now];
+    std::uint8_t best = now;
     int best_miss = std::numeric_limits<int>::max();
     for (int off = -kFarthestShare; off <= kFarthestShare; off += 5) {
         const int share = kCalmFlashPercent + off;
@@ -164,7 +210,7 @@ std::uint8_t weakened(const formats::Vga6Palette& palette, const formats::Vga6& 
         for (std::size_t i = 0; i < 255; ++i) {  // entry 255 is never searched, as in the original
             const formats::Vga6& c = palette[i];
             const int miss = (c.r - r) * (c.r - r) + (c.g - g) * (c.g - g) + (c.b - b) * (c.b - b) + off * off / 8;
-            if (miss < best_miss) {
+            if (miss < best_miss && keeps_hue(c, flash)) {
                 best_miss = miss;
                 best = static_cast<std::uint8_t>(i);
             }
@@ -175,11 +221,11 @@ std::uint8_t weakened(const formats::Vga6Palette& palette, const formats::Vga6& 
 
 }  // namespace
 
-void CalmFlashes::soften(Surface& surface) const {
+void CalmFlashes::soften(Surface& surface, const formats::Vga6Palette* shown) const {
     if (!before_ || before_->size().w != surface.width()) {
         return;
     }
-    const formats::Vga6Palette& palette = surface.palette();
+    const formats::Vga6Palette& palette = shown != nullptr ? *shown : surface.palette();
     // The mix of two colours is searched once: a flash repeats few pairs many times.
     std::vector<std::int16_t> mixed(256 * 256, -1);
     const auto old = before_->pixels();
@@ -190,7 +236,7 @@ void CalmFlashes::soften(Surface& surface) const {
         }
         std::int16_t& slot = mixed[static_cast<std::size_t>(now[i]) * 256 + old[i]];
         if (slot < 0) {
-            slot = weakened(palette, palette[now[i]], palette[old[i]]);
+            slot = weakened(palette, now[i], palette[old[i]]);
         }
         now[i] = static_cast<std::uint8_t>(slot);
     }

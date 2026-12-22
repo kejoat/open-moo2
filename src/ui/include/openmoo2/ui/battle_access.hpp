@@ -65,7 +65,8 @@ inline constexpr int kCalmFlashPercent = 55;
 class CalmFlashes {
 public:
     explicit CalmFlashes(const Surface& surface);
-    void soften(Surface& surface) const;
+    // `shown`: the palette the picture ends up with, where that is not the surface's palette of this moment.
+    void soften(Surface& surface, const formats::Vga6Palette* shown = nullptr) const;
 
 private:
     std::optional<render::Framebuffer8> before_{};

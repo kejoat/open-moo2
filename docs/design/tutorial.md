@@ -17,9 +17,16 @@ Status 2026-12-22. Remake only. Wanted by the owner on 2026-12-19 ([`comfort-fea
 - **From the main menu later:** F10 opens the settings there; the switch starts the tutorial. The menu picture gets
   no new button, so it is unchanged in both modes while the tutorial is off.
 - **With the switch off** nothing is drawn and no event is taken.
-- **Where the box shows:** only on the screens a step names, never over windows, battles or videos. It never covers
-  the framed place; a click on its body moves it elsewhere, for what it happens to hide.
-- **Every step** has SKIP STEP; the box has END TUTORIAL.
+- **Where the box shows:** only on the screens a step names, never over windows, battles or videos. A click on its
+  body moves it elsewhere, for what it happens to hide.
+- **What stays free** (`ui::tutorial_keep_free`): the framed place, and per screen the fleet box wherever it opened,
+  the fields of the listed empires and the buttons of the race screen, the rows of the colonies list and its sort bar,
+  the colony's upper part with LEADERS and RETURN, the menu of the main menu and the button bar of the map. No button
+  of the tutorial lies on a button of the game (the value boxes right of the map may lie under the box's body). Beside
+  a large fleet box at 640 columns the box is 300 wide instead of 320.
+- **No room:** the box is left out and only the frame is drawn (the race screen with all seven empires listed, a
+  colonies list with more than six colonies). Fields without an empire may be covered: nothing else is free there.
+- **Every step** has SKIP STEP; the box has END GUIDE.
 - **No small battle.** A safe set-up would need a game or a state made up for it; a fight inside the player's own
   game would change that game. The step is left out.
 - **No game names** in any text: the texts say "a star", "a project", "another empire".
@@ -54,6 +61,6 @@ The box is the metal dialog of the game menu ([`native-look.md`](native-look.md)
 
 ## Tests
 
-`tests/core/tutorial_test.cpp` (steps, conditions, skipping), `tests/ui/tutorial_layer_test.cpp` (box beside the
-frame at 640 and wide, clicks, nothing drawn while off), `tests/app/tutorial_guide_test.cpp` (offer, switch off).
+`tests/core/tutorial_test.cpp` (steps, conditions, skipping), `tests/ui/tutorial_layer_test.cpp` (every step,
+screen and width: what stays free; clicks; nothing drawn while off; with game data the button words in both languages), `tests/app/tutorial_guide_test.cpp` (offer, switch off).
 Only a run of the program with game data can show the look and the places of the frames.

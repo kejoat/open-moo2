@@ -55,7 +55,9 @@ With `calm`: the current ship's blob on the radar no longer pulses (four white c
 round the selected ship and the missile warning stand still, the lights of the warning box before a battle are held.
 Explosions, beams, shields and reflecting fields (and in the ground battle the rifle beams and explosions, over a
 colony the bomb hits) are drawn at 55 percent over what lies under them: all of them are still there, and the damage
-numbers, sounds and timing are as ever.
+numbers, sounds and timing are as ever. The palette entry for such a pixel keeps the flash's hue, is not brighter and
+not much paler; where the palette has none near the mix, the flash's own colour stays. It is chosen from the colours
+the picture ends up with (a volley sets the beams' colours after the effects are drawn).
 
 With `large_boxes`: the options panel, the boarding box, the report of a boarding or raid, the questions and messages of
 a battle, each where it fits (the options panel also at 640 columns, the others on a wide canvas).

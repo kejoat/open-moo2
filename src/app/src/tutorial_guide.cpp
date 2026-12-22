@@ -13,7 +13,10 @@
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/colonies_list_screen.hpp"
+#include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/races_screen.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -186,6 +189,20 @@ std::optional<render::Rect> TutorialGuide::frame(TutorialPlace place, render::Si
     return rect;
 }
 
+ui::TutorialKeep TutorialGuide::keep_free(render::Size picture) const {
+    const ui::Screen* top = stack_.top();
+    ui::TutorialLive live;
+    if (const auto* fleet = dynamic_cast<const ui::FleetPanel*>(top)) {
+        const render::Rect box = fleet->layout().box;  // wherever it opened
+        live.fleet_box = render::Rect{box.x + fleet->frame_x(), box.y, box.w, box.h};
+    } else if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top)) {
+        live.rows = list->view().rows.size();
+    } else if (const auto* races = dynamic_cast<const ui::RacesScreen*>(top)) {
+        live.rows = races->view().rows.size();
+    }
+    return ui::tutorial_keep_free(top->name(), live, picture.w);
+}
+
 std::optional<ui::TutorialBox> TutorialGuide::box(render::Size picture) {
     if (stack_.finished() || stack_.empty() || stack_.fading()) {
         return std::nullopt;
@@ -202,7 +219,7 @@ std::optional<ui::TutorialBox> TutorialGuide::box(render::Size picture) {
                             "du es mit F10 in den Einstellungen ein."
                           : "Would you like a short guided game? This is asked only once; later F10 opens the "
                             "settings, where it can be switched on.";
-        out.buttons = german ? std::vector<std::string>{"Ja", "Nein"} : std::vector<std::string>{"Yes", "No"};
+        out.buttons = ui::tutorial_offer_labels(german);
         out.modal = true;
         return out;
     }
@@ -217,13 +234,9 @@ std::optional<ui::TutorialBox> TutorialGuide::box(render::Size picture) {
     ui::TutorialBox out;
     out.title = std::format("{} {}/{}", german ? "Einführung" : "Tutorial", run_.index() + 1, kTutorialSteps);
     out.text = german ? entry.german : entry.english;
-    if (run_.last()) {
-        out.buttons = {german ? "Schließen" : "Close"};
-    } else {
-        out.buttons = german ? std::vector<std::string>{"Überspringen", "Beenden"}
-                             : std::vector<std::string>{"Skip step", "End tutorial"};
-    }
+    out.buttons = ui::tutorial_button_labels(german, run_.last());
     out.frame = frame(*place, picture);
+    out.keep = keep_free(picture);
     return out;
 }
 
