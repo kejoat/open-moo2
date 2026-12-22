@@ -1182,6 +1182,33 @@ research booked is 152 (150 with current values). Open: the messages when attack
 **Animations of the tactical screen** (#252, *verified 2026-12-19* by frame comparison with the original's code run in an emulator; [`docs/re/tactical-animations.md`](../docs/re/tactical-animations.md)): flights, turns, beams and their sounds. The combat record's weapon slot byte +8 is a state (1 = ready), +9 the shots left (a test case that puts the count into +8 makes the ship not fire). A picture that is drawn without setting its frame goes on by itself with every draw (balls of weapons 27/40/43), so its frame depends on all earlier draws of the battle. The closest-colour search uses a list sorted by red that is rebuilt only when the palette is loaded in a certain way, so tables built at the start of a battle depend on the screen before it. *Original bug candidate (hypothesis):* the shield draws one frame with the picture "whole ship covered" when no beam is left (entry -1 of a list).
 **Monster's demand for money** (#262, *verified 2026-12-19*, 1.31 EN; [`docs/re/turn-sequence.md`](../docs/re/turn-sequence.md) section 9): when side 12 (the monster) is about to attack a human's colony, the battle search (0xE9D62, at 0xEA110) first opens a dialog (0xCC735) that asks for 500 BC; the answer is a star or -1 (= attack). With a star the dragon ship (owner 12, +0x65 = star, lowest index wins) gets a trip and a go order (0xFF799 / 0xFFD08), the treasury loses 500 and presence bit 0x10 is cleared (0xE9CD3). *Static only:* with less than 500 BC the dialog goes to a refusal state; the dialog's picture comes from MAINPUPS.LBX.
 
+### Pictures of the tactical battle (#252, recordings of the German 1.31, 2026-12-22; addresses English 1.31)
+
+- 0x2c601 makes the whole screen again and always shows a picture of its own (jump of the view, turn on the spot 0x3fa61,
+  box after a boarding or raid). Until the next one a flight's still picture is the stored screen (0x124dec / 0x124d41);
+  launches and the pictures after a weapon slot draw all ships over it a second time.
+- Tick word 0x19187a: counted by the screen draw (0x2f4ee, before the flip) and by a flight step (0x3ee0f, after it), so
+  a log at the flip jumps by 2 there; nothing hidden is drawn.
+- Tabs and buttons (0x34921) only while 0x191900 (AUTO of the current ship) is 1; set by the ship order 0x455a4 after the
+  new ship's first picture. 0x1918da: 1 = missile warning in place of the radar, 2 = ships drawn again.
+- A closed notice box sets 0x19194C (0xa613f): the ship's turn then ends with one more picture (0x4337b).
+- Retreat 0x32d94: facing 8 (attacker) / 0 (defender), flash CMBTSFX entry 0x2A (20 pictures), sound 52.
+- A stack is drawn only when the middle of its cell is on the screen (0x3ce4f). Refused boardings (messages 0x3E..0x46)
+  use the red box 0x77433, other refusals the notice box 0x77423.
+- The tremble of fighters is seeded with the DOS clock (0x129FE4; German 0x129FD4): poke `31 C0 C3` there for recordings
+  and start the replay at a fitting tick modulo 24. German addresses are 0..0x1C lower, not by a constant.
+- Hypothesis: a waiting player's lit tab is drawn after the flip (pages read at the flip do not have it).
+
+### Tactical battle for a player (verified 2026-12-22)
+
+- Retreat: works at the start of the ship's next turn; it turns to its own side's edge and jumps out. Enemy point
+  defence firing meanwhile: from the code only. The computer retreats its last ships too; the battle ends when they are gone.
+- BOARD without a transporter: the target must be next to you and unable to move, otherwise a red box says why. BOARD
+  stays lit for the next target. The centre of the pointer's picture counts, not its tip; an empty cell does nothing.
+- With a transporter ships can be raided from further away; a raid by the computer shows a report that waits for you.
+- With AUTO on the radar can show a ship that has just flown twice until its next step; the pulsing dot is right. The lit
+  tab may belong to the ship before for one picture when the sides change.
+
 ## Project state (2026-12-16)
 
 Phases and milestones: [`docs/roadmap/README.md`](../docs/roadmap/README.md) (state of 2026-12-16; first playable = end a
