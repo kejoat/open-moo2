@@ -1319,6 +1319,7 @@
  "excluded": {
   "OPENMOO2_REPLAY_PERF_SAVE": "the game of the hidden measurement of a recording's size and time (tests/app/replay_test.cpp)",
   "OPENMOO2_REPLAY_PERF_TURNS": "how many turns that measurement plays",
+  "OPENMOO2_COUNT_DATA": "data folder of the hidden counts over many galaxies per step of the generator settings (tests/content/galaxy_counts_test.cpp)",
   "OPENMOO2_PICTURES_DIR": "writes pictures of the import screen states (synthetic copies, no game data) for looking at them",
   "OPENMOO2_STACK_REPORT": "prints the stack depth after test cases that pushed it deeper (Windows); for looking at a stack overflow",
   "OPENMOO2_HOTSEAT_DUMP": "writes our picture of every hotseat case; for looking at one failure",
