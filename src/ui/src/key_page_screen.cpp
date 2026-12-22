@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/key_page_screen.hpp"
+
+#include <algorithm>
+#include <array>
+#include <string>
+
+#include "openmoo2/ui/key_map.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+// The frame of the settings dialog, so both pages look alike.
+constexpr MetalPanel kPanel{{127, 22}, {106, 58}};
+constexpr std::int32_t kNameLeft = 30;
+constexpr std::array<std::int32_t, 2> kCellLeft{196, 270};
+constexpr std::int32_t kCellWidth = 70;
+constexpr std::int32_t kScrollLeft = 344;
+constexpr std::int32_t kTextDown = 4;
+constexpr std::int32_t kRuleDown = kMetalFirstRow + static_cast<std::int32_t>(kKeyPageLines) * kMetalRowPitch + 4;
+constexpr std::int32_t kNoteDown = kRuleDown + 6;
+constexpr std::int32_t kNoteLeft = 32;
+constexpr std::int32_t kNoteWidth = 318;
+constexpr std::int32_t kNotePitch = 13;
+constexpr std::size_t kNoteLines = 3;
+
+constexpr TextLook kLabel{.font = 2, .shade = {0, 14, 0}, .body = {30, 54, 24}};
+constexpr TextLook kKey{.font = 2, .shade = {22, 22, 25}, .body = {50, 50, 54}};
+constexpr TextLook kTwice{.font = 2, .shade = {26, 0, 0}, .body = {62, 20, 14}};
+constexpr TextLook kNote{.font = 2, .shade = {0, 14, 0}, .body = {18, 36, 14}};
+
+}  // namespace
+
+render::Rect key_page_line_rect(std::size_t visible_line) noexcept {
+    const render::Rect list = kPanel.list();
+    return {list.x, kPanel.at.y + kMetalFirstRow + static_cast<std::int32_t>(visible_line) * kMetalRowPitch,
+            kPanel.at.x + kScrollLeft - 2 - list.x, kMetalRowPitch};
+}
+
+render::Rect key_page_cell_rect(std::size_t visible_line, std::size_t slot) noexcept {
+    const render::Rect line = key_page_line_rect(visible_line);
+    return {kPanel.at.x + kCellLeft[std::min<std::size_t>(slot, 1)], line.y, kCellWidth, line.h};
+}
+
+KeyPageScreen::KeyPageScreen(std::shared_ptr<const MetalArt> art, const KeyBindings& bindings, Language language,
+                             Handler handler)
+    : art_(std::move(art)),
+      bindings_(bindings),
+      language_(language),
+      handler_(std::move(handler)),
+      scroller_({kPanel.at.x + kScrollLeft, kPanel.list().y + 2, kScrollBarWidth,
+                 kRuleDown - 2 - (kPanel.list().y - kPanel.at.y)},
+                kKeyPageLines),
+      buttons_({kPanel.button(118, 108), kPanel.button(267, 108)}) {
+    scroller_.set_total(kKeyActions.size());
+    buttons_.enable(0, !(bindings_ == KeyBindings{}));
+}
+
+std::string_view KeyPageScreen::name() const noexcept {
+    return kKeyPageName;
+}
+
+std::optional<std::size_t> KeyPageScreen::row_at(render::Point at) const noexcept {
+    for (std::size_t v = 0; v < kKeyPageLines; ++v) {
+        if (key_page_line_rect(v).contains(at) && scroller_.first() + v < kKeyActions.size()) {
+            return scroller_.first() + v;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<std::pair<std::size_t, std::size_t>> KeyPageScreen::cell_at(render::Point at) const noexcept {
+    for (std::size_t v = 0; v < kKeyPageLines; ++v) {
+        for (std::size_t slot = 0; slot < 2; ++slot) {
+            if (key_page_cell_rect(v, slot).contains(at) && scroller_.first() + v < kKeyActions.size()) {
+                return std::pair{scroller_.first() + v, slot};
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+std::string KeyPageScreen::note() const {
+    const bool de = language_ == Language::german;
+    if (waiting_) {
+        if (refused_) {
+            return de ? "Diese Taste kann nicht belegt werden. Andere Taste drücken, Esc bricht ab."
+                      : "This key cannot be chosen. Press another one, Esc cancels.";
+        }
+        return de ? "Neue Taste drücken. Entf: keine Taste, Esc: abbrechen."
+                  : "Press the new key. Delete: no key, Esc: cancel.";
+    }
+    if (focus_) {
+        const std::vector<std::size_t> others = key_conflicts(bindings_, focus_->first, focus_->second);
+        if (!others.empty()) {
+            std::string out = de ? "Doppelt belegt, auch: " : "Used twice, also by: ";
+            for (std::size_t k = 0; k < others.size(); ++k) {
+                const KeyAction& a = kKeyActions[others[k]];
+                out += std::string{k == 0 ? "" : ", "} + std::string{de ? a.german : a.english};
+            }
+            return out;
+        }
+    }
+    return de ? "Taste anklicken, dann die neue drücken. Rechtsklick: zurück zur eigenen Taste des Programms."
+              : "Click a key, then press the new one. Right click: back to the program's own key.";
+}
+
+void KeyPageScreen::changed() {
+    buttons_.enable(0, !(bindings_ == KeyBindings{}));
+    if (handler_) {
+        handler_(bindings_);
+    }
+}
+
+void KeyPageScreen::choose(const KeyChord& chord) {
+    bindings_.keys[waiting_->first][waiting_->second] = chord;
+    waiting_.reset();
+    refused_ = false;
+    changed();
+}
+
+void KeyPageScreen::reset_action(std::size_t action) {
+    if (bindings_.keys[action] != kKeyActions[action].keys) {
+        bindings_.keys[action] = kKeyActions[action].keys;
+        changed();
+    }
+}
+
+Transition KeyPageScreen::key(const InputEvent& e) {
+    if (waiting_) {
+        if (e.key == Key::escape) {
+            waiting_.reset();
+            refused_ = false;
+        } else if (e.key == Key::del || e.key == Key::backspace) {
+            choose({});
+        } else {
+            // Only what a settings line can hold, without Ctrl and Alt.
+            const KeyChord chord = chord_of(e);
+            const auto read = parse_key_chord(key_chord_name(chord));
+            refused_ = chord.none() || e.ctrl || e.alt || !read || !(*read == chord);
+            if (!refused_) {
+                choose(chord);
+            }
+        }
+        return Transition::stay();
+    }
+    constexpr auto kPage = static_cast<std::int32_t>(kKeyPageLines) - 1;
+    const auto move = [&](int rows, int slots) {
+        const auto last = static_cast<int>(kKeyActions.size()) - 1;
+        const int row = focus_ ? std::clamp(static_cast<int>(focus_->first) + rows, 0, last) : 0;
+        const int slot = focus_ ? std::clamp(static_cast<int>(focus_->second) + slots, 0, 1) : 0;
+        focus_ = std::pair{static_cast<std::size_t>(row), static_cast<std::size_t>(slot)};
+        scroller_.show(focus_->first);
+    };
+    switch (e.key) {
+        case Key::escape:
+            return Transition::pop();
+        case Key::up:
+            move(-1, 0);
+            break;
+        case Key::down:
+            move(1, 0);
+            break;
+        case Key::left:
+            move(0, -1);
+            break;
+        case Key::right:
+            move(0, 1);
+            break;
+        case Key::enter:
+        case Key::space:
+            waiting_ = focus_;
+            break;
+        case Key::del:
+            if (focus_) {
+                reset_action(focus_->first);
+            }
+            break;
+        case Key::page_up:
+            scroller_.scroll_by(-kPage);
+            break;
+        case Key::page_down:
+            scroller_.scroll_by(kPage);
+            break;
+        default:
+            break;
+    }
+    return Transition::stay();
+}
+
+Transition KeyPageScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down) {
+        return key(e);
+    }
+    const bool button_held = buttons_.active();
+    if (const auto clicked = buttons_.handle(e)) {
+        if (*clicked == 1) {
+            return Transition::pop();
+        }
+        bindings_ = {};
+        waiting_.reset();
+        changed();
+        return Transition::stay();
+    }
+    if (button_held || buttons_.active() || scroller_.handle(e)) {
+        return Transition::stay();
+    }
+    if (e.type == InputEvent::Type::mouse_move) {
+        if (const auto cell = cell_at(e.pos); cell && !waiting_) {
+            focus_ = cell;
+        }
+        return Transition::stay();
+    }
+    if (e.type != InputEvent::Type::mouse_down) {
+        return Transition::stay();
+    }
+    refused_ = false;
+    if (e.button == MouseButton::right) {
+        if (const auto row = row_at(e.pos)) {
+            waiting_.reset();
+            reset_action(*row);
+            return Transition::stay();
+        }
+        return Transition::pop();
+    }
+    if (e.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    if (!kPanel.rect().contains(e.pos)) {
+        return Transition::pop();
+    }
+    waiting_ = cell_at(e.pos);
+    if (waiting_) {
+        focus_ = waiting_;
+    }
+    return Transition::stay();
+}
+
+ClickSound KeyPageScreen::click_sound(render::Point at) const {
+    if (const auto b = buttons_.at(at)) {
+        return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;
+    }
+    return cell_at(at) || !kPanel.rect().contains(at) ? ClickSound::field : ClickSound::none;
+}
+
+void KeyPageScreen::draw(Surface& surface) {
+    if (!art_) {
+        return;
+    }
+    surface.clear_clip();
+    const MetalArt& art = *art_;
+    const bool de = language_ == Language::german;
+    NativePainter painter(surface, art.palette, art.fonts.get());
+    draw_metal_panel(painter, art, kPanel, de ? "Tasten" : "Keys", 0);
+    draw_metal_rule(painter, art, kPanel, kPanel.at.y + kRuleDown);
+    for (std::size_t v = 0; v < kKeyPageLines && scroller_.first() + v < kKeyActions.size(); ++v) {
+        const std::size_t i = scroller_.first() + v;
+        const KeyAction& action = kKeyActions[i];
+        const render::Rect r = key_page_line_rect(v);
+        painter.text(kLabel, {kPanel.at.x + kNameLeft, r.y + kTextDown}, de ? action.german : action.english);
+        for (std::size_t slot = 0; slot < 2; ++slot) {
+            const std::pair cell{i, slot};
+            const bool twice = !key_conflicts(bindings_, i, slot).empty();
+            std::string text = waiting_ == cell ? "?" : shown_key(bindings_.keys[i][slot], language_);
+            if (twice) {
+                text += " !";  // a sign, not only the colour
+            }
+            if (focus_ == cell) {
+                text = "[" + text + "]";
+            }
+            painter.text(twice ? kTwice : kKey, {key_page_cell_rect(v, slot).x, r.y + kTextDown}, text);
+        }
+    }
+    draw_scroll_bar(surface, art.scroll, scroller_);
+    const auto lines = painter.wrap(kNote, note(), kNoteWidth);
+    for (std::size_t k = 0; k < lines.size() && k < kNoteLines; ++k) {
+        painter.line(kNote,
+                     {kPanel.at.x + kNoteLeft, kPanel.at.y + kNoteDown + static_cast<std::int32_t>(k) * kNotePitch},
+                     lines[k]);
+    }
+    const std::array<std::string_view, 2> buttons{de ? "Alle zurück" : "Reset all", de ? "Zurück" : "Back"};
+    for (std::size_t i = 0; i < buttons.size(); ++i) {
+        draw_socket(painter, art, buttons_.rect(i));
+        draw_button(painter, art.button, buttons_.rect(i), buttons[i], buttons_.held() == i, buttons_.enabled(i));
+    }
+}
+
+}  // namespace openmoo2::ui

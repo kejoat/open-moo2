@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/ui/key_help_screen.hpp"
 
+#include "openmoo2/ui/key_map.hpp"
 #include "openmoo2/ui/native_look.hpp"
 
 namespace openmoo2::ui {
@@ -17,8 +18,8 @@ std::vector<KeyHelp> active_key_help(const ComfortFeatures& on) {
 }
 
 KeyHelpScreen::KeyHelpScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
-                             const ComfortFeatures& on, Language language)
-    : art_(std::move(art)), fonts_(std::move(fonts)), lines_(active_key_help(on)), language_(language) {}
+                             const ComfortFeatures& on, Language language, const KeyBindings& keys)
+    : art_(std::move(art)), fonts_(std::move(fonts)), lines_(active_key_help(on)), keys_(keys), language_(language) {}
 
 Transition KeyHelpScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down) {
@@ -35,7 +36,8 @@ void KeyHelpScreen::draw(Surface& surface) {
     const NativePainter painter(surface, surface.palette(), fonts_.get());
     render::Point at = draw_help_box(surface, painter, *art_, kTitle.in(language_), lines_.size());
     for (const KeyHelp& line : lines_) {
-        painter.text(kHelpBoxText, at, Bilingual{line.keys_english, line.keys_german}.in(language_));
+        painter.text(kHelpBoxText, at,
+                     bound_help_keys(Bilingual{line.keys_english, line.keys_german}.in(language_), keys_, language_));
         painter.text(kHelpBoxText, {at.x + kKeyHelpMeaningX, at.y}, Bilingual{line.english, line.german}.in(language_));
         at.y += kHelpBoxPitch;
     }

@@ -150,6 +150,11 @@ std::vector<SettingRow> make_rows() {
         [](ComfortSettings& v, int turns) { v.comforts.run_limit = std::clamp(turns, kRunLimitMin, kRunLimitMax); },
         kRunLimitChoices});
 
+    rows.push_back({G::controls, SettingKind::action, {"Change the keys...", "Tasten ändern..."},
+        {"Every action and its keys; click a key and press the new one.",
+         "Jede Aktion mit ihren Tasten: eine Taste anklicken und die neue drücken."},
+        [](const ComfortSettings&) { return 0; }, [](ComfortSettings&, int) {}, {}, "keys"});
+
     rows.push_back(switch_row(G::game, {"Save every turn", "Jeden Spielzug speichern"},
         {"Before every end of turn the game is saved in a slot of its own, beside the original's automatic save.",
          "Vor dem Ende jedes Spielzugs wird in einen eigenen Platz gespeichert, zusätzlich zum automatischen "

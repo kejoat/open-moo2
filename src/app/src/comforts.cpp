@@ -331,7 +331,8 @@ void Comforts::open_help() {
         OPENMOO2_LOG_INFO("app", "list of keys not opened: {}", art ? "no fonts" : art.error());
         return;
     }
-    stack_.push(std::make_unique<ui::KeyHelpScreen>(std::move(*art), fonts(), settings_.comforts, session_.language));
+    stack_.push(std::make_unique<ui::KeyHelpScreen>(std::move(*art), fonts(), settings_.comforts, session_.language,
+                                                    settings_.keys));
 }
 
 ui::Screen* Comforts::back_to_map() {

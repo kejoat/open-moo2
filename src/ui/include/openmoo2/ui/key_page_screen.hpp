@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The page of the keys (#299, docs/design/key-bindings.md): every action with its two keys. A click on a key waits for
+// the new one, a right click gives the action its own keys back, a key used twice is shown with both actions.
+#include <functional>
+#include <memory>
+#include <optional>
+
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/core/key_bindings.hpp"
+#include "openmoo2/ui/native_look.hpp"
+
+namespace openmoo2::ui {
+
+inline constexpr std::size_t kKeyPageLines = 17;
+[[nodiscard]] render::Rect key_page_line_rect(std::size_t visible_line) noexcept;
+[[nodiscard]] render::Rect key_page_cell_rect(std::size_t visible_line, std::size_t slot) noexcept;
+
+class KeyPageScreen final : public Screen {
+public:
+    using Handler = std::function<void(const KeyBindings&)>;
+    KeyPageScreen(std::shared_ptr<const MetalArt> art, const KeyBindings& bindings, Language language, Handler handler);
+    [[nodiscard]] std::string_view name() const noexcept override;
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+
+    [[nodiscard]] const KeyBindings& bindings() const noexcept { return bindings_; }
+    // The cell that waits for a key: (action, slot).
+    [[nodiscard]] std::optional<std::pair<std::size_t, std::size_t>> waiting() const noexcept { return waiting_; }
+    // The text under the list: what to do, the other actions of a key used twice, or a refused key.
+    [[nodiscard]] std::string note() const;
+
+private:
+    void choose(const KeyChord& chord);
+    void reset_action(std::size_t action);
+    void changed();
+    Transition key(const InputEvent& event);
+    [[nodiscard]] std::optional<std::pair<std::size_t, std::size_t>> cell_at(render::Point at) const noexcept;
+    [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
+
+    std::shared_ptr<const MetalArt> art_;
+    KeyBindings bindings_;
+    Language language_;
+    Handler handler_;
+    ListScroller scroller_;
+    ButtonRow buttons_;
+    std::optional<std::pair<std::size_t, std::size_t>> waiting_{};
+    std::optional<std::pair<std::size_t, std::size_t>> focus_{};
+    bool refused_ = false;
+};
+
+}  // namespace openmoo2::ui

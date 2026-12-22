@@ -220,6 +220,10 @@ ComfortParse parse_comfort_settings(std::string_view text) {
         } else if (const auto access = std::ranges::find(kAccessFlags, key, &AccessFlag::key);
                    access != kAccessFlags.end()) {
             flag(s.access.*(access->member));
+        } else if (std::string key_error; parse_key_line(key, value, s.keys, key_error)) {
+            if (!key_error.empty()) {
+                result.warnings.push_back(std::format("line {}: {}: {}", line_no, key, key_error));
+            }
         } else if (key == "save_dir") {
             s.save_dir = std::string{value};
         } else if (key == "game_last_slot") {
@@ -270,6 +274,8 @@ std::string format_comfort_settings(const ComfortSettings& s) {
     for (const AccessFlag& f : kAccessFlags) {
         more += std::format("# {}\n{} = {}\n", f.help_english, f.key, b(s.access.*(f.member)));
     }
+    more += "\n# Modern only: own keys (#299), one line per changed action: key_<action> = <key>, <key> or none.\n" +
+            format_key_lines(s.keys);
     std::string remembered;
     if (s.last_rules_classic || s.last_rules_remake) {
         remembered =

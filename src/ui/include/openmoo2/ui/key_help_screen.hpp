@@ -26,7 +26,7 @@ class KeyHelpScreen final : public Screen {
 public:
     // `fonts` with composed umlauts (render::with_composed_umlauts).
     KeyHelpScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
-                  const ComfortFeatures& on, Language language);
+                  const ComfortFeatures& on, Language language, const KeyBindings& keys = {});
     [[nodiscard]] std::string_view name() const noexcept override { return "key-help"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -36,6 +36,7 @@ private:
     std::shared_ptr<const NoticeBoxArt> art_;
     std::shared_ptr<const render::FontSet> fonts_;
     std::vector<KeyHelp> lines_;
+    KeyBindings keys_;
     Language language_;
 };
 

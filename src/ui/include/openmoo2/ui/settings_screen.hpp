@@ -118,7 +118,14 @@ public:
     // What an action row does (the app opens the import screen from here): gets the row's `action`; without a handler
     // the row does nothing. The transition it returns is the screen's (a box, a screen to push).
     using ActionHandler = std::function<Transition(std::string_view action)>;
+    [[nodiscard]] const std::shared_ptr<const MetalArt>& art() const noexcept { return art_; }
     void set_action_handler(ActionHandler handler) { action_ = std::move(handler); }
+    // The keys the page of the keys (#299) changes while this screen waits under it.
+    [[nodiscard]] const KeyBindings& key_bindings() const noexcept { return values_.keys; }
+    void set_key_bindings(const KeyBindings& keys) {
+        values_.keys = keys;
+        changed();
+    }
 
 private:
     Transition close();

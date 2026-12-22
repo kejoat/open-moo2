@@ -15,6 +15,7 @@
 #include "openmoo2/core/build_lists.hpp"
 #include "openmoo2/core/comfort_features.hpp"
 #include "openmoo2/core/game_options.hpp"
+#include "openmoo2/core/key_bindings.hpp"
 
 namespace openmoo2 {
 
@@ -112,7 +113,8 @@ struct ComfortSettings {
     bool video_letterbox = false;       // Modern: scale videos to the largest size that fits
     OverlaySettings overlays{};         // Modern: information layers on the original screens (off = original look)
     ComfortFeatures comforts{};         // Modern: keys, quick save, warnings, wheel, tooltips (#234)
-    AccessSettings access{};            // Modern: accessibility (#297), all off by default
+    AccessSettings access{};
+    KeyBindings keys{};  // the player's own keys (#299)            // Modern: accessibility (#297), all off by default
     Widescreen widescreen = Widescreen::crisp;
     // The rule options of the player's last new game, per mode (sorted ids; an empty list = "None"), offered again in
     // the next Rules window (open-decisions A1). Unset = never chosen: the mode's default preset. This only
