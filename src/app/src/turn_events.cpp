@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "battle_questions.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
@@ -54,24 +55,14 @@ std::string fmt(std::string_view format, const A&... args) {
     return std::vformat(format, std::make_format_args(args...));
 }
 
-// The game's texts are ASCII (the fonts map the codes to letters); anything else would break the UTF-8 of the log.
-std::string clean(std::string_view text) {
-    std::string out;
-    for (const char c : text) {
-        const auto u = static_cast<unsigned char>(c);
-        out += u < 0x20 || u == 0x7F ? ' ' : (u >= 0x80 ? '?' : c);
-    }
-    return out;
-}
-
 std::string star_name(const Session& s, int star) {
     return s.save && star >= 0 && static_cast<std::size_t>(star) < s.save->stars.size()
-               ? clean(s.save->stars[static_cast<std::size_t>(star)].name)
+               ? data_name(s, s.save->stars[static_cast<std::size_t>(star)].name)
                : std::string{};
 }
 std::string race_name(const Session& s, int empire) {
     if (empire >= 0 && static_cast<std::size_t>(empire) < s.save->players.size()) {
-        return clean(s.save->players[static_cast<std::size_t>(empire)].race);
+        return data_name(s, s.save->players[static_cast<std::size_t>(empire)].race);
     }
     return std::string{tr(s, "monsters", "Monster")};
 }
@@ -83,7 +74,7 @@ std::string e_text(const Session& s, std::size_t n, std::span<const FormatArg> a
     }
     auto table = s.assets->e_strings();
     auto format = table ? (*table)->at(n) : decltype((*table)->at(n)){Unexpected{formats::TextError{}}};
-    return format ? clean(format_game_text(std::string{*format}, args)) : std::string{};
+    return format ? data_name(s, format_game_text(std::string{*format}, args)) : std::string{};
 }
 std::string r_text(const Session& s, std::size_t n, std::span<const FormatArg> args) {
     if (!s.assets) {
@@ -91,14 +82,14 @@ std::string r_text(const Session& s, std::size_t n, std::span<const FormatArg> a
     }
     auto table = s.assets->r_strings();
     auto format = table ? (*table)->at(n) : decltype((*table)->at(n)){Unexpected{formats::TextError{}}};
-    return format ? clean(format_game_text(std::string{*format}, args)) : std::string{};
+    return format ? data_name(s, format_game_text(std::string{*format}, args)) : std::string{};
 }
 std::string tech_name(const Session& s, std::size_t n) {
     if (!s.assets) {
         return {};
     }
     auto names = s.assets->tech_names();
-    return names && n < (*names)->size() ? clean((**names)[n]) : std::string{};
+    return names && n < (*names)->size() ? data_name(s, (**names)[n]) : std::string{};
 }
 
 // The collected events with the turn they belong to.
@@ -121,8 +112,8 @@ std::string colony_planet(Session& s, const sim::TurnState& ts, int colony) {
     if (planet < 0 || planet >= ts.planets.count()) {
         return {};
     }
-    return clean(printed_planet_name(s, static_cast<std::uint16_t>(ts.planets.u8(planet, 2)),
-                                     static_cast<std::uint16_t>(planet)));
+    return data_name(s, printed_planet_name(s, static_cast<std::uint16_t>(ts.planets.u8(planet, 2)),
+                                            static_cast<std::uint16_t>(planet)));
 }
 
 // The kind, place and stop of a record of the turn summary.
@@ -202,7 +193,7 @@ void note_known_fleets(Session& session) {
 
 TurnEvent news_event(const Session& session, const sim::TurnState& state, const sim::StoryArgs& args,
                      std::string_view text) {
-    TurnEvent event{.kind = EventKind::event, .text = clean(text)};
+    TurnEvent event{.kind = EventKind::event, .text = data_name(session, text)};
     event.turn = static_cast<int>(state.stardate - kFirstStardate);
     const int viewer = session.viewer;
     const auto planet_star = [&](int colony) {
@@ -315,7 +306,7 @@ CollectedTurn collect_turn_events(Session& session) {
                 const RecordClass c = classify(m);
                 const bool colony = messages[i].colony >= 0;
                 sink.add(c.kind, colony ? EventPlace::colony : EventPlace::none, colony ? messages[i].colony : 0,
-                         clean((*texts)[i]), c.battle ? StopCause::battle : StopCause::none);
+                         data_name(session, (*texts)[i]), c.battle ? StopCause::battle : StopCause::none);
             }
         } else {
             OPENMOO2_LOG_WARN("app", "events of the turn: summary texts: {}", texts ? "wrong count" : texts.error());
@@ -403,9 +394,9 @@ CollectedTurn collect_turn_events(Session& session) {
         if (!leader) {
             break;
         }
-        const std::string name = clean(leader_name(ts.leaders, *leader));
+        const std::string name = data_name(session, leader_name(ts.leaders, *leader));
         // The window's own sentence (his rank and name); a stripped blank at the front would stand out in the list.
-        std::string text = clean(leader_level_sentence(session, static_cast<std::uint8_t>(*leader)));
+        std::string text = data_name(session, leader_level_sentence(session, static_cast<std::uint8_t>(*leader)));
         text.erase(0, text.find_first_not_of(' ') == std::string::npos ? text.size() : text.find_first_not_of(' '));
         if (text.empty()) {
             text = e_text(session, kEStringLeaderLevel, std::array<FormatArg, 1>{std::string_view{name}});

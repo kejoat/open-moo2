@@ -21,6 +21,9 @@ the window closes it. Up / Down / Page Up / Page Down / Home / End and the wheel
 - **Matching** (`ui/text_input`): part of the name or of the detail; upper and lower case do not matter; an umlaut is
   found by its base letter and by the letter with "e" (both ways), the sharp s by "ss". Names that begin with the text
   come first, then by kind and name.
+- **Names from the save** are single bytes in the codes of the data's fonts (Latin-1 for the umlauts; the German fonts also
+  keep them on ASCII symbols). Every window of the Remake that shows one turns it into UTF-8 first (`data_name`,
+  `render::font_text_to_utf8`): find, notes, message log, build lists, replay. A byte the font cannot show is "?".
 
 ## Own notes on the map (#304)
 
@@ -29,7 +32,9 @@ One note per star and empire: a sign (attack, defend, settle, avoid, note) and a
 
 - **In the star's box** a strip below it (above it when there is no room) shows the note; **B** or a click on the strip
   opens the editor. Up / Down or a click choose the sign, typing writes the text, Enter or OK keeps, Del or DELETE
-  removes, Escape, CANCEL or a right click leave it as it was.
+  removes, Escape, CANCEL or a right click leave it as it was. A long text goes on in up to three lines.
+- A line being typed (here, in find, build list names and the encyclopedia's search) never leaves its window: the end
+  with the cursor stays, "..." stands for the beginning (`tail_fitting`).
 - **On the map** each note is a small plate with its letter (A, D, S, X, N; German A, V, B, X, N) in the sign's colour
   at the lower right of the star. With the pointer on the star or the plate the words are shown.
 - **B on the map** lists all notes: a click or Enter goes to the star, a right click or E changes a note, Del removes it,
@@ -62,4 +67,4 @@ keyboard).
 ## Tests
 
 `tests/core/map_notes_test.cpp`, `tests/ui/find_screen_test.cpp`, `tests/ui/note_screens_test.cpp`,
-`tests/save/remake_save_notes_test.cpp`, `tests/app/find_notes_test.cpp`.
+`tests/save/remake_save_notes_test.cpp`, `tests/app/find_notes_test.cpp`, `tests/ui/long_line_test.cpp`.

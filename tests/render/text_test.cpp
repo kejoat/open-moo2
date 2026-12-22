@@ -209,3 +209,12 @@ TEST_CASE("text: a text too wide loses blank width, then spacing, then font size
     CHECK(fb.at({0, 1}) == 9);  // font 2 is two rows lower than font 3 is high: one row down
     CHECK(fb.at({9, 1}) == 9);
 }
+
+TEST_CASE("text: a name of the data becomes UTF-8, with the German fonts' own letters", "[render][text]") {
+    CHECK(render::font_text_to_utf8("M\xFCller \xC4\xD6\xDC\xDF", false) == "Müller ÄÖÜß");
+    CHECK(render::font_text_to_utf8("G#nt[r ]{$}|", true) == "Güntär ÄÖÜöß");
+    CHECK(render::font_text_to_utf8("G#nt[r ]{$}|", false) == "G#nt[r ]{$}|");  // the English fonts show symbols
+    CHECK(render::font_text_to_utf8("a\x08\x80\xC3", false) == "a ??");
+    const std::string once = render::font_text_to_utf8("B\xE4r", true);
+    CHECK(render::font_text_to_utf8(once, true) == once);
+}

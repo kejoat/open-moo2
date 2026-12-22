@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/save/game_state.hpp"
@@ -72,7 +73,7 @@ std::string sentence(const Session& session, const BattleQuestion& q, const save
     const auto side = [&](int p) {
         if (p >= 0 && p < kEmpires) {
             const auto k = static_cast<std::size_t>(p);
-            return k < game.players.size() ? game.players[k].race : std::string{};
+            return k < game.players.size() ? data_name(session, game.players[k].race) : std::string{};
         }
         return p == kInvaders ? tr("invaders", "Invasoren") : tr("monsters", "Monster");
     };
@@ -164,7 +165,7 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
                         .turn = static_cast<int>(game.header.stardate_x10) + 1 - kFirstStardate,
                         .place = EventPlace::none,
                         .number = 0,
-                        .text = sentence(session, q, game, place, reader)};
+                        .text = sentence(session, q, game, data_name(session, place), reader)};
         std::ranges::replace_if(event.text, [](char c) { return static_cast<unsigned char>(c) < 0x20; }, ' ');
         set_place(session, q, reader, event);
         // A colony bombed again in the same turn is told once.

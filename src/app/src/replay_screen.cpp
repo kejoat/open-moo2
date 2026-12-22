@@ -7,6 +7,7 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/game_state.hpp"
@@ -188,10 +189,7 @@ std::string ReplayScreen::status() const {
     if (view_ == kReplayViewAll) {
         out += de ? ", ganze Karte" : ", whole map";
     } else if (player_->game_over() && static_cast<std::size_t>(view_) < s.save->players.size()) {
-        const std::string& race = s.save->players[static_cast<std::size_t>(view_)].race;
-        if (std::ranges::all_of(race, [](char c) { return static_cast<unsigned char>(c) < 0x80; })) {
-            out += std::format(", {}", race);
-        }
+        out += std::format(", {}", data_name(s, s.save->players[static_cast<std::size_t>(view_)].race));
     }
     return out;
 }

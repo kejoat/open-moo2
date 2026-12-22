@@ -60,6 +60,11 @@ struct FontSet {
 // 0xE4 0xF6 0xFC 0xDF), dashes and quotes become ASCII, any other non-ASCII character becomes '?'.
 [[nodiscard]] std::string utf8_to_font_text(std::string_view utf8);
 
+// The way back, for a name from the game's data or a save (#298): the codes of the fonts above as UTF-8, with `german`
+// also the ASCII symbols under which the German fonts keep their umlauts. A code the fonts cannot show becomes '?', a
+// control code a blank; text that is UTF-8 already (C3 and a second byte) stays, so converting twice is harmless.
+[[nodiscard]] std::string font_text_to_utf8(std::string_view codes, bool german);
+
 struct TextStyle {
     std::size_t font = 0;                                           // 0..5
     std::array<std::uint8_t, formats::kFontColourSlots> colours{};  // palette index per colour slot

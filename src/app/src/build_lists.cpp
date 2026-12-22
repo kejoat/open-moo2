@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "build_screen_parts.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
@@ -21,6 +22,7 @@
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/text_input.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -56,6 +58,14 @@ std::optional<sim::ColoniesListView> colonies_of(const Session& session) {
     return std::move(*view);
 }
 
+// A name of the game for the windows: without the hyphenation points and colour codes, umlauts as UTF-8.
+std::string printed(const Session& session, std::string_view name) {
+    std::string out;
+    std::ranges::copy_if(name, std::back_inserter(out),
+                         [](char c) { return static_cast<unsigned char>(c) >= 0x20 && c != 0x7F; });
+    return data_name(session, out);
+}
+
 // The frame, the names of all items and the language of the windows.
 std::optional<ui::BuildListsArt> load_art(const Session& session, ui::ColoniesListTexts& texts) {
     auto metal = ui::load_metal_art(*session.assets);
@@ -71,17 +81,10 @@ std::optional<ui::BuildListsArt> load_art(const Session& session, ui::ColoniesLi
         if (build_list_item(code)) {
             sim::ColoniesListRow row;
             row.item = code;
-            art.names[code] = texts.item_name(row);
+            art.names[code] = printed(session, texts.item_name(row));
         }
     }
     return art;
-}
-
-// A name of the game as the windows print it: the fonts of the game leave out what is not a letter to them.
-std::string printed(std::string_view name) {
-    std::string out;
-    std::ranges::copy_if(name, std::back_inserter(out), [](char c) { return c >= 0x20 && c < 0x7F; });
-    return out;
 }
 
 std::string result_text(const std::string& list, std::size_t colonies, const ListResult& r, bool german) {
@@ -218,7 +221,7 @@ ui::Transition open_build_lists(Session& session, ui::Screen& top,
     ui::BuildListsScreen::Place place;
     if (colony) {
         const auto row = std::ranges::find(view->rows, *colony, &sim::ColoniesListRow::colony);
-        place.where = row != view->rows.end() ? printed(row->planet_name) : std::string{};
+        place.where = row != view->rows.end() ? printed(session, row->planet_name) : std::string{};
         const auto& saved = session.save->colonies[*colony].queue;
         if (build != nullptr) {
             const auto& queue = build->editor().queue();
@@ -264,9 +267,11 @@ ui::Transition open_build_lists(Session& session, ui::Screen& top,
     } else if (!view->rows.empty()) {
         std::vector<ui::BuildTargetsScreen::Colony> rows;
         for (const sim::ColoniesListRow& row : view->rows) {
-            rows.push_back({.colony = row.colony, .name = printed(row.planet_name), .note = texts.item_name(row)});
+            rows.push_back({.colony = row.colony,
+                            .name = printed(session, row.planet_name),
+                            .note = printed(session, texts.item_name(row))});
         }
-        std::ranges::sort(rows, {}, &ui::BuildTargetsScreen::Colony::name);
+        std::ranges::sort(rows, {}, [](const auto& row) { return ui::fold_for_search(row.name, false); });
         hooks.use = [art = *art, rows = std::move(rows), put](const BuildList& list) -> ui::Transition {
             return ui::Transition::replace(std::make_unique<ui::BuildTargetsScreen>(
                 art, list.name, rows, [put, list](const std::vector<std::uint16_t>& on) {
