@@ -7,6 +7,8 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/ui/galaxy_settings_screen.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -36,7 +38,7 @@ constexpr std::int32_t kButtonY = 448;
 
 struct Texts {
     std::string_view title_classic, title_remake, preset, rules, fixes, changes, planned, changes_gameplay, point_at,
-        not_selectable, back, accept, fixes_help, changes_help;
+        not_selectable, back, accept, fixes_help, changes_help, galaxy;
 };
 constexpr Texts kEnglish{"Rules: Classic",
                          "Rules: Remake",
@@ -52,7 +54,8 @@ constexpr Texts kEnglish{"Rules: Classic",
                          "Accept",
                          "Corrections of mistakes in the original's rules. The numbers: switched on / available.",
                          "Changes and additions that were never part of the original. The numbers: switched on / "
-                         "available."};
+                         "available.",
+                         "Galaxy"};
 constexpr Texts kGerman{"Regeln: Classic",
                         "Regeln: Remake",
                         "Auswahl",
@@ -67,7 +70,8 @@ constexpr Texts kGerman{"Regeln: Classic",
                         "Zurück",
                         "Weiter",
                         "Korrekturen von Fehlern in den Regeln des Originals. Die Zahlen: eingeschaltet / verfügbar.",
-                        "Änderungen und Zusätze, die es im Original nie gab. Die Zahlen: eingeschaltet / verfügbar."};
+                        "Änderungen und Zusätze, die es im Original nie gab. Die Zahlen: eingeschaltet / verfügbar.",
+                        "Galaxie"};
 const Texts& texts_of(Language l) {
     return l == Language::german ? kGerman : kEnglish;
 }
@@ -204,6 +208,15 @@ render::Rect rules_line_rect(std::size_t visible_line) noexcept {
 render::Rect rules_button_rect(std::size_t index) noexcept {
     return {index == 0 ? 64 : 484, kButtonY, kButtonWidth, kButtonHeight};
 }
+render::Rect rules_galaxy_rect() noexcept {
+    return {(rules_button_rect(0).x + rules_button_rect(1).x) / 2, kButtonY, kButtonWidth, kButtonHeight};
+}
+TextLook rules_option_look(const formats::Vga6Palette& palette, bool taken, bool pointed) {
+    return option_look(palette, taken ? Look::taken : Look::free, pointed);
+}
+TextLook rules_heading_look(const formats::Vga6Palette& palette) {
+    return heading_look(palette);
+}
 render::Rect rules_scroll_rect() noexcept {
     return {kScrollX, kTop + 2, kScrollBarWidth, static_cast<std::int32_t>(kRulesLinesVisible) * kRulesLinePitch - 4};
 }
@@ -316,6 +329,12 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
     auto it = std::find(state_.enabled.begin(), state_.enabled.end(), def.id);
     if (it != state_.enabled.end()) {
         state_.enabled.erase(it);
+    } else if (const sim::GalaxySetting* setting = sim::galaxy_setting_of(def.id)) {
+        for (std::size_t i = 0; i < setting->steps.size(); ++i) {
+            if (setting->steps[i].id == def.id) {
+                sim::set_galaxy_setting(state_.enabled, *setting, i);  // the setting's other steps go off
+            }
+        }
     } else {
         state_.enabled.emplace_back(def.id);
         std::sort(state_.enabled.begin(), state_.enabled.end());
@@ -324,6 +343,26 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
 
 Transition RulesScreen::accept() const {
     return accept_ ? accept_(state_.enabled) : Transition::stay();
+}
+
+void RulesScreen::offer_galaxy_settings() {
+    if (state_.mode == sim::RuleMode::remake) {
+        galaxy_offered_ = true;
+        buttons_ = ButtonRow({rules_button_rect(0), rules_button_rect(1), rules_galaxy_rect()});
+    }
+}
+
+Transition RulesScreen::open_galaxy_settings() {
+    if (!galaxy_offered_) {
+        return Transition::stay();
+    }
+    return Transition::push(std::make_unique<GalaxySettingsScreen>(
+        art_, state_.enabled,
+        [this](const std::vector<std::string>& chosen) {
+            state_.enabled = chosen;
+            return Transition::pop();
+        },
+        language_));
 }
 
 Transition RulesScreen::click(render::Point p) {
@@ -375,6 +414,11 @@ Transition RulesScreen::key(const InputEvent& e) {
             return Transition::pop();
         case Key::enter:
             return accept();
+        case Key::character:
+            if (e.character == 'g') {
+                return open_galaxy_settings();
+            }
+            break;
         case Key::up:
             move_cursor(-1);
             break;
@@ -445,6 +489,9 @@ Transition RulesScreen::handle(const InputEvent& e) {
     }
     const bool button_held = buttons_.active();
     if (const auto clicked = buttons_.handle(e)) {
+        if (*clicked == 2) {
+            return open_galaxy_settings();
+        }
         return *clicked == 0 ? Transition::pop() : accept();
     }
     if (button_held || buttons_.active()) {
@@ -592,7 +639,8 @@ void RulesScreen::draw(Surface& s) {
     draw_explanation(painter);
     draw_scroll_bar(s, art.scroll, scroller_);
     for (std::size_t i = 0; i < buttons_.count(); ++i) {
-        draw_button(painter, art.button, buttons_.rect(i), i == 0 ? tx.back : tx.accept, buttons_.held() == i, true);
+        const std::string_view label = i == 0 ? tx.back : (i == 1 ? tx.accept : tx.galaxy);
+        draw_button(painter, art.button, buttons_.rect(i), label, buttons_.held() == i, true);
     }
 }
 

@@ -15,6 +15,7 @@
 
 #include "../test_tmp.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -600,4 +601,114 @@ TEST_CASE("galaxy options: a star cluster puts the stars on the next smaller map
     }
     CHECK(sim::galaxy_dimensions(rules, 3, on).scale == 15);  // the values of 1.40b23's cluster
     CHECK(sim::galaxy_dimensions(rules, 3, on).whole_scale == 20);
+}
+
+// ---- the stepped settings (#169, docs/design/map-generator-options.md)
+// ------------------------------------------
+
+namespace {
+
+struct Totals {
+    int bodies = 0, planets = 0, size_sum = 0, mineral_sum = 0, food = 0, specials = 0, monsters = 0, home_planets = 0;
+    std::int64_t min_home_d2 = 0;
+};
+
+// What one step of one setting gives over 12 galaxies of 5 players (large maps).
+Totals totals(std::size_t setting, std::size_t step) {
+    std::vector<std::string> enabled;
+    sim::set_galaxy_setting(enabled, sim::galaxy_settings()[setting], step);
+    const sim::GalaxyOptions options = sim::galaxy_options_from(enabled);
+    const auto rules = classic_rules();
+    const auto in = synthetic_inputs();
+    Totals t;
+    for (std::uint32_t seed = 1; seed <= 12; ++seed) {
+        auto s = settings(seed * 7919, 2, 5);
+        s.difficulty = 4;
+        s.options = options;
+        const auto g = sim::generate_galaxy(rules, in, s);
+        REQUIRE(g.has_value());
+        REQUIRE(g->home_planets.size() == 5);
+        t.bodies += static_cast<int>(g->planets.size());
+        for (const sim::GeneratedPlanet& p : g->planets) {
+            if (p.kind == 3) {
+                ++t.planets;
+                t.size_sum += p.size;
+                t.mineral_sum += p.minerals;
+                t.food += p.food > 0 ? 1 : 0;
+            }
+        }
+        for (const sim::GeneratedStar& star : g->stars) {
+            t.specials += star.special != 0 ? 1 : 0;
+            t.specials += star.wormhole > 0 ? 1 : 0;
+        }
+        t.monsters += g->monster_ships;
+        std::int64_t nearest = -1;
+        for (const std::int32_t a : g->home_planets) {
+            const auto& star = g->stars[g->planets[static_cast<std::size_t>(a)].star];
+            t.home_planets += planets_at(*g, star);
+            for (const std::int32_t b : g->home_planets) {
+                const auto& other = g->stars[g->planets[static_cast<std::size_t>(b)].star];
+                const std::int64_t dx = star.x - other.x;
+                const std::int64_t dy = star.y - other.y;
+                if (a != b && (nearest < 0 || dx * dx + dy * dy < nearest)) {
+                    nearest = dx * dx + dy * dy;
+                }
+            }
+        }
+        t.min_home_d2 += nearest;
+    }
+    return t;
+}
+
+}  // namespace
+
+TEST_CASE("galaxy settings: the ids of the steps map to the generator options", "[galaxy][options]") {
+    REQUIRE(sim::galaxy_settings().size() == 8);
+    for (const sim::GalaxySetting& s : sim::galaxy_settings()) {
+        std::vector<std::string> enabled;
+        CHECK_FALSE(sim::galaxy_options_from(enabled).any());
+        for (std::size_t step = 0; step < sim::kGalaxySettingSteps; ++step) {
+            sim::set_galaxy_setting(enabled, s, step);
+            CHECK(sim::galaxy_setting_step(s, enabled) == step);
+            CHECK(enabled.size() == (step == s.original() ? 0U : 1U));
+            CHECK(sim::galaxy_options_from(enabled).any() == (step != s.original()));
+        }
+    }
+}
+
+TEST_CASE("galaxy settings: each step does what it says", "[galaxy][options]") {
+    // Settings in the order of the list; steps 0 < 1 < 2.
+    const Totals original = totals(0, 1);
+    CHECK(totals(0, 0).bodies < original.bodies);
+    CHECK(totals(0, 2).bodies > original.bodies);
+    CHECK(totals(1, 0).size_sum < original.size_sum);
+    CHECK(totals(1, 2).size_sum > original.size_sum);
+    CHECK(totals(2, 0).mineral_sum < original.mineral_sum);
+    CHECK(totals(2, 2).mineral_sum > original.mineral_sum);
+    CHECK(totals(3, 0).food < original.food);
+    CHECK(totals(3, 2).food > original.food);
+    CHECK(totals(4, 0).specials < original.specials);
+    CHECK(totals(4, 2).specials > original.specials);
+    CHECK(totals(5, 0).monsters < original.monsters);
+    CHECK(totals(5, 2).monsters > original.monsters);
+    CHECK(totals(6, 1).home_planets > original.home_planets);
+    CHECK(totals(6, 2).home_planets == 12 * 5 * 5);
+    CHECK(totals(7, 0).min_home_d2 < original.min_home_d2);
+    CHECK(totals(7, 2).min_home_d2 >= original.min_home_d2);
+}
+
+TEST_CASE("galaxy settings: the extremes together keep a valid galaxy", "[galaxy][options]") {
+    for (const std::size_t end : {std::size_t{0}, std::size_t{2}}) {
+        std::vector<std::string> enabled;
+        for (const sim::GalaxySetting& s : sim::galaxy_settings()) {
+            sim::set_galaxy_setting(enabled, s, end);
+        }
+        for (const auto seed : kOptionSeeds) {
+            for (std::uint8_t size = 0; size < 4; ++size) {
+                const std::uint8_t players = size == 0 ? 4 : 8;
+                const auto g = make(seed, sim::galaxy_options_from(enabled), size, players);
+                CHECK(g.home_planets.size() == players);
+            }
+        }
+    }
 }

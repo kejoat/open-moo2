@@ -33,6 +33,17 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     o.richer_home_systems = on("opt.galaxy.richer_home_systems");
     o.star_cluster = on("opt.galaxy.star_cluster");
     o.double_stars = on("opt.galaxy.double_stars");
+    const auto step = [&](std::string_view less, std::string_view more) {
+        return static_cast<std::int8_t>(on(more) ? 1 : (on(less) ? -1 : 0));
+    };
+    o.planets = step("opt.galaxy.fewer_planets", "opt.galaxy.more_planets");
+    o.planet_size = step("opt.galaxy.smaller_planets", "opt.galaxy.larger_planets");
+    o.minerals = step("opt.galaxy.poorer_minerals", "opt.galaxy.richer_minerals");
+    o.climate = step("opt.galaxy.harsher_climates", "opt.galaxy.friendlier_climates");
+    o.specials = step("opt.galaxy.fewer_specials", "opt.galaxy.more_specials");
+    o.home_distance = step("opt.galaxy.closer_homes", "opt.galaxy.farther_homes");
+    o.more_space_monsters = on("opt.galaxy.more_space_monsters");
+    o.five_planet_homes = on("opt.galaxy.five_planet_homes");
     o.home_planet_minimum = on("fix.galaxy.home_planet_minimum");
     o.distinct_nebula_kinds = on("fix.galaxy.nebula_kind_repeat");
     o.fix_generator_quirks = on("fix.galaxy.generator_quirks");
@@ -877,7 +888,7 @@ private:
         companion_ = 0;
         int bodies = 0;
         if (cls(i) < BLACK_HOLE) {
-            const int r = rnd(10) - 1;
+            const int r = std::clamp(rnd(10) - 1 + 3 * cfg_.options.planets, 0, 9);
             bodies = cls(i) < 6 ? R.body_count.at(uz(r)).at(uz(cls(i))) : 0;
             for (int k = 0; k < bodies; ++k) {
                 add_body(i);
@@ -938,7 +949,7 @@ private:
     // Size, minerals, gravity, zone, climate, picture, farms, food of body p (the original's per-body step).
     void fill_planet(int s, int p) {
         pset(p, P_STAR, s);
-        int r = rnd(10);
+        int r = std::clamp(rnd(10) + 2 * cfg_.options.planet_size, 1, 10);
         int size = 0xFF;
         for (std::size_t k = 0; k < 5; ++k) {
             if (r <= R.size_limits[k]) {
@@ -947,7 +958,7 @@ private:
             }
         }
         pset(p, P_SIZE, size);
-        r = rnd(10) - 1;
+        r = std::clamp(rnd(10) - 1 + 3 * cfg_.options.minerals, 0, 9);
         const int minerals = (cls(s) >= 0 && cls(s) < 6) ? R.minerals.at(uz(r)).at(uz(cls(s))) : 0xFF;
         pset(p, P_MINERALS, minerals);
         pset(p, P_GRAVITY, minerals < 5 ? R.gravity.at(uz(minerals)).at(uz(size)) : 0);
@@ -975,6 +986,9 @@ private:
         std::array<std::int32_t, kClimateCount> weights{};
         for (std::size_t k = 0; k < kClimateCount; ++k) {
             weights[k] = table[k].at(uz(zn));
+            if (cfg_.options.climate != 0 && (R.food[k] > 0) == (cfg_.options.climate > 0)) {
+                weights[k] *= 2;
+            }
         }
         if (make_food_) {
             std::vector<int> food;
@@ -1004,10 +1018,13 @@ private:
     }
 
     void star_special(int s) {
-        if (rnd(100) > R.special_none_limit) {
+        const int none_limit =
+            R.special_none_limit - (cfg_.options.specials > 0 ? 24 : (cfg_.options.specials < 0 ? -18 : 0));
+        if (rnd(100) > none_limit) {
             pick_special(s, true, 0);
         }
-        if (rnd(100) - 1 < R.monster_chance.at(cfg_.difficulty) && !cfg_.options.no_space_monsters) {
+        const int chance = R.monster_chance.at(cfg_.difficulty) * (cfg_.options.more_space_monsters ? 3 : 1);
+        if (rnd(100) - 1 < chance && !cfg_.options.no_space_monsters) {
             ++monster_count_;
         }
     }
@@ -1270,7 +1287,13 @@ private:
             const std::int64_t dx = c_div(static_cast<std::int64_t>(ext_x_) * scale_, spacing * 10);
             const std::int64_t dy = c_div(static_cast<std::int64_t>(ext_y_) * scale_, spacing * 10);
             const std::int64_t min_d2 = std::max<std::int64_t>(dx * dx + dy * dy, R.home_min_distance_sq);
-            if (home_group(min_d2, group)) {
+            // Home distance: closer halves the squared distance; farther asks for more at this spacing first and
+            // falls back to the original's, so it never needs more retries than the original.
+            bool found = false;
+            if (cfg_.options.home_distance > 0) {
+                found = home_group(min_d2 * 2, group) || home_group(min_d2 * 3 / 2, group);
+            }
+            if (found || home_group(cfg_.options.home_distance < 0 ? min_d2 / 2 : min_d2, group)) {
                 break;
             }
             ++spacing;
@@ -1402,20 +1425,21 @@ private:
 
     void three_planets(int s) {
         const int count = planets_of_kind3(s);
-        // richer_home_systems: keep going until 4 planets exist (the attempt loop below is the original's 3 - count)
-        const int target = cfg_.options.richer_home_systems ? 4 : 3;
+        // Richer homes: keep going until 4 or 5 planets exist (the attempt loop below is the original's 3 - count)
+        const int richer = cfg_.options.five_planet_homes ? 5 : (cfg_.options.richer_home_systems ? 4 : 0);
+        const int target = richer > 0 ? richer : 3;
         if (count >= target) {
             return;
         }
         // After the attempts of the original, go on (bounded) until `minimum` planets exist; 0 = never (the 1.31 rule).
-        const int minimum = cfg_.options.richer_home_systems ? 4 : (cfg_.options.home_planet_minimum ? 2 : 0);
+        const int minimum = richer > 0 ? richer : (cfg_.options.home_planet_minimum ? 2 : 0);
         const bool keep_trying = minimum > 0;
         while (cls(s) >= 6) {
             sset(s, S_CLASS, star_class());
         }
         int attempts = target - count;
         for (int k = 0; k < attempts; ++k) {
-            if (cfg_.options.richer_home_systems && planets_of_kind3(s) >= target) {
+            if (richer > 0 && planets_of_kind3(s) >= target) {
                 break;
             }
             const int o = usable_orbit(s);

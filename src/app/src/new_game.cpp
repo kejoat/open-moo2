@@ -478,7 +478,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const O
                 initial = sim::preset_options(registry, mode, sim::default_preset(mode));
             }
             // The Rules window opens over the options screen; Accept goes on to the race selection.
-            return ui::Transition::push(std::make_unique<ui::RulesScreen>(
+            auto window = std::make_unique<ui::RulesScreen>(
                 std::move(*rules_art), registry, mode, std::move(initial),
                 [&options, &session, settings, humans, mode,
                  registry](const std::vector<std::string>& chosen) -> ui::Transition {
@@ -496,7 +496,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const O
                     }
                     return choose_race(options, session, settings, humans);
                 },
-                session.language));
+                session.language);
+            window->offer_galaxy_settings();  // Remake: the generator's settings have a window of their own (#169)
+            return ui::Transition::push(std::move(window));
         })};
 }
 

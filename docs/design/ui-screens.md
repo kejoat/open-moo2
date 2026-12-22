@@ -280,7 +280,7 @@ lists. BUILD calls the app's `Store`, which sends `sim::StoreDesign` or hands th
 
 ## Remake-only screens (#156, #233)
 
-Screens with no original counterpart (the Rules window `ui::RulesScreen`, the settings dialog `ui::SettingsScreen`, the help box
+Screens with no original counterpart (the Rules window `ui::RulesScreen`, the galaxy settings `ui::GalaxySettingsScreen`, the settings dialog `ui::SettingsScreen`, the help box
 `ui::HelpBoxScreen`) are put together from the original's own frames, buttons, switches, scroll bars and fonts, cut at run time from
 the player's data, so they look as if the original had them (owner, 2026-12-18; before that they were flat panels). Rules, parts, colours and
 spacing: [`native-look.md`](native-look.md); shared code `ui/native_look.hpp`. They take input as `InputEvent`s and are tested without game

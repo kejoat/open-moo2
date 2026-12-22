@@ -6,6 +6,8 @@
 #include <array>
 #include <format>
 
+#include "openmoo2/sim/galaxy_settings.hpp"
+
 namespace openmoo2::sim {
 namespace {
 
@@ -14,7 +16,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 49> kRegistry{{
+constexpr std::array<RuleOptionDef, 63> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -258,12 +260,56 @@ constexpr std::array<RuleOptionDef, 49> kRegistry{{
      "on the third turn, as without ship initiative.",
      "1.31: Mit Schiffsinitiative hält eine schiffszerstörende Spezialwaffe das Ziel nur fest. Option: Sie zerstört "
      "es in der dritten Runde, wie ohne Schiffsinitiative."},
+    {"opt.galaxy.closer_homes", O, false, true, "Closer home systems", "Heimatsysteme näher beieinander",
+     "1.31: the home systems keep a minimum distance. Option: about 70 % of it, so the empires meet "
+     "sooner.",
+     "1.31: Die Heimatsysteme halten einen Mindestabstand. Option: etwa 70 % davon, die Reiche treffen "
+     "sich früher."},
     {"opt.galaxy.double_stars", O, false, true, "Twice the stars", "Doppelt so viele Sterne",
      "1.31: a galaxy has 20, 36, 54 or 71 stars (small to huge). Option: twice as many (40, 72, 108, 142) on a map "
      "1.4 times as wide and high; the map shows the whole galaxy smaller. Remake saves only.",
      "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: doppelt so viele (40, 72, 108, "
      "142) auf einer 1,4-mal so breiten und hohen Karte; die Karte zeigt die ganze Galaxie kleiner. Nur "
      "Remake-Spielstände."},
+    {"opt.galaxy.farther_homes", O, false, true, "Home systems farther apart", "Heimatsysteme weiter auseinander",
+     "1.31: the home systems keep a minimum distance. Option: up to about 120 % of it, where the map has "
+     "room.",
+     "1.31: Die Heimatsysteme halten einen Mindestabstand. Option: bis zu etwa 120 % davon, soweit die "
+     "Karte Platz hat."},
+    {"opt.galaxy.fewer_planets", O, false, true, "Fewer planets", "Weniger Planeten",
+     "1.31: a table gives how many bodies a star gets. Option: the table is read three rows lower, so "
+     "stars have fewer.",
+     "1.31: Eine Tabelle legt fest, wie viele Himmelskörper ein Stern bekommt. Option: drei Zeilen tiefer "
+     "gelesen, also weniger."},
+    {"opt.galaxy.fewer_specials", O, false, true, "Fewer special finds", "Weniger besondere Funde",
+     "1.31: about one system in three holds something special. Option: about one in six.",
+     "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa jedes sechste."},
+    {"opt.galaxy.five_planet_homes", O, false, true, "Five planets at home", "Fünf Planeten daheim",
+     "1.31: a home system can end with only 2 planets. Option: every home system has 5.",
+     "1.31: Ein Heimatsystem kann bei nur 2 Planeten enden. Option: Jedes Heimatsystem hat 5."},
+    {"opt.galaxy.friendlier_climates", O, false, true, "Friendlier climates", "Mildere Klimazonen",
+     "1.31: the climate is drawn by weights. Option: climates that give food count twice.",
+     "1.31: Das Klima wird nach Gewichten gezogen. Option: Klimazonen mit Nahrung zählen doppelt."},
+    {"opt.galaxy.harsher_climates", O, false, true, "Harsher climates", "Rauere Klimazonen",
+     "1.31: the climate is drawn by weights. Option: climates that give no food count twice.",
+     "1.31: Das Klima wird nach Gewichten gezogen. Option: Klimazonen ohne Nahrung zählen doppelt."},
+    {"opt.galaxy.larger_planets", O, false, true, "Larger planets", "Größere Planeten",
+     "1.31: a planet's size is rolled from tiny to huge. Option: the roll is moved two steps up.",
+     "1.31: Die Größe eines Planeten wird von winzig bis riesig gewürfelt. Option: Der Wurf steigt um zwei "
+     "Stufen."},
+    {"opt.galaxy.more_planets", O, false, true, "More planets", "Mehr Planeten",
+     "1.31: a table gives how many bodies a star gets. Option: the table is read three rows higher, so "
+     "stars have more.",
+     "1.31: Eine Tabelle legt fest, wie viele Himmelskörper ein Stern bekommt. Option: drei Zeilen höher "
+     "gelesen, also mehr."},
+    {"opt.galaxy.more_space_monsters", O, false, true, "More space monsters", "Mehr Weltraummonster",
+     "1.31: the difficulty gives the chance of a space monster at a system. Option: three times that "
+     "chance.",
+     "1.31: Die Schwierigkeit bestimmt die Chance auf ein Weltraummonster je System. Option: die dreifache "
+     "Chance."},
+    {"opt.galaxy.more_specials", O, false, true, "More special finds", "Mehr besondere Funde",
+     "1.31: about one system in three holds something special. Option: about three in five.",
+     "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa drei von fünf."},
     {"opt.galaxy.no_black_holes", O, false, true, "No black holes", "Keine Schwarzen Löcher",
      "1.31: some stars are black holes (more in organic rich galaxies). Option: no star is a black hole; the weight "
      "goes to no other class, so the galaxy differs from the same seed without it.",
@@ -286,6 +332,10 @@ constexpr std::array<RuleOptionDef, 49> kRegistry{{
     {"opt.galaxy.no_wormholes", O, false, true, "No wormholes", "Keine Wurmlöcher",
      "1.31: stars get wormholes that link two distant systems. Option: none are generated.",
      "1.31: Sterne bekommen Wurmlöcher, die zwei ferne Systeme verbinden. Option: Es werden keine erzeugt."},
+    {"opt.galaxy.poorer_minerals", O, false, true, "Poorer minerals", "Ärmere Mineralien",
+     "1.31: a table gives the minerals of a planet. Option: it is read three rows lower; gravity follows.",
+     "1.31: Eine Tabelle legt die Mineralien eines Planeten fest. Option: drei Zeilen tiefer gelesen; die "
+     "Schwerkraft folgt."},
     {"opt.galaxy.rich_neighbour_planet", O, false, true, "Stronger neighbour planet", "Stärkerer Nachbarplanet",
      "1.31: a star with a planet lies near each home, but it can be small and poor. Option: its first planet is made "
      "at least large and mineral rich (no extra random draws).",
@@ -296,6 +346,14 @@ constexpr std::array<RuleOptionDef, 49> kRegistry{{
      "the home system has 4 planets.",
      "1.31: Ein Heimatsystem bekommt Planeten in höchstens 3 Versuchen und kann bei 2 enden. Option: Die Versuche "
      "laufen, bis das Heimatsystem 4 Planeten hat."},
+    {"opt.galaxy.richer_minerals", O, false, true, "Richer minerals", "Reichere Mineralien",
+     "1.31: a table gives the minerals of a planet. Option: it is read three rows higher; gravity follows.",
+     "1.31: Eine Tabelle legt die Mineralien eines Planeten fest. Option: drei Zeilen höher gelesen; die "
+     "Schwerkraft folgt."},
+    {"opt.galaxy.smaller_planets", O, false, true, "Smaller planets", "Kleinere Planeten",
+     "1.31: a planet's size is rolled from tiny to huge. Option: the roll is moved two steps down.",
+     "1.31: Die Größe eines Planeten wird von winzig bis riesig gewürfelt. Option: Der Wurf sinkt um zwei "
+     "Stufen."},
     {"opt.galaxy.star_cluster", O, false, true, "Dense star cluster", "Dichter Sternhaufen",
      "1.31: every galaxy size has its own map. Option: the stars of the chosen size stand closer together, on the map "
      "of the next smaller size. No effect on a small galaxy.",
@@ -443,6 +501,14 @@ Expected<std::vector<std::string>, std::string> validate_rule_options(std::span<
             return Unexpected<std::string>{
                 std::format("rule option \"{}\" is not implemented yet and cannot be enabled", id)};
         }
+        if (const GalaxySetting* setting = galaxy_setting_of(id)) {
+            for (std::size_t j = 0; j < i; ++j) {
+                if (galaxy_setting_of(enabled[j]) == setting) {
+                    return Unexpected<std::string>{
+                        std::format("rule options \"{}\" and \"{}\" exclude each other", enabled[j], id)};
+                }
+            }
+        }
     }
     return enabled;
 }
@@ -455,7 +521,11 @@ std::vector<std::string> sanitize_rule_options(std::span<const RuleOptionDef> re
     std::size_t gone = 0;
     for (std::string& id : remembered) {
         const RuleOptionDef* d = find_rule_option(registry, id);
-        if (d != nullptr && selectable_in(*d, mode)) {
+        const GalaxySetting* setting = galaxy_setting_of(id);
+        const bool taken = setting != nullptr && std::any_of(kept.begin(), kept.end(), [&](const std::string& other) {
+                               return galaxy_setting_of(other) == setting;
+                           });
+        if (d != nullptr && selectable_in(*d, mode) && !taken) {
             kept.push_back(std::move(id));
         } else {
             ++gone;

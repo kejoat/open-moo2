@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The Remake's window for the stepped settings of the map generator (issue #169,
+// docs/design/map-generator-options.md), opened from the Rules window of a new game. One row per setting with its three
+// steps; the choice is a list of rule option ids. Drawn like the Rules window (the console look, ui/native_look.hpp).
+#include <cstddef>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
+#include "openmoo2/ui/frame_sides.hpp"
+#include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+class GalaxySettingsScreen final : public Screen {
+public:
+    // Gets the whole list of enabled ids (the ones that are no galaxy setting unchanged).
+    using Accept = std::function<Transition(const std::vector<std::string>&)>;
+    GalaxySettingsScreen(std::shared_ptr<const ConsoleArt> art, std::vector<std::string> enabled, Accept accept,
+                         Language language = Language::english);
+    [[nodiscard]] std::string_view name() const noexcept override { return "galaxy-settings"; }
+    Transition handle(const InputEvent& event) override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] const std::vector<std::string>& enabled() const noexcept { return enabled_; }
+    [[nodiscard]] std::size_t cursor() const noexcept { return cursor_; }
+    void set_step(std::size_t setting, std::size_t step);
+    void reset();  // every setting as in the original
+
+private:
+    struct Place {
+        std::size_t setting = 0;
+        std::size_t step = 0;
+    };
+    [[nodiscard]] std::optional<Place> place_at(render::Point p) const noexcept;
+    [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const noexcept;
+    Transition key(const InputEvent& event);
+    Transition help_at(std::size_t setting) const;
+    Transition done() const;
+
+    std::shared_ptr<const ConsoleArt> art_;
+    std::vector<std::string> enabled_;
+    Accept accept_;
+    Language language_ = Language::english;
+    std::size_t cursor_ = 0;  // the setting that is explained
+    ButtonRow buttons_;       // back, original, accept
+    FrameSides sides_;
+};
+
+// Layout (screen pixels), shared by the screen and the tests.
+[[nodiscard]] render::Rect galaxy_row_rect(std::size_t setting) noexcept;
+[[nodiscard]] render::Rect galaxy_step_rect(std::size_t setting, std::size_t step) noexcept;
+[[nodiscard]] render::Rect galaxy_button_rect(std::size_t index) noexcept;  // 0 back, 1 original, 2 accept
+
+}  // namespace openmoo2::ui
