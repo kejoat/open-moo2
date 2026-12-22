@@ -152,7 +152,9 @@ void TacticalPlayer::record_stacks(const sim::TacticalEvent& event, const sim::T
             break;
         case Kind::stacks_step:
             if (event.visible) {
-                add(frame_of(state, 0));
+                TacticalFrame f = frame_of(state, 0);
+                over_stored(f);
+                add(std::move(f));
             }
             break;
         case Kind::stack_field: {

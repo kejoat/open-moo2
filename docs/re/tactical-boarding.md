@@ -37,6 +37,18 @@ The box is shown whatever the effects switch says. A human taking part (the orig
 player (CLOSE, any click closes it in the remake: *hypothesis* for the keys); else it closes by itself after 54 timer ticks.
 Sound entry 67 starts with the box and fades out (10 steps) when it closes. The screen is drawn fresh after it.
 
+## When a boarding is refused
+
+With BOARD lit, a click on a ship that cannot be boarded opens the **red-lit warning box** (0x77433, the picture of `WARNING.LBX`) with the
+reason: messages 0x3E to 0x46 of the player's data (monster, planet, own ship, own captured ship, out of range, still moving, no marines,
+shield, hard shield; 0x459e7). BOARD stays lit. The other refusals of the battle (retreat, self-destruct of the planet, a second boarding, a cloaked
+target) use the notice box with the CLOSE button (0x77423). *Verified* for "still moving" (German 1.31, 2026-12-22; the whole screen but the pointer and
+the blinking dot of the current ship on the radar), *static* for the others.
+
+The pointer in board mode has its hot point at (12, 12) of its picture: with the pointer's corner in the lower right part of a ship the click
+already means the next cell. There is no ship, so nothing happens and no box opens, in the original as in the remake (*verified* 2026-12-22, a
+click in the middle of the 20 x 20 pixels of a small ship).
+
 ## In the remake
 
 `sim::BoardingReport` (`combat.hpp`) is told by `Combat::resolve_capture` through the hook `boarding_report` after the ship
@@ -74,3 +86,5 @@ depends on it), told by the hook `raid_report` and the event `raid`; `ui::raid_r
 keep the picture with the box; `tests/ui/tactical_anim_test.cpp` plays the same fight by the rules and compares all 640 x 480
 pixels: 9 raids (three of them with the ship's explosion) and 5 captures, no pixel differs. The first raid equals the
 recording in DOSBox.
+Ten boxes of raids and captures in battles recorded with AUTO on both sides (German 1.31) are equal as well, with everything before and after the box
+([`tactical-animations.md`](tactical-animations.md), Verification).

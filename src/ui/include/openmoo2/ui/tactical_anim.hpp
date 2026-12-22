@@ -127,12 +127,14 @@ private:
     }
 
     void keep_pulse();
+    void over_stored(TacticalFrame& frame) const;
     void record_volley(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_stacks(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_break_up(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_device(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_cloak(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_teleport(const sim::TacticalEvent& event, const sim::TacticalState& state);
+    void record_leave(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_blast(const sim::TacticalEvent& event, const sim::TacticalState& state);
 
     MakeSetup make_setup_;
@@ -152,6 +154,9 @@ private:
     bool held_ = false;            // the ship is towed or tows one: the whole picture is drawn for every step
     std::int32_t still_tick_ = 0;  // the tick of the flight's still background
     std::shared_ptr<const TacticalScene> background_{};
+    // The still picture of the computer's last flight: it stays the stored screen until the screen is made again.
+    std::shared_ptr<const TacticalScene> stored_{};
+    std::int32_t stored_tick_ = 0;
     std::shared_ptr<const TacticalScene> made_{};   // the panel as the whole screen was last made
     std::shared_ptr<const TacticalScene> lists_{};  // but for its lists, which the picture after a shot renews
     bool shot_ = false;                             // the computer's ship has fired since the lists were made

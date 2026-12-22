@@ -352,6 +352,7 @@ private:
         }
     }
     void tell_drawn() const;
+    void screen_rebuild_shown();     // with the picture that making the screen again always ends with
     void tell_redrawn(int i) const;  // the whole screen is drawn anew after ship `i` is gone
     void tell_cloak(int i, int change, int target = -1) const;
     void tell_device(const DeviceUse& use) const;
@@ -439,7 +440,8 @@ private:
     std::string unsupported_;
     ColonyHits colony_hits_{};
     TacticalListener listener_{};
-    bool computer_plays_ = false;  // for the listener: a computer ship plays its turn
+    bool computer_plays_ = false;  // for the listener: a computer ship plays its turn, or a ship retreats
+    bool box_closed_ = false;      // for the listener: a report box was shown in this ship's turn
     mutable std::uint32_t faults_ = 0;
 };
 

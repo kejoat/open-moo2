@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The frames of special devices at work, of the cloak and of the teleporter, without any game data.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <vector>
 
@@ -148,4 +149,33 @@ TEST_CASE("tactical devices: a teleported ship leaves one place while it comes t
         CHECK(f.ops[0].percent + f.ops[1].percent == 100);
     }
     CHECK(all.front().ops[0].percent == 0);
+}
+
+TEST_CASE("tactical devices: a ship that retreats flies towards its side's edge into a flash (#252)",
+          "[ui][tactical]") {
+    sim::TacticalState s = battle();
+    for (const bool attacks : {true, false}) {
+        INFO("attacker " << attacks);
+        s.combat.ships.w8(kShip, sf::owner, attacks ? s.combat.attacker_player : s.combat.defender_player);
+        s.super_fast = 0;
+        const sim::TacticalEvent event{.kind = Kind::leave, .ship = kShip, .x = 100, .y = 100, .centre = 10};
+        const auto all = frames(event, s);
+        REQUIRE(all.size() > 6);
+        const int sign = attacks ? -1 : 1;
+        const int first = attacks ? 9 : 10;  // pixels a picture, 8 from the sixth on
+        for (std::size_t k = 0; k < all.size(); ++k) {
+            REQUIRE(all[k].ops.size() == 1);
+            const Op& op = all[k].ops[0];
+            CHECK(op.kind == Op::Kind::leaving);
+            CHECK(op.at == render::Point{100, 100});
+            CHECK(op.frame == static_cast<int>(k));
+            const int steps = static_cast<int>(k);
+            CHECK(op.to.x == sign * (std::min(steps, 5) * first + std::max(steps - 5, 0) * 8));
+            CHECK(all[k].wait == 1);
+        }
+        s.super_fast = 1;
+        const auto fast = frames(event, s);
+        CHECK(fast.size() == (all.size() + 2) / 3);
+        CHECK(fast[1].ops[0].to.x == sign * 3 * first);
+    }
 }

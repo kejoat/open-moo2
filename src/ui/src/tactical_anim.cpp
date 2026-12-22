@@ -49,7 +49,7 @@ std::shared_ptr<const TacticalScene> TacticalPlayer::scene(const sim::TacticalSt
     s->state.combat.ships.w8(hidden, kFacing, panel_facing);
     s->setup = setup_of(s->state);
     s->setup.hidden = hidden;
-    s->setup.stacks_apart = true;
+    s->setup.stacks_apart = hidden == state.current;  // those aimed at another ship are drawn twice (0x3c3aa)
     return s;
 }
 
@@ -69,6 +69,7 @@ void TacticalPlayer::clear() {
     }
     pending_.clear();
     background_.reset();
+    stored_.reset();
     made_.reset();
     lists_.reset();
     shot_ = false;
@@ -87,6 +88,14 @@ TacticalSetup TacticalPlayer::setup_of(const sim::TacticalState& state) const {
     TacticalSetup setup = make_setup_(state);
     setup.portrait_facing = portrait_facing(state.current);
     return setup;
+}
+
+// All ships and stacks once more over those of the stored screen (0x124d41, 0x2f4ee).
+void TacticalPlayer::over_stored(TacticalFrame& frame) const {
+    if (flying_ < 0 && stored_) {
+        frame.under = stored_;
+        frame.under_tick = stored_tick_;
+    }
 }
 
 // The still picture of a flight becomes the stored screen (0x3ee0f, 0x124dec): the radar on it has a pulse from now on.
@@ -191,6 +200,10 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
         }
         case Kind::flight_end:
             flying_ = -1;
+            if (made_) {
+                stored_ = background_;
+                stored_tick_ = still_tick_;
+            }
             background_.reset();
             break;
         case Kind::fire_begin:
@@ -272,11 +285,15 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
         case Kind::teleport:
             record_teleport(event, state);
             break;
+        case Kind::leave:
+            record_leave(event, state);
+            break;
         case Kind::panel: {
             auto now = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
             now->setup.as_made = true;
             made_ = std::move(now);
             lists_.reset();
+            stored_.reset();
             break;
         }
         case Kind::drawn: {
@@ -285,10 +302,12 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             f.panel = lists_ ? lists_ : made_;
             f.status = lists_ ? made_ : nullptr;
             f.tick = tick_++;
+            over_stored(f);
             add(std::move(f));
             if (shot_ && made_) {  // drawn on the page behind: the next picture shows it
                 auto now = std::make_shared<TacticalScene>(*made_);
                 now->state.combat.ships = state.combat.ships;
+                now->state.side_auto = state.side_auto;  // with AUTO just switched on no line is lit or dark
                 lists_ = std::move(now);
             }
             shot_ = false;

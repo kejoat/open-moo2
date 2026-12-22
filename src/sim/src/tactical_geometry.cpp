@@ -161,8 +161,11 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
             tell_device(use);
         }
     };
+    // A box that was closed asks for the whole screen again (0xa613f). The original's word for it stays out of the
+    // state: a battle that nobody watches has no box and must end in the same one.
     h.boarding_report = [this](const BoardingReport& r) {
         if (listener_) {  // the box does not depend on the effects switch
+            box_closed_ = box_closed_ || r.wait;
             tell({.kind = TacticalEvent::Kind::boarding, .ship = r.ship, .target = r.target, .boarding = r});
         }
     };
@@ -173,10 +176,11 @@ TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, c
     };
     h.raid_report = [this](const RaidReport& r) {
         if (listener_) {
+            box_closed_ = box_closed_ || r.wait;
             tell({.kind = TacticalEvent::Kind::raid, .ship = r.ship, .target = r.target, .raid = r});
         }
     };
-    h.screen_rebuild = [this]() { screen_rebuild(); };
+    h.screen_rebuild = [this]() { screen_rebuild_shown(); };
     h.retarget_missiles_at = [this](int i) { retarget_missiles_at(i); };
     h.planet_defences = [this]() { return colony_defences(); };
 }

@@ -11,6 +11,7 @@
 #include "openmoo2/ui/battle_portrait.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/tactical_options.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
 #include "tactical_formations.hpp"
 #include "tactical_sprites.hpp"
@@ -685,6 +686,12 @@ void draw_stack(Surface& surface, const TacticalPanelArt& art, const sim::Tactic
                 std::int32_t left) {
     const int weapon = K.i16(m, mf::weapon);
     const int kind = weapon_kind(rules, weapon);
+    // Drawn as a whole or not at all, by the cell of its middle (0x3ce4f).
+    const std::int32_t cell_x = K.i16(m, mf::x) / kTacticalCell - left;
+    const std::int32_t cell_y = K.i16(m, mf::y) / kTacticalCell - state.view_y;
+    if (cell_x < 0 || cell_x >= surface.width() / kTacticalCell || cell_y < 0 || cell_y >= kTacticalViewRows) {
+        return;
+    }
     const render::Point at{K.i16(m, mf::x) - left * 20, K.i16(m, mf::y) - state.view_y * 20};
     put_units(surface, art, state, K, kind, m, tick, at, clock);
     if (kind == 4) {
@@ -910,7 +917,8 @@ void draw_radar(Surface& surface, const TacticalPanelArt& art, const TacticalPan
         radar_things(surface, art, state, now.pulse_kept ? pulse_of(*now.pulse_kept) : 0, panel.viewer, false);
         if (now.all) {
             radar_things(surface, art, *now.state, std::nullopt, panel.viewer, false);
-        } else {
+        }
+        if (!now.all || access_look().calm) {  // held, the frame would else go out for these pictures
             radar_current(surface, art, *now.state, pulse_of(tick), panel.viewer, true);
         }
     }

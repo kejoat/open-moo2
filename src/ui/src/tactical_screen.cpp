@@ -12,6 +12,7 @@
 #include "openmoo2/formats/picture.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
+#include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/tactical_anim.hpp"
 #include "openmoo2/ui/tactical_beams.hpp"
@@ -416,6 +417,11 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
         }
         if (const std::string wrong = load_tactical_auras(assets, *art); !wrong.empty()) {
             fail(wrong);
+        }
+        if (auto warning = load_warning_box_art(assets, art->palette)) {
+            art->warning = std::move(*warning);
+        } else {
+            fail(warning.error());
         }
         // The colours of the beams are those of the blasts until the first volley.
         if (art->beams) {
@@ -1032,6 +1038,17 @@ Transition TacticalScreen::notice(int message) {
     return Transition::push(std::make_unique<NoticeBoxScreen>(art.notice, art.fonts, art.texts.message(message)));
 }
 
+// The reasons against a boarding stand in the red-lit warning box (0x45a53, 0x45b99, 0x45bd1), all others in a notice.
+Transition TacticalScreen::refused(sim::TacticalRefusal refusal) {
+    const int message = tactical_refusal_message(refusal);
+    if (message >= tm::board_monster && message <= tm::board_hard_shield && run_->panel && art_ && art_->warning) {
+        const TacticalPanelArt& art = *run_->panel;
+        return Transition::push(
+            std::make_unique<WarningBoxScreen>(art_->warning, art.fonts, art.texts.message(message)));
+    }
+    return notice(message);
+}
+
 Transition TacticalScreen::ask(int message, const sim::TacticalOrder& order, bool close_options) {
     if (!run_->panel) {
         return Transition::stay();
@@ -1062,7 +1079,7 @@ Transition TacticalScreen::order(const sim::TacticalOrder& order) {
     }
     finish_if_over();
     update();
-    return notice(tactical_refusal_message(refusal));
+    return refused(refusal);
 }
 
 Transition TacticalScreen::board(int ship) {
@@ -1451,7 +1468,7 @@ void TacticalScreen::draw(Surface& surface) {
     }
     const TacticalRun& r = *run_;
     TacticalFrameArt art{art_.get(), r.panel.get(), r.combat, r.design, specials_};
-    art.clock = static_cast<std::int32_t>(ticks_);
+    art.clock = r.time_of_day.value_or(static_cast<std::int32_t>(ticks_));
     if (animating()) {
         draw_tactical_frame(surface, art, player_->front());
     } else {

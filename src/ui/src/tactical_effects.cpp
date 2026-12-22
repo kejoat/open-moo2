@@ -122,6 +122,43 @@ void draw_turned(Surface& surface, const Sprite& s, Point at, const TacticalFaci
     }
 }
 
+// Where the flash of a retreat opens and what of the ship is still to be seen: nothing beyond the flash's middle.
+struct LeavingPlace {
+    Point flash{};
+    render::ClipRect ship{};
+};
+LeavingPlace leaving_place(const Sprite& ship, const Sprite& flash, Point middle, bool attacks) {
+    constexpr int kWay = 0x1C, kDefenderWay = 0x1F, kEdge = 4;
+    constexpr int kLastX = 0x27F, kRight = 0x276, kLastY = 0x15E, kLow = 0x15A;
+    constexpr int kFlashX = 0x21, kFlashY = 0x35, kDefenderCut = 3;  // the middle of the flash
+    int left = ship.size.w;                                          // the pixels of the ship without its empty border
+    int top = ship.size.h;
+    int right = -1;
+    int low = -1;
+    for (int y = 0; y < ship.size.h && ship.coding == Sprite::Coding::raw; ++y) {
+        for (int x = 0; x < ship.size.w; ++x) {
+            if (pixel(ship, x, y) != 0) {
+                left = std::min(left, x);
+                right = std::max(right, x);
+                top = std::min(top, y);
+                low = y;
+            }
+        }
+    }
+    const int w = right - left + 1;
+    const int h = low - top + 1;
+    int x = attacks ? middle.x - (w / 2 + kWay + flash.size.w) : middle.x + w / 2 + kDefenderWay;
+    int y = middle.y - flash.size.h / 2;
+    x = std::max(x, kEdge);
+    x = x + flash.size.w > kLastX ? kRight - flash.size.w : x;
+    y = std::max(y, kEdge);
+    y = y > kLastY ? kLow - flash.size.h : y;
+    if (attacks) {
+        return {{x, y}, {x + kFlashX, y + kFlashY, middle.x + w, middle.y + h}};
+    }
+    return {{x, y}, {middle.x - w, y + kFlashY, x + kFlashX - kDefenderCut, y + flash.size.h}};
+}
+
 }  // namespace
 
 int TacticalEffectArt::frames(int entry) const {
@@ -157,7 +194,7 @@ Expected<std::shared_ptr<const TacticalEffectArt>, std::string> load_tactical_ef
     };
     for (const int entry : {kEffectField, kEffectBreakUp, kEffectBreakUp + 1, kEffectBreakUp + 2, kEffectBlastSmall,
                             kEffectBlastSphere, kEffectWebBall, kEffectWebOpens, kEffectWebOpens + 1,
-                            kEffectWebOpens + 2, kEffectWebOpens + 3, kEffectConverterHit}) {
+                            kEffectWebOpens + 2, kEffectWebOpens + 3, kEffectConverterHit, kEffectRetreat}) {
         load(kEffectArchive, entry, entry, false);
     }
     change.over_earlier = true;  // these are copied into a bitmap first
@@ -198,13 +235,14 @@ void draw_tactical_effects(Surface& surface, const TacticalArt& map, const Tacti
         }
     };
     for (Op op : ops) {
-        if (!(op.kind == Op::Kind::picture || op.kind == Op::Kind::centred || op.kind == Op::Kind::line)) {
+        if (!(op.kind == Op::Kind::picture || op.kind == Op::Kind::centred || op.kind == Op::Kind::line ||
+              op.kind == Op::Kind::leaving)) {
             settle();
         } else if (!flashes) {
             flashes = std::make_unique<CalmFlashes>(surface);
         }
         op.at.x += setup.shift;
-        op.to.x += setup.shift;
+        op.to.x += op.kind == Op::Kind::leaving ? 0 : setup.shift;
         std::shared_ptr<const Sprite> picture;
         if (map.effects) {
             if (const auto it = map.effects->pictures.find(op.entry);
@@ -245,6 +283,27 @@ void draw_tactical_effects(Surface& surface, const TacticalArt& map, const Tacti
                         surface, map, setup,
                         {op.ship, op.at.x + setup.view_x * kTacticalCell, op.at.y + setup.view_y * kTacticalCell,
                          (of->facing + op.turn) % kFacings, tick});
+                }
+                break;
+            case Op::Kind::leaving:
+                if (const auto ship = tactical_portrait(map, setup, op.ship); picture && ship) {
+                    const int centre = op.at.x - setup.shift + op.turn;
+                    LeavingPlace place =
+                        leaving_place(*ship, *picture, {centre, op.at.y + op.turn}, of->owner == setup.attacker);
+                    draw({place.flash.x + setup.shift, place.flash.y});
+                    settle();
+                    const auto clip = surface.clip();
+                    place.ship.x1 += setup.shift;
+                    place.ship.x2 += setup.shift;
+                    surface.set_clip(place.ship);
+                    draw_tactical_mover(surface, map, setup,
+                                        {op.ship, op.at.x + op.to.x + setup.view_x * kTacticalCell,
+                                         op.at.y + setup.view_y * kTacticalCell, of->facing, tick});
+                    if (clip) {
+                        surface.set_clip(*clip);
+                    } else {
+                        surface.clear_clip();
+                    }
                 }
                 break;
             case Op::Kind::cloaked:

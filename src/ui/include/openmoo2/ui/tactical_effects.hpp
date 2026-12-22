@@ -39,6 +39,7 @@ inline constexpr int kEffectWebBall = 0x0E;
 inline constexpr int kEffectWebOpens = 0x24;  // four by hull: small, two middle classes, large, the largest two
 inline constexpr int kEffectConverterBeam = 0x28;
 inline constexpr int kEffectConverterHit = 0x29;
+inline constexpr int kEffectRetreat = 0x2A;
 inline constexpr int kEffectHoleBeam = 0x2F;
 inline constexpr int kEffectSpinColours = 0x44;
 
@@ -68,6 +69,8 @@ struct TacticalEffectOp {
         field,      // the glass ball of a held ship, shrunk to `percent`, round ship `ship` with its middle at `at`
         cloaked,    // ship `ship` darkened by `turn` steps with map `frame` of the cloak, its cells' corner at `at`
         scattered,  // the same ship without `percent` of its pixels
+        leaving,    // the flash in front of ship `ship`, its cells' corner at `at`, and the ship `to.x` pixels further,
+                    // cut off at the middle of the flash; `turn`: from the corner to the ship's middle
         monster,    // frame of a monster that breaks up, in place of ship `ship` with the corner of its cells at `at`
     };
     Kind kind = Kind::picture;

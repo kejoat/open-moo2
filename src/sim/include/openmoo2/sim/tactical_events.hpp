@@ -76,6 +76,7 @@ struct TacticalEvent {
         cloak,  // the look of `ship` changes: `roll` 1 it gets dark, 2 bright again, 4 it goes out of sight, 5 it comes
                 // back dark; `target`: it fires at that one (else -1)
         teleport,  // `ship` leaves pixel (x, y) and appears at (x2, y2)
+        leave,     // `ship` at pixel (x, y), its middle `centre` further, has turned to its side's edge and retreats
         panel,     // the whole screen is made again, with the portrait of the current ship (nothing to show by itself)
         drawn,     // a picture more while the computer plays `ship`: the map as it is, the panel as it was last made
     };
@@ -83,7 +84,7 @@ struct TacticalEvent {
     int ship = -1;
     int target = -1;
     bool at_stack = false;
-    bool computer = false;  // during the turn of a computer ship: the panel stays as it was last made
+    bool computer = false;  // the turn of a computer ship or a retreat: the panel stays as it was last made
     bool answer = false;    // fire_begin: point defence, while the stacks or a ship are on their way
     bool visible = true;    // a part of the ship (turn_step) or a stack that flies (stacks_step) is in the view
     int x = 0;              // pixels of the whole map, 20 a cell
