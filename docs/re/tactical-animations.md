@@ -308,7 +308,10 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
 
 - A battle recorded in the running German 1.31 (2026-12-22): two ships and a base against a ship of the computer, AUTO from the first round, compared
   picture by picture with the remake that starts from the same state (`battle` lines in the file of `OPENMOO2_TACTICAL_CASES`). Of the first
-  330 pictures 323 have no differing pixel; the others are the six before the first order and one with the tabs (see "Open").
+  330 pictures 323 have no differing pixel; the others are the six before the first order and one with the tabs (see "Open"). In the whole recording
+  (1583 different pictures, nine rounds) 786 are equal. The random state at the end of the ships' turns is the same up to the last
+  one (but for the last ship of a round, whose end the two logs read at different moments; the next turn agrees again): the rules
+  agree, what differs are pictures.
 
 ## Open
 

@@ -426,7 +426,8 @@ Played same_end(std::string_view battle) {
     }
     CHECK_FALSE(off.animated);
     CHECK(off.sounds == 0);
-    CHECK(on.ticks >= skipped.ticks);
+    // Skipped, a round takes at least a tick; with the animations on, a round with nothing to show takes none.
+    CHECK(on.ticks + on.rounds >= skipped.ticks);
     return on;
 }
 
