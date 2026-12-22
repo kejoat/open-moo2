@@ -194,7 +194,8 @@ void FindScreen::draw(Surface& surface) {
     const std::int32_t line = panel.at.y + kMetalFirstRow + 4;
     constexpr Bilingual kName{"Name:", "Name:"};
     painter.text(metal_list::kLabel, {panel.at.x + kKindX, line}, kName.in(language_));
-    painter.text(metal_list::kLit, {panel.at.x + kNameX, line}, query_ + "_");
+    painter.text(metal_list::kLit, {panel.at.x + kNameX, line},
+                 tail_fitting(painter, metal_list::kLit, query_ + "_", kDetailRight - kNameX));
     draw_metal_rule(painter, art, panel, panel.at.y + kMetalFirstRow + kMetalRowPitch + 6);
 
     for (std::size_t v = 0; v < kFindRowsVisible; ++v) {

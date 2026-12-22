@@ -436,7 +436,9 @@ BuildListEditScreen::BuildListEditScreen(BuildListsArt art, BuildList list, std:
     }
     std::ranges::stable_sort(all_, [&](std::int16_t a, std::int16_t b) {
         const bool ea = endless_item(a), eb = endless_item(b);
-        return ea != eb ? ea : (ea ? a > b : art_.names.at(a) < art_.names.at(b));
+        return ea != eb
+                   ? ea
+                   : (ea ? a > b : fold_for_search(art_.names.at(a), false) < fold_for_search(art_.names.at(b), false));
     });
     all_scroller_.set_total(all_.size());
     items_changed();
@@ -578,7 +580,9 @@ void BuildListEditScreen::draw(Surface& surface) {
     draw_frame(painter, art, german ? "Bauliste" : "Build list", 0);
     const std::int32_t left = kPanel.at.x + kTextLeft;
     const std::int32_t right = kPanel.at.x + kItemLeft;
-    painter.text(kLit, {left, line_top(0) + kTextDown}, std::format("Name: {}_", list_.name));
+    painter.text(kLit, {left, line_top(0) + kTextDown},
+                 "Name: " + tail_fitting(painter, kLit, list_.name + "_",
+                                         kPanel.rect().w - 2 * kTextLeft - painter.width(kLit, "Name: ")));
     painter.text(kHeading, {left, line_top(1) + kTextDown}, german ? "Alles, was es gibt" : "All there is");
     painter.text(kHeading, {right, line_top(1) + kTextDown},
                  german ? "Diese Liste, der Reihe nach" : "This list, in order");

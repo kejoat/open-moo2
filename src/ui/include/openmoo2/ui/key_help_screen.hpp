@@ -5,7 +5,9 @@
 // with two columns. Any key or a click closes it. More lines than fit at 640 x 480 are scrolled with the wheel, the
 // arrow keys and the page keys.
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -22,6 +24,17 @@ namespace openmoo2::ui {
 
 // Where the second column starts, from the first one.
 inline constexpr std::int32_t kKeyHelpMeaningX = 112;
+// One line as it is drawn: the keys, the meaning and where the meaning starts.
+struct KeyHelpRow {
+    std::string keys{};
+    std::string meaning{};
+    std::int32_t meaning_x = kKeyHelpMeaningX;
+};
+// The columns for these lines (keys and meaning, UTF-8) in a box `room` wide: the second column moves right until the
+// longest keys are clear of it. Keys too long for that are written shorter; a line that is still too long starts its
+// meaning later and, as a last resort, cuts it.
+[[nodiscard]] std::vector<KeyHelpRow> key_help_rows(std::vector<KeyHelpRow> lines, std::int32_t room,
+                                                    const std::function<std::int32_t(std::string_view)>& width_of);
 // The lines the box holds at 640 x 480.
 inline constexpr std::size_t kKeyHelpRows = 28;
 

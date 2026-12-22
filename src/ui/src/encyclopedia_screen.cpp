@@ -394,7 +394,9 @@ void EncyclopediaScreen::draw(Surface& surface) {
     constexpr Bilingual kFind{"Search: ", "Suche: "};
     const std::int32_t typed =
         layout_.search.x + painter.text(metal_list::kDim, {layout_.search.x, layout_.search.y}, kFind.in(language_));
-    painter.text(metal_list::kLit, {typed + 4, layout_.search.y}, query_ + "_");
+    painter.text(
+        metal_list::kLit, {typed + 4, layout_.search.y},
+        tail_fitting(painter, metal_list::kLit, query_ + "_", layout_.search.x + layout_.search.w - typed - 4));
     for (std::size_t a = 0; a < kBookAreaCount; ++a) {
         const bool chosen = query_.empty() && a == static_cast<std::size_t>(area_);
         painter.text(chosen ? metal_list::kLit : metal_list::kLabel,
