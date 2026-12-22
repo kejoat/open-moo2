@@ -346,9 +346,12 @@ private:
     // ship actions (tactical_play.cpp)
     void tell(const TacticalEvent& event) const {
         if (listener_) {
-            listener_(event, s_);
+            TacticalEvent told = event;
+            told.computer = computer_plays_;
+            listener_(told, s_);
         }
     }
+    void tell_drawn() const;
     void tell_redrawn(int i) const;  // the whole screen is drawn anew after ship `i` is gone
     void tell_cloak(int i, int change, int target = -1) const;
     void tell_device(const DeviceUse& use) const;
@@ -436,6 +439,7 @@ private:
     std::string unsupported_;
     ColonyHits colony_hits_{};
     TacticalListener listener_{};
+    bool computer_plays_ = false;  // for the listener: a computer ship plays its turn
     mutable std::uint32_t faults_ = 0;
 };
 

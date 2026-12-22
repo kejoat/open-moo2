@@ -67,6 +67,9 @@ void TacticalPlayer::clear() {
     }
     pending_.clear();
     background_.reset();
+    made_.reset();
+    lists_.reset();
+    shot_ = false;
     before_turn_.reset();
     before_fire_.reset();
     bars_.reset();
@@ -97,6 +100,8 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
         frame.effects = std::exchange(pending_, {});
         frames_.push_back(std::move(frame));
     };
+    // While the computer plays a ship only the making of the whole screen changes the panel, not each shot or step.
+    const auto kept = [&] { return !event.computer ? nullptr : lists_ ? lists_ : made_; };
     switch (event.kind) {
         case Kind::flight_begin:
             flying_ = event.ship;
@@ -135,6 +140,9 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             } else if (turning_ == event.ship) {
                 f.panel = before_turn_;
             }
+            if (kept()) {
+                f.panel = kept();
+            }
             f.mover = {event.ship, x, y, event.facing, tick_};
             f.attackers = attackers(state, event.ship);
             f.wait = kTurnWait;
@@ -160,6 +168,7 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
                 f.under = background_;
                 f.under_tick = still_tick_;
             }
+            f.panel = kept();
             f.mover = {event.ship, x_, y_, event.facing, tick_};
             f.attackers = attackers(state, event.ship);
             add(std::move(f));
@@ -176,8 +185,9 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             if (event.answer && flying_ < 0 && before_fire_) {
                 break;
             }
-            before_fire_ = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
-            bars_.reset();
+            before_fire_ = kept() ? kept() : whole(state);
+            bars_ = kept() ? made_ : nullptr;
+            shot_ = shot_ || (event.computer && event.ship == state.current);
             break;
         case Kind::view: {
             before_fire_ = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
@@ -249,7 +259,24 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             record_teleport(event, state);
             break;
         case Kind::panel:
+            made_ = whole(state);
+            lists_.reset();
             break;
+        case Kind::drawn: {
+            TacticalFrame f;
+            f.scene = whole(state);
+            f.panel = lists_ ? lists_ : made_;
+            f.status = lists_ ? made_ : nullptr;
+            f.tick = tick_++;
+            add(std::move(f));
+            if (shot_ && made_) {  // drawn on the page behind: the next picture shows it
+                auto now = std::make_shared<TacticalScene>(*made_);
+                now->state.combat.ships = state.combat.ships;
+                lists_ = std::move(now);
+            }
+            shot_ = false;
+            break;
+        }
     }
 }
 
@@ -318,6 +345,10 @@ void TacticalPlayer::record_volley(const sim::TacticalEvent& event, const sim::T
     }
 }
 
+namespace {
+constexpr int kControl = sim::pf::control, kHuman = 0x64;  // who plays an empire
+}
+
 void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const TacticalSetup& setup,
                          const sim::TacticalState& state, int shown, const sim::TacticalBattle* battle,
                          TacticalTarget target, const TacticalScene* in_panel, const TacticalScene* status) {
@@ -342,13 +373,27 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
     if (status != nullptr) {
         panel.left = tactical_panel_ship(status->state, shown, art.design, art.combat);
     }
+    if (known.side_auto != 1 && shown >= 0 && shown < known.combat.count && tactical_computer_plays(known, shown)) {
+        // The computer's own ship: AUTO shows what the player at the screen has chosen.
+        const bool attacks = setup.viewer == (known.combat.attacker_player & 0xFFFF);
+        panel.pressed[static_cast<std::size_t>(TacticalButton::auto_play)] =
+            (attacks ? known.auto_attacker : known.auto_defender) != 0;
+        panel.tabs = false;
+    }
     panel.view_x = in_panel != nullptr ? in_panel->setup.view_x : setup.view_x;
     panel.view_cells = surface.width() / kTacticalCell;
+    // The computer's turn with a ship of a human player: the word that also stands for the missile warning is 2.
+    const bool of_human = state.current >= 0 && state.current < state.combat.count &&
+                          state.combat.ships.u8(state.current, sf::owner) < 8 &&
+                          state.combat.players.u8(state.combat.ships.u8(state.current, sf::owner), kControl) == kHuman;
+    const sim::TacticalState* radar_now = state.step_word == 2 && of_human ? &state : nullptr;
     draw_on_tactical_panel(surface, [&](Surface& on) {
-        draw_tactical_panel(on, *art.panel, panel, before ? *before : in_portrait, *art.combat, setup.tick,
-                            [&](int ship) -> std::shared_ptr<const render::Sprite> {
-                                return tactical_portrait(*art.map, setup, ship, ship == shown ? facing : std::nullopt);
-                            });
+        draw_tactical_panel(
+            on, *art.panel, panel, before ? *before : in_portrait, *art.combat, setup.tick,
+            [&](int ship) -> std::shared_ptr<const render::Sprite> {
+                return tactical_portrait(*art.map, setup, ship, ship == shown ? facing : std::nullopt);
+            },
+            radar_now);
     });
 }
 

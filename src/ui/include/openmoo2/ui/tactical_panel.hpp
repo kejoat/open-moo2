@@ -142,6 +142,7 @@ struct TacticalPanel {
     TacticalPanelShip left{};
     TacticalPanelShip right{};   // ship >= 0: drawn in place of the systems
     TacticalPanelStack stack{};  // stack >= 0: the same
+    bool tabs = true;            // not drawn over the panel picture while the computer plays a ship of its own
     bool specials = false;       // the specials tab is on
     std::vector<TacticalPanelLine> lines{};
     // Systems list: label, value (empty = label only), y offset from the first line.
@@ -186,11 +187,14 @@ void draw_tactical_attackers(Surface& surface, const TacticalPanelArt& art, cons
 void draw_tactical_fighters(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                             const sim::RecordTable& stacks, std::int32_t tick, int stack,
                             std::optional<std::int32_t> left = std::nullopt);
+// The computer plays the ship: its own or one of a player with AUTO.
+[[nodiscard]] bool tactical_computer_plays(const sim::TacticalState& state, int ship);
 // The panel's contents over the panel picture. `portrait(ship)` gives the picture of a record for the portrait window.
+// `radar_now`: the radar's ships and stacks are drawn once more as they are now, and no blob pulses.
 using TacticalPortrait = std::function<std::shared_ptr<const render::Sprite>(int ship)>;
 void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,
                          const sim::TacticalState& state, const sim::CombatRules& rules, std::int32_t tick,
-                         const TacticalPortrait& portrait);
+                         const TacticalPortrait& portrait, const sim::TacticalState* radar_now = nullptr);
 
 // The boarding popup (0x34fc3): a slider for the number of marines (0..max, max at first), RAID and CAPTURE; Escape
 // leaves without an answer.

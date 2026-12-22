@@ -9,6 +9,10 @@
 //        raid SHIP TARGET MARINES | capture SHIP TARGET MARINES | cloak SHIP CHANGE   tick=T viewer=V pointer=X,Y
 //        [before=<palette.txt>] frame=N:<picture.png> ... frames=COUNT [ignore=x,y,w,h]...
 // which original/tools/oracle/tactical_frames.py prints: the state before the action and frame N (from 0) of it.
+// A line of the form
+//   battle <state.txt> <folder> tick=T viewer=V pointer=X,Y frames=COUNT
+// is a battle recorded in the running original from its first round on, AUTO being the player's only order: the folder
+// holds each picture that differs from the one before (0000.png ...); COUNT of them must be shown here in that order.
 #include "openmoo2/ui/tactical_anim.hpp"
 
 #include <algorithm>
@@ -469,6 +473,172 @@ TEST_CASE("tactical screen: played battles end the same way with their animation
     }
     CHECK(animated > played / 2);  // some battles end before a ship moves
     CHECK(sounds > played);
+}
+
+namespace {
+
+// A picture's sum (FNV-1a): a whole battle's pictures would need gigabytes.
+std::uint64_t sum_of(const std::vector<std::uint8_t>& rgb) {
+    std::uint64_t h = 0xCBF29CE484222325U;
+    for (const std::uint8_t byte : rgb) {
+        h = (h ^ byte) * 0x100000001B3U;
+    }
+    return h;
+}
+
+}  // namespace
+
+TEST_CASE("tactical screen: a recorded battle shows the original's pictures in their order (needs MOO2_LBX_DIR)",
+          "[ui][tactical][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases_file = content::environment_variable("OPENMOO2_TACTICAL_CASES");
+    if (dir.empty() || cases_file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_TACTICAL_CASES is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    std::ifstream cases(content::from_utf8(cases_file));
+    REQUIRE(cases);
+    for (std::string line; std::getline(cases, line);) {
+        std::istringstream words(line);
+        std::string first;
+        if (!(words >> first) || first != "battle") {
+            continue;
+        }
+        INFO(line);
+        const AnimCase c = read_case(words);
+        const auto file = sim::parse_tactical_state(read_all(c.state));
+        REQUIRE(file);
+        std::vector<std::uint64_t> pictures;
+        for (std::size_t n = 0;; ++n) {
+            const std::string bytes = read_all(std::format("{}/{:04}.png", c.action, n));
+            if (bytes.empty()) {
+                break;
+            }
+            const auto png = formats::decode_png(std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
+            REQUIRE(png);
+            pictures.push_back(sum_of(png->rgb));
+        }
+        REQUIRE_FALSE(pictures.empty());
+
+        auto run = std::make_unique<ui::TacticalRun>();
+        run->state = file->state;
+        run->pictures = file->pictures;
+        run->combat = &classic().combat;
+        run->rules = &classic().tactical;
+        run->design = &classic().design;
+        run->in_turn = true;
+        auto panel = ui::load_tactical_panel_art(assets);
+        REQUIRE(panel);
+        run->panel = std::move(*panel);
+        auto setup = ui::tactical_setup_from_state(run->state, c.viewer);
+        auto art = ui::load_tactical_art(assets, setup);
+        REQUIRE(art);
+        setup.tick = c.tick;
+        ui::TacticalScreen screen(std::move(setup), std::move(*art), std::move(run));
+        ui::InputEvent pointer;
+        pointer.type = ui::InputEvent::Type::mouse_move;
+        pointer.pos = c.pointer;
+        screen.handle(pointer);
+
+        std::size_t found = 0;
+        std::size_t shown = 0;
+        std::string missing;
+        std::vector<std::uint64_t> ours;
+        const auto look = [&] {
+            ui::Surface surface;
+            screen.draw(surface);
+            const formats::Palette pal = surface.rgb_palette();
+            std::vector<std::uint8_t> rgb;
+            rgb.reserve(std::size_t{640} * 480 * 3);
+            for (std::int32_t y = 0; y < 480; ++y) {
+                for (std::int32_t x = 0; x < 640; ++x) {
+                    const formats::Rgb p = pal.colors[surface.pixels().at({x, y})];
+                    rgb.insert(rgb.end(), {p.r, p.g, p.b});
+                }
+            }
+            const std::uint64_t sum = sum_of(rgb);
+            if (!ours.empty() && sum == ours.back()) {
+                return;
+            }
+            write_frame(surface, pal, std::format("b-{:04}", shown));
+            ++shown;
+            ours.push_back(sum);
+        };
+        bool ordered = false;
+        constexpr int kLongest = 200'000;
+        for (int t = 0; t < kLongest && !screen.ended() && ours.size() < pictures.size() + pictures.size() / 4; ++t) {
+            screen.tick();
+            if (screen.waiting() && !ordered) {
+                look();
+                ui::InputEvent e;
+                e.type = ui::InputEvent::Type::key_down;
+                e.key = ui::Key::character;
+                e.character = 'a';
+                screen.handle(e);
+                ordered = true;
+            }
+            look();
+        }
+        std::size_t next = 0;  // each picture is looked for among all that follow the one found before it
+        for (std::size_t n = 0; n < pictures.size(); ++n) {
+            const auto from = ours.begin() + static_cast<std::ptrdiff_t>(next);
+            const auto at = std::find(from, ours.end(), pictures[n]);
+            if (at == ours.end()) {
+                constexpr std::size_t kEnough = 300;
+                missing += missing.size() < kEnough ? ' ' + std::to_string(n) : std::string{};
+                continue;
+            }
+            next = static_cast<std::size_t>(at - ours.begin()) + 1;
+            ++found;
+        }
+        WARN(found << " of " << pictures.size() << " recorded pictures shown, " << shown
+                   << " drawn; not shown:" << missing);
+        CHECK(found >= c.count);
+    }
+}
+
+// While the computer plays a ship it has no ring, and the battle tells the pictures between its shots.
+TEST_CASE("tactical screen: a ship the computer plays has no ring and pictures between its shots", "[ui][tactical]") {
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::TacticalState state = file->state;
+    state.effects = 1;
+    state.fast_forward = 0;
+    constexpr int kHuman = 0x64;
+    state.current = 1;
+    const int owner = state.combat.ships.u8(1, sim::sf::owner);
+    REQUIRE(owner < 8);
+    state.combat.players.w8(owner, sim::pf::control, kHuman);
+    state.side_auto = 0;
+    CHECK(ui::tactical_setup_from_state(state, owner).ring);
+    state.side_auto = 1;
+    CHECK_FALSE(ui::tactical_setup_from_state(state, owner).ring);
+
+    int drawn = 0;
+    int shots = 0;
+    for (const auto& kase : sim::tactical_cases::kBattles) {
+        const auto start = sim::parse_tactical_state(kase.state);
+        REQUIRE(start.has_value());
+        sim::TacticalState s = start->state;
+        s.effects = 1;
+        s.fast_forward = 0;
+        s.auto_attacker = 1;
+        s.auto_defender = 1;
+        sim::TacticalBattle battle(s, classic().combat, classic().tactical, start->pictures);
+        battle.on_event([&](const sim::TacticalEvent& e, const sim::TacticalState&) {
+            drawn += e.kind == sim::TacticalEvent::Kind::drawn ? 1 : 0;
+            shots += e.kind == sim::TacticalEvent::Kind::fire_begin && e.computer ? 1 : 0;
+        });
+        constexpr int kSteps = 60;
+        for (int k = 0; k < kSteps && battle.round_result() == 0; ++k) {
+            if (battle.step() == sim::TacticalBattle::Step::waiting) {
+                break;
+            }
+        }
+    }
+    CHECK(drawn > 0);
+    CHECK(shots > 0);
 }
 
 // A volley is told and planned without a change to the battle.

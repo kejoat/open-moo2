@@ -97,6 +97,7 @@ struct TacticalSetup {
     bool sees_cloaked = false;   // it is the viewer's turn: cloaked ships show their outlines
     bool nebula = false;         // the battle is inside a nebula: the opaque nebula picture is the first layer
     std::int32_t selected = -1;  // slot of the selected ship, -1 none
+    bool ring = true;            // a ring round it: not while the computer plays the ship
     std::optional<std::int32_t> portrait_facing{};  // the panel's portrait of that ship is older and has this facing
     std::vector<TacticalEffectOp> below{};          // beams of special devices, under all ships
     std::int32_t hover_x = -1;                      // grid cell under the pointer (-1: none): the pointer's box

@@ -127,6 +127,12 @@ void TacticalBattle::snap_view(int x, int y) {
     }
 }
 
+void TacticalBattle::tell_drawn() const {
+    if (effects_on()) {
+        tell({.kind = TacticalEvent::Kind::drawn, .ship = s_.current});
+    }
+}
+
 void TacticalBattle::tell_redrawn(int i) const {
     if (effects_on()) {
         tell({.kind = TacticalEvent::Kind::view, .ship = i});
