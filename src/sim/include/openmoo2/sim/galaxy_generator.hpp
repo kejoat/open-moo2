@@ -65,6 +65,15 @@ struct GalaxyOptions {
     bool richer_home_systems = false;    // every home system is guaranteed 4 planets instead of 3 attempts
     bool star_cluster = false;           // the stars of the size on the map of the next smaller size (#239)
     bool double_stars = false;           // twice the stars on a map of about twice the area (#163)
+    // The stepped settings (sim/galaxy_settings.hpp): -1 less, 0 as 1.31, +1 more.
+    std::int8_t planets = 0;           // bodies per star: the body table's row moved by 3
+    std::int8_t planet_size = 0;       // the size roll moved by 2
+    std::int8_t minerals = 0;          // the mineral table's row moved by 3
+    std::int8_t climate = 0;           // -1 climates without food twice as likely, +1 those with food
+    std::int8_t specials = 0;          // the chance of a special system
+    std::int8_t home_distance = 0;     // -1 half the squared minimum distance, +1 up to 3/2 of it where the map allows
+    bool more_space_monsters = false;  // three times the chance per special roll
+    bool five_planet_homes = false;    // every home system gets 5 planets
     // fix.galaxy.home_planet_minimum (a fix, not a map option): after the 1.31 attempts, further attempts go on until
     // every home system has at least 2 planets; the draws of the 1.31 attempts are unchanged.
     bool home_planet_minimum = false;
@@ -79,8 +88,10 @@ struct GalaxyOptions {
 
     [[nodiscard]] bool any() const noexcept {
         return no_wormholes || no_black_holes || no_nebulae || no_orion || no_splinter_worlds || no_space_monsters ||
-               rich_neighbour_planet || richer_home_systems || star_cluster || double_stars || home_planet_minimum ||
-               distinct_nebula_kinds || fix_generator_quirks || fix_advanced_start_lists;
+               rich_neighbour_planet || richer_home_systems || star_cluster || double_stars || planets != 0 ||
+               planet_size != 0 || minerals != 0 || climate != 0 || specials != 0 || home_distance != 0 ||
+               more_space_monsters || five_planet_homes || home_planet_minimum || distinct_nebula_kinds ||
+               fix_generator_quirks || fix_advanced_start_lists;
     }
 };
 

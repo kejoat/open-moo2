@@ -86,6 +86,12 @@ Tests: `tests/sim/galaxy_generator_test.cpp` ("galaxy options: ..."), one per op
 proving that the feature exists without the option; `tests/sim/rule_options_test.cpp`; `tests/save/large_galaxy_test.cpp`
 for `double_stars` (sizes, lanes, a 20-turn game, the Remake save round trip).
 
+**Stepped settings** (#169, [`map-generator-options.md`](map-generator-options.md)): eight settings with three steps
+each (planets per star, planet size, minerals, climates, special finds, space monsters, home systems, home distance).
+Every step other than "Original" is an `opt.galaxy.*` id of the registry; the steps of one setting exclude each other
+(`validate_rule_options` rejects two, the Rules window switches the other off). They have their own window behind the
+Rules window's "Galaxy" button; `opt.galaxy.no_space_monsters` and `richer_home_systems` above are two of the steps.
+
 **`opt.newgame.post_warp_start`** (Remake only, in no preset): at an *average* start every empire also knows the
 technologies up to 250 research points, 5 of them only with Tactical Combat on, and four research fields get the state
 1.40b23 gives them ([`../re/fixes-140b23.md`](../re/fixes-140b23.md), appendix). Code: `post_warp()` in

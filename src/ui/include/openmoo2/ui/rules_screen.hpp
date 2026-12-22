@@ -66,6 +66,8 @@ public:
     void set_preset(sim::RulePreset preset);
     void toggle(const sim::RuleOptionDef& def);
     void show_page(RulesPage page);
+    // Remake, new game only: a third button (key G) opens the window of the generator's stepped settings (#169).
+    void offer_galaxy_settings();
     [[nodiscard]] Language language() const noexcept { return language_; }
 
 private:
@@ -73,6 +75,7 @@ private:
     Transition key(const InputEvent& event);
     Transition help_at(render::Point p) const;
     Transition accept() const;
+    Transition open_galaxy_settings();
     void point_at(render::Point p);
     void move_cursor(std::int32_t step);
     // What is under a screen pixel.
@@ -100,6 +103,7 @@ private:
     ListScroller scroller_;
     ButtonRow buttons_;
     FrameSides sides_;
+    bool galaxy_offered_ = false;
 };
 
 // Layout (screen pixels), shared by the screen and the tests.
@@ -111,5 +115,10 @@ inline constexpr std::int32_t kRulesLinePitch = 16;
 [[nodiscard]] render::Rect rules_line_rect(std::size_t visible_line) noexcept;
 [[nodiscard]] render::Rect rules_button_rect(std::size_t index) noexcept;  // 0 back, 1 accept
 [[nodiscard]] render::Rect rules_scroll_rect() noexcept;                   // the bar with its arrows
+[[nodiscard]] render::Rect rules_galaxy_rect() noexcept;                   // the button of the galaxy settings
+
+// The text looks of the console windows (the greens of the custom race screen).
+[[nodiscard]] TextLook rules_option_look(const formats::Vga6Palette& palette, bool taken, bool pointed);
+[[nodiscard]] TextLook rules_heading_look(const formats::Vga6Palette& palette);
 
 }  // namespace openmoo2::ui

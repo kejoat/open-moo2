@@ -172,7 +172,9 @@ no black holes, nebulae, Orion, space monsters, splinter worlds, wormholes, a st
 systems and twice the stars (#163, [`../design/large-galaxies.md`](../design/large-galaxies.md)). With all off the draw
 order is the one described here (parity unchanged); an option that is on changes the draws of the steps it touches
 (class pick, nebula count, special pick, Orion step, home planet attempts, all placement steps with twice the stars),
-so the galaxy of a seed differs by design. Twice the stars generalises the constants this page lists for the original's
+so the galaxy of a seed differs by design. The stepped settings
+([`../design/map-generator-options.md`](../design/map-generator-options.md)) shift the body, size and mineral rolls,
+change climate weights, the special and monster chances, the home planet target and the home distance. Twice the stars generalises the constants this page lists for the original's
 map: the 506 x 400 map pixels (nebula corners, the 393 x 341 fallback area = map - 113 / - 59), the 640 x 480 shuffles
 of the nebula points (the larger map's width and height when larger), the Orion target point (the whole-map scale), the
 72 star and 360 planet slots, and the lane bits (stars from 72 on keep their marks outside the record).
