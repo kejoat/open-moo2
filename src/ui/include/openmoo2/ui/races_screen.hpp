@@ -86,6 +86,8 @@ inline constexpr std::array<render::Rect, 4> kRacesButtons{
     render::Rect{429, 444, 87, 17}};
 // The portrait picture of panel k (76 x 88).
 [[nodiscard]] render::Rect races_portrait_rect(std::size_t panel, const RacesPlaces& places = {}) noexcept;
+// The whole field of panel k: portrait, mood bar, treaty text and spy strip.
+[[nodiscard]] render::Rect races_field_rect(std::size_t panel, const RacesPlaces& places = {}) noexcept;
 
 void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& view, const RacesState& state);
 
@@ -100,6 +102,7 @@ public:
     void draw(Surface& surface) override;
 
     [[nodiscard]] const RacesState& state() const noexcept { return state_; }
+    [[nodiscard]] const sim::RacesView& view() const noexcept { return view_; }
 
     // A portrait click in the AUDIENCE / REPORT mode opens the scene of that listed empire (row of the view); the app
     // supplies the screens. No handler: the click does nothing.

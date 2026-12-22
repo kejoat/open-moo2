@@ -45,6 +45,7 @@ private:
     [[nodiscard]] bool offering() const noexcept;
     [[nodiscard]] std::optional<ui::TutorialBox> box(render::Size picture);
     [[nodiscard]] std::optional<render::Rect> frame(TutorialPlace place, render::Size picture) const;
+    [[nodiscard]] ui::TutorialKeep keep_free(render::Size picture) const;
     void answer(std::size_t button);
     const TutorialFacts& facts();
     void load_art();
