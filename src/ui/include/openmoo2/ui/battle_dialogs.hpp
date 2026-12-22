@@ -111,6 +111,8 @@ public:
     // Returns what follows: the dialog closes (pop), or a notice opens over it and it stays.
     using Pick = std::function<Transition(const TargetPick&)>;
     TargetDialog(std::shared_ptr<const StarSystemPopupArt> art, Pick pick);
+    // Remake comforts: something of our own under the window (the battle forecast, #303).
+    void set_footer(std::function<void(Surface&)> footer) { footer_ = std::move(footer); }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "battle-target"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
@@ -121,6 +123,7 @@ public:
 private:
     std::shared_ptr<const StarSystemPopupArt> art_;
     Pick pick_;
+    std::function<void(Surface&)> footer_{};
     PassClock passes_{};
     PopupHover hover_{};
 };

@@ -10,6 +10,7 @@
 #include <string_view>
 
 #include "battle_log.hpp"
+#include "openmoo2/app/forecast.hpp"
 #include "event_films.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
@@ -85,6 +86,7 @@ struct TargetSetup {
     int human = -1;
     std::shared_ptr<ConfirmedAttacks> confirmed{};
     std::function<void(BattleAnswer)> reply{};
+    std::function<void(ui::Surface&)> forecast{};  // Remake: the battle forecast under the dialog (#303)
 };
 
 std::unique_ptr<ui::Screen> target_dialog(const std::shared_ptr<const TargetSetup>& setup);
@@ -155,8 +157,10 @@ ui::Transition on_pick(const std::shared_ptr<const TargetSetup>& s, const ui::Ta
 }
 
 std::unique_ptr<ui::Screen> target_dialog(const std::shared_ptr<const TargetSetup>& setup) {
-    return std::make_unique<ui::TargetDialog>(setup->art,
-                                              [setup](const ui::TargetPick& pick) { return on_pick(setup, pick); });
+    auto dialog = std::make_unique<ui::TargetDialog>(
+        setup->art, [setup](const ui::TargetPick& pick) { return on_pick(setup, pick); });
+    dialog->set_footer(setup->forecast);
+    return dialog;
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> target_screen(Session& session, const BattleQuestion& q,
@@ -214,6 +218,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> target_screen(Session& sessio
     s->human = q.human;
     s->confirmed = std::move(confirmed);
     s->reply = std::move(reply);
+    s->forecast =
+        forecast_footer(session, target_forecast(session, game, *q.tables, q.star, q.human), ui::kArrivalReportOrigin);
     return target_dialog(s);
 }
 

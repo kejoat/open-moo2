@@ -353,10 +353,14 @@ render::TextStyle style_of(const NativePainter& painter, const TextLook& look, c
 }  // namespace
 
 std::int32_t NativePainter::width(const TextLook& look, std::string_view utf8) const {
+    return line_width(look, render::utf8_to_font_text(utf8));
+}
+
+std::int32_t NativePainter::line_width(const TextLook& look, std::string_view font_text) const {
     if (fonts_ == nullptr) {
         return 0;
     }
-    return render::text_width(*fonts_, style_of(*this, look, *fonts_), render::utf8_to_font_text(utf8));
+    return render::text_width(*fonts_, style_of(*this, look, *fonts_), font_text);
 }
 
 std::int32_t NativePainter::text(const TextLook& look, render::Point at, std::string_view utf8, TextPlace place) const {

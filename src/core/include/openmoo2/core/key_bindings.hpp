@@ -51,7 +51,7 @@ struct KeyAction {
     std::array<KeyScope, 2> scope;
 };
 
-inline constexpr std::array<KeyAction, 27> kKeyActions{{
+inline constexpr std::array<KeyAction, 28> kKeyActions{{
     {"help", "List of keys", "Liste der Tasten", {key_f(1), {}}, {KeyScope::help, KeyScope::help}},
     {"colonies", "Colonies", "Kolonien", {key_of('c'), key_f(2)}, {KeyScope::map, KeyScope::main}},
     {"planets", "Planets", "Planeten", {key_of('p'), key_f(3)}, {KeyScope::map, KeyScope::main}},
@@ -97,6 +97,11 @@ inline constexpr std::array<KeyAction, 27> kKeyActions{{
      "Fleet: last destination",
      "Flotte: letztes Ziel",
      {key_of('o'), {}},
+     {KeyScope::fleets, KeyScope::fleets}},
+    {"explore",
+     "Fleet: explore by itself",
+     "Flotte: selbst erkunden",
+     {key_of('e'), {}},
      {KeyScope::fleets, KeyScope::fleets}},
     {"build_lists", "Build lists", "Baulisten", {key_of('q'), {}}, {KeyScope::lists, KeyScope::lists}},
 }};

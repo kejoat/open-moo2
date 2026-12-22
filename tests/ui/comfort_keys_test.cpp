@@ -42,6 +42,7 @@ TEST_CASE("comfort keys: E sends ships exploring on the fleet panel and the flee
     on.scouts = false;
     CHECK_FALSE(ui::comfort_action("fleet-panel", letter('e'), on));
     CHECK_FALSE(ComfortFeatures::none().scouts);
+    CHECK_FALSE(ComfortFeatures{}.battle_forecast);  // a matter of taste: off until wanted (#303)
 }
 
 TEST_CASE("comfort keys: letters work on the map only, function keys on every main screen", "[ui][comforts]") {
