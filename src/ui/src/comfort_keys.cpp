@@ -86,6 +86,10 @@ bool is_main_screen(std::string_view screen) noexcept {
     return std::ranges::find(kMainScreens, screen) != kMainScreens.end();
 }
 
+bool is_book_screen(std::string_view screen) noexcept {
+    return (is_main_screen(screen) && screen != "leaders") || screen == "help-box" || screen == "research-help";
+}
+
 bool is_order_screen(std::string_view screen) noexcept {
     constexpr std::array<std::string_view, 7> kOrderScreens{
         // not the fleets screen: U is the original's filter there
@@ -189,7 +193,7 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
         return ComfortAction::star_note;
     }
     if (event.key == Key::character && on.encyclopedia && !event.shift && event.character == 'h' &&
-        (is_main_screen(screen) || screen == "help-box" || screen == "research-help")) {
+        is_book_screen(screen)) {
         return ComfortAction::encyclopedia;
     }
     if (event.key == Key::character && event.character == 'q' && on.build_lists &&

@@ -52,6 +52,10 @@ enum class ComfortAction : std::uint8_t {
 // The screens of a turn on which orders are given: U takes one back there (#302).
 [[nodiscard]] bool is_order_screen(std::string_view screen) noexcept;
 
+// True for the screens where the encyclopedia's key works: the main screens except the leaders (H hires there in the
+// original) and the help boxes over them (#305).
+[[nodiscard]] bool is_book_screen(std::string_view screen) noexcept;
+
 // What a key press means as a comfort on the screen named `screen` (Screen::name); nullopt = the screen gets the key.
 [[nodiscard]] std::optional<ComfortAction> comfort_action(std::string_view screen, const InputEvent& event,
                                                           const ComfortFeatures& on) noexcept;

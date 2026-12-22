@@ -81,7 +81,7 @@ bool in_key_scope(KeyScope scope, std::string_view screen) noexcept {
         case KeyScope::orders:
             return is_order_screen(screen);
         case KeyScope::book:
-            return is_main_screen(screen) || screen == "help-box" || screen == "research-help";
+            return is_book_screen(screen);
     }
     return false;
 }

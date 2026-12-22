@@ -106,12 +106,19 @@ TEST_CASE("encyclopedia: H on the map and over a help box, not with the switch o
         CHECK(ui::comfort_action(screen, h, on) == ui::ComfortAction::encyclopedia);
         CHECK_FALSE(ui::comfort_action(screen, h, ComfortFeatures::none()));
     }
+    CHECK_FALSE(ui::comfort_action("leaders", h, on));       // hires a waiting leader, as in the original
     CHECK_FALSE(ui::comfort_action("encyclopedia", h, on));  // typing there
     CHECK_FALSE(ui::comfort_action("find", h, on));
     KeyBindings bindings;
     const auto seen = ui::apply_key_bindings("encyclopedia", h, bindings);  // unchanged while typing
     REQUIRE(seen);
     CHECK(seen->character == 'h');
+    for (KeyChord& chord : bindings.keys.back()) {  // another key for it: H still reaches the leaders screen
+        chord = {};
+    }
+    const auto hire = ui::apply_key_bindings("leaders", h, bindings);
+    REQUIRE(hire);
+    CHECK(hire->character == 'h');
 }
 
 TEST_CASE("technology tree: as many branches as fit, the others by turning; a line opens its page", "[ui][book]") {

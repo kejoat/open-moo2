@@ -5,7 +5,7 @@ technologies as a tree. It only shows: no command, no random draw, nothing in a 
 
 ## Opening it
 
-- **H** on the galaxy map and the other main screens. The key can be changed (action `encyclopedia`,
+- **H** on the galaxy map and the other main screens, except the leaders (H hires there, as in the original). The key can be changed (action `encyclopedia`,
   [`key-bindings.md`](key-bindings.md)).
 - A **button under a help box** (right click) opens the page of that subject; H does the same. The help box itself is
   unchanged and closes as before. Records without a page get no button.
