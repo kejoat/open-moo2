@@ -31,6 +31,14 @@ ui::InputEvent press(render::Point at, ui::MouseButton button = ui::MouseButton:
     return e;
 }
 
+// Pressed and let go: the buttons act on the release (docs/re/input-fields.md).
+void click(ui::ScreenStack& stack, const ui::InputEvent& down) {
+    stack.handle(down);
+    ui::InputEvent up = down;
+    up.type = ui::InputEvent::Type::mouse_up;
+    stack.handle(up);
+}
+
 ui::InputEvent move(render::Point at) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_move;
@@ -136,45 +144,45 @@ TEST_CASE("galaxy map: the original's zoom choice", "[ui][galaxy][zoom]") {
     m.set_zoom(&zoom);
     ui::ScreenStack stack;
     stack.push(std::move(map));
-    stack.handle(press(kMinus));  // the whole galaxy: nothing to go back to
+    click(stack, press(kMinus));  // the whole galaxy: nothing to go back to
     CHECK(stack.size() == 1);
-    stack.handle(press(kPlus));
+    click(stack, press(kPlus));
     REQUIRE(stack.size() == 2);
     CHECK(stack.top()->name() == "map-zoom");
     ui::InputEvent escape;
     escape.key = ui::Key::escape;
     stack.handle(escape);            // does not end the choice
-    stack.handle(press({60, 446}));  // nor does a button
+    click(stack, press({60, 446}));  // nor does a button
     CHECK(stack.size() == 2);
     CHECK(m.zoom_step() == 2);
     stack.handle(letter('+'));
     CHECK(m.zoom_step() == 1);
     stack.handle(letter('-'));
     CHECK(stack.size() == 2);
-    stack.handle(press(kMinus));  // back at the scale shown: the choice ends
+    click(stack, press(kMinus));  // back at the scale shown: the choice ends
     CHECK(stack.size() == 1);
     CHECK(m.viewport().scale == 30);
 
     stack.handle(letter('+'));
-    stack.handle(press({100, 100}, ui::MouseButton::right));
+    click(stack, press({100, 100}, ui::MouseButton::right));
     CHECK(stack.size() == 1);
     CHECK(m.viewport().scale == 30);
 
-    stack.handle(press(kPlus));
+    click(stack, press(kPlus));
     CHECK(m.zoom_step() == 1);  // the cancelled choice is remembered
-    stack.handle(press(kMinus));
-    stack.handle(press(kMinus));
-    stack.handle(press(kPlus));
+    click(stack, press(kMinus));
+    click(stack, press(kMinus));
+    click(stack, press(kPlus));
     CHECK(m.zoom_step() == 2);
     stack.handle(move({300, 300}));
-    stack.handle(press({300, 300}));
+    click(stack, press({300, 300}));
     CHECK(stack.size() == 1);
     CHECK(m.viewport().scale == 20);
     CHECK(m.viewport().x == 504);
     CHECK(zoom.corner == render::Point{504, 399});
-    stack.handle(press({22, 22}, ui::MouseButton::right));
+    click(stack, press({22, 22}, ui::MouseButton::right));
     CHECK(m.viewport().x < 504);
-    stack.handle(press(kMinus));
+    click(stack, press(kMinus));
     CHECK(m.viewport().scale == 30);
     CHECK(m.viewport().x == 0);
 }
@@ -466,7 +474,7 @@ TEST_CASE("fleet panel: the map under it stays usable", "[ui][galaxy][fleet-pane
 
     open(true, true);
     closed = 0;
-    stack.handle(press({60, 446}));  // COLONIES opens over the panel, which comes back anew afterwards
+    click(stack, press({60, 446}));  // COLONIES opens over the panel, which comes back anew afterwards
     CHECK(colonies == 1);
     CHECK(stack.size() == 3);
     CHECK(reopened == 0);
@@ -504,7 +512,7 @@ TEST_CASE("star box: other stars, buttons and its ship icons", "[ui][galaxy][pop
         stack.push(std::move(box));
     };
     open();
-    stack.handle(press({100, 300}));  // empty space: nothing, as before
+    click(stack, press({100, 300}));  // empty space: nothing, as before
     CHECK(stack.size() == 2);
     CHECK(stack.top()->name() == "star-system-popup");
     stack.handle(press({321, 121}));

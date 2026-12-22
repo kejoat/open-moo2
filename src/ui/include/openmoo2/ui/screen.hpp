@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/ui/help_areas.hpp"
 #include "openmoo2/ui/input.hpp"
@@ -84,6 +85,32 @@ struct Transition {
 // a button, and none where nothing can be clicked.
 enum class ClickSound : std::uint8_t { none, field, button };
 
+// A button of the original with a pressed picture (docs/re/input-fields.md): while the left mouse button is held on
+// `field` the screen stack draws `picture` at `at`, and the click counts when the mouse button is let go. Coordinates
+// as in Screen::handle(). Without a picture (none in the player's data) only the way of clicking changes.
+struct HeldButton {
+    render::Rect field{};
+    const render::Sprite* picture = nullptr;
+    render::Point at{};
+    const render::Sprite* other = nullptr;  // drawn first (held_choice)
+    render::Point other_at{};
+};
+// A button whose field is its picture's place (no field without a picture).
+[[nodiscard]] inline HeldButton held_button(const std::shared_ptr<const render::Sprite>& pressed, render::Point at) {
+    return pressed
+               ? HeldButton{.field = {at.x, at.y, pressed->size.w, pressed->size.h}, .picture = pressed.get(), .at = at}
+               : HeldButton{};
+}
+// One of a group of which one is chosen: while it is held the chosen one, `other` at `other_at`, is drawn released.
+[[nodiscard]] inline HeldButton held_choice(const std::shared_ptr<const render::Sprite>& pressed, render::Point at,
+                                            const std::shared_ptr<const render::Sprite>& other,
+                                            render::Point other_at) {
+    HeldButton out = held_button(pressed, at);
+    out.other = other.get();
+    out.other_at = other_at;
+    return out;
+}
+
 class Screen {
 public:
     Screen() = default;
@@ -112,6 +139,10 @@ public:
     [[nodiscard]] virtual int pointer_cursor(render::Point /*at*/) const noexcept { return kPointerNormal; }
     // The sound of a left click at a screen pixel; the app plays it when the mouse button goes down.
     [[nodiscard]] virtual ClickSound click_sound(render::Point /*at*/) const { return ClickSound::field; }
+    // The buttons that can be pressed now. The stack holds a click on one back until the mouse button is let go:
+    // handle() gets the press and the release then. The first one that has the point wins. Screens that follow the
+    // mouse button themselves have none here.
+    [[nodiscard]] virtual std::vector<HeldButton> held_buttons() const { return {}; }
     // A box over which the screen below goes on moving and sees the pointer outside of the box (the star box and the
     // fleet panel over the galaxy map; under every other box the original's map stands still).
     struct LiveBox {

@@ -462,6 +462,49 @@ void LeadersScreen::track_pointer(render::Point at) {
 
 // ---- events
 
+namespace {
+render::Rect shifted(render::Rect r, std::int32_t dx) noexcept {
+    return {r.x + dx, r.y, r.w, r.h};
+}
+}  // namespace
+
+std::vector<HeldButton> LeadersScreen::held_buttons() const {
+    enum Picture : std::uint8_t { up, down, prev, next, hire, pool, dismiss, back, cancel };  // LeadersArt::pressed
+    const std::int32_t left = layout_.rows_growth;
+    const std::int32_t right = layout_.extra();
+    std::vector<HeldButton> out;
+    const auto add = [&](Picture picture, render::Point at, std::int32_t dx) {
+        out.push_back(held_button(art_->pressed.at(picture), {at.x + dx, at.y}));
+    };
+    add(back, kLeaderReturnAt, right);
+    const bool acts = host_.assets != nullptr && host_.preview;
+    if (state_.mode == LeadersMode::hire) {
+        if (acts) {
+            add(cancel, kLeaderCancelAt, left);
+        }
+        return out;
+    }
+    if (acts && !view_.rows[page()].empty()) {
+        add(pool, kLeaderPoolAt, left);
+        add(dismiss, kLeaderDismissAt, left);
+        if (view_.offer_waiting[page()]) {
+            add(hire, kLeaderHireAt, left);
+        }
+    }
+    if (state_.mode != LeadersMode::none) {
+        return out;
+    }
+    out.push_back({.field = shifted(kLeaderShipTabField, left)});  // the tabs have no pressed look
+    out.push_back({.field = kLeaderColonyTabField});
+    if (state_.page == 0) {
+        add(up, kLeaderScrollUpAt, right);
+        add(down, kLeaderScrollDownAt, right);
+    }
+    add(prev, kLeaderPrevAt, left);
+    add(next, kLeaderNextAt, right);
+    return out;
+}
+
 Transition LeadersScreen::click(render::Point at) {
     const std::int32_t left = layout_.rows_growth;
     const std::int32_t right = layout_.extra();
@@ -497,9 +540,9 @@ Transition LeadersScreen::click(render::Point at) {
     if (state_.mode != LeadersMode::none) {
         return Transition::stay();  // everything else waits until the mode is left
     }
-    if (rect_of(art_->ship_tab[0], moved(kLeaderShipTabAt, left)).contains(at)) {
+    if (shifted(kLeaderShipTabField, left).contains(at)) {
         show_page(0);
-    } else if (rect_of(art_->colony_tab[0], kLeaderColonyTabAt).contains(at)) {
+    } else if (kLeaderColonyTabField.contains(at)) {
         show_page(1);
     } else if (rect_of(art_->prev, moved(kLeaderPrevAt, left)).contains(at)) {
         cycle(-1);

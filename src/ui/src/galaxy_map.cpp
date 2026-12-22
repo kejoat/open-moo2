@@ -507,6 +507,9 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
     art->frame_palette = (*frame_pic)->palette;
     art->frame = load(kBuffer0, kFrameEntry);
     art->turn_button = load(kBuffer0, kTurnPictureEntry);
+    for (std::size_t k = 0; k < kMapButtons; ++k) {
+        art->pressed[k] = pressed_picture(assets, kBuffer0, 1 + k);
+    }
     for (std::size_t k = 0; k < kStarfieldLayers; ++k) {
         art->starfield[k] = load(kStarBg, k);
     }
@@ -935,6 +938,38 @@ Transition GalaxyMapScreen::open_star(std::size_t star) {
     return star_handler_(star, viewport_.to_screen(view_.stars[star].x, view_.stars[star].y));
 }
 
+std::vector<HeldButton> GalaxyMapScreen::held_buttons() const {
+    const bool zooms = camera_ != nullptr || zoom_ != nullptr;
+    const std::array<bool, kMapButtons> works{static_cast<bool>(game_handler_),
+                                              static_cast<bool>(turn_handler_),
+                                              static_cast<bool>(colonies_handler_),
+                                              static_cast<bool>(planets_handler_),
+                                              static_cast<bool>(fleets_handler_),
+                                              zooms,
+                                              zooms,
+                                              static_cast<bool>(leaders_handler_),
+                                              static_cast<bool>(diplomacy_handler_),
+                                              static_cast<bool>(info_handler_)};
+    std::vector<HeldButton> out;
+    for (std::size_t k = 0; k < kMapButtons; ++k) {
+        if (works[k]) {
+            const render::Rect field = map_layout_.place(kMapButtonFields[k]);
+            if (wide_frame_) {
+                out.push_back({field, &wide_pressed_[k], {0, 0}});
+            } else {
+                out.push_back({field, art_ ? art_->pressed[k].get() : nullptr, kMapButtonPictureAt[k]});
+            }
+        }
+    }
+    for (std::size_t k = 0; k < kValueBoxes.size(); ++k) {
+        const bool research = static_cast<ValueBox>(k) == ValueBox::research;
+        if (research ? static_cast<bool>(research_handler_) : static_cast<bool>(value_box_handler_)) {
+            out.push_back({map_layout_.place(kValueBoxes[k])});
+        }
+    }
+    return out;
+}
+
 bool GalaxyMapScreen::ends_turn(const InputEvent& event) const {
     if (event.type == InputEvent::Type::key_down) {
         return original_keys_ && event.key == Key::character && event.character == 't';
@@ -1331,6 +1366,11 @@ void GalaxyMapScreen::draw(Surface& surface) {
     if (art_) {
         if (art_->frame && map_layout_.extra() != 0 && !wide_frame_) {
             wide_frame_ = make_wide_frame(*art_->frame, map_layout_);
+            for (std::size_t k = 0; k < kMapButtons; ++k) {
+                if (art_->pressed[k]) {
+                    wide_pressed_[k] = make_wide_part(*art_->pressed[k], map_layout_, kMapButtonPictureAt[k]);
+                }
+            }
         }
         viewport_.relocation_lines = relocation_lines_ == nullptr || *relocation_lines_;
         overlays_.settings = overlay_settings_ != nullptr ? *overlay_settings_ : OverlaySettings{};

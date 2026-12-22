@@ -426,6 +426,9 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
     art->scroll_down = load(kEntryScrollDown);
     art->cancel = load(kEntryCancel);
     art->hire_bar = load(kEntryHireBar);
+    for (std::size_t k = 0; k < art->pressed.size(); ++k) {
+        art->pressed[k] = pressed_picture(assets, kOfficer, kEntryScrollUp + k);
+    }
     art->pool_on = load(kEntryPool, 1);
     art->dismiss_on = load(kEntryDismiss, 1);
     art->selected_box = load(kEntrySelectedBox);

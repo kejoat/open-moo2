@@ -476,7 +476,9 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
     }
 
     if (view.buyable) {
-        art->buy_button = {load(kPanels, kBuyPicture), {kColonyBuyField.x, kColonyBuyField.y}};
+        art->buy_button = {load(kPanels, kBuyPicture),
+                           {kColonyBuyField.x, kColonyBuyField.y},
+                           pressed_picture(assets, kPanels, kBuyPicture)};
     }
     if (view.officer >= 0) {
         art->officer_frame = {load(kPanels, kOfficerFramePicture), kOfficerFrameAt};
@@ -540,7 +542,8 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
         }
     }
     if (!art->carried.empty()) {
-        art->transport_button = {load(kPanels, kTransportPicture), kTransportButtonAt};
+        art->transport_button = {load(kPanels, kTransportPicture), kTransportButtonAt,
+                                 pressed_picture(assets, kPanels, kTransportPicture)};
         art->carried_mark = load(kColony2, kCarriedMarkPicture);
     }
     if (!error.empty()) {

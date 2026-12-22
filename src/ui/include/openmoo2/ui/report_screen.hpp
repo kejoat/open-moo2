@@ -64,6 +64,7 @@ struct ReportArt {
     std::shared_ptr<const render::Sprite> arrow_down{};                    // 3
     std::array<std::shared_ptr<const render::Sprite>, 2> arrow_buttons{};  // over them while the list has a page there
     std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, kReportTabs> tabs{};  // 6..9: normal, chosen
+    std::shared_ptr<const render::Sprite> return_pressed{};                                // 1, second frame
     std::shared_ptr<const render::FontSet> fonts{};
     std::string header{};  // the screen's title
     std::string title{};   // "<personality> <objective>" (the human has the objective only)
@@ -107,6 +108,8 @@ void draw_technology_lists(Surface& surface, const ReportArt& art, const ReportS
 // A left click on a tab, an arrow or an entry; true when a tab was clicked.
 // One page forwards or back (`step` 1 or -1) when there is one; the new page starts with its first entry chosen.
 void turn_technology_page(const ReportArt& art, ReportState& state, int step);
+// The four tabs of the lists as buttons (HeldButton), added to `out`.
+void add_technology_buttons(const ReportArt& art, const ReportState& state, std::vector<HeldButton>& out);
 bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at);
 // The pulsing colour of the chosen entry: a round of kListPulseSteps steps, one step a pass of the original's loop (two
 // timer ticks, so a round takes 0.88 s; measured on the information screen, #277). `list_pulse_red` is the red part of
@@ -126,6 +129,7 @@ public:
     [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void draw(Surface& surface) override;
     Transition tick() override;
 

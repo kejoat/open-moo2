@@ -451,6 +451,41 @@ Transition FleetsScreen::press(const InputEvent& event) {
     return Transition::stay();
 }
 
+std::vector<HeldButton> FleetsScreen::held_buttons() const {
+    // FleetsArt::pressed.
+    enum Picture : std::uint8_t { up, prev, next, down, all, relocate, scrap_, support, combat, leaders, back };
+    const Buttons b(layout_);
+    std::vector<HeldButton> out;
+    const auto add = [&](Picture picture, const render::Rect& at) {
+        out.push_back(held_button(art_->pressed.at(picture), {at.x, at.y}));
+    };
+    add(back, b.back);
+    // The dim buttons (draw_fleets) cannot be pressed.
+    const bool ships = own_fleet() && !fleets_listed(view_, state_).empty();
+    if (view_.officers) {
+        add(leaders, kLeadersButton);
+    }
+    if (ships && state_.mode != FleetsMode::relocate &&
+        std::ranges::find(state_.selected, true) != state_.selected.end()) {
+        add(scrap_, b.scrap);
+    }
+    if (ships && state_.mode == FleetsMode::orders) {
+        add(all, kAllButton);
+    }
+    if (state_.mode != FleetsMode::relocate_all) {
+        add(relocate, b.relocate);
+    }
+    if (view_.own_ships > 0) {  // held, a filter shows what it would become
+        out.push_back(held_button(art_->support[state_.support ? 0 : 1], {b.support.x, b.support.y}));
+        out.push_back(held_button(art_->combat[state_.combat ? 0 : 1], {b.combat.x, b.combat.y}));
+    }
+    add(up, b.up);
+    add(down, b.down);
+    add(prev, kPrevButton);
+    add(next, kNextButton);
+    return out;
+}
+
 Transition FleetsScreen::click(render::Point at) {
     const Buttons buttons(layout_);
     if (buttons.back.contains(at)) {

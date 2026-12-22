@@ -119,6 +119,14 @@ ui::InputEvent press(render::Point at) {
     return mouse(ui::InputEvent::Type::mouse_down, at);
 }
 
+// Pressed and let go: the buttons act on the release (docs/re/input-fields.md).
+void click(ui::ScreenStack& stack, const ui::InputEvent& down) {
+    stack.handle(down);
+    ui::InputEvent up = down;
+    up.type = ui::InputEvent::Type::mouse_up;
+    stack.handle(up);
+}
+
 // The leftmost pixel of a colour in a row.
 std::optional<std::int32_t> first_of(const ui::Surface& s, std::int32_t y, std::uint8_t colour) {
     for (std::int32_t x = 0; x < s.width(); ++x) {
@@ -197,7 +205,7 @@ TEST_CASE("wide leaders: the ship page is clicked where it is drawn", "[ui][lead
         // The tabs: the ship officers' one is at the end of the wider row.
         const auto tab = first_of(s, 20, kShipTab);
         REQUIRE(tab == ui::kLeaderShipTabAt.x + l.rows_growth);
-        stack.handle(press({*tab + 5, 20}));
+        click(stack, press({*tab + 5, 20}));
         CHECK(screen.state().page == 0);
         stack.draw(s);
         CHECK(first_of(s, 20, kShipTabOn) == *tab);
@@ -217,11 +225,11 @@ TEST_CASE("wide leaders: the ship page is clicked where it is drawn", "[ui][lead
         }
         CHECK(l.cell_at(l.columns - 1).x + 57 < ui::kLeaderScrollBar.x + dx);
         CHECK(first_of(s, 100, kThumb) == ui::kLeaderScrollBar.x + dx);
-        stack.handle(press({ui::kLeaderScrollDownAt.x + dx + 3, ui::kLeaderScrollDownAt.y + 5}));
+        click(stack, press({ui::kLeaderScrollDownAt.x + dx + 3, ui::kLeaderScrollDownAt.y + 5}));
         CHECK(screen.state().first_row == 1);
         stack.handle(move({l.cell_at(0).x + 5, l.cell_at(0).y + 5}));
         CHECK(screen.state().hover_ship == l.columns);
-        stack.handle(press({ui::kLeaderScrollUpAt.x + dx + 3, ui::kLeaderScrollUpAt.y + 5}));
+        click(stack, press({ui::kLeaderScrollUpAt.x + dx + 3, ui::kLeaderScrollUpAt.y + 5}));
         CHECK(screen.state().first_row == 0);
         stack.handle(press({ui::kLeaderBarField.x + dx + 5, 166}));
         const std::int32_t end = screen.state().first_row;
@@ -230,10 +238,10 @@ TEST_CASE("wide leaders: the ship page is clicked where it is drawn", "[ui][lead
         CHECK(screen.state().first_row == 0);
 
         if (width > 640) {
-            stack.handle(press({ui::kLeaderReturnAt.x + 45, 450}));  // where RETURN was
+            click(stack, press({ui::kLeaderReturnAt.x + 45, 450}));  // where RETURN was
             CHECK(stack.size() == 1);
         }
-        stack.handle(press({ui::kLeaderReturnAt.x + dx + 5, 450}));
+        click(stack, press({ui::kLeaderReturnAt.x + dx + 5, 450}));
         CHECK(stack.empty());
     }
 }

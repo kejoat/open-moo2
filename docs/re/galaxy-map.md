@@ -388,6 +388,8 @@ the display (turns and chance of [`research.md`](research.md)). The app asks aga
 at the top right of the map: right edge x 526, y 24, font 3, colours 73, 76 and 74, the last two brighter by 5/9 of the pulse of the red numbers. Two lines (73 and 76) stand above the
 text at y 21 and 22, two (76 and 73) below it.
 
+**Buttons:** their mouse fields, how they look while they are held and when they act: [`input-fields.md`](input-fields.md).
+
 **TURN button:** the main screen draws `BUFFER0.LBX` 2 at (544, 441) over the frame; it differs from the frame picture in three pixels at its left edge. The
 remake draws it too. A box with fields of its own (freighters, tax, command summary, zoom, F9) shows only the frame's picture there, and so do the question and the notice that
 follow the freighter box (*verified* 2026-12-19); F10, the Alt keys, the star box and the fleet panel show the button. The windows after a turn (arrival, leader, summary list and its film, the questions of a battle and its reports), a player's hand-over in hotseat play and the home name prompt of a new game

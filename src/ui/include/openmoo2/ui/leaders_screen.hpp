@@ -48,6 +48,8 @@ inline constexpr std::int32_t kLeaderGridColumns = 5;
 inline constexpr std::int32_t kLeaderGridRows = 3;
 inline constexpr render::Point kLeaderColonyTabAt{7, 10};
 inline constexpr render::Point kLeaderShipTabAt{160, 10};
+inline constexpr render::Rect kLeaderColonyTabField{9, 11, 151, 24};  // their mouse fields
+inline constexpr render::Rect kLeaderShipTabField{156, 11, 141, 24};
 inline constexpr render::Point kLeaderHireAt{313, 441};
 inline constexpr render::Point kLeaderPoolAt{388, 441};
 inline constexpr render::Point kLeaderDismissAt{463, 441};
@@ -97,6 +99,8 @@ struct LeadersArt {
     std::shared_ptr<const render::Sprite> hire_bar{};
     std::shared_ptr<const render::Sprite> pool_on{};  // the second frames: the mode is on
     std::shared_ptr<const render::Sprite> dismiss_on{};
+    // The second frames of OFFICER.LBX 5..13 (entry - 5): the buttons held down.
+    std::array<std::shared_ptr<const render::Sprite>, 9> pressed{};
     std::shared_ptr<const render::Sprite> selected_box{};
     std::shared_ptr<const render::Sprite> thumb{};
     std::shared_ptr<const render::Sprite> dull_hire{};
@@ -205,6 +209,7 @@ public:
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] const LeadersLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     Transition tick() override;
     void draw(Surface& surface) override;

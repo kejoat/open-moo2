@@ -74,6 +74,14 @@ private:
     void lay_out();
     void tick_under_box();  // the screen below a live box goes on
     void tell_boxes();      // every screen hears which live box is right above it
+    // The screen that has the button under a canvas pixel, and the button in that screen's coordinates.
+    struct Held {
+        const Screen* screen = nullptr;
+        HeldButton button{};
+    };
+    [[nodiscard]] std::optional<Held> button_at(render::Point at) const;
+    void release_held(InputEvent event);  // the click that was held back
+    bool holding_ = false;                // the left button went down on a button and is still held
     void draw_one(Screen& s, Surface& surface);
     // The pointer as the top screen sees it while its box is shown enlarged (#297).
     [[nodiscard]] render::Point unzoomed(render::Point at) const noexcept;

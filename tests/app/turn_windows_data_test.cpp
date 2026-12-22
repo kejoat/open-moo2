@@ -5,11 +5,12 @@
 // find, the messages of other empires. Owner's PC only (the player's own data and saves). Runs when MOO2_LBX_DIR names
 // the data folder and OPENMOO2_TURN_WINDOW_CASES a local text file with one case per line:
 //
-//   <screen> <save.GAM> <capture.png> [clicks=x,y;x,y...] [hover=x,y] [wait=<ticks>] [still] [settle]
+//   <screen> <save.GAM> <capture.png> [clicks=x,y;x,y...] [hover=x,y | hold=x,y] [wait=<ticks>] [still] [settle]
 //   [only=x,y,w,h] [tolerance=n] [ticks=<n>] [ignore=x,y,w,h]...
 //
 // The save is one whose reports are not through; the clicks lead from the first window to the one of the capture
 // (`screen` = its name), `wait` ticks of 1/60 s before each of them; `still` = the GAME menu's animations are off.
+// `hold` = the left mouse button is held down there in the capture (a pressed button, docs/re/input-fields.md).
 // `tolerance` = colours of a pixel count as equal when no channel differs by more than n (the original keeps palette
 // entries of the dialogs before, the remake maps to the nearest colour it has), `only` = compare nothing but this
 // rectangle (the box of a window over a map that is not known exactly), `ticks` = compare at most that many ticks (a
@@ -139,6 +140,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
         int tolerance = 0;
         int most_ticks = kAllTicks;
         std::optional<render::Point> hover;  // where the pointer stands in the capture
+        bool hold = false;                   // with the left mouse button down
         int before_click = 40;
         bool animations = true;
         bool settle = false;
@@ -157,8 +159,9 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
                     REQUIRE(v.size() == 2);
                     clicks.push_back({v[0], v[1]});
                 }
-            } else if (word.rfind("hover=", 0) == 0) {
-                const std::vector<int> v = numbers(word.substr(6));
+            } else if (word.rfind("hover=", 0) == 0 || word.rfind("hold=", 0) == 0) {
+                hold = word.rfind("hold=", 0) == 0;
+                const std::vector<int> v = numbers(word.substr(word.find('=') + 1));
                 REQUIRE(v.size() == 2);
                 hover = render::Point{v[0], v[1]};
             } else if (word.rfind("tolerance=", 0) == 0) {
@@ -187,6 +190,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
         app::Session session;
         session.rules = shared_rules;
         session.options.animations = animations;
+        session.game_menu = [] { return ui::Transition::stay(); };  // the GAME button can be pressed
         auto map = app::open_galaxy_map(options, session);
         INFO((map ? std::string{} : map.error()));
         REQUIRE(map);
@@ -224,6 +228,10 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
             e.type = ui::InputEvent::Type::mouse_move;
             e.pos = *hover;
             stack.handle(e);
+            if (hold) {
+                e.type = ui::InputEvent::Type::mouse_down;
+                stack.handle(e);
+            }
         }
         for (int t = 0; best > 0 && t < most_ticks && !stack.empty() && stack.top()->name() == screen; ++t) {
             reached = true;

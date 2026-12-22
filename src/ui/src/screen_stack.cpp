@@ -62,6 +62,7 @@ void ScreenStack::push(std::unique_ptr<Screen> screen) {
     }
     OPENMOO2_LOG_INFO("ui", "screen '{}' opened ({} open)", screen->name(), screens_.size() + 1);
     screens_.push_back(std::move(screen));
+    holding_ = false;
     lay_out();
 }
 
@@ -103,7 +104,62 @@ void ScreenStack::handle(const InputEvent& event) {
             }
         }
     }
+    // The original's buttons wait for the release and act where the pointer is then (docs/re/input-fields.md).
+    if (e.type == InputEvent::Type::mouse_down) {
+        holding_ = e.button == MouseButton::left && button_at(pointer_).has_value();
+        if (holding_) {
+            InputEvent moved = e;
+            moved.type = InputEvent::Type::mouse_move;
+            apply(screens_.back()->handle(moved));
+            return;
+        }
+    } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left && holding_) {
+        release_held(e);
+        return;
+    }
     apply(screens_.back()->handle(e));
+}
+
+std::optional<ScreenStack::Held> ScreenStack::button_at(render::Point at) const {
+    const auto search = [at](const Screen& s) -> std::optional<Held> {
+        const render::Point p{at.x - s.frame_x(), at.y};
+        for (const HeldButton& b : s.held_buttons()) {
+            if (b.field.contains(p)) {
+                return Held{&s, b};
+            }
+        }
+        return std::nullopt;
+    };
+    if (screens_.empty()) {
+        return std::nullopt;
+    }
+    const Screen& top = *screens_.back();
+    if (auto found = search(top)) {
+        return found;
+    }
+    // Beside a live box the buttons of the screen below still work (the box passes the click on).
+    if (const auto live = top.live_box();
+        live && screens_.size() > 1 && !live->box.contains({at.x - top.frame_x(), at.y})) {
+        return search(*screens_[screens_.size() - 2]);
+    }
+    return std::nullopt;
+}
+
+void ScreenStack::release_held(InputEvent event) {
+    holding_ = false;
+    if (!button_at(pointer_)) {  // let go beside the button: nothing happens
+        apply(screens_.back()->handle(event));
+        return;
+    }
+    const Screen* const clicked = screens_.back().get();
+    event.type = InputEvent::Type::mouse_down;
+    apply(screens_.back()->handle(event));
+    if (finished() || phase_ != Phase::none || screens_.back().get() != clicked) {
+        return;  // a screen that opens with the click knows nothing of its release
+    }
+    event.type = InputEvent::Type::mouse_up;
+    event.pos = {pointer_.x - screens_.back()->frame_x(), pointer_.y};
+    apply(screens_.back()->handle(event));
 }
 
 void ScreenStack::tell_boxes() {
@@ -138,6 +194,7 @@ void ScreenStack::reset(std::unique_ptr<Screen> base) {
     phase_ = Phase::none;
     fade_ticks_ = 0;
     pending_ = {};
+    holding_ = false;
     push(std::move(base));
 }
 
@@ -207,12 +264,25 @@ void ScreenStack::draw(Surface& surface) {
 }
 
 void ScreenStack::draw_one(Screen& s, Surface& surface) {
+    const auto held = holding_ ? button_at(pointer_) : std::nullopt;
+    const auto draw_screen = [&](Surface& target) {
+        s.draw(target);
+        if (held && held->screen == &s) {
+            target.clear_clip();
+            if (held->button.other != nullptr) {
+                target.draw(*held->button.other, held->button.other_at);
+            }
+            if (held->button.picture != nullptr) {
+                target.draw(*held->button.picture, held->button.at);
+            }
+        }
+    };
     if (s.wide() || surface.width() == kScreenSize.w) {
-        s.draw(surface);
+        draw_screen(surface);
         return;
     }
     frame_.take_frame(surface, s.frame_x());
-    s.draw(frame_);
+    draw_screen(frame_);
     frame_.give_frame(surface, s.frame_x());
     if (const FrameSides* sides = s.sides()) {
         sides->put_around(surface, s.frame_x());
@@ -294,6 +364,7 @@ void ScreenStack::apply(Transition t) {
                 t.next->follow(*screens_.back());
             }
             screens_.pop_back();
+            holding_ = false;
             if (t.kind == Transition::Kind::replace) {
                 push(std::move(t.next));
             } else if (hidden_ != 0 && hidden_ == screens_.size()) {

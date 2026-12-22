@@ -369,3 +369,73 @@ TEST_CASE("frame position stays inside the canvas", "[ui][wide]") {
     CHECK(ui::frame_left(854, 500) == 214);
     CHECK(ui::frame_left(854, -500) == 0);
 }
+
+namespace {
+// Two buttons side by side at (100, 50), 20 x 10 each, and the clicks that reached the screen.
+class Buttoned final : public ui::Screen {
+public:
+    Buttoned() {
+        picture_.size = {20, 10};
+        picture_.coding = render::Sprite::Coding::raw;
+        picture_.bytes.assign(200, 33);
+    }
+    [[nodiscard]] std::string_view name() const noexcept override { return "buttoned"; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        if (e.type == ui::InputEvent::Type::mouse_down) {
+            clicks.push_back(e.pos);
+        }
+        return ui::Transition::stay();
+    }
+    void draw(ui::Surface& s) override { s.fill(9); }
+    [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override {
+        return {{.field = {100, 50, 20, 10}, .picture = &picture_, .at = {100, 50}},
+                {.field = {120, 50, 20, 10}, .picture = &picture_, .at = {120, 50}}};
+    }
+    std::vector<render::Point> clicks{};
+
+private:
+    render::Sprite picture_{};
+};
+}  // namespace
+
+TEST_CASE("screen stack: a button is drawn pressed while it is held and acts on the release", "[ui][screens]") {
+    ui::ScreenStack stack;
+    auto screen = std::make_unique<Buttoned>();
+    Buttoned& s = *screen;
+    stack.push(std::move(screen));
+    const auto mouse = [&stack](ui::InputEvent::Type type, render::Point at,
+                                ui::MouseButton button = ui::MouseButton::left) {
+        ui::InputEvent e;
+        e.type = type;
+        e.button = button;
+        e.pos = at;
+        stack.handle(e);
+    };
+    using Type = ui::InputEvent::Type;
+    const auto pressed = [&stack](std::int32_t x) {
+        ui::Surface surface;
+        stack.draw(surface);
+        return surface.pixels().at({x, 55}) == 33;
+    };
+    mouse(Type::mouse_down, {105, 55});
+    CHECK(s.clicks.empty());
+    CHECK(pressed(105));
+    CHECK_FALSE(pressed(125));
+    mouse(Type::mouse_move, {90, 55});  // off the button: released again
+    CHECK_FALSE(pressed(105));
+    mouse(Type::mouse_move, {125, 55});  // the button under the pointer is the pressed one
+    CHECK(pressed(125));
+    mouse(Type::mouse_up, {125, 55});
+    CHECK(s.clicks == std::vector<render::Point>{{125, 55}});
+    CHECK_FALSE(pressed(125));
+
+    mouse(Type::mouse_down, {105, 55});  // let go beside every button: nothing happens
+    mouse(Type::mouse_up, {90, 55});
+    CHECK(s.clicks.size() == 1);
+    mouse(Type::mouse_down, {90, 55});  // beside the buttons and with the right button a press counts at once
+    CHECK(s.clicks.size() == 2);
+    mouse(Type::mouse_up, {90, 55});
+    mouse(Type::mouse_down, {105, 55}, ui::MouseButton::right);
+    CHECK(s.clicks.size() == 3);
+    CHECK_FALSE(pressed(105));
+}

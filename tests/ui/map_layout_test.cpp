@@ -63,7 +63,7 @@ TEST_CASE("map layout: every original column stays and the rows fill the canvas"
     for (const render::Rect& b : {ui::kColoniesButton, ui::kPlanetsButton, ui::kFleetsButton, ui::kLeadersButton,
                                   ui::kRacesButton, ui::kTurnButton, ui::kZoomInButton, ui::kZoomOutButton}) {
         const render::Rect now = l.place(b);
-        const std::vector<std::int32_t> c = l.columns(447);
+        const std::vector<std::int32_t> c = l.columns(b.y);  // not the lettered rows: they grow at the plate itself
         CAPTURE(b.x);
         CHECK(now.w >= b.w);
         CHECK(c[static_cast<std::size_t>(now.x)] == b.x);
@@ -71,7 +71,7 @@ TEST_CASE("map layout: every original column stays and the rows fill the canvas"
     }
     // ZOOM stays in the middle of the bar, the right panel at the right border.
     CHECK(l.place(ui::kZoomInButton).x == ui::kZoomInButton.x + (width - 640) / 2);
-    CHECK(l.place(ui::kTurnButton) == render::Rect{543 + width - 640, 436, 92, 36});
+    CHECK(l.place(ui::kTurnButton) == render::Rect{544 + width - 640, 441, 65, 26});
     CHECK(l.place(ui::kResearchReadout) == render::Rect{545 + width - 640, 344, 69, 72});
 }
 
@@ -183,6 +183,14 @@ ui::InputEvent left_press(render::Point at) {
     return e;
 }
 
+// Pressed and let go: the buttons act on the release (docs/re/input-fields.md).
+void click(ui::ScreenStack& stack, const ui::InputEvent& down) {
+    stack.handle(down);
+    ui::InputEvent up = down;
+    up.type = ui::InputEvent::Type::mouse_up;
+    stack.handle(up);
+}
+
 }  // namespace
 
 TEST_CASE("galaxy map screen on a wide canvas: stars, buttons, zoom and a resize", "[ui][galaxy][wide]") {
@@ -228,21 +236,21 @@ TEST_CASE("galaxy map screen on a wide canvas: stars, buttons, zoom and a resize
         }
     }
     CHECK(s.pixels().at({121 + 106, 121}) == 100 + 12 + 1);
-    stack.handle(left_press({121 + 106, 121}));
+    click(stack, left_press({121 + 106, 121}));
     REQUIRE(star);
     CHECK(*star == 0);
     CHECK(star_at == render::Point{227, 121});
-    stack.handle(left_press({590, 450}));  // where the button was at 640 columns
+    click(stack, left_press({590, 450}));  // where the button was at 640 columns
     CHECK(turns == 0);
-    stack.handle(left_press({590 + 214, 450}));
+    click(stack, left_press({590 + 214, 450}));
     CHECK(turns == 1);
 
-    stack.handle(left_press({270 + 107, 433}));  // ZOOM +
+    click(stack, left_press({270 + 107, 433}));  // ZOOM +
     CHECK(camera.scale == 10);
     CHECK(map->viewport().scale == 10);
     stack.set_canvas_width(640);
     CHECK(map->viewport().scale == 10);    // the window size does not change the zoom
-    stack.handle(left_press({270, 465}));  // ZOOM -
+    click(stack, left_press({270, 465}));  // ZOOM -
     CHECK(camera == ui::MapCamera{});
     stack.draw(s);
     CHECK(std::ranges::equal(s.pixels().pixels(), narrow));
@@ -288,4 +296,42 @@ TEST_CASE("galaxy map: TURN presses itself once when the empire surrendered", "[
     (void)map.tick();
     (void)map.tick();
     CHECK(turns == 1);
+}
+
+TEST_CASE("a pressed part of the map's frame is widened like the frame", "[ui][map][wide]") {
+    // A part over the first button group whose pixels tell their column.
+    render::Sprite frame;
+    frame.size = {640, 480};
+    frame.coding = render::Sprite::Coding::raw;
+    render::Sprite part;
+    part.size = {239, 52};
+    part.coding = render::Sprite::Coding::raw;
+    for (std::int32_t y = 0; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            const auto value = static_cast<std::uint8_t>(1 + (x * 7 + y) % 250);
+            frame.bytes.push_back(value);
+            if (x < 239 && y >= 425 && y < 477) {
+                part.bytes.push_back(value);
+            }
+        }
+    }
+    for (const std::int32_t width : {854, 1066}) {
+        const ui::MapLayout layout = ui::MapLayout::for_width(width);
+        const ui::WideFrame wide = ui::make_wide_frame(frame, layout);
+        const render::Sprite pressed = ui::make_wide_part(part, layout, {0, 425});
+        render::Framebuffer8 on(wide.pixels.size(), 0);
+        render::draw_sprite(on, pressed, {0, 0}, nullptr);
+        int drawn = 0;
+        int wrong = 0;
+        for (std::int32_t y = 0; y < 480; ++y) {
+            for (std::int32_t x = 0; x < width; ++x) {
+                if (const std::uint8_t c = on.at({x, y}); c != 0) {
+                    ++drawn;
+                    wrong += c != wide.pixels.at({x, y}) ? 1 : 0;
+                }
+            }
+        }
+        CHECK(drawn > 239 * 52);
+        CHECK(wrong == 0);
+    }
 }

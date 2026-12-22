@@ -18,6 +18,7 @@ constexpr std::string_view kRaces = "RACES.LBX";
 constexpr std::size_t kEntryBackground = 0;
 constexpr std::size_t kEntryKnob = 2;
 constexpr std::size_t kEntryMoodBar = 3;
+constexpr std::size_t kEntryReturn = 9;
 constexpr std::size_t kEntryEspionage = 10;  // + panel
 constexpr std::size_t kEntrySabotage = 17;   // + panel
 constexpr std::size_t kEntryHide = 24;       // + panel
@@ -219,6 +220,7 @@ Expected<std::shared_ptr<const RacesArt>, std::string> load_races_art(Assets& as
     for (std::size_t b = 0; b < kEntryChosenButton.size(); ++b) {
         art->chosen_buttons[b] = load(kEntryChosenButton[b], 1);
     }
+    art->return_pressed = pressed_picture(assets, kRaces, kEntryReturn);
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
     } else {
@@ -430,6 +432,34 @@ void RacesScreen::canvas_changed() {
     state_.hover = -1;
 }
 
+namespace {
+// Without a met, living empire the four buttons have no fields in the original (verified 2026-12-23).
+bool knows_somebody(const sim::RacesView& view) {
+    return std::ranges::any_of(view.rows, [](const sim::RaceRow& row) { return row.contact && !row.eliminated; });
+}
+}  // namespace
+
+std::vector<HeldButton> RacesScreen::held_buttons() const {
+    std::vector<HeldButton> out{
+        held_button(art_->return_pressed, {kRacesReturnAt.x + state_.places.return_x(), kRacesReturnAt.y})};
+    for (std::size_t k = 0; spy_handler_ && k < std::min(view_.rows.size(), kPanels.size()); ++k) {
+        const sim::RaceRow& row = view_.rows[k];
+        if (!row.contact || row.eliminated) {
+            continue;
+        }
+        const std::size_t chosen = std::min<std::size_t>(row.spy_mode, 2);
+        for (std::size_t m = 0; m < 3; ++m) {
+            out.push_back(held_choice(art_->mode_buttons[k][m][1], mode_button_at(k, m, state_.places),
+                                      art_->mode_buttons[k][chosen][0], mode_button_at(k, chosen, state_.places)));
+        }
+    }
+    for (std::size_t b = 0; knows_somebody(view_) && b < kRacesButtons.size(); ++b) {
+        out.push_back(
+            held_button(art_->chosen_buttons[b], {kRacesButtons[b].x + state_.places.buttons_x(), kRacesButtons[b].y}));
+    }
+    return out;
+}
+
 Transition RacesScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
         // The mood slider fields exist for the met, living empires.
@@ -447,7 +477,7 @@ Transition RacesScreen::handle(const InputEvent& event) {
         return Transition::pop();
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
-        if (render::Rect{538 + state_.places.return_x(), 428, 80, 36}.contains(event.pos)) {
+        if (render::Rect{kRacesReturnAt.x + state_.places.return_x(), kRacesReturnAt.y, 73, 18}.contains(event.pos)) {
             return Transition::pop();
         }
         // The spy mode buttons of a listed empire's panel (the strip's pictures are the hot rectangles).
@@ -466,7 +496,7 @@ Transition RacesScreen::handle(const InputEvent& event) {
             }
         }
         // The four buttons choose a mode; while one is on, a click on any of them only leaves it.
-        for (std::size_t b = 0; b < kRacesButtons.size(); ++b) {
+        for (std::size_t b = 0; knows_somebody(view_) && b < kRacesButtons.size(); ++b) {
             if (kRacesButtons[b].contains({event.pos.x - state_.places.buttons_x(), event.pos.y})) {
                 state_.mode = state_.mode == RacesMode::none ? static_cast<RacesMode>(b + 1) : RacesMode::none;
                 return Transition::stay();
