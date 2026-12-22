@@ -36,6 +36,7 @@
 namespace openmoo2::ui {
 
 // Positions of the Classic leaders screen (640x480), the original's coordinates.
+inline constexpr std::size_t kLeadersSmallFrames = 8;   // frames of the map's small fleet icons
 inline constexpr std::int32_t kLeaderPanelPitch = 109;  // panel s starts at 34 + 109 s
 inline constexpr std::int32_t kLeaderPanelTop = 34;
 inline constexpr render::Point kLeaderBoxAt{300, 12};  // the page's box picture (ship icon grid / star system display)

@@ -36,6 +36,7 @@ constexpr std::size_t kEntryDullDismiss = 20;
 constexpr std::size_t kEntryPortrait = 21;       // + record
 constexpr std::size_t kEntryDarkPortrait = 143;  // + record
 constexpr std::size_t kEntrySkillIcons = 88;     // + skill / 2
+constexpr std::size_t kEntrySmallIcons = 115;    // + fleet picture (colours 0..7, owner 8, monsters 9..14)
 constexpr std::size_t kEntryMapStars = 130;      // + marker class
 
 // H string numbers.
@@ -439,7 +440,22 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
         art->map_stars[i] = load(kEntryMapStars + i);
     }
     if (auto fleets = load_fleets_art(assets, view.fleets)) {
-        art->fleets = *fleets;
+        // The map's fleet icons are this screen's own pictures: the shapes of the fleets screen in brighter colours.
+        auto own = std::make_shared<FleetsArt>(**fleets);
+        for (std::size_t p = 0; p < own->small_icons.size(); ++p) {
+            if (!own->small_icons[p][0]) {
+                continue;  // no fleet with this picture
+            }
+            own->small_icons[p] = {};
+            for (std::size_t frame = 0; frame < kLeadersSmallFrames; ++frame) {
+                if (auto s = assets.sprite(kOfficer, kEntrySmallIcons + p, frame)) {
+                    own->small_icons[p][frame] = *s;
+                } else if (frame == 0) {
+                    fail(s.error());  // the monster icons have seven frames
+                }
+            }
+        }
+        art->fleets = std::move(own);
     } else {
         fail(fleets.error());
     }
@@ -551,7 +567,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
     draw_map(surface, art, view, layout);
     if (art.fleets) {
         fleets_draw_small_icons(surface, *art.fleets, view.fleets, layout.map(), page == 0 ? state.fleet_icon : -1,
-                                state.fleet_flash % kFleetsSmallFrames);
+                                state.fleet_flash % kLeadersSmallFrames);
     }
 
     if (art.fonts) {
