@@ -1018,6 +1018,9 @@ void TacticalBattle::turn_to_face(int i, int x, int y) {
     rotate(i, f, (S.u8(i, sf::grid_x) - s_.view_x) * 20, (S.u8(i, sf::grid_y) - s_.view_y) * 20);
     fill_grid(i);
     screen_rebuild();
+    if (computer_plays_) {
+        tell_drawn();  // making the screen again shows it, too
+    }
 }
 
 int TacticalBattle::move_ship(int i, int x, int y) {
