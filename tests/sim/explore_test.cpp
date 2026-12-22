@@ -14,7 +14,7 @@ sim::GalaxyView row() {
     sim::GalaxyView view;
     view.stars.resize(6);
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
-        view.stars[i].x = static_cast<std::int16_t>(i * 10);
+        view.stars[i].x = static_cast<std::uint16_t>(i * 10);
     }
     view.stars[0].explored = true;
     return view;
