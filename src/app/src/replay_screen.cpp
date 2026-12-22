@@ -45,7 +45,7 @@ ui::Transition open_replay(Session& session) {
     const bool de = session.language == Language::german;
     const std::string_view title = de ? "Wiederholung" : "Replay";
     std::string problem;
-    if (!session.in_game || !session.save) {
+    if (!session.save || (!session.in_game && !session.replay.finished())) {
         problem = de ? "Es läuft kein Spiel, das man ansehen könnte." : "There is no game to watch.";
     } else if (!session.comforts.replays || session.game_mode != save::SidecarMode::modern) {
         problem = de ? "Die Aufzeichnung ist nur im Remake-Modus und mit ihrem Schalter an."
