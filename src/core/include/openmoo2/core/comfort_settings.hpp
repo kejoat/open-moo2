@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/core/build_lists.hpp"
 #include "openmoo2/core/comfort_features.hpp"
 #include "openmoo2/core/game_options.hpp"
 
@@ -116,6 +117,8 @@ struct ComfortSettings {
     // pre-selects; the rules of a game are still chosen in the window and stored in its sidecar.
     std::optional<std::vector<std::string>> last_rules_classic{};
     std::optional<std::vector<std::string>> last_rules_remake{};
+    // The player's build lists (#295), in his order. The switch is ComfortFeatures::build_lists.
+    std::vector<BuildList> build_lists{};
     // The folder of the save games (#236, docs/design/save-games.md), UTF-8; empty = the per-user default folder.
     std::string save_dir{};
     // The switches of the original's own settings dialog; both modes.

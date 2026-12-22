@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The windows of the build lists (#295): choosing, editing, the new colonies, several colonies at once. No game data:
+// without pictures the windows work the same and draw nothing.
+#include "openmoo2/ui/build_lists_screen.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "openmoo2/ui/comfort_keys.hpp"
+
+using namespace openmoo2;
+using Items = std::vector<std::int16_t>;
+using Kind = ui::Transition::Kind;
+
+namespace {
+
+ui::InputEvent mouse(ui::InputEvent::Type type, render::Rect r) {
+    ui::InputEvent e;
+    e.type = type;
+    e.pos = {r.x + r.w / 2, r.y + r.h / 2};
+    return e;
+}
+template <class Screen>
+ui::Transition click(Screen& screen, render::Rect r) {
+    ui::Transition down = screen.handle(mouse(ui::InputEvent::Type::mouse_down, r));
+    if (down.kind != Kind::stay) {
+        return down;
+    }
+    return screen.handle(mouse(ui::InputEvent::Type::mouse_up, r));
+}
+ui::InputEvent key(ui::Key k, char c = 0, bool shift = false) {
+    ui::InputEvent e;
+    e.key = k;
+    e.character = c;
+    e.shift = shift;
+    return e;
+}
+
+ui::BuildListsArt art() {
+    ui::BuildListsArt a;
+    a.names = {{kListTradeGoods, "Goods"}, {kListHousing, "Homes"}, {1, "Zoo"}, {2, "Barn"}, {3, "Mill"}, {4, ""}};
+    return a;
+}
+
+struct Lists {
+    std::vector<std::vector<BuildList>> stored{};
+    std::vector<std::string> used{};
+    int forgotten = 0;
+    ui::BuildListsScreen screen;
+    explicit Lists(std::vector<BuildList> lists, Items waiting = {})
+        : screen(art(), std::move(lists), {.where = "Here", .queue = {3, -50, 1}, .waiting = std::move(waiting)},
+                 {.changed = [this](const std::vector<BuildList>& l) { stored.push_back(l); },
+                  .use =
+                      [this](const BuildList& l) {
+                          used.push_back(l.name);
+                          return ui::Transition::pop();
+                      },
+                  .forget = [this] { ++forgotten; }}) {}
+};
+
+}  // namespace
+
+TEST_CASE("build lists window: a list is chosen, used, and given to new colonies", "[ui][build-lists]") {
+    Lists f({{"one", BuildListStart::every, {1}}, {"two", {}, {2}}, {"none", {}, {}}});
+    CHECK(f.screen.selected() == 0U);
+    click(f.screen, ui::build_lists_start_rect(1));  // selects and steps on: every new colony
+    CHECK(f.screen.selected() == 1U);
+    REQUIRE(f.stored.size() == 1);
+    CHECK(f.stored.back()[0].start == BuildListStart::none);
+    CHECK(f.stored.back()[1].start == BuildListStart::every);
+    CHECK(click(f.screen, ui::build_lists_button_rect(0)).kind == Kind::pop);
+    CHECK(f.used == std::vector<std::string>{"two"});
+    f.screen.handle(key(ui::Key::down));  // the empty list cannot be used
+    CHECK(f.screen.handle(key(ui::Key::enter)).kind == Kind::stay);
+    CHECK(f.used.size() == 1);
+    CHECK(f.screen.handle(key(ui::Key::character, 'q')).kind == Kind::pop);
+}
+
+TEST_CASE("build lists window: deleting needs a second press", "[ui][build-lists]") {
+    Lists f({{"one", {}, {1}}, {"two", {}, {2}}});
+    click(f.screen, ui::build_lists_button_rect(3));
+    CHECK(f.screen.lists().size() == 2);
+    f.screen.handle(key(ui::Key::down));  // something else in between: not sure any more
+    click(f.screen, ui::build_lists_button_rect(3));
+    CHECK(f.screen.lists().size() == 2);
+    click(f.screen, ui::build_lists_button_rect(3));
+    REQUIRE(f.screen.lists().size() == 1);
+    CHECK(f.screen.lists()[0].name == "one");
+    CHECK(f.stored.size() == 1);
+}
+
+TEST_CASE("build lists window: what waits at the colony can be forgotten", "[ui][build-lists]") {
+    Lists f({{"one", {}, {1}}}, {2, 3});
+    f.screen.handle(key(ui::Key::down));
+    CHECK(f.screen.selected() == 1U);
+    click(f.screen, ui::build_lists_button_rect(3));  // no list, nothing to delete
+    click(f.screen, ui::build_lists_button_rect(0));
+    CHECK(f.forgotten == 1);
+    CHECK(f.used.empty());
+    CHECK(f.screen.lists().size() == 1);
+    f.screen.handle(key(ui::Key::down));
+    CHECK(f.screen.selected() == 0U);  // the line is gone
+}
+
+TEST_CASE("build lists window: a new list from the queue, with its own name", "[ui][build-lists]") {
+    Lists f({{"List 2", {}, {1}}});
+    ui::Transition next = f.screen.handle(key(ui::Key::character, 'n'));
+    REQUIRE(next.kind == Kind::push);
+    auto* edit = dynamic_cast<ui::BuildListEditScreen*>(next.next.get());
+    REQUIRE(edit != nullptr);
+    CHECK(edit->list().name == "List 3");  // the name that is free
+    click(*edit, ui::build_edit_button_rect(0));
+    CHECK(edit->list().items == Items{3, 1});  // the ship is left out
+    for (int i = 0; i < 6; ++i) {
+        edit->handle(key(ui::Key::backspace));
+    }
+    CHECK(edit->handle(key(ui::Key::enter)).kind == Kind::stay);  // a list needs a name
+    edit->handle(key(ui::Key::character, 'c', true));
+    edit->handle(key(ui::Key::character, 'o'));
+    edit->handle(key(ui::Key::space));
+    edit->handle(key(ui::Key::character, '1'));
+    CHECK(edit->handle(key(ui::Key::enter)).kind == Kind::pop);
+    REQUIRE(f.screen.lists().size() == 2);
+    CHECK(f.screen.lists()[1] == BuildList{"Co 1", {}, {3, 1}});
+    CHECK(f.screen.selected() == 1U);
+}
+
+TEST_CASE("build list editor: buildings go in and out, entries move", "[ui][build-lists]") {
+    BuildList done;
+    ui::BuildListEditScreen edit(art(), {"x", BuildListStart::rich, {}}, {}, [&](BuildList l) { done = std::move(l); });
+    CHECK(edit.all() == Items{kListTradeGoods, kListHousing, 2, 3, 1});  // by name, nothing without a name
+    click(edit, ui::build_edit_all_rect(1));                             // homes
+    click(edit, ui::build_edit_all_rect(4));
+    click(edit, ui::build_edit_all_rect(2));
+    click(edit, ui::build_edit_all_rect(3));
+    CHECK(edit.list().items == Items{1, 2, 3, kListHousing});
+    click(edit, ui::build_edit_item_rect(2));  // the third entry goes to the first place
+    click(edit, ui::build_edit_item_rect(0));
+    CHECK(edit.list().items == Items{3, 1, 2, kListHousing});
+    click(edit, ui::build_edit_item_rect(1));  // twice on the same: out
+    click(edit, ui::build_edit_item_rect(1));
+    CHECK(edit.list().items == Items{3, 2, kListHousing});
+    click(edit, ui::build_edit_item_rect(1));  // a new one before the entry that is picked up
+    click(edit, ui::build_edit_all_rect(4));
+    CHECK(edit.list().items == Items{3, 1, 2, kListHousing});
+    click(edit, ui::build_edit_all_rect(0));  // only one endless item, the last chosen
+    CHECK(edit.list().items == Items{3, 1, 2, kListTradeGoods});
+    CHECK(click(edit, ui::build_edit_button_rect(2)).kind == Kind::pop);
+    CHECK(done == BuildList{"x", BuildListStart::rich, {3, 1, 2, kListTradeGoods}});
+}
+
+TEST_CASE("build targets: the marked colonies get the list", "[ui][build-lists]") {
+    std::vector<std::uint16_t> put;
+    ui::BuildTargetsScreen screen(art(), "one", {{7, "A", "Zoo"}, {2, "B", ""}, {9, "C", ""}},
+                                  [&](const std::vector<std::uint16_t>& on) {
+                                      put = on;
+                                      return ui::Transition::pop();
+                                  });
+    CHECK(click(screen, ui::build_targets_button_rect(2)).kind == Kind::stay);  // none marked
+    click(screen, ui::build_targets_button_rect(0));
+    CHECK(screen.chosen().size() == 3);
+    click(screen, ui::build_lists_row_rect(1));
+    CHECK(click(screen, ui::build_targets_button_rect(2)).kind == Kind::pop);
+    CHECK(put == std::vector<std::uint16_t>{7, 9});
+}
+
+TEST_CASE("build lists: Q opens them where a colony builds, behind their switch", "[ui][build-lists][comforts]") {
+    for (const std::string_view screen : {"build", "colony", "colonies-list"}) {
+        CHECK(ui::comfort_action(screen, key(ui::Key::character, 'q'), {}) == ui::ComfortAction::build_lists);
+        CHECK_FALSE(ui::comfort_action(screen, key(ui::Key::character, 'q'), ComfortFeatures::none()));
+    }
+    CHECK_FALSE(ui::comfort_action("galaxy-map", key(ui::Key::character, 'q'), {}));
+}

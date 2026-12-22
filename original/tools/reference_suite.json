@@ -731,6 +731,17 @@
    }
   },
   {
+   "id": "build-lists",
+   "why": "the player's build lists put on every colony of real games, what waits, new colonies (#295)",
+   "tests": [
+    "build lists: on every colony of real games*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_TURN_WINDOW_CASES": "refs:ui-turn-windows/cases.txt"
+   }
+  },
+  {
    "id": "ui-turn-windows-de",
    "why": "the windows after a turn with German data",
    "tests": [

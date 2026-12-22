@@ -629,6 +629,21 @@ render::Rect MetalPanel::button(std::int32_t centre_x, std::int32_t width) const
     return {at.x + centre_x - width / 2, at.y + extra.h + kSocketButton.y, width, kMetalButtonHeight};
 }
 
+std::string shortened(const NativePainter& painter, const TextLook& look, std::string text, std::int32_t width) {
+    if (painter.width(look, text) <= width) {
+        return text;
+    }
+    while (!text.empty()) {
+        do {  // whole characters only
+            text.pop_back();
+        } while (!text.empty() && (static_cast<unsigned char>(text.back()) & 0xC0U) == 0x80U);
+        if (painter.width(look, text + "...") <= width) {
+            break;
+        }
+    }
+    return text + "...";
+}
+
 void draw_metal_panel(NativePainter& painter, const MetalArt& art, const MetalPanel& panel, std::string_view title,
                       std::int32_t column_height) {
     if (art.frame.empty()) {

@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// A build list meets the seven places of the original's queue (#295).
+#include "openmoo2/sim/build_plan.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+
+using namespace openmoo2;
+using Items = std::vector<std::int16_t>;
+
+namespace {
+
+constexpr std::int16_t kNo = sim::kQueueEmpty;
+
+sim::BuildScreenView view_of(const Items& queue, Items possible) {
+    sim::BuildScreenView v;
+    v.queue.fill(kNo);
+    std::ranges::copy(queue, v.queue.begin());
+    v.building_ids = std::move(possible);
+    return v;
+}
+
+Items queue_of(const sim::BuildPlan& plan) {
+    Items out;
+    std::ranges::copy_if(plan.queue, std::back_inserter(out), [](std::int16_t q) { return q != kNo; });
+    return out;
+}
+
+bool nothing(std::int16_t /*code*/) {
+    return false;
+}
+
+}  // namespace
+
+TEST_CASE("build plan: what is possible is ordered, the rest waits in its order", "[sim][build-lists]") {
+    const auto plan = sim::plan_build_list(view_of({30}, {1, 2, 3, 30}), {1, 40, 2, 41, 30, 3},
+                                           [](std::int16_t code) { return code == 3; });
+    CHECK(queue_of(plan) == Items{30, 1, 2});  // 3 stands already, 30 is ordered already
+    CHECK(plan.added == 2);
+    CHECK(plan.waiting == Items{40, 41});
+}
+
+TEST_CASE("build plan: the limit of seven stays", "[sim][build-lists]") {
+    const Items eight{1, 2, 3, 4, 5, 6, 7, 8};
+    const auto plan = sim::plan_build_list(view_of({}, eight), eight, nothing);
+    CHECK(queue_of(plan) == Items{1, 2, 3, 4, 5, 6, 7});
+    CHECK(plan.waiting == Items{8});
+    const auto full = sim::plan_build_list(view_of({1, 2, 3, 4, 5, 6, 7}, eight), {8, sim::kQueueHousing}, nothing);
+    CHECK(full.added == 0);
+    CHECK(full.waiting == Items{8, sim::kQueueHousing});
+}
+
+TEST_CASE("build plan: new items go before what never ends", "[sim][build-lists]") {
+    const Items some{1, 2};
+    CHECK(queue_of(sim::plan_build_list(view_of({sim::kQueueTradeGoods}, some), {1, 2, sim::kQueueHousing}, nothing)) ==
+          Items{1, 2, sim::kQueueTradeGoods});
+    // A repeated ship: the item and its marker stay together.
+    CHECK(queue_of(sim::plan_build_list(view_of({30, -50, sim::kQueueRepeat}, some), {1, sim::kQueueHousing},
+                                        nothing)) == Items{30, 1, -50, sim::kQueueRepeat});
+    CHECK(queue_of(sim::plan_build_list(view_of({}, some), {1, 40, sim::kQueueHousing}, nothing)) ==
+          Items{1, sim::kQueueHousing});
+    // A repeated item that was bought this turn keeps the first place.
+    sim::BuildScreenView bought = view_of({-50, sim::kQueueRepeat}, some);
+    bought.bought = 20;
+    CHECK(sim::plan_build_list(bought, {1}, nothing).queue[0] == -50);
+}

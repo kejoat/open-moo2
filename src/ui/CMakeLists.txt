@@ -64,6 +64,7 @@ openmoo2_add_module(ui
         src/key_help_screen.cpp
         src/fleet_figures.cpp
         src/fleet_marks.cpp
+        src/build_lists_screen.cpp
         src/more_overlays.cpp
         src/colony_panel.cpp src/colony_send_box.cpp
         src/colony_screen.cpp

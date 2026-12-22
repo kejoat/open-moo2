@@ -418,3 +418,16 @@ TEST_CASE("build screen: OK asks about an endless order before another item, wit
         CHECK(screen.tick().kind == ui::Transition::Kind::pop);
     }
 }
+
+TEST_CASE("build screen: another queue replaces the edits (#295)", "[ui][build][build-lists]") {
+    ui::BuildScreen screen(view(), synthetic_art(), nullptr);
+    screen.handle(click(300, 345));  // slot 0 picked, deleted
+    screen.handle(click(300, 345));
+    screen.handle(click(300, 345));
+    sim::BuildScreenView next = view();
+    next.queue[0] = 5;
+    screen.queue_changed(next);
+    CHECK(screen.editor().queue() == next.queue);
+    CHECK(screen.editor().picked() == -1);
+    CHECK(screen.editor().cancel_command() == std::nullopt);  // leaving with CANCEL takes nothing back
+}

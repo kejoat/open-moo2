@@ -27,11 +27,13 @@
 #include <vector>
 
 #include "battle_questions.hpp"
+#include "build_screen_parts.hpp"
 #include "fleet_handlers.hpp"
 #include "game_sound.hpp"
 #include "home_star.hpp"
 #include "leader_offers.hpp"
 #include "map_boxes.hpp"
+#include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/first_start.hpp"
@@ -616,6 +618,7 @@ save::Sidecar make_sidecar(const Session& session) {
     }
     sc.journal = session.journal;
     sc.message_log = seat_log_lines(session);
+    sc.build_waits = build_wait_lines(session);
     if (invader_tables_saved(session) && session.invader_prices) {
         sc.invader_prices = format_invader_prices(*session.invader_prices);
     }
@@ -714,6 +717,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.log = session.sidecar ? MessageLog::from_lines(session.sidecar->message_log,
                                                            static_cast<std::size_t>(session.comforts.log_keep))
                                   : MessageLog{static_cast<std::size_t>(session.comforts.log_keep)};
+    restore_build_waits(session);
     // fix.invaders.tables_in_save: the game goes on with the tables it was saved with (none saved = the rule values).
     // Without the option the tables stay in the program's memory over a load, as in the original.
     if (invader_tables_saved(session)) {
@@ -1802,6 +1806,7 @@ std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& m
         if (r.ok()) {
             if (planet >= 0 && !q.outpost) {
                 session.pending_landing = static_cast<std::uint16_t>(planet);
+                start_new_colony(session, *session.pending_landing);
             }
             map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
         }
@@ -1857,6 +1862,7 @@ ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, con
         // arrival follows when the colony screen is left, verified 2026-12-17).
         if (yes && !q.outpost) {
             session.pending_landing = q.planet;
+            start_new_colony(session, q.planet);
         }
         // The question after this one (or the research box) follows on the next tick of the map.
         map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
@@ -2025,6 +2031,9 @@ ui::Transition settle_from_panel(Session& session, const std::string& name, ui::
             session,
             sim::Command{.player = session.viewer,
                          .order = sim::FoundByShip{.ship = *founder, .planet = static_cast<std::int16_t>(planet)}});
+        if (r.ok() && !outpost) {
+            start_new_colony(session, planet);
+        }
         refresh_map(session, map);
         reopen();
         if (r.ok() && !outpost) {
@@ -2434,6 +2443,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         if (session.game_over_hook) {
             session.game_over_hook(end);
         }
+    }
+    if (!seats && !end.over) {
+        bring_in_waiting(session);  // before the reports, so no colony with something to come asks for orders
     }
     record_turn_events(session);  // the message log (#293): reads only, so it is in the save written below
     if (!session.save_to.empty()) {
@@ -2899,7 +2911,11 @@ ui::Transition settle_here_question(Session& session, std::uint16_t ship, std::u
             OPENMOO2_LOG_WARN("app", "settle at once: {}", r.message);
             return ui::Transition::stay();
         }
-        return outpost ? ui::Transition::stay() : landing_scene(session, planet, true);
+        if (outpost) {
+            return ui::Transition::stay();
+        }
+        start_new_colony(session, planet);
+        return landing_scene(session, planet, true);
     });
     return ui::Transition::push(std::move(box));
 }
@@ -3249,6 +3265,16 @@ ui::Transition buy_flow(Session& session, std::uint16_t colony) {
     return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*notice_art, *fonts, text(number, value)));
 }
 
+Expected<sim::BuildScreenView, std::string> read_build_view(const Session& session, std::uint16_t colony) {
+    auto view =
+        save::to_build_screen_view(*session.save, *make_turn_rules(*session.rules, active_rule_options(session)),
+                                   session.viewer, colony, session.save_name);
+    if (!view) {
+        return Unexpected<std::string>{view.error().message};
+    }
+    return std::move(*view);
+}
+
 namespace {
 
 struct BuildScreenParts {
@@ -3261,11 +3287,9 @@ Expected<BuildScreenParts, std::string> load_build_screen(Session& session, std:
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"build screen: no save, data or rule tables are loaded"};
     }
-    auto view =
-        save::to_build_screen_view(*session.save, *make_turn_rules(*session.rules, active_rule_options(session)),
-                                   session.viewer, colony, session.save_name);
+    auto view = read_build_view(session, colony);
     if (!view) {
-        return Unexpected<std::string>{view.error().message};
+        return Unexpected<std::string>{view.error()};
     }
     auto colony_view = save::to_colony_view(*session.save, colony, session.viewer, session.save_name);
     if (!colony_view) {
@@ -3279,6 +3303,26 @@ Expected<BuildScreenParts, std::string> load_build_screen(Session& session, std:
 }
 
 }  // namespace
+
+bool store_build_edits(Session& session, const ui::BuildScreen& screen) {
+    const sim::SetBuildQueue order = screen.editor().command();
+    const save::Colony& colony = session.save->colonies[order.colony];
+    constexpr std::size_t kAutobuildByte = 0x129;
+    if (order.refits.empty() && order.autobuild == (colony.raw[kAutobuildByte] != 0) &&
+        std::ranges::equal(order.items, std::span{colony.queue}.first(order.items.size()))) {
+        return true;
+    }
+    return issue_command(session, sim::Command{.player = session.viewer, .order = order}).ok();
+}
+
+void show_build_queue(Session& session, ui::BuildScreen& screen) {
+    auto next = read_build_view(session, screen.editor().command().colony);
+    if (!next) {
+        OPENMOO2_LOG_WARN("app", "{}", next.error());
+        return;
+    }
+    screen.queue_changed(std::move(*next));
+}
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& session, std::uint16_t colony,
                                                                      bool from_colonies_list) {
@@ -3669,6 +3713,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     session.language_chosen = options.language.has_value() || comfort.language_chosen;
     session.last_rules_classic = comfort.last_rules_classic;
     session.last_rules_remake = comfort.last_rules_remake;
+    session.build_lists = comfort.build_lists;
     session.remember_rules = [&](bool classic, const std::vector<std::string>& ids) {
         (classic ? stored.last_rules_classic : stored.last_rules_remake) = ids;
         (classic ? session.last_rules_classic : session.last_rules_remake) = ids;
@@ -3686,6 +3731,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 report_error(err);
             }
         }
+    };
+    session.remember_build_lists = [&](const std::vector<BuildList>& lists) {
+        stored.build_lists = lists;
+        comfort.build_lists = lists;
+        store_settings();
     };
     session.remember_options = [&](const GameOptions& values) {
         stored.game = values;

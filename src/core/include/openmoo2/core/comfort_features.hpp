@@ -26,6 +26,7 @@ struct ComfortFeatures {
     bool quick_save = true;   // F5 saves, F9 loads
     bool wheel_lists = true;  // the mouse wheel scrolls the lists
     bool fleet_keys = true;   // mark ships by kind and send them to the last destination (#296)
+    bool build_lists = true;  // named build lists for colonies (#295)
     // Off by default: they show something the player did not ask for.
     bool turn_warning = false;  // a question before ending a turn with idle colonies or without a research project
     bool tooltips = false;      // a short explanation when the pointer rests on a picture without a text
@@ -53,6 +54,7 @@ struct ComfortFeatures {
                 .quick_save = false,
                 .wheel_lists = false,
                 .fleet_keys = false,
+                .build_lists = false,
                 .turn_warning = false,
                 .tooltips = false,
                 .autosave_slots = kAutosaveSlotsMin,
@@ -82,7 +84,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 17> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 18> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; F1 shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; F1 zeigt die Liste der Tasten."},
@@ -97,6 +99,9 @@ inline constexpr std::array<ComfortFlag, 17> kComfortFlags{{
     {"keys_fleets", &ComfortFeatures::fleet_keys, "Keys for the ships of a fleet", "Tasten für Schiffe einer Flotte",
      "Fleet panel and fleets screen: A all, N none, W able to fight, K one class, O to the last destination.",
      "Flottenfenster und Flottenschirm: A alle, N keine, W kampffähige, K eine Klasse, O zum letzten Ziel."},
+    {"build_lists", &ComfortFeatures::build_lists, "Build lists", "Baulisten",
+     "Q on a colony, its build screen or the colonies list: your own build lists, also for new colonies.",
+     "Q bei einer Kolonie, ihrer Bauliste oder der Kolonieliste: eigene Baulisten, auch für neue Kolonien."},
     {"turn_warning", &ComfortFeatures::turn_warning, "Ask before a forgotten order", "Frage bei vergessenem Auftrag",
      "Ask before a turn ends while a colony builds nothing or no research is chosen.",
      "Fragt vor dem Ende des Spielzugs nach, wenn eine Kolonie nichts baut oder nichts erforscht wird."},

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
+#include <utility>
 
 namespace openmoo2 {
 namespace {
@@ -63,6 +64,7 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
     s.language_chosen = stored.language_chosen;
     s.last_rules_classic = stored.last_rules_classic;
     s.last_rules_remake = stored.last_rules_remake;
+    s.build_lists = stored.build_lists;  // kept, not used: the switch is off
     s.widescreen = Widescreen::off;
     s.save_dir = stored.save_dir;
     s.game = stored.game;
@@ -197,6 +199,20 @@ ComfortParse parse_comfort_settings(std::string_view text) {
         } else if (const auto overlay = std::ranges::find(kMoreOverlayFlags, key, &OverlayFlag::key);
                    overlay != kMoreOverlayFlags.end()) {
             flag(s.overlays.*(overlay->member));
+        } else if (key == "build_list") {
+            auto list = parse_build_list(value);
+            if (!list) {
+                warn("none, every, rich or poor | building numbers, trade, housing | a name");
+            } else if (s.build_lists.size() >= kMaxBuildLists) {
+                warn(std::format("at most {} lists", kMaxBuildLists));
+            } else {
+                const BuildListStart start = list->start;
+                list->start = BuildListStart::none;
+                s.build_lists.push_back(std::move(*list));
+                if (start != BuildListStart::none) {  // one list per kind of colony: the last line wins
+                    assign_build_list(s.build_lists, s.build_lists.size() - 1, start);
+                }
+            }
         } else if (key == "save_dir") {
             s.save_dir = std::string{value};
         } else if (key == "game_last_slot") {
@@ -235,6 +251,14 @@ std::string format_comfort_settings(const ComfortSettings& s) {
                         s.comforts.log_keep);
     more += std::format("# How many turns one run of turns may take at most, {} to {}.\nrun_limit = {}\n", kRunLimitMin,
                         kRunLimitMax, s.comforts.run_limit);
+    if (!s.build_lists.empty()) {
+        more +=
+            "# Your build lists: the new colonies that get it by themselves (none, every, rich, poor) | building "
+            "numbers in\n# order, trade, housing | the name. Easier to change in the game (Q on a colony).\n";
+        for (const BuildList& list : s.build_lists) {
+            more += std::format("build_list = {}\n", format_build_list(list));
+        }
+    }
     std::string remembered;
     if (s.last_rules_classic || s.last_rules_remake) {
         remembered =

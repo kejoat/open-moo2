@@ -145,6 +145,10 @@ bool is_journal_line(std::string_view s) {
            std::ranges::all_of(s, [](char ch) { return ch >= 0x20 && ch <= 0x7E; });
 }
 constexpr std::size_t kLogLineMax = 1024;
+bool is_wait_line(std::string_view s) {
+    return !s.empty() && s.size() <= kRemakeMaxLine &&
+           std::ranges::all_of(s, [](char c) { return c >= 0x20 && c < 0x7F; });
+}
 bool is_log_line(std::string_view s) {
     return !s.empty() && s.size() <= kLogLineMax &&
            std::ranges::all_of(s, [](char ch) { return static_cast<unsigned char>(ch) >= 0x20 && ch != 0x7F; });
@@ -443,6 +447,12 @@ private:
                 return e;
             }
             return message_log(s);
+        }
+        if (tag == "bwai") {
+            if (auto e = once(s, seen_bwai_)) {
+                return e;
+            }
+            return build_waits(s);
         }
         if (is_critical(s.tag)) {
             return err(RemakeErrorCode::unknown_section, s.at,
@@ -776,12 +786,38 @@ private:
         return std::nullopt;
     }
 
+    // Printable ASCII lines as the journal's; what a line means is the reader's (core/build_lists.hpp).
+    std::optional<RemakeError> build_waits(const Section& s) {
+        if (s.payload.size() > kRemakeMaxTextSection) {
+            return err(
+                RemakeErrorCode::too_large, s.at,
+                std::format("waiting build items of {} bytes, at most {}", s.payload.size(), kRemakeMaxTextSection));
+        }
+        const std::string_view text(reinterpret_cast<const char*>(s.payload.data()),  // NOLINT(*-reinterpret-cast)
+                                    s.payload.size());
+        std::size_t pos = 0;
+        while (pos < text.size()) {
+            const std::size_t eol = std::min(text.find('\n', pos), text.size());
+            const std::string_view line = text.substr(pos, eol - pos);
+            pos = eol + 1;
+            if (line.empty()) {
+                continue;
+            }
+            if (!is_wait_line(line)) {
+                return err(RemakeErrorCode::bad_value, s.at, "waiting build items: a line is not printable ASCII");
+            }
+            out_.build_waits.emplace_back(line);
+        }
+        return std::nullopt;
+    }
+
     Span data_;
     std::string_view name_;
     RemakeReadOptions opt_;
     std::vector<Section> sections_{};
     RemakeSave out_{};
-    bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false, seen_mlog_ = false;
+    bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false, seen_mlog_ = false,
+         seen_bwai_ = false;
 };
 
 // ---- writing ----
@@ -930,6 +966,9 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         e = e ? e
               : check(is_log_line(line) && decode_utf8(line), name, "a message log line is not printable UTF-8 text");
     }
+    for (const std::string& line : save.build_waits) {
+        e = e ? e : check(is_wait_line(line), name, "a line of waiting build items is not printable ASCII");
+    }
     if (e) {
         return Unexpected{*e};
     }
@@ -1071,9 +1110,18 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         }
         w.section(out, "mlog", log);
     }
+    if (!save.build_waits.empty()) {
+        std::string waits;
+        for (const std::string& line : save.build_waits) {
+            waits += line;
+            waits += '\n';
+        }
+        w.section(out, "bwai", waits);
+    }
     for (const RemakeSection& s : save.unknown_sections) {
         const std::string tag = tag_text(s.tag);
-        if (!std::ranges::all_of(s.tag, is_tag_char) || is_critical(s.tag) || tag == "jrnl" || tag == "mlog") {
+        if (!std::ranges::all_of(s.tag, is_tag_char) || is_critical(s.tag) || tag == "jrnl" || tag == "mlog" ||
+            tag == "bwai") {
             return Unexpected{make_error(RemakeErrorCode::bad_value, name, 0,
                                          std::format("kept section \"{}\" is not an ancillary section", tag))};
         }
@@ -1119,6 +1167,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.meta.rules_hash = settings->rules_hash;
         out.journal = settings->journal;
         out.message_log = settings->message_log;
+        out.build_waits = settings->build_waits;
         out.invader_prices = settings->invader_prices;
     }
     out.meta.origin = origin;
@@ -1275,6 +1324,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.rules_hash = save.meta.rules_hash;
     sc.journal = save.journal;
     sc.message_log = save.message_log;
+    sc.build_waits = save.build_waits;
     sc.invader_prices = save.invader_prices;
     return sc;
 }
