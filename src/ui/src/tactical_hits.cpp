@@ -129,6 +129,7 @@ TacticalFrame TacticalPlayer::frame_of(const sim::TacticalState& state, int wait
     } else {
         f.scene = whole(state);
         f.panel = before_fire_;
+        f.status = bars_;
     }
     f.wait = wait;
     // The pictures that other animations have left stay in the colours of the last beams.
@@ -144,6 +145,7 @@ void TacticalPlayer::record_stacks(const sim::TacticalEvent& event, const sim::T
     switch (event.kind) {
         case Kind::stacks_begin:
             before_fire_ = whole(state);  // the panel does not change while they fly
+            bars_.reset();
             break;
         case Kind::launch:
             pending_.push_back(launch_sound(event.weapon));
@@ -239,6 +241,7 @@ void TacticalPlayer::record_break_up(const sim::TacticalEvent& event, const sim:
     const auto shown = monster ? gone : without(state, event.ship);
     const auto earlier = before_fire_ ? before_fire_ : whole(state);
     before_fire_ = shown;
+    bars_.reset();
     int count = kMonsterFrames;
     Op op;
     op.ship = event.ship;
@@ -324,6 +327,7 @@ void TacticalPlayer::record_blast(const sim::TacticalEvent& event, const sim::Ta
             f.scene = blast_scene_;
             f.tick = blast_tick_;
             f.panel = before_fire_;
+            f.status = bars_;
             f.wait = kTick;
             f.ops_tick = tick_;
             f.beams = TacticalBeamFrame{.colours = beam_colours_, .balls = beam_balls_};

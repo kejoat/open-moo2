@@ -80,6 +80,24 @@ animation that is drawn apart shows frame 1. Not for a ship held in stasis, by a
 With 46 in a weapon slot, which no design has, the original reads the bytes behind the table, the first row of the next one, as a
 weapon: the damage of 11872 seen in the first part of the work came from there and not from a rule.
 
+### Beams that are thrown back
+
+Special 26 throws single shots of a volley back (the rule is in [`combat.md`](combat.md)). The list then has an entry more behind the weapon's own:
+the same weapon with the damage done to the ship that fired. *Verified* with 15 volleys (445 pictures, 2026-12-22).
+
+- The weapon's own beam flies first. When it is over, or nine pictures after its start in the second slot, the field lights up at the target:
+  `BEAMS.LBX` 0x59 + 5 x size + turn, as glass and mirrored like a shield, 29, 52, 71 or 86 pixels wide. A beam that comes while the field is lit
+  and does nothing to the target ends a third of the field's width before it.
+- Then the volley stands still and the shot flies back as a volley of its own: from the target to the ship that fired, from one fire point (weapon 27: two),
+  from a third of the field's width off the middle, while the field is lit at the ship that threw it back. It has its own flash, sound, shield light and number, and
+  ends when all of them are over. After one more picture the rest of the list goes on.
+- The picture in which the way back begins was already drawn once: that one is never shown, but it takes a tick, and its ships are still below the next one.
+- **The field's pictures** are counted by a number that never starts again at 0: the field has all its pictures the first time and is only a
+  short flash afterwards.
+- **The panel:** what the shots did to the current ship is on its portrait and bars from the second picture on; the lists of the panel follow after the volley.
+- **Two numbers at once:** when a number has been shown for its nine pictures, the next one of the list is left out of that picture and goes on in the one after it.
+- The end of a bar is grey as soon as anything is lost, also when the loss is less than a pixel.
+
 ### The bolt
 
 A mixed beam has two colours, the body and the core; sixteen palette entries are made of them: from dark to the body's colour, over to
@@ -278,7 +296,7 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
 - The boxes after a boarding and a raid are in [`tactical-boarding.md`](tactical-boarding.md).
 - The pixels a teleporting ship loses are not the original's: it picks them with a table of noise from its program, the remake with noise of its own.
 - The routine that sends an enemy ship to a random place (0xabff3, with a beam of entry 0x0F) has no caller that was seen and is not built.
-- **Beams that are thrown back** to the firing ship are not shown (the rules count them).
+- The counter of the field that throws beams back is never set to 0 again, not even for the next battle. The remake counts for one battle.
 - Some shields begin with the picture that covers the whole ship for one frame when the beam is already over: the original reads the
   entry before the first one of its list (an undefined value). Not copied.
 - Network games, and the fast speed option outside the special devices: *static* only.

@@ -51,6 +51,7 @@ struct TacticalBeamOp {
         line,     // from `at` to `to`, a colour for every pixel
         dot,      // one pixel
         shield,   // a shield picture over ship `ship`, which shines through it
+        field,    // the field that throws a beam back: a glass picture turned to `facing`
         number,   // damage done (`absorbed`: by the shield)
     };
     Kind kind = Kind::picture;
@@ -59,7 +60,7 @@ struct TacticalBeamOp {
     int entry = 0;
     int frame = 0;
     int ship = -1;     // shield
-    int facing = 0;    // shield: 0..15, where the shot comes from
+    int facing = 0;    // shield, field: 0..15, where the shot comes from
     int diameter = 0;  // shield
     int value = 0;     // number
     bool absorbed = false;
@@ -71,7 +72,9 @@ struct TacticalBeamFrame {
     std::vector<TacticalBeamOp> ops{};
     std::array<formats::Vga6, 32> colours{};
     std::vector<audio::EffectOrder> effects{};
-    int balls = 0;  // as TacticalVolley::balls, after this frame
+    int balls = 0;           // as TacticalVolley::balls, after this frame
+    int field_pictures = 0;  // as TacticalVolley::field_pictures, after this frame
+    int unseen = 0;          // pictures the original drew just before this one but never showed; each took a tick
     // The units of the fighter stack are drawn apart, without their tremble, below the beams (a fighter attack).
     bool fighters_apart = false;
 };
@@ -92,6 +95,9 @@ struct TacticalVolley {
     int view_y = 0;
     std::array<formats::Vga6, 32> colours{};  // that the beams before it left
     int balls = 0;  // balls at the head of a beam drawn in this battle: the picture steps with each of them
+    // Pictures of a field that throws beams back shown in this battle: the original never starts again at the first
+    // one, so the field is seen in full only once and lights up shortly for every later beam.
+    int field_pictures = 0;
     TacticalBeamShip from{};
     TacticalBeamShip to{};
 };

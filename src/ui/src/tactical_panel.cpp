@@ -557,8 +557,8 @@ TacticalPanelShip tactical_panel_ship(const sim::TacticalState& state, int ship,
         p.bars = TacticalPanelShip::Bars::monster;
         const int space = internal_space(S, ship, true);
         const int lost = space - internal_space(S, ship, false);
-        p.upper_lost = lost > 0 && space > 0 ? std::min(lost * kBarFull / space / 2, kBarHalf) : 0;
-        p.lower_lost = damage > 0 && structure > 0 ? std::min(damage * kBarFull / structure / 2, kBarHalf) : 0;
+        p.upper_lost = lost > 0 && space > 0 ? std::min(lost * kBarFull / space / 2, kBarHalf) : -1;
+        p.lower_lost = damage > 0 && structure > 0 ? std::min(damage * kBarFull / structure / 2, kBarHalf) : -1;
         return p;
     }
     if (damage > 0 && structure > 0) {
@@ -716,8 +716,8 @@ void draw_panel_ship(Surface& surface, const TacticalPanelArt& art, const Tactic
         surface.clear_clip();
     };
     constexpr std::int32_t kUpper = kPortraitY + 0x4F, kLower = kPortraitY + 0x55;
-    const auto lost_ends = [&](int pixels, std::int32_t y, bool always) {
-        if (pixels > 0 || always) {
+    const auto lost_ends = [&](int pixels, std::int32_t y) {
+        if (pixels >= 0) {
             lost(0, x + 1 + pixels, y);
             lost(x + 0x58 - pixels, kScreenSize.w - 1, y);
         }
@@ -725,10 +725,10 @@ void draw_panel_ship(Surface& surface, const TacticalPanelArt& art, const Tactic
     if (ship.bars == Bars::monster) {
         put(surface, art.bar_monster, {x + 1, kUpper});
     }
-    lost_ends(ship.upper_lost, kUpper, false);
+    lost_ends(ship.upper_lost, kUpper);
     if (ship.bars != Bars::ship) {
         put(surface, art.bar_full, {x + 1, kLower});
-        lost_ends(ship.lower_lost, kLower, ship.bars == Bars::planet);  // the planet's loses its ends at once
+        lost_ends(ship.lower_lost, kLower);  // the planet's loses its ends at once
     }
     if (ship.structure_lost > 0) {
         lost(x + 1, x + 1 + ship.structure_lost, kPortraitY + 0x55);

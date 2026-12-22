@@ -80,10 +80,30 @@ render::Size shown_size(const Sprite& s) {
     return right < 0 ? render::Size{} : render::Size{right - left + 1, bottom - top + 1};
 }
 
+Mask turned(const Op& op, const Sprite& picture) {
+    return {picture, op.facing >= 5 && op.facing <= 11, op.facing >= 9};
+}
+
+void draw_glass(Surface& surface, const TacticalBeamArt& art, const Op& op, const Sprite& picture) {
+    const Mask mask = turned(op, picture);
+    for (int y = 0; y < picture.size.h; ++y) {
+        for (int x = 0; x < picture.size.w; ++x) {
+            const Point p{op.at.x + x, op.at.y + y};
+            const int m = mask.at(x, y);
+            if (m != 0 && inside(surface, p)) {  // the brightest spots are plain colours
+                put(surface, p,
+                    m < kClassValue
+                        ? m
+                        : art.glass.apply(static_cast<std::uint8_t>(m - kClassValue), surface.pixels().at(p)));
+            }
+        }
+    }
+}
+
 // The ship is drawn once more, lighter where the shield covers it, and the shield over it like glass.
 void draw_shield(Surface& surface, const TacticalArt& map, const TacticalBeamArt& art, const TacticalSetup& setup,
                  const Op& op, const Sprite& picture) {
-    const Mask mask{picture, op.facing >= 5 && op.facing <= 11, op.facing >= 9};
+    const Mask mask = turned(op, picture);
     for (const TacticalShip& s : setup.ships) {
         if (s.slot != op.ship) {
             continue;
@@ -112,18 +132,7 @@ void draw_shield(Surface& surface, const TacticalArt& map, const TacticalBeamArt
         }
         break;
     }
-    for (int y = 0; y < picture.size.h; ++y) {
-        for (int x = 0; x < picture.size.w; ++x) {
-            const Point p{op.at.x + x, op.at.y + y};
-            const int m = mask.at(x, y);
-            if (m != 0 && inside(surface, p)) {  // the brightest spots are plain colours
-                put(surface, p,
-                    m < kClassValue
-                        ? m
-                        : art.glass.apply(static_cast<std::uint8_t>(m - kClassValue), surface.pixels().at(p)));
-            }
-        }
-    }
+    draw_glass(surface, art, op, picture);
 }
 
 void draw_number(Surface& surface, const TacticalPanelArt& panel, const Op& op) {
@@ -256,6 +265,11 @@ void draw_beam_frame(Surface& surface, const TacticalArt& map, const TacticalPan
             case Op::Kind::shield:
                 if (picture) {
                     draw_shield(surface, map, *map.beams, setup, op, *picture);
+                }
+                break;
+            case Op::Kind::field:
+                if (picture) {
+                    draw_glass(surface, *map.beams, op, *picture);
                 }
                 break;
             case Op::Kind::number:

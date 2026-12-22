@@ -69,6 +69,7 @@ void TacticalPlayer::clear() {
     background_.reset();
     before_turn_.reset();
     before_fire_.reset();
+    bars_.reset();
     blast_scene_.reset();
     turning_ = -1;
 }
@@ -176,9 +177,11 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
                 break;
             }
             before_fire_ = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
+            bars_.reset();
             break;
         case Kind::view: {
             before_fire_ = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
+            bars_.reset();
             TacticalFrame f;
             f.scene = before_fire_;
             f.tick = tick_++;
@@ -276,6 +279,7 @@ TacticalVolley TacticalPlayer::volley_of(const sim::TacticalEvent& event, const 
     v.view_y = state.view_y * kTacticalCell;
     v.colours = beam_colours_;
     v.balls = beam_balls_;
+    v.field_pictures = beam_fields_;
     return v;
 }
 
@@ -286,16 +290,29 @@ void TacticalPlayer::record_volley(const sim::TacticalEvent& event, const sim::T
     if (!event.at_stack) {
         v.to = beam_ship(*still, event.target);
     }
+    // What a beam that was thrown back did to the ship is on its bars from the second picture on.
+    const bool thrown_back =
+        event.ship == state.current && std::ranges::any_of(event.shots, &sim::TacticalShot::reflected);
     for (TacticalBeamFrame& beams : plan_beams(v, beam_art_.get())) {
         TacticalFrame f;
         f.scene = still;
+        if (beams.unseen > 0) {  // it is still there below the next one
+            f.under = still;
+            f.under_tick = tick_;
+            tick_ += beams.unseen;
+        }
         f.tick = tick_++;
         f.panel = before_fire_;
+        f.status = bars_;
+        if (thrown_back) {
+            bars_ = still;
+        }
         f.wait = kTurnWait;
         f.effects = std::exchange(pending_, {});
         std::ranges::copy(beams.effects, std::back_inserter(f.effects));
         beam_colours_ = beams.colours;
         beam_balls_ = beams.balls;
+        beam_fields_ = beams.field_pictures;
         f.beams = std::move(beams);
         frames_.push_back(std::move(f));
     }
@@ -303,7 +320,7 @@ void TacticalPlayer::record_volley(const sim::TacticalEvent& event, const sim::T
 
 void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const TacticalSetup& setup,
                          const sim::TacticalState& state, int shown, const sim::TacticalBattle* battle,
-                         TacticalTarget target, const TacticalScene* in_panel) {
+                         TacticalTarget target, const TacticalScene* in_panel, const TacticalScene* status) {
     draw_tactical(surface, *art.map, setup);
     if (art.panel == nullptr || art.combat == nullptr) {
         return;
@@ -313,18 +330,22 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
                          art.clock, setup.view_x);
     surface.clear_clip();
     const sim::TacticalState& known = in_panel != nullptr ? in_panel->state : state;
+    const sim::TacticalState& in_portrait = status != nullptr ? status->state : known;
     const std::optional<std::int32_t> facing = (in_panel != nullptr ? in_panel->setup : setup).portrait_facing;
     std::optional<sim::TacticalState> before{};  // the outlines of the shield follow the facing, too
     if (facing && shown >= 0 && shown < known.combat.count) {
-        before = known;
+        before = in_portrait;
         before->combat.ships.w8(shown, kFacing, *facing);
     }
     TacticalPanel panel =
         tactical_panel(known, battle, *art.combat, art.design, art.panel->texts, shown, art.specials, target);
+    if (status != nullptr) {
+        panel.left = tactical_panel_ship(status->state, shown, art.design, art.combat);
+    }
     panel.view_x = in_panel != nullptr ? in_panel->setup.view_x : setup.view_x;
     panel.view_cells = surface.width() / kTacticalCell;
     draw_on_tactical_panel(surface, [&](Surface& on) {
-        draw_tactical_panel(on, *art.panel, panel, before ? *before : known, *art.combat, setup.tick,
+        draw_tactical_panel(on, *art.panel, panel, before ? *before : in_portrait, *art.combat, setup.tick,
                             [&](int ship) -> std::shared_ptr<const render::Sprite> {
                                 return tactical_portrait(*art.map, setup, ship, ship == shown ? facing : std::nullopt);
                             });
@@ -342,7 +363,8 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
     }
     setup.tick = frame.tick;
     setup.below = frame.below;
-    draw_tactical_state(surface, art, setup, scene.state, scene.state.current, nullptr, {}, frame.panel.get());
+    draw_tactical_state(surface, art, setup, scene.state, scene.state.current, nullptr, {}, frame.panel.get(),
+                        frame.status.get());
     if (frame.list_empty) {
         draw_on_tactical_panel(surface, [](Surface& on) {
             for (std::int32_t y = kTacticalList.y1; y <= kTacticalList.y2; ++y) {

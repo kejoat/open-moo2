@@ -39,7 +39,8 @@ struct TacticalFrame {
     bool list_empty = false;  // the list of weapons is a black box (the first picture of a ship that breaks up)
     // The panel still shows the ship as it was before the order (null: as in `scene`).
     std::shared_ptr<const TacticalScene> panel{};
-    TacticalMover mover{};  // slot -1: no ship is drawn apart
+    std::shared_ptr<const TacticalScene> status{};  // the ship's portrait and its bars alone are from here
+    TacticalMover mover{};                          // slot -1: no ship is drawn apart
     // Where the stacks aimed at the moving ship are; null: nothing is aimed at it.
     std::shared_ptr<const sim::RecordTable> attackers{};
     // A fighter stack that is drawn apart (an attack): its units stand where the stack is, without their tremble.
@@ -138,6 +139,7 @@ private:
     std::shared_ptr<const TacticalEffectArt> effect_art_{};
     std::array<formats::Vga6, 32> beam_colours_{};  // what the last volley left
     int beam_balls_ = 0;
+    int beam_fields_ = 0;
     bool on_ = true;
     std::int32_t tick_ = 0;
     std::deque<TacticalFrame> frames_{};
@@ -157,7 +159,8 @@ private:
     int turning_ = -1;  // a ship that turns where it is, and what the panel showed before
     std::shared_ptr<const TacticalScene> before_turn_{};
     std::shared_ptr<const TacticalScene> before_fire_{};  // what the panel shows during a volley
-    sim::TacticalEvent blast_{};                          // the blast that is being recorded
+    std::shared_ptr<const TacticalScene> bars_{};  // but for the ship's status after a beam was thrown back at it
+    sim::TacticalEvent blast_{};                   // the blast that is being recorded
     std::shared_ptr<const TacticalScene> blast_scene_{};
     std::int32_t blast_tick_ = 0;
     std::vector<audio::EffectOrder> pending_{};  // sounds for the next frame
@@ -177,7 +180,8 @@ struct TacticalFrameArt {
 // this moment.
 void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const TacticalSetup& setup,
                          const sim::TacticalState& state, int shown, const sim::TacticalBattle* battle,
-                         TacticalTarget target, const TacticalScene* in_panel = nullptr);
+                         TacticalTarget target, const TacticalScene* in_panel = nullptr,
+                         const TacticalScene* status = nullptr);
 void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const TacticalFrame& frame);
 
 }  // namespace openmoo2::ui

@@ -102,11 +102,37 @@ TEST_CASE("tactical beams: pulses, lists and beams that are thrown back", "[ui][
     CHECK(sounds(two, audio::Effect::beam_22) == 1);
     CHECK(count(two, Kind::number) == 18);
 
+    CHECK(ui::plan_beams(volley({}), nullptr).empty());
+}
+
+TEST_CASE("tactical beams: a beam that is thrown back goes to the ship that fired", "[ui][tactical]") {
     sim::TacticalShot back = hit(3);
     back.reflected = true;
-    CHECK(ui::plan_beams(volley({back}), nullptr).empty());
-    CHECK(ui::plan_beams(volley({back, hit(8)}), nullptr).size() == ui::plan_beams(volley({hit(8)}), nullptr).size());
-    CHECK(ui::plan_beams(volley({}), nullptr).empty());
+    auto v = volley({{.weapon = 3, .count = 1}, back});
+    v.to.size = 1;
+    const auto frames = ui::plan_beams(v, nullptr);
+    CHECK(sounds(frames, audio::Effect::rifle_1) == 2);
+    CHECK(count(frames, Kind::field) > 0);
+    CHECK(count(frames, Kind::number) == 9);
+    int unseen = 0;
+    const ui::TacticalBeamOp* number = nullptr;
+    for (const auto& f : frames) {
+        unseen += f.unseen;
+        for (const auto& op : f.ops) {
+            number = number == nullptr && op.kind == Kind::number ? &op : number;
+        }
+    }
+    CHECK(unseen == 1);
+    REQUIRE(number != nullptr);
+    // The damage rises at the firing ship, not at the target.
+    CHECK(std::abs(number->at.x - v.event.x) < std::abs(number->at.x - v.event.x2));
+
+    // The next beam of the list follows, and the field of a later volley is shorter.
+    CHECK(sounds(ui::plan_beams(volley({{.weapon = 3, .count = 1}, back, hit(8)}), nullptr), audio::Effect::beam_22) ==
+          1);
+    v.field_pictures = frames.back().field_pictures;
+    REQUIRE(v.field_pictures >= 10);
+    CHECK(count(ui::plan_beams(v, nullptr), Kind::field) < count(frames, Kind::field));
 }
 
 TEST_CASE("tactical beams: every beam weapon ends, whatever the range", "[ui][tactical]") {

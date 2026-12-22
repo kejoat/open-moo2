@@ -124,8 +124,9 @@ struct TacticalPanelShip {
     // planet: an empty one; its defences.
     enum class Bars : std::uint8_t { ship, monster, planet };
     Bars bars = Bars::ship;
-    int upper_lost = 0;      // hidden pixels from both ends of the upper bar (44 = all)
-    int lower_lost = 0;      // the same of the lower bar of a monster or planet
+    int upper_lost =
+        -1;              // hidden pixels from both ends of the upper bar (44 = all); 0: the frame's edge only, -1: none
+    int lower_lost = 0;  // the same of the lower bar of a monster or planet
     int structure_lost = 0;  // hidden pixels from the left end of a ship's lower bar (44 = all)
     int systems_lost = 0;    // hidden pixels from its right end (44 = all)
     friend bool operator==(const TacticalPanelShip&, const TacticalPanelShip&) = default;

@@ -25,15 +25,19 @@ constexpr int kEntryBurst = 0x01;         // [set][slot][direction]: the flash a
 constexpr int kEntryExplosion = 0x41;     // [slot]
 constexpr int kEntryShield = 0x43;        // [size 0..3][rotation 0..4]
 constexpr int kEntryBall = 0x58;          // at the head of some beams
+constexpr int kEntryField = 0x59;         // as kEntryShield: the field that throws a beam back
 constexpr int kEntryPierced = 0x6D;       // as kEntryShield, a shot got through
 constexpr int kEntryEnveloped = 0x81;     // [size]: the whole ship is covered
 constexpr int kEntryPlanetShield = 0x85;  // [size 4..7][rotation]
 
 constexpr std::array<int, 8> kShieldDiameter{25, 46, 63, 76, 117, 155, 193, 215};
 
+constexpr std::array<int, 4> kFieldDiameter{29, 52, 71, 86};
+
 constexpr std::size_t kSlots = 2;  // beams on the screen at a time
 constexpr int kEntries = 16;       // of a volley's list
 constexpr int kNone = -1;          // a slot without an entry
+constexpr int kWaits = -2;         // a slot that waits for the other one: the next entry is thrown back
 constexpr int kStarts = 9;         // frames a beam has before the next one starts beside it
 constexpr int kNumberStay = 9;     // frames of a damage number
 constexpr int kPoints = 5;         // most fire points of a weapon
@@ -209,15 +213,18 @@ public:
         from_ = {e_.x - v.view_x + e_.centre, e_.y - v.view_y + e_.centre};
         to_ = {e_.x2 - v.view_x + e_.centre2, e_.y2 - v.view_y + e_.centre2};
         spread_range_ = range_of({e_.x, e_.y}, {e_.x2, e_.y2});
-        // A beam that is thrown back is not shown yet (docs/re/tactical-animations.md "Open").
+        field_picture_ = v.field_pictures;
+        palettes_.fill(-1);
         for (const sim::TacticalShot& shot : e_.shots) {
-            if (shots_.size() < kEntries && !shot.reflected) {
+            if (shots_.size() < kEntries) {
                 shots_.push_back(shot);
             }
         }
     }
 
     std::vector<TacticalBeamFrame> run();
+    // The one shot of the volley, thrown back while the pictures of `outer` go on.
+    std::vector<TacticalBeamFrame> run_thrown_back(Plan& outer);
     std::vector<TacticalBeamFrame> run_stack_hit();
     std::vector<TacticalBeamFrame> run_fighters(const std::vector<Point>& units);
 
@@ -227,7 +234,6 @@ private:
         int frame = 0;
         int repeat = 0;
         Point spread{};
-        int palette = -1;
         bool hit = false;     // the head is at the target
         bool firing = false;  // the muzzle flashes
         std::array<bool, kPoints> sounding{};
@@ -265,10 +271,13 @@ private:
     void beam(std::size_t slot, const Look& look, const sim::TacticalShot& s, Point a, Point b, int frame);
     void plain_bolt(int base, const Look& look, const sim::TacticalShot& s, Point a, Point b);
     void fire(std::size_t slot);
+    void throw_back(int entry);
+    void expect_thrown_back();
+    void field();
     void spread(Slot& slot);
-    [[nodiscard]] static int fire_points(int weapon, int count);
+    [[nodiscard]] int fire_points(int weapon, int count) const;
     [[nodiscard]] Point fire_point(int weapon, int count, int index) const;
-    void advance(Slot& slot);
+    void advance(std::size_t slot);
     void after(std::size_t slot);
     void shield();
     void numbers();
@@ -294,6 +303,20 @@ private:
     bool shield_sounds_ = false;
     std::vector<Number> numbers_{};
     TacticalBeamFrame now_{};
+    std::array<int, kSlots> palettes_{};  // whose colours a slot has
+    std::vector<TacticalBeamFrame> out_{};
+
+    // The field that throws beams back: at the target while such a beam is awaited, then at the ship it leaves from.
+    enum class Field : std::uint8_t { none, target, source };
+    [[nodiscard]] static int field_diameter(const TacticalBeamShip& ship) {
+        return kFieldDiameter.at(static_cast<std::size_t>(std::clamp(ship.size, 0, 3)));
+    }
+    Field field_ = Field::none;
+    int field_state_ = 0;    // as shield_state_
+    int field_picture_ = 0;  // never starts again at 0
+    bool field_hit_ = false;
+    bool thrown_back_ = false;  // this plan is one beam that goes back
+    bool again_ = false;        // the picture is drawn again after a beam that went back: not the last one
 };
 
 void Plan::plain_bolt(int base, const Look& look, const sim::TacticalShot& s, Point a, Point b) {
@@ -355,14 +378,22 @@ void Plan::beam(std::size_t slot, const Look& look, const sim::TacticalShot& s, 
     int stop = 0;
     if (s.shield_hit && !s.hull_hit && !pierced_ && !bare_) {
         stop = diameter() / 3;
+    } else if (field_ == Field::target && !s.hull_hit && !pierced_ && !bare_) {
+        stop = field_diameter(v_.to) / 3;
     } else {
         pierced_ = true;
     }
     const Point end = towards(a, b, head - std::min(stop, length - 1));
-    const int tail = whole ? 0 : std::clamp(frame * speed - length, 0, range);
+    int tail = whole ? 0 : std::clamp(frame * speed - length, 0, range);
+    if (field_ == Field::source) {
+        tail += field_diameter(v_.from) / 3;  // it leaves from the edge of the field
+    }
     const Point start = towards(a, b, tail);
     const int base = kBeamColours + 16 * i;
     if (look.mix) {
+        if (field_ == Field::source) {
+            a = start;
+        }
         add_mixed_beam(now_.ops, rng_, {a, b, start, end}, *look.mix, frame, base);
         std::ranges::copy(mixed_colours(*look.mix), now_.colours.begin() + 16 * static_cast<std::ptrdiff_t>(slot));
     } else if (!(start == end)) {
@@ -383,10 +414,12 @@ void Plan::beam(std::size_t slot, const Look& look, const sim::TacticalShot& s, 
     }
     const int reach = diameter() / 2;
     shield_hit_ = s.shield_hit && std::abs(end.x - b.x) <= reach && std::abs(end.y - b.y) <= reach;
+    const int edge = field_diameter(v_.to) / 2;
+    field_hit_ = field_ == Field::target && std::abs(end.x - b.x) <= edge && std::abs(end.y - b.y) <= edge;
 }
 
-int Plan::fire_points(int weapon, int count) {
-    const int n = count < 11 ? 1 : count < 30 ? 2 : count < 60 ? 3 : count < 99 ? 4 : kPoints;
+int Plan::fire_points(int weapon, int count) const {
+    const int n = thrown_back_ || count < 11 ? 1 : count < 30 ? 2 : count < 60 ? 3 : count < 99 ? 4 : kPoints;
     constexpr int kTwin = 0x1B;
     return weapon == kTwin ? std::max(n, 2) : n;
 }
@@ -420,7 +453,7 @@ void Plan::spread(Slot& slot) {
         const int x = axis();
         slot.spread = {x, axis()};
     };
-    if (!s.shield_hit && !s.hull_hit && e_.target != 0 && !e_.at_stack) {
+    if (!s.shield_hit && !s.hull_hit && !s.reflected && e_.target != 0 && !e_.at_stack) {
         const int n = std::min(diameter() / 2, half);
         const int x = rnd(n) - n / 2;
         slot.spread = {x, rnd(n) - n / 2};
@@ -446,8 +479,8 @@ void Plan::fire(std::size_t slot) {
         max_frames_ = 0;
         return;
     }
-    if (!look->mix && k.palette != look->palette && art_ != nullptr) {
-        k.palette = look->palette;
+    if (!look->mix && palettes_.at(slot) != look->palette && art_ != nullptr) {
+        palettes_.at(slot) = look->palette;
         for (std::size_t c = 0; c < 16; ++c) {
             const std::size_t from = static_cast<std::size_t>(look->palette) * 16 + c;
             if (from < art_->colours.size()) {
@@ -455,7 +488,8 @@ void Plan::fire(std::size_t slot) {
             }
         }
     }
-    const int points = e_.ship < 1 || v_.from.owner >= kMonsterOwner ? 1 : fire_points(s.weapon, s.count);
+    const int points =
+        e_.ship < 1 || v_.from.owner >= kMonsterOwner || field_ == Field::source ? 1 : fire_points(s.weapon, s.count);
     for (int p = 0; p < points; ++p) {
         const Point at = fire_point(s.weapon, s.count, p);
         const Point a{from_.x + at.x, from_.y + at.y};
@@ -474,8 +508,32 @@ void Plan::fire(std::size_t slot) {
     }
 }
 
+// The beam after the next one is thrown back: the field lights up at the target.
+void Plan::expect_thrown_back() {
+    if (has(last_entry_ + 1) && shot(last_entry_ + 1).reflected) {
+        field_ = Field::target;
+        field_state_ = 1;
+    }
+}
+
+// The beam goes back to the ship that fired, in pictures of its own; meanwhile the volley stands still.
+void Plan::throw_back(int entry) {
+    TacticalVolley back = v_;
+    std::swap(back.from, back.to);
+    sim::TacticalEvent& e = back.event;
+    std::swap(e.ship, e.target);
+    std::swap(e.x, e.x2);
+    std::swap(e.y, e.y2);
+    std::swap(e.centre, e.centre2);
+    e.shots = {shot(entry)};
+    back.colours = now_.colours;
+    std::ranges::move(Plan(back, art_).run_thrown_back(*this), std::back_inserter(out_));
+}
+
 // The slot's beam is over: again (three pulses) or the next of the list.
-void Plan::advance(Slot& slot) {
+void Plan::advance(std::size_t index) {
+    Slot& slot = slots_.at(index);
+    Slot& other = slots_.at(1 - index);
     --slot.repeat;
     slot.frame = 0;
     if (slot.repeat >= 1) {
@@ -487,8 +545,19 @@ void Plan::advance(Slot& slot) {
         slot.entry = kNone;
         return;
     }
+    if (shot(next).reflected) {
+        if (other.entry == kWaits && (other.hit || slot.entry < 0)) {
+            last_entry_ = next;
+            throw_back(next);
+        } else {
+            slot.entry = kWaits;
+            expect_thrown_back();
+        }
+        return;
+    }
     last_entry_ = next;
     slot.entry = next;
+    expect_thrown_back();
     if ((shot(next).mods & kModThree) != 0) {
         slot.repeat = 3;
     }
@@ -497,9 +566,9 @@ void Plan::advance(Slot& slot) {
 void Plan::after(std::size_t slot) {
     Slot& k = slots_.at(slot);
     const Slot& other = slots_.at(1 - slot);
-    const bool may_start = k.entry < 0 && has(other.entry) && other.frame >= kStarts;
+    const bool may_start = k.entry < 0 && ((has(other.entry) && other.frame >= kStarts) || other.entry == kWaits);
     if (may_start || (k.entry >= 0 && max_frames_ <= k.frame)) {
-        advance(k);
+        advance(slot);
     } else {
         ++k.frame;
     }
@@ -563,6 +632,41 @@ void Plan::shield() {
     now_.ops.push_back(std::move(op));
 }
 
+// The field is drawn as long as its state lasts; the counter of its pictures goes on from volley to volley.
+void Plan::field() {
+    if (field_state_ == 0 || field_ == Field::none) {
+        return;
+    }
+    constexpr int kUsual = 10;
+    const bool at_target = field_ == Field::target;
+    const int frames = art_ != nullptr ? std::max(1, art_->frames(kEntryField)) : kUsual;
+    ++field_picture_;
+    if (field_state_ == 1) {
+        field_state_ = field_picture_ > 3 ? 2 : 1;
+    } else if (field_state_ == 2 && field_picture_ > 6) {
+        if (field_hit_) {
+            field_picture_ = 4;
+        } else {
+            field_state_ = 3;
+        }
+    } else if (field_state_ == 3 && field_picture_ >= frames) {
+        field_state_ = 0;
+        field_ = Field::none;
+        return;
+    }
+    const TacticalBeamShip& ship = at_target ? v_.to : v_.from;
+    const Point middle = at_target ? to_ : from_;
+    Op op;
+    op.kind = Op::Kind::field;
+    op.diameter = field_diameter(ship);
+    op.at = {middle.x - op.diameter / 2, middle.y - op.diameter / 2};
+    op.facing = at_target ? way() : angle_of(to_, from_) / 22 % 16;
+    const int turn = 4 - std::abs(op.facing % 8 - 4);
+    op.entry = kEntryField + std::clamp(ship.size, 0, 3) * 5 + turn;
+    op.frame = field_picture_ % (art_ != nullptr ? std::max(1, art_->frames(op.entry)) : kUsual);
+    now_.ops.push_back(std::move(op));
+}
+
 // The damage of a shot rises from the target when the beam is there.
 void Plan::numbers() {
     for (const Slot& k : slots_) {
@@ -590,7 +694,8 @@ void Plan::numbers() {
         s.damage = -1;
         s.absorbed = -1;
     }
-    for (Number& n : numbers_) {
+    for (std::size_t k = 0; k < numbers_.size(); ++k) {
+        Number& n = numbers_[k];
         const auto show = [&](int value, int dx, bool absorbed) {
             if (value <= 0) {
                 return;
@@ -605,16 +710,53 @@ void Plan::numbers() {
         };
         show(n.damage, 0, false);
         show(n.absorbed, -20, true);
-        ++n.frame;
+        if (++n.frame >= kNumberStay) {
+            // The original steps on after closing the gap: the next number is left out of this picture and waits.
+            numbers_.erase(numbers_.begin() + static_cast<std::ptrdiff_t>(k));
+        }
     }
-    std::erase_if(numbers_, [](const Number& n) { return n.frame >= kNumberStay; });
+}
+
+std::vector<TacticalBeamFrame> Plan::run_thrown_back(Plan& outer) {
+    thrown_back_ = true;
+    rng_ = outer.rng_;
+    balls_ = outer.balls_;
+    numbers_ = std::move(outer.numbers_);
+    field_ = Field::source;
+    field_state_ = outer.field_state_;
+    field_picture_ = outer.field_picture_;
+    // What was drawn of the outer picture is never seen, its sounds are heard.
+    std::vector<Order> sounds = std::exchange(outer.now_.effects, {});
+    auto frames = run();
+    if (!frames.empty()) {
+        std::ranges::copy(frames.front().effects, std::back_inserter(sounds));
+        frames.front().effects = std::move(sounds);
+        frames.front().unseen = 1;
+    }
+    outer.balls_ = balls_;
+    outer.pierced_ = pierced_;
+    outer.palettes_ = palettes_;
+    outer.numbers_ = std::move(numbers_);
+    outer.now_.ops.clear();
+    outer.now_.colours = now_.colours;
+    outer.field_ = Field::none;
+    outer.field_picture_ = field_picture_;
+    outer.field_state_ = 0;
+    outer.shield_state_ = 0;
+    outer.shield_hit_ = false;
+    outer.shield_sounds_ = false;
+    for (Slot& k : outer.slots_) {
+        k.hit = false;
+    }
+    outer.again_ = true;
+    return frames;
 }
 
 std::vector<TacticalBeamFrame> Plan::run() {
-    std::vector<TacticalBeamFrame> out;
     if (shots_.empty()) {
-        return out;
+        return {};
     }
+    std::vector<TacticalBeamFrame>& out = out_;
     slots_[0].entry = 0;
     slots_[0].repeat = (shot(0).mods & kModThree) != 0 ? 3 : 0;
     now_.colours = v_.colours;
@@ -622,6 +764,7 @@ std::vector<TacticalBeamFrame> Plan::run() {
     while (!over && out.size() < kMostFrames) {
         now_.ops.clear();
         now_.effects.clear();
+        again_ = false;
         for (std::size_t k = 0; k < kSlots; ++k) {
             if (slots_.at(k).entry >= 0) {
                 fire(k);
@@ -629,17 +772,21 @@ std::vector<TacticalBeamFrame> Plan::run() {
             after(k);
             if (slots_[0].entry < 0 && slots_[1].entry < 0) {
                 shield_hit_ = false;
+                field_hit_ = false;
             }
         }
-        over = slots_[0].entry < 0 && slots_[1].entry < 0 && shield_state_ == 0 && numbers_.empty();
+        over = slots_[0].entry < 0 && slots_[1].entry < 0 && shield_state_ == 0 && field_state_ == 0 &&
+               numbers_.empty() && !again_;
         if (!e_.at_stack) {
             shield();
+            field();
         }
         numbers();
         now_.balls = balls_;
+        now_.field_pictures = field_picture_;
         out.push_back(now_);
     }
-    return out;
+    return std::move(out_);
 }
 
 std::vector<TacticalBeamFrame> Plan::run_stack_hit() {
