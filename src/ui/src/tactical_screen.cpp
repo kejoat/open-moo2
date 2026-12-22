@@ -926,16 +926,20 @@ void TacticalScreen::advance() {
     const sim::CombatState& c = run_->state.combat;
     const auto ships = c.ships.bytes();
     const auto stacks = c.stacks.bytes();
+    // With the animations on, what is to be seen comes as their frames, also over the end of a round.
+    const bool framed = player_ && !fast_ && run_->state.effects != 0;
     while (battle_->unsupported().empty()) {
         const auto step = battle_->step();
         if (step == sim::TacticalBattle::Step::round_over) {
             result_ = battle_->round_result();
             ++rounds_;
+            finish_if_over();
+            if (framed && !ended_ && !animating()) {
+                continue;
+            }
             break;
         }
-        // A step that shows nothing (a ship that cannot act, the start of a side's turn) needs no pause; with the
-        // animations on, what is to be seen comes as their frames.
-        const bool framed = player_ && run_->state.effects != 0;
+        // A step that shows nothing (a ship that cannot act, the start of a side's turn) needs no pause.
         const bool seen = !framed && (ships != c.ships.bytes() || stacks != c.stacks.bytes());
         if (step == sim::TacticalBattle::Step::waiting || animating() || (seen && !whole_round && !fast_)) {
             break;
