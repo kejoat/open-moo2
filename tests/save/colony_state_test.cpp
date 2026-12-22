@@ -237,6 +237,8 @@ TEST_CASE("colony panel view: the readouts of the colony screen", "[save][colony
     CHECK(v->armour == 2);
     CHECK(v->officer == -1);
     CHECK(v->head.item == -3);
+    CHECK(save::queue_item(parsed(b), kColony, 7).item == 7);
+    CHECK(save::queue_item(parsed(b), kColony, 7).label.empty());
     REQUIRE(v->planets[1].present);
     CHECK_FALSE(v->planets[0].present);
     CHECK(v->planets[1].colony == kColony);

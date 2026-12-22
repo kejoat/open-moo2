@@ -24,6 +24,7 @@
 #include "openmoo2/save/colony_panel.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/player_marks.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/colonist_transport.hpp"
 #include "openmoo2/sim/colony_orders.hpp"
@@ -38,6 +39,10 @@ namespace openmoo2::app {
 namespace {
 
 // E strings of the boxes (docs/re/colony-screen.md "Orders on the screen").
+constexpr std::size_t kEItemDone = 0x39;  // planet, item
+constexpr std::size_t kEFounded = 0x40;   // these three: planet
+constexpr std::size_t kEConquered = 0x41;
+constexpr std::size_t kELiberated = 0x42;
 constexpr std::size_t kEAnnihilateQuestion = 0xB4;
 constexpr std::size_t kESellQuestion = 0x107;
 constexpr std::size_t kENativeStays = 0x17E;
@@ -375,16 +380,65 @@ ui::Transition sell(const VisitPtr& visit, std::uint8_t building, bool satellite
                     });
 }
 
+// ---- notice on entry ----
+
+// What the colony has to tell since its screen was open last: the item it has finished, or that it is new, conquered or
+// set free. It counts as read when the box closes. `recalculated` = the choice about conquered people was made just
+// now: the picture under the box has the new numbers, but no satellites (captures of 2026-12-22).
+ui::Transition entry_notice(const VisitPtr& visit, bool recalculated) {
+    Visit& v = *visit;
+    const std::int16_t code = save::colony_notice(*v.session.save, v.colony);
+    if (code == save::kNoColonyNotice || !v.art || !v.art->panel) {
+        return ui::Transition::stay();
+    }
+    const ui::ColonyPanelTexts& texts = v.art->panel->texts;
+    const std::string planet = texts.planet_name(v.art->panel->view);
+    std::string line;
+    switch (code) {
+        case save::kNoticeFounded:
+            line = v.text(kEFounded, {std::string_view{planet}});
+            break;
+        case save::kNoticeConquered:
+            line = v.text(kEConquered, {std::string_view{planet}});
+            break;
+        case save::kNoticeLiberated:
+            line = v.text(kELiberated, {std::string_view{planet}});
+            break;
+        default: {
+            const std::string item = texts.item_name(save::queue_item(*v.session.save, v.colony, code));
+            line = v.text(kEItemDone, {std::string_view{planet}, std::string_view{item}});
+            break;
+        }
+    }
+    ui::Transition box = notice(v, std::move(line));
+    if (auto* screen = dynamic_cast<ui::NoticeBoxScreen*>(box.next.get())) {
+        screen->set_on_close([visit] {
+            clear_colony_notice(visit->session, visit->colony);
+            visit->hold = false;
+        });
+        if (std::string error; recalculated && load_visit(v, error)) {
+            auto art = std::make_shared<ui::ColonyScreenArt>(*v.art);
+            art->satellites.clear();
+            art->satellite_slot.clear();
+            v.art = std::move(art);
+            v.hold = true;
+            v.show = true;
+            v.stale = true;
+        }
+    }
+    return box;
+}
+
 // ---- conquered people ----
 
-ui::Transition treat_conquered(const VisitPtr& visit, bool annihilate) {
+void treat_conquered(const VisitPtr& visit, bool annihilate) {
     (void)order(*visit, sim::TreatConquered{.colony = visit->colony, .annihilate = annihilate});
     visit->stale = true;
-    return ui::Transition::stay();
 }
 
 // Governments that kill nobody are not asked: their conquered people become citizens.
-ui::Transition ask_conquered(const VisitPtr& visit) {
+// `then` follows the answer.
+ui::Transition ask_conquered(const VisitPtr& visit, const std::function<ui::Transition()>& then) {
     const Visit& v = *visit;
     auto state = save::to_economy_state(*v.session.save, v.session.save_name);
     if (!state) {
@@ -392,10 +446,15 @@ ui::Transition ask_conquered(const VisitPtr& visit) {
         return ui::Transition::stay();
     }
     if (!sim::may_annihilate(*state, v.session.viewer)) {
-        return treat_conquered(visit, false);
+        treat_conquered(visit, false);
+        return then();
     }
     return question(
-        v, v.text(kEAnnihilateQuestion), [visit](bool yes) { return treat_conquered(visit, yes); },
+        v, v.text(kEAnnihilateQuestion),
+        [visit, then](bool yes) {
+            treat_conquered(visit, yes);
+            return then();
+        },
         ui::help::whole_screen(ui::help::kConqueredPeople, ui::HelpLook::colony));
 }
 
@@ -492,7 +551,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
             return sell(visit, building, satellite);
         };
         actions.autobuild = [visit](std::uint16_t, bool on) { return set_autobuild(*visit, on); };
-        actions.conquered = [visit](std::uint16_t) { return ask_conquered(visit); };
+        actions.conquered = [visit](std::uint16_t) { return ask_conquered(visit, ui::Transition::stay); };
         actions.leaders = [visit](std::uint16_t) { return leaders(*visit); };
     }
     const auto shown = [visit]() {
@@ -511,8 +570,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
     };
     screen->set_actions(std::move(actions));
     screen->set_enter_clicks(session.game_mode == save::SidecarMode::classic);
-    if (own && question_on_entry(*visit)) {
-        screen->set_opening([visit] { return ask_conquered(visit); });
+    if (own) {
+        screen->set_opening([visit] {
+            return question_on_entry(*visit) ? ask_conquered(visit, [visit] { return entry_notice(visit, true); })
+                                             : entry_notice(visit, false);
+        });
     }
     screen->set_close_handler([visit](std::uint16_t) { tidy_up(*visit); });
     // The screen is rebuilt from the game after every command.

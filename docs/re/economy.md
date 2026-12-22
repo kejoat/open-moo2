@@ -376,8 +376,8 @@ for the colony's planet, the colony is destroyed (effect).
 - Not modelled: ship completion (new ship, design cost), the automatic builder (picks the next item), queue editing
   (closing gaps, deleting items), the building routine's own effects, messages. The player's queue edits and BUY are
   the commands of [`build-queue.md`](build-queue.md) (#184). Found there (2026-12-16): after a turn the original's saves
-  hold -1 in +0x123 although this step writes the completed item (something later clears it, hypothesis: the turn
-  report); the spy routine (a finished spy joins the home pool, player byte +0xE57 + own number, refund of 100 BC only at 63) is ported in the turn loop since #141 part 5, and +0x123 is cleared by the colony screen's "item completed" notice (a UI step, not the turn).
+  hold -1 in +0x123 although this step writes the completed item (cleared by the notice on entry of the colony screen,
+  [`colony-screen.md`](colony-screen.md)); the spy routine (a finished spy joins the home pool, player byte +0xE57 + own number, refund of 100 BC only at 63) is ported in the turn loop since #141 part 5.
 
 ### Checks
 

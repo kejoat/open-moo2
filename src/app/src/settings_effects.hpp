@@ -28,6 +28,9 @@ namespace openmoo2::app {
 // The colony screen of `colony` opens: the running game notes it as the last one of its star.
 void note_colony_opened(Session& session, std::uint16_t colony);
 
+// The player has read what the colony screen told on entry (docs/re/colony-screen.md "Notice on entry").
+void clear_colony_notice(Session& session, std::uint16_t colony);
+
 // Where the information screen keeps its page and graphs: the player record of the running game.
 [[nodiscard]] ui::InfoScreen::Keep keep_info_screen(Session& session);
 

@@ -85,6 +85,21 @@ void note_colony_opened(SaveFile& save, std::size_t colony, int empire) {
     }
 }
 
+std::int16_t colony_notice(const SaveFile& save, std::size_t colony) noexcept {
+    return colony < save.colonies.size() ? save.colonies[colony].queue[kColonyNoticeSlot] : kNoColonyNotice;
+}
+
+void clear_colony_notice(SaveFile& save, std::size_t colony) noexcept {
+    if (colony < save.colonies.size()) {
+        // A save is written from the decoded words over the raw record: both have to change.
+        constexpr std::size_t kNoticeOffset = 0x123;
+        save::Colony& c = save.colonies[colony];
+        c.queue[kColonyNoticeSlot] = kNoColonyNotice;
+        c.raw[kNoticeOffset] = 0xFF;
+        c.raw[kNoticeOffset + 1] = 0xFF;
+    }
+}
+
 void note_first_colonies(SaveFile& save, int empire) {
     const std::size_t stars = std::min<std::size_t>(save.star_count, save.stars.size());
     for (std::size_t s = 0; s < stars; ++s) {

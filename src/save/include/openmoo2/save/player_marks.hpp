@@ -15,7 +15,9 @@ namespace openmoo2::save {
 
 inline constexpr std::size_t kPlayerInfoScreenOffset = 0xE5F;  // bits 0..3 the graphs, 4..6 the page
 inline constexpr std::size_t kStarLastColonyOffset = 0x17;     // i8 per empire: an orbit (0..4), other = none
-inline constexpr std::size_t kColonyOutpostOffset = 0x06;      // not 0 = an outpost
+inline constexpr std::size_t kColonyNoticeSlot =
+    7;  // of a colony's queue words: the last completed item or a code below
+inline constexpr std::size_t kColonyOutpostOffset = 0x06;  // not 0 = an outpost
 
 // A click on a graph button writes the four graph bits, leaving the screen writes the page; bit 7 stays as it is.
 void set_info_graphs(SaveFile& save, int empire, const std::array<bool, 4>& graphs);
@@ -27,6 +29,14 @@ void set_info_page(SaveFile& save, int empire, std::size_t page);
 [[nodiscard]] std::optional<std::uint16_t> colony_to_open(SaveFile& save, std::size_t star, int empire);
 // The colony screen opens: notes the colony's orbit for its star. Nothing happens for an outpost.
 void note_colony_opened(SaveFile& save, std::size_t colony, int empire);
+// What the colony screen tells when it opens: an item that is done (its queue code) or one of the codes below.
+inline constexpr std::int16_t kNoColonyNotice = -1;
+inline constexpr std::int16_t kNoticeFounded = -39;
+inline constexpr std::int16_t kNoticeConquered = -40;
+inline constexpr std::int16_t kNoticeLiberated = -41;
+[[nodiscard]] std::int16_t colony_notice(const SaveFile& save, std::size_t colony) noexcept;
+// The player has read it.
+void clear_colony_notice(SaveFile& save, std::size_t colony) noexcept;
 // A new game that starts with the switch on: no star has an orbit noted (-1) but those with a colony of `empire`.
 void note_first_colonies(SaveFile& save, int empire);
 

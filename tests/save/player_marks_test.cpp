@@ -95,6 +95,21 @@ TEST_CASE("player marks: the colony looked at last opens, else the first one tha
     CHECK_FALSE(save::colony_to_open(s, kStar, 8));
 }
 
+TEST_CASE("player marks: the notice of a colony is read once, also in the written save (#315)", "[save][marks]") {
+    save::SaveFile s = game();
+    s.colonies[6].queue = {-2, 11, 12, 13, 14, 15, 16, 21};
+    CHECK(save::colony_notice(s, 6) == 21);
+    save::clear_colony_notice(s, 6);
+    CHECK(save::colony_notice(s, 6) == save::kNoColonyNotice);
+    const auto bytes = save::serialize_save(s);
+    REQUIRE(bytes.has_value());
+    const auto parsed = save::parse_save(*bytes, "s.gam");
+    REQUIRE(parsed.has_value());
+    CHECK(parsed->colonies[6].queue == std::array<std::int16_t, 8>{-2, 11, 12, 13, 14, 15, 16, -1});
+    CHECK(save::colony_notice(s, s.colonies.size()) == save::kNoColonyNotice);
+    save::clear_colony_notice(s, s.colonies.size());  // nothing happens
+}
+
 TEST_CASE("player marks: a new game notes the first colonies of the player only", "[save][marks]") {
     save::SaveFile s = game();
     found(s, 6, 0, 3);

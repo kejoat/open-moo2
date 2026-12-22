@@ -391,11 +391,18 @@ then the colony is recalculated. The governments 4 and 5 are not asked: they alw
 killing can be ended; a colony at 3 is never asked again. *Verified* with saves before and after for four cases (order `TreatConquered`). When the last conquered
 colonist is gone the state goes back to 4 ([`economy.md`](economy.md)).
 
+**Notice on entry** (0xc035e, only called by the colony screen; #315): colony +0x123 holds what the colony has to tell: the
+queue code of the item the turn completed with nothing behind it in the queue (E 0x39 with planet and item; also a refit, a ship, and -3 = the
+housing is full), or -39 colonised (E 0x40), -40 conquered (E 0x41), -41 set free (E 0x42). When the player's own colony screen opens, also by the
+next / previous buttons, a notice box tells it, after the question about conquered people. Closing the box writes -1; until then the code stays, so
+a save made before the colony was looked at still has it. When the question was answered just before, the picture under the notice
+has the new numbers but no satellites. *Verified* 2026-12-22 in the running game: the memory before and after the box, 27 pictures (nine codes, a refit,
+governments, both answers) equal but for the flashing orbit marker, and the save after a whole turn.
+
 ## Not yet covered
 
 - The shortage icon of the production rows (outlined shipped-in picture) and the industry icons of the food row: from the
   code, no capture yet.
-- The notices about what was just finished (E 0x39, 0x40..0x42 from colony +0x123) when the screen opens (#257).
 - Planets without a colony (`display_mode` 2) and AI colonies viewed through a scan. The galaxy-map box (`display_mode` 1) is never reached in 1.31:
   its field is not registered.
 

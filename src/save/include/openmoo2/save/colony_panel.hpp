@@ -15,6 +15,9 @@ namespace openmoo2::save {
 // The colony must be a used slot (the callers checked it with to_colony_view).
 [[nodiscard]] sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std::uint16_t colony);
 
+// Name and look of `item`, a queue code or the last completed item of `colony`; no cost and no time.
+[[nodiscard]] sim::QueueHead queue_item(const SaveFile& save, std::uint16_t colony, std::int16_t item);
+
 // The planet's place among the star's planets: the occupied orbit slots up to and including its own (1-based).
 [[nodiscard]] std::size_t planet_place(const Star& star, std::uint16_t planet) noexcept;
 

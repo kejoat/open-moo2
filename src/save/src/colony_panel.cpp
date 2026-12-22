@@ -74,10 +74,10 @@ std::size_t planet_place(const Star& star, std::uint16_t planet) noexcept {
     return place;
 }
 
-sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std::uint16_t colony) {
+sim::QueueHead queue_item(const SaveFile& save, std::uint16_t colony, std::int16_t item) {
     const Colony& c = save.colonies[colony];
     sim::QueueHead out;
-    out.item = s16_at(c.raw, kQueue);
+    out.item = item;
     const int q = out.item;
     if (q <= kFirstShipCode) {
         const auto ship = static_cast<std::size_t>(kFirstShipCode - q);
@@ -99,6 +99,13 @@ sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std
             out.label.push_back(static_cast<char>(player.raw[k]));
         }
     }
+    return out;
+}
+
+sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std::uint16_t colony) {
+    const Colony& c = save.colonies[colony];
+    sim::QueueHead out = queue_item(save, colony, s16_at(c.raw, kQueue));
+    const int q = out.item;
     // Turns until the item is done (the original's turn count: 1 once bought, "never" without industry).
     out.cost = static_cast<std::int16_t>(economy.item_cost(colony, q));
     out.progress = s16_at(c.raw, kProgress);

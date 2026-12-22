@@ -96,6 +96,10 @@ void note_colony_opened(Session& session, std::uint16_t colony) {
     mark(session, [&](save::SaveFile& game) { save::note_colony_opened(game, colony, session.viewer); });
 }
 
+void clear_colony_notice(Session& session, std::uint16_t colony) {
+    mark(session, [&](save::SaveFile& game) { save::clear_colony_notice(game, colony); });
+}
+
 ui::InfoScreen::Keep keep_info_screen(Session& session) {
     return {.graphs =
                 [&session](const std::array<bool, sim::kHistoryGraphs>& graphs) {
