@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The pages of the encyclopedia (#305, docs/design/encyclopedia.md). A plain model: the app fills it at run time from
+// the player's own data (names, texts, pictures) and the rule tables of the running game (numbers). Texts are in the
+// codes of the game's fonts, `key` is UTF-8 for searching and sorting.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/formats/palette_entry.hpp"
+#include "openmoo2/render/sprite.hpp"
+
+namespace openmoo2::ui {
+
+enum class BookArea : std::uint8_t { technologies, buildings, ship_parts, planets, races, abilities, how_to, rules };
+inline constexpr std::size_t kBookAreaCount = 8;
+[[nodiscard]] std::string_view book_area_word(BookArea area, Language language) noexcept;
+// The areas whose pages stand in the order of their names; the others keep the order of the data.
+[[nodiscard]] bool book_area_sorted(BookArea area) noexcept;
+
+struct BookFact {
+    std::string label{};
+    std::string value{};
+};
+struct BookLink {
+    std::string label{};
+    std::size_t page = 0;
+};
+struct BookPage {
+    BookArea area = BookArea::technologies;
+    std::string name{};  // font codes
+    std::string key{};   // UTF-8, searched
+    std::string text{};  // font codes, the newlines of the data
+    std::vector<BookFact> facts{};
+    std::vector<BookLink> links{};
+    std::shared_ptr<const render::Sprite> picture{};
+    std::optional<formats::PalettePart> palette{};  // the picture's own colours
+    std::uint16_t record = 0;                       // the help record it shows, 0 = none
+};
+
+struct Book {
+    std::vector<BookPage> pages{};
+    // The pages of an area in the order the list shows them.
+    [[nodiscard]] std::vector<std::size_t> in_area(BookArea area) const;
+    // The pages whose name holds `query` (UTF-8): those that begin with it first, then by name.
+    [[nodiscard]] std::vector<std::size_t> matches(std::string_view query) const;
+    // The page of a help record; the first one in the order of the areas.
+    [[nodiscard]] std::optional<std::size_t> page_of_record(std::uint16_t record) const noexcept;
+};
+
+}  // namespace openmoo2::ui

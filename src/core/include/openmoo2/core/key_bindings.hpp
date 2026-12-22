@@ -42,6 +42,7 @@ enum class KeyScope : std::uint8_t {
     fleets,       // the fleet panel and the fleets screen
     lists,        // a colony, its build screen, the colonies list
     orders,       // the map and every screen where orders are given
+    book,         // the main screens and the help boxes over them
 };
 
 struct KeyAction {
@@ -52,7 +53,7 @@ struct KeyAction {
     std::array<KeyScope, 2> scope;
 };
 
-inline constexpr std::array<KeyAction, 30> kKeyActions{{
+inline constexpr std::array<KeyAction, 31> kKeyActions{{
     {"help", "List of keys", "Liste der Tasten", {key_f(1), {}}, {KeyScope::help, KeyScope::help}},
     {"colonies", "Colonies", "Kolonien", {key_of('c'), key_f(2)}, {KeyScope::map, KeyScope::main}},
     {"planets", "Planets", "Planeten", {key_of('p'), key_f(3)}, {KeyScope::map, KeyScope::main}},
@@ -107,6 +108,7 @@ inline constexpr std::array<KeyAction, 30> kKeyActions{{
     {"build_lists", "Build lists", "Baulisten", {key_of('q'), {}}, {KeyScope::lists, KeyScope::lists}},
     {"undo", "Take back an order", "Befehl zurücknehmen", {key_of('u'), {}}, {KeyScope::orders, KeyScope::orders}},
     {"replay", "Watch the game again", "Spiel noch einmal ansehen", {key_of('v'), {}}, {KeyScope::map, KeyScope::map}},
+    {"encyclopedia", "Encyclopedia", "Enzyklopädie", {key_of('h'), {}}, {KeyScope::book, KeyScope::book}},
 }};
 
 // The player's keys of every action, two per action; the default is the program's own.

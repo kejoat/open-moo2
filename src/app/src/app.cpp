@@ -36,6 +36,7 @@
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/first_start.hpp"
 #include "openmoo2/app/game_menu.hpp"
@@ -4035,7 +4036,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     stack.set_help_opener([&session](std::size_t record, ui::HelpLook look) {
         // The Remake wraps the lines of a table text that use no column; Classic keeps the original's single line.
         const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
-        return session.assets ? ui::open_help_window(*session.assets, record, look, !classic) : nullptr;
+        std::unique_ptr<ui::Screen> out;
+        if (session.assets) {
+            out = ui::open_help_window(*session.assets, record, look, !classic);
+            add_book_button(session, out.get(), record);
+        }
+        return out;
     });
     stack.push(std::move(base));
     if (session.game_end) {

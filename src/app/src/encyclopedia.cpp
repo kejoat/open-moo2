@@ -1,0 +1,567 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/encyclopedia.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <map>
+#include <set>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/content/new_game_data.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/encyclopedia_screen.hpp"
+#include "openmoo2/ui/help_window.hpp"
+#include "openmoo2/ui/planet_words.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+using ui::BookArea;
+using ui::BookPage;
+
+// Numbers of help records (docs/re/formats/lbx-text.md "Help records"): the technologies have the number of the
+// application; these ranges are the other subjects of the encyclopedia.
+constexpr std::uint16_t kHowToFirst = 212, kHowToLast = 227;
+constexpr std::uint16_t kModFirst = 228, kModLast = 240;
+// Record 338 heads the chain of the planets list's column helps: its button leads to the first of them.
+constexpr std::uint16_t kPlanetColumns = 338;
+constexpr std::uint16_t kPlanetFirst = 339, kPlanetLast = 342;
+constexpr std::uint16_t kClimateRecord = 339, kMineralRecord = 341, kSizeRecord = 342;
+constexpr std::uint16_t kStatFirst = 443, kAbilityFirst = 452, kGovernmentFirst = 474, kPickLast = 477;
+constexpr std::uint16_t kRaceFirst = 630, kRaceLast = 642;
+constexpr std::size_t kHelpCategories = 14;  // the category lists of the help archive that hold technologies
+constexpr std::size_t kListRecord = 84, kListTitle = 80, kTableHeader = 4;
+constexpr std::size_t kAppNameBase = 83;
+constexpr int kKnownFromStart = 0;
+
+// The data's text in the fonts' codes as UTF-8 for searching and sorting: the German fonts keep their own letters on
+// ASCII symbols (docs/re/formats/lbx-text.md "Letters beyond ASCII").
+std::string key_of(std::string_view text, bool german_data) {
+    constexpr std::array<std::pair<char, std::string_view>, 7> kGerman{
+        {{']', "Ä"}, {'{', "Ö"}, {'$', "Ü"}, {'[', "ä"}, {'}', "ö"}, {'#', "ü"}, {'|', "ß"}}};
+    std::string out;
+    for (const char c : text) {
+        const auto u = static_cast<unsigned char>(c);
+        if (u < 0x20 || u >= 0x80) {
+            continue;  // soft hyphens and colour codes have no letter
+        }
+        const auto g = std::ranges::find(kGerman, c, &std::pair<char, std::string_view>::first);
+        if (german_data && g != kGerman.end()) {
+            out += g->second;
+        } else {
+            out += c;
+        }
+    }
+    return out;
+}
+
+// A text of our own, in the fonts' codes.
+std::string own(std::string_view utf8) {
+    return render::utf8_to_font_text(utf8);
+}
+
+class Builder {
+public:
+    explicit Builder(Session& session)
+        : session_(session),
+          assets_(*session.assets),
+          rules_(*session.rules),
+          german_data_(session.assets->language() == 1) {}
+
+    Expected<std::shared_ptr<const ui::Book>, std::string> build() {
+        auto names = assets_.tech_names();
+        if (!names) {
+            return Unexpected<std::string>{names.error()};
+        }
+        names_ = std::move(*names);
+        technologies();
+        buildings();
+        ship_parts();
+        planets();
+        races_and_abilities();
+        how_to();
+        own_rules();
+        link();
+        if (book_.pages.empty()) {
+            return Unexpected<std::string>{"encyclopedia: no page could be made from the data"};
+        }
+        return std::shared_ptr<const ui::Book>{std::make_shared<ui::Book>(std::move(book_))};
+    }
+
+private:
+    [[nodiscard]] std::string tr(std::string_view english, std::string_view german) const {
+        return own(session_.language == Language::german ? german : english);
+    }
+    [[nodiscard]] std::string name_at(std::size_t index) const {
+        return index < names_->size() ? (*names_)[index] : std::string{};
+    }
+    [[nodiscard]] std::string app_name(int app) const { return name_at(kAppNameBase + static_cast<std::size_t>(app)); }
+
+    // The page of help record `record`; false when the record is missing or says nothing.
+    bool record_page(BookPage& page, std::uint16_t record) {
+        auto read = assets_.help_record(record);
+        if (!read) {
+            OPENMOO2_LOG_DEBUG("app", "encyclopedia: help record {}: {}", record, read.error());
+            return false;
+        }
+        page.record = record;
+        page.text = std::move(read->text);
+        if (page.name.empty()) {
+            page.name = std::move(read->title);
+        }
+        return !page.name.empty() && !page.text.empty();
+    }
+
+    void picture(BookPage& page, std::string_view archive, std::size_t entry) {
+        auto header = assets_.picture(archive, entry);
+        auto sprite = assets_.sprite(archive, entry);
+        if (header && sprite) {
+            page.picture = std::move(*sprite);
+            page.palette = (*header)->palette;
+        }
+    }
+
+    std::size_t add(BookPage page) {
+        page.key = key_of(page.name, german_data_);
+        book_.pages.push_back(std::move(page));
+        return book_.pages.size() - 1;
+    }
+
+    // The technologies the original's own reference lists (the category lists of the help archive).
+    [[nodiscard]] std::set<int> listed_apps() {
+        std::set<int> out;
+        for (std::size_t k = 1; k <= kHelpCategories; ++k) {
+            auto bytes = assets_.help_entry(k);
+            if (!bytes) {
+                continue;
+            }
+            for (std::size_t at = kTableHeader; at + kListRecord <= bytes->size(); at += kListRecord) {
+                const std::span<const std::uint8_t> raw = bytes->subspan(at + kListTitle, 3);
+                const auto index = static_cast<int>(raw[0] | (raw[1] << 8U) | (raw[2] << 16U));
+                if (index > 0 && index < sim::kResearchApps) {
+                    out.insert(index);
+                }
+            }
+        }
+        return out;
+    }
+
+    void technologies() {
+        const sim::ResearchRules& r = rules_.research;
+        for (const int app : listed_apps()) {
+            BookPage page{.area = BookArea::technologies};
+            if (!record_page(page, static_cast<std::uint16_t>(app))) {
+                continue;
+            }
+            picture(page, "APP_PICS.LBX", static_cast<std::size_t>(app));
+            research_facts(page, app);
+            tech_page_[app] = add(std::move(page));
+        }
+        for (const auto& [app, at] : tech_page_) {
+            const int field = r.app_field[static_cast<std::size_t>(app)];
+            if (field <= kKnownFromStart || field >= sim::kFirstRepeatField) {
+                continue;
+            }
+            for (const int other : r.field_apps[static_cast<std::size_t>(field)]) {
+                if (const auto found = tech_page_.find(other); other != app && found != tech_page_.end()) {
+                    book_.pages[at].links.push_back(
+                        {tr("Same field: ", "Selbes Gebiet: ") + book_.pages[found->second].name, found->second});
+                }
+            }
+        }
+    }
+
+    void research_facts(BookPage& page, int app) {
+        const sim::ResearchRules& r = rules_.research;
+        const int field = r.app_field[static_cast<std::size_t>(app)];
+        if (field < 0 || field >= sim::kResearchFields) {
+            page.facts.push_back({tr("Research:", "Forschung:"), tr("cannot be researched", "nicht erforschbar")});
+        } else if (field == kKnownFromStart) {
+            page.facts.push_back({tr("Research:", "Forschung:"), tr("known from the start", "von Beginn an bekannt")});
+        } else {
+            page.facts.push_back({tr("Field:", "Gebiet:"), name_at(static_cast<std::size_t>(field))});
+            std::string cost = std::format("{} RP", r.field_cost[static_cast<std::size_t>(field)]);
+            if (field >= sim::kFirstRepeatField) {
+                cost += std::format(", +{} RP", r.hyper_step) + tr(" per level", " je Stufe");
+            }
+            page.facts.push_back({tr("Research:", "Forschung:"), cost});
+        }
+    }
+
+    void buildings() {
+        const sim::EconomyRules& economy = rules_.economy;
+        for (std::size_t id = 1; id < sim::kEconomyBuildingIds - 1; ++id) {
+            const std::uint16_t record = sim::kBuildingHelpRecord[id];
+            BookPage page{.area = BookArea::buildings, .name = name_at(sim::kBuildingNameBase + id)};
+            if (record == 0 || page.name.empty() || !record_page(page, record)) {
+                continue;
+            }
+            page.facts.push_back({tr("Cost:", "Kosten:"), std::format("{} BC", economy.building_cost[id])});
+            page.facts.push_back({tr("Upkeep:", "Unterhalt:"),
+                                  std::format("{} BC", economy.building_upkeep[id]) + tr(" per turn", " je Spielzug")});
+            const int tech = id < rules_.ai.building_tech.size() ? rules_.ai.building_tech[id] : 0;
+            if (tech > 0 && tech < sim::kResearchApps) {
+                research_facts(page, tech);
+                picture(page, "APP_PICS.LBX", static_cast<std::size_t>(tech));
+            }
+            const std::size_t at = add(std::move(page));
+            enables(tech, at);
+        }
+    }
+
+    // A link from a technology's page to what it gives, and back.
+    void enables(int tech, std::size_t page) {
+        const auto found = tech_page_.find(tech);
+        if (found == tech_page_.end()) {
+            return;
+        }
+        const std::string what = book_.pages[page].area == BookArea::buildings ? tr("Building: ", "Gebäude: ")
+                                                                               : tr("Ship part: ", "Schiffsteil: ");
+        book_.pages[found->second].links.push_back({what + book_.pages[page].name, page});
+        book_.pages[page].links.push_back(
+            {tr("Technology: ", "Technologie: ") + book_.pages[found->second].name, found->second});
+    }
+
+    // One part of a ship: named after its technology, described by that technology's record.
+    void part(int tech, std::string_view english, std::string_view german, std::vector<ui::BookFact> facts) {
+        if (tech <= 0 || tech >= sim::kResearchApps) {
+            return;
+        }
+        BookPage page{.area = BookArea::ship_parts, .name = app_name(tech)};
+        if (page.name.empty() || !record_page(page, static_cast<std::uint16_t>(tech))) {
+            return;
+        }
+        page.record = 0;  // the help record belongs to the technology's page
+        picture(page, "APP_PICS.LBX", static_cast<std::size_t>(tech));
+        page.facts.push_back({tr("Kind:", "Art:"), tr(english, german)});
+        std::ranges::move(facts, std::back_inserter(page.facts));
+        const std::size_t at = add(std::move(page));
+        enables(tech, at);
+    }
+
+    // The values of the six hull classes as one: "5 to 200".
+    [[nodiscard]] std::string by_hull(std::span<const std::int32_t> values) const {
+        const auto [low, high] = std::ranges::minmax(values);
+        return low == high ? std::format("{}", low) : std::format("{}{}{}", low, tr(" to ", " bis "), high);
+    }
+    [[nodiscard]] std::vector<ui::BookFact> hull_sizes(std::span<const std::int32_t> row) const {
+        return {{tr("Space by hull:", "Platz je Rumpf:"), by_hull(row.subspan(1, 6))},
+                {tr("Cost by hull:", "Kosten je Rumpf:"), by_hull(row.subspan(7, 6))}};
+    }
+
+    void ship_parts() {
+        const sim::DesignRules& d = rules_.design;
+        constexpr std::array<std::pair<std::string_view, std::string_view>, 6> kKinds{
+            {{"beam weapon", "Strahlenwaffe"},
+             {"missile", "Rakete"},
+             {"torpedo", "Torpedo"},
+             {"bomb", "Bombe"},
+             {"fighters", "Jäger"},
+             {"special weapon", "Sonderwaffe"}}};
+        for (std::size_t row = 1; row < sim::kDesignWeapons; ++row) {
+            const auto& w = d.weapon[row];
+            const auto kind = static_cast<std::size_t>(std::clamp<std::int32_t>(w[1], 0, 5));
+            std::vector<ui::BookFact> facts{{tr("Space:", "Platz:"), std::format("{}", w[2])},
+                                            {tr("Cost:", "Kosten:"), std::format("{} BC", w[3])}};
+            if (w[5] > 0) {
+                facts.push_back({tr("Highest damage:", "Höchster Schaden:"), std::format("{}", w[5])});
+            }
+            part(w[0], kKinds[kind].first, kKinds[kind].second, std::move(facts));
+        }
+        std::set<int> specials;  // two rows of the table share a technology and so a name: one page
+        for (std::size_t row = 0; row < sim::kDesignSpecials; ++row) {
+            const std::span<const std::int32_t> values{d.special[row].data(), d.special[row].size()};
+            if (specials.insert(values[0]).second) {
+                part(values[0], "special system", "Sondersystem", hull_sizes(values));
+            }
+        }
+        for (std::size_t row = 0; row < sim::kDesignShields; ++row) {
+            const std::span<const std::int32_t> values{d.shield[row].data(), d.shield[row].size()};
+            part(values[0], "shield", "Schild", hull_sizes(values));
+        }
+        for (std::size_t row = 0; row < sim::kDesignComputers; ++row) {
+            const std::span<const std::int32_t> s{d.computer[row].data(), d.computer[row].size()};
+            part(s[0], "computer", "Computer",
+                 {{tr("Attack:", "Angriff:"), std::format("+{} %", s[7])},
+                  {tr("Cost:", "Kosten:"), by_hull(s.subspan(1, 6))}});
+        }
+        for (std::size_t row = 0; row < sim::kDesignDrives; ++row) {
+            const std::span<const std::int32_t> s{d.drive[row].data(), d.drive[row].size()};
+            part(s[0], "drive", "Antrieb",
+                 {{tr("Speed:", "Tempo:"), std::format("{} ", s[25]) + tr("parsecs per turn", "Parsec je Spielzug")}});
+        }
+        for (std::size_t row = 0; row < sim::kDesignArmours; ++row) {
+            const auto& a = d.armour[row];
+            part(a[0], "armour", "Panzerung", {{tr("Hit points:", "Trefferpunkte:"), std::format("+{} %", a[1])}});
+        }
+        for (std::size_t row = 0; row < sim::kDesignFuels; ++row) {
+            const auto& f = d.fuel[row];
+            part(f[0], "fuel cells", "Treibstoffzellen",
+                 {{tr("Range:", "Reichweite:"), std::format("{} ", f[1]) + tr("parsecs", "Parsec")}});
+        }
+        for (std::uint16_t record = kModFirst; record <= kModLast; ++record) {
+            BookPage page{.area = BookArea::ship_parts};
+            if (record_page(page, record)) {
+                page.facts.push_back({tr("Kind:", "Art:"), tr("weapon modification", "Waffenumbau")});
+                add(std::move(page));
+            }
+        }
+    }
+
+    [[nodiscard]] std::string word(std::size_t e_string) {
+        auto strings = assets_.e_strings();
+        if (!strings) {
+            return {};
+        }
+        const auto found = (*strings)->at(e_string);
+        return found ? std::string{*found} : std::string{};
+    }
+
+    void planets() {
+        const sim::EconomyRules& e = rules_.economy;
+        for (std::uint16_t record = kPlanetFirst; record <= kPlanetLast; ++record) {
+            BookPage page{.area = BookArea::planets};
+            if (!record_page(page, record)) {
+                continue;
+            }
+            if (record == kClimateRecord) {
+                for (std::size_t c = 0; c < e.climate_food.size(); ++c) {
+                    page.facts.push_back({word(ui::kPlanetClimateWords[c]) + ":",
+                                          tr("food ", "Nahrung ") + std::format("{}", e.climate_food[c]) +
+                                              tr(", population ", ", Bevölkerung ") +
+                                              std::format("{} %", e.climate_pop_percent[c])});
+                }
+            } else if (record == kMineralRecord) {
+                for (std::size_t m = 0; m < e.mineral_industry.size(); ++m) {
+                    page.facts.push_back({word(ui::kPlanetMineralWords[m]) + ":",
+                                          std::format("{} ", e.mineral_industry[m]) +
+                                              tr("industry per worker", "Industrie je Arbeiter")});
+                }
+            } else if (record == kSizeRecord) {
+                for (std::size_t s = 0; s < e.size_pop_base.size(); ++s) {
+                    page.facts.push_back(
+                        {word(ui::kPlanetSizeWords[s]) + ":",
+                         tr("population base ", "Grundbevölkerung ") + std::format("{}", e.size_pop_base[s])});
+                }
+            }
+            add(std::move(page));
+        }
+    }
+
+    [[nodiscard]] std::string cost_in_picks(std::int32_t cost) const {
+        return std::format("{} ", cost) + tr("picks", "Punkte");
+    }
+
+    void races_and_abilities() {
+        const sim::RaceRules& r = rules_.race;
+        std::map<std::uint16_t, std::size_t> picks;  // help record -> page
+        for (std::uint16_t record = kStatFirst; record <= kPickLast; ++record) {
+            BookPage page{.area = BookArea::abilities};
+            if (!record_page(page, record)) {
+                continue;
+            }
+            if (record < kAbilityFirst) {
+                const auto g = static_cast<std::size_t>(record - kStatFirst);
+                const bool tenths = r.stat_amount[g][0] != 0;
+                for (std::size_t v = 0; v < 3; ++v) {
+                    const std::int32_t a = r.stat_amount[g][v + 1];
+                    const std::string amount = tenths ? std::format("{:+.1f}", a / 10.0) : std::format("{:+}", a);
+                    page.facts.push_back({amount + ":", cost_in_picks(r.stat_cost[g][v])});
+                }
+            } else if (record < kGovernmentFirst) {
+                page.facts.push_back({tr("Cost:", "Kosten:"), cost_in_picks(r.ability_cost[record - kAbilityFirst])});
+            } else {
+                page.facts.push_back(
+                    {tr("Cost:", "Kosten:"), cost_in_picks(r.government_cost[record - kGovernmentFirst])});
+            }
+            picks[record] = add(std::move(page));
+        }
+        auto data = content::load_new_game_data(*session_.files);
+        if (!data) {
+            OPENMOO2_LOG_WARN("app", "encyclopedia: {}", data.error());
+        }
+        for (std::uint16_t record = kRaceFirst; record <= kRaceLast; ++record) {
+            const auto race = static_cast<std::size_t>(record - kRaceFirst);
+            BookPage page{.area = BookArea::races};
+            if (!record_page(page, record)) {
+                continue;
+            }
+            const std::size_t at = add(std::move(page));
+            if (!data || race >= data->picks.size()) {
+                continue;
+            }
+            // What the race starts with (the race selection screen shows the same).
+            const sim::PickBlock& block = data->picks[race];
+            const auto has = [&](std::uint16_t wanted) {
+                const auto found = picks.find(wanted);
+                if (found == picks.end()) {
+                    return;
+                }
+                book_.pages[at].links.push_back({book_.pages[found->second].name, found->second});
+                book_.pages[found->second].links.push_back({tr("Race: ", "Volk: ") + book_.pages[at].name, at});
+            };
+            for (std::size_t k = 1; k < block.size() && k <= 9; ++k) {
+                if (block[k] != 0) {
+                    has(static_cast<std::uint16_t>(kStatFirst + k - 1));
+                }
+            }
+            for (std::size_t k = 10; k < block.size() && k < 31; ++k) {
+                if (block[k] == 0) {
+                    continue;
+                }
+                // The one byte of the home world stands for two abilities of the list: rich and poor.
+                const std::size_t skip = k > 15 || (k == 15 && static_cast<std::int8_t>(block[k]) < 0) ? 1 : 0;
+                has(static_cast<std::uint16_t>(kAbilityFirst + k - 10 + skip));
+            }
+            has(static_cast<std::uint16_t>(kGovernmentFirst + static_cast<std::uint8_t>(block[0]) / 2));
+        }
+    }
+
+    void how_to() {
+        for (std::uint16_t record = kHowToFirst; record <= kHowToLast; ++record) {
+            BookPage page{.area = BookArea::how_to};
+            if (record_page(page, record)) {
+                add(std::move(page));
+            }
+        }
+    }
+
+    // Our own short explanations: only facts marked as verified in docs/re, numbers from the rule tables.
+    void rule(std::string_view english, std::string_view german, std::string text_english, std::string text_german,
+              std::vector<ui::BookFact> facts = {}) {
+        BookPage page{.area = BookArea::rules};
+        page.name = tr(english, german);
+        page.text = tr(text_english, text_german);
+        page.facts = std::move(facts);
+        add(std::move(page));
+    }
+
+    void own_rules() {
+        const sim::EconomyRules& e = rules_.economy;
+        rule("Research breakthrough", "Durchbruch in der Forschung",
+             "A field is not finished just because the collected points reach its cost. Every turn after that there is "
+             "a "
+             "chance: the points above the cost as a percentage of the cost. When it succeeds, the points are used up, "
+             "also those above the cost. A new target keeps the points collected so far.",
+             "Ein Gebiet ist nicht schon dann fertig, wenn die Punkte seine Kosten erreichen. In jedem Zug danach gibt "
+             "es eine Chance: die Punkte über den Kosten in Prozent der Kosten. Gelingt es, sind die Punkte "
+             "verbraucht, auch die überzähligen. Bei einem neuen Ziel bleiben die bisher gesammelten erhalten.");
+        rule("One technology of a field", "Eine Technologie je Gebiet",
+             "A finished field normally gives only the technology that was chosen. The others can then no longer be "
+             "researched: they come only from trade, spies, conquest, leaders or events. A race whose ability says so "
+             "gets all of them. The last field of each branch can be researched again and again, each time at a higher "
+             "cost.",
+             "Ein fertiges Gebiet gibt gewöhnlich nur die gewählte Technologie. Die anderen lassen sich dann nicht "
+             "mehr erforschen: Sie kommen nur durch Handel, Spione, Eroberung, Anführer oder Ereignisse. Ein Volk mit "
+             "der passenden Eigenschaft erhält alle. Das letzte Gebiet jedes Zweigs lässt sich immer wieder "
+             "erforschen, jedes Mal teurer.");
+        std::vector<ui::BookFact> upkeep;
+        for (std::size_t c = 0; c < e.maintenance_percent.size(); ++c) {
+            if (e.maintenance_percent[c] != 0) {
+                upkeep.push_back(
+                    {word(ui::kPlanetClimateWords[c]) + ":", std::format("+{} %", e.maintenance_percent[c])});
+            }
+        }
+        rule("Upkeep on hostile worlds", "Unterhalt auf feindlichen Welten",
+             "Buildings on these climates cost more upkeep every turn.",
+             "Gebäude kosten auf diesen Klimas in jedem Zug mehr Unterhalt.", std::move(upkeep));
+        rule("Largest population", "Größte Bevölkerung",
+             "The largest population of a planet is the base of its size times the percentage of its climate. Some "
+             "abilities, buildings and technologies add to it.",
+             "Die größte Bevölkerung eines Planeten ist die Grundzahl seiner Größe mal den Prozentsatz seines Klimas. "
+             "Manche Eigenschaften, Gebäude und Technologien erhöhen sie.");
+        rule("Trade goods", "Handelsgüter",
+             "A colony that builds trade goods, or nothing, turns the industry it does not need into money: two points "
+             "give 1 BC. A race with the trading ability for it gets 1 BC for every point.",
+             "Eine Kolonie, die Handelsgüter oder nichts baut, macht aus der nicht benötigten Industrie Geld: Zwei "
+             "Punkte geben 1 BC. Ein Volk mit der passenden Handelseigenschaft erhält 1 BC für jeden Punkt.");
+        rule("Pay of leaders", "Sold der Anführer",
+             "A hired leader costs a hundredth of the hiring price every turn, rounded up and at least 1 BC. Some "
+             "leaders take no pay.",
+             "Ein angeheuerter Anführer kostet in jedem Zug ein Hundertstel des Preises der Anheuerung, aufgerundet "
+             "und mindestens 1 BC. Manche Anführer verlangen keinen Sold.");
+    }
+
+    // The pages of the planets name each other.
+    void link() {
+        const std::vector<std::size_t> planets = book_.in_area(BookArea::planets);
+        for (const std::size_t from : planets) {
+            for (const std::size_t to : planets) {
+                if (from != to) {
+                    book_.pages[from].links.push_back({book_.pages[to].name, to});
+                }
+            }
+        }
+    }
+
+    Session& session_;
+    ui::Assets& assets_;
+    const content::GameRules& rules_;
+    bool german_data_ = false;
+    std::shared_ptr<const std::vector<std::string>> names_{};
+    std::map<int, std::size_t> tech_page_{};
+    ui::Book book_{};
+};
+
+}  // namespace
+
+bool has_book_page(std::uint16_t record) noexcept {
+    const auto in = [record](std::uint16_t first, std::uint16_t last) { return record >= first && record <= last; };
+    return (record > 0 && record < sim::kResearchApps) || in(kHowToFirst, kModLast) ||
+           in(kPlanetColumns, kPlanetLast) || in(kStatFirst, kPickLast) || in(kRaceFirst, kRaceLast);
+}
+
+void add_book_button(Session& session, ui::Screen* box, std::size_t record) {
+    auto* help = dynamic_cast<ui::HelpWindow*>(box);
+    if (help == nullptr || !session.comforts.encyclopedia || !session.assets || record > UINT16_MAX ||
+        !has_book_page(static_cast<std::uint16_t>(record))) {
+        return;
+    }
+    auto art = ui::load_metal_art(*session.assets);
+    if (!art) {
+        OPENMOO2_LOG_WARN("app", "encyclopedia button: {}", art.error());
+        return;
+    }
+    const std::string label = session.language == Language::german ? "Enzyklopädie" : "Encyclopedia";
+    help->set_more(record, std::move(*art), label, [&session, record]() -> ui::Transition {
+        auto screen = open_encyclopedia(session, static_cast<std::uint16_t>(record));
+        if (!screen) {
+            OPENMOO2_LOG_WARN("app", "{}", screen.error());
+            return ui::Transition::pop();
+        }
+        return ui::Transition::replace(std::move(*screen));
+    });
+}
+
+Expected<std::shared_ptr<const ui::Book>, std::string> make_book(Session& session) {
+    if (!session.assets || !session.files || !session.rules) {
+        return Unexpected<std::string>{"encyclopedia: no data or rule tables are loaded"};
+    }
+    return Builder{session}.build();
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_encyclopedia(Session& session, std::uint16_t record) {
+    OPENMOO2_LOG_SCOPE("app::open_encyclopedia", "record={}", record);
+    auto book = make_book(session);
+    if (!book) {
+        return Unexpected<std::string>{book.error()};
+    }
+    auto art = ui::load_metal_art(*session.assets);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    const std::optional<std::size_t> start = (*book)->page_of_record(record == kPlanetColumns ? kPlanetFirst : record);
+    return std::unique_ptr<ui::Screen>{
+        std::make_unique<ui::EncyclopediaScreen>(std::move(*art), std::move(*book), session.language, start)};
+}
+
+}  // namespace openmoo2::app

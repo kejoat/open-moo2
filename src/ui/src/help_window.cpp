@@ -299,7 +299,24 @@ render::Rect HelpWindow::box() const {
     return {at.x, at.y, kNoticeBoxWidth, body + kNoticeExtra};
 }
 
+std::optional<render::Rect> HelpWindow::more_rect() const {
+    if (!more_) {
+        return std::nullopt;
+    }
+    constexpr std::int32_t kWidth = 160;
+    constexpr std::int32_t kGap = 6;
+    const render::Rect frame = box();
+    const std::int32_t below = frame.y + frame.h + kGap;
+    const bool fits = below + kMetalButtonHeight <= kScreenSize.h - 2;
+    return render::Rect{frame.x + (frame.w - kWidth) / 2,
+                        fits ? below : std::max(frame.y - kGap - kMetalButtonHeight, 2), kWidth, kMetalButtonHeight};
+}
+
 Transition HelpWindow::handle(const InputEvent& event) {
+    if (const auto button = more_rect(); button && event.type == InputEvent::Type::mouse_down &&
+                                         event.button == MouseButton::left && button->contains(event.pos)) {
+        return more_();
+    }
     const bool used = event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down;
     return used ? Transition::pop() : Transition::stay();
 }
@@ -307,6 +324,11 @@ Transition HelpWindow::handle(const InputEvent& event) {
 void HelpWindow::draw(Surface& surface) {
     if (art_ && art_->box && art_->fonts) {
         draw_help_window(surface, *art_, look_);
+        if (const auto button = more_rect(); button && metal_) {
+            NativePainter painter(surface, metal_->palette, metal_->fonts.get());
+            draw_socket(painter, *metal_, *button);
+            draw_button(painter, metal_->button, *button, label_, false, true);
+        }
     }
 }
 

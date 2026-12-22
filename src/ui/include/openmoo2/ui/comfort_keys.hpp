@@ -42,6 +42,7 @@ enum class ComfortAction : std::uint8_t {
     explore,           // the marked ships explore by themselves, or stop (#301)
     undo,              // take back the last order of the turn (#302)
     replay,            // watch the game again (#300)
+    encyclopedia,      // the encyclopedia, at the page of an open help box (#305)
 };
 
 // True for the screens of a running game that close with Escape and leave nothing unfinished: the galaxy map, the lists

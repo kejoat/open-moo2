@@ -4,7 +4,9 @@
 // The original's help box (docs/re/help-areas.md "The box"): a record of the player's help archive with the records it
 // is chained to, one below the other, each with a title, a text and sometimes the picture of the button it explains.
 #include <cstddef>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -16,6 +18,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/help_areas.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -57,9 +60,25 @@ public:
     void draw(Surface& surface) override;
     [[nodiscard]] render::Rect box() const;  // where the box stands in the 640x480 frame
 
+    // Remake (#305): a button below (or above) the box that opens the record in the encyclopedia. The box itself and
+    // what closes it stay as they are.
+    using More = std::function<Transition()>;
+    void set_more(std::size_t record, std::shared_ptr<const MetalArt> look, std::string label, More more) {
+        record_ = record;
+        metal_ = std::move(look);
+        label_ = std::move(label);
+        more_ = std::move(more);
+    }
+    [[nodiscard]] std::size_t record() const noexcept { return record_; }
+    [[nodiscard]] std::optional<render::Rect> more_rect() const;
+
 private:
     std::shared_ptr<const HelpWindowArt> art_;
     HelpLook look_;
+    std::size_t record_ = 0;
+    std::shared_ptr<const MetalArt> metal_{};
+    std::string label_{};
+    More more_{};
 };
 
 // The box for ScreenStack::set_help_opener; null (and a line in the log) when the record cannot be read.
