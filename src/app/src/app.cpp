@@ -49,6 +49,7 @@
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_reports.hpp"
+#include "openmoo2/app/tutorial_guide.hpp"
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/audio/volume_sink.hpp"
@@ -4251,11 +4252,25 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         };
     }
     Comforts comforts(options, session, stack, comfort);
+    // The tutorial (#306): it only reads the game; its switch and step go to the settings file.
+    TutorialGuide tutorial(session, stack, comfort, stored,
+                           tutorial_may_offer(options, classic_mode) && !settings_file.empty(),
+                           [&](bool on, int step, bool offered) {
+                               stored.comforts.tutorial = on;
+                               stored.tutorial_step = step;
+                               stored.tutorial_offered = offered;
+                               comfort.comforts.tutorial = on && !classic_mode;
+                               session.comforts.tutorial = comfort.comforts.tutorial;
+                               store_settings();
+                           });
     // Keys go through here: F10 opens the settings screen (also from an input script), the comforts take their keys
     // (Remake only), everything else goes to the stack.
     const auto deliver_key = [&](const ui::InputEvent& ev) {
         if (ev.type == ui::InputEvent::Type::key_down && comforts.interrupt_run()) {
             return;  // a key stops a run of turns and does nothing else
+        }
+        if (tutorial.key(ev)) {
+            return;  // the offer of the tutorial waits for its answer
         }
         if (ev.type == ui::InputEvent::Type::key_down && ev.key == ui::Key::function && ev.number == 10 &&
             open_settings()) {
@@ -4365,7 +4380,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     }
                     m.button = b.value_or(ui::MouseButton::left);
                     click_sound(m);
-                    if (!comforts.mouse(m)) {
+                    if (!tutorial.mouse(m) && !comforts.mouse(m)) {
                         stack.handle(m);
                         session.undo.observe(session);
                     }
@@ -4378,7 +4393,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     m.pos = on_picture(*mouse);
                     m.button = ui::MouseButton::middle;  // screens that only react to the left button ignore it
                     m.wheel = e.wheel;
-                    if (!comforts.mouse(m)) {
+                    if (!tutorial.mouse(m) && !comforts.mouse(m)) {
                         stack.handle(m);
                     }
                     break;
@@ -4400,7 +4415,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 deliver_key(scripted);
             } else {
                 click_sound(scripted);
-                if (!comforts.mouse(scripted)) {
+                if (!tutorial.mouse(scripted) && !comforts.mouse(scripted)) {
                     stack.handle(scripted);
                     session.undo.observe(session);
                 }
@@ -4413,17 +4428,20 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         if (options.headless) {
             stack.tick();
             comforts.tick();
+            tutorial.tick();
             session.undo.observe(session);
         } else {
             for (int n = pacer.due(Clock::now(), stack.top()); n > 0; --n) {
                 stack.tick();
                 comforts.tick();
+                tutorial.tick();
                 session.undo.observe(session);
             }
         }
         sync_game_audio();
         p = lay_out();
         stack.draw(surface);
+        tutorial.draw(surface);
         comforts.draw(surface);
         // The original's pointer is an overlay of the displayed frame: not part of the screen picture (--snap) and
         // drawn only once the mouse was seen. The system pointer is hidden while the game has its own pictures.

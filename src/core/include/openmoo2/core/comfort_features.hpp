@@ -37,6 +37,7 @@ struct ComfortFeatures {
     // Off by default: they show something the player did not ask for.
     bool turn_warning = false;  // a question before ending a turn with idle colonies or without a research project
     bool tooltips = false;      // a short explanation when the pointer rests on a picture without a text
+    bool tutorial = false;      // the guided first game (#306); off until asked for
     int autosave_slots = 1;     // how many files "auto-save every turn" keeps (1 = the last turn only)
     // The message log (#293) and "run turns" (#294). A key and a window that wait for the player: on by default.
     bool message_log = true;  // M opens the log of the last turns; the turns are recorded
@@ -71,6 +72,7 @@ struct ComfortFeatures {
                 .encyclopedia = false,
                 .turn_warning = false,
                 .tooltips = false,
+                .tutorial = false,
                 .autosave_slots = kAutosaveSlotsMin,
                 .message_log = false,
                 .run_turns = false,
@@ -98,7 +100,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 25> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 26> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; F1 shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; F1 zeigt die Liste der Tasten."},
@@ -143,6 +145,9 @@ inline constexpr std::array<ComfortFlag, 25> kComfortFlags{{
     {"tooltips", &ComfortFeatures::tooltips, "Tooltips", "Kurzhilfen",
      "Explain a picture without a text when the pointer rests on it.",
      "Erklärt Bilder ohne Text, sobald der Mauszeiger darauf ruht."},
+    {"tutorial", &ComfortFeatures::tutorial, "Tutorial", "Einführung",
+     "A short guided game, one step at a time; switching it on starts at the first step.",
+     "Ein kurzes geführtes Spiel, Schritt für Schritt; beim Einschalten beginnt es von vorn."},
     {"message_log", &ComfortFeatures::message_log, "Message log", "Meldungsprotokoll",
      "M opens the messages of the last turns, newest first; a click goes to the place.",
      "M öffnet die Meldungen der letzten Spielzüge, die neuesten zuerst; ein Klick führt zum Ort."},

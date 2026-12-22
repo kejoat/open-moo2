@@ -36,6 +36,7 @@ no rule option and the Rules window does not list it.
 | `stop_arrivals`, `stop_fleets`, `stop_battles`, `stop_diplomacy`, `stop_leaders`, `stop_spies`, `stop_events`, `stop_summary` | true/false each | true | what stops a run of turns besides every question (which always stops it); forced off in Classic | `app::run_after_turn` |
 | `log_keep` | 50..2000 | 500 | how many messages the log keeps (the settings page offers 100, 200, 500, 1000, 2000) | `MessageLog::set_limit` |
 | `run_limit` | 1..100 | 20 | the most turns one run takes (the settings page offers 5, 10, 20, 50, 100) | `app::run_after_turn` |
+| `tutorial` | true/false | false | the guided first game (#306, [`tutorial.md`](tutorial.md)); `tutorial_offered` and `tutorial_step` keep its offer and progress; forced off in Classic | `app::TutorialGuide` |
 | `autosave_slots` | 1..10 | 1 | how many files `auto_save_every_turn` keeps: `AUTOSAVE`, `AUTOSAVE2`, ... (#234) | `app::shift_auto_saves` |
 | `save_dir` | a folder, empty = the default | empty | where the player's saves go and come from; `--save-dir` overrides it ([`save-games.md`](save-games.md)); kept in Classic and by **Defaults** | `app::save_folder` |
 | `game_*` (12 switches), `game_last_slot` | true/false; 0..10 | as the original | the other switches of the original's own settings page in the GAME menu and the slot used last ([`save-games.md`](save-games.md)); kept in Classic and by **Defaults** | `Session::options`, `core/game_options.hpp` |

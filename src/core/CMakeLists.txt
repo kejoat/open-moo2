@@ -20,6 +20,7 @@ openmoo2_add_module(core SOURCES
         src/scouts.cpp
     src/comfort_settings.cpp
     src/key_bindings.cpp
+    src/tutorial.cpp
     src/message_log.cpp
     src/map_notes.cpp)
 
