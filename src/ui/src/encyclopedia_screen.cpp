@@ -15,7 +15,7 @@ namespace {
 constexpr std::int32_t kMargin = 8;
 constexpr std::int32_t kPanelTop = 4;
 constexpr std::int32_t kPanelHeight = 472;
-constexpr std::int32_t kButtonWidth = 110;
+constexpr std::int32_t kButtonWidth = 130;
 constexpr std::int32_t kGutter = 14;  // between the two halves
 constexpr std::int32_t kMostText = 430;
 constexpr std::size_t kQueryMax = 30;
@@ -53,7 +53,7 @@ EncyclopediaLayout encyclopedia_layout(std::int32_t width) noexcept {
 
 EncyclopediaScreen::EncyclopediaScreen(std::shared_ptr<const MetalArt> art, std::shared_ptr<const Book> book,
                                        Language language, std::optional<std::size_t> start,
-                                       std::function<Transition()> tree)
+                                       std::function<Transition(std::shared_ptr<bool>)> tree)
     : art_(std::move(art)),
       book_(std::move(book)),
       language_(language),
@@ -81,7 +81,7 @@ void EncyclopediaScreen::canvas_changed() {
     const std::size_t line = page_scroll_.first();
     buttons_ = ButtonRow{{layout_.back, layout_.tree, layout_.close}};
     buttons_.enable(1, static_cast<bool>(tree_));
-    buttons_.enable(0, !history_.empty());
+    buttons_.enable(0, over_tree_ || !history_.empty());
     list_scroll_ = ListScroller{layout_.entry_bar, layout_.list_rows};
     page_scroll_ = ListScroller{layout_.page_bar, layout_.page_rows};
     list_scroll_.set_total(shown_.size());
@@ -134,13 +134,28 @@ void EncyclopediaScreen::choose_area(BookArea area) {
     }
 }
 
+void EncyclopediaScreen::set_over_tree(std::shared_ptr<bool> close_all) {
+    closing_ = std::move(close_all);
+    over_tree_ = true;
+    buttons_.enable(0, true);
+}
+
+// Only the top screen ticks, so the flag reaches this window when the tree above has closed.
+Transition EncyclopediaScreen::tick() {
+    if (over_tree_ || !*closing_) {
+        return Transition::stay();
+    }
+    *closing_ = false;
+    return Transition::pop();
+}
+
 Transition EncyclopediaScreen::back() {
     if (history_.empty()) {
         return Transition::pop();
     }
     const std::size_t page = history_.back();
     history_.pop_back();
-    buttons_.enable(0, !history_.empty());
+    buttons_.enable(0, over_tree_ || !history_.empty());
     if (query_.empty() && book_->pages[page].area != area_) {
         area_ = book_->pages[page].area;
         refilter();
@@ -247,7 +262,14 @@ Transition EncyclopediaScreen::handle(const InputEvent& e) {
     }
     const bool held = buttons_.active();
     if (const auto button = buttons_.handle(e)) {
-        return *button == 0 ? back() : *button == 1 ? tree_() : Transition::pop();
+        if (*button == 0) {
+            return back();
+        }
+        if (*button == 1) {
+            return tree_(closing_);
+        }
+        *closing_ = over_tree_;
+        return Transition::pop();
     }
     if (held || buttons_.active()) {
         return Transition::stay();
@@ -443,8 +465,7 @@ void EncyclopediaScreen::draw(Surface& surface) {
     }
     draw_scroll_bar(surface, art.scroll, page_scroll_);
 
-    constexpr std::array<Bilingual, 3> kButtons{
-        {{"Back", "Zurück"}, {"Tech tree", "Baum"}, {"Close", "Schließen"}}};
+    constexpr std::array<Bilingual, 3> kButtons{{{"Back", "Zurück"}, {"Tech tree", "Baum"}, {"Close", "Schließen"}}};
     for (std::size_t b = 0; b < kButtons.size(); ++b) {
         if (b == 1 && !tree_) {
             continue;

@@ -145,3 +145,45 @@ TEST_CASE("technology tree: as many branches as fit, the others by turning; a li
     CHECK(opened == 12);
     CHECK(s.handle(key(ui::Key::escape)).kind == Kind::pop);
 }
+
+TEST_CASE("technology tree: Close closes it and the window below, a page over it has a way back", "[ui][book]") {
+    const auto click = [](render::Rect r, ui::Screen& s) {
+        ui::InputEvent e;
+        e.button = ui::MouseButton::left;
+        e.pos = {r.x + 3, r.y + 3};
+        e.type = ui::InputEvent::Type::mouse_down;
+        ui::Transition t = s.handle(e);
+        e.type = ui::InputEvent::Type::mouse_up;
+        ui::Transition up = s.handle(e);
+        return t.kind != Kind::stay ? std::move(t) : std::move(up);
+    };
+    const auto flag = std::make_shared<bool>(false);
+    ui::EncyclopediaScreen under(nullptr, book(), Language::english, {},
+                                 [](const std::shared_ptr<bool>&) { return ui::Transition::stay(); });
+    ui::TechTreeScreen tree(nullptr, std::vector<ui::TreeBranch>(8), Language::english, {}, flag);
+    ui::EncyclopediaScreen page(nullptr, book(), Language::english, 0);
+    page.set_over_tree(flag);
+    CHECK(click(ui::encyclopedia_layout(640).back, page).kind == Kind::pop);
+    CHECK_FALSE(*flag);
+    CHECK(tree.tick().kind == Kind::stay);
+    CHECK(click(ui::encyclopedia_layout(640).close, page).kind == Kind::pop);
+    CHECK(*flag);
+    CHECK(tree.tick().kind == Kind::pop);
+    *flag = false;
+    CHECK(click(tree.layout().pages, tree).kind == Kind::pop);
+    CHECK_FALSE(*flag);
+    CHECK(click(tree.layout().close, tree).kind == Kind::pop);
+    CHECK(*flag);
+}
+
+TEST_CASE("encyclopedia: the keys of the German umlauts type into the search", "[ui][book]") {
+    ui::EncyclopediaScreen s(nullptr, book(), Language::german);
+    ui::InputEvent e = key(ui::Key::other, static_cast<char>(0xFC));
+    s.handle(e);
+    e.shift = true;
+    e.character = static_cast<char>(0xE4);
+    s.handle(e);
+    CHECK(s.query() == "üÄ");
+    s.handle(key(ui::Key::backspace));
+    CHECK(s.query() == "ü");  // a whole letter goes
+}

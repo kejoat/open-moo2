@@ -40,15 +40,21 @@ inline constexpr std::int32_t kBookLine = 13;  // a line of a page
 
 class EncyclopediaScreen final : public Screen {
 public:
-    // `tree` opens the technology tree (null = no button). `start` = the page shown first; none = the first one.
+    // `tree` opens the technology tree (null = no button); it gets the flag its Close button sets so that this window
+    // closes too. `start` = the page shown first; none = the first one.
     EncyclopediaScreen(std::shared_ptr<const MetalArt> art, std::shared_ptr<const Book> book, Language language,
-                       std::optional<std::size_t> start = std::nullopt, std::function<Transition()> tree = nullptr);
+                       std::optional<std::size_t> start = std::nullopt,
+                       std::function<Transition(std::shared_ptr<bool>)> tree = nullptr);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "encyclopedia"; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    Transition tick() override;
     void draw(Surface& surface) override;
+
+    // This window lies over the tree: Back leads there, Close also closes what is below (through `close_all`).
+    void set_over_tree(std::shared_ptr<bool> close_all);
 
     [[nodiscard]] const Book& book() const noexcept { return *book_; }
     [[nodiscard]] std::optional<std::size_t> page() const noexcept { return page_; }
@@ -85,7 +91,9 @@ private:
     std::shared_ptr<const MetalArt> art_;
     std::shared_ptr<const Book> book_;
     Language language_;
-    std::function<Transition()> tree_;
+    std::function<Transition(std::shared_ptr<bool>)> tree_;
+    std::shared_ptr<bool> closing_ = std::make_shared<bool>(false);
+    bool over_tree_ = false;
     EncyclopediaLayout layout_;
     ButtonRow buttons_;
     ListScroller list_scroll_;

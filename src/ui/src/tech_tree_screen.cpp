@@ -62,20 +62,23 @@ TreeLayout tree_layout(std::int32_t width, std::size_t branches) noexcept {
     l.bar = {field.x + field.w - kScrollBarWidth - 4, top, kScrollBarWidth, l.body.h};
     l.legend = {l.headings.x, field.y + field.h - 16, field.w - 16, kTreeLine};
     const std::int32_t middle = l.panel.rect().w / 2;
-    l.left = l.panel.button(middle - 140, 110);
-    l.pages = l.panel.button(middle, 110);
-    l.right = l.panel.button(middle + 140, 110);
+    constexpr std::int32_t kWidth = 130;
+    l.left = l.panel.button(middle - 225, kWidth);
+    l.pages = l.panel.button(middle - 75, kWidth);
+    l.right = l.panel.button(middle + 75, kWidth);
+    l.close = l.panel.button(middle + 225, kWidth);
     return l;
 }
 
 TechTreeScreen::TechTreeScreen(std::shared_ptr<const MetalArt> art, std::vector<TreeBranch> branches, Language language,
-                               std::function<Transition(std::size_t)> open_page)
+                               std::function<Transition(std::size_t)> open_page, std::shared_ptr<bool> close_all)
     : art_(std::move(art)),
       branches_(std::move(branches)),
       language_(language),
       open_page_(std::move(open_page)),
+      closing_(std::move(close_all)),
       layout_(tree_layout(kScreenSize.w, branches_.size())),
-      buttons_({layout_.left, layout_.pages, layout_.right}),
+      buttons_({layout_.left, layout_.pages, layout_.right, layout_.close}),
       scroll_(layout_.bar, layout_.rows) {
     measure();
     // The branch of the running project is in sight, and the first step still to do.
@@ -106,6 +109,11 @@ void TechTreeScreen::measure() {
     scroll_.set_total(most);
 }
 
+// A page opened from here that was closed with Close: the tree goes with it.
+Transition TechTreeScreen::tick() {
+    return *closing_ ? Transition::pop() : Transition::stay();
+}
+
 void TechTreeScreen::turn(std::int32_t step) {
     const auto last = static_cast<std::int32_t>(branches_.size() - std::min(branches_.size(), layout_.columns));
     first_ = static_cast<std::size_t>(std::clamp(static_cast<std::int32_t>(first_) + step, 0, last));
@@ -116,7 +124,7 @@ void TechTreeScreen::turn(std::int32_t step) {
 void TechTreeScreen::canvas_changed() {
     const std::size_t row = scroll_.first();
     layout_ = tree_layout(canvas_width(), branches_.size());
-    buttons_ = ButtonRow{{layout_.left, layout_.pages, layout_.right}};
+    buttons_ = ButtonRow{{layout_.left, layout_.pages, layout_.right, layout_.close}};
     scroll_ = ListScroller{layout_.bar, layout_.rows};
     measure();
     scroll_.scroll_to(row);
@@ -171,7 +179,8 @@ Transition TechTreeScreen::handle(const InputEvent& e) {
     }
     const bool held = buttons_.active();
     if (const auto button = buttons_.handle(e)) {
-        if (*button == 1) {
+        if (*button == 1 || *button == 3) {
+            *closing_ = *button == 3;
             return Transition::pop();
         }
         turn(*button == 0 ? -1 : 1);
@@ -263,7 +272,8 @@ void TechTreeScreen::draw(Surface& surface) {
         x += 12;
         x += painter.text(*style.look, {x, layout_.legend.y}, word.in(language_)) + 18;
     }
-    constexpr std::array<Bilingual, 3> kButtons{{{"Left", "Links"}, {"Pages", "Seiten"}, {"Right", "Rechts"}}};
+    constexpr std::array<Bilingual, 4> kButtons{
+        {{"Left", "Links"}, {"Pages", "Seiten"}, {"Right", "Rechts"}, {"Close", "Schließen"}}};
     for (std::size_t b = 0; b < kButtons.size(); ++b) {
         draw_socket(painter, art, buttons_.rect(b));
         draw_button(painter, art.button, buttons_.rect(b), kButtons[b].in(language_), buttons_.held() == b,

@@ -628,13 +628,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_encyclopedia(Session& se
         return Unexpected<std::string>{art.error()};
     }
     const std::optional<std::size_t> start = (*book)->page_of_record(record == kPlanetColumns ? kPlanetFirst : record);
-    auto tree = [&session, book = *book, art = *art]() -> ui::Transition {
+    auto tree = [&session, book = *book, art = *art](std::shared_ptr<bool> close_all) -> ui::Transition {
         // A page opened from the tree has no way to another tree: Back leads to the one it came from.
-        auto page = [&session, book, art](std::size_t n) -> ui::Transition {
-            return ui::Transition::push(std::make_unique<ui::EncyclopediaScreen>(art, book, session.language, n));
+        auto page = [&session, book, art, close_all](std::size_t n) -> ui::Transition {
+            auto window = std::make_unique<ui::EncyclopediaScreen>(art, book, session.language, n);
+            window->set_over_tree(close_all);
+            return ui::Transition::push(std::move(window));
         };
-        return ui::Transition::push(std::make_unique<ui::TechTreeScreen>(art, tree_branches(session, *book),
-                                                                         session.language, std::move(page)));
+        return ui::Transition::push(std::make_unique<ui::TechTreeScreen>(
+            art, tree_branches(session, *book), session.language, std::move(page), std::move(close_all)));
     };
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::EncyclopediaScreen>(
         std::move(*art), std::move(*book), session.language, start, std::move(tree))};
