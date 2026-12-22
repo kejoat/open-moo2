@@ -157,7 +157,7 @@ What special devices leave on a ship is part of every picture of the map (the ro
 
 What is drawn while a device is used, before its effect counts. The view first goes to the target if a part of it is outside (not for the
 hole and the towing beam). All pictures are entries of `CMBTSFX.LBX`; "line" = laid from the middle of the firing ship to the middle of the
-target like the towing beam. With the fast speed option every second picture is left out (*static*). SOUND = entry of `SOUND.LBX`.
+target like the towing beam. With the fast speed option every second picture is left out (not of the web and the towing beam). SOUND = entry of `SOUND.LBX`.
 
 | Weapon | Pictures | Ticks each | Sounds |
 |---|---|---|---|
@@ -179,7 +179,7 @@ target like the towing beam. With the fast speed option every second picture is 
   picture / 4, 6 - picture / 4, picture / 3 (at most 20) and 12 - picture / 3; the map is picture modulo 16. The effects switch only counts for a
   ship that fires or boards.
 - **Teleporter** (0x3e598): 10 pictures without a wait, the ship loses 10 percent more of its pixels in each at the old place and gets them at the
-  new one; sound 55, lower by 2500 for each hull class above 2. Each partly dissolved picture takes a draw from the game's random stream ([Q8](original-bugs.md)).
+  new one; sound 55, lower by 2500 for each hull class above 2. In the first one the list of weapons is a black box. Each partly dissolved picture takes a draw from the game's random stream ([Q8](original-bugs.md)).
 
 ## Fighters (`tactical_fighter_attack_fx`, 0x3e1a4)
 
@@ -265,6 +265,9 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
   6 and 10, the return flight of a bomber): 306 of 306 frames have no differing pixel. One more with point defence at stack
   number 0 as well (2026-12-22): a shot that misses is spread as if it went past the planet, because the original only asks for target number 0;
   and the panel with its radar stays as it was before the stacks started.
+- Special devices, cloak and teleporter (2026-12-22): 22 actions (weapons 0x20, 0x22, 0x23, 0x25, 0x26, 0x27 and 0x2D, hull classes 0, 3 and 4, two
+  directions, the fast speed option; the four changes of a cloak; one teleport without the two places of the ship): 826 of 826 frames have no
+  differing pixel.
 - `tactical screen: shown missiles and explosions do the same as others`: 2 x 24 volleys for each battle of the test table, told and not
   told, end in the same state with the same random state.
 - `tactical screen: a battle ends the same way with its animations on, off and skipped`: the whole end state and the number of rounds
@@ -278,4 +281,4 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
 - **Beams that are thrown back** to the firing ship are not shown (the rules count them).
 - Some shields begin with the picture that covers the whole ship for one frame when the beam is already over: the original reads the
   entry before the first one of its list (an undefined value). Not copied.
-- The fast speed option and network games: *static* only.
+- Network games, and the fast speed option outside the special devices: *static* only.

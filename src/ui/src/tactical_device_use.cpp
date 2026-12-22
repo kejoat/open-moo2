@@ -220,6 +220,7 @@ void TacticalPlayer::record_teleport(const sim::TacticalEvent& event, const sim:
         TacticalFrame f = frame_of(state, 0);
         f.scene = still;
         f.panel = nullptr;
+        f.list_empty = k == 0;  // as when a ship breaks up
         Op ship{.kind = Op::Kind::scattered, .frame = 2 * k, .ship = event.ship, .percent = k * kStep};
         ship.at = place(event.x, event.y);
         f.ops.push_back(ship);
