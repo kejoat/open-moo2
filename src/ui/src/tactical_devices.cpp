@@ -70,6 +70,22 @@ render::Size filled_size(const Sprite& s) {
     return x2 < 0 ? s.size : render::Size{x2 - x1 + 1, y2 - y1 + 1};
 }
 
+Sprite mirrored(const Sprite& s, bool flip_x, bool flip_y) {
+    Sprite out = s;
+    if (s.coding != Sprite::Coding::raw) {
+        return out;
+    }
+    const std::int32_t w = s.size.w;
+    const std::int32_t h = s.size.h;
+    for (std::int32_t y = 0; y < h; ++y) {
+        for (std::int32_t x = 0; x < w; ++x) {
+            out.bytes[static_cast<std::size_t>(y * w + x)] =
+                s.bytes[static_cast<std::size_t>((flip_y ? h - 1 - y : y) * w + (flip_x ? w - 1 - x : x))];
+        }
+    }
+    return out;
+}
+
 // Made smaller by leaving out rows and columns, in steps of 1/256.
 Sprite shrunk(const Sprite& s, std::int32_t percent) {
     Sprite out;
@@ -364,8 +380,9 @@ void draw_tactical_field(Surface& surface, const TacticalArt& art, const Tactica
     if (ball == nullptr) {
         return;
     }
-    const Sprite small = percent < 100 ? shrunk(*ball, percent) : *ball;
-    draw_glass(surface, &small, middle, art.beams->glass, facing.quarter == 1, facing.quarter == 3, true);
+    const Sprite turned = mirrored(*ball, facing.quarter == 1, facing.quarter == 3);
+    const Sprite small = percent < 100 ? shrunk(turned, percent) : turned;
+    draw_glass(surface, &small, middle, art.beams->glass, false, false, true);
 }
 
 void draw_tactical_tractors(Surface& surface, const TacticalArt& art, const TacticalSetup& setup) {

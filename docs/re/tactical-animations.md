@@ -164,7 +164,7 @@ target like the towing beam. With the fast speed option every second picture is 
 | 0x20 (field, 0xac87a) | entry 1 as a line, 7 pictures, the firing ship over it; then the glass ball of "Held by a field" at 0, 10 .. 90 percent of its size | 2, then 1 | 10, 10 again |
 | 0x22 (gyro, 0xac136) | one picture; entry 8 as a line, 8 pictures; 8 more with the last three in turn while the target makes a step each; then it spins as many steps as the rolls gave, about 130, without the beam; the damage number | 0, 1, 2, 0 | 11, 11, 3 |
 | 0x23, 0x2D (web, 0xacf83) | entry 0x0E flies from ship to ship, 6 pixels a picture (24 with AUTO), then entry 0x24 .. 0x27 (hull class 0, 1..2, 3, 4..5) opens in the glass of the web (AUTO: every second picture) | 0 | 27, 68 |
-| 0x25 (black hole, 0x3b627) | entry 0x2F as a line **below all ships**, 12 pictures | 1 | 10 |
+| 0x25 (black hole, 0x3b627) | entry 0x2F as a line **below all ships**, 12 pictures; it ends half of its height (entry 0x2F) above the target's middle | 1 | 10 |
 | 0x26 (converter, 0xad98a) | entry 0x28 as a line, 18 pictures; from the tenth on entry 0x29 over the target; the damage numbers | 2 | 20 |
 | 0x27 (towing beam, 0xad3ca) | entry 2 as a line below all ships, pictures 0 to 7; then the whole screen again | 1 | none |
 
