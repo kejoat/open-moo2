@@ -209,6 +209,37 @@ TEST_CASE("undo: the program's own changes join the step before, and Classic kee
     CHECK(s.undo.size() == 0);
 }
 
+TEST_CASE("undo: what the program did after an order is done again when the order goes back", "[app][undo]") {
+    app::Session s;
+    synthetic(s);
+    s.undo.observe(s);
+    const auto first = bytes_of(s);
+    const auto program = [](app::Session& on) { change(on, {.player = 0, .order = sim::SetBuildQueue{}}); };
+    for (int k = 0; k < 2; ++k) {
+        change(s, kTax);
+        s.undo.observe(s);
+    }
+    program(s);  // trade goods for an empty list
+    s.undo.absorb(s, program);
+    s.undo.observe(s);
+    REQUIRE(s.undo.size() == 2);
+
+    // Both orders go back, the program's change stays, with its journal line, and is no step of its own.
+    app::Session only;
+    synthetic(only);
+    program(only);
+    CHECK(s.undo.take_back(s) == app::UndoWhat::tax);
+    CHECK(s.journal.size() == 2);
+    s.undo.observe(s);
+    REQUIRE(s.undo.size() == 1);
+    CHECK(s.undo.take_back(s) == app::UndoWhat::tax);
+    CHECK(s.journal.size() == 1);
+    CHECK(bytes_of(s) == bytes_of(only));
+    CHECK(bytes_of(s) != first);
+    s.undo.observe(s);
+    CHECK_FALSE(s.undo.take_back(s).has_value());
+}
+
 TEST_CASE("undo: real orders on real games come back byte for byte (needs MOO2_SAVE_DIR)", "[app][undo][data]") {
     const std::string dir = content::environment_variable("MOO2_SAVE_DIR");
     if (dir.empty()) {

@@ -22,7 +22,18 @@ namespace {
 
 constexpr std::size_t kHOutpostNotice = 0xD9;  // "<planet> is an outpost": there is no colony screen
 
-// Changes the running game outside a command: a mark of the screens, nothing a rule reads.
+// The same mark once more, after an order before it was taken back.
+template <typename Change>
+UndoHistory::Again mark_again(Change change) {
+    return [change = std::move(change)](Session& session) {
+        auto next = std::make_shared<save::SaveFile>(*session.save);
+        (void)change(*next);
+        session.save = std::move(next);
+    };
+}
+
+// Changes the running game outside a command: a mark of the screens, nothing a rule reads. `change` is kept for later:
+// it must own what it uses.
 template <typename Change>
 auto mark(Session& session, Change change) {
     session.undo.observe(session);
@@ -30,11 +41,11 @@ auto mark(Session& session, Change change) {
     if constexpr (std::is_void_v<decltype(change(*next))>) {
         change(*next);
         session.save = std::move(next);
-        session.undo.absorb(session);
+        session.undo.absorb(session, mark_again(change));
     } else {
         auto result = change(*next);
         session.save = std::move(next);
-        session.undo.absorb(session);
+        session.undo.absorb(session, mark_again(change));
         return result;
     }
 }
@@ -47,8 +58,9 @@ std::optional<ui::Transition> open_colony_at_once(Session& session, std::size_t 
         session.save->stars[star].color == kBlackHole) {
         return std::nullopt;
     }
-    const auto colony =
-        mark(session, [&](save::SaveFile& game) { return save::colony_to_open(game, star, session.viewer); });
+    const auto colony = mark(session, [star, viewer = session.viewer](save::SaveFile& game) {
+        return save::colony_to_open(game, star, viewer);
+    });
     if (!colony) {
         return std::nullopt;
     }
@@ -96,22 +108,25 @@ ui::Transition box_at_once(ui::Transition opened) {
 }
 
 void note_colony_opened(Session& session, std::uint16_t colony) {
-    mark(session, [&](save::SaveFile& game) { save::note_colony_opened(game, colony, session.viewer); });
+    mark(session,
+         [colony, viewer = session.viewer](save::SaveFile& game) { save::note_colony_opened(game, colony, viewer); });
 }
 
 void clear_colony_notice(Session& session, std::uint16_t colony) {
-    mark(session, [&](save::SaveFile& game) { save::clear_colony_notice(game, colony); });
+    mark(session, [colony](save::SaveFile& game) { save::clear_colony_notice(game, colony); });
 }
 
 ui::InfoScreen::Keep keep_info_screen(Session& session) {
     return {.graphs =
                 [&session](const std::array<bool, sim::kHistoryGraphs>& graphs) {
-                    mark(session, [&](save::SaveFile& game) { save::set_info_graphs(game, session.viewer, graphs); });
+                    mark(session, [graphs, viewer = session.viewer](save::SaveFile& game) {
+                        save::set_info_graphs(game, viewer, graphs);
+                    });
                 },
             .page =
                 [&session](ui::InfoPage page) {
-                    mark(session, [&](save::SaveFile& game) {
-                        save::set_info_page(game, session.viewer, static_cast<std::size_t>(page));
+                    mark(session, [page, viewer = session.viewer](save::SaveFile& game) {
+                        save::set_info_page(game, viewer, static_cast<std::size_t>(page));
                     });
                 }};
 }

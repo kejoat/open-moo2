@@ -7,6 +7,7 @@
 // player something, was answered or has happened ends the chain. Only in memory, never saved.
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -77,8 +78,10 @@ public:
     // Called after every input event and tick: what changed since the last call is one step.
     void observe(const Session& session);
     // A change the program made by itself (a mark of the screens, an order it gives for the player on leaving a
-    // screen): it joins the step before. Call observe() before the change and this after it.
-    void absorb(const Session& session);
+    // screen): it joins the step before. Call observe() before the change and this after it. `again` makes the change
+    // once more after that step was taken back, where it still applies: only the player's order goes back.
+    using Again = std::function<void(Session&)>;
+    void absorb(const Session& session, Again again = {});
     // Puts back the game as before the last step; nullopt = there is none.
     std::optional<UndoWhat> take_back(Session& session);
 
@@ -98,6 +101,7 @@ private:
     struct Step {
         State before{};
         UndoWhat what = UndoWhat::waiting;
+        std::vector<Again> after{};  // what the program did by itself since
     };
     [[nodiscard]] static State state_of(const Session& session);
 
