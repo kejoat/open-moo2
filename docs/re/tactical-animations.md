@@ -36,7 +36,7 @@ without a wait. *Verified.*
 Its own ships and, with AUTO, the player's. *Verified* with a recorded battle (see "Verification").
 
 - **Pictures:** one when the ship's turn starts, one more when the view has to jump to it, then one after each of its weapon slots, whether that
-  slot fired or not (0x455a4, 0x2f4ee). The next ship follows at once.
+  slot fired or not (0x455a4, 0x2f4ee). The next ship follows at once, also over the end of a round.
 - **The panel** is made when the ship's turn starts and when the whole screen is made again, not for each shot or step. Only after a shot the
   weapon list and the systems list are drawn once more, but on the page behind: they change in the second picture after the shot. The portrait
   and its bars stay.
@@ -306,8 +306,16 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
 - `tactical screen: a battle ends the same way with its animations on, off and skipped`: the whole end state and the number of rounds
   are the same for every battle of the test table.
 
+- A battle recorded in the running German 1.31 (2026-12-22): two ships and a base against a ship of the computer, AUTO from the first round, compared
+  picture by picture with the remake that starts from the same state (`battle` lines in the file of `OPENMOO2_TACTICAL_CASES`). Of the first
+  330 pictures 323 have no differing pixel; the others are the six before the first order and one with the tabs (see "Open").
+
 ## Open
 
+- The recorded battle beyond that: a few pictures at the change to and from the computer's turn differ (tabs, a missile at the edge of the view), and from
+  the second flight of a ship on every second picture of a flight has the engine glow of the next tick.
+- The first picture of a player's ship after a ship of the computer's own still has no tabs and the AUTO switch lit as during that turn; the remake
+  draws the tabs one picture early. The same holds for a ship that waits for an order until the screen is made again.
 - The boxes after a boarding and a raid are in [`tactical-boarding.md`](tactical-boarding.md).
 - The pixels a teleporting ship loses are not the original's: it picks them with a table of noise from its program, the remake with noise of its own.
 - The routine that sends an enemy ship to a random place (0xabff3, with a beam of entry 0x0F) has no caller that was seen and is not built.
