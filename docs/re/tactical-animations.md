@@ -36,15 +36,22 @@ without a wait. *Verified.*
 Its own ships and, with AUTO, the player's. *Verified* with a recorded battle (see "Verification").
 
 - **Pictures:** one when the ship's turn starts, one more when the view has to jump to it, then one after each of its weapon slots, whether that
-  slot fired or not (0x455a4, 0x2f4ee). The next ship follows at once, also over the end of a round.
+  slot fired or not (0x455a4, 0x2f4ee). The next ship follows at once, also over the end of a round. Making the whole screen again (0x2c601)
+  always shows it as a picture of its own, so a turn on the spot to face the target (0x3fa61) ends with one more picture after its steps.
 - **The panel** is made when the ship's turn starts and when the whole screen is made again, not for each shot or step. Only after a shot the
   weapon list and the systems list are drawn once more, but on the page behind: they change in the second picture after the shot. The portrait
   and its bars stay.
-- **Weapon list:** all lines have the normal colour (0x2e2cd). A ship of the computer's own has neither tab drawn over the panel picture, and AUTO shows the
-  switch of the player at the screen.
+- **Weapon list:** all lines have the normal colour (0x2e2cd).
+- **Tabs and AUTO:** the screen is made without the tabs and with AUTO as the player at the screen has switched it (0x2c6ba). Each
+  picture then draws the tabs and all buttons over it (0x34921, from the end of 0x2f4ee) if the word 0x191900 is 1: AUTO is on for the current ship.
+  The ship order (0x455a4) sets that word only after the first picture of the new ship, so this one still goes by the ship before: the
+  player's ship after one of the computer has no tabs in it, the computer's ship after one of the player with AUTO still has them once.
 - **No ring** round the ship.
-- **Radar** (0x2f172), ships of a human player with AUTO: ships and stacks are drawn a second time as they are now, the current ship not on top and
-  without its pulse. So a missile just launched is a dot on its own ship.
+- **Radar** (0x2f172): it belongs to the panel, so all blobs keep their places from when the screen was made. Each picture then draws the
+  current ship's pulsing blob where the ship is now (0x2f4ee), so after a flight there are two blobs until the screen is made again. The old
+  one keeps the pulse of the moment the flight began, because the flight's still picture becomes the stored screen (0x3ee0f, 0x124dec). Instead of that, for
+  ships of a human player whose turn has had a pass without a move (word 0x1918da = 2), ships and stacks are drawn a second time as they
+  are now, the current ship not on top and without its pulse. So a missile just launched is a dot on its own ship.
 
 ## Beams (`tactical_beam_effect`, 0xa8197)
 
@@ -307,18 +314,16 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
   are the same for every battle of the test table.
 
 - A battle recorded in the running German 1.31 (2026-12-22): two ships and a base against a ship of the computer, AUTO from the first round, compared
-  picture by picture with the remake that starts from the same state (`battle` lines in the file of `OPENMOO2_TACTICAL_CASES`). Of the first
-  330 pictures 323 have no differing pixel; the others are the six before the first order and one with the tabs (see "Open"). In the whole recording
-  (1583 different pictures, nine rounds) 786 are equal. The random state at the end of the ships' turns is the same up to the last
-  one (but for the last ship of a round, whose end the two logs read at different moments; the next turn agrees again): the rules
-  agree, what differs are pictures.
+  picture by picture with the remake that starts from the same state (`battle` lines in the file of `OPENMOO2_TACTICAL_CASES`). Of the 1583 different
+  pictures of nine rounds 1577 have no differing pixel, in the same order and with no picture of the remake between them that the
+  original does not show. The other six are the first ones, while the player's ship waits for its first order: the page read at the flip has no lit
+  tab and another frame round the systems window, but four screenshots of the same moment (German 1.31, pointer at four places) show both as the
+  remake does. So they are no fault of the remake; that both are drawn after the flip is a *hypothesis*.
+- **The random state** at the end of all 37 ship turns of that recording is the same. For the last ship of a round the recording's last picture is
+  older than the draws at the end of the side's turn that follow; with these the state equals the one of the next recorded picture (7 of 7).
 
 ## Open
 
-- The recorded battle beyond that: a few pictures at the change to and from the computer's turn differ (tabs, a missile at the edge of the view), and from
-  the second flight of a ship on every second picture of a flight has the engine glow of the next tick.
-- The first picture of a player's ship after a ship of the computer's own still has no tabs and the AUTO switch lit as during that turn; the remake
-  draws the tabs one picture early. The same holds for a ship that waits for an order until the screen is made again.
 - The boxes after a boarding and a raid are in [`tactical-boarding.md`](tactical-boarding.md).
 - The pixels a teleporting ship loses are not the original's: it picks them with a table of noise from its program, the remake with noise of its own.
 - The routine that sends an enemy ship to a random place (0xabff3, with a beam of entry 0x0F) has no caller that was seen and is not built.

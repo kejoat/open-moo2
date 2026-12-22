@@ -444,6 +444,36 @@ TEST_CASE("wide battle: the radar frames the cells in sight", "[ui][tactical][wi
     CHECK(corners(46, 35) == std::pair{568, 622});
 }
 
+// A panel made before the ship has moved: its blob stays at the old place, the pulsing one is at the new one (0x2f4ee).
+TEST_CASE("tactical panel: the radar shows the current ship also where it is now", "[ui][tactical]") {
+    ui::TacticalPanelArt art;
+    art.fonts = std::make_shared<render::FontSet>();
+    const sim::TacticalState made = two_ships(25, 55);
+    sim::TacticalState now = made;
+    const int ship = now.current;
+    REQUIRE(ship > 0);
+    constexpr int kFrom = 30, kTo = 40, kLine = 40;
+    sim::TacticalState before = made;
+    before.combat.ships.w8(ship, sim::sf::grid_x, kFrom);
+    before.combat.ships.w8(ship, sim::sf::grid_y, kLine);
+    now.combat.ships.w8(ship, sim::sf::grid_x, kTo);
+    now.combat.ships.w8(ship, sim::sf::grid_y, kLine);
+    const auto seen = [&](const ui::TacticalRadarNow& radar, int cell, std::int32_t tick) {
+        ui::Surface surface;
+        ui::draw_tactical_panel(surface, art, ui::TacticalPanel{}, before, classic().combat, tick, nullptr, radar);
+        return static_cast<int>(surface.pixels().at({500 + cell * 3 / 2, 364 + kLine * 3 / 2}));
+    };
+    constexpr std::int32_t kDark = 4;  // the pulse is at its darkest
+    const int bright = seen({}, kFrom, 0);
+    CHECK(seen({}, kFrom, kDark) == bright + 5);
+    CHECK(seen({}, kTo, 0) != bright);
+    CHECK(seen({.state = &now}, kFrom, kDark) == bright);
+    CHECK(seen({.state = &now}, kTo, kDark) == bright + 5);
+    CHECK(seen({.state = &now, .all = true}, kTo, kDark) == bright);
+    CHECK(seen({.state = &now, .pulse_kept = kDark}, kFrom, 0) == bright + 5);  // stored with a flight's still picture
+    CHECK(seen({.state = &now, .pulse_kept = kDark}, kTo, 0) == bright);
+}
+
 // The grid, the move boxes, the shield arcs and the pointer's box stand where they stand at 640 columns, seen from the
 // ship (#252: the first two overlays took the battle's own view instead of the screen's).
 TEST_CASE("wide battle: the options' overlays stay at the ship, also at both ends of the field",

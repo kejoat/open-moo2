@@ -87,6 +87,17 @@ TacticalSetup TacticalPlayer::setup_of(const sim::TacticalState& state) const {
     return setup;
 }
 
+// The still picture of a flight becomes the stored screen (0x3ee0f, 0x124dec): the radar on it has a pulse from now on.
+void TacticalPlayer::keep_pulse() {
+    for (std::shared_ptr<const TacticalScene>* panel : {&made_, &lists_}) {
+        if (*panel) {
+            auto now = std::make_shared<TacticalScene>(**panel);
+            now->setup.pulse_kept = still_tick_;
+            *panel = std::move(now);
+        }
+    }
+}
+
 void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::TacticalState& state) {
     if (event.kind == Kind::panel) {
         panel_drawn();
@@ -113,6 +124,7 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
             start_facing_ = state.combat.ships.u8(event.ship, kFacing);
             background_ = scene(state, event.ship, start_facing_);
             still_tick_ = tick_++;
+            keep_pulse();
             break;
         case Kind::turn_begin:
             turning_ = event.ship;
@@ -258,10 +270,13 @@ void TacticalPlayer::record(const sim::TacticalEvent& event, const sim::Tactical
         case Kind::teleport:
             record_teleport(event, state);
             break;
-        case Kind::panel:
-            made_ = whole(state);
+        case Kind::panel: {
+            auto now = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
+            now->setup.as_made = true;
+            made_ = std::move(now);
             lists_.reset();
             break;
+        }
         case Kind::drawn: {
             TacticalFrame f;
             f.scene = whole(state);
@@ -349,6 +364,17 @@ namespace {
 constexpr int kControl = sim::pf::control, kHuman = 0x64;  // who plays an empire
 }
 
+TacticalAutoLook tactical_auto_look(const sim::TacticalState& now, const sim::TacticalState& known, bool as_made,
+                                    int shown, int viewer) {
+    const bool on = (as_made ? now : known).side_auto == 1;
+    const bool computer = shown >= 0 && shown < known.combat.count && tactical_computer_plays(known, shown);
+    if (on || (!as_made && !computer)) {
+        return {.tabs = true, .pressed = on};
+    }
+    const bool attacks = viewer == (known.combat.attacker_player & 0xFFFF);
+    return {.tabs = false, .pressed = (attacks ? known.auto_attacker : known.auto_defender) != 0};
+}
+
 void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const TacticalSetup& setup,
                          const sim::TacticalState& state, int shown, const sim::TacticalBattle* battle,
                          TacticalTarget target, const TacticalScene* in_panel, const TacticalScene* status) {
@@ -373,20 +399,20 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
     if (status != nullptr) {
         panel.left = tactical_panel_ship(status->state, shown, art.design, art.combat);
     }
-    if (known.side_auto != 1 && shown >= 0 && shown < known.combat.count && tactical_computer_plays(known, shown)) {
-        // The computer's own ship: AUTO shows what the player at the screen has chosen.
-        const bool attacks = setup.viewer == (known.combat.attacker_player & 0xFFFF);
-        panel.pressed[static_cast<std::size_t>(TacticalButton::auto_play)] =
-            (attacks ? known.auto_attacker : known.auto_defender) != 0;
-        panel.tabs = false;
-    }
+    const TacticalAutoLook look =
+        tactical_auto_look(state, known, in_panel != nullptr && in_panel->setup.as_made, shown, setup.viewer);
+    panel.tabs = look.tabs;
+    panel.pressed[static_cast<std::size_t>(TacticalButton::auto_play)] = look.pressed;
     panel.view_x = in_panel != nullptr ? in_panel->setup.view_x : setup.view_x;
     panel.view_cells = surface.width() / kTacticalCell;
     // The computer's turn with a ship of a human player: the word that also stands for the missile warning is 2.
     const bool of_human = state.current >= 0 && state.current < state.combat.count &&
                           state.combat.ships.u8(state.current, sf::owner) < 8 &&
                           state.combat.players.u8(state.combat.ships.u8(state.current, sf::owner), kControl) == kHuman;
-    const sim::TacticalState* radar_now = state.step_word == 2 && of_human ? &state : nullptr;
+    const bool all = state.step_word == 2 && of_human;
+    const TacticalRadarNow radar_now{.state = in_panel != nullptr || all ? &state : nullptr,
+                                     .all = all,
+                                     .pulse_kept = in_panel != nullptr ? in_panel->setup.pulse_kept : std::nullopt};
     draw_on_tactical_panel(surface, [&](Surface& on) {
         draw_tactical_panel(
             on, *art.panel, panel, before ? *before : in_portrait, *art.combat, setup.tick,

@@ -794,21 +794,32 @@ void radar_planet(Surface& surface, const TacticalPanelArt& art, const sim::Tact
     }
 }
 
+void radar_ship(Surface& surface, const sim::TacticalState& state, int i, int darker) {
+    const sim::RecordTable& S = state.combat.ships;
+    const int hull = S.u8(i, sf::hull_class);
+    const int ramp = S.u8(i, sf::owner) == (state.combat.attacker_player & 0xFF) ? 0x20 : 0x60;
+    const int size = hull > 3 ? 5 : (hull == 0 ? 2 : (hull < 3 ? 3 : 4));
+    const render::Point at = radar_at(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y));
+    blip(surface, at.x, at.y, size, ramp + darker);
+}
+
+// The one whose turn it is, over everything else.
+void radar_current(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state, int pulse) {
+    if (state.current == 0) {
+        radar_planet(surface, art, state, pulse);
+    } else if (state.current > 0 && state.current < state.combat.ships.count()) {
+        radar_ship(surface, state, state.current, pulse);
+    }
+}
+
 // The colony, the ships and the stacks. `pulse`: the current ship is that many colours darker and over everything else.
 void radar_things(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state,
                   std::optional<int> pulse) {
     const sim::RecordTable& S = state.combat.ships;
     radar_planet(surface, art, state, state.current == 0 ? pulse.value_or(0) : 0);
-    const auto ship = [&](int i, int darker) {
-        const int hull = S.u8(i, sf::hull_class);
-        const int ramp = S.u8(i, sf::owner) == (state.combat.attacker_player & 0xFF) ? 0x20 : 0x60;
-        const int size = hull > 3 ? 5 : (hull == 0 ? 2 : (hull < 3 ? 3 : 4));
-        const render::Point at = radar_at(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y));
-        blip(surface, at.x, at.y, size, ramp + darker);
-    };
     for (int i = 1; i < state.combat.count && i < S.count(); ++i) {
         if (S.u8(i, sf::removed) == 0) {
-            ship(i, 0);
+            radar_ship(surface, state, i, 0);
         }
     }
     const sim::RecordTable& K = state.combat.stacks;
@@ -818,17 +829,24 @@ void radar_things(Surface& surface, const TacticalPanelArt& art, const sim::Tact
             dot(surface, at.x, at.y, 0x1C);
         }
     }
-    if (pulse && state.current > 0 && state.current < S.count()) {
-        ship(state.current, *pulse);
+    if (pulse) {
+        radar_current(surface, art, state, *pulse);
     }
 }
 
 void draw_radar(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,
-                const sim::TacticalState& state, std::int32_t tick, const sim::TacticalState* again) {
+                const sim::TacticalState& state, std::int32_t tick, const TacticalRadarNow& now) {
     constexpr std::array<int, 4> kPulse{0, 2, 5, 2};  // the current ship's blob pulses
-    radar_things(surface, art, state, again != nullptr ? 0 : kPulse[static_cast<std::size_t>(tick / 2 % 4)]);
-    if (again != nullptr) {
-        radar_things(surface, art, *again, std::nullopt);
+    const auto pulse_of = [&](std::int32_t t) { return kPulse[static_cast<std::size_t>(t / 2 % 4)]; };
+    if (now.state == nullptr) {
+        radar_things(surface, art, state, pulse_of(tick));
+    } else {  // things keep their places from when the panel was made, but what is drawn now
+        radar_things(surface, art, state, now.pulse_kept ? pulse_of(*now.pulse_kept) : 0);
+        if (now.all) {
+            radar_things(surface, art, *now.state, std::nullopt);
+        } else {
+            radar_current(surface, art, *now.state, pulse_of(tick));
+        }
     }
     // The view: four corners.
     constexpr std::uint8_t kFrame = 0x8A;
@@ -856,7 +874,7 @@ bool tactical_computer_plays(const sim::TacticalState& state, int ship) {
 
 void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,
                          const sim::TacticalState& state, const sim::CombatRules& rules, std::int32_t tick,
-                         const TacticalPortrait& portrait, const sim::TacticalState* radar_now) {
+                         const TacticalPortrait& portrait, const TacticalRadarNow& radar_now) {
     const auto& fonts = *art.fonts;
     for (std::size_t k = 0; panel.tabs && k < art.tabs.size(); ++k) {
         put(surface, art.tabs[k][(k == 1) == panel.specials ? 1 : 0], kTacticalTabs[k]);

@@ -190,11 +190,18 @@ void draw_tactical_fighters(Surface& surface, const TacticalPanelArt& art, const
 // The computer plays the ship: its own or one of a player with AUTO.
 [[nodiscard]] bool tactical_computer_plays(const sim::TacticalState& state, int ship);
 // The panel's contents over the panel picture. `portrait(ship)` gives the picture of a record for the portrait window.
-// `radar_now`: the radar's ships and stacks are drawn once more as they are now, and no blob pulses.
+// What the radar of a panel made earlier shows of the battle as it is now (0x2f4ee): the one whose turn it is at its
+// new place, or with `all` the ships and stacks once more, and no blob pulses. Without a state all of it is of one
+// moment.
+struct TacticalRadarNow {
+    const sim::TacticalState* state = nullptr;
+    bool all = false;
+    std::optional<std::int32_t> pulse_kept{};  // the tick whose pulse the blob at the old place kept; none: no pulse
+};
 using TacticalPortrait = std::function<std::shared_ptr<const render::Sprite>(int ship)>;
 void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const TacticalPanel& panel,
                          const sim::TacticalState& state, const sim::CombatRules& rules, std::int32_t tick,
-                         const TacticalPortrait& portrait, const sim::TacticalState* radar_now = nullptr);
+                         const TacticalPortrait& portrait, const TacticalRadarNow& radar_now = {});
 
 // The boarding popup (0x34fc3): a slider for the number of marines (0..max, max at first), RAID and CAPTURE; Escape
 // leaves without an answer.
