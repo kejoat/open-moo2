@@ -29,6 +29,7 @@ openmoo2_add_module(ui
         src/find_screen.cpp
         src/encyclopedia_book.cpp
         src/encyclopedia_screen.cpp
+        src/tech_tree_screen.cpp
         src/note_screens.cpp
         src/text_input.cpp
         src/map_boxes.cpp

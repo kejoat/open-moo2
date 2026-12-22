@@ -1,6 +1,7 @@
-# Encyclopedia (#305)
+# Encyclopedia and technology tree (#305)
 
-A comfort of the Remake (`encyclopedia`, on by default, off in Classic): one window for what the game explains. It only shows: no command, no random draw, nothing in a save.
+A comfort of the Remake (`encyclopedia`, on by default, off in Classic): one window for what the game explains, and the
+technologies as a tree. It only shows: no command, no random draw, nothing in a save.
 
 ## Opening it
 
@@ -29,7 +30,19 @@ the game always come from the player's data; none are stored in the repository.
 Typing searches as in the find window ([`find-and-notes.md`](find-and-notes.md)). Links lead to related pages; Left (or
 Backspace with nothing typed) goes back.
 
+## Technology tree
+
+The "Tech tree" button. The eight branches of the research box side by side, each with its fields in order, their cost
+and what they offer. A sign says the state beside the colour: `+` known, `>` in research, `x` passed over (the field
+is finished without it), `-` open. Three branches fit at 640 columns, more on the wide canvas; Left / Right turn,
+Up / Down and the wheel scroll. A click on a technology opens its page.
+
+It shows **only the viewer's own research** and nothing the research screens do not tell. Without a game, and in a hot
+seat while nobody sits at the computer, every entry is open. An empire that cannot choose within a field sees the
+others as open until the field is finished.
+
 ## Code
 
-`ui/encyclopedia_book` (pages), `ui/encyclopedia_screen`, `app/encyclopedia` (fills them). Tests: `tests/ui/encyclopedia_test.cpp` and, with
+`ui/encyclopedia_book` (pages), `ui/encyclopedia_screen`, `ui/tech_tree_screen`, `app/encyclopedia` (fills them),
+`sim/tech_tree` (state of the tree). Tests: `tests/ui/encyclopedia_test.cpp`, `tests/sim/tech_tree_test.cpp` and, with
 the player's data, `tests/app/encyclopedia_data_test.cpp`.

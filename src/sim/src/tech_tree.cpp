@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/sim/tech_tree.hpp"
+
+#include <algorithm>
+
+#include "openmoo2/sim/research_view.hpp"
+
+namespace openmoo2::sim {
+namespace {
+
+// Offsets inside the player record (docs/re/research.md section 1).
+constexpr int kOffFieldState = 0xC4, kOffAppState = 0x117, kOffCompletions = 0x1D1, kOffTargetField = 0x321,
+              kOffTargetApp = 0x322, kOffFreeResearch = 0x8B5;
+constexpr int kSelectable = 1, kKnown = 3;
+constexpr int kFieldDone = 3;
+
+}  // namespace
+
+std::array<std::vector<TreeStep>, kResearchColumns> tech_tree(const ResearchRules& rules, const ResearchState* state,
+                                                              int player) {
+    const bool own = state != nullptr && player >= 0 && player < state->num_players;
+    const auto byte = [&](int offset) { return own ? static_cast<int>(state->players.u8(player, offset)) : 0; };
+    const int target_field = byte(kOffTargetField);
+    const int target_app = byte(kOffTargetApp);
+    const bool every = byte(kOffFreeResearch) == 1 || is_special_research_field(target_field);
+    std::array<std::vector<TreeStep>, kResearchColumns> out{};
+    for (std::size_t place = 0; place < out.size(); ++place) {
+        const auto column = static_cast<std::size_t>(std::clamp(rules.column_order[place], 1, kResearchColumns) - 1);
+        int field = rules.column_chain_start[column];
+        // A chain is shorter than the number of fields; the bound ends one that leads back (a quirk of the data).
+        for (int n = 0; n < kResearchFields && field > 0 && field < kResearchFields; ++n) {
+            const auto f = static_cast<std::size_t>(field);
+            TreeStep step{.field = field, .cost = rules.field_cost[f], .repeatable = field >= kFirstRepeatField};
+            if (step.repeatable) {
+                step.completions = byte(kOffCompletions + field);
+                step.cost += step.completions * rules.hyper_step;
+            } else {
+                step.finished = byte(kOffFieldState + field) == kFieldDone;
+            }
+            step.target = own && field == target_field;
+            for (const int app : rules.field_apps[f]) {
+                if (app <= 0 || app >= kResearchApps) {
+                    continue;
+                }
+                const int have = byte(kOffAppState + app);
+                TreeApp entry{.app = app};
+                if (step.target && (app == target_app || (every && have == kSelectable))) {
+                    entry.state = TreeAppState::researching;
+                } else if (have == kKnown && !step.repeatable) {
+                    entry.state = TreeAppState::known;
+                } else if (step.finished) {
+                    entry.state = TreeAppState::passed_over;
+                }
+                step.apps.push_back(entry);
+            }
+            const bool last = step.repeatable;
+            out[place].push_back(std::move(step));
+            const int next = rules.field_next[f];
+            if (last || next == field) {
+                break;
+            }
+            field = next;
+        }
+    }
+    return out;
+}
+
+}  // namespace openmoo2::sim

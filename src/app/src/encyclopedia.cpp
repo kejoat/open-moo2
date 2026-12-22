@@ -12,15 +12,20 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/save/research_state.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/tech_tree.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/planet_words.hpp"
+#include "openmoo2/ui/tech_tree_screen.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -41,6 +46,7 @@ constexpr std::uint16_t kRaceFirst = 630, kRaceLast = 642;
 constexpr std::size_t kHelpCategories = 14;  // the category lists of the help archive that hold technologies
 constexpr std::size_t kListRecord = 84, kListTitle = 80, kTableHeader = 4;
 constexpr std::size_t kAppNameBase = 83;
+constexpr std::size_t kBranchNameMessage = 64;  // BILLTEXT.LBX: + the branch 1..8, as the research box's lists
 constexpr int kKnownFromStart = 0;
 
 // The data's text in the fonts' codes as UTF-8 for searching and sorting: the German fonts keep their own letters on
@@ -512,7 +518,69 @@ private:
     ui::Book book_{};
 };
 
+// What the viewer may see of his own research: nothing without a game, or while nobody has sat down.
+std::optional<sim::ResearchState> own_research(const Session& session) {
+    if (!session.save || (human_empires(session) > 1 && !(session.seats && session.seats->at_computer))) {
+        return std::nullopt;
+    }
+    auto state = save::to_research_state(*session.save);
+    if (!state) {
+        OPENMOO2_LOG_WARN("app", "technology tree: {}", state.error().message);
+        return std::nullopt;
+    }
+    return std::move(*state);
+}
+
 }  // namespace
+
+std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book) {
+    std::vector<ui::TreeBranch> out;
+    auto names = session.assets->tech_names();
+    if (!names) {
+        OPENMOO2_LOG_WARN("app", "technology tree: {}", names.error());
+        return out;
+    }
+    const auto name_at = [&](int index) {
+        const auto i = static_cast<std::size_t>(index);
+        return i < (*names)->size() ? (**names)[i] : std::string{};
+    };
+    const sim::ResearchRules& rules = session.rules->research;
+    const auto state = own_research(session);
+    const auto tree = sim::tech_tree(rules, state ? &*state : nullptr, static_cast<int>(session.viewer));
+    const bool german = session.language == Language::german;
+    for (std::size_t place = 0; place < tree.size(); ++place) {
+        ui::TreeBranch branch;
+        const auto column = static_cast<std::size_t>(rules.column_order[place]);
+        if (auto heading = session.assets->language_message("BILLTEXT.LBX", kBranchNameMessage + column)) {
+            branch.heading = std::move(*heading);
+        }
+        bool marked = false;
+        for (const sim::TreeStep& step : tree[place]) {
+            ui::TreeLine field{.kind = ui::TreeLineKind::field, .text = name_at(step.field)};
+            field.unfinished = !marked && !step.finished;
+            marked = marked || !step.finished;
+            branch.lines.push_back(std::move(field));
+            std::string cost = std::format("{} RP", step.cost);
+            if (step.repeatable && step.completions > 0) {
+                cost += render::utf8_to_font_text(german ? std::format(", Stufe {}", step.completions + 1)
+                                                         : std::format(", level {}", step.completions + 1));
+            }
+            branch.lines.push_back({.kind = ui::TreeLineKind::cost, .text = std::move(cost)});
+            for (const sim::TreeApp& app : step.apps) {
+                ui::TreeLine line{.kind = app.state == sim::TreeAppState::known         ? ui::TreeLineKind::known
+                                          : app.state == sim::TreeAppState::researching ? ui::TreeLineKind::researching
+                                          : app.state == sim::TreeAppState::passed_over ? ui::TreeLineKind::passed_over
+                                                                                        : ui::TreeLineKind::open,
+                                  .text = name_at(static_cast<int>(kAppNameBase) + app.app),
+                                  .page = book.page_of_record(static_cast<std::uint16_t>(app.app))};
+                branch.lines.push_back(std::move(line));
+            }
+            branch.lines.push_back({});
+        }
+        out.push_back(std::move(branch));
+    }
+    return out;
+}
 
 bool has_book_page(std::uint16_t record) noexcept {
     const auto in = [record](std::uint16_t first, std::uint16_t last) { return record >= first && record <= last; };
@@ -560,8 +628,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_encyclopedia(Session& se
         return Unexpected<std::string>{art.error()};
     }
     const std::optional<std::size_t> start = (*book)->page_of_record(record == kPlanetColumns ? kPlanetFirst : record);
-    return std::unique_ptr<ui::Screen>{
-        std::make_unique<ui::EncyclopediaScreen>(std::move(*art), std::move(*book), session.language, start)};
+    auto tree = [&session, book = *book, art = *art]() -> ui::Transition {
+        // A page opened from the tree has no way to another tree: Back leads to the one it came from.
+        auto page = [&session, book, art](std::size_t n) -> ui::Transition {
+            return ui::Transition::push(std::make_unique<ui::EncyclopediaScreen>(art, book, session.language, n));
+        };
+        return ui::Transition::push(std::make_unique<ui::TechTreeScreen>(art, tree_branches(session, *book),
+                                                                         session.language, std::move(page)));
+    };
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::EncyclopediaScreen>(
+        std::move(*art), std::move(*book), session.language, start, std::move(tree))};
 }
 
 }  // namespace openmoo2::app
