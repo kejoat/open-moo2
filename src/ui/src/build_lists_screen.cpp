@@ -7,6 +7,8 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/ui/text_input.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -55,6 +57,22 @@ render::Rect span_rect(std::size_t line, std::int32_t left, std::int32_t right) 
 // A scroll bar beside `rows` lines from line `first` on.
 render::Rect bar_rect(std::size_t first, std::size_t rows, std::int32_t left) {
     return {kPanel.at.x + left, line_top(first), kScrollBarWidth, static_cast<std::int32_t>(rows) * kMetalRowPitch};
+}
+
+// Buttons of different widths side by side, centred in the strip below the list: words differ in length.
+template <std::size_t N>
+render::Rect button_of(std::size_t index, const std::array<std::int32_t, N>& widths) {
+    constexpr std::int32_t kGap = 12;
+    std::int32_t whole = kGap * static_cast<std::int32_t>(N - 1);
+    for (const std::int32_t w : widths) {
+        whole += w;
+    }
+    std::int32_t left = (kPanel.rect().w - whole) / 2;
+    for (std::size_t i = 0; i < std::min(index, N); ++i) {
+        left += widths[i] + kGap;
+    }
+    const std::int32_t width = widths[std::min(index, N - 1)];
+    return kPanel.button(left + width / 2, width);
 }
 
 // `count` buttons of `width` pixels side by side in the strip below the list.
@@ -128,14 +146,7 @@ render::Rect build_lists_start_rect(std::size_t visible_row) noexcept {
 }
 render::Rect build_lists_button_rect(std::size_t index) noexcept {
     // Wider ones for the words that are longer in German.
-    constexpr std::array<std::int32_t, 5> kWidths{80, 68, 96, 96, 84};
-    constexpr std::int32_t kGap = 12;
-    std::int32_t left = (kPanel.rect().w - 424 - 4 * kGap) / 2;  // 424 = all widths
-    for (std::size_t i = 0; i < std::min(index, kWidths.size()); ++i) {
-        left += kWidths[i] + kGap;
-    }
-    const std::int32_t width = kWidths[std::min(index, kWidths.size() - 1)];
-    return kPanel.button(left + width / 2, width);
+    return button_of(index, std::array<std::int32_t, 5>{80, 68, 96, 96, 84});
 }
 render::Rect build_edit_all_rect(std::size_t visible_row) noexcept {
     return span_rect(visible_row + 2, kTextLeft - 6, kAllBarLeft - 2);
@@ -144,7 +155,8 @@ render::Rect build_edit_item_rect(std::size_t visible_row) noexcept {
     return span_rect(visible_row + 2, kItemLeft - 4, kScrollLeft - 2);
 }
 render::Rect build_edit_button_rect(std::size_t index) noexcept {
-    return button_at(index, 4, 104);
+    // "From queue" and "Annehmen" need the room.
+    return button_of(index, std::array<std::int32_t, 4>{134, 92, 120, 100});
 }
 render::Rect build_targets_button_rect(std::size_t index) noexcept {
     return button_at(index, 4, 104);
@@ -490,33 +502,14 @@ Transition BuildListEditScreen::press(std::size_t button) {
 }
 
 Transition BuildListEditScreen::type(const InputEvent& e) {
-    char c = 0;
     switch (e.key) {
         case Key::escape:
             return Transition::pop();
         case Key::enter:
             return press(2);
-        case Key::backspace:
-            while (!list_.name.empty()) {  // whole characters
-                const auto last = static_cast<unsigned char>(list_.name.back());
-                list_.name.pop_back();
-                if ((last & 0xC0U) != 0x80U) {
-                    break;
-                }
-            }
-            break;
-        case Key::space:
-            c = ' ';
-            break;
-        case Key::character:
-            c = e.shift && e.character >= 'a' && e.character <= 'z' ? static_cast<char>(e.character - 'a' + 'A')
-                                                                    : e.character;
-            break;
         default:
+            type_into(list_.name, e, kBuildListNameMax);  // umlauts too; whole characters only
             break;
-    }
-    if (c != 0 && list_.name.size() < kBuildListNameMax) {
-        list_.name.push_back(c);
     }
     buttons_.enable(2, !tidy_build_list_name(list_.name).empty());
     return Transition::stay();

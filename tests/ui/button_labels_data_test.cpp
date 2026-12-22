@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Every button label of the Remake's own windows fits its button, in both languages, with the player's fonts (#295).
+// Needs MOO2_LBX_DIR (owner's PC only).
+#include <catch2/catch_test_macros.hpp>
+#include <format>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/build_lists_screen.hpp"
+#include "openmoo2/ui/find_screen.hpp"
+#include "openmoo2/ui/key_page_screen.hpp"
+#include "openmoo2/ui/message_log_screen.hpp"
+#include "openmoo2/ui/note_screens.hpp"
+#include "openmoo2/ui/settings_screen.hpp"
+#include "openmoo2/ui/surface.hpp"
+
+using namespace openmoo2;
+
+namespace {
+// The bevel at each side of a button's face; a label inside it does not touch the socket.
+constexpr std::int32_t kBevel = 5;
+}  // namespace
+
+TEST_CASE("button labels: every label of the own windows fits its button (needs MOO2_LBX_DIR)", "[ui][data][buttons]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files(content::from_utf8(dir));
+    ui::Assets assets(files);
+    const auto loaded = ui::load_metal_art(assets);
+    REQUIRE(loaded.has_value());
+    auto art = std::make_shared<ui::MetalArt>(**loaded);
+    std::size_t labels = 0;
+    std::string wide;
+    art->button.drawn = [&](std::string_view label, render::Rect button, std::int32_t width) {
+        ++labels;
+        if (width > button.w - 2 * kBevel) {
+            wide += std::format("'{}' is {} wide, its button {}; ", label, width, button.w);
+        }
+    };
+    ui::Surface surface;
+    for (const Language language : {Language::english, Language::german}) {
+        const ui::BuildListsArt lists{.metal = art, .names = {}, .language = language};
+        ui::BuildListsScreen(lists, {}, {}, {}).draw(surface);
+        ui::BuildListEditScreen(lists, {}, {}, {}).draw(surface);
+        ui::BuildTargetsScreen(lists, "x", {}, {}).draw(surface);
+        ui::FindScreen(art, {}, language, "x", {}).draw(surface);
+        ui::NoteEditScreen(art, language, "x", {}, true, {}).draw(surface);
+        ui::NotesScreen(art, language, {}, {}).draw(surface);
+        ui::KeyPageScreen(art, {}, language, {}).draw(surface);
+        ui::MessageLogScreen(art, {}, language, kAllEventKinds, {}).draw(surface);
+        ComfortSettings settings;
+        settings.language = language;
+        ui::SettingsScreen(art, settings, {}).draw(surface);
+    }
+    CHECK(labels >= 40);
+    INFO(wide);
+    CHECK(wide.empty());
+}

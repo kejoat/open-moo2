@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iterator>
 #include <optional>
+#include <utility>
 
 #include "openmoo2/content/paths.hpp"
 
@@ -104,7 +105,18 @@ std::string parse_key(std::string_view text, ui::InputEvent& e) {
         e.character = name[0];
         return {};
     }
-    return std::format("unknown key '{}' (a named key, f1..f12, a lower-case letter, a digit, + or -)", text);
+    // The German keys as the platform reports them (app::key_event): Key::other with the Latin-1 code.
+    static constexpr std::pair<std::string_view, int> kGerman[] = {
+        {"\xC3\xA4", 0xE4}, {"\xC3\xB6", 0xF6}, {"\xC3\xBC", 0xFC}, {"\xC3\x9F", 0xDF}};
+    for (const auto& [utf8, code] : kGerman) {
+        if (name == utf8) {
+            e.key = ui::Key::other;
+            e.character = static_cast<char>(code);
+            return {};
+        }
+    }
+    return std::format("unknown key '{}' (a named key, f1..f12, a lower-case letter, a digit, +, - or an umlaut)",
+                       text);
 }
 
 std::string parse_point(std::string_view x, std::string_view y, render::Size area, render::Point& out) {

@@ -181,3 +181,13 @@ TEST_CASE("input script: positions up to the size of a wide canvas", "[app][inpu
     REQUIRE_FALSE(bad);
     CHECK(bad.error().find("0..959") != std::string::npos);
 }
+
+TEST_CASE("input script: the German keys come as the platform reports them", "[app][input-script]") {
+    const auto script = app::parse_input_script("at 1 key shift+\xC3\xA4\nat 2 key \xC3\x9F\n", "s.txt", {640, 480});
+    REQUIRE(script.has_value());
+    REQUIRE(script->events.size() == 2);
+    CHECK(script->events[0].event.key == ui::Key::other);
+    CHECK(static_cast<unsigned char>(script->events[0].event.character) == 0xE4);
+    CHECK(script->events[0].event.shift);
+    CHECK(static_cast<unsigned char>(script->events[1].event.character) == 0xDF);
+}

@@ -321,7 +321,7 @@ render::Rect settings_volume_rect(std::size_t visible_line) noexcept {
 }
 
 render::Rect settings_button_rect(std::size_t index) noexcept {
-    return kSettingsPanel.button(index == 0 ? 118 : 267, 108);
+    return kSettingsPanel.button(index == 0 ? 118 : 267, 120);
 }
 
 render::Rect settings_scroll_rect() noexcept {
