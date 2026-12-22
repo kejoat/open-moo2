@@ -31,6 +31,21 @@ screen tick. The cell box of the pointer is drawn before the ships. *Verified* f
 Through the nearer side, one facing (22.5 degrees) at a time, one full frame each with a wait of one tick, then one more frame
 without a wait. *Verified.*
 
+## While the computer plays a ship
+
+Its own ships and, with AUTO, the player's. *Verified* with a recorded battle (see "Verification").
+
+- **Pictures:** one when the ship's turn starts, one more when the view has to jump to it, then one after each of its weapon slots, whether that
+  slot fired or not (0x455a4, 0x2f4ee). The next ship follows at once.
+- **The panel** is made when the ship's turn starts and when the whole screen is made again, not for each shot or step. Only after a shot the
+  weapon list and the systems list are drawn once more, but on the page behind: they change in the second picture after the shot. The portrait
+  and its bars stay.
+- **Weapon list:** all lines have the normal colour (0x2e2cd). A ship of the computer's own has neither tab drawn over the panel picture, and AUTO shows the
+  switch of the player at the screen.
+- **No ring** round the ship.
+- **Radar** (0x2f172), ships of a human player with AUTO: ships and stacks are drawn a second time as they are now, the current ship not on top and
+  without its pulse. So a missile just launched is a dot on its own ship.
+
 ## Beams (`tactical_beam_effect`, 0xa8197)
 
 When a ship fires, all its beam slots together are one volley. If the target is not completely on the screen the view goes there

@@ -528,7 +528,7 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
     }
 
     // The ring round the selected ship of the viewer.
-    if (setup.selected > 0 && setup.selected != setup.hidden) {
+    if (setup.ring && setup.selected > 0 && setup.selected != setup.hidden) {
         for (const TacticalShip& s : setup.ships) {
             if (s.slot != setup.selected || s.removed || s.owner != setup.viewer) {
                 continue;
@@ -612,6 +612,7 @@ TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::in
     s.nebula = c.nebula != 0;
     s.all_pictures = true;
     s.selected = state.current >= 0 && state.current < c.count ? state.current : -1;
+    s.ring = s.selected < 0 || !tactical_computer_plays(state, s.selected);
     s.sees_cloaked = s.selected >= 0 && c.ships.u8(s.selected, sim::sf::owner) == viewer;
     if (c.colony_slot >= 0 && c.colony_slot < c.colony_tab.count()) {
         const int planet = c.colony_tab.u16(c.colony_slot, 2);
@@ -902,7 +903,9 @@ void TacticalScreen::advance() {
     }
     if (animating()) {
         show_next_frame();
-        return;
+        if (animating() || fast_ || battle_->waiting()) {
+            return;
+        }  // the computer goes on at once: no picture between the ships that the original does not have
     }
     if (player_) {
         player_->enable(!fast_);
@@ -930,8 +933,10 @@ void TacticalScreen::advance() {
             ++rounds_;
             break;
         }
-        // A step that shows nothing (a ship that cannot act, the start of a side's turn) needs no pause.
-        const bool seen = ships != c.ships.bytes() || stacks != c.stacks.bytes();
+        // A step that shows nothing (a ship that cannot act, the start of a side's turn) needs no pause; with the
+        // animations on, what is to be seen comes as their frames.
+        const bool framed = player_ && run_->state.effects != 0;
+        const bool seen = !framed && (ships != c.ships.bytes() || stacks != c.stacks.bytes());
         if (step == sim::TacticalBattle::Step::waiting || animating() || (seen && !whole_round && !fast_)) {
             break;
         }

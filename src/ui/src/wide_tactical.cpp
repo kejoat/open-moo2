@@ -211,6 +211,7 @@ void TacticalCamera::follow(const sim::TacticalEvent& event, const sim::Tactical
         case Kind::raid:
         case Kind::boarding:  // a box over the screen as it is
         case Kind::panel:
+        case Kind::drawn:
         case Kind::cloak:
             break;
     }

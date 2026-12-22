@@ -77,14 +77,16 @@ struct TacticalEvent {
                 // back dark; `target`: it fires at that one (else -1)
         teleport,  // `ship` leaves pixel (x, y) and appears at (x2, y2)
         panel,     // the whole screen is made again, with the portrait of the current ship (nothing to show by itself)
+        drawn,     // a picture more while the computer plays `ship`: the map as it is, the panel as it was last made
     };
     Kind kind = Kind::flight_begin;
     int ship = -1;
     int target = -1;
     bool at_stack = false;
-    bool answer = false;  // fire_begin: point defence, while the stacks or a ship are on their way
-    bool visible = true;  // a part of the ship (turn_step) or a stack that flies (stacks_step) is in the view
-    int x = 0;            // pixels of the whole map, 20 a cell
+    bool computer = false;  // during the turn of a computer ship: the panel stays as it was last made
+    bool answer = false;    // fire_begin: point defence, while the stacks or a ship are on their way
+    bool visible = true;    // a part of the ship (turn_step) or a stack that flies (stacks_step) is in the view
+    int x = 0;              // pixels of the whole map, 20 a cell
     int y = 0;
     int x2 = 0;
     int y2 = 0;

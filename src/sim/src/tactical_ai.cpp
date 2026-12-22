@@ -1319,6 +1319,7 @@ void TacticalBattle::ai_ship_turn() {
     }
     if (completely_on_screen(cur) == 0) {
         snap_view(S.u8(cur, sf::grid_x), S.u8(cur, sf::grid_y));
+        tell_drawn();
     }
     const int owner = S.u8(cur, sf::owner);
     const int mode = owner < kTacticalSides ? s_.side_mode[static_cast<std::size_t>(owner)] : 0;
@@ -1401,6 +1402,7 @@ void TacticalBattle::ai_ship_turn() {
                         monster_control(tgt);
                     }
                 }
+                tell_drawn();
                 (void)stasis_count(owner);
                 if (stopped()) {
                     return;
