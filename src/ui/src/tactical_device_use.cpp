@@ -58,6 +58,15 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
     const auto line = [&](int entry, int frame, int glass) {
         return Op{.kind = Op::Kind::line, .at = a, .to = t, .entry = entry, .frame = frame, .glass = glass};
     };
+    const auto height = [&](int entry) {
+        if (effect_art_) {
+            if (const auto it = effect_art_->pictures.find(entry);
+                it != effect_art_->pictures.end() && !it->second.empty()) {
+                return it->second.front()->size.h;
+            }
+        }
+        return 0;
+    };
     const Op firing{.kind = Op::Kind::ship, .at = a_cell, .ship = event.ship};
     switch (event.weapon) {
         case sim::kWeaponFreeze: {
@@ -135,14 +144,19 @@ void TacticalPlayer::record_device(const sim::TacticalEvent& event, const sim::T
             pending_.push_back(fade(Sound::device_68));
             break;
         }
-        case sim::kWeaponVortex:
+        case sim::kWeaponVortex: {
+            // It ends half of the picture's height above the middle of the target.
+            const render::Point end{t.x, t.y - height(kEffectHoleBeam) / 2};
             use_colours(kEffectHoleBeam);
             pending_.push_back({.effect = Sound::device_10});
             for (int k = 0; k < kHoleFrames; k += step) {
-                add(all, 1).below = {line(kEffectHoleBeam, k % pictures(kEffectHoleBeam), Op::kOpaque)};
+                Op beam = line(kEffectHoleBeam, k % pictures(kEffectHoleBeam), Op::kOpaque);
+                beam.to = end;
+                add(all, 1).below = {beam};
             }
             pending_.push_back(fade(Sound::device_10));
             break;
+        }
         case kConverter:
             use_colours(kEffectConverterBeam);
             pending_.push_back({.effect = Sound::blast_20});
