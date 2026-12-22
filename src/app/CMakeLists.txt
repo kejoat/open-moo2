@@ -61,6 +61,7 @@ openmoo2_add_module(app
     DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::save openmoo2::render
          openmoo2::ui openmoo2::platform openmoo2::audio)
 
-add_executable(openmoo2 main.cpp)
+add_executable(openmoo2 main.cpp own_console.cpp)
+openmoo2_windows_program(openmoo2 "OpenMOO2")
 target_link_libraries(openmoo2 PRIVATE openmoo2::app)
 openmoo2_configure_target(openmoo2)

@@ -28,5 +28,6 @@ target_link_libraries(openmoo2_core PRIVATE spdlog::spdlog cpptrace::cpptrace)
 if(WIN32)
     target_link_libraries(openmoo2_core PRIVATE dbghelp)   # MiniDumpWriteDump
 endif()
-# Log lines show source paths relative to the repository root.
-target_compile_definitions(openmoo2_core PRIVATE OPENMOO2_SOURCE_ROOT="${PROJECT_SOURCE_DIR}/")
+# Log lines show source paths relative to the repository root (other builds than Debug carry no root at all, see
+# openmoo2_configure_target).
+target_compile_definitions(openmoo2_core PRIVATE $<$<CONFIG:Debug>:OPENMOO2_SOURCE_ROOT="${PROJECT_SOURCE_DIR}/">)

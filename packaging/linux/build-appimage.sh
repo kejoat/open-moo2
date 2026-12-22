@@ -54,7 +54,8 @@ chmod +x "$tools/appimagetool-1.9.1-x86_64.AppImage"
 appdir="$out/AppDir"
 rm -rf "$appdir"
 mkdir -p "$out"
-cmake --install "$build" --prefix "$appdir/usr"
+# Stripped: the debug information of the release build is for this machine, not for the package.
+cmake --install "$build" --prefix "$appdir/usr" --strip
 [[ -x "$appdir/usr/bin/openmoo2" ]] || die "the install step did not produce usr/bin/openmoo2"
 ls "$appdir/usr/share/doc/OpenMOO2/licenses/"*.txt >/dev/null 2>&1 || die "the install step copied no third-party licence texts"
 [[ -d "$appdir/usr/data/rules" ]] || die "the install step copied no rule tables (usr/data/rules)"

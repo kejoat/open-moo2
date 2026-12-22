@@ -39,6 +39,16 @@ function(openmoo2_configure_target target)
         endif()
     endif()
 
+    # What is shipped carries no folder of the machine that built it (#292): source paths (log lines, assertions) start
+    # at the repository root, and the program names its symbol file without its folder.
+    file(TO_NATIVE_PATH "${PROJECT_SOURCE_DIR}/" source_root)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE "$<$<NOT:$<CONFIG:Debug>>:/d1trimfile:${source_root}>")
+        target_link_options(${target} PRIVATE "$<$<NOT:$<CONFIG:Debug>>:LINKER:/PDBALTPATH:%_PDB%>")
+    else()
+        target_compile_options(${target} PRIVATE $<$<NOT:$<CONFIG:Debug>>:-ffile-prefix-map=${source_root}=>)
+    endif()
+
     # Bounds-checked standard containers in debug builds.
     if(NOT MSVC)
         target_compile_definitions(${target} PRIVATE $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)

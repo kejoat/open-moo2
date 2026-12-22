@@ -101,6 +101,9 @@ std::string name_of(const std::string& code, Language l) {
     if (code == "es") {
         return de(l) ? "Spanisch" : "Spanish";
     }
+    if (code == "it") {
+        return de(l) ? "Italienisch" : "Italian";
+    }
     return code;
 }
 

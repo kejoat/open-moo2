@@ -564,3 +564,11 @@ TEST_CASE("pictures: the states of the second round", "[app][first-start][pictur
         }
     }
 }
+
+TEST_CASE("import texts: every language of a copy is named, none by its code", "[app][import]") {
+    const std::vector<std::string> codes{"en", "de", "fr", "it", "es"};
+    CHECK(openmoo2::app::language_names(codes, openmoo2::app::Language::english) ==
+          "English, German, French, Italian, Spanish");
+    CHECK(openmoo2::app::language_names(codes, openmoo2::app::Language::german) ==
+          "Englisch, Deutsch, Französisch, Italienisch, Spanisch");
+}
