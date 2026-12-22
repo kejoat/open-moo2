@@ -20,10 +20,13 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/design_editor.hpp"
+#include "openmoo2/sim/ship_design.hpp"
 #include "openmoo2/sim/tech_tree.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/help_window.hpp"
+#include "openmoo2/ui/map_values.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
 
@@ -211,9 +214,9 @@ private:
             if (record == 0 || page.name.empty() || !record_page(page, record)) {
                 continue;
             }
-            page.facts.push_back({tr("Cost:", "Kosten:"), std::format("{} BC", economy.building_cost[id])});
-            page.facts.push_back({tr("Upkeep:", "Unterhalt:"),
-                                  std::format("{} BC", economy.building_upkeep[id]) + tr(" per turn", " je Spielzug")});
+            page.facts.push_back({tr("Cost:", "Kosten:"), money(economy.building_cost[id])});
+            page.facts.push_back(
+                {tr("Upkeep:", "Unterhalt:"), money(economy.building_upkeep[id]) + tr(" per turn", " je Spielzug")});
             const int tech = id < rules_.ai.building_tech.size() ? rules_.ai.building_tech[id] : 0;
             if (tech > 0 && tech < sim::kResearchApps) {
                 research_facts(page, tech);
@@ -254,7 +257,10 @@ private:
         enables(tech, at);
     }
 
-    // The values of the six hull classes as one: "5 to 200".
+    // Money as the player's game writes it.
+    [[nodiscard]] std::string unit() const { return ui::money_unit(german_data_ ? 1U : 0U); }
+    [[nodiscard]] std::string money(std::int32_t amount) const { return std::format("{} {}", amount, unit()); }
+    // The values of the six hull classes (or of the smallest and the largest load) as one: "5 to 200".
     [[nodiscard]] std::string by_hull(std::span<const std::int32_t> values) const {
         const auto [low, high] = std::ranges::minmax(values);
         return low == high ? std::format("{}", low) : std::format("{}{}{}", low, tr(" to ", " bis "), high);
@@ -266,6 +272,7 @@ private:
 
     void ship_parts() {
         const sim::DesignRules& d = rules_.design;
+        constexpr std::int32_t kMissile = 1;
         constexpr std::array<std::pair<std::string_view, std::string_view>, 6> kKinds{
             {{"beam weapon", "Strahlenwaffe"},
              {"missile", "Rakete"},
@@ -277,7 +284,15 @@ private:
             const auto& w = d.weapon[row];
             const auto kind = static_cast<std::size_t>(std::clamp<std::int32_t>(w[1], 0, 5));
             std::vector<ui::BookFact> facts{{tr("Space:", "Platz:"), std::format("{}", w[2])},
-                                            {tr("Cost:", "Kosten:"), std::format("{} BC", w[3])}};
+                                            {tr("Cost:", "Kosten:"), money(w[3])}};
+            if (w[1] == kMissile) {  // the mount itself is free, the shots are what is paid and carried
+                const std::array<std::int32_t, 2> shots{sim::ShipDesign::ammo_add(sim::kDesignRacks.front()),
+                                                        sim::ShipDesign::ammo_add(sim::kDesignRacks.back())};
+                facts = {
+                    {tr("Space by shots:", "Platz je Vorrat:"), by_hull(std::array{w[2] + shots[0], w[2] + shots[1]})},
+                    {tr("Cost by shots:", "Kosten je Vorrat:"),
+                     by_hull(std::array{w[3] + shots[0], w[3] + shots[1]}) + " " + unit()}};
+            }
             if (w[5] > 0) {
                 facts.push_back({tr("Highest damage:", "Höchster Schaden:"), std::format("{}", w[5])});
             }
@@ -447,6 +462,9 @@ private:
         BookPage page{.area = BookArea::rules};
         page.name = tr(english, german);
         page.text = tr(text_english, text_german);
+        for (std::size_t at = 0; (at = page.text.find(" BC", at)) != std::string::npos; ++at) {
+            page.text.replace(at + 1, 2, unit());
+        }
         page.facts = std::move(facts);
         add(std::move(page));
     }
