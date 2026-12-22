@@ -565,6 +565,11 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
         }
     }
     draw_map(surface, art, view, layout);
+    // On the colony page the displayed star's box, flashing while it is the chosen one, under the fleet icons.
+    if (page == 1 && state.star >= 0 && static_cast<std::size_t>(state.star) < view.stars.size()) {
+        const auto colour = static_cast<std::uint8_t>(state.chosen == state.star ? 0x6E + state.flash : 0x1E);
+        draw_box(surface, leaders_star_at(view, static_cast<std::size_t>(state.star), layout), colour);
+    }
     if (art.fleets) {
         fleets_draw_small_icons(surface, *art.fleets, view.fleets, layout.map(), page == 0 ? state.fleet_icon : -1,
                                 state.fleet_flash % kLeadersSmallFrames);
@@ -606,7 +611,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
     }
 
     // The star the pointer is on: a box (colour 0x71) and its line under the map (the original keeps it after the
-    // pointer left); on the colony page then the displayed star's box, flashing while it is the chosen one.
+    // pointer left).
     if (state.scanned >= 0 && static_cast<std::size_t>(state.scanned) < view.stars.size()) {
         const auto index = static_cast<std::size_t>(state.scanned);
         const sim::LeadersStar& star = view.stars[index];
@@ -633,10 +638,6 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
             const render::TextStyle style = fitted_style(*art.fonts, colours, line, 3, 2, 203 + right - left, 1, 0);
             print_centered(surface, *art.fonts, style, kLeaderScanLineAt.x + middle, kLeaderScanLineAt.y, line);
         }
-    }
-    if (page == 1 && state.star >= 0 && static_cast<std::size_t>(state.star) < view.stars.size()) {
-        const auto colour = static_cast<std::uint8_t>(state.chosen == state.star ? 0x6E + state.flash : 0x1E);
-        draw_box(surface, leaders_star_at(view, static_cast<std::size_t>(state.star), layout), colour);
     }
 
     // The buttons that are not available are drawn dull over the background, the one of the mode in its second frame.

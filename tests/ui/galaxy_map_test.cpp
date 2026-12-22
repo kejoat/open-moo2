@@ -551,6 +551,7 @@ TEST_CASE("galaxy map: while F9 measures a black hole keeps the frame before und
     art.black_holes[1][1] = pixel(2, 71);
     art.black_hole_frames[1] = 2;
     ui::MapViewport viewport = ui::MapViewport::whole_galaxy(15, 1);
+    viewport.black_hole_before = 0;
     viewport.black_hole_frame = 1;  // a sprite is centred by its width, so the row is one above the centre
     for (const bool measuring : {false, true}) {
         viewport.measuring = measuring;
