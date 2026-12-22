@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Taking back the orders of the current turn (#302, docs/design/undo.md). A step keeps the game as it was before an
+// order: the save itself (never changed in place, every order makes a new one), the journal's length and what waits
+// outside the build queues. Taking it back puts exactly that back, the random generator with it. Whatever has told the
+// player something, was answered or has happened ends the chain. Only in memory, never saved.
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/build_lists.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/commands.hpp"
+
+namespace openmoo2::app {
+
+struct Session;
+
+// Why the chain ended last.
+enum class UndoEnd : std::uint8_t {
+    nothing,   // it has not: no order was given
+    turn,      // the turn ended or was handed in
+    settled,   // a colony or outpost was founded, or the question about one answered
+    answered,  // another empire was dealt with
+    report,    // a report of the turn was read
+    chance,    // something was drawn
+    choice,    // an offer or a choice that is asked only once was answered
+    changed,   // the game changed in another way
+};
+
+// What a step takes back, for the message.
+enum class UndoWhat : std::uint8_t {
+    build_list,
+    purchase,
+    colonists,
+    research,
+    fleet,
+    relocation,
+    tax,
+    freighters,
+    sale,
+    design,
+    leaders,
+    spies,
+    ignore,
+    scrapping,
+    conquered,
+    ship_name,
+    waiting,  // only the items that wait outside the build queues
+    other,    // an order that is never taken back (it ends the chain)
+};
+
+// `nothing` = the order can be taken back; otherwise the chain ends with it.
+[[nodiscard]] UndoEnd undo_end_of(const sim::Command& command) noexcept;
+[[nodiscard]] UndoWhat undo_what_of(const sim::Command& command) noexcept;
+[[nodiscard]] std::string_view undo_what_text(UndoWhat what, bool german) noexcept;
+// The sentence for "nothing to take back".
+[[nodiscard]] std::string_view undo_end_text(UndoEnd end, bool german) noexcept;
+
+inline constexpr std::size_t kUndoSteps = 100;  // more than the orders of any turn
+
+class UndoHistory {
+public:
+    // Another game: nothing is left of the last one.
+    void reset() noexcept;
+    // An order was applied; `drew` = the generator moved with it.
+    void ordered(const sim::Command& command, bool drew) noexcept;
+    // Nothing before this moment can be taken back.
+    void end_chain(UndoEnd why) noexcept;
+    // Called after every input event and tick: what changed since the last call is one step.
+    void observe(const Session& session);
+    // A change the program made by itself (a mark of the screens, an order it gives for the player on leaving a
+    // screen): it joins the step before. Call observe() before the change and this after it.
+    void absorb(const Session& session);
+    // Puts back the game as before the last step; nullopt = there is none.
+    std::optional<UndoWhat> take_back(Session& session);
+
+    [[nodiscard]] std::size_t size() const noexcept { return steps_.size(); }
+    [[nodiscard]] UndoEnd end() const noexcept { return end_; }
+
+private:
+    struct State {
+        std::shared_ptr<const save::SaveFile> save{};
+        std::size_t journal = 0;
+        std::vector<BuildWait> waits{};
+        std::optional<std::uint16_t> destination{};
+        std::uint16_t viewer = 0;
+    };
+    struct Step {
+        State before{};
+        UndoWhat what = UndoWhat::waiting;
+    };
+    [[nodiscard]] static State state_of(const Session& session);
+
+    std::vector<Step> steps_{};
+    std::optional<State> base_{};      // the game as last seen
+    std::optional<UndoWhat> noted_{};  // the first order since then
+    bool ended_ = false;               // end_chain() since then
+    UndoEnd end_ = UndoEnd::nothing;
+};
+
+}  // namespace openmoo2::app

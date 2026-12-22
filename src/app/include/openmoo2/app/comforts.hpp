@@ -79,6 +79,7 @@ private:
     void open_help();
     void quick_save();
     void ask_quick_load();
+    void take_back_order();
     void jump_to_colony();
     void jump_to_fleet();
     // The keys of a fleet's ships (#296) on the fleet panel or the fleets screen.

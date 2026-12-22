@@ -301,6 +301,7 @@ void show_done_banners(Session& session, ui::GalaxyMapScreen& map) {
 bool finish_seat(Session& session) {
     auto next = std::make_shared<save::SaveFile>(*session.save);
     save::set_turn_done(*next, session.viewer, true);
+    session.undo.end_chain(UndoEnd::turn);
     const auto seats = save::living_seats(*next);
     session.save = std::move(next);
     ++session.revision;

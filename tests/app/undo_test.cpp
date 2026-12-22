@@ -1,0 +1,342 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Taking back orders (#302): every kind of order is sorted in, a step puts back the game byte for byte, the random
+// generator with it, and whatever cannot be taken back ends the chain. The last case needs real saves (MOO2_SAVE_DIR).
+#include "openmoo2/app/undo.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <format>
+#include <set>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "../save/synthetic_save.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/save.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+std::vector<std::uint8_t> bytes_of(const app::Session& s) {
+    auto b = save::serialize_save(*s.save, "s.gam");
+    REQUIRE(b.has_value());
+    return {b->begin(), b->end()};
+}
+
+std::shared_ptr<const content::GameRules> load_rules() {
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    return std::make_shared<const content::GameRules>(std::move(*rules));
+}
+
+void synthetic(app::Session& s) {
+    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+    REQUIRE(parsed.has_value());
+    s.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
+    s.comforts = ComfortFeatures{};
+}
+
+// A change as an order makes it: a new save, a journal line, the order noted.
+void change(app::Session& s, const sim::Command& command, std::uint32_t seed_step = 0) {
+    auto next = std::make_shared<save::SaveFile>(*s.save);
+    next->header.stardate_x10 += 1;
+    next->header.rng_seed += seed_step;
+    s.save = std::move(next);
+    s.journal.push_back("line");
+    s.undo.ordered(command, seed_step != 0);
+}
+
+const sim::Command kTax{.player = 0, .order = sim::SetTaxRate{.percent = 10}};
+
+}  // namespace
+
+TEST_CASE("undo: every order is sorted in, those that tell or answer something end the chain", "[app][undo]") {
+    using app::UndoEnd;
+    const auto end_of = [](auto order) { return app::undo_end_of({.player = 0, .order = std::move(order)}); };
+    CHECK(end_of(sim::SetBuildQueue{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::BuyProduction{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::MoveColonists{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::SendColonists{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::ChooseResearch{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::MoveShips{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::RelocateShips{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::EngageStar{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::UnloadTransports{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::PortalAttack{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::SetTaxRate{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::ScrapFreighters{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::SellBuilding{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::StoreDesign{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::LeaderOrders{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::SetSpyMode{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::ToggleIgnore{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::ScrapShips{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::TreatConquered{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::RenameShip{}) == UndoEnd::nothing);
+    CHECK(end_of(sim::ColoniseShip{}) == UndoEnd::settled);
+    CHECK(end_of(sim::SettleStar{}) == UndoEnd::settled);
+    CHECK(end_of(sim::FoundByShip{}) == UndoEnd::settled);
+    CHECK(end_of(sim::NameStar{}) == UndoEnd::settled);
+    CHECK(end_of(sim::ProposeTreaty{}) == UndoEnd::answered);
+    CHECK(end_of(sim::BreakTreaty{}) == UndoEnd::answered);
+    CHECK(end_of(sim::DeclareWar{}) == UndoEnd::answered);
+    CHECK(end_of(sim::Surrender{}) == UndoEnd::answered);
+    CHECK(end_of(sim::Demand{}) == UndoEnd::answered);
+    CHECK(end_of(sim::OfferGift{}) == UndoEnd::answered);
+    CHECK(end_of(sim::ExchangeTech{}) == UndoEnd::answered);
+    CHECK(end_of(sim::AnswerEmpire{}) == UndoEnd::answered);
+    CHECK(end_of(sim::ReadReport{}) == UndoEnd::report);
+    CHECK(end_of(sim::AnswerLeaderOffer{}) == UndoEnd::choice);
+    CHECK(end_of(sim::ChoosePicksAgain{}) == UndoEnd::choice);
+    CHECK(app::undo_end_of({.player = 0, .order = sim::SetTaxRate{}, .consent = true}) == UndoEnd::answered);
+    static_assert(std::variant_size_v<decltype(sim::Command::order)> == 35, "add the new order above");
+}
+
+TEST_CASE("undo: a step puts back the save, the journal, what waits and the last destination", "[app][undo]") {
+    app::Session s;
+    synthetic(s);
+    s.journal = {"old"};
+    s.last_destination = std::uint16_t{3};
+    s.undo.observe(s);
+    const auto first = s.save;
+    const auto first_bytes = bytes_of(s);
+
+    change(s, kTax);
+    s.undo.observe(s);
+    s.build_waits.push_back({.empire = 0, .colony = 2, .items = {5}});  // a list whose items all wait
+    s.undo.observe(s);
+    change(s, {.player = 0, .order = sim::MoveShips{}});
+    s.last_destination = std::uint16_t{9};
+    s.undo.observe(s);
+    REQUIRE(s.undo.size() == 3);
+
+    CHECK(s.undo.take_back(s) == app::UndoWhat::fleet);
+    CHECK(s.last_destination == 3);
+    CHECK(s.build_waits.size() == 1);
+    CHECK(s.undo.take_back(s) == app::UndoWhat::waiting);
+    CHECK(s.build_waits.empty());
+    CHECK(s.undo.take_back(s) == app::UndoWhat::tax);
+    CHECK(s.save == first);
+    CHECK(bytes_of(s) == first_bytes);
+    CHECK(s.journal == std::vector<std::string>{"old"});
+    CHECK_FALSE(s.undo.take_back(s).has_value());
+    CHECK(s.undo.end() == app::UndoEnd::nothing);
+    s.undo.observe(s);  // what was taken back is no order of its own
+    CHECK(s.undo.size() == 0);
+}
+
+TEST_CASE("undo: what cannot be taken back ends the chain", "[app][undo]") {
+    app::Session s;
+    synthetic(s);
+    s.undo.observe(s);
+    const auto two_orders = [&] {
+        change(s, kTax);
+        s.undo.observe(s);
+        change(s, kTax);
+        s.undo.observe(s);
+        REQUIRE(s.undo.size() == 2);
+    };
+
+    two_orders();
+    change(s, {.player = 0, .order = sim::FoundByShip{}});
+    s.undo.observe(s);
+    CHECK_FALSE(s.undo.take_back(s).has_value());
+    CHECK(s.undo.end() == app::UndoEnd::settled);
+    change(s, kTax);  // what is ordered afterwards can be taken back again, and no further
+    s.undo.observe(s);
+    CHECK(s.undo.take_back(s) == app::UndoWhat::tax);
+    CHECK_FALSE(s.undo.take_back(s).has_value());
+    CHECK(s.undo.end() == app::UndoEnd::settled);
+
+    two_orders();
+    change(s, {.player = 0, .order = sim::ScrapShips{}}, 7);  // something was drawn
+    s.undo.observe(s);
+    CHECK(s.undo.size() == 0);
+    CHECK(s.undo.end() == app::UndoEnd::chance);
+
+    two_orders();
+    s.undo.end_chain(app::UndoEnd::turn);
+    change(s, {.player = 0, .order = sim::SetBuildQueue{}});  // the program's order at the start of the turn
+    s.undo.observe(s);
+    CHECK(s.undo.size() == 0);
+    change(s, {.player = 0, .order = sim::ReadReport{}});  // reading the reports does not hide the turn's end
+    s.undo.observe(s);
+    CHECK(s.undo.end() == app::UndoEnd::turn);
+
+    two_orders();
+    auto other = std::make_shared<save::SaveFile>(*s.save);  // a change that no order made
+    s.save = other;
+    s.undo.observe(s);
+    CHECK(s.undo.size() == 0);
+    CHECK(s.undo.end() == app::UndoEnd::changed);
+
+    two_orders();
+    s.viewer = 1;  // another human at the same computer
+    CHECK_FALSE(s.undo.take_back(s).has_value());
+    CHECK(s.undo.end() == app::UndoEnd::nothing);
+
+    two_orders();
+    s.forget_game();
+    CHECK(s.undo.size() == 0);
+}
+
+TEST_CASE("undo: the program's own changes join the step before, and Classic keeps no steps", "[app][undo]") {
+    app::Session s;
+    synthetic(s);
+    s.undo.observe(s);
+    const auto first = bytes_of(s);
+    change(s, kTax);
+    s.undo.observe(s);
+    change(s, {.player = 0, .order = sim::SetBuildQueue{}});  // trade goods for an empty list on leaving a colony
+    s.undo.absorb(s);
+    s.undo.observe(s);
+    REQUIRE(s.undo.size() == 1);
+    CHECK(s.undo.take_back(s) == app::UndoWhat::tax);
+    CHECK(bytes_of(s) == first);
+
+    s.comforts = ComfortFeatures::none();
+    s.undo.observe(s);
+    change(s, kTax);
+    s.undo.observe(s);
+    CHECK(s.undo.size() == 0);
+}
+
+TEST_CASE("undo: real orders on real games come back byte for byte (needs MOO2_SAVE_DIR)", "[app][undo][data]") {
+    const std::string dir = content::environment_variable("MOO2_SAVE_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_SAVE_DIR is not set");
+    }
+    const auto rules = load_rules();
+    std::set<std::string> done;  // the kinds of order that were applied and taken back
+    std::set<std::string> ended;
+    int number = 0;
+    for (const fs::directory_entry& entry : fs::directory_iterator(content::from_utf8(dir))) {
+        if (number++ % 8 != 0) {
+            continue;  // every eighth save: each try reads the whole game
+        }
+        auto read = save::read_save_file(entry.path());
+        if (!read || read->player_count == 0) {
+            continue;
+        }
+        app::Session s;
+        s.rules = rules;
+        s.save = std::make_shared<const save::SaveFile>(std::move(*read));
+        s.save_name = content::to_utf8(entry.path());
+        s.comforts = ComfortFeatures{};
+        const std::uint8_t me = 0;
+        s.viewer = me;
+        INFO(s.save_name);
+        const auto try_order = [&](sim::Command command) {
+            command.player = static_cast<sim::PlayerId>(me);
+            s.undo.reset();
+            s.undo.observe(s);
+            const auto before = s.save;
+            const auto bytes = bytes_of(s);
+            const std::size_t journal = s.journal.size();
+            if (!app::issue_command(s, command).ok()) {
+                return false;
+            }
+            s.undo.observe(s);
+            const std::string text = sim::to_text(command);
+            const std::string kind = text.substr(0, text.find(' '));
+            if (s.undo.size() == 0) {
+                ended.insert(kind);
+                s.save = before;
+                s.journal.resize(journal);
+                return true;
+            }
+            done.insert(kind);
+            REQUIRE(s.undo.take_back(s).has_value());
+            CHECK(s.journal.size() == journal);
+            CHECK(bytes_of(s) == bytes);
+            CHECK(s.save->header.rng_seed == before->header.rng_seed);
+            return true;
+        };
+        const save::SaveFile& game = *s.save;
+        for (std::uint8_t percent = 0; percent <= 50; percent += 10) {
+            try_order({.order = sim::SetTaxRate{.percent = percent}});
+        }
+        try_order({.order = sim::ScrapFreighters{.count = 1}});
+        for (std::uint8_t field = 0; field < 83 && done.count("research") == 0; ++field) {
+            bool found = false;
+            for (std::uint16_t a = 1; a < 213 && !found; ++a) {
+                if (app::undo_end_of({.order = sim::ChooseResearch{}}) != app::UndoEnd::nothing) {
+                    break;
+                }
+                found = try_order({.order = sim::ChooseResearch{.field = field, .app = a}});
+            }
+            if (found) {
+                break;
+            }
+        }
+        std::vector<std::uint16_t> colonies;
+        for (std::uint16_t c = 0; c < game.colonies.size(); ++c) {
+            if (game.colonies[c].used() && game.colonies[c].owner == me) {
+                colonies.push_back(c);
+            }
+        }
+        for (const std::uint16_t c : colonies) {
+            std::array<std::int16_t, sim::kQueueSlots> queue{};
+            queue.fill(sim::kQueueEmpty);
+            queue[0] = sim::kQueueTradeGoods;
+            try_order({.order = sim::SetBuildQueue{.colony = c, .items = queue, .autobuild = false}});
+            try_order({.order = sim::BuyProduction{.colony = c}});
+            for (std::uint8_t job = 0; job < 3; ++job) {
+                try_order({.order = sim::MoveColonists{.colony = c, .pop = 0, .job = job}});
+            }
+            for (const std::uint16_t to : colonies) {
+                if (to != c && try_order({.order = sim::SendColonists{.from = c, .pop = 0, .to = to}})) {
+                    break;
+                }
+            }
+            for (std::uint8_t b = 1; b <= 48; ++b) {
+                if (try_order({.order = sim::SellBuilding{.colony = c, .building = b}})) {
+                    break;
+                }
+            }
+        }
+        int ships = 0;
+        for (std::uint16_t ship = 0; ship < game.ships.size() && ships < 6; ++ship) {
+            if (!game.ships[ship].used() || game.ships[ship].owner != me) {
+                continue;
+            }
+            ++ships;
+            for (std::uint16_t star = 0; star < game.stars.size(); ++star) {
+                if (try_order({.order = sim::MoveShips{.ships = {ship}, .star = static_cast<std::uint8_t>(star)}})) {
+                    break;
+                }
+            }
+            try_order({.order = sim::RenameShip{.ship = ship, .name = "Undo"}});
+            try_order({.order = sim::ScrapShips{.ships = {ship}}});
+        }
+        for (std::uint16_t star = 0; star + 1 < game.stars.size(); ++star) {
+            if (try_order({.order = sim::RelocateShips{.from = static_cast<std::int16_t>(star),
+                                                       .to = static_cast<std::int16_t>(star + 1)}})) {
+                break;
+            }
+        }
+        for (std::uint8_t other = 1; other < 8; ++other) {
+            try_order({.order = sim::ToggleIgnore{.other = other}});
+            try_order({.order = sim::SetSpyMode{.other = other, .mode = 1}});
+            try_order({.order = sim::DeclareWar{.other = other}});
+        }
+    }
+    std::string kinds;
+    for (const std::string& k : done) {
+        kinds += k + ' ';
+    }
+    std::string ends;
+    for (const std::string& k : ended) {
+        ends += k + ' ';
+    }
+    WARN(std::format("taken back: {}| ended the chain: {}", kinds, ends));
+    CHECK(done.size() >= 10);
+}

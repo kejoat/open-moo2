@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/undo.hpp"
+
+#include <type_traits>
+#include <utility>
+#include <variant>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+struct Kind {
+    UndoEnd end;
+    UndoWhat what;
+};
+
+template <class T, class... Ts>
+constexpr bool kOneOf = (std::is_same_v<T, Ts> || ...);
+
+// Every order has to be named here: a new one does not compile until it is sorted in.
+constexpr auto kKindOf = [](const auto& order) -> Kind {
+    using T = std::decay_t<decltype(order)>;
+    constexpr auto back = [](UndoWhat what) { return Kind{UndoEnd::nothing, what}; };
+    constexpr auto ends = [](UndoEnd end) { return Kind{end, UndoWhat::other}; };
+    if constexpr (std::is_same_v<T, sim::SetBuildQueue>) {
+        return back(UndoWhat::build_list);
+    } else if constexpr (std::is_same_v<T, sim::BuyProduction>) {
+        return back(UndoWhat::purchase);
+    } else if constexpr (kOneOf<T, sim::MoveColonists, sim::SendColonists>) {
+        return back(UndoWhat::colonists);
+    } else if constexpr (std::is_same_v<T, sim::ChooseResearch>) {
+        return back(UndoWhat::research);
+    } else if constexpr (kOneOf<T, sim::MoveShips, sim::EngageStar, sim::UnloadTransports, sim::PortalAttack>) {
+        return back(UndoWhat::fleet);
+    } else if constexpr (std::is_same_v<T, sim::RelocateShips>) {
+        return back(UndoWhat::relocation);
+    } else if constexpr (std::is_same_v<T, sim::SetTaxRate>) {
+        return back(UndoWhat::tax);
+    } else if constexpr (std::is_same_v<T, sim::ScrapFreighters>) {
+        return back(UndoWhat::freighters);
+    } else if constexpr (std::is_same_v<T, sim::SellBuilding>) {
+        return back(UndoWhat::sale);
+    } else if constexpr (std::is_same_v<T, sim::StoreDesign>) {
+        return back(UndoWhat::design);
+    } else if constexpr (std::is_same_v<T, sim::LeaderOrders>) {
+        return back(UndoWhat::leaders);
+    } else if constexpr (std::is_same_v<T, sim::SetSpyMode>) {
+        return back(UndoWhat::spies);
+    } else if constexpr (std::is_same_v<T, sim::ToggleIgnore>) {
+        return back(UndoWhat::ignore);
+    } else if constexpr (std::is_same_v<T, sim::ScrapShips>) {
+        return back(UndoWhat::scrapping);  // one that draws ends the chain (ordered())
+    } else if constexpr (std::is_same_v<T, sim::TreatConquered>) {
+        return back(UndoWhat::conquered);
+    } else if constexpr (std::is_same_v<T, sim::RenameShip>) {
+        return back(UndoWhat::ship_name);
+    } else if constexpr (kOneOf<T, sim::ColoniseShip, sim::SettleStar, sim::FoundByShip, sim::NameStar>) {
+        return ends(UndoEnd::settled);
+    } else if constexpr (kOneOf<T, sim::ProposeTreaty, sim::BreakTreaty, sim::DeclareWar, sim::Surrender, sim::Demand,
+                                sim::OfferGift, sim::ExchangeTech, sim::AnswerEmpire>) {
+        return ends(UndoEnd::answered);
+    } else if constexpr (std::is_same_v<T, sim::ReadReport>) {
+        return ends(UndoEnd::report);
+    } else {
+        static_assert(kOneOf<T, sim::AnswerLeaderOffer, sim::ChoosePicksAgain>, "an order without an undo rule");
+        return ends(UndoEnd::choice);
+    }
+};
+
+}  // namespace
+
+UndoEnd undo_end_of(const sim::Command& command) noexcept {
+    // An order another human at the computer agreed to or declined is an answer too.
+    return command.consent ? UndoEnd::answered : std::visit(kKindOf, command.order).end;
+}
+
+UndoWhat undo_what_of(const sim::Command& command) noexcept {
+    return std::visit(kKindOf, command.order).what;
+}
+
+std::string_view undo_what_text(UndoWhat what, bool german) noexcept {
+    switch (what) {
+        case UndoWhat::build_list:
+            return german ? "Bauliste" : "build list";
+        case UndoWhat::purchase:
+            return german ? "Kauf" : "purchase";
+        case UndoWhat::colonists:
+            return german ? "Siedler versetzt" : "colonists moved";
+        case UndoWhat::research:
+            return german ? "Forschungsziel" : "research target";
+        case UndoWhat::fleet:
+            return german ? "Flottenbefehl" : "fleet order";
+        case UndoWhat::relocation:
+            return german ? "Ziel neuer Schiffe" : "destination of new ships";
+        case UndoWhat::tax:
+            return german ? "Steuersatz" : "tax rate";
+        case UndoWhat::freighters:
+            return german ? "Frachter verschrottet" : "freighters scrapped";
+        case UndoWhat::sale:
+            return german ? "Gebäude verkauft" : "building sold";
+        case UndoWhat::design:
+            return german ? "Schiffsentwurf" : "ship design";
+        case UndoWhat::leaders:
+            return german ? "Anführer" : "leaders";
+        case UndoWhat::spies:
+            return german ? "Auftrag der Spione" : "task of the spies";
+        case UndoWhat::ignore:
+            return german ? "Reich ignorieren" : "ignoring an empire";
+        case UndoWhat::scrapping:
+            return german ? "Schiffe verschrottet" : "ships scrapped";
+        case UndoWhat::conquered:
+            return german ? "Umgang mit den Besiegten" : "fate of the conquered";
+        case UndoWhat::ship_name:
+            return german ? "Schiffsname" : "ship name";
+        case UndoWhat::waiting:
+            return german ? "wartende Bauaufträge" : "waiting build items";
+        case UndoWhat::other:
+            break;
+    }
+    return german ? "Befehl" : "order";
+}
+
+std::string_view undo_end_text(UndoEnd end, bool german) noexcept {
+    switch (end) {
+        case UndoEnd::nothing:
+            break;
+        case UndoEnd::turn:
+            return german ? "Nichts zurückzunehmen: Der Spielzug ist zu Ende."
+                          : "Nothing to take back: the turn has ended.";
+        case UndoEnd::settled:
+            return german ? "Nichts zurückzunehmen: Eine Frage zu einer neuen Kolonie ist beantwortet."
+                          : "Nothing to take back: a new colony was decided.";
+        case UndoEnd::answered:
+            return german ? "Nichts zurückzunehmen: Mit einem anderen Reich wurde gesprochen."
+                          : "Nothing to take back: another empire has heard you.";
+        case UndoEnd::report:
+            return german ? "Nichts zurückzunehmen: Eine Meldung wurde gelesen."
+                          : "Nothing to take back: a report was read.";
+        case UndoEnd::chance:
+            return german ? "Nichts zurückzunehmen: Der Zufall hat schon entschieden."
+                          : "Nothing to take back: chance has decided.";
+        case UndoEnd::choice:
+            return german ? "Nichts zurückzunehmen: Eine einmalige Wahl wurde getroffen."
+                          : "Nothing to take back: a choice was made for good.";
+        case UndoEnd::changed:
+            return german ? "Nichts zurückzunehmen: Das Spiel hat sich inzwischen geändert."
+                          : "Nothing to take back: the game has changed since.";
+    }
+    return german ? "Kein Befehl zurückzunehmen." : "No order to take back.";
+}
+
+void UndoHistory::reset() noexcept {
+    steps_.clear();
+    base_.reset();
+    noted_.reset();
+    ended_ = false;
+    end_ = UndoEnd::nothing;
+}
+
+void UndoHistory::ordered(const sim::Command& command, bool drew) noexcept {
+    const UndoEnd why = undo_end_of(command);
+    if (why != UndoEnd::nothing) {
+        end_chain(why);
+    } else if (drew) {
+        end_chain(UndoEnd::chance);
+    } else if (!noted_) {
+        noted_ = undo_what_of(command);
+    }
+}
+
+void UndoHistory::end_chain(UndoEnd why) noexcept {
+    steps_.clear();
+    ended_ = true;
+    // The reports after a turn are read before the player can do anything: they do not hide the turn's end.
+    if (why != UndoEnd::report || end_ == UndoEnd::nothing) {
+        end_ = why;
+    }
+}
+
+UndoHistory::State UndoHistory::state_of(const Session& session) {
+    return {.save = session.save,
+            .journal = session.journal.size(),
+            .waits = session.build_waits,
+            .destination = session.last_destination,
+            .viewer = session.viewer};
+}
+
+void UndoHistory::observe(const Session& session) {
+    if (!session.comforts.undo_orders || !session.save) {
+        reset();
+        return;
+    }
+    if (base_ && base_->viewer != session.viewer) {
+        reset();  // another player sits there: nothing crosses a hand-over
+    }
+    const bool same = base_ && base_->save == session.save && base_->waits == session.build_waits;
+    if (!base_ || ended_ || !same) {
+        if (base_ && !ended_) {
+            if (noted_ || base_->waits != session.build_waits) {
+                if (steps_.size() == kUndoSteps) {
+                    steps_.erase(steps_.begin());
+                }
+                steps_.push_back({.before = std::move(*base_), .what = noted_.value_or(UndoWhat::waiting)});
+            } else if (!steps_.empty()) {
+                steps_.clear();
+                end_ = UndoEnd::changed;  // only worth telling when an order was lost with it
+            }
+        }
+        base_ = state_of(session);
+    }
+    noted_.reset();
+    ended_ = false;
+}
+
+void UndoHistory::absorb(const Session& session) {
+    if (!session.comforts.undo_orders || !session.save) {
+        reset();
+        return;
+    }
+    base_ = state_of(session);
+    noted_.reset();
+}
+
+std::optional<UndoWhat> UndoHistory::take_back(Session& session) {
+    observe(session);
+    if (steps_.empty()) {
+        return std::nullopt;
+    }
+    Step step = std::move(steps_.back());
+    steps_.pop_back();
+    session.save = step.before.save;
+    if (step.before.journal < session.journal.size()) {
+        session.journal.resize(step.before.journal);
+    }
+    session.build_waits = step.before.waits;
+    session.last_destination = step.before.destination;
+    ++session.revision;  // the screens build their views again
+    base_ = std::move(step.before);
+    OPENMOO2_LOG_INFO("app", "order taken back ({}), {} more steps", undo_what_text(step.what, false), steps_.size());
+    return step.what;
+}
+
+}  // namespace openmoo2::app
