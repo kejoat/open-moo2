@@ -3621,8 +3621,36 @@ ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& s
     };
 }
 
+// What the settings page says about the look of an old monitor when it cannot be drawn as wanted (#307).
+std::optional<ui::Bilingual> monitor_note(const ui::SettingRow& row, platform::MonitorState state) {
+    if (row.topic != "monitor") {
+        return std::nullopt;
+    }
+    switch (state) {
+        case platform::MonitorState::unavailable:
+        case platform::MonitorState::failed:
+            return ui::Bilingual{"Not possible on this computer (no suitable graphics card): the picture stays plain.",
+                                 "Auf diesem Rechner nicht möglich (keine geeignete Grafikkarte): Das Bild bleibt, wie "
+                                 "es ist."};
+        case platform::MonitorState::too_slow:
+            return ui::Bilingual{"Switched off: the graphics card was too slow for it.",
+                                 "Abgeschaltet: Die Grafikkarte war dafür zu langsam."};
+        case platform::MonitorState::cheap:
+            return ui::Bilingual{"The graphics card is slow: no colour stripes and no curve.",
+                                 "Die Grafikkarte ist langsam: ohne Farbstreifen und Wölbung."};
+        case platform::MonitorState::small:
+            return ui::Bilingual{"The window is too small for scanlines or colour stripes: make it larger.",
+                                 "Das Fenster ist für Bildzeilen oder Farbstreifen zu klein: Bitte vergrößern."};
+        case platform::MonitorState::off:
+        case platform::MonitorState::on:
+            break;
+    }
+    return std::nullopt;
+}
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session& session, const ComfortSettings& values,
                                                                         ui::SettingsHandler handler,
+                                                                        const platform::Window& window,
                                                                         ui::SettingsScreen::ActionHandler action = {}) {
     if (!session.assets) {
         return Unexpected<std::string>{"the settings screen needs the game's pictures: no data folder is open"};
@@ -3634,6 +3662,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session&
     ComfortSettings shown = values;
     shown.language = session.language;  // --language over the file
     auto screen = std::make_unique<ui::SettingsScreen>(std::move(*art), shown, std::move(handler));
+    screen->set_note([&window](const ui::SettingRow& row) { return monitor_note(row, window.monitor_state()); });
     // "Change the keys..." (#299) opens its page over this screen, which keeps the values and hands them on.
     std::shared_ptr<const ui::MetalArt> keys_art = screen->art();
     screen->set_action_handler([settings = screen.get(), keys_art, other = std::move(action)](std::string_view what) {
@@ -3707,6 +3736,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     const bool classic_mode = cli_options.presentation == Presentation::classic;
     ComfortSettings comfort = effective_comfort_settings(stored, classic_mode);
     Options options = cli_options;
+    if (options.monitor_look) {
+        comfort.monitor.preset = *options.monitor_look;  // over the file, never written back
+    }
     // First start (#292): without game data the import screen comes first (never in headless or scripted runs).
     {
         const bool chosen = options.language.has_value() || comfort.language_chosen;
@@ -3757,10 +3789,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
         script = std::move(*loaded);
     }
-    if (frame_limit == 0 && (!script.events.empty() || !options.snap_at.empty())) {
+    if (frame_limit == 0 && (!script.events.empty() || !options.snap_at.empty() || !options.window_shot.empty())) {
         // A scripted run without --frames ends one frame after its last event or screenshot.
         std::int64_t last = script.events.empty() ? 0 : script.events.back().tick;
         for (const auto& s : options.snap_at) {
+            last = std::max(last, s.first);
+        }
+        for (const auto& s : options.window_shot) {
             last = std::max(last, s.first);
         }
         frame_limit = last + 1;
@@ -4004,7 +4039,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
     }
 
-    platform::Platform platform({.app_name = "OpenMOO2", .headless = options.headless});
+    // --window-shot needs the real video driver (and its graphics card), with a window that is never shown.
+    const bool shots = !options.window_shot.empty();
+    platform::Platform platform({.app_name = "OpenMOO2", .headless = options.headless && !shots});
     platform::Window window({.title = "OpenMOO2",
                              .size = options.window_size,
                              .base_size = uses_wide_stage(options, comfort.widescreen) && options.canvas_width == 0
@@ -4012,7 +4049,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                                               : render::kClassicSize,
                              .resizable = true,
                              .fullscreen = options.fullscreen,
-                             .vsync = options.vsync && !options.headless});
+                             .vsync = options.vsync && !options.headless,
+                             .hidden = shots,
+                             .monitor = comfort.monitor.values()});
     // Declared after the platform and before the stack: players close the sink when the stack goes away.
     std::unique_ptr<audio::AudioSink> sink;
     {
@@ -4134,6 +4173,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         session.language_chosen = session.language_chosen || picked;
         session.language = values.language;
         comfort = effective_comfort_settings(stored, classic_mode);
+        window.set_monitor_look(comfort.monitor.values());
         volume_sink.set_volume(comfort.effects_volume);
         game_sound.set_volumes(comfort.music_volume, comfort.effects_volume);
         game_audio.set_volumes(comfort.music_volume, comfort.effects_volume);
@@ -4166,7 +4206,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             stack.top()->name() == "help-box" || stack.top()->name() == "video") {
             return false;
         }
-        auto screen = open_settings_screen(session, stored, on_settings, settings_action);
+        auto screen = open_settings_screen(session, stored, on_settings, window, settings_action);
         if (!screen) {
             OPENMOO2_LOG_INFO("app", "settings screen not opened: {}", screen.error());
             return false;
@@ -4190,7 +4230,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     };
     if (!classic_mode) {
         menu_host.remake_settings = [&]() -> ui::Transition {
-            auto screen = open_settings_screen(session, stored, on_settings, settings_action);
+            auto screen = open_settings_screen(session, stored, on_settings, window, settings_action);
             if (!screen) {
                 OPENMOO2_LOG_WARN("app", "settings screen not opened: {}", screen.error());
                 return ui::Transition::stay();
@@ -4377,6 +4417,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         // drawn only once the mouse was seen. The system pointer is hidden while the game has its own pictures.
         const bool own_pointer = original_pointer && surface.pointer_images() != nullptr;
         window.set_system_pointer_visible(!own_pointer);
+        for (const auto& [tick, path] : options.window_shot) {
+            if (tick == frame) {
+                window.grab_next_frame([&path](const render::Rgba32Image& shown) {
+                    if (!write_snapshot(shown, path)) {
+                        report_error(std::format("cannot write the screenshot '{}'", path));
+                    }
+                });
+            }
+        }
         if (wide_run()) {
             if (session.assets && session.assets.get() != backdrop_assets) {
                 backdrop_assets = session.assets.get();

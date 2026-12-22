@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/app/options.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <format>
 
@@ -83,6 +84,23 @@ ParseResult parse_options(std::span<const std::string_view> args) {
                 o.language = Language::german;
             } else if (result.error.empty()) {
                 result.error = std::format("--language needs 'en' or 'de', got '{}'", v);
+            }
+        } else if (a == "--monitor-look") {
+            const std::string_view v = value();
+            const auto name = std::ranges::find(kMonitorPresetNames, v);
+            if (name != kMonitorPresetNames.end()) {
+                o.monitor_look = static_cast<MonitorPreset>(name - kMonitorPresetNames.begin());
+            } else if (result.error.empty()) {
+                result.error = std::format("--monitor-look needs 'off', 'light', 'strong' or 'own', got '{}'", v);
+            }
+        } else if (a == "--window-shot") {
+            const std::string_view tick = value();
+            const std::string_view path = result.error.empty() ? value() : std::string_view{};
+            std::int64_t n = 0;
+            if (result.error.empty() && (!parse_int(tick, n) || n < 0)) {
+                result.error = std::format("--window-shot needs a tick >= 0 and a file, got tick '{}'", tick);
+            } else if (result.error.empty()) {
+                o.window_shot.emplace_back(n, std::string{path});
             }
         } else if (a == "--settings-screen") {
             o.settings_screen = true;
@@ -269,6 +287,9 @@ ParseResult parse_options(std::span<const std::string_view> args) {
     if (result.error.empty() && (!o.input_script.empty() || !o.snap_at.empty()) && !o.headless) {
         result.error = "--input-script and --snap-at are test features and need --headless";
     }
+    if (result.error.empty() && !o.window_shot.empty() && !o.headless) {
+        result.error = "--window-shot is a test feature and needs --headless";
+    }
     return result;
 }
 
@@ -337,6 +358,8 @@ std::string_view usage_text() noexcept {
            "  --snap PATH      write the 640x480 screen as PNG when the program ends\n"
            "  --input-script F headless tests: scripted keys and clicks at ticks (docs/tools/input-script.md)\n"
            "  --snap-at N PATH headless tests: write the screen as PNG after tick N (repeatable)\n"
+           "  --window-shot N PATH  headless tests: the window itself as PNG after tick N, with the look of an old\n"
+           "                   monitor (needs a graphics card and a desktop; the window is never shown)\n"
            "  --snap-pointer   --snap/--snap-at pictures also show the original's pointer (last mouse position; test "
            "aid)\n"
            "  --classic        Classic presentation: exactly 640x480, whole-number scaling, no extras\n"
@@ -356,6 +379,8 @@ std::string_view usage_text() noexcept {
            "                   docs/design/settings.md; headless runs read none unless this is given)\n"
            "  --language L     language of the game's own windows (Rules window, settings): en or de\n"
            "                   (default: the language setting of the settings file, else en)\n"
+           "  --monitor-look L  look of an old monitor: off, light, strong or own (over the settings file; only the\n"
+           "                   finished picture changes; docs/design/monitor-look.md)\n"
            "  --settings-screen  open the settings screen at the start (Modern; F10 opens it in the game)\n"
            "  --import-screen  open the import screen of the first start (it also opens by itself when the program\n"
            "                   finds no game data; never in headless or scripted runs)\n"

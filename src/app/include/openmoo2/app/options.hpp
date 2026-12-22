@@ -59,11 +59,15 @@ struct Options {
     std::string input_script{};   // test runs: file with scripted key/mouse events at ticks (needs --headless)
     std::vector<std::pair<std::int64_t, std::string>> snap_at{};  // test runs: PNG of the screen after tick N
     bool snap_pointer = false;  // --snap/--snap-at pictures also show the original's pointer at the last mouse position
-    bool mute = false;          // no sound (headless runs are always silent)
-    bool skip_intro = false;    // no start-up videos, as the original's /skipintro
-    bool video_letterbox = false;  // Modern only: scale videos to the largest size that fits the screen
-    std::string settings_file{};   // --settings FILE: the comfort settings file (default: the user's config folder;
-                                   // headless runs read none unless this is given)
+    // Test runs: PNG of the window itself, with the look of an old monitor, after tick N. Uses the real video driver
+    // with a window that is never shown (--headless still: no sound, no dialogs).
+    std::vector<std::pair<std::int64_t, std::string>> window_shot{};
+    std::optional<MonitorPreset> monitor_look{};  // --monitor-look: over the settings file, both modes (#307)
+    bool mute = false;                            // no sound (headless runs are always silent)
+    bool skip_intro = false;                      // no start-up videos, as the original's /skipintro
+    bool video_letterbox = false;                 // Modern only: scale videos to the largest size that fits the screen
+    std::string settings_file{};  // --settings FILE: the comfort settings file (default: the user's config folder;
+                                  // headless runs read none unless this is given)
     std::optional<Language> language{};  // --language en|de: the language of the remake's own windows (over the file)
     bool settings_screen = false;  // --settings-screen: open the settings screen at the start (Modern; needs data)
     bool import_screen = false;    // --import-screen: open the import screen (first start) even though data exists

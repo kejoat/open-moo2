@@ -432,3 +432,32 @@ TEST_CASE("settings: the row 'other copy of the game' asks the app, it changes n
     CHECK(row.kind == ui::SettingKind::action);
     CHECK_FALSE(row.help.de.empty());
 }
+
+TEST_CASE("settings: the old monitor rows and what the program says about them (#307)", "[ui][settings][monitor]") {
+    ComfortSettings v = default_comfort_settings();
+    const std::vector<ui::SettingRow>& rows = ui::settings_rows();
+    std::vector<std::size_t> monitor;
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        if (rows[i].group == ui::SettingGroup::monitor) {
+            monitor.push_back(i);
+        }
+    }
+    REQUIRE(monitor.size() == 6);
+    const ui::SettingRow& look = rows[monitor.front()];
+    CHECK(look.kind == ui::SettingKind::choice);
+    CHECK(ui::step_setting(v, look, 0));
+    CHECK(v.monitor.preset == MonitorPreset::light);
+    const ui::SettingRow& curve = rows[monitor.back()];
+    CHECK(curve.get(v) == 0);
+    CHECK(ui::step_setting(v, curve, 1));
+    CHECK(v.monitor.preset == MonitorPreset::own);
+    CHECK(v.monitor.values() == MonitorValues{30, 0, 20, 20, 10});
+
+    ui::SettingsScreen screen(nullptr, v, {});
+    CHECK(screen.explanation(monitor.front()).in(Language::english) == look.help.in(Language::english));
+    screen.set_note([](const ui::SettingRow& row) -> std::optional<ui::Bilingual> {
+        return row.topic == "monitor" ? std::optional{ui::Bilingual{"no card", "keine Karte"}} : std::nullopt;
+    });
+    CHECK(screen.explanation(monitor.back()).in(Language::german) == "keine Karte");
+    CHECK(screen.explanation(0).in(Language::english) == rows[0].help.in(Language::english));
+}

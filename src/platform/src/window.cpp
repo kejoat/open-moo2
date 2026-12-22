@@ -5,12 +5,15 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <format>
 #include <string>
 
+#include "monitor_gpu.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/render/monitor_look.hpp"
 #include "sdl_error.hpp"
 
 namespace openmoo2::platform {
@@ -52,6 +55,46 @@ struct Window::Impl {
     bool fullscreen = false;
     bool key_repeat = false;
     bool pointer_visible = true;
+    bool vsync = true;
+    // The look of an old monitor (#307). Declared after the renderer: its parts go first.
+    detail::MonitorPasses passes;
+    MonitorValues monitor{};
+    MonitorState monitor_state = MonitorState::off;
+    render::MonitorWatchdog watchdog{};
+    bool cheap = false;
+    std::chrono::steady_clock::time_point last_present{};
+    std::function<void(const render::Rgba32Image&)> grab;
+
+    [[nodiscard]] bool monitor_drawn() const noexcept {
+        return monitor.enabled() && passes.ready() && monitor_state != MonitorState::failed &&
+               monitor_state != MonitorState::too_slow;
+    }
+    // The time between two presents is the frame time the player sees.
+    void watch_frame_time() {
+        const auto now = std::chrono::steady_clock::now();
+        const auto us = std::chrono::duration_cast<std::chrono::microseconds>(now - last_present).count();
+        last_present = now;
+        if (!monitor_drawn()) {
+            return;
+        }
+        switch (watchdog.feed(us)) {
+            case render::MonitorWatchdog::Action::go_cheap:
+                cheap = true;
+                monitor_state = MonitorState::cheap;
+                OPENMOO2_LOG_WARN(
+                    "platform", "old monitor look: frames take {} us on average, now without colour stripes and curve",
+                    watchdog.last_mean_us());
+                watchdog.reset(true);
+                break;
+            case render::MonitorWatchdog::Action::switch_off:
+                monitor_state = MonitorState::too_slow;
+                OPENMOO2_LOG_WARN("platform", "old monitor look: frames take {} us on average, switched off",
+                                  watchdog.last_mean_us());
+                break;
+            case render::MonitorWatchdog::Action::none:
+                break;
+        }
+    }
 };
 
 Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
@@ -66,6 +109,9 @@ Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
     if (options.fullscreen) {
         flags |= SDL_WINDOW_FULLSCREEN;
     }
+    if (options.hidden) {
+        flags |= SDL_WINDOW_HIDDEN;
+    }
     impl_->window.reset(SDL_CreateWindow(options.title.c_str(), size.w, size.h, flags));
     if (!impl_->window) {
         detail::throw_sdl_error("SDL_CreateWindow", std::format("title={} size={}x{} flags={:#x}", options.title,
@@ -73,8 +119,32 @@ Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
     }
     impl_->fullscreen = options.fullscreen;
     impl_->key_repeat = options.key_repeat;
+    impl_->vsync = options.vsync;
+    create_renderer(options.monitor.enabled());
+    set_monitor_look(options.monitor);
+    const render::Size out = output_size();
+    OPENMOO2_LOG_INFO("platform", "window {}x{} (output {}x{} pixels), renderer '{}'", size.w, size.h, out.w, out.h,
+                      impl_->renderer_name);
+}
+
+void Window::create_renderer(bool graphics_card) {
+    impl_->passes.destroy();
+    impl_->enlarged.reset();
+    impl_->enlarged_size = {};
+    impl_->texture.reset();
+    impl_->texture_size = {};
+    impl_->renderer.reset();
     // SDL_HINT_RENDER_DRIVER (set by a headless Platform) picks the driver; otherwise SDL's default order.
-    impl_->renderer.reset(SDL_CreateRenderer(impl_->window.get(), nullptr));
+    const char* hint = SDL_GetHint(SDL_HINT_RENDER_DRIVER);
+    if (graphics_card && (hint == nullptr || *hint == '\0')) {
+        impl_->renderer.reset(SDL_CreateRenderer(impl_->window.get(), "gpu"));
+        if (!impl_->renderer) {
+            detail::warn_sdl_error("SDL_CreateRenderer", "gpu, taking the default renderer");
+        }
+    }
+    if (!impl_->renderer) {
+        impl_->renderer.reset(SDL_CreateRenderer(impl_->window.get(), nullptr));
+    }
     if (!impl_->renderer) {
         detail::warn_sdl_error("SDL_CreateRenderer", "default driver, trying the software renderer");
         impl_->renderer.reset(SDL_CreateRenderer(impl_->window.get(), SDL_SOFTWARE_RENDERER));
@@ -84,12 +154,48 @@ Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
     }
     impl_->renderer_name =
         SDL_GetRendererName(impl_->renderer.get()) != nullptr ? SDL_GetRendererName(impl_->renderer.get()) : "?";
-    if (options.vsync && !SDL_SetRenderVSync(impl_->renderer.get(), 1)) {
+    if (impl_->vsync && !SDL_SetRenderVSync(impl_->renderer.get(), 1)) {
         detail::warn_sdl_error("SDL_SetRenderVSync", "1");
     }
-    const render::Size out = output_size();
-    OPENMOO2_LOG_INFO("platform", "window {}x{} (output {}x{} pixels), renderer '{}'", size.w, size.h, out.w, out.h,
-                      impl_->renderer_name);
+}
+
+void Window::set_monitor_look(const MonitorValues& values) {
+    if (values == impl_->monitor) {
+        return;
+    }
+    impl_->monitor = values;
+    impl_->cheap = false;
+    impl_->watchdog.reset(false);
+    impl_->last_present = std::chrono::steady_clock::now();
+    if (!values.enabled()) {
+        impl_->monitor_state = MonitorState::off;
+        return;  // the renderer stays: the plain picture is drawn without any pass
+    }
+    if (!impl_->passes.ready()) {
+        if (impl_->renderer_name != "gpu") {
+            create_renderer(true);
+        }
+        const std::string error = impl_->renderer_name == "gpu"
+                                      ? impl_->passes.create(impl_->renderer.get())
+                                      : std::format("the renderer '{}' has no shaders", impl_->renderer_name);
+        if (!error.empty()) {
+            impl_->monitor_state = MonitorState::unavailable;
+            OPENMOO2_LOG_WARN("platform", "old monitor look not possible here, plain picture: {}", error);
+            return;
+        }
+    }
+    impl_->monitor_state = MonitorState::on;
+    OPENMOO2_LOG_INFO(
+        "platform", "old monitor look: scanlines {}, stripes {}, glow {}, corners {}, curve {} (renderer '{}')",
+        values.scanlines, values.stripes, values.glow, values.corners, values.curve, impl_->renderer_name);
+}
+
+MonitorState Window::monitor_state() const noexcept {
+    return impl_->monitor_state;
+}
+
+void Window::grab_next_frame(std::function<void(const render::Rgba32Image&)> sink) {
+    impl_->grab = std::move(sink);
 }
 
 Window::~Window() = default;
@@ -167,7 +273,9 @@ render::Size Window::output_size() const {
 }
 
 render::Presentation Window::layout(const render::ScalingSettings& settings) const {
-    return render::compute_presentation(output_size(), settings);
+    render::Presentation p = render::compute_presentation(output_size(), settings);
+    p.curve = impl_->monitor_drawn() && !impl_->cheap ? impl_->monitor.curve : 0;
+    return p;
 }
 
 void Window::present(const render::Framebuffer8& canvas, const formats::Palette& palette,
@@ -204,13 +312,33 @@ void Window::present(const render::Rgba32Image& picture, const render::Presentat
                                  presentation.smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST)) {
         detail::warn_sdl_error("SDL_SetTextureScaleMode", presentation.smooth ? "linear" : "nearest");
     }
-    SDL_Texture* source = presentation.sharp && !presentation.dest.empty() ? enlarge(presentation) : nullptr;
+    impl_->watch_frame_time();
+    // A curved picture is sampled between pixels: from the enlarged picture, so its pixels stay crisp.
+    const bool monitor = impl_->monitor_drawn() && !presentation.dest.empty();
+    const bool enlarged_first = presentation.sharp || (monitor && presentation.curve > 0);
+    SDL_Texture* source = enlarged_first && !presentation.dest.empty() ? enlarge(presentation) : nullptr;
     if (source == nullptr) {
         source = impl_->texture.get();
     }
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
-    if (!presentation.dest.empty()) {
+    bool drawn = false;
+    if (monitor) {
+        const MonitorValues shown =
+            render::monitor_values_for(impl_->monitor, presentation.dest.w, presentation.logical.w, impl_->cheap);
+        if (!impl_->cheap) {
+            const bool all = shown.scanlines == impl_->monitor.scanlines && shown.stripes == impl_->monitor.stripes;
+            impl_->monitor_state = all ? MonitorState::on : MonitorState::small;
+        }
+        drawn = impl_->passes.draw(source, presentation.dest, presentation.logical, shown, impl_->cheap);
+        if (!drawn) {
+            detail::warn_sdl_error("old monitor look", "drawing failed, switched off");
+            impl_->monitor_state = MonitorState::failed;
+            SDL_SetRenderTarget(renderer, nullptr);
+            SDL_RenderClear(renderer);
+        }
+    }
+    if (!drawn && !presentation.dest.empty()) {
         const SDL_FRect dest{static_cast<float>(presentation.dest.x), static_cast<float>(presentation.dest.y),
                              static_cast<float>(presentation.dest.w), static_cast<float>(presentation.dest.h)};
         if (!SDL_RenderTexture(renderer, source, nullptr, &dest)) {
@@ -218,6 +346,23 @@ void Window::present(const render::Rgba32Image& picture, const render::Presentat
                                     std::format("dest={},{} {}x{}", presentation.dest.x, presentation.dest.y,
                                                 presentation.dest.w, presentation.dest.h));
         }
+    }
+    if (impl_->grab) {
+        const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> read{SDL_RenderReadPixels(renderer, nullptr),
+                                                                               SDL_DestroySurface};
+        const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> rgba{
+            read ? SDL_ConvertSurface(read.get(), SDL_PIXELFORMAT_RGBA32) : nullptr, SDL_DestroySurface};
+        if (rgba) {
+            render::Rgba32Image image{.size = {rgba->w, rgba->h}, .bytes = {}};
+            const auto* row = static_cast<const std::uint8_t*>(rgba->pixels);
+            for (int y = 0; y < rgba->h; ++y, row += rgba->pitch) {
+                image.bytes.insert(image.bytes.end(), row, row + (static_cast<std::size_t>(rgba->w) * 4));
+            }
+            impl_->grab(image);
+        } else {
+            detail::warn_sdl_error("SDL_RenderReadPixels", impl_->renderer_name);
+        }
+        impl_->grab = nullptr;
     }
     if (!SDL_RenderPresent(renderer)) {
         detail::throw_sdl_error("SDL_RenderPresent", "");

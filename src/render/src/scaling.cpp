@@ -171,7 +171,28 @@ Presentation compute_presentation(Size output, const ScalingSettings& settings) 
     return native_or_ratio(output, settings, false);
 }
 
+Point unbend(const Presentation& p, Point window_pixel) noexcept {
+    if (p.curve <= 0 || p.dest.empty()) {
+        return window_pixel;
+    }
+    // Twice the distance of the pixel's centre from the picture's centre; dest.w and dest.h are the edges.
+    const std::int64_t w = p.dest.w;
+    const std::int64_t h = p.dest.h;
+    const std::int64_t x = (2 * (std::int64_t{window_pixel.x} - p.dest.x)) + 1 - w;
+    const std::int64_t y = (2 * (std::int64_t{window_pixel.y} - p.dest.y)) + 1 - h;
+    const std::int64_t k = std::int64_t{std::min(p.curve, 100)} * kCurvePercentAtFull;  // of 10000
+    const std::int64_t bent_x = x + ((x * k * y / h * y / h) / 10000);
+    const std::int64_t bent_y = y + ((y * k * x / w * x / w) / 10000);
+    // Back to the pixel that holds that centre (rounding down, also left of the picture).
+    const auto pixel = [](std::int64_t twice, std::int64_t size) {
+        const std::int64_t v = twice + size;
+        return static_cast<std::int32_t>(v >= 0 ? v / 2 : -((1 - v) / 2));
+    };
+    return {p.dest.x + pixel(bent_x, w), p.dest.y + pixel(bent_y, h)};
+}
+
 Point window_to_logical(const Presentation& p, Point window_pixel) noexcept {
+    window_pixel = unbend(p, window_pixel);
     if (p.dest.empty()) {
         return {};
     }

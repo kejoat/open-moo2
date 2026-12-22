@@ -5,10 +5,12 @@
 // computed by render::compute_presentation() (ADR 0004): Classic = whole-number factor, nearest neighbour, centred
 // with black bars; Modern = canvas follows the window at a whole-number zoom.
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "openmoo2/core/monitor_settings.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
@@ -29,8 +31,21 @@ struct WindowOptions {
     bool fullscreen = false;  // borderless desktop fullscreen
     bool vsync = true;
     bool key_repeat = false;  // true: held keys produce repeated key_down events (menus, the asset viewer)
+    bool hidden = false;      // never shown (test pictures of the look of an old monitor)
+    MonitorValues monitor{};  // the look of an old monitor (#307): asks for the graphics card's renderer
 };
 // NOLINTEND(readability-redundant-member-init)
+
+// What became of the look of an old monitor (#307).
+enum class MonitorState : std::uint8_t {
+    off,          // not wanted
+    on,           // drawn as wanted
+    small,        // drawn, but the window is too small for the scanlines or the colour stripes
+    cheap,        // frames were too slow: without colour stripes and curve
+    unavailable,  // no graphics card that can do it, or a shader does not load
+    failed,       // drawing it failed: off
+    too_slow,     // frames were too slow even in the cheap form: off
+};
 
 enum class EventType : std::uint8_t { quit, key_down, resized, mouse_move, mouse_down, mouse_up, mouse_wheel };
 
@@ -96,6 +111,13 @@ public:
     void present(const render::Rgba32Image& picture, const render::Presentation& presentation);
 
     void toggle_fullscreen();
+    // The look of an old monitor (#307) on the finished picture, from the next present() on. It needs SDL's "gpu"
+    // renderer: the renderer is changed when needed; where that is not possible the plain picture stays and
+    // monitor_state() says why. layout() hands the curve on, so the mouse maps to what is seen.
+    void set_monitor_look(const MonitorValues& values);
+    [[nodiscard]] MonitorState monitor_state() const noexcept;
+    // Test pictures: the next present() hands the finished window picture, with the look, to `sink`.
+    void grab_next_frame(std::function<void(const render::Rgba32Image&)> sink);
     // Shows or hides the system mouse pointer over the window (hidden while the game draws the original's own pointer).
     void set_system_pointer_visible(bool visible);
     [[nodiscard]] const std::string& renderer_name() const noexcept;
@@ -105,6 +127,7 @@ public:
 private:
     // The uploaded picture enlarged by the next whole number; null when the renderer cannot do it.
     SDL_Texture* enlarge(const render::Presentation& presentation);
+    void create_renderer(bool graphics_card);
 
     struct Impl;
     std::unique_ptr<Impl> impl_;

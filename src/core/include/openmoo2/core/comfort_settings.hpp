@@ -16,6 +16,7 @@
 #include "openmoo2/core/comfort_features.hpp"
 #include "openmoo2/core/game_options.hpp"
 #include "openmoo2/core/key_bindings.hpp"
+#include "openmoo2/core/monitor_settings.hpp"
 
 namespace openmoo2 {
 
@@ -128,6 +129,7 @@ struct ComfortSettings {
     // The switches of the original's own settings dialog; both modes.
     GameOptions game{};
 
+    MonitorSettings monitor{};  // the look of an old monitor (#307), both modes
     friend bool operator==(const ComfortSettings&, const ComfortSettings&) = default;
 };
 

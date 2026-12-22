@@ -206,3 +206,24 @@ TEST_CASE("comfort settings: widescreen round-trips and is off in Classic (#164)
     CHECK(bad.warnings.size() == 1);
     CHECK(bad.settings.widescreen == Widescreen::crisp);
 }
+
+TEST_CASE("comfort settings: the old monitor look is off, round-trips and stays in Classic (#307)",
+          "[core][settings][monitor]") {
+    ComfortSettings s = default_comfort_settings();
+    CHECK(s.monitor.preset == MonitorPreset::off);
+    CHECK_FALSE(s.monitor.values().enabled());
+    for (const MonitorPreset preset : {MonitorPreset::off, MonitorPreset::light, MonitorPreset::strong}) {
+        s.monitor.preset = preset;
+        const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
+        CHECK(p.warnings.empty());
+        CHECK(p.settings.monitor == s.monitor);
+    }
+    s.monitor.set(&MonitorValues::curve, 70);  // one value: the player's own look, starting from the strong one
+    CHECK(s.monitor.preset == MonitorPreset::own);
+    CHECK(s.monitor.values() == MonitorValues{60, 50, 50, 40, 70});
+    CHECK(parse_comfort_settings(format_comfort_settings(s)).settings.monitor == s.monitor);
+    CHECK(effective_comfort_settings(s, true).monitor == s.monitor);
+    const ComfortParse bad = parse_comfort_settings("monitor_look = crt\nmonitor_glow = 101\n");
+    CHECK(bad.warnings.size() == 2);
+    CHECK(bad.settings.monitor == MonitorSettings{});
+}

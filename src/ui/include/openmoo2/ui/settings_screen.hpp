@@ -25,8 +25,8 @@ namespace openmoo2::ui {
 
 // ---- the table --------------------------------------------------------------------------------------------------
 
-enum class SettingGroup : std::uint8_t { sound, display, access, overlays, controls, game };
-inline constexpr std::size_t kSettingGroupCount = 6;
+enum class SettingGroup : std::uint8_t { sound, display, monitor, access, overlays, controls, game };
+inline constexpr std::size_t kSettingGroupCount = 7;
 [[nodiscard]] Bilingual setting_group_title(SettingGroup group) noexcept;
 
 enum class SettingKind : std::uint8_t {
@@ -50,6 +50,7 @@ struct SettingRow {
     std::function<void(ComfortSettings&, int)> set{};
     std::span<const SettingChoice> choices{};  // choice rows only
     std::string_view action{};                 // action rows only: what the handler is told ("import")
+    std::string_view topic{};                  // rows about which the program may have something to say ("monitor")
 };
 
 // Rows for members of ComfortSettings (or of a struct in it).
@@ -119,6 +120,12 @@ public:
     // the row does nothing. The transition it returns is the screen's (a box, a screen to push).
     using ActionHandler = std::function<Transition(std::string_view action)>;
     [[nodiscard]] const std::shared_ptr<const MetalArt>& art() const noexcept { return art_; }
+    // What the program says about a row right now, in place of its explanation (the look of an old monitor that is not
+    // possible here, #307). Asked at every drawing.
+    using Note = std::function<std::optional<Bilingual>(const SettingRow& row)>;
+    void set_note(Note note) { note_ = std::move(note); }
+    // The explanation shown for `row`: the program's note, else the row's own.
+    [[nodiscard]] Bilingual explanation(std::size_t row) const;
     void set_action_handler(ActionHandler handler) { action_ = std::move(handler); }
     // The keys the page of the keys (#299) changes while this screen waits under it.
     [[nodiscard]] const KeyBindings& key_bindings() const noexcept { return values_.keys; }
@@ -150,6 +157,7 @@ private:
     std::optional<std::size_t> focus_{};
     std::optional<std::size_t> volume_drag_{};  // the volume row that follows the pointer
     ActionHandler action_{};
+    Note note_{};
 };
 
 }  // namespace openmoo2::ui

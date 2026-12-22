@@ -6,6 +6,7 @@ openmoo2_add_module(render
     SOURCES
         src/blend.cpp
         src/framebuffer.cpp
+        src/monitor_look.cpp
         src/paragraph.cpp
         src/scaling.cpp
         src/pattern_line.cpp

@@ -9,6 +9,7 @@ openmoo2_add_module(platform
         src/audio_device.cpp
         src/audio_stream.cpp
         src/dialogs.cpp
+        src/monitor_gpu.cpp
         src/platform.cpp
         src/window.cpp
     DEPS openmoo2::core openmoo2::render openmoo2::audio)

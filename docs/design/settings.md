@@ -39,6 +39,7 @@ no rule option and the Rules window does not list it.
 | `autosave_slots` | 1..10 | 1 | how many files `auto_save_every_turn` keeps: `AUTOSAVE`, `AUTOSAVE2`, ... (#234) | `app::shift_auto_saves` |
 | `save_dir` | a folder, empty = the default | empty | where the player's saves go and come from; `--save-dir` overrides it ([`save-games.md`](save-games.md)); kept in Classic and by **Defaults** | `app::save_folder` |
 | `game_*` (12 switches), `game_last_slot` | true/false; 0..10 | as the original | the other switches of the original's own settings page in the GAME menu and the slot used last ([`save-games.md`](save-games.md)); kept in Classic and by **Defaults** | `Session::options`, `core/game_options.hpp` |
+| `monitor_look`, `monitor_scanlines`, `monitor_stripes`, `monitor_glow`, `monitor_corners`, `monitor_curve` | `off`/`light`/`strong`/`own`; 0..100 | off | the look of an old monitor on the finished picture, #307, [`monitor-look.md`](monitor-look.md); **also in Classic** (file or `--monitor-look`) | `app::run` -> `platform::Window::set_monitor_look` |
 | `overlay_unexplored`, `overlay_colony_state`, `overlay_production`, `overlay_research_turns`, `overlay_list_net`, `overlay_distances`, `overlay_order_turns`, `overlay_ship_range`, `overlay_fleet_figures` | true/false each | false | the second group of information layers (#170, [`overlays.md`](overlays.md)); forced off in Classic | `Session::overlays`, `ui/more_overlays.*`, `ui/fleet_figures.*` |
 | `widescreen` | `off`, `crisp`, `fill` | `crisp` | more room for the galaxy map, the lists, the fleets, the leaders and the build screen, and a star field around the other screens (#164, [`widescreen.md`](widescreen.md)): `crisp` = whole-number scaling where that nearly fills the window, `fill` = always fill it, `off` = 640x480 with black bars; Modern only, forced off in Classic; takes effect at once | `app/src/wide_stage.hpp`, `app::run` |
 | `overlay_scan_range`, `overlay_colony_badges`, `overlay_fleet_ships`, `overlay_arrivals`, `overlay_list_growth` | true/false each | false | information layers on the galaxy map and the colonies list (#170, [`overlays.md`](overlays.md)); Modern only, forced off in Classic | `Session::overlays`, read by `GalaxyMapScreen` and `ColoniesListScreen` at every drawing |
@@ -52,7 +53,7 @@ line option.
 
 Classic keeps the original's defaults (`effective_comfort_settings(stored, classic = true)`): fade speed, animation
 speed, video scaling, the extra auto-save, the comforts of #234 and every overlay are forced to the original's values whatever the file says. Only the
-device-level comforts apply in Classic, because the original has them too: the volumes, skipping the start-up videos
+device-level comforts apply in Classic, because the original has them too: the volumes, the look of an old monitor (#307: only the finished picture), skipping the start-up videos
 (the original's `/skipintro`) and ship initiative (a setting of the original). The settings screen is not offered in Classic (the file can still be edited).
 
 ## The file
@@ -78,7 +79,7 @@ read no file unless `--settings` is given**, so tests never depend on or change 
 input script) or `--settings-screen` at the start (needs the data folder). It is a dialog over the running screen that looks
 like the original's own settings dialog and is built from its parts at run time (#233, [`native-look.md`](native-look.md)).
 
-The list is a **table** (`settings_rows()`): group (Sound, Display, Accessibility, Map and lists, Controls, Game), kind (volume, choice, switch), label and
+The list is a **table** (`settings_rows()`): group (Sound, Display, Old monitor, Accessibility, Map and lists, Controls, Game), kind (volume, choice, switch), label and
 explanation in both languages, and how to read and write the value. A new setting is one entry there;
 the switches of `kComfortFlags` (#234) and `kMoreOverlayFlags` (#170) in `core/` become rows by themselves. The explanation of the row
 under the pointer stands below the list; the right button opens it as a help box.
