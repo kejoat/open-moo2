@@ -6,6 +6,8 @@
 # render's canvas), beside platform.
 openmoo2_add_module(ui
     SOURCES
+        src/access.cpp
+        src/box_zoom.cpp
         src/arrival_report_screen.cpp
         src/assets.cpp
         src/backdrop.cpp

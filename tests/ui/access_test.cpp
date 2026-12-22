@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Accessibility (#297): the switches, the signs, the colours that hold for colour-blind players, larger boxes and
+// waiting messages. No game data.
+#include "openmoo2/ui/access.hpp"
+
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cmath>
+#include <memory>
+#include <set>
+
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/ui/box_zoom.hpp"
+#include "openmoo2/ui/comfort_layer.hpp"
+#include "openmoo2/ui/map_values.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+// Switches set for one test case; all off again afterwards.
+struct Switches {
+    explicit Switches(const AccessSettings& on) { ui::set_access_look(on); }
+    Switches(const Switches&) = delete;
+    Switches& operator=(const Switches&) = delete;
+    Switches(Switches&&) = delete;
+    Switches& operator=(Switches&&) = delete;
+    ~Switches() { ui::set_access_look({}); }
+};
+
+// ---- how far apart two colours are for a colour-blind eye ---------------------------------------------------------
+// The simulation of Machado, Oliveira and Fernandes (2009) at full severity, on linear light, then the distance in
+// CIELAB (CIE76). Under about 10 two colours are easily taken for each other; above 40 they are far apart.
+
+using Triple = std::array<double, 3>;
+
+double linear(int six_bit) {
+    const double v = six_bit / 63.0;
+    return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+}
+
+enum class Eye { normal, protan, deutan, tritan };
+
+Triple seen(const formats::Vga6& c, Eye eye) {
+    const Triple in{linear(c.r), linear(c.g), linear(c.b)};
+    std::array<Triple, 3> m{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+    if (eye == Eye::protan) {
+        m = {{{0.152286, 1.052583, -0.204868}, {0.114503, 0.786281, 0.099216}, {-0.003882, -0.048116, 1.051998}}};
+    } else if (eye == Eye::deutan) {
+        m = {{{0.367322, 0.860646, -0.227968}, {0.280085, 0.672501, 0.047413}, {-0.011820, 0.042940, 0.968881}}};
+    } else if (eye == Eye::tritan) {
+        m = {{{1.255528, -0.076749, -0.178779}, {-0.078411, 0.930809, 0.147602}, {0.004733, 0.691367, 0.303900}}};
+    }
+    Triple out{};
+    for (std::size_t i = 0; i < 3; ++i) {
+        out[i] = std::clamp(m[i][0] * in[0] + m[i][1] * in[1] + m[i][2] * in[2], 0.0, 1.0);
+    }
+    return out;
+}
+
+Triple lab(const Triple& rgb) {
+    const double x = (0.4124 * rgb[0] + 0.3576 * rgb[1] + 0.1805 * rgb[2]) / 0.95047;
+    const double y = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    const double z = (0.0193 * rgb[0] + 0.1192 * rgb[1] + 0.9505 * rgb[2]) / 1.08883;
+    const auto f = [](double t) { return t > 0.008856 ? std::cbrt(t) : 7.787 * t + 16.0 / 116.0; };
+    return {116.0 * f(y) - 16.0, 500.0 * (f(x) - f(y)), 200.0 * (f(y) - f(z))};
+}
+
+double distance(const formats::Vga6& a, const formats::Vga6& b, Eye eye) {
+    const Triple p = lab(seen(a, eye));
+    const Triple q = lab(seen(b, eye));
+    return std::hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+}
+
+// A screen palette that holds exactly what is asked for: a cube of 6 x 6 x 6 colours from index 1.
+formats::Vga6Palette cube() {
+    formats::Vga6Palette p{};
+    for (int i = 0; i < 216; ++i) {
+        const auto v = [](int k) { return static_cast<std::uint8_t>(k * 63 / 5); };
+        p[static_cast<std::size_t>(i) + 1] = {v(i / 36), v(i / 6 % 6), v(i % 6)};
+    }
+    return p;
+}
+
+// A small box of its own over another screen; it remembers where it was clicked.
+struct Box final : ui::Screen {
+    render::Point* clicked;
+    explicit Box(render::Point* at) : clicked(at) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "notice-box"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        *clicked = e.pos;
+        return ui::Transition::stay();
+    }
+    void draw(ui::Surface& s) override { s.pixels().fill_rect({270, 200, 100, 60}, 7); }
+};
+struct Ground final : ui::Screen {
+    [[nodiscard]] std::string_view name() const noexcept override { return "galaxy-map"; }
+    ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
+    void draw(ui::Surface& s) override { s.fill(3); }
+};
+
+}  // namespace
+
+TEST_CASE("access: off by default, round-trips, and Classic has all switches off", "[ui][access]") {
+    const ComfortSettings fresh = default_comfort_settings();
+    CHECK(fresh.access == AccessSettings{});
+    ComfortSettings s = fresh;
+    for (const AccessFlag& f : kAccessFlags) {
+        s.access.*(f.member) = true;
+    }
+    const ComfortParse parsed = parse_comfort_settings(format_comfort_settings(s));
+    CHECK(parsed.warnings.empty());
+    CHECK(parsed.settings.access == s.access);
+    CHECK(effective_comfort_settings(s, true).access == AccessSettings{});
+    CHECK(effective_comfort_settings(s, true).fade_speed == 100);
+    const ComfortSettings modern = effective_comfort_settings(s, false);
+    CHECK(modern.access == s.access);
+    CHECK(modern.fade_speed == 0);  // "No fades" wins over the fade speed
+}
+
+TEST_CASE("access: the eight signs differ in several pixels and draw only with the switch", "[ui][access]") {
+    for (std::size_t a = 0; a < ui::kSignCount; ++a) {
+        for (std::size_t b = a + 1; b < ui::kSignCount; ++b) {
+            int differ = 0;
+            for (std::int32_t y = 0; y < ui::kSignSize; ++y) {
+                for (std::int32_t x = 0; x < ui::kSignSize; ++x) {
+                    differ += ui::sign_pixel(a, x, y) != ui::sign_pixel(b, x, y) ? 1 : 0;
+                }
+            }
+            INFO("signs " << a << " and " << b);
+            CHECK(differ >= 8);
+        }
+    }
+    ui::Surface surface;
+    surface.set_palette(cube());
+    const auto now = surface.pixels().pixels();
+    const std::vector<std::uint8_t> before(now.begin(), now.end());
+    ui::draw_empire_sign(surface, {100, 100}, 2);
+    CHECK(std::ranges::equal(surface.pixels().pixels(), before));  // off: not a pixel
+    const Switches on({.signs = true});
+    ui::draw_empire_sign(surface, {100, 100}, 8);  // no empire, no sign
+    CHECK(std::ranges::equal(surface.pixels().pixels(), before));
+    ui::draw_empire_sign(surface, {100, 100}, 2);
+    CHECK_FALSE(std::ranges::equal(surface.pixels().pixels(), before));
+    ui::draw_empire_sign(surface, {0, 0}, 0);  // at the edge: clipped, not out of bounds
+    ui::draw_empire_sign(surface, {639, 479}, 7);
+}
+
+TEST_CASE("access: blue and orange stay apart where green and red do not", "[ui][access]") {
+    const formats::Vga6 green{0, 44, 0};
+    const formats::Vga6 red{52, 8, 8};
+    CHECK(distance(green, red, Eye::normal) > 80.0);
+    CHECK(distance(green, red, Eye::deutan) < 30.0);
+    ui::Surface surface;
+    surface.set_palette(cube());
+    const render::LinePattern original{1, 1, 1, 1, 1, 1, 1, 1};
+    const Switches on({.line_colours = true});
+    const render::LinePattern good = ui::access_line(surface, true, original);
+    const render::LinePattern bad = ui::access_line(surface, false, original);
+    for (std::size_t i = 0; i < good.size(); ++i) {
+        for (const Eye eye : {Eye::normal, Eye::protan, Eye::deutan, Eye::tritan}) {
+            INFO("pixel " << i << ", eye " << static_cast<int>(eye));
+            CHECK(distance(surface.palette()[good[i]], surface.palette()[bad[i]], eye) > 40.0);
+        }
+    }
+}
+
+TEST_CASE("access: with signs the line of the others is dashed, else the original's pattern", "[ui][access]") {
+    ui::Surface surface;
+    surface.set_palette(cube());
+    const render::LinePattern original{5, 5, 5, 5, 5, 5, 5, 5};
+    CHECK(ui::access_line(surface, false, original) == original);
+    CHECK(ui::access_mark(surface, false, 9) == 9);
+    const Switches on({.signs = true});
+    CHECK(ui::access_line(surface, true, original) == original);
+    CHECK(ui::access_line(surface, false, original) != original);
+}
+
+TEST_CASE("access: calm pictures hold the pulses", "[ui][access]") {
+    CHECK(ui::value_pulse(1) != ui::value_pulse(3));
+    const Switches on({.calm = true});
+    CHECK(ui::value_pulse(1) == ui::value_pulse(3));
+}
+
+TEST_CASE("access: a message waits for a key or a click", "[ui][access]") {
+    const Switches on({.messages_stay = true});
+    ui::ComfortLayer layer;
+    layer.message("saved");
+    for (int i = 0; i < 10 * ui::kMessageTicks; ++i) {
+        layer.tick();
+    }
+    CHECK(layer.shown_message() == "saved");
+    layer.dismiss();
+    CHECK(layer.shown_message().empty());
+}
+
+TEST_CASE("access: a box is doubled only where there is room", "[ui][access]") {
+    CHECK_FALSE(ui::zoom_for({100, 100, 344, 200}, {640, 480}).has_value());
+    const auto wide = ui::zoom_for({255, 100, 344, 200}, {854, 480});
+    REQUIRE(wide.has_value());
+    CHECK(wide->factor == 2);
+    CHECK(wide->dest.x >= 0);
+    CHECK(wide->dest.x + wide->dest.w <= 854);
+    const auto corner = ui::zoom_for({600, 440, 40, 40}, {640, 480});
+    REQUIRE(corner.has_value());
+    CHECK(corner->factor == 3);
+    CHECK(corner->dest == render::Rect{520, 360, 120, 120});
+}
+
+TEST_CASE("access: the enlarged box takes clicks where it is seen", "[ui][access]") {
+    render::Point clicked{};
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<Ground>());
+    stack.push(std::make_unique<Box>(&clicked));
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    ui::Surface surface;
+    stack.draw(surface);
+    CHECK(surface.pixels().at({200, 150}) == 3);
+    const Switches on({.large_boxes = true});
+    stack.draw(surface);
+    // 100 x 60 at three times its size, round the middle of the box (320, 230).
+    CHECK(surface.pixels().at({170, 140}) == 7);
+    CHECK(surface.pixels().at({469, 319}) == 7);
+    CHECK(surface.pixels().at({169, 139}) == 3);
+    click.pos = {170 + 3 * 10, 140 + 3 * 20};
+    stack.handle(click);
+    CHECK(clicked == render::Point{280, 220});
+    click.pos = {5, 5};  // beside it: as it is
+    stack.handle(click);
+    CHECK(clicked == render::Point{5, 5});
+}

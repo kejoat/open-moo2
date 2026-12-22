@@ -6,6 +6,7 @@
 
 #include "info_draw.hpp"
 #include "openmoo2/render/pattern_line.hpp"
+#include "openmoo2/ui/access.hpp"
 
 namespace openmoo2::ui::info {
 namespace {
@@ -88,6 +89,7 @@ void draw_names(Surface& surface, const InfoArt& art, const sim::InfoView& view,
         const std::int32_t row = static_cast<std::int32_t>(k) - 3 * column;
         const sim::InfoEmpire& e = view.graph_empires[k];
         print(surface, *art.fonts, style(4, kEmpire[e.colour]), {left + column * step, 64 + 19 * row}, e.race);
+        draw_empire_sign(surface, {left + column * step - kSignBox / 2 - 1, 71 + 19 * row}, e.colour);
     }
 }
 
@@ -108,6 +110,15 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
             const std::int32_t next = kAxisY - static_cast<std::int32_t>(curves.heights[k][i + 1]);
             line(surface, {x + 1, y + 1}, {next_x + 1, next + 1}, kDarkLine);
             line(surface, {x, y}, {next_x, next}, colour);
+        }
+        // The sign at the end of the curve; the curves' ends stand apart so that equal values stay readable.
+        if (curves.heights[k].size() > 1) {
+            const auto last = static_cast<std::int32_t>(curves.heights[k].size() - 1);
+            draw_empire_sign(surface,
+                             {kAxisX + last * step * state.places.graph() / kGraphWidth + 1 +
+                                  static_cast<std::int32_t>(k % 4) * kSignBox,
+                              kAxisY - static_cast<std::int32_t>(curves.heights[k].back())},
+                             view.graph_empires[k].colour);
         }
     }
 }

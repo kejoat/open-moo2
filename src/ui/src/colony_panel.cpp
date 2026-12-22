@@ -10,6 +10,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/planet_words.hpp"
@@ -581,6 +582,12 @@ void draw_colony_system_panel(Surface& surface, const ColonyPanelArt& art) {
         }
         const bool settled = p.kind == 3 && p.colony != sim::kNoColony;
         const Colours& colours = settled ? kEmpire[p.owner_colour % kEmpire.size()] : kRegular;
+        if (settled) {
+            draw_empire_sign(surface,
+                             {kSystemTextX - kSignBox / 2 - 1,
+                              kSystemPanelAt.y + 13 + kSystemPanelPitch * static_cast<std::int32_t>(s)},
+                             p.owner_colour);
+        }
         render::draw_paragraph(surface.pixels(), *art.fonts,
                                render::layout_paragraph(*art.fonts, paragraph_style(1, colours),
                                                         art.texts.planet_line(p), kSystemTextWidth + art.places.system),
@@ -659,7 +666,7 @@ void draw_colony_title(Surface& surface, const ColonyPanelArt& art, std::uint32_
     surface.clear_clip();
     const render::FontSet& fonts = *art.fonts;
     const sim::ColonyPanelView& view = art.view;
-    const Colours& flash = kRed[colony_cycle(clock, kColonyBlink, 2)];
+    const Colours& flash = kRed[access_look().calm ? 1U : colony_cycle(clock, kColonyBlink, 2)];
     render::TextStyle ts = text_style(4, view.settled ? kRegular : flash);
     ts.hspace = 2;
     draw_centred_text(surface, fonts, ts, art.places.width / 2, 0, art.texts.title(view));

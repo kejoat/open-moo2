@@ -10,6 +10,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/design_info.hpp"
 #include "openmoo2/ui/planet_words.hpp"
@@ -545,7 +546,7 @@ namespace {
 
 // The design under the pointer in DESIGN mode blinks: 30 timer ticks of 1/18.2 s bright, 30 dim.
 bool design_blink(std::uint32_t frame) {
-    return std::uint64_t{frame} * 910 / 3000 / 30 % 2 != 0;
+    return !access_look().calm && std::uint64_t{frame} * 910 / 3000 / 30 % 2 != 0;
 }
 
 void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,

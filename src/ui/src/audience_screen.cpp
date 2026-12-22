@@ -11,6 +11,7 @@
 #include "openmoo2/render/blend.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/render/sprite.hpp"
+#include "openmoo2/ui/access.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -256,6 +257,9 @@ void draw_map_box(Surface& surface, const sim::AudienceView& view) {
         fb.put({dot.x, dot.y}, centre);
         for (const render::Point d : {render::Point{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
             fb.put({dot.x + d.x, dot.y + d.y}, arm);
+        }
+        if (dot.colour >= 0) {
+            draw_empire_sign(surface, {dot.x, dot.y}, static_cast<std::size_t>(dot.colour));
         }
     }
 }

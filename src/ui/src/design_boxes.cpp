@@ -7,6 +7,7 @@
 #include <format>
 #include <string_view>
 
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/scroll_bar.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 
@@ -170,6 +171,9 @@ std::size_t special_font(const render::FontSet& fonts, const ShipDesignTexts& te
 }  // namespace
 
 render::TextStyle design_text_style(std::size_t font, int dark, int light, std::int32_t spacing, int pulse) {
+    if (access_look().calm) {
+        pulse = 0;
+    }
     render::TextStyle s;
     s.font = font;
     const auto shade = [&](int v) { return static_cast<std::uint8_t>(std::max(v + pulse, dark)); };

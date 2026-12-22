@@ -7,9 +7,11 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -70,8 +72,13 @@ private:
     // Number of the lowest visible screen: the highest opaque one.
     [[nodiscard]] std::size_t visible_base() const noexcept;
     void lay_out();
-    void tick_under_box();           // the screen below a live box goes on
-    void tell_boxes();               // every screen hears which live box is right above it
+    void tick_under_box();  // the screen below a live box goes on
+    void tell_boxes();      // every screen hears which live box is right above it
+    void draw_one(Screen& s, Surface& surface);
+    // The pointer as the top screen sees it while its box is shown enlarged (#297).
+    [[nodiscard]] render::Point unzoomed(render::Point at) const noexcept;
+    std::optional<BoxZoom> zoom_{};
+    const Screen* zoomed_ = nullptr;
     render::Point pointer_{-1, -1};  // canvas pixels
 
     enum class Phase : std::uint8_t { none, out, in };

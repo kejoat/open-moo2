@@ -10,6 +10,7 @@
 #include <mutex>
 
 #include "openmoo2/sim/colony_orders.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/wide_landscape.hpp"
 
@@ -638,7 +639,7 @@ void draw_colony_readouts(Surface& surface, const ColonyScreenArt& art, const Co
         if (const PlacedSprite& s = art.pops[k]; s.sprite) {
             draw_hoverable(surface, s,
                            state.hover.kind == ColonyHover::Kind::pop && state.hover.a == art.pop_index[k] &&
-                               colony_cycle(state.clock, kColonyBlink, 2) != 0);
+                               (access_look().calm || colony_cycle(state.clock, kColonyBlink, 2) != 0));
         }
     }
     if (panel != nullptr) {
@@ -675,7 +676,7 @@ void draw_colony_screen(Surface& surface, const ColonyScreenArt& art, const Colo
     if (art.panel) {
         draw_colony_system_panel(surface, *art.panel);
     }
-    const bool blink = colony_cycle(state.clock, kColonyBlink, 2) != 0;
+    const bool blink = access_look().calm || colony_cycle(state.clock, kColonyBlink, 2) != 0;
     const ColonyHover under = blink ? state.hover : ColonyHover{};
     draw_colony_buildings(surface, art, under);
     draw_colony_satellites(surface, art, under);

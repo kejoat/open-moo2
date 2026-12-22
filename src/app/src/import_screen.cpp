@@ -101,7 +101,25 @@ Rect button_rect(ImportButton button) noexcept {
     return {};
 }
 
+Rect access_rect(std::size_t i) noexcept {
+    return {kAccessBox.x + 8, kAccessBox.y + 26 + static_cast<std::int32_t>(i) * kAccessPitch, kAccessBox.w - 16,
+            kAccessPitch - 1};
+}
+
 }  // namespace import_layout
+
+bool ImportScreen::offers_access() const noexcept {
+    return view_.phase == FlowPhase::done && !reopened() && static_cast<bool>(host_.keep_access);
+}
+
+void ImportScreen::flip_access(std::size_t i) {
+    if (i >= kAccessFlags.size()) {
+        return;
+    }
+    bool& on = host_.access.*(kAccessFlags[i].member);
+    on = !on;
+    host_.keep_access(host_.access);
+}
 
 ImportScreen::ImportScreen(ImportFlow& flow, Language language, ImportScreenHost host)
     : flow_(flow), language_(language), host_(std::move(host)) {
@@ -274,6 +292,12 @@ ui::Transition ImportScreen::handle(const ui::InputEvent& e) {
                 return b.enabled ? press(b.id) : ui::Transition::stay();
             }
         }
+        for (std::size_t i = 0; offers_access() && i < kAccessFlags.size(); ++i) {
+            if (import_layout::access_rect(i).contains(e.pos)) {
+                flip_access(i);
+                return ui::Transition::stay();
+            }
+        }
         if (view_.phase == FlowPhase::choose && import_layout::kList.contains(e.pos)) {
             const std::size_t row = first_row_ + static_cast<std::size_t>((e.pos.y - import_layout::kList.y - 2) /
                                                                           import_layout::kRowHeight);
@@ -329,6 +353,9 @@ ui::Transition ImportScreen::handle(const ui::InputEvent& e) {
             }
             break;
         case FlowPhase::done:
+            if (offers_access() && e.key == ui::Key::character && e.character >= '1' && !e.ctrl && !e.alt) {
+                flip_access(static_cast<std::size_t>(e.character - '1'));
+            }
             if (e.key == ui::Key::enter || (e.key == ui::Key::escape && reopened())) {
                 return press(ImportButton::start);
             }
@@ -446,9 +473,11 @@ void ImportScreen::draw(ui::Surface& surface) {
     }
 
     // The explanation in plain words.
-    const Rect box = view_.phase == FlowPhase::choose      ? kDetail
-                     : view_.phase == FlowPhase::importing ? kProgressBox
-                                                           : kPageBox;
+    const Rect full = view_.phase == FlowPhase::choose      ? kDetail
+                      : view_.phase == FlowPhase::importing ? kProgressBox
+                                                            : kPageBox;
+    // With the accessibility switches below, the result's box is shorter.
+    const Rect box = offers_access() ? Rect{full.x, full.y, full.w, kAccessBox.y - 8 - full.y} : full;
     frame(surface, box, kPanel, kBorder);
     const Rect inner{box.x + 2, box.y + 2, box.w - 4, box.h - 4};
     const std::vector<std::string> lines = detail_lines();
@@ -456,6 +485,26 @@ void ImportScreen::draw(ui::Surface& surface) {
     for (std::int32_t i = 0; i < static_cast<std::int32_t>(lines.size()) && i < capacity; ++i) {
         text({box.x + 8, box.y + 6 + i * kBodyLine}, lines[static_cast<std::size_t>(i)], kBodyScale,
              view_.phase == FlowPhase::failed ? kCaution : kText, &inner);
+    }
+
+    if (offers_access()) {
+        frame(surface, kAccessBox, kPanel, kBorder);
+        text({kAccessBox.x + 8, kAccessBox.y + 8},
+             language_ == Language::german ? "Barrierefreiheit (Klick oder Ziffer; später in den Einstellungen, F10):"
+                                           : "Accessibility (click or digit; later in the settings, F10):",
+             kBodyScale, kAccent);
+        for (std::size_t i = 0; i < kAccessFlags.size(); ++i) {
+            const AccessFlag& f = kAccessFlags[i];
+            const Rect row = access_rect(i);
+            const Rect mark{row.x, row.y + 4, 11, 11};
+            frame(surface, mark, kButton, kBorder);
+            if (host_.access.*(f.member)) {
+                fb.fill_rect({mark.x + 3, mark.y + 3, 5, 5}, kAccent);
+            }
+            const std::string label =
+                std::to_string(i + 1) + "  " + std::string{language_ == Language::german ? f.german : f.english};
+            text({row.x + 20, row.y + 6}, label, kBodyScale, kText, &row);
+        }
     }
 
     // Buttons and the line of keys.

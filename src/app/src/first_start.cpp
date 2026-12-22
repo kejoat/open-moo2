@@ -129,7 +129,7 @@ std::filesystem::path first_start_data_dir(const Options& o) {
     return o.data_dir.empty() ? content::default_data_dir() : content::from_utf8(o.data_dir);
 }
 
-FirstStart run_first_start(const Options& options, Language language) {
+FirstStart run_first_start(const Options& options, Language language, AccessSettings* access) {
     std::filesystem::path data_dir;
     try {
         data_dir = first_start_data_dir(options);
@@ -189,6 +189,10 @@ FirstStart run_first_start(const Options& options, Language language) {
             }
             return std::nullopt;
         };
+    }
+    if (access != nullptr) {
+        host.access = *access;
+        host.keep_access = [access](const AccessSettings& chosen) { *access = chosen; };
     }
     ImportScreen screen(flow, language, std::move(host));
 

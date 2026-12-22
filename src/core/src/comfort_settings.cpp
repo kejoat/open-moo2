@@ -53,7 +53,11 @@ bool parse_bool(std::string_view text, bool& out) {
 
 ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool classic) noexcept {
     if (!classic) {
-        return stored;
+        ComfortSettings s = stored;
+        if (s.access.no_fades) {
+            s.fade_speed = 0;
+        }
+        return s;
     }
     ComfortSettings s = default_comfort_settings();
     s.music_volume = stored.music_volume;
@@ -213,6 +217,9 @@ ComfortParse parse_comfort_settings(std::string_view text) {
                     assign_build_list(s.build_lists, s.build_lists.size() - 1, start);
                 }
             }
+        } else if (const auto access = std::ranges::find(kAccessFlags, key, &AccessFlag::key);
+                   access != kAccessFlags.end()) {
+            flag(s.access.*(access->member));
         } else if (key == "save_dir") {
             s.save_dir = std::string{value};
         } else if (key == "game_last_slot") {
@@ -258,6 +265,10 @@ std::string format_comfort_settings(const ComfortSettings& s) {
         for (const BuildList& list : s.build_lists) {
             more += std::format("build_list = {}\n", format_build_list(list));
         }
+    }
+    more += "\n# Modern only: accessibility (#297).\n";
+    for (const AccessFlag& f : kAccessFlags) {
+        more += std::format("# {}\n{} = {}\n", f.help_english, f.key, b(s.access.*(f.member)));
     }
     std::string remembered;
     if (s.last_rules_classic || s.last_rules_remake) {

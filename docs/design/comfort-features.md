@@ -49,7 +49,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | Comfort | Issue | Milestone |
 |---|---|---|
 | **Message log** (M): read all reports again, jump to the place | #293 (**built**, [`message-log.md`](message-log.md)) | 1.0 |
-| Accessibility: colours for the colour-blind, larger text | #297 | 1.0 |
+| Accessibility: colours for the colour-blind, larger text | #297 (**built**, [`accessibility.md`](accessibility.md)) | 1.0 |
 | Find a star, planet or leader by name | #298 | 1.0 |
 | Watch replays of own games | #300 | 1.0 |
 | Scouts explore by themselves | #301 | 1.0 |

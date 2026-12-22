@@ -9,6 +9,7 @@
 #include "map_star_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/pattern_line.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/map_distance_screen.hpp"
 #include "openmoo2/ui/map_zoom_screen.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
@@ -152,6 +153,7 @@ void draw_fleets(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyVie
         const auto& other = art.fleet_icon_frames[f.picture][step];
         if (const auto pos = fleet_icon_pos(art, view, viewport, f, icon)) {
             surface.draw(frame != 0 && frame <= other.size() ? *other[frame - 1U] : icon, *pos);
+            draw_empire_sign(surface, {pos->x + 2, pos->y + icon.size.h - 2}, f.picture);
         }
     };
     for (std::size_t i = view.fleets.size(); i-- > 0;) {
@@ -235,7 +237,8 @@ void draw_fleet_lines(Surface& surface, const GalaxyMapArt& art, const sim::Gala
                                  pos->y + (anchor ? anchor->size.h / 2 : 4)};
         const sim::StarSight& dest = view.stars[line_to];
         const render::Point to = viewport.to_screen(dest.x, dest.y);
-        const render::LinePattern& pattern = f.owner == view.viewer ? kOwnLinePattern : kForeignLinePattern;
+        const bool own = f.owner == view.viewer;
+        const render::LinePattern pattern = access_line(surface, own, own ? kOwnLinePattern : kForeignLinePattern);
         render::movement_line(surface.pixels(), from, to, pattern, viewport.animation, &*surface.clip());
         draw_eta(surface, art, f, {pos->x + icon.size.w, pos->y + icon.size.h}, step, eta);
     }
@@ -260,7 +263,8 @@ void draw_trip_line(Surface& surface, const GalaxyMapArt& art, const sim::Galaxy
     const render::Sprite* anchor = art.line_anchors[step].get();
     const render::Point from{pos->x + (anchor ? anchor->size.w / 2 : 4), pos->y + (anchor ? anchor->size.h / 2 : 4)};
     const render::Point to = viewport.to_screen(view.stars[trip.star].x, view.stars[trip.star].y);
-    const render::LinePattern& pattern = trip.green ? kOwnLinePattern : kForeignLinePattern;
+    const render::LinePattern pattern =
+        access_line(surface, trip.green, trip.green ? kOwnLinePattern : kForeignLinePattern);
     render::movement_line(surface.pixels(), from, to, pattern, viewport.animation,
                           surface.clip() ? &*surface.clip() : nullptr);
 }
@@ -284,6 +288,29 @@ void draw_stardate(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
     const std::int32_t width = render::text_width(*art.fonts, style, text);
     const std::int32_t centre = kStardateCentre.x + MapLayout::for_width(surface.width()).shift(kStardateCentre);
     render::draw_text(surface.pixels(), *art.fonts, style, {centre - width / 2, kStardateCentre.y}, text, nullptr);
+}
+
+// With the accessibility signs (#297): the class of a star, which the original tells by its colour alone, as a letter
+// at its lower left.
+void draw_class_letter(Surface& surface, const GalaxyMapArt& art, sim::StarClass spectral, render::Point at) {
+    if (!access_look().signs || !art.fonts) {
+        return;
+    }
+    static constexpr std::array<std::string_view, 6> kEnglish{"B", "W", "Y", "O", "R", "N"};
+    static constexpr std::array<std::string_view, 6> kGerman{"B", "W", "G", "O", "R", "N"};
+    const auto cls = static_cast<std::size_t>(spectral);
+    if (cls >= kEnglish.size()) {
+        return;
+    }
+    render::TextStyle style;
+    style.font = 0;
+    style.outline_style = kNameOutlineStyle;
+    style.outline_colour = kNameOutline;
+    style.outline_slot0 = kNameOutlineSlot0;
+    style.colours.fill(kPlainText[1]);
+    style.colours[0] = kPlainText[0];
+    render::draw_text(surface.pixels(), *art.fonts, style, at,
+                      access_language() == Language::german ? kGerman[cls] : kEnglish[cls], &*surface.clip());
 }
 
 // ---- Overlays (#170) ----
@@ -329,7 +356,8 @@ void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
                 p[k] = viewport.to_screen(corners[k].x, corners[k].y);
             }
             for (std::size_t k = 0; k < 8; ++k) {
-                render::draw_pattern_line(surface.pixels(), p[k], p[(k + 1) % 8], kScanPattern, 0, &*surface.clip());
+                render::draw_pattern_line(surface.pixels(), p[k], p[(k + 1) % 8],
+                                          access_line(surface, true, kScanPattern), 0, &*surface.clip());
             }
         }
     }
@@ -677,6 +705,8 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
             }
             const render::Sprite& sprite = *art.stars[cls][size_step];
             surface.draw(sprite, centred(sprite, c));
+            draw_class_letter(surface, art, s.spectral,
+                              {c.x - kStarSpriteWidths[std::min<std::size_t>(size_step, 5)] / 2, c.y + 2});
         }
     };
     if (viewport.measuring) {  // the original's other drawing order: the names cover the stars and their marks

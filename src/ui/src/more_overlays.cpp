@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "openmoo2/sim/star_colonies.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 
 namespace openmoo2::ui {
@@ -69,9 +70,9 @@ void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     }
     const ColourFinder finder(surface.palette());
     const std::uint8_t black = finder.closest({0, 0, 0});
-    const std::uint8_t green = finder.closest({16, 52, 16});
+    const std::uint8_t green = access_mark(surface, true, finder.closest({16, 52, 16}));
     const std::uint8_t yellow = finder.closest({58, 52, 12});
-    const std::uint8_t red = finder.closest({60, 14, 10});
+    const std::uint8_t red = access_mark(surface, false, finder.closest({60, 14, 10}));
     const std::uint8_t grey = finder.closest({44, 45, 49});
     const render::FontSet& fonts = *art.fonts;
     const auto width = [&](std::string_view words) {

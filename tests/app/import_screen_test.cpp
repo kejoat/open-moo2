@@ -577,3 +577,44 @@ TEST_CASE("first start: the options --import-screen and --import-source", "[app]
     CHECK(r.options.import_sources == std::vector<std::string>{"a", "b"});
     CHECK(app::usage_text().find("--import-screen") != std::string_view::npos);
 }
+
+TEST_CASE("import screen: the first start offers the accessibility switches on its last page", "[app][first-start]") {
+    const fs::path root = fx::scratch("screen-access");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_game(root / "game");
+    for (const Language language : kLanguages) {
+        fs::remove_all(root / "data");
+        app::ImportFlow flow(config_for(root, table, {{c::SourceKind::folder, root / "game", "test"}}, language));
+        openmoo2::AccessSettings kept;
+        int changes = 0;
+        app::ImportScreenHost host;
+        host.keep_access = [&](const openmoo2::AccessSettings& a) {
+            kept = a;
+            ++changes;
+        };
+        app::ImportScreen screen(flow, language, std::move(host));
+        flow.search();
+        settle(flow, screen);
+        CHECK_FALSE(screen.offers_access());
+        (void)screen.handle(key(ui::Key::character, '1'));  // not yet: nothing happens
+        (void)screen.handle(key(ui::Key::enter));
+        settle(flow, screen);
+        REQUIRE(screen.offers_access());
+        CHECK(changes == 0);
+        (void)screen.handle(key(ui::Key::character, '1'));
+        (void)screen.handle(click(centre(app::import_layout::access_rect(5))));
+        CHECK(changes == 2);
+        CHECK(kept.signs);
+        CHECK(kept.no_fades);
+        CHECK_FALSE(kept.calm);
+        // Every label fits its line, and the result's text stays above the switches.
+        for (const openmoo2::AccessFlag& f : openmoo2::kAccessFlags) {
+            const std::string label{language == Language::german ? f.german : f.english};
+            CHECK(render::plain_text_width("9  " + label, 1) <= app::import_layout::access_rect(0).w - 20);
+        }
+        CHECK(static_cast<int>(screen.detail_lines().size()) <=
+              (app::import_layout::kAccessBox.y - 8 - app::import_layout::kPageBox.y - 12) /
+                  app::import_layout::kBodyLine);
+        picture(screen, "6-access", language);
+    }
+}

@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <string>
 
+#include "openmoo2/ui/access.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -81,6 +83,9 @@ void draw_shared_name(Surface& surface, const GalaxyMapArt& art, render::TextSty
 }  // namespace
 
 MapMarks::Shine MapMarks::take_name(bool several) noexcept {
+    if (access_look().calm) {
+        return {.name = 2, .glow = 0};
+    }
     const Shine out{.name = name, .glow = glow};
     if (several) {
         glow = static_cast<std::int8_t>(glow + glow_step);
@@ -162,6 +167,10 @@ void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::Galaxy
     std::int32_t left = c.x + 1 - width / 2;
     if (s.shares.size() > 1) {
         draw_shared_name(surface, art, style, s, name, {left, top}, width, shine);
+        std::int32_t x = left - kSignBox / 2 - 1;
+        for (auto it = s.shares.rbegin(); it != s.shares.rend(); ++it, x -= kSignBox) {
+            draw_empire_sign(surface, {x, top + art.fonts->faces[style.font].height / 2}, it->colour);
+        }
         return;
     }
     // In the whole galaxy view a name that would leave the window sticks to its left or right border. There the
@@ -176,7 +185,14 @@ void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::Galaxy
         style.zero_width_no_advance = true;
     }
     render::draw_text(surface.pixels(), *art.fonts, style, {left, top}, name, &*surface.clip());
+    if (owned) {
+        draw_empire_sign(surface, {left - kSignBox / 2 - 1, top + art.fonts->faces[style.font].height / 2},
+                         s.owner_colour);
+    }
     if (s.promised_to_colour < 8) {
+        draw_empire_sign(surface,
+                         {c.x - width / 2 + width + kSignBox / 2 + 1, top + art.fonts->faces[style.font].height},
+                         s.promised_to_colour);
         // Where the name would stand without the border.
         const std::uint8_t colour = kPromiseLine[s.promised_to_colour];
         const bool lighter_above = s.promised_to_colour == kWhiteEmpire || s.promised_to_colour == kPurpleEmpire;
