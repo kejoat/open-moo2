@@ -474,8 +474,9 @@ void Comforts::take_back_order() {
     if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top); list != nullptr && list->state().carried) {
         return;
     }
-    // The fleet panel shows the ships as they were: it closes, the other screens build their views again.
-    if (top->name() == "fleet-panel" && back_to_map() == nullptr) {
+    // The fleet panel and the officers' screen show things as they were: they close, the other screens build their
+    // views again.
+    if ((top->name() == "fleet-panel" || top->name() == "leaders") && back_to_map() == nullptr) {
         return;
     }
     const bool german = session_.language == Language::german;

@@ -32,7 +32,7 @@ struct ComfortFeatures {
     bool scouts = true;            // a key lets ships explore by themselves (#301)
     bool battle_forecast = false;  // how a battle would probably end, before the attack (#303)
     bool undo_orders = true;       // U takes back the orders of the turn (#302)
-    bool replays = true;       // the game is recorded and can be watched again (#300)
+    bool replays = true;           // the game is recorded and can be watched again (#300)
     // Off by default: they show something the player did not ask for.
     bool turn_warning = false;  // a question before ending a turn with idle colonies or without a research project
     bool tooltips = false;      // a short explanation when the pointer rests on a picture without a text

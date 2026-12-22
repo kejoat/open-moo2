@@ -5,7 +5,9 @@ key **U** (own keys: "Take back an order"), off in Classic.
 
 ## What the player gets
 
-**U** on the galaxy map, over a fleet panel, on a colony screen or in the colonies list takes back the last order of
+**U** on the galaxy map, over a fleet panel, on a colony screen, in the colonies and planets lists, among the
+officers or the races (the fleet panel and the officers' screen close; on the fleets screen U is the original's
+filter) takes back the last order of
 this turn, one after the other. A message names what came back. When there is nothing more, the message says why:
 
 | The chain ends with | Why |
@@ -24,9 +26,13 @@ handed in: the same rule.
 
 Every order makes a new save in memory and never changes the old one. A step therefore keeps the save as it was, the
 length of the command journal, the items that wait outside the build queues (#295) and the last destination of the
-fleet keys (#296). Taking a step back puts exactly these back: the state is equal byte for byte, the random generator
+fleet keys (#296) and the ships that explore by themselves (#301). Taking a step back puts exactly these back: the state is equal byte for byte, the random generator
 included, and the journal no longer holds the order. Purchases, sold buildings and scrapped ships need nothing of their
 own: the treasury, the marks "bought" and "sold", the ship records and the officers are all part of the save.
+
+Exploring: **E**, STOP and the order by hand that ends it are one step each, with the move orders E gave. The move
+orders the program gives the exploring ships at the start of a turn (or of a seat) belong to the turn and are not taken
+back; they are recorded for the replay like the player's own orders.
 
 `app/undo.hpp` (`UndoHistory`): `ordered()` is told every applied command, `observe()` runs after every input event
 and tick (what changed since is one step, so one click is one step), `end_chain()` ends the chain, `absorb()` takes in
@@ -37,4 +43,5 @@ memory only (at most 100) and are never saved.
 ## Tests
 
 `tests/app/undo_test.cpp`: every order type sorted in; bytes, journal and generator after taking back; the ends of the
-chain; with `MOO2_SAVE_DIR` real orders on real games.
+chain; with `MOO2_SAVE_DIR` real orders on real games. `tests/app/undo_scouts_test.cpp` (`MOO2_LBX_DIR`,
+`OPENMOO2_SCOUT_SAVES`): E, STOP, an order by hand and the turns' automatic orders, taken back and replayed.

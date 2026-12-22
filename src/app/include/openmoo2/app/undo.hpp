@@ -14,6 +14,7 @@
 
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/core/build_lists.hpp"
+#include "openmoo2/core/scouts.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/commands.hpp"
 
@@ -51,8 +52,9 @@ enum class UndoWhat : std::uint8_t {
     scrapping,
     conquered,
     ship_name,
-    waiting,  // only the items that wait outside the build queues
-    other,    // an order that is never taken back (it ends the chain)
+    waiting,    // only the items that wait outside the build queues
+    exploring,  // only which ships explore by themselves (#301)
+    other,      // an order that is never taken back (it ends the chain)
 };
 
 // `nothing` = the order can be taken back; otherwise the chain ends with it.
@@ -88,6 +90,7 @@ private:
         std::shared_ptr<const save::SaveFile> save{};
         std::size_t journal = 0;
         std::vector<BuildWait> waits{};
+        std::vector<Scout> scouts{};  // the exploring ships (#301): E and STOP change them without an order
         std::optional<std::uint16_t> destination{};
         std::uint16_t viewer = 0;
         ReplayRecorder::Mark replay{};

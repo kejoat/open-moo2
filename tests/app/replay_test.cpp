@@ -2,19 +2,23 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Watching a recorded game again (#300): the recording, and a whole game played again byte for byte (needs the
 // player's own data and saves: MOO2_LBX_DIR, MOO2_SAVE_DIR).
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/remake_save.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -86,6 +90,51 @@ TEST_CASE("replay: a recording is read back as written, and a cut one is refused
     for (std::size_t n = 0; n < bytes.size(); ++n) {
         CHECK_FALSE(app::parse_replay(std::span(bytes).first(n)).has_value());
     }
+}
+
+TEST_CASE("replay: a damaged, cut or foreign recording never stops a game from loading", "[app][replay]") {
+    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+    REQUIRE(parsed.has_value());
+    app::Session s;
+    s.rules = load_rules();
+    s.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
+    s.comforts = ComfortFeatures{};
+    s.game_mode = save::SidecarMode::modern;
+    const app::ReplayBytes good = app::encode_replay(sample_record(), Sha256Digest{});
+    app::ReplayBytes cut(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(good.size() / 2));
+    app::ReplayBytes foreign = good;
+    foreign[0] = 'X';
+    const app::ReplayBytes noise(4096, 0xFF);
+    // `good` is a recording of another game: its end does not match this one.
+    for (const app::ReplayBytes& bytes : {good, cut, foreign, noise, app::ReplayBytes{}}) {
+        s.replay.load(s, bytes);
+        REQUIRE(s.replay.recording());
+        CHECK(s.replay.record()->entries.empty());  // a new one, from this game
+    }
+    // In the Remake save the section is bytes only: whatever stands there, the save is read.
+    save::Sidecar settings;
+    settings.mode = save::SidecarMode::modern;
+    settings.replay = noise;
+    settings.remake_version = "0.1.0";
+    settings.rules_hash = std::string(64, 'a');
+    auto game = save::parse_save(test::synthetic_galaxy_save_bytes(3), "s.gam");  // as remake_save_log_test builds one
+    REQUIRE(game.has_value());
+    game->header.header_u32_0 = save::kFormatVersion;
+    for (save::Colony& c : game->colonies) {
+        c.owner = save::kColonyFreeOwner;
+        c.raw[0] = save::kColonyFreeOwner;
+    }
+    game->header.colony_slot_high_water = 10;
+    game->header.description = "Synthetic, test";
+    auto remake = save::from_original_save(*game, settings, "new-game", "", "s.omsave");
+    REQUIRE(remake.has_value());
+    const auto file = save::serialize_remake_save(*remake, "s.omsave");
+    INFO((file ? std::string{} : file.error().message));
+    REQUIRE(file.has_value());
+    const auto read = save::parse_remake_save(*file, "s.omsave");
+    REQUIRE(read.has_value());
+    CHECK(read->replay == noise);
+    CHECK(save::to_original_save(*read, "s.omsave").has_value());
 }
 
 TEST_CASE("replay: nothing is recorded with the switch off or in Classic", "[app][replay]") {
@@ -193,4 +242,74 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
     }
     fs::remove_all(work);
     CHECK(played >= 2);
+}
+
+// Not part of a normal run (hidden tag): how large the recording of a long game gets and what it costs, for the numbers
+// in docs/design/replay.md. MOO2_LBX_DIR, OPENMOO2_REPLAY_PERF_SAVE (a game on a large map); turns:
+// OPENMOO2_REPLAY_PERF_TURNS (150).
+TEST_CASE("replay: size and time of a long game", "[.replay-perf]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string save = content::environment_variable("OPENMOO2_REPLAY_PERF_SAVE");
+    if (data.empty() || save.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_REPLAY_PERF_SAVE is not set");
+    }
+    const std::string turns_text = content::environment_variable("OPENMOO2_REPLAY_PERF_TURNS");
+    const int turns = turns_text.empty() ? 150 : std::stoi(turns_text);
+    app::Options options;
+    options.load = save;
+    options.data_dir = data;
+    app::Session s;
+    s.rules = load_rules();
+    s.program_mode = save::SidecarMode::modern;
+    s.comforts = ComfortFeatures{};
+    REQUIRE(app::open_galaxy_map(options, s));
+    REQUIRE(s.replay.recording());
+    const auto ms = [](auto&& work) {
+        const auto from = std::chrono::steady_clock::now();
+        work();
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
+    };
+    int played = 0;
+    double turn_ms = 0;
+    std::size_t patch_total = 0;  // what the turns would cost if each were kept as it was (a turn with battles is)
+    std::size_t patch_most = 0;
+    app::ReplayBytes before = app::replay_image(*s.save);
+    for (; played < turns && !s.game_end; ++played) {
+        std::string error;
+        turn_ms += ms([&] { error = app::end_turn(s); });
+        if (!error.empty()) {
+            break;
+        }
+        s.pending_reports.clear();
+        s.pending_news.clear();
+        const app::ReplayBytes after = app::replay_image(*s.save);
+        const std::size_t patch = app::replay_patch(before, after).size();
+        patch_total += patch;
+        patch_most = std::max(patch_most, patch);
+        before = after;
+    }
+    REQUIRE(played > 0);
+    app::ReplayBytes record;
+    const double encode_ms = ms([&] {
+                                 for (int i = 0; i < 10; ++i) {
+                                     record = s.replay.encode(s);
+                                 }
+                             }) /
+                             10;
+    app::ReplayRecorder again;
+    const double load_ms = ms([&] {
+                               for (int i = 0; i < 10; ++i) {
+                                   again.load(s, record);
+                               }
+                           }) /
+                           10;
+    std::unique_ptr<app::ReplayPlayer> player;
+    const double open_ms = ms([&] { player = std::move(*app::ReplayPlayer::open(s)); });
+    const double all_ms = ms([&] { REQUIRE(player->go_to(player->turns() - 1)); });
+    const double back_ms = ms([&] { REQUIRE(player->go_to(player->turns() - 11)); });
+    WARN("stars " << s.save->stars.size() << ", turns " << played << ", entries " << s.replay.record()->entries.size()
+                  << ", image " << before.size() << " bytes, recording " << record.size() << " bytes, encode "
+                  << encode_ms << " ms, load " << load_ms << " ms, turn " << turn_ms / played << " ms, open " << open_ms
+                  << " ms, play all " << all_ms << " ms, back 10 turns " << back_ms << " ms; patch per turn mean "
+                  << patch_total / static_cast<std::size_t>(played) << " most " << patch_most);
 }

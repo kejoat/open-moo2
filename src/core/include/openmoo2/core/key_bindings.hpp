@@ -41,6 +41,7 @@ enum class KeyScope : std::uint8_t {
     fleet_panel,  // the fleet panel
     fleets,       // the fleet panel and the fleets screen
     lists,        // a colony, its build screen, the colonies list
+    orders,       // the map and every screen where orders are given
 };
 
 struct KeyAction {
@@ -104,7 +105,7 @@ inline constexpr std::array<KeyAction, 30> kKeyActions{{
      {key_of('e'), {}},
      {KeyScope::fleets, KeyScope::fleets}},
     {"build_lists", "Build lists", "Baulisten", {key_of('q'), {}}, {KeyScope::lists, KeyScope::lists}},
-    {"undo", "Take back an order", "Befehl zurücknehmen", {key_of('u'), {}}, {KeyScope::map_fleet, KeyScope::lists}},
+    {"undo", "Take back an order", "Befehl zurücknehmen", {key_of('u'), {}}, {KeyScope::orders, KeyScope::orders}},
     {"replay", "Watch the game again", "Spiel noch einmal ansehen", {key_of('v'), {}}, {KeyScope::map, KeyScope::map}},
 }};
 

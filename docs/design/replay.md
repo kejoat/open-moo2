@@ -31,7 +31,15 @@ the original's format. When a loaded save and its record do not end with the sam
 `app/replay_player.hpp` plays it in a session of its own, without a save folder and without comforts, and compares
 after every step. It keeps the game every 25 turns for going back.
 
+## Limits
+
+A recording is at most 128 MiB, 1 000 000 entries, 1024 options and a game of 4 MiB with 10 000 planet and star slots.
+Anything damaged, cut off, from another program or past a limit is left aside with a line in the log: the save loads,
+and a new recording starts. In the Remake save the section is plain bytes, so reading the save never depends on it.
+
 ## Tests
 
 `tests/app/replay_test.cpp`: the patches and the file form, damaged input; with `MOO2_SAVE_DIR` and `MOO2_LBX_DIR`
 games played for some turns and played again byte for byte, a difference reported, other versions and rules refused.
+The hidden case `[.replay-perf]` measures size and time. Fuzzing: `fuzz_replay` (`tests/fuzz/replay_fuzz.cpp`, seeds
+from `tests/fuzz/make_replay_seeds.py`).

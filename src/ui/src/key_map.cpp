@@ -11,9 +11,9 @@ namespace openmoo2::ui {
 namespace {
 
 // The screens the scopes name; in_key_scope is asked about each to find overlaps.
-constexpr std::array<std::string_view, 10> kSomeScreens{"star-system-popup", "galaxy-map", "fleet-panel", "fleets",
+constexpr std::array<std::string_view, 12> kSomeScreens{"star-system-popup", "galaxy-map", "fleet-panel", "fleets",
                                                         "colonies-list",     "colony",     "build",       "main-menu",
-                                                        "planets-list",      "info"};
+                                                        "planets-list",      "info",       "leaders",     "races"};
 
 bool overlap(KeyScope a, KeyScope b) noexcept {
     return std::ranges::any_of(kSomeScreens,
@@ -78,6 +78,8 @@ bool in_key_scope(KeyScope scope, std::string_view screen) noexcept {
             return screen == "fleet-panel" || screen == "fleets";
         case KeyScope::lists:
             return screen == "colony" || screen == "build" || screen == "colonies-list";
+        case KeyScope::orders:
+            return is_order_screen(screen);
     }
     return false;
 }

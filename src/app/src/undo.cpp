@@ -117,6 +117,8 @@ std::string_view undo_what_text(UndoWhat what, bool german) noexcept {
             return german ? "Schiffsname" : "ship name";
         case UndoWhat::waiting:
             return german ? "wartende Bauaufträge" : "waiting build items";
+        case UndoWhat::exploring:
+            return german ? "Erkundung" : "exploring";
         case UndoWhat::other:
             break;
     }
@@ -184,6 +186,7 @@ UndoHistory::State UndoHistory::state_of(const Session& session) {
     return {.save = session.save,
             .journal = session.journal.size(),
             .waits = session.build_waits,
+            .scouts = session.scouts,
             .destination = session.last_destination,
             .viewer = session.viewer,
             .replay = session.replay.mark()};
@@ -197,14 +200,18 @@ void UndoHistory::observe(const Session& session) {
     if (base_ && base_->viewer != session.viewer) {
         reset();  // another player sits there: nothing crosses a hand-over
     }
-    const bool same = base_ && base_->save == session.save && base_->waits == session.build_waits;
+    const bool same =
+        base_ && base_->save == session.save && base_->waits == session.build_waits && base_->scouts == session.scouts;
     if (!base_ || ended_ || !same) {
         if (base_ && !ended_) {
-            if (noted_ || base_->waits != session.build_waits) {
+            if (noted_ || base_->waits != session.build_waits || base_->scouts != session.scouts) {
                 if (steps_.size() == kUndoSteps) {
                     steps_.erase(steps_.begin());
                 }
-                steps_.push_back({.before = std::move(*base_), .what = noted_.value_or(UndoWhat::waiting)});
+                const UndoWhat only = base_->waits != session.build_waits ? UndoWhat::waiting : UndoWhat::exploring;
+                const bool sent_out = session.scouts.size() > base_->scouts.size();  // E gives its move orders itself
+                steps_.push_back(
+                    {.before = std::move(*base_), .what = sent_out ? UndoWhat::exploring : noted_.value_or(only)});
             } else if (!steps_.empty()) {
                 steps_.clear();
                 end_ = UndoEnd::changed;  // only worth telling when an order was lost with it
@@ -237,6 +244,7 @@ std::optional<UndoWhat> UndoHistory::take_back(Session& session) {
         session.journal.resize(step.before.journal);
     }
     session.build_waits = step.before.waits;
+    session.scouts = step.before.scouts;
     session.last_destination = step.before.destination;
     session.replay.back_to(step.before.replay);
     ++session.revision;  // the screens build their views again
