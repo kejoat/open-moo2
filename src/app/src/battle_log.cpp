@@ -29,6 +29,7 @@ constexpr int kInvaders = 8;  // the side of the invaders; the ones above are mo
 constexpr int kColonyPlanet = 0x02;
 constexpr int kPlanetStar = 0x02;
 constexpr int kFirstStardate = 35000;
+constexpr std::size_t kBombDestroyed = 0x42;  // bombing record: the colony is gone after it
 
 // The owner of the colony in the tables of the battle step, -1 = none.
 int owner_now(const BattleQuestion& q, int colony) {
@@ -109,8 +110,9 @@ std::string sentence(const Session& session, const BattleQuestion& q, const save
 // The place a click goes to for the reader: his colony, as long as it is his, else the star when he knows it.
 void set_place(Session& session, const BattleQuestion& q, int reader, TurnEvent& event) {
     const BattlePlace at = battle_place_of(q);
-    // An attack may still cost him the colony, so its line leads to the star.
-    if (q.kind != Kind::attacked && owner_now(q, at.colony) == reader) {
+    // An attack may still cost him the colony, so its line leads to the star; a colony the bombs destroyed is gone.
+    const bool gone = q.kind == Kind::bombed && q.record[kBombDestroyed] != 0;
+    if (q.kind != Kind::attacked && !gone && owner_now(q, at.colony) == reader) {
         event.place = EventPlace::colony;
         event.number = at.colony;
         return;
@@ -157,12 +159,19 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
     }
     const auto add = [&](MessageLog& log, int reader) {
         TurnEvent event{.kind = EventKind::fleet,
-                        .turn = static_cast<int>(game.header.stardate_x10) - kFirstStardate,
+                        // The battle step runs before the date goes on: the line gets the date of the map the
+                        // player reads it on, as every other line of this turn end.
+                        .turn = static_cast<int>(game.header.stardate_x10) + 1 - kFirstStardate,
                         .place = EventPlace::none,
                         .number = 0,
                         .text = sentence(session, q, game, place, reader)};
         std::ranges::replace_if(event.text, [](char c) { return static_cast<unsigned char>(c) < 0x20; }, ' ');
         set_place(session, q, reader, event);
+        // A colony bombed again in the same turn is told once.
+        const auto told = [&event](const TurnEvent& e) { return e.turn == event.turn && e.text == event.text; };
+        if (q.kind == Kind::bombed && std::ranges::any_of(log.events(), told)) {
+            return;
+        }
         log.set_limit(static_cast<std::size_t>(session.comforts.log_keep));
         log.add(std::move(event));
     };
@@ -176,6 +185,18 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
             add(log_of(session, seat.empire), seat.empire);
         }
     }
+}
+
+void log_human_bombing(Session& session, const BattleQuestion& q, const save::SaveFile& game,
+                       const std::string& place) {
+    BattleQuestion bombed = q;
+    bombed.kind = Kind::bombed;
+    bombed.colony = q.choice.colony;
+    bombed.attacker = q.choice.attacker;
+    if (q.bombing.record != nullptr) {
+        bombed.record = *q.bombing.record;
+    }
+    log_battle(session, bombed, game, place);
 }
 
 }  // namespace openmoo2::app
