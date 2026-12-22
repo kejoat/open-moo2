@@ -37,6 +37,10 @@ A recording is at most 128 MiB, 1 000 000 entries, 1024 options and a game of 4 
 Anything damaged, cut off, from another program or past a limit is left aside with a line in the log: the save loads,
 and a new recording starts. In the Remake save the section is plain bytes, so reading the save never depends on it.
 
+Measured (release build, 143 stars, 150 turns without battles): the recording is 40 KB (the game itself is 222 KB),
+writing it takes 0.7 ms and reading it 0.9 ms; playing all 150 turns again takes 0.6 s. A turn kept as it was (battles)
+costs 1.4 KB on average and 3 KB at most, so 150 such turns stay near 0.25 MB: no further limit is needed.
+
 ## Tests
 
 `tests/app/replay_test.cpp`: the patches and the file form, damaged input; with `MOO2_SAVE_DIR` and `MOO2_LBX_DIR`
