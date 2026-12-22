@@ -10,6 +10,8 @@
 // routines that only draw screens or play clips are effects too.
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/sim/council_rules.hpp"
@@ -92,7 +94,12 @@ struct CouncilState {
 
 class Council {
 public:
-    Council(CouncilState& state, const CouncilRules& rules) : s_(state), r_(rules) {}
+    // Runs an effect at once, where the original calls the routine: a vote changes what the next voters read.
+    using Apply = std::function<void(const CouncilEffect&)>;
+
+    // Without `apply` the effects are only listed in the state.
+    Council(CouncilState& state, const CouncilRules& rules, Apply apply = {})
+        : s_(state), r_(rules), apply_(std::move(apply)) {}
 
     [[nodiscard]] int alive_count() const;
     [[nodiscard]] int humans_alive() const;
@@ -120,14 +127,24 @@ public:
     [[nodiscard]] int last_winner() const;
     // The end-of-game checks of a turn; true when the game is over.
     [[nodiscard]] bool end_check();
+    // The meeting up to the votes of the AIs, and the whole meeting with the human's vote and answer.
+    void open();
     void hold_council(int human_choice, int answer);
 
 private:
-    void push(CouncilEffectKind k, std::vector<std::int32_t> v) { s_.effects.push_back({k, std::move(v)}); }
+    void push(CouncilEffectKind k, std::vector<std::int32_t> v) {
+        CouncilEffect e{k, std::move(v)};
+        if (apply_) {
+            apply_(e);
+        } else {
+            s_.effects.push_back(std::move(e));
+        }
+    }
     [[nodiscard]] int u8(int p, int off) const { return s_.players.u8(p, off); }
 
     CouncilState& s_;
     const CouncilRules& r_;
+    Apply apply_;
 };
 
 }  // namespace openmoo2::sim

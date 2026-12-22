@@ -404,13 +404,17 @@ bool Council::end_check() {
     return over;
 }
 
-void Council::hold_council(int human_choice, int answer) {
+void Council::open() {
     setup();
     s_.session = council_in_session;
     s_.dip_mode = s_.session;
     s_.state = cs_open;
     s_.tally = {0, 0};
     ai_votes();
+}
+
+void Council::hold_council(int human_choice, int answer) {
+    open();
     human_vote(human_choice);
     count_votes();
     answer_result(answer);

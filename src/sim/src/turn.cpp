@@ -809,6 +809,88 @@ void absorb_pass(Ctx& c) {
     council_effects(c);
 }
 
+// One effect of the running session on the loop's tables.
+void council_session_effect(Ctx& c, const CouncilEffect& x) {
+    std::vector<std::int64_t> row{static_cast<std::int64_t>(x.kind)};
+    row.insert(row.end(), x.v.begin(), x.v.end());
+    c.effect("council", std::move(row));
+    const auto& v = x.v;
+    switch (x.kind) {
+        case CouncilEffectKind::relation_event:
+            with_diplomacy(c, [&v](Diplomacy& d) { d.relation_event(v[0], v[1], v[2], v[3]); });
+            break;
+        case CouncilEffectKind::end_trade:
+            with_diplomacy(c, [&v](Diplomacy& d) { d.end_trade(v[0], v[1]); });
+            break;
+        case CouncilEffectKind::end_research:
+            with_diplomacy(c, [&v](Diplomacy& d) { d.end_research(v[0], v[1]); });
+            break;
+        case CouncilEffectKind::end_tribute:
+            with_diplomacy(c, [&v](Diplomacy& d) { d.end_tribute(v[0], v[1]); });
+            break;
+        case CouncilEffectKind::break_treaty:
+            with_diplomacy(c, [&v](Diplomacy& d) { d.break_treaty(v[0], v[1]); });
+            break;
+        case CouncilEffectKind::declare_war:
+            with_diplomacy(c, [&v](Diplomacy& d) { d.declare_war(v[0], v[1]); });
+            break;
+        case CouncilEffectKind::star_handover:
+            c.ts.stars.w8(v[0], kStarHandover + v[1], 0xFF);
+            apply_end_bodies(c, {x});
+            break;
+        case CouncilEffectKind::absorb:
+            apply_end_bodies(c, {x});
+            break;
+        default:
+            break;  // clips and scores: the screens read the list
+    }
+}
+
+// The meeting itself: up to the AI's votes for the preview, else to its end with the planned vote and answer. Every
+// vote changes relations at once, and a refused ruling ends agreements, hands empires over and starts the war.
+void council_session(Ctx& c) {
+    TurnState& ts = c.ts;
+    CouncilState& st = ts.council;
+    constexpr int kStarOrbits = 0x4A, kPlanetKind = 4;
+    // The hand-over marks of the stars the answer may move.
+    st.star_marks.assign(static_cast<std::size_t>(std::max(ts.num_stars, 0)), {});
+    for (int s = 0; s < ts.num_stars; ++s) {
+        for (int p = 0; p < 8; ++p) {
+            st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)] =
+                static_cast<std::uint8_t>(ts.stars.u8(s, kStarHandover + p));
+        }
+    }
+    std::array<std::array<int, 2>, 5> orbits{};  // kind and colony owner of the planets at star 0
+    for (int k = 0; k < 5; ++k) {
+        const int planet = ts.stars.i16(0, kStarOrbits + 2 * k);
+        const int colony = planet >= 0 ? ts.planets.i16(planet, 0) : -1;
+        orbits[static_cast<std::size_t>(k)] = {planet >= 0 ? ts.planets.u8(planet, kPlanetKind) : -1,
+                                               colony >= 0 ? ts.colonies.u8(colony, 0) : -1};
+    }
+    st.orion_owner = Council::orion_owner_of(orbits);
+    {
+        Lend lend;
+        lend.table(st.players, ts.players);
+        Stream stream(ts, st.rng);
+        Council council(st, c.r.council, [&](const CouncilEffect& x) {
+            // The other ports need the player table and the generator of the loop back for it.
+            std::swap(st.players, ts.players);
+            ts.rng = st.rng;
+            ts.diplomacy.mode = st.session;  // one value in the original
+            council_session_effect(c, x);
+            st.rng = ts.rng;
+            std::swap(st.players, ts.players);
+        });
+        if (ts.council_preview) {
+            council.open();
+            ts.council_snapshot = st;  // with the lent player table
+        } else {
+            council.hold_council(ts.council_plan->vote, ts.council_plan->answer);
+        }
+    }
+    ts.diplomacy.mode = st.session;
+}
+
 void council_trigger(Ctx& c) {
     TurnState& ts = c.ts;
     CouncilState& st = ts.council;
@@ -828,35 +910,7 @@ void council_trigger(Ctx& c) {
         if (c.hooks.council_session) {
             c.hooks.council_session(ts);
         } else if (ts.council_preview || ts.council_plan) {
-            // The hand-over marks of the stars the answer may move (absorb_pass keeps them in the star records).
-            st.star_marks.assign(static_cast<std::size_t>(std::max(ts.num_stars, 0)), {});
-            for (int s = 0; s < ts.num_stars; ++s) {
-                for (int p = 0; p < 8; ++p) {
-                    st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)] =
-                        static_cast<std::uint8_t>(ts.stars.u8(s, kStarHandover + p));
-                }
-            }
-            Lend lend;
-            lend.table(st.players, ts.players);
-            Stream stream(ts, st.rng);
-            Council council(st, c.r.council);
-            if (ts.council_preview) {
-                council.setup();
-                st.session = council_in_session;
-                st.dip_mode = st.session;
-                st.state = cs_open;
-                st.tally = {0, 0};
-                council.ai_votes();
-                ts.council_snapshot = st;  // with the lent player table
-            } else {
-                council.hold_council(ts.council_plan->vote, ts.council_plan->answer);
-                for (int s = 0; s < ts.num_stars; ++s) {
-                    for (int p = 0; p < 8; ++p) {
-                        ts.stars.w8(s, kStarHandover + p,
-                                    st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)]);
-                    }
-                }
-            }
+            council_session(c);
         } else {
             ts.notes.emplace_back("a council convened; no session hook set, the session was skipped");
         }
@@ -1993,6 +2047,9 @@ void battle_step(Ctx& c) {
         // so the update runs inside every gain, not at the research check of step 31 (#192).
         std::array<int, 2> techs{};
         with_research_designs(c, [empire, &techs](Research& r) { techs = r.artifact_technologies(empire); });
+        if (techs[0] != 0 || techs[1] != 0) {  // as every gain (gain_technology): the colonies and sums follow at once
+            with_ai(c, [empire](Ai& ai) { ai.player_calculations(empire); });
+        }
         // quirk: with two technologies of which the second finds nothing left, the original says nothing at all
         if (techs[0] != 0) {
             c.message(empire, make_message(MessageKind::artifacts).b(2, star).b(3, techs[0]).b(4, techs[1]));

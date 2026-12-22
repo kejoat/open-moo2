@@ -149,21 +149,24 @@ void take_over(TurnState& ts, TurnState& orig) {
 }
 
 // A record of the turn summary as "empire: bytes". The original leaves old bytes of its stack in the warp beast's
-// record: behind its flag, and as star and officer when the beast ate no ship. They are not compared.
+// record: behind its flag, as star and officer when the beast ate no ship, and as the officer's fate when there was
+// none (0x100618). They are not compared.
 std::string record_text(int empire, const MessageRecord& b) {
     std::ostringstream o;
     o << empire << ":";
     const auto kind = static_cast<MessageKind>(b[0]);
     const bool beast = kind == MessageKind::warp_beast;
-    // The routines of two more kinds set their values only, the rest is what the stack held: bytes 2..5 of spy_caught
-    // (0x101768), 2..6 of retreat_losses (0xE72EC).
+    // The routines of three more kinds set their values only, the rest is what the stack held: bytes 2..5 of spy_caught
+    // (0x101768), 2..6 of retreat_losses (0xE72EC), 2..4 of artifacts.
     const std::size_t end = beast                                 ? 8
                             : kind == MessageKind::spy_caught     ? 6
                             : kind == MessageKind::retreat_losses ? 7
+                            : kind == MessageKind::artifacts      ? 5
                                                                   : b.size();
     const bool no_ship = beast && b[2] == 0xFF && b[3] == 0xFF;
     for (std::size_t i = 0; i < end; ++i) {
-        o << " " << (no_ship && (i == 4 || i == 5) ? 0 : static_cast<int>(b[i]));
+        const bool unset = (no_ship && i >= 4 && i <= 6) || (beast && b[5] == 0xFF && i == 6);
+        o << " " << (unset ? 0 : static_cast<int>(b[i]));
     }
     return o.str();
 }
@@ -315,6 +318,7 @@ TEST_CASE("turn loop: every step of a turn equals the original's", "[turn][steps
         }
         ts.ship_name_format = "%s %d";
         ts.ship_name_format_short = "%s%d";
+        ts.council_plan = CouncilPlan{.vote = 2, .answer = 1};  // as the reference run: abstains, refuses a ruling
         std::vector<int> wrong;
         TurnHooks hooks;
         for (int k = 1; k <= kTurnStepCount; ++k) {  // a reference of a few steps only: the others do nothing

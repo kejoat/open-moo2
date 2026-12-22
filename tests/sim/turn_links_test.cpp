@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Tests of what one part of a turn hands to another (issue #172) on synthetic states: the changed race picks, the
-// hyperspace flux event, offers for the audience, surrender, absorbed and beaten empires, stolen technologies. The
-// parity with the original is in turn_steps_test.cpp.
+// hyperspace flux event, offers for the audience, surrender, absorbed and beaten empires, stolen technologies, what a
+// council's votes and a refused ruling do, technologies found at a star. The parity with the original is in
+// turn_steps_test.cpp.
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -216,4 +217,95 @@ TEST_CASE("turn links: a technology a spy steals belongs to his empire at once (
         stolen = known > 0;
     }
     CHECK(stolen);
+}
+
+namespace {
+
+constexpr int kPopulation = 0xA6, kAttitude = 0x617, kTreaty = 0x627;
+
+// `n` empires that know each other at turn 30: a council meets. Empire 0 is the human; no colonies but the two.
+TurnState council_game(int n) {
+    TurnState t = two_empires();
+    t.num_players = n;
+    t.stardate = 35030;
+    for (int a = 0; a < n; ++a) {
+        t.players.w16(a, kPopulation, a == 1 ? 300 : a == 2 ? 60 : 10);
+        for (int b = 0; b < n; ++b) {
+            t.players.w8(a, kContact + b, a != b ? 1 : 0);
+        }
+    }
+    return t;
+}
+
+}  // namespace
+
+TEST_CASE("turn links: every vote of a council changes what the candidates think of the voter",
+          "[sim][turn][council]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = council_game(3);
+    t.council_plan = CouncilPlan{.vote = 2, .answer = 1};
+    t.players.w16(1, kPopulation, 60);  // nobody reaches two thirds
+    REQUIRE(run_only(t, rules, kStepCouncilTrigger).ok);
+    CHECK(t.council.session == council_in_session);
+    // Both candidates voted for themselves: each likes the other less. The human abstained: both like him less.
+    for (const auto& [voter, candidate] : {std::array{1, 2}, std::array{2, 1}, std::array{0, 1}, std::array{0, 2}}) {
+        INFO("voter " << voter << " candidate " << candidate);
+        CHECK(t.players.i8(candidate, kAttitude + voter) < 0);
+        CHECK(t.players.i8(candidate, kAttitude + voter) == t.players.i8(voter, kAttitude + candidate));
+    }
+}
+
+TEST_CASE("turn links: a refused ruling hands the other empires over and starts the war", "[sim][turn][council]") {
+    const TurnRules rules = classic_rules();
+    for (const int answer : {0, 1}) {
+        INFO("answer " << answer);
+        TurnState t = council_game(4);
+        t.council_plan = CouncilPlan{.vote = 2, .answer = answer};
+        REQUIRE(run_only(t, rules, kStepCouncilTrigger).ok);
+        CHECK(t.council.session == council_other_elected);
+        CHECK(t.diplomacy.mode == council_other_elected);  // the total war of the later turns
+        CHECK(t.council.winner == (answer == 0 ? 1 : -1));
+        CHECK((t.players.u8(0, kTreaty + 1) >= 4) == (answer == 1));
+        CHECK(t.players.u8(1, kTreaty + 0) == t.players.u8(0, kTreaty + 1));
+        for (const int p : {2, 3}) {
+            CHECK(t.players.u8(p, kElim) == answer);
+            CHECK(t.players.u8(p, kMaster) == kNone8);
+        }
+    }
+}
+
+TEST_CASE("turn links: the council knows who holds the planet at the first star", "[sim][turn][council]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kPlanetKind = 4, kPlanet = 3, kGasGiant = 2;
+    for (const auto& [kind, owner] : {std::array{kPlanet, 1}, std::array{kGasGiant, kNone8}}) {
+        TurnState t = council_game(3);
+        t.planets.w8(0, kPlanetKind, kind);
+        t.colonies.w8(0, 0, 1);
+        t.council_preview = true;
+        REQUIRE(run_only(t, rules, kStepCouncilTrigger).ok);
+        REQUIRE(t.council_snapshot);
+        CHECK(t.council_snapshot->orion_owner == owner);
+    }
+}
+
+TEST_CASE("turn links: technologies found at a star change the colonies' output at once", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = two_empires();
+    constexpr int kSpecial = 0x28, kArtifacts = 10, kFieldState = 0xC4, kGross = 0xED, kStale = 999;
+    t.stars.w8(1, kSpecial, kArtifacts);
+    for (int f = 0; f < 83; ++f) {
+        t.players.w8(1, kFieldState + f, 2);
+    }
+    t.num_ships = 1;
+    t.ships.w8(0, 0x63, 1);
+    t.ships.w8(0, 0x64, 0);
+    t.ships.w16(0, 0x65, 1);
+    t.colonies.w16(1, kGross, kStale);
+    REQUIRE(run_only(t, rules, kStepTurnBattleSearch).ok);
+    int known = 0;
+    for (int a = 1; a < 204; ++a) {
+        known += t.players.u8(1, kTech + a) == 3 ? 1 : 0;
+    }
+    CHECK(known > 0);
+    CHECK(t.colonies.u16(1, kGross) != kStale);
 }

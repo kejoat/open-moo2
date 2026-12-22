@@ -4,7 +4,7 @@ r"""Runs the original's whole end-of-turn routine (0x136B3) on saves in the rout
 every step, for the step-by-step comparison with the C++ turn loop (issues #192, #210; docs/re/turn-sequence.md).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\turn_steps_ref.py OUTDIR SAVE.GAM [...]
-        [--data GAMEDIR] [--steps FIRST LAST] [--inject KIND[,KIND...]] [--vary N --change WHAT] [--seed N] [--trace ADDR[,ADDR...]]
+        [--data GAMEDIR] [--chain N [--keep]] [--steps FIRST LAST] [--inject KIND[,KIND...]] [--vary N --change WHAT] [--seed N] [--trace ADDR[,ADDR...]]
 
 Per save: OUTDIR/NAME.GAM (the save the turn starts from), OUTDIR/NAME.neb (the nebula pictures, with --data) and
 OUTDIR/NAME.steps (text):
@@ -24,7 +24,10 @@ step is not comparable. The player's texts are not loaded: name pointers point t
 take another course than in the game. --steps runs only that range of steps (others are skipped; the AI tables of step 5 need step 5). --inject writes event
 slots of these kinds (one per run, named NAME_kNN; a random colony, star, ship or empire that fits) before the steps
 run: the effects of the event kinds that rarely occur (#210; usually with --steps 28 28). --vary runs every save N times (named
-NAME_vNN), each time changed at random so that a part of the turn has something to do (--change, see --help). Local data
+NAME_vNN), each time changed at random so that a part of the turn has something to do (--change, see --help).
+--chain plays N turns in a row from each save (NAME_tNNN, half a second per turn): whole games of the original's code in
+which nobody acts for the human. Every turn starts from the save image of the turn before, as after a load; with --keep
+the emulator's memory goes on instead, as in a running game (its AI tables are never made again). Local data
 only, never commit the output.
 """
 from __future__ import annotations
@@ -79,6 +82,13 @@ NEBULA_COUNT, NEBULA_GRIDS = 0x191F0D, 0x1882A4   # number of nebulae; 4 x 16 by
 JOB_MEMORY = (0x17B568, 0x17B56D, 0x17B572)
 F_CLOCK = 0x13C905                              # the C library's clock (DOS call)
 NAME_FORMATS = {0x2A: b"%s %d", 0x48: b"%s%d"}
+# The council's meeting: only its rules run (candidates and voters, the votes, the count, the answer), not the screen.
+COUNCIL_SCREENS = {0x15BE9: 0, 0x153A0: 0, 0x169C9: 0, 0x120DED: 0, 0x120BB5: 0, 0x120EB9: 0, 0x120E24: 0, 0x249F9: 0,
+                   0x11C2F0: 0, 0x119281: 0, 0x24E08: 0, 0x24DF0: 0, 0x24D4C: 0, 0x24D30: 0}
+F_COUNCIL, COUNCIL_SETUP = 0x15239, (0x15764, 0x159BA)
+COUNCIL_VOTES, COUNCIL_COUNT, COUNCIL_ANSWER, COUNCIL_SESSION, COUNCIL_TALLY = 0x15EBC, 0x15DF8, 0x1660B, 0x1920E2, 0x1920C8
+COUNCIL_TEXT = 0x1920C4
+F_COUNCIL_DIALOG, COUNCIL_STATE, COUNCIL_RESULT = 0x11C4C1, 0x1920DE, 4
 TAIL_OFF = {}
 _off = TAIL_START
 for _dest, _size in TAIL:
@@ -95,6 +105,7 @@ class TurnRunner(BS.Runner):
         self.pictures = pictures                # the 12 smallest nebula pictures of the player's data, None = no nebulae
         self.grids = [o.alloc(0x10 + max(len(p) for p in pictures)) for _ in range(4)] if pictures else []
         self.entry_text = o.alloc(0x100)
+        self.council_text = o.alloc(0x100)
         block = o.alloc(0x2000)
         for k, a in enumerate(TEXT_POINTERS):
             if o.r32(a) == 0:
@@ -195,10 +206,34 @@ class TurnRunner(BS.Runner):
                 at = oo.r32(BS.G_STARS) + star * BS.REC_STAR + 0x33
                 oo.w8(at, oo.r8(at) | (1 << player))
         o.replace(BS.F_HUMAN_TARGET, nobody)
+        for a, pop in COUNCIL_SCREENS.items():
+            o.replace(a, lambda oo, r: 0, ret_pop=pop)
+        o.replace(F_COUNCIL, lambda oo, r: self.calls.append(("council",)))
 
-    def turn(self, save: bytes, first: int, last: int, out) -> None:
+        def council_dialog(oo, r):              # the human abstains and refuses a ruling
+            vote = oo.r8(COUNCIL_STATE) != COUNCIL_RESULT
+            self.calls.append(("council_vote" if vote else "council_answer", 2 if vote else 1))
+            return 2 if vote else 1
+        o.replace(F_COUNCIL_DIALOG, council_dialog, ret_pop=0x28)
+
+    def council(self) -> None:
+        """The meeting without its screen, in the order of the original's loop."""
         o = self.o
-        self.prepare(save)
+        o.w32(COUNCIL_TEXT, self.council_text)
+        o.run(*COUNCIL_SETUP)
+        o.w16(COUNCIL_SESSION, 1)
+        o.w8(COUNCIL_STATE, 0)
+        o.w32(COUNCIL_TALLY, 0)
+        for a in (COUNCIL_VOTES, COUNCIL_COUNT, COUNCIL_ANSWER):
+            o.call(a, max_insn=MAX_INSN)
+
+    def turn(self, save: bytes, first: int, last: int, out, keep: bool = False) -> bytes:
+        """Runs the steps and returns the save image after them; `keep`: from the memory as it is, not from the save."""
+        o = self.o
+        if keep:
+            o.w32(STARDATE, struct.unpack_from("<I", save, 0x29)[0])
+        else:
+            self.prepare(save)
         prev = save
         prev = self._emit(out, "init", save, prev)
         players = o.r16(0x191998)
@@ -213,11 +248,14 @@ class TurnRunner(BS.Runner):
                 for a in args:
                     if s.target not in NO_EFFECT:
                         o.call(s.target, eax=a, max_insn=MAX_INSN)
+                if ("council",) in self.calls:
+                    self.council()
             except OracleError as e:
                 out.write(f"error step {k}: {e}\n")
                 raise OracleError(f"step {k} ({s.label}): {e}; callers {self.callers()}") from e
             prev = self._emit(out, f"step {k} {o.r32(BS.RNG_STATE):#010x}", save, prev)
         out.write("end\n")
+        return prev
 
     def callers(self) -> str:
         """The return addresses on the stack (words that follow a call instruction), innermost first."""
@@ -257,6 +295,7 @@ class TurnRunner(BS.Runner):
         return now
 
 
+STARDATE = 0x18AFD8
 TAIL_LIVE_INVADERS = 0x191CAF   # the race 13 option byte of the live settings
 
 EVENT_OFF, EVENT_KINDS, VIEW_SCALE_OFF = 0x31FDA, 36, 0x32892
@@ -581,6 +620,8 @@ def main() -> int:
                          "bases (step 15); default: invaders with "
                          "--steps 3 3, else small")
     ap.add_argument("--seed", type=int, default=1, help="seed of the injected slots and the changed states")
+    ap.add_argument("--chain", type=int, default=0, metavar="N", help="play N turns in a row from each save")
+    ap.add_argument("--keep", action="store_true", help="with --chain: go on in memory instead of loading every turn")
     ap.add_argument("--trace", default="", help="debug: hex addresses whose calls are logged with the draw count")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -605,23 +646,29 @@ def main() -> int:
         change = VARIATIONS[a.change or ("invaders" if a.steps[1] == 3 else "small")]
         jobs += [(f"{sp.stem}_v{k:02d}", change(save, rng)) for k in range(a.vary)]
     for name, save in jobs:
-        if runner is None:
-            runner = TurnRunner(exe, save, pictures)
-            if a.trace:
-                runner.trace([int(x, 16) for x in a.trace.split(",")])
-        (a.out / f"{name}.GAM").write_bytes(save)
-        with open(a.out / f"{name}.neb", "w", encoding="ascii", newline="\n") as out:
-            for x, y, pic in runner.nebulae(save):
-                w, h = struct.unpack_from("<HH", pic)
-                out.write(f"{x} {y} {w} {h} {pic[0x10:0x10 + w * h].hex()}\n")
-        with open(a.out / f"{name}.steps", "w", encoding="ascii", newline="\n") as out:
-            try:
-                runner.turn(save, a.steps[0], a.steps[1], out)
-                log.info("%s: ok", name)
-            except OracleError as e:
-                bad += 1
-                log.warning("%s: the original did not finish: %s", name, e)
-                runner = None                   # a stopped run leaves the emulator's stack behind
+        for k in range(max(1, a.chain)):
+            keep = a.keep and k > 0
+            if runner is None:
+                runner = TurnRunner(exe, save, pictures)
+                if a.trace:
+                    runner.trace([int(x, 16) for x in a.trace.split(",")])
+            turn = f"{name}_t{k:03d}" if a.chain else name
+            (a.out / f"{turn}.GAM").write_bytes(save)
+            with open(a.out / f"{turn}.neb", "w", encoding="ascii", newline="\n") as out:
+                for x, y, pic in runner.nebulae(save):
+                    w, h = struct.unpack_from("<HH", pic)
+                    out.write(f"{x} {y} {w} {h} {pic[0x10:0x10 + w * h].hex()}\n")
+            with open(a.out / f"{turn}.steps", "w", encoding="ascii", newline="\n") as out:
+                try:
+                    after = bytearray(runner.turn(save, a.steps[0], a.steps[1], out, keep))
+                    log.info("%s: ok", turn)
+                except OracleError as e:
+                    bad += 1
+                    log.warning("%s: the original did not finish: %s", turn, e)
+                    runner = None               # a stopped run leaves the emulator's stack behind
+                    break
+            struct.pack_into("<I", after, 0x29, struct.unpack_from("<I", save, 0x29)[0] + 1)
+            save = bytes(after)
     return 1 if bad else 0
 
 
