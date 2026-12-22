@@ -39,6 +39,7 @@ enum class ComfortAction : std::uint8_t {
     find,              // find a star, colony, fleet or leader by name (#298)
     notes,             // the list of the player's notes (#304)
     star_note,         // the note of the star whose box is open (#304)
+    explore,           // the marked ships explore by themselves, or stop (#301)
 };
 
 // True for the screens of a running game that close with Escape and leave nothing unfinished: the galaxy map, the lists

@@ -620,12 +620,42 @@ Transition FleetPanel::send_to(std::size_t star) {
     return Transition::stay();
 }
 
+std::optional<std::pair<PanelFooter, render::Rect>> FleetPanel::footer() const {
+    if (!hooks_.footer) {
+        return std::nullopt;
+    }
+    std::optional<PanelFooter> strip = hooks_.footer(*this, hover_star_);
+    if (!strip) {
+        return std::nullopt;
+    }
+    // Under the box, above it when the map window ends there, else over its lower edge.
+    const render::Rect box = layout_.box;
+    const std::int32_t x = std::clamp(box.x + (box.w - strip->size.w) / 2, 0, kScreenSize.w - strip->size.w);
+    std::int32_t y = box.y + box.h;
+    if (y + strip->size.h > kMapBottom) {
+        y = box.y - strip->size.h >= kMapTop ? box.y - strip->size.h : box.y + box.h - strip->size.h;
+    }
+    const render::Rect rect{x, y, strip->size.w, strip->size.h};
+    return std::pair{std::move(*strip), rect};
+}
+
 Transition FleetPanel::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         hover(std::nullopt);
         return close();
     }
-    const auto in_box = [&](render::Point p) { return layout_.box.contains(p); };
+    const bool pointer = event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down ||
+                         event.type == InputEvent::Type::mouse_wheel;
+    const auto strip = pointer ? footer() : std::nullopt;
+    const auto in_box = [&](render::Point p) {
+        return layout_.box.contains(p) || (strip && strip->second.contains(p));
+    };
+    if (strip && event.type == InputEvent::Type::mouse_down && strip->second.contains(event.pos)) {
+        if (event.button == MouseButton::left && strip->first.open) {
+            return strip->first.open(*this);
+        }
+        return Transition::stay();
+    }
     if (event.type == InputEvent::Type::key_down) {
         const BoxPass pass = pass_of(event);
         if (pass == BoxPass::none) {
@@ -748,6 +778,19 @@ void FleetPanel::draw(Surface& surface) {
         status = {.text = view_.ship_label(*hover_ship_)};
     }
     draw_fleet_panel(surface, *art_, view_, layout_, state_, status, fleet_panel_title(*art_, view_));
+    if (hooks_.cell_mark) {
+        surface.clear_clip();
+        for (std::int32_t i = 0; i < kPanelColumns * kPanelRows; ++i) {
+            const auto index = static_cast<std::size_t>(state_.first_row * kPanelColumns + i);
+            if (index < view_.ships.size()) {
+                hooks_.cell_mark(surface, layout_.cell(i), view_.ships[index].slot);
+            }
+        }
+    }
+    if (const auto strip = footer(); strip && strip->first.draw) {
+        surface.clear_clip();
+        strip->first.draw(surface, strip->second);
+    }
 }
 
 }  // namespace openmoo2::ui

@@ -43,7 +43,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'k', ComfortAction::mark_class},
                                                   {'o', ComfortAction::same_destination}}};
 
-constexpr std::array<KeyHelp, 28> kHelp{{
+constexpr std::array<KeyHelp, 29> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -66,6 +66,7 @@ constexpr std::array<KeyHelp, 28> kHelp{{
     {"A / N", "A / N", "Fleet: mark all / none", "Flotte: alle / keine", &ComfortFeatures::fleet_keys},
     {"W / K", "W / K", "Fleet: armed / one class", "Flotte: kampffähige / Klasse", &ComfortFeatures::fleet_keys},
     {"O", "O", "Fleet: to the last destination", "Flotte: zum letzten Ziel", &ComfortFeatures::fleet_keys},
+    {"E", "E", "Fleet: explore by itself", "Flotte: selbst erkunden", &ComfortFeatures::scouts},
     {"Q", "Q", "Colony, list: build lists", "Kolonie, Liste: Baulisten", &ComfortFeatures::build_lists},
     {"Letters, Tab", "Buchstaben, Tab", "On the galaxy map only", "Nur auf der Sternenkarte",
      &ComfortFeatures::screen_keys},
@@ -173,6 +174,10 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
     if (event.key == Key::character && event.character == 'q' && on.build_lists &&
         (screen == "build" || screen == "colony" || screen == "colonies-list")) {
         return ComfortAction::build_lists;
+    }
+    if (event.key == Key::character && on.scouts && !event.shift && event.character == 'e' &&
+        (screen == kFleetPanel || screen == kFleets)) {
+        return ComfortAction::explore;
     }
     if (event.key == Key::character && on.fleet_keys && !event.shift && (screen == kFleetPanel || screen == kFleets)) {
         const auto found = std::ranges::find(kFleetLetters, event.character, &LetterKey::letter);

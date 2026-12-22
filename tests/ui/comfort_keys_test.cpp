@@ -33,6 +33,17 @@ ui::InputEvent tab(bool shift) {
 
 }  // namespace
 
+TEST_CASE("comfort keys: E sends ships exploring on the fleet panel and the fleets screen", "[ui][scouts]") {
+    ComfortFeatures on;
+    CHECK(ui::comfort_action("fleet-panel", letter('e'), on) == ComfortAction::explore);
+    CHECK(ui::comfort_action("fleets", letter('e'), on) == ComfortAction::explore);
+    CHECK_FALSE(ui::comfort_action("galaxy-map", letter('e'), on));
+    CHECK_FALSE(ui::comfort_action("colony", letter('e'), on));
+    on.scouts = false;
+    CHECK_FALSE(ui::comfort_action("fleet-panel", letter('e'), on));
+    CHECK_FALSE(ComfortFeatures::none().scouts);
+}
+
 TEST_CASE("comfort keys: letters work on the map only, function keys on every main screen", "[ui][comforts]") {
     const ComfortFeatures on;
     CHECK(ui::comfort_action("galaxy-map", letter('c'), on) == ComfortAction::colonies);

@@ -52,7 +52,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | Accessibility: colours for the colour-blind, larger text | #297 (**built**, [`accessibility.md`](accessibility.md)) | 1.0 |
 | Find a star, planet or leader by name | #298 (**built**, [`find-and-notes.md`](find-and-notes.md)) | 1.0 |
 | Watch replays of own games | #300 | 1.0 |
-| Scouts explore by themselves | #301 | 1.0 |
+| Scouts explore by themselves | #301 (**built**, [`scouts.md`](scouts.md)) | 1.0 |
 | Undo the last order | #302 | 1.0 |
 | Battle forecast before an attack | #303 | 1.0 |
 | Own notes on the map | #304 (**built**, [`find-and-notes.md`](find-and-notes.md)) | 1.0 |
@@ -92,6 +92,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | A, N, W, K, O | fleet panel and fleets screen: the ships of the shown fleet (#296, below) |
 | F10, F11 | settings, full screen (from before) |
 | G, Escape on the map | the GAME menu (#236; Escape in Remake only, the original ignores it there) |
+| E (fleet box, fleets screen) | the marked warships explore by themselves, or stop ([`scouts.md`](scouts.md)) |
 
 - Going from one main screen to another closes the first as Escape does, so the way back always leads to the map.
   Screens with something unfinished (the build screen, questions, battles, the council) keep their keys; nothing can

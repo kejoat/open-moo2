@@ -15,6 +15,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
@@ -126,6 +127,13 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
 
 class FleetPanel;
 
+// A strip of our own beside the box (Remake comforts: exploring ships #301, battle forecast #303).
+struct PanelFooter {
+    render::Size size{};
+    std::function<void(Surface&, render::Rect)> draw{};
+    std::function<Transition(FleetPanel& panel)> open{};  // a click on it
+};
+
 // What the screen needs from the app. Everything optional; without a handler the panel only marks and closes.
 struct FleetPanelHooks {
     // The map star under a canvas point (nullopt when none), the stars' names and explored flags, their screen points.
@@ -155,6 +163,9 @@ struct FleetPanelHooks {
     // A right click on an own ship: the window with its data (ui/ship_window.hpp).
     std::function<Transition(FleetPanel& panel, std::uint16_t ship)> ship_window{};
     std::vector<PanelStar> stars{};
+    // Remake comforts: the strip beside the box (asked for again whenever it is needed) and a mark on a ship's cell.
+    std::function<std::optional<PanelFooter>(const FleetPanel& panel, std::optional<std::size_t> hover_star)> footer{};
+    std::function<void(Surface&, render::Point cell, std::uint16_t ship)> cell_mark{};
     // The width of the last panel, shared by the panels of a session (`kPanelFirstWidth` at first); set = the
     // original's place on the right side, none = the fixed place (fix.ui.panel_place).
     std::shared_ptr<std::int32_t> last_width{};
@@ -181,6 +192,10 @@ public:
     // The fleet after an order of the buttons; the marks stay when it still has the same number of ships.
     void show(sim::FleetPanelView view);
     void clear_marks();  // the panel that comes back after an order has no ship marked
+    // The panel anew after the ships got orders from outside it (as `reopen`).
+    Transition renew() { return hooks_.reopen ? hooks_.reopen() : Transition::stay(); }
+    // Where the footer strip is, when there is one.
+    [[nodiscard]] std::optional<std::pair<PanelFooter, render::Rect>> footer() const;
     // The keys of #296: false when the ships take no orders or none fits.
     bool mark(FleetMark what);
     // The marked ships go to the star, as after a click on it (with the same boxes when they cannot).

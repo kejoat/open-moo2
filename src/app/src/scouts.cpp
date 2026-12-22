@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/scouts.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <optional>
+#include <variant>
+
+#include "openmoo2/app/turn_events.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/save/races_screen.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/explore.hpp"
+#include "openmoo2/sim/player_view.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::size_t kShipKindByte = 0x11;  // 0 = a warship
+constexpr std::uint8_t kModeOrbit = 0, kModeOrdered = 2;
+constexpr std::uint8_t kFirstWarTreaty = 4;
+
+// A ship of the viewer that may explore: a warship in orbit, between two stars or ordered to leave.
+bool may_explore(const Session& session, std::uint16_t ship) {
+    if (!session.save || ship >= session.save->ships.size()) {
+        return false;
+    }
+    const save::Ship& s = session.save->ships[ship];
+    return s.used() && s.owner == session.viewer && s.mode <= kModeOrdered && s.raw[kShipKindByte] == 0;
+}
+
+auto find_scout(std::vector<Scout>& scouts, std::uint8_t empire, std::uint16_t ship) {
+    return std::ranges::find_if(scouts, [&](const Scout& s) { return s.empire == empire && s.ship == ship; });
+}
+
+// Ships that are gone (the slot may hold another one by now) explore no more.
+void forget_lost(Session& session) {
+    std::erase_if(session.scouts, [&session](const Scout& s) {
+        return s.empire == session.viewer &&
+               (!may_explore(session, s.ship) || scout_name(session.save->ships[s.ship].name) != s.name);
+    });
+}
+
+// The empires at war with the viewer, by number and by colour.
+void wars_of(const Session& session, std::array<bool, 8>& owners, std::array<bool, 8>& colours) {
+    const save::SaveFile& game = *session.save;
+    if (session.viewer >= game.players.size()) {
+        return;
+    }
+    const auto& me = game.players[session.viewer].raw;
+    for (std::size_t p = 0; p < std::min<std::size_t>(game.players.size(), owners.size()); ++p) {
+        if (p == session.viewer || me[save::kPlayerTreatyOffset + p] < kFirstWarTreaty) {
+            continue;
+        }
+        owners[p] = true;
+        const std::uint8_t colour = game.players[p].raw[save::kPlayerColourOffset];
+        if (colour < colours.size()) {
+            colours[colour] = true;
+        }
+    }
+}
+
+// Sends every waiting ship of `ships` (scouts of the viewer) to its next star.
+void send(Session& session, ScoutReport& report) {
+    if (!session.save || !session.rules) {
+        return;
+    }
+    std::vector<std::uint16_t> waiting;
+    for (const Scout& s : session.scouts) {
+        if (s.empire == session.viewer && session.save->ships[s.ship].mode == kModeOrbit) {
+            waiting.push_back(s.ship);
+        }
+    }
+    if (waiting.empty()) {
+        return;
+    }
+    std::ranges::sort(waiting);
+    const auto view = session_galaxy_view(session);
+    auto state = save::to_turn_state(*session.save, session.save_name);
+    if (!view || !state) {
+        OPENMOO2_LOG_WARN("app", "scouts: the game cannot be read, no order given");
+        return;
+    }
+    if (session.files) {  // the trip planner reads the nebula pictures, which are not in a save
+        if (auto galaxy = save::to_game_state(*session.save, session.save_name)) {
+            if (auto nebulae = load_movement_nebulae(*session.files, *galaxy)) {
+                state->movement_shell.nebulae = std::move(*nebulae);
+            }
+        }
+    }
+    const auto rules = session_turn_rules(session);
+    std::array<bool, 8> war_owner{};
+    std::array<bool, 8> war_colour{};
+    wars_of(session, war_owner, war_colour);
+    const std::vector<bool> dangerous = sim::known_danger(*view, war_owner, war_colour);
+    // Where own fleets are on their way already: no second ship goes there.
+    std::vector<bool> taken(view->stars.size(), false);
+    for (const sim::FleetSight& fleet : view->fleets) {
+        if (fleet.owner == session.viewer && fleet.route_to < taken.size()) {
+            taken[fleet.route_to] = true;
+        }
+    }
+    const auto viewer = static_cast<sim::PlayerId>(session.viewer);
+    for (const std::uint16_t ship : waiting) {
+        const std::size_t from = session.save->ships[ship].star_or_trip;
+        const sim::ExploreChoice choice =
+            sim::choose_explore_star(*view, from, dangerous, taken, [&](std::size_t star) {
+                return sim::plan_move(*state, *rules, viewer, {ship}, static_cast<std::uint8_t>(star));
+            });
+        const auto entry = find_scout(session.scouts, static_cast<std::uint8_t>(viewer), ship);
+        if (entry == session.scouts.end()) {
+            continue;
+        }
+        const Scout scout = *entry;
+        if (!choice.star) {
+            session.scouts.erase(entry);
+            ++report.done;
+            report.guarded += choice.guarded;
+            continue;
+        }
+        const auto last = session.last_destination;  // the key "to the last destination" means the player's own
+        const sim::CommandResult result = issue_command(
+            session,
+            sim::Command{.player = viewer,
+                         .order = sim::MoveShips{.ships = {ship}, .star = static_cast<std::uint8_t>(*choice.star)}});
+        session.last_destination = last;
+        if (!result.ok()) {
+            continue;  // tried again at the next turn
+        }
+        session.scouts.push_back(scout);  // the order ended it, as every order does
+        taken[*choice.star] = true;
+        ++report.sent;
+    }
+}
+
+}  // namespace
+
+bool is_scout(const Session& session, std::uint16_t ship) noexcept {
+    return std::ranges::any_of(session.scouts,
+                               [&](const Scout& s) { return s.empire == session.viewer && s.ship == ship; });
+}
+
+ScoutReport toggle_scouts(Session& session, const std::vector<std::uint16_t>& ships) {
+    ScoutReport report;
+    if (!session.comforts.scouts || !session.save || !session.rules) {
+        return report;
+    }
+    forget_lost(session);
+    std::vector<std::uint16_t> chosen;
+    for (const std::uint16_t ship : ships) {
+        if (may_explore(session, ship)) {
+            chosen.push_back(ship);
+        }
+    }
+    if (chosen.empty()) {
+        return report;
+    }
+    const auto viewer = static_cast<std::uint8_t>(session.viewer);
+    if (std::ranges::all_of(chosen, [&session](std::uint16_t ship) { return is_scout(session, ship); })) {
+        for (const std::uint16_t ship : chosen) {
+            session.scouts.erase(find_scout(session.scouts, viewer, ship));
+            ++report.stopped;
+        }
+        return report;
+    }
+    for (const std::uint16_t ship : chosen) {
+        if (!is_scout(session, ship)) {
+            session.scouts.push_back(
+                {.empire = viewer, .ship = ship, .name = scout_name(session.save->ships[ship].name)});
+            ++report.started;
+        }
+    }
+    send(session, report);
+    return report;
+}
+
+ScoutReport run_scouts(Session& session) {
+    ScoutReport report;
+    if (!session.comforts.scouts || !session.save || session.scouts.empty()) {
+        return report;
+    }
+    forget_lost(session);
+    send(session, report);
+    return report;
+}
+
+void scouts_ordered(Session& session, const sim::Command& command) {
+    if (session.scouts.empty()) {
+        return;
+    }
+    const auto end = [&session, player = command.player](std::uint16_t ship) {
+        std::erase_if(session.scouts, [&](const Scout& s) { return s.empire == player && s.ship == ship; });
+    };
+    const auto end_all = [&end](const std::vector<std::uint16_t>& ships) { std::ranges::for_each(ships, end); };
+    if (const auto* move = std::get_if<sim::MoveShips>(&command.order)) {
+        end_all(move->ships);
+    } else if (const auto* scrap = std::get_if<sim::ScrapShips>(&command.order)) {
+        end_all(scrap->ships);
+    } else if (const auto* unload = std::get_if<sim::UnloadTransports>(&command.order)) {
+        end_all(unload->ships);
+    } else if (const auto* portal = std::get_if<sim::PortalAttack>(&command.order)) {
+        end_all(portal->ships);
+    } else if (const auto* queue = std::get_if<sim::SetBuildQueue>(&command.order)) {
+        for (const sim::RefitOrder& refit : queue->refits) {
+            end(refit.ship);
+        }
+    } else if (const auto* rename = std::get_if<sim::RenameShip>(&command.order)) {
+        const auto entry = find_scout(session.scouts, static_cast<std::uint8_t>(command.player), rename->ship);
+        if (entry != session.scouts.end() && session.save && rename->ship < session.save->ships.size()) {
+            entry->name = scout_name(session.save->ships[rename->ship].name);
+        }
+    }
+}
+
+std::string scout_words(const Session& session, const ScoutReport& report) {
+    const bool de = session.language == Language::german;
+    const auto ships = [de](int n) {
+        return n == 1 ? std::string{de ? "1 Schiff" : "1 ship"} : std::format("{} {}", n, de ? "Schiffe" : "ships");
+    };
+    if (report.done > 0) {
+        std::string text = de ? std::format("Erkundung: Für {} ist kein Stern mehr übrig, der sicher erreichbar ist.",
+                                            ships(report.done))
+                              : std::format("Exploring: no star is left that {} can reach safely.", ships(report.done));
+        if (report.guarded > 0) {
+            text += de ? " Bewachte Sterne wurden ausgelassen." : " Guarded stars were left out.";
+        }
+        return text;
+    }
+    if (report.stopped > 0) {
+        return de ? std::format("{}: Erkundung beendet", ships(report.stopped))
+                  : std::format("{}: exploring ended", ships(report.stopped));
+    }
+    if (report.started > 0) {
+        if (report.started == 1) {
+            return de ? "1 Schiff erkundet selbstständig" : "1 ship is exploring by itself";
+        }
+        return de ? std::format("{} erkunden selbstständig", ships(report.started))
+                  : std::format("{} are exploring by themselves", ships(report.started));
+    }
+    return {};
+}
+
+void tell_scouts(Session& session, const ScoutReport& report) {
+    if (report.done > 0) {
+        session.pending_reports.push_back(render::utf8_to_font_text(scout_words(session, report)));
+    }
+}
+
+std::vector<std::string> scout_lines(const Session& session) {
+    std::vector<std::string> lines;
+    for (const Scout& s : session.scouts) {
+        lines.push_back(format_scout(s));
+    }
+    return lines;
+}
+
+void restore_scouts(Session& session) {
+    session.scouts.clear();
+    if (!session.sidecar) {
+        return;
+    }
+    for (const std::string& line : session.sidecar->scouts) {
+        if (const auto scout = parse_scout(line)) {
+            session.scouts.push_back(*scout);
+        } else {
+            OPENMOO2_LOG_WARN("app", "exploring ships: a line is not understood and is left out");
+        }
+    }
+}
+
+}  // namespace openmoo2::app

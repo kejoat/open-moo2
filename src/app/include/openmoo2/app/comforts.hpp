@@ -84,6 +84,7 @@ private:
     // The keys of a fleet's ships (#296) on the fleet panel or the fleets screen.
     void mark_ships(ui::FleetMark what);
     void send_to_last_destination();
+    void toggle_exploring();
     void message(std::string_view english, std::string_view german);
     // The tooltip of the top screen at a screen point, empty = none.
     std::string tooltip(render::Point at);

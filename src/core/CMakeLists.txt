@@ -16,6 +16,8 @@ openmoo2_add_module(core SOURCES
     src/rule_file.cpp
     src/game_format.cpp
     src/build_lists.cpp
+        src/scouts.cpp
+        src/scouts.cpp
     src/comfort_settings.cpp
     src/key_bindings.cpp
     src/message_log.cpp
