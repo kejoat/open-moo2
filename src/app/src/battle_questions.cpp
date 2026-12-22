@@ -10,8 +10,8 @@
 #include <string_view>
 
 #include "battle_log.hpp"
-#include "openmoo2/app/forecast.hpp"
 #include "event_films.hpp"
+#include "openmoo2/app/forecast.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"

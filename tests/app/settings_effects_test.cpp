@@ -107,8 +107,13 @@ TEST_CASE("settings: a turn is quiet without a mark for the player and without s
 
     sim::FleetSight fleet;
     fleet.owner = 1;
-    fleet.members = {3};
+    fleet.members = {2};  // the third ship on the map: slot 3 of the save, as slot 1 is free
     map.fleets.push_back(fleet);
+    for (std::size_t slot = 0; slot < 4; ++slot) {
+        game.ships[slot].mode = slot == 1 ? 5 : 0;
+    }
+    game.ships[2].star_or_trip = 8;  // the slot with the map's number: a star without colonies
+    game.stars[8].raw[0x38] = 0;
     game.ships[3].star_or_trip = 500 + 7;  // on its way to star 7
     game.stars[7].raw[0x38] = 0b10;        // a colony of the other empire only
     CHECK(app::quiet_turn(g.session, map));
