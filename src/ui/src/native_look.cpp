@@ -396,7 +396,19 @@ std::vector<std::string> NativePainter::wrap(const TextLook& look, std::string_v
     std::string current;
     for (std::size_t pos = 0; pos < text.size();) {
         const std::size_t end = std::min(text.find(' ', pos), text.size());
-        const std::string word = text.substr(pos, end - pos);
+        std::string word = text.substr(pos, end - pos);
+        // A word wider than a line is cut where the line is full.
+        while (word.size() > 1 && render::text_width(*fonts_, style, word) > width) {
+            std::size_t fits = 1;
+            while (fits + 1 < word.size() && render::text_width(*fonts_, style, word.substr(0, fits + 1)) <= width) {
+                ++fits;
+            }
+            if (!current.empty()) {
+                out.push_back(std::exchange(current, {}));
+            }
+            out.push_back(word.substr(0, fits));
+            word.erase(0, fits);
+        }
         const std::string longer = current.empty() ? word : current + ' ' + word;
         if (!current.empty() && render::text_width(*fonts_, style, longer) > width) {
             out.push_back(std::exchange(current, word));
@@ -790,6 +802,21 @@ render::Point draw_help_box(Surface& surface, const NativePainter& painter, cons
         draw_notice_frame(surface, art, static_cast<std::int32_t>(lines) * kHelpBoxPitch + kHelpTextExtra);
     painter.text(look, {box.at.x + kHelpTextX, box.at.y + kHelpTitleDown}, title);
     return {box.at.x + kHelpTextX, box.at.y + kHelpTextDown};
+}
+
+std::string tail_fitting(const NativePainter& painter, const TextLook& look, std::string text, std::int32_t width) {
+    if (painter.width(look, text) <= width) {
+        return text;
+    }
+    while (!text.empty()) {
+        do {  // whole characters only
+            text.erase(0, 1);
+        } while (!text.empty() && (static_cast<unsigned char>(text.front()) & 0xC0U) == 0x80U);
+        if (painter.width(look, "..." + text) <= width) {
+            break;
+        }
+    }
+    return "..." + text;
 }
 
 std::string upper_utf8(std::string_view utf8) {

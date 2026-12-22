@@ -3,6 +3,8 @@
 #include "openmoo2/ui/key_help_screen.hpp"
 
 #include <algorithm>
+#include <array>
+#include <utility>
 
 #include "openmoo2/ui/key_map.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -17,6 +19,61 @@ std::vector<KeyHelp> active_key_help(const ComfortFeatures& on) {
         }
     }
     return out;
+}
+
+namespace {
+
+constexpr std::int32_t kColumnGap = 8;
+
+std::string shorter_keys(std::string keys) {
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 5> kShorter{
+        {{"Umschalt", "Umsch."}, {" + ", "+"}, {" / ", "/"}, {"  oder  ", " oder "}, {"  or  ", " or "}}};
+    for (const auto& [from, to] : kShorter) {
+        for (std::size_t at = keys.find(from); at != std::string::npos; at = keys.find(from, at + to.size())) {
+            keys.replace(at, from.size(), to);
+        }
+    }
+    return keys;
+}
+
+}  // namespace
+
+std::vector<KeyHelpRow> key_help_rows(std::vector<KeyHelpRow> lines, std::int32_t room,
+                                      const std::function<std::int32_t(std::string_view)>& width_of) {
+    std::int32_t widest_meaning = 0;
+    for (const KeyHelpRow& line : lines) {
+        widest_meaning = std::max(widest_meaning, width_of(line.meaning));
+    }
+    const auto wanted = [&] {
+        std::int32_t column = kKeyHelpMeaningX;
+        for (const KeyHelpRow& line : lines) {
+            column = std::max(column, width_of(line.keys) + kColumnGap);
+        }
+        return column;
+    };
+    std::int32_t column = wanted();
+    if (column + widest_meaning > room) {
+        for (KeyHelpRow& line : lines) {
+            if (width_of(line.keys) + kColumnGap > kKeyHelpMeaningX) {
+                line.keys = shorter_keys(std::move(line.keys));
+            }
+        }
+        column = std::max(kKeyHelpMeaningX, std::min(wanted(), room - widest_meaning));
+    }
+    for (KeyHelpRow& line : lines) {
+        line.meaning_x = std::max(column, width_of(line.keys) + kColumnGap);
+        const std::int32_t left = room - line.meaning_x;
+        if (width_of(line.meaning) <= left) {
+            continue;
+        }
+        while (!line.meaning.empty() && width_of(line.meaning + "...") > left) {
+            do {  // whole characters only
+                line.meaning.pop_back();
+            } while (!line.meaning.empty() && (static_cast<unsigned char>(line.meaning.back()) & 0xC0U) == 0x80U);
+        }
+        line.meaning += "...";
+    }
+    return lines;
 }
 
 KeyHelpScreen::KeyHelpScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
@@ -71,10 +128,17 @@ void KeyHelpScreen::draw(Surface& surface) {
     const std::size_t shown = std::min(lines_.size(), kKeyHelpRows);
     const NativePainter painter(surface, surface.palette(), fonts_.get());
     render::Point at = draw_help_box(surface, painter, *art_, title.in(language_), shown);
-    for (const KeyHelp& line : std::span(lines_).subspan(first_, shown)) {
-        painter.text(kHelpBoxText, at,
-                     bound_help_keys(Bilingual{line.keys_english, line.keys_german}.in(language_), keys_, language_));
-        painter.text(kHelpBoxText, {at.x + kKeyHelpMeaningX, at.y}, Bilingual{line.english, line.german}.in(language_));
+    std::vector<KeyHelpRow> rows;  // all of them: the columns stay when the list is scrolled
+    for (const KeyHelp& line : lines_) {
+        rows.push_back(
+            {.keys = bound_help_keys(Bilingual{line.keys_english, line.keys_german}.in(language_), keys_, language_),
+             .meaning = std::string{Bilingual{line.english, line.german}.in(language_)}});
+    }
+    rows = key_help_rows(std::move(rows), kHelpBoxTextWidth,
+                         [&painter](std::string_view t) { return painter.width(kHelpBoxText, t); });
+    for (const KeyHelpRow& row : std::span(rows).subspan(first_, shown)) {
+        painter.text(kHelpBoxText, at, row.keys);
+        painter.text(kHelpBoxText, {at.x + row.meaning_x, at.y}, row.meaning);
         at.y += kHelpBoxPitch;
     }
 }

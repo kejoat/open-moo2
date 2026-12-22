@@ -53,6 +53,7 @@ void draw_note_words(NativePainter& painter, render::Point near, const render::C
         words += ": " + note.text;
     }
     const TextLook look = note_sign_look(note.sign);
+    words = shortened(painter, look, words, area.x2 - area.x1 - 8);
     const std::int32_t width = painter.width(look, words) + 8;
     constexpr std::int32_t kHeight = 14;
     const std::int32_t x = std::clamp(near.x - width / 2, area.x1, std::max(area.x1, area.x2 - width));
@@ -205,11 +206,12 @@ void NoteEditScreen::draw(Surface& surface) {
                      note_sign_name(sign, german));
     }
     painter.text(metal_list::kLabel, {left, edit_row_top(kEditTextRow) + 4}, "Text:");
-    // A long text goes on in a second and third line.
+    // A long text goes on in a second and third line; the end with the cursor is always shown.
     const auto lines = painter.wrap(metal_list::kLit, note_.text + "_", panel.rect().w - 130);
-    for (std::size_t i = 0; i < lines.size() && i < 3; ++i) {
-        painter.line(metal_list::kLit, {left + 56, edit_row_top(kEditTextRow + static_cast<std::int32_t>(i)) + 4},
-                     lines[i]);
+    const std::size_t first = lines.size() > 3 ? lines.size() - 3 : 0;
+    for (std::size_t i = first; i < lines.size(); ++i) {
+        painter.line(metal_list::kLit,
+                     {left + 56, edit_row_top(kEditTextRow + static_cast<std::int32_t>(i - first)) + 4}, lines[i]);
     }
     constexpr Bilingual kHint{"Type the text. Up / Down: sign. Enter: keep.",
                               "Text tippen. Auf / Ab: Zeichen. Enter: speichern."};

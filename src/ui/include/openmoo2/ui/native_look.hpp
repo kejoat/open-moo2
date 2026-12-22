@@ -106,7 +106,8 @@ public:
     std::int32_t text(const TextLook& look, render::Point at, std::string_view utf8,
                       TextPlace place = TextPlace::left) const;
     [[nodiscard]] std::int32_t width(const TextLook& look, std::string_view utf8) const;
-    // Word wrap at `width` pixels; gives the lines in the fonts' own codes, so draw them with `line`.
+    // Word wrap at `width` pixels, a longer word is cut; gives the lines in the fonts' own codes, so draw them with
+    // `line`.
     [[nodiscard]] std::vector<std::string> wrap(const TextLook& look, std::string_view utf8, std::int32_t width) const;
     void line(const TextLook& look, render::Point at, std::string_view font_text) const;
     [[nodiscard]] std::int32_t line_width(const TextLook& look, std::string_view font_text) const;
@@ -304,6 +305,9 @@ render::Point draw_help_box(Surface& surface, const NativePainter& painter, cons
 // The UTF-8 text shortened with "..." to fit `width` pixels.
 [[nodiscard]] std::string shortened(const NativePainter& painter, const TextLook& look, std::string text,
                                     std::int32_t width);
+// The same for a line the player is typing: the end stays, "..." stands for what does not fit before it.
+[[nodiscard]] std::string tail_fitting(const NativePainter& painter, const TextLook& look, std::string text,
+                                       std::int32_t width);
 
 // Capital letters, the umlauts included (button labels and dialog titles of the original are in capitals).
 [[nodiscard]] std::string upper_utf8(std::string_view utf8);
