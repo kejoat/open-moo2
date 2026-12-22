@@ -162,12 +162,13 @@ void TacticalCamera::show(const Span& span, const sim::TacticalState& state) {
 }
 
 void TacticalCamera::follow(const sim::TacticalEvent& event, const sim::TacticalState& state) {
-    if (!wide()) {
+    if (!wide() || event.kind == Kind::panel) {
         return;
     }
     start(state);
     switch (event.kind) {
         case Kind::volley:
+        case Kind::device:
             show(target_of(event, state), state);
             break;
         case Kind::view:  // for a target, else for the ship itself
@@ -192,6 +193,7 @@ void TacticalCamera::follow(const sim::TacticalEvent& event, const sim::Tactical
             }
             [[fallthrough]];
         case Kind::flight_begin:
+        case Kind::teleport:
         case Kind::turn_begin:
         case Kind::launch:
         case Kind::stack_field:
@@ -208,6 +210,8 @@ void TacticalCamera::follow(const sim::TacticalEvent& event, const sim::Tactical
         case Kind::raid_begin:
         case Kind::raid:
         case Kind::boarding:  // a box over the screen as it is
+        case Kind::panel:
+        case Kind::cloak:
             break;
     }
 }
@@ -227,7 +231,7 @@ sim::TacticalEvent TacticalCamera::shown(const sim::TacticalEvent& event, const 
     if (!wide()) {
         return out;
     }
-    if (event.kind == Kind::turn_step) {
+    if (event.kind == Kind::turn_step || event.kind == Kind::cloak) {
         out.visible = sees(ship_at(state, event.ship), state);
     } else if (event.kind == Kind::stacks_begin || event.kind == Kind::launch || event.kind == Kind::stacks_step) {
         std::vector<render::Point> now = stack_places(state);

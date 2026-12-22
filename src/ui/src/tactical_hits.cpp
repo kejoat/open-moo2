@@ -92,11 +92,11 @@ audio::EffectOrder launch_sound(int weapon) {
 }  // namespace
 
 std::shared_ptr<const TacticalScene> TacticalPlayer::whole(const sim::TacticalState& state) {
-    return std::make_shared<TacticalScene>(TacticalScene{make_setup_(state), state});
+    return std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
 }
 
 std::shared_ptr<const TacticalScene> TacticalPlayer::without(const sim::TacticalState& state, int ship) {
-    auto s = std::make_shared<TacticalScene>(TacticalScene{make_setup_(state), state});
+    auto s = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
     s->setup.hidden = ship;
     return s;
 }
@@ -110,7 +110,10 @@ int TacticalPlayer::pictures(int entry) const {
 void TacticalPlayer::use_colours(int entry) {
     if (effect_art_) {
         if (const auto it = effect_art_->colours.find(entry); it != effect_art_->colours.end()) {
-            std::copy_n(it->second.begin(), std::min(it->second.size(), beam_colours_.size()), beam_colours_.begin());
+            const auto& [first, colours] = it->second;
+            for (std::size_t k = 0; k < colours.size() && first + k < beam_colours_.size(); ++k) {
+                beam_colours_.at(first + k) = colours[k];
+            }
         }
     }
 }

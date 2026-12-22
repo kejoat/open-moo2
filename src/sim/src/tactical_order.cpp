@@ -289,6 +289,7 @@ void TacticalBattle::screen_rebuild() {  // 0x2c601 as far as the battle's words
     fill_grid(s_.current);
     if (s_.fast_forward == 0) {
         s_.fire_word = kScreenRebuilt;
+        tell({.kind = TacticalEvent::Kind::panel, .ship = s_.current});
     }
 }
 
@@ -315,6 +316,9 @@ void TacticalBattle::human_board(const TacticalOrder& order) {
         go = n > 0;  // nobody arrives: the marines are lost, but the ship may still board this turn
     }
     if (go) {
+        if (const int cloak = S.u8(cur, sf::cloak_state); effects_on() && (cloak == 1 || cloak == 4)) {
+            tell_cloak(cur, cloak == 1 ? 2 : 5);
+        }
         if (S.u8(cur, sf::cloak_state) == 1) {
             S.w8(cur, sf::cloak_state, 2);
         } else if (S.u8(cur, sf::cloak_state) == 4) {

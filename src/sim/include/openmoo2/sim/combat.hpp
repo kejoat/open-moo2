@@ -156,6 +156,17 @@ struct ShipDamageResult {
     friend bool operator==(const ShipDamageResult&, const ShipDamageResult&) = default;
 };
 
+// A special weapon that is used at a ship.
+struct DeviceUse {
+    int weapon = 0;
+    int ship = -1;
+    int target = -1;
+    int spin = 0;       // weapon 0x22: how many facings the target spins
+    bool done = false;  // it has done its work: the damage it did
+    int damage = 0;
+    int absorbed = 0;
+};
+
 // What the box after a boarding by a capture stack shows (docs/re/tactical-boarding.md): both sides' numbers.
 struct BoardingReport {
     int ship = 0;                  // the capturing ship
@@ -219,6 +230,8 @@ struct CombatHooks {
     std::function<void(int, bool)> show_ship = [](int, bool) {};
     // The stored energy has been released at a ship (attacker, target, what it did); the target is still there.
     std::function<void(int, int, const ShipDamageResult&)> energy_released = [](int, int, const ShipDamageResult&) {};
+    // A special weapon is used at a ship and shown, before and after it did its work.
+    std::function<void(const DeviceUse&)> device_used = [](const DeviceUse&) {};
     std::function<void(int)> retarget_missiles_at = [](int) {};  // stacks aimed at a ship pick new targets
     std::function<void()> screen_rebuild = []() {};              // the full redraw, which fills the move grid again
     std::function<int()> planet_defences = []() { return 0; };
@@ -363,10 +376,10 @@ public:
     [[nodiscard]] int fighter_beam_weapon(int owner) const;
     std::pair<int, int> fighter_bomb(int m, int facing);
     std::pair<int, int> fighter_beam(int m, int facing, int at_missile);
-    void gyro_spin(int t, int steps);
-    void special_gyro(int a, int t, int shots);
+    [[nodiscard]] int gyro_spin();
+    [[nodiscard]] int special_gyro(int a, int t, int shots);
     void special_web(int a, int t, int slot);
-    void special_all_facings(int a, int t, int shots);
+    [[nodiscard]] ShipDamageResult special_all_facings(int a, int t, int shots);
     void special_hold(int a, int t);
     void special_weapon(int a, int x, int y, int t, int slot, int at_missile, int draw_effects = 0);
     void energy_discharge(int a, int t);

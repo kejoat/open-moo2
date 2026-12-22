@@ -90,6 +90,11 @@ enum class Effect : std::uint8_t {
     monster_64,
     monster_65,
     monster_66,
+    // tactical battle: special devices, by their entry
+    device_3,
+    device_10,
+    device_27,
+    device_68,
 };
 // What a screen asks for: an effect starts, the one started before fades, or every effect stops.
 struct EffectOrder {

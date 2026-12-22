@@ -6,8 +6,8 @@
 //
 // The case file OPENMOO2_TACTICAL_CASES (the one of tactical_data_test.cpp) may hold lines of the form
 //   anim <state.txt> move SHIP X Y | turn SHIP X Y | fire SHIP TARGET | stacks SIDE |
-//        raid SHIP TARGET MARINES | capture SHIP TARGET MARINES   tick=T viewer=V pointer=X,Y [before=<palette.txt>]
-//        frame=N:<picture.png> ... frames=COUNT [ignore=x,y,w,h]...
+//        raid SHIP TARGET MARINES | capture SHIP TARGET MARINES | cloak SHIP CHANGE   tick=T viewer=V pointer=X,Y
+//        [before=<palette.txt>] frame=N:<picture.png> ... frames=COUNT [ignore=x,y,w,h]...
 // which original/tools/oracle/tactical_frames.py prints: the state before the action and frame N (from 0) of it.
 #include "openmoo2/ui/tactical_anim.hpp"
 
@@ -268,6 +268,8 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
             Access::move_stacks(battle, c.args.at(0));
         } else if (c.action == "raid") {
             Access::raid(battle, c.args.at(0), c.args.at(1), c.args.at(2));
+        } else if (c.action == "cloak") {
+            Access::cloak(battle, c.args.at(0), c.args.at(1));
         } else if (c.action == "capture") {
             Access::capture(battle, c.args.at(0), c.args.at(1), c.args.at(2));
         } else {

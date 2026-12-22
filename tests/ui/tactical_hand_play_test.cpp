@@ -4,6 +4,7 @@
 // become orders, the panel shows the waiting ship.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -124,6 +125,40 @@ TEST_CASE("tactical screen: the human side's ship waits for orders, the buttons 
     click(*screen, centre(ui::TacticalButton::done));
     ticks_to_wait(*screen);
     CHECK((screen->ended() || s.current != first || s.round > 0));
+}
+
+TEST_CASE("tactical screen: a base's portrait keeps its facing until the screen is made again (#252)",
+          "[ui][tactical]") {
+    constexpr int kFacing = 0x23;
+    const std::int32_t width = GENERATE(640, 854, 1280);
+    INFO("width " << width);
+    auto run = human_run();
+    sim::RecordTable& ships = run->state.combat.ships;
+    for (int k = 1; k < run->state.combat.count; ++k) {
+        if (ships.u8(k, sf::owner) == run->state.combat.attacker_player) {
+            ships.w8(k, sf::drive, 0);  // turns by two steps when its side's turn starts
+        }
+    }
+    const auto screen = open_screen(std::move(run));
+    screen->set_canvas_width(width);
+    ticks_to_wait(*screen);
+    REQUIRE(screen->waiting());
+    const sim::TacticalState& s = screen->run()->state;
+    const int now = s.combat.ships.u8(s.current, kFacing);
+    const std::optional<std::int32_t> before = (now + 14) % 16;
+    CHECK(screen->setup().portrait_facing == before);
+    using Kind = sim::TacticalOrder::Kind;
+    for (const sim::TacticalOrder& order :
+         {sim::TacticalOrder{Kind::scan_mode}, sim::TacticalOrder{Kind::board_mode},
+          sim::TacticalOrder{Kind::board_mode}, sim::TacticalOrder{Kind::weapon_state, 0},
+          sim::TacticalOrder{Kind::scroll, 1, 1}}) {
+        screen->order(order);
+        screen->tick();
+        CHECK(screen->setup().portrait_facing == before);
+    }
+    screen->order({Kind::look, 20, 20});  // a click on the radar makes the whole screen again
+    screen->tick();
+    CHECK_FALSE(screen->setup().portrait_facing.has_value());
 }
 
 TEST_CASE("tactical screen: a battle of the turn opens on the ship that waits for orders", "[ui][tactical]") {

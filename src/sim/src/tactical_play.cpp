@@ -154,6 +154,40 @@ void TacticalBattle::tell_energy(int a, int t, const ShipDamageResult& done) con
                      .hull_hit = (done.flags & 1) != 0}}});
 }
 
+// 0xacb4a. The original does not ask for the effects switch when a ship cloaks at the end of a turn.
+void TacticalBattle::tell_cloak(int i, int change, int target) const {
+    if (listener_ && s_.fast_forward == 0) {
+        tell({.kind = TacticalEvent::Kind::cloak,
+              .ship = i,
+              .target = target,
+              .visible = partly_on_screen(i) != 0,
+              .roll = change});
+    }
+}
+
+void TacticalBattle::tell_device(const DeviceUse& use) const {
+    const RecordTable& S = s_.combat.ships;
+    if (!use.done) {
+        tell({.kind = TacticalEvent::Kind::device,
+              .ship = use.ship,
+              .target = use.target,
+              .x = S.u8(use.ship, sf::grid_x) * 20,
+              .y = S.u8(use.ship, sf::grid_y) * 20,
+              .x2 = S.u8(use.target, sf::grid_x) * 20,
+              .y2 = S.u8(use.target, sf::grid_y) * 20,
+              .centre = center_offsets(use.ship).first,
+              .centre2 = center_offsets(use.target).first,
+              .weapon = use.weapon,
+              .roll = use.spin});
+    } else if (use.weapon == kWeaponSlowing) {
+        tell_redrawn(use.ship);
+    } else {
+        tell({.kind = TacticalEvent::Kind::blast_harm,
+              .ship = use.ship,
+              .harm = {{use.target, use.damage, use.absorbed}}});
+    }
+}
+
 // ---- the fire loop (0x38b5e with the effects on, 0x3b332) ----------------------------------------------------------
 void TacticalBattle::pre_weapon_specials(int i, int t, int flag) {
     if (s16(flag) != 0) {  // at a stack the range is taken but nothing discharges
@@ -217,7 +251,8 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                   .shots = std::exchange(shots, {})});
         }
     };
-    tell({.kind = TacticalEvent::Kind::fire_begin, .ship = i, .target = t, .at_stack = flag != 0});
+    tell(
+        {.kind = TacticalEvent::Kind::fire_begin, .ship = i, .target = t, .at_stack = flag != 0, .answer = defending_});
     pre_weapon_specials(i, t, flag);
     bool ok = false;
     if (flag == 1 || !c_.in_stasis(t)) {
@@ -239,6 +274,9 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                     if (S.u8(i, slot_off(k, sf::w_shots)) == 0 && S.u8(i, slot_off(k, sf::w_fired)) == 1) {
                         S.w8(i, slot_off(k, sf::w_fired), 0);
                         S.w8(i, slot_off(k, sf::w_shots), S.u8(i, slot_off(k, sf::w_count)));
+                    }
+                    if (const int cloak = S.u8(i, sf::cloak_state); screen && (cloak == 1 || cloak == 4)) {
+                        tell_cloak(i, cloak == 1 ? 2 : 5, t);
                     }
                     if (S.u8(i, sf::cloak_state) == 1) {
                         S.w8(i, sf::cloak_state, 2);
@@ -994,6 +1032,12 @@ int TacticalBattle::move_ship(int i, int x, int y) {
                 if (on_screen(x, y) == 0) {
                     snap_view(x, y);
                 }
+                tell({.kind = TacticalEvent::Kind::teleport,
+                      .ship = i,
+                      .x = S.u8(i, sf::grid_x) * 20,
+                      .y = S.u8(i, sf::grid_y) * 20,
+                      .x2 = ex,
+                      .y2 = ey});
                 // Q8: the animation (ten frames, every second one at the faster flight) dissolves the ship at both
                 // places; every partly dissolved picture takes a draw from the game's stream.
                 for (int frame = 0; frame < 10 && !options_.explosion_draws; frame += s_.super_fast == 1 ? 2 : 1) {
@@ -2257,7 +2301,9 @@ void TacticalBattle::point_defence(int i, int x, int y, int m) {
             const int py = s16(y - oy);
             // the sphere weapon only where the ship stands, not at a point of its way
             if (w != 0xD || (px == S.u8(i, sf::grid_x) * 20 && py == S.u8(i, sf::grid_y) * 20)) {
+                defending_ = true;
                 (void)fire_ship(i, px, py, m, K.i16(m, mf::x), K.i16(m, mf::y), 1);
+                defending_ = false;
             }
         }
         S.w8(i, slot_off(k, sf::w_state), 0xFF);

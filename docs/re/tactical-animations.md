@@ -153,8 +153,33 @@ What special devices leave on a ship is part of every picture of the map (the ro
   80..87 (23 + 3 x (class - 1) percent), the hole from 144..159 (60 + 2 x class), the web from 177..191 (30 + 6 x class, at most 100).
 - A picture that goes through a bitmap (these, the shields) is drawn frame over frame from the first one on, also when its frames are complete.
 
-Not built: the pictures of the moment such a device is used (the beam of the field, the hole, the web and the towing beam as it
-grows, the cloak that closes or opens, the gyro device, the converter, the teleporter). The state shows at once.
+## Special devices at work
+
+What is drawn while a device is used, before its effect counts. The view first goes to the target if a part of it is outside (not for the
+hole and the towing beam). All pictures are entries of `CMBTSFX.LBX`; "line" = laid from the middle of the firing ship to the middle of the
+target like the towing beam. With the fast speed option every second picture is left out (*static*). SOUND = entry of `SOUND.LBX`.
+
+| Weapon | Pictures | Ticks each | Sounds |
+|---|---|---|---|
+| 0x20 (field, 0xac87a) | entry 1 as a line, 7 pictures, the firing ship over it; then the glass ball of "Held by a field" at 0, 10 .. 90 percent of its size | 2, then 1 | 10, 10 again |
+| 0x22 (gyro, 0xac136) | one picture; entry 8 as a line, 8 pictures; 8 more with the last three in turn while the target makes a step each; then it spins as many steps as the rolls gave, about 130, without the beam; the damage number | 0, 1, 2, 0 | 11, 11, 3 |
+| 0x23, 0x2D (web, 0xacf83) | entry 0x0E flies from ship to ship, 6 pixels a picture (24 with AUTO), then entry 0x24 .. 0x27 (hull class 0, 1..2, 3, 4..5) opens in the glass of the web (AUTO: every second picture) | 0 | 27, 68 |
+| 0x25 (black hole, 0x3b627) | entry 0x2F as a line **below all ships**, 12 pictures | 1 | 10 |
+| 0x26 (converter, 0xad98a) | entry 0x28 as a line, 18 pictures; from the tenth on entry 0x29 over the target; the damage numbers | 2 | 20 |
+| 0x27 (towing beam, 0xad3ca) | entry 2 as a line below all ships, pictures 0 to 7; then the whole screen again | 1 | none |
+
+- The colours of the lines come from the pictures (entries 1 and 0x2F, 0x28 their own, the gyro's from entry 0x44: palette entries 144..175). They are
+  drawn as colours, only the towing beam is glass. The hit of the converter has a glass of its own: the colours 144 + 2 x class of entry 0x28,
+  53 + 3 x (class - 1) percent.
+- During the gyro's pictures the map lies below them as it was in the first one, so the engines of the other ships are drawn over each other. While
+  the target spins nothing else moves.
+- **Cloak** (0xacb4a), one tick a picture, sound 10, only for a ship of which a part is in the view: the ship gets dark (24 pictures) when its cloak closes at
+  the end of its side's turn, bright again (24) when it fires or boards, goes out of sight (60) and comes back dark (36). The darkness has levels: level
+  0 is the plain ship, 6 the cloak that stays; a pixel goes down by map x level / 4 steps up to level 4, then by map + level - 4. The level is
+  picture / 4, 6 - picture / 4, picture / 3 (at most 20) and 12 - picture / 3; the map is picture modulo 16. The effects switch only counts for a
+  ship that fires or boards.
+- **Teleporter** (0x3e598): 10 pictures without a wait, the ship loses 10 percent more of its pixels in each at the old place and gets them at the
+  new one; sound 55, lower by 2500 for each hull class above 2. Each partly dissolved picture takes a draw from the game's random stream ([Q8](original-bugs.md)).
 
 ## Fighters (`tactical_fighter_attack_fx`, 0x3e1a4)
 
@@ -237,8 +262,9 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
   13 to 20, 36 and 44, with hits, kills by structure and by drive, several kills, the field, monsters and the fast speed option: 510 of 528
   frames have no differing pixel, the other 18 differ in 2 to 27 pixels of the ship below a lit shield (see "Open").
 - Fighters (2026-12-19): 9 actions (weapons 29, 30, 31 with 3 to 12 units, targets on and off the screen, the fighters' beam weapons 1, 3,
-  6 and 10, the return flight of a bomber): 306 of 306 frames have no differing pixel. One more with a point defence beam at the
-  stack differs in the random pixels of that beam (about 350 pixels) and in a radar dot of the target, see "Open".
+  6 and 10, the return flight of a bomber): 306 of 306 frames have no differing pixel. One more with point defence at stack
+  number 0 as well (2026-12-22): a shot that misses is spread as if it went past the planet, because the original only asks for target number 0;
+  and the panel with its radar stays as it was before the stacks started.
 - `tactical screen: shown missiles and explosions do the same as others`: 2 x 24 volleys for each battle of the test table, told and not
   told, end in the same state with the same random state.
 - `tactical screen: a battle ends the same way with its animations on, off and skipped`: the whole end state and the number of rounds
@@ -247,9 +273,8 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
 ## Open
 
 - The boxes after a boarding and a raid are in [`tactical-boarding.md`](tactical-boarding.md).
-- **Not built yet:** the pictures of the moment a special device is used ("States of a ship").
-- **A point defence beam at a stack of fighters** (and so every beam at a stack) draws other random pixels than the original's in the
-  bolt (350 pixels of 33 frames compared); its place and frames are equal. Probably the random state it starts from.
+- The pixels a teleporting ship loses are not the original's: it picks them with a table of noise from its program, the remake with noise of its own.
+- The routine that sends an enemy ship to a random place (0xabff3, with a beam of entry 0x0F) has no caller that was seen and is not built.
 - **Beams that are thrown back** to the firing ship are not shown (the rules count them).
 - Some shields begin with the picture that covers the whole ship for one frame when the beam is already over: the original reads the
   entry before the first one of its list (an undefined value). Not copied.

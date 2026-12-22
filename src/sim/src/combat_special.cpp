@@ -111,7 +111,7 @@ std::pair<int, int> Combat::fighter_beam(int m, int facing, int at_missile) {
 // The first part of 0xAC136, only with the effects on: the target turns one facing step per frame of the beam's second
 // half (0xABC5D, 8 frames, 4 at the faster flight), then by 19 rolls of 1..13 steps and by further rolls while their
 // sum is within one step of a full turn. The new facing stays.
-void Combat::gyro_spin(int t, int steps) {
+int Combat::gyro_spin() {
     int spin = 0;
     for (int k = 0; k < 19; ++k) {
         spin += rnd(13);
@@ -119,10 +119,10 @@ void Combat::gyro_spin(int t, int steps) {
     while (spin % 16 == 15 || spin % 16 < 2) {
         spin += rnd(13);
     }
-    s_.ships.w8(t, kFacing, (s_.ships.u8(t, kFacing) + steps + spin) % 16);
+    return spin;
 }
 
-void Combat::special_gyro(int a, int t, int shots) {
+int Combat::special_gyro(int a, int t, int shots) {
     RecordTable& S = s_.ships;
     const CombatWeapon w = r_.weapon(0x22);
     const int span = s16(w.dmax - w.dmin) + 1;
@@ -138,6 +138,7 @@ void Combat::special_gyro(int a, int t, int shots) {
         dmg = s16(S.i16(t, sf::structure_max) - S.i16(t, sf::structure_damage));
     }
     S.w16(t, sf::structure_damage, S.i16(t, sf::structure_damage) + dmg);
+    return dmg;
 }
 
 void Combat::special_web(int a, int t, int slot) {
@@ -155,15 +156,20 @@ void Combat::special_web(int a, int t, int slot) {
     S.w16(t, sf::web_damage, S.i16(t, sf::web_damage) + total);
 }
 
-void Combat::special_all_facings(int a, int t, int shots) {
+ShipDamageResult Combat::special_all_facings(int a, int t, int shots) {
     RecordTable& S = s_.ships;
     const std::int64_t d = static_cast<std::int32_t>(
         static_cast<std::int32_t>(s16(r_.weapon(38).dmax) * static_cast<std::int64_t>(s16(shots))) *
         static_cast<std::int64_t>(s16(s_.ordnance[static_cast<std::size_t>(S.u8(a, sf::owner)) & 15])));
     const int dmg = static_cast<int>(tdiv(d, 100));
+    ShipDamageResult all{};
     for (int f = 0; f < 4; ++f) {
-        (void)ship_damage(t, dmg, f, 0, 0, has_special(a, sp::damage_x2), has_special(a, sp::armour_bypass), 0);
+        const ShipDamageResult r =
+            ship_damage(t, dmg, f, 0, 0, has_special(a, sp::damage_x2), has_special(a, sp::armour_bypass), 0);
+        all.damage += r.damage;
+        all.absorbed += r.absorbed;
     }
+    return all;
 }
 
 void Combat::special_hold(int a, int t) {
@@ -189,11 +195,19 @@ void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile
     const int w = S.i16(a, sf::weapon(slot, sf::w_id)) & 0xFFFF;
     const auto clear = [&] { S.w8(a, sf::weapon(slot, sf::w_shots), 0); };
     const int shots = S.u8(a, sf::weapon(slot, sf::w_shots));
+    DeviceUse use{.weapon = w, .ship = a, .target = t};
+    const auto done = [&](int damage, int absorbed) {
+        use.done = true;
+        use.damage = damage;
+        use.absorbed = absorbed;
+        hooks.device_used(use);
+    };
     if (w == 0xD || w == 0x24 || w == 0x2C) {
         clear();
     } else if (w == kWeaponFreeze) {
         if (t != 0 && at_missile == 0) {
             hooks.show_ship(t, true);
+            hooks.device_used(use);
             S.w8(t, sf::stasis_by, a);
             hooks.retarget_missiles_at(t);
             S.w8(a, sf::weapon(slot, sf::w_shots), S.u8(a, sf::weapon(slot, sf::w_shots)) - 1);
@@ -209,14 +223,18 @@ void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile
         if (t != 0 && at_missile == 0) {
             hooks.show_ship(t, false);
             if (draw_effects != 0) {
-                gyro_spin(t, draw_effects == 2 ? 4 : 8);
+                use.spin = gyro_spin();
+                hooks.device_used(use);
+                const int steps = draw_effects == 2 ? 4 : 8;
+                S.w8(t, kFacing, (S.u8(t, kFacing) + steps + use.spin) % 16);
             }
-            special_gyro(a, t, shots);
+            done(special_gyro(a, t, shots), 0);
             clear();
         }
     } else if (w == 0x23 || w == 0x2D) {
         if (t != 0) {
             hooks.show_ship(t, false);
+            hooks.device_used(use);
             special_web(a, t, slot);
             clear();
         } else if (draw_effects == 0) {
@@ -225,18 +243,23 @@ void Combat::special_weapon(int a, int x, int y, int t, int slot, int at_missile
     } else if (w == kWeaponVortex) {
         if (t != 0 && at_missile == 0) {
             hooks.show_ship(t, false);
+            hooks.device_used(use);
             vortex_hit(a, t);
             clear();
         }
     } else if (w == 0x26) {
         if (at_missile == 0) {
-            special_all_facings(a, t, shots);
+            hooks.device_used(use);
+            const ShipDamageResult all = special_all_facings(a, t, shots);
+            done(all.damage, all.absorbed);
             clear();
         }
     } else if (w == kWeaponSlowing) {
         if (t != 0 && at_missile == 0 && S.u8(a, sf::tractor_target) != t &&
             S.u8(a, sf::weapon(slot, sf::w_shots)) > 0) {
+            hooks.device_used(use);
             special_hold(a, t);
+            done(0, 0);
             clear();
         }
         if ((t != 0 || draw_effects != 0) && S.u8(a, sf::tractor_target) == 0xFF) {
