@@ -1,6 +1,6 @@
-# Find by name (issue #298)
+# Find by name and own notes on the map (issues #298 and #304)
 
-Status 2026-12-22. A comfort of the Remake ([`comfort-features.md`](comfort-features.md)). It has a switch, is
+Status 2026-12-22. Two comforts of the Remake ([`comfort-features.md`](comfort-features.md)). Both have a switch, are
 forced off in Classic, change no rule and no random draw and write nothing into the original's save content.
 
 ## Find by name (#298)
@@ -22,6 +22,27 @@ the window closes it. Up / Down / Page Up / Page Down / Home / End and the wheel
   found by its base letter and by the letter with "e" (both ways), the sharp s by "ss". Names that begin with the text
   come first, then by kind and name.
 
+## Own notes on the map (#304)
+
+One note per star and empire: a sign (attack, defend, settle, avoid, note) and a text of at most 60 bytes (switch
+`map_notes`, default on).
+
+- **In the star's box** a strip below it (above it when there is no room) shows the note; **B** or a click on the strip
+  opens the editor. Up / Down or a click choose the sign, typing writes the text, Enter or OK keeps, Del or DELETE
+  removes, Escape, CANCEL or a right click leave it as it was.
+- **On the map** each note is a small plate with its letter (A, D, S, X, N; German A, V, B, X, N) in the sign's colour
+  at the lower right of the star. With the pointer on the star or the plate the words are shown.
+- **B on the map** lists all notes: a click or Enter goes to the star, a right click or E changes a note, Del removes it,
+  NEW NOTE chooses a star by name (the find window with stars only).
+- A note may stand at any star, also one without a known name (the list then says "Unknown star"): it is the player's own
+  writing and tells nothing he did not write.
+- With several humans at one computer every empire has its own notes; nothing is shown while nobody has sat down.
+
+### Where they are kept
+
+The ancillary section `note` of the Remake save ([`remake-save.md`](remake-save.md)); not in the sidecar of a save in
+the original's format, so a game given back to the original has none (as the message log, [`message-log.md`](message-log.md)).
+
 ## Typing
 
 The windows get key events, no system text input: letters (Shift for capitals), digits, space, `- + , . /`, and the
@@ -32,10 +53,13 @@ keyboard).
 
 | Part | Where |
 |---|---|
+| notes and their lines | `core/map_notes.*` |
 | matching, typing | `ui/text_input.*` |
-| window | `ui/find_screen.*` |
-| the list of what can be found, the jump | `app/find_notes.*` |
+| windows | `ui/find_screen.*`, `ui/note_screens.*` |
+| marks, strip, the list of what can be found, the jump | `app/find_notes.*`; hooks `GalaxyMapScreen::set_decoration`, `StarSystemPopup::set_footer` |
+| save | `save/remake_save.*` (`note`), `Sidecar::map_notes` |
 
 ## Tests
 
-`tests/ui/find_screen_test.cpp`, `tests/app/find_notes_test.cpp`.
+`tests/core/map_notes_test.cpp`, `tests/ui/find_screen_test.cpp`, `tests/ui/note_screens_test.cpp`,
+`tests/save/remake_save_notes_test.cpp`, `tests/app/find_notes_test.cpp`.

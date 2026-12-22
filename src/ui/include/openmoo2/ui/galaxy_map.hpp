@@ -386,6 +386,12 @@ public:
         apply_selection();
     }
     void set_trip_line(std::optional<TripLine> line) { trip_ = line; }
+    // Drawn over the finished map (Remake, the player's own notes #304); `pointer` in canvas pixels, none while a box
+    // lies over the map. Unset = the original's picture.
+    using Decoration = std::function<void(Surface&, const GalaxyMapScreen&, std::optional<render::Point> pointer)>;
+    void set_decoration(Decoration decoration) { decoration_ = std::move(decoration); }
+    // The part of the canvas that shows the galaxy.
+    [[nodiscard]] render::ClipRect map_area() const noexcept { return map_layout_.area(); }
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
 
 protected:
@@ -425,6 +431,7 @@ private:
             view_.fleets[i].selected = selected_ && *selected_ == i;
         }
     }
+    Decoration decoration_{};
     StartPrompt start_prompt_{};
     bool turn_picture_ = true;
     StarHandler star_handler_{};

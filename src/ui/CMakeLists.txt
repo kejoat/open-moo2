@@ -23,6 +23,7 @@ openmoo2_add_module(ui
         src/help_window.cpp
         src/message_box.cpp
         src/find_screen.cpp
+        src/note_screens.cpp
         src/text_input.cpp
         src/map_boxes.cpp
         src/build_screen.cpp

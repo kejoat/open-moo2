@@ -56,6 +56,7 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | `jrnl` | text, ancillary | the command journal: one `<stardate x 10> <command text>` per line, oldest first ([`commands.md`](commands.md)) |
 | `mlog` | text, ancillary | the message log (#293, [`message-log.md`](message-log.md)): one line per message, oldest first, `<turn> <kind> <place> <number> <text>`; the text is UTF-8 without control characters, a line has at most 1024 bytes. A game with several humans (hot seat) holds one log per empire: each group starts with a line `@<empire>` (0 to 7); lines before any marker are one log of a save of before, which goes to the human of the game. Written only when a log is not empty; a file without it has an empty log, and the pinned compatibility hash of a game without a log is unchanged. It is not in the sidecar of an exported game |
 | `bwai` | text, ancillary | what waits outside the build queues (#295, [`build-lists.md`](build-lists.md)): `<empire> <colony> <items>`, one line per colony, printable ASCII. Written only when something waits; not in a save in the original's format |
+| `note` | text, ancillary | the notes on the map (#304, [`find-and-notes.md`](find-and-notes.md)): per empire a line `@<empire>`, then one line per note, `<star> <sign> [<text>]`; UTF-8 without control characters. Written only when there is a note; not in the sidecar of an exported game |
 | `SUMS` | binary, critical | SHA-256 of everything before |
 
 **`META` keys:**

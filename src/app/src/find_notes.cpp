@@ -3,10 +3,13 @@
 #include "openmoo2/app/find_notes.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <format>
 #include <optional>
 #include <utility>
 
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
@@ -14,6 +17,7 @@
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/star_system_popup.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -135,7 +139,80 @@ void add_fleets(Session& session, const sim::GalaxyView& view, std::vector<ui::F
     }
 }
 
+std::vector<ui::NotesScreen::Row> note_rows(Session& session) {
+    std::vector<ui::NotesScreen::Row> rows;
+    const MapNotes* notes = own_notes(session);
+    const auto view = session_galaxy_view(session);
+    if (notes == nullptr || !view) {
+        return rows;
+    }
+    for (const MapNote& note : notes->all()) {
+        if (note.star < view->stars.size()) {
+            rows.push_back({.note = note, .star = known_star_name(session, *view, note.star)});
+        }
+    }
+    return rows;
+}
+
+// A star as a click on it: a note may stand at a star without a name yet, which every player sees on the map.
+ui::Transition open_star_at(Session& session, ui::GalaxyMapScreen& map, std::size_t star) {
+    centre_on(session, map, star);
+    return star < map.view().stars.size() ? map.open_star(star) : ui::Transition::stay();
+}
+
+ui::Transition open_star_choice(Session& session) {
+    auto art = metal(session);
+    if (!art) {
+        return ui::Transition::stay();
+    }
+    std::vector<ui::FindEntry> stars = find_entries(session);
+    std::erase_if(stars, [](const ui::FindEntry& e) { return e.kind != ui::FindKind::star; });
+    return ui::Transition::push(std::make_unique<ui::FindScreen>(
+        std::move(art), std::move(stars), session.language,
+        tr(session, "Note for which star?", "Notiz zu welchem Stern?"), [&session](const ui::FindEntry& e) {
+            return open_note_editor(session, static_cast<std::uint16_t>(e.number));
+        }));
+}
+
 }  // namespace
+
+MapNotes* own_notes(Session& session) {
+    if (!session.comforts.map_notes || !session.save || session.viewer >= session.notes.size() ||
+        (human_empires(session) > 1 && !(session.seats && session.seats->at_computer))) {
+        return nullptr;
+    }
+    return &session.notes[session.viewer];
+}
+
+std::vector<std::string> note_lines(const Session& session) {
+    std::vector<std::string> lines;
+    for (std::size_t e = 0; e < session.notes.size(); ++e) {
+        if (!session.notes[e].empty()) {
+            lines.push_back(std::format("@{}", e));
+            const std::vector<std::string> own = session.notes[e].to_lines();
+            lines.insert(lines.end(), own.begin(), own.end());
+        }
+    }
+    return lines;
+}
+
+void restore_map_notes(Session& session) {
+    session.notes = {};
+    if (!session.sidecar) {
+        return;
+    }
+    std::size_t empire = session.notes.size();  // lines before any marker belong to nobody
+    for (const std::string& line : session.sidecar->map_notes) {
+        if (line.starts_with('@')) {
+            const auto [end, ec] = std::from_chars(line.data() + 1, line.data() + line.size(), empire);
+            if (ec != std::errc{} || end != line.data() + line.size()) {
+                empire = session.notes.size();
+            }
+        } else if (empire < session.notes.size() && !session.notes[empire].add_line(line)) {
+            OPENMOO2_LOG_WARN("app", "map notes: a line is not a note and is left out");
+        }
+    }
+}
 
 std::vector<ui::FindEntry> find_entries(Session& session) {
     std::vector<ui::FindEntry> out;
@@ -218,6 +295,120 @@ ui::Transition open_find(Session& session, ui::GalaxyMapScreen& map) {
     return ui::Transition::push(
         std::make_unique<ui::FindScreen>(std::move(art), find_entries(session), session.language,
                                          tr(session, "Find by name", "Nach Namen suchen"), std::move(pick)));
+}
+
+ui::Transition open_note_editor(Session& session, std::uint16_t star) {
+    const MapNotes* notes = own_notes(session);
+    const auto view = session_galaxy_view(session);
+    auto art = notes != nullptr && view && star < view->stars.size() ? metal(session) : nullptr;
+    if (!art) {
+        return ui::Transition::stay();
+    }
+    const MapNote* old = notes->at(star);
+    const std::uint8_t viewer = static_cast<std::uint8_t>(session.viewer);
+    auto done = [&session, star, viewer](std::optional<MapNote> note) {
+        if (viewer >= session.notes.size()) {
+            return;
+        }
+        if (note) {
+            session.notes[viewer].set(std::move(*note));
+        } else {
+            session.notes[viewer].erase(star);
+        }
+    };
+    return ui::Transition::push(std::make_unique<ui::NoteEditScreen>(
+        std::move(art), session.language, known_star_name(session, *view, star),
+        old != nullptr ? *old : MapNote{.star = star}, old != nullptr, std::move(done)));
+}
+
+ui::Transition open_notes(Session& session, ui::GalaxyMapScreen& map) {
+    auto art = own_notes(session) != nullptr ? metal(session) : nullptr;
+    if (!art) {
+        return ui::Transition::stay();
+    }
+    ui::NotesScreen::Hooks hooks{
+        .go = [&session, &map](std::uint16_t star) { return open_star_at(session, map, star); },
+        .edit = [&session](std::uint16_t star) { return open_note_editor(session, star); },
+        .add = [&session] { return open_star_choice(session); },
+        .erase =
+            [&session](std::uint16_t star) {
+                if (MapNotes* notes = own_notes(session)) {
+                    notes->erase(star);
+                }
+                return note_rows(session);
+            },
+        .rows = [&session] { return note_rows(session); },
+    };
+    return ui::Transition::push(
+        std::make_unique<ui::NotesScreen>(std::move(art), session.language, note_rows(session), std::move(hooks)));
+}
+
+void decorate_map(Session& session, ui::GalaxyMapScreen& map) {
+    auto art = std::make_shared<std::shared_ptr<const ui::MetalArt>>();  // loaded at the first note
+    map.set_decoration(
+        [&session, art](ui::Surface& surface, const ui::GalaxyMapScreen& self, std::optional<render::Point> pointer) {
+            const MapNotes* notes = own_notes(session);
+            if (notes == nullptr || notes->empty() || (!*art && !(*art = metal(session)))) {
+                return;
+            }
+            ui::NativePainter painter(surface, (*art)->palette, (*art)->fonts.get());
+            const render::ClipRect area = self.map_area();
+            const ui::MapViewport& viewport = self.viewport();
+            const std::optional<std::size_t> under = pointer ? self.star_at(*pointer) : std::nullopt;
+            const MapNote* told = nullptr;
+            render::Point told_at{};
+            for (const MapNote& note : notes->all()) {
+                if (note.star >= self.view().stars.size()) {
+                    continue;
+                }
+                const sim::StarSight& star = self.view().stars[note.star];
+                const render::Point centre = viewport.to_screen(star.x, star.y);
+                const render::Point mark{centre.x + ui::star_sprite_width(viewport.sprite_step(), star.size) / 2,
+                                         centre.y - 1};
+                if (mark.x < area.x1 || mark.y < area.y1 || mark.x + ui::kNoteMarkSize.w > area.x2 ||
+                    mark.y + ui::kNoteMarkSize.h > area.y2) {
+                    continue;
+                }
+                ui::draw_note_mark(painter, mark, note.sign, session.language);
+                const render::Rect rect{mark.x, mark.y, ui::kNoteMarkSize.w, ui::kNoteMarkSize.h};
+                if (pointer && (under == note.star || rect.contains(*pointer))) {
+                    told = &note;
+                    told_at = {centre.x, centre.y + 14};
+                }
+            }
+            if (told != nullptr) {
+                ui::draw_note_words(painter, told_at, area, *told, session.language);
+            }
+        });
+}
+
+void add_note_footer(Session& session, ui::StarSystemPopup& popup, std::uint16_t star) {
+    if (own_notes(session) == nullptr) {
+        return;
+    }
+    auto art = metal(session);
+    if (!art) {
+        return;
+    }
+    constexpr std::int32_t kHeight = 18;
+    const render::Point origin = popup.origin();
+    const std::int32_t below = origin.y + ui::kPopupSize.h + 1;
+    const std::int32_t y = below + kHeight <= ui::kScreenSize.h ? below
+                           : origin.y - kHeight - 1 >= 0        ? origin.y - kHeight - 1
+                                                                : ui::kScreenSize.h - kHeight;
+    const render::Rect strip{origin.x, y, ui::kPopupSize.w, kHeight};
+    popup.set_footer({.rect = strip,
+                      .draw =
+                          [&session, art, strip, star](ui::Surface& surface) {
+                              const MapNotes* notes = own_notes(session);
+                              if (notes == nullptr) {
+                                  return;
+                              }
+                              surface.clear_clip();
+                              ui::NativePainter painter(surface, art->palette, art->fonts.get());
+                              ui::draw_note_strip(painter, *art, strip, notes->at(star), session.language);
+                          },
+                      .open = [&session, star] { return open_note_editor(session, star); }});
 }
 
 }  // namespace openmoo2::app

@@ -623,6 +623,7 @@ save::Sidecar make_sidecar(const Session& session) {
     }
     sc.journal = session.journal;
     sc.message_log = seat_log_lines(session);
+    sc.map_notes = note_lines(session);
     sc.build_waits = build_wait_lines(session);
     if (invader_tables_saved(session) && session.invader_prices) {
         sc.invader_prices = format_invader_prices(*session.invader_prices);
@@ -723,6 +724,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                                                            static_cast<std::size_t>(session.comforts.log_keep))
                                   : MessageLog{static_cast<std::size_t>(session.comforts.log_keep)};
     restore_build_waits(session);
+    restore_map_notes(session);
     // fix.invaders.tables_in_save: the game goes on with the tables it was saved with (none saved = the rule values).
     // Without the option the tables stay in the program's memory over a load, as in the original.
     if (invader_tables_saved(session)) {
@@ -868,6 +870,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         map->set_original_keys(original_map_keys(session));
     }
     map->set_values_source(map_values_source(session));
+    decorate_map(session, *map);
     // A click on a star opens its system popup; the popup opens the colony screen of an own colony (as the original:
     // star, star system popup, own planet). The session outlives every screen of the stack.
     map->set_star_handler([&session, galaxy = map.get()](std::size_t star, render::Point at) -> ui::Transition {
@@ -1515,6 +1518,7 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
                                                            return ui::Transition::push(std::move(*screen));
                                                        });
     popup->set_planet_facts([&session, star](std::uint8_t orbit) { return planet_facts_box(session, star, orbit); });
+    add_note_footer(session, *popup, static_cast<std::uint16_t>(star));
     return ui::Transition::push(std::move(popup));
 }
 

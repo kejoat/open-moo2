@@ -30,6 +30,7 @@
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/message_log_screen.hpp"
+#include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/tooltips.hpp"
 
 namespace openmoo2::app {
@@ -298,6 +299,16 @@ void Comforts::run(ui::ComfortAction action) {
         case ui::ComfortAction::find:
             if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(stack_.top())) {
                 stack_.request(open_find(session_, *map));
+            }
+            return;
+        case ui::ComfortAction::notes:
+            if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(stack_.top())) {
+                stack_.request(open_notes(session_, *map));
+            }
+            return;
+        case ui::ComfortAction::star_note:
+            if (auto* popup = dynamic_cast<ui::StarSystemPopup*>(stack_.top())) {
+                stack_.request(popup->open_footer());
             }
             return;
         case ui::ComfortAction::run_turns:

@@ -1316,6 +1316,10 @@ void GalaxyMapScreen::draw(Surface& surface) {
             surface.draw(*done_banners_.banners[b][frame],
                          {kFirstBanner.x + kBannerPitch * static_cast<std::int32_t>(b), kFirstBanner.y});
         }
+        if (decoration_) {
+            const bool free = !box_above() && !disabled_by_box() && !renewed_by_box();
+            decoration_(surface, *this, free ? std::optional{pointer_} : std::nullopt);
+        }
     }
 }
 

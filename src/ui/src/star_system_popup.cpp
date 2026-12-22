@@ -1426,6 +1426,10 @@ StarSystemPopup::StarSystemPopup(std::shared_ptr<const StarSystemPopupArt> art, 
     : art_(std::move(art)), origin_(origin), open_colony_(std::move(open_colony)) {}
 
 Transition StarSystemPopup::handle(const InputEvent& event) {
+    if (footer_.open && event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left &&
+        footer_.rect.contains(event.pos)) {
+        return footer_.open();
+    }
     const render::Rect close{origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y, kPopupCloseButton.w,
                              kPopupCloseButton.h};
     const bool on_close = close.contains(event.pos);
@@ -1493,6 +1497,9 @@ Transition StarSystemPopup::tick() {
 
 void StarSystemPopup::draw(Surface& surface) {
     draw_star_system_popup(surface, *art_, origin_, art_->running->system, hover_);
+    if (footer_.draw) {
+        footer_.draw(surface);
+    }
     if (close_lit_ && art_->close_pressed) {
         const std::optional<render::ClipRect> saved_clip = surface.clip();
         surface.set_clip(kPopupClip);

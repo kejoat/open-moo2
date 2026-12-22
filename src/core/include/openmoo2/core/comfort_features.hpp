@@ -28,6 +28,7 @@ struct ComfortFeatures {
     bool fleet_keys = true;    // mark ships by kind and send them to the last destination (#296)
     bool build_lists = true;   // named build lists for colonies (#295)
     bool find_by_name = true;  // J finds a star, colony, fleet or leader (#298)
+    bool map_notes = true;     // the player's own notes on the map (#304)
     // Off by default: they show something the player did not ask for.
     bool turn_warning = false;  // a question before ending a turn with idle colonies or without a research project
     bool tooltips = false;      // a short explanation when the pointer rests on a picture without a text
@@ -57,6 +58,7 @@ struct ComfortFeatures {
                 .fleet_keys = false,
                 .build_lists = false,
                 .find_by_name = false,
+                .map_notes = false,
                 .turn_warning = false,
                 .tooltips = false,
                 .autosave_slots = kAutosaveSlotsMin,
@@ -86,7 +88,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 19> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 20> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; F1 shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; F1 zeigt die Liste der Tasten."},
@@ -107,6 +109,9 @@ inline constexpr std::array<ComfortFlag, 19> kComfortFlags{{
     {"find_by_name", &ComfortFeatures::find_by_name, "Find by name", "Nach Namen suchen",
      "J on the galaxy map: type a name of a star, colony, fleet or leader and go there.",
      "J auf der Sternenkarte: Namen von Stern, Kolonie, Flotte oder Anführer tippen und hinspringen."},
+    {"map_notes", &ComfortFeatures::map_notes, "Notes on the map", "Notizen auf der Karte",
+     "Your own sign and text at a star: B in the star's box; B on the map lists them.",
+     "Eigenes Zeichen und Text an einem Stern: B im Sternfenster; B auf der Karte zeigt die Liste."},
     {"turn_warning", &ComfortFeatures::turn_warning, "Ask before a forgotten order", "Frage bei vergessenem Auftrag",
      "Ask before a turn ends while a colony builds nothing or no research is chosen.",
      "Fragt vor dem Ende des Spielzugs nach, wenn eine Kolonie nichts baut oder nichts erforscht wird."},
