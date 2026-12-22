@@ -65,6 +65,9 @@ struct Sidecar {
     // The message log of a Remake game (#293, one line per message, core/message_log.hpp). It is part of the Remake
     // save (section `mlog`) and never written to a sidecar file: a game given back to the original starts without one.
     std::vector<std::string> message_log{};
+    // The player's notes on the map (#304, core/map_notes.hpp): lines of `@<empire>` and notes. Section `note` of the
+    // Remake save, as above.
+    std::vector<std::string> map_notes{};
     // What waits outside the build queues (#295, one line per colony, core/build_lists.hpp); section `bwai`, as above.
     std::vector<std::string> build_waits{};
     // The invaders' tables (`invader-prices`, is_invader_prices); empty = the rule values (also every game without the

@@ -20,6 +20,7 @@
 #include "openmoo2/core/build_lists.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/map_notes.hpp"
 #include "openmoo2/core/message_log.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/render/framebuffer.hpp"
@@ -151,6 +152,8 @@ struct Session {
     // the Remake's own save (the log), never a rule.
     MessageLog log{};
     RunState run{};
+    // The players' own notes on the map (#304, Remake only), one set per empire; saved with the Remake save only.
+    std::array<MapNotes, kNoteEmpires> notes{};
     std::uint8_t log_filter = kAllEventKinds;  // the kinds the log window shows; kept while the program runs
     std::vector<TurnEvent> news_events{};      // the events of the turn's news (the places the stories name), #293
     // What the ship design screen keeps between its openings while the program runs, as in the original.
@@ -244,6 +247,7 @@ struct Session {
         map_camera = {};
         map_zoom = {};
         log = MessageLog{};
+        notes = {};
         run = {};
         news_events.clear();
         command_count = {};

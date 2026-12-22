@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// Find by name (#298) in a running game: only what the player knows is found. Synthetic data.
+// Find by name (#298) and the notes on the map (#304) in a running game: only what the player knows is found, the notes
+// live in the Remake save, Classic has neither. Synthetic data.
 #include "openmoo2/app/find_notes.hpp"
 
 #include <algorithm>
@@ -10,6 +11,8 @@
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
+#include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/game_state.hpp"
@@ -83,4 +86,34 @@ TEST_CASE("app: the find window holds the stars whose names the player knows, no
     }
     CHECK(found == known);
     CHECK(known.size() < view->stars.size());  // unexplored stars without a known name are left out
+}
+
+TEST_CASE("app: the notes are kept in the Remake save, one set per empire", "[app][notes]") {
+    Game g;
+    setup(g, "openmoo2-notes", save::SidecarMode::modern);
+    MapNotes* notes = app::own_notes(g.session);
+    REQUIRE(notes != nullptr);
+    notes->set({.star = 1, .sign = NoteSign::defend, .text = "Grüße"});
+    g.session.notes[(g.session.viewer + 1U) % kNoteEmpires].set({.star = 0, .text = "other"});
+    CHECK(app::own_notes(g.session)->at(0) == nullptr);  // another empire's note is not mine
+
+    const fs::path path = fs::path(g.options.auto_save_dir) / "N.omsave";
+    REQUIRE(app::write_quick_save(g.session, path).empty());
+    const auto written = g.session.notes;
+    g.session.notes = {};
+    REQUIRE(app::load_into_session(g.options, g.session, path).has_value());
+    CHECK(g.session.notes == written);
+    g.session.forget_game();
+    CHECK(app::note_lines(g.session).empty());
+}
+
+TEST_CASE("app: Classic has no notes and writes none", "[app][notes]") {
+    Game g;
+    setup(g, "openmoo2-notes-classic", save::SidecarMode::classic);
+    CHECK(app::own_notes(g.session) == nullptr);
+    const fs::path path = fs::path(g.options.auto_save_dir) / "N.GAM";
+    REQUIRE(app::write_quick_save(g.session, path).empty());
+    const auto read = save::load_save_with_sidecar(path);
+    REQUIRE(read.has_value());
+    CHECK((!read->sidecar || read->sidecar->map_notes.empty()));
 }

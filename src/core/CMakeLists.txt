@@ -18,7 +18,8 @@ openmoo2_add_module(core SOURCES
     src/build_lists.cpp
     src/comfort_settings.cpp
     src/key_bindings.cpp
-    src/message_log.cpp)
+    src/message_log.cpp
+    src/map_notes.cpp)
 
 # spdlog and cpptrace stay private: other modules log through openmoo2/core/log.hpp only (ADR 0011).
 target_link_libraries(openmoo2_core PRIVATE spdlog::spdlog cpptrace::cpptrace)

@@ -66,6 +66,7 @@ TEST_CASE("find: typing makes a line, with capitals, umlauts and whole character
     CHECK(text == "Aü");
     CHECK_FALSE(ui::type_into(text, key(ui::Key::other), 10));
     CHECK_FALSE(ui::type_into(text, key(ui::Key::enter), 10));
+    CHECK(ui::type_into(text, letter('b'), 3));  // full: typed, not added
     CHECK(text == "Aü");
 }
 
@@ -101,12 +102,19 @@ TEST_CASE("find window: typing narrows, Enter chooses, Escape closes", "[ui][fin
     CHECK(screen.handle(click({5, 5})).kind == Kind::pop);
 }
 
-TEST_CASE("comfort keys: J finds; its switch, none in Classic", "[ui][comforts][find]") {
+TEST_CASE("comfort keys: J finds, B the notes; each with its switch, none in Classic", "[ui][comforts][find]") {
     ComfortFeatures on;
     CHECK(ui::comfort_action("galaxy-map", letter('j'), on) == ui::ComfortAction::find);
+    CHECK(ui::comfort_action("galaxy-map", letter('b'), on) == ui::ComfortAction::notes);
+    CHECK(ui::comfort_action("star-system-popup", letter('b'), on) == ui::ComfortAction::star_note);
     CHECK_FALSE(ui::comfort_action("find", letter('j'), on));  // typed there
+    CHECK_FALSE(ui::comfort_action("note-edit", letter('b'), on));
     on.find_by_name = false;
+    on.map_notes = false;
     CHECK_FALSE(ui::comfort_action("galaxy-map", letter('j'), on));
+    CHECK_FALSE(ui::comfort_action("galaxy-map", letter('b'), on));
+    CHECK_FALSE(ui::comfort_action("star-system-popup", letter('b'), on));
     const ComfortFeatures classic = ComfortFeatures::none();
     CHECK_FALSE(ui::comfort_action("galaxy-map", letter('j'), classic));
+    CHECK_FALSE(ui::comfort_action("galaxy-map", letter('b'), classic));
 }

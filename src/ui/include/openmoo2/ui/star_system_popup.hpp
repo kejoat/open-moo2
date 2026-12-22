@@ -217,6 +217,16 @@ public:
     };
     void set_map_hooks(MapHooks hooks) { map_ = std::move(hooks); }
 
+    // A strip outside the box with something of the Remake (the player's note of the star, #304). Unset = none.
+    struct Footer {
+        render::Rect rect{};  // in the box's own frame
+        std::function<void(Surface&)> draw{};
+        std::function<Transition()> open{};  // a left click on it, or its key
+    };
+    void set_footer(Footer footer) { footer_ = std::move(footer); }
+    [[nodiscard]] Transition open_footer() { return footer_.open ? footer_.open() : Transition::stay(); }
+    [[nodiscard]] render::Point origin() const noexcept { return origin_; }
+
     [[nodiscard]] std::string_view name() const noexcept override { return "star-system-popup"; }
     [[nodiscard]] ScreenHelp help() const override { return help::map_popup(canvas_width(), frame_x()); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
@@ -238,6 +248,7 @@ private:
     bool close_held_ = false;  // the left button went down on CLOSE
     bool close_lit_ = false;   // ... and the pointer is on it
     MapHooks map_{};
+    Footer footer_{};
     PassClock passes_{};
     PopupHover hover_{};
 };

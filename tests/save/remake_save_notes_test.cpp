@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The notes on the map in the Remake save (#304, section `note`): written and read back, absent without notes.
+#include <catch2/catch_test_macros.hpp>
+
+#include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/sidecar.hpp"
+#include "synthetic_save.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::save;
+
+namespace {
+
+RemakeSave game(std::vector<std::string> notes) {
+    auto parsed = parse_save(test::synthetic_galaxy_save_bytes(3), "s.gam");
+    REQUIRE(parsed.has_value());
+    parsed->header.header_u32_0 = kFormatVersion;
+    for (Colony& c : parsed->colonies) {
+        c.owner = kColonyFreeOwner;
+        c.raw[0] = kColonyFreeOwner;
+    }
+    parsed->header.colony_slot_high_water = 10;
+    parsed->header.description = "Synthetic, test";
+    Sidecar settings;
+    settings.mode = SidecarMode::modern;
+    settings.remake_version = "0.4.2";
+    settings.rules_hash = std::string(64, 'a');
+    settings.map_notes = std::move(notes);
+    auto r = from_original_save(*parsed, settings, kOriginNewGame, "", "s.gam");
+    REQUIRE(r.has_value());
+    return *r;
+}
+
+}  // namespace
+
+TEST_CASE("remake save: the notes on the map are kept", "[save][notes]") {
+    const std::vector<std::string> lines{"@0", "3 attack Grüße", "@1", "4 own"};
+    const RemakeSave save = game(lines);
+    const auto bytes = serialize_remake_save(save, "n.omsave");
+    INFO((bytes ? std::string{} : bytes.error().message));
+    REQUIRE(bytes.has_value());
+    const auto read = parse_remake_save(*bytes, "n.omsave");
+    REQUIRE(read.has_value());
+    CHECK(read->map_notes == lines);
+    CHECK(read->unknown_sections.empty());
+    CHECK(remake_settings_sidecar(*read).map_notes == lines);
+
+    const auto none = serialize_remake_save(game({}), "n.omsave");
+    REQUIRE(none.has_value());
+    CHECK(none->size() < bytes->size());
+    CHECK(parse_remake_save(*none, "n.omsave")->map_notes.empty());
+
+    RemakeSave bad = save;
+    bad.map_notes = {std::string("a\x01", 2)};
+    CHECK_FALSE(serialize_remake_save(bad, "n.omsave").has_value());
+}

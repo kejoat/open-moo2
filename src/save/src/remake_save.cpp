@@ -448,6 +448,12 @@ private:
             }
             return message_log(s);
         }
+        if (tag == "note") {
+            if (auto e = once(s, seen_note_)) {
+                return e;
+            }
+            return map_notes(s);
+        }
         if (tag == "bwai") {
             if (auto e = once(s, seen_bwai_)) {
                 return e;
@@ -786,6 +792,30 @@ private:
         return std::nullopt;
     }
 
+    // The notes on the map (#304): UTF-8 lines like the log's; what a line means is the reader's (core/map_notes.hpp).
+    std::optional<RemakeError> map_notes(const Section& s) {
+        if (s.payload.size() > kRemakeMaxTextSection) {
+            return err(RemakeErrorCode::too_large, s.at,
+                       std::format("map notes of {} bytes, at most {}", s.payload.size(), kRemakeMaxTextSection));
+        }
+        const std::string_view text(reinterpret_cast<const char*>(s.payload.data()),  // NOLINT(*-reinterpret-cast)
+                                    s.payload.size());
+        std::size_t pos = 0;
+        while (pos < text.size()) {
+            const std::size_t eol = std::min(text.find('\n', pos), text.size());
+            const std::string_view line = text.substr(pos, eol - pos);
+            pos = eol + 1;
+            if (line.empty()) {
+                continue;
+            }
+            if (!is_log_line(line) || !decode_utf8(line)) {
+                return err(RemakeErrorCode::bad_value, s.at, "map notes: a line is not printable UTF-8 text");
+            }
+            out_.map_notes.emplace_back(line);
+        }
+        return std::nullopt;
+    }
+
     // Printable ASCII lines as the journal's; what a line means is the reader's (core/build_lists.hpp).
     std::optional<RemakeError> build_waits(const Section& s) {
         if (s.payload.size() > kRemakeMaxTextSection) {
@@ -817,7 +847,7 @@ private:
     std::vector<Section> sections_{};
     RemakeSave out_{};
     bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false, seen_mlog_ = false,
-         seen_bwai_ = false;
+         seen_bwai_ = false, seen_note_ = false;
 };
 
 // ---- writing ----
@@ -966,6 +996,9 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         e = e ? e
               : check(is_log_line(line) && decode_utf8(line), name, "a message log line is not printable UTF-8 text");
     }
+    for (const std::string& line : save.map_notes) {
+        e = e ? e : check(is_log_line(line) && decode_utf8(line), name, "a map note line is not printable UTF-8 text");
+    }
     for (const std::string& line : save.build_waits) {
         e = e ? e : check(is_wait_line(line), name, "a line of waiting build items is not printable ASCII");
     }
@@ -1110,6 +1143,19 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         }
         w.section(out, "mlog", log);
     }
+    if (!save.map_notes.empty()) {
+        std::string notes;
+        for (const std::string& line : save.map_notes) {
+            notes += line;
+            notes += '\n';
+        }
+        if (notes.size() > kRemakeMaxTextSection) {
+            return Unexpected{
+                make_error(RemakeErrorCode::too_large, name, 0,
+                           std::format("map notes of {} bytes, at most {}", notes.size(), kRemakeMaxTextSection))};
+        }
+        w.section(out, "note", notes);
+    }
     if (!save.build_waits.empty()) {
         std::string waits;
         for (const std::string& line : save.build_waits) {
@@ -1121,7 +1167,7 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     for (const RemakeSection& s : save.unknown_sections) {
         const std::string tag = tag_text(s.tag);
         if (!std::ranges::all_of(s.tag, is_tag_char) || is_critical(s.tag) || tag == "jrnl" || tag == "mlog" ||
-            tag == "bwai") {
+            tag == "bwai" || tag == "note") {
             return Unexpected{make_error(RemakeErrorCode::bad_value, name, 0,
                                          std::format("kept section \"{}\" is not an ancillary section", tag))};
         }
@@ -1167,6 +1213,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.meta.rules_hash = settings->rules_hash;
         out.journal = settings->journal;
         out.message_log = settings->message_log;
+        out.map_notes = settings->map_notes;
         out.build_waits = settings->build_waits;
         out.invader_prices = settings->invader_prices;
     }
@@ -1324,6 +1371,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.rules_hash = save.meta.rules_hash;
     sc.journal = save.journal;
     sc.message_log = save.message_log;
+    sc.map_notes = save.map_notes;
     sc.build_waits = save.build_waits;
     sc.invader_prices = save.invader_prices;
     return sc;
