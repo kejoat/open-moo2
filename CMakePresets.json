@@ -21,7 +21,8 @@
     { "name": "windows-debug", "displayName": "Windows MSVC Debug", "inherits": "windows-base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
     { "name": "windows-release", "displayName": "Windows MSVC Release", "inherits": "windows-base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" } },
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO": "/debug /INCREMENTAL:NO" } },
     { "name": "windows-asan", "displayName": "Windows MSVC Debug + AddressSanitizer", "inherits": "windows-base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "OPENMOO2_SANITIZE": "address" } },
     {
