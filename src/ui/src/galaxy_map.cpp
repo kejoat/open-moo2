@@ -696,8 +696,14 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
         const std::size_t frames = art.black_hole_frames[step];
         const std::size_t frame = frames == 0 ? 0 : (viewport.black_hole_frame + hole_ordinal++) % frames;
         if (frames != 0 && art.black_holes[step][frame]) {
+            const render::Point c = viewport.to_screen(s.x, s.y);
+            // While measuring the original shows the frame before under the current one (verified, galaxy-map.md).
+            const std::size_t before = (frame + frames - 1) % frames;
+            if (viewport.measuring && art.black_holes[step][before]) {
+                surface.draw(*art.black_holes[step][before], centred(*art.black_holes[step][before], c));
+            }
             const render::Sprite& sprite = *art.black_holes[step][frame];
-            surface.draw(sprite, centred(sprite, viewport.to_screen(s.x, s.y)));
+            surface.draw(sprite, centred(sprite, c));
         }
     }
     if (!viewport.measuring) {
@@ -1214,6 +1220,7 @@ Transition GalaxyMapScreen::tick() {
         start_prompt_ = nullptr;
         return prompt(*this);
     }
+    turn_picture_ = true;
     if (turn_demand_ && turn_demand_()) {
         turn_demand_ = nullptr;
         return press_turn();
@@ -1284,7 +1291,7 @@ void GalaxyMapScreen::draw(Surface& surface) {
         view_.values = values_source_();
     }
     viewport_.marks.box_star = box_above() ? box_above()->star : std::nullopt;
-    viewport_.turn_button = !disabled_by_box();
+    viewport_.turn_button = turn_picture_ && !disabled_by_box();
     viewport_.lines_below_nebulae = renewed_by_box();
     viewport_.measuring = disabled_by_box() && box_above();  // only F9 does both
     if (art_) {

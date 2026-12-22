@@ -260,7 +260,7 @@ afterwards; on the other kinds nothing happens. CLOSE, ESC and a click outside t
 | films of battles (guardian beaten, planet destroyed, monster bombing a colony; [`videos.md`](videos.md)) | after the battle report of the battle (or after the destroy choice): the film, then for the guardian the box with the technologies gained; a monster bombing is followed by a bombing report box | the film (key or left click ends it) and the guardian's box (`event_film`, `ui::ScreenChain`, #260), *verified* live in Classic and Remake, with English and German data; the monster's bombing report box is not made yet |
 | all records of section 4 | queue and list | the same records; the queue is written into the saved game like the original's (`save/message_queue.hpp`), the list is `ui::TurnSummaryScreen` |
 | switches of section 4 (settings +0: the list never opens by itself, +0xC: fewer records open it) | yes | the same, on the settings page of the GAME menu (#236); the information screen lists every record (#237) |
-| map behind the list and the wave's film | without the picture of the TURN button that the main screen draws over the frame | drawn with it: three pixels at (544, 443) differ, the only ones outside the pointer |
+| map behind the windows | without the picture of the TURN button that the main screen draws over the frame, except behind the spies' notices | the same (`GalaxyMapScreen::set_turn_picture`, #235) |
 
 The turn creates a record as an effect `message` (`empire, kind, priority, bytes 2 .. 9`); the front end adds the 1 April record and stores
 all of them in the save's queue.

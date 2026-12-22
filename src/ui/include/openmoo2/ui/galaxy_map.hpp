@@ -271,6 +271,13 @@ public:
     void set_start_prompt(StartPrompt prompt) { start_prompt_ = std::move(prompt); }
     [[nodiscard]] bool has_start_prompt() const noexcept { return static_cast<bool>(start_prompt_); }
 
+    // Whether the map draws its picture of the TURN button. The original's main screen does so, but the windows after a
+    // turn, the dialogs of a battle and the name prompt of a new game open before it has run: they stand over a map
+    // with the frame's own picture (docs/re/galaxy-map.md "TURN button"). True again when the map ticks without a
+    // prompt.
+    void set_turn_picture(bool shown) noexcept { turn_picture_ = shown; }
+    [[nodiscard]] bool turn_picture() const noexcept { return turn_picture_; }
+
     // What a left click on a star does (the star's table index and its screen position): the app opens the star system
     // popup. Without a handler a click on a star only logs it.
     using StarHandler = std::function<Transition(std::size_t star, render::Point star_screen)>;
@@ -416,6 +423,7 @@ private:
         }
     }
     StartPrompt start_prompt_{};
+    bool turn_picture_ = true;
     StarHandler star_handler_{};
     ColoniesHandler colonies_handler_{};
     std::function<Transition()> game_handler_{};
