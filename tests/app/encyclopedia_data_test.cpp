@@ -55,6 +55,14 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                 CHECK_FALSE(page.name.empty());
                 CHECK_FALSE(page.key.empty());
                 CHECK_FALSE(page.text.empty());
+                const std::string other = session.assets->language() == 1 ? " BC" : " MC";
+                const bool own = page.area == ui::BookArea::rules;  // the other texts are the game's
+                CHECK_FALSE((own && page.text.find(other) != std::string::npos));
+                for (const ui::BookFact& fact : page.facts) {
+                    INFO(fact.label << " " << fact.value);
+                    CHECK(fact.value.find(other) == std::string::npos);
+                    CHECK_FALSE((page.area == ui::BookArea::ship_parts && fact.value.starts_with("0")));  // free
+                }
                 for (const ui::BookLink& link : page.links) {
                     CHECK(link.page < b.pages.size());
                     CHECK(link.page != i);
