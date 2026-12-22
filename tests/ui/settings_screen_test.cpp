@@ -98,6 +98,9 @@ TEST_CASE("settings: every row of the table is complete", "[ui][settings]") {
             CHECK_FALSE(r.action.empty());
             continue;
         }
+        if (r.topic == "monitor" && r.kind == SettingKind::volume) {
+            continue;  // 0 to start with, and a change also changes the preset: tested on its own (#307)
+        }
         // A click changes exactly this value, and stepping back restores it.
         ComfortSettings v;
         CHECK(ui::step_setting(v, r, r.kind == SettingKind::volume ? -1 : 0));
