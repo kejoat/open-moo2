@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The lines the battle step of a turn leaves in the message log (#293): what its windows told is gone after a click.
+#include <string>
+
+#include "battle_questions.hpp"
+
+namespace openmoo2::app {
+
+// One line each for an attack on a human, a battle's report, a bombing and an invasion; other questions leave none.
+// Own sentences; `place` is the name the window prints. With several humans at one computer the line goes into the logs
+// of the humans who took part (an attack: the one who is attacked), never into another one's.
+void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile& game, const std::string& place);
+
+// Where the question's battle is: the colony slot and the star, -1 = none.
+struct BattlePlace {
+    int colony = -1;
+    int star = -1;
+};
+[[nodiscard]] BattlePlace battle_place_of(const BattleQuestion& q);
+// True for the questions that leave a line.
+[[nodiscard]] bool leaves_log_line(const BattleQuestion& q) noexcept;
+
+}  // namespace openmoo2::app

@@ -39,6 +39,23 @@ one empire that is played (`Session::viewer`):
   as known (`note_known_fleets`), so the first turn after loading tells only fleets that came after.
 - Collection runs at the end of `end_turn`, before the save is written, only while the log or a run needs it.
 
+### Battles inside a turn
+
+A turn stops in its battle step for the questions of a battle. The player clicks these windows away before the turn ends,
+so their lines are written when the window opens (`app/src/battle_log.*`), all of the kind "fleets":
+
+| Window | Line | A click leads to |
+|---|---|---|
+| the player is attacked | who attacks him and where | the star (the colony may be lost a moment later) |
+| the battle report | the sides, the winner, the ships lost | his colony there, else the star |
+| his colony is bombed, or he bombs one | the colony and the attacker | his colony, else the star |
+| an invasion | the attacker, taken / lost / held / failed as seen by the reader | the colony when it is his now, else the star |
+
+- A place is only set when the reader knows it (see "Places").
+- **Hot seat**: the line goes only to the humans who took part, each with the words for his side, into the log in his own
+  drawer (or the session's, when he sits at the computer). An attack is told to the attacked human only.
+- The questions themselves (attack or not, bomb or invade) leave no line.
+
 ## Places (what the player may know)
 
 A message has a place only when the player knows it at that moment: a star when it is explored or its name shows on the
@@ -136,6 +153,7 @@ file keys `message_log`, `run_turns`, `stop_*`, `log_keep`, `run_limit` ([`setti
 | kinds, the log, its lines | `core/message_log.*` |
 | switches, limits | `core/comfort_features.hpp` (`kComfortFlags`, `log_keep`, `run_limit`) |
 | events of a turn, stop reasons | `app/turn_events.*`, `app/run_state.hpp` |
+| lines of the battle step | `app/src/battle_log.*` |
 | run, window of the log | `app/src/run_turns.*` |
 | the windows | `ui/message_log_screen.*`, `ui/run_status_screen.*` |
 | save | `save/remake_save.*` (`mlog`), `Sidecar::message_log` |
@@ -143,5 +161,5 @@ file keys `message_log`, `run_turns`, `stop_*`, `log_keep`, `run_limit` ([`setti
 ## Tests
 
 `tests/core/message_log_test.cpp`, `tests/ui/message_log_screen_test.cpp`, `tests/ui/comfort_keys_log_test.cpp`,
-`tests/save/remake_save_log_test.cpp`, `tests/app/run_turns_test.cpp`, and with the player's data
+`tests/save/remake_save_log_test.cpp`, `tests/app/run_turns_test.cpp`, `tests/app/battle_log_test.cpp`, and with the player's data
 `tests/app/turn_events_data_test.cpp` (the events of real turns equal the windows, a run equals single turns byte for byte).
