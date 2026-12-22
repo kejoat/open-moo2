@@ -209,7 +209,7 @@ render::Rect rules_button_rect(std::size_t index) noexcept {
     return {index == 0 ? 64 : 484, kButtonY, kButtonWidth, kButtonHeight};
 }
 render::Rect rules_galaxy_rect() noexcept {
-    return {(rules_button_rect(0).x + rules_button_rect(1).x) / 2, kButtonY, kButtonWidth, kButtonHeight};
+    return console_middle_button();
 }
 TextLook rules_option_look(const formats::Vga6Palette& palette, bool taken, bool pointed) {
     return option_look(palette, taken ? Look::taken : Look::free, pointed);
@@ -638,6 +638,9 @@ void RulesScreen::draw(Surface& s) {
     draw_list(painter);
     draw_explanation(painter);
     draw_scroll_bar(s, art.scroll, scroller_);
+    if (buttons_.count() > 2) {
+        draw_console_slot(painter);
+    }
     for (std::size_t i = 0; i < buttons_.count(); ++i) {
         const std::string_view label = i == 0 ? tx.back : (i == 1 ? tx.accept : tx.galaxy);
         draw_button(painter, art.button, buttons_.rect(i), label, buttons_.held() == i, true);

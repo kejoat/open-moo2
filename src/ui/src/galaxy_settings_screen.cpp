@@ -41,11 +41,7 @@ render::Rect galaxy_step_rect(std::size_t setting, std::size_t step) noexcept {
             kRowTop + static_cast<std::int32_t>(setting) * kRowPitch, kStepWidth, kRowHeight};
 }
 render::Rect galaxy_button_rect(std::size_t index) noexcept {
-    const render::Rect back = rules_button_rect(0);
-    if (index == 1) {
-        return {(back.x + rules_button_rect(1).x) / 2, back.y, back.w, back.h};
-    }
-    return rules_button_rect(index == 0 ? 0 : 1);
+    return index == 1 ? console_middle_button() : rules_button_rect(index == 0 ? 0 : 1);
 }
 
 GalaxySettingsScreen::GalaxySettingsScreen(std::shared_ptr<const ConsoleArt> art, std::vector<std::string> enabled,
@@ -228,6 +224,7 @@ void GalaxySettingsScreen::draw(Surface& surface) {
     for (std::size_t i = 0; i < lines.size() && i < kHelpLines; ++i) {
         painter.line(text, {kNameX, kHelpTop + kHelpPitch + 3 + static_cast<std::int32_t>(i) * kHelpPitch}, lines[i]);
     }
+    draw_console_slot(painter);
     const std::array<Bilingual, 3> labels{kBack, kOriginal, kAccept};
     for (std::size_t i = 0; i < buttons_.count(); ++i) {
         draw_button(painter, art.button, buttons_.rect(i), labels[i].in(language_), buttons_.held() == i, true);
