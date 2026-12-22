@@ -59,7 +59,8 @@ TEST_CASE("tactical screen: the screen equals DOSBox captures of the original (n
     std::string line;
     int checked = 0;
     while (std::getline(cases, line)) {
-        if (line.empty() || line[0] == '#' || line.rfind("anim ", 0) == 0) {  // anim: tactical_anim_test.cpp
+        if (line.empty() || line[0] == '#' || line.starts_with("anim ") || line.starts_with("battle ")) {
+            // anim, battle: tactical_anim_test.cpp
             continue;
         }
         std::stringstream words(line);
