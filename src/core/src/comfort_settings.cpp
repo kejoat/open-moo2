@@ -7,6 +7,8 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/core/tutorial.hpp"
+
 namespace openmoo2 {
 namespace {
 
@@ -202,6 +204,10 @@ ComfortParse parse_comfort_settings(std::string_view text) {
             flag(s.overlays.arrivals);
         } else if (key == "overlay_list_growth") {
             flag(s.overlays.list_growth);
+        } else if (key == "tutorial_offered") {
+            flag(s.tutorial_offered);
+        } else if (key == "tutorial_step") {
+            number(s.tutorial_step, 0, static_cast<int>(kTutorialSteps) - 1);
         } else if (key == "autosave_slots") {
             number(s.comforts.autosave_slots, kAutosaveSlotsMin, kAutosaveSlotsMax);
         } else if (key == "log_keep") {
@@ -267,6 +273,10 @@ std::string format_comfort_settings(const ComfortSettings& s) {
     for (const ComfortFlag& f : kComfortFlags) {
         more += std::format("# {}\n{} = {}\n", f.help_english, f.key, b(s.comforts.*(f.member)));
     }
+    more += std::format(
+        "# The tutorial: whether it was offered at the first start, and the step it stands at (0 to {}).\n"
+        "tutorial_offered = {}\ntutorial_step = {}\n",
+        kTutorialSteps - 1, b(s.tutorial_offered), s.tutorial_step);
     more += std::format("# How many files auto_save_every_turn keeps, {} to {}.\nautosave_slots = {}\n",
                         kAutosaveSlotsMin, kAutosaveSlotsMax, s.comforts.autosave_slots);
     more += std::format("# How many messages the log keeps, {} to {}.\nlog_keep = {}\n", kLogKeepMin, kLogKeepMax,

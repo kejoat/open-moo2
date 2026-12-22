@@ -57,7 +57,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | Battle forecast before an attack | #303 (**built**, [`battle-forecast.md`](battle-forecast.md)) | 1.0 |
 | Own notes on the map | #304 (**built**, [`find-and-notes.md`](find-and-notes.md)) | 1.0 |
 | Encyclopedia with a technology tree | #305 (**built**, [`encyclopedia.md`](encyclopedia.md)) | 1.0 |
-| Tutorial for new players | #306 | 1.0 |
+| Tutorial for new players | #306 (**built**, [`tutorial.md`](tutorial.md)) | 1.0 |
 | Look of an old monitor (scanlines, glow, curve) | #307 | 1.0 |
 | Gamepad, Steam Deck and touch | #308 | X.X |
 | Achievements and challenges | #309 | X.X |
