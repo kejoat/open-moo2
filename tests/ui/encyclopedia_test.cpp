@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The encyclopedia (#305): the book's lists and search, the window's links, history and keys, the key and the switch.
+// No game data: without pictures the window works the same and draws nothing.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+
+#include "openmoo2/ui/comfort_keys.hpp"
+#include "openmoo2/ui/encyclopedia_screen.hpp"
+#include "openmoo2/ui/key_map.hpp"
+
+using namespace openmoo2;
+using Kind = ui::Transition::Kind;
+using Area = ui::BookArea;
+
+namespace {
+
+ui::InputEvent key(ui::Key k, char c = 0, bool shift = false) {
+    ui::InputEvent e;
+    e.key = k;
+    e.character = c;
+    e.shift = shift;
+    return e;
+}
+
+std::shared_ptr<const ui::Book> book() {
+    auto b = std::make_shared<ui::Book>();
+    b->pages = {{.area = Area::technologies, .name = "Beta Drive", .key = "Beta Drive", .record = 7},
+                {.area = Area::technologies, .name = "Alpha Beam", .key = "Alpha Beam", .record = 9},
+                {.area = Area::buildings, .name = "Alpha Hall", .key = "Alpha Hall", .record = 7},
+                {.area = Area::planets, .name = "Zeta", .key = "Zeta", .record = 339},
+                {.area = Area::planets, .name = "Gramm", .key = "Gramm", .record = 340}};
+    b->pages[0].links = {{"Alpha Hall", 2}};
+    return b;
+}
+
+}  // namespace
+
+TEST_CASE("encyclopedia: areas are sorted by name where the data has no order of its own", "[ui][book]") {
+    const auto b = book();
+    CHECK(b->in_area(Area::technologies) == std::vector<std::size_t>{1, 0});
+    CHECK(b->in_area(Area::planets) == std::vector<std::size_t>{3, 4});
+    CHECK(b->in_area(Area::rules).empty());
+    CHECK(b->matches("alpha") == std::vector<std::size_t>{1, 2});
+    CHECK(b->matches("am") == std::vector<std::size_t>{1, 4});
+    CHECK(b->page_of_record(7) == 0);
+    CHECK(b->page_of_record(339) == 3);
+    CHECK_FALSE(b->page_of_record(0));
+    CHECK_FALSE(b->page_of_record(100));
+}
+
+TEST_CASE("encyclopedia: links, back and search", "[ui][book]") {
+    ui::EncyclopediaScreen s(nullptr, book(), Language::english);
+    CHECK(s.page() == 1);  // the first of the list
+    s.open(0);
+    s.open(book()->pages[0].links[0].page);
+    CHECK(s.page() == 2);
+    CHECK(s.area() == Area::buildings);
+    CHECK(s.handle(key(ui::Key::left)).kind == Kind::stay);
+    CHECK(s.page() == 0);
+    CHECK(s.area() == Area::technologies);
+    CHECK(s.handle(key(ui::Key::backspace)).kind == Kind::stay);
+    CHECK(s.page() == 1);
+    CHECK(s.handle(key(ui::Key::left)).kind == Kind::pop);  // nothing left to go back to
+
+    s.handle(key(ui::Key::character, 'z'));
+    CHECK(s.query() == "z");
+    CHECK(s.shown() == std::vector<std::size_t>{3});
+    CHECK(s.page() == 3);
+    s.handle(key(ui::Key::backspace));
+    CHECK(s.query().empty());
+    CHECK(s.handle(key(ui::Key::escape)).kind == Kind::pop);
+}
+
+TEST_CASE("encyclopedia: opens at the page of a record, Tab goes through the areas", "[ui][book]") {
+    ui::EncyclopediaScreen s(nullptr, book(), Language::german, 4);
+    CHECK(s.page() == 4);
+    CHECK(s.area() == Area::planets);
+    s.handle(key(ui::Key::tab));
+    CHECK(s.area() == Area::races);
+    CHECK(s.shown().empty());
+    s.handle(key(ui::Key::tab, 0, true));
+    CHECK(s.area() == Area::planets);
+}
+
+TEST_CASE("encyclopedia: the parts stand inside the canvas, wider with it", "[ui][book]") {
+    for (const std::int32_t width : {640, 854, 1120}) {
+        const ui::EncyclopediaLayout l = ui::encyclopedia_layout(width);
+        CHECK(l.panel.rect().x >= 0);
+        CHECK(l.panel.rect().x + l.panel.rect().w <= width);
+        CHECK(l.list.x + l.list.w < l.page.x);
+        CHECK(l.page.x + l.page.w <= l.page_bar.x);
+        CHECK(l.page_bar.x + l.page_bar.w < width);
+        CHECK(l.page.y + l.page.h <= l.back.y);
+        CHECK(l.back.x + l.back.w < l.tree.x);
+        CHECK(l.page.w >= 300);
+    }
+}
+
+TEST_CASE("encyclopedia: H on the map and over a help box, not with the switch off", "[ui][book][keys]") {
+    const ui::InputEvent h = key(ui::Key::character, 'h');
+    const ComfortFeatures on;
+    for (const char* screen : {"galaxy-map", "colony", "help-box", "research-help"}) {
+        CHECK(ui::comfort_action(screen, h, on) == ui::ComfortAction::encyclopedia);
+        CHECK_FALSE(ui::comfort_action(screen, h, ComfortFeatures::none()));
+    }
+    CHECK_FALSE(ui::comfort_action("encyclopedia", h, on));  // typing there
+    CHECK_FALSE(ui::comfort_action("find", h, on));
+    KeyBindings bindings;
+    const auto seen = ui::apply_key_bindings("encyclopedia", h, bindings);  // unchanged while typing
+    REQUIRE(seen);
+    CHECK(seen->character == 'h');
+}

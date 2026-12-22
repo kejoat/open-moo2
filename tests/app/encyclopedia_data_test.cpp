@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Data-gated (#305): the book made from the player's own data has every area, every page a name and a text, links that
+// lead somewhere, and every page can be drawn at 640 columns and wider. Runs when MOO2_LBX_DIR names the data folder;
+// with OPENMOO2_BOOK_DUMP set, chosen pages are written there as pictures (git-ignored folders only).
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
+#include <vector>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/encyclopedia.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/ui/encyclopedia_screen.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    for (const Language language : {Language::english, Language::german}) {
+        session.language = language;
+        auto book = app::make_book(session);
+        INFO((book ? std::string{} : book.error()));
+        REQUIRE(book.has_value());
+        const ui::Book& b = **book;
+        CHECK(b.in_area(ui::BookArea::technologies).size() > 190);
+        CHECK(b.in_area(ui::BookArea::buildings).size() == 47);
+        CHECK(b.in_area(ui::BookArea::ship_parts).size() > 80);
+        CHECK(b.in_area(ui::BookArea::planets).size() == 4);
+        CHECK(b.in_area(ui::BookArea::races).size() == 13);
+        CHECK(b.in_area(ui::BookArea::abilities).size() == 35);
+        CHECK(b.in_area(ui::BookArea::how_to).size() == 16);
+        CHECK(b.in_area(ui::BookArea::rules).size() == 6);
+        auto art = ui::load_metal_art(*session.assets);
+        REQUIRE(art.has_value());
+        ui::EncyclopediaScreen screen(*art, *book, language);
+        for (const std::int32_t width : {640, 854}) {
+            screen.set_canvas_width(width);
+            ui::Surface surface;
+            surface.set_width(width);
+            for (std::size_t i = 0; i < b.pages.size(); ++i) {
+                const ui::BookPage& page = b.pages[i];
+                INFO("page " << i << " of record " << page.record);
+                CHECK_FALSE(page.name.empty());
+                CHECK_FALSE(page.key.empty());
+                CHECK_FALSE(page.text.empty());
+                for (const ui::BookLink& link : page.links) {
+                    CHECK(link.page < b.pages.size());
+                    CHECK(link.page != i);
+                }
+                screen.open(i);
+                screen.draw(surface);
+            }
+        }
+    }
+}

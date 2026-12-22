@@ -31,6 +31,7 @@ struct ComfortFeatures {
     bool map_notes = true;         // the player's own notes on the map (#304)
     bool scouts = true;            // a key lets ships explore by themselves (#301)
     bool battle_forecast = false;  // how a battle would probably end, before the attack (#303)
+    bool encyclopedia = true;      // H opens the encyclopedia and the technology tree (#305)
     // Off by default: they show something the player did not ask for.
     bool turn_warning = false;  // a question before ending a turn with idle colonies or without a research project
     bool tooltips = false;      // a short explanation when the pointer rests on a picture without a text
@@ -63,6 +64,7 @@ struct ComfortFeatures {
                 .map_notes = false,
                 .scouts = false,
                 .battle_forecast = false,
+                .encyclopedia = false,
                 .turn_warning = false,
                 .tooltips = false,
                 .autosave_slots = kAutosaveSlotsMin,
@@ -92,7 +94,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 22> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 23> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; F1 shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; F1 zeigt die Liste der Tasten."},
@@ -113,6 +115,9 @@ inline constexpr std::array<ComfortFlag, 22> kComfortFlags{{
     {"find_by_name", &ComfortFeatures::find_by_name, "Find by name", "Nach Namen suchen",
      "J on the galaxy map: type a name of a star, colony, fleet or leader and go there.",
      "J auf der Sternenkarte: Namen von Stern, Kolonie, Flotte oder Anführer tippen und hinspringen."},
+    {"encyclopedia", &ComfortFeatures::encyclopedia, "Encyclopedia", "Enzyklopädie",
+     "H, or a button below a help box: technologies, buildings, ship parts, races and a technology tree.",
+     "H oder ein Knopf unter einem Hilfefenster: Technologien, Gebäude, Schiffsteile, Völker, Forschungsbaum."},
     {"map_notes", &ComfortFeatures::map_notes, "Notes on the map", "Notizen auf der Karte",
      "Your own sign and text at a star: B in the star's box; B on the map lists them.",
      "Eigenes Zeichen und Text an einem Stern: B im Sternfenster; B auf der Karte zeigt die Liste."},

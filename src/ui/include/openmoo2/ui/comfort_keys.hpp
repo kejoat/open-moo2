@@ -40,6 +40,7 @@ enum class ComfortAction : std::uint8_t {
     notes,             // the list of the player's notes (#304)
     star_note,         // the note of the star whose box is open (#304)
     explore,           // the marked ships explore by themselves, or stop (#301)
+    encyclopedia,      // the encyclopedia, at the page of an open help box (#305)
 };
 
 // True for the screens of a running game that close with Escape and leave nothing unfinished: the galaxy map, the lists

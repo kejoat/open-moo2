@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The encyclopedia (#305, docs/design/encyclopedia.md) in the look of the original's dialogs: at the left a search
+// line, the areas and the pages of the chosen one, at the right the page with its picture, numbers, text and links.
+// It uses the whole canvas. It knows neither the game nor the player: the app hands in the book.
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/encyclopedia_book.hpp"
+#include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// Where the parts stand on a canvas `width` columns wide.
+struct EncyclopediaLayout {
+    MetalPanel panel{};
+    render::Rect search{};
+    render::Rect areas{};  // kBookAreaCount rows
+    render::Rect list{};   // the rows of the pages
+    render::Rect entry_bar{};
+    render::Rect page{};  // the page's rows
+    render::Rect page_bar{};
+    render::Rect back{};
+    render::Rect tree{};
+    render::Rect close{};
+    std::size_t list_rows = 0;
+    std::size_t page_rows = 0;
+};
+[[nodiscard]] EncyclopediaLayout encyclopedia_layout(std::int32_t width) noexcept;
+inline constexpr std::int32_t kBookRow = 15;   // a row of the lists
+inline constexpr std::int32_t kBookLine = 13;  // a line of a page
+
+class EncyclopediaScreen final : public Screen {
+public:
+    // `tree` opens the technology tree (null = no button). `start` = the page shown first; none = the first one.
+    EncyclopediaScreen(std::shared_ptr<const MetalArt> art, std::shared_ptr<const Book> book, Language language,
+                       std::optional<std::size_t> start = std::nullopt, std::function<Transition()> tree = nullptr);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "encyclopedia"; }
+    [[nodiscard]] bool wide() const noexcept override { return true; }
+    Transition handle(const InputEvent& event) override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] const Book& book() const noexcept { return *book_; }
+    [[nodiscard]] std::optional<std::size_t> page() const noexcept { return page_; }
+    [[nodiscard]] BookArea area() const noexcept { return area_; }
+    [[nodiscard]] const std::string& query() const noexcept { return query_; }
+    [[nodiscard]] const std::vector<std::size_t>& shown() const noexcept { return shown_; }
+    [[nodiscard]] std::size_t page_scroll() const noexcept { return page_scroll_.first(); }
+    // The place of the link `n` of the shown page, when its row is in sight (known after a draw).
+    [[nodiscard]] std::optional<render::Rect> link_rect(std::size_t n) const;
+    void open(std::size_t page);  // as a link does: the shown page goes into the history
+
+protected:
+    void canvas_changed() override;
+
+private:
+    struct Row {
+        enum class Kind : std::uint8_t { title, fact, text, heading, link, gap };
+        Kind kind = Kind::gap;
+        std::string first{};   // label of a fact, else the line
+        std::string second{};  // value of a fact
+        std::size_t link = 0;
+    };
+    void refilter();
+    void show(std::size_t page);  // without history
+    void choose_area(BookArea area);
+    Transition back();
+    Transition key(const InputEvent& event);
+    void layout_rows(const NativePainter& painter);
+    [[nodiscard]] std::optional<std::size_t> list_row_at(render::Point at) const noexcept;
+    [[nodiscard]] std::optional<BookArea> area_at(render::Point at) const noexcept;
+    [[nodiscard]] std::optional<std::size_t> link_at(render::Point at) const noexcept;
+    [[nodiscard]] render::Rect row_rect(std::size_t visible) const noexcept;
+
+    std::shared_ptr<const MetalArt> art_;
+    std::shared_ptr<const Book> book_;
+    Language language_;
+    std::function<Transition()> tree_;
+    EncyclopediaLayout layout_;
+    ButtonRow buttons_;
+    ListScroller list_scroll_;
+    ListScroller page_scroll_;
+    BookArea area_ = BookArea::technologies;
+    std::string query_{};
+    std::vector<std::size_t> shown_{};
+    std::size_t focus_ = 0;
+    std::optional<std::size_t> page_{};
+    std::vector<std::size_t> history_{};
+    std::vector<Row> rows_{};
+    bool stale_ = true;  // the rows need laying out again
+};
+
+}  // namespace openmoo2::ui

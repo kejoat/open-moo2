@@ -56,7 +56,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | Undo the last order | #302 | 1.0 |
 | Battle forecast before an attack | #303 (**built**, [`battle-forecast.md`](battle-forecast.md)) | 1.0 |
 | Own notes on the map | #304 (**built**, [`find-and-notes.md`](find-and-notes.md)) | 1.0 |
-| Encyclopedia with a technology tree | #305 | 1.0 |
+| Encyclopedia with a technology tree | #305 (**built**, [`encyclopedia.md`](encyclopedia.md)) | 1.0 |
 | Tutorial for new players | #306 | 1.0 |
 | Look of an old monitor (scanlines, glow, curve) | #307 | 1.0 |
 | Gamepad, Steam Deck and touch | #308 | X.X |
@@ -84,6 +84,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | M | the message log (#293) |
 | J | find a star, colony, fleet or leader by name (#298) |
 | B | the own notes on the map; in a star's box the star's note (#304) |
+| H | the encyclopedia, over a help box at its page (#305) |
 | Shift + T | run turns until something wants the player (#294) |
 | Tab | the build screen of the next colony that builds nothing |
 | Shift + Tab | the next own fleet that stands at a star without an order |

@@ -77,6 +77,7 @@ private:
     ui::Screen* back_to_map();
     void open(ui::ComfortAction action);
     void open_help();
+    void open_book();  // the encyclopedia (#305)
     void quick_save();
     void ask_quick_load();
     void jump_to_colony();

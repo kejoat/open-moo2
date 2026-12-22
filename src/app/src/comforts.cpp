@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "openmoo2/app/build_lists.hpp"
+#include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/settings_store.hpp"
@@ -27,9 +28,11 @@
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/message_log_screen.hpp"
+#include "openmoo2/ui/research_help.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/tooltips.hpp"
 
@@ -338,10 +341,32 @@ void Comforts::run(ui::ComfortAction action) {
         case ui::ComfortAction::same_destination:
             send_to_last_destination();
             return;
+        case ui::ComfortAction::encyclopedia:
+            open_book();
+            return;
         default:
             open(action);
             return;
     }
+}
+
+// The page of the help box that is open, which gives way to it; else the first page over the shown screen.
+void Comforts::open_book() {
+    std::size_t record = 0;
+    const auto* box = dynamic_cast<const ui::HelpWindow*>(stack_.top());
+    const auto* research = dynamic_cast<const ui::ResearchHelpBox*>(stack_.top());
+    if (box != nullptr) {
+        record = box->record();
+    } else if (research != nullptr) {
+        record = research->app();
+    }
+    auto screen = open_encyclopedia(session_, static_cast<std::uint16_t>(record));
+    if (!screen) {
+        OPENMOO2_LOG_WARN("app", "{}", screen.error());
+        return;
+    }
+    stack_.request(box != nullptr || research != nullptr ? ui::Transition::replace(std::move(*screen))
+                                                         : ui::Transition::push(std::move(*screen)));
 }
 
 void Comforts::open_help() {

@@ -1,0 +1,458 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/encyclopedia_screen.hpp"
+
+#include <algorithm>
+#include <utility>
+
+#include "metal_list.hpp"
+#include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/text_input.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::int32_t kMargin = 8;
+constexpr std::int32_t kPanelTop = 4;
+constexpr std::int32_t kPanelHeight = 472;
+constexpr std::int32_t kButtonWidth = 110;
+constexpr std::int32_t kGutter = 14;  // between the two halves
+constexpr std::int32_t kMostText = 430;
+constexpr std::size_t kQueryMax = 30;
+constexpr std::int32_t kWheelStep = 3;
+
+constexpr TextLook kTitle{
+    .font = 4, .shade = {30, 30, 33}, .body = {49, 49, 51}, .outline = 1, .outline_colour = {9, 9, 11}};
+
+}  // namespace
+
+EncyclopediaLayout encyclopedia_layout(std::int32_t width) noexcept {
+    EncyclopediaLayout l;
+    l.panel = {{kMargin, kPanelTop}, {width - 2 * kMargin - kMetalPanelSize.w, kPanelHeight - kMetalPanelSize.h}};
+    const render::Rect field = l.panel.list();
+    const std::int32_t left = std::clamp(field.w / 3, 184, 240);
+    l.search = {field.x + 6, field.y + 6, left - 12, kBookRow};
+    l.areas = {field.x + 6, l.search.y + kBookRow + 6, left - 12, kBookRow * static_cast<std::int32_t>(kBookAreaCount)};
+    const std::int32_t list_top = l.areas.y + l.areas.h + 10;
+    l.list_rows = static_cast<std::size_t>((field.y + field.h - 4 - list_top) / kBookRow);
+    const std::int32_t list_h = static_cast<std::int32_t>(l.list_rows) * kBookRow;
+    l.list = {field.x + 6, list_top, left - 12 - kScrollBarWidth - 2, list_h};
+    l.entry_bar = {l.list.x + l.list.w + 2, list_top, kScrollBarWidth, list_h};
+    const std::int32_t page_x = field.x + left + kGutter;
+    const std::int32_t page_right = field.x + field.w - kScrollBarWidth - 6;
+    l.page_rows = static_cast<std::size_t>((field.h - 12) / kBookLine);
+    const std::int32_t page_h = static_cast<std::int32_t>(l.page_rows) * kBookLine;
+    l.page = {page_x, field.y + 6, std::min(page_right - page_x - 8, kMostText), page_h};
+    l.page_bar = {page_right, field.y + 6, kScrollBarWidth, page_h};
+    const std::int32_t middle = l.panel.rect().w / 2;
+    l.back = l.panel.button(middle - kButtonWidth - 30, kButtonWidth);
+    l.tree = l.panel.button(middle, kButtonWidth);
+    l.close = l.panel.button(middle + kButtonWidth + 30, kButtonWidth);
+    return l;
+}
+
+EncyclopediaScreen::EncyclopediaScreen(std::shared_ptr<const MetalArt> art, std::shared_ptr<const Book> book,
+                                       Language language, std::optional<std::size_t> start,
+                                       std::function<Transition()> tree)
+    : art_(std::move(art)),
+      book_(std::move(book)),
+      language_(language),
+      tree_(std::move(tree)),
+      layout_(encyclopedia_layout(kScreenSize.w)),
+      buttons_({layout_.back, layout_.tree, layout_.close}),
+      list_scroll_(layout_.entry_bar, layout_.list_rows),
+      page_scroll_(layout_.page_bar, layout_.page_rows) {
+    buttons_.enable(1, static_cast<bool>(tree_));
+    buttons_.enable(0, false);
+    if (start && *start < book_->pages.size()) {
+        area_ = book_->pages[*start].area;
+    }
+    refilter();
+    if (start && *start < book_->pages.size()) {
+        show(*start);
+    } else if (!shown_.empty()) {
+        show(shown_.front());
+    }
+}
+
+void EncyclopediaScreen::canvas_changed() {
+    layout_ = encyclopedia_layout(canvas_width());
+    const std::size_t first = list_scroll_.first();
+    const std::size_t line = page_scroll_.first();
+    buttons_ = ButtonRow{{layout_.back, layout_.tree, layout_.close}};
+    buttons_.enable(1, static_cast<bool>(tree_));
+    buttons_.enable(0, !history_.empty());
+    list_scroll_ = ListScroller{layout_.entry_bar, layout_.list_rows};
+    page_scroll_ = ListScroller{layout_.page_bar, layout_.page_rows};
+    list_scroll_.set_total(shown_.size());
+    list_scroll_.scroll_to(first);
+    page_scroll_.set_total(line + layout_.page_rows);  // the rows are laid out at the next drawing
+    page_scroll_.scroll_to(line);
+    stale_ = true;
+}
+
+void EncyclopediaScreen::refilter() {
+    shown_ = query_.empty() ? book_->in_area(area_) : book_->matches(query_);
+    list_scroll_.set_total(shown_.size());
+    list_scroll_.scroll_to(0);
+    focus_ = 0;
+}
+
+void EncyclopediaScreen::show(std::size_t page) {
+    page_ = page;
+    page_scroll_.set_total(0);
+    page_scroll_.scroll_to(0);
+    stale_ = true;
+    const auto at = std::ranges::find(shown_, page);
+    if (at != shown_.end()) {
+        focus_ = static_cast<std::size_t>(at - shown_.begin());
+        list_scroll_.show(focus_);
+    }
+}
+
+void EncyclopediaScreen::open(std::size_t page) {
+    if (page >= book_->pages.size() || page == page_) {
+        return;
+    }
+    if (page_) {
+        history_.push_back(*page_);
+        buttons_.enable(0, true);
+    }
+    if (query_.empty() && book_->pages[page].area != area_) {
+        area_ = book_->pages[page].area;
+        refilter();
+    }
+    show(page);
+}
+
+void EncyclopediaScreen::choose_area(BookArea area) {
+    area_ = area;
+    query_.clear();
+    refilter();
+    if (!shown_.empty()) {
+        open(shown_.front());
+    }
+}
+
+Transition EncyclopediaScreen::back() {
+    if (history_.empty()) {
+        return Transition::pop();
+    }
+    const std::size_t page = history_.back();
+    history_.pop_back();
+    buttons_.enable(0, !history_.empty());
+    if (query_.empty() && book_->pages[page].area != area_) {
+        area_ = book_->pages[page].area;
+        refilter();
+    }
+    show(page);
+    return Transition::stay();
+}
+
+Transition EncyclopediaScreen::key(const InputEvent& e) {
+    const std::size_t last = shown_.empty() ? 0 : shown_.size() - 1;
+    const auto page_step = static_cast<std::int32_t>(layout_.page_rows) - 1;
+    switch (e.key) {
+        case Key::escape:
+            return Transition::pop();
+        case Key::left:
+            return back();
+        case Key::tab: {
+            const auto n = static_cast<std::size_t>(area_) + (e.shift ? kBookAreaCount - 1 : 1);
+            choose_area(static_cast<BookArea>(n % kBookAreaCount));
+            return Transition::stay();
+        }
+        case Key::up:
+        case Key::down:
+        case Key::home:
+        case Key::end:
+            if (shown_.empty()) {
+                return Transition::stay();
+            }
+            focus_ = e.key == Key::up     ? focus_ - (focus_ > 0 ? 1 : 0)
+                     : e.key == Key::down ? std::min(focus_ + 1, last)
+                     : e.key == Key::home ? 0
+                                          : last;
+            list_scroll_.show(focus_);
+            open(shown_[focus_]);
+            return Transition::stay();
+        case Key::page_up:
+            page_scroll_.scroll_by(-page_step);
+            return Transition::stay();
+        case Key::page_down:
+            page_scroll_.scroll_by(page_step);
+            return Transition::stay();
+        case Key::enter:
+            if (focus_ < shown_.size()) {
+                open(shown_[focus_]);
+            }
+            return Transition::stay();
+        default:
+            if (e.key == Key::backspace && query_.empty()) {
+                return back();
+            }
+            if (type_into(query_, e, kQueryMax)) {
+                refilter();
+                if (!query_.empty() && !shown_.empty()) {
+                    open(shown_.front());
+                }
+            }
+            return Transition::stay();
+    }
+}
+
+std::optional<std::size_t> EncyclopediaScreen::list_row_at(render::Point at) const noexcept {
+    if (!layout_.list.contains(at)) {
+        return std::nullopt;
+    }
+    const std::size_t i = list_scroll_.first() + static_cast<std::size_t>((at.y - layout_.list.y) / kBookRow);
+    return i < shown_.size() ? std::optional{i} : std::nullopt;
+}
+
+std::optional<BookArea> EncyclopediaScreen::area_at(render::Point at) const noexcept {
+    if (!layout_.areas.contains(at)) {
+        return std::nullopt;
+    }
+    return static_cast<BookArea>((at.y - layout_.areas.y) / kBookRow);
+}
+
+render::Rect EncyclopediaScreen::row_rect(std::size_t visible) const noexcept {
+    return {layout_.page.x, layout_.page.y + static_cast<std::int32_t>(visible) * kBookLine, layout_.page.w, kBookLine};
+}
+
+std::optional<render::Rect> EncyclopediaScreen::link_rect(std::size_t n) const {
+    for (std::size_t v = 0; v < layout_.page_rows && page_scroll_.first() + v < rows_.size(); ++v) {
+        const Row& row = rows_[page_scroll_.first() + v];
+        if (row.kind == Row::Kind::link && row.link == n) {
+            return row_rect(v);
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<std::size_t> EncyclopediaScreen::link_at(render::Point at) const noexcept {
+    if (!layout_.page.contains(at)) {
+        return std::nullopt;
+    }
+    const std::size_t i = page_scroll_.first() + static_cast<std::size_t>((at.y - layout_.page.y) / kBookLine);
+    if (i < rows_.size() && rows_[i].kind == Row::Kind::link) {
+        return rows_[i].link;
+    }
+    return std::nullopt;
+}
+
+Transition EncyclopediaScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down) {
+        return key(e);
+    }
+    const bool held = buttons_.active();
+    if (const auto button = buttons_.handle(e)) {
+        return *button == 0 ? back() : *button == 1 ? tree_() : Transition::pop();
+    }
+    if (held || buttons_.active()) {
+        return Transition::stay();
+    }
+    if (e.type == InputEvent::Type::mouse_wheel) {
+        ListScroller& s = e.pos.x >= layout_.page.x ? page_scroll_ : list_scroll_;
+        s.scroll_by(e.wheel > 0 ? -kWheelStep : kWheelStep);
+        return Transition::stay();
+    }
+    if (list_scroll_.handle(e) || page_scroll_.handle(e)) {
+        return Transition::stay();
+    }
+    if (e.type != InputEvent::Type::mouse_down) {
+        return Transition::stay();
+    }
+    if (e.button == MouseButton::right) {
+        return back();
+    }
+    if (e.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    if (const auto area = area_at(e.pos)) {
+        choose_area(*area);
+    } else if (const auto row = list_row_at(e.pos)) {
+        focus_ = *row;
+        open(shown_[*row]);
+    } else if (const auto link = link_at(e.pos); link && page_) {
+        open(book_->pages[*page_].links[*link].page);
+    }
+    return Transition::stay();
+}
+
+ClickSound EncyclopediaScreen::click_sound(render::Point at) const {
+    if (buttons_.at(at)) {
+        return ClickSound::button;
+    }
+    return area_at(at) || list_row_at(at) || link_at(at) ? ClickSound::field : ClickSound::none;
+}
+
+void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
+    rows_.clear();
+    stale_ = false;
+    if (!page_ || !art_->fonts) {
+        page_scroll_.set_total(0);
+        return;
+    }
+    const BookPage& p = book_->pages[*page_];
+    const std::int32_t width = layout_.page.w;
+    rows_.push_back({.kind = Row::Kind::title, .first = p.name});
+    // Beside the picture the lines are narrower.
+    const std::int32_t beside = p.picture ? width - p.picture->size.w - 8 : width;
+    const std::int32_t under =
+        p.picture ? (p.picture->size.h + kBookLine - 1) / kBookLine + 1 : 1;  // rows the picture covers
+    rows_.push_back({});
+    for (const BookFact& fact : p.facts) {
+        const std::int32_t room = beside - painter.line_width(metal_list::kLabel, fact.label) - 8;
+        render::ParagraphStyle style;
+        style.font = metal_list::kLit.font;
+        style.outline_style = 0;
+        const auto value = render::layout_paragraph(*art_->fonts, style, fact.value, std::max(room, 60));
+        bool first = true;
+        for (const render::ParagraphLine& line : value.lines) {
+            std::string words;
+            for (const render::ParagraphRun& run : line.runs) {
+                words += run.text;
+            }
+            rows_.push_back({.kind = Row::Kind::fact, .first = first ? fact.label : std::string{}, .second = words});
+            first = false;
+        }
+    }
+    while (static_cast<std::int32_t>(rows_.size()) < under) {
+        rows_.push_back({});
+    }
+    if (!p.text.empty()) {
+        rows_.push_back({});
+        render::ParagraphStyle style;
+        style.font = metal_list::kHint.font;
+        style.outline_style = 0;
+        for (const render::ParagraphLine& line : render::layout_paragraph(*art_->fonts, style, p.text, width).lines) {
+            std::string words;
+            for (const render::ParagraphRun& run : line.runs) {
+                words += run.text;
+            }
+            if (line.hyphenated) {
+                words += '-';
+            }
+            rows_.push_back({.kind = Row::Kind::text, .first = words});
+        }
+    }
+    if (!p.links.empty()) {
+        rows_.push_back({});
+        constexpr Bilingual kSee{"See also:", "Siehe auch:"};
+        rows_.push_back({.kind = Row::Kind::heading, .first = render::utf8_to_font_text(kSee.in(language_))});
+        for (std::size_t i = 0; i < p.links.size(); ++i) {
+            rows_.push_back({.kind = Row::Kind::link, .first = p.links[i].label, .link = i});
+        }
+    }
+    const std::size_t first = page_scroll_.first();
+    page_scroll_.set_total(rows_.size());
+    page_scroll_.scroll_to(first);
+}
+
+void EncyclopediaScreen::draw(Surface& surface) {
+    if (!art_) {
+        return;
+    }
+    const MetalArt& art = *art_;
+    surface.clear_clip();
+    surface.set_palette(art.palette);
+    const BookPage* page = page_ ? &book_->pages[*page_] : nullptr;
+    if (page != nullptr && page->palette) {
+        surface.apply(*page->palette);
+    }
+    surface.fill(0);
+    NativePainter painter(surface, art.palette, art.fonts.get());
+    constexpr Bilingual kHead{"Encyclopedia", "Enzyklopädie"};
+    draw_metal_panel(painter, art, layout_.panel, kHead.in(language_), 0);
+    if (stale_) {
+        layout_rows(painter);
+    }
+
+    constexpr Bilingual kFind{"Search: ", "Suche: "};
+    const std::int32_t typed =
+        layout_.search.x + painter.text(metal_list::kDim, {layout_.search.x, layout_.search.y}, kFind.in(language_));
+    painter.text(metal_list::kLit, {typed + 4, layout_.search.y}, query_ + "_");
+    for (std::size_t a = 0; a < kBookAreaCount; ++a) {
+        const bool chosen = query_.empty() && a == static_cast<std::size_t>(area_);
+        painter.text(chosen ? metal_list::kLit : metal_list::kLabel,
+                     {layout_.areas.x + 8, layout_.areas.y + static_cast<std::int32_t>(a) * kBookRow + 2},
+                     book_area_word(static_cast<BookArea>(a), language_));
+        if (chosen) {
+            painter.text(metal_list::kLit,
+                         {layout_.areas.x, layout_.areas.y + static_cast<std::int32_t>(a) * kBookRow + 2}, ">");
+        }
+    }
+    draw_metal_rule(painter, art,
+                    {layout_.panel.at, {layout_.search.w + 12 - (kMetalPanelSize.w - 46), layout_.panel.extra.h}},
+                    layout_.list.y - 8);
+    for (std::size_t v = 0; v < layout_.list_rows; ++v) {
+        const std::size_t i = list_scroll_.first() + v;
+        if (i >= shown_.size()) {
+            break;
+        }
+        const TextLook& look = shown_[i] == page_ ? metal_list::kLit : metal_list::kLabel;
+        const BookPage& entry = book_->pages[shown_[i]];
+        std::string name = entry.name;
+        while (!name.empty() && painter.line_width(look, name) > layout_.list.w) {
+            name.pop_back();
+        }
+        painter.line(look, {layout_.list.x, layout_.list.y + static_cast<std::int32_t>(v) * kBookRow + 2}, name);
+    }
+    if (shown_.empty()) {
+        constexpr Bilingual kNone{"Nothing found.", "Nichts gefunden."};
+        painter.text(metal_list::kDim, {layout_.list.x, layout_.list.y + 2}, kNone.in(language_));
+    }
+    draw_scroll_bar(surface, art.scroll, list_scroll_);
+
+    for (std::size_t v = 0; v < layout_.page_rows; ++v) {
+        const std::size_t i = page_scroll_.first() + v;
+        if (i >= rows_.size()) {
+            break;
+        }
+        const Row& row = rows_[i];
+        const render::Rect r = row_rect(v);
+        switch (row.kind) {
+            case Row::Kind::title:
+                painter.line(kTitle, {r.x, r.y}, row.first);
+                break;
+            case Row::Kind::fact: {
+                painter.line(metal_list::kLabel, {r.x, r.y}, row.first);
+                const std::int32_t label =
+                    row.first.empty() ? 16 : painter.line_width(metal_list::kLabel, row.first) + 8;
+                painter.line(metal_list::kLit, {r.x + label, r.y}, row.second);
+                break;
+            }
+            case Row::Kind::text:
+                painter.line(metal_list::kHint, {r.x, r.y}, row.first);
+                break;
+            case Row::Kind::heading:
+                painter.line(metal_list::kDim, {r.x, r.y}, row.first);
+                break;
+            case Row::Kind::link:
+                painter.text(metal_list::kLabel, {r.x + 2, r.y}, ">");
+                painter.line(metal_list::kLabel, {r.x + 14, r.y}, row.first);
+                break;
+            case Row::Kind::gap:
+                break;
+        }
+    }
+    // The picture beside the title and the numbers; it leaves with them when the page is scrolled.
+    if (page != nullptr && page->picture && page_scroll_.first() == 0) {
+        surface.draw(*page->picture, {layout_.page.x + layout_.page.w - page->picture->size.w, layout_.page.y});
+    }
+    draw_scroll_bar(surface, art.scroll, page_scroll_);
+
+    constexpr std::array<Bilingual, 3> kButtons{
+        {{"Back", "Zurück"}, {"Tech tree", "Baum"}, {"Close", "Schließen"}}};
+    for (std::size_t b = 0; b < kButtons.size(); ++b) {
+        if (b == 1 && !tree_) {
+            continue;
+        }
+        draw_socket(painter, art, buttons_.rect(b));
+        draw_button(painter, art.button, buttons_.rect(b), kButtons[b].in(language_), buttons_.held() == b,
+                    buttons_.enabled(b));
+    }
+}
+
+}  // namespace openmoo2::ui
