@@ -15,6 +15,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/message_queue.hpp"
@@ -172,10 +173,11 @@ std::vector<FleetAt> fleets_at_colonies(Session& session) {
     }
     const auto viewer = static_cast<sim::PlayerId>(session.viewer);
     for (const sim::FleetSight& fleet : view->fleets) {
-        if (fleet.owner == viewer || fleet.members.empty() || fleet.members.front() >= session.save->ships.size()) {
+        const auto slot = save::slot_of_fleet(*session.save, fleet);
+        if (fleet.owner == viewer || !slot) {
             continue;
         }
-        const int word = session.save->ships[fleet.members.front()].star_or_trip;
+        const int word = session.save->ships[*slot].star_or_trip;
         const int star = word >= 1000 ? word - 1000 : (word >= 500 ? word - 500 : word);
         if (star < 0 || star >= static_cast<int>(session.save->stars.size()) ||
             ((session.save->stars[static_cast<std::size_t>(star)].raw[kStarColoniesByte] >> viewer) & 1) == 0) {
@@ -183,8 +185,7 @@ std::vector<FleetAt> fleets_at_colonies(Session& session) {
         }
         const auto same = [&](const FleetAt& f) { return f.owner == fleet.owner && f.star == star; };
         if (std::ranges::none_of(out, same)) {
-            out.push_back({static_cast<std::uint8_t>(fleet.owner), static_cast<std::uint16_t>(star),
-                           static_cast<std::uint16_t>(fleet.members.front())});
+            out.push_back({static_cast<std::uint8_t>(fleet.owner), static_cast<std::uint16_t>(star), *slot});
         }
     }
     return out;

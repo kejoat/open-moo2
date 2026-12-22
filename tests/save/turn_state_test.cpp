@@ -126,6 +126,13 @@ TEST_CASE("fleets: a ship slot of the save finds its fleet in the map view past 
     CHECK(save::fleet_of_slot(s, view, 3) == std::optional<std::size_t>{1});
     CHECK_FALSE(save::fleet_of_slot(s, view, 0));
     CHECK_FALSE(save::fleet_of_slot(s, view, 4));
+    // and back: the first ship of a fleet as a slot of the save
+    CHECK(save::slot_of_fleet(s, view.fleets[0]) == std::optional<std::uint16_t>{1});
+    CHECK(save::slot_of_fleet(s, view.fleets[1]) == std::optional<std::uint16_t>{3});
+    view.fleets[1].members = {2};
+    CHECK_FALSE(save::slot_of_fleet(s, view.fleets[1]));
+    view.fleets[1].members.clear();
+    CHECK_FALSE(save::slot_of_fleet(s, view.fleets[1]));
 }
 
 TEST_CASE("turn state: an agreed war survives until the turn, only loading the original's file forgets it",

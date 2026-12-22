@@ -206,4 +206,17 @@ std::optional<std::size_t> fleet_of_slot(const SaveFile& save, const sim::Galaxy
     return sim::fleet_of_ship(view, static_cast<std::uint16_t>(before));
 }
 
+std::optional<std::uint16_t> slot_of_fleet(const SaveFile& save, const sim::FleetSight& fleet) {
+    if (fleet.members.empty()) {
+        return std::nullopt;
+    }
+    std::size_t left = fleet.members.front();
+    for (std::size_t slot = 0; slot < save.ships.size(); ++slot) {
+        if (save.ships[slot].mode <= kLastOrbitMode && left-- == 0) {
+            return static_cast<std::uint16_t>(slot);
+        }
+    }
+    return std::nullopt;
+}
+
 }  // namespace openmoo2::save

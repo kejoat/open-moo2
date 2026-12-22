@@ -35,5 +35,8 @@ inline constexpr std::size_t kLeaderStatusOffset = 0x39;  // signed; below 0 = n
 // none. The view numbers only the ships on the map, so the two numbers differ as soon as a slot before it is free.
 [[nodiscard]] std::optional<std::size_t> fleet_of_slot(const SaveFile& save, const sim::GalaxyView& view,
                                                        std::uint16_t slot);
+// The reverse: the slot in the save's ship table of a fleet's first ship. FleetSight::members counts only the ships on
+// the map, so it differs from the slot after every free slot and every ship still being built.
+[[nodiscard]] std::optional<std::uint16_t> slot_of_fleet(const SaveFile& save, const sim::FleetSight& fleet);
 
 }  // namespace openmoo2::save

@@ -116,10 +116,11 @@ void add_leaders(Session& session, const sim::GalaxyView& view, std::vector<ui::
 
 void add_fleets(Session& session, const sim::GalaxyView& view, std::vector<ui::FindEntry>& out) {
     for (const sim::FleetSight& fleet : view.fleets) {
-        if (fleet.members.empty() || fleet.members.front() >= session.save->ships.size()) {
+        const auto slot = save::slot_of_fleet(*session.save, fleet);
+        if (!slot) {
             continue;
         }
-        const std::uint16_t first = fleet.members.front();
+        const std::uint16_t first = *slot;
         ui::FindEntry entry{.kind = ui::FindKind::fleet, .place = EventPlace::fleet, .number = first};
         const bool own = fleet.owner == session.viewer;
         if (own) {

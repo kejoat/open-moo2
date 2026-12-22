@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -51,11 +52,11 @@ bool quiet_turn(const Session& session, const sim::GalaxyView& map) {
     }
     constexpr std::size_t kStarColoniesByte = 0x38;  // bit per empire with a colony or outpost there
     return std::ranges::none_of(map.fleets, [&](const sim::FleetSight& fleet) {
-        if (fleet.owner == session.viewer || fleet.members.empty() ||
-            fleet.members.front() >= session.save->ships.size()) {
+        const auto slot = save::slot_of_fleet(*session.save, fleet);
+        if (fleet.owner == session.viewer || !slot) {
             return false;
         }
-        const int star = star_of_place(session.save->ships[fleet.members.front()].star_or_trip);
+        const int star = star_of_place(session.save->ships[*slot].star_or_trip);
         return star >= 0 && star < static_cast<int>(session.save->stars.size()) &&
                ((session.save->stars[static_cast<std::size_t>(star)].raw[kStarColoniesByte] >> session.viewer) & 1) !=
                    0;
