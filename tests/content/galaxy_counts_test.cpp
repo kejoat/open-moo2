@@ -137,7 +137,9 @@ TEST_CASE("galaxy settings: counts over 200 galaxies per step", "[.galaxy-counts
                 ++homes;
             }
         }
-        const auto mean = [&](long long v, long long n) { return n > 0 ? static_cast<double>(v) / n : 0.0; };
+        const auto mean = [&](long long v, long long n) {
+            return n > 0 ? static_cast<double>(v) / static_cast<double>(n) : 0.0;
+        };
         std::printf("%s | %d | %d | %.1f (max %d) | %.1f | %.2f | %.2f | %.1f | %.1f | %.2f | %.2f | %.2f\n",
                     name.c_str(), made, homeless, mean(bodies, made), max_bodies, mean(planets, made),
                     mean(sizes, planets), mean(minerals, planets), mean(food, made), mean(specials, made),
