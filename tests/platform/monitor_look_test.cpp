@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The look of an old monitor (#307) on a real graphics card, in a window that is never shown. Skipped where there is no
-// desktop or no card that can do it.
+// desktop or no card that can do it, so in every ctest run: start the test program with "[monitor]" by hand.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -10,6 +10,7 @@
 #include <iostream>
 #include <memory>
 
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/framebuffer.hpp"
@@ -53,6 +54,9 @@ struct Rig {
 
 Rig open_rig() {
     Rig rig;
+    if (content::environment_variable("SDL_VIDEO_DRIVER") == "offscreen") {
+        return rig;  // no card is used there, and the system's OpenGL library leaks when it is only tried
+    }
     try {
         rig.platform = std::make_unique<platform::Platform>(platform::InitOptions{.app_name = "openmoo2-test"});
         rig.window = std::make_unique<platform::Window>(platform::WindowOptions{
