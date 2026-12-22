@@ -126,6 +126,7 @@ private:
         return state.super_fast == 1 || state.network != 0;
     }
 
+    void keep_pulse();
     void record_volley(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_stacks(const sim::TacticalEvent& event, const sim::TacticalState& state);
     void record_break_up(const sim::TacticalEvent& event, const sim::TacticalState& state);
@@ -168,6 +169,18 @@ private:
     std::int32_t blast_tick_ = 0;
     std::vector<audio::EffectOrder> pending_{};  // sounds for the next frame
 };
+
+// The tabs of the panel and the light of AUTO. The original makes the screen without the tabs, and AUTO shows the
+// switch of the player at the screen; every picture with AUTO on for the current ship then draws both over it, by a
+// word that is only set after the ship's first picture. `known`: the state the panel shows, `as_made`: it is as the
+// screen was made.
+struct TacticalAutoLook {
+    bool tabs = true;
+    bool pressed = false;
+    friend bool operator==(const TacticalAutoLook&, const TacticalAutoLook&) = default;
+};
+[[nodiscard]] TacticalAutoLook tactical_auto_look(const sim::TacticalState& now, const sim::TacticalState& known,
+                                                  bool as_made, int shown, int viewer);
 
 // What is drawn besides the art of the map.
 struct TacticalFrameArt {

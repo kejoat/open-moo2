@@ -481,8 +481,9 @@ namespace {
 // A picture's sum (FNV-1a): a whole battle's pictures would need gigabytes.
 std::uint64_t sum_of(const std::vector<std::uint8_t>& rgb) {
     std::uint64_t h = 0xCBF29CE484222325U;
-    for (const std::uint8_t byte : rgb) {
-        h = (h ^ byte) * 0x100000001B3U;
+    const std::uint8_t* const end = rgb.data() + rgb.size();
+    for (const std::uint8_t* byte = rgb.data(); byte != end; ++byte) {
+        h = (h ^ *byte) * 0x100000001B3U;
     }
     return h;
 }
@@ -550,12 +551,15 @@ TEST_CASE("tactical screen: a recorded battle shows the original's pictures in t
             ui::Surface surface;
             screen.draw(surface);
             const formats::Palette pal = surface.rgb_palette();
-            std::vector<std::uint8_t> rgb;
-            rgb.reserve(std::size_t{640} * 480 * 3);
+            std::vector<std::uint8_t> rgb(std::size_t{640} * 480 * 3);
+            std::uint8_t* to = rgb.data();  // plain pointers: a whole battle has thousands of pictures
             for (std::int32_t y = 0; y < 480; ++y) {
-                for (std::int32_t x = 0; x < 640; ++x) {
-                    const formats::Rgb p = pal.colors[surface.pixels().at({x, y})];
-                    rgb.insert(rgb.end(), {p.r, p.g, p.b});
+                const std::span<const std::uint8_t> row = std::as_const(surface).pixels().row(y);
+                for (const std::uint8_t* from = row.data(); from != row.data() + 640; ++from) {
+                    const formats::Rgb& p = pal.colors[*from];
+                    *to++ = p.r;
+                    *to++ = p.g;
+                    *to++ = p.b;
                 }
             }
             const std::uint64_t sum = sum_of(rgb);
@@ -640,6 +644,70 @@ TEST_CASE("tactical screen: a ship the computer plays has no ring and pictures b
     }
     CHECK(drawn > 0);
     CHECK(shots > 0);
+}
+
+// Making the screen again shows it, too: the picture after a turn on the spot (0x3fa61, 0x2c601).
+TEST_CASE("tactical screen: a turn of the computer's ship ends with a picture of its own", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    int turns = 0;
+    int pictures = 0;
+    for (const auto& kase : sim::tactical_cases::kBattles) {
+        const auto start = sim::parse_tactical_state(kase.state);
+        REQUIRE(start.has_value());
+        sim::TacticalState s = start->state;
+        s.effects = 1;
+        s.fast_forward = 0;
+        s.auto_attacker = 1;
+        s.auto_defender = 1;
+        sim::TacticalBattle battle(s, classic().combat, classic().tactical, start->pictures);
+        bool turning = false;
+        Kind before = Kind::drawn;
+        battle.on_event([&](const sim::TacticalEvent& e, const sim::TacticalState&) {
+            if (e.kind == Kind::turn_begin && e.computer) {
+                turning = true;
+                ++turns;
+            } else if (turning && before == Kind::panel && e.kind != Kind::view) {
+                // With `view` it was an explosion on the way (point defence), which shows the screen itself: the turn
+                // goes on after it.
+                pictures += e.kind == Kind::drawn ? 1 : 0;
+                turning = false;
+            }
+            before = e.kind;
+        });
+        constexpr int kPasses = 40;
+        for (int k = 0; k < kPasses && battle.step() != sim::TacticalBattle::Step::waiting; ++k) {
+        }
+    }
+    CHECK(turns > 0);
+    CHECK(pictures == turns);
+}
+
+TEST_CASE("tactical panel: tabs and AUTO follow the word that is set after a ship's first picture", "[ui][tactical]") {
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::TacticalState made = file->state;
+    constexpr int kHuman = 0x64;
+    constexpr int kShip = 1;
+    const int owner = made.combat.ships.u8(kShip, sim::sf::owner);
+    REQUIRE(owner < 8);
+    made.combat.players.w8(owner, sim::pf::control, kHuman);
+    const int viewer = made.combat.attacker_player;
+    made.auto_attacker = 1;
+    made.side_auto = 0;
+    sim::TacticalState now = made;
+    using Look = ui::TacticalAutoLook;
+    // The player's ship after one of the computer: no tabs, then with them.
+    CHECK(ui::tactical_auto_look(now, made, true, kShip, viewer) == Look{.tabs = false, .pressed = true});
+    now.side_auto = 1;
+    CHECK(ui::tactical_auto_look(now, made, true, kShip, viewer) == Look{.tabs = true, .pressed = true});
+    // The computer's ship after one of the player with AUTO: the tabs once more, then no longer.
+    made.side_auto = 1;
+    CHECK(ui::tactical_auto_look(now, made, true, kShip, viewer) == Look{.tabs = true, .pressed = true});
+    now.side_auto = 0;
+    CHECK(ui::tactical_auto_look(now, made, true, kShip, viewer) == Look{.tabs = false, .pressed = true});
+    // The player's own ship that waits for an order.
+    made.side_auto = 0;
+    CHECK(ui::tactical_auto_look(now, made, false, kShip, viewer) == Look{.tabs = true, .pressed = false});
 }
 
 // A volley is told and planned without a change to the battle.
