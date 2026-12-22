@@ -52,7 +52,7 @@ KeyPageScreen::KeyPageScreen(std::shared_ptr<const MetalArt> art, const KeyBindi
       scroller_({kPanel.at.x + kScrollLeft, kPanel.list().y + 2, kScrollBarWidth,
                  kRuleDown - 2 - (kPanel.list().y - kPanel.at.y)},
                 kKeyPageLines),
-      buttons_({kPanel.button(118, 108), kPanel.button(267, 108)}) {
+      buttons_({kPanel.button(118, 140), kPanel.button(267, 140)}) {
     scroller_.set_total(kKeyActions.size());
     buttons_.enable(0, !(bindings_ == KeyBindings{}));
 }

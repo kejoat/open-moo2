@@ -125,6 +125,32 @@ TEST_CASE("build lists window: a new list from the queue, with its own name", "[
     CHECK(f.screen.selected() == 1U);
 }
 
+TEST_CASE("build lists window: a name takes umlauts and is cut at whole characters", "[ui][build-lists]") {
+    BuildList done;
+    ui::BuildListEditScreen edit(art(), {"", {}, {1}}, {}, [&](BuildList l) { done = std::move(l); });
+    const auto umlaut = [&edit](int latin1, bool shift = false) {
+        edit.handle(key(ui::Key::other, static_cast<char>(latin1), shift));
+    };
+    umlaut(0xE4, true);  // Shift: the capital
+    umlaut(0xF6);
+    umlaut(0xFC);
+    umlaut(0xDF, true);  // no capital of its own
+    CHECK(edit.list().name == "\xC3\x84\xC3\xB6\xC3\xBC\xC3\x9F");
+    edit.handle(key(ui::Key::backspace));  // a whole letter
+    CHECK(edit.list().name == "\xC3\x84\xC3\xB6\xC3\xBC");
+    edit.handle(key(ui::Key::character, 'x'));
+    for (int i = 0; i < 20; ++i) {
+        umlaut(0xE4);
+    }
+    // 7 bytes and 8 whole umlauts of two bytes: the ninth would not fit into 24.
+    CHECK(edit.list().name.size() == kBuildListNameMax - 1);
+    CHECK(edit.handle(key(ui::Key::enter)).kind == Kind::pop);
+    CHECK(done.name == edit.list().name);
+    const auto again = parse_build_list(format_build_list(done));  // as the settings file keeps it
+    REQUIRE(again.has_value());
+    CHECK(*again == done);
+}
+
 TEST_CASE("build list editor: buildings go in and out, entries move", "[ui][build-lists]") {
     BuildList done;
     ui::BuildListEditScreen edit(art(), {"x", BuildListStart::rich, {}}, {}, [&](BuildList l) { done = std::move(l); });

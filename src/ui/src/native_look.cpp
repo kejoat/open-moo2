@@ -716,8 +716,12 @@ void draw_button(NativePainter& painter, const ButtonArt& art, render::Rect r, s
     painter.image(with_width(art.faces[face], r.w), {r.x, r.y});
     const TextLook& look = !enabled ? art.dim_label : (pressed ? art.pressed_label : art.label);
     const std::size_t down = face == 1 ? 1 : 0;
-    painter.text(look, {r.x + r.w / 2 + static_cast<std::int32_t>(down), r.y + art.label_top[down]}, upper_utf8(label),
-                 TextPlace::centre);
+    const std::int32_t width =
+        painter.text(look, {r.x + r.w / 2 + static_cast<std::int32_t>(down), r.y + art.label_top[down]},
+                     upper_utf8(label), TextPlace::centre);
+    if (art.drawn) {
+        art.drawn(label, r, width);
+    }
 }
 
 void draw_scroll_bar(Surface& surface, const ScrollBarArt& art, const ListScroller& scroller) {

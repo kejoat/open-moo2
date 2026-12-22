@@ -12,7 +12,7 @@ random draw. The original's queue keeps its seven places.
 | Button | Effect |
 |---|---|
 | USE, Enter, double click | puts the chosen list on this colony; opened from the colonies list it first asks for the colonies (one click each, ALL, NONE) |
-| NEW, EDIT | the editor: a name, all buildings on the left, the list on the right |
+| NEW, EDIT | the editor: a name (up to 24 bytes, umlauts and the sharp s included), all buildings on the left, the list on the right |
 | DELETE | twice: the second press deletes |
 | right column | which new colonies get the list by themselves: none, every, rich, poor |
 

@@ -15,6 +15,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -202,6 +203,8 @@ struct ButtonArt {
     TextLook label{};
     TextLook pressed_label{};
     TextLook dim_label{};
+    // Set by tests only: hears every label drawn on a button, with the button and the label's width.
+    std::function<void(std::string_view label, render::Rect button, std::int32_t label_width)> drawn{};
 };
 
 // The original's help box (right click on something): a text box with a title.
