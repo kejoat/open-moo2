@@ -105,6 +105,38 @@ TEST_CASE("keys: a chosen key does the action, the old one does nothing, other s
     CHECK(ui::apply_key_bindings("save-box", letter('k'), keys)->character == 'k');
 }
 
+TEST_CASE("keys: a letter for the list of keys does not disturb a name being typed", "[ui][keys]") {
+    KeyBindings keys;
+    keys.keys[action("help")] = {key_of('h'), KeyChord{}};
+    const auto on_map = ui::apply_key_bindings("galaxy-map", letter('h'), keys);
+    REQUIRE(on_map.has_value());
+    CHECK(on_map->key == ui::Key::function);
+    for (const char* screen : {"save-box", "find", "note-edit", "build-lists"}) {
+        const auto typed = ui::apply_key_bindings(screen, letter('h'), keys);
+        REQUIRE(typed.has_value());
+        CHECK(typed->key == ui::Key::character);
+        CHECK(typed->character == 'h');
+    }
+}
+
+TEST_CASE("keys: finding and the notes have their own keys (#298, #304)", "[ui][keys]") {
+    ComfortFeatures on;
+    on.find_by_name = on.map_notes = true;
+    KeyBindings keys;
+    keys.keys[action("find")] = {key_of('x'), KeyChord{}};
+    keys.keys[action("notes")] = {key_of('y'), KeyChord{}};
+    const auto act = [&](const char* screen, char c) {
+        const auto e = ui::apply_key_bindings(screen, letter(c), keys);
+        return e ? ui::comfort_action(screen, *e, on) : std::nullopt;
+    };
+    CHECK(act("galaxy-map", 'x') == ui::ComfortAction::find);
+    CHECK(act("galaxy-map", 'y') == ui::ComfortAction::notes);
+    CHECK(act("star-system-popup", 'y') == ui::ComfortAction::star_note);
+    CHECK_FALSE(act("galaxy-map", 'j').has_value());
+    CHECK_FALSE(act("star-system-popup", 'b').has_value());
+    CHECK(ui::apply_key_bindings("find", letter('x'), keys)->character == 'x');  // typed, not an action
+}
+
 TEST_CASE("keys: a second key added by the player, swapped keys", "[ui][keys]") {
     KeyBindings keys;
     keys.keys[action("design")] = {key_of('d'), key_of('x')};

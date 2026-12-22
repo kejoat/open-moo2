@@ -11,8 +11,9 @@ namespace openmoo2::ui {
 namespace {
 
 // The screens the scopes name; in_key_scope is asked about each to find overlaps.
-constexpr std::array<std::string_view, 9> kSomeScreens{
-    "galaxy-map", "fleet-panel", "fleets", "colonies-list", "colony", "build", "main-menu", "planets-list", "info"};
+constexpr std::array<std::string_view, 10> kSomeScreens{"star-system-popup", "galaxy-map", "fleet-panel", "fleets",
+                                                        "colonies-list",     "colony",     "build",       "main-menu",
+                                                        "planets-list",      "info"};
 
 bool overlap(KeyScope a, KeyScope b) noexcept {
     return std::ranges::any_of(kSomeScreens,
@@ -63,6 +64,8 @@ bool in_key_scope(KeyScope scope, std::string_view screen) noexcept {
             return screen != "settings";
         case KeyScope::map:
             return screen == "galaxy-map";
+        case KeyScope::map_star:
+            return screen == "galaxy-map" || screen == "star-system-popup";
         case KeyScope::main:
             return is_main_screen(screen);
         case KeyScope::main_menu:
@@ -108,12 +111,16 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
     if (event.type != InputEvent::Type::key_down || event.ctrl || event.alt || pressed.none()) {
         return event;
     }
+    const bool typed = pressed.kind == KeyChord::Kind::character || pressed.kind == KeyChord::Kind::space;
     bool moved_away = false;
     for (std::size_t i = 0; i < kKeyActions.size(); ++i) {
         const KeyAction& action = kKeyActions[i];
         for (std::size_t slot = 0; slot < 2; ++slot) {
             if (!in_key_scope(action.scope[slot], screen)) {
                 continue;
+            }
+            if (action.scope[slot] == KeyScope::help && typed && !is_main_screen(screen)) {
+                continue;  // a letter may be part of a name being typed there
             }
             const KeyChord& own = bindings.keys[i][slot];
             const KeyChord& known = action.keys[slot].none() ? action.keys[0] : action.keys[slot];

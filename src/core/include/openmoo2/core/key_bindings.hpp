@@ -34,6 +34,7 @@ inline constexpr KeyChord kShiftTabKey{KeyChord::Kind::tab, 0, true};
 enum class KeyScope : std::uint8_t {
     help,         // every screen with a list of keys
     map,          // the galaxy map
+    map_star,     // the map and the box of a star
     main,         // the map and the screens that close with Escape (lists, boxes over the map)
     main_menu,    // those and the start menu (quick load)
     map_fleet,    // the map and the fleet panel
@@ -50,7 +51,7 @@ struct KeyAction {
     std::array<KeyScope, 2> scope;
 };
 
-inline constexpr std::array<KeyAction, 25> kKeyActions{{
+inline constexpr std::array<KeyAction, 27> kKeyActions{{
     {"help", "List of keys", "Liste der Tasten", {key_f(1), {}}, {KeyScope::help, KeyScope::help}},
     {"colonies", "Colonies", "Kolonien", {key_of('c'), key_f(2)}, {KeyScope::map, KeyScope::main}},
     {"planets", "Planets", "Planeten", {key_of('p'), key_f(3)}, {KeyScope::map, KeyScope::main}},
@@ -63,6 +64,8 @@ inline constexpr std::array<KeyAction, 25> kKeyActions{{
     {"end_turn", "End the turn", "Spielzug beenden", {key_of('t'), {}}, {KeyScope::map, KeyScope::map}},
     {"run_turns", "Run turns", "Spielzüge durchlaufen", {key_of('t', true), {}}, {KeyScope::map, KeyScope::map}},
     {"messages", "Message log", "Meldungsprotokoll", {key_of('m'), {}}, {KeyScope::map, KeyScope::map}},
+    {"find", "Find by name", "Nach Namen suchen", {key_of('j'), {}}, {KeyScope::map, KeyScope::map}},
+    {"notes", "Notes on the map", "Notizen auf der Karte", {key_of('b'), {}}, {KeyScope::map_star, KeyScope::map_star}},
     {"game_menu", "Save, load, quit", "Speichern, laden, beenden", {key_of('g'), {}}, {KeyScope::map, KeyScope::map}},
     {"next_colony", "Next idle colony", "Nächste freie Kolonie", {kTabKey, {}}, {KeyScope::map, KeyScope::map}},
     {"next_fleet",
