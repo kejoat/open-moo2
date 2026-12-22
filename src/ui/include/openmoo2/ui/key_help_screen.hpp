@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The list of keys (F1, #234): a help box like the original's own (ui/native_look.hpp, #233) over the current screen,
-// with two columns. Any key or a click closes it.
+// with two columns. Any key or a click closes it. More lines than fit at 640 x 480 are scrolled with the wheel, the
+// arrow keys and the page keys.
 #include <cstdint>
 #include <memory>
 #include <string_view>
@@ -21,6 +22,8 @@ namespace openmoo2::ui {
 
 // Where the second column starts, from the first one.
 inline constexpr std::int32_t kKeyHelpMeaningX = 112;
+// The lines the box holds at 640 x 480.
+inline constexpr std::size_t kKeyHelpRows = 28;
 
 class KeyHelpScreen final : public Screen {
 public:
@@ -32,12 +35,18 @@ public:
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
 
+    // The line shown at the top.
+    [[nodiscard]] std::size_t first() const noexcept { return first_; }
+
 private:
     std::shared_ptr<const NoticeBoxArt> art_;
     std::shared_ptr<const render::FontSet> fonts_;
     std::vector<KeyHelp> lines_;
     KeyBindings keys_;
     Language language_;
+    std::size_t first_ = 0;
+
+    void scroll(std::int32_t rows) noexcept;
 };
 
 }  // namespace openmoo2::ui
