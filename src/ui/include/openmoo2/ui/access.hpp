@@ -6,11 +6,13 @@
 // does nothing or gives back what it got, so the pictures are the original's.
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "openmoo2/core/access_settings.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/pattern_line.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
@@ -23,17 +25,25 @@ void set_access_look(const AccessSettings& switches, Language language = Languag
 
 // ---- signs ------------------------------------------------------------------------------------------------------
 
-inline constexpr std::int32_t kSignSize = 7;  // the shape itself
-inline constexpr std::int32_t kSignBox = 9;   // with its black rim
-inline constexpr std::size_t kSignCount = 8;  // one per empire colour
+inline constexpr std::int32_t kSignSize = 7;    // the shape itself
+inline constexpr std::int32_t kSignBox = 9;     // with its black rim
+inline constexpr std::size_t kSignCount = 13;   // shapes there are: for 13 empires (#434)
+inline constexpr std::size_t kSignColours = 8;  // colours in use today; numbers from here on mean monsters or nobody
 
-// True where the shape of empire colour `colour` (0..7) has a pixel; x, y in 0..kSignSize - 1.
+// True where the shape of empire colour `colour` (0..kSignCount - 1) has a pixel; x, y in 0..kSignSize - 1.
 [[nodiscard]] bool sign_pixel(std::size_t colour, std::int32_t x, std::int32_t y) noexcept;
 // Whether the switch `signs` is on.
 [[nodiscard]] bool access_signs() noexcept;
 // With the switch `signs`: the shape of the empire colour in white with a black rim, its box centred at `centre`.
-// Colours of 8 and more (monsters, nobody) have no shape. Kept inside the surface's clip.
-void draw_empire_sign(Surface& surface, render::Point centre, std::size_t colour);
+// Colours of kSignColours and more (monsters, nobody) have no shape. Kept inside the surface's clip. `ink`: another
+// palette entry instead of white.
+void draw_empire_sign(Surface& surface, render::Point centre, std::size_t colour,
+                      std::optional<std::uint8_t> ink = std::nullopt);
+// With `signs`, on the small star maps: the owner's shape over a star that is already drawn, in the colour of the
+// star's middle. `marker`: 0..7 the owner's colour, more = nobody's star.
+void draw_star_sign(Surface& surface, render::Point star, std::size_t marker);
+// White letters with a black outline, for words and figures that only `signs` adds.
+[[nodiscard]] render::TextStyle access_label(const Surface& surface, std::size_t font);
 
 // ---- colours ----------------------------------------------------------------------------------------------------
 

@@ -544,6 +544,14 @@ void add_remake_keys(std::vector<Key>& t) {
     t.push_back(number_key("comforts", "run_limit", "The most turns one run of turns (Shift + T) takes.", kRunLimitMin,
                            kRunLimitMax, 50, [](auto& c) -> auto& { return c.comfort.comforts.run_limit; }));
 
+    std::array<std::string_view, kColourSights.size()> sights{};
+    std::ranges::transform(kColourSights, sights.begin(), &ColourSightChoice::word);
+    t.push_back(
+        choice_key("accessibility", "access_colour_sight",
+                   "Help for colour blindness. red_green sets access_signs and access_line_colours, blue_yellow "
+                   "and none (no colours at all) set access_signs, whatever those lines say; with normal and "
+                   "own they count.",
+                   sights, "red_green", [](auto& c) -> auto& { return c.comfort.access.sight; }));
     for (const AccessFlag& f : kAccessFlags) {
         t.push_back(flag_key("accessibility", f.key, f.help_english,
                              [m = f.member](auto& c) -> auto& { return c.comfort.access.*m; }));
@@ -871,6 +879,7 @@ ConfigParse parse_config(std::string_view text) {
                                                   parts->first, parts->second, line.key->values));
         }
     }
+    apply_colour_sight(result.config.comfort.access);
     OPENMOO2_LOG_TRACE("core", "configuration read: {} lines, {} warnings", line_no, result.warnings.size());
     return result;
 }

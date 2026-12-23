@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "openmoo2/ui/access.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -81,6 +83,10 @@ void draw_list_map(Surface& surface, const ListMapArt& art, const sim::ColoniesL
             const render::Point p = list_map_star_at(view, i, box);
             surface.draw(*sprite, {p.x + right - 1, p.y - 1});
         }
+    }
+    for (std::size_t i = 0; i < view.stars.size(); ++i) {
+        const render::Point p = list_map_star_at(view, i, box);
+        draw_star_sign(surface, {p.x + right, p.y}, view.stars[i].picture);
     }
     surface.clear_clip();
 }

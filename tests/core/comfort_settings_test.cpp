@@ -130,6 +130,55 @@ TEST_CASE("comfort settings: overlays are off by default, round-trip and are for
     CHECK_FALSE(bad.settings.overlays.arrivals);
 }
 
+TEST_CASE("comfort settings: the choice for colour sight sets its two switches (#463)", "[core][settings][access]") {
+    const auto read = [](std::string_view text) {
+        const ComfortParse p = parse_comfort_settings(text);
+        CHECK(p.warnings.empty());
+        return p.settings.access;
+    };
+    CHECK(read("") == AccessSettings{});
+    // A kind wins over the lines of the switches, in any order.
+    const AccessSettings red_green = read(
+        "access_colour_sight = red_green\naccess_signs = false\naccess_line_colours = false\naccess_calm = true\n");
+    CHECK((red_green.signs && red_green.line_colours && red_green.calm));
+    const AccessSettings blue_yellow = read("access_line_colours = true\naccess_colour_sight = Blue_Yellow\n");
+    CHECK((blue_yellow.signs && !blue_yellow.line_colours));
+    CHECK(read("access_colour_sight = none\n").signs);
+    // Files from before the choice: the switches count.
+    const AccessSettings old = read("access_signs = true\n");
+    CHECK((old.signs && !old.line_colours && old.sight == ColourSight::own));
+    CHECK(read("access_signs = true\naccess_line_colours = true\n").sight == ColourSight::red_green);
+    CHECK(read("access_colour_sight = own\n") == AccessSettings{});  // nothing on: no help
+    CHECK(parse_comfort_settings("access_colour_sight = purple\n").warnings.size() == 1);
+    // Every choice comes back as it was written.
+    for (const ColourSightChoice& c : kColourSights) {
+        CHECK(&colour_sight_choice(c.sight) == &c);
+        ComfortSettings s;
+        s.access.line_colours = c.sight == ColourSight::own;
+        choose_colour_sight(s.access, c.sight);
+        CHECK(parse_comfort_settings(format_comfort_settings(s)).settings == s);
+    }
+}
+
+TEST_CASE("comfort settings: a changed switch turns the colour sight into the player's own choice (#463)",
+          "[core][settings][access]") {
+    AccessSettings s;
+    choose_colour_sight(s, ColourSight::none);
+    s.calm = true;
+    fit_colour_sight(s);
+    CHECK(s.sight == ColourSight::none);  // the other switches have nothing to do with it
+    s.signs = false;
+    s.line_colours = true;
+    fit_colour_sight(s);
+    CHECK(s.sight == ColourSight::own);
+    s.signs = true;
+    fit_colour_sight(s);
+    CHECK(s.sight == ColourSight::red_green);
+    s.signs = s.line_colours = false;
+    fit_colour_sight(s);
+    CHECK(s.sight == ColourSight::normal);
+}
+
 TEST_CASE("comfort settings: the language and the remembered rule choice round-trip", "[core][settings]") {
     ComfortSettings s;
     CHECK(s.language == Language::english);

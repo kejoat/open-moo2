@@ -612,11 +612,35 @@ TEST_CASE("import screen: the first start offers the accessibility switches on i
         REQUIRE(screen.offers_access());
         CHECK(changes == 0);
         (void)screen.handle(key(ui::Key::character, '1'));
-        (void)screen.handle(click(centre(app::import_layout::access_rect(5))));
+        (void)screen.handle(click(centre(app::import_layout::access_rect(6))));
         CHECK(changes == 2);
+        CHECK(kept.sight == openmoo2::ColourSight::own);
         CHECK(kept.signs);
         CHECK(kept.no_fades);
         CHECK_FALSE(kept.calm);
+        // The first line goes round the kinds of colour blindness (#463) and sets the two switches about colours.
+        const auto next_kind = [&] { (void)screen.handle(click(centre(app::import_layout::access_rect(0)))); };
+        next_kind();
+        CHECK(kept.sight == openmoo2::ColourSight::normal);
+        CHECK_FALSE(kept.signs);
+        next_kind();
+        CHECK(kept.sight == openmoo2::ColourSight::red_green);
+        CHECK((kept.signs && kept.line_colours && kept.no_fades));
+        next_kind();
+        CHECK(kept.sight == openmoo2::ColourSight::blue_yellow);
+        CHECK((kept.signs && !kept.line_colours));
+        (void)screen.handle(key(ui::Key::character, '0'));
+        CHECK(kept.sight == openmoo2::ColourSight::none);
+        CHECK(kept.signs);
+        for (const openmoo2::ColourSightChoice& s : openmoo2::kColourSights) {
+            const std::string line =
+                language == Language::german
+                    ? "0  " + std::string{openmoo2::kColourSightGerman} + ": " + std::string{s.german}
+                    : "0  " + std::string{openmoo2::kColourSightEnglish} + ": " + std::string{s.english};
+            CHECK(render::plain_text_width(line, 1) <= app::import_layout::access_rect(0).w - 20);
+        }
+        CHECK(app::import_layout::access_rect(openmoo2::kAccessFlags.size()).y + app::import_layout::kAccessPitch <=
+              app::import_layout::kAccessBox.y + app::import_layout::kAccessBox.h);
         // Every label fits its line, and the result's text stays above the switches.
         for (const openmoo2::AccessFlag& f : openmoo2::kAccessFlags) {
             const std::string label{language == Language::german ? f.german : f.english};

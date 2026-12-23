@@ -1,8 +1,9 @@
 # Accessibility (#297, #463)
 
-Six switches of the Remake in one group of the settings (F10, "Accessibility"), all off by default, forced off in
-Classic. They change only what is drawn: no rule, no random draw, nothing a save holds. The first start offers the same
-switches on the page after the import.
+One choice for the kind of colour blindness and six switches of the Remake in one group of the settings (F10,
+"Accessibility"), all off by default, forced off in Classic. They change only what is drawn: no rule, no random draw, nothing
+a save holds. The first start offers the same lines on the page after the import. For players: the website's page
+"Colour blindness".
 
 | Key in `openmoo2.ini` | Switch | Effect |
 |---|---|---|
@@ -13,6 +14,27 @@ switches on the page after the import.
 | `access_calm` | Calm pictures | no blinking and pulsing highlights |
 | `access_no_fades` | No fades | screens change at once (wins over the fade speed) |
 
+## One choice for colour sight (#463)
+
+The first line of the group, key `access_colour_sight`:
+
+| Choice | Value | `access_signs` | `access_line_colours` |
+|---|---|---|---|
+| no help (default) | `normal` | off | off |
+| red-green | `red_green` | on | on |
+| blue-yellow | `blue_yellow` | on | off (green and red stay far apart, 58) |
+| no colours at all | `none` | on | off (blue and orange are equally bright, 4) |
+| own choice (shown, not offered) | `own` | as set | as set |
+
+- It only sets the two switches; both stay and can be changed afterwards. When they no longer fit the choice, the line says
+  "own choice" (off / off is "no help", on / on "red-green"). The other four switches are not touched.
+- In the file a kind of colour blindness wins over the two lines of the switches; with `normal` and `own` they count, so
+  files from before the choice mean the same as ever.
+- Both kinds of red-green blindness need the same help, so players need not know which one they have.
+- The 13 colours are the same for every choice: one search covers all kinds, and players in one game speak of the same colours.
+
+Code: `ColourSight`, `choose_colour_sight`, `fit_colour_sight`, `apply_colour_sight` in `core/access_settings.hpp`.
+
 ## Where only a colour told something
 
 | Place | What the colour said | With `access_signs` |
@@ -22,17 +44,27 @@ switches on the page after the import.
 | galaxy map: fleet icons | the owner | the shape on the side of the icon away from its star (in transit: lower left), so the star stays free at every size (#482) |
 | galaxy map: stars | the star's class | a letter: B blue, W white, Y yellow (German G), O orange, R red, N brown |
 | galaxy map: movement and trip lines | own / foreign, possible / refused | foreign and refused dashed |
-| fleets screen: small map | owner of the icons, the same lines | shape under the icon, dashes |
+| new game: the banners | which colour one takes | the shape on every banner and the colour's name under it |
+| small star maps of the planets list, the colonies list, the fleets and the leaders screen, a monster's demand | the owner of a star | the shape in the star's colour instead of the cross |
+| fleets and leaders screen: small map | owner of the icons, the same lines | shape at the icon, on the side away from its star; dashes |
+| planets list | a colony of another empire | the shape in the upper left corner of the row |
+| report on another race | a technology the viewer does not have | `(-)` behind the name |
+| fleets screen and ship window: special systems | damaged | a cross before the name (orange with `line_colours`) |
+| fleets screen: bar of a damaged ship | the lost part | a thin line |
+| information screen: race statistics | the empire's colour on the map | the shape beside the heading |
+| information screen: columns of the expenses | which column is which | the same number on the column and on its line of the legend |
+| star box and leaders screen: ships in orbit | the owner | the shape at the ship |
+| one-computer game: whose turn is next | the empire's colour | the shape beside the banner |
 | star box: colony flags | the owner | the shape at the flag |
 | colony screen: planet lines of the system panel | the owner | the shape left of the line |
 | information screen: history curves and their legend | which empire | shape at the legend and at the curve's end |
 | races screen: portrait frames | the empire's colour on the map | the shape in the portrait's corner |
 | audience: star map dots | the owner | the shape on the dot |
 
-Places that have no help yet stand in "Review of all screens" below.
-
 The shapes: filled square, triangle up, diamond, ring, plus, cross, triangle down, two bars, for the colour numbers 0 to 7,
-white with a black rim.
+white with a black rim (on the small maps in the star's colour). Five more are ready for the empires 9 to 13 (#434):
+triangle left, triangle right, hourglass, letter H, four dots. No drawing uses them yet, because the views still give
+monsters and stars without an owner the numbers from 8 on (`kSignColours`).
 
 Not changed, because something else says it too: negative figures (a minus sign), the overlay marks of the map (an arrow
 up, an arrow down, two lines, "!"), blockade and plague (a word), leader states (a text), the planets list's answers (a
@@ -99,24 +131,10 @@ worse than the original's; the dashes of `signs` help there.
 ## Review of all screens (#463, 2026-12-23)
 
 Captures of the program at 960 columns with all map overlays, with and without `signs` + `line_colours`, seen through the
-tool, and the drawing code. Not captured, judged by the code only or open: the order of players in one-computer games, the
-voting room, a damaged ship, the box of a ship refit. Places where a colour still stands alone:
-
-| No. | Place | What only the colour says | Help today | Missing |
-|---|---|---|---|---|
-| 1 | new game: choice of the banner | which colour one takes; nothing names it | none | the shape on each banner, the colour's name under the pointer |
-| 2 | small star maps of the planets list, the colonies list, the fleets and the leaders screen | the owner of a star (a cross of 5 pixels) | fleets screen: only the fleet icons | the shape instead of the cross for owned stars, or the owner's name under the pointer |
-| 3 | planets list, 640 columns | a colony of another empire (row in its colour) | the wide list has a column with the owner | the shape left of the planet's name |
-| 4 | report on another race: list of technologies | brighter = the viewer does not have it | none | a sign before the line, as in the technology tree (`+`, `-`) |
-| 5 | fleets screen and ship window: special systems | red = damaged | none (the battle panel has a cross) | the same cross, and `line_colours` |
-| 6 | fleets screen: bar of a damaged ship | green left, red lost | none | the lost part as a thin line, as in the battle |
-| 7 | information screen: names on the race statistics | the empire's colour on the map | shape only on the history page | the shape beside the heading |
-| 8 | information screen: stack of the expenses | which part is which | the percentages stand in the legend | thin lines between the parts, in the order of the legend |
-| 9 | leaders screen and star box: ships in orbit | the owner | the shape at colony flags, not at ships | the shape at the ship |
-| 10 | all places with shapes | empires 9 to 13 (#434) | eight shapes | five more shapes |
-
-Worst are 1, 2 and 4: nothing else on the screen says it. For green-weak eyes red, brown and green become nearly the same
-olive, and blue and purple the same blue.
+tool, and the drawing code. The ten places it found are solved and stand in the table above. Judged by the code: the voting
+room (leaders by picture and name, votes in words, no empire colours) and the box of a ship refit (a ship that cannot be
+refitted says why in words). For green-weak eyes red, brown and green become nearly the same olive, and blue and purple the
+same blue.
 
 Looked at and fine, because a word, sign, place or number says it too: negative numbers everywhere (minus), the message log
 (a letter and a number per kind), the technology tree (`+ > - x`), the overlays (arrows, `!`, `?`; own scan range solid,
@@ -142,7 +160,8 @@ Without any colour sight 13 colours cannot be told apart (distance under 1): onl
 | d, only colours the map has | `00FF00` green, `B2E3FF` light blue, `D396D3` mauve, `DB867D` salmon, `FFEFB2` cream | 17.8 | 7.7 | 10.7 | 11.3 | 15.5 |
 
 Each number is the smallest distance of a new colour to any other. In every set the new colours are farther from everything
-than the old eight are from each other. **Recommended: a** (the owner chooses).
+than the old eight are from each other. **Decided (S71): a.** The table is `ui/empire_colours.hpp`, used by no drawing yet
+(step 9 of [`more-empires.md`](more-empires.md)); `tests/ui/empire_colours_test.cpp` measures it against the numbers above.
 
 **Reaching them.** Set d is made of entries of the map's palette. The others need exact entries: rounded to what the map
 has, a falls to 18 / 8 / 11 / 9, b to 14 / 9 / 7 / 10 and c to 8 / 7 / 4 / 8. The entries 131, 132, 133, 170, 174, 175, 176,
@@ -150,29 +169,6 @@ has, a falls to 18 / 8 / 11 / 9, b to 14 / 9 / 7 / 10 and c to 8 / 7 / 4 / 8. Th
 the icons take the nearest entries. *Hypothesis* until a check over all texts, lines and boxes that open over the map. The
 other screens have palettes of their own and need the same check; rounded there, every set is weaker (a on the races
 screen 17 / 9 / 7 / 9).
-
-## Proposal: one choice for colour sight (#463)
-
-One line on top of the group "Accessibility" and on the page of the first start, key `access_colour_sight`:
-
-| Choice | Value | `access_signs` | `access_line_colours` |
-|---|---|---|---|
-| no help (default) | `normal` | off | off |
-| red-green | `red_green` | on | on |
-| blue-yellow | `blue_yellow` | on | off (green and red stay far apart, 58) |
-| no colours at all | `none` | on | off (blue and orange are equally bright, 4) |
-
-- It only sets the two switches; both stay and can be changed afterwards. When they no longer fit the choice, the line says
-  "own choice". The other four switches have nothing to do with colours and are not touched.
-- Both kinds of red-green blindness need the same help, so players need not know which one they have.
-- The 13 colours are the same for every choice: one search covers all kinds, and players in one game speak of the same colours.
-- Classic: forced to `normal`, as all switches.
-
-Five more shapes, different in outline from the eight: triangle to the left, triangle to the right, hourglass, letter H,
-four dots.
-
-**Steps:** (1) the places 1 to 9 and the five shapes; (2) the choice with settings file, first start, texts in English and
-German and the wiki page; (3) the new colours with #434, and a test that measures them as `tests/ui/access_test.cpp` does.
 
 ## Larger boxes
 
@@ -190,4 +186,4 @@ under the pointer, the red colony title. Animations that are pictures (planets, 
 
 ## Code
 
-`core/access_settings.hpp` (the table of switches), `ui/access.*` (what the drawing asks), one call at each place.
+`core/access_settings.hpp` (the choice and the table of switches), `ui/access.*` (what the drawing asks), one call at each place.

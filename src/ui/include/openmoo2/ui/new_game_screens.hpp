@@ -456,6 +456,7 @@ struct BannerArt {
     std::shared_ptr<const render::Sprite> frame_cover{};  // after a custom race: over the frame's lower end
     std::shared_ptr<const render::Sprite> panel{};        // RACESEL.LBX 32
     std::array<std::shared_ptr<const render::Sprite>, sim::kBannerCount> banners{};  // the race's emblem in 8 colours
+    std::shared_ptr<const render::FontSet> fonts{};  // for the colours' names (`access_signs`)
 };
 
 // `after_custom_race`: as for the ruler name.

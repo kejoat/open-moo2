@@ -9,6 +9,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/battle_access.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -148,6 +149,7 @@ void draw_damage_bar(Surface& surface, const sim::FleetsShip& ship, render::Poin
     box(x, x + green, 0x70, 0x71, 0x72);
     if (red > 1) {
         box(x + green + 1, x + green + 1 + red, 0x4B, 0x4D, 0x4E);
+        draw_lost_bar(surface, {x + green + 1, top, x + green + 1 + red, bottom});
     }
 }
 
@@ -243,6 +245,21 @@ void fleets_draw_courses(Surface& surface, const FleetsArt& art, const sim::Flee
     }
 }
 
+// With `access_signs`: the owner's shape at a fleet icon, on the side away from its star (as on the galaxy map).
+void fleets_draw_sign(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, std::size_t icon,
+                      const FleetsMapLayout& layout) {
+    const sim::FleetSight& f = view.icons[icon];
+    const auto& sprite = art.small_icons[std::min<std::size_t>(f.picture, kFleetsSmallPictures - 1)][0];
+    if (!sprite) {
+        return;
+    }
+    const render::Point at = fleets_icon_at(view, art, icon, layout);
+    const std::int32_t middle = at.y + sprite->size.h / 2;
+    const bool right = f.spot == sim::FleetSpot::star_primary;
+    draw_empire_sign(surface, {right ? at.x + sprite->size.w + kSignBox / 2 - 1 : at.x - kSignBox / 2, middle},
+                     f.picture);
+}
+
 // The fleet icons, with the shown one blinking.
 void fleets_draw_small_icons(Surface& surface, const FleetsArt& art, const sim::FleetsView& view,
                              const FleetsMapLayout& layout, std::int32_t shown, std::uint32_t flash_frame,
@@ -251,6 +268,7 @@ void fleets_draw_small_icons(Surface& surface, const FleetsArt& art, const sim::
         for (std::size_t i = view.icons.size(); i-- > 0;) {
             const auto& pics = art.small_icons[std::min<std::size_t>(view.icons[i].picture, kFleetsSmallPictures - 1)];
             draw_sprite(surface, pics[0], fleets_icon_at(view, art, i, layout));
+            fleets_draw_sign(surface, art, view, i, layout);
         }
     }
     if (shown >= 0 && static_cast<std::size_t>(shown) < view.icons.size()) {
@@ -411,8 +429,7 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
     for (std::size_t i = view.icons.size(); i-- > 0;) {
         const auto& pics = art.small_icons[std::min<std::size_t>(view.icons[i].picture, kFleetsSmallPictures - 1)];
         draw_sprite(surface, pics[0], fleets_icon_at(view, art, i));
-        const render::Point at = fleets_icon_at(view, art, i);
-        draw_empire_sign(surface, {at.x, at.y + 7}, view.icons[i].picture);
+        fleets_draw_sign(surface, art, view, i, kFleetsMapLayout);
     }
     // What the pointer is on: the star's line and the ship's data.
     if (state.hover_star >= 0) {
@@ -443,6 +460,9 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
                 }
             }
         }
+    }
+    for (std::size_t i = 0; i < view.stars.size(); ++i) {
+        draw_star_sign(surface, fleets_star_at(view, i), view.stars[i].marker);
     }
     surface.clear_clip();
     if (state.hover_icon >= 0) {
