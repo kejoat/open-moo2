@@ -189,7 +189,8 @@ bool Research::advance_chain(int player, int field, int keep) {
         }
         ++local;
         if (selectable != 0 || f >= kFirstRepeatField) {
-            OPENMOO2_LOG_TRACE("sim", "empire {}: research chain from field {} now stands at field {}", player, field, f);
+            OPENMOO2_LOG_TRACE("sim", "empire {}: research chain from field {} now stands at field {}", player, field,
+                               f);
             return true;
         }
     }

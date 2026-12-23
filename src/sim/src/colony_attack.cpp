@@ -6,11 +6,11 @@
 // with the transports in orbit. Ported in the original's order (addresses in the comments).
 #include "openmoo2/sim/colony_attack.hpp"
 
-#include "log_support.hpp"
-#include "openmoo2/core/log.hpp"
-
 #include <cstdint>
 #include <string>
+
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
 
@@ -311,8 +311,8 @@ void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattleP
     const int attacker = s_.ships.i8(fleet.front(), kShOwner);
     const int colony_star = s_.planets.u8(col_planet(colony), kPlStar);
     const int defender = s_.colonies.i8(colony, kCoOwner);
-    OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {} at star {}: attacked by empire {} with {} ships", colony, defender,
-                       colony_star, attacker, n);
+    OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {} at star {}: attacked by empire {} with {} ships", colony,
+                       defender, colony_star, attacker, n);
     if (s_.colonies.u8(colony, kCoOutpost) != 0) {  // an outpost is simply gone
         destroy_colony(colony, 1);
         colony_count_add(row, defender, -1);

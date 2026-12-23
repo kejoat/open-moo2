@@ -400,8 +400,8 @@ void grow_treaty(TurnState& ts, int p, int q, int cur_off, int tgt_off, int targ
     }
     ts.players.w16(p, tgt_off + 2 * q, static_cast<std::uint16_t>(target));
     ts.players.w16(p, cur_off + 2 * q, static_cast<std::uint16_t>(next));
-    OPENMOO2_LOG_TRACE("sim", "turn {}: treaty value of empire {} with {}: {} -> {} (target {})", turn_text(ts.stardate),
-                       p, q, cur, next, target);
+    OPENMOO2_LOG_TRACE("sim", "turn {}: treaty value of empire {} with {}: {} -> {} (target {})",
+                       turn_text(ts.stardate), p, q, cur, next, target);
 }
 
 }  // namespace

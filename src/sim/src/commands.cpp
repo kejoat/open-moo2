@@ -858,17 +858,17 @@ std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerI
 
 CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command) {
     // Orders with text the player typed (star and design names) are logged without it.
-    OPENMOO2_LOG_DEBUG("sim", "turn {}: order [{}]", turn_text(state.stardate),
-                       std::holds_alternative<NameStar>(command.order)
-                           ? std::format("name-star by {}", command.player)
-                       : std::holds_alternative<StoreDesign>(command.order)
-                           ? std::format("design by {}, slot {}", command.player,
-                                         std::get<StoreDesign>(command.order).slot)
-                       : std::holds_alternative<SetBuildQueue>(command.order) &&
-                               !std::get<SetBuildQueue>(command.order).refits.empty()
-                           ? std::format("build-queue with refits by {}, colony {}", command.player,
-                                         std::get<SetBuildQueue>(command.order).colony)
-                           : to_text(command));
+    OPENMOO2_LOG_DEBUG(
+        "sim", "turn {}: order [{}]", turn_text(state.stardate),
+        std::holds_alternative<RenameShip>(command.order)
+            ? std::format("rename-ship by {}, ship {}", command.player, std::get<RenameShip>(command.order).ship)
+        : std::holds_alternative<NameStar>(command.order) ? std::format("name-star by {}", command.player)
+        : std::holds_alternative<StoreDesign>(command.order)
+            ? std::format("design by {}, slot {}", command.player, std::get<StoreDesign>(command.order).slot)
+        : std::holds_alternative<SetBuildQueue>(command.order) && !std::get<SetBuildQueue>(command.order).refits.empty()
+            ? std::format("build-queue with refits by {}, colony {}", command.player,
+                          std::get<SetBuildQueue>(command.order).colony)
+            : to_text(command));
     // Orders with their own file or their own tables first; the rest work on the economy shell.
     if (const auto* research = std::get_if<ChooseResearch>(&command.order)) {
         return choose_research(state, rules, command.player, *research);

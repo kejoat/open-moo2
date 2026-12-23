@@ -372,8 +372,8 @@ CommandResult send_colonists(TurnState& state, const TurnRules& rules, PlayerId 
         ai.colony_calculation(order.from);
         ai.colony_calculation(order.to);
     }
-    OPENMOO2_LOG_DEBUG("sim", "empire {}: {} colonists sent from colony {} to colony {}, {} turns", player,
-                       order.count, order.from, order.to, done.steps.back().turns);
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: {} colonists sent from colony {} to colony {}, {} turns", player, order.count,
+                       order.from, order.to, done.steps.back().turns);
     return {.refusal = CommandRefusal::none,
             .message = std::format("colony {}: {} colonist(s) sent to colony {}, {} turn(s)", order.from, order.count,
                                    order.to, done.steps.back().turns),
