@@ -55,20 +55,20 @@ TEST_CASE("leader words: the numbers are those of the rules", "[ui][leaders]") {
     const auto at = [&](std::uint8_t skill, std::int32_t level, std::size_t kind = 1) {
         return ui::skill_words(rules, skill, {.kind = kind, .level = level, .at_post = true}, Language::english);
     };
-    CHECK(at(12, 3) == "40% more food");
-    CHECK(at(13, 3) == "60% more food");
-    CHECK(at(10, 0) == "new leaders cost 60 BC less and come more often");
+    CHECK(at(12, 3) == "Raises food output by 40%.");
+    CHECK(at(13, 3) == "Raises food output by 60%.");
+    CHECK(at(10, 0) == "New leaders cost 60 BC less and come more often.");
     // The original prints 2, 7, 3 and 2 here; its rules use other numbers.
-    CHECK(at(48, 0) == "defence against spies, from the next level on");
-    CHECK(at(48, 4) == "defence against spies +8");
-    CHECK(at(43, 0) == "10% more morale");
-    CHECK(at(43, 2) == "25% more morale");
-    CHECK(at(30, 4, 0) == "the fleet flies 2 parsecs a turn farther");
-    CHECK(at(30, 3, 0) == "the fleet flies 1 parsec a turn farther");
+    CHECK(at(48, 0) == "Defends against spies from the next level on.");
+    CHECK(at(48, 4) == "Defends against foreign spies with +8.");
+    CHECK(at(43, 0) == "Morale is 10% higher.");
+    CHECK(at(43, 2) == "Morale is 25% higher.");
+    CHECK(at(30, 4, 0) == "The fleet flies 2 parsecs a turn farther.");
+    CHECK(at(30, 3, 0) == "The fleet flies 1 parsec a turn farther.");
     // Commandos: on a ship for the landing, at a colony for its defence.
-    CHECK(at(2, 1, 0) == "landing troops +10, boarding +4");
-    CHECK(at(3, 1, 0) == "landing troops +15, boarding +6");
-    CHECK(at(2, 1) == "ground troops +4 in defence");
+    CHECK(at(2, 1, 0) == "Landing troops get +10, boarding parties +4.");
+    CHECK(at(3, 1, 0) == "Landing troops get +15, boarding parties +6.");
+    CHECK(at(2, 1) == "Ground troops defend with +4.");
     CHECK(at(46, 5).find('5') == std::string::npos);  // no known effect, no number
 }
 
@@ -77,11 +77,17 @@ TEST_CASE("leader words: what works at the post only says so", "[ui][leaders]") 
     const ui::SkillHolder there{.kind = 1, .level = 0, .at_post = true, .star = "Here"};
     const ui::SkillHolder idle{.kind = 1, .level = 0};
     const ui::SkillHolder officer{.kind = 0, .level = 0};
-    CHECK(ui::skill_words(rules, 12, there, Language::english) == "Here: 10% more food");
-    CHECK(ui::skill_words(rules, 12, idle, Language::english) == "At a colony: 10% more food");
-    CHECK(ui::skill_words(rules, 12, idle, Language::german) == "Bei einer Kolonie: 10% mehr Nahrung");
-    CHECK(ui::skill_words(rules, 52, officer, Language::english) == "On a ship: fleet: beam weapons hit better (+5)");
-    CHECK(ui::skill_words(rules, 36, idle, Language::english) == "5 research points every turn");  // from the hire on
+    CHECK(ui::skill_words(rules, 12, there, Language::english) == "Here: Raises food output by 10%.");
+    CHECK(ui::skill_words(rules, 12, idle, Language::english) ==
+          "Raises food output by 10%. Takes effect at a colony.");
+    CHECK(ui::skill_words(rules, 12, idle, Language::german) ==
+          "Bringt 10% mehr Nahrung. Wirkt erst bei einer Kolonie.");
+    CHECK(ui::skill_words(rules, 52, officer, Language::english) ==
+          "The beam weapons of the fleet hit better (+5). Works once aboard.");
+    CHECK(ui::skill_words(rules, 52, {.kind = 0, .level = 0, .at_post = true}, Language::english) ==
+          "The beam weapons of the fleet hit better (+5).");
+    CHECK(ui::skill_words(rules, 36, idle, Language::english) ==
+          "Adds 5 research points every turn.");  // from the hire on
 }
 
 TEST_CASE("leader words: every sentence fits into two lines of the card (needs MOO2_LBX_DIR)", "[ui][native][data]") {
