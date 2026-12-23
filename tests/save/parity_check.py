@@ -16,6 +16,7 @@ from pathlib import Path
 
 
 def load_savecmp(path):
+    """Imports the Python reference from its path."""
     spec = importlib.util.spec_from_file_location("savecmp", path)
     mod = importlib.util.module_from_spec(spec)
     sys.modules["savecmp"] = mod  # dataclasses looks the module up by name
@@ -24,6 +25,7 @@ def load_savecmp(path):
 
 
 def cpp_dump(tool, path):
+    """The C++ tool's JSON dump of a save."""
     r = subprocess.run([tool, "--json", "save", "dump", str(path), "--all"], capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         print(f"tool failed on {path}: {r.stdout} {r.stderr}", file=sys.stderr)
@@ -32,6 +34,7 @@ def cpp_dump(tool, path):
 
 
 def lookup(dump, region, index, field):
+    """The value of one field in that dump."""
     if region in ("planet_count", "star_count", "player_count", "ship_count", "report_count"):
         return dump[region]
     if region == "header":
@@ -40,6 +43,7 @@ def lookup(dump, region, index, field):
 
 
 def check(dump, diff, side, label, stats):
+    """Compares one side of the reference's differences with the dump."""
     for reg in diff["regions"]:
         for el in reg["elements"]:
             for f in el["fields"]:
@@ -54,6 +58,7 @@ def check(dump, diff, side, label, stats):
 
 
 def main(argv):
+    """Returns 0 on parity, 1 on differences, 2 on a usage or tool error."""
     if len(argv) != 4:
         print(__doc__, file=sys.stderr)
         return 2

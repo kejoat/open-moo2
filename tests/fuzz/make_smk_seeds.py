@@ -8,6 +8,7 @@ from pathlib import Path
 
 
 class Bits:
+    """Bits in the order the decoder reads them."""
     def __init__(self):
         self.n = 0
         self.b = bytearray()
@@ -24,6 +25,7 @@ class Bits:
 
 
 def code(bw, leaves, v):
+    """Writes the code of one leaf of a tree."""
     if len(leaves) <= 1:
         return
     i = leaves.index(v)
@@ -34,6 +36,7 @@ def code(bw, leaves, v):
 
 
 def emit(bw, leaves, wide):
+    """Writes a tree; an empty one is marked absent."""
     if not leaves:
         bw.bit(0)
         return
@@ -59,10 +62,12 @@ def emit(bw, leaves, wide):
 
 
 def pad4(b):
+    """Pads to a multiple of four bytes."""
     return bytes(b) + b"\0" * (-len(b) % 4)
 
 
 def build(w, h, trees, frames, audio_rate=0):
+    """A whole clip from its size, trees and frames."""
     bw = Bits()
     for leaves in trees:
         emit(bw, leaves, True)
@@ -88,6 +93,7 @@ def build(w, h, trees, frames, audio_rate=0):
 
 
 def audio_chunk(samples):
+    """One delta coded audio chunk."""
     deltas = [(samples[i] - samples[i - 1]) & 255 for i in range(1, len(samples))]
     leaves = []
     for d in deltas:
@@ -107,6 +113,7 @@ def audio_chunk(samples):
 
 
 def main():
+    """Writes the seed files."""
     out = Path(__file__).resolve().parent / "smk-seeds"
     out.mkdir(exist_ok=True)
     mono, full, void, solid = 0, 1, 2, 3

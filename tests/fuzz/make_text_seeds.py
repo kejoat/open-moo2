@@ -8,15 +8,18 @@ from pathlib import Path
 
 
 def table(count, size, payload=b""):
+    """A text table: record count, size and records."""
     return struct.pack("<HH", count, size) + payload.ljust(count * size, b"\0")
 
 
 def diplomacy(slots):
+    """A diplomacy entry with these slots."""
     body = bytes((1, len(slots))) + b"".join(s.ljust(200, b"\0") for s in slots)
     return table(1, 5202, body)
 
 
 def wav(channels, rate, data, extra=b""):
+    """A RIFF WAVE entry."""
     fmt = struct.pack("<HHIIHH", 1, channels, rate, rate * channels, channels, 8)
     body = b"WAVE" + b"fmt " + struct.pack("<I", 16) + fmt + b"data" + struct.pack("<I", len(data)) + data
     body += b"\0" * (len(data) & 1) + extra
@@ -24,6 +27,7 @@ def wav(channels, rate, data, extra=b""):
 
 
 def main():
+    """Writes the seed files."""
     out = Path(__file__).resolve().parent / "text-seeds"
     out.mkdir(exist_ok=True)
     msgs = b"alpha\0be\x80ta\0\0gamma\n\0"

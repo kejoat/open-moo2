@@ -6,10 +6,12 @@ from pathlib import Path
 
 
 def both32(x: int) -> bytes:
+    """A number in both byte orders, as ISO 9660 stores it."""
     return x.to_bytes(4, "little") + x.to_bytes(4, "big")
 
 
 def record(ident: bytes, lba: int, size: int, directory: bool) -> bytes:
+    """One ISO 9660 directory record."""
     n = 33 + len(ident)
     n += n % 2
     r = bytearray(n)
@@ -25,6 +27,7 @@ def record(ident: bytes, lba: int, size: int, directory: bool) -> bytes:
 
 
 def build_iso() -> bytes:
+    """A tiny volume with a few files."""
     sectors = 21
     iso = bytearray(sectors * 2048)
     pvd = bytearray(2048)
@@ -49,6 +52,7 @@ def build_iso() -> bytes:
 
 
 def raw(iso: bytes, mode: int) -> bytes:
+    """The volume in raw 2352 byte sectors of the given mode."""
     out = bytearray()
     for n in range(len(iso) // 2048):
         f = bytearray(2352)
@@ -83,6 +87,7 @@ def mds(mode: int, stride: int, start: int, length: int) -> bytes:
 
 
 def main() -> None:
+    """Writes the seed files."""
     out = Path(__file__).parent / "disc-seeds"
     out.mkdir(exist_ok=True)
     iso = build_iso()

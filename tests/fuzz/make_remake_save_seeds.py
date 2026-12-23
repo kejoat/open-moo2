@@ -12,20 +12,24 @@ RECORD = {"colony": 0x169, "planet": 0x11, "star": 0x71, "leader": 0x3B, "player
 
 
 def section(tag, payload):
+    """One section: tag, length, payload."""
     return tag.encode("ascii") + struct.pack("<I", len(payload)) + payload
 
 
 def table(name, slots, count, fill=0x11):
+    """A record table section filled with a byte pattern."""
     head = bytes([len(name)]) + name.encode("ascii") + struct.pack("<HIII", 1, RECORD[name], slots, count)
     body = bytes((fill + i) & 0xFF for i in range(RECORD[name] * slots))
     return section("TABL", head + body)
 
 
 def blob(name, data):
+    """A named block of bytes."""
     return section("BLOB", bytes([len(name)]) + name.encode("ascii") + data)
 
 
 def finish(body, major=1, minor=0):
+    """Header, body and the checksum section."""
     data = MAGIC + struct.pack("<HH", major, minor) + body
     return data + section("SUMS", hashlib.sha256(data).digest())
 
@@ -52,6 +56,7 @@ SEEDS = {
 
 
 def main():
+    """Writes the seed files."""
     out = Path(__file__).resolve().parent / "remake_save-seeds"
     out.mkdir(exist_ok=True)
     for name, data in SEEDS.items():
