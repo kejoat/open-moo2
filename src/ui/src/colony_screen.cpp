@@ -813,6 +813,10 @@ std::vector<HeldButton> ColonyScreen::held_buttons() const {
             out.push_back(held_button(b->pressed, b->at));
         }
     }
+    // BUY that cannot buy has no button drawn; its field still counts on release.
+    if (buy_) {
+        out.push_back({moved(kColonyBuyField, places_.right_x()), nullptr, {}});
+    }
     return out;
 }
 
