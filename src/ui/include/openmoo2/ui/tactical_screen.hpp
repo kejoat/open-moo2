@@ -303,6 +303,8 @@ public:
     [[nodiscard]] bool animating() const noexcept;    // frames of an animation are still to be shown
     [[nodiscard]] bool box_waiting() const noexcept;  // a box (after a boarding) waits for a click or a key
     [[nodiscard]] bool ended() const noexcept { return ended_; }
+    // The list on the screen is the specials one; it may be older than the lit tab.
+    [[nodiscard]] bool listed_specials() const;
     [[nodiscard]] const TacticalOptionsPanel& options() const noexcept { return options_; }
     [[nodiscard]] const TacticalRun* run() const noexcept { return run_.get(); }
 
@@ -325,7 +327,8 @@ private:
     void flip(TacticalSwitch which);
     void apply_switches(TacticalSetup& setup, const sim::TacticalState& state) const;
     Transition click_map(render::Point at);
-    Transition click_panel(render::Point at);
+    Transition click_panel(render::Point at, bool off_group);
+    void click_tab(bool specials, bool off_group);
     Transition turn_towards(render::Point at);
     Transition show_current();
     Transition board(int ship);
@@ -344,6 +347,9 @@ private:
     std::unique_ptr<sim::TacticalBattle> battle_;
     std::optional<render::Point> mouse_{};
     bool specials_ = false;  // the specials tab of the panel
+    // A tab let go beside it lights at once, but the list stays until the panel is made again (#347): the list still
+    // drawn and the ship it is of.
+    std::optional<std::pair<int, bool>> old_list_{};
     TacticalOptionsPanel options_{};
     std::optional<BoxZoom> options_zoom_{};  // where the panel was drawn enlarged (#297, larger boxes)
     bool right_held_ = false;                // the right mouse button went down on the map

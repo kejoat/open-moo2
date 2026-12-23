@@ -154,7 +154,8 @@ struct TacticalPanel {
     TacticalPanelShip right{};   // ship >= 0: drawn in place of the systems
     TacticalPanelStack stack{};  // stack >= 0: the same
     bool tabs = true;            // not drawn over the panel picture while the computer plays a ship of its own
-    bool specials = false;       // the specials tab is on
+    bool specials = false;       // the list is the specials one
+    bool tab_specials = false;   // the SPECIALS tab is lit (the list may be older than the tab)
     std::vector<TacticalPanelLine> lines{};
     // Systems list: label, value (empty = label only), y offset from the first line.
     struct System {
