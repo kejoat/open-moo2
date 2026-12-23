@@ -79,7 +79,8 @@ struct AudienceView {
     std::uint8_t race = 0;                       // its race: the scene is DIPLOMAT.LBX 13 + 2 race and 14 + 2 race
     std::uint8_t colour = 0;                     // its colour 0..7: the colour of the header
     std::string leader{};                        // its leader's name (placeholder 0x83 of the greeting)
-    std::uint8_t viewer_race = 0;                // the viewer's race (placeholders 0x81 of the greeting)
+    std::string race_name{};                     // its race's name in its record (placeholder 0x82, the header)
+    std::string viewer_race_name{};              // the viewer's race's name in its record (placeholder 0x81)
     std::string viewer_leader{};                 // the viewer's leader (placeholder 0x80)
     bool talks = true;                           // false: the empire refuses the audience (a short scene, no menu)
     std::uint8_t refusal_message = 0x7E;         // DIPLOMS entry of the refusal when it does not talk (0x7E or 0x7F)

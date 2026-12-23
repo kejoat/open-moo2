@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <format>
+#include <string_view>
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/render/paragraph.hpp"
@@ -473,6 +474,10 @@ bool RacesScreen::choose_spy_mode(render::Point at) {
     return false;
 }
 
+void RacesScreen::press_button(std::size_t b) {
+    state_.mode = state_.mode == RacesMode::none ? static_cast<RacesMode>(b + 1) : RacesMode::none;
+}
+
 Transition RacesScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
         // The mood slider fields exist for the met, living empires.
@@ -488,6 +493,14 @@ Transition RacesScreen::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         return Transition::pop();
+    }
+    if (event.type == InputEvent::Type::key_down && event.key == Key::character) {
+        // The keys of the four buttons (the original's field table), in the order of kRacesButtons.
+        constexpr std::string_view kKeys = "ardi";
+        if (const auto b = kKeys.find(event.character); b != std::string_view::npos && knows_somebody(view_)) {
+            press_button(b);
+        }
+        return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_up) {
         mode_held_ = false;
@@ -506,7 +519,7 @@ Transition RacesScreen::handle(const InputEvent& event) {
         // The four buttons choose a mode; while one is on, a click on any of them only leaves it.
         for (std::size_t b = 0; knows_somebody(view_) && b < kRacesButtons.size(); ++b) {
             if (kRacesButtons[b].contains({event.pos.x - state_.places.buttons_x(), event.pos.y})) {
-                state_.mode = state_.mode == RacesMode::none ? static_cast<RacesMode>(b + 1) : RacesMode::none;
+                press_button(b);
                 return Transition::stay();
             }
         }

@@ -194,6 +194,10 @@ TEST_CASE("planets list: digits switch the restrictions, arrows scroll, escape l
     CHECK(screen.state().first == 1);
     screen.handle(key(ui::Key::page_down));
     CHECK(screen.state().first == 9);
+    screen.handle(key(ui::Key::character, '+'));
+    CHECK(screen.state().first == 10);
+    screen.handle(key(ui::Key::character, '-'));
+    CHECK(screen.state().first == 9);
     CHECK(screen.handle(key(ui::Key::escape)).kind == ui::Transition::Kind::pop);
 }
 
@@ -331,6 +335,27 @@ TEST_CASE("planets list: with a course for every ship the SEND buttons are dark 
     ui::planets_list_reset_buttons(s, view);
     CHECK(s.colony_button == 2);
     CHECK(ui::planets_list_initial_state(crowd(10)).ship_button == -1);  // opened again: no choice
+}
+
+TEST_CASE("planets list: C and O press the SEND buttons that have a ship", "[ui][planets]") {
+    sim::PlanetsListView view = crowd(20);
+    view.colony_ship = true;
+    view.outpost_ship = true;
+    ui::PlanetsListScreen screen(view, std::make_shared<ui::PlanetsListArt>());
+    CHECK(screen.state().ship_button == 0);
+    screen.handle(key(ui::Key::character, 'o'));
+    CHECK(screen.state().colony_button == 1);
+    CHECK(screen.state().outpost_button == 2);
+    CHECK(screen.state().ship_button == 1);
+    screen.handle(key(ui::Key::character, 'c'));
+    CHECK(screen.state().colony_button == 2);
+    CHECK(screen.state().outpost_button == 1);
+    screen.handle(key(ui::Key::character, 'c'));  // the chosen one again: no choice
+    CHECK(screen.state().colony_button == 1);
+    CHECK(screen.state().ship_button == -1);
+    ui::PlanetsListScreen none(crowd(20), std::make_shared<ui::PlanetsListArt>());
+    none.handle(key(ui::Key::character, 'c'));
+    CHECK(none.state().colony_button == 0);
 }
 
 TEST_CASE("planets list: after a row click the SEND buttons are set as on opening (#255)", "[ui][planets]") {

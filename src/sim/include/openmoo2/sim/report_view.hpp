@@ -23,8 +23,8 @@ struct ReportView {
     std::uint8_t objective =
         0;  // 0..5 (player byte +0x28): the second word; 100 = the human player, who has only the first
     std::uint8_t active_spies = 0;
-    std::vector<std::uint8_t> allies{};  // races of the empires it has an alliance with
-    std::vector<std::uint8_t> wars{};    // races of the empires it is at war with
+    std::vector<std::string> allies{};  // race names (of their records) of the empires it has an alliance with
+    std::vector<std::string> wars{};    // and of those it is at war with
     // The technology lists of the four tabs (what the right half of the screen shows).
     std::array<std::vector<ReportGroup>, kReportTabs> tabs{};
     // The applications the viewing (human) empire knows: the list shows the others in the brighter colour.

@@ -264,10 +264,8 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         const std::size_t number = view->talks ? 0x80 + (view->dislikes ? 1 : 0) : view->refusal_message;
         auto entry = ui::load_diplomacy_message(assets, static_cast<int>(number));  // the data's language (#272)
         REQUIRE(entry);
-        auto estrings = assets.e_strings();
-        REQUIRE(estrings);
-        const std::string viewer_race{(*estrings)->at(645 + view->viewer_race).value()};
-        const std::string other_race{(*estrings)->at(645 + view->race).value()};
+        const std::string& viewer_race = view->viewer_race_name;
+        const std::string& other_race = view->race_name;
         Counts best{0, std::numeric_limits<int>::max(), {-1, -1}};
         std::size_t best_slot = 0;
         ui::AudienceState best_state = base;

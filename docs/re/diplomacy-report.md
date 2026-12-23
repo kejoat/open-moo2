@@ -46,7 +46,7 @@ of the plates), slot 1 = 185, slot 2 = 184 (the greens).
 | leader name | the player record's name | 3 | centred at x 106, top 142 |
 | title | first word: E string 616 + byte +0x27 (0..6); second word: E string 623 + byte +0x28 (0..5); the human player (byte +0x28 = 100) has the first word only | 4 | two lines (a line feed between the words), squeezed to 164 x 42 like the other texts of the plates (0x10AB39), lines centred at x 106, the block centred at y 188, pitch 17 |
 | active spies | BILLTEXT 28 when none (messages 0x4B for one and 0x4A for more with the number; *static*, the count's source was not read) | 3 | centred at x 106, top 222, squeezed to 164 (0x10ABDE): the German text is wider and gets narrower blanks (verified 2026-12-19) |
-| alliances / wars block | BILLTEXT 31 and 32 (labels), 29 and 30 ("none"), the races' names (E string 645 + race) one per line; labels and lists in a block of lines with an empty line between, the block centred at y 376 | 4 | centred at x 107, top 334 for five lines (pitch 17) |
+| alliances / wars block | BILLTEXT 31 and 32 (labels), 29 and 30 ("none"), the races' names (of the player records, *verified* 2026-12-23; not the string table's) one per line; labels and lists in a block of lines with an empty line between, the block centred at y 376 | 4 | centred at x 107, top 334 for five lines (pitch 17) |
 
 Which empires are listed (*hypothesis*, consistent with 8 captures): every living other empire whose treaty byte in the reported empire's
 record is 2 (alliance) for the alliances list and 4 or more (limited war, war, total war) for the wars list; the viewer is one of them (an
@@ -159,5 +159,5 @@ Captures of save d1 (empire 1), headless, English 1.31, instance 96. *Verified* 
   The remake defaults to the first entry.
 - **The original remembers the chosen tab** between report openings (opening the report of another empire after leaving on EQUIPMENT showed EQUIPMENT again). The remake does the same (`Session::report_tab`, shared by every opening of the report, also for another empire; unit test).
 - **Name centring:** the name is centred in 178 pixels with the left margin rounded **up** for an odd text width (`(178 - w + 1) / 2`), seen with two names (widths 79 and 111).
-- **Pulse:** palette entry 191 shows (VGA 6-bit) red 9..39, green = red + 23, blue = (red - 9) * 7 / 30 over seven captures (8-bit: 36,130,0 to 158,251,28); the remake runs a triangle wave
+- **Pulse:** palette entry 191 shows (VGA 6-bit) red 9..39, green = red + 23, blue = (red - 9) * 7 / 30 **rounded** (six of the captured colours fit only so) over seven captures (8-bit: 36,130,0 to 158,251,28); the remake runs a triangle wave
   over this range (`ReportScreen::tick`, period 120 ticks = 2 s, *hypothesis*: the original's speed is not measured).

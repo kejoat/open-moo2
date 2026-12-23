@@ -477,6 +477,9 @@ std::vector<HeldButton> LeadersScreen::held_buttons() const {
         out.push_back(held_button(art_->pressed.at(picture), {at.x + dx, at.y}));
     };
     add(back, kLeaderReturnAt, right);
+    // The arrows look pressed in every mode, although they do nothing while one is on (verified 2026-12-23).
+    add(prev, kLeaderPrevAt, left);
+    add(next, kLeaderNextAt, right);
     const bool acts = host_.assets != nullptr && host_.preview;
     if (state_.mode == LeadersMode::hire) {
         if (acts) {
@@ -501,8 +504,6 @@ std::vector<HeldButton> LeadersScreen::held_buttons() const {
         add(up, kLeaderScrollUpAt, right);
         add(down, kLeaderScrollDownAt, right);
     }
-    add(prev, kLeaderPrevAt, left);
-    add(next, kLeaderNextAt, right);
     return out;
 }
 

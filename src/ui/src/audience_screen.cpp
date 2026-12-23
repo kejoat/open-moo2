@@ -17,13 +17,12 @@ namespace openmoo2::ui {
 namespace {
 
 constexpr std::string_view kDiplomat = "DIPLOMAT.LBX";
-constexpr std::size_t kLastRace = 12;          // the archive holds scenes for the races 0..12
-constexpr std::size_t kEntryRoom = 13;         // + 2 race: 640 x 480, 38 frames
-constexpr std::size_t kEntryHologram = 14;     // + 2 race: the hologram frames, drawn over the room
-constexpr std::size_t kMsgHeader = 68;         // JIMTEXT2: "<race> <title>"
-constexpr std::size_t kMsgHeading = 30;        // JIMTEXT: the question, then the eight entries
-constexpr std::size_t kEStringRaceName = 645;  // E string of the first race's name
-constexpr std::size_t kGreeting = 0x80;        // DIPLOMS entries: greeting (+1 when the empire dislikes the viewer)
+constexpr std::size_t kLastRace = 12;       // the archive holds scenes for the races 0..12
+constexpr std::size_t kEntryRoom = 13;      // + 2 race: 640 x 480, 38 frames
+constexpr std::size_t kEntryHologram = 14;  // + 2 race: the hologram frames, drawn over the room
+constexpr std::size_t kMsgHeader = 68;      // JIMTEXT2: "<race> <title>"
+constexpr std::size_t kMsgHeading = 30;     // JIMTEXT: the question, then the eight entries
+constexpr std::size_t kGreeting = 0x80;     // DIPLOMS entries: greeting (+1 when the empire dislikes the viewer)
 constexpr std::size_t kHeaderFont = 4;
 // JIMTEXT messages of the submenus; JIMTEXT2 messages of the confirmations (docs/re/diplomacy-actions.md).
 constexpr std::size_t kMsgTreatyHeading = 40, kMsgBreakHeading = 47, kMsgCancel = 46;
@@ -330,19 +329,10 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
         return fail(fonts.error());
     }
 
-    // Names of the two races (the placeholders of the texts).
-    std::string viewer_race;
-    std::string other_race;
-    if (auto e = assets.e_strings()) {
-        if (auto n = (*e)->at(kEStringRaceName + view.viewer_race)) {
-            viewer_race = std::string{*n};
-        }
-        if (auto n = (*e)->at(kEStringRaceName + view.race)) {
-            other_race = std::string{*n};
-        }
-    } else {
-        return fail(e.error());
-    }
+    // Names of the two races (the placeholders of the texts): those of the empires' records, not of the string table
+    // (verified: a save of another language or a named custom race keeps its own).
+    const std::string& viewer_race = view.viewer_race_name;
+    const std::string& other_race = view.race_name;
     const auto message = [&](std::string_view archive, std::size_t number) -> Expected<std::string, std::string> {
         return assets.language_message(archive, number);
     };
