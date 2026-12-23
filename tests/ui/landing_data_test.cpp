@@ -46,6 +46,7 @@ bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     return false;
 }
 
+// The classic rules from data/rules.
 sim::EconomyRules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);

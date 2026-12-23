@@ -18,6 +18,7 @@ using openmoo2::sim::test::set_fixed_event_hooks;
 
 namespace {
 
+// The classic rules from data/rules.
 EventRules classic_event_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
@@ -178,6 +179,7 @@ struct EventAdapter {
     }
 };
 
+// Runs all generated cases and counts those that differ from the model.
 int count_bad(const EventRules& rules, bool report) {
     EventAdapter ad{rules};
     int bad = 0;

@@ -120,6 +120,7 @@ constexpr int kTableCount = 7;
 // The record tables of a turn state, by name, in the order of tables_of().
 const char* const kTableNames[kTableCount] = {"players", "colonies", "planets", "stars", "leaders", "events", "ships"};
 
+// The record tables of a state, for comparing them one by one.
 std::array<const RecordTable*, kTableCount> tables_of(const TurnState& t) {
     return {&t.players, &t.colonies, &t.planets, &t.stars, &t.leaders, &t.events, &t.ships};
 }

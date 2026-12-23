@@ -17,6 +17,7 @@ using namespace openmoo2::sim;
 
 namespace {
 
+// The classic rules from data/rules.
 TurnRules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
@@ -101,6 +102,7 @@ Command order(Order o, int player = 0) {
     return {.player = static_cast<PlayerId>(player), .order = std::move(o)};
 }
 
+// True when the game's record tables are byte for byte the same.
 bool same_tables(const TurnState& a, const TurnState& b) {
     return a.colonies.bytes() == b.colonies.bytes() && a.players.bytes() == b.players.bytes() &&
            a.ships.bytes() == b.ships.bytes() && a.planets.bytes() == b.planets.bytes() &&

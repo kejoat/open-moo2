@@ -30,6 +30,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;
@@ -57,6 +58,7 @@ struct Rules {
     ResearchRules research;
 };
 
+// The classic rules from data/rules.
 Rules classic_rules() {
     auto file = content::load_rule_set(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
     REQUIRE(file.has_value());
@@ -202,6 +204,7 @@ std::uint32_t le32(const std::vector<std::uint8_t>& v, std::size_t i) {
            static_cast<std::uint32_t>(v[i * 4 + 2]) << 16 | static_cast<std::uint32_t>(v[i * 4 + 3]) << 24;
 }
 
+// Parses the case file.
 std::vector<Blocks> read_cases(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
     std::vector<Blocks> out;

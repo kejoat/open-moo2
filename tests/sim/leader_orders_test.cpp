@@ -16,6 +16,7 @@ using namespace openmoo2::sim;
 
 namespace {
 
+// The classic rules from data/rules.
 TurnRules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
@@ -106,6 +107,7 @@ LeaderStep assign(int lid, int target) {
     return {LeaderAction::assign, static_cast<std::uint8_t>(lid), static_cast<std::uint16_t>(target)};
 }
 
+// True when the game's record tables are byte for byte the same.
 bool same_tables(const TurnState& a, const TurnState& b) {
     return a.leaders.bytes() == b.leaders.bytes() && a.ships.bytes() == b.ships.bytes() &&
            a.stars.bytes() == b.stars.bytes() && a.players.bytes() == b.players.bytes();

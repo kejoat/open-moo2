@@ -26,6 +26,7 @@ sim::LeadersView two_leaders() {
     return view;
 }
 
+// Input events for the screen under test.
 ui::InputEvent key(char c) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;

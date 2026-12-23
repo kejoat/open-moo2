@@ -33,6 +33,7 @@ std::vector<sim::FleetsShip> fleet() {
             ship(4, 0, 0, true), ship(5, 1, 0, false), ship(6, 1, 0, false)};
 }
 
+// Input events for the screen under test.
 ui::InputEvent letter(char c) {
     ui::InputEvent e;
     e.key = ui::Key::character;

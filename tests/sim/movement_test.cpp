@@ -22,6 +22,7 @@ struct Rules {
     LeaderRules leaders;
 };
 
+// The classic rules from data/rules.
 Rules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
@@ -196,6 +197,7 @@ struct MovementAdapter {
     }
 };
 
+// Runs all generated cases and counts those that differ from the model.
 int count_bad(const Rules& rules, bool report) {
     MovementAdapter ad{rules};
     int bad = 0;

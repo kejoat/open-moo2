@@ -99,6 +99,7 @@ ui::InputEvent mouse(ui::InputEvent::Type type, render::Point at) {
     e.pos = at;
     return e;
 }
+// Input events for the screen under test.
 ui::InputEvent down(render::Point at) {
     return mouse(ui::InputEvent::Type::mouse_down, at);
 }

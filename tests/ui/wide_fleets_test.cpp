@@ -88,6 +88,7 @@ sim::FleetsView fleet_of(std::size_t ships) {
     return v;
 }
 
+// Input events for the screen under test.
 ui::InputEvent mouse(ui::InputEvent::Type type, render::Point at) {
     ui::InputEvent e;
     e.type = type;

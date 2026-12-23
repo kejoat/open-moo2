@@ -15,6 +15,7 @@ namespace nc = openmoo2::sim::new_game_cases;
 
 namespace {
 
+// The classic rules from data/rules.
 sim::NewGameRules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);

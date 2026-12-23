@@ -28,6 +28,7 @@ std::shared_ptr<const render::Sprite> picture(std::int32_t w, std::int32_t h) {
     return s;
 }
 
+// Input events for the screen under test.
 ui::InputEvent at(ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
     ui::InputEvent e;
     e.type = type;

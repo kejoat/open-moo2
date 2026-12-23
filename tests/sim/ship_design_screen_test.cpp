@@ -13,6 +13,7 @@ using namespace openmoo2::sim;
 
 namespace {
 
+// The classic rules from data/rules.
 content::GameRules classic_rules() {
     const auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(rules.has_value());

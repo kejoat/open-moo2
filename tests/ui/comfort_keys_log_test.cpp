@@ -9,6 +9,7 @@ using namespace openmoo2;
 using ui::ComfortAction;
 
 namespace {
+// Input events for the screen under test.
 ui::InputEvent letter(char c, bool shift = false) {
     ui::InputEvent e;
     e.key = ui::Key::character;

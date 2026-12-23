@@ -47,6 +47,7 @@ render::Point point_of(const std::string& text) {
     return {std::stoi(text.substr(0, text.find(','))), std::stoi(text.substr(text.find(',') + 1))};
 }
 
+// The classic rules from data/rules.
 sim::EconomyRules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);

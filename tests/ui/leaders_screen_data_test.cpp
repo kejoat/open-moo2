@@ -59,6 +59,7 @@ struct Rules {
     sim::TurnRules turn;
 };
 
+// The classic rules from data/rules.
 Rules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);

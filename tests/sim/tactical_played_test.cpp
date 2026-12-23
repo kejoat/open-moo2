@@ -23,6 +23,7 @@ using namespace openmoo2;
 using namespace openmoo2::sim;
 
 namespace {
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;
@@ -46,6 +47,7 @@ struct Case {
     int rounds = 0;
 };
 
+// Parses one case file.
 Case read_case(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
     REQUIRE(in.good());

@@ -18,6 +18,7 @@ using Area = ui::BookArea;
 
 namespace {
 
+// Input events for the screen under test.
 ui::InputEvent key(ui::Key k, char c = 0, bool shift = false) {
     ui::InputEvent e;
     e.key = k;

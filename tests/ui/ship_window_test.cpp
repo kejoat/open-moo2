@@ -37,6 +37,7 @@ sim::ShipWindowView ship(std::string_view name) {
     return v;
 }
 
+// Input events for the screen under test.
 ui::InputEvent click(std::int32_t x, std::int32_t y, ui::MouseButton button = ui::MouseButton::left) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;

@@ -53,6 +53,7 @@ render::Rect rect(const std::string& text) {
     return {v[0], v[1], v[2], v[3]};
 }
 
+// Input events for the screen under test.
 ui::InputEvent key(const std::string& name) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;

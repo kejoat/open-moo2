@@ -15,6 +15,7 @@ using namespace openmoo2::sim;
 
 namespace {
 
+// The classic rules from data/rules.
 TurnRules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
@@ -96,10 +97,12 @@ SettlePlan plan(const TurnState& s, const TurnRules& rules, int pop, int to, int
     return plan_send_colonists(s, rules, kPlayer, std::get<SendColonists>(send(pop, to, job).order));
 }
 
+// The 32-bit record of colonist `k`.
 std::uint32_t pop_word(const TurnState& s, int c, int k) {
     return s.colonies.u32(c, 0x0C + 4 * k);
 }
 
+// True when the game's record tables are byte for byte the same.
 bool same_tables(const TurnState& a, const TurnState& b) {
     return a.colonies.bytes() == b.colonies.bytes() && a.players.bytes() == b.players.bytes() &&
            a.planets.bytes() == b.planets.bytes() && a.stars.bytes() == b.stars.bytes();

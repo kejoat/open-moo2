@@ -20,6 +20,7 @@ using ui::PixelImage;
 
 namespace {
 
+// Input events for the screen under test.
 ui::InputEvent mouse(ui::InputEvent::Type type, render::Point p, ui::MouseButton button = ui::MouseButton::left) {
     ui::InputEvent e;
     e.type = type;

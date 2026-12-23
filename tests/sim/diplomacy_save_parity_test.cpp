@@ -24,6 +24,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;
@@ -40,6 +41,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// What the model did in one stage on a save.
 struct Stage {
     bool present = false;
     bool error = false;
@@ -48,12 +50,14 @@ struct Stage {
     std::vector<std::int64_t> skills;
     std::vector<dip_cases::Diff> diffs;
 };
+// One save of the case file with the expected result of each stage.
 struct SaveCase {
     std::string name;
     Stage dip;
     Stage esp;
 };
 
+// Parses the case file.
 std::vector<SaveCase> read_cases(const std::string& path) {
     std::ifstream in(path);
     std::vector<SaveCase> out;

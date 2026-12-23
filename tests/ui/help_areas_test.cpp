@@ -114,6 +114,7 @@ private:
     int* clicks_;
 };
 
+// Input events for the screen under test.
 ui::InputEvent press(render::Point at, ui::MouseButton button) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;

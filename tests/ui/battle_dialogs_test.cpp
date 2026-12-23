@@ -18,6 +18,7 @@ using ui::InputEvent;
 
 namespace {
 
+// Input events for the screen under test.
 InputEvent mouse(InputEvent::Type type, render::Point at) {
     InputEvent e;
     e.type = type;

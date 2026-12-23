@@ -73,6 +73,7 @@ struct DipCase {
     std::vector<std::pair<int, int>> lists;
 };
 
+// Parses the case file.
 std::vector<DipCase> read_cases(const fs::path& file) {
     std::ifstream in(file);
     std::vector<DipCase> out;

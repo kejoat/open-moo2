@@ -34,6 +34,7 @@ public:
     void draw(Surface& /*surface*/) override {}
 };
 
+// Input events for the screen under test.
 InputEvent click() {
     InputEvent e;
     e.type = InputEvent::Type::mouse_down;

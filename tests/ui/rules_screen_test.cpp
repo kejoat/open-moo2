@@ -17,6 +17,7 @@ constexpr RuleOptionDef kC{"opt.area.c", RuleOptionKind::opt, true, true, "C", "
 constexpr RuleOptionDef kS{"fix.area.s", RuleOptionKind::fix, true, false, "S", "S-de", "help s", "Hilfe s"};
 constexpr std::array<RuleOptionDef, 4> kReg{kA, kB, kS, kC};
 
+// Input events for the screen under test.
 ui::InputEvent click(render::Rect r) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;
@@ -148,6 +149,7 @@ ui::InputEvent wheel(std::int32_t rows) {
     return e;
 }
 
+// Input events for the screen under test.
 ui::InputEvent mouse(ui::InputEvent::Type type, render::Point p) {
     ui::InputEvent e;
     e.type = type;

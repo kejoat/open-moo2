@@ -11,6 +11,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Input events for the screen under test.
 ui::InputEvent mouse(ui::InputEvent::Type type, render::Point at) {
     ui::InputEvent e;
     e.type = type;

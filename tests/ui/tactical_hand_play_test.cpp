@@ -90,6 +90,7 @@ ui::Transition click(ui::TacticalScreen& screen, render::Point at, ui::MouseButt
     return screen.handle(e);
 }
 
+// Input events for the screen under test.
 ui::Transition key(ui::TacticalScreen& screen, char c) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;

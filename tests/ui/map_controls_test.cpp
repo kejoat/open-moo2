@@ -41,6 +41,7 @@ void click(ui::ScreenStack& stack, const ui::InputEvent& down) {
     stack.handle(up);
 }
 
+// Input events for the screen under test.
 ui::InputEvent move(render::Point at) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_move;

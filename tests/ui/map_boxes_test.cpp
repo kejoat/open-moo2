@@ -19,6 +19,7 @@ namespace {
 
 using Kind = ui::Transition::Kind;
 
+// Input events for the screen under test.
 ui::InputEvent key(ui::Key k, char c = '\0') {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;

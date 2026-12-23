@@ -16,6 +16,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Input events for the screen under test.
 ui::InputEvent letter(char c, bool shift = false) {
     ui::InputEvent e;
     e.key = ui::Key::character;
@@ -29,6 +30,7 @@ ui::InputEvent f(int number) {
     e.number = static_cast<std::uint8_t>(number);
     return e;
 }
+// Input events for the screen under test.
 ui::InputEvent press(ui::Key k) {
     ui::InputEvent e;
     e.key = k;

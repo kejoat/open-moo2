@@ -16,6 +16,7 @@
 #include "openmoo2/sim/rng.hpp"
 
 namespace {
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;

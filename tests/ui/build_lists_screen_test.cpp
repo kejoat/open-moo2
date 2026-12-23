@@ -14,6 +14,7 @@ using Kind = ui::Transition::Kind;
 
 namespace {
 
+// Input events for the screen under test.
 ui::InputEvent mouse(ui::InputEvent::Type type, render::Rect r) {
     ui::InputEvent e;
     e.type = type;
@@ -28,6 +29,7 @@ ui::Transition click(Screen& screen, render::Rect r) {
     }
     return screen.handle(mouse(ui::InputEvent::Type::mouse_up, r));
 }
+// Input events for the screen under test.
 ui::InputEvent key(ui::Key k, char c = 0, bool shift = false) {
     ui::InputEvent e;
     e.key = k;
