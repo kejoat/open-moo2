@@ -84,7 +84,7 @@ The eight empire colours themselves cannot all be kept apart by colour for such 
 ## Larger boxes
 
 A box over a screen is drawn as ever, its painted pixels are found and shown at a whole-number zoom (2 or 3) round its
-middle, when that fits into the picture (640x480, wider on a wide canvas). Clicks and the pointer are mapped back. Only
+middle (not the see-through corners outside its outline, there the screen below stays at its own size), when that fits into the picture (640x480, wider on a wide canvas). Clicks and the pointer are mapped back. Only
 boxes that have their own clicks: help, question, notice and warning boxes, the key list, tax and freighter box, planet
 choice, leader notice, research help, combat report, battle question. A help text of the usual width has room for this
 only on a wide canvas. Code: `ui/box_zoom.*`, `ui/screen_stack.cpp`.
