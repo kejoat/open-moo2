@@ -8,10 +8,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <filesystem>
+#include <set>
+#include <string>
 
 #include "../test_tmp.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/races_screen.hpp"
@@ -166,4 +169,20 @@ TEST_CASE("battle forecast: the save after the turn is the same with and without
     CHECK(with_lines > 0);
     CHECK(without_lines == 0);
     CHECK(with == without);
+}
+
+TEST_CASE("battle forecast: monsters are not said to have their best equipment (#374)", "[app][forecast]") {
+    ComfortSettings chosen;  // Classic never has it: its pictures stay the original's
+    chosen.comforts.battle_forecast = true;
+    CHECK(effective_comfort_settings(chosen, false).comforts.battle_forecast);
+    CHECK_FALSE(effective_comfort_settings(chosen, true).comforts.battle_forecast);
+    for (const Language language : {Language::english, Language::german}) {
+        const std::string empire = app::forecast_assumption(language, {1});
+        for (const std::set<int>& others : {std::set<int>{8}, std::set<int>{12, 14}}) {
+            const std::string line = app::forecast_assumption(language, others);
+            CHECK(line != empire);
+            CHECK(line.find("best") == std::string::npos);
+        }
+        CHECK(app::forecast_assumption(language, {1, 8}) != empire);
+    }
 }
