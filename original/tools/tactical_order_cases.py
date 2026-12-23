@@ -55,6 +55,7 @@ DISSOLVE, RNG_STATE = 0x12E550, 0x1B1E34                      # the teleport pic
 
 
 class Stop(Exception):
+    """The case stops before the given order."""
     pass
 
 
@@ -62,6 +63,7 @@ MONSTER_CONTROL, MONSTER_CONTROL_END = 0x29790, 0x29837
 
 
 def fnv(data: bytes) -> int:
+    """FNV-1a hash (32 bit) of the battle state."""
     h = 0x811C9DC5
     for b in data:
         h = (h ^ b) * 0x01000193 & 0xFFFFFFFF
@@ -73,6 +75,7 @@ class HumanRef(TacticalRef):
     max_insn = 2_000_000_000         # the panels and fields are set up again after every order
 
     def __init__(self, dump: Path, rnd: random.Random, stop: int | None = None) -> None:
+        """A captured battle in the emulator with the human side's orders chosen at random."""
         super().__init__(dump)
         o = self.o
         self.rnd, self.stop = rnd, stop
@@ -155,6 +158,7 @@ class HumanRef(TacticalRef):
         return field & 0xFFFF
 
     def _choose(self) -> tuple[str, int] | None:
+        """Picks a random valid order for the human ship."""
         rnd, o = self.rnd, self.o
         cur, n = self.g16(0x1918F8), self.g16(0x1918C0)
         ships = [self.record(i) for i in range(n)]
@@ -259,6 +263,7 @@ def equip(ref: HumanRef, rnd: random.Random) -> None:
 
 
 def write_case(dump: Path, out: Path, a: argparse.Namespace, seed: int | None, setup: Path | None = None) -> str:
+    """Plays one battle and writes its case file."""
     import tactical_data
     from oracle.tactical_check import vary
     rnd = random.Random(seed if seed is not None else 0)

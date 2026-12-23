@@ -47,6 +47,7 @@ class LimitedRng(Moo2Rng):
         self.draws = 0
 
     def rnd(self, n: int) -> int:
+        """Counts draws and skips a case that needs too many."""
         self.draws += 1
         if self.draws > MAX_DRAWS:
             raise CaseSkipped("too many draws")
@@ -99,6 +100,7 @@ def tech_hull_special(p: int, hull: int) -> int:
 
 
 def stand_planet(dmg: int) -> int:
+    """Stand-in for the planet damage routine in a case."""
     return dmg - int(dmg / 4)
 
 
@@ -107,6 +109,7 @@ class World:
     only the geometry is (the missile rules are the real ones)."""
 
     def __init__(self, rng: random.Random, rules, mode: str, band: int, bearing: int) -> None:
+        """One invented battle: ships, hooks and the numbers the hooks stand in with."""
         self.mode, self.band, self.bearing = mode, band, bearing
         self.seed = rng.getrandbits(32)
         self.rules = rules
@@ -183,6 +186,7 @@ GROUND_TECHS: list[int] = []
 
 
 def random_ship(rng: random.Random, b: C.Battle, i: int, n_leaders: int = N_LEADERS) -> None:
+    """Fills ship i with random values."""
     s = b.ships[i]
     s.owner = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
     s.hull_class = rng.randrange(9)
@@ -232,6 +236,7 @@ def random_ship(rng: random.Random, b: C.Battle, i: int, n_leaders: int = N_LEAD
 
 
 def random_state(rng: random.Random, w: World, nebula: int | None = None, parts: str = "ships") -> None:
+    """Fills the whole battle state with random values."""
     b = w.b
     b.attacker_player = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14])
     b.defender_player = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14])
@@ -284,6 +289,7 @@ def random_state(rng: random.Random, w: World, nebula: int | None = None, parts:
 
 
 def random_q(rng: random.Random, b: C.Battle) -> None:
+    """Fills the strategic ship list with random values."""
     for q in b.q:
         q.owner = rng.choice([b.attacker_player & 0xFF, b.attacker_player & 0xFF, 1 - b.attacker_player % 2, 2, 8, 9])
         q.hull_class = rng.randrange(9)
@@ -325,6 +331,7 @@ def random_tables(rng: random.Random, b: C.Battle) -> None:
 
 
 def params_string(w: World) -> str:
+    """The world's hook parameters as C++ text."""
     b = w.b
     tp = getattr(b, "test_params", {})
     return (f"k1={tp.get('k1', 0)},total={tp.get('total', 0)},pflags={tp.get('pflags', 0)},nstars={tp.get('nstars', 0)},"
@@ -344,6 +351,7 @@ PARTS: dict[str, str] = {}   # op -> which random tables it needs: "ships", "q",
 
 
 def op(name: str, mode: str = "s", parts: str = "ships"):
+    """Registers an operation of the cases with what it needs filled."""
     def deco(fn):
         OPS[name] = (mode, fn)
         PARTS[name] = parts
@@ -360,6 +368,7 @@ def stack_i(rng):
 
 
 def flat(*vals) -> list[int]:
+    """The arguments as one flat list."""
     out: list[int] = []
     for v in vals:
         out.extend(v if isinstance(v, (list, tuple)) else [v])
@@ -367,6 +376,7 @@ def flat(*vals) -> list[int]:
 
 
 def build_ops() -> None:
+    """Fills the table of all operations."""
     OPS.clear()
     build_ops_auto()
     build_ops_ground()
@@ -511,6 +521,7 @@ def build_ops() -> None:
 
 
 def ground_prep(rng: random.Random, b: C.Battle, **extra) -> dict:
+    """Random ground fight inputs on top of a battle."""
     level = rng.randrange(256)
     gr = G.GroundRules(**GROUND.__dict__)
     gr.level = level
@@ -523,6 +534,7 @@ def ground_prep(rng: random.Random, b: C.Battle, **extra) -> dict:
 
 
 def build_ops_ground() -> None:
+    """Operations of the ground fight and capture."""
     @op("ground_troops", parts="ground")
     def _(rng):
         a = [rng.choice([-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11]), rng.choice([0, 1])]
@@ -561,6 +573,7 @@ def build_ops_ground() -> None:
 
 
 def build_ops_fighter() -> None:
+    """Operations of fighters and special weapons."""
     @op("fighter_bomb", "r", parts="ships+ground+fighter")
     def _(rng):
         a = [stack_i(rng), rng.randrange(4)]
@@ -595,11 +608,13 @@ def build_ops_fighter() -> None:
 
 
 def sc_bonuses_standin(f0: int, n: int, owner: int) -> tuple:
+    """Stand-in for the leader bonuses of the strategic fight."""
     k = (f0 * 7 + n * 3 + owner) % 11
     return (k - 3, (k * 5) % 9 - 2, k % 4 - 1, (k + n) % 5, (n + owner) % 3)
 
 
 def build_ops_strategic() -> None:
+    """Operations of the strategic (simulated) fight."""
     @op("strategic", "r", parts="q+tab")
     def _(rng):
         fa = [rng.randrange(12) for _ in range(rng.randrange(1, 5))]
@@ -704,6 +719,7 @@ def build_ops_strategic() -> None:
 
 
 def prep_rounds(rng: random.Random, b: C.Battle) -> None:
+    """Random starting state for the combat rounds."""
     b.count = rng.choice([rng.randrange(1, N_SHIPS + 1), rng.randrange(4, N_SHIPS + 1)])
     b.attacker_count = rng.choice([rng.randrange(0, b.count + 1), rng.randrange(1, max(2, b.count))])
     b.colony_flags = rng.choice([0, 15, rng.randrange(16), rng.randrange(256)])
@@ -723,6 +739,7 @@ def prep_rounds(rng: random.Random, b: C.Battle) -> None:
 
 
 def build_ops_auto() -> None:
+    """Operations of the auto-resolve."""
     @op("q_basic", parts="q")
     def _(rng):
         a = [rng.randrange(N_SHIPS)]
@@ -822,6 +839,7 @@ PER_OP = {"strategic": 90,
 
 
 def make_case(name: str, rng: random.Random, rules) -> str | None:
+    """One case of an operation: world, arguments and the model's result; None when skipped."""
     mode, fn = OPS[name]
     w = World(rng, rules, mode, rng.randrange(0, 9), rng.randrange(0, 360))
     random_state(rng, w, parts=PARTS[name])
@@ -848,6 +866,7 @@ def make_case(name: str, rng: random.Random, rules) -> str | None:
 
 
 def write_group(group: str, out_dir: Path, n: int, seed: int, rules) -> int:
+    """Writes the cases of one group into its .inc file."""
     rng = random.Random(f"{group}-{seed}")
     lines: list[str] = []
     for name in GROUPS[group]:

@@ -44,10 +44,12 @@ OPT_INVADERS, OPT_DIFFICULTY, OPT_TACTICAL_OFF, OPT_CIV = 0x101, 0x102, 0x106, 0
 
 
 def diff_lines(before: list, after: list) -> list:
+    """The bytes of the player records that changed, as case lines."""
     return [f"d {i} {o} {b[o]}" for i, (a, b) in enumerate(zip(before, after)) for o in range(R.REC_SIZE) if a[o] != b[o]]
 
 
 def case(path: Path, t: R.Tables, ai: R.AiTables) -> list | None:
+    """The case of one save, None for a file that is not a 1.31 save."""
     data = path.read_bytes()
     if len(data) != E.SAVE_SIZE:
         return None
@@ -61,6 +63,7 @@ def case(path: Path, t: R.Tables, ai: R.AiTables) -> list | None:
     lines = [f"save {path.name}"]
 
     def stage(name, body):
+        """Runs one stage on a copy of the records and records it."""
         recs = [bytearray(r) for r in start]
         rng, fx = Moo2Rng(seed), R.Effects()
         try:

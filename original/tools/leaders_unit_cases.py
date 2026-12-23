@@ -34,6 +34,7 @@ class Model:
     """The model world of one case; tables() = [players, leaders, ships, stars]."""
 
     def __init__(self, params, seed, tables):
+        """One leader case: tables and settings."""
         n, nstars, stardate, gate_mod = params
         self.tabs = [bytearray(t) for t in tables]
         d = Dip(t=self.tabs[0], n=n, rng=Moo2Rng(seed))
@@ -45,6 +46,7 @@ class Model:
         return self.tabs
 
     def run(self, name, *a):
+        """Runs one leader operation on the model."""
         w, res, lst = self.w, 0, []
         if name == "level_of_exp":
             res = L.level_of_exp(a[0], bool(a[1]))
@@ -68,6 +70,7 @@ class Model:
 
 
 def rand_world(rng: random.Random):
+    """A random world with leaders."""
     n = rng.randint(1, 5)
     ns = rng.randint(2, NSTARS_MAX)
     stardate = rng.choice([35000, 35003, 35004, 35005, 35100, 35400, rng.randrange(35000, 36500)])
@@ -88,6 +91,7 @@ def rand_world(rng: random.Random):
     stars = bytearray(72 * 0x71)
 
     def word():
+        """A random set of skills."""
         v = 0
         for bit in range(20):
             if rng.random() < 0.13:
@@ -139,6 +143,7 @@ def rand_world(rng: random.Random):
 
 
 def pick_ops(rng: random.Random, n: int, ns: int, leaders: bytearray) -> list:
+    """A random series of leader operations."""
     ops = []
     employed = [lid for lid in range(67) if leaders[lid * 59 + 0x3A] != 0xFF and leaders[lid * 59 + 0x3A] < n]
 
@@ -184,6 +189,7 @@ def pick_ops(rng: random.Random, n: int, ns: int, leaders: bytearray) -> list:
 
 
 def emit(count: int, path: Path) -> int:
+    """Writes the case file."""
     cases = []
     for idx in range(count):
         rng = random.Random(12900 + idx)

@@ -149,6 +149,7 @@ def load_state(o, text: str) -> None:
 
 
 def write_case(dump: Path, out: Path, rounds: int, seed: int | None, mutate: bool) -> str:
+    """One battle case: the captured start state and what the model does with it."""
     import tactical_data
     from oracle.tactical_check import vary
     from oracle.tactical_ref import TacticalRef

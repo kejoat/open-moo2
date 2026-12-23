@@ -68,6 +68,7 @@ def groups_of(w: M.World) -> list:
 
 
 def case(path: Path):
+    """The case of one save, None for a file that is not a 1.31 save."""
     data = path.read_bytes()
     if len(data) != E.SAVE_SIZE:
         return None
@@ -75,6 +76,7 @@ def case(path: Path):
     lines = [f"save {path.name}"]
 
     def world() -> M.World:
+        """The movement model's world on the save's tables."""
         g = E.Game.from_save(data)
         stars = Strict(g.stars.data + bytes(M.REC_STAR))              # the extra map point record
         return M.World(Strict(g.players.data), Strict(g.ships.data), stars, Strict(g.leaders.data),
@@ -82,6 +84,7 @@ def case(path: Path):
                        g.num_colonies, [], data[MODE_OFFSET], 0, Strict(8), [], Moo2Rng(seed))
 
     def stage(name, body):
+        """Runs one stage and records what changed."""
         w = world()
         tabs = [w.players, w.ships, w.stars, w.leaders, w.colonies, w.planets]
         before = [bytes(t) for t in tabs]

@@ -879,7 +879,7 @@ def ai_design_class(w: World, rng, p: int, no_design_global: int) -> int:
         return 0 if a else 3
 
     def one_or_two():                                # 0x5fc66
-        """Draws nothing: one weapon slot with fighters, else two."""
+        """1 with fighters, else 2; no draw."""
         return 1 if fighters else 2
 
     def roll_theme0() -> int:                        # themes 0 and 100

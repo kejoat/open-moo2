@@ -84,6 +84,7 @@ def check_rules() -> None:
 
 
 def effect_row(e) -> list:
+    """One effect as numbers."""
     k = EFFECT[e[0]]
     return [k] + [int(x) for x in e[1:]]
 
@@ -92,6 +93,7 @@ class Model:
     """The model world of one case; tables() = [players, ships, stars, leaders, colonies, planets, nebula pictures]."""
 
     def __init__(self, params, seed, tables):
+        """One movement case: tables and settings."""
         n_ships, n_stars, n_players, n_colonies, game_mode, restrict = params
         self.tabs = [Strict(t) for t in tables]
         nebulae = []
@@ -109,6 +111,7 @@ class Model:
         return self.tabs
 
     def run(self, name, *a):
+        """Runs one movement operation on the model."""
         w, res, lst = self.w, 0, []
         try:
             if name == "isqrt32":
@@ -174,6 +177,7 @@ class Model:
 
 
 def rand_world(rng: random.Random):
+    """A random world with fleets."""
     n = rng.randint(1, 5)
     ns = rng.randint(3, 9)
     nships = rng.randint(4, NSHIPS)
@@ -333,6 +337,7 @@ def inside_nebula(rng: random.Random, blob) -> tuple:
 
 
 def pick_ops(rng: random.Random, params, tables) -> list:
+    """A random series of movement operations."""
     nships, ns, n, ncol, _gm, _rm = params
     ops = []
     ships = tables[1]
@@ -419,6 +424,7 @@ def pick_ops(rng: random.Random, params, tables) -> list:
 
 
 def emit(count: int, path: Path) -> int:
+    """Writes the case file."""
     check_rules()
     cases = []
     for idx in range(count):

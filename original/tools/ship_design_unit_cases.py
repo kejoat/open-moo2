@@ -75,6 +75,7 @@ class Model:
     """The model world of one case; tables() = [players, ships, template, design, refit queue, stars, humans en route]."""
 
     def __init__(self, params, seed, tables):
+        """One design case: tables and settings."""
         n_ships, cur, speed_flag, stardate, tactical_off = params
         self.tabs = [Strict(t) for t in tables]
         self.n_ships = n_ships
@@ -89,6 +90,7 @@ class Model:
         self.tabs[i][:] = bytes(data)
 
     def run(self, name, *a):
+        """Runs one design operation on the model."""
         w, res, lst = self.w, 0, []
         players, ships, tmpl, design, queue, stars, enroute = self.tabs
         lk = w.lookups()
@@ -245,6 +247,7 @@ def put(buf, off, v, n):
 
 
 def rand_design(rng: random.Random, hull=None) -> bytearray:
+    """A random ship design."""
     d = bytearray(S.DESIGN_REC)
     nm = bytes(rng.choice(b"ABCDEFGHJKLMNP") for _ in range(rng.randint(1, 6)))
     d[:len(nm) + 1] = nm + b"\0"
@@ -277,6 +280,7 @@ def rand_design(rng: random.Random, hull=None) -> bytearray:
 
 
 def rand_world(rng: random.Random):
+    """A random world for the design rules."""
     players = Strict(NT * PREC)
     ships = Strict(NSHIPS * SREC)
     for p in range(NT):
@@ -331,6 +335,7 @@ def rand_extra(rng: random.Random, n_ships: int):
 
 
 def pick_ops(rng: random.Random, players, ships, cur):
+    """A random series of design operations."""
     ops = []
 
     def add(name, *a):
@@ -458,6 +463,7 @@ def edit_template(rng: random.Random, t: bytearray) -> None:
 
 
 def emit(count: int, path: Path) -> int:
+    """Writes the case file."""
     cases = []
     for idx in range(count):
         rng = random.Random(14800 + idx)
