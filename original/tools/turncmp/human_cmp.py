@@ -9,6 +9,9 @@
   turn     one turn from oNNN.GAM without answers; if it differs, the turn on the screen with the recorded answers; if that
            differs too, orders and turn in one go. Against tNNN+1.GAM
 
+The galactic council comes before the turn in the program and inside it in the original, so its recorded clicks are not sent where
+they were made: the meeting is answered right after TURN, with the menu row that gives the vote the next save holds.
+
 Not comparable, and named as differences all the same: an audience draws random numbers with every picture of the ambassador, and
 our YES / NO boxes take Escape for NO where the original ignores it. OUT gets the saves, logs and input scripts.
 """
@@ -33,6 +36,11 @@ TURN = ('c', 578, 453, 'turn')
 CLOSE_ALL = [('k', 'ENTER', 0, 'l')] + [('k', 'ESC', 0, 'l')] * 8
 KEYS = {'ESC': 'escape', 'ENTER': 'enter'}
 PLAYER, PLAYER_SIZE, WAR_NEXT_TURN = 0x1AA0E, 0xEA9, 0x897
+LAST_VOTE, NEXT_COUNCIL = 0xE71, 0x32842         # the empire a player voted for, 0xFF nobody; the turn of the next meeting
+NO_VOTE = 0xFF
+ADVANCE = ('c', 320, 300, 'l')                  # goes past a council message; on a menu it is in no row
+ROW_X, ROW_Y, ROW_PITCH, REFUSE = 253, 428, 21, 1
+OPENING = 10                                    # clicks up to the vote menu: opening, speech and up to seven other voters
 SAME = ('EQUAL', 'marks')
 BATTLE = ('battle', 'tact')       # what the recordings call the battle's screen
 
@@ -84,6 +92,48 @@ def one_auto(answers: list) -> list:
         """Whether two answers belong to the same battle window."""
         return x[0] in BATTLE and y[0] in BATTLE and not (len(x) > 3 and y[3] - x[3] >= 8)
     return [x for i, x in enumerate(answers) if i == 0 or not again(answers[i - 1], x)]
+
+
+def council_met(before: bytes, after: bytes) -> bool:
+    """Whether the council met in this turn: the meeting sets the turn of the next one."""
+    return before[NEXT_COUNCIL:NEXT_COUNCIL + 2] != after[NEXT_COUNCIL:NEXT_COUNCIL + 2]
+
+
+def vote_of(save: bytes) -> int:
+    """The empire the human voted for at the last meeting, NO_VOTE when abstained."""
+    return save[PLAYER + LAST_VOTE]
+
+
+def council_click(x: list) -> bool:
+    """Whether a recorded answer was made on the council screen (older recordings call it 'full')."""
+    if x[0] == 'council':
+        return True
+    if x[0] != 'full' or isinstance(x[2], str):
+        return False
+    px, py = x[2]
+    return (252 <= px <= 255 and py >= 410) or (318 <= px <= 322 and py == 300)
+
+
+def without_council(answers: list) -> list:
+    """The answers of a turn with a meeting, without the council's clicks and the click that opened the screen."""
+    at = [i for i, x in enumerate(answers) if council_click(x)]
+    if at and at[0] and answers[at[0] - 1][0] == 'full':
+        at.append(at[0] - 1)
+    return [x for i, x in enumerate(answers) if i not in at]
+
+
+def councils(after: bytes) -> list[tuple[int, list]]:
+    """The ways to answer the meeting as (menu row, steps). The rows are two candidates and abstaining; which candidate stands where
+    no save says, so each is tried until the vote of the next save comes out. The second half also refuses a ruling."""
+    rows = (2, 0, 1) if vote_of(after) == NO_VOTE else (0, 1, 2)
+    out = []
+    for refuse in (False, True):
+        for row in rows:
+            steps = [ADVANCE] * OPENING + [('c', ROW_X, ROW_Y + ROW_PITCH * row, 'l'), ADVANCE, ADVANCE]
+            if refuse:
+                steps += [('c', ROW_X, ROW_Y + ROW_PITCH * REFUSE, 'l'), ADVANCE]
+            out.append((row, steps[:-1] + [(*steps[-1][:3], 'turn')]))        # the turn runs after the screen closes
+    return out
 
 
 def wars(save: bytes) -> list[str]:
@@ -141,19 +191,35 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
     if out['turn'] in SAME:
         return out
     answers = one_auto(rec['answers'])
+    next_save = after.read_bytes()
+    meetings = [(None, [])]
+    if council_met(ordered.read_bytes(), next_save):
+        answers, meetings = without_council(answers), councils(next_save)
     talks = [i for i, x in enumerate(answers) if x[0] == 'full']
     for name, first, start, extra in (('replay', [], ordered, wars(ordered.read_bytes())), ('whole', orders, before, [])):
         if name == 'whole' and out['orders'] not in SAME:
             break
         # a load on the first day asks for the home star's name again
         named = [('k', 'ENTER', 0, 'l')] if name == 'replay' and t == 0 and not any(x[0] == 'name' for x in answers) else []
-        for less in range(min(3, len(talks)) + 1):          # the original needs more clicks through an audience than our screens
-            clicks = clicks_of([x for i, x in enumerate(answers) if i not in talks[:less]])
-            got = compare(play(a, start, first + named + [TURN] + clicks + late(rec['blocked_t']) + CLOSE_ALL, w / f'{name}{less}', extra), after)
-            if name not in out or got in SAME or len(got) < len(out[name]):
-                out[name] = got
-            if got in SAME:
-                return out
+        voted, best = None, (True, True, 0)                 # the row that gave the vote of the next save; rank of out[name]
+        for n, (row, meeting) in enumerate(meetings):
+            if voted is not None and row != voted:
+                continue
+            for less in range(min(3, len(talks)) + 1):      # the original needs more clicks through an audience than our screens
+                clicks = clicks_of([x for i, x in enumerate(answers) if i not in talks[:less]])
+                steps = first + named + [TURN] + meeting + clicks + late(rec['blocked_t']) + CLOSE_ALL
+                ours = play(a, start, steps, w / (f'{name}{less}' if row is None else f'{name}{less}-council{n}'), extra)
+                got = compare(ours, after)
+                wrong = row is not None and (ours is None or vote_of(ours.read_bytes()) != vote_of(next_save))
+                rank = (wrong, ours is None, len(got))              # the stored vote first, then a save, then little difference
+                if name not in out or got in SAME or rank < best:
+                    out[name], best = got, rank
+                if got in SAME:
+                    return out
+                if row is not None and ours is not None:
+                    if wrong:
+                        break                               # the wrong row: no other talk variant will change the vote
+                    voted = row
     return out
 
 

@@ -8,8 +8,12 @@ found), so the tool is safe to commit; only the hits it prints on the local cons
 
 usage:
     git diff origin/main | py -3 -I original/tools/check_game_texts.py            # added lines of a unified diff
+    git log --format=%B -5 | py -3 -I original/tools/check_game_texts.py --text   # a plain text: every line
     py -3 -I original/tools/check_game_texts.py [--install DIR ...] FILE...        # whole files
     py -3 -I original/tools/check_game_texts.py --self-check                      # how many names were loaded
+
+Standard input is taken as a diff only when it begins like one (`diff --git`, or `---` and `+++` lines); anything
+else is a plain text and every line is checked (#474). --text / --diff force one of the two.
 
 --install DIR   directory with the .LBX files of one install (repeatable); default: every `1.31-*` and `1.40b*`
                 folder of `<repo>/original/install` (repo found via the repo root of this file, the git common
@@ -185,6 +189,12 @@ def scan_diff(text: str, rx, table) -> list[tuple[str, int, str, str]]:
     return out
 
 
+def is_diff(text: str) -> bool:
+    """Whether a text begins like a unified diff. Everything else is checked line by line."""
+    first = text.lstrip("\ufeff\r\n").split("\n", 2)
+    return first[0].startswith("diff --git ") or (len(first) > 1 and first[0].startswith("--- ") and first[1].startswith("+++ "))
+
+
 def repo_roots() -> list[Path]:
     """Folders that may hold the game install: MOO2_REPO_ROOT, this checkout and the main tree of a worktree."""
     here = Path(__file__).resolve().parent
@@ -215,7 +225,10 @@ def default_installs() -> list[Path]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("files", nargs="*", help="files to scan; without files a unified diff is read from stdin")
+    ap.add_argument("files", nargs="*", help="files to scan; without files a diff or a plain text is read from stdin")
+    kind = ap.add_mutually_exclusive_group()
+    kind.add_argument("--text", action="store_true", help="stdin is a plain text: check every line")
+    kind.add_argument("--diff", action="store_true", help="stdin is a unified diff: check the added lines")
     ap.add_argument("--install", action="append", type=Path, help="install directory with .LBX files (repeatable)")
     ap.add_argument("--ignore", action="append", type=Path, default=[], help="extra ignore list")
     ap.add_argument("--self-check", action="store_true", help="only report how many names were loaded")
@@ -248,7 +261,10 @@ def main(argv: list[str] | None = None) -> int:
         for f in args.files:
             hits += scan_text(Path(f).read_text(encoding="utf-8", errors="replace"), f, rx, table)
     else:
-        hits = scan_diff(sys.stdin.read(), rx, table)
+        text = sys.stdin.read()
+        diff = args.diff or (not args.text and is_diff(text))
+        log.info("standard input is checked as %s", "a diff (added lines)" if diff else "a plain text (every line)")
+        hits = scan_diff(text, rx, table) if diff else scan_text(text, "<stdin>", rx, table)
     for label, no, name, line in hits:
         print(f"{label}:{no}: [{name}] {line}")
     print(f"{len(hits)} game name hit(s)")

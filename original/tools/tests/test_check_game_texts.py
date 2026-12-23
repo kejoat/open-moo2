@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 kejo.at
 """Tests for check_game_texts.py with synthetic name tables only (no game data)."""
+import contextlib
+import io
 import struct
 import sys
 import tempfile
@@ -69,6 +71,31 @@ class MatcherTests(unittest.TestCase):
         f.write_text("has Foo Cannon\n", encoding="utf-8")
         self.assertEqual(G.main(["--install", str(self.inst), str(f)]), 1)
         self.assertEqual(G.main(["--install", str(Path(self.tmp.name) / "missing"), str(f)]), 2)
+
+    def stdin(self, text, *switches):
+        """Exit code and output of the tool with a text on standard input."""
+        out, old = io.StringIO(), sys.stdin
+        sys.stdin = io.StringIO(text)
+        try:
+            with contextlib.redirect_stdout(out):
+                code = G.main(["--install", str(self.inst), *switches])
+        finally:
+            sys.stdin = old
+        return code, out.getvalue()
+
+    def test_plain_text_on_stdin_is_checked(self):
+        for text in ("has Foo Cannon\n", "title\n\n- a Zorbium plate\n", "--- a rule\nFoo Cannon\n"):
+            self.assertEqual(self.stdin(text)[0], 1, text)
+        self.assertIn("<stdin>:3: [Zorbium]", self.stdin("title\n\n- a Zorbium plate\n")[1])
+        self.assertEqual(self.stdin("clean\n")[0], 0)
+        self.assertEqual(self.stdin("")[0], 0)
+
+    def test_diff_on_stdin_keeps_to_the_added_lines(self):
+        old = "--- a/x.md\n+++ b/x.md\n@@ -1 +1 @@\n-old Foo Cannon\n+fine\n"
+        for diff in (old, "diff --git a/x.md b/x.md\n" + old, "\ufeff" + old):
+            self.assertEqual(self.stdin(diff)[0], 0, diff)
+        self.assertEqual(self.stdin(old, "--text")[0], 1)
+        self.assertEqual(self.stdin("plain Foo Cannon\n", "--diff")[0], 0)
 
     def test_clean_name_rejects_non_names(self):
         self.assertIsNone(G.clean_name(b"%d of %s"))
