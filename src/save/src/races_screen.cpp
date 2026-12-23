@@ -13,6 +13,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/espionage.hpp"
 #include "openmoo2/sim/player_view.hpp"
@@ -26,10 +27,9 @@ constexpr std::uint8_t kStarKindBrown = 5;
 constexpr std::uint8_t kStarKindBlackHole = 6;
 constexpr std::int8_t kDotBlackHole = 9;  // the cross picture of a kind 6 star (an index of the picker's table)
 
-// A signed 16-bit value of a player record.
-std::int16_t s16_at(const Player& p, std::size_t offset) {
-    return static_cast<std::int16_t>(static_cast<std::uint16_t>(p.raw[offset]) |
-                                     static_cast<std::uint16_t>(p.raw[offset + 1] << 8));
+// The signed 16-bit entry of an empire in an array of a player record.
+std::int16_t s16_at(const Player& p, std::size_t array, std::size_t empire) {
+    return static_cast<std::int16_t>(sim::empire_u16(p.raw, array, empire));
 }
 
 }  // namespace
@@ -58,7 +58,8 @@ Expected<sim::RacesView, SaveError> to_races_view(const SaveFile& save, sim::Pla
     view.sees_all = sees_all;
     std::vector<std::size_t> listed;
     for (std::size_t o = 0; o < count; ++o) {
-        if (o != viewer && save.players[o].raw[kPlayerEliminatedOffset] == 0 && me.raw[kPlayerContactOffset + o] != 0) {
+        if (o != viewer && save.players[o].raw[kPlayerEliminatedOffset] == 0 &&
+            sim::empire_u8(me.raw, kPlayerContactOffset, o) != 0) {
             listed.push_back(o);
         }
     }
@@ -78,19 +79,19 @@ Expected<sim::RacesView, SaveError> to_races_view(const SaveFile& save, sim::Pla
         row.race = other.raw[kPlayerRaceOffset];
         row.colour = other.raw[kPlayerColourOffset];
         row.eliminated = other.raw[kPlayerEliminatedOffset] != 0;
-        row.contact = me.raw[kPlayerContactOffset + o] != 0;
+        row.contact = sim::empire_u8(me.raw, kPlayerContactOffset, o) != 0;
         row.leader = other.leader;
-        row.attitude = static_cast<std::int8_t>(me.raw[kPlayerAttitudeOffset + o]);
-        row.treaty = me.raw[kPlayerTreatyOffset + o];
-        row.trade = me.raw[kPlayerTradeFlagOffset + o] != 0;
-        row.trade_bc = s16_at(me, kPlayerTradeBcOffset + 2 * o);
-        row.research = me.raw[kPlayerResearchFlagOffset + o] != 0;
-        row.research_rp = s16_at(me, kPlayerResearchRpOffset + 2 * o);
-        row.tribute_paid = s16_at(me, kPlayerTributeOffset + 2 * o);
-        row.tribute_taken = s16_at(other, kPlayerTributeOffset + 2 * viewer);
-        row.spies = me.raw[kPlayerSpiesOffset + o] & 0x3F;
-        row.spy_mode = me.raw[kPlayerSpiesOffset + o] >> 6;
-        row.ignored = ((me.raw[kPlayerIgnoreMaskOffset] >> o) & 1U) != 0;
+        row.attitude = static_cast<std::int8_t>(sim::empire_u8(me.raw, kPlayerAttitudeOffset, o));
+        row.treaty = sim::empire_u8(me.raw, kPlayerTreatyOffset, o);
+        row.trade = sim::empire_u8(me.raw, kPlayerTradeFlagOffset, o) != 0;
+        row.trade_bc = s16_at(me, kPlayerTradeBcOffset, o);
+        row.research = sim::empire_u8(me.raw, kPlayerResearchFlagOffset, o) != 0;
+        row.research_rp = s16_at(me, kPlayerResearchRpOffset, o);
+        row.tribute_paid = s16_at(me, kPlayerTributeOffset, o);
+        row.tribute_taken = s16_at(other, kPlayerTributeOffset, viewer);
+        row.spies = sim::empire_u8(me.raw, kPlayerSpiesOffset, o) & 0x3F;
+        row.spy_mode = sim::empire_u8(me.raw, kPlayerSpiesOffset, o) >> 6;
+        row.ignored = sim::empire_mask_has(me.raw, kPlayerIgnoreMaskOffset, o);
         view.rows.push_back(std::move(row));
     }
 
@@ -153,10 +154,10 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     sim::Diplomacy dip(state, diplomacy, research);
     const int a = static_cast<int>(viewer);
     const int b = static_cast<int>(other);
-    const std::uint8_t treaty = me.raw[kPlayerTreatyOffset + other];
+    const std::uint8_t treaty = sim::empire_u8(me.raw, kPlayerTreatyOffset, other);
     view.refusal_message = static_cast<std::uint8_t>(0x7E + (treaty < 4 ? 1 : 0));
     view.talks = dip.worst_relation(a, b) >= -99;
-    view.dislikes = static_cast<std::int8_t>(me.raw[kPlayerAttitudeOffset + other]) < -12;
+    view.dislikes = static_cast<std::int8_t>(sim::empire_u8(me.raw, kPlayerAttitudeOffset, other)) < -12;
 
     // The usable entries (the original's flag routine): treaty proposals when any of the five kinds may change the
     // treaty; break when a treaty, trade, research or tribute exists; demand, gift and declare war stay usable unless a
@@ -173,11 +174,13 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     for (std::size_t k = 0; k < kTreatyKinds.size(); ++k) {
         view.treaty_enabled[k] = dip.can_change_treaty(a, b, kTreatyKinds[k]) != 0;
     }
-    view.break_enabled = {me.raw[kPlayerTradeFlagOffset + other] == 1, me.raw[kPlayerResearchFlagOffset + other] == 1,
-                          s16_at(me, kPlayerTributeOffset + 2 * other) > 0, treaty == 1, treaty == 2};
+    view.break_enabled = {sim::empire_u8(me.raw, kPlayerTradeFlagOffset, other) == 1,
+                          sim::empire_u8(me.raw, kPlayerResearchFlagOffset, other) == 1,
+                          s16_at(me, kPlayerTributeOffset, other) > 0, treaty == 1, treaty == 2};
     e[static_cast<std::size_t>(sim::AudienceEntry::break_treaty)] =
-        me.raw[kPlayerTradeFlagOffset + other] == 1 || me.raw[kPlayerResearchFlagOffset + other] == 1 ||
-        s16_at(me, kPlayerTributeOffset + 2 * other) > 0 || treaty == 1 || treaty == 2;
+        sim::empire_u8(me.raw, kPlayerTradeFlagOffset, other) == 1 ||
+        sim::empire_u8(me.raw, kPlayerResearchFlagOffset, other) == 1 || s16_at(me, kPlayerTributeOffset, other) > 0 ||
+        treaty == 1 || treaty == 2;
     e[static_cast<std::size_t>(sim::AudienceEntry::demand)] = !war_running;
     e[static_cast<std::size_t>(sim::AudienceEntry::offer_gift)] = true;
 
@@ -235,7 +238,7 @@ Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::s
         if (j == empire || save.players[j].raw[kPlayerEliminatedOffset] != 0) {
             continue;
         }
-        const std::uint8_t treaty = p.raw[kPlayerTreatyOffset + j];
+        const std::uint8_t treaty = sim::empire_u8(p.raw, kPlayerTreatyOffset, j);
         if (treaty == 2) {
             view.allies.push_back(save.players[j].race);
         } else if (treaty >= 4) {
@@ -289,7 +292,7 @@ std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFi
     if (view.empire == view.viewer || view.empire >= static_cast<std::size_t>(turn->num_players)) {
         return std::nullopt;
     }
-    const bool war = save.players[view.viewer].raw[kPlayerTreatyOffset + view.empire] >= 4;
+    const bool war = sim::empire_u8(save.players[view.viewer].raw, kPlayerTreatyOffset, view.empire) >= 4;
     for (const int s : sim::systems_to_hand_over(*turn, rules, view.empire, view.viewer)) {
         view.offers.demand_systems.push_back(static_cast<std::uint8_t>(s));
     }

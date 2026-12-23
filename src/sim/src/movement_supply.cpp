@@ -87,7 +87,7 @@ bool Movement::range_ok(int star, int player, int range) const {
         if (j == player) {
             continue;
         }
-        if (s_.players.u8(player, kPlTreaty + j) != 2) {
+        if (s_.players.u8_of(player, kPlTreaty, j) != 2) {
             continue;
         }
         if (star_supplied(star, j, range)) {

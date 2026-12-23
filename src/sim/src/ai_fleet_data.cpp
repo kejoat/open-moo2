@@ -398,7 +398,7 @@ void AiFleets::empire_ratings() {
     auto& rng = st().rng;
     // the pairwise terms: how far empire q leads empire p
     const auto pair_ratings = [&](int p, int q) {
-        const bool contact = players.u8(p, kPContact + q) != 0;
+        const bool contact = players.u8_of(p, kPContact, q) != 0;
         const int mul = contact ? 3 : 1;
         const auto diff = [&](int k) { return s16v(at(q, k) - at(p, k)); };
         const int d0 = diff(0);
@@ -819,7 +819,7 @@ void AiFleets::star_value_and_threat() {
             if (pl.u8(q, kPKind) == kHuman) {
                 hostile[static_cast<std::size_t>(p)][static_cast<std::size_t>(q)] = 1;
             }
-            const int t = pl.u8(p, kPTreaty + q);
+            const int t = pl.u8_of(p, kPTreaty, q);
             war = war || (t >= 4 && t <= 6);
         }
         if (!war) {

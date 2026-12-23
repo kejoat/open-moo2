@@ -222,7 +222,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         const auto& raw = save.players[i].raw;
         std::uint8_t known = 0;
         for (std::size_t n = 0; n < sim::kMaxPlayers; ++n) {
-            if (raw[kPlayerKnownOffset + n] != 0) {
+            if (sim::empire_u8(raw, kPlayerKnownOffset, n) != 0) {
                 known = static_cast<std::uint8_t>(known | (1U << n));
             }
         }
@@ -236,7 +236,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         empire.fuel_range =
             static_cast<std::uint16_t>(raw[kPlayerShipRangeOffset] | (raw[kPlayerShipRangeOffset + 1] << 8));
         for (std::size_t n = 0; n < sim::kMaxPlayers; ++n) {
-            if (n != i && raw[kPlayerTreatyOffset + n] == kTreatyAlliance) {
+            if (n != i && sim::empire_u8(raw, kPlayerTreatyOffset, n) == kTreatyAlliance) {
                 empire.allies = static_cast<std::uint8_t>(empire.allies | (1U << n));
             }
         }
@@ -372,8 +372,8 @@ std::optional<SaveError> apply_game_state(SaveFile& save, const sim::GameState& 
         raw[kPlayerColourOffset] = state.empires[i].colour;
         for (std::size_t n = 0; n < sim::kMaxPlayers; ++n) {
             const bool known = (state.empires[i].known >> n) & 1U;
-            if ((raw[kPlayerKnownOffset + n] != 0) != known) {
-                raw[kPlayerKnownOffset + n] = known ? 1 : 0;
+            if ((sim::empire_u8(raw, kPlayerKnownOffset, n) != 0) != known) {
+                sim::set_empire_u8(raw, kPlayerKnownOffset, n, known ? 1 : 0);
             }
         }
     }

@@ -187,7 +187,7 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
     const auto known = [&](sim::PlayerId owner) {
         return owner == viewer ||
                (viewer < save.players.size() && sim::layout_for_slots(save.players.size()).empire(owner) &&
-                save.players[viewer].raw[kPlayerKnownOffset + owner] != 0);
+                sim::empire_u8(save.players[viewer].raw, kPlayerKnownOffset, owner) != 0);
     };
     // The five orbits: planet and, when there is one, its colony.
     for (std::size_t s = 0; s < sim::kOrbitSlots; ++s) {

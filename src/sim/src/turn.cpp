@@ -2494,7 +2494,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
     for (int p = 0; p < ts.num_players && p < 8; ++p) {
         int in_contact = 0;
         for (int o = 0; o < ts.num_players; ++o) {
-            if (o != p && ts.players.u8(p, dip::kContact + o) != 0 && !eliminated(ts, o)) {
+            if (o != p && ts.players.u8_of(p, dip::kContact, o) != 0 && !eliminated(ts, o)) {
                 ++in_contact;
             }
         }

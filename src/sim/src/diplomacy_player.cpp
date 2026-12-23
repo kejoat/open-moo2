@@ -74,7 +74,7 @@ int Diplomacy::break_reaction(int kind, int human, int ai) {
 I Diplomacy::best_field_cost(int p) const {
     I best = 0;
     for (int f = 0; f < kResearchFields; ++f) {
-        if (u8(p, 0xC4, f) == 3 && best < res_.field_cost[static_cast<std::size_t>(f)]) {
+        if (u8(p, 0xC4 + f) == 3 && best < res_.field_cost[static_cast<std::size_t>(f)]) {
             best = res_.field_cost[static_cast<std::size_t>(f)];
         }
     }
@@ -226,7 +226,7 @@ int Diplomacy::gift_thanks(int g, int t, int kind, I amount, I star_population) 
             message = 0xA1;
             I best = 1;
             for (int k = 0; k < 0xCC; ++k) {
-                if (u8(g, kAppState, k) == 3) {
+                if (u8(g, kAppState + k) == 3) {
                     best = std::max(best, tier_rank(res_.app_field[static_cast<std::size_t>(k)]));
                 }
             }

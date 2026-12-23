@@ -115,7 +115,7 @@ I Espionage::spy_power(I n) {
 I Espionage::tech_bonus(int p) const {
     I sum = 0;
     for (int i = 0; i < kEspTechBonuses; ++i) {
-        if (u8(p, kTech, r_.bonus_tech[static_cast<std::size_t>(i)]) == 3) {
+        if (u8(p, kTech + r_.bonus_tech[static_cast<std::size_t>(i)]) == 3) {
             sum += r_.bonus_value[static_cast<std::size_t>(i)];
         }
     }
@@ -218,7 +218,7 @@ std::pair<bool, int> Espionage::pick_framed(int a, int v, I tech, int framed) {
         if (u8(c, kContact, a) == 0 || u8(c, kContact, v) == 0) {
             continue;
         }
-        if (tech != -1 && u8(c, kTech, static_cast<int>(tech)) == 3) {
+        if (tech != -1 && u8(c, kTech + static_cast<int>(tech)) == 3) {
             continue;
         }
         const I k = u8(a, kTreaty, c);
@@ -244,7 +244,7 @@ void Espionage::steal_tech(int a, int v, int flag) {
     I acc = 0;
     I got = -1;
     for (int t = 0; t < kApps; ++t) {
-        if (u8(v, kTech, t) != 3 || !tech_.may_get(a, t)) {
+        if (u8(v, kTech + t) != 3 || !tech_.may_get(a, t)) {
             continue;
         }
         const I f = res_.app_field[static_cast<std::size_t>(t)];
@@ -542,7 +542,7 @@ void Espionage::ai_spies(int p) {
         const I q = spies(c, c);
         I tot = 0;
         for (int t = 0; t < kApps; ++t) {
-            if (u8(c, kTech, t) == 3 && tech_.may_get(p, t)) {
+            if (u8(c, kTech + t) == 3 && tech_.may_get(p, t)) {
                 const I f = res_.app_field[static_cast<std::size_t>(t)];
                 if (f != 0) {
                     tot = u32(tot + (cost_at(f) & 0xFFFFFFFFLL));

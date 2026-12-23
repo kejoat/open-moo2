@@ -70,7 +70,7 @@ bool range_ok(const SaveFile& save, std::size_t star, std::size_t empire, std::i
         return true;
     }
     for (std::size_t other = save.player_count; other-- > 0;) {
-        if (other != empire && save.players[empire].raw[kPlayerTreatyOffset + other] == 2 &&
+        if (other != empire && sim::empire_u8(save.players[empire].raw, kPlayerTreatyOffset, other) == 2 &&
             star_supplied(save, star, other, range)) {
             return true;
         }

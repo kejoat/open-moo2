@@ -157,18 +157,18 @@ std::string goods_text(Session& session, const sim::TurnState& state, int empire
         return out;
     };
     const int viewer = session.viewer;
-    if (const int tribute = state.players.u8(empire, 0x75F + viewer); tribute != 0) {
+    if (const int tribute = state.players.u8_of(empire, 0x75F, viewer); tribute != 0) {
         return word(kGoodsTribute, '\x82', std::to_string(5 * tribute));
     }
-    if (const auto tech = static_cast<std::size_t>(state.players.u8(empire, 0x767 + viewer)); tech != 0) {
+    if (const auto tech = static_cast<std::size_t>(state.players.u8_of(empire, 0x767, viewer)); tech != 0) {
         auto names = session.assets->tech_names();
         return names && kFirstApplicationName + tech < (*names)->size() ? (**names)[kFirstApplicationName + tech]
                                                                         : std::string{};
     }
-    if (const int bc = state.players.i16(empire, 0x777 + 2 * viewer); bc != 0) {
+    if (const int bc = state.players.i16_of(empire, 0x777, viewer); bc != 0) {
         return std::format("{} BC", bc);
     }
-    const int star = state.players.i16(empire, 0x7B7 + 2 * viewer);
+    const int star = state.players.i16_of(empire, 0x7B7, viewer);
     return star >= 0 && static_cast<std::size_t>(star) < session.save->stars.size()
                ? word(kGoodsSystem, '\x81', session.save->stars[static_cast<std::size_t>(star)].name)
                : std::string{};
@@ -177,7 +177,7 @@ std::string goods_text(Session& session, const sim::TurnState& state, int empire
 // The texts for the placeholder codes of a statement (docs/re/formats/lbx-text.md "Diplomacy decoder").
 void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView& view, int number) {
     const int empire = view.empire, viewer = view.viewer;
-    const auto byte = [&](int at) { return static_cast<int>(state.players.u8(empire, at + viewer)); };
+    const auto byte = [&](int at) { return static_cast<int>(state.players.u8_of(empire, at, viewer)); };
     const auto words = [&](std::size_t n) {
         auto text = session.assets->language_message(kWords, n);
         return text ? *text : std::string{};
@@ -197,7 +197,7 @@ void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView&
         }
         return !of.empty() && std::string_view{"AEIOUaeiou"}.find(of.front()) != std::string_view::npos ? "an" : "a";
     };
-    const int star = state.players.i16(empire, 0x67F + 2 * viewer);
+    const int star = state.players.i16_of(empire, 0x67F, viewer);
     const std::string star_name = star >= 0 && static_cast<std::size_t>(star) < session.save->stars.size()
                                       ? session.save->stars[static_cast<std::size_t>(star)].name
                                       : std::string{};
@@ -216,7 +216,7 @@ void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView&
                                               : std::string{};
     const int ended = byte(0x6DF);
     view.facts[0x92] = ended == 7 ? words(kWordTrade) : ended == 8 ? words(kWordResearch) : treaty(ended);
-    const int building = state.players.i16(empire, 0x66F + 2 * viewer);
+    const int building = state.players.i16_of(empire, 0x66F, viewer);
     if (auto names = session.assets->tech_names(); names && building >= 0) {
         const std::size_t n = kFirstBuildingName + static_cast<std::size_t>(building);
         view.facts[0x8D] = n < (*names)->size() ? (**names)[n] : std::string{};

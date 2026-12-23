@@ -155,6 +155,8 @@ private:
         }
     }
     [[nodiscard]] int u8(int p, int off) const { return s_.players.u8(p, off); }
+    // Entry `o` of an array per empire.
+    [[nodiscard]] int u8(int p, int off, int o) const { return s_.players.u8_of(p, off, o); }
 
     CouncilState& s_;
     const CouncilRules& r_;

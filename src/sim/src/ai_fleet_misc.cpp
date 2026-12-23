@@ -413,7 +413,7 @@ void AiFleets::move_to(const std::vector<int>& ships, int dest) {
 void AiFleets::mark_enemy_stars() {
     const auto& s = st();
     for (int k = s.num_players - 1; k >= 0; --k) {
-        if (s.players.u8(p_, 0x80E + k) == 0) {
+        if (s.players.u8_of(p_, 0x80E, k) == 0) {
             continue;
         }
         for (int star = env_.num_stars - 1; star >= 0; --star) {

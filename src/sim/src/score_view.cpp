@@ -114,10 +114,10 @@ std::vector<std::uint8_t> captured_row(const EndgameState& es, int empire, Rng r
     std::uint32_t sum = 0;
     for (int k = 0; k < kEmpires; ++k) {
         std::uint32_t& w = weights[static_cast<std::size_t>(k)];
-        if (k != empire && es.players.u8(empire, pWarDeclared + k) == 1) {
+        if (k != empire && es.players.u8_of(empire, pWarDeclared, k) == 1) {
             w = kWarWeight;
         }
-        if (es.players.u16(empire, pConquered + 2 * k) != 0) {
+        if (es.players.u16_of(empire, pConquered, k) != 0) {
             w = kEliminatedWeight;
         }
         sum += w;
@@ -207,8 +207,8 @@ ScoreView make_score_view(const TurnState& state, const EndgameRules& rules,
     v.people_icons = people_row(es, empire, v.people, state.rng, fix_icon_rows);
     v.captured_icons = captured_row(es, empire, state.rng, fix_icon_rows);
     for (int k = 0; k < kEmpires && k < state.num_players; ++k) {
-        if (k != empire && es.players.u16(empire, pConquered + 2 * k) != 0) {
-            v.eliminated.push_back({k, es.players.u8(k, pRaceId), es.players.u16(empire, pConquered + 2 * k),
+        if (k != empire && es.players.u16_of(empire, pConquered, k) != 0) {
+            v.eliminated.push_back({k, es.players.u8(k, pRaceId), es.players.u16_of(empire, pConquered, k),
                                     text_at(es.players, k, pLeaderName)});
         }
     }

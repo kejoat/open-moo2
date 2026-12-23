@@ -324,7 +324,7 @@ void Ai::data_pass(int num_stars) {
                         bump(info[rec + 3]);
                     }
                 } else {
-                    const int t = pl.u8(me, pTreaty + other);
+                    const int t = pl.u8_of(me, pTreaty, other);
                     if (t == 0) {
                         bump(info[rec + 1]);
                     } else if (t < 4) {
@@ -360,7 +360,7 @@ void Ai::data_pass(int num_stars) {
                 continue;
             }
             bool seen = false;
-            if (pl.u8(me, pContact + other) == 0) {
+            if (pl.u8_of(me, pContact, other) == 0) {
                 const int mask = (1 << me) | (1 << other);
                 for (int s = num_stars - 1; s >= 0; --s) {
                     if (info[static_cast<std::size_t>(s) * kAiStarInfo] != 0 &&

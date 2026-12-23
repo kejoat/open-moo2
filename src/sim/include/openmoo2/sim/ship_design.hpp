@@ -222,8 +222,8 @@ private:
     void name_from_race_list(int p, RecordTable& d) const;
     [[nodiscard]] int state_of(int p, int tech) const { return s_.players.u8(p, 0x117 + tech); }
     [[nodiscard]] bool known(int p, int tech) const { return state_of(p, tech) == 3; }
-    [[nodiscard]] static int slot_off(int p, int slot) {
-        return p * kDesignPlayerRecord + 0x326 + kDesignRecord * slot;
+    [[nodiscard]] int slot_off(int p, int slot) const {
+        return p * s_.players.record_size() + 0x326 + kDesignRecord * slot;
     }
     [[nodiscard]] std::int64_t cdiv(std::int64_t a, std::int64_t b) const;
     template <std::size_t R, std::size_t C>

@@ -679,18 +679,18 @@ std::string leader_name(const sim::RecordTable& leaders, int record) {
 // The text of the question before an attack on a partner; empty without any agreement.
 std::string treaty_warning(const sim::EconomyState& st, int attacker, int defender, const TreatyTexts& texts) {
     std::string lines;
-    const int treaty = st.players.u8(attacker, kPlayerTreaty + defender);
+    const int treaty = st.players.u8_of(attacker, kPlayerTreaty, defender);
     const auto add = [&lines](const std::string& line) { lines += line + "\n"; };
     if (treaty > 0 && treaty < static_cast<int>(texts.treaties.size())) {
         add(texts.treaties.at(static_cast<std::size_t>(treaty)));
     }
-    if (st.players.u8(attacker, kPlayerTrade + defender) != 0) {
+    if (st.players.u8_of(attacker, kPlayerTrade, defender) != 0) {
         add(texts.trade);
     }
-    if (st.players.u8(attacker, kPlayerResearch + defender) != 0) {
+    if (st.players.u8_of(attacker, kPlayerResearch, defender) != 0) {
         add(texts.research);
     }
-    if (st.players.i16(defender, kPlayerTribute + 2 * attacker) != 0) {
+    if (st.players.i16_of(defender, kPlayerTribute, attacker) != 0) {
         add(texts.tribute);
     }
     return lines.empty() ? lines : texts.heading + "\n" + lines + texts.question;
