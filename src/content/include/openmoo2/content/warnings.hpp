@@ -16,6 +16,7 @@
 
 namespace openmoo2::content {
 
+// Interface languages.
 enum class UiLanguage { en, de };
 
 // $OPENMOO2_LANGUAGE ("en", "de"), else $LC_ALL, $LC_MESSAGES, $LANG, on Windows the user's locale; English if unknown.

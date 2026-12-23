@@ -8,6 +8,7 @@
 
 namespace openmoo2::content {
 
+// Paths to and from UTF-8 text, and ASCII upper case for the game's file names.
 [[nodiscard]] std::string to_utf8(const std::filesystem::path& path);
 [[nodiscard]] std::filesystem::path from_utf8(std::string_view text);
 [[nodiscard]] std::string to_upper_ascii(std::string_view text);

@@ -15,9 +15,11 @@ namespace openmoo2::content {
 inline constexpr std::string_view kGogProductId = "1207661633";
 inline constexpr std::string_view kSteamAppId = "410980";
 
+// Where a source comes from.
 enum class SourceKind { gog, steam, folder, disc_image, patch_archive };
 [[nodiscard]] std::string_view to_string(SourceKind kind) noexcept;
 
+// A game folder that was found.
 struct Candidate {
     SourceKind kind = SourceKind::folder;
     std::filesystem::path root{};  // the game folder as the store or the user names it (not yet the data folder)
@@ -59,6 +61,7 @@ struct LutrisGame {
     bool is_moo2 = false;
     std::vector<std::filesystem::path> paths{};
 };
+// Reads the few keys needed of a Lutris game file.
 [[nodiscard]] LutrisGame parse_lutris_game(std::string_view yml);
 
 // True for folder names that look like Master of Orion II ("Master of Orion 2", "MOO2", "master-of-orion-2", ...);
@@ -76,6 +79,7 @@ struct LutrisGame {
 // Text parsers (public for tests). Both take the file's text, not a path.
 // libraryfolders.vdf: the library folders, new format ("path" per entry) and old format (entry value = path).
 [[nodiscard]] std::vector<std::filesystem::path> parse_library_folders(std::string_view vdf);
+// The wanted keys of a Steam app manifest.
 struct SteamAppManifest {
     std::string installdir{};
     std::string buildid{};

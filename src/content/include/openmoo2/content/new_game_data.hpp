@@ -22,6 +22,7 @@ inline constexpr std::size_t kRulerNamesPerRace = 8;
 // in the program, no data file holds it alone.
 inline constexpr const char* kGuardedStarName = "Orion";
 
+// The new game's tables per premade race.
 struct NewGameData {
     std::vector<sim::RaceTraits> traits{};       // per premade race (13)
     std::vector<sim::PickBlock> picks{};         // the 31 pick bytes of each premade race (13)
@@ -60,6 +61,7 @@ inline constexpr std::size_t kLeaderPoolRecord = 59;
     DataFiles& data, unsigned language);
 
 inline constexpr std::size_t kPickNameCount = 64;
+// The pick name list of the language; an error when it is short.
 [[nodiscard]] Expected<std::vector<std::string>, std::string> load_pick_names(DataFiles& data, unsigned language);
 
 }  // namespace openmoo2::content
