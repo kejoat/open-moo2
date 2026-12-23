@@ -673,7 +673,11 @@ std::string_view own_function_name(std::string_view pretty) noexcept {
     if (name.starts_with("operator")) {
         const std::size_t call = name.find_first_not_of(' ', 8);
         const bool is_call = call != std::string_view::npos && name.substr(call).starts_with("()");
-        name = name.substr(0, name.find('(', is_call ? call + 2 : 8));
+        return name.substr(0, name.find('(', is_call ? call + 2 : 8));
+    }
+    // Template arguments are left out: they repeat whole namespaces (MSVC) and may arrive cut.
+    if (const auto args = name.find('<'); args != std::string_view::npos && args > 0) {
+        name = name.substr(0, args);
     }
     return name;
 }
