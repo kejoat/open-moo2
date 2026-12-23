@@ -18,6 +18,7 @@ struct PcmFormat {
     friend bool operator==(const PcmFormat&, const PcmFormat&) = default;
 };
 
+// A stream of samples to a device, or to nowhere.
 class AudioSink {
 public:
     AudioSink() = default;
