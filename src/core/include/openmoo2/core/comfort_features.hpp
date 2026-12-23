@@ -24,6 +24,7 @@ struct ComfortFeatures {
     bool screen_keys = true;       // keys for every main screen, F1 = the list of keys
     bool idle_keys = true;         // jump to the next colony that builds nothing / the next fleet without orders
     bool quick_save = true;        // F5 saves, F9 loads
+    bool save_in_battle = true;    // a battle can be saved and left, and goes on there after loading (#439)
     bool wheel_lists = true;       // the mouse wheel scrolls the lists
     bool fleet_keys = true;        // mark ships by kind and send them to the last destination (#296)
     bool build_lists = true;       // named build lists for colonies (#295)
@@ -73,6 +74,7 @@ struct ComfortFeatures {
         return {.screen_keys = false,
                 .idle_keys = false,
                 .quick_save = false,
+                .save_in_battle = false,
                 .wheel_lists = false,
                 .fleet_keys = false,
                 .build_lists = false,
@@ -124,7 +126,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 37> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 38> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; F1 shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; F1 zeigt die Liste der Tasten."},
@@ -134,6 +136,9 @@ inline constexpr std::array<ComfortFlag, 37> kComfortFlags{{
      "Tab: nächste Kolonie ohne Bauauftrag. Umschalt + Tab: nächste Flotte ohne Befehl."},
     {"quick_save", &ComfortFeatures::quick_save, "Quick save and quick load", "Sofort speichern und laden",
      "F5 saves the game at once, F9 loads that save.", "F5 speichert sofort, F9 lädt diesen Spielstand."},
+    {"save_in_battle", &ComfortFeatures::save_in_battle, "Save in a battle", "Im Kampf speichern",
+     "Esc opens the game menu and F5 saves during a battle; the save goes on exactly there.",
+     "Esc öffnet im Kampf das Spielmenü, F5 speichert; der Spielstand geht genau dort weiter."},
     {"wheel_lists", &ComfortFeatures::wheel_lists, "Mouse wheel scrolls lists", "Mausrad blättert in Listen",
      "The mouse wheel scrolls every list.", "Das Mausrad blättert in jeder Liste."},
     {"keys_fleets", &ComfortFeatures::fleet_keys, "Keys for the ships of a fleet", "Tasten für Schiffe einer Flotte",

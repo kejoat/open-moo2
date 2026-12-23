@@ -48,6 +48,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K18 | **Cloaked enemy ships stay hidden** from the pointer, SCAN and the panel of a battle (#470) | medium | S | on | **built** (`battle_hide_cloaked`) |
 | K19 | **Names on the leaders' star map** on a wide window: own colonies and their leaders (key N) | medium | M | on | **built** (`leaders_map_names`, #469, [`widescreen.md`](widescreen.md) "The leaders screen") |
 | K20 | **Card about one leader** on a very wide window, with what every skill gives (key K) | medium | M | on | **built** (`leaders_card`, #469, same section) |
+| K21 | **Save and leave in a battle** (Esc, F5, F9) | high: a long battle need not be fought in one go | M | on | **built** (`save_in_battle`, #439, [`battle-save.md`](battle-save.md)) |
 | K13 | **Keys for the ships of a fleet**: mark all, none, those able to fight, one class; send them to the last destination | medium | M | on | **built** (`keys_fleets`, #296, below) |
 
 **Second list (owner, 2026-12-19),** from a comparison with the sister project and other remakes; each one has its issue:
@@ -96,7 +97,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | V | map: watch the game again (#300, [`replay.md`](replay.md)) |
 | Tab | the build screen of the next colony that builds nothing |
 | Shift + Tab | the next own fleet that stands at a star without an order |
-| F5, F9 | quick save, quick load |
+| F5, F9 | quick save, quick load; in a battle too, where Esc opens the GAME menu (#439) |
 | Q | colony, build screen, colonies list: the build lists (#295) |
 | A, N, W, K, O | fleet panel and fleets screen: the ships of the shown fleet (#296, below) |
 | F10, F11 | settings, full screen (from before) |

@@ -815,7 +815,18 @@ TacticalScreen::TacticalScreen(TacticalSetup setup, std::shared_ptr<const Tactic
     }
 }
 
-TacticalScreen::~TacticalScreen() = default;
+TacticalScreen::~TacticalScreen() {
+    if (run_ && run_->moves) {
+        run_->moves->state = nullptr;
+    }
+}
+
+// Writes down what changes the battle, for a save (#439).
+void TacticalScreen::note_move(const sim::TacticalMove& move) {
+    if (run_->moves) {
+        run_->moves->add(move);
+    }
+}
 
 void TacticalScreen::canvas_changed() {
     camera_->set_width(canvas_width());
@@ -871,8 +882,17 @@ bool TacticalScreen::auto_on() const noexcept {
 // Makes the battle on the run's state and wires the animation player and the screen's switches.
 void TacticalScreen::start() {
     TacticalRun& r = *run_;
-    battle_ = std::make_unique<sim::TacticalBattle>(r.state, *r.combat, *r.rules, r.pictures, r.options);
-    battle_->on_colony_hits(r.colony_hits);
+    if (r.battle) {  // goes on after loading
+        battle_ = std::move(r.battle);
+        rounds_ = r.rounds;
+        camera_->restore(r.moves ? r.moves->camera : std::array<int, 9>{});
+    } else {
+        battle_ = std::make_unique<sim::TacticalBattle>(r.state, *r.combat, *r.rules, r.pictures, r.options);
+        battle_->on_colony_hits(r.colony_hits);
+    }
+    if (r.moves) {
+        r.moves->state = &r.state;
+    }
     options_.switches[TacticalSwitch::speed] = r.state.super_fast == 1;
     options_.switches[TacticalSwitch::missile_warning] = r.state.impact_test == 1;
     options_.switches[TacticalSwitch::shields] = r.state.saved_cc == 1;
@@ -935,6 +955,9 @@ void TacticalScreen::update() {
     const std::int32_t tick = setup_.tick;
     if (battle_) {
         camera_->settle(s);
+        if (run_->moves) {
+            run_->moves->camera = camera_->memory();
+        }
     }
     setup_ = tactical_setup_at(s, setup_.viewer, waiting() ? mouse_ : std::nullopt, camera_.get());
     setup_.tick = tick;
@@ -1026,6 +1049,7 @@ void TacticalScreen::advance() {
     // With the animations on, what is to be seen comes as their frames, also over the end of a round.
     const bool framed = player_ && !fast_ && run_->state.effects != 0;
     while (battle_->unsupported().empty()) {
+        note_move({.kind = sim::TacticalMove::Kind::step});
         const auto step = battle_->step();
         if (step == sim::TacticalBattle::Step::round_over) {
             result_ = battle_->round_result();
@@ -1097,7 +1121,9 @@ void TacticalScreen::scroll_at_edge() {
     const int cells = scrolled_ < 3 ? 1 : (scrolled_ < 5 ? 2 : 3);
     const int along = camera_->wide() ? camera_->scroll(dx * cells, s) : dx * cells;
     if (along != 0 || dy != 0) {
-        battle_->order({sim::TacticalOrder::Kind::scroll, along, dy * cells});
+        const sim::TacticalOrder scroll{sim::TacticalOrder::Kind::scroll, along, dy * cells};
+        note_move({.kind = sim::TacticalMove::Kind::order, .order = scroll});
+        battle_->order(scroll);
     }
     camera_->remember(s);
 }
@@ -1156,7 +1182,8 @@ Transition TacticalScreen::order(const sim::TacticalOrder& order) {
         player_->enable(true);
         player_->set_tick(setup_.tick);
     }
-    const sim::TacticalRefusal refusal = battle_->order(order);
+    note_move({.kind = sim::TacticalMove::Kind::order, .order = order});
+    const sim::TacticalRefusal refusal = sim::give_order(*battle_, order);
     if (order.kind == sim::TacticalOrder::Kind::look && refusal == sim::TacticalRefusal::none) {
         camera_->look(order.a, run_->state);
     }
@@ -1164,11 +1191,6 @@ Transition TacticalScreen::order(const sim::TacticalOrder& order) {
     // The original makes the panel again for an order, but not for SCAN, BOARD and scrolling (#347).
     if (order.kind != Kind::scan_mode && order.kind != Kind::board_mode && order.kind != Kind::scroll) {
         old_list_.reset();
-    }
-    const bool report =
-        (order.kind == Kind::raid || order.kind == Kind::capture) && refusal == sim::TacticalRefusal::none;
-    if ((report || sim::tactical_refusal_shown(refusal)) && battle_->waiting()) {
-        battle_->fill_grid(run_->state.current);  // once more after the message window (docs/re/tactical-boarding.md)
     }
     finish_if_over();
     update();
@@ -1204,6 +1226,7 @@ Transition TacticalScreen::press_auto() {
         return order({sim::TacticalOrder::Kind::auto_play});
     }
     if (auto_on()) {
+        note_move({.kind = sim::TacticalMove::Kind::stop_auto, .value = setup_.viewer});
         battle_->stop_auto(setup_.viewer);
         fast_ = false;
     }
@@ -1254,16 +1277,16 @@ void TacticalScreen::flip(TacticalSwitch which) {
     bool& on = options_.switches[which];
     OPENMOO2_LOG_DEBUG("ui", "battle screen: switch {} set to {}", static_cast<int>(which), !options_.switches[which]);
     on = !on;
-    sim::TacticalState& s = run_->state;
+    using Move = sim::TacticalMove::Kind;
+    constexpr std::array<Move, kTacticalSwitchCount> kMoves{Move::missile_warning, Move::speed, Move::legal_boxes,
+                                                            Move::shields, Move::grid};
+    const Move move = kMoves.at(static_cast<std::size_t>(which));
+    note_move({.kind = move, .value = on ? 1 : 0});
     switch (which) {
         case TacticalSwitch::missile_warning:
-            s.impact_test = on ? 1 : 0;
-            break;
         case TacticalSwitch::speed:
-            s.super_fast = on ? 1 : 0;
-            break;
         case TacticalSwitch::shields:
-            s.saved_cc = on ? 1 : 0;
+            sim::set_battle_switch(run_->state, move, on);
             break;
         case TacticalSwitch::legal_boxes:
         case TacticalSwitch::grid:  // the original makes the whole screen again for these two
@@ -1568,6 +1591,10 @@ Transition TacticalScreen::handle(const InputEvent& event) {
     if (event.type == Type::key_down && event.key == Key::escape && options_.shown()) {
         options_.close();
         return Transition::stay();
+    }
+    if (event.type == Type::key_down && event.key == Key::escape && locked && run_->menu) {
+        OPENMOO2_LOG_DEBUG("ui", "battle screen: game menu");
+        return run_->menu();
     }
     if (event.type == Type::key_down && (event.key == Key::escape || event.key == Key::enter) && !locked) {
         OPENMOO2_LOG_DEBUG("ui", "battle screen: closed by key");

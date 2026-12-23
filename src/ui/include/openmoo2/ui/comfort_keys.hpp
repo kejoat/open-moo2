@@ -50,6 +50,8 @@ enum class ComfortAction : std::uint8_t {
 // and the boxes over the map. From them the keys may go to another screen. Not: dialogs with a question, the build
 // screen (an uncommitted queue), battles, the turn.
 [[nodiscard]] bool is_main_screen(std::string_view screen) noexcept;
+// The battles of a turn: F5 and F9 work there too, with the switch `save_in_battle` (#439).
+[[nodiscard]] bool is_battle_screen(std::string_view screen) noexcept;
 // The screens of a turn on which orders are given: U takes one back there (#302).
 [[nodiscard]] bool is_order_screen(std::string_view screen) noexcept;
 

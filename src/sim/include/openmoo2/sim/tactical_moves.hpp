@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What was done in a battle since it began (#439, docs/design/battle-save.md): every step of the computer and every
+// order, in order. A battle is computed from its set-up alone, so the same moves on the same set-up give the same
+// battle, byte for byte, with the missiles in flight and the random state. This is how a save keeps a running battle.
+#include <array>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/sim/tactical.hpp"
+
+namespace openmoo2::sim {
+
+// One thing that changed the battle, `times` times in a row.
+struct TacticalMove {
+    enum class Kind : std::uint8_t {
+        step,             // TacticalBattle::step
+        order,            // an order of a human player (give_order)
+        stop_auto,        // AUTO off for side `value`
+        missile_warning,  // the switches of the options panel, `value` 0 or 1
+        speed,
+        shields,
+        legal_boxes,  // these two are the screen's only
+        grid,
+    };
+    Kind kind = Kind::step;
+    TacticalOrder order{};
+    int value = 0;
+    std::uint32_t times = 1;
+    // The same move, however often.
+    [[nodiscard]] bool same(const TacticalMove& other) const {
+        return kind == other.kind && order == other.order && value == other.value;
+    }
+    friend bool operator==(const TacticalMove&, const TacticalMove&) = default;
+};
+
+// More steps than any battle has: a damaged save must not run for ever.
+inline constexpr std::uint32_t kTacticalMaxMoves = 2'000'000;
+
+// The moves of one battle as the screen writes them down.
+struct TacticalMoves {
+    std::vector<TacticalMove> list{};
+    // What a wide screen shows of the map (ui::TacticalCamera); all zero = not wide. Never read by the rules.
+    std::array<int, 9> camera{};
+    // The battle that runs, while its screen is open.
+    const TacticalState* state = nullptr;
+
+    void add(const TacticalMove& move);
+    // One line per move, printable ASCII: "step 12", "order move 30 34", "order scroll 1 0 x5".
+    [[nodiscard]] std::vector<std::string> lines() const;
+    // Adds the move of such a line; false when it is none.
+    [[nodiscard]] bool read(std::string_view line);
+};
+
+// The human player's order as the screen gives it: with the move grid made again after a message, as the original does.
+TacticalRefusal give_order(TacticalBattle& battle, const TacticalOrder& order);
+
+// Where a battle stands after the moves.
+struct PlayedMoves {
+    int result = 0;  // the winner check of the last round that ended
+    int rounds = 0;
+    bool legal_boxes = false;
+    bool grid = false;
+    // The battle is over: a winner, `max_rounds`, or a path the port does not have.
+    bool ended = false;
+    std::string problem{};  // the moves do not belong to this battle
+};
+// Plays the moves on a battle that has just been set up. `played` holds the two screen switches at its start.
+[[nodiscard]] PlayedMoves play_moves(TacticalBattle& battle, const TacticalMoves& moves, int max_rounds,
+                                     PlayedMoves played);
+// One of the switches kept in the battle state (missile_warning, speed, shields).
+void set_battle_switch(TacticalState& state, TacticalMove::Kind which, bool on);
+
+}  // namespace openmoo2::sim

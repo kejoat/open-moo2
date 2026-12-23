@@ -243,6 +243,10 @@ keys_idle = true
 # Values: true or false. Default: true. Example: quick_save = false
 quick_save = true
 
+# Esc opens the game menu and F5 saves during a battle; the save goes on exactly there.
+# Values: true or false. Default: true. Example: save_in_battle = false
+save_in_battle = true
+
 # The mouse wheel scrolls every list.
 # Values: true or false. Default: true. Example: wheel_lists = false
 wheel_lists = true

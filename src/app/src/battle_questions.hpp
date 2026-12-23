@@ -28,7 +28,7 @@ namespace openmoo2::app {
 
 // One question of the turn's battle step: the kind and what its window shows.
 struct BattleQuestion {
-    enum class Kind : std::uint8_t {
+    enum class Kind : std::uint8_t {  // the numbers stand in saves (turn_record.hpp): new ones at the end
         target,
         choice,
         bombing,
@@ -55,6 +55,7 @@ struct BattleQuestion {
     bool after_notice = false;     // report: the window "attacked" came before (the title's outline colour, #272)
     // monster: the one in orbit at `star` asks `human` for money. The style the galaxy map's panel was written in last.
     std::function<render::TextStyle()> panel_style{};
+    bool told = false;  // its line stands in the message log already (a loaded game)
     // Invasion: the blocks and the generator state before the fight (the screen replays it).
     sim::InvasionResult replay{};
     sim::BattleFilm film{};    // film: which one, and what the box after it says

@@ -47,7 +47,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 34> kHelp{{
+constexpr std::array<KeyHelp, 35> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -81,6 +81,8 @@ constexpr std::array<KeyHelp, 34> kHelp{{
     {"Q", "Q", "Colony, list: build lists", "Kolonie, Liste: Baulisten", &ComfortFeatures::build_lists},
     {"Click, wheel", "Klick, Mausrad", "Battle, wide: ships to move", "Kampf, breit: Schiffe am Zug",
      &ComfortFeatures::battle_ships_to_move},
+    {"Esc, F5, F9", "Esc, F5, F9", "Battle: game menu, save, load", "Kampf: Spielmenü, speichern, laden",
+     &ComfortFeatures::save_in_battle},
     {"Letters, Tab", "Buchstaben, Tab", "On the galaxy map only", "Nur auf der Sternenkarte",
      &ComfortFeatures::screen_keys},
     {"Wheel, + and -", "Mausrad, + und -", "Zoom the map", "Karte vergrößern", nullptr},
@@ -95,6 +97,10 @@ constexpr std::array<KeyHelp, 34> kHelp{{
 // Screen groups for the extra keys and the wheel.
 bool is_main_screen(std::string_view screen) noexcept {
     return std::ranges::find(kMainScreens, screen) != kMainScreens.end();
+}
+
+bool is_battle_screen(std::string_view screen) noexcept {
+    return screen == "tactical" || screen == "ground-combat";
 }
 
 bool is_book_screen(std::string_view screen) noexcept {
@@ -145,10 +151,11 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
             return ComfortAction::help;
         }
         const bool main = is_main_screen(screen);
-        if (on.quick_save && event.number == 5 && main) {
+        const bool battle = on.save_in_battle && is_battle_screen(screen);
+        if (on.quick_save && event.number == 5 && (main || battle)) {
             return ComfortAction::quick_save;
         }
-        if (on.quick_save && event.number == 9 && (main || screen == "main-menu")) {
+        if (on.quick_save && event.number == 9 && (main || battle || screen == "main-menu")) {
             return ComfortAction::quick_load;
         }
         if (!on.screen_keys || !main) {

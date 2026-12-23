@@ -498,6 +498,12 @@ private:
             }
             return scouts(s);
         }
+        if (tag == "TURN") {
+            if (auto e = once(s, seen_turn_)) {
+                return e;
+            }
+            return waiting_turn(s);
+        }
         if (is_critical(s.tag)) {
             return err(RemakeErrorCode::unknown_section, s.at,
                        std::format("critical section {} is unknown to this program (format {}.{}): the game would be "
@@ -912,13 +918,37 @@ private:
         return std::nullopt;
     }
 
+    // The turn that waits (#439): printable ASCII lines; what a line means is the reader's (app/turn_record.hpp).
+    std::optional<RemakeError> waiting_turn(const Section& s) {
+        if (s.payload.size() > kRemakeMaxTextSection) {
+            return err(RemakeErrorCode::too_large, s.at,
+                       std::format("a waiting turn of {} bytes, at most {}", s.payload.size(), kRemakeMaxTextSection));
+        }
+        const std::string_view text(reinterpret_cast<const char*>(s.payload.data()),  // NOLINT(*-reinterpret-cast)
+                                    s.payload.size());
+        std::size_t pos = 0;
+        while (pos < text.size()) {
+            const std::size_t eol = std::min(text.find('\n', pos), text.size());
+            const std::string_view line = text.substr(pos, eol - pos);
+            pos = eol + 1;
+            if (line.empty()) {
+                continue;
+            }
+            if (!is_wait_line(line)) {
+                return err(RemakeErrorCode::bad_value, s.at, "waiting turn: a line is not printable ASCII");
+            }
+            out_.turn.emplace_back(line);
+        }
+        return std::nullopt;
+    }
+
     Span data_;
     std::string_view name_;
     RemakeReadOptions opt_;
     std::vector<Section> sections_{};
     RemakeSave out_{};
     bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false, seen_mlog_ = false,
-         seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false;
+         seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false, seen_turn_ = false;
 };
 
 // ---- writing ----
@@ -1079,6 +1109,9 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     for (const std::string& line : save.scouts) {
         e = e ? e : check(is_wait_line(line), name, "a line of exploring ships is not printable ASCII");
     }
+    for (const std::string& line : save.turn) {
+        e = e ? e : check(is_wait_line(line), name, "a line of the waiting turn is not printable ASCII");
+    }
     if (e) {
         return Unexpected{*e};
     }
@@ -1197,6 +1230,19 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         payload.insert(payload.end(), b.bytes.begin(), b.bytes.end());
         w.section(out, "BLOB", payload);
     }
+    if (!save.turn.empty()) {
+        std::string turn;
+        for (const std::string& line : save.turn) {
+            turn += line;
+            turn += '\n';
+        }
+        if (turn.size() > kRemakeMaxTextSection) {
+            return Unexpected{
+                make_error(RemakeErrorCode::too_large, name, 0,
+                           std::format("a waiting turn of {} bytes, at most {}", turn.size(), kRemakeMaxTextSection))};
+        }
+        w.section(out, "TURN", turn);
+    }
     if (!save.journal.empty()) {
         std::string journal;
         for (const std::string& line : save.journal) {
@@ -1313,6 +1359,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.map_notes = settings->map_notes;
         out.build_waits = settings->build_waits;
         out.scouts = settings->scouts;
+        out.turn = settings->turn;
         out.replay = settings->replay;
         out.invader_prices = settings->invader_prices;
     }
@@ -1462,6 +1509,11 @@ Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string
 }  // namespace
 
 Expected<SaveFile, RemakeError> to_original_save(const RemakeSave& save, std::string_view name) {
+    if (!save.turn.empty()) {
+        return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, 0,
+                                     "does not fit the original's save: it was saved in the middle of a turn, during a "
+                                     "battle; load it in OpenMOO2, finish the turn and save again")};
+    }
     return to_save_file(save, name, false);
 }
 
@@ -1482,6 +1534,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.map_notes = save.map_notes;
     sc.build_waits = save.build_waits;
     sc.scouts = save.scouts;
+    sc.turn = save.turn;
     sc.replay = save.replay;
     sc.invader_prices = save.invader_prices;
     return sc;

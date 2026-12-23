@@ -20,19 +20,25 @@
 #include <vector>
 
 #include "auto_turn.hpp"
+#include "battle_log.hpp"
 #include "battle_questions.hpp"
 #include "fleet_handlers.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/run_turns.hpp"
+#include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/sha256.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
+#include "openmoo2/sim/tactical_moves.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -68,6 +74,54 @@ sim::EffectPictures load_effect_pictures(content::DataFiles& files) {
 
 namespace {
 
+constexpr int kMaxRounds = 1000;  // as the turn's own AUTO battle (run_tactical_battle)
+
+// Thrown by a hook: the turn ends at once and nothing of it counts. The game stays the one before the turn.
+struct TurnLeft {
+    std::string lost{};  // a loaded turn: why it does not come to the place it was saved at
+};
+
+// A battle of the turn as its screen gets it, without pictures.
+std::unique_ptr<ui::TacticalRun> battle_run(const Session& session, const sim::TurnState& ts,
+                                            const sim::TacticalSetup& setup) {
+    auto run = std::make_unique<ui::TacticalRun>();
+    run->state = setup.state;
+    run->pictures = ts.effect_pictures;
+    run->combat = &session.rules->combat;
+    run->rules = &session.rules->tactical;
+    run->design = &session.rules->design;
+    run->options = ts.tactical_options;
+    run->legal_boxes = ts.tactical_settings.legal_boxes != 0;
+    run->grid = ts.tactical_settings.grid != 0;
+    run->colony_hits = setup.colony_hits;  // works on the turn's tables, which wait for the battle's end
+    run->max_rounds = kMaxRounds;
+    return run;
+}
+
+// The checksum of a battle, and of the game at a question: what the rules have worked out. Texts are left out, so a
+// battle goes on with the game data of another language too.
+std::string check_of(const sim::TacticalState& state) {
+    constexpr int kNameBytes = 0x1E;  // at the start of a combat record
+    sim::TacticalState s = state;
+    for (int i = 0; i < s.combat.ships.count(); ++i) {
+        for (int k = 0; k < kNameBytes; ++k) {
+            s.combat.ships.w8(i, k, 0);
+        }
+    }
+    for (sim::RecordTable* t : {&s.combat.players, &s.combat.leaders, &s.combat.ship_tab}) {
+        *t = sim::RecordTable(1, 1);  // read by the battle; a leader's title is a text of the game data
+    }
+    return sha256_hex(sim::format_tactical_state(s));
+}
+std::string check_of(const sim::EconomyState& tables) {
+    Sha256 sha;
+    sha.update(tables.colonies.bytes());
+    sha.update(tables.planets.bytes());
+    const std::string seed = std::to_string(tables.rng.seed());
+    sha.update(seed);
+    return to_hex(sha.finish());
+}
+
 // The turn on its own thread. The battle hooks hand a battle's set-up or a question to the screen thread and wait until
 // it is answered; the screen thread only touches the turn's state while the worker waits. An answer is handed over by
 // the next wait(), never earlier: the rest of the program's frame still reads the session.
@@ -75,16 +129,26 @@ class TurnWorker {
 public:
     enum class State : std::uint8_t { running, battle, question, council, done };
 
-    // Starts the turn at once.
+    // The turn starts with the first wait(). A loaded game brings the record of the turn it was saved in.
     explicit TurnWorker(Session& session) : session_(session) {
-        thread_ = std::thread([this] { run(); });
+        if (session.turn && session.turn->again) {
+            record_ = session.turn;
+        } else {
+            record_ = std::make_shared<TurnRecord>();
+            record_->options = session.options;
+            record_->council_winner = session.council_winner;
+            record_->invader_prices = session.invader_prices;
+            session.turn = record_;
+        }
+        again_ = record_->again;
+        record_->check = [this] { return check(); };
     }
     TurnWorker(const TurnWorker&) = delete;
     TurnWorker& operator=(const TurnWorker&) = delete;
     TurnWorker(TurnWorker&&) = delete;
     TurnWorker& operator=(TurnWorker&&) = delete;
-    // Leaving early (the program quits during a battle): the battle is fought by the auto-resolve, every further
-    // question gets no answer (a council: kCouncilNobody), and the turn ends.
+    // Leaving early (the program quits or loads another game during a battle): the turn is dropped where it stands and
+    // changes nothing any more, so the session may hold another game already.
     ~TurnWorker() {
         {
             const std::lock_guard lock(m_);
@@ -97,22 +161,40 @@ public:
         if (thread_.joinable()) {
             thread_.join();
         }
+        forget_record();
     }
 
     // Hands over the answer, if there is one, and blocks while the turn runs: a battle or a question waits for the
     // screen, or the turn is over.
     State wait() {
+        if (!thread_.joinable()) {
+            thread_ = std::thread([this] { run(); });
+        }
         std::unique_lock lock(m_);
         if (answered_ && waiting()) {
+            if (state_ == State::question) {  // only now: until its window is closed a save opens with it again
+                record_->told = false;
+                record_->steps.push_back({.question = static_cast<int>(question_.kind), .answer = reply_});
+            }
             state_ = State::running;
             cv_.notify_all();
         }
         cv_.wait(lock, [this] { return state_ != State::running; });
+        if (state_ == State::done) {
+            forget_record();
+        }
         return state_;
     }
     // The waiting battle and the turn's state (valid while wait() says `battle`).
     [[nodiscard]] const sim::TacticalSetup& battle() const { return *setup_; }
     [[nodiscard]] const sim::TurnState& turn() const { return *turn_; }
+    // A loaded battle that goes on: its engine has played the moves already. Null = it starts now.
+    [[nodiscard]] std::unique_ptr<ui::TacticalRun> take_run() { return std::move(run_); }
+    [[nodiscard]] std::shared_ptr<sim::TacticalMoves> moves() const { return record_->steps.back().moves; }
+    // The turn of a loaded game that is still on its way to the place it was saved at when wait() is called first.
+    [[nodiscard]] bool from_save() const noexcept { return record_->again; }
+    // After `done`: why a loaded turn did not get there; empty = it did.
+    [[nodiscard]] const std::string& lost() const noexcept { return lost_; }
     // The waiting question (valid while wait() says `question`).
     [[nodiscard]] const BattleQuestion& question() const { return question_; }
     // The waiting council and its rules (valid while wait() says `council`).
@@ -126,17 +208,16 @@ public:
             return;
         }
         if (result && end != nullptr) {
-            setup_->state = end->state;
-            turn_->tactical_settings.legal_boxes = end->legal_boxes ? 1 : 0;  // the other three: the turn itself
-            turn_->tactical_settings.grid = end->grid ? 1 : 0;
+            take_end(*turn_, *setup_, *end);
         }
+        record_->steps.back().given_up = !result;
         result_ = result;
         answered_ = true;
     }
     void reply(BattleAnswer value) {
         // The answer to the waiting question.
         const std::lock_guard lock(m_);
-        if (state_ == State::question) {
+        if (state_ == State::question && !answered_) {
             reply_ = value;
             answered_ = true;
         }
@@ -166,9 +247,7 @@ private:
             return ask({.kind = Kind::choice, .turn = &ts, .tables = &st, .choice = choice}).first;
         };
         hooks.colony_bombing = [this](sim::TurnState& ts, sim::EconomyState& st, const sim::ColonyChoice& choice,
-                                      const sim::ColonyBombing& bombing) {
-            return ask({.kind = Kind::bombing, .turn = &ts, .tables = &st, .choice = choice, .bombing = bombing}).first;
-        };
+                                      const sim::ColonyBombing& bombing) { return bomb(ts, st, choice, bombing); };
         hooks.invasion_shown = [this](sim::TurnState& ts, sim::EconomyState& st, int colony, int attacker, bool won,
                                       const sim::InvasionResult& replay) {
             (void)ask({.kind = Kind::invasion,
@@ -222,7 +301,14 @@ private:
         };
         std::string err;
         try {
+            if (record_->broken) {
+                throw TurnLeft{.lost = "the record of the turn is not readable"};
+            }
             err = end_turn(session_, hooks);
+        } catch (const TurnLeft& left) {
+            OPENMOO2_LOG_DEBUG("app", "turn thread: the turn is dropped ({})",
+                               left.lost.empty() ? "the player left" : left.lost);
+            lost_ = left.lost;
         } catch (const std::exception& e) {
             err = std::format("end turn: {}", e.what());
         }
@@ -238,16 +324,128 @@ private:
     void pause(std::unique_lock<std::mutex>& lock, State state) {
         answered_ = false;
         state_ = state;
+        record_->waits = true;
         cv_.notify_all();
         cv_.wait(lock, [this] { return state_ == State::running; });
+        record_->waits = false;
+        if (cancel_) {
+            throw TurnLeft{};
+        }
+    }
+
+    // What a battle leaves for the turn.
+    static void take_end(sim::TurnState& ts, sim::TacticalSetup& setup, const ui::TacticalRun& end) {
+        setup.state = end.state;
+        ts.tactical_settings.legal_boxes = end.legal_boxes ? 1 : 0;  // the other three: the turn itself
+        ts.tactical_settings.grid = end.grid ? 1 : 0;
+    }
+
+    // The record is the session's only as long as this turn runs.
+    void forget_record() {
+        if (session_.turn == record_) {
+            session_.turn.reset();
+        }
+    }
+
+    // The checksum of what the turn waits with; empty where a save needs none.
+    [[nodiscard]] std::string check() const {
+        if (state_ == State::battle && !answered_) {
+            const sim::TacticalState* running = record_->steps.back().moves->state;
+            return check_of(running != nullptr ? *running : run_ ? run_->state : setup_->state);
+        }
+        return state_ == State::question ? check_of(*question_.tables) : std::string{};
+    }
+
+    // ---- a loaded turn: the steps of the record are played again (again_) ----
+    [[nodiscard]] const TurnStep* next_step() const {
+        return again_ && next_ < record_->steps.size() ? &record_->steps[next_] : nullptr;
+    }
+    // The turn is where it was saved: from here on the player plays. It must be the same turn.
+    void go_on(const std::string& now) {
+        if (!again_) {
+            return;
+        }
+        again_ = false;
+        if (next_ != record_->steps.size() || (!record_->saved_check.empty() && now != record_->saved_check)) {
+            throw TurnLeft{.lost = std::format("step {} of {}, checksum {} instead of {}", next_, record_->steps.size(),
+                                               now, record_->saved_check)};
+        }
+        OPENMOO2_LOG_INFO("app", "the turn is where it was saved, after {} steps", next_);
+    }
+
+    // colony_bombing hook: every bomb the player lets fall changes the game at once.
+    int bomb(sim::TurnState& ts, sim::EconomyState& st, sim::ColonyChoice choice, sim::ColonyBombing bombing) {
+        int last = 1;  // what the last bomb left; from 0 on none falls any more
+        for (const TurnStep* s = next_step(); s != nullptr && s->kind == TurnStep::Kind::drop; s = next_step()) {
+            ++next_;
+            last = bombing.drop();
+            if (last >= 0) {
+                choice.bombs -= bombing.hits - last;
+                bombing.hits = last;
+            }
+        }
+        bombing.drop = [this, last, drop = std::move(bombing.drop)]() mutable {
+            if (last > 0) {  // the popup of a loaded game asks once more after the last bomb
+                record_->steps.push_back({.kind = TurnStep::Kind::drop});
+                last = drop();
+            }
+            return last;
+        };
+        return ask({.kind = BattleQuestion::Kind::bombing,
+                    .turn = &ts,
+                    .tables = &st,
+                    .choice = choice,
+                    .bombing = std::move(bombing)})
+            .first;
+    }
+
+    // A battle of the record: its end, or nothing and `run_` when it goes on.
+    std::optional<int> battle_again(sim::TurnState& ts, sim::TacticalSetup& setup, const TurnStep& step) {
+        auto run = battle_run(session_, ts, setup);
+        run->battle =
+            std::make_unique<sim::TacticalBattle>(run->state, *run->combat, *run->rules, run->pictures, run->options);
+        run->battle->on_colony_hits(run->colony_hits);
+        const sim::PlayedMoves played = sim::play_moves(*run->battle, *step.moves, run->max_rounds,
+                                                        {.legal_boxes = run->legal_boxes, .grid = run->grid});
+        if (!played.problem.empty()) {
+            throw TurnLeft{.lost = played.problem};
+        }
+        run->rounds = played.rounds;
+        run->legal_boxes = played.legal_boxes;
+        run->grid = played.grid;
+        if (step.given_up || (played.ended && (played.result == 0 || !run->battle->unsupported().empty()))) {
+            return std::nullopt;
+        }
+        if (played.ended) {
+            take_end(ts, setup, *run);
+            return played.result;
+        }
+        run_ = std::move(run);
+        return std::nullopt;
     }
 
     // tactical_play hook: the battle goes to the screen; empty = the auto-resolve fights it.
     std::optional<int> play(sim::TurnState& ts, sim::TacticalSetup& setup) {
         std::unique_lock lock(m_);
         if (cancel_) {
-            OPENMOO2_LOG_DEBUG("app", "turn thread: battle not played, the program is leaving");
+            throw TurnLeft{};
+        }
+        if (!session_.rules) {
             return std::nullopt;
+        }
+        if (const TurnStep* step = next_step()) {
+            if (step->kind != TurnStep::Kind::battle) {
+                throw TurnLeft{.lost = std::format("step {} is no battle", next_)};
+            }
+            ++next_;
+            const std::optional<int> result = battle_again(ts, setup, *step);
+            if (!run_) {
+                return result;
+            }
+            go_on(check_of(run_->state));
+        } else {
+            go_on("a battle that was not saved");
+            record_->steps.push_back({.kind = TurnStep::Kind::battle, .moves = std::make_shared<sim::TacticalMoves>()});
         }
         setup_ = &setup;
         turn_ = &ts;
@@ -264,8 +462,9 @@ private:
         std::unique_lock lock(m_);
         plan_ = sim::kCouncilNobody;
         if (cancel_) {
-            return plan_;
+            throw TurnLeft{};
         }
+        go_on("");  // a game saved at the council; its answer is never in the record, nothing is asked after it
         meeting_ = &meeting;
         council_rules_ = &rules;
         OPENMOO2_LOG_DEBUG("app", "turn thread: waits at the council");
@@ -279,7 +478,19 @@ private:
     BattleAnswer ask(BattleQuestion question) {
         std::unique_lock lock(m_);
         if (cancel_) {
-            return kNoBattleAnswer;
+            throw TurnLeft{};
+        }
+        if (const TurnStep* step = next_step()) {
+            if (step->kind != TurnStep::Kind::answer || step->question != static_cast<int>(question.kind)) {
+                throw TurnLeft{.lost =
+                                   std::format("step {} is not question {}", next_, static_cast<int>(question.kind))};
+            }
+            ++next_;
+            return step->answer;
+        }
+        if (again_) {
+            question.told = record_->told;
+            go_on(check_of(*question.tables));
         }
         question_ = std::move(question);
         reply_ = kNoBattleAnswer;
@@ -306,6 +517,11 @@ private:
     bool answered_ = false;
     bool cancel_ = false;
     std::optional<int> result_;
+    std::shared_ptr<TurnRecord> record_;  // Session::turn while the turn runs
+    bool again_ = false;                  // the steps of a loaded turn are played again; the next one is `next_`
+    std::size_t next_ = 0;
+    std::unique_ptr<ui::TacticalRun> run_{};  // a loaded battle on its way to its screen
+    std::string lost_{};
     std::string error_;
     std::thread thread_;  // last: starts after every other member exists
 };
@@ -360,7 +576,7 @@ public:
         : session_(session),
           name_(std::move(name)),
           worker_(std::move(worker)),
-          at_computer_(session.viewer),
+          at_computer_(worker_->from_save() ? -1 : static_cast<int>(session.viewer)),  // after loading: anybody
           private_seats_(hotseat_game(session) && session.game_mode == save::SidecarMode::modern) {}
 
     [[nodiscard]] std::string_view name() const noexcept override { return "turn-battles"; }
@@ -392,8 +608,9 @@ public:
             return council_screen();
         }
         const std::string err = worker_->error();
+        const std::string lost = worker_->lost();
         worker_.reset();
-        return next_map(session_, name_, err, true);
+        return lost.empty() ? next_map(session_, name_, err, true) : before_turn(lost);
     }
     // The map behind a dialog follows the size of the canvas, like the map of the turn.
     [[nodiscard]] bool wide() const noexcept override { return !backdrop_ || backdrop_->wide(); }
@@ -471,6 +688,9 @@ private:
     // a dialog gets no input).
     ui::Transition question_screen() {
         BattleQuestion q = worker_->question();
+        if (session_.turn) {
+            session_.turn->told = leaves_log_line(q);
+        }
         auto snapshot = battle_snapshot(session_, q);
         if (snapshot) {
             const auto own = std::exchange(session_.save, *snapshot);
@@ -511,20 +731,17 @@ private:
             OPENMOO2_LOG_WARN("app", "tactical battle: no rule tables or pictures; the auto-resolve fights it");
             return nullptr;
         }
-        auto run = std::make_unique<ui::TacticalRun>();
-        run->state = setup.state;
-        run->pictures = ts.effect_pictures;
-        run->combat = &session_.rules->combat;
-        run->rules = &session_.rules->tactical;
-        run->design = &session_.rules->design;
-        run->options = ts.tactical_options;
-        run->legal_boxes = ts.tactical_settings.legal_boxes != 0;
-        run->grid = ts.tactical_settings.grid != 0;
+        auto run = worker_->take_run();
+        if (!run) {
+            run = battle_run(session_, ts, setup);
+        }
+        run->moves = worker_->moves();
+        if (session_.comforts.save_in_battle && session_.game_mode == save::SidecarMode::modern) {
+            run->menu = session_.game_menu;
+        }
         run->scan = battle_scan(session_);
         run->comforts = &session_.comforts;
         run->language = session_.language;
-        run->colony_hits = setup.colony_hits;  // works on the turn's tables, which wait for the battle's end
-        run->max_rounds = kMaxRounds;
         run->in_turn = true;
         run->sound = [&s = session_](const audio::EffectOrder& order) { s.pending_effects.push_back(order); };
         run->close_after = 2 * ui::ScreenStack::kTicksPerSecond;
@@ -558,7 +775,36 @@ private:
         return std::make_unique<ui::TacticalScreen>(std::move(view), std::move(*art), std::move(run));
     }
 
-    static constexpr int kMaxRounds = 1000;  // as the turn's own AUTO battle (run_tactical_battle)
+    // A loaded turn that does not come to the place it was saved at: the game goes on before the turn, and says so.
+    ui::Transition before_turn(const std::string& why) {
+        OPENMOO2_LOG_WARN("app", "the saved battle cannot go on: {}", why);
+        auto map = hotseat_game(session_) ? open_next_player(session_, name_) : build_galaxy_map(session_, name_);
+        if (!map) {
+            OPENMOO2_LOG_ERROR("app", "{}", map.error());
+            return ui::Transition::quit();
+        }
+        if (!hotseat_game(session_)) {
+            arm_loaded_reports(session_, **map);
+        } else if (auto* turn = dynamic_cast<TurnBattlesScreen*>(map->get())) {
+            turn->backdrop_ =
+                hand_over_screen(session_, -1);  // everybody was done: the turn runs again after the notice
+        }
+        auto art = ui::load_notice_box_art(*session_.assets);
+        auto fonts = session_.assets->fonts();
+        if (!art || !fonts) {
+            return ui::Transition::replace(std::move(*map));
+        }
+        const std::string_view text =
+            session_.language == Language::german
+                ? "Der Kampf dieses Spielstands lässt sich mit dieser Fassung des Programms oder der Spieldaten nicht "
+                  "fortsetzen. Das Spiel geht vor dem Ende des Spielzugs weiter."
+                : "The battle of this save cannot go on with this version of the program or of the game data. The game "
+                  "goes on before the end of the turn.";
+        return ui::Transition::restart(
+            std::move(*map), std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, render::utf8_to_font_text(text),
+                                                                   ui::kNoticeTextBaseMap));
+    }
+
     Session& session_;
     std::string name_;
     std::shared_ptr<TurnWorker> worker_;

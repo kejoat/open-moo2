@@ -113,6 +113,7 @@ struct TurnBox {
     std::uint16_t number = 0;  // the slot of its first ship, or the star
 };
 
+struct TurnRecord;  // what the player did in the turn that runs, for a save in its middle (app/turn_record.hpp)
 struct SeatMemory;  // what every human of a game at one computer gets back with his turn (app/hotseat.hpp)
 
 // The game's data while a save is open: the data folder, the decoded pictures and everything the screens keep, for the
@@ -211,6 +212,8 @@ struct Session {
     // The colony without a project whose screen opened last among the windows after a turn.
     std::optional<std::uint16_t> idle_colony_shown{};
     std::optional<TurnBox> turn_box{};  // opens again after the turn
+    // The turn that runs and waits for the player, or the one a loaded save was made in (#439); null = none.
+    std::shared_ptr<TurnRecord> turn{};
     // The planet of a colony just founded by a colony ship (YES of the colonise question): the landing scene, the star
     // name prompt and the colony screen follow on the map's next prompt (docs/re/colonise-question.md, #205).
     std::optional<std::uint16_t> pending_landing{};
@@ -235,6 +238,7 @@ struct Session {
         replay.reset();
         idle_colony_shown.reset();
         turn_box.reset();
+        turn.reset();
         last_destination.reset();
         build_waits.clear();
         scouts.clear();
