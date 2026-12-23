@@ -59,7 +59,8 @@ parity tests work: [`re/parity-testing.md`](re/parity-testing.md).
 ## Desktop shortcuts for playing (owner)
 
 `powershell -ExecutionPolicy Bypass -File scripts\create-desktop-shortcuts.ps1` creates three desktop shortcuts that
-run [`scripts/launch.ps1`](../scripts/launch.ps1) without a console window:
+run [`scripts/launch.ps1`](../scripts/launch.ps1) without a console window, and a fourth, "OpenMOO2 Decisions", that opens the
+local page with the open questions ([`design/decisions-page.md`](design/decisions-page.md)):
 
 | Shortcut | Starts |
 |---|---|
