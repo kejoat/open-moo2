@@ -36,6 +36,10 @@ constexpr std::array kGerman{
              "{0} ist {1}: ein Patch enthält nur einen Teil der Dateien und ist kein Spiel. Wähle zuerst das Spiel "
              "(Disc, Installation, GOG oder Steam) und den Patch als weitere Quelle."},
     Template{"target-inside-source", "Der Datenordner {0} und die Quelle {1} dürfen sich nicht enthalten."},
+    Template{"target-not-ours",
+             "Im Datenordner {0} liegen Dateien, die kein Import von OpenMOO2 angelegt hat (zum Beispiel {1}), "
+             "vielleicht ein installiertes Spiel. Es wurde nichts geschrieben. Nenne einen leeren oder neuen Ordner: "
+             "data_dir in openmoo2.ini, --data oder OPENMOO2_DATA_DIR."},
     Template{"cannot-create-data", "Der Datenordner {0} kann nicht angelegt werden: {1}"},
     Template{"copy-differs",
              "Die Kopie {0} stimmt nicht mit der Quelle {1} überein (die Quelle hat sich geändert oder das Schreiben "

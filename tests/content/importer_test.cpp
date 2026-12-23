@@ -7,6 +7,7 @@
 
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -364,6 +365,122 @@ TEST_CASE("import: copy, verify, idempotent, dry run", "[content][import]") {
         const c::ImportResult r = c::import_data(opt, table);
         CHECK(r.detection.match == c::Match::exact);
         CHECK(fs::exists(data / "FONTS.LBX"));
+    }
+}
+
+TEST_CASE("import: only into a folder of its own, never into an installed game (#319)", "[content][import]") {
+    const fs::path root = scratch("imp-target");
+    const c::EditionTable table = fake_table();
+    make_game(root / "src");
+    const fs::path data = root / "data";
+    c::ImportOptions opt;
+    opt.source = root / "src";
+    opt.data_dir = data;
+    // Every file of the folder with its content and time.
+    const auto look = [&data] {
+        std::vector<std::string> out;
+        for (const auto& e : fs::recursive_directory_iterator(data)) {
+            out.push_back(c::to_utf8(e.path().filename()) + "|" + (e.is_regular_file() ? read_file(e.path()) : "") +
+                          "|" + std::to_string(e.last_write_time().time_since_epoch().count()));
+        }
+        std::ranges::sort(out);
+        return out;
+    };
+    const auto check_refused = [&](const std::string& names) {
+        const auto before = look();
+        for (const bool dry : {true, false}) {
+            opt.dry_run = dry;
+            try {
+                (void)c::import_data(opt, table);
+                FAIL("expected an error");
+            } catch (const c::ImportError& e) {
+                CHECK(e.code() == "target-not-ours");
+                CHECK(std::string(e.what()).find(c::to_utf8(data)) != std::string::npos);
+                CHECK(std::string(e.what()).find(names) != std::string::npos);
+            }
+            CHECK(look() == before);
+        }
+    };
+    const auto check_imported = [&](std::size_t copied) {
+        CHECK(c::import_data(opt, table).copied == copied);
+        CHECK(c::verify_data(data).passed());
+        CHECK_FALSE(fs::exists(data / c::kUnfinishedName));
+    };
+
+    SECTION("missing") {
+        check_imported(4);
+    }
+    SECTION("empty, with the file manager's own file") {
+        write_file(data / "desktop.ini", "x");
+        check_imported(4);
+    }
+    SECTION("ours, also from another edition and with a file of the player") {
+        check_imported(4);
+        write_file(data / "MINE.TXT", "mine");
+        make_game(root / "src", 1);
+        check_imported(1);
+        CHECK(read_file(data / "MINE.TXT") == "mine");
+    }
+    SECTION("ours half finished: stopped, then another edition") {
+        int left = 2;
+        opt.on_file = [&](std::string_view) {
+            if (fs::exists(data) && left-- == 0) {
+                throw c::ImportError("cancelled", "stopped");
+            }
+        };
+        CHECK_THROWS_AS(c::import_data(opt, table), c::ImportError);
+        CHECK(fs::exists(data / c::kUnfinishedName));
+        CHECK_FALSE(fs::exists(data / c::kManifestName));
+        opt.on_file = {};
+        make_game(root / "src", 1);
+        CHECK_NOTHROW(c::import_data(opt, table));
+        CHECK(c::verify_data(data).passed());
+        CHECK_FALSE(fs::exists(data / c::kUnfinishedName));
+    }
+    SECTION("half finished by an older version: no mark") {
+        write_file(data / "FONTS.LBX", dummy("FONTS.LBX"));
+        SECTION("files missing") {
+            check_imported(3);
+        }
+        SECTION("a half written file") {
+            write_file(data / "MAINMENU.LBX.part", "half");
+            check_imported(3);
+            CHECK_FALSE(fs::exists(data / "MAINMENU.LBX.part"));
+        }
+    }
+    SECTION("a damaged manifest, all files there") {
+        check_imported(4);
+        write_file(data / c::kManifestName, "{ cut off");
+        check_imported(0);
+    }
+    SECTION("an installed game, same or another edition") {
+        const int variant = GENERATE(0, 1);
+        make_game(data, variant);
+        write_file(data / "SAVE1.GAM", "a save");
+        fs::create_directories(data / "SUB");
+        check_refused(".");
+    }
+    SECTION("only the archives of a game: complete, different, or one that the source does not have") {
+        make_game(data);
+        fs::remove(data / "ORION2.EXE");
+        fs::remove(data / "README.TXT");
+        SECTION("complete") {
+            check_refused("FONTS.LBX");
+        }
+        SECTION("different") {
+            fs::remove(data / "MAINMENU.LBX");
+            write_file(data / "FONTS.LBX", dummy("FONTS.LBX", 1));
+            check_refused("FONTS.LBX");
+        }
+        SECTION("one more") {
+            fs::remove(data / "MAINMENU.LBX");
+            write_file(data / "OTHER.LBX", dummy("OTHER.LBX"));
+            check_refused("OTHER.LBX");
+        }
+    }
+    SECTION("lower-case archives are not ours") {
+        write_file(data / "fonts.lbx", dummy("FONTS.LBX"));
+        check_refused("fonts.lbx");
     }
 }
 

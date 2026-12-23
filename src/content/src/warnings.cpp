@@ -26,8 +26,6 @@ namespace openmoo2::content {
 namespace fs = std::filesystem;
 namespace {
 
-constexpr std::string_view kMarkerName = "classic-texts-warning.shown";
-
 bool starts_with_de(std::string value) {
     std::ranges::transform(value, value.begin(),
                            [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
@@ -74,7 +72,7 @@ bool classic_texts_warning_pending(const fs::path& data_dir) {
         const Manifest m = read_manifest(data_dir);
         std::error_code ec;
         return m.english_texts != "1.31" && !m.english_texts.empty() &&
-               !fs::exists(data_dir / std::string(kMarkerName), ec);
+               !fs::exists(data_dir / std::string(kTextsWarningName), ec);
     } catch (const ImportError&) {
         return false;
     }
@@ -87,7 +85,7 @@ std::optional<std::string> take_classic_texts_warning(const fs::path& data_dir, 
     } catch (const ImportError&) {
         return std::nullopt;
     }
-    const fs::path marker = data_dir / std::string(kMarkerName);
+    const fs::path marker = data_dir / std::string(kTextsWarningName);
     std::error_code ec;
     if (m.english_texts == "1.31" || m.english_texts.empty()) {
         fs::remove(marker, ec);  // better texts now: warn again if they ever get older

@@ -4,8 +4,9 @@
 // Error of the importer: a stable code (the tool prints it in --json mode) plus a message with the values involved.
 //
 // Codes: source-not-found, disc-image-unsupported, no-game-data, no-source-found, unknown-edition, io-error,
-//        verify-failed, target-inside-source, no-manifest, bad-manifest, disc-image-invalid, archive-invalid,
-//        archive-unsupported (official patch archives, issue #63), patch-only-source, damaged-files (issue #292).
+//        verify-failed, target-inside-source, target-not-ours (issue #319), no-manifest, bad-manifest,
+//        disc-image-invalid, archive-invalid, archive-unsupported (official patch archives, issue #63),
+//        patch-only-source, damaged-files (issue #292).
 //
 // The message is English (the tool prints it). Errors a screen shows also carry a `key` and the values (`args`) the
 // sentence is made of, so a screen can say the same thing in its own language (message_text.hpp, issue #292).
