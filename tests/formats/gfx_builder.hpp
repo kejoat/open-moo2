@@ -46,6 +46,7 @@ private:
     Bytes b_;
 };
 
+// The palette part of a picture entry: first colour index and the colours.
 struct PartSpec {
     std::int16_t start = 0;
     std::vector<std::array<std::uint8_t, 3>> colours;

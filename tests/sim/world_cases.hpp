@@ -12,15 +12,18 @@
 
 namespace openmoo2::sim::world_cases {
 
+// Bytes of a table at an offset, as hex.
 struct Chunk {
     std::uint32_t off;
     const char* hex;
 };
+// One changed byte expected after an operation.
 struct Diff {
     std::uint8_t table;
     std::uint32_t pos;
     std::uint8_t value;
 };
+// One operation: routine code, up to four arguments and whether the model raised an error.
 struct Op {
     std::uint8_t code;
     std::int64_t a, b, c, d;
@@ -31,6 +34,7 @@ struct Op {
     std::vector<Diff> diffs;
     std::vector<std::vector<std::int32_t>> effects;
 };
+// Parameters, seed, start tables and the operations with their expected results.
 struct Case {
     const char* name;
     std::vector<std::int64_t> params;
@@ -39,10 +43,12 @@ struct Case {
     std::vector<Op> ops;
 };
 
+// Value of one lower case hex digit.
 inline int hex_digit(char c) {
     return c <= '9' ? c - '0' : c - 'a' + 10;
 }
 
+// Writes a case's sparse hex chunks into a table.
 inline void load_chunks(RecordTable& t, const std::vector<Chunk>& chunks) {
     auto& bytes = t.bytes();
     for (const auto& chunk : chunks) {

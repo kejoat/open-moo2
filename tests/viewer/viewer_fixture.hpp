@@ -16,6 +16,7 @@ inline void write_file(const std::filesystem::path& path, const formats::Bytes& 
     out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
 }
 
+// Writes the data folder described above and returns it.
 inline std::filesystem::path make_viewer_data(const std::string& name) {
     const std::filesystem::path dir = unique_root(name);
     std::filesystem::create_directories(dir);

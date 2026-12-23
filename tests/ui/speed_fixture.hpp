@@ -21,12 +21,14 @@ namespace openmoo2::speed_test {
 
 using MakeScreen = std::function<std::unique_ptr<ui::Screen>()>;
 
+// What a screen drew: pixels and palette.
 struct Picture {
     std::vector<std::uint8_t> pixels;
     formats::Vga6Palette palette{};
     bool operator==(const Picture&) const = default;
 };
 
+// Draws the screen once and takes the picture.
 inline Picture draw_picture(ui::Screen& screen, ui::Surface& surface) {
     screen.draw(surface);
     const auto px = surface.pixels().pixels();

@@ -20,6 +20,7 @@
 
 namespace openmoo2::test {
 
+// The test font of gfx_builder.hpp, copied to fonts 3 and 4.
 inline Bytes make_research_font_entry() {
     Bytes e = make_font_entry();
     const std::size_t base = 64;
@@ -35,6 +36,7 @@ inline Bytes make_research_font_entry() {
     return e;
 }
 
+// Writes the data folder described above and returns it.
 inline std::filesystem::path make_research_data(const std::string& name) {
     const std::filesystem::path dir = unique_root(name);
     std::filesystem::create_directories(dir);

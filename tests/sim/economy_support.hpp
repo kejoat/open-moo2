@@ -24,6 +24,7 @@ inline EconomyRules classic_economy_rules() {
     return *rules;
 }
 
+// The table of the state with the case files' table id.
 inline RecordTable& table_of(EconomyState& s, int id) {
     switch (id) {
         case 0:
@@ -62,6 +63,7 @@ inline void init_base(EconomyState& s) {
     }
 }
 
+// The economy state of one generated case: sparse bytes written over empty tables.
 inline EconomyState make_state(const economy_cases::Case& c) {
     EconomyState s;
     init_base(s);

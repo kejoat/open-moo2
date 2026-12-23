@@ -19,11 +19,13 @@ namespace fs = std::filesystem;
 
 inline constexpr std::array<const char*, 4> kNames{"FONTS.LBX", "MAINMENU.LBX", "HESTRNGS.LBX", "HGSTRNGS.LBX"};
 
+// The dummy bytes of one data file: an archive header and text that differs in length per name.
 inline std::string dummy(const std::string& name) {
     return std::string("\0\0\xAD\xFE\0\0\0\0\x0C\0\0\0", 12) + "dummy data of " + name +
            std::string(100 + name.size(), 'x');
 }
 
+// An edition table with one made-up profile that lists the four dummy files.
 inline content::EditionTable fake_table() {
     content::EditionTable t;
     t.profiles = {{"fake-a", "Fake edition A", "en"}};
@@ -57,6 +59,7 @@ inline fs::path scratch(const std::string& base) {
     return root;
 }
 
+// A disc image holding the four dummy files.
 inline void make_disc_image(const fs::path& image) {
     std::vector<DiscFile> files;
     for (const char* n : kNames) {

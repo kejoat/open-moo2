@@ -14,6 +14,7 @@
 
 namespace openmoo2::test {
 
+// One file of the made-up volume.
 struct DiscFile {
     std::string path;  // "NAME.EXT" or "DIR/NAME.EXT" (upper case, 8.3 style)
     std::vector<std::uint8_t> data;
@@ -21,6 +22,7 @@ struct DiscFile {
 
 namespace disc_detail {
 
+// A number in both byte orders, as ISO 9660 stores it.
 inline void put_both32(std::vector<std::uint8_t>& v, std::size_t at, std::uint32_t x) {
     for (std::size_t i = 0; i < 4; ++i) {
         v[at + i] = static_cast<std::uint8_t>(x >> (8 * i));
@@ -28,6 +30,7 @@ inline void put_both32(std::vector<std::uint8_t>& v, std::size_t at, std::uint32
     }
 }
 
+// One ISO 9660 directory record.
 inline std::vector<std::uint8_t> record(const std::string& id, std::uint32_t lba, std::uint32_t size, bool dir) {
     std::size_t len = 33 + id.size();
     len += len % 2;

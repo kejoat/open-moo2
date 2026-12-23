@@ -10,6 +10,7 @@
 
 namespace openmoo2::test {
 
+// Appends `v` little-endian in `width` bytes.
 inline void put(formats::Bytes& b, std::uint64_t v, int width) {
     for (int i = 0; i < width; ++i) {
         b.push_back(static_cast<std::uint8_t>((v >> (8 * i)) & 0xFF));
@@ -23,6 +24,8 @@ inline formats::Bytes bytes_of(std::string_view s) {
 // Archive with `entries`, header region padded to `data_start` bytes with `pad_byte` (default as in the real files:
 // 2048), plus `tail` after the last entry.
 inline formats::Bytes make_lbx(const std::vector<formats::Bytes>& entries, std::uint8_t pad_byte = 0x5A,
+                               // An archive of the given entries: header with count and offsets, the data from
+                               // `data_start`, then `tail`.
                                std::size_t data_start = 2048, const formats::Bytes& tail = {}) {
     formats::Bytes b;
     put(b, entries.size(), 2);
@@ -60,6 +63,7 @@ inline formats::Bytes make_image_entry(std::uint16_t w, std::uint16_t h, std::ui
     return e;
 }
 
+// A text table entry: record count and size, then records filled with one byte.
 inline formats::Bytes make_text_table(std::uint16_t count, std::uint16_t size, std::uint8_t fill) {
     formats::Bytes e;
     put(e, count, 2);
@@ -68,6 +72,7 @@ inline formats::Bytes make_text_table(std::uint16_t count, std::uint16_t size, s
     return e;
 }
 
+// The header of a Smacker video, as far as the listing reads it.
 inline formats::Bytes make_smacker(std::string_view sig, std::uint32_t w, std::uint32_t h, std::uint32_t frames) {
     formats::Bytes b = bytes_of(sig);
     put(b, w, 4);

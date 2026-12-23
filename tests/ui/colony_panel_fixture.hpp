@@ -46,6 +46,7 @@ inline std::string joined(const std::vector<std::string>& strings) {
     return all;
 }
 
+// The made-up strings "<letter>0" .. "<letter>count-1".
 inline std::vector<std::string> numbered(char letter, std::size_t count) {
     std::vector<std::string> s;
     for (std::size_t n = 0; n < count; ++n) {
@@ -54,6 +55,7 @@ inline std::vector<std::string> numbered(char letter, std::size_t count) {
     return s;
 }
 
+// colony_fixture.hpp's folder plus the files listed above.
 inline std::filesystem::path make_colony_panel_data(const std::string& name) {
     const std::filesystem::path dir = make_colony_data(name);
     write_h_strings(dir, numbered('h', 400));

@@ -17,6 +17,7 @@
 
 namespace openmoo2::test {
 
+// A planet picture of 3 frames; see the head comment for what `entry` encodes.
 inline Bytes popup_planet_picture(std::size_t entry) {
     std::vector<Bytes> frames;
     for (std::uint16_t f = 0; f < 3; ++f) {
@@ -41,6 +42,7 @@ inline Bytes popup_ring_picture(std::uint16_t row, std::uint8_t colour) {
     return make_picture(288, 154, {RleFrame(row).run(0, Bytes(288, colour)).done()});
 }
 
+// Writes the data folder described above and returns it.
 inline std::filesystem::path make_popup_data(const std::string& name) {
     const std::filesystem::path dir = unique_root(name);
     std::filesystem::create_directories(dir);
