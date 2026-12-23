@@ -115,6 +115,9 @@ TEST_CASE("ground screen: a first click fast-forwards, the next one ends it", "[
     }
     CHECK(screen.model().fight_over());
     CHECK(stops == 0);
+    CHECK(screen.handle(click).kind == Transition::Kind::stay);  // the click counts when the button is let go
+    CHECK_FALSE(done);
+    click.type = InputEvent::Type::mouse_up;
     CHECK(screen.handle(click).kind == Transition::Kind::pop);
     CHECK(done);
     CHECK(stops == 1);  // nothing sounds on after the screen

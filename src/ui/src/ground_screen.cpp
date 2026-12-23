@@ -491,15 +491,31 @@ void GroundScreen::canvas_changed() {
 }
 
 Transition GroundScreen::handle(const InputEvent& event) {
-    const bool press = event.type == InputEvent::Type::mouse_down || event.type == InputEvent::Type::key_down;
-    if (!press || finished_) {
+    using Type = InputEvent::Type;
+    if (finished_ || (event.type != Type::mouse_down && event.type != Type::mouse_up && event.type != Type::key_down)) {
         return Transition::stay();
+    }
+    if (event.type == Type::mouse_up) {
+        const auto pressed = std::exchange(pressed_at_, std::nullopt);
+        return pressed && passes_done_ > *pressed ? leave() : Transition::stay();
     }
     // The first input while the fight runs fast-forwards it; the next one (or one after the fight) ends the screen.
+    const bool mouse = event.type == Type::mouse_down;
     if (!model_.fast() && !model_.fight_over()) {
         model_.fast_forward();
+        if (mouse && original_clicks_) {
+            pressed_at_ = passes_done_;
+        }
         return Transition::stay();
     }
+    if (mouse) {  // counts when the button is let go
+        pressed_at_ = passes_done_ - 1;
+        return Transition::stay();
+    }
+    return leave();
+}
+
+Transition GroundScreen::leave() {
     finished_ = true;
     if (sound_) {
         sound_({.kind = audio::EffectOrder::Kind::stop_all});

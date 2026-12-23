@@ -145,6 +145,13 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return places_.ground_help(); }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
+    // Any click and Escape count, letters do not.
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
+    }
+    // The original counts a click twice, when the button goes down and when it is let go, unless both fall into one
+    // pass: a press during the fight decides it and its release leaves. Off (Remake): such a release does nothing.
+    void set_original_clicks(bool on) noexcept { original_clicks_ = on; }
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const GroundModel& model() const noexcept { return model_; }
@@ -164,6 +171,9 @@ private:
     std::int64_t ticks_ = 0;
     std::int64_t passes_done_ = 0;
     bool finished_ = false;
+    bool original_clicks_ = false;
+    std::optional<std::int64_t> pressed_at_{};  // the pass in which the button went down; its release still counts
+    Transition leave();
 };
 
 }  // namespace openmoo2::ui

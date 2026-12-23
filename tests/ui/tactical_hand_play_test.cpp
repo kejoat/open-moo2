@@ -18,6 +18,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "speed_fixture.hpp"
@@ -304,6 +305,137 @@ TEST_CASE("tactical panel: name, systems, weapon list and switched buttons of a 
     CHECK(ui::tactical_panel(s, nullptr, classic().combat, nullptr, texts, 1, true, {}).specials);
     CHECK(ui::tactical_refusal_message(sim::TacticalRefusal::board_range) == ui::tm::board_range);
     CHECK(ui::tactical_refusal_message(sim::TacticalRefusal::cell_not_legal) == -1);
+}
+
+// The original's battle, 2026-12-23 (docs/re/input-fields.md "Battle").
+TEST_CASE("tactical screen: every field counts when the mouse button is let go (#252)", "[ui][tactical]") {
+    using Type = ui::InputEvent::Type;
+    ui::ScreenStack stack;
+    auto run = human_run();
+    for (int k = 1; k < run->state.combat.count; ++k) {
+        run->state.combat.ships.w8(k, sf::drive, 2);
+        run->state.combat.ships.w16(k, sf::speed, 10);
+        run->state.combat.ships.w8(k, sf::base_speed, 10);
+        run->state.combat.ships.w16(k, sf::drive_hp, 10);
+        run->state.combat.ships.w16(k, sf::drive_max, 10);
+    }
+    auto opened = open_screen(std::move(run));
+    ui::TacticalScreen& screen = *opened;
+    stack.push(std::move(opened));
+    ticks_to_wait(screen);
+    REQUIRE(screen.waiting());
+    const sim::TacticalState& s = screen.run()->state;
+    const auto mouse = [&stack](Type type, render::Point at, ui::MouseButton button = ui::MouseButton::left) {
+        ui::InputEvent e;
+        e.type = type;
+        e.pos = at;
+        e.button = button;
+        stack.handle(e);
+    };
+    const auto drag = [&mouse](render::Point from, render::Point to) {
+        mouse(Type::mouse_down, from);
+        mouse(Type::mouse_move, to);
+        mouse(Type::mouse_up, to);
+    };
+    const render::Point scan = centre(ui::TacticalButton::scan), beside{108, 440};
+    mouse(Type::mouse_down, scan);
+    CHECK(s.scan == 0);
+    mouse(Type::mouse_up, scan);
+    CHECK(s.scan == 1);
+    drag(scan, beside);
+    CHECK(s.scan == 1);
+    drag(beside, scan);
+    CHECK(s.scan == 0);
+
+    // The right mouse button turns the ship, once it is let go over the map.
+    const int facing = s.combat.ships.u8(s.current, 0x23);
+    const int x = s.combat.ships.u8(s.current, sf::grid_x) - s.view_x;
+    const render::Point behind{std::clamp((facing < 4 || facing > 12 ? x - 8 : x + 8) * 20, 10, 630), 170};
+    const auto look = [&s] { return static_cast<int>(s.combat.ships.u8(s.current, 0x23)); };
+    mouse(Type::mouse_down, behind, ui::MouseButton::right);
+    CHECK(look() == facing);
+    mouse(Type::mouse_up, beside, ui::MouseButton::right);
+    CHECK(look() == facing);
+    mouse(Type::mouse_down, behind, ui::MouseButton::right);
+    mouse(Type::mouse_up, behind, ui::MouseButton::right);
+    ticks_to_wait(screen);
+    CHECK(look() != facing);
+}
+
+TEST_CASE("tactical screen: the portrait and C show the current ship, the open options panel leaves few fields (#252)",
+          "[ui][tactical]") {
+    const auto screen = open_screen(human_run());
+    ticks_to_wait(*screen);
+    REQUIRE(screen->waiting());
+    using Kind = sim::TacticalOrder::Kind;
+    const sim::TacticalState& s = screen->run()->state;
+    const auto away = [&] { screen->order({Kind::look, 0, 0}); };
+    const auto home = [&] {
+        return std::pair{std::clamp(s.combat.ships.u8(s.current, sf::grid_x) - 16, 0, 49),
+                         std::clamp(s.combat.ships.u8(s.current, sf::grid_y) - 9, 0, 50)};
+    };
+    away();
+    key(*screen, 'c');
+    CHECK(std::pair<int, int>{s.view_x, s.view_y} == home());
+    away();
+    click(*screen, {40, 400});
+    CHECK(std::pair<int, int>{s.view_x, s.view_y} == home());
+
+    const auto slide = [&screen] {
+        for (int k = 0; k < 60; ++k) {
+            screen->tick();
+        }
+    };
+    key(*screen, 'o');
+    slide();
+    REQUIRE(screen->options().is_open());
+    const int first = s.current;
+    key(*screen, 's');
+    click(*screen, centre(ui::TacticalButton::done));
+    CHECK(s.scan == 0);
+    CHECK(s.current == first);
+    away();
+    key(*screen, 'c');
+    CHECK(std::pair<int, int>{s.view_x, s.view_y} == home());
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    CHECK(screen->handle(escape).kind == ui::Transition::Kind::stay);
+    slide();
+    CHECK_FALSE(screen->options().shown());
+
+    // While the computer plays, one field covers the screen: any click takes the ships back.
+    key(*screen, 'a');
+    REQUIRE(screen->auto_on());
+    click(*screen, {300, 100});
+    CHECK_FALSE(screen->auto_on());
+}
+
+TEST_CASE("tactical screen: the boarding box's slider follows the held pointer (#252)", "[ui][tactical]") {
+    ui::TacticalBoardScreen box(nullptr, 3, {});
+    const auto mouse = [&box](ui::InputEvent::Type type, render::Point at, ui::MouseButton b = ui::MouseButton::left) {
+        ui::InputEvent e;
+        e.type = type;
+        e.pos = at;
+        e.button = b;
+        return box.handle(e).kind;
+    };
+    using Type = ui::InputEvent::Type;
+    // Places and numbers of the original with three marines.
+    mouse(Type::mouse_down, {188, 255});
+    CHECK(box.marines() == 0);
+    mouse(Type::mouse_move, {239, 255});
+    CHECK(box.marines() == 1);
+    mouse(Type::mouse_move, {327, 249});
+    CHECK(box.marines() == 2);
+    mouse(Type::mouse_move, {392, 262});
+    CHECK(box.marines() == 3);
+    mouse(Type::mouse_move, {188, 263});  // off it
+    CHECK(box.marines() == 3);
+    mouse(Type::mouse_up, {188, 263});
+    mouse(Type::mouse_move, {188, 255});
+    CHECK(box.marines() == 3);
+    CHECK(mouse(Type::mouse_down, {188, 255}, ui::MouseButton::right) == ui::Transition::Kind::stay);
 }
 
 TEST_CASE("tactical screen: the boarding box gives the number of marines", "[ui][tactical]") {

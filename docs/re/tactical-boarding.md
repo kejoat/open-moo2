@@ -35,7 +35,9 @@ fights (10 against 20: all attackers lost, 14 defenders left; 10 against 3: capt
 
 The box is shown whatever the effects switch says. A human taking part (the original's text flag 0) makes it wait for the
 player (CLOSE, any click closes it in the remake: *hypothesis* for the keys); else it closes by itself after 54 timer ticks.
-Sound entry 67 starts with the box and fades out (10 steps) when it closes. The screen is drawn fresh after it.
+Sound entry 67 starts with the box and fades out (10 steps) when it closes. The screen is drawn fresh after it, and **the move grid is filled
+once more with the boarding mode off**, as after every message window of the battle (*verified* 2026-12-23: after raids closed with a click and
+with Escape, and after a second boarding was refused; the scripted reference executor has no windows, so its cases keep the grid of the mode).
 
 ## When a boarding is refused
 

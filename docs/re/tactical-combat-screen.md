@@ -171,7 +171,9 @@ portrait, damage bars, weapon list, systems list, buttons, tabs, radar and point
   turning clock 15..18. All but the arrow have their hot point at (12, 12). A ship of hull class 1..2 or 3..5 is held at its middle:
   the legal cell is found 10 or 20 pixels up and left of the pointer, and the box is 2 or 3 cells wide.
 - **Scan:** while SCAN is lit a click on a ship or the planet opens the window with all its data ([`ship-window.md`](ship-window.md)).
-- **Keys:** a AUTO, s SCAN, b BOARD, r RETREAT, w WAIT, d DONE, t end of the side's turn, z AUTO without pauses.
+- **Keys:** a AUTO, s SCAN, b BOARD, r RETREAT, w WAIT, d DONE, o options, c (or a click on the portrait) the current ship in the
+  middle of the view, t end of the side's turn, z AUTO without pauses. Fields, held buttons and what the open options panel leaves:
+  [`input-fields.md`](input-fields.md) "Battle".
 
 **Ship pictures:** the block is that of the side that built the ship (record +0x138), the colours are those of the side it fights
 for. Monster sides (8 and up) use `MONSTER.LBX` (entry = picture number, palette picture = side + 5); picture 0x2c is its entry 25.
@@ -235,8 +237,7 @@ drawn over the finished screen). Everything below is *verified* in the English 1
   SELF DESTRUCT (entry 3, 100 x 20) at (0x11B, 0x15C), measured, the original's code says 0x11C. While the panel is open the picture covers the order buttons.
 - **Lamps:** five switches with the labels in the picture (missile warning, fast animations, legal moves, shield arcs, grid), their
   lamps (entry 2, 8 x 7, frame 0 off, 1 on) at x 0x10B, y 0x58 + 0x10 k below the picture's top row. **Click zones**
-  (measured by clicking row by row; they do *not* lie 16 apart): x 268..413 for all five, y 389..402, 404..418, 421..434, 437..450
-  and 454..467. A click flips the switch's word at once; the map shows it at the next picture.
+  (the field table, 2026-12-23): 144 x 14 pixels from (264, 383) on, 16 apart. A click flips the switch's word at once; the map shows it at the next picture.
 - **Words:** missile warning 0x1918C4 (the original also keeps a copy at 0x191906), fast animations 0x19187E (the flight speed
   of `tactical-animations.md`), legal moves 0x1918EE, shield arcs 0x1918CC, grid 0x1918E4. At the start of a battle all five
   are off except the warning, which is on (the game's settings; written back after the battle: *static*).

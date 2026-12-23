@@ -102,6 +102,7 @@ struct Case {
     std::string end;
     int result = 0;
     int rounds = 0;
+    bool live = false;  // recorded in the running game (live-*.ocase), not by the scripted reference executor
     std::vector<Line> orders;
 };
 
@@ -109,6 +110,7 @@ Case read_case(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
     REQUIRE(in.good());
     Case c;
+    c.live = path.filename().string().starts_with("live-");
     bool in_end = false;
     for (std::string line; std::getline(in, line);) {
         if (line == "=== end") {
@@ -170,6 +172,10 @@ std::string replay(const Case& c, std::map<std::string, int>& kinds) {
             const TacticalRefusal refusal = b.order(*order);
             if ((refusal == TacticalRefusal::none) != l.ok) {
                 return std::format("{}: refusal {}", where, static_cast<int>(refusal));
+            }
+            const bool report = l.ok && (order->kind == Kind::raid || order->kind == Kind::capture);
+            if (c.live && (report || tactical_refusal_shown(refusal)) && b.waiting()) {
+                b.fill_grid(s.current);  // after the message window, as the screen does
             }
             ++kinds[std::string{tactical_order_name(order->kind)} + (l.ok ? "" : "!")];
             ++next;

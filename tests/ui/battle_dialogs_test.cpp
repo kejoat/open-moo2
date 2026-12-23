@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 using namespace openmoo2;
@@ -32,8 +33,7 @@ InputEvent key(ui::Key k, char character = 0) {
 }
 
 ui::Transition click(ui::Screen& screen, render::Point at) {
-    (void)screen.handle(mouse(InputEvent::Type::mouse_down, at));
-    return screen.handle(mouse(InputEvent::Type::mouse_up, at));
+    return screen.handle(mouse(InputEvent::Type::mouse_down, at));
 }
 
 std::shared_ptr<ui::ColonyPopupArt> popup_art() {
@@ -110,10 +110,29 @@ TEST_CASE("colony popup: buttons and keys give the original's answers", "[ui][ba
     CHECK(allowed.handle(key(ui::Key::character, 'm')).kind == ui::Transition::Kind::pop);
     CHECK(allowed.handle(key(ui::Key::character, 'i')).kind == ui::Transition::Kind::pop);
     CHECK(answers == std::vector<int>{4, 3});
-    // A press that is released elsewhere does nothing.
-    (void)allowed.handle(mouse(InputEvent::Type::mouse_down, kLowest));
-    CHECK(allowed.handle(mouse(InputEvent::Type::mouse_up, {5, 5})).kind == ui::Transition::Kind::stay);
-    CHECK(answers.size() == 2);
+}
+
+// As in the original (2026-12-23): where the mouse button is let go counts, wherever it went down.
+TEST_CASE("colony popup: a button counts when the mouse button is let go on it (#252)", "[ui][battle]") {
+    std::vector<int> answers;
+    ui::ScreenStack stack;
+    const auto open = [&] {
+        stack.reset(std::make_unique<ui::ColonyPopup>(
+            popup_art(),
+            ui::ColonyPopup::Model{[] { return colony(7); }, {}, [&answers](int a) { answers.push_back(a); }}));
+    };
+    const auto drag = [&stack](render::Point from, render::Point to) {
+        stack.handle(mouse(InputEvent::Type::mouse_down, from));
+        stack.handle(mouse(InputEvent::Type::mouse_move, to));
+        stack.handle(mouse(InputEvent::Type::mouse_up, to));
+    };
+    open();
+    drag(kLowest, {5, 5});
+    CHECK(answers.empty());
+    drag(kLowest, kSecond);
+    open();
+    drag({5, 5}, kLowest);
+    CHECK(answers == std::vector<int>{2, -1});
 }
 
 TEST_CASE("colony popup: the bombing is halted, resumed and finished", "[ui][battle]") {

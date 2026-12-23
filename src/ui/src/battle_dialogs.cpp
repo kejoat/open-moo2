@@ -97,6 +97,14 @@ std::string count_text(const std::string& format, int count, std::string_view na
 TargetDialog::TargetDialog(std::shared_ptr<const StarSystemPopupArt> art, Pick pick)
     : art_(std::move(art)), pick_(std::move(pick)) {}
 
+std::vector<HeldButton> TargetDialog::held_buttons() const {
+    const render::Point at{kArrivalReportOrigin.x + kPopupCloseButton.x, kArrivalReportOrigin.y + kPopupCloseButton.y};
+    return {{.field = {at.x, at.y, kPopupCloseButton.w, kPopupCloseButton.h},
+             .picture = art_->close_pressed.get(),
+             .at = at},
+            held_screen()};
+}
+
 Transition TargetDialog::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_move) {
         hover_ = popup_hover_at(*art_, kArrivalReportOrigin, event.pos, hover_);
@@ -377,6 +385,21 @@ std::optional<ColonyPopupButton> ColonyPopup::button_at(render::Point at) const 
     return std::nullopt;
 }
 
+std::vector<HeldButton> ColonyPopup::held_buttons() const {
+    std::vector<HeldButton> out;
+    const sim::ColonyPopupButtons list = buttons();
+    for (int k = 0; k < list.count; ++k) {
+        const ColonyPopupButton b = list.list.at(static_cast<std::size_t>(k));
+        const auto pictures = art_->buttons.find(b);
+        const render::Rect r = button_rect(*art_, b, k);
+        out.push_back({.field = r,
+                       .picture = pictures == art_->buttons.end() ? nullptr : pictures->second[1].get(),
+                       .at = {r.x, r.y}});
+    }
+    out.push_back(held_screen());
+    return out;
+}
+
 Transition ColonyPopup::notice(const std::string& text) const {
     return Transition::push(std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts, text, kNoticeTextBaseMap));
 }
@@ -438,16 +461,9 @@ Transition ColonyPopup::handle(const InputEvent& event) {
             if (b && event.button == MouseButton::right) {
                 return notice(art_->help.at(*b));
             }
-            pressed_ = event.button == MouseButton::left ? b : std::nullopt;
-            return Transition::stay();
+            return b && event.button == MouseButton::left ? press(*b) : Transition::stay();
         }
-        case InputEvent::Type::mouse_up: {
-            const auto was = std::exchange(pressed_, std::nullopt);
-            if (was && event.button == MouseButton::left && button_at(event.pos) == was) {
-                return press(*was);
-            }
-            return Transition::stay();
-        }
+        case InputEvent::Type::mouse_up:
         case InputEvent::Type::mouse_move:
         case InputEvent::Type::mouse_wheel:
             return Transition::stay();
@@ -504,7 +520,7 @@ Transition ColonyPopup::tick() {
 }
 
 void ColonyPopup::draw(Surface& surface) {
-    draw_colony_popup(surface, *art_, view_, model_.drop ? &bombing_ : nullptr, flashes_, pressed_);
+    draw_colony_popup(surface, *art_, view_, model_.drop ? &bombing_ : nullptr, flashes_);
 }
 
 // ---- the popup that names an attacker

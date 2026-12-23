@@ -1116,6 +1116,12 @@ Transition TacticalScreen::order(const sim::TacticalOrder& order) {
     if (order.kind == sim::TacticalOrder::Kind::look && refusal == sim::TacticalRefusal::none) {
         camera_->look(order.a, run_->state);
     }
+    using Kind = sim::TacticalOrder::Kind;
+    const bool report =
+        (order.kind == Kind::raid || order.kind == Kind::capture) && refusal == sim::TacticalRefusal::none;
+    if ((report || sim::tactical_refusal_shown(refusal)) && battle_->waiting()) {
+        battle_->fill_grid(run_->state.current);  // once more after the message window (docs/re/tactical-boarding.md)
+    }
     finish_if_over();
     update();
     return refused(refusal);
@@ -1387,7 +1393,7 @@ std::vector<HeldButton> TacticalScreen::held_buttons() const {
             out.push_back(held_button(art.options->destruct[1], {kOptionsDestructAt.x + dx, kOptionsDestructAt.y}));
         }
     }
-    out.push_back({.field = {0, 0, canvas_width(), kPictureH}});  // everything else has no picture of its own
+    out.push_back(held_screen());  // everything else has no picture of its own
     return out;
 }
 
