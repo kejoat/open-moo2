@@ -152,19 +152,68 @@ std::array<std::uint8_t, 2> credit_colours(std::int32_t top) {
     return top <= 418 ? std::array<std::uint8_t, 2>{215, 211} : std::array<std::uint8_t, 2>{213, 211};
 }
 
-// The credit names, two pixels up per step.
-void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t step, std::int32_t left_edge) {
+// The first row of a column that the lower rail or its device takes: from there down the picture is metal, grey and not
+// black, while single stars are smaller and the nebula has a colour.
+std::int32_t frame_top_at(const render::Framebuffer8& fb, const formats::Vga6Palette& colours, std::int32_t x) {
+    constexpr std::int32_t kFirst = 426, kRail = 446, kThick = 3;
+    const auto metal = [&](std::int32_t y) {
+        const formats::Vga6& c = colours[fb.at({x, y})];
+        const auto [low, high] = std::minmax({c.r, c.g, c.b});
+        return low >= 4 && high - low <= 5;
+    };
+    for (std::int32_t y = kFirst; y < kRail; ++y) {
+        std::int32_t thick = 0;
+        while (thick < kThick && metal(y + thick)) {
+            ++thick;
+        }
+        if (thick == kThick) {
+            return y;
+        }
+    }
+    return kRail;
+}
+
+// What the frame hides of the credits, and their way into the dark at the top. `before`: the picture without them.
+void put_credits_behind(Surface& surface, const render::Framebuffer8& before, const render::ClipRect& area) {
+    render::Framebuffer8& fb = surface.pixels();
+    const formats::Vga6Palette& colours = surface.palette();
+    const ColourFinder nearest(colours);
+    for (std::int32_t x = area.x1; x <= std::min(area.x2, surface.width() - 1); ++x) {
+        for (std::int32_t y = area.y1; y < area.y1 + kCreditFadeRows; ++y) {
+            const formats::Vga6& under = colours[before.at({x, y})];
+            const formats::Vga6& over = colours[fb.at({x, y})];
+            if (fb.at({x, y}) == before.at({x, y})) {
+                continue;
+            }
+            const std::int32_t part = y - area.y1 + 1;
+            const auto mix = [part](std::int32_t a, std::int32_t b) {
+                return static_cast<std::uint8_t>(a + (b - a) * part / (kCreditFadeRows + 1));
+            };
+            fb.put({x, y}, nearest.closest({mix(under.r, over.r), mix(under.g, over.g), mix(under.b, over.b)}));
+        }
+        for (std::int32_t y = frame_top_at(before, colours, x); y <= area.y2; ++y) {
+            fb.put({x, y}, before.at({x, y}));
+        }
+    }
+}
+
+// The credit names, two pixels up per step. `behind`: they come out from behind the frame (Remake, #530).
+void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t step, std::int32_t left_edge,
+                      bool behind) {
     const auto rows = static_cast<std::int32_t>(art.credit_rows.size());
     if (rows == 0) {
         return;
     }
-    // The roll starts again once its last row has left the window.
-    const std::int32_t cycle = (rows * kCreditRowPitch + (kCreditFirstRowTop - kCreditClip.y1)) / 2 + 1;
-    const std::int32_t s = step % cycle;
-    surface.set_clip({kCreditClip.x1 + left_edge, kCreditClip.y1, kCreditClip.x2 + left_edge, kCreditClip.y2});
+    // After its last row the window stays empty until the cycle is over, as in the original (docs/re/new-game.md).
+    const std::int32_t start = behind ? kCreditHiddenTop : kCreditFirstRowTop;
+    const std::int32_t s = step % kCreditCycleSteps;
+    const render::ClipRect window{kCreditClip.x1 + left_edge, kCreditClip.y1, kCreditClip.x2 + left_edge,
+                                  behind ? kCreditHiddenTop + kCreditRowPitch : kCreditClip.y2};
+    const render::Framebuffer8 before = behind ? surface.pixels() : render::Framebuffer8{};
+    surface.set_clip(window);
     for (std::int32_t j = 0; j < rows; ++j) {
-        const std::int32_t top = kCreditFirstRowTop + kCreditRowPitch * j - 2 * s;
-        if (top > kCreditClip.y2 || top + 14 < kCreditClip.y1) {
+        const std::int32_t top = start + kCreditRowPitch * j - 2 * s;
+        if (top > (behind ? kCreditHiddenTop : kCreditClip.y2) || top + 14 < kCreditClip.y1) {
             continue;
         }
         render::TextStyle style;
@@ -172,11 +221,10 @@ void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t ste
         style.hspace = kCreditHSpace;
         style.outline_style = 4;
         style.outline_colour = 0;
-        const std::array<std::uint8_t, 2> c = credit_colours(top);
+        const std::array<std::uint8_t, 2> c = credit_colours(behind ? 0 : top);
         style.colours = {c[1], c[0], c[0], c[0], c[0], c[0], c[0], c[0]};
         // Each text is clipped to its own top: the outline never rises above the row the text starts on (verified).
-        const render::ClipRect clip{kCreditClip.x1 + left_edge, std::max(kCreditClip.y1, top),
-                                    kCreditClip.x2 + left_edge, kCreditClip.y2};
+        const render::ClipRect clip{window.x1, std::max(window.y1, top), window.x2, window.y2};
         const auto& [left, right] = art.credit_rows[static_cast<std::size_t>(j)];
         const auto put = [&](render::Point at, const std::string& text) {
             render::draw_text(surface.pixels(), *art.fonts, style, {at.x + left_edge, at.y}, text, &clip);
@@ -197,6 +245,9 @@ void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t ste
         }
     }
     surface.clear_clip();
+    if (behind) {
+        put_credits_behind(surface, before, window);
+    }
 }
 
 }  // namespace
@@ -234,7 +285,7 @@ void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuStat
     version.colours[1] = 215;
     render::draw_text(surface.pixels(), *art.fonts, version, {492 + places.menu_x(), 433}, "Version 1.31", nullptr);
     if (state.credit_step >= 0) {
-        draw_credit_roll(surface, art, state.credit_step, places.credits_x());
+        draw_credit_roll(surface, art, state.credit_step, places.credits_x(), state.credits_behind);
     }
 }
 
@@ -250,6 +301,11 @@ std::optional<MenuButton> MainMenuScreen::button_at(render::Point p) const {
         }
     }
     return std::nullopt;
+}
+
+HeldButton MainMenuScreen::lit_button(MenuButton button) const {
+    const auto b = static_cast<std::size_t>(button);
+    return held_button(art_->buttons[b][1], {kMenuButtonX + places_.menu_x(), kMenuButtonY[b]});
 }
 
 // The first menu of a run: the monitor moves in.
