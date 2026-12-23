@@ -7,6 +7,7 @@
 #include <format>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/planet_words.hpp"
@@ -83,6 +84,7 @@ Colours row_colours(std::optional<std::uint8_t> owner, int state) {
     return colours;
 }
 
+// A text style of this screen: no outline or shadow.
 render::TextStyle make_style(std::size_t font, const Colours& colours) {
     render::TextStyle s;
     s.font = font;
@@ -125,12 +127,14 @@ std::int32_t face_height(const render::FontSet& fonts, std::size_t font) {
     return fonts.faces[font].height;
 }
 
+// Draws a picture that may be missing.
 void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& sprite, render::Point at) {
     if (sprite) {
         surface.draw(*sprite, at);
     }
 }
 
+// A row text of the data with its number filled in.
 std::string format_h(const PlanetsListTexts& texts, std::size_t number, std::int32_t value) {
     return format_game_text(texts.h_string(number), std::array<FormatArg, 1>{value});
 }
@@ -139,6 +143,7 @@ std::string format_name_line(std::string_view label) {
     return std::format("({})", label);
 }
 
+// Where a row stands and how it is coloured.
 struct RowPlace {
     std::int32_t y = 0;
     int state = 0;
@@ -195,6 +200,7 @@ void draw_added_columns(Surface& surface, const PlanetsListArt& art, const sim::
     }
 }
 
+// Headings of the wide canvas's extra columns.
 void draw_added_headings(Surface& surface, const PlanetsListArt& art, const PlanetsListLayout& layout) {
     constexpr std::int32_t kMiddle = 24;
     constexpr HeadingColours kLight{.shade = {40, 41, 40}, .body = {54, 55, 54}};
@@ -358,10 +364,12 @@ void draw_stars(Surface& surface, const PlanetsListArt& art, const sim::PlanetsL
     }
 }
 
+// Ship kind of the chosen SEND button: 1 colony ship, 4 outpost ship.
 std::uint8_t send_kind(std::int8_t choice) {
     return choice == 0 ? 1 : 4;
 }
 
+// Whether the filtered list has a planet of this star.
 bool star_listed(const PlanetsListState& state, const sim::PlanetsListView& view, std::size_t star) {
     return std::any_of(state.list.order.begin(), state.list.order.end(),
                        [&](std::size_t i) { return view.planets[i].star == star; });
@@ -439,6 +447,7 @@ ScanLine scan_line(const PlanetsListArt& art, const sim::PlanetsListView& view, 
     return line;
 }
 
+// A galaxy position on the small map.
 render::Point map_point_at(const sim::PlanetsListView& view, std::int32_t x, std::int32_t y) {
     constexpr std::int32_t kScaleX = 1000 * 506 / 180;
     constexpr std::int32_t kScaleY = 1000 * 400 / 116;
@@ -598,6 +607,7 @@ void draw_small_map(Surface& surface, const PlanetsListArt& art, const sim::Plan
 
 }  // namespace
 
+// Texts of the data by number; empty when the table or entry is missing.
 std::string PlanetsListTexts::e_string(std::size_t number) const {
     if (!e) {
         return {};
@@ -693,6 +703,7 @@ void fix_first_row(PlanetsListState& state) {
     }
 }
 
+// The five restrictions in the order of their buttons.
 std::array<bool, kPlanetFilterCount> filters_on(const sim::PlanetsFilters& f) noexcept {
     return {f.no_enemy, f.normal_gravity, f.non_hostile, f.mineral_rich, f.in_range};
 }
@@ -736,6 +747,7 @@ void planets_list_view_changed(PlanetsListState& state, const sim::PlanetsListVi
     state.last_row = -1;
     state.scanned_star = -1;  // as after a restriction; the ship of the shown trip may be used up
     state.scan_by_ship = false;
+    OPENMOO2_LOG_DEBUG("ui", "planets list: the planets changed, {} rows kept", state.list.order.size());
     fix_first_row(state);
 }
 
@@ -744,6 +756,7 @@ bool planets_list_show_star(PlanetsListState& state, const sim::PlanetsListView&
     const auto it =
         std::find_if(order.begin(), order.end(), [&](std::size_t i) { return view.planets[i].star == star; });
     if (it == order.end()) {
+        OPENMOO2_LOG_DEBUG("ui", "planets list: star {} has no listed planet", star);
         return false;  // the original shows a message box instead
     }
     const auto total = static_cast<std::int32_t>(order.size());
@@ -753,6 +766,7 @@ bool planets_list_show_star(PlanetsListState& state, const sim::PlanetsListView&
     state.first = static_cast<std::size_t>(index);
     state.thumb = kPlanetTrackLength - (kPlanetTrackLength / total + 1) * index;
     planets_list_bar_frame(state);
+    OPENMOO2_LOG_DEBUG("ui", "planets list: scrolled to star {}, row {}", star, index);
     return true;
 }
 
@@ -787,19 +801,23 @@ void planets_list_toggle_filter(PlanetsListState& state, const sim::PlanetsListV
         }
     }
     fix_first_row(state);
+    OPENMOO2_LOG_DEBUG("ui", "planets list: restriction {} is now {}, {} planets listed", static_cast<int>(filter), *flag, state.list.order.size());
 }
 
 void planets_list_set_sort(PlanetsListState& state, const sim::PlanetsListView& view, sim::PlanetsSort sort) {
     if (state.sort == sort) {
         return;
     }
+    // Sorts the list anew; hover and scanned star are forgotten.
     state.sort = sort;
     state.list.resort(view, sort);
     state.last_row = -1;
+    OPENMOO2_LOG_DEBUG("ui", "planets list: sorted by {}", static_cast<int>(sort));
     state.scanned_star = -1;
     state.scan_by_ship = false;
 }
 
+// The data's text for a monster owner (9..14); empty for others or a missing text.
 std::string monster_name(Assets& assets, int owner) {
     constexpr std::array<std::size_t, 6> kNames{659, 173, 246, 272, 281, 324};  // E strings of the owners 9..14
     const auto at = static_cast<std::size_t>(owner - 9);
@@ -811,6 +829,7 @@ std::string monster_name(Assets& assets, int owner) {
     return name ? std::string{*name} : std::string{};
 }
 
+// A guarded planet without colony is labelled with its guard.
 void name_planet_guards(sim::PlanetsListView& view, Assets& assets) {
     for (sim::PlanetsListPlanet& row : view.planets) {
         if (!row.guarded) {
@@ -831,6 +850,7 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
             error = std::format("planets list: {}", what);
         }
     };
+    // One sprite of the screen's archive; the first failure is kept in `error`.
     const auto load = [&](std::size_t entry, std::size_t frame = 0) -> std::shared_ptr<const render::Sprite> {
         auto s = assets.sprite(kPlntsum, entry, frame);
         if (!s) {
@@ -849,6 +869,7 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
     } else {
         fail(blends.error());
     }
+    // Buttons, scroll bar, map stars, ship icons and the planet pictures the view needs.
     art->background = load(0);
     for (std::size_t i = 0; i < sim::kPlanetsSortCount; ++i) {
         art->sort_normal[i] = load(kEntrySort + i, 0);
@@ -892,6 +913,7 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
     } else {
         fail(fonts.error());
     }
+    // The warning box is remapped to the screen's palette.
     if (art->palette) {
         formats::Vga6Palette screen{};
         for (std::size_t i = 0; i < art->palette->colours.size() && art->palette->start + i < screen.size(); ++i) {
@@ -922,6 +944,7 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
 
 void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::PlanetsListView& view,
                        const PlanetsListState& state, const PlanetsListWide& wide) {
+    // Background, then buttons, small map, rows, SEND buttons and the warning box.
     surface.clear_clip();
     surface.fill(0);
     surface.set_blend_colours(art.blend_colours);
@@ -1045,22 +1068,27 @@ Transition PlanetsListScreen::handle_input(const InputEvent& event) {
     return transition;
 }
 
+// A click or key on a SEND button: 0 unavailable, 1 available, 2 chosen.
 void PlanetsListScreen::press_send(bool outpost) {
     std::uint8_t& button = outpost ? state_.outpost_button : state_.colony_button;
     std::uint8_t& other = outpost ? state_.colony_button : state_.outpost_button;
     if (button == 0) {
+        OPENMOO2_LOG_DEBUG("ui", "planets list: {} button is unavailable", outpost ? "outpost" : "colony");
         return;
     }
     if (button == 2) {  // the chosen one: no choice any more
         button = 1;
         state_.ship_button = -1;
+        OPENMOO2_LOG_DEBUG("ui", "planets list: SEND choice taken back");
         return;
     }
     button = 2;
     other = 1;  // also without such a ship, as in the original
     state_.ship_button = outpost ? 1 : 0;
+    OPENMOO2_LOG_DEBUG("ui", "planets list: SEND choice is now {}", state_.ship_button);
 }
 
+// One input event: warning box, wheel, keys, scroll bar, row hover, then clicks.
 Transition PlanetsListScreen::handle_event(const InputEvent& event) {
     const std::int32_t dx = layout_.extra();
     bool closed_box = false;
@@ -1076,17 +1104,21 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
             closed_box = true;
         }
         if (event.type != InputEvent::Type::mouse_down) {
+            OPENMOO2_LOG_DEBUG("ui", "planets list: warning box closed");
             return Transition::stay();
         }
     }
+    // The wheel scrolls.
     if (event.type == InputEvent::Type::mouse_wheel) {
         planets_list_scroll(state_, -event.wheel);
         InputEvent move = event;  // another planet is under the pointer now
         move.type = InputEvent::Type::mouse_move;
         return handle_event(move);
     }
+    // Keys.
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape) {
+            OPENMOO2_LOG_DEBUG("ui", "planets list: closed with Escape");
             return Transition::pop();
         }
         if (event.key == Key::up || event.key == Key::down || event.key == Key::page_up ||
@@ -1096,6 +1128,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                                       : event.key == Key::page_up ? -kPlanetVisible
                                                                   : kPlanetVisible;
             planets_list_scroll(state_, step);
+            OPENMOO2_LOG_DEBUG("ui", "planets list: scrolled by {} rows, first row {}", step, state_.first);
         }
         // The digits 1..5 switch the restrictions (the keys of the original; verified), '-' and '+' scroll up and down.
         if (event.key == Key::character && event.character >= '1' && event.character <= '5') {
@@ -1110,6 +1143,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
         }
         return Transition::stay();
     }
+    // Dragging the scroll bar.
     if (bar_hold_.takes(event, kPlanetBarField, dx)) {
         const std::size_t first = state_.first;
         with_bar(state_, [&](ScrollBar& bar) { bar.hold(event.pos.y - kPlanetBarField.y); });
@@ -1121,6 +1155,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
         state_.hover_row = -1;
         return Transition::stay();  // no row reacts to a pointer that holds the bar
     }
+    // The row under the pointer.
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
         state_.hover_row = -1;
         if (event.pos.x >= kPlanetFieldLeft && event.pos.x <= kPlanetFieldRight + dx) {
@@ -1139,11 +1174,14 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
             return s ? render::Rect{at.x, at.y, s->size.w, s->size.h} : render::Rect{};
         };
         if (rect_of(art_->return_button, moved(kPlanetReturnAt, dx)).contains(event.pos)) {
+            OPENMOO2_LOG_DEBUG("ui", "planets list: closed with RETURN");
             return Transition::pop();
         }
         if (rect_of(art_->up, moved(kPlanetUpAt, dx)).contains(event.pos)) {
+            OPENMOO2_LOG_DEBUG("ui", "planets list: arrow up");
             planets_list_scroll(state_, -1);
         } else if (rect_of(art_->down, moved(kPlanetDownAt, dx)).contains(event.pos)) {
+            OPENMOO2_LOG_DEBUG("ui", "planets list: arrow down");
             planets_list_scroll(state_, 1);
         }
         for (std::size_t i = 0; i < view_.stars.size(); ++i) {
@@ -1152,9 +1190,11 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                 event.pos.y <= at.y + 3) {
                 state_.scanned_star = static_cast<std::int32_t>(i);  // a click on a star scans it ...
                 state_.scan_by_ship = false;
+                OPENMOO2_LOG_DEBUG("ui", "planets list: star {} clicked on the small map", i);
                 if (state_.list.order.size() > kPlanetVisible && !planets_list_show_star(state_, view_, i) &&
                     !closed_box) {
                     // ... and scrolls the list to it; a star without listed planets opens the warning box instead
+                    OPENMOO2_LOG_DEBUG("ui", "planets list: star {} has no listed planet, warning box", i);
                     state_.warning_open = true;
                     state_.warning = format_game_text(art_->texts.h_string(kHNoPlanetsInStar),
                                                       std::array<FormatArg, 1>{std::string_view{view_.stars[i].name}});
@@ -1182,6 +1222,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
             const std::int32_t ship = sim::nearest_ship(view_, send_kind(state_.ship_button), row.star, row.planet);
             if (ship >= 0) {
                 check_buttons_ = true;  // also when the player says NO
+                OPENMOO2_LOG_DEBUG("ui", "planets list: ship {} is asked to go to planet {} of star {}", view_.ships[static_cast<std::size_t>(ship)].slot, row.planet, row.star);
                 Transition next = send_(view_.ships[static_cast<std::size_t>(ship)].slot, row.star, row.planet);
                 if (next.kind != Transition::Kind::stay) {
                     return next;
@@ -1241,8 +1282,10 @@ std::optional<Transition> PlanetsListScreen::icon_clicked(render::Point at) {
                 continue;
             }
             if (ship < 0) {
+                OPENMOO2_LOG_DEBUG("ui", "planets list: the icon's field finds no ship for planet {}", planet.planet);
                 return Transition::stay();  // the original's field takes the click and finds no ship
             }
+            OPENMOO2_LOG_DEBUG("ui", "planets list: ship icon clicked, ship {} on the way to planet {}", view_.ships[static_cast<std::size_t>(ship)].slot, planet.planet);
             check_buttons_ = true;
             return undo_(view_.ships[static_cast<std::size_t>(ship)], planet);
         }
@@ -1250,6 +1293,7 @@ std::optional<Transition> PlanetsListScreen::icon_clicked(render::Point at) {
     return std::nullopt;
 }
 
+// Animation passes, then a changed view and the button check after a question.
 Transition PlanetsListScreen::tick() {
     if (passes_.tick()) {
         // One pass: the route line moves on, the letters of the ships glow up and down and the scanned star twinkles.
@@ -1287,6 +1331,7 @@ Transition PlanetsListScreen::tick() {
     return Transition::stay();
 }
 
+// Draws, on a wide canvas with the stretched background and distance labels.
 void PlanetsListScreen::draw(Surface& surface) {
     const bool wide = layout_.extra() > 0 && surface.width() == layout_.width;
     if (wide && wide_background_.width() != layout_.width && art_->background) {
