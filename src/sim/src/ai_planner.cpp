@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "ai_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "watcom_sort.hpp"
 
@@ -15,12 +16,16 @@ namespace openmoo2::sim {
 using namespace aiu;
 
 namespace {
+// Queue offset and the queue values the planner writes.
 constexpr int kQueue = 0x115;
 constexpr int kQNothingYet = 0xFFDA, kQTradePending = 0xFFDB, kQFreighter = 0xFFF1, kQSpy = 0xFFF9;
+// Buildings built at once against enemy fleets, in this order.
 constexpr std::array<int, 8> kForceItems{0x1A, 0x1B, 0x28, 8, 0x29, 0x1C, 0x18, 0x17};
 constexpr int kOutpostItem = 0x0B, kTransportBuilding = 0x16;
+// Player fields: range, ship yard technology, design slots, money.
 constexpr int kPRange = 0x324, kPShipYardTech = 0x5A0, kPDesign0 = 0x326, kDesignSize = 99, kPDesign5 = 0x515,
               kPUpkeep = 0xB4, kPNet = 0xB2, kPTreasury = 0x32;
+// Technologies the planner asks for.
 constexpr int kTOutpost = 0x13F, kTColonyShip = 0x140, kTFreight = 0x15C, kTTransport = 0x1D4, kTGroundA = 0x1C0,
               kTGroundB = 0x132, kTGroundC = 0x1BF, kTBigA = 0x1D1, kTBigB = 0x14E;
 constexpr int kShipModeQueued = 6, kShipModeFree = 5;
@@ -34,10 +39,12 @@ constexpr int u16c(std::int64_t v) noexcept {
 }  // namespace
 
 namespace {
+// A colony's worth for building ships: an eighth of its pops plus its net industry.
 int industry_worth(const RecordTable& col, int c) {
     return (col.u8(c, 0x0A) >> 3) + col.i16(c, 0xE9) - col.u8(c, 0xF0);
 }
 
+// Has one of the orbital bases that can build large ships.
 bool can_build_large_ships(const RecordTable& col, int c) {
     return col.u8(c, 0x15E) != 0 || col.u8(c, 0x13E) != 0 || col.u8(c, 0x15F) != 0;
 }
@@ -55,6 +62,7 @@ void squish_slot(RecordTable& col, int c, int k) {
     }
 }
 
+// Deletes queue slot k; a ship in production there is released.
 void delete_slot(RecordTable& col, RecordTable& ships, int c, int k) {
     const int q = col.i16(c, kQueue + 2 * k);
     if (q < -99) {
@@ -66,6 +74,7 @@ void delete_slot(RecordTable& col, RecordTable& ships, int c, int k) {
 }
 }  // namespace
 
+// Queues something at every idle colony of a computer empire.
 void Ai::plan_empire(int p) {
     if (env_ == nullptr || env_->design == nullptr) {
         return;
@@ -89,6 +98,7 @@ void Ai::plan_empire(int p) {
     const auto star_of = [&](int c) { return static_cast<int>(s_.planets.u8(econ_.planet_of(c), 2)); };
 
     // 1. the colonies that need an item
+    // Also the colonies that are blockaded, marked by the data pass or poor: their running item may be dropped.
     std::vector<int> lst;
     for (int c = s_.num_colonies - 1; c >= 0; --c) {
         if (col.i8(c, 0) != p || col.u8(c, 6) != 0 || col.u8(c, 0x0A) == 0 || econ_.production_blackout(c)) {
@@ -128,6 +138,8 @@ void Ai::plan_empire(int p) {
     if (queue_trade) {
         player_calculations(p);
     }
+    OPENMOO2_LOG_TRACE("sim", "ai planner: empire {}: {} colonies need an item (war level {}, reserve {}, poor {})", p,
+                       lst.size(), war, reserve, poor);
     if (lst.empty()) {
         return;
     }
@@ -151,6 +163,7 @@ void Ai::plan_empire(int p) {
         for (const int item : kForceItems) {
             if (can_build(c, item) != 0) {
                 col.w16(c, kQueue, item);
+                OPENMOO2_LOG_DEBUG("sim", "ai planner: empire {}: colony {} builds defence item {}", p, c, item);
                 lst.erase(lst.begin() + static_cast<std::ptrdiff_t>(i));
                 done = true;
                 break;
@@ -181,6 +194,7 @@ void Ai::plan_empire(int p) {
             }
         }
     }
+    // Colonies sorted by industry worth, the strongest last.
     watcom_sort<int>(
         lst,
         [this](const int& a, const int& b) {
@@ -205,6 +219,8 @@ void Ai::plan_empire(int p) {
             want = false;
             if (col.u8(c, 0x141) != 1) {
                 col.w16(c, kQueue, kOutpostItem);
+                OPENMOO2_LOG_DEBUG("sim", "ai planner: empire {}: colony {} builds the outpost item for planet {}", p,
+                                   c, best);
                 lst.erase(lst.begin() + idx);
             }
         }
@@ -231,6 +247,7 @@ void Ai::plan_empire(int p) {
                     } else {
                         ships.w8(s, 0x64, kShipModeQueued);
                         col.w16(c, kQueue, -(s + 100));
+                        OPENMOO2_LOG_DEBUG("sim", "ai planner: empire {}: colony {} builds colony ship {}", p, c, s);
                         lst.erase(lst.begin() + idx);
                     }
                     want = false;
@@ -240,6 +257,7 @@ void Ai::plan_empire(int p) {
     }
 
     // 4. the main loop: one colony after the other
+    // Offsets of this empire's entries in the needs table.
     const int freight_wanted = aWantedFreight + p;
     const int spies_wanted = aSpies + 1 + 2 * p;
     const int transports_wanted = aTransports + 1 + 2 * p;
@@ -259,10 +277,12 @@ void Ai::plan_empire(int p) {
         const std::int64_t now_upkeep = static_cast<std::int32_t>(pl.u32(p, kPUpkeep));
         if (!(now_treasury + now_net >= now_upkeep || now_net >= 0 || s16(col.i16(c, 0xE9)) <= col.u8(c, 0xF0))) {
             col.w16(c, kQueue, kQTradePending);
+            OPENMOO2_LOG_DEBUG("sim", "ai planner: empire {}: colony {} short of money, trade goods once done", p, c);
             lst.pop_back();
             colony_calculation(c);
             continue;
         }
+        // Weights: 0 warship, 1 freighters, 3 spies, 4 transports, 5 nothing.
         std::vector<int> weights(6, 0);
         if (nm.i32(wanted_a) > 0 && pl.i16(p, kPRange) != 0 && pl.u8(p, kPShipYardTech) != 0 && !no_ships) {
             weights[0] = static_cast<int>(tdiv(static_cast<std::int64_t>(nm.i32(wanted_a)) * 1000,
@@ -290,10 +310,12 @@ void Ai::plan_empire(int p) {
             }
         }
         weights[5] = war == 0 ? 0x14D : 0x15E - 100 * war;
+        // Draws until the colony has an item or the draw says nothing.
         while (lst.size() == n) {
             const int ch = weighted_choice(weights);
             if (ch == -1 || ch == 5) {
                 lst.pop_back();
+                OPENMOO2_LOG_DEBUG("sim", "ai planner: empire {}: colony {} draws nothing this turn", p, c);
             } else if (ch == 0) {
                 no_ships =
                     build_ship_item(p, lst, c, static_cast<int>(idx), war, rec_c, rec_i, doom, weights, no_ships);
@@ -375,6 +397,7 @@ bool Ai::build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, 
     bool f29 = false;
     std::vector<int> w(9, 0);
     const int w2 = 2 * war;
+    // Ground items and ship hulls are weighted by what the colony can pay with its industry `v`.
     const auto cost = [&](int slot) {
         return static_cast<std::int64_t>(pl.i16(p, kPDesign0 + slot * kDesignSize + 0x5E));
     };
@@ -411,6 +434,7 @@ bool Ai::build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, 
         }
     }
     if (!can_build_large_ships(col, c)) {
+        // Without a large base the ground items get more weight, with one the larger hulls.
         if (f28) {
             w[6] = u16c(w[6] + rec_c * 7 + 2);
         }
@@ -456,6 +480,7 @@ bool Ai::build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, 
             }
         }
         const int s = create_ship(p, ch, c);
+        OPENMOO2_LOG_DEBUG("sim", "ai planner: empire {}: colony {} draws warship choice {}", p, c, ch);
         if (s == -1) {
             no_ships = true;
             weights[0] = 0;
@@ -464,6 +489,7 @@ bool Ai::build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, 
             col.w16(c, kQueue, -(s + 100));
             lst.erase(lst.begin() + idx);
             nm.w32(wanted, static_cast<std::int64_t>(nm.i32(wanted)) - s16(mean_ship_strength(strengths_, s)));
+            OPENMOO2_LOG_DEBUG("sim", "ai planner: empire {}: colony {} builds warship {} from design {}", p, c, s, ch);
         }
     } else if (ch >= 6 && ch <= 8) {
         int item = 0;
@@ -479,14 +505,17 @@ bool Ai::build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, 
             sub = s0 + 4 * s1 + 6 * s2;
         }
         col.w16(c, kQueue, item);
+        OPENMOO2_LOG_DEBUG("sim", "ai planner: empire {}: colony {} builds ground item {}", p, c, item);
         lst.erase(lst.begin() + idx);
         nm.w32(wanted, static_cast<std::int64_t>(nm.i32(wanted)) - sub);
     }
     return no_ships;
 }
+// A new ship of design slot `slot` at colony c, named by the ship name option.
 
 int Ai::create_ship(int p, int slot, int c) {
     econ_.set_ship_name_formats(env_->ship_name_format, env_->ship_name_format_short);
+    OPENMOO2_LOG_TRACE("sim", "ai planner: empire {}: ship of design {} at colony {}", p, slot, c);
     return econ_.create_ship(p, slot, c, env_->tactical_off != 0);
 }
 
@@ -505,6 +534,8 @@ void Ai::refit_target_ship(int p, int ship, int slot) {
     s_.ships.w8(ship, 0x64, 4);
     s_.ships.w16(ship, 0x5E,
                  static_cast<int>(sd.refit_price(s_.ships.u8(ship, 0x10), static_cast<int>(new_cost), old_cost)));
+    OPENMOO2_LOG_TRACE("sim", "ai planner: empire {}: ship {} refits to design {} (old cost {}, new cost {})", p, ship,
+                       slot, old_cost, new_cost);
 }
 
 // The colony ship (kind 1) or transport (kind 2) design the planner builds goes into the empire's design slot 5.
@@ -546,6 +577,7 @@ void Ai::load_support_design(int p, int kind) {
     for (int i = 0; i < kDesignSize; ++i) {
         pl.w8(p, kPDesign5 + i, d[static_cast<std::size_t>(i)]);
     }
+    OPENMOO2_LOG_TRACE("sim", "ai planner: empire {}: support design of kind {} loaded, cost {}", p, kind, cost);
 }
 
 // The hull class 5 design on the empire's technology (the AI design routine; it draws), the class name over the name.
@@ -571,6 +603,7 @@ void Ai::top_class_design(int p, std::array<std::uint8_t, kDesignRecord>& buf) {
             buf[name.size()] = 0;
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "ai planner: empire {}: hull class 5 design made", p);
 }
 
 // Warships (kind 0) at the head of a colony's queue take the empire's current design of their hull class (hull class 5
@@ -610,6 +643,7 @@ void Ai::refresh_queued_designs(int p) {
             ships.w8(s, i, src[static_cast<std::size_t>(i)]);
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "ai planner: empire {}: queued warships take the current designs", p);
 }
 
 }  // namespace openmoo2::sim
