@@ -56,8 +56,8 @@ std::string classic_texts_warning_text(UiLanguage language, std::string_view eng
     if (language == UiLanguage::de) {
         return std::format(
             "Hinweis zum Classic-Modus: Die englischen Texte deiner Spieldaten sind die Version {}, nicht die "
-            "offiziellen der Version 1.31 (eine franzoesische oder deutsche Box-CD enthaelt noch die alten). Classic "
-            "ist auf 1.31 ausgelegt. Fuer die genauen 1.31-Texte importiere zusaetzlich den offiziellen "
+            "offiziellen der Version 1.31 (eine französische oder deutsche Box-CD enthält noch die alten). Classic "
+            "ist auf 1.31 ausgelegt. Für die genauen 1.31-Texte importiere zusätzlich den offiziellen "
             "Patch 1.31 (Englisch) als weitere Quelle, oder eine englische 1.31-Installation (GOG, Steam).",
             english_texts);
     }
