@@ -10,6 +10,7 @@
 
 #include "colony_fixture.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "width_change.hpp"
 
 using namespace openmoo2;
 
@@ -434,4 +435,12 @@ TEST_CASE("colony screen: a population row of 8 icons is squeezed to pitch 23 (v
     ui::draw_colony_screen(s, **art);
     CHECK(s.pixels().at({310 + 23 * 7, 62}) == 114);  // the eighth farmer, pitch 190 / 8 = 23
     CHECK(s.pixels().at({310 + 30 * 7, 62}) == kDarkBlack);
+}
+
+TEST_CASE("width change: the colony screen", "[ui][wide]") {
+    content::DataFiles files(test::make_colony_data("openmoo2-colony-width"));
+    ui::Assets assets(files);
+    auto art = ui::load_colony_screen_art(assets, drawn_colony());
+    REQUIRE(art);
+    test::check_width_change([&] { return std::make_unique<ui::ColonyScreen>(drawn_colony(), *art); });
 }

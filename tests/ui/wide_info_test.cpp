@@ -13,6 +13,7 @@
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/races_screen.hpp"
 #include "openmoo2/ui/report_screen.hpp"
+#include "width_change.hpp"
 
 using namespace openmoo2;
 
@@ -302,4 +303,37 @@ TEST_CASE("wide races: the background is continued without gaps, its ends stay",
         CHECK(out.at({320 + p.half(), 25}) == pixel(320, 25));  // the title's lettering
         CHECK(out.at({430 + p.buttons_x(), 450}) == pixel(430, 450));
     }
+}
+
+TEST_CASE("width change: the information pages", "[ui][wide]") {
+    for (const ui::InfoPage page :
+         {ui::InfoPage::history, ui::InfoPage::races, ui::InfoPage::summary, ui::InfoPage::reference}) {
+        sim::InfoView view;
+        view.page = static_cast<std::size_t>(page);
+        view.stat_empires.resize(2);
+        const auto art = info_art();
+        for (auto& button : art->page_buttons) {
+            button = {picture(160, 24), picture(160, 24)};
+        }
+        for (auto& button : art->graph_buttons) {
+            button = {picture(50, 18), picture(50, 18)};
+        }
+        art->background = columns();
+        art->fonts = std::make_shared<render::FontSet>();  // the loader always makes one
+        art->technology.fonts = art->fonts;
+        test::check_width_change([&] { return std::make_unique<ui::InfoScreen>(view, art); });
+    }
+}
+
+TEST_CASE("width change: the race report", "[ui][wide]") {
+    auto report = std::make_shared<ui::ReportArt>();
+    report->lists[0] = five_pages();
+    report->background = test::patterned_painting();
+    test::check_width_change([&] { return std::make_unique<ui::ReportScreen>(sim::ReportView{}, report); });
+}
+
+TEST_CASE("width change: race relations", "[ui][wide]") {
+    auto races = std::make_shared<ui::RacesArt>();
+    races->background = columns();
+    test::check_width_change([&] { return std::make_unique<ui::RacesScreen>(sim::RacesView{}, races); });
 }

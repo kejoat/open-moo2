@@ -13,6 +13,7 @@
 #include "openmoo2/sim/ground.hpp"
 #include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
+#include "width_change.hpp"
 
 using namespace openmoo2;
 
@@ -232,4 +233,17 @@ TEST_CASE("wide scenes: the beams reach from one army to the other", "[ui][groun
     }
     CHECK(least < 260);
     CHECK(most > 1020);
+}
+
+TEST_CASE("width change: the landing and the ground fight", "[ui][wide]") {
+    auto art = std::make_shared<ui::LandingArt>();
+    art->backdrop = ground();
+    art->landers.assign(73, block(640, 480, 0));
+    art->loop_frame = 72;
+    test::check_width_change([&] { return std::make_unique<ui::LandingScreen>(art, ui::LandingTexts{}, nullptr); });
+    const auto troops = ground_art();
+    test::check_width_change([&] {
+        return std::make_unique<ui::GroundScreen>(troops, ui::GroundTexts{},
+                                                  std::array<std::vector<ui::GroundLine>, 2>{}, fight(14, 14), nullptr);
+    });
 }

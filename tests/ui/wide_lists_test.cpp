@@ -19,6 +19,7 @@
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tooltips.hpp"
+#include "width_change.hpp"
 
 using namespace openmoo2;
 
@@ -455,4 +456,10 @@ TEST_CASE("wide lists: back at 640 columns the picture is the original's again",
     stack.set_canvas_width(640);
     stack.draw(s);
     CHECK(std::ranges::equal(s.pixels().pixels(), before.pixels()));
+}
+
+TEST_CASE("width change: the colonies and the planets list", "[ui][wide]") {
+    test::check_width_change(
+        [] { return std::make_unique<ui::ColoniesListScreen>(colonies(), colonies_art(), nullptr); });
+    test::check_width_change([] { return std::make_unique<ui::PlanetsListScreen>(planets(), planets_art()); });
 }
