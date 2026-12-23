@@ -5,6 +5,10 @@ its ADR 0016). **Skeleton built 2026-12-16** in [`website/`](../../website/READM
 EN/DE, home with the star map and project status, install, supported versions, remake status, legal and imprint
 pages; deploy workflow `.github/workflows/pages.yml` (deploys once Pages is switched on in the repository settings).
 
+**First part of the player wiki 2026-12-23** (issue #64): 15 pages per language in the sections "Get started" (first game), "Player wiki"
+(screens and keys, comforts, saving, galaxy), "Game mechanics" (nine pages of rules) and "Remake" (the two modes). A wiki page ends
+with `PageNotes` (how and when checked, search words) and has at most one picture (`Screenshot`, files in `docs/screenshots/wiki/`).
+
 ## 1. Recommendation in short
 
 - **Host:** GitHub Pages (free, no own server), `https://kejoat.github.io/open-moo2/`. A custom domain can be added

@@ -35,6 +35,8 @@ Deployment is automatic: `.github/workflows/pages.yml` builds on pull requests a
 | `src/components/Hero.astro`, `StarMap.astro`, `StatusPanel.astro`, `SectionPanes.astro` | home page: title and facts card, star map, status card, section panels (list below 760 px) |
 | `src/components/Milestones.astro` | milestone table for content pages |
 | `src/components/Footer.astro` | Starlight's footer plus the project note and legal links |
+| `src/components/Screenshot.astro` | picture of the running game with the credit line; reads `docs/screenshots/wiki/<shot>.webp` (list them in `docs/screenshots/LIST.md`) |
+| `src/components/PageNotes.astro` | end of a wiki page: how and when the facts were checked, search words |
 | `src/styles/moo2.css`, `home.css` | the theme (tokens at the top of `moo2.css`, light and dark) and the home page |
 | `src/content/docs/`, `src/content/docs/de/` | English and German pages: same file names and folders |
 | `public/` | favicon (own drawing) and the font licences (`licenses/`) |
