@@ -45,7 +45,7 @@ void make_extra_sort_buttons(ColoniesListArt& art);
 // places are wanted. `extra` = columns beyond 640.
 void clear_sort_bar(Surface& surface, std::int32_t extra);
 
-// The small arrow on the plate that says it can be clicked.
+// The small arrow on the plate, shown with the second set: a click there leads back.
 void draw_more_sorts_mark(Surface& surface);
 
 }  // namespace openmoo2::ui
