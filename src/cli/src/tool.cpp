@@ -31,7 +31,8 @@ std::string top_help(const std::vector<Command>& commands) {
         "       openmoo2-tool --version | --help\n\n"
         "Global options:\n"
         "  --json     machine-readable result on stdout: {\"ok\": true, \"data\": {...}} or\n"
-        "             {\"ok\": false, \"error\": {\"code\": \"...\", \"message\": \"...\"}}\n"
+        "             {\"ok\": false, \"error\": {\"code\": \"...\", \"message\": \"...\"}}, both with "
+        "\"schema_version\"\n"
         "  --version  print the version\n"
         "  --help     print this text; also works after an area or an action\n\n"
         "Commands:\n";
@@ -46,7 +47,8 @@ std::string top_help(const std::vector<Command>& commands) {
     text +=
         "\nExit codes: 0 ok, 1 the command failed, 2 invalid command line, 3 a required resource is missing,\n"
         "70 internal error. The tool never asks questions.\n\n"
-        "Examples:\n  openmoo2-tool version\n  openmoo2-tool --json about\n  openmoo2-tool version --help\n";
+        "Examples:\n  openmoo2-tool version show\n  openmoo2-tool --json about show\n  openmoo2-tool lbx --help\n"
+        "  openmoo2-tool lbx list --help\n";
     return text;
 }
 
@@ -58,17 +60,18 @@ std::string command_help(const Command& c) {
 }
 
 void print_result(const CommandResult& r, bool json, std::ostream& out, std::ostream& err) {
+    const std::string schema = std::format(", \"schema_version\": {}", kJsonSchemaVersion);
     if (r.code == ExitCode::ok) {
         if (json) {
             if (!r.json_data.empty()) {
-                out << "{\"ok\": true, \"data\": " << r.json_data << "}\n";
+                out << "{\"ok\": true, \"data\": " << r.json_data << schema << "}\n";
                 return;
             }
             out << "{\"ok\": true, \"data\": {";
             for (std::size_t i = 0; i < r.data.size(); ++i) {
                 out << (i == 0 ? "" : ", ") << json_quote(r.data[i].first) << ": " << json_quote(r.data[i].second);
             }
-            out << "}}\n";
+            out << "}" << schema << "}\n";
         } else {
             for (const auto& [key, value] : r.data) {
                 out << key << ": " << value << '\n';
@@ -79,10 +82,26 @@ void print_result(const CommandResult& r, bool json, std::ostream& out, std::ost
     }
     if (json) {
         out << "{\"ok\": false, \"error\": {\"code\": " << json_quote(r.error_code)
-            << ", \"message\": " << json_quote(r.message) << "}}\n";
+            << ", \"message\": " << json_quote(r.message) << "}" << schema << "}\n";
     } else {
         err << "openmoo2-tool: " << r.message << '\n';
     }
+}
+
+CommandResult version_result() {
+    const Version v = version();
+    return CommandResult{.data = {{"version", std::format("{}.{}.{}", v.major, v.minor, v.patch)},
+                                  {"name", std::string{version_string()}}}};
+}
+
+// For the commands that take no argument: anything else is a mistake, not something to ignore.
+CommandResult no_arguments(const CommandContext& ctx, std::string_view command, CommandResult result) {
+    if (!ctx.args.empty()) {
+        return {.code = ExitCode::usage,
+                .error_code = "usage",
+                .message = std::format("unknown argument '{}' (usage: openmoo2-tool {})", ctx.args.front(), command)};
+    }
+    return result;
 }
 
 }  // namespace
@@ -125,21 +144,19 @@ Tool::Tool() {
          .summary = "print the version of this build",
          .usage = "",
          .examples = "  openmoo2-tool version show\n  openmoo2-tool --json version show\n",
-         .run = [](const CommandContext&) {
-             const Version v = version();
-             return CommandResult{.data = {{"version", std::format("{}.{}.{}", v.major, v.minor, v.patch)},
-                                           {"name", std::string{version_string()}}}};
-         }});
+         .run = [](const CommandContext& ctx) { return no_arguments(ctx, "version show", version_result()); }});
     add({.area = "about",
          .action = "show",
          .summary = "name, licence and project address",
          .usage = "",
          .examples = "  openmoo2-tool about show\n",
-         .run = [](const CommandContext&) {
-             return CommandResult{.data = {{"name", "OpenMOO2"},
-                                           {"description", "open-source remake of Master of Orion II"},
-                                           {"licence", "AGPL-3.0-only"},
-                                           {"game data", "none included; the program uses your own copy of the game"}}};
+         .run = [](const CommandContext& ctx) {
+             return no_arguments(
+                 ctx, "about show",
+                 {.data = {{"name", "OpenMOO2"},
+                           {"description", "open-source remake of Master of Orion II"},
+                           {"licence", "AGPL-3.0-only"},
+                           {"game data", "none included; the program uses your own copy of the game"}}});
          }});
     register_lbx_commands(*this);
     register_gfx_commands(*this);
@@ -176,7 +193,11 @@ int Tool::run(std::span<const std::string_view> raw, std::ostream& out, std::ost
         return usage_error("no command given", top_help(commands_));
     }
     if (args[0] == "--version") {
-        out << version_string() << '\n';
+        if (json) {
+            print_result(version_result(), json, out, err);
+        } else {
+            out << version_string() << '\n';
+        }
         return 0;
     }
     if (is_help(args[0])) {

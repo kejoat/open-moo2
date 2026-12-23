@@ -23,7 +23,7 @@ openmoo2-tool palette export FONTS.LBX --out out/palettes
 openmoo2-tool --json palette export FONTS.LBX --palette 5 --out out/palettes
 ```
 
-Exit codes: 0 ok; 1 the file is missing, not an LBX or no palette archive (`bad-palette-entry`), `--palette` out of range
+Exit codes: 0 ok; 1 the file is missing, not an LBX or no palette archive (`no-palettes`, `bad-palette-entry`), `--palette` out of range
 (`bad-index`), output exists, output folder is the source folder; 2 invalid command line. JSON: `{"file", "what",
 "out", "dry_run", "files": [{"path", "size"}], "bytes", "game_data": true}`.
 

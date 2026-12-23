@@ -8,8 +8,8 @@ No game data is shipped; the tool only reads your installation. General rules of
 `--help` of each command prints exactly this one usage line (`--source` can be repeated):
 
 ```
-usage: openmoo2-tool [--json] import detect [--source <folder|image>]... [--scratch-dir <folder>]
-usage: openmoo2-tool [--json] import run [--source <folder|image>]... [--data-dir <folder>] [--scratch-dir <folder>] [--dry-run] [--allow-unknown]
+usage: openmoo2-tool [--json] import detect [--source <folder|image|patch.zip>]... [--scratch-dir <folder>]
+usage: openmoo2-tool [--json] import run [--source <folder|image|patch.zip>]... [--data-dir <folder>] [--scratch-dir <folder>] [--dry-run] [--allow-unknown]
 usage: openmoo2-tool [--json] import verify [--data-dir <folder>]
 ```
 
@@ -159,7 +159,7 @@ openmoo2-tool import verify
 Success: `{"ok": true, "data": {...}}`, all values strings. Failure: `{"ok": false, "error": {"code": "...",
 "message": "..."}}` (the message names the paths and values).
 
-`detect`: `sources` (count) and per source `N` (from 1): `source.N.kind` (`gog`, `steam`, `folder`), `.path`, `.origin`,
+`detect`: `sources` (count) and per source `N` (from 1): `source.N.kind` (`gog`, `steam`, `folder`, `disc-image`, `patch-archive`), `.path`, `.origin`,
 `.data_root`, `.edition` (id or `unknown`), `.edition_label`, `.match`, `.languages` (comma separated),
 `.language_hint`, `.community_patch`, `.community_patch_build`, `.community_patch_folder` (`yes` when `150/ENABLE.CFG` exists), `.community_patch_overlay_lbx`, `.files`, `.known_files`, `.bytes`, `.closest` (best edition with counts),
 `.importable` (`yes`/`no`; `no` also for a copy with damaged files), `.damaged_files`, `.damaged` (see above), `.edition_english_texts`, `.pre_1_31` (`yes`/`no`), and for older data `.differs_from_1_31` and `.missing_for_1_31` (counts); `.error` instead when an automatically found source cannot be read.

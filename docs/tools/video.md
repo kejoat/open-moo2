@@ -34,8 +34,9 @@ openmoo2-tool video export INTRO.LBX --out out/intro --no-frames --audio
 ```
 
 Exit codes: 0 ok; 1 file not found, not a Smacker 2 clip or damaged (`not-smk`, `truncated`, `unsupported`,
-`bad-header`, `bad-tree`, `bad-frame`, `bad-palette`, `bad-audio`), frame out of range (`bad-index`), output exists
-(`output-exists`; use `--force`); 2 invalid command line. `export` JSON lists the written files as in
+`bad-header`, `bad-tree`, `bad-frame`, `bad-palette`, `bad-audio`), frame beyond the clip (`bad-index`, also for
+`--from`), no such audio track (`no-audio`), output exists (`output-exists`; use `--force`) or in the folder of the
+clip (`output-in-source-folder`); 2 invalid command line (also `--from` after `--to`). `export` JSON lists the written files as in
 [`palette.md`](palette.md).
 
 ## Library

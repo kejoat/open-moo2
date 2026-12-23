@@ -30,7 +30,7 @@ openmoo2-tool font render FONTS.LBX --font 2 --text "Hello" --out out/font --sty
 openmoo2-tool font render FONTS.LBX --font 1 --sheet --out out/font
 ```
 
-Exit codes: 0 ok; 1 missing file, not a font archive (`bad-font`), output exists or in the source folder; 2 invalid command
+Exit codes: 0 ok; 1 missing file, not a font archive (`no-fonts`, `bad-font`), palette of `--palette` out of range (`bad-index`), output exists or in the source folder; 2 invalid command
 line (missing `--font`, both or neither of `--text`/`--sheet`, `--font` > 5, `--style` > 5, bad `--colours`).
 JSON of `info`: `{"file", "palettes", "fonts": [{"index", "height", "horizontal_spacing", "vertical_spacing",
 "glyphs", "max_width"}], "blend_colours": [{"percent", "r", "g", "b"}]}`; of `render` as in [`palette.md`](palette.md).

@@ -355,7 +355,8 @@ CommandResult run_video_export(const CommandContext& ctx) {
         if (!d) {
             return from_smk_error(d.error());
         }
-        plan.last = d->info().frames - 1;
+        // a --from behind the clip is a frame that does not exist (bad-index), not a range given the wrong way round
+        plan.last = std::max<std::uint64_t>(d->info().frames - 1, plan.first);
     }
     if (plan.first > plan.last) {
         return usage_error(std::format("--from {} is after --to {}", plan.first, plan.last));

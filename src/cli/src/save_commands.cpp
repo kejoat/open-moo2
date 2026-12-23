@@ -116,7 +116,11 @@ Expected<AnySave, CommandResult> load_any(std::string_view path) {
     }
     auto s = save::parse_save(*bytes, path);
     if (!s) {
-        return Unexpected{failure(std::string{save::to_string(s.error().code)}, s.error().message)};
+        const std::string code{save::to_string(s.error().code)};
+        const bool not_a_save = code == "too-short" || code == "count-out-of-range";
+        return Unexpected{failure(code, not_a_save
+                                            ? s.error().message + " (not a 1.31 save game SAVEn.GAM, or a damaged one)"
+                                            : s.error().message)};
     }
     out.save = std::move(*s);
     return out;
@@ -542,9 +546,6 @@ CommandResult run_convert(const CommandContext& ctx) {
         if (!loaded) {
             return failure(std::string{save::to_string(loaded.error().code)}, loaded.error().message);
         }
-        for (const std::string& w : loaded->warnings) {
-            r.text += w + "\n";
-        }
         auto remake = save::from_original_save(loaded->save, loaded->sidecar, save::kOriginOriginal131,
                                                loaded->file_sha256, files[0]);
         if (!remake) {
@@ -560,6 +561,13 @@ CommandResult run_convert(const CommandContext& ctx) {
                   {"bytes", std::to_string(*written)},
                   {"sidecar", loaded->sidecar ? "used" : "none"},
                   {"origin", remake->meta.origin}};
+        if (!loaded->warnings.empty()) {
+            std::string warnings;
+            for (const std::string& w : loaded->warnings) {
+                warnings += (warnings.empty() ? "" : " | ") + w;
+            }
+            r.data.emplace_back("warnings", warnings);
+        }
         return r;
     }
     // Export.
@@ -572,6 +580,11 @@ CommandResult run_convert(const CommandContext& ctx) {
         return failure("remake-" + std::string{save::to_string(state.error().code)}, state.error().message);
     }
     const bool with_sidecar = !remake->meta.rules_hash.empty();
+    std::string warnings;
+    if (with_sidecar && !overwrite && fs::exists(save::sidecar_path(out_path), ec)) {
+        return failure("exists", std::format("{}: the file exists (give --overwrite to replace it)",
+                                             save::sidecar_path(out_path).generic_string()));
+    }
     if (with_sidecar) {
         if (std::string err = save::write_save_with_sidecar(out_path, *state, save::remake_settings_sidecar(*remake));
             !err.empty()) {
@@ -582,15 +595,18 @@ CommandResult run_convert(const CommandContext& ctx) {
         if (!written) {
             return failure(std::string{save::to_string(written.error().code)}, written.error().message);
         }
-        r.text +=
+        warnings =
             "No rules hash recorded (an import that the program has not saved yet): no sidecar written, the remake "
-            "loads the export as a Classic game.\n";
+            "loads the export as a Classic game.";
     }
     r.data = {{"in", file_name(files[0])},
               {"out", file_name(files[1])},
               {"direction", "export"},
               {"bytes", std::to_string(state->file_size())},
               {"sidecar", with_sidecar ? save::sidecar_path(out_path).filename().generic_string() : "none"}};
+    if (!warnings.empty()) {
+        r.data.emplace_back("warnings", warnings);
+    }
     return r;
 }
 
@@ -631,11 +647,13 @@ void register_save_commands(Tool& tool) {
               .action = "convert",
               .summary = "a 1.31 save into a Remake save (import), or a Remake save back into a 1.31 save (export)",
               .usage = "IN OUT [--overwrite]",
-              .examples = "  openmoo2-tool save convert SAVE1.GAM GAME.omsave\n"
-                          "  openmoo2-tool save convert GAME.omsave SAVE2.GAM\n"
-                          "The direction follows IN's format. Import takes the settings of IN's sidecar (IN.openmoo2)\n"
-                          "when it belongs to IN. Export works when the game fits the original's tables; the settings\n"
-                          "go into OUT.openmoo2. IN is only read; OUT must not exist unless --overwrite is given.\n",
+              .examples =
+                  "  openmoo2-tool save convert SAVE1.GAM GAME.omsave\n"
+                  "  openmoo2-tool save convert GAME.omsave SAVE2.GAM\n"
+                  "The direction follows IN's format. Import takes the settings of IN's sidecar (IN.openmoo2)\n"
+                  "when it belongs to IN. Export works when the game fits the original's tables; the settings\n"
+                  "go into OUT.openmoo2. IN is only read; OUT and OUT.openmoo2 must not exist unless --overwrite is\n"
+                  "given.\n",
               .run = run_convert});
 }
 

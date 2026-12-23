@@ -60,8 +60,8 @@ openmoo2-tool --json save dump SAVE1.GAM --all
   **Export** (a Remake save): the 1.31 file when the game fits the original's tables (`remake-does-not-fit` names what
   does not), byte-identical to the imported file for an unchanged import, plus `OUT.openmoo2` with the game's settings
   (mode `modern`, rule set, options, journal) so the remake loads it as the same game; without a recorded rules hash
-  (an import the program has not saved yet) no sidecar is written. IN is never changed; OUT must not exist unless
-  `--overwrite` is given (`exists`), and IN and OUT must differ (`same-file`).
+  (an import the program has not saved yet) no sidecar is written. IN is never changed; OUT and, when one is written,
+  `OUT.openmoo2` must not exist unless `--overwrite` is given (`exists`), and IN and OUT must differ (`same-file`).
 
 ```
 openmoo2-tool save convert SAVE1.GAM GAME.omsave
@@ -89,10 +89,11 @@ game in the original's layout (what an export would write), not the `.omsave` fi
 record counts are missing (the game is not in the original's layout).
 
 `convert`: `{"ok": true, "data": {"in", "out", "direction" ("import" | "export"), "bytes", "sidecar", "origin"
-(import)}}`.
+(import only), "warnings" (only when there is something to say)}}`, all values strings.
 
 `dump`: `{"ok": true, "data": {"file", "size_bytes", "planet_count", "star_count", "player_count", "ship_count",
-"header": {...}, "colony": [...], "planet": [...], "star": [...], "player": [...], "ship": [...]}}`. `header` is an
+"report_count", "header": {...}, "colony": [...], "planet": [...], "star": [...], "leader": [...], "player": [...],
+"ship": [...], ...one array for every other region}}`. `header` is an
 object of fields (plus `index` 0 and `offset` 0); every other region is an array of `{"index", "offset" (file offset of
 the record), <fields>}`. Fields are numbers (signed ones as such) or strings (UTF-8; the file holds Latin-1); array
 fields have their index appended (`pop_job0`..`pop_job41`, `queue0`..`queue6`); byte arrays (`history0`..,

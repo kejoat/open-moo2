@@ -162,7 +162,9 @@ void add_detection(Fields& f, const std::string& prefix, const c::Detection& d, 
 CommandResult detect_command(const CommandContext& ctx) {
     Options o;
     if (const std::string err = parse_options(ctx, o, true, false); !err.empty()) {
-        return usage_error(err);
+        return usage_error(err +
+                           " (usage: openmoo2-tool import detect [--source <folder|image|patch.zip>]... "
+                           "[--scratch-dir <folder>])");
     }
     try {
         std::vector<c::Candidate> candidates;
@@ -208,7 +210,9 @@ CommandResult detect_command(const CommandContext& ctx) {
 CommandResult run_command(const CommandContext& ctx) {
     Options o;
     if (const std::string err = parse_options(ctx, o, true, true); !err.empty()) {
-        return usage_error(err);
+        return usage_error(err +
+                           " (usage: openmoo2-tool import run [--source <folder|image|patch.zip>]... "
+                           "[--data-dir <folder>] [--scratch-dir <folder>] [--dry-run] [--allow-unknown])");
     }
     try {
         std::vector<c::Candidate> candidates;
@@ -296,7 +300,7 @@ CommandResult run_command(const CommandContext& ctx) {
 CommandResult verify_command(const CommandContext& ctx) {
     Options o;
     if (const std::string err = parse_options(ctx, o, false, false); !err.empty()) {
-        return usage_error(err);
+        return usage_error(err + " (usage: openmoo2-tool import verify [--data-dir <folder>])");
     }
     try {
         const std::filesystem::path dir = o.data_dir ? *o.data_dir : c::default_data_dir();
