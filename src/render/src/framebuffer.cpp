@@ -123,13 +123,16 @@ Lut make_lut(const formats::Palette& palette) noexcept {
 }  // namespace
 
 void to_rgba32(const Framebuffer8& src, const formats::Palette& palette, Rgba32Image& dst) {
+    to_rgba32(src.pixels(), src.size(), palette, dst);
+}
+
+void to_rgba32(std::span<const std::uint8_t> indices, Size size, const formats::Palette& palette, Rgba32Image& dst) {
     // Each index becomes its palette colour, four bytes per pixel.
     const Lut lut = make_lut(palette);
-    dst.size = src.size();
-    const auto in = src.pixels();
-    dst.bytes.resize(in.size() * 4);
+    dst.size = size;
+    dst.bytes.resize(indices.size() * 4);
     std::uint8_t* out = dst.bytes.data();
-    for (const std::uint8_t index : in) {
+    for (const std::uint8_t index : indices) {
         std::memcpy(out, lut[index].data(), 4);
         out += 4;
     }

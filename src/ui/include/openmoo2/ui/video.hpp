@@ -3,7 +3,8 @@
 #pragma once
 // Video playback (#79, docs/design/videos.md section 5, docs/re/videos.md): the player that turns a Smacker clip into
 // timed pictures and sound, the screen that shows a list of clips one after the other (start-up sequence, endings), and
-// the Modern letterbox scaling. No SDL: the sound goes through audio::AudioSink, the picture through ui::Surface.
+// the films of the Remake that fill the window (#520). No SDL: the sound goes through audio::AudioSink, the picture
+// through ui::Surface.
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -24,8 +25,9 @@
 
 namespace openmoo2::ui {
 
-// How a clip is placed on the 640x480 screen. native = the original's way: unscaled and centred. letterbox (a Modern
-// option) = scaled with nearest neighbour to the largest size that keeps the aspect ratio and fits the screen.
+// How a clip is shown. native = the original's way: unscaled in the middle of the 640x480 screen. letterbox (Remake
+// only, the default there) = as large as the window allows with its own proportions: the app shows Screen::film().
+// What draw() puts on the 640x480 screen then, for snapshots, is the largest size that fits there, nearest neighbour.
 enum class VideoFit : std::uint8_t { native, letterbox };
 
 // Where a clip of this size is drawn on the 640x480 screen (all of it, never clipped; a clip larger than the screen is
@@ -107,9 +109,9 @@ struct VideoStep {
 // Opens a clip by name (reads the file from the player's data); an error skips the step.
 using VideoLoader = std::function<Expected<std::unique_ptr<VideoPlayer>, std::string>(std::string_view clip)>;
 
-// Shows clips one after the other on a black screen. A key or the left mouse button ends the current clip (and, with
+// Shows clips one after the other on a black screen. A key or a mouse button ends the current clip (and, with
 // skip_rest, all later ones); a clip that cannot be opened or decoded is logged and skipped. When no clip is left the
-// screen pops itself.
+// screen pops itself, with letterbox after a short moment of black: the next screen may have another scale.
 class VideoSequenceScreen final : public Screen {
 public:
     VideoSequenceScreen(std::vector<VideoStep> steps, VideoLoader loader, VideoFit fit);
@@ -120,6 +122,10 @@ public:
     [[nodiscard]] bool scales_with_animation_speed() const noexcept override { return false; }
     [[nodiscard]] bool black_surround() const noexcept override { return true; }
     void draw(Surface& surface) override;
+    [[nodiscard]] std::optional<FilmFrame> film() const override;
+
+    // Clock ticks of black after the last clip that filled the window.
+    static constexpr int kBlackTicks = 8;
 
     [[nodiscard]] const VideoPlayer* current() const noexcept { return player_.get(); }
     [[nodiscard]] std::size_t finished_clips() const noexcept { return finished_; }
@@ -127,6 +133,7 @@ public:
 private:
     void start_next();
     void end_current(bool skip_rest);
+    [[nodiscard]] Transition leave();
 
     std::vector<VideoStep> steps_;
     VideoLoader loader_;
@@ -135,6 +142,7 @@ private:
     std::size_t finished_ = 0;
     std::unique_ptr<VideoPlayer> player_;
     bool skip_rest_current_ = false;
+    int black_ticks_ = 0;  // still to show before the screen closes
 };
 
 // The start-up sequence (docs/re/videos.md): the Simtex clip (only in some editions), then the intro. The animated

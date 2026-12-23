@@ -73,7 +73,7 @@ struct Options {
     std::optional<MonitorPreset> monitor_look{};  // --monitor-look: over the settings file, both modes (#307)
     bool mute = false;                            // no sound (headless runs are always silent)
     bool skip_intro = false;                      // no start-up videos, as the original's /skipintro
-    bool video_letterbox = false;                 // Modern only: scale videos to the largest size that fits the screen
+    bool video_letterbox = false;                 // Modern only: films fill the window whatever the settings say
     // --settings FILE: the configuration file. main_entry() puts the file in use here when it was not given
     // (app::locate_config); empty = this run has none.
     std::string settings_file{};

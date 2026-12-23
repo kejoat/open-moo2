@@ -47,6 +47,10 @@ const render::Framebuffer8* ScreenStack::side_picture() const {
     return screens_.empty() ? nullptr : screens_[visible_base()]->side_picture();
 }
 
+std::optional<FilmFrame> ScreenStack::film() const {
+    return screens_.empty() || !screens_.back()->opaque() ? std::nullopt : screens_.back()->film();
+}
+
 void ScreenStack::set_canvas_width(std::int32_t columns) {
     canvas_width_ = std::max(columns / 2 * 2, kScreenSize.w);
     lay_out();
