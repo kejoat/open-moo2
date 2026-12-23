@@ -37,6 +37,7 @@ class MemRng:
     """The combat model's generator on the image's random state (0x1b1e34)."""
 
     def __init__(self, t) -> None:
+        """The generator of the battle as the combat model's RNG."""
         self.t = t
 
     def rnd(self, n: int) -> int:
@@ -51,6 +52,7 @@ class _Records:
     """Record views at base + i * size of the image (any index: the original reads outside its tables, too)."""
 
     def __init__(self, m: Mem, cls, ptr_va: int, size: int, n) -> None:
+        """A table in the battle memory seen as records of the combat model."""
         self.m, self.cls, self.ptr, self.size, self.n = m, cls, ptr_va, size, n
 
     def __getitem__(self, i: int):
@@ -67,6 +69,7 @@ class _Globals(dict):
     """`Battle.extra` on the image: address (Ghidra VA) -> (size, value)."""
 
     def __init__(self, m: Mem) -> None:
+        """The combat model's extra globals, read and written in battle memory."""
         super().__init__()
         self.m = m
 
@@ -83,6 +86,7 @@ class _Globals(dict):
 
 
 def _word(va: int, signed: bool = True, size: int = 2):
+    """A property that lives at a global address of the battle memory (or locally without memory)."""
     def get(self):
         if self._m is None:
             return self.__dict__.get(f'_w{va}', 0)
@@ -113,6 +117,7 @@ class MemBattle(C.Battle):
     ship_damage_mode = _word(0x191CB4, size=1)
 
     def __init__(self, t, rules_path=None) -> None:
+        """The auto-resolve model's Battle, working on the tactical memory image."""
         self._m = None
         import copy
         base, ground_rules, armour = rules(rules_path)
@@ -203,10 +208,12 @@ class MemBattle(C.Battle):
 
     @staticmethod
     def _destroy_defences(n: int) -> None:
+        """Not in the model yet: a colony losing defences."""
         raise NotImplementedError('a colony losing defences to planet-slot damage (0x3a19e) is not in the model yet')
 
     @staticmethod
     def _bomb_hits(record) -> None:
+        """Not in the model yet: colony damage records."""
         raise NotImplementedError('colony damage records of planet-slot hits (0xdd2f2) are not in the model yet')
 
     def officer_level_real(self, officer: int) -> int:
@@ -816,6 +823,7 @@ class MemBattle(C.Battle):
             raise NotImplementedError('the network wait of a network battle (0x3fbfe) is not modelled')
 
     def _set_flag48(self, i: int, bit: int) -> None:
+        """Sets bit "bit" of the ship's flags at +0x48."""
         r = self._m.rec(i) + 0x48 + (bit >> 3)
         self._m.w8(r, self._m.u8(r) | 1 << (bit & 7))
 
@@ -1277,6 +1285,7 @@ class MemBattle(C.Battle):
         return hit
 
     def _restore_saved(self, saved: dict) -> None:
+        """Puts back the missile records saved before a trial."""
         for k in range(300):
             if k in saved:
                 M = self.missiles[k]
@@ -1593,6 +1602,7 @@ class _Flat:
     """A flat byte view of a table behind a pointer (index 0 = the pointer's target)."""
 
     def __init__(self, m: Mem, ptr_va: int) -> None:
+        """A part of the battle memory behind a pointer, used like a bytearray."""
         self.m, self.ptr = m, ptr_va
 
     def __getitem__(self, k):
@@ -1612,6 +1622,7 @@ class _Flat:
 
 
 class _PlayerBytes(_Flat):
+    """The player table of the battle memory."""
     def __init__(self, m: Mem) -> None:
         super().__init__(m, G_PLAYERS)
 

@@ -59,6 +59,7 @@ class Mem:
     block (`hi_base`, `hi`) holds memory above the image, e.g. the stack of a checked call (out-parameters)."""
 
     def __init__(self, image: bytes | bytearray, hi_base: int = 0, hi: bytes | bytearray = b'') -> None:
+        """A memory image with an optional second block for addresses above it."""
         self.b = bytearray(image)
         self.hi_base, self.hi = hi_base, bytearray(hi)
 
@@ -100,6 +101,7 @@ class Mem:
         return self.b[va + DATA_DELTA]
 
     def g16(self, va: int) -> int:
+        """Signed word of the original's data segment."""
         return self.i16(va + DATA_DELTA)
 
     def g32(self, va: int) -> int:
@@ -116,9 +118,11 @@ class Mem:
         return self.g32(G_COMBAT) + s16(i) * REC
 
     def stack(self, k: int) -> int:
+        """Address of the stack record k."""
         return self.g32(G_STACKS) + s16(k) * STACK
 
     def grid(self, x: int, y: int) -> int:
+        """Ship number on the map cell (x, y)."""
         return self.i16(G_GRID + DATA_DELTA + (x * GRID_H + y) * 2)
 
     def set_grid(self, x: int, y: int, v: int) -> None:
@@ -132,6 +136,7 @@ class Tactical:
     """The tactical routines on a memory image."""
 
     def __init__(self, m: Mem) -> None:
+        """The routines of the tactical battle on one memory image."""
         self.m = m
         self._cb = None
         self.orig_calls: dict[int, int] = {}     # routines run as original code (checks only), by address
@@ -392,6 +397,7 @@ class Tactical:
     W_BASE = 0x177803           # weapon table: 0x1c bytes per weapon; +12 kind, +13 reload, +18 flags, +20 / +22 damage
 
     def w_kind(self, w: int) -> int:
+        """Fields of the weapon table in the original's memory."""
         return self.m.g8(self.W_BASE + 12 + s16(w) * 0x1C)
 
     def w_flags(self, w: int) -> int:
@@ -404,6 +410,7 @@ class Tactical:
         return self.m.g16(self.W_BASE + 22 + s16(w) * 0x1C)
 
     def slot(self, i: int, k: int) -> int:
+        """Address of weapon slot k of ship i."""
         return self.m.rec(i) + 0x52 + s16(k) * 0xB
 
     def weapon_is_on(self, i: int, k: int) -> int:
@@ -537,6 +544,7 @@ class Tactical:
         return v + 360 if v < 0 else v
 
     def shield_level(self, typ: int) -> int:
+        """Shield level of a shield type."""
         return self.m.g16(0x1776C1 + s16(typ) * 0x3B)
 
     def best_ship_shield(self, owner: int) -> int:
@@ -575,6 +583,7 @@ class Tactical:
         return s32(total)
 
     def ordnance(self, owner: int) -> int:
+        """The ordnance bonus of an owner."""
         return self.m.g16(0x191224 + 2 * (owner & 0xFF))
 
     def expected_beam_damage(self, a: int, k: int, t: int, units: int, rng: int, is_stack: int) -> int:
@@ -801,6 +810,7 @@ class Tactical:
         return s32(total)
 
     def _expected_special(self, a: int, t: int, w: int, units: int, r: int, is_stack: int) -> int:
+        """Expected damage of a special weapon, for the AI's target choice."""
         m = self.m
         avg = tdiv(self.w_dmin(w) + self.w_dmax(w), 2)
         if w == 0x21:
@@ -932,6 +942,7 @@ class Tactical:
         return r
 
     def _side_ships(self, side: int):
+        """The ships of one side."""
         m = self.m
         for i in range(m.count()):
             r = m.rec(i)
@@ -1448,6 +1459,7 @@ class Tactical:
     orig = None        # callable(va, eax, edx, ebx, ecx, stack) -> eax: the original routine on this memory (checks)
 
     def _orig(self, va: int, *regs: int, stack: tuple[int, ...] = ()) -> int:
+        """Runs a routine that is not modelled as original code, when an emulator is attached."""
         if self.orig is None:
             raise NotImplementedError(f'routine {va:#x} is not in the model yet')
         self.orig_calls[va] = self.orig_calls.get(va, 0) + 1
