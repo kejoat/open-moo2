@@ -153,6 +153,8 @@ H 0xCB with its number.
 - **Save page:** a click on a slot starts typing its name behind the text shown there, also behind the text of an empty slot. The first
   backspace clears the whole old text. At most 30 characters and 200 pixels. Left, Right and Delete work, Home does not. Enter saves and
   closes the menu. Escape goes back to the main page without saving. The SAVE button saves the typed slot, else the slot used last.
+  So a name typed into an empty slot is saved with that text in front of it (*verified* again 2026-12-23, three saves). Classic does the same; the
+  *Remake* starts an empty slot with an empty line (#453).
 - An empty slot whose text was not touched gets the name "ruler, race, number of colonies" (the word from H 0xBC / 0xBD), cut to 36
   characters.
 - **There is no question before a save is overwritten.**
