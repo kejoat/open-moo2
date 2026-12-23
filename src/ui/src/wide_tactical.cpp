@@ -265,6 +265,24 @@ void TacticalCamera::remember(const sim::TacticalState& state) {
     settled_ = {state.view_x, state.current, ship.x, ship.y};
 }
 
+std::array<int, 9> TacticalCamera::memory() const {
+    if (!wide() || !left_) {
+        return {};
+    }
+    return {width_, *left_, layers_[0], layers_[1], layers_[2], settled_[0], settled_[1], settled_[2], settled_[3]};
+}
+
+void TacticalCamera::restore(const std::array<int, 9>& memory) {
+    if (!wide() || memory[0] != width_) {
+        return;
+    }
+    left_ = std::clamp(memory[1], 0, max_left());
+    for (std::size_t k = 0; k < layers_.size(); ++k) {
+        layers_[k] = wrapped(memory[2 + k]);
+    }
+    std::copy_n(memory.begin() + 5, settled_.size(), settled_.begin());
+}
+
 // Follows a jump of the battle's view or a change of the ship to move.
 void TacticalCamera::settle(const sim::TacticalState& state) {
     if (!wide()) {

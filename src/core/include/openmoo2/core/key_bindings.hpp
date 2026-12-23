@@ -36,7 +36,8 @@ enum class KeyScope : std::uint8_t {
     map,          // the galaxy map
     map_star,     // the map and the box of a star
     main,         // the map and the screens that close with Escape (lists, boxes over the map)
-    main_menu,    // those and the start menu (quick load)
+    save,         // the main screens and a battle (quick save)
+    load,         // the main screens, a battle and the start menu (quick load)
     map_fleet,    // the map and the fleet panel
     fleet_panel,  // the fleet panel
     fleets,       // the fleet panel and the fleets screen
@@ -77,8 +78,8 @@ inline constexpr std::array<KeyAction, 31> kKeyActions{{
      {KeyScope::map_fleet, KeyScope::map_fleet}},
     {"map_closer", "Zoom in", "Karte vergrößern", {key_of('+'), {}}, {KeyScope::map, KeyScope::map}},
     {"map_farther", "Zoom out", "Karte verkleinern", {key_of('-'), {}}, {KeyScope::map, KeyScope::map}},
-    {"quick_save", "Quick save", "Sofort speichern", {key_f(5), {}}, {KeyScope::main, KeyScope::main}},
-    {"quick_load", "Quick load", "Sofort laden", {key_f(9), {}}, {KeyScope::main_menu, KeyScope::main_menu}},
+    {"quick_save", "Quick save", "Sofort speichern", {key_f(5), {}}, {KeyScope::save, KeyScope::save}},
+    {"quick_load", "Quick load", "Sofort laden", {key_f(9), {}}, {KeyScope::load, KeyScope::load}},
     {"fleet_all",
      "Fleet: mark all",
      "Flotte: alle markieren",

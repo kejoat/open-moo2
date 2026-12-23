@@ -719,7 +719,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
     OPENMOO2_LOG_DEBUG("app", "battle step: question {} (star {}, colony {}), generator {:08x}",
                        static_cast<int>(q.kind), q.star,
                        q.kind == BattleQuestion::Kind::invasion ? q.colony : q.choice.colony, q.tables->rng.seed());
-    if (session.comforts.message_log && leaves_log_line(q)) {
+    if (session.comforts.message_log && leaves_log_line(q) && !q.told) {
         const BattlePlace at = battle_place_of(q);
         log_battle(session, q, *snapshot, battle_place(session, q, *snapshot, at.colony, at.star));
     }

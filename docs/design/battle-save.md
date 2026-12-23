@@ -1,0 +1,98 @@
+# Saving and leaving the game in a battle (#439)
+
+Status 2026-12-23. **Remake only**, switch `save_in_battle` (on). Decided as S50 (first of all for network play, where
+the players agree whether a battle may be saved and left); useful for one player as well.
+
+## What the player gets
+
+| In a space battle | Remake | Classic, or the switch is off |
+|---|---|---|
+| Esc (after the options panel is closed) | the GAME menu: save, load, new game, quit | nothing |
+| F5 / F9 | quick save / quick load | nothing |
+| quit in the GAME menu, close the window | writes slot 10 **in the battle** | the window: writes slot 10 with the game **before the turn** |
+| the program crashes | the last save counts; nothing is written during a battle by itself | the same |
+
+A save made in a battle opens in the battle: the same ships, places, turn, orders, weapons, missiles and fighters under
+way, damage and random state. The rest of the turn that waits behind the battle follows when it is over. With several
+humans at one computer the console first calls the one whose battle it is; a battle of two humans opens at once.
+
+**The other pauses of a turn** (whom to attack, what to do with a beaten colony, a bombing, the reports) are saved in
+the same way when the window is closed there: the game opens with the same question.
+
+**A ground battle** is a film of a fight that is decided already. F5 works there; the loaded game shows it from its
+beginning, with the same end. Nothing more is worth the effort for a scene of a few seconds.
+
+**The original** has no way to save or leave during a battle: its field table of the battle
+([`../re/input-fields.md`](../re/input-fields.md) "Battle") has no field and no key for it.
+
+## How it works
+
+The turn waits in the middle of its calculation, in a thread of its own ([`../../src/app/src/turn_run.hpp`](../../src/app/src/turn_run.hpp)),
+so its state cannot simply be written down. But **a turn is computed from the game before it and the player's answers
+alone**. So the save holds:
+
+1. the game before the turn, as every save, and
+2. a new section `TURN`: what the player has answered so far and every move of the battles.
+
+Loading plays the turn again up to that place, without showing anything, and goes on there. The council
+([`../re/council-screens.md`](../re/council-screens.md)) waits in the same way: it needs no entry, because nothing is
+asked after it.
+
+Chosen over a picture of the memory in the middle of the turn: that would need a format for the tables of every step
+and of the battle, a way back into the middle of the calculation, and care with every later change. The record is
+small (a battle of 200 orders: a few KB), readable, and right by construction, which the tests show byte for byte.
+
+**Moves of a battle** (`sim/tactical_moves.hpp`): the steps of the computer and the orders, in order, with AUTO switched
+off and the switches of the options panel. `ui::TacticalScreen` writes down everything that changes the battle.
+
+**The checksum.** The section ends with the SHA-256 of what the turn waited with: the state of the battle, or the colonies
+and planets at a question, with the random state and without texts, so that game data of another language does no harm.
+When it does not come out again, because another version of the program computes the battle differently, the game goes on
+**before the end of the turn** and a notice says so. Nothing else is lost. With several humans, who were all done, that
+turn runs again after the notice.
+
+**Time:** a battle is played again in well under a second (at most 0.11 s in 12 turns with their battles, 2026-12-23).
+
+**Leaving a turn** (quitting, loading another game) drops it: the thread ends at the hook where it waits and changes
+nothing any more.
+
+### Section `TURN`
+
+Text, critical (a program that does not know it refuses the file instead of losing the battle), written only while a
+turn waits. One entry per line, in this order; the size of the whole section is at most 1 MiB.
+
+| Line | Meaning |
+|---|---|
+| `options N`, `switches a b c d e` | the original's settings the turn started with (as in a recording), the five switches of a battle |
+| `council-winner N` | the empire whose election was accepted, -1 = none |
+| `invader-prices ...` | the invaders' tables, when the program has them |
+| `answer Q A B` | question of kind Q (`BattleQuestion::Kind`) and its answer |
+| `drop` | the player let the next bomb fall in a bombing that is still open |
+| `battle` | a battle; its moves follow |
+| `step N` | N steps of the computer |
+| `order <order>`, `... xN` | an order ([`../tools/tactical-state.md`](../tools/tactical-state.md)), N times in a row |
+| `stop-auto S`, `missile-warning`, `speed`, `shields`, `legal-boxes`, `grid` `0/1` | AUTO off for side S; the switches |
+| `given-up` | the screen could not end the battle, the auto-resolve fought it |
+| `camera ...` | what a wide window shows of the battlefield; another width begins anew |
+| `told` | the open question has left its line in the message log already |
+| `check <sha256>` | the checksum |
+
+**Export:** a game saved in a battle does not fit the original's format. `openmoo2-tool save convert` refuses it with a
+sentence that says to finish the turn first. Older saves have no such section and load as before.
+
+## Limits
+
+- `--turns` and `--order` start from before the turn.
+- The shade of a ship below a shield depends on the window the battle was chosen in; after loading it is the galaxy
+  map's.
+- An animation that was running is not shown again; the battle stands at its end.
+
+## Tests
+
+- `tests/ui/battle_save_test.cpp`: 60 random battles (one or two humans, with and without initiative, 640 and 1120
+  columns) saved, left and loaded over and over equal the same battles played through, after every order; the moves give
+  the battle at any moment, also while the computer plays; damaged moves.
+- `tests/app/turn_record_test.cpp`, `tests/save/remake_save_log_test.cpp`: the record and the section.
+- `tests/app/battle_save_data_test.cpp` (the player's data, group `battle-save` of the comparison suite): whole turns
+  left at every question and every few orders end like the turns played through, byte for byte, with the same message
+  log; loading another game, quitting, a wrong checksum, Classic.

@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The record of a turn that waits in a battle (#439): its lines, and when a save gets them.
+#include "openmoo2/app/turn_record.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <random>
+#include <string>
+#include <vector>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/replay_record.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+app::TurnRecord sample() {
+    app::TurnRecord r;
+    r.options.ship_initiative = true;
+    r.options.battle.shields = true;
+    r.options.battle.missile_warning = false;
+    r.council_winner = 3;
+    r.steps.push_back({.question = 0, .answer = {-1, 17}});
+    auto first = std::make_shared<sim::TacticalMoves>();
+    first->add({.times = 5});
+    first->add({.kind = sim::TacticalMove::Kind::order, .order = {sim::TacticalOrder::Kind::move, 30, 34}});
+    r.steps.push_back({.kind = app::TurnStep::Kind::battle, .moves = first, .given_up = true});
+    r.steps.push_back({.kind = app::TurnStep::Kind::drop});
+    auto second = std::make_shared<sim::TacticalMoves>();
+    second->add({.kind = sim::TacticalMove::Kind::stop_auto, .value = 2});
+    second->camera = {1120, 4, 1, 2, 3, 5, 6, 7, 8};
+    r.steps.push_back({.kind = app::TurnStep::Kind::battle, .moves = second});
+    r.told = true;
+    r.check = [] { return std::string(64, 'a'); };
+    return r;
+}
+
+}  // namespace
+
+TEST_CASE("turn record: written and read back (#439)", "[app][battle-save]") {
+    const app::TurnRecord r = sample();
+    const std::vector<std::string> lines = app::format_turn_record(r);
+    const auto back = app::parse_turn_record(lines);
+    REQUIRE(back.has_value());
+    CHECK(back->again);
+    CHECK(back->told);
+    CHECK(back->council_winner == 3);
+    CHECK(back->options.ship_initiative);
+    CHECK(back->options.battle == r.options.battle);
+    CHECK_FALSE(back->invader_prices.has_value());
+    REQUIRE(back->steps.size() == 4);
+    CHECK(back->steps[0].answer == std::pair{-1, 17});
+    CHECK(back->steps[1].given_up);
+    CHECK(back->steps[1].moves->list == r.steps[1].moves->list);
+    CHECK(back->steps[2].kind == app::TurnStep::Kind::drop);
+    CHECK(back->steps[3].moves->camera == r.steps[3].moves->camera);
+    CHECK(back->saved_check == std::string(64, 'a'));
+    CHECK(app::format_turn_record(*back) == lines);  // saved again before anything was done
+}
+
+TEST_CASE("turn record: damaged lines are refused, never a crash (#439)", "[app][battle-save]") {
+    for (const std::string line : {"options x", "options 70000", "switches 1 0", "council-winner 8", "answer 1 2",
+                                   "check abc", "given-up", "camera 1", "step 4", "invader-prices 1 2", "nonsense"}) {
+        INFO(line);
+        CHECK_FALSE(app::parse_turn_record(std::vector<std::string>{line}).has_value());
+    }
+    CHECK_FALSE(app::parse_turn_record({}).has_value());
+    std::mt19937 random(5);
+    const std::vector<std::string> good = app::format_turn_record(sample());
+    for (int n = 0; n < 5000; ++n) {
+        std::vector<std::string> lines = good;
+        std::string& line = lines[random() % lines.size()];
+        line[random() % line.size()] = static_cast<char>(0x20 + random() % 0x5F);
+        (void)app::parse_turn_record(lines);
+    }
+}
+
+TEST_CASE("turn record: only a waiting turn of a Remake game with the switch on is saved (#439)",
+          "[app][battle-save]") {
+    app::Session s;
+    s.game_mode = save::SidecarMode::modern;
+    s.comforts = ComfortFeatures{};
+    CHECK(app::turn_record_lines(s).empty());
+    s.turn = std::make_shared<app::TurnRecord>(sample());
+    CHECK(app::turn_record_lines(s).empty());  // it runs
+    s.turn->waits = true;
+    CHECK_FALSE(app::turn_record_lines(s).empty());
+    s.comforts.save_in_battle = false;
+    CHECK(app::turn_record_lines(s).empty());
+    s.comforts = ComfortFeatures{};
+    s.game_mode = save::SidecarMode::classic;
+    CHECK(app::turn_record_lines(s).empty());
+    s.game_mode = save::SidecarMode::modern;
+    s.comforts = ComfortFeatures::none();  // the program runs in Classic
+    CHECK(app::turn_record_lines(s).empty());
+}

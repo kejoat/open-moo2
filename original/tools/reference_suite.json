@@ -211,6 +211,17 @@
    }
   },
   {
+   "id": "battle-save",
+   "why": "a turn saved, left and loaded in the middle of its battles (#439)",
+   "tests": [
+    "battle save: a turn left*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_BATTLE_SAVE_CASES": "refs:battle-save/cases.txt"
+   }
+  },
+  {
    "id": "tactical-setup",
    "why": "",
    "tests": [

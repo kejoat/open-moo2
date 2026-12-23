@@ -7,6 +7,9 @@
 // the result into the campaign tables and goes on. The other questions of the battle step and the galactic council
 // (step 46, #481) pause the turn in the same way, so the player answers at the moment at which the original asks. A
 // turn without a pause ends before the button's handler returns.
+//
+// While the turn waits the game can be saved (#439, docs/design/battle-save.md): Session::turn writes down every answer
+// and every move of a battle, and the turn of a loaded game plays them again and goes on from there.
 #include <functional>
 #include <memory>
 #include <string>
@@ -31,7 +34,8 @@ namespace openmoo2::app {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(
     Session& session, std::function<ui::Transition()> finish);
 [[nodiscard]] ui::Transition turn_button(Session& session, const std::string& name);
-// The same as a screen that runs the turn when it opens (a loaded game in which every human is done).
+// The same as a screen that runs the turn when it opens: a loaded game in which every human is done, or one that was
+// saved in the middle of its turn (Session::turn).
 [[nodiscard]] std::unique_ptr<ui::Screen> turn_screen(Session& session, const std::string& name);
 
 }  // namespace openmoo2::app

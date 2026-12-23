@@ -208,7 +208,12 @@ TEST_CASE("council in the turn: after the player's battles the screen shows the 
             REQUIRE_FALSE(saved.empty());
             auto again = std::make_unique<Game>();
             open(*again, saved, dir, mode, rules);
-            static_cast<void>(to_council(*again, c.clicks));
+            if (mode == save::SidecarMode::classic) {
+                static_cast<void>(to_council(*again, c.clicks));
+            } else {  // the Remake's save goes on at the meeting (#439)
+                again->run(5);
+                REQUIRE(again->shown() == "council");
+            }
             const ui::CouncilState second = vote(*again, 0);
             CHECK(second.outcome.tally == seen.outcome.tally);
             CHECK(again->session.save->header.rng_seed == g->session.save->header.rng_seed);

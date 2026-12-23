@@ -461,6 +461,9 @@ void Comforts::open(ui::ComfortAction action) {
 }
 
 void Comforts::quick_save() {
+    if (ui::is_battle_screen(stack_.top()->name()) && !session_.turn) {
+        return;  // a battle that belongs to no game (--tactical)
+    }
     const std::filesystem::path path = quick_save_path(options_, session_);
     if (path.empty()) {
         message("No folder for quick saves (--save-dir)", "Kein Ordner für Schnellspeicherungen (--save-dir)");

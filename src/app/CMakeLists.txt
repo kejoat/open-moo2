@@ -55,6 +55,7 @@ openmoo2_add_module(app
         src/run_turns.cpp
         src/turn_events.cpp
         src/turn_reports.cpp
+        src/turn_record.cpp
         src/turn_run.cpp
         src/race_picks_window.cpp
         src/monster_demand_window.cpp

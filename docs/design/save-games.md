@@ -42,6 +42,8 @@ save and the turn's auto-saves elsewhere (for scripted runs).
 - A save that fails shows a box with the reason and the list stays open. A failing automatic save does not stop the turn; its box comes with the
   reports of the turn. If the save on leaving fails, the program asks whether to leave anyway.
 - Closing the window during a game writes slot 10 like leaving through the menu.
+- **Remake, in a battle:** saving and leaving work too, and the save opens in the battle ([`battle-save.md`](battle-save.md)). In Classic the
+  window saves the game from before the turn.
 
 ## Loading from inside a game
 

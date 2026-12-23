@@ -72,8 +72,10 @@ bool in_key_scope(KeyScope scope, std::string_view screen) noexcept {
             return screen == "galaxy-map" || screen == "star-system-popup";
         case KeyScope::main:
             return is_main_screen(screen);
-        case KeyScope::main_menu:
-            return is_main_screen(screen) || screen == "main-menu";
+        case KeyScope::save:
+            return is_main_screen(screen) || is_battle_screen(screen);
+        case KeyScope::load:
+            return is_main_screen(screen) || is_battle_screen(screen) || screen == "main-menu";
         case KeyScope::map_fleet:
             return screen == "galaxy-map" || screen == "fleet-panel";
         case KeyScope::fleet_panel:
@@ -131,6 +133,9 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
             }
             if (action.scope[slot] == KeyScope::help && typed && !is_main_screen(screen)) {
                 continue;  // a letter may be part of a name being typed there
+            }
+            if (typed && is_battle_screen(screen)) {
+                continue;  // the battle's own letters
             }
             const KeyChord& own = bindings.keys[i][slot];
             const KeyChord& known = action.keys[slot].none() ? action.keys[0] : action.keys[slot];

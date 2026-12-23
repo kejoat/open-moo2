@@ -27,7 +27,7 @@ usage: openmoo2-tool [--json] save convert IN OUT [--overwrite]
   imported file, the tables (slots, count, record layout), the number of journal entries and whether the game fits the
   original's save (`fits_original`; a larger game shows its own values and the reason, and whether the program plays
   it: a larger Remake galaxy of #163, [`../design/large-galaxies.md`](../design/large-galaxies.md), loads in the game but
-  has no export). `dump` also reads a Remake save
+  has no export; the same for a game saved in a battle, #439). `dump` also reads a Remake save
   that fits.
 - **dump**: every named field of every record. Regions: `header`, `colony`, `planet`, `star`, `leader`, `player`,
   `ship` and the tables after the ships (`popup_order`, `galaxy`, `history_head`, `turn_counter`, `history_max`,

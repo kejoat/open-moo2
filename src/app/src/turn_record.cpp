@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/turn_record.hpp"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <string_view>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/replay_record.hpp"
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::size_t kCheckDigits = 64;  // SHA-256 in hex
+
+// The numbers after a line's first word, all of them and nothing else.
+template <std::size_t N>
+std::optional<std::array<int, N>> numbers(std::string_view text) {
+    std::array<int, N> out{};
+    const char* at = text.data();
+    const char* const end = at + text.size();
+    for (std::size_t k = 0; k < N; ++k) {
+        if (k > 0) {
+            if (at == end || *at != ' ') {
+                return std::nullopt;
+            }
+            ++at;
+        }
+        const auto [next, ec] = std::from_chars(at, end, out.at(k));
+        if (ec != std::errc{}) {
+            return std::nullopt;
+        }
+        at = next;
+    }
+    return at == end ? std::optional{out} : std::nullopt;
+}
+
+}  // namespace
+
+std::vector<std::string> turn_record_lines(const Session& session) {
+    if (!session.turn || !session.turn->waits || session.game_mode != save::SidecarMode::modern ||
+        !session.comforts.save_in_battle) {
+        return {};
+    }
+    return format_turn_record(*session.turn);
+}
+
+std::vector<std::string> format_turn_record(const TurnRecord& r) {
+    std::vector<std::string> out;
+    out.push_back(std::format("options {}", pack_game_options(r.options)));
+    std::string switches = "switches";
+    for (const auto& field : kBattleSwitchFields) {
+        switches += r.options.battle.*field.field ? " 1" : " 0";
+    }
+    out.push_back(std::move(switches));
+    out.push_back(std::format("council-winner {}", r.council_winner));
+    if (r.invader_prices) {
+        out.push_back("invader-prices " + format_invader_prices(*r.invader_prices));
+    }
+    for (const TurnStep& s : r.steps) {
+        switch (s.kind) {
+            case TurnStep::Kind::answer:
+                out.push_back(std::format("answer {} {} {}", s.question, s.answer.first, s.answer.second));
+                break;
+            case TurnStep::Kind::drop:
+                out.emplace_back("drop");
+                break;
+            case TurnStep::Kind::battle: {
+                out.emplace_back("battle");
+                const std::vector<std::string> moves = s.moves->lines();
+                out.insert(out.end(), moves.begin(), moves.end());
+                if (s.given_up) {
+                    out.emplace_back("given-up");
+                }
+                if (s.moves->camera[0] != 0 && &s == &r.steps.back()) {
+                    std::string camera = "camera";
+                    for (const int v : s.moves->camera) {
+                        camera += std::format(" {}", v);
+                    }
+                    out.push_back(std::move(camera));
+                }
+                break;
+            }
+        }
+    }
+    if (r.told) {
+        out.emplace_back("told");
+    }
+    if (const std::string check = r.check ? r.check() : r.saved_check; !check.empty()) {
+        out.push_back("check " + check);
+    }
+    OPENMOO2_LOG_DEBUG("app", "waiting turn: {} steps, {} lines", r.steps.size(), out.size());
+    return out;
+}
+
+Expected<TurnRecord, std::string> parse_turn_record(std::span<const std::string> lines) {
+    TurnRecord r;
+    r.again = true;
+    std::size_t n = 0;
+    const auto bad = [&n](std::string_view what) {
+        return Unexpected<std::string>{std::format("waiting turn, line {}: {}", n, what)};
+    };
+    for (const std::string& line : lines) {
+        ++n;
+        const std::string_view all = line;
+        const std::size_t blank = all.find(' ');
+        const std::string_view word = all.substr(0, blank);
+        const std::string_view rest = blank == std::string_view::npos ? std::string_view{} : all.substr(blank + 1);
+        TurnStep* const battle =
+            !r.steps.empty() && r.steps.back().kind == TurnStep::Kind::battle ? &r.steps.back() : nullptr;
+        if (word == "options") {
+            const auto v = numbers<1>(rest);
+            if (!v || (*v)[0] < 0 || (*v)[0] > 0xFFFF) {
+                return bad("the switches are no number");
+            }
+            unpack_game_options(static_cast<std::uint16_t>((*v)[0]), r.options);
+        } else if (word == "switches") {
+            const auto v = numbers<kBattleSwitchFields.size()>(rest);
+            if (!v) {
+                return bad("the switches of the battle are no numbers");
+            }
+            for (std::size_t k = 0; k < v->size(); ++k) {
+                r.options.battle.*kBattleSwitchFields.at(k).field = v->at(k) != 0;
+            }
+        } else if (word == "council-winner") {
+            const auto v = numbers<1>(rest);
+            if (!v || (*v)[0] < -1 || (*v)[0] > 7) {
+                return bad("no empire");
+            }
+            r.council_winner = (*v)[0];
+        } else if (word == "invader-prices") {
+            r.invader_prices = parse_invader_prices(std::string{rest});
+            if (!r.invader_prices) {
+                return bad("not the invaders' tables");
+            }
+        } else if (word == "answer") {
+            const auto v = numbers<3>(rest);
+            if (!v) {
+                return bad("an answer needs three numbers");
+            }
+            r.steps.push_back({.question = (*v)[0], .answer = {(*v)[1], (*v)[2]}});
+        } else if (all == "drop") {
+            r.steps.push_back({.kind = TurnStep::Kind::drop});
+        } else if (all == "battle") {
+            r.steps.push_back({.kind = TurnStep::Kind::battle, .moves = std::make_shared<sim::TacticalMoves>()});
+        } else if (all == "given-up" && battle != nullptr) {
+            battle->given_up = true;
+        } else if (word == "camera" && battle != nullptr) {
+            const auto v = numbers<std::tuple_size_v<decltype(sim::TacticalMoves::camera)>>(rest);
+            if (!v) {
+                return bad("the view needs nine numbers");
+            }
+            battle->moves->camera = *v;
+        } else if (all == "told") {
+            r.told = true;
+        } else if (word == "check") {
+            if (rest.size() != kCheckDigits) {
+                return bad("the checksum has another length");
+            }
+            r.saved_check = rest;
+        } else if (battle == nullptr || !battle->moves->read(line)) {
+            return bad("unknown");
+        }
+    }
+    if (n == 0) {
+        return Unexpected<std::string>{"waiting turn: no lines"};
+    }
+    return r;
+}
+
+}  // namespace openmoo2::app
