@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q44",
+			"when": "now",
+			"issue": 538,
+			"title": "German game: are the old words of these menus German too?",
+			"asked": "2026-12-24",
+			"about": "The words painted on the original's buttons are English in every edition. The new buttons need words of our own.",
+			"options": [
+				{ "key": "a", "name": "All words German", "means": "The old and the new buttons of the game menu, main menu and options screen are German when the language is German." },
+				{ "key": "b", "name": "Only the new buttons German", "means": "The painted English words stay, with German ones between them." }
+			],
+			"recommend": "a",
+			"why": "Two languages side by side look like a mistake."
+		},
+		{
 			"id": "Q43",
 			"when": "now",
 			"issue": 539,
