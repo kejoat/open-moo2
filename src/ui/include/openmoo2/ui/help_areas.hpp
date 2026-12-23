@@ -15,6 +15,7 @@
 
 namespace openmoo2::ui {
 
+// One rectangle of a screen's help table with its record.
 struct HelpArea {
     std::int16_t record = -1;                     // of the help archive; -1 = not in use
     std::int16_t x1 = 0, y1 = 0, x2 = 0, y2 = 0;  // both corners belong to it
@@ -33,6 +34,7 @@ enum class HelpLook : std::uint8_t {
     information,  // the information screen
 };
 
+// A screen's help areas; `own` fields keep their click.
 struct ScreenHelp {
     std::vector<HelpArea> areas{};
     HelpLook look = HelpLook::plain;
@@ -62,6 +64,7 @@ inline constexpr std::int16_t kNamePrompt = 675;  // a star's name over the map
 inline constexpr std::int16_t kBannerChoice = 676;
 inline constexpr std::int16_t kAudience = 694;  // the whole scene while an answer or a list is open
 
+// The help areas of each screen and its boxes.
 [[nodiscard]] ScreenHelp main_menu();
 [[nodiscard]] ScreenHelp new_game(int tech_level);  // the three levels of the options screen from 0
 [[nodiscard]] ScreenHelp race_select();
