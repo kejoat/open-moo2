@@ -81,6 +81,23 @@ order was 6, 9, 12):
 2. **Story page:** the same studio with the story's picture on the monitor (`EVENTS.LBX` entry `kind + 2`, 36 pictures)
    and the story text at the bottom, centred. A click goes on (to the next intro page or back to the map).
 
+**When a click counts** (page loop 0x20400; *verified* 2026-12-23 in the running 1.31 with 169 clicks of a known length, #425): the pages wait for
+no sound, no animation and no fixed time. The loop makes one picture of the studio per two clock ticks (110 ms). In each pass it forgets every press it
+has not handled yet, looks **once** whether the left button is down, and draws. So a click between two looks is lost, and the pages seem to ignore the
+player:
+
+| button held | pages turned |
+|---|---|
+| 30 ms | 15 of 42 (36 %) |
+| 60 ms | 24 of 44 (55 %) |
+| 90 ms | 33 of 41 (80 %) |
+| 120 ms | 42 of 42 |
+
+A press that was seen turns the page when the button is let go, however long it is held; the studio goes on moving meanwhile. Enter turns the page;
+Escape, Tab, the space bar and the right button do nothing. *Classic* does the same (`NewsScreen::set_original_clicks`); the *Remake* turns the page
+at once with every click and key. In the recorded game that led to the question six clicks of 90 ms and one Escape were lost in a row; that so many
+fell between the looks is put down to a slow emulator (*hypothesis*).
+
 Text archive: entry = `4 x (kind + 2) + variant` (152 entries, a placeholder text for variants that do not exist);
 the archive letter follows the language of the data (E, F, G, I, S, P). 
 
