@@ -172,9 +172,10 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
                                                            save.players[viewer].raw[kPlayerGalacticLoreOffset] != 0);
     v.explored = (visited || sees_all) && !black_hole;
     v.monster_guard = visited && black_hole && star_record.raw[kStarSpecialOffset] == kGuardSpecial;
-    // The wormhole byte counts as a signed number: 0xFF (none) and every other value above 127 mean "no line".
+    // The wormhole byte counts as a signed number: 0xFF (none) and every other value above 127 mean "no line"; a larger
+    // Remake galaxy has stars above 127 (#475).
     const std::uint8_t partner = star_record.raw[kStarWormholeOffset];
-    if (partner < 128) {
+    if (partner < 128 || (partner != 0xFF && partner < save.star_count)) {
         v.wormhole = true;
         if (partner < save.star_count && partner < save.stars.size()) {
             v.wormhole_end_name = save.stars[partner].name;
