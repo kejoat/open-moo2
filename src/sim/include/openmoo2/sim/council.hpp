@@ -61,6 +61,7 @@ enum CouncilScreen : int {
     cs_done = 99
 };
 
+// The globals and the player table of a council meeting.
 struct CouncilState {
     RecordTable players{kPlayerRecord, kPlayerSlotCount};
     int num_players = 0;
@@ -97,6 +98,7 @@ struct CouncilState {
 inline constexpr std::size_t kCouncilCongratulations = 14;
 [[nodiscard]] std::vector<int> council_ceremony(Rng& rng, std::size_t voters);
 
+// The council over a state; diplomacy and screen work comes out as effects.
 class Council {
 public:
     // Runs an effect at once, where the original calls the routine: a vote changes what the next voters read.
@@ -113,6 +115,7 @@ public:
     [[nodiscard]] int ceil_votes(int population) const;
 
     // True when a council convenes this turn (and next_turn moves ahead).
+    // The steps of a meeting, in order, then the end-of-game check.
     [[nodiscard]] bool trigger();
     // Owner of the Orion planet: the five orbit slots of star 0 as (planet kind or -1, colony owner or -1).
     [[nodiscard]] static int orion_owner_of(const std::array<std::array<int, 2>, 5>& orbits);
