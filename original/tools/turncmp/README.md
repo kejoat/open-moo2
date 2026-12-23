@@ -68,6 +68,9 @@ took one pixel beside the recorded place, turns ended by a stray click (named as
 original keeps from turn to turn and no save holds. Now and then a lone ship of a computer empire also leaves a star it blocks, or stays,
 unlike ours: an unset byte on the original's stack decides it (`docs/re/original-bugs.md` U13). The save loaded fresh into the original gives our result.
 
+The replay waits as long as the recording did where that is more than five seconds (a bombardment plays on), and presses AUTO once per battle
+unless the recording shows that the button had gone out.
+
 A recording that ends at the main menu is no fault of the tool: the human has lost the last colony and the game is over (2026-12-23,
 two games; the remake ends in the same turn).
 

@@ -93,6 +93,50 @@ TEST_CASE("star system popup: orbit positions equal the values read from the run
     CHECK(later.frame < 32);
 }
 
+TEST_CASE("star system popup: a planet's field stands beside its picture, a belt counts along its whole orbit (#235)",
+          "[ui][popup]") {
+    // two recorded turns of the original: the pointer at (300, 300) is on the second planet, a click on (310, 306) hits
+    // nothing
+    ui::StarSystemPopupArt art;
+    const auto add = [&art](std::uint8_t orbit, std::uint8_t kind, render::Point corner, std::int32_t dim) {
+        ui::PopupPlanet p;
+        p.orbit = orbit;
+        p.kind = kind;
+        p.corner = corner;
+        p.dim = dim;
+        art.planets.push_back(p);
+    };
+    const render::Point box = ui::kArrivalReportOrigin;
+    add(0, 3, {270 - box.x, 215 - box.y}, 22);
+    add(2, 3, {281 - box.x, 277 - box.y}, 22);
+    add(4, 3, {298 - box.x, 305 - box.y}, 19);
+    const auto at = [&art](render::Point pos) {
+        return ui::popup_hover_at(art, ui::kArrivalReportOrigin, pos, {}).planet;
+    };
+    CHECK(at({300, 300}) == 1);
+    CHECK_FALSE(at({310, 306}));
+    CHECK(at({310, 307}) == 2);
+    CHECK(at({319, 326}) == 2);
+    CHECK_FALSE(at({320, 326}));
+    art.layout = ui::PopupLayout::leaders;
+    CHECK(at({310, 304}) == 2);
+    CHECK_FALSE(at({310, 324}));
+
+    art.layout = ui::PopupLayout::popup;
+    art.planets.clear();
+    add(4, 1, {29, 59}, 19);
+    CHECK_FALSE(at({300, 300}));
+    CHECK_FALSE(at({313, 305}));
+    CHECK(at({304, 308}) == 0);
+    CHECK(at({318 + 142, 238}) == 0);
+    CHECK(at({318, 238 - 75}) == 0);
+    CHECK_FALSE(at({318, 238}));
+    CHECK_FALSE(ui::popup_orbit_at({0, 0}));
+    CHECK_FALSE(ui::popup_orbit_at({20, 0}));
+    CHECK(ui::popup_orbit_at({46, 0}) == 0);
+    CHECK_FALSE(ui::popup_orbit_at({160, 0}));
+}
+
 TEST_CASE("star system popup: layers, ring piercing, palette and shading", "[ui][popup]") {
     const auto art = load(test_view(true), "popup-layers");
     REQUIRE(art->planets.size() == 3);
