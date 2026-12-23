@@ -404,7 +404,7 @@ void Setup::load_ship(int ship, int i) {
         }
     }
     special_devices(i);
-    OPENMOO2_LOG_TRACE("sim", "setup: record {} = ship {} of empire {}, hull {}, structure {}, marines {}", i, ship,
+    OPENMOO2_LOG_DEBUG("sim", "setup: record {} = ship {} of empire {}, hull {}, structure {}, marines {}", i, ship,
                        owner, S.u8(i, sf::hull_class), structure, S.u8(i, sf::marines));
 }
 
@@ -567,7 +567,7 @@ void Setup::load_colony(int colony, bool with_base) {
     } else if (building(kBStation8)) {
         kind = 8;
     }
-    OPENMOO2_LOG_TRACE("sim", "setup: planet slot of colony {} (empire {}): shield {}, {} weapon slots, base kind {}",
+    OPENMOO2_LOG_DEBUG("sim", "setup: planet slot of colony {} (empire {}): shield {}, {} weapon slots, base kind {}",
                        colony, owner, shield, k, kind);
     if (kind != -1 && with_base) {
         load_base(kind);
@@ -728,7 +728,7 @@ void Setup::load_base(int kind) {
     for (int k = 0; k < 4; ++k) {
         S.w16(i, sf::shield_facing + 2 * k, S.i16(i, sf::shield_max));
     }
-    OPENMOO2_LOG_TRACE("sim", "setup: orbital base of kind {} at record {}", kind, i);
+    OPENMOO2_LOG_DEBUG("sim", "setup: orbital base of kind {} at record {}", kind, i);
 }
 
 // 0x4D10E (a ship of hull class 0..4) and 0x4D18E (row 5, the fortress): a record of the extra star's defence. The

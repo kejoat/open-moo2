@@ -188,7 +188,7 @@ BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile)
         }
     }
     return res;
-    OPENMOO2_LOG_TRACE("sim", "beam: ship {} weapon {} at {} {}: damage {}, shields took {}, reflected {}", a, weapon,
+    OPENMOO2_LOG_DEBUG("sim", "beam: ship {} weapon {} at {} {}: damage {}, shields took {}, reflected {}", a, weapon,
                        at_missile != 0 ? "stack" : "ship", t, res.total, res.shield, res.reflected);
 }
 
@@ -490,7 +490,7 @@ void Combat::release_stasis(int i) {
         s_.ships.w8(i, sf::weapon(k, sf::w_shots), 0);
     }
     s_.ships.w8(i, sf::stasis_by, 0xFF);
-    OPENMOO2_LOG_TRACE("sim", "ship {} is released from stasis", i);
+    OPENMOO2_LOG_DEBUG("sim", "ship {} is released from stasis", i);
 }
 
 // Damage to ship t from one side (facing): shields, then armour and the systems. The planet slot goes to the
