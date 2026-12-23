@@ -24,7 +24,10 @@ constexpr std::array<std::int32_t, kSortCount> kOriginalWidth{50, 78, 42, 63, 66
 // In one row the last button and the row end before the field's frame.
 constexpr std::int32_t kRowWidth = 423;
 constexpr std::int32_t kLastWidth = 32;
-// The lit "name" picture: its ends are kept, the column after the left end fills the middle (no lettering there).
+// The lit "name" picture: its first columns are the bar's own frame and are left out (#499: a grey line beside the lit
+// button); the columns up to kEndLeft make the left end, the last of them fills the middle (no lettering there), the
+// right end is kept.
+constexpr std::int32_t kBarFrame = 4;
 constexpr std::int32_t kEndLeft = 8;
 constexpr std::int32_t kEndRight = 7;
 constexpr std::int32_t kLetterTop = 6;
@@ -53,9 +56,8 @@ render::Framebuffer8 button_on(const ColoniesListArt& art, std::uint8_t under, c
             const auto from = plate.pixels().row(y);
             const auto to = surface.pixels().row(y);
             for (std::int32_t x = 0; x < width; ++x) {
-                const std::int32_t source = x < kEndLeft             ? x
-                                            : x >= width - kEndRight ? right + x - (width - kEndRight)
-                                                                     : kEndLeft;
+                const std::int32_t source =
+                    x >= width - kEndRight ? right + x - (width - kEndRight) : std::min(x + kBarFrame, kEndLeft);
                 to[static_cast<std::size_t>(x)] = from[static_cast<std::size_t>(source)];
             }
         }

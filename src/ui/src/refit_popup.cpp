@@ -7,6 +7,7 @@
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/design_info.hpp"
 
@@ -157,7 +158,8 @@ using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 constexpr Colours kSetDim{0xF4, 0xF9, 0xF8, 0, 0, 0, 0, 0};
 constexpr Colours kSetNormal{0xF5, 0xFD, 0xFC, 0, 0, 0, 0, 0};
 constexpr Colours kSetBright{0xF4, 0x85, 0x84, 0, 0, 0, 0, 0};
-constexpr Colours kSetRed{0xF4, 0x85, 0x84, 0, 0, 0, 0, 0};
+constexpr Colours kSetRed{0xEC, 0xEF, 0xEE, 0, 0, 0, 0, 0};
+constexpr std::uint8_t kRefusalOutline = 0x50;
 
 // Outlined text in one colour set.
 render::TextStyle style_of(std::size_t font, const Colours& colours) {
@@ -167,6 +169,32 @@ render::TextStyle style_of(std::size_t font, const Colours& colours) {
     ts.outline_style = 1;
     ts.outline_colour = 0;
     return ts;
+}
+
+// Why a ship cannot be refitted, in its cell (#497): red in font 1, wrapped to the cell, every line centred and the
+// block centred in its height (the original's squeeze printer).
+void draw_refusal(Surface& surface, const render::FontSet& fonts, const render::Rect& cell, std::string_view text) {
+    render::ParagraphStyle style;
+    style.font = 1;
+    style.colours = {kSetRed, kSetRed, kSetRed};
+    style.outline_colour = kRefusalOutline;
+    const render::ParagraphLayout layout = render::squeeze_paragraph(fonts, style, text, cell.w, cell.h);
+    render::TextStyle ts = style_of(layout.style.font, kSetRed);
+    ts.outline_style = layout.style.outline_style;
+    ts.outline_colour = layout.style.outline_colour;
+    ts.hspace = layout.style.hspace;
+    std::int32_t y = cell.y + cell.h / 2 - layout.height() / 2;
+    for (const render::ParagraphLine& line : layout.lines) {
+        std::int32_t width = 0;
+        for (const render::ParagraphRun& run : line.runs) {
+            width = std::max(width, run.x + render::text_width(fonts, ts, run.text));
+        }
+        for (const render::ParagraphRun& run : line.runs) {
+            render::draw_text(surface.pixels(), fonts, ts, {cell.x + (cell.w - width) / 2 + run.x, y}, run.text,
+                              nullptr);
+        }
+        y += layout.pitch;
+    }
 }
 
 // Text at a place, centred or right-aligned.
@@ -261,9 +289,7 @@ void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim
             why = kEShortSpecialUnit;
         }
         if (why != 0) {
-            const std::string text = art.texts.e_string(why);
-            const render::TextStyle ts = style_of(2, kSetRed);
-            put_centred(surface, fonts, ts, cell.x + cell.w / 2, cell.y + cell.h / 2 - fonts.faces[2].height / 2, text);
+            draw_refusal(surface, fonts, cell, art.texts.e_string(why));
         }
     }
     // The pointed ship: a pulsing frame and its design's values.
@@ -272,12 +298,14 @@ void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim
         formats::Vga6Palette palette = surface.palette();
         palette[kPulseColour] = refit_pulse(state.frame);
         surface.set_palette(palette);
-        const render::Rect cell = refit_cell_rect(state.hover - static_cast<int>(state.first));
-        render::Framebuffer8& fb = surface.pixels();
-        fb.fill_rect({cell.x, cell.y, cell.w, 1}, kPulseColour);
-        fb.fill_rect({cell.x, cell.y + cell.h - 1, cell.w, 1}, kPulseColour);
-        fb.fill_rect({cell.x, cell.y, 1, cell.h}, kPulseColour);
-        fb.fill_rect({cell.x + cell.w - 1, cell.y, 1, cell.h}, kPulseColour);
+        if (state.outline) {
+            const render::Rect cell = refit_cell_rect(state.hover - static_cast<int>(state.first));
+            render::Framebuffer8& fb = surface.pixels();
+            fb.fill_rect({cell.x, cell.y, cell.w, 1}, kPulseColour);
+            fb.fill_rect({cell.x, cell.y + cell.h - 1, cell.w, 1}, kPulseColour);
+            fb.fill_rect({cell.x, cell.y, 1, cell.h}, kPulseColour);
+            fb.fill_rect({cell.x + cell.w - 1, cell.y, 1, cell.h}, kPulseColour);
+        }
         const sim::RefitShip& s = view.refit_ships[static_cast<std::size_t>(state.hover)];
         DesignInfoHeader header;
         std::string crew = art.texts.h_string(kHCrewFirst + std::min<std::size_t>(s.crew_level, 4));
@@ -384,7 +412,10 @@ RefitShipScreen::RefitShipScreen(std::shared_ptr<const sim::BuildScreenView> vie
 }
 
 void RefitShipScreen::draw(Surface& surface) {
-    draw_refit_ship_popup(surface, *art_, *view_, state_);
+    // No outline under a notice or a question, nor between the answer and the popup's end (#498).
+    RefitShipState shown = state_;
+    shown.outline = !covered() && !pending_;
+    draw_refit_ship_popup(surface, *art_, *view_, shown);
 }
 
 // Scrolls by one row of five; 15 cells are shown.
