@@ -8,11 +8,13 @@
 #include <limits>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Archive entries, places, colours and timings.
 constexpr std::string_view kScience = "SCIENCE.LBX";
 constexpr std::size_t kEntryPalette = 0, kEntryMonitor = 1, kEntryRoom = 2;
 constexpr char kFieldCode = '\x89', kTechnologyCode = '\x83', kRaceCode = '\x87';
@@ -43,6 +45,7 @@ constexpr std::size_t kOpenMonitorFrame = 5;
 // Without animations the original puts the application back to this picture before every pass, so it stands still.
 constexpr std::size_t kStillAppFrame = 18;
 
+// All frames of one picture.
 Expected<SpriteFrames, std::string> load_frames(Assets& assets, std::string_view archive, std::size_t entry) {
     auto picture = assets.picture(archive, entry);
     if (!picture) {
@@ -114,6 +117,7 @@ Expected<std::shared_ptr<const ScienceArt>, std::string> load_science_art(Assets
     const auto fail = [](const std::string& what) {
         return Unexpected<std::string>{"scene of a finished research field: " + what};
     };
+    // Scientist of the race, room, monitor and the base palette.
     const std::string scientist = std::format("SR_R{:X}_{}.LBX", race & 0xFF, words.spy ? "SP" : "SC");
     auto scientist_frames = load_frames(assets, scientist, 0);
     auto room = load_frames(assets, kScience, kEntryRoom);
@@ -131,6 +135,7 @@ Expected<std::shared_ptr<const ScienceArt>, std::string> load_science_art(Assets
     art->palette = (*base)->palette;
     art->scientist_palette = (*assets.picture(scientist, 0))->palette;
     art->monitor_loop = (*assets.picture(kScience, kEntryMonitor))->loop_frame;
+    // Animation and help text of every application.
     for (const std::uint16_t number : apps) {
         const int record = number & kLastAppNumber;
         const std::string archive = std::format("TANM_{:03}.LBX", record);
@@ -144,6 +149,7 @@ Expected<std::shared_ptr<const ScienceArt>, std::string> load_science_art(Assets
                              .title = std::move(help->title),
                              .text = std::move(help->text)});
     }
+    // The caption with its codes replaced by field, technology and race.
     auto names = assets.tech_names();
     auto caption = assets.language_message("BILLTEXT.LBX", words.message);
     auto fonts = assets.fonts();
@@ -167,12 +173,15 @@ Expected<std::shared_ptr<const ScienceArt>, std::string> load_science_art(Assets
     return std::shared_ptr<const ScienceArt>{std::move(art)};
 }
 
+// The scene after a finished research field.
 ScienceScreen::ScienceScreen(std::shared_ptr<const ScienceArt> art, bool animations, std::function<Transition()> done)
     : art_(std::move(art)), animations_(animations), done_(std::move(done)), panel_(kPanel), fade_(kFadePasses) {
     next_scientist_frame();
     pass();
+    OPENMOO2_LOG_DEBUG("ui", "research scene: opened with {} applications, animations {}", art_ ? art_->apps.size() : std::size_t{0}, animations_);
 }
 
+// The scientist's next picture; it stays without animations.
 void ScienceScreen::next_scientist_frame() {
     if (!art_ || art_->scientist.empty() || (!animations_ && scientist_frame_ > 0)) {
         return;
@@ -181,6 +190,7 @@ void ScienceScreen::next_scientist_frame() {
     scientist_frame_ = (scientist_frame_ + 1) % art_->scientist.size();
 }
 
+// Title and text of the application on the monitor's panel.
 void ScienceScreen::make_panel() {
     panel_.fill(0);
     const ScienceApp& app = art_->apps[app_];
@@ -195,7 +205,9 @@ void ScienceScreen::make_panel() {
                  art_->fonts->faces[kTextFont].height + 1);
 }
 
+// Starts an application: first picture and a fresh text effect.
 void ScienceScreen::show_app(std::size_t app) {
+    OPENMOO2_LOG_TRACE("ui", "research scene: application {} of {}", app + 1, art_->apps.size());
     app_ = app;
     app_frame_ = 0;
     make_panel();
@@ -272,16 +284,20 @@ void ScienceScreen::pass() {
     }
 }
 
+// A key or click goes on to the next application.
 Transition ScienceScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down ||
         (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left)) {
+        OPENMOO2_LOG_DEBUG("ui", "research scene: next asked for");
         next_ = stage_ == Stage::show;
     }
     return Transition::stay();
 }
 
+// Leaves when done, else one pass per tick of the original's clock.
 Transition ScienceScreen::tick() {
     if (stage_ == Stage::done) {
+        OPENMOO2_LOG_DEBUG("ui", "research scene: done");
         return done_ ? done_() : Transition::pop();
     }
     // One pass per tick of the original's 18.2 Hz clock (the screen clock runs at 60 Hz).
@@ -294,6 +310,7 @@ Transition ScienceScreen::tick() {
     return Transition::stay();
 }
 
+// Scientist, room, application, monitor, then the text with its effect and the caption.
 void ScienceScreen::draw(Surface& surface) {
     surface.clear_clip();
     if (!art_) {

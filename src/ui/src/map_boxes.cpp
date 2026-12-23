@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
@@ -12,6 +13,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Archive entries, button places and text stops of the boxes.
 constexpr std::string_view kPopupArchive = "MAINPUPS.LBX";
 constexpr std::size_t kTaxFrameEntry = 69;
 constexpr std::size_t kTaxRateEntry = 62;  // six pictures
@@ -39,6 +41,7 @@ constexpr std::size_t kTitleFont = 5;
 constexpr std::int32_t kTitleSpacing = 2;
 constexpr std::int32_t kTitleWidthMost = 380;
 
+// Which inputs count.
 bool closes(const InputEvent& event) {
     return event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down;
 }
@@ -51,6 +54,7 @@ bool is_right_click(const InputEvent& event) {
 
 using Frames = std::array<std::shared_ptr<const render::Sprite>, 2>;
 
+// Both frames of a button of the popup archive.
 Expected<Frames, std::string> frames_of(Assets& assets, std::size_t entry) {
     Frames out{};
     for (std::size_t frame = 0; frame < out.size(); ++frame) {
@@ -63,12 +67,14 @@ Expected<Frames, std::string> frames_of(Assets& assets, std::size_t entry) {
     return out;
 }
 
+// Draws a picture that may be missing.
 void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& sprite, render::Point at) {
     if (sprite) {
         surface.draw(*sprite, at);
     }
 }
 
+// Height of a printed paragraph without the empty row below it.
 // Height of a printed paragraph without the empty row below its last line.
 std::int32_t printed_height(const render::ParagraphLayout& layout) {
     return static_cast<std::int32_t>(layout.lines.size()) * layout.pitch - 1;
@@ -78,6 +84,7 @@ std::int32_t printed_height(const render::ParagraphLayout& layout) {
 
 // ---- the tax box ------------------------------------------------------------------------------------------------
 
+// The tax box: frame, six rate buttons and ACCEPT.
 Expected<std::shared_ptr<const TaxBoxArt>, std::string> load_tax_box_art(Assets& assets) {
     auto art = std::make_shared<TaxBoxArt>();
     auto frame = assets.sprite(kPopupArchive, kTaxFrameEntry);
@@ -100,6 +107,7 @@ Expected<std::shared_ptr<const TaxBoxArt>, std::string> load_tax_box_art(Assets&
     return std::shared_ptr<const TaxBoxArt>{std::move(art)};
 }
 
+// The fields of the six rates and ACCEPT.
 namespace {
 std::vector<render::Rect> tax_buttons() {
     std::vector<render::Rect> rects(kTaxChoiceFields.begin(), kTaxChoiceFields.end());
@@ -108,17 +116,22 @@ std::vector<render::Rect> tax_buttons() {
 }
 }  // namespace
 
+// The box over the map that sets the tax rate.
 TaxBoxScreen::TaxBoxScreen(std::shared_ptr<const TaxBoxArt> art, int percent, Choose choose)
-    : art_(std::move(art)), percent_(percent), choose_(std::move(choose)), buttons_(tax_buttons()) {}
+    : art_(std::move(art)), percent_(percent), choose_(std::move(choose)), buttons_(tax_buttons()) {
+    OPENMOO2_LOG_DEBUG("ui", "tax box: opened at {} percent", percent_);
+}
 
 ClickSound TaxBoxScreen::click_sound(render::Point at) const {
     return buttons_.at(at) ? ClickSound::button : ClickSound::none;
 }
 
+// A rate takes effect at once, unless the caller refuses it.
 void TaxBoxScreen::pick(std::size_t choice) {
     const int percent = static_cast<int>(choice) * 10;
     if (!choose_ || choose_(percent)) {
         percent_ = percent;
+        OPENMOO2_LOG_DEBUG("ui", "tax box: rate now {} percent", percent_);
     }
 }
 
@@ -138,8 +151,10 @@ std::vector<HeldButton> TaxBoxScreen::held_buttons() const {
     return out;
 }
 
+// Escape and ACCEPT close; digits and buttons choose a rate.
 Transition TaxBoxScreen::handle(const InputEvent& event) {
     if (is_key(event, Key::escape)) {
+        OPENMOO2_LOG_DEBUG("ui", "tax box: closed by Escape");
         return Transition::pop();
     }
     if (is_key(event, Key::character) && event.character >= '0' &&
@@ -152,6 +167,7 @@ Transition TaxBoxScreen::handle(const InputEvent& event) {
     }
     if (const auto button = buttons_.handle(event)) {
         if (*button == kTaxChoices) {
+            OPENMOO2_LOG_DEBUG("ui", "tax box: closed by accept");
             return Transition::pop();
         }
         pick(*button);
@@ -174,6 +190,7 @@ void TaxBoxScreen::draw(Surface& surface) {
 
 // ---- the freighter box ------------------------------------------------------------------------------------------
 
+// The freighter box in the colours of the screen below.
 Expected<std::shared_ptr<const FreighterBoxArt>, std::string> load_freighter_box_art(
     Assets& assets, const formats::Vga6Palette& screen_palette) {
     auto art = std::make_shared<FreighterBoxArt>();
@@ -202,11 +219,14 @@ Expected<std::shared_ptr<const FreighterBoxArt>, std::string> load_freighter_box
     return std::shared_ptr<const FreighterBoxArt>{std::move(art)};
 }
 
+// The box that asks for a number of freighters.
 FreighterBoxScreen::FreighterBoxScreen(std::shared_ptr<const FreighterBoxArt> art, Options options, Done done)
     : art_(std::move(art)),
       options_(std::move(options)),
       done_(std::move(done)),
-      buttons_(std::vector<render::Rect>(kFreighterButtons.begin(), kFreighterButtons.end())) {}
+      buttons_(std::vector<render::Rect>(kFreighterButtons.begin(), kFreighterButtons.end())) {
+    OPENMOO2_LOG_DEBUG("ui", "freighter box: opened, at most {}", options_.most);
+}
 
 ClickSound FreighterBoxScreen::click_sound(render::Point at) const {
     if (buttons_.at(at)) {
@@ -215,6 +235,7 @@ ClickSound FreighterBoxScreen::click_sound(render::Point at) const {
     return kFreighterSlider.contains(at) ? ClickSound::field : ClickSound::none;
 }
 
+// The value stays in 0 .. most.
 void FreighterBoxScreen::set_value(int value) noexcept {
     value_ = std::clamp(value, 0, std::max(options_.most, 0));
 }
@@ -236,9 +257,11 @@ std::vector<HeldButton> FreighterBoxScreen::held_buttons() const {
     return out;
 }
 
+// Esc and CANCEL leave, plus and minus and the bar change the number, ACCEPT hands it on.
 Transition FreighterBoxScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down) {
         if (event.key == Key::escape) {
+            OPENMOO2_LOG_DEBUG("ui", "freighter box: cancelled by Escape");
             return Transition::pop();
         }
         if (event.key == Key::character && (event.character == '+' || event.character == '-')) {
@@ -272,8 +295,10 @@ Transition FreighterBoxScreen::handle(const InputEvent& event) {
                 set_value(value_ + 1);
                 break;
             case 2:
+                OPENMOO2_LOG_DEBUG("ui", "freighter box: cancelled");
                 return Transition::pop();
             default:
+                OPENMOO2_LOG_DEBUG("ui", "freighter box: accepted {}", value_);
                 return done_ ? done_(value_) : Transition::pop();
         }
     }
@@ -288,6 +313,7 @@ void FreighterBoxScreen::draw(Surface& surface) {
     draw_sprite(surface, art_->box, kFreighterBoxAt);
     const render::FontSet& fonts = *art_->fonts;
 
+    // The question, then the three numbers and the marker on the bar.
     render::TextStyle text_style = options_.text_style;
     text_style.outline_slot0.reset();
     render::ParagraphStyle paragraph;
@@ -332,6 +358,7 @@ void FreighterBoxScreen::draw(Surface& surface) {
 
 // ---- text boxes over the map --------------------------------------------------------------------------------------
 
+// A titled text box over the map.
 SummaryBoxScreen::SummaryBoxScreen(std::shared_ptr<const NoticeBoxArt> art,
                                    std::shared_ptr<const render::FontSet> fonts, std::string title, std::string text,
                                    std::uint8_t text_base)
@@ -341,6 +368,7 @@ SummaryBoxScreen::SummaryBoxScreen(std::shared_ptr<const NoticeBoxArt> art,
       text_(std::move(text)),
       text_base_(text_base) {}
 
+// Any key or left click closes.
 Transition SummaryBoxScreen::handle(const InputEvent& event) {
     return closes(event) && !is_right_click(event) ? Transition::pop() : Transition::stay();
 }

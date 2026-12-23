@@ -35,6 +35,7 @@ inline constexpr std::array<render::Rect, kTaxChoices> kTaxChoiceFields{{{147, 1
                                                                          {357, 198, 44, 22}}};
 inline constexpr render::Rect kTaxAcceptField{237, 254, 73, 19};
 
+// Pictures and words of the tax box.
 struct TaxBoxArt {
     std::shared_ptr<const render::Sprite> frame{};                                          // 640 x 480, with the title
     std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, kTaxChoices> rates{};  // free / chosen
@@ -76,6 +77,7 @@ inline constexpr render::Point kFreighterBoxAt{175, 137};
 inline constexpr render::Rect kFreighterTextArea{194, 156, 252, 92};  // the text stands in the middle of it
 inline constexpr render::Rect kFreighterSlider{212, 286, 207, 13};
 
+// Picture and buttons of the freighter box.
 struct FreighterBoxArt {
     std::shared_ptr<const render::Sprite> box{};  // in the colours of the map's palette
     // less, more, CANCEL, ACCEPT: normal / pressed
