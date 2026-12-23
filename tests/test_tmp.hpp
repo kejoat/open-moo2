@@ -20,10 +20,12 @@
 namespace openmoo2::test {
 
 namespace detail {
+// The scratch roots made by this process.
 inline std::vector<std::filesystem::path>& roots() {
     static std::vector<std::filesystem::path> r;
     return r;
 }
+// Removes them; runs at exit.
 inline void remove_roots() {
     std::error_code ec;
     for (const auto& r : roots()) {

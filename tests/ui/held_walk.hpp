@@ -15,6 +15,7 @@
 
 namespace openmoo2::test {
 
+// A screen that only offers the given held buttons and records the events that reach it.
 class HeldProbe final : public ui::Screen {
 public:
     HeldProbe(std::vector<ui::HeldButton> buttons, std::vector<ui::InputEvent>& events)

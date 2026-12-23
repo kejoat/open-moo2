@@ -24,6 +24,7 @@
 
 namespace openmoo2::test {
 
+// A 640 pixel wide bar of one colour.
 inline Bytes bar_picture(std::uint16_t h, std::uint8_t colour) {
     RleFrame f(0);
     for (std::uint16_t r = 0; r < h; ++r) {
@@ -35,6 +36,7 @@ inline Bytes bar_picture(std::uint16_t h, std::uint8_t colour) {
     return make_picture(640, h, {f.done()});
 }
 
+// A rectangle of one colour.
 inline Bytes solid_picture(std::uint16_t w, std::uint16_t h, std::uint8_t colour) {
     RleFrame f(0);
     for (std::uint16_t r = 0; r < h; ++r) {
@@ -46,6 +48,7 @@ inline Bytes solid_picture(std::uint16_t w, std::uint16_t h, std::uint8_t colour
     return make_picture(w, h, {f.done()});
 }
 
+// Writes the data folder described above and returns it.
 inline std::filesystem::path make_colony_data(const std::string& name) {
     const std::filesystem::path dir = unique_root(name);
     std::filesystem::create_directories(dir);

@@ -19,6 +19,7 @@
 
 namespace openmoo2::test {
 
+// Enough made-up star names and fonts for the largest galaxy.
 inline sim::GalaxyInputs synthetic_inputs() {
     sim::GalaxyInputs in;
     for (int i = 0; i < 829; ++i) {
@@ -43,6 +44,7 @@ inline sim::GalaxyInputs synthetic_inputs() {
     return in;
 }
 
+// The program's own rule tables from data/rules.
 inline const content::GameRules& rules() {
     static const content::GameRules r = [] {
         auto loaded = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
@@ -52,6 +54,7 @@ inline const content::GameRules& rules() {
     return r;
 }
 
+// Neutral race picks for 13 races, with a little variety.
 inline std::vector<sim::PickBlock> plain_picks() {
     std::vector<sim::PickBlock> picks(13);
     for (std::size_t r = 0; r < picks.size(); ++r) {
@@ -60,6 +63,7 @@ inline std::vector<sim::PickBlock> plain_picks() {
     return picks;
 }
 
+// Everything build_new_game_save needs for the given settings, seed and human players.
 inline save::NewGameStateInput make_input(const sim::NewGameSettings& s, std::uint32_t seed,
                                           const std::vector<sim::PickBlock>& picks,
                                           std::span<const sim::HumanSetup> humans) {
@@ -114,12 +118,14 @@ inline save::NewGameStateInput make_input(const sim::NewGameSettings& s, std::ui
     return in;
 }
 
+// The same with one human player (race 5, banner 0).
 inline save::NewGameStateInput make_input(const sim::NewGameSettings& s, std::uint32_t seed,
                                           const std::vector<sim::PickBlock>& picks) {
     const sim::HumanSetup human{.race = 5, .banner = 0};
     return make_input(s, seed, picks, std::span{&human, 1});
 }
 
+// The same from number of players, galaxy size and tech level.
 inline save::NewGameStateInput make_input(std::uint8_t players, std::uint8_t size, std::uint8_t tech,
                                           std::uint32_t seed) {
     sim::NewGameSettings s;

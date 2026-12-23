@@ -25,10 +25,12 @@ inline ResearchRules classic_research_rules() {
     return *rules;
 }
 
+// Value of one lower case hex digit.
 inline int hex_digit(char c) {
     return c <= '9' ? c - '0' : c - 'a' + 10;
 }
 
+// The research state of one generated case.
 inline ResearchState make_research_state(const research_cases::Case& c) {
     ResearchState s;
     s.num_players = static_cast<int>(c.records.size());

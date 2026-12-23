@@ -26,6 +26,7 @@ inline AiRules classic_ai_rules() {
     return *rules;
 }
 
+// The economy state of one generated case: sparse bytes written over empty tables.
 inline EconomyState make_ai_state(const ai_cases::Case& c) {
     EconomyState s;
     init_base(s);
@@ -47,6 +48,7 @@ inline EconomyState make_ai_state(const ai_cases::Case& c) {
     return s;
 }
 
+// Value of one lower case hex digit.
 inline int hex_nibble(char ch) {
     return ch <= '9' ? ch - '0' : ch - 'a' + 10;
 }

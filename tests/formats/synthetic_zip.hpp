@@ -27,6 +27,7 @@ inline void put32(std::vector<std::uint8_t>& v, std::uint32_t x) {
     put16(v, x >> 16);
 }
 
+// The whole archive; `crc_xor` falsifies the stored checksum of every entry.
 inline std::vector<std::uint8_t> build_zip(const std::vector<ZipItem>& items, std::uint32_t crc_xor = 0) {
     std::vector<std::uint8_t> out;
     std::vector<std::uint8_t> central;

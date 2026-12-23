@@ -8,15 +8,18 @@
 
 namespace openmoo2::sim::dip_cases {
 
+// Bytes of a record at an offset, as hex.
 struct Chunk {
     std::uint16_t off;
     const char* hex;
 };
+// One changed byte expected in a player record.
 struct Diff {
     std::uint8_t player;
     std::uint16_t off;
     std::uint8_t value;
 };
+// One operation: what to call and what the model did.
 struct Op {
     int code;
     std::vector<std::int64_t> args;
@@ -26,6 +29,7 @@ struct Op {
     std::vector<Diff> diffs;
     std::vector<std::vector<std::int64_t>> effects;  // {kind, a, b}
 };
+// A world and the operations run on it.
 struct Case {
     const char* name;
     int difficulty;

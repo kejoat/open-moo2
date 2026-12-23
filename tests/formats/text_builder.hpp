@@ -36,6 +36,7 @@ inline formats::Bytes make_diplomacy(std::uint8_t flag, const std::vector<std::s
 
 // RIFF/WAVE, PCM, with optional extra chunks after the data.
 inline formats::Bytes make_wav(std::uint16_t channels, std::uint32_t rate, std::uint16_t bits, std::size_t data_bytes,
+                               // A RIFF WAVE entry with a format and a data chunk; `extra` goes in between.
                                const formats::Bytes& extra = {}) {
     formats::Bytes body = bytes_of("WAVE");
     const formats::Bytes fmt_tag = bytes_of("fmt ");

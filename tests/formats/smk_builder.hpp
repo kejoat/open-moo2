@@ -10,6 +10,7 @@
 
 namespace openmoo2::tests::smk {
 
+// Bits in the order the decoder reads them: least significant first.
 class BitWriter {
 public:
     void bit(std::uint32_t b) {
@@ -32,6 +33,7 @@ private:
     std::size_t used_ = 0;
 };
 
+// One Huffman tree of the file header, as the list of its leaves.
 struct Tree {
     std::vector<std::uint32_t> leaves;  // empty: absent tree
     bool wide = false;                  // 16-bit leaves
@@ -94,6 +96,7 @@ struct Tree {
     }
 };
 
+// The four trees every file declares, with a one-leaf default each.
 struct Trees {
     Tree mmap{.leaves = {0}, .wide = true};
     Tree mclr{.leaves = {0}, .wide = true};
@@ -101,6 +104,7 @@ struct Trees {
     Tree type{.leaves = {0}, .wide = true};
 };
 
+// The packed tree block of the header; `bad_closing_bit` damages it on purpose.
 inline std::vector<std::uint8_t> tree_block(const Trees& t, bool bad_closing_bit = false) {
     BitWriter bw;
     for (const Tree* tree : {&t.mmap, &t.mclr, &t.full, &t.type}) {
@@ -166,12 +170,14 @@ inline std::vector<std::uint8_t> audio_chunk(bool stereo, const std::vector<std:
     return out;
 }
 
+// One frame: optional palette record and audio chunks; the rest of the frame is the video data.
 struct FrameSpec {
     std::vector<std::uint8_t> palette{};             // record without the length byte; empty = no palette record
     std::vector<std::vector<std::uint8_t>> audio{};  // chunks including their length field, tracks 0..
     std::vector<std::uint8_t> video{};
 };
 
+// The header fields and the frames of a whole file.
 struct FileSpec {
     std::uint32_t width = 8;
     std::uint32_t height = 8;
@@ -183,6 +189,7 @@ struct FileSpec {
     char signature[5] = {'S', 'M', 'K', '2', 0};
 };
 
+// Serialises a file as the player expects it.
 inline std::vector<std::uint8_t> build(const FileSpec& f) {
     std::vector<std::uint8_t> out;
     const auto put32 = [&](std::uint32_t v) {

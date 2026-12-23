@@ -11,6 +11,7 @@
 
 namespace openmoo2::sim::test {
 
+// `hs` picks one set of answers of the stand-ins.
 inline void set_fixed_event_hooks(EventWorld& s, int hs) {
     s.hooks.tech_choices = [hs](int p) {
         std::vector<int> out;

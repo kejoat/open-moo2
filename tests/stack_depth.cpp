@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The measurement behind stack_depth.hpp.
 #include "stack_depth.hpp"
 
 #ifdef _WIN32

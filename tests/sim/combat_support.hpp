@@ -41,6 +41,7 @@ inline CombatRules classic_combat_rules() {
     return *rules;
 }
 
+// Splits at `sep`.
 inline std::vector<std::string> split(const std::string& s, char sep) {
     std::vector<std::string> out;
     std::string cur;
@@ -51,6 +52,7 @@ inline std::vector<std::string> split(const std::string& s, char sep) {
     return out;
 }
 
+// The numbers of a separated list; empty items are skipped.
 inline std::vector<std::int64_t> numbers(const std::string& s, char sep = ',') {
     std::vector<std::int64_t> out;
     for (const auto& p : split(s, sep)) {
@@ -61,6 +63,7 @@ inline std::vector<std::int64_t> numbers(const std::string& s, char sep = ',') {
     return out;
 }
 
+// The key=value items of one case string.
 struct ParsedCase {
     std::map<std::string, std::string> kv;
     [[nodiscard]] std::string get(const std::string& k) const {
@@ -78,6 +81,7 @@ inline ParsedCase parse_case(const char* text) {
     return c;
 }
 
+// Value of one lower case hex digit.
 inline int hex_digit(char ch) {
     return ch <= '9' ? ch - '0' : ch - 'a' + 10;
 }
@@ -95,6 +99,7 @@ inline void apply_runs(std::vector<std::uint8_t>& bytes, const std::string& runs
     }
 }
 
+// The table of the state with the case files' table id (see the head comment).
 inline RecordTable& table_of(CombatState& s, int id) {
     switch (id) {
         case 0:
@@ -122,6 +127,7 @@ struct CaseWorld {
     std::string mode;
 };
 
+// Sets the hooks of the combat code to the same fixed stand-ins the model uses (range band, bearing and so on).
 inline void wire(Combat& c, CaseWorld& w) {
     const int band = static_cast<int>(w.params["band"]);
     const int bearing = static_cast<int>(w.params["bearing"]);
@@ -229,6 +235,7 @@ inline void wire_strategic(Combat& c, CaseWorld& w) {
 
 using Ret = std::vector<std::int64_t>;
 
+// Calls the operation named in a case with its arguments and collects results and errors.
 inline Ret run_op(Combat& c, const std::string& op, const std::vector<std::int64_t>& a) {
     const auto I = [&a](std::size_t k) { return static_cast<int>(a.at(k)); };
     Ret r;

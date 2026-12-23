@@ -82,6 +82,7 @@ inline formats::Bytes single_pixel_screen(std::uint16_t x, std::uint16_t y, std:
     return make_picture(640, 480, {RleFrame(y).run(x, {colour}).done()});
 }
 
+// Writes the data folder described above and returns it.
 inline std::filesystem::path make_galaxy_data(const std::string& name) {
     const std::filesystem::path dir = unique_root(name);
     std::filesystem::create_directories(dir);

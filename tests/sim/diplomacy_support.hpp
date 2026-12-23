@@ -17,6 +17,7 @@
 
 namespace openmoo2::sim::test {
 
+// Diplomacy rules together with the research rules they read.
 struct DipRules {
     DiplomacyRules dip;
     ResearchRules research;
@@ -33,10 +34,12 @@ inline DipRules classic_diplomacy_rules() {
     return {*dip, *research};
 }
 
+// Value of one lower case hex digit.
 inline int hex_digit_d(char c) {
     return c <= '9' ? c - '0' : c - 'a' + 10;
 }
 
+// Writes a case's sparse hex chunks into one record of a table.
 inline void load_chunks(RecordTable& table, int record, const std::vector<dip_cases::Chunk>& chunks) {
     for (const auto& chunk : chunks) {
         const std::string h = chunk.hex;
@@ -69,6 +72,7 @@ inline DiplomacyHooks make_hooks(const std::vector<std::int64_t>& hk) {
     return h;
 }
 
+// The diplomacy state of one generated case.
 inline DiplomacyState make_dip_state(const dip_cases::Case& c) {
     DiplomacyState s;
     s.core.num_players = c.players;
@@ -84,6 +88,7 @@ inline DiplomacyState make_dip_state(const dip_cases::Case& c) {
     return s;
 }
 
+// What one operation returned, for the comparison with the model.
 struct DipOutcome {
     std::vector<std::int64_t> out{};
 };
