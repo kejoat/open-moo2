@@ -386,6 +386,12 @@ public:
     // The top-left corner of a fleet's icon on the map; nullopt for a fleet without one.
     [[nodiscard]] std::optional<render::Point> icon_position(std::size_t icon) const;
     [[nodiscard]] const sim::GalaxyView& view() const noexcept { return view_; }
+    [[nodiscard]] render::Size icon_size(std::size_t icon) const;  // of its picture at this zoom
+    // Marks a star and a fleet as the pointer does while it is on none (the tutorial, #527); nullopt = no longer.
+    void point_out(std::optional<std::size_t> star, std::optional<std::size_t> fleet) noexcept {
+        pointed_star_ = star;
+        pointed_fleet_ = fleet;
+    }
     // Replaces the galaxy view after an order changed the ships.
     void set_view(sim::GalaxyView view) {
         view_ = std::move(view);
@@ -442,6 +448,8 @@ private:
     FleetHandler fleet_handler_{};
     std::optional<TripLine> trip_{};
     std::optional<std::size_t> selected_{};
+    std::optional<std::size_t> pointed_star_{};  // point_out
+    std::optional<std::size_t> pointed_fleet_{};
     // Marks the selected fleet in the view.
     void apply_selection() {
         for (std::size_t i = 0; i < view_.fleets.size(); ++i) {

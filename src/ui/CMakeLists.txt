@@ -76,6 +76,7 @@ openmoo2_add_module(ui
         src/comfort_keys.cpp
         src/comfort_layer.cpp
         src/tutorial_layer.cpp
+        src/tutorial_marks.cpp
         src/key_help_screen.cpp
         src/fleet_figures.cpp
         src/fleet_marks.cpp

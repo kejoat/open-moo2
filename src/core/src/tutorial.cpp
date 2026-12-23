@@ -8,7 +8,7 @@
 namespace openmoo2 {
 namespace {
 
-// The steps with their English and German text and, per screen, what is framed.
+// The steps with their English and German text and, per screen, what is marked.
 using P = TutorialPlace;
 using S = TutorialStep;
 
@@ -18,17 +18,17 @@ constexpr std::array<TutorialEntry, kTutorialSteps> kSteps{{
      "Willkommen. Beginne ein neues Spiel. Für das erste eignen sich eine kleine Galaxie und eine leichte Stufe.",
      {{{"main-menu", P::new_game}}}},
     {S::look,
-     "This is the galaxy. Your home star is framed. Click it to see its planets, then close the box.",
-     "Das ist die Galaxie. Dein Heimatstern ist umrahmt. Klicke ihn an, um seine Planeten zu sehen, und schließe "
+     "This is the galaxy. Your home star is marked. Click it to see its planets, then close the box.",
+     "Das ist die Galaxie. Dein Heimatstern ist markiert. Klicke ihn an, um seine Planeten zu sehen, und schließe "
      "das Fenster wieder.",
      {{{"galaxy-map", P::home_star}}}},
     {S::research,
-     "Your scientists need a goal. Click the framed research figure and choose a project.",
-     "Deine Wissenschaft braucht ein Ziel. Klicke die umrahmte Forschungsanzeige an und wähle ein Projekt.",
+     "Your scientists need a goal. Click the glowing research figure and choose a project.",
+     "Deine Wissenschaft braucht ein Ziel. Klicke die leuchtende Forschungsanzeige an und wähle ein Projekt.",
      {{{"galaxy-map", P::research}}}},
     {S::build,
-     "Open your colonies and click a colony's name. There press the framed button and choose what to build.",
-     "Öffne deine Kolonien und klicke den Namen einer Kolonie an. Drücke dort den umrahmten Knopf und wähle, was "
+     "Open your colonies and click a colony's name. There press the glowing button and choose what to build.",
+     "Öffne deine Kolonien und klicke den Namen einer Kolonie an. Drücke dort den leuchtenden Knopf und wähle, was "
      "gebaut wird.",
      {{{"galaxy-map", P::colonies_entry}, {"colonies-list", P::colony_names}, {"colony", P::colony_item}}}},
     {S::colonists,
@@ -47,8 +47,8 @@ constexpr std::array<TutorialEntry, kTutorialSteps> kSteps{{
      "kann einige Züge dauern.",
      {{{"galaxy-map", P::colony_fleet}, {"fleet-panel", P::none}}}},
     {S::turn,
-     "When all orders are given, end the turn with the framed button. Then production and ships move on.",
-     "Sind alle Befehle erteilt, beende den Spielzug mit dem umrahmten Knopf. Dann gehen Bau und Flüge weiter.",
+     "When all orders are given, end the turn with the glowing button. Then production and ships move on.",
+     "Sind alle Befehle erteilt, beende den Spielzug mit dem leuchtenden Knopf. Dann gehen Bau und Flüge weiter.",
      {{{"galaxy-map", P::turn_button}}}},
     {S::talk,
      "You have met another empire. Open this screen and ask for an audience.",

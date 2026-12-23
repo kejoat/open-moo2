@@ -83,6 +83,31 @@ private:
 
 }  // namespace
 
+TEST_CASE("map marks: a star or fleet pointed out is marked like under the pointer, until it ends", "[ui][galaxy]") {
+    ui::GalaxyMapScreen map(
+        small_view({star_at(100, 100, "A", sim::NameTone::owner, 0), star_at(300, 300, "B", sim::NameTone::owner, 0)}),
+        ui::MapViewport::whole_galaxy(15, 1), nullptr);
+    ui::InputEvent away;
+    away.type = ui::InputEvent::Type::mouse_move;
+    away.pos = {600, 470};
+    (void)map.handle(away);
+    (void)map.tick();
+    CHECK_FALSE(map.viewport().marks.hover_star);
+    map.point_out(1, std::nullopt);
+    (void)map.tick();
+    CHECK(map.viewport().marks.hover_star == 1U);
+    // The pointer comes first.
+    away.pos = map.viewport().to_screen(100, 100);
+    (void)map.handle(away);
+    (void)map.tick();
+    CHECK(map.viewport().marks.hover_star == 0U);
+    away.pos = {600, 470};
+    (void)map.handle(away);
+    map.point_out(std::nullopt, std::nullopt);
+    (void)map.tick();
+    CHECK_FALSE(map.viewport().marks.hover_star);
+}
+
 TEST_CASE("map marks: the brightness of a marked name goes up and down with every name drawn", "[ui][galaxy]") {
     ui::MapMarks marks;
     std::vector<int> names;

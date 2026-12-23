@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The marks of the tutorial (#527): the game's own means for every kind of place, never a closed frame, still with calm
+// pictures, found without colour. No game data, but for the last test.
+#include "openmoo2/ui/tutorial_marks.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <memory>
+
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/tutorial_layer.hpp"
+
+using namespace openmoo2;
+using Kind = ui::TutorialMarkKind;
+
+namespace {
+
+constexpr render::Rect kPlace{100, 100, 60, 24};
+
+// The accessibility switches for one test.
+struct Access {
+    explicit Access(bool calm, bool signs) {
+        AccessSettings switches;
+        switches.calm = calm;
+        switches.signs = signs;
+        ui::set_access_look(switches, Language::english);
+    }
+    ~Access() { ui::set_access_look({}, Language::english); }
+    Access(const Access&) = delete;
+    Access& operator=(const Access&) = delete;
+    Access(Access&&) = delete;
+    Access& operator=(Access&&) = delete;
+};
+
+// A grey ramp as the palette and a picture that is dark ground (colour 5) with something of colour 30 in the place.
+ui::Surface screen() {
+    ui::Surface s;
+    formats::Vga6Palette grey{};
+    for (std::size_t i = 0; i < grey.size(); ++i) {
+        const auto v = static_cast<std::uint8_t>(std::min<std::size_t>(i, 63));
+        grey[i] = {v, v, v};
+    }
+    s.set_palette(grey);
+    s.pixels().fill_rect({0, 0, 640, 480}, 5);
+    s.pixels().fill_rect({110, 105, 20, 10}, 30);
+    return s;
+}
+
+// Brackets as the game's: arms of two pixels at the four corners of 35 x 35, four pictures from bright to dark.
+ui::TutorialMarkArt brackets() {
+    ui::TutorialMarkArt art;
+    for (std::int16_t step = 8; step >= 2; step = static_cast<std::int16_t>(step - 2)) {
+        ui::PixelImage image({35, 35});
+        for (std::int32_t y = 0; y < 35; ++y) {
+            for (std::int32_t x = 0; x < 35; ++x) {
+                const std::int32_t dx = std::min(x, 34 - x);
+                const std::int32_t dy = std::min(y, 34 - y);
+                if (dx < 9 && dy < 9 && (dx < 2 || dy < 2)) {
+                    image.set(x, y, step);
+                }
+            }
+        }
+        art.brackets.push_back(std::move(image));
+    }
+    return art;
+}
+
+ui::Surface drawn(const ui::TutorialMark& mark, std::uint32_t tick, const ui::TutorialMarkArt* art) {
+    ui::Surface s = screen();
+    const formats::Vga6Palette palette = s.palette();
+    ui::NativePainter painter(s, palette, nullptr);
+    ui::draw_tutorial_mark(painter, art, mark, tick);
+    return s;
+}
+
+// How many pixels differ from the picture without a mark.
+std::ptrdiff_t changed(const ui::Surface& s) {
+    const ui::Surface plain = screen();
+    std::ptrdiff_t n = 0;
+    for (std::int32_t y = 0; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            n += s.pixels().at({x, y}) != plain.pixels().at({x, y}) ? 1 : 0;
+        }
+    }
+    return n;
+}
+
+// The picture of a button that is lit: colour 60.
+render::Sprite lit_picture() {
+    render::Sprite s;
+    s.size = {60, 24};
+    s.coding = render::Sprite::Coding::raw;
+    s.bytes.assign(60 * 24, 60);
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("tutorial marks: a mark begins lit, goes slowly and comes back; calm pictures keep it lit",
+          "[ui][tutorial]") {
+    CHECK(ui::mark_level(0) == ui::kMarkLevels);
+    CHECK(ui::mark_level(ui::kMarkPeriod / 2) == 0);
+    CHECK(ui::mark_level(ui::kMarkPeriod) == ui::kMarkLevels);
+    for (std::uint32_t t = 0; t < 2 * ui::kMarkPeriod; ++t) {
+        const std::int32_t step = ui::mark_level(t + 1) - ui::mark_level(t);
+        CHECK((step >= -1 && step <= 1));  // no jump
+    }
+    const Access calm(true, false);
+    for (std::uint32_t t = 0; t < ui::kMarkPeriod; ++t) {
+        CHECK(ui::mark_level(t) == ui::kMarkLevels);
+    }
+}
+
+TEST_CASE("tutorial marks: a button shows its own lit picture, only in its place", "[ui][tutorial]") {
+    const render::Sprite lit = lit_picture();
+    const ui::TutorialMark mark{.kind = Kind::button, .place = kPlace, .lit = &lit, .lit_at = {kPlace.x, kPlace.y}};
+    const ui::TutorialMarkArt art = brackets();
+    const ui::Surface bright = drawn(mark, 0, &art);
+    CHECK(bright.pixels().at({101, 101}) == 60);
+    CHECK(changed(bright) == 60 * 24);  // nothing around it: no frame, no brackets
+    CHECK(changed(drawn(mark, ui::kMarkPeriod / 2, &art)) == 0);
+    const std::uint8_t half = drawn(mark, ui::kMarkPeriod / 4, &art).pixels().at({101, 101});
+    CHECK((half > 20 && half < 50));
+}
+
+TEST_CASE("tutorial marks: a button that sinks is shown whole or not at all", "[ui][tutorial]") {
+    const render::Sprite lit = lit_picture();
+    const ui::TutorialMark mark{
+        .kind = Kind::button, .place = kPlace, .lit = &lit, .lit_at = {kPlace.x, kPlace.y}, .sinks = true};
+    for (std::uint32_t t = 0; t < ui::kMarkPeriod; ++t) {
+        const std::uint8_t c = drawn(mark, t, nullptr).pixels().at({101, 101});
+        CHECK((c == 60 || c == 5));
+    }
+}
+
+TEST_CASE("tutorial marks: figures, words and people get brighter, the ground stays", "[ui][tutorial]") {
+    for (const Kind kind : {Kind::figure, Kind::line, Kind::colonists}) {
+        const ui::Surface s = drawn({.kind = kind, .place = kPlace}, 0, nullptr);
+        CHECK(s.pixels().at({111, 106}) > 30);
+        CHECK(s.pixels().at({101, 101}) == 5);
+        CHECK(changed(s) == 20 * 10);
+    }
+    // Only the named parts.
+    const ui::Surface s = drawn({.kind = Kind::colonists, .place = kPlace, .parts = {{110, 105, 5, 10}}}, 0, nullptr);
+    CHECK(changed(s) == 5 * 10);
+}
+
+TEST_CASE("tutorial marks: star, planet and fleet get the game's brackets, open between the corners",
+          "[ui][tutorial]") {
+    const ui::TutorialMarkArt art = brackets();
+    for (const Kind kind : {Kind::star, Kind::planet, Kind::fleet}) {
+        for (const render::Rect place : {render::Rect{200, 200, 35, 35}, {200, 200, 16, 14}, {630, 470, 35, 35}}) {
+            for (const std::uint32_t tick : {0U, ui::kMarkPeriod / 2}) {
+                const ui::Surface s = drawn({.kind = kind, .place = place}, tick, &art);
+                CHECK(s.pixels().at({place.x, place.y}) != 5);
+                if (place.x + place.w < 640) {
+                    CHECK(s.pixels().at({place.x + place.w - 1, place.y + place.h - 1}) != 5);
+                    CHECK(s.pixels().at({place.x + place.w / 2, place.y}) == 5);  // no closed frame
+                    CHECK(s.pixels().at({place.x, place.y + place.h / 2}) == 5);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("tutorial marks: calm or with signs every place has brackets, so its shape tells it",
+          "[ui][tutorial][access]") {
+    const ui::TutorialMarkArt art = brackets();
+    const render::Sprite lit = lit_picture();
+    for (const bool calm : {false, true}) {
+        const Access access(calm, !calm);
+        for (const Kind kind : {Kind::button, Kind::figure, Kind::line, Kind::colonists}) {
+            const ui::TutorialMark mark{.kind = kind, .place = kPlace, .lit = &lit, .lit_at = {kPlace.x, kPlace.y}};
+            CHECK(drawn(mark, ui::kMarkPeriod / 2, &art).pixels().at({kPlace.x - 3, kPlace.y - 3}) != 5);
+        }
+    }
+}
+
+TEST_CASE("tutorial marks: every place of the steps has a kind; outside the picture nothing is drawn",
+          "[ui][tutorial]") {
+    CHECK(ui::tutorial_mark_kind(TutorialPlace::new_game) == Kind::button);
+    CHECK(ui::tutorial_mark_kind(TutorialPlace::turn_button) == Kind::button);
+    CHECK(ui::tutorial_mark_kind(TutorialPlace::home_star) == Kind::star);
+    CHECK(ui::tutorial_mark_kind(TutorialPlace::own_fleet) == Kind::fleet);
+    CHECK(ui::tutorial_mark_kind(TutorialPlace::colony_fleet) == Kind::fleet);
+    CHECK(ui::tutorial_mark_kind(TutorialPlace::research) == Kind::figure);
+    CHECK(ui::tutorial_mark_kind(TutorialPlace::colony_names) == Kind::line);
+    CHECK(ui::tutorial_mark_kind(TutorialPlace::colonists) == Kind::colonists);
+    const ui::TutorialMarkArt art = brackets();
+    CHECK(changed(drawn({.kind = Kind::star, .place = {700, 500, 35, 35}}, 0, &art)) == 0);
+}
+
+TEST_CASE("tutorial marks: the player's data has the brackets (needs MOO2_LBX_DIR)", "[ui][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto art = ui::load_tutorial_mark_art(assets);
+    REQUIRE(art);
+    REQUIRE((*art)->brackets.size() == 4);
+    for (const ui::PixelImage& image : (*art)->brackets) {
+        CHECK(image.size == render::Size{35, 35});
+        CHECK(image.at(1, 1) >= 0);
+        CHECK(image.at(33, 33) >= 0);
+        CHECK(image.at(17, 17) == ui::PixelImage::kClear);
+        CHECK(image.at(17, 0) == ui::PixelImage::kClear);
+    }
+}
