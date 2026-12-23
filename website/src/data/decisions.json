@@ -74,6 +74,20 @@
 			],
 			"recommend": "a",
 			"why": "No files of strangers on your server, hardly any traffic, no foreign company, and an entry can be removed at once. Importing a file by hand works in any case."
+		},
+		{
+			"id": "Q31",
+			"when": "now",
+			"issue": 438,
+			"title": "Main menu on a tall screen: where does the picture stand?",
+			"asked": "2026-12-23",
+			"about": "The main menu is one painting with the title, the ships and the space station. When the screen is filled to its full height, 60 rows are added on Full HD, 4K and 5120 x 2160, and up to 120 on some other screens. The painting is not stretched; the new rows show empty space with stars. The question is where they go.",
+			"options": [
+				{ "key": "a", "name": "Everything stays together at the bottom", "means": "Title, ships, station and menu move down a little, and the new space with stars is above them. The station stands on the frame as before." },
+				{ "key": "b", "name": "The title stays at the top", "means": "Ships, station and menu move down, the title stays where it is. The gap between title and ships grows. There is no test picture of this yet." }
+			],
+			"recommend": "a",
+			"why": "The painting stays together as it was drawn, and it looks right in the test pictures."
 		}
 	],
 	"solved": [
