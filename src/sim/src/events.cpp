@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The random events: who may be hit, how an event is created and what each kind does per turn.
 #include "openmoo2/sim/events.hpp"
 
 #include <algorithm>
 
 #include "economy_internal.hpp"
+#include "log_support.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -13,6 +16,7 @@ using econ::s16;
 using econ::s8;
 using econ::td;
 
+// Field offsets of stars, colonies, planets, players and ships used here.
 // Own-name offsets (docs/re/formats/save.md part 4).
 constexpr int starOwner = 0x14, starMask = 0x38;
 constexpr int colOwner = 0, colPlanet = 2, colDead = 6, colPop = 0x0A, colBuildings = 0x136, colFlag = 0x13F;
@@ -30,6 +34,7 @@ constexpr int shOwner = 0x63, shMode = 0x64, shStar = 0x65, shCount = 0x10, shLe
 
 // ---- event_luck races ----
 
+// The lucky empires count the turns since their last lucky event.
 void Events::event_luck_tick() {
     for (int p = 0; p < w_.num_players; ++p) {
         if (w_.players.u8(p, pElim) == 0 && w_.players.u8(p, pEventLuckPick) == 1) {
@@ -38,11 +43,13 @@ void Events::event_luck_tick() {
     }
 }
 
+// The chance divisor, by the two game options (random events, attacks of race 13).
 int Events::event_luck_divisor() const {
     return r_
         .event_luck_divisor[static_cast<std::size_t>((w_.opt_events != 0 ? 2 : 0) + (w_.opt_invaders != 0 ? 1 : 0))];
 }
 
+// The first lucky empire whose counter wins the roll, -1 none; its counter starts again.
 int Events::event_luck_roll() {
     const int d = event_luck_divisor();
     int res = -1;
@@ -54,11 +61,13 @@ int Events::event_luck_roll() {
             }
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "events: lucky empire roll gives {}", res);
     return res;
 }
 
 // ---- slot queries ----
 
+// Slot queries: an event counts for an empire, colony or star while it is not free or done.
 bool Events::player_has_bad_event(int p) const {
     for (int k = 0; k < kEventKinds; ++k) {
         const int s = st(k);
@@ -71,6 +80,7 @@ bool Events::player_has_bad_event(int p) const {
 
 bool Events::slot9_running() const {
     const int s = st(9);
+    // The event running on a colony or on its star, -1 none.
     return s == 2 || s == 4 || s == 6;
 }
 
@@ -103,7 +113,9 @@ int Events::star_event(int star) const {
     return -1;
 }
 
+// A colony is gone: its events end; a star event only when fewer than two empires see the star.
 void Events::clear_events_of_colony(int c) {
+    OPENMOO2_LOG_TRACE("sim", "events: ending the events of colony {}", c);
     for (const int k : {2, 16, 17}) {
         if (active(k) && c == tgt(k)) {
             set_st(k, ev_done);
@@ -127,6 +139,7 @@ void Events::clear_events_of_colony(int c) {
 
 // ---- pickers ----
 
+// Pickers: each candidate replaces the last with chance 1/count, so all are equally likely; -1 none.
 int Events::pick_colony(int player, bool need_free) {
     int res = -1;
     int cnt = 0;
@@ -142,6 +155,7 @@ int Events::pick_colony(int player, bool need_free) {
     return res;
 }
 
+// Tries random colonies until one fits the test.
 int Events::pick_colony_where(int player, bool free, const std::function<bool(int)>& pred) {
     int res = -1;
     for (int t = 0; res == -1 && t < r_.pick_tries; ++t) {
@@ -150,9 +164,11 @@ int Events::pick_colony_where(int player, bool free, const std::function<bool(in
             res = c;
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "events: colony {} picked for empire {} (-1 = none found by chance)", res, player);
     return res;
 }
 
+// A colony on a climate that can still change; falls back to the first that fits.
 int Events::pick_colony_habitable(int player) {
     const auto pred = [this](int c) { return w_.planets.u8(col_planet(c), plType) < r_.habitable_type; };
     int res = pick_colony_where(player, false, pred);
@@ -164,6 +180,7 @@ int Events::pick_colony_habitable(int player) {
     return res;
 }
 
+// A colony on a climate above barren.
 int Events::pick_colony_not_barren(int player) {
     const auto pred = [this](int c) { return w_.planets.u8(col_planet(c), plType) > r_.barren_type; };
     int res = pick_colony_where(player, true, pred);
@@ -240,6 +257,7 @@ int Events::pick_ship(int player) {
             }
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "events: ship {} picked for empire {}", res, player);
     return res;
 }
 
@@ -257,6 +275,7 @@ int Events::pick_leader(int player) {
     return res;
 }
 
+// A random star with a living colony, -1 when the tries run out.
 int Events::pick_star_colonized() {
     int idx = rnd(w_.num_stars) - 1;
     bool found = false;
@@ -281,6 +300,7 @@ int Events::pick_star_colonized() {
     if (t > r_.star_fail) {
         idx = -1;
     }
+    OPENMOO2_LOG_TRACE("sim", "events: colonised star {} picked", idx);
     return idx;
 }
 
@@ -294,6 +314,7 @@ int Events::ships_in_orbit(int star) const {
     return tot;
 }
 
+// The pirates' strength from the fleets of the empires at the star and the difficulty.
 int Events::pirate_strength(int star) const {
     int x = 0;
     for (int p = 0; p < w_.num_players; ++p) {
@@ -307,9 +328,12 @@ int Events::pirate_strength(int star) const {
         x = td(x * r_.pirate_mul[static_cast<std::size_t>(d)], r_.pirate_div);
     }
     x = s16(x);
+    OPENMOO2_LOG_TRACE("sim", "events: pirate strength at star {} is {} (below {} counts as 0)", star, x,
+                       r_.pirate_min);
     return x < r_.pirate_min ? 0 : x;
 }
 
+// Draws an index by weight.
 int Events::victim_weights_pick(std::array<int, 8>& wts, int n) {
     int tot = 0;
     for (bool again = true; again;) {
@@ -338,6 +362,7 @@ int Events::victim_weights_pick(std::array<int, 8>& wts, int n) {
     return idx;
 }
 
+// The empire an event hits: a bad one favours large empires, a good one small ones; the extreme one is left out.
 int Events::pick_victim(int good) {
     std::array<int, 8> ids{};
     std::array<int, 8> wts{};
@@ -347,6 +372,7 @@ int Events::pick_victim(int good) {
     auto& pl = w_.players;
     const auto id = [&ids](int i) -> int& { return ids[static_cast<std::size_t>(i)]; };
     const auto wt = [&wts](int i) -> int& { return wts[static_cast<std::size_t>(i)]; };
+    // Bad event: never the smallest empire, nor one that already has a bad event.
     if (good == 0) {
         for (int p = 0; p < w_.num_players; ++p) {
             if (pl.u8(p, pElim) == 0 && !player_has_bad_event(p)) {
@@ -370,6 +396,7 @@ int Events::pick_victim(int good) {
             const int d = wt(i) - mn;
             wt(i) = u16(static_cast<std::int64_t>(d) * d);
         }
+        // Good event: never the largest empire.
     } else {
         for (int p = 0; p < w_.num_players; ++p) {
             if (pl.u8(p, pElim) == 0) {
@@ -399,16 +426,19 @@ int Events::pick_victim(int good) {
     const int k = victim_weights_pick(wts, n - 1);
     const int v = id(k);
     if (v == -1) {
+        OPENMOO2_LOG_TRACE("sim", "events: victim draw gives nobody (good {})", good);
         return -1;
     }
     if (good == 0 && pl.u8(v, pEventLuckPick) == 1) {
         return -1;
     }
+    OPENMOO2_LOG_TRACE("sim", "events: victim of a {} event: empire {} (not for a lucky empire on a bad one)", good, v);
     return v;
 }
 
 // ---- creation ----
 
+// The chance in percent: turns since the last event, scaled by difficulty; none during the warm-up.
 int Events::trigger_chance() {
     std::int64_t c = w_.stardate - w_.last_event;
     if (w_.stardate < w_.last_event || w_.stardate - r_.start_stardate < r_.first_turn || c < 0) {
@@ -423,9 +453,11 @@ int Events::trigger_chance() {
         const auto& sc = r_.chance_scale[static_cast<std::size_t>(d)];
         c = econ::tdiv(c * sc[0], sc[1]);
     }
+    OPENMOO2_LOG_TRACE("sim", "events: trigger chance {}", static_cast<int>(c));
     return static_cast<int>(c);
 }
 
+// Slot 30: announces each further quarter of the galaxy that one empire holds.
 void Events::domination_tally() {
     std::array<int, 8> cnt{};
     const int half = td(w_.num_stars, 2);
@@ -470,10 +502,13 @@ void Events::domination_tally() {
             ev.w16(30, 5, phase + 1);
             ev.w8(30, 0, who_best & 0xFF);
             ev.w16(30, 3, best & 0xFFFF);
+            OPENMOO2_LOG_DEBUG("sim", "events: empire {} holds {} stars, domination phase {}", who_best, best,
+                               phase + 1);
         }
     }
 }
 
+// Writes the slot of a roaming monster (19..23) for what it just did.
 void monster_event(RecordTable& events, int type, int star, int player) {
     if (type < 10 || type > 14) {
         return;
@@ -489,20 +524,24 @@ void monster_event(RecordTable& events, int type, int star, int player) {
         }
     }
     events.w8(k, 1, ev_run_news);
+    OPENMOO2_LOG_TRACE("sim", "events: monster type {} acted at star {} (player {}), slot {}", type, star, player, k);
 }
 
 void Events::monster_event(int type, int star, int player) {
     sim::monster_event(w_.events, type, star, player);
 }
 
+// Arms a slot that only carries a message.
 void Events::set_message_event(int k, int subject, bool has_target, int target) {
     w_.events.w8(k, 1, 1);
     w_.events.w8(k, 0, subject & 0xFF);
     if (has_target) {
         w_.events.w16(k, 5, target);
     }
+    OPENMOO2_LOG_TRACE("sim", "events: message event {} armed for empire {}", k, subject);
 }
 
+// Frees all slots.
 void Events::reset_slots() {
     w_.delay = 0;
     w_.last_event = w_.stardate;
@@ -514,9 +553,11 @@ void Events::reset_slots() {
         ev.w16(k, 3, kEventNone16);
         ev.w16(k, 5, kEventNone16);
         ev.w16(k, 7, kEventNone16);
+        OPENMOO2_LOG_TRACE("sim", "events: all {} slots freed", kEventKinds);
     }
 }
 
+// Every `slot_period` turns the slots are freed once none is free.
 void Events::periodic_reset() {
     if (w_.stardate % r_.slot_period == 0) {
         bool any_free = false;
@@ -529,6 +570,7 @@ void Events::periodic_reset() {
     }
 }
 
+// Once a turn: whether an event happens, which kind and for whom; then the domination and the extra message.
 void Events::determine_event() {
     auto& pl = w_.players;
     event_luck_tick();
@@ -547,6 +589,8 @@ void Events::determine_event() {
         }
     }
     if (trig != 1) {
+        // No event this turn.
+        OPENMOO2_LOG_TRACE("sim", "events: no new event at {}", turn_text(w_.stardate));
         return;
     }
     const std::int64_t turn = w_.stardate - r_.start_stardate;
@@ -559,6 +603,7 @@ void Events::determine_event() {
     int col = -1;
     int other = 0;
     const auto good = [this](int k) { return r_.good[static_cast<std::size_t>(k)]; };
+    // Draws kinds until one fits its conditions or the tries run out.
     while (tries < r_.tries && kind == -1) {
         kind = rnd(r_.random_kinds) - 1;
         if (w_.difficulty == 0 && good(kind) == 0) {
@@ -692,6 +737,9 @@ void Events::determine_event() {
             ++tries;
             continue;
         }
+        OPENMOO2_LOG_DEBUG("sim",
+                           "events: new event {} for empire {} at {} (lucky {}, colony {}, other empire {}, ship {})",
+                           kind, victim, turn_text(w_.stardate), event_luck, col, other, ship);
         fill_slot(kind, victim, tech_list, col, other, ship, fleet);
         ++tries;
     }
@@ -699,9 +747,11 @@ void Events::determine_event() {
     if (rnd(r_.extra_roll) == 1 && w_.stardate - r_.start_stardate > r_.extra_turn && w_.mode == 0) {
         w_.events.w8(31, 1, 6);
         w_.events.w16(31, 5, u16(rnd(4) - 1));
+        OPENMOO2_LOG_TRACE("sim", "events: extra message in slot 31");
     }
 }
 
+// Fills the slot of a new event; a kind that cannot happen after all is freed again.
 void Events::fill_slot(int kind, int victim, const std::vector<int>& techs, int col, int other, int ship,
                        const std::array<int, 3>& fleet) {
     auto& ev = w_.events;
@@ -835,10 +885,13 @@ void Events::fill_slot(int kind, int victim, const std::vector<int>& techs, int 
         ev.w16(kind, 3, fleet[1]);
         ev.w16(kind, 5, fleet[2]);
     }
+    OPENMOO2_LOG_TRACE("sim", "events: slot of event {}: state {}, subject {}, values {} {} {}", kind, st(kind),
+                       subj(kind), tgt(kind), a(kind), b(kind));
 }
 
 // ---- per turn ----
 
+// The 0x49 request bytes for the damage routine; the strength of the damage is drawn here.
 std::vector<std::uint8_t> Events::damage_request(int which, int colony) {
     std::vector<std::uint8_t> req(kDamageRequestSize, 0);
     req[0] = 0xFF;
@@ -866,9 +919,11 @@ std::vector<std::uint8_t> Events::damage_request(int which, int colony) {
         const int d = td(s16(r * s16(nb + pop)), r_.damage_div);
         put16(3, u16(s16(d) != 0 ? d : 1));
     }
+    OPENMOO2_LOG_TRACE("sim", "events: damage request of kind {} for colony {}", which, colony);
     return req;
 }
 
+// Records the request and lets the damage hook answer (zero bytes without one).
 std::vector<std::uint8_t> Events::apply_damage(int which, int colony) {
     const auto req = damage_request(which, colony);
     std::vector<std::int32_t> v(req.begin(), req.end());
@@ -879,6 +934,7 @@ std::vector<std::uint8_t> Events::apply_damage(int which, int colony) {
     return std::vector<std::uint8_t>(kDamageRequestSize, 0);
 }
 
+// A quake damages the colony and keeps the losses in the slot.
 void Events::quake_step(int k) {
     const int c = tgt(k);
     const auto resp = apply_damage(2, c);
@@ -888,8 +944,10 @@ void Events::quake_step(int k) {
         n += resp[static_cast<std::size_t>(0x0E + i)] == 1 ? 1 : 0;
     }
     w_.events.w16(k, 7, n);
+    OPENMOO2_LOG_TRACE("sim", "events: quake at colony {}: {} buildings lost", c, n);
 }
 
+// Once a turn: announcement states settle and every new or running event takes effect.
 void Events::turn_effects() {
     auto& ev = w_.events;
     if (ev.u8(19, 1) == 4) {
@@ -912,11 +970,15 @@ void Events::turn_effects() {
     }
 }
 
+// What one kind does this turn.
 void Events::effect_of(int k) {
     auto& ev = w_.events;
     auto& pl = w_.players;
+    OPENMOO2_LOG_DEBUG("sim", "events: effect of event {} (state {}, empire {}, target {}, values {} {})", k, st(k),
+                       s8(subj(k)), tgt(k), a(k), b(k));
     const int subject = s8(subj(k));
     const int target = tgt(k);
+    // `done` ends the event with a closing message; `tick_end` ends a running one by chance or age.
     const auto done = [&]() { set_st(k, ev_done_news); };
     const auto tick_end = [&]() {
         if (timer(k) > r_.end_after && rnd(r_.end_chance) == 1) {
@@ -1145,6 +1207,7 @@ void Events::effect_of(int k) {
     } else if (k >= 28) {
         done();
     }
+    OPENMOO2_LOG_TRACE("sim", "events: event {} now has state {}, values {} {}", k, st(k), a(k), b(k));
 }
 
 }  // namespace openmoo2::sim
