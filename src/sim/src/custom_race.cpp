@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The race picks screen's rules (custom_race.hpp): points left, what each option looks like and what a click does.
 #include "openmoo2/sim/custom_race.hpp"
 
 namespace openmoo2::sim {
 namespace {
 
+// Indexes of the abilities with a special rule.
 constexpr std::size_t kLightGravity = 0;
 constexpr std::size_t kHeavyGravity = 1;
 constexpr std::size_t kRichHome = 5;
@@ -30,6 +32,7 @@ bool beyond_limit(const CustomRace& race, const RaceRules& rules, int cost) noex
 
 }  // namespace
 
+// The ability that excludes this one; kAbilityOptions = none.
 std::size_t CustomRace::opposite(std::size_t index) noexcept {
     switch (index) {
         case kLightGravity:
@@ -57,6 +60,7 @@ std::size_t CustomRace::opposite(std::size_t index) noexcept {
     }
 }
 
+// The player record's pick bytes and back: byte 0 the government, 1..9 the stat groups, then one per ability.
 CustomRace CustomRace::from_picks(const std::array<std::int8_t, kPickBytes>& picks) noexcept {
     CustomRace c;
     for (std::size_t g = 0; g < kStatGroups; ++g) {
@@ -93,6 +97,7 @@ std::array<std::int8_t, kPickBytes> CustomRace::to_picks() const noexcept {
     return p;
 }
 
+// Points left of the budget and the score multiplier they give.
 int CustomRace::picks_left(const RaceRules& rules) const noexcept {
     int left = kCustomRaceBudget;
     for (std::size_t g = 0; g < kStatGroups; ++g) {
@@ -114,6 +119,7 @@ int CustomRace::score_percent(const RaceRules& rules) const noexcept {
     return score < 0 ? 0 : score;  // the screen shows 0 % for any deeper overspending (verified)
 }
 
+// Selected, available or closed (not affordable, penalty limit, excluded) for the three kinds of option.
 PickLook CustomRace::stat_look(const RaceRules& rules, std::size_t group, std::size_t option,
                                int bonus) const noexcept {
     if (stat[group] == option + 1) {
@@ -153,6 +159,7 @@ PickLook CustomRace::ability_look(const RaceRules& rules, std::size_t index, int
                                                                                          : PickLook::available;
 }
 
+// Sum of the points the negative picks give back.
 int CustomRace::penalties(const RaceRules& rules) const noexcept {
     int sum = 0;
     const auto add = [&sum](int cost) {
@@ -210,6 +217,7 @@ CustomRace::Click CustomRace::click_government(const RaceRules& rules, std::size
     return keep_or_undo(*this, before, rules, applied);
 }
 
+// Clicks on the three kinds of option. `applied` receives the refused state, which the screen still shows.
 CustomRace::Click CustomRace::click_ability(const RaceRules& rules, std::size_t index, CustomRace* applied) noexcept {
     const CustomRace before = *this;
     if (ability[index]) {

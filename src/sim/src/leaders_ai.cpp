@@ -7,6 +7,7 @@
 #include <cstddef>
 
 #include "economy_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/leaders.hpp"
 
 namespace openmoo2::sim {
@@ -70,6 +71,7 @@ void Leaders::ai_assign_officer(int player, int lid, const LeaderAssignTables& t
         }
     }
     if (best != -1) {
+        OPENMOO2_LOG_DEBUG("sim", "computer empire {}: officer {} takes ship {}", player, lid, best);
         assign_ship(lid, best, ship_travel(lid, best));
     }
 }
@@ -92,6 +94,8 @@ void Leaders::ai_move_officer(int player, int lid, const LeaderAssignTables& t) 
         }
     }
     if (best != cur) {
+        OPENMOO2_LOG_DEBUG("sim", "computer empire {}: officer {} moves from ship {} to ship {}", player, lid, cur,
+                           best);
         assign_ship(lid, best, ship_travel(lid, best));
     }
 }
@@ -166,11 +170,14 @@ void Leaders::ai_assign_colony_leader(int player, int lid, const LeaderAssignTab
     // 0x98F42 without a route table: 0 when the star is the capital's and the leader is idle, otherwise 5.
     const int capital = t.planets->u8(s_.players.i16(player, oCapital), plStar);
     const int travel = best == capital && status(lid) == 0 ? 0 : kTravel;
+    OPENMOO2_LOG_DEBUG("sim", "computer empire {}: leader {} goes to star {} (weight {})", player, lid, best,
+                       weight[static_cast<std::size_t>(best)]);
     assign_colony(player, lid, best, travel);
 }
 
 // 0xD73D4: leader records from the highest down; idle officers and colony leaders and officers on a ship.
 void Leaders::ai_assign(int player, const LeaderAssignTables& t) {
+    OPENMOO2_LOG_TRACE("sim", "computer empire {}: leader assignment", player);
     for (int lid = kLeaderSlotCount - 1; lid >= 0; --lid) {
         if (s_.leaders.i8(lid, lEmployer) != player) {
             continue;

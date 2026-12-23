@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The ship design screen's read-outs of one template (ship_design_screen_view.hpp): defences, attack, weapon lines.
 #include <algorithm>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ship_design_screen_view.hpp"
 #include "ship_design_internal.hpp"
 
@@ -44,6 +46,7 @@ bool word_damage(int w) {
     }
 }
 
+// Rule table cell with the row clamped.
 template <typename Matrix>
 int cell(const Matrix& m, int row, std::size_t col, int rows) {
     return static_cast<int>(m[static_cast<std::size_t>(std::clamp(row, 0, rows - 1))][col]);
@@ -51,6 +54,7 @@ int cell(const Matrix& m, int row, std::size_t col, int rows) {
 
 }  // namespace
 
+// Damage range with the modifications that change it, or the mark for a word instead of numbers.
 DesignDamage design_weapon_damage(const CombatRules& combat, int weapon, int mods) {
     DesignDamage d;
     if (word_damage(weapon)) {
@@ -75,6 +79,7 @@ DesignDamage design_weapon_damage(const CombatRules& combat, int weapon, int mod
 
 ShipDesignView make_ship_design_view(const DesignRules& design, const CombatRules& combat, DesignState state, int p,
                                      int slot) {
+    OPENMOO2_LOG_TRACE("sim", "design screen view of empire {}, slot {}", p, slot);
     state.current = p;
     state.speed_flag = 1;  // the screen starts with the augmented-engine switch on
     ShipDesign sd(design, state);
@@ -82,6 +87,7 @@ ShipDesignView make_ship_design_view(const DesignRules& design, const CombatRule
     return dsg::view_of_template(design, combat, sd, state.players, p, slot, t);
 }
 
+// Every read-out of the screen from a template.
 ShipDesignView dsg::view_of_template(const DesignRules& design, const CombatRules& combat, ShipDesign& sd,
                                      const RecordTable& players, int p, int slot, const RecordTable& t) {
     ShipDesignView v;
@@ -146,6 +152,7 @@ ShipDesignView dsg::view_of_template(const DesignRules& design, const CombatRule
     }
     v.beam_defense = defence;
     v.missile_evasion = missile;
+    // The weapon and special system lines of the filled slots.
     for (int k = 0; k < kDesignScreenWeaponSlots; ++k) {
         const int id = t.i16(0, kTWId + 2 * k);
         if (id <= 0) {
