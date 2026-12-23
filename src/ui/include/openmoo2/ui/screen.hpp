@@ -211,6 +211,8 @@ public:
     // Draws the screen at the original's coordinates. Must not fail: everything it needs is loaded before the screen
     // is created (a factory returns Expected).
     virtual void draw(Surface& surface) = 0;
+    // What hangs at the pointer lies over a held button's picture too: drawn once more after it.
+    virtual void draw_over_held(Surface& /*surface*/) {}
 
     // ---- Widescreen (docs/design/widescreen.md) ----
     // A wide screen uses every column of the canvas: it draws into a surface of canvas_width() columns and gets mouse

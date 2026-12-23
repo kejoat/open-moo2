@@ -227,4 +227,10 @@ void ColonySendBox::draw(Surface& surface) {
     }
 }
 
+void ColonySendBox::draw_over_held(Surface& surface) {
+    if (pointer_ && art_ && art_->panel) {
+        draw_colony_carried(surface, *art_->panel, *pointer_);
+    }
+}
+
 }  // namespace openmoo2::ui

@@ -75,6 +75,7 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return bar_hold_.held(); }
     void draw(Surface& surface) override;
+    void draw_over_held(Surface& surface) override;
     [[nodiscard]] std::size_t first() const noexcept { return first_; }
 
 private:
