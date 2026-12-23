@@ -27,6 +27,7 @@ class AiData:
     """The AI data pass tables (runtime only): `colony[c]` = 7 bytes, `star_counts[(star, player)]` = 6 bytes."""
 
     def __init__(self) -> None:
+        """Per-colony and per-star counts of the AI data pass that the choice needs."""
         self.colony: dict[int, bytes] = {}
         self.star_counts: dict[tuple[int, int], bytes] = {}
 
@@ -77,9 +78,11 @@ def building_score(g: "E.Game", ai: AiData, c: int, bid: int, can_conquered=lamb
     x = 0
 
     def tail_n(v: int) -> int:                       # + n, then the clamp
+        """Adds the flat bonus n to a weight."""
         return v + n
 
     def freight_tail(v: int) -> int:                 # ids 8 / 41 / 40 and the "f1 when non zero" rule
+        """Freighter rule: adds f1 to a weight that is not zero."""
         return v + f1 if v != 0 else v
 
     if not 1 <= bid <= 47:

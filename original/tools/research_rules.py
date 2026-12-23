@@ -41,6 +41,7 @@ def _rows(values, width):
 
 
 def render(fields, apps, kinds, tiers) -> str:
+    """Text of research.rules."""
     out = [HEADER]
     out.append("# row = field id 0..82; columns = research cost in RP, next field of the chain, tier (the AI reads it)\n"
                "# fields 0x4B..0x52 (75..82) are the repeatable fields that end every chain\n"
@@ -63,6 +64,7 @@ def render(fields, apps, kinds, tiers) -> str:
 
 
 def write(exe: str, out: Path) -> None:
+    """Reads the research tables from the EXE and writes the rules file."""
     from oracle.emu import Oracle   # needs the unicorn package (local/tools/oracle-venv)
     o = Oracle.from_exe(exe)
     cost, flags = o.read(ADDR_FIELDS, 83 * 23), o.read(ADDR_APPS, 212 * 13)

@@ -41,9 +41,11 @@ def wc_qsort(items: list, cmp, size: int = 4, aligned: bool = True) -> None:
     lo, cnt = 0, n
 
     def swap(i: int, j: int) -> None:
+        """Exchanges two items."""
         items[i], items[j] = items[j], items[i]
 
     def med3(a: int, b: int, c: int) -> int:
+        """Median of three, as the Watcom qsort picks its pivot."""
         if cmp(items[a], items[b]) <= 0:
             if cmp(items[a], items[c]) >= 0:
                 return a
@@ -171,6 +173,7 @@ class Ai:
     """One AI empire's planner state (the original's globals: the entry list and its blockaded / unblockaded parts)."""
 
     def __init__(self, g: "E.Game", player: int):
+        """State of one empire's colony planning."""
         self.g, self.p = g, player
         self.entries: list[Entry] = []
         self.priority: dict[int, int] = {}          # colonies the AI data pass marks to buy first (not modelled)
@@ -186,9 +189,11 @@ class Ai:
 
     @property
     def unblockaded(self) -> list[Entry]:
+        """The entries of the colonies that are not blockaded."""
         return self.entries[self.n_block:]
 
     def collect(self) -> None:
+        """One entry per colony of the empire that can be planned, from the last colony to the first."""
         g = self.g
         entries = []
         for c in range(g.num_colonies - 1, -1, -1):
@@ -206,6 +211,7 @@ class Ai:
         E.set_pop_word(self.g, c, k, v)
 
     def set_job(self, c: int, k: int, job: int, working: bool = True) -> None:
+        """Puts a colonist on a job."""
         w = self.word(c, k) & ~JOB_MASK
         w |= job << 7
         if working:
@@ -213,6 +219,7 @@ class Ai:
         self.set_word(c, k, w)
 
     def sort_pops(self, c: int, start: int, count: int, key) -> None:
+        """Sorts a run of colonists with the original's qsort (the order depends on alignment)."""
         sub = [self.word(c, start + k) for k in range(count)]
         aligned = (COLONY_TABLE_ALIGN + c * E.COLONY_SIZE + 0x0C + 4 * start) % 4 == 0
         wc_qsort(sub, key, 4, aligned)
@@ -243,6 +250,7 @@ class Ai:
         E.player_stats(g, self.p)
 
     def player_calculations(self) -> None:
+        """Recalculates every colony of the empire."""
         g = self.g
         for c in range(g.num_colonies - 1, -1, -1):
             if g.colonies.i8(c, 0) == self.p and g.colonies.u8(c, 6) == 0:
@@ -256,6 +264,7 @@ class Ai:
         return fb - fa
 
     def cmp_fi(self, a: int, b: int) -> int:
+        """Sort order of colonists by food against industry."""
         g, c = self.g, self.sort_colony
         ka = s16(prod_kind(g, c, a, 0)) - s16(prod_kind(g, c, a, 1))
         kb = s16(prod_kind(g, c, b, 0)) - s16(prod_kind(g, c, b, 1))
@@ -264,6 +273,7 @@ class Ai:
         return kb - ka
 
     def cmp_ri(self, a: int, b: int) -> int:
+        """Sort order by research against industry."""
         g, c = self.g, self.sort_colony
         ia, ib = s16(prod_kind(g, c, a, 1)), s16(prod_kind(g, c, b, 1))
         da = s16(prod_kind(g, c, a, 2)) - ia
@@ -275,6 +285,7 @@ class Ai:
         return db - da
 
     def cmp_fri(self, a: int, b: int) -> int:
+        """The same with the food penalty taken into account."""
         g, c = self.g, self.sort_colony
         if g.colonies.u8(c, 0xDD) == 0:
             return self.cmp_ri(a, b)
@@ -302,6 +313,7 @@ class Ai:
         return f - s16(prod_kind(g, e.c, word, 2))
 
     def cmp_fir(self, a: int, b: int) -> int:
+        """Sort order by food, industry and research together."""
         e = self.sort_entry
         g, c = self.g, e.c
         fa, fb = s16(prod_kind(g, c, a, 0)), s16(prod_kind(g, c, b, 0))
@@ -460,6 +472,7 @@ class Ai:
         return total + (half - prog) * r2
 
     def turns_to_produce(self, c: int) -> int:
+        """Turns until the current item is finished."""
         col = self.g.colonies
         cost = E.s16(E.product_cost(self.g, c, col.i16(c, 0x115)))
         prog = col.i16(c, 0x125)
@@ -575,6 +588,7 @@ class Ai:
         e.first, e.end, e.limit = e.fixed, n, n
 
     def do_blockaded(self, e: Entry) -> None:
+        """Jobs for a blockaded colony: it has to feed itself."""
         g, c = self.g, e.c
         col = g.colonies
         self.required(e)
@@ -603,6 +617,7 @@ class Ai:
         self.recalc(c)
 
     def do_unblockaded(self, e: Entry) -> None:
+        """Jobs for a colony that can trade food."""
         g, c = self.g, e.c
         col = g.colonies
         n = col.u8(c, 0x0A)

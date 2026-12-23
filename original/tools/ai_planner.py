@@ -107,6 +107,7 @@ def top_class_design_loader(g: "E.Game", ctx: DesignContext) -> Callable[[int, b
     """The top hull class design loader (0x56460): the AI design routine for hull class 5 on the empire's technology, then
     the class name copied over the record's name field. Draws from the generator like the original."""
     def load(p: int, buf: bytearray) -> None:
+        """Lets the ship design AI fill the buffer with a design of the kind for this empire."""
         w = S.World(ctx.rules, bytearray(g.players.data), ctx.current, g.num_players, ctx.speed_flag, ctx.stardate)
         w.globals["tactical_off"] = ctx.tactical_off
         SA.ai_design_ship(w, g.rng, p, buf, 5, ctx.no_design, ctx.difficulty, ctx.hull_names)
@@ -128,6 +129,7 @@ def cmp_worth(g: "E.Game", a: int, b: int) -> int:
 
 
 def can_build_large_ships(g: "E.Game", c: int) -> bool:
+    """Whether the colony has one of the three buildings needed for large ships."""
     col = g.colonies
     return col.u8(c, 0x15E) != 0 or col.u8(c, 0x13E) != 0 or col.u8(c, 0x15F) != 0
 
@@ -190,6 +192,7 @@ def _drive_row(pi: PlannerInputs, drive: int) -> list:
 
 
 def ship_type_cost(g: "E.Game", p: int, kind: int) -> int:
+    """Build cost of a ship kind after the government reduction."""
     base = 500 if kind == 1 else 100 if kind in (2, 4) else 0
     return E.govt_cost_reduction(g, p, base)
 
@@ -225,6 +228,7 @@ def weighted_choice(g: "E.Game", weights: list[int]) -> int:
 def plan_empire(g: "E.Game", pi: PlannerInputs, hooks: Hooks, p: int) -> None:
     """The empire building planner of one empire (`p` below 8)."""
     def hit(k: str) -> None:
+        """Counts how often a branch of the model ran (coverage of the oracle cases)."""
         hooks.stats[k] = hooks.stats.get(k, 0) + 1
 
     col, pl, ships = g.colonies, g.players, g.ships
@@ -247,6 +251,7 @@ def plan_empire(g: "E.Game", pi: PlannerInputs, hooks: Hooks, p: int) -> None:
     queue_trade = False
 
     def anomaly_here(c: int) -> bool:
+        """Whether the current event hits this colony's star."""
         st, star = pi.anomaly
         return st in (2, 4, 6) and g.planets.u8(g.planet_of(c), 2) == star
 
@@ -481,14 +486,17 @@ def _build_ship_item(g, pi, hooks, p, lst, c, idx, war, reserve, rec_c, rec_i, d
     w2 = 2 * war
 
     def cost(slot: int) -> int:
+        """Cost stored in a design slot."""
         return pl.i16(p, P_DESIGN0 + slot * DESIGN_SIZE + 0x5E)
 
     def prod_cost(item: int) -> int:
+        """Production cost of a queue item (with the original's colony 0 quirk when switched on)."""
         # the original asks for the cost at the FIRST colony of the table (its buildings and its owner's government),
         # not at the colony being planned
         return s16(E.product_cost(g, 0 if QUIRKS["cost_at_colony_zero"] else c, item))
 
     def bonus() -> int:
+        """Growth of the empire's income since last turn, doubled, else 0."""
         d = pl.i16(p, 0x3C) - pl.i16(p, 0x3A)
         return 2 * d if pl.i16(p, 0x3A) < pl.i16(p, 0x3C) else 0
 
@@ -540,6 +548,7 @@ def _build_ship_item(g, pi, hooks, p, lst, c, idx, war, reserve, rec_c, rec_i, d
     wanted = N.A_STRENGTH + 12 * p + 8
 
     def done_ship(s: int) -> None:
+        """Puts a freighter or ship already built into this colony's queue and drops it from the list."""
         ships.w8(s, 0x64, SHIP_MODE_QUEUED)
         col.w16(c, 0x115, -(s + 100))
         del lst[idx]

@@ -31,6 +31,7 @@ class NeedsMem:
     colonies (u32), transports / need (2), spies / need (2), 0x38-byte fleet record, 12-byte strength record."""
 
     def __init__(self) -> None:
+        """A window of the data segment, addressed with the original's addresses."""
         self.m = bytearray(END - BASE)
 
     def u8(self, a: int) -> int:
@@ -53,6 +54,7 @@ class AiInfo:
     """Accessors for the 0x3A-byte empire info of the data pass."""
 
     def __init__(self, data: bytes | bytearray) -> None:
+        """Signed word and byte of the per-empire info records."""
         self.d = data
 
     def s16(self, p: int, off: int) -> int:

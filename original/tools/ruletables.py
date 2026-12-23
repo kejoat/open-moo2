@@ -53,6 +53,7 @@ REF = "1.31fr"  # all table offsets below are data object offsets in this build
 
 @dataclass
 class Table:
+    """One rule table: where it lies in the reference build and the layout of a record."""
     name: str
     base: int          # offset of record 0 in REF
     stride: int
@@ -178,6 +179,7 @@ def load_data(root: Path, build: str) -> bytes:
 
 
 def rec_off(t: Table, build: str, base: int, i: int, off: int) -> int:
+    """File position of one field, including the builds where a record grew."""
     sh = t.shift.get(build)
     if sh:
         frm, delta, stride = sh
@@ -186,6 +188,7 @@ def rec_off(t: Table, build: str, base: int, i: int, off: int) -> int:
 
 
 def locate(t: Table, build: str, data: bytes, ref: bytes) -> int | None:
+    """Finds the table in another build by a pattern from the reference build; None when not found."""
     a_off, a_len = t.anchor
     pat = ref[t.base + a_off + t.stride: t.base + a_off + t.stride + a_len] if t.name not in ("hulls", "ai_ship_design") \
         else ref[t.base + a_off: t.base + a_off + a_len]
@@ -204,6 +207,7 @@ def locate(t: Table, build: str, data: bytes, ref: bytes) -> int | None:
 
 
 def read(t: Table, build: str, data: bytes, base: int):
+    """The records of a table as dicts."""
     out = []
     for i in range(t.count):
         r = {}
@@ -232,11 +236,13 @@ def find_const(c: Const, build: str, obj: bytes) -> int | None:
 
 
 def read_const(c: Const, obj: bytes, off: int) -> list:
+    """The values of a single block."""
     size = struct.calcsize(c.code)
     return [struct.unpack_from(c.code, obj, off + k * size)[0] for k in range(c.count)]
 
 
 def tables_for(root: Path, builds):
+    """Positions and values of every table in every build."""
     ref = load_data(root, REF)
     res = {}
     for b in builds:
@@ -261,6 +267,7 @@ def consts_for(root: Path, builds):
 
 
 def cmd_locate(a):
+    """locate: where each table lies in each build."""
     root = Path(a.root)
     res = tables_for(root, list(BUILDS))
     cres = consts_for(root, list(BUILDS))
@@ -284,6 +291,7 @@ def cmd_locate(a):
 
 
 def diff_pair(t: Table, ra, rb):
+    """Lines for the fields that differ between two builds."""
     lines = []
     for i, (x, y) in enumerate(zip(ra, rb)):
         for fname, _, _ in t.fields:
@@ -293,6 +301,7 @@ def diff_pair(t: Table, ra, rb):
 
 
 def diff_const(c: Const, va, vb):
+    """The same for one block of values."""
     if va is None and vb is None:
         return []
     if va is None or vb is None:
@@ -301,6 +310,7 @@ def diff_const(c: Const, va, vb):
 
 
 def cmd_diff(a):
+    """diff: what changed between builds."""
     root = Path(a.root)
     pairs = [(a.a, a.b)] if a.a else CHAIN
     for b in {b for p in pairs for b in p}:
@@ -341,6 +351,7 @@ def cmd_diff(a):
 
 
 def cmd_dump(a):
+    """dump: the records of one build."""
     root = Path(a.root)
     if a.build not in BUILDS:
         print("unknown build %r; known: %s" % (a.build, ", ".join(BUILDS)), file=sys.stderr)
@@ -386,6 +397,7 @@ STATS = ["Population Growth", "Food Production", "Industrial Production", "Scien
 
 
 def lbx_entries(root: Path, build: str, name: str):
+    """Entries of one archive of a build."""
     folder = root / BUILDS[build][1]
     for f in folder.iterdir():
         if f.name.upper() == name:
@@ -394,6 +406,7 @@ def lbx_entries(root: Path, build: str, name: str):
 
 
 def pick_cost_label(i: int) -> str:
+    """What a number of the race pick cost table stands for."""
     if i < 27:
         return "%s level %d" % (STATS[i // 3], i % 3 + 1)
     if i < 31:
@@ -404,6 +417,7 @@ def pick_cost_label(i: int) -> str:
 
 
 def lbx_diff(root: Path, x: str, y: str):
+    """Differences of the race data between two builds."""
     out = []
     ex, ey = lbx_entries(root, x, "RACESTUF.LBX"), lbx_entries(root, y, "RACESTUF.LBX")
     cost = lambda e: next(v for v in e if len(v) == 57)  # noqa: E731
@@ -450,6 +464,7 @@ def object_bases(root: Path, build: str) -> tuple:
 
 
 def rest_memory(port: int, linear: int, n: int) -> bytes:
+    """Reads memory of the running game over the REST API."""
     url = "http://127.0.0.1:%d/api/v1/memory/%#x/%d" % (port, linear, n)
     live = urllib.request.urlopen(url, timeout=60).read()
     if len(live) != n:  # REST may answer a hex dump instead of raw bytes
@@ -511,6 +526,7 @@ def live_table_report(t: Table, fa: bytes, live: bytes, fb: bytes | None = None)
 
 
 def cmd_live(a):
+    """live: compares a table with the running game's memory."""
     root = Path(a.root)
     build = a.build
     for b in [build] + ([a.also] if a.also else []):

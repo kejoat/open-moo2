@@ -33,6 +33,7 @@ ruleset classic-1.31
 
 
 def render(rules, ground, armour_bonus, tactical=None) -> str:
+    """The text of combat.rules."""
     out = [HEADER]
 
     def row(name, comment, vals):
@@ -118,12 +119,14 @@ def home_tables(o) -> dict:
     o.w16(0x19188E, 8)
 
     def load(call, *regs) -> bytes:
+        """Runs one of the original's loader routines on an empty record and returns the record."""
         o.write(records, bytes(0x139 * 3))
         o.w16(0x1918C0, 1)
         o.call(call, eax=regs[0] if regs else 0, edx=regs[1] if regs else 0)
         return bytes(o.read(records + 0x139, 0x139))
 
     def bits(r: bytes) -> list[int]:
+        """Numbers of the set bits of a record's special mask."""
         return [b for b in range(40) if r[0x4C + b // 8] >> (b % 8) & 1]
     ships, specials, jammers, weapons = [], [], [], []
     for row in range(6):
