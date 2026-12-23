@@ -44,6 +44,7 @@ struct BuildListsArt {
 [[nodiscard]] render::Rect build_edit_button_rect(std::size_t index) noexcept;        // from queue, clear, OK, cancel
 [[nodiscard]] render::Rect build_targets_button_rect(std::size_t index) noexcept;     // all, none, put on, cancel
 
+// The window with the lists: use, make, edit and delete.
 class BuildListsScreen final : public Screen {
 public:
     // Where the lists can go. `where`: the colony's name, empty = the player chooses colonies after USE.
@@ -94,6 +95,7 @@ private:
     bool sure_ = false;  // DELETE was pressed once: the next press deletes
 };
 
+// The editor of one list: all items left, the list's order right.
 class BuildListEditScreen final : public Screen {
 public:
     using Done = std::function<void(BuildList)>;
@@ -129,6 +131,7 @@ private:
     std::optional<std::size_t> picked_{};  // an item picked up: the next click says where it goes
 };
 
+// The choice of colonies a list is given to.
 class BuildTargetsScreen final : public Screen {
 public:
     struct Colony {
