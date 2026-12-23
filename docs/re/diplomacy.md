@@ -20,7 +20,7 @@ empire. Names are ours; offsets are record offsets and the arrays are indexed by
 | +0x584 | u8 | `contact` | 1 = met (cleared each turn end from range; the `+0x595` array is a second "known and mutual" marker the AI planners test) |
 | +0x5E8 | s16 (per record) | `score` | a strength statistic compared by the AI (ratio helper below) |
 | +0x5EC | s32 x8 | `power[b]` | a's measured strength against b (two empires compare `power[a][b]` with `power[b][a]`) |
-| +0x60F | u8 | `contacted_flag` | set to 1 on the human side once the pair interacted |
+| +0x60F | u8 | `contacted_flag` | set to 1 on the human side once the pair interacted; the first turn end also sets the human's own byte, since an empire counts as its own contact (*verified* in saves of the original of the first turns without any contact, #445) |
 | +0x617 | **i8** | **`attitude`** | -100..100 (clamped; -100 is stored as 0x9C); drifts to `attitude_target` |
 | +0x61F | i8 | `attitude_target` | value the attitude drifts to; every war lowers it by 10 |
 | +0x627 | u8 | `treaty` | 0 none, 1 non-aggression pact, 2 alliance, 3 peace, 4 limited war (AI against AI), 5 war (a human is involved), 6 total war (also: whole game at war, see 4.6) |
