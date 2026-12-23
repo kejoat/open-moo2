@@ -151,9 +151,10 @@ player uses one. Classic has none of them (no buttons, keys or mark).
 
 - Equal values keep the order the list had before, as in the original's sorts; so sorting by name and then by distance
   orders the colonies of one star by name. A second click changes nothing, as in the original.
-- **Where the buttons are.** The bar has no free room at 640 columns: a small arrow stands on its "SORT" plate, and a
-  click there shows the three new buttons instead of the seven (and back). The bar shows the set of the chosen sort on
-  entry. From a canvas 212 columns wider than 640 (16:9) all ten stand side by side and there is no arrow. The buttons
+- **Where the buttons are.** The bar has no free room at 640 columns: a click on its "SORT" plate shows the three
+  new buttons instead of the seven (and back, where a small arrow stands on the plate). The first set looks exactly
+  as the original's (it is compared with its recorded pictures), so the way there is the F1 list and the keys. The
+  bar shows the set of the chosen sort on entry. From a canvas 212 columns wider than 640 (16:9) all ten stand side by side and there is no arrow. The buttons
   are built from the player's own lit "name" button and the game's font (no new art), in English or German.
 - A sort by **owner** was also asked for and is not built: in a list of one's own colonies every row has the same
   owner (question to the owner, #436).
