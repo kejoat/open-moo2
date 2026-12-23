@@ -615,6 +615,9 @@ public:
         }
         return ui::Transition::stay();
     }
+    [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override {
+        return opens_ ? std::vector<ui::HeldButton>{} : std::vector<ui::HeldButton>{{{190, 140, 20, 20}, nullptr, {}}};
+    }
     ui::Transition tick() override { return ui::Transition::stay(); }
     void draw(ui::Surface&) override {}
 
@@ -624,7 +627,7 @@ private:
 };
 }  // namespace
 
-TEST_CASE("screen stack: a screen that a click opens gets neither the press nor the release of it (#452)",
+TEST_CASE("screen stack: a screen that a press on free ground opens is not pressed by the same click (#452)",
           "[ui][screens]") {
     for (const bool original : {false, true}) {  // the same in the Remake and in Classic
         CAPTURE(original);
@@ -634,7 +637,8 @@ TEST_CASE("screen stack: a screen that a click opens gets neither the press nor 
         stack.push(std::make_unique<Opener>(log, true));
         stack.handle(mouse_at(ui::InputEvent::Type::mouse_down, {200, 150}));
         stack.handle(mouse_at(ui::InputEvent::Type::mouse_up, {200, 150}));
-        CHECK(log.lines == std::vector<std::string>{"opener pressed"});
+        // Its button under the pointer is not clicked either: it only hears that the mouse button was let go.
+        CHECK(log.lines == std::vector<std::string>{"opener pressed", "opened released"});
     }
 }
 
