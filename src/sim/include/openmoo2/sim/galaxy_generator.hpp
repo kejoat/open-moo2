@@ -64,8 +64,10 @@ struct GalaxyOptions {
     bool rich_neighbour_planet = false;  // the planet near each home is at least large and mineral rich
     bool richer_home_systems = false;    // every home system is guaranteed 4 planets instead of 3 attempts
     bool star_cluster = false;           // the stars of the size on the map of the next smaller size (#239)
-    bool double_stars = false;           // twice the stars on a map of about twice the area (#163)
     bool wide = false;                   // the same area in the shape of a wide window (#432)
+    // More stars on a map that grows with them (#163, #435): 0 as 1.31, 1 = one and a half times, 2 = twice, 3 = three
+    // times the stars.
+    std::uint8_t star_step = 0;
     // The stepped settings (sim/galaxy_settings.hpp): -1 less, 0 as 1.31, +1 more.
     std::int8_t planets = 0;           // bodies per star: the body table's row moved by 3
     std::int8_t planet_size = 0;       // the size roll moved by 2
@@ -89,7 +91,7 @@ struct GalaxyOptions {
 
     [[nodiscard]] bool any() const noexcept {
         return no_wormholes || no_black_holes || no_nebulae || no_orion || no_splinter_worlds || no_space_monsters ||
-               rich_neighbour_planet || richer_home_systems || star_cluster || double_stars || wide || planets != 0 ||
+               rich_neighbour_planet || richer_home_systems || star_cluster || star_step != 0 || wide || planets != 0 ||
                planet_size != 0 || minerals != 0 || climate != 0 || specials != 0 || home_distance != 0 ||
                more_space_monsters || five_planet_homes || home_planet_minimum || distinct_nebula_kinds ||
                fix_generator_quirks || fix_advanced_start_lists;
@@ -101,11 +103,15 @@ struct GalaxyOptions {
 inline constexpr int kOriginalStarSlots = 72;
 inline constexpr int kOrbitsPerStar = 5;
 
+// A star's number is a byte in the planet and star records, and 0xFF means none.
+inline constexpr int kMostStars = 254;
+inline constexpr std::uint8_t kStarSteps = 4;  // the steps of GalaxyOptions::star_step
+
 // The size of the galaxy a new game gets (docs/design/large-galaxies.md): the size table's row of the rule set, or,
-// with `double_stars`, twice its stars on a map 1.4 times as wide and high; with `star_cluster` the map is the one of
-// the next smaller size, placed at three quarters of its scale so that the stars fit (1.40b23's "cluster" is this for
-// the largest size: 71 stars on the map of the second largest at scale 15 instead of 20). With `wide` the map is 6/5
-// as wide and 5/6 as high: the same area, so the same distances between the stars. Positions are placed at the
+// with `star_step`, more stars on a map 1.2, 1.4 or 1.8 times as wide and high; with `star_cluster` the map is the one
+// of the next smaller size, placed at three quarters of its scale so that the stars fit (1.40b23's "cluster" is this
+// for the largest size: 71 stars on the map of the second largest at scale 15 instead of 20). With `wide` the map is
+// 6/5 as wide and 5/6 as high: the same area, so the same distances between the stars. Positions are placed at the
 // row's own map scale (`scale`, so stars keep the original's spacing in pixels); the whole map is shown at
 // `whole_scale`. The star table gets `star_slots` records (the stars plus the free map point record, at least the
 // original's 72) and the planet table five per star slot.

@@ -63,6 +63,26 @@ TEST_CASE("galaxy settings screen: clicks choose one step per setting", "[ui][ru
     CHECK(f.done);
 }
 
+TEST_CASE("galaxy settings screen: the number of stars has four steps, the shape two (#435, #432)", "[ui][rules]") {
+    Fixture f({"opt.galaxy.double_stars"});  // chosen when it was the only step
+    CHECK(sim::galaxy_setting_step(sim::galaxy_settings()[8], f.screen.enabled()) == 2);
+    f.screen.handle(click(ui::galaxy_step_rect(8, 3)));
+    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.triple_stars"});
+    f.screen.handle(click(ui::galaxy_step_rect(8, 1)));
+    f.screen.handle(click(ui::galaxy_step_rect(9, 1)));
+    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.half_more_stars", "opt.galaxy.wide"});
+    f.screen.handle(click(ui::galaxy_step_rect(9, 2)));  // no third shape
+    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.half_more_stars", "opt.galaxy.wide"});
+    // No step reaches into the next one or out of the frame, and the rows end above the help text.
+    for (std::size_t s = 0; s < sim::galaxy_settings().size(); ++s) {
+        for (std::size_t k = 0; k + 1 < sim::galaxy_settings()[s].count; ++k) {
+            const render::Rect a = ui::galaxy_step_rect(s, k);
+            CHECK(a.x + a.w < ui::galaxy_step_rect(s, k + 1).x);
+        }
+        CHECK(ui::galaxy_row_rect(s).y + ui::galaxy_row_rect(s).h < 343);
+    }
+}
+
 TEST_CASE("galaxy settings screen: keys", "[ui][rules]") {
     Fixture f;
     f.screen.handle(key(ui::Key::down));

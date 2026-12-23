@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The Remake's window for the stepped settings of the map generator (issue #169,
-// docs/design/map-generator-options.md), opened from the Rules window of a new game. One row per setting with its three
+// docs/design/map-generator-options.md), opened from the Rules window of a new game. One row per setting with its
 // steps; the choice is a list of rule option ids. Drawn like the Rules window (the console look, ui/native_look.hpp).
 #include <cstddef>
 #include <functional>
