@@ -39,7 +39,8 @@ using ui::BookPage;
 // Numbers of help records (docs/re/formats/lbx-text.md "Help records"): the technologies have the number of the
 // application; these ranges are the other subjects of the encyclopedia.
 constexpr std::uint16_t kHowToFirst = 212, kHowToLast = 227;
-constexpr std::uint16_t kModFirst = 228, kModLast = 240;
+// Record 228 stands for "no modification": its text says that nobody should see it.
+constexpr std::uint16_t kModFirst = 229, kModLast = 240;
 // Record 338 heads the chain of the planets list's column helps: its button leads to the first of them.
 constexpr std::uint16_t kPlanetColumns = 338;
 constexpr std::uint16_t kPlanetFirst = 339, kPlanetLast = 342;
@@ -267,7 +268,7 @@ private:
     }
     [[nodiscard]] std::vector<ui::BookFact> hull_sizes(std::span<const std::int32_t> row) const {
         return {{tr("Space by hull:", "Platz je Rumpf:"), by_hull(row.subspan(1, 6))},
-                {tr("Cost by hull:", "Kosten je Rumpf:"), by_hull(row.subspan(7, 6))}};
+                {tr("Cost by hull:", "Kosten:"), by_hull(row.subspan(7, 6)) + " " + unit()}};
     }
 
     void ship_parts() {
@@ -290,7 +291,7 @@ private:
                                                         sim::ShipDesign::ammo_add(sim::kDesignRacks.back())};
                 facts = {
                     {tr("Space by shots:", "Platz je Vorrat:"), by_hull(std::array{w[2] + shots[0], w[2] + shots[1]})},
-                    {tr("Cost by shots:", "Kosten je Vorrat:"),
+                    {tr("Cost by shots:", "Kosten:"),
                      by_hull(std::array{w[3] + shots[0], w[3] + shots[1]}) + " " + unit()}};
             }
             if (w[5] > 0) {
@@ -313,7 +314,7 @@ private:
             const std::span<const std::int32_t> s{d.computer[row].data(), d.computer[row].size()};
             part(s[0], "computer", "Computer",
                  {{tr("Attack:", "Angriff:"), std::format("+{} %", s[7])},
-                  {tr("Cost:", "Kosten:"), by_hull(s.subspan(1, 6))}});
+                  {tr("Cost:", "Kosten:"), by_hull(s.subspan(1, 6)) + " " + unit()}});
         }
         for (std::size_t row = 0; row < sim::kDesignDrives; ++row) {
             const std::span<const std::int32_t> s{d.drive[row].data(), d.drive[row].size()};
@@ -324,10 +325,13 @@ private:
             const auto& a = d.armour[row];
             part(a[0], "armour", "Panzerung", {{tr("Hit points:", "Trefferpunkte:"), std::format("+{} %", a[1])}});
         }
+        constexpr std::int32_t kNoLimit = 255;  // the table's mark for a range without end
         for (std::size_t row = 0; row < sim::kDesignFuels; ++row) {
             const auto& f = d.fuel[row];
-            part(f[0], "fuel cells", "Treibstoffzellen",
-                 {{tr("Range:", "Reichweite:"), std::format("{} ", f[1]) + tr("parsecs", "Parsec")}});
+            part(
+                f[0], "fuel cells", "Treibstoffzellen",
+                {{tr("Range:", "Reichweite:"), f[1] >= kNoLimit ? tr("unlimited", "unbegrenzt")
+                                                                : std::format("{} ", f[1]) + tr("parsecs", "Parsec")}});
         }
         for (std::uint16_t record = kModFirst; record <= kModLast; ++record) {
             BookPage page{.area = BookArea::ship_parts};
@@ -602,7 +606,7 @@ std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book
 
 bool has_book_page(std::uint16_t record) noexcept {
     const auto in = [record](std::uint16_t first, std::uint16_t last) { return record >= first && record <= last; };
-    return (record > 0 && record < sim::kResearchApps) || in(kHowToFirst, kModLast) ||
+    return (record > 0 && record < sim::kResearchApps) || in(kHowToFirst, kHowToLast) || in(kModFirst, kModLast) ||
            in(kPlanetColumns, kPlanetLast) || in(kStatFirst, kPickLast) || in(kRaceFirst, kRaceLast);
 }
 
