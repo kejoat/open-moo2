@@ -64,6 +64,7 @@ struct Fixture {
 TEST_CASE("council screen: no result ends the meeting after the vote and one more click", "[ui][council]") {
     Fixture f;
     auto screen = f.make({});  // winner -1
+    screen.set_remake(true);
     CHECK(screen.state().stage == ui::CouncilStage::opening);
     CHECK(screen.handle(click()).kind == ui::Transition::Kind::stay);
     CHECK(screen.state().stage == ui::CouncilStage::speech);
@@ -91,6 +92,7 @@ TEST_CASE("council screen: a result asks for the answer; refusing is reported wi
     sim::CouncilOutcome win;
     win.winner = 1;
     auto screen = f.make(win);
+    screen.set_remake(true);
     for (int i = 0; i < 4; ++i) {  // opening, statements, two votes
         screen.handle(click());
     }
@@ -168,6 +170,33 @@ ui::InputEvent at(ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
 
 }  // namespace
 
+TEST_CASE("council screen: Classic takes Enter for the messages and no key in a menu, the Remake every key",
+          "[ui][council]") {
+    ui::InputEvent enter = digit('1');
+    enter.key = ui::Key::enter;
+    enter.character = '\0';
+    Fixture f;
+    auto classic = f.make({});
+    classic.handle(digit('b'));
+    CHECK(classic.state().stage == ui::CouncilStage::opening);
+    for (int i = 0; i < 4; ++i) {
+        classic.handle(enter);
+    }
+    REQUIRE(classic.state().stage == ui::CouncilStage::vote_menu);
+    classic.handle(enter);
+    classic.handle(digit('1'));
+    CHECK(classic.state().stage == ui::CouncilStage::vote_menu);
+
+    auto remake = f.make({});
+    remake.set_remake(true);
+    for (int i = 0; i < 4; ++i) {
+        remake.handle(digit('b'));
+    }
+    REQUIRE(remake.state().stage == ui::CouncilStage::vote_menu);
+    remake.handle(enter);
+    CHECK(remake.state().stage == ui::CouncilStage::vote_cast);
+}
+
 TEST_CASE("council screen: the click zones of the menus (verified against the original, 2026-12-18)", "[ui][council]") {
     Fixture f;
     sim::CouncilOutcome win;
@@ -209,7 +238,7 @@ TEST_CASE("council screen: in the Remake the menu rows answer on their text", "[
     sim::CouncilOutcome win;
     win.winner = 1;
     auto screen = f.make(win);
-    screen.set_zones_on_text(true);
+    screen.set_remake(true);
     for (int i = 0; i < 4; ++i) {
         screen.handle(click());
     }
@@ -261,6 +290,7 @@ TEST_CASE("council screen: an accepted ruling of the elected human starts the ce
             f.answer = answer;
             return ui::Transition::pop();
         });
+    with_voters.set_remake(true);
     const std::size_t clicks = 2 + with_voters.state().steps.size();
     for (std::size_t i = 0; i < clicks; ++i) {
         with_voters.handle(click());
@@ -297,6 +327,7 @@ TEST_CASE("council screen: without ceremony texts, or when another empire was el
     sim::CouncilOutcome other;
     other.winner = 1;
     auto screen = f.make(other);
+    screen.set_remake(true);
     f.art->ceremony_text.assign(ui::kCeremonyMessages, "c");
     for (int i = 0; i < 4; ++i) {
         screen.handle(click());

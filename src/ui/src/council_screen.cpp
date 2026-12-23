@@ -689,7 +689,7 @@ Transition CouncilScreen::handle(const InputEvent& event) {
     const bool menu = !rows.empty();
     if (event.type == InputEvent::Type::mouse_move && menu) {
         // Only a pointer inside a row's zone changes the highlighted row.
-        const std::int32_t row = menu_zone_row(event.pos, rows.size(), zones_on_text_);
+        const std::int32_t row = menu_zone_row(event.pos, rows.size(), remake_);
         if (row >= 0) {
             state_.hover = row;
         }
@@ -697,7 +697,8 @@ Transition CouncilScreen::handle(const InputEvent& event) {
     }
     if (menu) {
         // A digit or a click on a row chooses; Enter takes the highlighted row (the first one by default).
-        if (event.type == InputEvent::Type::key_down) {
+        // The original takes no key here (Classic).
+        if (event.type == InputEvent::Type::key_down && remake_) {
             if (event.key == Key::enter) {
                 return choose(static_cast<std::size_t>(std::max(0, state_.hover)));
             }
@@ -708,7 +709,7 @@ Transition CouncilScreen::handle(const InputEvent& event) {
         }
         if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
             // A click outside every zone does nothing (verified 2026-12-18).
-            const std::int32_t row = menu_zone_row(event.pos, rows.size(), zones_on_text_);
+            const std::int32_t row = menu_zone_row(event.pos, rows.size(), remake_);
             if (row >= 0) {
                 state_.hover = row;
                 return choose(static_cast<std::size_t>(row));
@@ -716,7 +717,8 @@ Transition CouncilScreen::handle(const InputEvent& event) {
         }
         return Transition::stay();
     }
-    const bool go = event.type == InputEvent::Type::key_down ||
+    // Of the keys the original knows Enter alone; the Remake takes every one.
+    const bool go = (event.type == InputEvent::Type::key_down && (remake_ || event.key == Key::enter)) ||
                     (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left);
     return go ? advance() : Transition::stay();
 }
