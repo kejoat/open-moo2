@@ -3,7 +3,8 @@
 #pragma once
 // Where the names of stars go on a small map (#469): beside, above or below their star, never over each other, over
 // another star, over a fleet icon or over the map's edge, nor right beside another named star. A pure rule on
-// rectangles, so crowded maps can be tested without pictures.
+// rectangles, so crowded maps can be tested without pictures. A star that must have its name (#524) may also get it
+// a little farther away, with a thin line to the star, or in the place of a name that need not be there.
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -17,12 +18,16 @@ namespace openmoo2::ui {
 struct MapNameWish {
     render::Point star{};
     std::vector<render::Size> texts{};
+    bool must = false;  // a leader is there or on the way: farther places and places of other names are tried too
 };
 
 // The place found: which text and its box; text -1 = there is no room for this name.
 struct MapNamePlace {
     std::int32_t text = -1;
     render::Rect box{};
+    bool linked = false;  // farther away: draw a thin line `from` the star `to` the box
+    render::Point from{};
+    render::Point to{};
     friend bool operator==(const MapNamePlace&, const MapNamePlace&) = default;
 };
 

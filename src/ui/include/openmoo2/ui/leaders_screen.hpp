@@ -168,7 +168,10 @@ void leaders_advance_flash(LeadersState& state) noexcept;
 struct LeadersMapLabel {
     std::int16_t star = -1;
     std::string text{};
-    render::Rect box{};  // with the outline
+    render::Rect box{};   // with the outline
+    bool linked = false;  // farther from its star: a thin line leads `from` it `to` the name
+    render::Point from{};
+    render::Point to{};
 };
 // The names of the stars with an own colony at the places of `place_map_names`; none at the original's map size.
 [[nodiscard]] std::vector<LeadersMapLabel> leaders_map_labels(const sim::LeadersView& view, const LeadersArt& art,

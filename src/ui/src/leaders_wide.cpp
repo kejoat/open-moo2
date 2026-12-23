@@ -8,6 +8,7 @@
 #include <tuple>
 
 #include "leaders_parts.hpp"
+#include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/leader_words.hpp"
 #include "openmoo2/ui/map_names.hpp"
@@ -207,7 +208,9 @@ std::vector<LeadersMapLabel> leaders_map_labels(const sim::LeadersView& view, co
                                  : std::format("{} ({})", star.map.name, star.leader));
         }
         choice.push_back(star.map.name);
-        MapNameWish wish{.star = leaders_star_at(view, static_cast<std::size_t>(post), layout)};
+        // A star with a leader, there or on the way, must have its name (#524).
+        MapNameWish wish{.star = leaders_star_at(view, static_cast<std::size_t>(post), layout),
+                         .must = !star.leader.empty()};
         for (const std::string& text : choice) {
             wish.texts.push_back({width_of(*art.fonts, kNameFont, text) + 2, height + 2});  // with its outline
         }
@@ -218,8 +221,12 @@ std::vector<LeadersMapLabel> leaders_map_labels(const sim::LeadersView& view, co
     const auto places = place_map_names(wishes, taken, {box.x + 1, box.y + 1, box.w - 2, box.h - 2});
     for (std::size_t k = 0; k < places.size(); ++k) {
         if (places[k].text >= 0) {
-            labels.push_back(
-                {.star = posts[k], .text = texts[k][static_cast<std::size_t>(places[k].text)], .box = places[k].box});
+            labels.push_back({.star = posts[k],
+                              .text = texts[k][static_cast<std::size_t>(places[k].text)],
+                              .box = places[k].box,
+                              .linked = places[k].linked,
+                              .from = places[k].from,
+                              .to = places[k].to});
         }
     }
     return labels;
@@ -243,6 +250,11 @@ void draw_map_labels(Surface& surface, const LeadersArt& art, const sim::Leaders
         }
     }
     for (const LeadersMapLabel& label : labels) {
+        if (label.linked) {  // the name stands farther from its star
+            render::LinePattern line;
+            line.fill(colours[0]);
+            render::draw_pattern_line(surface.pixels(), label.from, label.to, line, 0, nullptr);
+        }
         print(surface, *art.fonts, make_style(kNameFont, colours, 1, 4), label.box.x + 1, label.box.y + 1, label.text);
     }
 }
