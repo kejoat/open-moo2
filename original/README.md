@@ -824,6 +824,31 @@ Colony hand-over after the vote (#207, *verified* 2026-12-18 by oracle, 168 case
 colony step plus the owner's food shipping for colonies whose byte +6 is clear, and sets the colony flag and the star's
 present mask at the end.
 
+### How a game ends (#235, 2026-12-23, 1.31 EN)
+
+*Verified* unless marked; `docs/re/hall-of-fame.md`, `docs/re/council-screens.md`.
+
+- Endings, clips and pages: table in docs/re/hall-of-fame.md section 1. Empires with the mark "invaders' home beaten" each get clips, page, box and table, last to first, computer empires too (seen with the mark set in the save, not after a real battle).
+- Human beaten: LOSERFIN, page, table; ships left or not makes no difference. One of several humans beaten: nothing is shown.
+- LOSERFIN with all humans beaten in hot seat: *static* (0x13870 calls it unconditionally); the live run did not show it, probably skipped by the harness' own clicks.
+- The GAME menu has no way to give up.
+- Press or release: score page, message box, hall of fame (also from the main menu), council messages and vote menu act when the button is LET GO. A clip ends on the PRESS.
+- Keys: clip = any key, either button; page/table = Escape, Enter, left; box = Enter, either button, not Escape; council message = Enter, left; council menus = no key.
+- The ceremony's messages are drawn from the game's generator before the rest of the turn (0x16BFC); the end check comes before the draws of the turn's news.
+- Missing HOF.M2: the original makes 56 generator steps for the default table before the icon rows (the remake does not: open).
+- Entered row glows: phase -1, 0..6, 5..-1, one step per 6 passes (0x9EE43, word 0x1947C4).
+
+For a player:
+
+- Win by beating every other empire, by being elected and accepting, or by beating the invaders' home (that last one checked only with a prepared save).
+- If the council elects somebody else you may accept (you lose) or refuse: then the game simply goes on.
+- Losing your last colony ends the game even if you still have ships.
+- With several humans at one computer a beaten one is silently left out; the game ends when the last human is beaten.
+- There is no "give up" in the game menu; quit instead.
+- The score page is followed by a message box and the table only if the score enters the table's ten rows; a low score goes straight to the table.
+- Any key or click skips a film. On the pages Enter, Escape or a left click; the box does not take Escape.
+- Votes: abstaining is always allowed; an empire needs two thirds of all votes (see docs/re/council.md), abstentions count in the total.
+
 ## Random events (#109, [`docs/re/events.md`](../docs/re/events.md))
 
 *Verified 2026-12-15:* event creation, the per-turn effects, the victim/colony/star/ship pickers, the event-luck roll, the
