@@ -422,7 +422,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
                     OPENMOO2_LOG_WARN("app", "{}", hall.error());
                     return ui::Transition::stay();
                 }
-                return ui::Transition::push(std::move(*hall));
+                return ui::Transition::push(std::move(*hall)).fading(true, false);
             }
             if (button == ui::MenuButton::multi_player) {
                 auto setup = open_multiplayer_setup(options, session);

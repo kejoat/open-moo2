@@ -232,6 +232,12 @@ std::optional<MenuButton> MainMenuScreen::button_at(render::Point p) const {
     return std::nullopt;
 }
 
+// Another screen was over the menu: the credits begin again, as in the original.
+void MainMenuScreen::shown_again() {
+    ticks_ = 0;
+    state_.credit_step = -1;
+}
+
 Transition MainMenuScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::mouse_move) {
         state_.hover = button_at(e.pos);

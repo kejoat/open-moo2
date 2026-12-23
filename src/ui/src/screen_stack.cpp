@@ -509,16 +509,20 @@ void ScreenStack::apply(Transition t) {
             push(std::move(t.next));
             return;
         case Transition::Kind::pop:
-        case Transition::Kind::replace:
+        case Transition::Kind::replace: {
             OPENMOO2_LOG_INFO("ui", "screen '{}' closed", screens_.back()->name());
             if (t.kind == Transition::Kind::replace && t.next) {
                 t.next->follow(*screens_.back());
             }
+            const bool full = screens_.back()->opaque();
             screens_.pop_back();
             holding_ = false;
             slide_.reset();
             if (t.kind == Transition::Kind::pop) {
                 note_closed();
+                if (full && !screens_.empty()) {
+                    screens_.back()->shown_again();
+                }
             }
             if (t.kind == Transition::Kind::replace) {
                 push(std::move(t.next));
@@ -529,6 +533,7 @@ void ScreenStack::apply(Transition t) {
                 }
             }
             return;
+        }
         case Transition::Kind::below:
             pass_below(t);
             return;

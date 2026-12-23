@@ -210,6 +210,8 @@ public:
     }
     // What a box does when the screen that hid it (Transition::below) has closed and it is on top again.
     virtual Transition uncovered() { return Transition::stay(); }
+    // By the screen stack: a full screen that lay over this one has closed.
+    virtual void shown_again() {}
     // The parts of the screen with a help text (ui/help_areas.hpp): a right click on one opens it and the screen does
     // not get the click. Coordinates as in handle().
     [[nodiscard]] virtual ScreenHelp help() const { return {}; }

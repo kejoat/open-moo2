@@ -167,6 +167,12 @@ ui::Transition load_slot(const Options& options, Session& session, const SaveSlo
     return std::move(*game).transition();
 }
 
+// From the main menu into the game: the picture fades out and the game's fades in; a message about a failure does not.
+ui::Transition into_game(ui::Transition t) {
+    const bool game = t.kind != ui::Transition::Kind::push && t.kind != ui::Transition::Kind::stay;
+    return game ? std::move(t).fading(true, true) : std::move(t);
+}
+
 // What the load list can do; the save screen adds to it.
 ui::GameMenuActions load_actions(const Options& options, Session& session,
                                  const std::shared_ptr<const ui::GameMenuArt>& art) {
@@ -296,6 +302,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_load_list(const Options&
         return Unexpected<std::string>{art.error()};
     }
     ui::GameMenuActions actions = load_actions(options, session, *art);
+    actions.load = [load = std::move(actions.load)](std::size_t list, std::size_t row) {
+        return into_game(load(list, row));
+    };
     return std::unique_ptr<ui::Screen>{
         std::make_unique<ui::GameMenuScreen>(std::move(*art), ui::GameMenuState{}, std::move(actions))};
 }
@@ -310,7 +319,7 @@ MainMenuSaves main_menu_saves(const Session& session) {
 // The main menu's "continue": the auto-save.
 ui::Transition continue_game(const Options& options, Session& session) {
     const SaveSlot slot = list_saves(session).front().slots[kAutoSaveSlot - 1];
-    return slot.state == SlotState::ready ? load_slot(options, session, slot, true) : ui::Transition::stay();
+    return slot.state == SlotState::ready ? into_game(load_slot(options, session, slot, true)) : ui::Transition::stay();
 }
 
 }  // namespace openmoo2::app
