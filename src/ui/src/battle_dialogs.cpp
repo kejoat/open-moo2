@@ -390,11 +390,13 @@ std::vector<HeldButton> ColonyPopup::held_buttons() const {
     const sim::ColonyPopupButtons list = buttons();
     for (int k = 0; k < list.count; ++k) {
         const ColonyPopupButton b = list.list.at(static_cast<std::size_t>(k));
+        const bool refused = b == ColonyPopupButton::mind_control && view_.mind_control != MindControlRefusal::none;
         const auto pictures = art_->buttons.find(b);
         const render::Rect r = button_rect(*art_, b, k);
-        out.push_back({.field = r,
-                       .picture = pictures == art_->buttons.end() ? nullptr : pictures->second[1].get(),
-                       .at = {r.x, r.y}});
+        const render::Sprite* held = refused                           ? art_->no_mind_control[1].get()
+                                     : pictures == art_->buttons.end() ? nullptr
+                                                                       : pictures->second[1].get();
+        out.push_back({.field = r, .picture = held, .at = {r.x, r.y}});
     }
     out.push_back(held_screen());
     return out;
