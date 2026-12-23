@@ -12,6 +12,7 @@ from typing import NamedTuple
 
 
 class Step(NamedTuple):
+    """One call of the end-of-turn routine: call site, target and our label."""
     site: int
     target: int
     label: str

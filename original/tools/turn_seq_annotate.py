@@ -47,6 +47,7 @@ STEP_INDEX_150 = {a: n for a, n in zip(_SITES_150, _ORDER_150) if n}
 
 
 class Routines:
+    """The routine list: names by address."""
     def __init__(self, path: Path) -> None:
         rows = []
         for r in csv.DictReader(open(path, encoding='utf8')):
@@ -56,6 +57,7 @@ class Routines:
         self.rows, self.starts = rows, [r[0] for r in rows]
 
     def find(self, addr: int):
+        """The routine that contains an address."""
         k = bisect.bisect_right(self.starts, addr) - 1
         if k >= 0 and self.rows[k][0] <= addr <= self.rows[k][1]:
             return self.rows[k]
@@ -63,6 +65,7 @@ class Routines:
 
 
 def parse(path: Path):
+    """Reads a recording: start values and events."""
     head, events = {}, []
     for line in open(path):
         p = line.split()
@@ -135,6 +138,7 @@ def record_name(head, arg: int):
 
 
 def check(head, events, runs, draws) -> list[str]:
+    """Checks that the recorded draws follow from each other; returns the breaks."""
     errs = []
     rng, first = Moo2Rng(head.get('rng', 0)), 'rng' not in head
     for ev in events:

@@ -23,6 +23,7 @@ import turn_seq_annotate as A  # noqa: E402
 
 
 def export(rec: Path, routines: Path = A.DEFAULT_ROUTINES) -> str:
+    """The draw log of a recording as text."""
     head, events = A.parse(rec)
     if 'rng' not in head:
         raise ValueError(f'{rec}: the recording has no start state')

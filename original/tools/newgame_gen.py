@@ -35,6 +35,7 @@ def s8(v: int) -> int:
 
 
 def build(o) -> str:
+    """The text of newgame.rules."""
     out = [HEADER]
 
     def value(name: str, comment: str, v: int) -> None:

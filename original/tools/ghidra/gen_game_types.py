@@ -64,11 +64,13 @@ def _fields(region: savecmp.Region) -> list[dict]:
 
 
 def _labels() -> dict[str, int]:
+    """Addresses of the labels in docs/re/labels.csv."""
     with LABELS.open(newline='', encoding='utf-8') as fh:
         return {r['name']: int(r['address'], 16) for r in csv.DictReader(fh)}
 
 
 def build() -> dict:
+    """The types and globals of game-types.json."""
     labels = _labels()
     types, globals_ = [], []
     for name, (region, ptr) in TYPES.items():
