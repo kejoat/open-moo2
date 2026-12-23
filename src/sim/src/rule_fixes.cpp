@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Switches on the bug fixes and options chosen for this game, by their ids.
 #include "openmoo2/sim/rule_fixes.hpp"
 
 #include <algorithm>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
 
@@ -21,6 +24,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_economy_step_first = on("fix.turn.economy_step_first");
     rules.small.fix_job_memory = on("fix.economy.job_memory");
     rules.council.no_orion = on("opt.galaxy.no_orion");
+    OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }
 
 void apply_rule_fixes(EndgameRules& rules, std::span<const std::string> enabled) noexcept {

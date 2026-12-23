@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Reads the numbers of the new game and of the advanced start from the rule file.
 #include "openmoo2/sim/new_game_rules.hpp"
 
+#include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
@@ -42,6 +44,7 @@ Expected<NewGameRules, std::string> NewGameRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(matrix(f, "newgame.race_custom", r.race_custom, -128, 127));
     OPENMOO2_TRY(matrix(f, "newgame.race_extra", r.race_extra, -128, 127));
     OPENMOO2_TRY(matrix(f, "newgame.ai_race_roll", r.ai_race_roll, 0, 5));
+    OPENMOO2_LOG_TRACE("sim", "new game rules: read");
     return r;
 }
 

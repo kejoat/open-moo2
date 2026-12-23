@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Reads the personality and race attitude tables from the rule file.
 #include "openmoo2/sim/diplomacy_rules.hpp"
 
+#include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
@@ -21,6 +23,7 @@ Expected<DiplomacyRules, std::string> DiplomacyRules::from_rule_file(const RuleF
         f, "diplomacy.race_attitude", kDipRaces, kDipRaces, -128, 255,
         [&r](std::uint32_t row, std::uint32_t col, std::int32_t v) { r.race_attitude[row * kDipRaces + col] = v; }));
     OPENMOO2_TRY(row(f, "diplomacy.wish_start", r.wish_start, -1000, 1000));
+    OPENMOO2_LOG_TRACE("sim", "diplomacy rules: read");
     return r;
 }
 

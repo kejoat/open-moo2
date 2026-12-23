@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Reads the numbers of the galactic council and of the final score from the rule file.
 #include "openmoo2/sim/council_rules.hpp"
 
+#include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
@@ -39,10 +41,12 @@ Expected<CouncilRules, std::string> CouncilRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(scalar(f, "council.research_bonus", r.research_bonus, -100000, 1000000));
     OPENMOO2_TRY(scalar(f, "council.scale_above_difficulty", r.scale_above_difficulty, -100000, 1000000));
     OPENMOO2_TRY(scalar(f, "council.scale_mul", r.scale_mul, -100000, 1000000));
+    // Both are used as divisors.
     if (r.vote_divisor < 1 || r.need_div < 1) {
         return Unexpected{at(*f.find("council.vote_divisor"), "council.vote_divisor") +
                           ": the divisors must be positive"};
     }
+    OPENMOO2_LOG_TRACE("sim", "council rules: read");
     return r;
 }
 
@@ -66,6 +70,7 @@ Expected<EndgameRules, std::string> EndgameRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(
         read_table(f, "endgame.pick_codes", 9, 3, -128, 255,
                    [&r](std::uint32_t row, std::uint32_t col, std::int32_t v) { r.pick_codes[row][col] = v; }));
+    OPENMOO2_LOG_TRACE("sim", "endgame rules: read");
     return r;
 }
 

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Which star an exploring fleet should fly to next, from what the player sees.
 #include "openmoo2/sim/explore.hpp"
 
 #include <tuple>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -11,6 +14,7 @@ constexpr std::uint8_t kFirstForeignOwner = 8;  // the invaders and the monsters
 
 }  // namespace
 
+// Stars with a known enemy fleet, colony or share.
 std::vector<bool> known_danger(const GalaxyView& view, const std::array<bool, 8>& war_owner,
                                const std::array<bool, 8>& war_colour) {
     std::vector<bool> out(view.stars.size(), false);
@@ -36,6 +40,7 @@ std::vector<bool> known_danger(const GalaxyView& view, const std::array<bool, 8>
     return out;
 }
 
+// The unexplored, safe star with the shortest trip, then the nearest.
 ExploreChoice choose_explore_star(const GalaxyView& view, std::size_t from, const std::vector<bool>& dangerous,
                                   const std::vector<bool>& taken,
                                   const std::function<std::optional<MovePlan>(std::size_t)>& plan) {
@@ -65,6 +70,8 @@ ExploreChoice choose_explore_star(const GalaxyView& view, std::size_t from, cons
             best = key;
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "explore: from star {}: chose {} ({} left out as guarded)", from,
+                       out.star ? static_cast<int>(*out.star) : -1, out.guarded);
     return out;
 }
 
