@@ -34,7 +34,7 @@ original are limits of the port too, unless a step lifts them. "Where" names the
 | Stars and map size | 1 (done) | twice the stars of each size (40, 72, 108, 142) on a map 1.4 times as wide and high; technically up to 254 stars | generator, slot counts of the star and planet tables at run time, lane marks of stars from 72 on, byte reads of star numbers, AI table strides, save layer and Remake save, map scale |
 | A free star count | 2 | a numeric choice up to 254 stars (Remake new game screen) | the step-1 code takes any count; the choice needs a Remake-only row on the new game screen (own texts) and a map that can zoom and scroll |
 | Colonies and ships | 3 | colony slots in proportion to the planets, more ship slots | colony references held in bytes (audit), AI tables per colony and per ship, the planet limit of the generator, `turn.ship_slot_cap` |
-| More players | 4 | up to 16 empires (proposal; the owner decides the number) | record layout 2 of the star, player and ship tables (a wider bit per empire, per-empire arrays, new owner codes for the special owners), every AI loop over 8 empires, diplomacy and council, the message queue, banner colours and the screens with one row per empire, the new game screen; Remake save layout 2 with a migration from layout 1 |
+| More players | 4 | up to 13 empires, each race once (decided 2026-12-23) | record layout 2 of the star, player and ship tables (a wider bit per empire, per-empire arrays, new owner codes for the special owners), every AI loop over 8 empires, diplomacy and council, the message queue, banner colours and the screens with one row per empire, the new game screen; Remake save layout 2 with a migration from layout 1 |
 | More than 254 stars | 5 (only if wanted) | star numbers as words | layout 2 of the planet and star records, the AI caches, the ship location encoding (500 / 1000 bases) |
 
 A raise is always a Remake option (or a Remake new game setting), never Classic. With the option off the game is the
@@ -97,8 +97,9 @@ galaxy with the option (143 star and 715 planet slots), 20 turns, the Remake sav
 more turn after loading; `SaveLayout` offsets and a round trip of a larger image. The galaxy parity tests (1.31 draws
 and tables, data-gated) and the turn parity test run unchanged.
 
-## Open for the owner
+## Decided by the owner (2026-12-23, Remake only)
 
-- Step 2: a numeric star count (for example 1x, 1.5x, 2x, 3x) on a Remake new game row instead of the boolean option.
-- Step 4: how many players (the proposal is up to 16) and which colours the extra empires get (the player's data has
-  eight banner colours).
+- Step 2 (S44): fixed steps instead of the one switch, for example 1x, 1.5x, 2x and 3x, no free number.
+- Step 4 (S43): up to 13 empires, as many as there are races, each race only once; a custom race takes the place of the
+  race whose picture it uses. Open for the design: the colours of the five further empires (the player's data has eight
+  banner colours) and how screens with one row per empire show 13.

@@ -2,36 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q8",
-			"when": "now",
-			"issue": 163,
-			"title": "How many empires may play in a large galaxy?",
-			"asked": "2026-12-19",
-			"about": "The original allows up to eight empires. More players in 1.0 is decided, the number is not. The game stores many things in groups of eight, so every further empire needs changes in the computer players, the diplomacy, the council and all screens with one row per empire. The original's data also has only eight banner colours.",
-			"options": [
-				{ "key": "a", "name": "Up to 16", "means": "Doubles the original. Much work; lists of empires must scroll, and eight new colours are needed." },
-				{ "key": "b", "name": "Up to 12", "means": "Almost the same work, but the screens stay clearer and the colours easier to tell apart." },
-				{ "key": "c", "name": "Stay at 8 for 1.0", "means": "Only the galaxies get larger in 1.0; more empires come after the release." }
-			],
-			"recommend": "c",
-			"why": "Larger galaxies already work. More empires is the largest change left and could delay 1.0 and bring new faults. It would change your earlier decision, so it is yours to make."
-		},
-		{
-			"id": "Q9",
-			"when": "now",
-			"issue": 163,
-			"title": "How does a player choose the size of a larger galaxy?",
-			"asked": "2026-12-19",
-			"about": "Today there is one switch in the rules window that doubles the number of stars. The program could handle a free choice up to 254 stars.",
-			"options": [
-				{ "key": "a", "name": "Fixed steps", "means": "For example normal, one and a half, double and triple. Easy to understand, and every step can be tested." },
-				{ "key": "b", "name": "A free number of stars", "means": "Full freedom, but odd numbers can give strange maps, and very large games get slow turns." },
-				{ "key": "c", "name": "Keep the one switch", "means": "No more work; normal or double." }
-			],
-			"recommend": "a",
-			"why": "Enough choice for almost everybody, and all of it can be checked."
-		},
-		{
 			"id": "Q10",
 			"when": "now",
 			"issue": 164,
@@ -275,6 +245,8 @@
 		}
 	],
 	"solved": [
+		{ "id": "S44", "issue": 163, "date": "2026-12-23", "title": "Size of a larger galaxy", "decision": "Fixed steps, for example normal, one and a half, double and triple.", "effect": "The Remake's switch for twice the stars becomes a choice of a few sizes, each of them tested. Classic keeps the original's sizes." },
+		{ "id": "S43", "issue": 163, "date": "2026-12-23", "title": "Number of empires in a large galaxy", "decision": "As many as there are races: up to 13, and each race plays only once.", "effect": "The Remake allows up to five empires more than the original. A custom race takes the place of the race whose picture it uses. Classic stays at eight." },
 		{ "id": "S42", "issue": 173, "date": "2026-12-23", "title": "Protection of the main version", "decision": "Contributions of others need the owner's approval and the contributor agreement; the owner is excepted.", "effect": "No change in the game. Nobody can bring in unchecked code or remove the owner's rights." },
 		{ "id": "S41", "issue": 64, "date": "2026-12-23", "title": "Contact in the imprint", "decision": "The project's e-mail address.", "effect": "No change in the game. Visitors of the website can write to the project." },
 		{ "id": "S40", "issue": 292, "date": "2026-12-23", "title": "Another Linux package now", "decision": "Not yet.", "effect": "No package run for now. The repair of the Linux package stays unproven until the next run." },
@@ -297,7 +269,7 @@
 		{ "id": "S23", "issue": 156, "date": "2026-12-15", "title": "When rules can be changed", "decision": "Only before a game starts.", "effect": "A running game keeps its rules, so results stay clear and saves stay safe." },
 		{ "id": "S22", "issue": 156, "date": "2026-12-15", "title": "The changes of the version sold today (1.40)", "decision": "Its repairs become fixes in both modes, its rule changes options of the Remake.", "effect": "Nobody loses the repairs, and Classic keeps the old rules." },
 		{ "id": "S21", "issue": 157, "date": "2026-12-15", "title": "Saved games", "decision": "Classic uses the original's saves. The Remake has its own format and also loads original saves and those of the community patch.", "effect": "Old games can be continued; larger galaxies are possible in the Remake." },
-		{ "id": "S20", "issue": 163, "date": "2026-12-15", "title": "Larger galaxies and more players", "decision": "Options of the Remake, already in 1.0.", "effect": "Double the stars works today. How many players there can be is question Q8." },
+		{ "id": "S20", "issue": 163, "date": "2026-12-15", "title": "Larger galaxies and more players", "decision": "Options of the Remake, already in 1.0.", "effect": "Double the stars works today. Up to 13 empires can play (S43)." },
 		{ "id": "S19", "issue": 170, "date": "2026-12-15", "title": "Extra information on the screens", "decision": "In 1.0, only in the Remake.", "effect": "Every layer can be switched with F10. At first all of them are off (S36)." },
 		{ "id": "S18", "issue": 158, "date": "2026-12-15", "title": "Mods", "decision": "Low priority. Mods as in the sister project, installable with the common mod managers.", "effect": "The game itself comes first." },
 		{ "id": "S17", "issue": 159, "date": "2026-12-15", "title": "Scripts of mods", "decision": "Lua scripts see only what the player may see; the server checks them in network play.", "effect": "Mods can do much, but not spy or cheat." },
