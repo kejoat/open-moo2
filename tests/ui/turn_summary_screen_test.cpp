@@ -3,6 +3,7 @@
 // The turn summary window without game data: pages, the chosen row, what closes it (docs/re/turn-reports.md section 4).
 #include "openmoo2/ui/turn_summary_screen.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
 using namespace openmoo2;
@@ -46,6 +47,19 @@ TEST_CASE("turn summary: a row opens its subject, the arrows turn pages, a click
                                  open);
     CHECK(screen.pages() == 2);
     CHECK(screen.chosen() == 0);
+    // What waits for the release: the arrow down and CLOSE have no pictures here, 15 rows and the map around the
+    // window.
+    const auto waits = [&screen](render::Point at) {
+        const auto fields = screen.held_buttons();
+        return std::any_of(fields.begin(), fields.end(), [&](const auto& f) { return f.field.contains(at); });
+    };
+    CHECK(waits({92, 103}));
+    CHECK_FALSE(waits({91, 103}));
+    CHECK(waits({399, 112}));
+    CHECK_FALSE(waits({200, 114}));  // the gap below a row
+    CHECK(waits({30, 200}));
+    CHECK(waits({700, 200}));
+    CHECK_FALSE(waits({300, 76}));  // the title
     (void)screen.handle(mouse(ui::InputEvent::Type::mouse_move, 200, 124));
     CHECK(screen.chosen() == 1);
     (void)screen.handle(mouse(ui::InputEvent::Type::mouse_move, 300, 440));  // off the list: the row stays chosen

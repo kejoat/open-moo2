@@ -83,12 +83,14 @@ star line, ship data panel, movement lines, scroll bar, grid cells (hover box, s
 - Clicking: a star's field is 6 x 6, the box around the scanned star 11 x 12 in colour 0x71. A click on a fleet icon shows that fleet, also
   another empire's.
 
-## Lines (verified but for the phase)
+## Lines (verified)
 
-Dashed lines as on the galaxy map, clipped to the small map, from the icon's top-left corner + (4, 4) to the star's field + (3, 3), drawn
+Dashed lines as on the galaxy map, **not clipped** to the small map (an icon over its upper edge has its line start there; *verified* 2026-12-23), from the icon's top-left corner + (4, 4) to the star's field + (3, 3), drawn
 in this order: relocations from star to star (pattern 6 7 7 8 8 9 9 10), the planned trip of the marked ships to the scanned star (green
 110 111 114 116 116 114 111 110 when the planner accepts it, else red 73 74 77 79 79 77 74 73), then the fleets on their way: the viewer's
-green, the others' whose destination shows on the galaxy map red.
+green, the others' whose destination shows on the galaxy map red. The leaders screen's map has the courses of the fleets too, by the same
+routine (0x734F1, the box by the screen's number). The pattern and the flash of the shown icon have clocks of their own, so a capture is
+compared in two parts.
 
 ## The line between the arrows (verified)
 

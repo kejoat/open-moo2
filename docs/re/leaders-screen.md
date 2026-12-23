@@ -169,6 +169,9 @@ monsters), 8 frames (monsters 7), the same shapes as entry 19 + of the fleets sc
 shown fleet's icon of the ship page blinks. *Verified* 2026-12-22 (#235: every icon in 56 captures of three saves, six colours; the blinking one in three, pixel-equal; the
 earlier note of "other frames" came from comparing with the fleets screen's pictures).
 
+**Courses of the fleets** (*verified* 2026-12-23, both pages, a save with three own fleets on their way): the dashed lines of the fleets
+screen's map ([`fleets-screen.md`](fleets-screen.md) "Lines"), over the stars and the displayed star's box and under the icons.
+
 ## Scanned star and the click on a star (issue #154)
 
 - **Hover:** the pointer on a star marker's field (the remake: 5 x 5 pixels, *hypothesis*) scans the star: the box above and a **line
@@ -218,8 +221,8 @@ The box picture 1 at (300, 12) holds the 5 x 3 cells and the scroll bar; its **t
   icon list order), wrapping: the first stack after the current one whose owner is the viewer and whose first ship has mode below 3
   (`ship_icons_cycle`). *Verified* 2026-12-19 with three fleets, one between two stars; the same rule as on the
   [fleets screen](fleets-screen.md) ("Grid order").
-- **The flashing icon** of the shown fleet on the small map: drawn over the others each pass (*static*); the remake steps its frame
-  once per pass (the fleets screen's rule).
+- **The flashing icon** of the shown fleet on the small map: drawn over the others each pass, one frame further each time (*verified*
+  2026-12-23 with two fleets, reached with the arrows).
 - **Dull buttons, panels, tabs** as on the colony page.
 
 
@@ -333,10 +336,6 @@ then holds them. The remake does the same in both modes (`save::set_leader_title
 - The planet rotation counter and the extra cases: one of six stars of the colony page differs in 175 pixels and one in 1 pixel
   (a planet whose frame phase is not the common counter's, hypothesis; to be measured).
 - The monster-sighting variant (no capture).
-- The movement lines of the ship page's map; the fleet icon of the ship page.
-- The arrows' stack order on the ship page.
 - The **initial star** of the colony page (the original: the star variable the opening screen left, the remake: the capital's).
-- One of the two recorded German question boxes: the first of three lines stands 1 px further left in the original; the other lines, the
-  second box and the English boxes are equal. Cause not found.
 - Only read from the code, not seen live: the limit of four leaders per kind, the gift sentence, the message H 0x114.
 - Help texts of a skill (a right click on a skill line). The government name in the gift sentence of record 0x2F is not shown by the remake.

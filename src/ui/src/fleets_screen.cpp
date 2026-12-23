@@ -51,13 +51,12 @@ std::size_t ship_entry(const sim::FleetsShip& s) {
     return static_cast<std::size_t>(s.colour) * kShipsPerColour + s.picture;
 }
 
-// The star's position on the small map before the marker offset: x0 + (x * 1000 / S) * 10 / divisor.
+// The star's position on a small map before the marker offset: x0 + (x * 1000 / S) * 10 / divisor.
 render::Point star_anchor(const sim::FleetsView& view, std::size_t index, std::int32_t divisor_x,
-                          std::int32_t divisor_y) {
+                          std::int32_t divisor_y, const render::Rect& box = kFleetsMapBox) {
     const sim::PlanetsMapStar& star = view.stars[index];
     const std::int32_t scale = std::max<std::int32_t>(view.map_scale, 1);
-    return {kFleetsMapBox.x + (star.x * 1000 / scale) * 10 / divisor_x,
-            kFleetsMapBox.y + (star.y * 1000 / scale) * 10 / divisor_y};
+    return {box.x + (star.x * 1000 / scale) * 10 / divisor_x, box.y + (star.y * 1000 / scale) * 10 / divisor_y};
 }
 
 // The thumb of the scroll bar: twelve vertical lines (x 606..617) whose colour steps 166, 165, 165, 164 ... down to
@@ -85,14 +84,11 @@ std::size_t ships_in(const sim::FleetsView& view, const FleetsState& state) {
     return state.icon >= 0 ? view.ships[static_cast<std::size_t>(state.icon)].size() : 0;
 }
 
-constexpr render::ClipRect kMapClip{kFleetsMapBox.x, kFleetsMapBox.y, kFleetsMapBox.x + kFleetsMapBox.w,
-                                    kFleetsMapBox.y + kFleetsMapBox.h};
-
 // The relocations, the trip of the selected ships and the courses of the fleets, in the original's order.
 void draw_lines(Surface& surface, const FleetsArt& art, const sim::FleetsView& view, const FleetsState& state) {
     const auto phase = static_cast<std::int32_t>(state.line_phase);
     const auto line = [&](render::Point from, render::Point to, const render::LinePattern& pattern) {
-        render::movement_line(surface.pixels(), from, to, pattern, phase, &kMapClip);
+        render::movement_line(surface.pixels(), from, to, pattern, phase, nullptr);  // not clipped to the map either
     };
     const auto star_end = [&view](std::size_t star) {
         const render::Point at = fleets_star_field(view, star);
@@ -113,14 +109,7 @@ void draw_lines(Surface& surface, const FleetsArt& art, const sim::FleetsView& v
              state.plan->ok && !view.stars[star].black_hole ? access_line(surface, true, kGreenLine)
                                                             : access_line(surface, false, kRedLine));
     }
-    for (std::size_t i = 0; i < view.icons.size(); ++i) {
-        const sim::FleetSight& f = view.icons[i];
-        const bool own = f.owner == view.viewer;
-        const std::uint16_t goal = own ? f.route_to : f.line_to;
-        if (goal < view.stars.size()) {
-            line(icon_end(i), star_end(goal), access_line(surface, own, own ? kGreenLine : kRedLine));
-        }
-    }
+    fleets_draw_courses(surface, art, view, kFleetsMapLayout, state.line_phase);
 }
 
 }  // namespace
@@ -221,6 +210,24 @@ render::Point fleets_icon_at(const sim::FleetsView& view, const FleetsArt& art, 
             return {ax - w, ay - 5};
         default:
             return {ax - w, ay - 5 + h};
+    }
+}
+
+void fleets_draw_courses(Surface& surface, const FleetsArt& art, const sim::FleetsView& view,
+                         const FleetsMapLayout& layout, std::uint32_t phase) {
+    // Not clipped to the map: the line of an icon that stands over its edge starts there (captured).
+    for (std::size_t i = 0; i < view.icons.size(); ++i) {
+        const sim::FleetSight& f = view.icons[i];
+        const bool own = f.owner == view.viewer;
+        const std::uint16_t goal = own ? f.route_to : f.line_to;
+        if (goal >= view.stars.size()) {
+            continue;
+        }
+        const render::Point from = fleets_icon_at(view, art, i, layout);
+        const render::Point to = star_anchor(view, goal, layout.divisor_x + 1, layout.divisor_y + 1, layout.box);
+        render::movement_line(surface.pixels(), {from.x + 4, from.y + 4}, to,
+                              access_line(surface, own, own ? kGreenLine : kRedLine), static_cast<std::int32_t>(phase),
+                              nullptr);
     }
 }
 

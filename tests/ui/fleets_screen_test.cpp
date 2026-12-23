@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "openmoo2/ui/leaders_screen.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -116,6 +117,39 @@ TEST_CASE("fleets screen: an icon in transit sits at its own position", "[ui][fl
     // (334 * 10 / 15) = 222 -> 222 * 1000 / 1659 = 133; (124 * 10 / 15) = 82 -> 82 * 1000 / 2197 = 37; minus half the
     // icon
     CHECK(ui::fleets_icon_at(v, art, 0) == render::Point{15 + 133 - 5, 52 + 37 - 4});
+}
+
+TEST_CASE("fleets screen: a course starts at the icon also above the map's edge, on the leaders screen's map too",
+          "[ui][fleets][leaders]") {
+    sim::FleetsView v = map_view();
+    sim::FleetSight f = icon(1, sim::FleetSpot::in_transit, sim::kNoStar);
+    f.x = 334;
+    f.y = 2;  // the icon stands over the upper edge of both maps
+    f.route_to = 1;
+    v.icons = {f};
+    const ui::FleetsArt art = icon_art();
+    const auto pixels_in_row = [](const ui::Surface& s, std::int32_t y) {
+        int n = 0;
+        for (std::int32_t x = 0; x < s.width(); ++x) {
+            n += s.pixels().at({x, y}) != 0 ? 1 : 0;
+        }
+        return n;
+    };
+    for (const ui::FleetsMapLayout& map : {ui::kFleetsMapLayout, ui::kLeaderFleetMap}) {
+        CAPTURE(map.box.x);
+        ui::Surface surface;
+        ui::fleets_draw_courses(surface, art, v, map, 0);
+        const render::Point from = ui::fleets_icon_at(v, art, 0, map);
+        REQUIRE(from.y + 4 <= map.box.y + 1);
+        CHECK(pixels_in_row(surface, from.y + 4) > 0);
+        // Another empire's fleet has one only where the view names its destination.
+        v.icons[0].owner = 3;
+        v.icons[0].line_to = sim::kNoStar;
+        ui::Surface none;
+        ui::fleets_draw_courses(none, art, v, map, 0);
+        CHECK(pixels_in_row(none, from.y + 4) == 0);
+        v.icons[0].owner = f.owner;
+    }
 }
 
 namespace {

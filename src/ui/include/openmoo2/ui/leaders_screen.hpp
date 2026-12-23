@@ -143,6 +143,7 @@ struct LeadersState {
     std::int32_t first_row = 0;       // the ship page: first visible row of the grid
     ScrollBar bar{.visible = kLeaderGridRows, .track = kLeaderScrollBar.h};
     std::uint32_t fleet_flash = 0;   // frame of the shown fleet's blinking icon on the map
+    std::uint32_t line_phase = 0;    // the moving pattern of the fleets' courses on the map (0..7)
     std::int32_t flash = 2;          // the chosen star box's colour step (the original's flash value, 2 on entering)
     std::int32_t flash_incr = 0;     // passes since the last change of direction (0..24)
     std::int32_t flash_dir = 1;      // +1 or -1

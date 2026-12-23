@@ -1305,6 +1305,9 @@ Transition BuildScreen::handle(const InputEvent& event) {
             }
             return other_colony_(view_.colony, event.character == '<');
         }
+        if (event.key == Key::character && event.character == 'e') {
+            return release_button(BuildButton::repeat);
+        }
         if (event.key == Key::character && event.character == 'b' && buy_) {
             if (!finish(true)) {
                 return Transition::stay();

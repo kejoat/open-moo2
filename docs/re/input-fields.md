@@ -57,7 +57,7 @@ Rectangles as x, y, width x height.
 | Screen | Fields |
 |---|---|
 | Map | GAME 249,5 59x17; TURN 544,441 65x26 (key T); zoom + 244,428 55x16, zoom - 244,455 55x19; COLONIES 17,434 63x38; PLANETS 91,434 64x38; FLEETS 167,434 64x38; LEADERS 312,435 68x37; RACES 386,435 68x37; INFO 462,435 65x37 (keys: their first letters); the five value boxes at x 545; the map 22,22 506x400 |
-| Colonies list | RETURN 531,445 85x26; arrows 619,15 10x20 and 619,316 11x22 (keys + and -); sort buttons at y 446, 24 high, x 89, 140, 219, 262, 326, 393, 480 (keys N P F I S R B); bar 621,40 6x272 |
+| Colonies list | RETURN 531,445 85x26; arrows 619,15 10x20 and 619,316 11x22 (keys + and -); sort buttons at y 446, 24 high, x 89, 140, 219, 262, 326, 393, 480 (keys N P F I S R B); bar 621,40 6x272; a hidden key Z that shows nothing in an idle list |
 | Colony | RETURN 556,459 73x20; LEADERS 556,427 73x20; CHANGE 519,123 62x22; BUY 590,123 39x23 (without a picture while the item cannot be bought) |
 | Planets list | RETURN 454,440 156x25; sort buttons at y 200, 24 high, x 441, 501, 567; five switches at x 441, 183 wide (keys 1 to 5); SEND COLONY SHIP 454,386 156x23 (C, only with such a ship; SEND OUTPOST SHIP: O in the remake, *hypothesis*); arrows 422,16 11x19 (-) and 421,448 12x19 (+) |
 | Fleets | ALL 348,380 74x28; RETURN 556,430 73x27; previous 19,249 32x19 and next 283,249 31x19 (keys , and .); RELOCATE 441,380 90x29 (kind 7: never looks pressed); SCRAP 549,380 73x28 while a ship is marked; SUPPORT 425,435 61x19 and COMBAT 487,435 60x19 (switches) |

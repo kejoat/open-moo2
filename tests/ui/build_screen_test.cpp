@@ -152,6 +152,10 @@ TEST_CASE("build screen: Escape first leaves a picked slot or a mode, then the s
     REQUIRE(screen.editor().repeat_mode());
     screen.handle(click(100, 100, ui::MouseButton::right));
     CHECK(!screen.editor().repeat_mode());
+    screen.handle(key('e'));  // the key of REPEAT BUILD
+    CHECK(screen.editor().repeat_mode());
+    screen.handle(click(100, 100, ui::MouseButton::right));
+    CHECK(!screen.editor().repeat_mode());
     CHECK(screen.tick().kind == ui::Transition::Kind::stay);
     screen.handle(escape);
     CHECK(screen.tick().kind == ui::Transition::Kind::pop);
@@ -324,7 +328,8 @@ TEST_CASE("refit popup 2: the design screen line is hovered and clicked where it
         (void)popup.handle(e);
         return popup.state().hover;
     };
-    CHECK(move(333, 219) == 5);  // below the text's top line (y 205), inside the line's field
+    CHECK(popup.held_buttons().size() == 3);  // CANCEL, the line and the named design wait for the release
+    CHECK(move(333, 219) == 5);               // below the text's top line (y 205), inside the line's field
     CHECK(move(333, 206) == 5);
     CHECK(move(333, 190) == -1);  // the sixth slot's empty field above it
     CHECK(move(333, 240) == -1);  // the hint box below

@@ -17,7 +17,7 @@ from the player's own data at run time.
 CHANGE on the colony screen (`COLPUPS.LBX` 1, 62 x 22 at (519, 123)) and a click on the **queue text** of a colony row in
 the colonies list (field x 512..597, the row's height) open it (*verified*: the list opens it, the colony screen's CHANGE
 opens it). OK and CANCEL return to the screen that opened it (the stack's pop). Escape and a right click are CANCEL;
-the hot keys `<` and `>` (other colony, below) and `B` (BUY) exist (*static*; the remake has all three).
+the hot keys `<` and `>` (other colony, below), `B` (BUY) and `E` (REPEAT BUILD, *verified* 2026-12-23) exist.
 
 ## Drawing order (one full pass, *verified* for the start colony and for an edited queue)
 
@@ -118,7 +118,7 @@ COLBLDG.LBX 1..6 are the buttons: CANCEL (1, 62 x 19) at (493, 447), OK (3, 64 x
 22, two frames: off / on) at (490, 342), REPEAT BUILD (6, 113 x 21, two frames) at (503, 411); REFIT (4) at (492, 379) and
 DESIGN (5) at (561, 379) exist only with Tactical Combat **on** (the frame has them dimmed otherwise; see "REFIT and DESIGN"). The mouse fields:
 building list rows x 13..184 from y 20, ship list rows x 485.. from y 20 (pitch as above), queue slot i = x 207..458,
-y 329 + 20 i, 22 high. Hot keys: Escape, `<`, `>`, `B` (BUY). *Verified*: the pictures and positions (every pixel of the
+y 329 + 20 i, 22 high. Hot keys: Escape, `<`, `>`, `B` (BUY), `E` (REPEAT BUILD). *Verified*: the pictures and positions (every pixel of the
 buttons equal); *static*: the field rectangles (the remake's clicks were checked against the case results below).
 
 ## Editing (the original's input handler, *static* with the earlier live runs of [`build-queue.md`](build-queue.md))
@@ -197,7 +197,8 @@ ones share a line**, the second at the tab stop +124, a long one has its own lin
 `height + spacing` apart. A click on a ship checks in this order: special unit -> notice E 0x23F; yard rule -> E 0x23E; captured ->
 E 0x23D; a ship with a leader (+0x74 not -1) -> the question E 0x212 (the leader's name): YES sends the leader to the pool (the ship
 keeps leader -1), NO leaves him aboard, **both continue** with the ship. Only CANCEL leaves (*verified* 2026-12-23, in both popups): it is lit while it is held, not under the pointer, and has
-no key; Escape does nothing and a right click opens a help box everywhere. The arrows have the keys `+` (down) and `-` (up). In Remake Escape leaves too.
+no key; Escape does nothing and a right click opens a help box everywhere. The arrows have the keys `+` (down) and `-` (up). The ships and
+designs have fields without a picture: they act on the release. In Remake Escape leaves too.
 
 **Popup 2, "pick design"** (entry 4 of the same archive, same position and CANCEL). Without a design slot of the ship's hull class
 (design byte +0x10 = ship byte +0x10) the original skips it and opens the design screen on the scratch slot 5 ([`ship-design-screen.md`](ship-design-screen.md)
