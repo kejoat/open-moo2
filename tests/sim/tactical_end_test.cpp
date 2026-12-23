@@ -19,6 +19,7 @@ namespace {
 constexpr int kShipRecord = 0x1E, kDriveDamage = 0x6F;
 constexpr int kRepairTech = 0x11B, kRepairTrait = 0x8B0;  // player bytes: every ship is repaired after a battle
 
+// The classic rules from data/rules, loaded once.
 const TurnRules& classic() {
     static const TurnRules rules = [] {
         const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",

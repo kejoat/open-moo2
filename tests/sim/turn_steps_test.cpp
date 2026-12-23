@@ -34,6 +34,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;
@@ -103,6 +104,7 @@ Reference read_reference(const fs::path& path) {
 constexpr int kTables = 7;
 const char* const kTableNames[kTables] = {"players", "colonies", "planets", "stars", "leaders", "events", "ships"};
 
+// The record tables of a state, for comparing them one by one.
 std::array<RecordTable*, kTables> tables_of(TurnState& t) {
     return {&t.players, &t.colonies, &t.planets, &t.stars, &t.leaders, &t.events, &t.ships};
 }

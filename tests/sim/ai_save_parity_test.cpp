@@ -22,6 +22,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;
@@ -38,6 +39,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// One save of the case file with the expected result of each stage.
 struct SaveCase {
     std::string name;
     int stars = 0;
@@ -47,6 +49,7 @@ struct SaveCase {
     std::vector<ai_cases::Diff> diffs;
 };
 
+// Parses the case file.
 std::vector<SaveCase> read_cases(const std::string& path) {
     std::ifstream in(path);
     std::vector<SaveCase> out;

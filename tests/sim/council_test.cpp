@@ -18,6 +18,7 @@ using namespace openmoo2::sim::world_cases;
 
 namespace {
 
+// The classic rule file from data/rules, loaded once.
 const RuleFile& classic_file() {
     static const RuleFile file = [] {
         const auto f = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
@@ -27,11 +28,13 @@ const RuleFile& classic_file() {
     }();
     return file;
 }
+// The classic rules from data/rules.
 CouncilRules classic_council_rules() {
     const auto r = CouncilRules::from_rule_file(classic_file());
     REQUIRE(r.has_value());
     return *r;
 }
+// The classic rules from data/rules.
 EndgameRules classic_endgame_rules() {
     const auto r = EndgameRules::from_rule_file(classic_file());
     REQUIRE(r.has_value());

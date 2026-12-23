@@ -15,6 +15,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Input events for the screen under test.
 ui::InputEvent click_at(std::int32_t x, std::int32_t y) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;

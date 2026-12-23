@@ -22,6 +22,7 @@ struct Rules {
     sim::EspionageRules espionage;
 };
 
+// The classic rules from data/rules.
 Rules classic_rules() {
     const auto game = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(game.has_value());

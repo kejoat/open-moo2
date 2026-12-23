@@ -78,6 +78,7 @@ ui::GameMenuActions actions(Log& log, int lists = 1) {
     return a;
 }
 
+// Input events for the screen under test.
 ui::InputEvent key(ui::Key k, char c = '\0', bool shift = false) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;

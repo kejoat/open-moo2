@@ -31,6 +31,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;
@@ -62,6 +63,7 @@ struct BattleCase {
     std::vector<std::vector<std::string>> calls;
 };
 
+// Parses one case file.
 BattleCase read_case(const fs::path& path) {
     BattleCase c;
     std::ifstream in(path);
@@ -125,6 +127,7 @@ BattleCase read_case(const fs::path& path) {
 constexpr int kTables = 7;
 const char* const kTableNames[kTables] = {"players", "colonies", "planets", "stars", "leaders", "events", "ships"};
 
+// The record tables of a state, for comparing them one by one.
 std::array<const RecordTable*, kTables> tables_of(const TurnState& t) {
     return {&t.players, &t.colonies, &t.planets, &t.stars, &t.leaders, &t.events, &t.ships};
 }

@@ -14,6 +14,7 @@ using namespace openmoo2::sim;
 
 namespace {
 
+// The classic rules from data/rules.
 TurnRules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);

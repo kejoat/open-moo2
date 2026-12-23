@@ -17,6 +17,7 @@ namespace {
 constexpr int kOffFieldState = 0xC4, kOffAppState = 0x117, kOffCompletions = 0x1D1, kOffAccumulated = 0x1EB,
               kOffTargetField = 0x321, kOffTargetApp = 0x322, kOffFreeResearch = 0x8B5;
 
+// The classic rules from data/rules.
 sim::ResearchRules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);

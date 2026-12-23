@@ -20,6 +20,7 @@ using namespace openmoo2;
 
 namespace {
 
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;
@@ -53,6 +54,7 @@ struct Case {
     std::vector<std::string> lines;  // expected nebula/star/planet/homes lines, as the exporter wrote them
 };
 
+// Parses the case file.
 std::vector<Case> read_cases(const std::string& path) {
     std::ifstream in(path);
     std::vector<Case> out;

@@ -25,6 +25,7 @@ constexpr int kDesigns = 0x326;
 constexpr int kRecord = 99;
 constexpr int kAllRound = 0x10;
 
+// The classic rules from data/rules.
 TurnRules classic_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);

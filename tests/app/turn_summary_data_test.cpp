@@ -87,6 +87,7 @@ Difference compare(const ui::Surface& surface, const formats::RgbImage& capture,
     return d;
 }
 
+// Input events for the screen under test.
 ui::InputEvent mouse(ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
     ui::InputEvent e;
     e.type = type;

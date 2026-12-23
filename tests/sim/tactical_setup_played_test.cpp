@@ -29,6 +29,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;
@@ -57,6 +58,7 @@ struct SetupCase {
     std::string end;
 };
 
+// Parses one case file.
 SetupCase read_case(const fs::path& path) {
     SetupCase c;
     std::ifstream in(path);

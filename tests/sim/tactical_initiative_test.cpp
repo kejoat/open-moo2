@@ -24,6 +24,7 @@ struct Rules {
     TacticalRules tactical;
 };
 
+// The classic rules from data/rules, loaded once.
 const Rules& classic() {
     static const Rules rules = [] {
         const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",

@@ -83,6 +83,7 @@ std::unique_ptr<ui::VideoPlayer> open_clip(const Bytes& b, audio::AudioSink& sin
     return std::move(*p);
 }
 
+// Input events for the screen under test.
 ui::InputEvent key() {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;

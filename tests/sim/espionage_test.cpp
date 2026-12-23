@@ -24,6 +24,7 @@ struct EspRules {
     EspionageRules esp;
 };
 
+// The classic rules from data/rules.
 EspRules classic_esp_rules() {
     EspRules r{classic_diplomacy_rules(), {}, {}};
     const auto file =
@@ -206,6 +207,7 @@ int replay_esp_case(const dip_cases::Case& c, const EspRules& rules, bool report
     return bad;
 }
 
+// Runs all generated cases and counts those that differ from the model.
 int count_bad(const EspRules& rules) {
     int bad = 0;
     for (const auto& c : dip_cases::espionage_cases()) {

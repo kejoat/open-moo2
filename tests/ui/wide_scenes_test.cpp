@@ -58,6 +58,7 @@ private:
     std::vector<render::Point>& clicks_;
 };
 
+// Input events for the screen under test.
 ui::InputEvent click(render::Point at) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;

@@ -163,6 +163,7 @@ std::shared_ptr<const ui::FleetsArt> screen_art() {
     return art;
 }
 
+// Input events for the screen under test.
 ui::InputEvent press_at(render::Point at) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;

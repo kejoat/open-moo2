@@ -36,6 +36,7 @@ struct Rules {
     ResearchRules research;
 };
 
+// The classic rules from data/rules.
 Rules classic_rules() {
     const auto file =
         content::load_rule_set(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
@@ -49,14 +50,17 @@ Rules classic_rules() {
     return {*m, *l, *d, *c, *r};
 }
 
+// Unsigned 16-bit little-endian value at an offset.
 int u16_at(const std::vector<std::uint8_t>& t, std::size_t off) {
     return t[off] | (t[off + 1] << 8);
 }
 
+// Signed 16-bit little-endian value at an offset.
 int s16_at(const std::vector<std::uint8_t>& t, std::size_t off) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(u16_at(t, off)));
 }
 
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;

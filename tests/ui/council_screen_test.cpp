@@ -27,6 +27,7 @@ ui::InputEvent click() {
     return e;
 }
 
+// Input events for the screen under test.
 ui::InputEvent digit(char c) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;

@@ -18,6 +18,7 @@ using namespace openmoo2::sim::world_cases;
 
 namespace {
 
+// The classic rules from data/rules.
 LeaderRules classic_leader_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
@@ -156,6 +157,7 @@ struct LeaderAdapter {
     }
 };
 
+// Runs all generated cases and counts those that differ from the model.
 int count_bad(const LeaderRules& rules, bool report) {
     LeaderAdapter ad{rules};
     int bad = 0;

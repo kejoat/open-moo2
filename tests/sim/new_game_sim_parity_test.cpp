@@ -23,6 +23,7 @@ using namespace openmoo2;
 
 namespace {
 
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;
@@ -39,6 +40,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// Bytes from a hex string.
 std::vector<std::uint8_t> unhex(const std::string& s) {
     std::vector<std::uint8_t> out;
     for (std::size_t i = 0; i + 1 < s.size(); i += 2) {
@@ -74,6 +76,7 @@ struct Case {
     std::vector<std::pair<int, std::vector<std::uint8_t>>> ships;
 };
 
+// Parses the case file.
 std::vector<Case> read_cases(const std::string& path) {
     std::ifstream in(path);
     std::vector<Case> out;

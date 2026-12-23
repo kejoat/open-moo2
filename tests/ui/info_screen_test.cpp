@@ -52,6 +52,7 @@ sim::InfoView view_on(ui::InfoPage page, std::size_t empires = 2) {
     return view;
 }
 
+// Input events for the screen under test.
 ui::InputEvent at(ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
     ui::InputEvent e;
     e.type = type;

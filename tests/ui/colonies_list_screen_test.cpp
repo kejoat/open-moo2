@@ -277,6 +277,7 @@ ui::InputEvent key(char c) {
     e.character = c;
     return e;
 }
+// Input events for the screen under test.
 ui::InputEvent key_named(ui::Key k) {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;
@@ -513,6 +514,7 @@ TEST_CASE("colonies list screen: the wheel scrolls by rows and selects the row u
 
 namespace {
 
+// Input events for the screen under test.
 ui::InputEvent right_click(std::int32_t x, std::int32_t y) {
     ui::InputEvent e = mouse(ui::InputEvent::Type::mouse_down, x, y);
     e.button = ui::MouseButton::right;

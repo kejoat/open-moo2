@@ -28,6 +28,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;
@@ -44,6 +45,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// What the model did in one stage on a save.
 struct Stage {
     bool present = false;
     bool skip = false;
@@ -52,11 +54,13 @@ struct Stage {
     std::vector<std::array<std::int64_t, 3>> diffs;  // table, position, value
     std::vector<std::int32_t> list;
 };
+// One save of the case file with the expected result of each stage.
 struct SaveCase {
     std::string name;
     std::map<std::string, Stage> stages;
 };
 
+// Parses the case file.
 std::vector<SaveCase> read_cases(const std::string& path) {
     std::ifstream in(path);
     std::vector<SaveCase> out;
@@ -129,13 +133,16 @@ void expect_stage(const std::vector<const RecordTable*>& start, const std::vecto
     CHECK(list == want.list);
 }
 
+// Unsigned 32-bit little-endian value at an offset.
 std::uint32_t u32_at(const std::vector<std::uint8_t>& b, std::size_t o) {
     return static_cast<std::uint32_t>(b[o]) | (static_cast<std::uint32_t>(b[o + 1]) << 8) |
            (static_cast<std::uint32_t>(b[o + 2]) << 16) | (static_cast<std::uint32_t>(b[o + 3]) << 24);
 }
+// Unsigned 16-bit little-endian value at an offset.
 int u16_at(const std::vector<std::uint8_t>& b, std::size_t o) {
     return static_cast<int>(b[o] | (b[o + 1] << 8));
 }
+// Signed 16-bit little-endian value at an offset.
 int s16_at(const std::vector<std::uint8_t>& b, std::size_t o) {
     return static_cast<std::int16_t>(u16_at(b, o));
 }

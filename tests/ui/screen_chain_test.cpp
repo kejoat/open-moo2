@@ -25,6 +25,7 @@ private:
     int* drawn_;
 };
 
+// Input events for the screen under test.
 ui::InputEvent key() {
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;

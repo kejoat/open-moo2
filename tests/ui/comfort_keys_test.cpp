@@ -12,6 +12,7 @@ using ui::ComfortAction;
 
 namespace {
 
+// Input events for the screen under test.
 ui::InputEvent letter(char c) {
     ui::InputEvent e;
     e.key = ui::Key::character;

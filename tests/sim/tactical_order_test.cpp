@@ -28,6 +28,7 @@ using Kind = TacticalOrder::Kind;
 
 namespace {
 
+// The value of an environment variable, empty when it is not set.
 std::string env_value(const char* name) {
 #ifdef _WIN32
     char* buffer = nullptr;
@@ -49,6 +50,7 @@ struct Rules {
     TacticalRules tactical;
 };
 
+// The classic rules from data/rules, loaded once.
 const Rules& classic() {
     static const Rules rules = [] {
         const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
@@ -106,6 +108,7 @@ struct Case {
     std::vector<Line> orders;
 };
 
+// Parses one case file.
 Case read_case(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
     REQUIRE(in.good());
