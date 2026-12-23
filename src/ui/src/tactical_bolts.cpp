@@ -17,6 +17,7 @@ using render::Point;
 using Op = TacticalBeamOp;
 
 // One coloured line of a bolt.
+// One line of a bolt: its colour run, jumps and tip.
 struct Strand {
     int first = 0;    // colour at the tail
     int colours = 0;  // ... and how many it rises to the head
@@ -64,6 +65,7 @@ constexpr Offsets kAtTail{{{0, 1, 0, -1, 1, -1, 1, 1, 1, 2, 1, -2},
                            {-1, 0, 1, 0, 1, 0, 0, 1, 1, -1, -1, 1},
                            {0, 1, 1, -1, 1, 0, 1, 1, 1, 2, 2, -1}}};
 
+// One pixel of the plan.
 void add_dot(BeamOps& ops, Point at, int colour) {
     Op op;
     op.kind = Op::Kind::dot;
@@ -126,6 +128,7 @@ void add_strand(BeamOps& ops, sim::Rng& rng, Point a, Point b, const Strand& s) 
     ops.push_back(std::move(op));
 }
 
+// The strand of one part of a bolt, and the bolt's middle line.
 Strand strand_of(const Bolt& t, Bolt::Part part, int jitter, bool tip) {
     return {t.base + part.from,
             part.to - part.from,
@@ -149,6 +152,7 @@ Strand core_of(const Bolt& t) {
 
 }  // namespace
 
+// See the header: ramp to the body colour, across to the core, brighter at the end.
 std::array<formats::Vga6, 16> mixed_colours(const BeamMix& m) {
     constexpr std::array<int, 7> kRamp{7, 25, 35, 45, 55, 70, 89};
     constexpr std::array<std::array<int, 4>, 3> kCross{{{80, 60, 40, 20}, {90, 80, 60, 40}, {95, 85, 70, 50}}};
@@ -180,6 +184,7 @@ std::array<formats::Vga6, 16> mixed_colours(const BeamMix& m) {
     return out;
 }
 
+// A thin bolt: stars at the ends, a strand on each side and the core.
 void add_bolt(BeamOps& ops, sim::Rng& rng, Point a, Point b, const Bolt& t) {
     if (t.dots) {
         int near = t.base + 1;
@@ -212,6 +217,7 @@ void add_bolt(BeamOps& ops, sim::Rng& rng, Point a, Point b, const Bolt& t) {
     add_strand(ops, rng, a, b, core_of(t));
 }
 
+// A wide bolt: four strands beside the core and two outside, offset by the direction.
 void add_wide_bolt(BeamOps& ops, sim::Rng& rng, Point a, Point b, const Bolt& t) {
     const int angle = sim::TacticalBattle::angle(b.x - a.x, b.y - a.y);
     const auto way = static_cast<std::size_t>(std::clamp((360 - angle + 11) % 360 * 2 / 45, 0, 15));
@@ -231,6 +237,7 @@ void add_wide_bolt(BeamOps& ops, sim::Rng& rng, Point a, Point b, const Bolt& t)
     add_strand(ops, rng, a, b, core_of(t));
 }
 
+// A beam with mixed colours in one of the four styles.
 void add_mixed_beam(BeamOps& ops, sim::Rng& rng, const BeamWay& way, const BeamMix& mix, int frame, int base) {
     if (way.tail == way.head) {
         return;
