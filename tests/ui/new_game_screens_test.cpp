@@ -509,6 +509,14 @@ TEST_CASE("main menu: the credits begin again after another full screen", "[ui][
     CHECK(stack.fills_height());
 }
 
+TEST_CASE("main menu: it fills the height by its scale, not by rows", "[ui][newgame][tall]") {
+    ui::ScreenStack stack;
+    stack.set_canvas({854, 540});
+    stack.push(std::make_unique<ui::MainMenuScreen>(menu_art(), nullptr));
+    CHECK(stack.fills_height());
+    CHECK(stack.picture_size() == render::Size{854, 480});
+}
+
 TEST_CASE("main menu: an unknown painting keeps the plain wide layout, also in the opening", "[ui][newgame][wide]") {
     ui::MainMenuScreen menu(drawable_menu_art(), nullptr);
     menu.set_canvas_width(854);
