@@ -1,4 +1,4 @@
-# Accessibility (#297)
+# Accessibility (#297, #463)
 
 Six switches of the Remake in one group of the settings (F10, "Accessibility"), all off by default, forced off in
 Classic. They change only what is drawn: no rule, no random draw, nothing a save holds. The first start offers the same
@@ -28,6 +28,8 @@ switches on the page after the import.
 | information screen: history curves and their legend | which empire | shape at the legend and at the curve's end |
 | races screen: portrait frames | the empire's colour on the map | the shape in the portrait's corner |
 | audience: star map dots | the owner | the shape on the dot |
+
+Places that have no help yet stand in "Review of all screens" below.
 
 The shapes: filled square, triangle up, diamond, ring, plus, cross, triangle down, two bars, for the colour numbers 0 to 7,
 white with a black rim.
@@ -80,6 +82,97 @@ common kinds. `tests/ui/access_test.cpp` computes it: the colours as simulated f
 sight, under 30 for deutan; every step of the blue and orange pattern: above 40 for all four.
 
 The eight empire colours themselves cannot all be kept apart by colour for such eyes; that is what the shapes are for.
+
+[`original/tools/colour_sight.py`](../../original/tools/colour_sight.py) shows any picture as seen with red-green (both kinds),
+blue-yellow and total colour blindness and measures distances. Same simulation (total blindness: luminance of BT.709), but
+the newer distance CIEDE2000, whose numbers are smaller than those of the test: under 10 small things are easily confused,
+above 20 they are far apart. All numbers below are CIEDE2000. The line colours on the map:
+
+| Pair | normal | red weak | green weak | blue-yellow | no colours |
+|---|---|---|---|---|---|
+| green and red of the original | 60 | 26 | 12 | 58 | 16 |
+| blue and orange (`line_colours`) | 50 | 53 | 57 | 53 | **4** |
+
+So blue and orange are the right help for red-green blindness only. Without any colour sight they are equally bright and
+worse than the original's; the dashes of `signs` help there.
+
+## Review of all screens (#463, 2026-12-23)
+
+Captures of the program at 960 columns with all map overlays, with and without `signs` + `line_colours`, seen through the
+tool, and the drawing code. Not captured, judged by the code only or open: the order of players in one-computer games, the
+voting room, a damaged ship, the box of a ship refit. Places where a colour still stands alone:
+
+| No. | Place | What only the colour says | Help today | Missing |
+|---|---|---|---|---|
+| 1 | new game: choice of the banner | which colour one takes; nothing names it | none | the shape on each banner, the colour's name under the pointer |
+| 2 | small star maps of the planets list, the colonies list, the fleets and the leaders screen | the owner of a star (a cross of 5 pixels) | fleets screen: only the fleet icons | the shape instead of the cross for owned stars, or the owner's name under the pointer |
+| 3 | planets list, 640 columns | a colony of another empire (row in its colour) | the wide list has a column with the owner | the shape left of the planet's name |
+| 4 | report on another race: list of technologies | brighter = the viewer does not have it | none | a sign before the line, as in the technology tree (`+`, `-`) |
+| 5 | fleets screen and ship window: special systems | red = damaged | none (the battle panel has a cross) | the same cross, and `line_colours` |
+| 6 | fleets screen: bar of a damaged ship | green left, red lost | none | the lost part as a thin line, as in the battle |
+| 7 | information screen: names on the race statistics | the empire's colour on the map | shape only on the history page | the shape beside the heading |
+| 8 | information screen: stack of the expenses | which part is which | the percentages stand in the legend | thin lines between the parts, in the order of the legend |
+| 9 | leaders screen and star box: ships in orbit | the owner | the shape at colony flags, not at ships | the shape at the ship |
+| 10 | all places with shapes | empires 9 to 13 (#434) | eight shapes | five more shapes |
+
+Worst are 1, 2 and 4: nothing else on the screen says it. For green-weak eyes red, brown and green become nearly the same
+olive, and blue and purple the same blue.
+
+Looked at and fine, because a word, sign, place or number says it too: negative numbers everywhere (minus), the message log
+(a letter and a number per kind), the technology tree (`+ > - x`), the overlays (arrows, `!`, `?`; own scan range solid,
+ship range dotted), the mood bar of the races screen (place of the knob), leaders for hire (words), the notes of the
+planets list and the fleet box (words), replay (the map with its shapes), encyclopedia, search, notes, key list, settings,
+research, turn summary, build lists, colony, game menu, news, score, ground battle and landing.
+
+## Colours of the empires 9 to 13 (#434, decision S62)
+
+New colours only; the shapes stay an option. Search: `colour_sight.py`, the largest smallest distance (not by eye) to the
+eight colours of the names on the map, to the grey of names without an owner and to each other, for normal, red-weak,
+green-weak and blue-yellow sight. For normal sight also to the stronger tones the eight empires have on the information
+screen, the races screen and the small maps, else a new blue or violet looks like an old empire there. Lightness L* 48 and
+more (the old eight: 37 to 74). Candidates: a grid of colours, for d the map's palette; a, b and d weigh normal sight more.
+Without any colour sight 13 colours cannot be told apart (distance under 1): only the shapes help.
+
+| Set | Colours 9 to 13 | normal | red weak | green weak | blue-yellow | other screens |
+|---|---|---|---|---|---|---|
+| the old eight among themselves | | 13.5 | 5.7 | 4.3 | 8.7 | |
+| a, light and clear | `68FFFF` cyan, `98FF38` lime, `CC98FF` lilac, `FF9898` salmon, `FFFFCC` cream | **21.4** | 12.7 | 13.3 | 11.6 | **18.5** |
+| b, full colours | `00FFC0` turquoise, `20C0FF` sky blue, `8060FF` violet, `FF8080` salmon, `FFC060` apricot | 15.5 | **14.8** | 13.1 | 11.0 | 15.7 |
+| c, first for colour-blind eyes | `00C080` sea green, `80FF00` lime, `E0FFFF` ice, `FFA0FF` pink, `FFFFC0` cream | 16.5 | **14.8** | **14.8** | **14.0** | 14.1 |
+| d, only colours the map has | `00FF00` green, `B2E3FF` light blue, `D396D3` mauve, `DB867D` salmon, `FFEFB2` cream | 17.8 | 7.7 | 10.7 | 11.3 | 15.5 |
+
+Each number is the smallest distance of a new colour to any other. In every set the new colours are farther from everything
+than the old eight are from each other. **Recommended: a** (the owner chooses).
+
+**Reaching them.** Set d is made of entries of the map's palette. The others need exact entries: rounded to what the map
+has, a falls to 18 / 8 / 11 / 9, b to 14 / 9 / 7 / 10 and c to 8 / 7 / 4 / 8. The entries 131, 132, 133, 170, 174, 175, 176,
+179 and 190 are used by no picture of the two map archives, enough for the five main tones; the darker and lighter steps of
+the icons take the nearest entries. *Hypothesis* until a check over all texts, lines and boxes that open over the map. The
+other screens have palettes of their own and need the same check; rounded there, every set is weaker (a on the races
+screen 17 / 9 / 7 / 9).
+
+## Proposal: one choice for colour sight (#463)
+
+One line on top of the group "Accessibility" and on the page of the first start, key `access_colour_sight`:
+
+| Choice | Value | `access_signs` | `access_line_colours` |
+|---|---|---|---|
+| no help (default) | `normal` | off | off |
+| red-green | `red_green` | on | on |
+| blue-yellow | `blue_yellow` | on | off (green and red stay far apart, 58) |
+| no colours at all | `none` | on | off (blue and orange are equally bright, 4) |
+
+- It only sets the two switches; both stay and can be changed afterwards. When they no longer fit the choice, the line says
+  "own choice". The other four switches have nothing to do with colours and are not touched.
+- Both kinds of red-green blindness need the same help, so players need not know which one they have.
+- The 13 colours are the same for every choice: one search covers all kinds, and players in one game speak of the same colours.
+- Classic: forced to `normal`, as all switches.
+
+Five more shapes, different in outline from the eight: triangle to the left, triangle to the right, hourglass, letter H,
+four dots.
+
+**Steps:** (1) the places 1 to 9 and the five shapes; (2) the choice with settings file, first start, texts in English and
+German and the wiki page; (3) the new colours with #434, and a test that measures them as `tests/ui/access_test.cpp` does.
 
 ## Larger boxes
 
