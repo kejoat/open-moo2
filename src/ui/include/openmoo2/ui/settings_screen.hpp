@@ -138,6 +138,9 @@ public:
     // possible here, #307). Asked at every drawing.
     using Note = std::function<std::optional<Bilingual>(const SettingRow& row)>;
     void set_note(Note note) { note_ = std::move(note); }
+    // Called before every event and drawing: rows that show something outside the settings (the window, #536) bring
+    // their choices up to date. The number of rows stays.
+    void set_refresh(std::function<void()> refresh) { refresh_ = std::move(refresh); }
     // The explanation shown for `row`: the program's note, else the row's own.
     [[nodiscard]] Bilingual explanation(std::size_t row) const;
     void set_action_handler(ActionHandler handler) { action_ = std::move(handler); }
@@ -172,6 +175,7 @@ private:
     std::optional<std::size_t> volume_drag_{};  // the volume row that follows the pointer
     ActionHandler action_{};
     Note note_{};
+    std::function<void()> refresh_{};
 };
 
 }  // namespace openmoo2::ui
