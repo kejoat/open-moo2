@@ -122,7 +122,9 @@ struct GameMenuState {
     std::optional<std::int32_t> slide{};  // rows of the panel that have come out; empty = all
 };
 
-void draw_game_menu(Surface& surface, const GameMenuArt& art, const GameMenuState& state);
+// `sides`: draws the main menu's painting (the part of it behind the box on a wide canvas).
+void draw_game_menu(Surface& surface, const GameMenuArt& art, const GameMenuState& state,
+                    const FrameSides* sides = nullptr);
 
 // The rows of the panel that are out after step 1 .. kGameMenuSlideSteps of the opening.
 [[nodiscard]] std::int32_t game_menu_slide(std::int32_t height, std::int32_t step) noexcept;

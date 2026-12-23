@@ -183,7 +183,9 @@ struct NewGameOptionsState {
     std::optional<std::size_t> pressed_button{};  // 0 cancel, 1 accept while the left button is held on it
 };
 
-void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const NewGameOptionsState& state);
+// Here and below: `sides` draws the frame of pipes, larger on a larger canvas; without it the original's picture.
+void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const NewGameOptionsState& state,
+                           const FrameSides* sides = nullptr);
 
 // Difficulty, galaxy and the three switches before a new game; CANCEL pops, ACCEPT calls on.
 class NewGameOptionsScreen final : public Screen {
@@ -201,6 +203,7 @@ public:
     }
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     [[nodiscard]] const NewGameOptionsState& state() const noexcept { return state_; }
 
 private:
@@ -262,7 +265,8 @@ struct RaceSelectState {
     bool lit = true;                         // a click on a taken race puts its button's light out
 };
 
-void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSelectState& state);
+void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSelectState& state,
+                      const FrameSides* sides = nullptr);
 
 // Picks a premade race; with `picture_mode` only the picture for a custom one.
 class RaceSelectScreen final : public Screen {
@@ -279,6 +283,7 @@ public:
     }
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     [[nodiscard]] const RaceSelectState& state() const noexcept { return state_; }
     // Opens the screen as the original does after the options: the portrait appears with the first tick (after the
     // fade-in, which does not tick the screen).
@@ -344,7 +349,8 @@ struct RulerNameState {
     bool cursor_on = false;
 };
 
-void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameState& state);
+void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameState& state,
+                     const FrameSides* sides = nullptr);
 
 // Whether `name` may take one more character: its text width (font 3) is below kRulerNameWidthLimit.
 [[nodiscard]] bool ruler_name_has_room(const RulerNameArt& art, const std::string& name);
@@ -361,6 +367,7 @@ public:
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     [[nodiscard]] const RulerNameState& state() const noexcept { return state_; }
 
 private:
@@ -463,7 +470,8 @@ struct BannerArt {
                                                                                       bool after_custom_race = false);
 
 // `taken`: the colours of the other humans at one computer; their places stay empty.
-void draw_banner_select(Surface& surface, const BannerArt& art, const std::array<bool, sim::kBannerCount>& taken = {});
+void draw_banner_select(Surface& surface, const BannerArt& art, const std::array<bool, sim::kBannerCount>& taken = {},
+                        const FrameSides* sides = nullptr);
 
 // Picks one of the free banner colours.
 class BannerScreen final : public Screen {
@@ -484,6 +492,7 @@ public:
     }
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
 
 private:
     [[nodiscard]] std::optional<std::size_t> banner_at(render::Point p) const;
@@ -567,7 +576,8 @@ struct CustomRaceState {
 // Whether another character of `name` fits the name field.
 [[nodiscard]] bool custom_name_has_room(const CustomRaceArt& art, const std::string& name, char next);
 
-void draw_custom_race(Surface& surface, const CustomRaceArt& art, const CustomRaceState& state);
+void draw_custom_race(Surface& surface, const CustomRaceArt& art, const CustomRaceState& state,
+                      const FrameSides* sides = nullptr);
 
 // The sheet of options that the custom race screen and the one after technology #62 share (picks_again_screen.hpp):
 // background, headings, options, the two buttons and the counters. `look` gives the look of an option's text and of its
@@ -577,7 +587,8 @@ struct RaceOptionLook {
     sim::PickLook box = sim::PickLook::available;
 };
 void draw_race_sheet(Surface& surface, const CustomRaceArt& art,
-                     const std::function<RaceOptionLook(const CustomOption&)>& look, int picks, int score);
+                     const std::function<RaceOptionLook(const CustomOption&)>& look, int picks, int score,
+                     const FrameSides* sides = nullptr);
 // The option under `at`: 10 rows from the top of its box, from the box to the cost; the original has gaps between them.
 [[nodiscard]] render::Rect custom_option_field(const CustomOption& option);
 [[nodiscard]] const CustomOption* custom_option_at(render::Point at);
@@ -599,6 +610,9 @@ public:
     }
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
+    // The name plate stays on the upper rail, the buttons on the lower one.
+    [[nodiscard]] FrameRows frame_rows() const noexcept override { return kNamePlateRows; }
     [[nodiscard]] const CustomRaceState& state() const noexcept { return state_; }
 
 private:

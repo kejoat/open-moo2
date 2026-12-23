@@ -1,6 +1,6 @@
 # Filling the height (issue #438)
 
-Status 2026-12-23: **step 1 is built** ("What step 1 built"), and the main menu in its own way ("The main menu beside the other screens"); until the other steps follow a player sees no taller screen. The Remake fills the whole height of the window at a whole-number scale, without
+Status 2026-12-23: **steps 1 and 2 are built** ("What step 1 built", "What step 2 built"), and the main menu in its own way ("The main menu beside the other screens"); until the other steps follow a player sees no taller screen. The Remake fills the whole height of the window at a whole-number scale, without
 strips and without softened pixels. It continues [`widescreen.md`](widescreen.md), whose words are used here. **Remake only: Classic keeps
 640x480 and its pixels.** Everything shown comes from the player's own data at run time.
 
@@ -75,7 +75,7 @@ Rows of the original's 480. "Left", "middle", "right" are the zones at 960 colum
 | Build | sides 14 <- 10-13; middle 180 <- 160-179 | all new rows are sky; the names keep their distance from the top |
 | Colony | sky at 161, below the panel | sky; panel and title stay at the top, buttons and troops at the bottom |
 | Battle | none: more cells | the field, 3 cells for 60 rows; the panel stays at the bottom |
-| Pipe frame and grid | left 250 <- 226-249; right 236 <- 212-235; grid in its period of 42 | the grid; contents move down by half, title and buttons stay on the frame |
+| Pipe frame and grid | left pipe (columns 0-38) 250 <- 227-249; right pipe (the last 37) 236 <- 198-235; grid in its period of 42 | the grid; contents move down by half, name plate and buttons stay on the frame; the Rules window's list gets a line per 16 rows |
 | Hall of fame | table: before each of the ten lines, 1 row repeated; wall 432 <- 420-431; pipes 330 <- 306-329; corners 384 <- 360-383 | lines of the table become higher; the wall below the feet of the statues |
 | Score | frame as hall of fame; field before the sum | the space before the sum |
 | Encyclopedia, tree, replay, settings, key list | none: the program builds these frames itself from parts | lines of text; the replay's map |
@@ -169,7 +169,31 @@ There are two ways to fill the height, and a screen has exactly one of them:
 | stage, star field, mirror image, pointer, tooltips, messages, enlarged boxes | take the size of the picture |
 | `ui/tall_picture.hpp` | `RowInsert`, `PictureZone`, `make_tall_picture`, `inserted_rows`; `row_shift` and `tall_rect` move buttons and help areas by the same cuts |
 
-No screen has cuts of its own yet, so with `--canvas-height 540` each one stands in the middle, pixel for pixel as at 480 rows.
+A screen without cuts of its own stands in the middle with `--canvas-height 540`, pixel for pixel as at 480 rows.
+
+## What step 2 built
+
+All screens on the frame of pipes: options, race, race picture, custom race, ruler's name, banner, Rules, galaxy settings, race picks chosen
+again, multi-player set-up, human players, next player, hand-over. They take any number of rows and up to 1280 columns (wider: step 10).
+
+- **Frame:** `make_tall_pipe_frame` makes it from the wide one. The three frames of the game have the same measures. The pipes' cuts lie between
+  their rings; 23 and 38 rows fit the ribs better than the 24 of the plan (mean difference at the seam 2.8 and 3.3 of 255, less than between two
+  neighbouring rows). The grid is counted on from above by its period; only what stands on it below (corner braces, the cables of
+  the device) moves down, so no line is broken for any number of rows.
+- **Rows of a screen:** `Screen::frame_rows()` (`ui/frame_rows.hpp`) says where they go, and `in_frame` turns the same rule round for clicks,
+  hover, help and tooltips. A screen needs no second set of places.
+
+| `FrameRows` | Screens | Rows |
+|---|---|---|
+| nothing set | options, race, name, banner, multi-player set-up, human players, hand-over | all in the middle |
+| `kNamePlateRows` | custom race, race picks chosen again, galaxy settings | 0-45 stay at the top, 440-479 at the bottom, the others in the middle |
+| `all` | Rules, next player | the screen draws every row itself |
+
+- **Rules:** 18 lines at 480 rows, one more per 16 rows (20, 21, 25 at 525, 540, 600); the bar, paging and End follow. Explanation and buttons stay at the bottom.
+- **Next player:** the box is centred in all rows, so more humans than fit into 480 rows have a place.
+- **Background:** the stack tells `FrameSides` the size (`fit`), the screen draws on the part of the larger background behind it
+  (`paint`), then its rows go to their places (`put_around`). Before, pixels equal to the bare 640x480 background were replaced afterwards;
+  with a shifted grid that would have made holes in dark pictures.
 
 ### What each next step has to do
 
@@ -179,7 +203,6 @@ the layout the rows beside the columns (`for_width` becomes a function of both),
 
 | Step | Files with a 480 or a fixed bottom of their own | Also |
 |---|---|---|
-| 2 | `frame_sides` (`put_around` fills 480 rows and knows only the left edge), the screens with `sides()` | the stack draws them in the middle by `frame_y()` already |
 | 3 | `map_layout`, `galaxy_map`, `map_zoom`, `map_boxes`, `map_distance_screen`, `map_zoom_screen`, `turn_note`, `fleet_panel`, `replay_screen` | rows in `map_frame_shift` and `map_popup_place` (`app.cpp`); the three wide boxes over the map need the map's `largest_canvas()`; map entries of `tutorial_layer`, `tooltips`, `help_areas` |
 | 4 | `wide_lists`, `colonies_list_screen`, `planets_list_screen`, `wide_fleets`, `fleets_actions` | `tutorial_layer` (sort bar of the colonies list) |
 | 5 | `wide_leaders`, `leaders_screen`, `wide_races`, `wide_info`, `report_screen`, `wide_design`, `ship_design_edit`, `encyclopedia_screen`, `tech_tree_screen` | the leaders' system display uses a frame at the top (`take_frame(surface, column)`) |
@@ -199,7 +222,7 @@ limit and stands in the middle, so no half-finished screen is ever seen.
 | Step | Content | Effort |
 |---|---|---|
 | 1 (built) | Height in canvas, surface, stack (`frame_y`), stage, pointer; `--canvas-height`; `largest_canvas()`; `RowInsert` and `make_tall_picture` with tests | L |
-| 2 | Pipe frame and grid (all screens of a new game, rules, multi-player) | M |
+| 2 (built) | Pipe frame and grid (all screens of a new game, rules, multi-player) | M |
 | 3 | Galaxy map with panel, map boxes, replay | M |
 | 4 | Colonies list, planets list, fleets | M |
 | 5 | Leaders, races, report, information, ship design, encyclopedia, tree | L |

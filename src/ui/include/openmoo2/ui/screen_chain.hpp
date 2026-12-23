@@ -36,6 +36,9 @@ public:
         return current_ ? current_->largest_canvas() : Screen::largest_canvas();
     }
     [[nodiscard]] const FrameSides* sides() const noexcept override { return current_ ? current_->sides() : nullptr; }
+    [[nodiscard]] FrameRows frame_rows() const noexcept override {
+        return current_ ? current_->frame_rows() : FrameRows{};
+    }
     [[nodiscard]] const render::Framebuffer8* side_picture() const override {
         return current_ ? current_->side_picture() : nullptr;
     }

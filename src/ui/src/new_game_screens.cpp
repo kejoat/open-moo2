@@ -70,6 +70,19 @@ std::shared_ptr<const formats::PaletteEntry> palette_entry(Loader& l, Assets& as
     return *p;
 }
 
+// The frame of pipes with the grid: the part of the larger one behind the screen, else the original's picture.
+void draw_background(Surface& s, const FrameSides* sides, const render::Sprite& frame,
+                     const render::Sprite* cover = nullptr) {
+    if (sides != nullptr) {
+        sides->paint(s);
+        return;
+    }
+    s.draw(frame, {0, 0});
+    if (cover != nullptr) {
+        s.draw(*cover, kCoverAt);
+    }
+}
+
 // A new screen: its palette and pointer, no clip.
 void start_screen(Surface& s, const formats::Vga6Palette& base,
                   const std::shared_ptr<const formats::PaletteEntry>& pointers) {
@@ -490,7 +503,8 @@ Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_op
     return std::shared_ptr<const NewGameOptionsArt>{std::move(art)};
 }
 
-void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const NewGameOptionsState& state) {
+void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const NewGameOptionsState& state,
+                           const FrameSides* sides) {
     const sim::NewGameSettings& s = state.settings;
     start_screen(surface, art.base_palette, art.pointer_images);
     if (art.frame_palette) {
@@ -500,7 +514,7 @@ void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const
     if (const auto& part = art.age_palettes[s.galaxy_age % 3]; part) {
         surface.apply(*part);
     }
-    surface.draw(*art.frame, {0, 0});
+    draw_background(surface, sides, *art.frame);
     surface.draw(*art.backdrop, kOptionsBackdropAt);
     for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
         const auto kind = static_cast<sim::OptionKind>(k);
@@ -605,7 +619,7 @@ Transition NewGameOptionsScreen::handle(const InputEvent& e) {
 }
 
 void NewGameOptionsScreen::draw(Surface& surface) {
-    draw_new_game_options(surface, *art_, state_);
+    draw_new_game_options(surface, *art_, state_, &sides_);
 }
 
 // ---- race selection --------------------------------------------------------------------------------------------
@@ -708,13 +722,14 @@ static void draw_taken_note(Surface& surface, const RaceSelectArt& art) {
     }
 }
 
-void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSelectState& state) {
+void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSelectState& state,
+                      const FrameSides* sides) {
     const std::size_t h = state.highlight % kRaceButtons;
     start_screen(surface, art.base_palette, art.pointer_images);
     if (art.frame_palette) {
         surface.apply(*art.frame_palette);
     }
-    surface.draw(*art.frame, {0, 0});
+    draw_background(surface, sides, *art.frame);
     if (art.portrait_palettes[h]) {
         surface.apply(*art.portrait_palettes[h]);
     }
@@ -802,7 +817,7 @@ Transition RaceSelectScreen::tick() {
 }
 
 void RaceSelectScreen::draw(Surface& surface) {
-    draw_race_select(surface, *art_, state_);
+    draw_race_select(surface, *art_, state_, &sides_);
 }
 
 }  // namespace openmoo2::ui
@@ -904,7 +919,7 @@ Expected<std::shared_ptr<const RulerNameArt>, std::string> load_ruler_name_art(A
     return std::shared_ptr<const RulerNameArt>{std::move(art)};
 }
 
-void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameState& state) {
+void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameState& state, const FrameSides* sides) {
     start_screen(surface, art.base_palette, art.pointer_images);
     if (art.frame_palette) {
         surface.apply(*art.frame_palette);
@@ -915,10 +930,7 @@ void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameS
     if (art.frame_cover && art.frame_palette) {
         surface.apply(*art.frame_palette);  // the custom race screen came after the portrait: its 160 colours stay
     }
-    surface.draw(*art.frame, {0, 0});
-    if (art.frame_cover) {
-        surface.draw(*art.frame_cover, kCoverAt);
-    }
+    draw_background(surface, sides, *art.frame, art.frame_cover.get());
     const formats::PalettePart empty{};
     const formats::PalettePart& part = art.dialog_palette ? *art.dialog_palette : empty;
     surface.draw(remapped(*art.dialog, surface.palette(), part), kRulerDialogAt);
@@ -1008,7 +1020,7 @@ Transition RulerNameScreen::tick() {
 }
 
 void RulerNameScreen::draw(Surface& surface) {
-    draw_ruler_name(surface, *art_, state_);
+    draw_ruler_name(surface, *art_, state_, &sides_);
 }
 
 // ---- home star name prompt -------------------------------------------------------------------------------------
@@ -1188,7 +1200,8 @@ Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(Assets& 
     return std::shared_ptr<const BannerArt>{std::move(art)};
 }
 
-void draw_banner_select(Surface& surface, const BannerArt& art, const std::array<bool, sim::kBannerCount>& taken) {
+void draw_banner_select(Surface& surface, const BannerArt& art, const std::array<bool, sim::kBannerCount>& taken,
+                        const FrameSides* sides) {
     start_screen(surface, art.base_palette, art.pointer_images);
     if (art.frame_palette) {
         surface.apply(*art.frame_palette);
@@ -1196,10 +1209,7 @@ void draw_banner_select(Surface& surface, const BannerArt& art, const std::array
     if (art.panel_palette) {
         surface.apply(*art.panel_palette);
     }
-    surface.draw(*art.frame, {0, 0});
-    if (art.frame_cover) {
-        surface.draw(*art.frame_cover, kCoverAt);
-    }
+    draw_background(surface, sides, *art.frame, art.frame_cover.get());
     surface.draw(*art.panel, kBannerPanelAt);
     for (std::size_t c = 0; c < sim::kBannerCount; ++c) {
         if (!taken[c]) {
@@ -1244,7 +1254,7 @@ Transition BannerScreen::handle(const InputEvent& e) {
 }
 
 void BannerScreen::draw(Surface& surface) {
-    draw_banner_select(surface, *art_, taken_);
+    draw_banner_select(surface, *art_, taken_, &sides_);
 }
 
 // ---- custom race -----------------------------------------------------------------------------------------------
@@ -1437,7 +1447,8 @@ Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art
 }
 
 void draw_race_sheet(Surface& surface, const CustomRaceArt& art,
-                     const std::function<RaceOptionLook(const CustomOption&)>& look_of, int picks, int score_percent) {
+                     const std::function<RaceOptionLook(const CustomOption&)>& look_of, int picks, int score_percent,
+                     const FrameSides* sides) {
     start_screen(surface, art.base_palette, art.pointer_images);
     if (art.portrait_palette) {
         surface.apply(*art.portrait_palette);
@@ -1445,7 +1456,7 @@ void draw_race_sheet(Surface& surface, const CustomRaceArt& art,
     if (art.background_palette) {
         surface.apply(*art.background_palette);
     }
-    surface.draw(*art.background, {0, 0});
+    draw_background(surface, sides, *art.background);
     surface.draw(*art.name_bar, kCustomNameBarAt);
     const render::FontSet& fonts = *art.fonts;
     // Group headings.
@@ -1524,12 +1535,13 @@ const CustomOption* custom_option_at(render::Point at) {
     return nullptr;
 }
 
-void draw_custom_race(Surface& surface, const CustomRaceArt& art, const CustomRaceState& state) {
+void draw_custom_race(Surface& surface, const CustomRaceArt& art, const CustomRaceState& state,
+                      const FrameSides* sides) {
     const auto look = [&](const CustomOption& o) {
         const sim::PickLook l = custom_look(state.race, art.rules, o);
         return RaceOptionLook{.text = l, .box = l};
     };
-    draw_race_sheet(surface, art, look, state.race.picks_left(art.rules), state.race.score_percent(art.rules));
+    draw_race_sheet(surface, art, look, state.race.picks_left(art.rules), state.race.score_percent(art.rules), sides);
     render::TextStyle name_style;
     name_style.font = kCustomNameFont;
     name_style.colours = {122, 157, 150, 150, 150, 150, 150, 150};
@@ -1696,7 +1708,7 @@ Transition CustomRaceScreen::tick() {
 }
 
 void CustomRaceScreen::draw(Surface& surface) {
-    draw_custom_race(surface, *art_, state_);
+    draw_custom_race(surface, *art_, state_, &sides_);
 }
 
 }  // namespace openmoo2::ui

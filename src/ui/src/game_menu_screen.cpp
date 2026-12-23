@@ -14,12 +14,6 @@ namespace openmoo2::ui {
 
 using namespace game_menu;
 
-// The panel without its edge: round corners let the painting through, which is another one on a wide canvas.
-static render::Rect inner_part(render::Rect r) {
-    constexpr std::int32_t kEdge = 4;
-    return {r.x + kEdge, r.y + kEdge, r.w - 2 * kEdge, r.h - 2 * kEdge};
-}
-
 // The main menu behind the load list on a wide canvas, as the menu itself shows it.
 static render::Framebuffer8 widen_backdrop(const GameMenuArt& art, const render::Framebuffer8& with_monitor,
                                            std::int32_t width) {
@@ -51,8 +45,7 @@ GameMenuScreen::GameMenuScreen(std::shared_ptr<const GameMenuArt> art, GameMenuS
                   s.draw(*art_->backdrop, {0, 0});
               }
           },
-          [this](const render::Framebuffer8& bare, std::int32_t width) { return widen_backdrop(*art_, bare, width); },
-          {inner_part(game_menu_panel(*art_, GameMenuPage::load))}) {
+          [this](const render::Framebuffer8& bare, render::Size size) { return widen_backdrop(*art_, bare, size.w); }) {
     open_page(art_->main_menu ? GameMenuPage::load : state_.page);
     if (!art_->main_menu && state_.options.animations) {
         state_.slide = 0;
@@ -529,7 +522,7 @@ Transition GameMenuScreen::tick() {
 
 // Draws the menu.
 void GameMenuScreen::draw(Surface& surface) {
-    draw_game_menu(surface, *art_, state_);
+    draw_game_menu(surface, *art_, state_, &sides_);
 }
 
 // ---- the warning box -------------------------------------------------------------------------------------------

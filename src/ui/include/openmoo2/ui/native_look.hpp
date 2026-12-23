@@ -136,6 +136,8 @@ public:
     static constexpr std::int32_t kWheelRows = 3;
     // `bar` = the whole bar with its arrows, `visible` = rows shown at once.
     ListScroller(render::Rect bar, std::size_t visible) noexcept : bar_(bar), visible_(visible) {}
+    // Another place and number of visible rows (a taller canvas); the same rows stay in view as far as they can.
+    void set_place(render::Rect bar, std::size_t visible) noexcept;
     // The number of rows of the list; the first visible one is pulled back into range.
     void set_total(std::size_t total) noexcept;
     [[nodiscard]] std::size_t first() const noexcept { return first_; }
@@ -177,6 +179,7 @@ public:
     explicit ButtonRow(std::vector<render::Rect> rects) : rects_(std::move(rects)), enabled_(rects_.size(), true) {}
     [[nodiscard]] const render::Rect& rect(std::size_t i) const { return rects_.at(i); }
     [[nodiscard]] std::size_t count() const noexcept { return rects_.size(); }
+    void move(std::size_t i, render::Rect to) { rects_.at(i) = to; }
     void enable(std::size_t i, bool on) { enabled_.at(i) = on; }
     [[nodiscard]] bool enabled(std::size_t i) const { return enabled_.at(i); }
     [[nodiscard]] std::optional<std::size_t> at(render::Point p) const;
@@ -290,7 +293,7 @@ void draw_button(NativePainter& painter, const ButtonArt& art, render::Rect r, s
 // A third button of the console windows: its place in the middle of the pipe frame's device, and the dark slot that
 // takes the place of the device's display; draw the slot before the button.
 [[nodiscard]] render::Rect console_middle_button() noexcept;
-void draw_console_slot(NativePainter& painter);
+void draw_console_slot(NativePainter& painter, std::int32_t down = 0);  // `down`: rows below its place at 480 rows
 void draw_scroll_bar(Surface& surface, const ScrollBarArt& art, const ListScroller& scroller);
 
 // A help box over any screen: a right click on an option opens it, the next click or key closes it.

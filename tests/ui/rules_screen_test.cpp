@@ -3,8 +3,15 @@
 // The Rules window behaviour with a synthetic registry (no game data): presets, toggling, pages, stubs, accept/back.
 #include "openmoo2/ui/rules_screen.hpp"
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -279,4 +286,60 @@ TEST_CASE("rules screen: the German window keeps the language and the not-yet-im
     CHECK(de->language() == Language::german);
     de->handle(click(ui::rules_line_rect(3)));  // the stub row
     CHECK(de->state().note.find("Noch nicht umgesetzt") != std::string::npos);
+}
+
+TEST_CASE("rules screen: more rows show more lines, the buttons stay on the lower rail", "[ui][rules][tall]") {
+    // Forty options of one group: 41 lines.
+    static const std::vector<std::string> ids = [] {
+        std::vector<std::string> out;
+        for (int i = 10; i < 50; ++i) {
+            out.push_back("fix.area.n" + std::to_string(i));
+        }
+        return out;
+    }();
+    std::vector<RuleOptionDef> registry;
+    for (const std::string& id : ids) {
+        registry.push_back({id, RuleOptionKind::fix, true, true, "N", "N-de", "help", "Hilfe"});
+    }
+    CHECK(ui::rules_lines_visible(480) == ui::kRulesLinesVisible);
+    for (const auto& [rows, lines] : {std::pair{480, 18}, {525, 20}, {540, 21}, {600, 25}, {720, 33}, {1080, 55}}) {
+        CAPTURE(rows);
+        const auto visible = static_cast<std::size_t>(lines);
+        ui::ScreenStack stack;
+        stack.set_canvas({960, rows});
+        auto owned =
+            std::make_unique<ui::RulesScreen>(nullptr, registry, RuleMode::remake, std::vector<std::string>{},
+                                              [](const std::vector<std::string>&) { return ui::Transition::quit(); });
+        const ui::RulesScreen& screen = *owned;
+        stack.push(std::move(owned));
+        REQUIRE(stack.picture_size() == render::Size{960, rows});
+        CHECK(screen.scroller().visible() == visible);
+        CHECK(screen.scroller().scrolls() == (visible < 41));
+        // The list, its bar and the explanation do not overlap.
+        const render::Rect last = ui::rules_line_rect(visible - 1);
+        CHECK(last.y + last.h <= 343 + rows - 480);
+        CHECK(ui::rules_scroll_rect(rows).y + ui::rules_scroll_rect(rows).h <= last.y + last.h);
+        const auto press = [&](render::Rect r) {
+            ui::InputEvent e = click(r);
+            e.pos.x += 160;
+            stack.handle(e);
+            e.type = ui::InputEvent::Type::mouse_up;
+            stack.handle(e);
+        };
+        const ui::RulesLine* line = screen.line_at(std::min<std::size_t>(visible, 41) - 1);
+        REQUIRE(line != nullptr);
+        press(ui::rules_line_rect(std::min<std::size_t>(visible, 41) - 1));
+        CHECK(screen.state().enabled == std::vector<std::string>{ids[line->row]});
+        // A page goes on by the lines shown less one; the end shows the last line.
+        stack.handle(key(ui::Key::page_down));
+        CHECK(screen.scroller().first() == std::min<std::size_t>(visible - 1, visible < 41 ? 41 - visible : 0));
+        stack.handle(key(ui::Key::end));
+        CHECK(screen.scroller().first() == (visible < 41 ? 41 - visible : 0));
+        // A smaller window keeps the list in range.
+        stack.set_canvas({960, 1080});
+        CHECK(screen.scroller().first() == 0);
+        stack.set_canvas({960, rows});
+        press(ui::rules_button_rect(1, rows));
+        CHECK(stack.finished());
+    }
 }

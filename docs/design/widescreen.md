@@ -466,8 +466,8 @@ monitor with the menu stands at the right edge, where its arm is fixed. `ui/menu
 ## The screens of a new game
 
 Options, race, custom race, ruler's name, banner, additional picks, the Rules window and the multi-player screens stand on the same frame of pipes round a
-green grid. `ui::FrameSides` (`ui/frame_sides.hpp`) puts the finished 640x480 screen in the middle and replaces every pixel that shows the bare
-background by the wide one; what the screen has drawn stays. So texts, clicks, hover and help have the places of before. `make_wide_pipe_frame`
+green grid. `ui::FrameSides` (`ui/frame_sides.hpp`) gives the 640x480 screen the part of the wide background that lies behind
+it to draw on, and puts the rest around it. More rows: [`tall-screens.md`](tall-screens.md) "What step 2 built". So texts, clicks, hover and help have the places of before. `make_wide_pipe_frame`
 moves the corners to the edges of the canvas, continues the rails with their own ribs and the grid with its own lines (42 columns
 from one bright line to the next, without a step). From row 432 down the device's cables stand above the rails, so in
 these rows the new columns take the same grid lines from the one period left of the cables. The contents are not spread:

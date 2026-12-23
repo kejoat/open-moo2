@@ -63,6 +63,7 @@ public:
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     [[nodiscard]] MultiplayerMode mode() const noexcept { return mode_; }
 
 private:
@@ -97,6 +98,7 @@ public:
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
 
 private:
     [[nodiscard]] std::optional<std::size_t> button_at(render::Point p) const;
@@ -144,6 +146,7 @@ public:
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
 
 private:
     MultiplayerArt art_;
@@ -164,6 +167,9 @@ public:
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
+    // The box has a row for every human and stands in the middle of all rows.
+    [[nodiscard]] FrameRows frame_rows() const noexcept override { return {.all = true}; }
     [[nodiscard]] const std::vector<SeatRow>& rows() const noexcept { return rows_; }
     // The pulse of the line under the pointer: its colours move by -2 .. 2 (tests set the step).
     void set_pulse(int offset) noexcept { pulse_ = offset; }

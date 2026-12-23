@@ -64,8 +64,7 @@ GalaxySettingsScreen::GalaxySettingsScreen(std::shared_ptr<const ConsoleArt> art
                   NativePainter(s, art_->palette, art_->fonts.get()).image(art_->backdrop, {0, 0});
               }
           },
-          [](const render::Framebuffer8& bare, std::int32_t width) { return make_wide_pipe_frame(bare, width); },
-          {galaxy_button_rect(0), galaxy_button_rect(2)}) {
+          [](const render::Framebuffer8& bare, render::Size size) { return make_large_pipe_frame(bare, size); }) {
     std::sort(enabled_.begin(), enabled_.end());
 }
 
@@ -218,7 +217,7 @@ void GalaxySettingsScreen::draw(Surface& surface) {
     surface.clear_clip();
     surface.fill(0);
     NativePainter painter(surface, art.palette, art.fonts.get());
-    painter.image(art.backdrop, {0, 0});
+    sides_.paint(surface);
     painter.image(art.name_bar, kNameBarAt);
     TextLook title = rules_heading_look(art.palette);
     title.outline = 0;
