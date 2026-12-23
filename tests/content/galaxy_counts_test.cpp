@@ -3,9 +3,11 @@
 // Counts over many galaxies per step of the generator's settings (#169), with a player's data. Hidden; run it as
 //   OPENMOO2_COUNT_DATA=<install folder> openmoo2_tests "[.galaxy-counts]"
 // It prints one line per step: 200 galaxies (all sizes, ages and start levels, 2 to 8 players, difficulty Impossible),
-// with the means per galaxy, and fails when a galaxy is not made or a player has no home.
+// with the means per galaxy, and fails when a galaxy is not made or a player has no home. The second test does the same
+// per galaxy size for the shapes and star counts (#432, #435): distances, and how equal the starting places are.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -147,5 +149,107 @@ TEST_CASE("galaxy settings: counts over 200 galaxies per step", "[.galaxy-counts
                     mean(monsters, made), mean(at_home, homes), mean(parsecs, homes));
         CHECK(made == 200);
         CHECK(homeless == 0);
+    }
+}
+
+namespace {
+
+// Parsecs between two stars, as a number with a fraction.
+double parsecs_between(const sim::GeneratedStar& a, const sim::GeneratedStar& b) {
+    const double dx = a.x - b.x, dy = a.y - b.y;
+    return std::sqrt(dx * dx + dy * dy) / 30.0;
+}
+
+}  // namespace
+
+TEST_CASE("galaxy shapes: 200 galaxies per size, distances and starting places", "[.galaxy-counts]") {
+    const std::string dir = environment("OPENMOO2_COUNT_DATA");
+    REQUIRE_FALSE(dir.empty());
+    content::DataFiles files{std::filesystem::path(dir)};
+    const auto inputs = content::load_galaxy_inputs(files);
+    REQUIRE(inputs.has_value());
+    const auto rules = content::load_galaxy_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    const std::vector<std::pair<std::string, std::vector<std::string>>> runs{
+        {"normal", {}},
+        {"wide", {"opt.galaxy.wide"}},
+        {"2x", {"opt.galaxy.double_stars"}},
+        {"2x wide", {"opt.galaxy.double_stars", "opt.galaxy.wide"}},
+    };
+    // "apart": for each home the nearest other home, its mean and the mean difference between the best and the worst
+    // place of a galaxy; "near stars": stars within 6 parsecs of a home, mean and that difference.
+    std::printf(
+        "| Size | Shape | Stars | Made | Without home | Planets | Nearest star | Home apart | best - worst | "
+        "Near stars | best - worst | Nebula stars | Wormholes |\n");
+    for (std::uint8_t size = 0; size < 4; ++size) {
+        for (const auto& [name, enabled] : runs) {
+            const sim::GalaxyOptions options = sim::galaxy_options_from(enabled);
+            int made = 0, homeless = 0, homes = 0;
+            double planets = 0, star_gap = 0, apart = 0, apart_gap = 0, near = 0, near_gap = 0, foggy = 0, holes = 0;
+            std::size_t stars = 0;
+            for (std::uint32_t i = 0; i < 200; ++i) {
+                sim::GalaxySettings s;
+                s.seed = (i + 1) * 2654435761U;
+                s.size = size;
+                s.age = static_cast<std::uint8_t>(i % 3);
+                s.players = static_cast<std::uint8_t>(2 + i % 7);
+                s.tech = static_cast<std::uint8_t>((i / 4) % 3);
+                s.difficulty = 4;
+                s.options = options;
+                const auto g = sim::generate_galaxy(*rules, *inputs, s);
+                if (!g.has_value()) {
+                    std::printf("%s: seed %u size %d players %d: %s\n", name.c_str(), s.seed, s.size, s.players,
+                                g.error().c_str());
+                    continue;
+                }
+                ++made;
+                stars = g->stars.size();
+                planets += static_cast<double>(std::ranges::count(g->planets, 3, &sim::GeneratedPlanet::kind));
+                double gaps = 0;
+                for (std::size_t a = 0; a < stars; ++a) {
+                    double best = 1e9;
+                    for (std::size_t b = 0; b < stars; ++b) {
+                        best = a == b ? best : std::min(best, parsecs_between(g->stars[a], g->stars[b]));
+                    }
+                    gaps += best;
+                    foggy += g->stars[a].in_nebula != 0 ? 1 : 0;
+                    holes += g->stars[a].wormhole > 0 ? 1 : 0;
+                }
+                star_gap += gaps / static_cast<double>(stars);
+                std::vector<std::size_t> at;
+                for (const std::int32_t hp : g->home_planets) {
+                    if (hp < 0) {
+                        ++homeless;
+                    } else {
+                        at.push_back(g->planets[static_cast<std::size_t>(hp)].star);
+                    }
+                }
+                double low = 1e9, high = 0, few = 1e9, many = 0;
+                for (const std::size_t a : at) {
+                    double best = 1e9, around = 0;
+                    for (const std::size_t b : at) {
+                        best = a == b ? best : std::min(best, parsecs_between(g->stars[a], g->stars[b]));
+                    }
+                    for (std::size_t b = 0; b < stars; ++b) {
+                        around += a != b && parsecs_between(g->stars[a], g->stars[b]) <= 6.0 ? 1 : 0;
+                    }
+                    apart += best;
+                    near += around;
+                    ++homes;
+                    low = std::min(low, best);
+                    high = std::max(high, best);
+                    few = std::min(few, around);
+                    many = std::max(many, around);
+                }
+                apart_gap += high - low;
+                near_gap += many - few;
+            }
+            const double n = std::max(made, 1), h = std::max(homes, 1);
+            std::printf("| %d | %s | %zu | %d | %d | %.1f | %.2f | %.2f | %.2f | %.2f | %.2f | %.2f | %.2f |\n", size,
+                        name.c_str(), stars, made, homeless, planets / n, star_gap / n, apart / h, apart_gap / n,
+                        near / h, near_gap / n, foggy / n, holes / n);
+            CHECK(made == 200);
+            CHECK(homeless == 0);
+        }
     }
 }
