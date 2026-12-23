@@ -95,8 +95,9 @@ struct ColoniesListView {
     PlayerId viewer = 0;
     std::vector<ColoniesListRow> rows{};  // colonies of the viewer whose byte +6 is 0, in slot order
     EmpireReadout empire{};
-    std::string race_name{};      // the viewer's race as the empire's record has it
-    std::uint8_t government = 0;  // the viewer's, 0..7: from 6 on there is no morale
+    std::string race_name{};                       // the viewer's race as the empire's record has it
+    std::array<std::string, kMaxPlayers> races{};  // every empire's race name, by empire number (#466)
+    std::uint8_t government = 0;                   // the viewer's, 0..7: from 6 on there is no morale
     std::vector<ListMapStar> stars{};
     std::int16_t map_scale = 10;  // the map's largest scale in tenths (10, 15, 20, 30)
 };

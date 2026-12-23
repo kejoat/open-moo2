@@ -16,6 +16,7 @@
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/planet_words.hpp"
+#include "openmoo2/ui/pop_icons.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
 
 namespace openmoo2::ui {
@@ -67,8 +68,6 @@ constexpr std::size_t kRuinsName = 0x1C4;
 constexpr std::size_t kGarrisonFormat = 0x0E;  // count, unit
 constexpr std::size_t kColonistFormat = 0x4C;  // conquered, race, state, job
 constexpr std::size_t kConqueredWord = 0x256;
-constexpr std::size_t kAndroidWord = 0xB3;
-constexpr std::size_t kNativeWord = 0x255;
 constexpr std::array<std::size_t, sim::kJobCount> kJobWords{0x123, 0x22D, 0x1C7};
 constexpr std::size_t kUnitNames = 457;   // tech name list: infantry, vehicles
 constexpr std::size_t kPrimeWord = 0xA0;  // H string: shown instead of the numeral "I"
