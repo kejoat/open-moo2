@@ -626,3 +626,40 @@ TEST_CASE("more stars: 100 turns of war in the largest wide galaxy fight at the 
     CHECK(state->stars.faults() == 0);
     CHECK(state->planets.faults() == 0);
 }
+
+TEST_CASE("more stars: every size, step and shape can be opened, played and loaded again (#496)",
+          "[galaxy][large][wide][save]") {
+    const sim::TurnRules tr = turn_rules();
+    const std::vector<std::string> steps{"", "opt.galaxy.half_more_stars", "opt.galaxy.double_stars",
+                                         "opt.galaxy.triple_stars"};
+    for (std::uint8_t size = 0; size < 4; ++size) {
+        for (const std::string& step : steps) {
+            for (const bool wide : {false, true}) {
+                std::vector<std::string> options;
+                if (!step.empty()) {
+                    options.push_back(step);
+                }
+                if (wide) {
+                    options.emplace_back("opt.galaxy.wide");
+                }
+                INFO("size " << int{size} << ", step '" << step << "', wide " << wide);
+                auto built = save::build_new_game_save(make_input(3, size, 1150, options), "size");
+                REQUIRE(built.has_value());
+                REQUIRE(save::read_galaxy_block(*built, "size").has_value());
+                auto state = save::to_turn_state(*built, "size");
+                REQUIRE(state.has_value());
+                CHECK(sim::run_turn(*state, tr).ok);
+                REQUIRE_FALSE(save::apply_turn_state(*built, *state, "size").has_value());
+                const auto remake = save::from_original_save(*built, std::nullopt, save::kOriginNewGame, "", "size");
+                REQUIRE(remake.has_value());
+                const auto bytes = save::serialize_remake_save(*remake, "size");
+                REQUIRE(bytes.has_value());
+                const auto parsed = save::parse_remake_save(*bytes, "size");
+                REQUIRE(parsed.has_value());
+                const auto game = save::to_game_save(*parsed, "size");
+                REQUIRE(game.has_value());
+                CHECK(save::read_galaxy_block(*game, "size").has_value());
+            }
+        }
+    }
+}
