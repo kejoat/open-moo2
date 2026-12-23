@@ -15,6 +15,7 @@
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -168,7 +169,8 @@ void Economy::complete_ship(int c, int code) {
     s_.stars.w8(star, kStarBlockadeMark, 0);
     const int kind = ships.u8(s, kShipKind);
     if (kind == 1 || kind == 4) {
-        s_.stars.w8(star, kStarArrivals, s_.stars.u8(star, kStarArrivals) | (1 << (ships.u8(s, kShipOwner) & 7)));
+        s_.stars.w8(star, kStarArrivals,
+                    s_.stars.u8(star, kStarArrivals) | layout_of(s_.players).bit(ships.u8(s, kShipOwner)));
     }
     // Close the gaps, then drop repeat markers that ended up first.
     std::array<int, 7> q{};
@@ -297,7 +299,7 @@ int Economy::max_pop_for_player(int planet, int player) const {
         present[pop_word(idx, k) & kPopRace] = true;
     }
     int best = 0;
-    for (int r = 0; r < 10; ++r) {
+    for (int r = 0; r < layout_of(s_.players).people_kinds(); ++r) {
         if (present[static_cast<std::size_t>(r)]) {
             best = std::max(best, colony_race_max_pop(idx, r));
         }
@@ -333,7 +335,7 @@ bool Economy::room_for_another(int c, int race) const {
     for (int level = std::max(limit[static_cast<std::size_t>(race)], 0); level < kLevels; ++level) {
         if (present[static_cast<std::size_t>(level)]) {
             int below = 0;
-            for (int r = 0; r < 10; ++r) {
+            for (int r = 0; r < layout_of(s_.players).people_kinds(); ++r) {
                 const auto i = static_cast<std::size_t>(r);
                 if (count[i] > 0 && (known[i] ? limit[i] : -1) <= level) {
                     below += count[i];
@@ -352,13 +354,14 @@ bool Economy::room_for_another(int c, int race) const {
 // another pop (kind 9 first, then a flagged pop, a foreign pop, an own pop); when that cannot be done the item is
 // refunded. Returns (refund, replaced): the item was not built; the no-room branch was taken.
 std::pair<bool, bool> Economy::complete_troop(int c, int q) {
+    const EmpireLayout& lay = layout_of(s_.players);
     auto& col = s_.colonies;
     const int own = owner(c);
     bool ok = true;
     bool replaced = false;
     int have = 0;
     for (int k = 0; k < col.u8(c, cPops); ++k) {
-        if ((pop_word(c, k) & kPopRace) == 8) {
+        if (EmpireLayout::kind_of(pop_word(c, k)) == lay.android()) {
             ++have;
         }
     }
@@ -372,9 +375,9 @@ std::pair<bool, bool> Economy::complete_troop(int c, int q) {
             for (int k = col.u8(c, cPops) - 1; k >= 0; --k) {  // the lowest index of each kind wins
                 const std::uint32_t w = pop_word(c, k);
                 const int race = static_cast<int>(w & kPopRace);
-                if (race == 9) {
+                if (race == lay.native()) {
                     cat9 = k;
-                } else if (race == 8) {
+                } else if (race == lay.android()) {
                     continue;
                 } else if ((w & kPopFlagged) != 0) {
                     flagged = k;
@@ -414,8 +417,9 @@ std::pair<bool, bool> Economy::complete_troop(int c, int q) {
     }
     const int job = q == 0xFFFA ? 2 : (q == 0xFFFB ? 1 : 0);
     const int n = col.u8(c, cPops);
-    set_pop_word(
-        c, n, 8U | kPopWorking | (static_cast<std::uint32_t>(own & 7) << 4) | (static_cast<std::uint32_t>(job) << 7));
+    set_pop_word(c, n,
+                 static_cast<std::uint32_t>(layout_of(s_.players).android()) | kPopWorking | lay.home_bits(own) |
+                     (static_cast<std::uint32_t>(job) << 7));
     col.w8(c, cPops, n + 1);
     return {false, replaced};
 }

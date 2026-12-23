@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/rng.hpp"
 
 namespace openmoo2::sim {
@@ -49,8 +50,8 @@ PopSight sight_of(const RecordTable& players, const RecordTable& colonies, const
     p.employed = (bits & kEmployed) != 0;
     p.conquered = (bits & kConquered) != 0;
     // The two kinds that belong to no empire take the race of the colony's owner.
-    const int from = p.empire < kEmpires ? p.empire : colonies.i8(who.colony, colOwner);
-    p.race = from >= 0 && from < kEmpires ? static_cast<std::uint8_t>(players.u8(from, pRaceId)) : std::uint8_t{0};
+    const int from = layout_of(players).people_of_empire(p.empire) ? p.empire : colonies.i8(who.colony, colOwner);
+    p.race = layout_of(players).empire(from) ? static_cast<std::uint8_t>(players.u8(from, pRaceId)) : std::uint8_t{0};
     return p;
 }
 

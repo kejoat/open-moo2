@@ -11,6 +11,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 
 namespace openmoo2::sim {
@@ -50,6 +51,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
                                                          std::uint16_t colony, bool tactical_off) {
     EconomyLoan loan(state);
     EconomyState& st = state.economy_shell;
+    const EmpireLayout& lay = layout_of(st.players);
     const int c = colony;
     if (static_cast<int>(viewer) >= st.num_players || st.players.u8(viewer, kEliminated) != 0) {
         return Unexpected<std::string>{std::format("build screen: empire {} is not in the game", viewer)};
@@ -258,7 +260,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
             r.hull = static_cast<std::uint8_t>(st.ships.u8(s, kDesignHullClass));
             r.picture = static_cast<std::uint8_t>(st.ships.u8(s, 0x5C));
             const int origin = st.ships.i8(s, 0x5D);
-            r.colour = static_cast<std::uint8_t>(origin >= 8 || origin < 0 ? 8 : st.players.u8(origin, 0x26));
+            r.colour = static_cast<std::uint8_t>(!lay.empire(origin) ? 8 : st.players.u8(origin, 0x26));
             r.crew_level = static_cast<std::uint8_t>(st.ships.u8(s, 0x71));
             r.special_unit = r.picture == 0x2C;
             r.captured = origin != owner;
@@ -291,7 +293,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
         }
         qs.picture = static_cast<std::uint8_t>(st.ships.u8(s, 0x5C));
         const int origin = st.ships.i8(s, 0x5D);
-        qs.colour = static_cast<std::uint8_t>(origin >= 8 || origin < 0 ? 8 : st.players.u8(origin, 0x26));
+        qs.colour = static_cast<std::uint8_t>(!lay.empire(origin) ? 8 : st.players.u8(origin, 0x26));
         qs.refit = st.ships.u8(s, 0x64) == 4;
         v.queue_ships.push_back(qs);
     }

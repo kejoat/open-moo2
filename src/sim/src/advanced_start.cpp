@@ -8,6 +8,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/leaders.hpp"
 
 namespace openmoo2::sim {
@@ -239,7 +240,7 @@ void set_up_start_colony(EconomyState& s, const EconomyRules& economy, const AiR
     for (int k = 0; k < pops; ++k) {
         const int job = farms ? k % 3 : k % 2 + 1;
         col.w32(c, kCoPopList + 4 * k,
-                0x200U | static_cast<std::uint32_t>(owner & 0xF) | (static_cast<std::uint32_t>(owner & 7) << 4) |
+                0x200U | static_cast<std::uint32_t>(owner & 0xF) | layout_of(s.players).home_bits(owner) |
                     (static_cast<std::uint32_t>(job) << 7));
     }
     if (home && s.players.i8(owner, kPlGovernment) < 6) {
@@ -274,7 +275,7 @@ void set_first_jobs(EconomyState& s, const EconomyRules& economy, int c) {
     for (int k = 0; k < pops; ++k) {
         set_job(s, c, k, kJobScientist);
     }
-    s.stars.w8(star, kStGuard, s.stars.u8(star, kStGuard) | (1 << (owner & 7)));
+    s.stars.w8(star, kStGuard, s.stars.u8(star, kStGuard) | layout_of(s.players).bit(owner));
     const auto recalc = [&] {
         eco.colony_pass(c);
         eco.food_shipping(owner);
@@ -307,6 +308,7 @@ void set_first_jobs(EconomyState& s, const EconomyRules& economy, int c) {
 
 // Marks the stars in supply range as explored.
 void explore_start_range(MovementState& s, const Movement& movement, int p) {
+    const EmpireLayout& lay = layout_of(s.players);
     const int range = s.players.i16(p, kPlRange);
     OPENMOO2_LOG_TRACE("sim", "advanced start: exploring range {} of empire {}", range, p);
     for (int star = s.num_stars - 1; star >= 0; --star) {
@@ -314,13 +316,13 @@ void explore_start_range(MovementState& s, const Movement& movement, int p) {
         if (special == 7 || special == 8 || !movement.range_ok(star, p, range)) {
             continue;
         }
-        s.stars.w8(star, kStExplored, s.stars.u8(star, kStExplored) | (1 << (p & 7)));
+        s.stars.w8(star, kStExplored, s.stars.u8(star, kStExplored) | lay.bit(p));
         if (special != 2 && special != 3) {
             continue;
         }
         bool guarded = false;
         for (int i = 0; i < s.num_ships && !guarded; ++i) {
-            guarded = s.ships.i8(i, kShOwner) >= 8 && s.ships.i16(i, kShStar) == star;
+            guarded = lay.special(s.ships.i8(i, kShOwner)) && s.ships.i16(i, kShStar) == star;
         }
         if (!guarded) {
             s.stars.w8(star, kStSpecial, 0);

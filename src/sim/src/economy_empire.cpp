@@ -7,6 +7,7 @@
 #include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -291,7 +292,7 @@ void Economy::all_colony_calculations() {
     }
     for (int s = s_.num_ships - 1; s >= 0; --s) {
         const int o = sh.i8(s, 0x63);
-        if (o < 8 && sh.i8(s, 0x64) < 5 && sh.u8(s, 0x11) == 0) {
+        if (!layout_of(s_.players).special(o) && sh.i8(s, 0x64) < 5 && sh.u8(s, 0x11) == 0) {
             if (o < 0) {  // the original would write before the player table; never seen
                 s_.notes.push_back("ship " + std::to_string(s) + ": owner " + std::to_string(o) +
                                    " counted for a player before the table");

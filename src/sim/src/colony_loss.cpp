@@ -10,6 +10,7 @@
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/colony_attack.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
@@ -328,6 +329,7 @@ void ColonyLoss::destroy_colony(int c, int cause) {
 // ---------------------------------------------------------------------------------------------------------
 // Pops above the limit of their race for this planet leave, one by one.
 void ColonyLoss::population_limits(int c) {
+    const EmpireLayout& lay = layout_of(s_.players);
     auto& col = s_.colonies;
     std::array<std::uint8_t, 0x2A> seen{};
     std::array<int, 10> limit{};
@@ -336,7 +338,7 @@ void ColonyLoss::population_limits(int c) {
     // The limit of every race present.
     for (int k = col.u8(c, kCoPopulation) - 1; k >= 0; --k) {
         const int r = static_cast<int>(pop(k) & 0xF);
-        if (r >= 10) {
+        if (r >= lay.people_kinds()) {
             OPENMOO2_LOG_WARN("sim", "colony {}: a colonist of race {} outside the table is ignored", c, r);
             s_.notes.emplace_back("population limits: a pop of race " + std::to_string(r) + " outside the table");
             continue;
@@ -370,17 +372,17 @@ void ColonyLoss::population_limits(int c) {
             int p9 = -1, p8 = -1, own = -1, own_bits = -1, other = -1, count = 0;
             for (int k = col.u8(c, kCoPopulation) - 1; k >= 0; --k) {
                 const int r = static_cast<int>(pop(k) & 0xF);
-                if (r >= 10 || limit[static_cast<std::size_t>(r)] > lim) {
+                if (r >= lay.people_kinds() || limit[static_cast<std::size_t>(r)] > lim) {
                     continue;
                 }
                 ++count;
-                if (r == 9) {
+                if (r == lay.native()) {
                     p9 = k;
-                } else if (r == 8) {
+                } else if (r == lay.android()) {
                     p8 = k;
                 } else if (owner == r) {
                     own = k;
-                } else if (owner == static_cast<int>((pop(k) >> 4) & 7)) {
+                } else if (owner == lay.home_of(pop(k))) {
                     own_bits = k;
                 } else {
                     other = k;
@@ -402,7 +404,7 @@ void ColonyLoss::population_limits(int c) {
     if (s16(econ_.food_per_farmer_x2(c, owner)) == 0) {  // nothing grows: farmers become workers
         for (int k = col.u8(c, kCoPopulation) - 1; k >= 0; --k) {
             const std::uint32_t w = pop(k);
-            if ((w & 0x180) == 0 && (w & 0xF) != 8) {
+            if ((w & 0x180) == 0 && EmpireLayout::kind_of(w) != lay.android()) {
                 col.w32(c, kCoPops + 4 * k, (w & ~0x180U) | 0x80U);
             }
         }
@@ -412,6 +414,7 @@ void ColonyLoss::population_limits(int c) {
 // ---- 0xECBF7: the pops and the colony record of a colony changing hands
 // ----------------------------------------------
 void ColonyLoss::population_owner(int c, int owner) {
+    const EmpireLayout& lay = layout_of(s_.players);
     auto& col = s_.colonies;
     auto& pl = s_.players;
     (void)leader_at_lost_colony(c);
@@ -449,16 +452,16 @@ void ColonyLoss::population_owner(int c, int owner) {
     }
     // the pops: the new owner's race (and natives, androids) become loyal citizens; pops whose former owner is the
     // new owner lose the conquered mark, the others get it (an owner with the race pick +0x8B8 makes them all loyal)
-    const std::uint32_t me = (static_cast<std::uint32_t>(owner) & 7U) << 4;
+    const std::uint32_t me = lay.home_bits(owner);
     for (int k = col.u8(c, kCoPopulation) - 1; k >= 0; --k) {
         std::uint32_t w = col.u32(c, kCoPops + 4 * k);
         const int r = static_cast<int>(w & 0xF);
         if (r == owner ||
-            (r != 8 && r != 9 && static_cast<int>((w >> 4) & 7) != owner && pl.u8(owner, kPyMindPick) != 0)) {
+            (r != lay.android() && r != lay.native() && lay.home_of(w) != owner && pl.u8(owner, kPyMindPick) != 0)) {
             w = ((w & ~0x0470U) | me);
-        } else if (r == 8 || r == 9) {
+        } else if (r == lay.android() || r == lay.native()) {
             w = ((w & ~0x70U) | me);
-        } else if (static_cast<int>((w >> 4) & 7) == owner) {
+        } else if (lay.home_of(w) == owner) {
             w &= ~0x400U;
         } else {
             w |= 0x400U;
@@ -681,7 +684,7 @@ void ColonyLoss::biological_hit(int c, BombRecord& rec) {
     int pick = -1;
     int seen = 0;
     for (int k = col.u8(c, kCoPopulation) - 1; k >= 0; --k) {
-        if ((col.u32(c, kCoPops + 4 * k) & 0xF) != 8) {
+        if (EmpireLayout::kind_of(col.u32(c, kCoPops + 4 * k)) != layout_of(s_.players).android()) {
             ++seen;
             if (rnd(seen) == 1) {
                 pick = k;
@@ -892,7 +895,7 @@ ground::Block colony_troops(const EconomyState& s, const Economy& econ, const Co
     int free_pops = 0;
     for (int k = col.u8(c, kCoPopulation) - 1; k >= 0; --k) {
         const std::uint32_t w = col.u32(c, kCoPops + 4 * k);
-        if ((w & 0xF) < 8 && (w & 0x400) == 0) {
+        if (layout_of(s.players).people_of_empire(EmpireLayout::kind_of(w)) && (w & 0x400) == 0) {
             ++free_pops;
         }
     }
@@ -955,7 +958,7 @@ void ColonyLoss::rising(int c) {
     for (int k = col.u8(c, kCoPopulation) - 1; k >= 0; --k) {
         const std::uint32_t w = col.u32(c, kCoPops + 4 * k);
         const int race = static_cast<int>(w & 0xF);
-        if ((w & 0x400) != 0 && race < 8 && s_.players.u8(race, kPyDead) == 0) {
+        if ((w & 0x400) != 0 && layout_of(s_.players).people_of_empire(race) && s_.players.u8(race, kPyDead) == 0) {
             ++n;
             ++by_race[static_cast<std::size_t>(race)];
         }

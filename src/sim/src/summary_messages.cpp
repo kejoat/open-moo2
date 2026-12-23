@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "openmoo2/sim/empire_layout.hpp"
+
 namespace openmoo2::sim {
 namespace {
 
@@ -264,7 +266,8 @@ void colony_message(const Reader& r, int viewer, std::vector<SummaryPart>& out) 
             break;
         case 11: {
             const int race = r.u8(4);
-            out.push_back({kAndroidReplaced, {place, race < 8 ? r.race(race) : r.word(kNatives)}});
+            out.push_back(
+                {kAndroidReplaced, {place, kLayout8.people_of_empire(race) ? r.race(race) : r.word(kNatives)}});
             break;
         }
         default:

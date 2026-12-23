@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 
 namespace openmoo2::sim {
@@ -24,8 +25,9 @@ inline constexpr std::uint8_t kRaceCount = 13;  // pictures per race are indexed
 
 // The special inhabitants: natives farm only, androids keep the job they were built for.
 enum class PopKind : std::uint8_t { ordinary, native, android };
-inline constexpr std::uint8_t kAndroidEmpire = 8;  // the empire number of the special inhabitants
-inline constexpr std::uint8_t kNativeEmpire = 9;
+inline constexpr std::uint8_t kAndroidEmpire =
+    std::uint8_t{kLayout8.android()};  // the empire number of the special inhabitants
+inline constexpr std::uint8_t kNativeEmpire = std::uint8_t{kLayout8.native()};
 
 // One inhabitant. `race` is the race of the owning empire of that pop (picture choice), `job` 0 farmer, 1 worker, 2
 // scientist.

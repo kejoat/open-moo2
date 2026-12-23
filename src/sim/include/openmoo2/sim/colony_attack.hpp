@@ -20,6 +20,7 @@
 #include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ground.hpp"
 #include "openmoo2/sim/leader_rules.hpp"
 
@@ -169,7 +170,7 @@ public:
     void biological_penalty(int attacker, int star, int amount);
 
     // Helpers: a human player, a draw of 1..n and the colony's planet.
-    [[nodiscard]] bool human(int p) const { return p >= 0 && p < 8 && s_.players.u8(p, 0x28) == 0x64; }
+    [[nodiscard]] bool human(int p) const { return layout_of(s_.players).empire(p) && s_.players.u8(p, 0x28) == 0x64; }
     [[nodiscard]] int rnd(int n) { return static_cast<int>(s_.rng.rnd(static_cast<std::uint32_t>(n))); }
 
 protected:

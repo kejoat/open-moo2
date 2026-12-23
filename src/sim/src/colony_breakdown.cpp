@@ -9,6 +9,7 @@
 
 #include "economy_internal.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -63,7 +64,7 @@ MoneyBreakdown Economy::money_breakdown(int c) const {
     int rate = s_.players.i8(own, pTaxPick) * 2 + 4;
     int taxpayers = 0;
     for (const std::uint32_t p : pops(c)) {
-        if ((p & 0xF) < 8) {
+        if (layout_of(s_.players).people_of_empire(EmpireLayout::kind_of(p))) {
             ++taxpayers;
         }
     }
@@ -118,6 +119,7 @@ int Economy::job_officer_share(int c, int job) const {
 
 // What one colonist's base value is made of, added to the sums (0xDE03E, 0xDEC95, 0xDFDC6 and the race parts).
 void Economy::add_base_parts(JobBreakdown& out, int c, int job, int race) const {
+    const EmpireLayout& lay = layout_of(s_.players);
     const int own = owner(c);
     const auto add = [](std::vector<std::pair<int, int>>& list, int id, int value) {
         for (auto& [known, sum] : list) {
@@ -129,15 +131,15 @@ void Economy::add_base_parts(JobBreakdown& out, int c, int job, int race) const 
         list.emplace_back(id, value);
     };
     const int planet = planet_of(c);
-    const int pick_value = race < 8 ? s_.players.i8(race, job == jobFood       ? pFoodPick
-                                                          : job == jobIndustry ? pIndustryPick
-                                                                               : pResearchPick)
-                                    : 0;
-    if (race < 8) {
+    const int pick_value = lay.people_of_empire(race) ? s_.players.i8(race, job == jobFood       ? pFoodPick
+                                                                            : job == jobIndustry ? pIndustryPick
+                                                                                                 : pResearchPick)
+                                                      : 0;
+    if (lay.people_of_empire(race)) {
         out.races[static_cast<std::size_t>(race)] += pick_value;
-    } else if (race == 8) {
+    } else if (race == lay.android()) {
         out.androids += job == jobFood ? 6 : 3;
-    } else if (race == 9 && job == jobFood) {
+    } else if (race == lay.native() && job == jobFood) {
         out.natives += 4;
     }
     if (job == jobFood) {
@@ -152,7 +154,8 @@ void Economy::add_base_parts(JobBreakdown& out, int c, int job, int race) const 
         if (has_building(c, 4)) {
             add(out.buildings, 4, 2);
         }
-        out.water_dwellers += race < 8 ? race_base(c, job, race) - s_.colonies.u8(c, cFoodPerFarmer) - pick_value : 0;
+        out.water_dwellers +=
+            lay.people_of_empire(race) ? race_base(c, job, race) - s_.colonies.u8(c, cFoodPerFarmer) - pick_value : 0;
     } else if (job == jobIndustry) {
         out.base += pick(r_.mineral_industry, s_.planets.u8(planet, 0x0A));
         for (const auto& [id, value] : {std::pair{36, 2}, std::pair{12, 3}, std::pair{7, 1}, std::pair{4, 1}}) {
@@ -206,7 +209,9 @@ JobBreakdown Economy::job_breakdown(int c, int job, bool special_counts_twice) c
         const int base = s16(pop_base(c, job, race));
         const int gravity = (gravity_factor(c, race, 0x256) - 4) * base * 5;
         const int conquered = ((p >> 8) & 4) != 0 ? -5 * base : 0;
-        const int morale = gov / 2 != 3 && (job == jobIndustry || race != 8) ? base * col.i8(c, cMorale) : 0;
+        const int morale = gov / 2 != 3 && (job == jobIndustry || race != layout_of(s_.players).android())
+                               ? base * col.i8(c, cMorale)
+                               : 0;
         const int blockade = job != jobResearch && blockaded(c) ? -10 * base : 0;
         out.gravity += gravity;
         out.conquered += conquered;
