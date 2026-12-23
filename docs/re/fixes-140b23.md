@@ -161,7 +161,9 @@ English 0, `docs/re/setup.md`). Against the exact English 1.31 EXE the code diff
   spy) plus 1 BC that the completion gives back. A bought battleship 4 command points over: 6400 -> 6412 BC, the 10 BC
   of its upkeep not charged yet, the trade goods counted. A completed building likewise gets its upkeep back
   (static). Both turns in the remake: Classic None books the original's sums, 2612 and 6412; with
-  `fix.turn.economy_step_first` they are 2610 (start-of-turn income 9 plus the spy's 1 given back) and 6409.
+  `fix.turn.economy_step_first` they are 2609 (the start-of-turn income 9) and 6409. There the remake does **not** copy
+  1.40b23: with the income booked first nothing was taken for a new building, freighter fleet or spy, so their
+  completion pays no money back (#495; 1.40b23 keeps the payment, static: the step only moves).
   **Mapping:** "Credit cheat fix" and "Credit cheat rule change" (B1, B7).
 
 ### 13. Home system planet minimum (0x7b12d, 0x7b1f6)

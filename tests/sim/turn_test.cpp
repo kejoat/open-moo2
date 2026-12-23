@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "economy_support.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 
@@ -565,4 +566,97 @@ TEST_CASE("turn: a battle starts with the missile warning on, as the original's 
     CHECK(t.tactical_settings.impact_warning == 1);
     CHECK(t.tactical_settings.speed == 0);
     CHECK(t.tactical_settings.initiative == 0);
+}
+
+namespace {
+
+// What a colony of the played turns completes: a new building, spy or freighter fleet, or a ship.
+enum class Bought { building, spy, freighters, ship };
+
+// One colony finishes a bought item in the turn; only the colony step (22), the colony calculation before the income
+// (30) and the economy step (31) run. `trade`: nothing is queued behind, so the colony falls back to trade goods.
+std::int32_t treasury_after(const TurnRules& rules, Bought what, bool trade) {
+    const EconomyRules economy = test::classic_economy_rules();
+    EconomyState s = test::make_state(economy_cases::all().front());
+    const int owner = s.colonies.i8(0, 0);
+    constexpr int kItem = 0x115, kNext = 0x117, kProgress = 0x125, kTreasuryAt = 0x32;
+    const int item = what == Bought::building ? 7
+                     : what == Bought::spy    ? 0xFFF9
+                     : what == Bought::ship   ? 0xFF9B  // -101: the ship in slot 1
+                                              : 0xFFF1;
+    for (int k = 0; k < 7; ++k) {
+        s.colonies.w16(0, kItem + 2 * k, 0xFFFF);
+    }
+    if (what == Bought::ship) {
+        // Twenty frigates in orbit use more command points than the empire has; one more is under construction.
+        s.num_ships = 21;
+        for (int i = 0; i < 21; ++i) {
+            s.ships.w8(i, 0x63, owner);
+            s.ships.w8(i, 0x64, i == 1 ? 6 : 0);
+            s.ships.w16(i, 0x74, 0xFFFF);
+        }
+        s.ships.w8(1, 0x11, 1);
+        s.ships.w16(1, 0x5E, 50);
+        s.ships.w16(1, 0x65, s.planets.u8(s.colonies.i16(0, 2), 2));
+        s.players.w16(owner, 0x326 + 0x5E, 50);
+    }
+    s.players.w32(owner, kTreasuryAt, 1000);
+    Economy econ(s, economy);
+    econ.all_colony_calculations();
+    s.colonies.w16(0, kItem, item);
+    s.colonies.w16(0, kNext, trade ? 0xFFFF : 22);
+    s.colonies.w16(0, kProgress, 2000);  // paid for: it is done in this turn
+    econ.all_colony_calculations();      // what the screens calculate after the purchase
+
+    TurnState t = empty_state();
+    t.players = s.players;
+    t.colonies = s.colonies;
+    t.planets = s.planets;
+    t.stars = s.stars;
+    t.leaders = s.leaders;
+    t.events = s.events;
+    t.ships = s.ships;
+    t.num_players = s.num_players;
+    t.num_colonies = s.num_colonies;
+    t.num_ships = s.num_ships;
+    t.num_stars = 1;
+    t.difficulty = s.difficulty;
+    for (int p = 0; p < kPlayerSlotCount; ++p) {
+        t.players.w8(p, 0xE72, 0xFF);
+    }
+    TurnHooks hooks;
+    for (int step = 1; step <= kTurnStepCount; ++step) {
+        if (step != kStepTurnColonyStep && step != 30 && step != kStepTurnPlayerEconomyStep) {
+            hooks.replace[static_cast<std::size_t>(step)] = [](TurnState&) {};
+        }
+    }
+    const TurnReport rep = run_turn(t, rules, hooks);
+    REQUIRE(rep.ok);
+    CHECK(t.colonies.u16(0, kItem) == (trade ? 0xFFFF : 22));  // the item is done
+    return static_cast<std::int32_t>(t.players.u32(owner, kTreasuryAt));
+}
+
+}  // namespace
+
+TEST_CASE("turn: with fix.turn.economy_step_first what is new pays no money back (#495)", "[sim][turn][fixes]") {
+    // The order of the played turns: a bought item with trade goods behind it or with another item queued. Treasury
+    // 1000 before; the colony's trade goods are 6 BC, the empire's income at the start of the turn is 0, or -150 with
+    // the twenty frigates over the command points.
+    struct Turn {
+        Bought what;
+        bool trade;
+        std::int32_t none;   // Classic "None" (1.31)
+        std::int32_t fixed;  // the income of the start of the turn and nothing else
+    };
+    const TurnRules none = classic_rules();
+    TurnRules fix = classic_rules();
+    fix.small.fix_economy_step_first = true;
+    for (const Turn& c : {Turn{Bought::building, true, 1007, 1000}, Turn{Bought::building, false, 1001, 1000},
+                          Turn{Bought::spy, true, 1006, 1000}, Turn{Bought::spy, false, 1000, 1000},
+                          Turn{Bought::freighters, true, 1011, 1000}, Turn{Bought::freighters, false, 1005, 1000},
+                          Turn{Bought::ship, true, 856, 850}, Turn{Bought::ship, false, 850, 850}}) {
+        CAPTURE(static_cast<int>(c.what), c.trade);
+        CHECK(treasury_after(none, c.what, c.trade) == c.none);
+        CHECK(treasury_after(fix, c.what, c.trade) == c.fixed);
+    }
 }

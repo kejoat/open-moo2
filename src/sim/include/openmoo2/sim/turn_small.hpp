@@ -55,7 +55,8 @@ struct TurnSmallRules {
     // slot 0 was bought this turn (the order is refused as bought_item_locked).
     bool fix_repeat_cancel_after_purchase = false;
     // fix.turn.economy_step_first: the turn runs the player economy step (31) right before the colony step (22), as
-    // 1.40b23 does; the ten steps in between keep their order.
+    // 1.40b23 does; the ten steps in between keep their order. A completed building, freighter fleet or spy then pays
+    // no money back (EconomyState::completion_pays_back); here the remake differs from 1.40b23 on purpose (#495).
     bool fix_economy_step_first = false;
     // fix.economy.job_memory: the colony calculation does not remember the job values per race of the last colony it
     // calculated (original-bugs Q12); every calculation starts from the current values.
