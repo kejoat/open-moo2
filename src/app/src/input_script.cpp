@@ -119,6 +119,7 @@ std::string parse_key(std::string_view text, ui::InputEvent& e) {
                        text);
 }
 
+// A point inside the screen.
 std::string parse_point(std::string_view x, std::string_view y, render::Size area, render::Point& out) {
     std::int64_t px = 0;
     std::int64_t py = 0;
@@ -134,6 +135,7 @@ std::string parse_point(std::string_view x, std::string_view y, render::Size are
 
 }  // namespace
 
+// Reads the lines "at <tick> <command> ..."; a click becomes move, press and release.
 Expected<InputScript, std::string> parse_input_script(std::string_view text, std::string_view source,
                                                       render::Size area) {
     InputScript script;

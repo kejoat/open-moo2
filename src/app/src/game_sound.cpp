@@ -19,6 +19,7 @@ constexpr std::size_t kLeadSeconds = 1;       // the real sink is kept filled th
 constexpr std::uint64_t kFadesPerSecond = 2;  // a fading effect takes ten ticks of the 18.2 Hz timer in the original
 }  // namespace
 
+// Music and effects of the player's data: one channel of music and a few of effects.
 GameSound::GameSound(content::DataFiles* files, bool silent, int music_percent, int effects_percent)
     : files_(files), silent_(silent), music_sink_(make_sink(music_percent)) {
     for (auto& sink : effect_sinks_) {
@@ -26,6 +27,7 @@ GameSound::GameSound(content::DataFiles* files, bool silent, int music_percent, 
     }
 }
 
+// A device for one channel, or a silent one.
 std::unique_ptr<audio::VolumeSink> GameSound::make_sink(int percent) const {
     std::unique_ptr<audio::AudioSink> device;
     if (silent_) {
@@ -43,6 +45,7 @@ void GameSound::set_volumes(int music_percent, int effects_percent) {
     }
 }
 
+// Starts a track of the stream archives; false leaves silence.
 bool GameSound::start_music(audio::TrackId track, bool loop) {
     stop_music();
     if (files_ == nullptr) {
@@ -73,12 +76,15 @@ bool GameSound::start_music(audio::TrackId track, bool loop) {
     clock_pos_ = 0.0;
     finished_ = false;
     active_ = true;
+    OPENMOO2_LOG_DEBUG("audio", "music track {} starts, loop={}, {} Hz, {} channels", track, loop, format_.rate,
+                       format_.channels);
     tick();  // fill the first chunk now
     return true;
 }
 
 void GameSound::stop_music() {
     if (active_) {
+        OPENMOO2_LOG_DEBUG("audio", "music stops");
         music_sink_->close();
     }
     active_ = false;
@@ -90,6 +96,7 @@ bool GameSound::music_playing() const {
     return active_ && (loop_ || !finished_);
 }
 
+// Once per screen tick: feeds the device, or advances the silent clock.
 void GameSound::tick() {
     if (!active_ || samples_.empty()) {
         return;
@@ -130,6 +137,7 @@ void GameSound::tick() {
     }
 }
 
+// Plays one effect on a free channel, else on the next in turn.
 bool GameSound::play_effect(std::uint8_t entry, int pitch) {
     if (files_ == nullptr) {
         return false;
@@ -161,6 +169,7 @@ bool GameSound::play_effect(std::uint8_t entry, int pitch) {
     }
     sink.queue(clip->data);
     playing_[pick] = {entry, clip->data, {rate, clip->channels}, ++effects_started_};
+    OPENMOO2_LOG_TRACE("audio", "effect {} on channel {}, pitch {}", entry, pick, pitch);
     return true;
 }
 
@@ -193,7 +202,9 @@ void GameSound::fade_effect(std::uint8_t entry) {
     playing_[pick] = {};
 }
 
+// Cuts all effects.
 void GameSound::stop_effects() {
+    OPENMOO2_LOG_TRACE("audio", "effects stop");
     for (std::size_t c = 0; c < kEffectChannels; ++c) {
         effect_sinks_[c]->close();
         playing_[c] = {};

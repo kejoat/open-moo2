@@ -65,6 +65,7 @@ bool can_write_in(const fs::path& dir) {
     return ok;
 }
 
+// File helpers of the configuration file.
 // The whole file; nullopt when it cannot be read.
 std::optional<std::string> read_text(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
@@ -105,6 +106,7 @@ std::string write_text(const fs::path& file, const std::string& text) {
 
 }  // namespace
 
+// The places a configuration file may be in on this computer.
 ConfigPlaces config_places() {
     ConfigPlaces p;
     if (const std::string dir = content::environment_variable("OPENMOO2_CONFIG_DIR"); !dir.empty()) {
@@ -116,6 +118,7 @@ ConfigPlaces config_places() {
     return p;
 }
 
+// Which file is read and written: --settings, else the environment's folder, portable, the program's or the user's.
 ConfigLocation locate_config(const Options& options, const ConfigPlaces& places) {
     if (!options.settings_file.empty()) {
         const fs::path file = content::from_utf8(options.settings_file);
@@ -156,6 +159,7 @@ ConfigLocation locate_config(const Options& options, const ConfigPlaces& places)
     return {.why = "no folder for it is known; the defaults are used"};
 }
 
+// Reads a configuration file; what is not understood becomes a warning.
 LoadedConfig load_config(const fs::path& file) {
     LoadedConfig out;
     std::error_code ec;
@@ -176,6 +180,7 @@ LoadedConfig load_config(const fs::path& file) {
     return out;
 }
 
+// Writes a missing file, taking over the settings of an older one.
 ConfigCreation create_config(const ConfigLocation& at) {
     ConfigCreation out;
     std::error_code ec;
@@ -212,6 +217,7 @@ ConfigCreation create_config(const ConfigLocation& at) {
     return out;
 }
 
+// Saves the comfort settings; the player's other lines and sections stay.
 std::string save_settings(const fs::path& file, const ComfortSettings& settings) {
     std::error_code ec;
     if (!fs::exists(file, ec)) {
@@ -227,6 +233,7 @@ std::string save_settings(const fs::path& file, const ComfortSettings& settings)
     return updated == *text ? std::string{} : write_text(file, updated);
 }
 
+// Fills what the command line leaves open from the [program] settings.
 void apply_program_settings(Options& o, const ProgramSettings& s, bool data_dir_in_env) {
     if (!o.mode_given) {
         o.presentation = s.mode == GameMode::classic ? Presentation::classic : Presentation::modern;
@@ -249,6 +256,7 @@ void apply_program_settings(Options& o, const ProgramSettings& s, bool data_dir_
     }
 }
 
+// The saves folder beside the imported data; empty when there is none.
 fs::path default_saves_dir() {
     try {
         return content::default_data_dir().parent_path() / "saves";

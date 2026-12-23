@@ -33,6 +33,7 @@ struct SeenFleet {
     std::vector<int> ships{};
 };
 
+// The fleets at a star as the viewer sees them.
 std::optional<std::vector<SeenFleet>> fleets_at(const save::SaveFile& game, std::uint16_t viewer, std::size_t star,
                                                 const std::string& name) {
     auto state = save::to_game_state(game, name);
@@ -67,6 +68,7 @@ bool armed(const save::SaveFile& game, int slot) {
     return game.ships[static_cast<std::size_t>(slot)].raw[kShipKindByte] == 0;
 }
 
+// Whether the viewer has contact with the owner; monsters count.
 bool met(const save::SaveFile& game, int viewer, int owner) {
     return owner >= kEmpires || (static_cast<std::size_t>(viewer) < game.players.size() &&
                                  game.players[static_cast<std::size_t>(viewer)]
@@ -111,6 +113,7 @@ std::string assumption(const Session& session) {
 
 }  // namespace
 
+// Estimate lines for the "attack which target" dialog, one per possible target.
 std::vector<std::string> target_forecast(Session& session, const save::SaveFile& game, const sim::EconomyState& tables,
                                          int star, int human) {
     std::vector<std::string> out;
@@ -164,6 +167,7 @@ std::vector<std::string> target_forecast(Session& session, const save::SaveFile&
     return out;
 }
 
+// The same for the marked ships of the fleet panel, against every enemy fleet at the star.
 std::vector<std::string> panel_forecast(Session& session, const std::vector<std::uint16_t>& marked, std::size_t star) {
     std::vector<std::string> out;
     if (!session.comforts.battle_forecast || !session.rules || !session.save || session.viewer >= kEmpires ||

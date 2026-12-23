@@ -137,10 +137,12 @@ MessageLog& log_of(Session& session, int empire) {
 
 }  // namespace
 
+// Which battle questions leave a line in the message log.
 bool leaves_log_line(const BattleQuestion& q) noexcept {
     return q.kind == Kind::attacked || q.kind == Kind::report || q.kind == Kind::bombed || q.kind == Kind::invasion;
 }
 
+// The colony and star a question is about.
 BattlePlace battle_place_of(const BattleQuestion& q) {
     BattlePlace at{.colony = q.colony, .star = q.star};
     if (q.kind == Kind::report) {
@@ -154,6 +156,7 @@ BattlePlace battle_place_of(const BattleQuestion& q) {
     return at;
 }
 
+// Writes the line into the log of every human concerned.
 void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile& game, const std::string& place) {
     if (!session.comforts.message_log || !leaves_log_line(q)) {
         return;
@@ -175,6 +178,7 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
         }
         log.set_limit(static_cast<std::size_t>(session.comforts.log_keep));
         log.add(std::move(event));
+        OPENMOO2_LOG_DEBUG("app", "message log: battle line, kind {} for player {}", static_cast<int>(q.kind), reader);
     };
     if (!hotseat_game(session) || !session.seats) {
         add(session.log, session.viewer);
@@ -188,6 +192,7 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
     }
 }
 
+// A bombing a human ordered, as a line like the computer's.
 void log_human_bombing(Session& session, const BattleQuestion& q, const save::SaveFile& game,
                        const std::string& place) {
     BattleQuestion bombed = q;

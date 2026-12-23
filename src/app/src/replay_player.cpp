@@ -33,6 +33,7 @@ std::string date(std::uint32_t stardate) {
 
 }  // namespace
 
+// Opens a player on the running game's recording: a shadow session of its own that the record is played into.
 Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Session& running) {
     const ReplayRecord* record = running.replay.record();
     if (record == nullptr) {
@@ -96,6 +97,7 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
     return p;
 }
 
+// Puts a recorded image into the shadow session.
 bool ReplayPlayer::load(const ReplayBytes& image) {
     const save::SaveLayout layout{.planet_slots = record_.planet_slots, .star_slots = record_.star_slots};
     auto parsed = save::parse_save(image, "replay", layout);
@@ -115,6 +117,7 @@ bool ReplayPlayer::game_over() const noexcept {
     return !turn_ends_.empty() && record_.entries[turn_ends_.back()].over;
 }
 
+// Playing has come out differently: notes where and how.
 bool ReplayPlayer::fail(const ReplayEntry& entry, std::uint32_t got) {
     const bool german = shadow_.language == Language::german;
     std::string what;
@@ -134,6 +137,7 @@ bool ReplayPlayer::fail(const ReplayEntry& entry, std::uint32_t got) {
     return false;
 }
 
+// Plays the next entry and checks it against the record.
 bool ReplayPlayer::step() {
     if (!problem_.empty() || at_end()) {
         return false;
@@ -190,6 +194,7 @@ bool ReplayPlayer::step() {
     return true;
 }
 
+// Plays up to and including the next turn.
 bool ReplayPlayer::next_turn() {
     const std::size_t from = turn_;
     bool played = false;
@@ -199,6 +204,7 @@ bool ReplayPlayer::next_turn() {
     return played;
 }
 
+// Jumps to a turn, from the nearest kept game before it.
 bool ReplayPlayer::go_to(std::size_t turn) {
     turn = std::min(turn, turns() - 1);
     auto from = kept_.upper_bound(turn);
