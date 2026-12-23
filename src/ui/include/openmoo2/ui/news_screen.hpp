@@ -3,7 +3,8 @@
 #pragma once
 // The news of the turn's random events as a broadcast (docs/re/turn-reports.md section 2, issue #259): the animated
 // studio over the whole screen, for every event a page with an opening line and one with the story and its picture on
-// the monitor. Any click or key goes to the next page. With the settings' news switch off a box shows the story only.
+// the monitor. A click or key goes to the next page; in Classic only a button that is still down when the studio's next
+// picture comes, as in the original (#425). With the settings' news switch off a box shows the story only.
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -58,9 +59,13 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "news"; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
+    // Enter turns the page without the wait of the mouse button; the original's pages have no other key.
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+        return key.key == Key::enter ? KeyUse::own : KeyUse::nothing;
     }
+    // The original looks at the mouse button once per picture of the studio (9.1 times a second): a shorter click
+    // between two looks is lost, a seen one counts when the button is let go. Off (Remake): every press counts at once.
+    void set_original_clicks(bool on) noexcept { original_clicks_ = on; }
     void draw(Surface& surface) override;
     [[nodiscard]] const render::Framebuffer8* side_picture() const override { return &side_; }
 
@@ -68,9 +73,15 @@ public:
 
 private:
     void draw_frame();
+    Transition next_page();
+
+    // The left button in Classic: up, down, or down and seen by the original's look at it.
+    enum class Press : std::uint8_t { none, down, seen };
 
     std::shared_ptr<const NewsArt> art_;
     bool animated_ = true;
+    bool original_clicks_ = false;
+    Press press_ = Press::none;
     NewsState state_{};
     render::Framebuffer8 picture_{kScreenSize};
     render::Framebuffer8 side_{kScreenSize};  // the picture whose mirror image stands beside the studio
