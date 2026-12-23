@@ -103,13 +103,13 @@ render::Rect shape_box(render::Point centre, std::int32_t count = 1) noexcept {
 }
 
 // The places of a shape (or a row of `count`) at a named star, the original spot `usual` first: beside the name, below
-// it, above the star.
-std::vector<render::Rect> shape_places(const NamePlace& name, render::Point usual, std::int32_t count,
-                                       std::int32_t half_star) {
+// it, close above the star.
+std::vector<render::Rect> shape_places(const NamePlace& name, render::Point usual, std::int32_t count) {
     const std::int32_t width = count * kSignBox;
     const std::int32_t middle = name.box.y + name.box.h / 2;
     const std::int32_t below = name.box.y + name.box.h + kSignBox / 2 + 1;
-    const std::int32_t above = name.centre.y - half_star / 2 - kSignBox / 2 - 2;
+    const std::int32_t above = name.centre.y - kMiddle - kSignBox / 2 - 2;
+    const std::int32_t level = name.centre.y - kMiddle - 1;  // a little above the star, at its left or right
     const auto row = [&](std::int32_t left, std::int32_t y) {
         return render::Rect{left, y - kSignBox / 2, width, kSignBox};
     };
@@ -118,8 +118,8 @@ std::vector<render::Rect> shape_places(const NamePlace& name, render::Point usua
             row(name.box.x + name.box.w + 1, middle),
             row(name.centre.x - width / 2, below),
             row(name.centre.x - width / 2, above),
-            row(name.centre.x - half_star / 2 - width, above),
-            row(name.centre.x + half_star / 2, above)};
+            row(name.centre.x - kMiddle - 2 - width, level),
+            row(name.centre.x + kMiddle + 3, level)};
 }
 
 // The centre of the shape at the left end of a placed row.
@@ -276,8 +276,7 @@ std::vector<StarSigns> layout_map_signs(std::int32_t screen_width, const GalaxyM
             if (promise) {
                 if (s.shares.size() <= 1 && s.promised_to_colour < 8) {
                     const std::int32_t after = n.centre.x - n.box.w / 2 + n.box.w + kSignBox / 2 + 1;
-                    wish(i, shape_places(n, {after, n.box.y + n.box.h}, 1, 2 * half_of(i)), true,
-                         {s.promised_to_colour});
+                    wish(i, shape_places(n, {after, n.box.y + n.box.h}, 1), true, {s.promised_to_colour});
                 }
             } else if (s.shares.size() > 1) {
                 const auto count = static_cast<std::int32_t>(s.shares.size());
@@ -286,10 +285,9 @@ std::vector<StarSigns> layout_map_signs(std::int32_t screen_width, const GalaxyM
                     colours.push_back(share.colour);
                 }
                 const render::Point usual{n.box.x - kSignBox / 2 - 1 - (count - 1) * kSignBox, middle};
-                wish(i, shape_places(n, usual, count, 2 * half_of(i)), true, std::move(colours));
+                wish(i, shape_places(n, usual, count), true, std::move(colours));
             } else if (s.name_tone == sim::NameTone::owner) {
-                wish(i, shape_places(n, {n.box.x - kSignBox / 2 - 1, middle}, 1, 2 * half_of(i)), true,
-                     {s.owner_colour});
+                wish(i, shape_places(n, {n.box.x - kSignBox / 2 - 1, middle}, 1), true, {s.owner_colour});
             }
         }
     }
