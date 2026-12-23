@@ -10,7 +10,7 @@ sidebar:
 **Johannes Skalla**<br />
 Owner of the OpenMOO2 project (GitHub: [kejoat](https://github.com/kejoat))
 
-**Contact:** <span class="mo-placeholder">placeholder: the contact details follow</span>
+**Contact:** [open-moo2@kejo.at](mailto:open-moo2@kejo.at)
 
 ## About this site
 

@@ -10,7 +10,7 @@ sidebar:
 **Johannes Skalla**<br />
 Inhaber des Projekts OpenMOO2 (GitHub: [kejoat](https://github.com/kejoat))
 
-**Kontakt:** <span class="mo-placeholder">Platzhalter: die Kontaktdaten folgen</span>
+**Kontakt:** [open-moo2@kejo.at](mailto:open-moo2@kejo.at)
 
 ## Über diese Seite
 

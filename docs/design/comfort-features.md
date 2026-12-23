@@ -63,7 +63,8 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | Achievements and challenges | #309 | X.X |
 | More languages | #310 | X.X |
 
-**Defaults, open for the owner.** The rule used here: what waits for a key or the wheel is **on**, because nothing
+**Defaults.** Decided by the owner on 2026-12-23: the question before a turn ends (K5) and the short explanations (K8) are on
+at the start, the overlays off (decisions S36, S37; Remake only). The rule used before: what waits for a key or the wheel is **on**, because nothing
 looks or happens differently until the player uses it; what shows something unasked (K5, K8, the overlays) is
 **off**. ADR 0006 says "Remake Recommended = every enhancement unless the owner removes it"; following it would switch
 K5, K8 and more auto-save files on. The defaults are in `core/comfort_features.hpp`.

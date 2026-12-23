@@ -2,93 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q2",
-			"when": "now",
-			"issue": 170,
-			"title": "Should helpers that speak up unasked be on from the start?",
-			"asked": "2026-12-19",
-			"about": "Two helpers of the Remake show something without being asked: a question before the turn ends while a colony builds nothing or no research is chosen, and short explanations when the pointer rests on a picture. Both exist and are off today.",
-			"options": [
-				{ "key": "a", "name": "Both off", "means": "Nothing interrupts the game. New players may lose turns with idle colonies without noticing." },
-				{ "key": "b", "name": "Both on", "means": "Friendly for new players. People who know the game will switch them off once." },
-				{ "key": "c", "name": "Only the explanations on", "means": "Help for new players without any question that has to be answered." }
-			],
-			"recommend": "c",
-			"why": "The explanations disturb nobody and help new players most. A question before every turn can annoy."
-		},
-		{
-			"id": "Q3",
-			"when": "now",
-			"issue": 163,
-			"title": "Offer a wide galaxy for wide screens?",
-			"asked": "2026-12-23",
-			"about": "The original's galaxies have the shape of an old 4:3 screen. On a wide monitor the whole map therefore leaves empty space at both sides. The Remake could offer a galaxy shape that fills a wide screen.",
-			"options": [
-				{ "key": "a", "name": "Yes, as an option for a new game", "means": "The player chooses it before the game starts. Distances and starting places differ a little from a normal galaxy. Classic and normal galaxies stay as they are." },
-				{ "key": "b", "name": "No", "means": "Every galaxy keeps the original's shape; the sides stay empty when the whole map is shown." }
-			],
-			"recommend": "a",
-			"why": "It uses the space of today's screens and changes nothing for those who do not choose it."
-		},
-		{
-			"id": "Q4",
-			"when": "now",
-			"issue": 306,
-			"title": "Where can a player start the tutorial later on?",
-			"asked": "2026-12-19",
-			"about": "The Remake offers the tutorial once at the first start. Afterwards it can be started again in the settings (F10). The question is whether the main menu gets a button for it as well.",
-			"options": [
-				{ "key": "a", "name": "Only in the settings (F10)", "means": "The main menu keeps the original's picture without any change. The tutorial is a little harder to find again." },
-				{ "key": "b", "name": "Button in the main menu", "means": "Easy to find, but the menu picture gets a button that the original never had." }
-			],
-			"recommend": "a",
-			"why": "The tutorial is offered by itself at the first start, so a button is rarely needed."
-		},
-		{
-			"id": "Q5",
-			"when": "now",
-			"issue": 292,
-			"title": "Build the Linux package once more?",
-			"asked": "2026-12-23",
-			"about": "The packages that players download are only built when you say so. The Linux package was repaired after its last build, so nobody knows for certain whether it starts now. A run on the build servers makes a test package; nothing is published.",
-			"options": [
-				{ "key": "a", "name": "Yes, one run for Linux", "means": "The build server works for a while. Afterwards the package can be tested, and faults are found now instead of shortly before the release." },
-				{ "key": "b", "name": "Not yet", "means": "No cost now. The repair stays unproven until the next package run." }
-			],
-			"recommend": "a",
-			"why": "It is cheap and proves a repair that cannot be tested in any other way."
-		},
-		{
-			"id": "Q6",
-			"when": "now",
-			"issue": 64,
-			"title": "Which contact stands in the imprint of the website?",
-			"asked": "2026-12-16",
-			"about": "The imprint names you as the operator, but the contact is still a placeholder. The page is public, so the contact will also be found by senders of unwanted mail.",
-			"options": [
-				{ "key": "a", "name": "The project's e-mail address", "means": "Visitors can write directly, and your private address stays private." },
-				{ "key": "b", "name": "Only the GitHub page", "means": "No address is public. Visitors need a GitHub account to reach you." },
-				{ "key": "c", "name": "Another address", "means": "You tell me which one." }
-			],
-			"recommend": "a",
-			"why": "It is a direct way to reach you without giving away anything private."
-		},
-		{
-			"id": "Q7",
-			"when": "now",
-			"issue": 173,
-			"title": "Protect the main version of the code against unchecked changes?",
-			"asked": "2026-12-15",
-			"about": "Today GitHub does not stop anybody with write access from changing the main version directly, and a contribution could be accepted by mistake although its author has not agreed to the contributor agreement (the text that gives you the rights). GitHub can enforce both.",
-			"options": [
-				{ "key": "a", "name": "Yes, with an exception for you", "means": "Contributions of others need your approval and the agreement. Your own work and the tested batches go in as before." },
-				{ "key": "b", "name": "Yes, without an exception", "means": "Every change needs an approval, also ours. Safest, but each batch then waits for you." },
-				{ "key": "c", "name": "Not yet", "means": "Everything stays as it is. As long as nobody else contributes, little can happen." }
-			],
-			"recommend": "a",
-			"why": "It protects your rights before the first contribution arrives and does not slow the work."
-		},
-		{
 			"id": "Q8",
 			"when": "now",
 			"issue": 163,
@@ -362,6 +275,12 @@
 		}
 	],
 	"solved": [
+		{ "id": "S42", "issue": 173, "date": "2026-12-23", "title": "Protection of the main version", "decision": "Contributions of others need the owner's approval and the contributor agreement; the owner is excepted.", "effect": "No change in the game. Nobody can bring in unchecked code or remove the owner's rights." },
+		{ "id": "S41", "issue": 64, "date": "2026-12-23", "title": "Contact in the imprint", "decision": "The project's e-mail address.", "effect": "No change in the game. Visitors of the website can write to the project." },
+		{ "id": "S40", "issue": 292, "date": "2026-12-23", "title": "Another Linux package now", "decision": "Not yet.", "effect": "No package run for now. The repair of the Linux package stays unproven until the next run." },
+		{ "id": "S39", "issue": 306, "date": "2026-12-23", "title": "Starting the tutorial again", "decision": "Only in the settings (F10).", "effect": "The main menu keeps the original's picture; the Remake still offers the tutorial at the first start." },
+		{ "id": "S38", "issue": 163, "date": "2026-12-23", "title": "A wide galaxy for wide screens", "decision": "Yes, as an option for a new game.", "effect": "The Remake will offer a galaxy shape that fills a wide screen. Normal galaxies and Classic stay as they are." },
+		{ "id": "S37", "issue": 170, "date": "2026-12-23", "title": "Helpers that speak up unasked", "decision": "Both are on at the start: the question before a turn ends while something is idle, and the short explanations under the pointer.", "effect": "New players of the Remake get help at once; both can be switched off with F10. Classic never has them." },
 		{ "id": "S36", "issue": 170, "date": "2026-12-23", "title": "Extra information on the map and in lists at the start", "decision": "Everything is off at first; the player switches on what is wanted.", "effect": "A new game looks like the original. Every layer can be switched on with F10 at any time." },
 		{ "id": "S35", "issue": 428, "date": "2026-12-23", "title": "Questions and faults are tracked in fixed places", "decision": "Open and solved questions stand on this page; every fault and every enhancement has its own GitHub issue.", "effect": "No change in the game. Nothing gets lost, and everybody can follow why something was changed." },
 		{ "id": "S34", "issue": 318, "date": "2026-12-23", "title": "One settings file", "decision": "All settings stand in one commented file next to the program.", "effect": "Players find every setting with its meaning, its allowed values and an example in openmoo2.ini." },
