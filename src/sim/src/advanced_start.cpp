@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The set-up of an advanced start: technologies, colonies, first jobs, explored stars, freighters, leader offers.
 #include "openmoo2/sim/advanced_start.hpp"
 
 #include <algorithm>
 #include <optional>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/leaders.hpp"
 
@@ -55,6 +57,7 @@ bool start_app_legal(const ResearchState& s, const ResearchRules& r, const NewGa
     return app != kInvaderApp || s.options.invader_attacks != 0;
 }
 
+// Puts one pop of a colony on a job.
 void set_job(EconomyState& s, int c, int pop, std::uint32_t job) {
     const int at = kCoPopList + 4 * pop;
     s.colonies.w32(c, at, (s.colonies.u32(c, at) & ~kJobMask) | job);
@@ -86,8 +89,10 @@ bool start_building_useful(const EconomyState& s, int c, int id, int limit) {
 
 }  // namespace
 
+// All field and app states of a new empire, then `fields` completed fields.
 bool start_technologies(ResearchState& s, const ResearchRules& r, const NewGameRules& ng, int p, int fields) {
     auto& pl = s.players;
+    // Every start field is open, apps without a field are known, the others selectable if the empire may know them.
     const auto field_of = [&](int app) { return r.app_field[static_cast<std::size_t>(app)]; };
     const auto legal = [&](int app) { return start_app_legal(s, r, ng, p, app); };
     const auto set_field = [&](int f, int state) { pl.w8(p, kPlFields + f, static_cast<std::uint32_t>(state)); };
@@ -107,6 +112,7 @@ bool start_technologies(ResearchState& s, const ResearchRules& r, const NewGameR
             set_app(app, listed && legal(app) ? 1 : 0);
         }
     }
+    // Government apps: none but the next form of the empire's government.
     for (const std::int32_t app : r.field_apps[kGovernmentField]) {
         if (app > 0) {
             set_app(app, 0);
@@ -123,6 +129,7 @@ bool start_technologies(ResearchState& s, const ResearchRules& r, const NewGameR
         }
     }
     set_app(0, 0);
+    // Lock the other fields.
     for (int f = 1; f < kResearchFields; ++f) {
         if (pl.u8(p, kPlFields + f) == 0) {
             set_field(f, kFieldLocked);
@@ -154,6 +161,7 @@ bool start_technologies(ResearchState& s, const ResearchRules& r, const NewGameR
     }
     set_field(kUnreachableField, 0);
 
+    // Completing a field: its apps are learned, the next one opens.
     const auto learn_all = [&](int f) {
         for (const std::int32_t app : r.field_apps[static_cast<std::size_t>(f)]) {
             if (app <= 0) {
@@ -175,6 +183,7 @@ bool start_technologies(ResearchState& s, const ResearchRules& r, const NewGameR
     }
     bool ok = true;
     Research research(s, r);
+    // The first fields are fixed; the later ones are what the computer player would research next.
     for (int k = 0; k < fields && ok; ++k) {
         if (k < static_cast<int>(ng.start_fields.size())) {
             const int f = ng.start_fields[static_cast<std::size_t>(k)];
@@ -198,12 +207,15 @@ bool start_technologies(ResearchState& s, const ResearchRules& r, const NewGameR
             pl.w8(p, kPlGovernment, pl.u8(p, kPlGovernment) + 1);
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "advanced start: empire {}: technologies for {} fields set (complete: {})", p, fields,
+                       ok);
     if (control == kHumanControl) {
         pl.w8(p, kPlControl, kHumanControl);
     }
     return ok;
 }
 
+// Pops, jobs by turns, capital, buildings in the rule's order and the garrison.
 void set_up_start_colony(EconomyState& s, const EconomyRules& economy, const AiRules& ai_rules, const NewGameRules& ng,
                          int c, bool home, int start_level) {
     auto& col = s.colonies;
@@ -212,6 +224,7 @@ void set_up_start_colony(EconomyState& s, const EconomyRules& economy, const AiR
     col.w8(c, kCoClimate, s.planets.u8(planet, kPnClimate));
     Ai ai(s, economy, ai_rules);
     const int limit = ai.economy().colony_race_max_pop(c, owner);
+    // An advanced start sizes the pops from the colony's maximum.
     int pops = ng.colony_pop_home;
     if (start_level == 2) {
         pops = (ng.colony_pop_base + s.players.i8(owner, kPlGrowth)) * limit * ng.colony_pop_factor /
@@ -247,8 +260,11 @@ void set_up_start_colony(EconomyState& s, const EconomyRules& economy, const AiR
     col.w8(c, kCoFarms, s.planets.u8(planet, kPnFarms));
     col.w8(c, kCoClimate, s.planets.u8(planet, kPnClimate));
     col.w16(c, kCoInfantry, kStartInfantry);
+    OPENMOO2_LOG_TRACE("sim", "advanced start: colony {} of empire {} set up with {} pops and {} buildings", c, owner,
+                       pops, added);
 }
 
+// Scientists first, then only as many moved to workers and farmers as the upkeep needs.
 void set_first_jobs(EconomyState& s, const EconomyRules& economy, int c) {
     auto& col = s.colonies;
     Economy eco(s, economy);
@@ -286,10 +302,13 @@ void set_first_jobs(EconomyState& s, const EconomyRules& economy, int c) {
         set_job(s, c, k - 1, kJobScientist);
         recalc();
     }
+    OPENMOO2_LOG_TRACE("sim", "advanced start: colony {}: {} of {} pops moved off research", c, k, pops);
 }
 
+// Marks the stars in supply range as explored.
 void explore_start_range(MovementState& s, const Movement& movement, int p) {
     const int range = s.players.i16(p, kPlRange);
+    OPENMOO2_LOG_TRACE("sim", "advanced start: exploring range {} of empire {}", range, p);
     for (int star = s.num_stars - 1; star >= 0; --star) {
         const int special = s.stars.u8(star, kStSpecial);
         if (special == 7 || special == 8 || !movement.range_ok(star, p, range)) {
@@ -309,14 +328,17 @@ void explore_start_range(MovementState& s, const Movement& movement, int p) {
     }
 }
 
+// Freighters in whole fleets, enough to cover the shortfall.
 void set_start_freighters(RecordTable& players, const NewGameRules& ng, int p) {
     int need = ng.freighter_base;
     need -= std::min(players.i16(p, kPlFreightersFree), 0);
     need -= std::min(players.i16(p, kPlFoodBalance), 0);
     const int step = ng.freighter_step;
     players.w16(p, kPlFreighters, static_cast<std::uint32_t>((need + step - 1) / step * step));
+    OPENMOO2_LOG_TRACE("sim", "advanced start: empire {} needs {} freighters", p, need);
 }
 
+// Returns the draw function the galaxy setup calls for the leader offers.
 LeaderOfferDraws start_leader_offers(const LeaderRules& leaders, const std::vector<PlayerSetup>& players) {
     std::vector<bool> one_offer;
     for (const PlayerSetup& p : players) {
@@ -341,6 +363,7 @@ LeaderOfferDraws start_leader_offers(const LeaderRules& leaders, const std::vect
     };
 }
 
+// Galaxy settings plus what the advanced start adds.
 GalaxySettings new_game_galaxy_settings(const NewGameSettings& settings, const NewGameStart& start,
                                         const LeaderRules& leaders, std::uint32_t seed) {
     GalaxySettings g = make_galaxy_settings(settings, start.traits, seed);

@@ -8,12 +8,14 @@
 #include <vector>
 
 #include "ai_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 
 namespace openmoo2::sim {
 using namespace aiu;
 
 namespace {
+// Offsets in the player, ship, star, leader and colony records.
 constexpr int kPTreasury = 0x32, kPKind = 0x28, kPCommand = 0x3A, kPCommandUsed = 0x3C, kPGovernment = 0x89F,
               kPSpies = 0xE57;
 constexpr int kShHull = 0x10, kShKind = 0x11, kShCost = 0x5E, kShOwner = 0x63, kShMode = 0x64, kShStar = 0x65,
@@ -51,16 +53,19 @@ constexpr std::array<ScrapPass, 6> kAfterSecondSale{
     {{true, false, 2}, {false, false, 2}, {true, true, 1}, {false, true, 1}, {true, false, 1}, {false, false, 1}}};
 constexpr std::array<ScrapPass, 2> kAfterSpies{{{true, false, 0}, {false, false, 0}}};
 
+// 32-bit cut as the original's registers make it.
 std::int32_t s32(std::int64_t v) {
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(v & 0xFFFFFFFF));
 }
 }  // namespace
 
+// Sells until treasury plus income is not negative; the hooks reach into the turn loop.
 void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
     auto& pl = s_.players;
     auto& col = s_.colonies;
     auto& sh = s_.ships;
     const bool human = pl.u8(p, kPKind) == kHuman;
+    // Money to the treasury; the test for a deficit; a message for the summary.
     const auto treasury_add = [&](std::int64_t v) {
         pl.w32(p, kPTreasury, static_cast<std::int64_t>(pl.u32(p, kPTreasury)) + v);
         if (!human) {  // a computer empire gets the difficulty level on top of every sale
@@ -76,6 +81,7 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
         }
     };
 
+    // Removes a building, by the turn loop's routine when there is one.
     const auto remove_building = [&](int c, int id) {
         if (hooks.remove_building) {
             hooks.remove_building(c, id);
@@ -112,6 +118,8 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
         return;
     }
 
+    OPENMOO2_LOG_DEBUG("sim", "deficit: empire {} is short (treasury {}, income {}), covering it", p,
+                       static_cast<std::int32_t>(pl.u32(p, kPTreasury)), pl.i16(p, pBcNet));
     // The order of the ships: the strength of each warship against the empires it is in contact with, else against
     // the human empires, else against every living empire, per foe and hull size; the weakest goes first.
     const int np = s_.num_players;
@@ -150,6 +158,7 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
 
     // 0xEDD73: a ship in orbit (mode 0 or 4) or parked at a map point (mode 2) at a star where the empire has a colony
     // is worth a quarter of its cost when scrapped; elsewhere nothing.
+    // Whether scrapping a ship pays anything.
     const auto pays = [&](int s) {
         const int mode = sh.u8(s, kShMode);
         int star = -1;
@@ -192,6 +201,7 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
             }
             const int refund = pays(pick) ? td(sh.i16(pick, kShCost), 4) : 0;
             treasury_add(refund);
+            OPENMOO2_LOG_DEBUG("sim", "deficit: empire {} scraps ship {} (kind {}) for {}", p, pick, pass.kind, refund);
             post_production(p);
             message(6, sh.i16(pick, kShStar), refund, pick);
             sh.w8(pick, kShMode, kShipScrapped);
@@ -269,10 +279,13 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
             const int refund = td(er_.building_cost[static_cast<std::size_t>(pick_id)], 2);
             remove_building(pick_c, pick_id);
             treasury_add(refund);
+            OPENMOO2_LOG_DEBUG("sim", "deficit: empire {} sells building {} of colony {} for {}", p, pick_id, pick_c,
+                               refund);
             colony_calculation(pick_c);
             message(0, col.u8(pick_c, 2), pick_id, refund);
         }
     };
+    // The passes follow: warships above the command limit first.
     const auto upkeep_of = [&](int id) { return er_.building_upkeep[static_cast<std::size_t>(id)]; };
 
     if (td(pl.i16(p, kPCommand) * 4, 3) < pl.i16(p, kPCommandUsed)) {
@@ -311,6 +324,8 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
             const int keep = left < n ? static_cast<int>(n - left) : 0;
             left = left < n ? 0 : left - n;
             pl.w8(p, at, (pl.u8(p, at) & 0xC0) | (keep & 0x3F));
+            OPENMOO2_LOG_DEBUG("sim", "deficit: empire {} recalls spies against empire {}: {} left of {}", p, k, keep,
+                               n);
         }
         post_production(p);
     }
@@ -326,6 +341,7 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
             }
             if (hooks.release_leader) {
                 hooks.release_leader(lid);
+                OPENMOO2_LOG_DEBUG("sim", "deficit: empire {} dismisses leader {}", p, lid);
             }
             player_calculations(p);
             message(0x16, lid, 0, 0);
@@ -333,6 +349,7 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
             break;
         }
     }
+    // Last resort: any building but the capital.
     sell([](int id) { return id != 9; });
 }
 
