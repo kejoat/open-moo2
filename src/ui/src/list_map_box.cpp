@@ -93,7 +93,7 @@ void draw_list_map(Surface& surface, const ListMapArt& art, const sim::ColoniesL
 
 // The running line between two stars of the small map.
 void draw_list_map_line(Surface& surface, const sim::ColoniesListView& view, std::size_t from, std::size_t to,
-                        std::uint32_t pass, std::int32_t right) {
+                        std::uint32_t pass, std::int32_t right, std::int32_t down) {
     // The last two values are whatever the original has on its stack there; it walks six colours.
     constexpr std::array<std::uint8_t, 8> kColours{0xE8, 0xE9, 0xEA, 0xEB, 0xEA, 0xE9, 0xE8, 0xE9};
     if (from >= view.stars.size() || to >= view.stars.size()) {
@@ -101,8 +101,8 @@ void draw_list_map_line(Surface& surface, const sim::ColoniesListView& view, std
     }
     const render::Rect fa = list_map_star_field(view, from);
     const render::Rect fb = list_map_star_field(view, to);
-    const render::Point a{fa.x + right + 2, fa.y + 2};
-    const render::Point b{fb.x + right + 2, fb.y + 2};
+    const render::Point a{fa.x + right + 2, fa.y + down + 2};
+    const render::Point b{fb.x + right + 2, fb.y + down + 2};
     const std::int32_t dx = std::abs(b.x - a.x);
     const std::int32_t dy = -std::abs(b.y - a.y);
     const std::int32_t sx = a.x < b.x ? 1 : -1;

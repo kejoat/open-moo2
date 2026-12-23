@@ -19,6 +19,7 @@
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/wide_lists.hpp"
 
 namespace openmoo2::ui {
 
@@ -37,6 +38,8 @@ struct TutorialKeep {
 
 // What of a screen depends on the game.
 struct TutorialLive {
+    ColoniesListLayout list{};  // of the colonies list, and where it stands in the picture
+    render::Point list_at{};
     std::optional<render::Rect> fleet_box{};  // where the open fleet box stands
     std::size_t rows = 0;                     // empires of the race screen, colonies of the colonies list
 };

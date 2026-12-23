@@ -179,9 +179,10 @@ TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& liv
         }
     } else if (screen == "colonies-list") {
         // The heads of the columns, the rows with a colony, the sort bar and RETURN.
-        const std::int32_t shown = std::min(rows, static_cast<std::int32_t>(kListRows));
-        keep.box.push_back({0, 0, width, kListRowTop - 3 + shown * kListRowPitch});
-        keep.box.push_back({0, 441, width, kScreenSize.h - 441});
+        const std::int32_t shown = std::min(rows, static_cast<std::int32_t>(live.list.rows()));
+        const std::int32_t top = live.list_at.y;
+        keep.box.push_back({0, top, width, kListRowTop - 3 + shown * kListRowPitch});
+        keep.box.push_back({0, top + 441 + live.list.down(), width, kScreenSize.h - 441});
     } else if (screen == "colony") {
         const ColonyPlaces colony = ColonyPlaces::for_width(width);
         keep.box.push_back({0, 0, width, 192});  // everything about the colony, with the button for transports

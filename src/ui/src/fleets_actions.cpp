@@ -33,24 +33,24 @@ constexpr render::Rect button(render::Point at, std::int32_t w, std::int32_t h) 
 }
 constexpr render::Rect kPrevButton = button(kFleetsPrevAt, 32, 19);
 constexpr render::Rect kNextButton = button(kFleetsNextAt, 31, 19);
-constexpr render::Rect kAllButton = button(kFleetsAllAt, 74, 28);
-constexpr render::Rect kLeadersButton = button(kFleetsLeadersAt, 73, 27);
 
-// The buttons whose place depends on the width.
+// The buttons whose place depends on the canvas.
 struct Buttons {
-    render::Rect relocate, scrap, back, support, combat, up, down;
+    render::Rect all, leaders, relocate, scrap, back, support, combat, up, down;
     explicit Buttons(const FleetsLayout& l)
-        : relocate(moved(kFleetsRelocateAt, l.middle(), 89, 28)),
-          scrap(moved(kFleetsScrapAt, l.extra(), 73, 28)),
-          back(moved(kFleetsReturnAt, l.extra(), 73, 27)),
-          support(moved(kFleetsSupportAt, l.middle(), 61, 19)),
-          combat(moved(kFleetsCombatAt, l.middle(), 60, 19)),
-          up(moved(kFleetsUpAt, l.extra(), 13, 24)),
-          down(moved(kFleetsDownAt, l.extra(), 14, 25)) {}
+        : all(moved(kFleetsAllAt, 0, l.down(), 74, 28)),
+          leaders(moved(kFleetsLeadersAt, 0, l.down(), 73, 27)),
+          relocate(moved(kFleetsRelocateAt, l.middle(), l.down(), 89, 28)),
+          scrap(moved(kFleetsScrapAt, l.extra(), l.down(), 73, 28)),
+          back(moved(kFleetsReturnAt, l.extra(), l.down(), 73, 27)),
+          support(moved(kFleetsSupportAt, l.middle(), l.down(), 61, 19)),
+          combat(moved(kFleetsCombatAt, l.middle(), l.down(), 60, 19)),
+          up(moved(kFleetsUpAt, l.extra(), 0, 13, 24)),
+          down(moved(kFleetsDownAt, l.extra(), l.grid_down(), 14, 25)) {}
 
 private:
-    static render::Rect moved(render::Point at, std::int32_t dx, std::int32_t w, std::int32_t h) {
-        return button({at.x + dx, at.y}, w, h);
+    static render::Rect moved(render::Point at, std::int32_t dx, std::int32_t dy, std::int32_t w, std::int32_t h) {
+        return button({at.x + dx, at.y + dy}, w, h);
     }
 };
 
@@ -250,10 +250,13 @@ void FleetsScreen::toggle_filter(bool support) {
     plan_trip();
 }
 
-// New width: the same ship stays at the top.
+// New canvas: the same ship stays at the top.
 void FleetsScreen::canvas_changed() {
     const std::int32_t top_ship = state_.first_row * layout_.columns;
-    layout_ = FleetsLayout::for_width(canvas_width());
+    layout_ = FleetsLayout::for_canvas({canvas_width(), canvas_height()});
+    state_.bar = {.visible = layout_.grid_rows(), .track = layout_.track()};
+    OPENMOO2_LOG_DEBUG("ui", "fleets screen: canvas {}x{}, {} x {} cells", layout_.width, layout_.height,
+                       layout_.columns, layout_.grid_rows());
     state_.first_row = top_ship / layout_.columns;
     scroll(0);
 }
@@ -262,7 +265,7 @@ void FleetsScreen::canvas_changed() {
 void FleetsScreen::scroll(std::int32_t rows) {
     const std::int32_t count = layout_.rows_of(fleets_listed(view_, state_).size());
     const std::int32_t row = state_.first_row;
-    state_.bar.follow(count, std::clamp(row, 0, std::max(count - kFleetsGridRows, 0)));
+    state_.bar.follow(count, std::clamp(row, 0, std::max(count - layout_.grid_rows(), 0)));
     state_.bar.scroll(rows);
     bar_moved(row);
 }
@@ -279,8 +282,10 @@ void FleetsScreen::bar_moved(std::int32_t row) {
 // Dragging the scroll bar; true when it took the event.
 bool FleetsScreen::hold_bar(const InputEvent& event) {
     const std::int32_t count = layout_.rows_of(fleets_listed(view_, state_).size());
-    const bool on_bar = bar_hold_.takes(event, kFleetsBarField, layout_.extra());
-    if (count <= kFleetsGridRows) {
+    render::Rect field = kFleetsBarField;
+    field.h += layout_.grid_down();
+    const bool on_bar = bar_hold_.takes(event, field, layout_.extra());
+    if (count <= layout_.grid_rows()) {
         return false;
     }
     if (!on_bar) {
@@ -456,9 +461,9 @@ Transition FleetsScreen::press(const InputEvent& event) {
         case 's':
             return scrap();
         case 'a':
-            return click(kFleetsAllAt);
+            return click({kFleetsAllAt.x, kFleetsAllAt.y + layout_.down()});
         case 'r':
-            return click({kFleetsRelocateAt.x + layout_.middle(), kFleetsRelocateAt.y});
+            return click({kFleetsRelocateAt.x + layout_.middle(), kFleetsRelocateAt.y + layout_.down()});
         case 'l':
             return open_leaders();
         case 'u':
@@ -498,14 +503,14 @@ std::vector<HeldButton> FleetsScreen::held_buttons() const {
     // The dim buttons (draw_fleets) cannot be pressed.
     const bool ships = own_fleet() && !fleets_listed(view_, state_).empty();
     if (view_.officers) {
-        add(leaders, kLeadersButton);
+        add(leaders, b.leaders);
     }
     if (ships && state_.mode != FleetsMode::relocate &&
         std::ranges::find(state_.selected, true) != state_.selected.end()) {
         add(scrap_, b.scrap);
     }
     if (ships && state_.mode == FleetsMode::orders) {
-        add(all, kAllButton);
+        add(all, b.all);
     }
     if (state_.mode != FleetsMode::relocate_all) {
         out.push_back({.field = b.relocate});  // the original's RELOCATE never looks pressed (verified)
@@ -528,13 +533,13 @@ Transition FleetsScreen::click(render::Point at) {
         OPENMOO2_LOG_DEBUG("ui", "fleets screen closes: RETURN");
         return Transition::pop();
     }
-    if (kLeadersButton.contains(at)) {
+    if (buttons.leaders.contains(at)) {
         return open_leaders();
     }
     if (buttons.scrap.contains(at)) {
         return scrap();
     }
-    if (kAllButton.contains(at)) {
+    if (buttons.all.contains(at)) {
         OPENMOO2_LOG_DEBUG("ui", "fleets screen: ALL: own fleet {}, mode {}", own_fleet(),
                            static_cast<int>(state_.mode));
         if (own_fleet() && state_.mode == FleetsMode::orders) {
@@ -845,8 +850,8 @@ int FleetsScreen::pointer_cursor(render::Point at) const noexcept {
     if (state_.mode == FleetsMode::orders) {
         return kPointerNormal;
     }
-    const render::Rect relocate{447 + layout_.middle(), 383, 71, 23};
-    const render::Rect bottom_row{345, 428, 281 + layout_.extra(), 31};
+    const render::Rect relocate{447 + layout_.middle(), 383 + layout_.down(), 71, 23};
+    const render::Rect bottom_row{345, 428 + layout_.down(), 281 + layout_.extra(), 31};
     const bool from = state_.mode == FleetsMode::relocate && state_.relocate_from < 0;
     if (kFleetsMapBox.contains(at)) {
         return state_.mode == FleetsMode::relocate_all ? kPointerRelocateAll : from ? kPointerFrom : kPointerTo;
@@ -860,8 +865,8 @@ int FleetsScreen::pointer_cursor(render::Point at) const noexcept {
 // Buttons sound like buttons.
 ClickSound FleetsScreen::click_sound(render::Point at) const {
     const Buttons b(layout_);
-    for (const render::Rect& r : {kAllButton, b.relocate, b.scrap, kLeadersButton, b.back, b.support, b.combat, b.up,
-                                  b.down, kPrevButton, kNextButton}) {
+    for (const render::Rect& r :
+         {b.all, b.relocate, b.scrap, b.leaders, b.back, b.support, b.combat, b.up, b.down, kPrevButton, kNextButton}) {
         if (r.contains(at)) {
             return ClickSound::button;
         }
@@ -869,13 +874,14 @@ ClickSound FleetsScreen::click_sound(render::Point at) const {
     return ClickSound::field;
 }
 
-// Takes changes, then draws; wide canvases use a widened picture.
+// Takes changes, then draws; larger canvases use a picture made for them.
 void FleetsScreen::draw(Surface& surface) {
     if (after_ != After::scrap) {  // the reports of a scrapping show over the old list
         refresh();
     }
-    const bool wide = layout_.extra() > 0 && surface.width() == layout_.width && art_->background;
-    if (wide && wide_background_.width() != layout_.width) {
+    const render::Size size{layout_.width, layout_.height};
+    const bool wide = !layout_.original_size() && surface.pixels().size() == size && art_->background;
+    if (wide && wide_background_.size() != size) {
         wide_background_ = make_wide_fleets_picture(*art_->background, layout_);
     }
     draw_fleets(surface, *art_, view_, state_, layout_, wide ? &wide_background_ : nullptr);

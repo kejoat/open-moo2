@@ -4,6 +4,7 @@
 // The fleets screen on a canvas wider than 640 columns (issue #164, docs/design/widescreen.md): the grid gets as many
 // more columns of ships as fit, the map, the ship data and the buttons keep their size. Everything that depends on the
 // width is here; the picture is continued as for the lists (ui/wide_lists.hpp). At 640 columns it is the original's.
+// More than 480 rows (issue #438) give more rows of ships and a longer data panel; the buttons stay at the bottom.
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -26,11 +27,21 @@ void fill_with_plate(render::Framebuffer8& out, const render::Framebuffer8& orig
 // Places of the fleets screen on a wide canvas.
 struct FleetsLayout {
     std::int32_t width = 640;
+    std::int32_t height = 480;
     std::int32_t columns = 4;  // of the grid
     std::int32_t grid_x = 0;   // the grid's way to the right: half of what the columns leave; a plate fills it
 
     // Odd or too small widths are corrected.
     [[nodiscard]] static FleetsLayout for_width(std::int32_t canvas_width);
+    [[nodiscard]] static FleetsLayout for_canvas(render::Size canvas);
+    [[nodiscard]] bool original_size() const noexcept { return width == 640 && height == 480; }
+    // The buttons move down by down(), the end of the grid and of its scroll bar by grid_down().
+    [[nodiscard]] std::int32_t down() const noexcept { return height - 480; }
+    [[nodiscard]] std::int32_t grid_rows() const noexcept;
+    [[nodiscard]] std::int32_t grid_down() const noexcept;
+    [[nodiscard]] std::int32_t track() const noexcept;           // the scroll track's length
+    [[nodiscard]] std::vector<RowInsert> panel_inserts() const;  // map and data panel
+    [[nodiscard]] std::vector<RowInsert> grid_inserts() const;   // grid and buttons
     // The scroll bar, SCRAP and RETURN move by this much; ALL and LEADERS stay.
     [[nodiscard]] std::int32_t extra() const noexcept { return width - 640; }
     // RELOCATE and the two switches.
@@ -46,7 +57,7 @@ struct FleetsLayout {
     friend bool operator==(const FleetsLayout&, const FleetsLayout&) = default;
 };
 
-// The background of the fleets screen in the layout's width.
+// The background of the fleets screen in the layout's size.
 [[nodiscard]] render::Framebuffer8 make_wide_fleets_picture(const render::Sprite& picture, const FleetsLayout& layout);
 
 }  // namespace openmoo2::ui

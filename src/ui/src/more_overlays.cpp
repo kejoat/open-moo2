@@ -190,7 +190,7 @@ void draw_net_output(Surface& surface, const render::FontSet& fonts, const sim::
     const std::uint8_t white = finder.closest({56, 57, 60});
     const std::uint8_t red = finder.closest({62, 18, 14});
     surface.clear_clip();
-    for (std::size_t r = 0; r < kListRows && state.first + r < state.order.size(); ++r) {
+    for (std::size_t r = 0; r < layout.rows() && state.first + r < state.order.size(); ++r) {
         const sim::ColoniesListRow& row = view.rows[state.order[state.first + r]];
         for (std::size_t job = 0; job < sim::kJobCount; ++job) {
             const sim::ProductionRow& made = row.view.production[job];
@@ -215,14 +215,14 @@ void draw_distances(Surface& surface, const render::FontSet& fonts, const sim::P
     style.colours[0] = 0x40;
     style.colours[2] = 0x43;
     surface.clear_clip();
-    for (std::size_t r = 0; r < kPlanetRows && state.first + r < state.list.order.size(); ++r) {
+    for (std::size_t r = 0; r < layout.rows() && state.first + r < state.list.order.size(); ++r) {
         const std::size_t star = view.planets[state.list.order[state.first + r]].star;
         if (star >= parsecs.size() || parsecs[star] == sim::kNoDistance) {
             continue;
         }
         const std::string text = std::format("{} pc", parsecs[star]);
         const std::int32_t x = layout.centre.back() - render::text_width(fonts, style, text) / 2;
-        render::draw_text(surface.pixels(), fonts, style, {x, kPlanetRowTop + kPlanetRowDelta[r] + kDown}, text,
+        render::draw_text(surface.pixels(), fonts, style, {x, kPlanetRowTop + layout.content_delta(r) + kDown}, text,
                           nullptr);
     }
 }

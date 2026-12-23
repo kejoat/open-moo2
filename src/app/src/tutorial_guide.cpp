@@ -194,6 +194,12 @@ std::optional<render::Rect> TutorialGuide::frame(TutorialPlace place, render::Si
         }
         return std::nullopt;
     }
+    if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top);
+        list != nullptr && place == TutorialPlace::colony_names) {
+        // All lines of the name column, wherever the list stands.
+        return render::Rect{ui::kListNameField.x + list->frame_x(), ui::kListNameField.y + list->frame_y(),
+                            ui::kListNameField.w, 300 + list->layout().boxes_down()};
+    }
     auto rect = ui::tutorial_place_rect(place, top->wide() ? picture : ui::kScreenSize);
     if (rect && !top->wide()) {
         rect->x += top->frame_x();
@@ -211,6 +217,8 @@ ui::TutorialKeep TutorialGuide::keep_free(render::Size picture) const {
         live.fleet_box = render::Rect{box.x + fleet->frame_x(), box.y + fleet->frame_y(), box.w, box.h};
     } else if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top)) {
         live.rows = list->view().rows.size();
+        live.list = list->layout();
+        live.list_at = {list->frame_x(), list->frame_y()};
     } else if (const auto* races = dynamic_cast<const ui::RacesScreen*>(top)) {
         live.rows = races->view().rows.size();
     }

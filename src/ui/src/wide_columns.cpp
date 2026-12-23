@@ -145,7 +145,7 @@ void draw_colony_columns(Surface& surface, const ColoniesListArt& art, const sim
             draw_column_heading(surface, fonts, kPopulationHeading, art.german ? Language::german : Language::english,
                                 kGrey, {middle, kHeadingMiddle}, column.w - 12);
         }
-        for (std::size_t r = 0; r < kListRows && state.first + r < state.order.size(); ++r) {
+        for (std::size_t r = 0; r < layout.rows() && state.first + r < state.order.size(); ++r) {
             const sim::ColoniesListRow& row = view.rows[state.order[state.first + r]];
             const bool selected = static_cast<std::int32_t>(row.colony) == state.selected;
             const CellText text = colony_cell(row, column.what, view.government);

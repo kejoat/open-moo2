@@ -110,7 +110,9 @@ struct PlanetsListState {
     sim::PlanetsListOrder list{};
     sim::PlanetsFilters filters{};
     sim::PlanetsSort sort = sim::PlanetsSort::climate;
-    std::size_t first = 0;   // index into list.order of the first visible row
+    std::size_t first = 0;                    // index into list.order of the first visible row
+    std::int32_t visible = kPlanetVisible;    // rows in the window (more on a tall canvas)
+    std::int32_t track = kPlanetTrackLength;  // and the length of the scroll track
     std::int32_t thumb = 0;  // the scroll bar's position value (the original's; measured up from the track's end)
     std::int32_t bar_prev =
         -1;  // the scroll bar record's previous position (-1 before the first pass) and the position
@@ -140,7 +142,8 @@ struct PlanetsListState {
 [[nodiscard]] PlanetsListState planets_list_initial_state(const sim::PlanetsListView& view);
 
 // The centre of a star's marker on the small map (galaxy coordinates scaled into the map box).
-[[nodiscard]] render::Point map_star_at(const sim::PlanetsListView& view, std::size_t index);
+[[nodiscard]] render::Point map_star_at(const sim::PlanetsListView& view, std::size_t index,
+                                        const render::Rect& box = kPlanetMapBox);
 
 // Sets the SEND buttons and the send choice the way the original does when the screen opens and after every click on a
 // row that has a ship to send. Without a free ship both are dark and take no click, but the choice stays until the list
@@ -155,8 +158,12 @@ void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListV
 // click on a map star that jumps a few rows keeps the row but clamps the position, which then moves the row back).
 void planets_list_bar_frame(PlanetsListState& state);
 
+// Another canvas: `visible` rows and a track of another length; the first row stays where the list allows it.
+void planets_list_resize(PlanetsListState& state, std::int32_t visible, std::int32_t track);
+
 // The thumb's height for `count` listed planets.
-[[nodiscard]] std::int32_t planets_thumb_height(std::size_t count) noexcept;
+[[nodiscard]] std::int32_t planets_thumb_height(std::size_t count, std::int32_t visible = kPlanetVisible,
+                                                std::int32_t track = kPlanetTrackLength) noexcept;
 // Scrolls by `rows` (negative = up) with the original's step arithmetic; sorts and restrictions go through
 // `planets_list_set_filters` / `planets_list_set_sort`.
 void planets_list_scroll(PlanetsListState& state, std::int32_t rows);
@@ -172,7 +179,7 @@ bool planets_list_show_star(PlanetsListState& state, const sim::PlanetsListView&
 // Sets the sort key and sorts the list anew.
 void planets_list_set_sort(PlanetsListState& state, const sim::PlanetsListView& view, sim::PlanetsSort sort);
 
-// What a canvas wider than the original's adds: the layout, the background picture at its width and the parsecs to the
+// What a canvas larger than the original's adds: the layout, the background picture at its size and the parsecs to the
 // nearest own colony by star (sim::kNoDistance = none).
 struct PlanetsListWide {
     PlanetsListLayout layout{};
@@ -199,6 +206,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "planets-list"; }
     [[nodiscard]] ScreenHelp help() const override { return layout_.help(); }
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLargestListCanvas; }
     [[nodiscard]] const PlanetsListLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
@@ -239,7 +247,7 @@ public:
     }
 
 protected:
-    void canvas_changed() override { layout_ = PlanetsListLayout::for_width(canvas_width()); }
+    void canvas_changed() override;
 
 private:
     // The original's list does not wait in its loop (5.7 passes a timer tick at the measured speed of the computer):
@@ -262,13 +270,13 @@ private:
     Send send_{};
     Undo undo_{};
     bool original_icon_fields_ = false;
-    std::array<std::array<bool, 2>, kPlanetRows> icon_fields_{};  // Classic: [visible row][colony, outpost]
+    std::vector<std::array<bool, 2>> icon_fields_{};  // Classic: [visible row][colony, outpost]
     Refresh refresh_{};
     bool check_buttons_ = false;  // a row was clicked: the SEND buttons are set again once the list is on top
     const OverlaySettings* overlays_ = nullptr;
     std::vector<std::int16_t> parsecs_{};
     PlanetsListLayout layout_{};
-    render::Framebuffer8 wide_background_{};  // made when first needed; only on a wide canvas
+    render::Framebuffer8 wide_background_{};  // made when first needed; only on a larger canvas
 };
 
 }  // namespace openmoo2::ui

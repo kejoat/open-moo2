@@ -165,6 +165,17 @@ EventWord event_word(std::int16_t event) {
     }
 }
 
+// The buttons whose place depends on the canvas.
+render::Point return_at(const ColoniesListLayout& layout) {
+    return {kListReturnAt.x + layout.extra(), kListReturnAt.y + layout.down()};
+}
+render::Point scroll_down_at(const ColoniesListLayout& layout) {
+    return {kListScrollDownAt.x + layout.extra(), kListScrollDownAt.y + layout.boxes_down()};
+}
+render::Rect sort_plate(const ColoniesListLayout& layout) {
+    return {kListSortPlate.x, kListSortPlate.y + layout.down(), kListSortPlate.w, kListSortPlate.h};
+}
+
 // Compares two names without regard to the case of ASCII letters.
 int stricmp_ascii(std::string_view a, std::string_view b) {
     const std::size_t n = std::min(a.size(), b.size());
@@ -507,7 +518,7 @@ void draw_carried(Surface& surface, const ColoniesListArt& art, const sim::Colon
     if (row == view.rows.end()) {
         return;
     }
-    surface.set_clip({0, 0, surface.width() - 1, kScreenSize.h - 1});
+    surface.set_clip({0, 0, surface.width() - 1, surface.height() - 1});
     if (state.box == ColoniesListState::Box::none) {
         draw_sprite(surface, art.carry_cursor, state.pointer);
     }
@@ -525,16 +536,17 @@ void draw_carried(Surface& surface, const ColoniesListArt& art, const sim::Colon
 }
 
 // The scroll thumb and the corner dots of its track (docs/re/colonies-list.md "Scroll bar").
-void draw_scroll_thumb(Surface& surface, std::size_t count, std::size_t first, std::int32_t dx) {
-    if (count < kListRows) {
+void draw_scroll_thumb(Surface& surface, std::size_t count, std::size_t first, const ColoniesListLayout& layout) {
+    if (count < layout.rows()) {
         return;
     }
-    const std::int32_t left = 0x26D + dx;
-    const std::int32_t right = 0x272 + dx;
+    const std::int32_t left = 0x26D + layout.extra();
+    const std::int32_t right = 0x272 + layout.extra();
+    const std::int32_t track = layout.bar_height();
     const auto n = static_cast<std::int32_t>(count);
     const auto f = static_cast<std::int32_t>(first);
-    const std::int32_t top = f * 0x10F / n + 0x28;
-    const std::int32_t bottom = (f + 10) * 0x10F / n + 0x28;
+    const std::int32_t top = f * track / n + 0x28;
+    const std::int32_t bottom = (f + static_cast<std::int32_t>(layout.rows())) * track / n + 0x28;
     auto& fb = surface.pixels();
     fb.fill_rect({left, top, 6, bottom - top + 1}, 0xE5);
     // The original's order: top edge, left edge, right edge, bottom edge (the corners show the later line).
@@ -550,7 +562,8 @@ void draw_scroll_thumb(Surface& surface, std::size_t count, std::size_t first, s
     for (std::int32_t x = left; x <= right; ++x) {
         fb.put({x, bottom}, 0xE4);
     }
-    for (const render::Point p : {render::Point{left, 0x28}, {right, 0x28}, {left, 0x137}, {right, 0x137}}) {
+    for (const render::Point p :
+         {render::Point{left, 0x28}, {right, 0x28}, {left, 0x28 + track}, {right, 0x28 + track}}) {
         fb.put(p, 0x50);
     }
 }
@@ -579,9 +592,10 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
         draw_sprite(surface, art.background, {0, 0});
     }
     const std::int32_t dx = layout.extra();
+    const std::int32_t boxes = layout.boxes_down();
 
     // Rows: the pop icons of the three jobs, the name, the queue item and a BUY button where one can be used.
-    for (std::size_t r = 0; r < kListRows; ++r) {
+    for (std::size_t r = 0; r < layout.rows(); ++r) {
         const std::size_t at = state.first + r;
         if (at >= state.order.size()) {
             break;
@@ -645,15 +659,16 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
             }
         }
         if (row.buyable) {
-            draw_sprite(surface, art.buy[r], {kListBuyX + dx, kListBuyY[r]});
+            draw_sprite(surface, art.buy[layout.buy_picture(r)], {kListBuyX + dx, layout.buy_y(r)});
         } else if (row.bought) {
-            draw_sprite(surface, art.buy_locked[r], {kListBuyX + dx, kListBuyY[r]});
+            draw_sprite(surface, art.buy_locked[layout.buy_picture(r)], {kListBuyX + dx, layout.buy_y(r)});
         }
     }
 
     draw_colony_columns(surface, art, view, state, layout);
 
-    draw_list_map(surface, art.map, view, state.scanned_star, state.pass, dx);
+    draw_list_map(surface, art.map, view, state.scanned_star, state.pass, dx,
+                  {kListMapBox.x, kListMapBox.y + layout.map_down(), kListMapBox.w, kListMapBox.h});
 
     // The selected colony: scan text, the small production icon rows and the morale faces.
     const sim::ColoniesListRow* selected = nullptr;
@@ -667,7 +682,7 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
             draw_text_box(surface, art,
                           render::squeeze_paragraph(*art.fonts, list_style(1, false),
                                                     colonies_list_scan_text(art.texts, *selected), 80, 88),
-                          {13, 354});
+                          {13, 354 + boxes});
         }
         for (std::size_t kind = 0; kind < sim::kProductionKinds; ++kind) {
             const ProductionIcons icons = production_icons(selected->view, kind);
@@ -685,13 +700,14 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
                     icon = std::make_shared<const render::Sprite>(render::make_outlined_sprite(
                         *icon, {1, 1}, {kShortageCanvas, kShortageCanvas}, kShortageOutline));
                 }
-                draw_sprite(surface, icon,
-                            {0x6A + pitch * static_cast<std::int32_t>(i), 349 + 18 * static_cast<std::int32_t>(kind)});
+                draw_sprite(
+                    surface, icon,
+                    {0x6A + pitch * static_cast<std::int32_t>(i), 349 + boxes + 18 * static_cast<std::int32_t>(kind)});
             }
         }
         const MoraleFaces faces = morale_faces(selected->morale, view.government);
         if (const auto& face = art.faces[faces.good ? 0 : 1]) {
-            draw_morale_faces(surface, *face, faces.count, kMoraleAt, kMoraleLimit + dx);
+            draw_morale_faces(surface, *face, faces.count, {kMoraleAt.x, kMoraleAt.y + boxes}, kMoraleLimit + dx);
         }
     }
     if (state.scanned_star >= 0 && static_cast<std::size_t>(state.scanned_star) < view.stars.size() && art.fonts) {
@@ -702,13 +718,14 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
         style.outline_colour = 0x50;
         const std::string& name = view.stars[static_cast<std::size_t>(state.scanned_star)].name;
         render::draw_text(surface.pixels(), *art.fonts, style,
-                          {kListMapNameAt.x + dx - render::text_width(*art.fonts, style, name) / 2, kListMapNameAt.y},
+                          {kListMapNameAt.x + dx - render::text_width(*art.fonts, style, name) / 2,
+                           kListMapNameAt.y + layout.map_down()},
                           name, nullptr);
     }
     if (state.carried && selected != nullptr) {
         if (const auto from = std::ranges::find(view.rows, state.carried->colony, &sim::ColoniesListRow::colony);
             from != view.rows.end()) {
-            draw_list_map_line(surface, view, from->star, selected->star, state.pass, dx);
+            draw_list_map_line(surface, view, from->star, selected->star, state.pass, dx, layout.map_down());
         }
     }
     if (state.summary && selected != nullptr && art.fonts && art.texts.e) {
@@ -723,25 +740,25 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
         draw_text_box(surface, art,
                       render::layout_paragraph(*art.fonts, list_style(2, false),
                                                colonies_list_empire_text(art.texts, view.empire), 104),
-                      {520 + dx, 354});
+                      {520 + dx, 354 + boxes});
     }
-    draw_scroll_thumb(surface, state.order.size(), state.first, dx);
+    draw_scroll_thumb(surface, state.order.size(), state.first, layout);
     draw_sprite(surface, art.scroll_up, moved(kListScrollUpAt, dx));
-    draw_sprite(surface, art.scroll_down, moved(kListScrollDownAt, dx));
+    draw_sprite(surface, art.scroll_down, scroll_down_at(layout));
     if (layout.sorts_in_one_row() || (layout.extra_sorts && state.more_sorts)) {
-        clear_sort_bar(surface, layout.extra());
+        clear_sort_bar(surface, layout.extra(), layout.down());
     }
     for (std::size_t i = 0; i < kAllSortCount; ++i) {
         if (sort_shown(i, layout, state.more_sorts)) {
             const bool on = static_cast<std::size_t>(state.sort) == i;
-            draw_sprite(surface, sort_picture(art, i, layout, on), {layout.sort_x(i), kListSortY});
+            draw_sprite(surface, sort_picture(art, i, layout, on), {layout.sort_x(i), kListSortY + layout.down()});
         }
     }
     // Only on the second set: the first one is the original's picture.
     if (layout.extra_sorts && !layout.sorts_in_one_row() && state.more_sorts) {
-        draw_more_sorts_mark(surface);
+        draw_more_sorts_mark(surface, layout.down());
     }
-    draw_sprite(surface, art.return_button, moved(kListReturnAt, dx));
+    draw_sprite(surface, art.return_button, return_at(layout));
     if (state.carried && state.box != ColoniesListState::Box::message) {
         draw_carried(surface, art, view, state);
     }
@@ -757,7 +774,7 @@ ColoniesListScreen::ColoniesListScreen(sim::ColoniesListView view, std::shared_p
       refresh_(std::move(refresh)),
       open_build_(std::move(open_build)) {
     state_.order = colonies_list_order(view_, art_->texts);
-    state_.first = scroll_->first(state_.order.size(), kListRows);
+    state_.first = scroll_->first(state_.order.size(), layout_.rows());
     // The original selects the first colony of the sorted list when it opens.
     if (!state_.order.empty()) {
         state_.selected = view_.rows[state_.order.front()].colony;
@@ -780,19 +797,19 @@ void ColoniesListScreen::share_scroll(std::shared_ptr<ColonyScroll> scroll) {
         state_.selected = view_.rows[state_.order.front()].colony;
         state_.scanned_star = view_.rows[state_.order.front()].star;
     }
-    state_.first = scroll_->first(state_.order.size(), kListRows);
+    state_.first = scroll_->first(state_.order.size(), layout_.rows());
 }
 
 // Scrolls to `first` and keeps it in the shared position.
 void ColoniesListScreen::show_from(std::size_t first) {
     state_.first = first;
-    scroll_->keep(state_.order.size(), kListRows, first);
+    scroll_->keep(state_.order.size(), layout_.rows(), first);
 }
 
 // Switches the Remake's four sort keys on or off.
 void ColoniesListScreen::set_extra_sorts(bool on) {
     extra_sorts_ = on;
-    layout_ = ColoniesListLayout::for_width(layout_.width, on);
+    layout_ = ColoniesListLayout::for_canvas({layout_.width, layout_.height}, on);
 }
 
 // A sort button or hot key.
@@ -811,7 +828,7 @@ void ColoniesListScreen::enter_again() {
     away_ = false;
     refresh();
     state_.order = colonies_list_order(view_, art_->texts, state_.sort);
-    state_.first = scroll_->first(state_.order.size(), kListRows);
+    state_.first = scroll_->first(state_.order.size(), layout_.rows());
 }
 
 // Takes new rows: the order, the scroll position and the selected colony stay (the original draws the list from the
@@ -824,7 +841,7 @@ void ColoniesListScreen::show(Update update) {
     if (!same) {
         state_.order = colonies_list_order(view_, art_->texts, state_.sort);
         const std::size_t n = state_.order.size();
-        show_from(n < kListRows ? 0 : std::min(state_.first, n - kListRows));
+        show_from(n < layout_.rows() ? 0 : std::min(state_.first, n - layout_.rows()));
     }
 }
 
@@ -864,11 +881,11 @@ void ColoniesListScreen::leave_carried() {
 // Scrolls by `rows`; a list that fits does not scroll.
 void ColoniesListScreen::scroll(std::int32_t rows) {
     const std::size_t n = state_.order.size();
-    if (n < kListRows) {
+    if (n < layout_.rows()) {
         return;
     }
     const auto next = std::clamp<std::int64_t>(static_cast<std::int64_t>(state_.first) + rows, 0,
-                                               static_cast<std::int64_t>(n - kListRows));
+                                               static_cast<std::int64_t>(n - layout_.rows()));
     show_from(static_cast<std::size_t>(next));
     OPENMOO2_LOG_DEBUG("ui", "colonies list: scrolled by {} to row {}", rows, next);
 }
@@ -876,7 +893,7 @@ void ColoniesListScreen::scroll(std::int32_t rows) {
 // The data row of visible row `row`, or null.
 const sim::ColoniesListRow* ColoniesListScreen::row_at(std::size_t row) const {
     const std::size_t at = state_.first + row;
-    return row < kListRows && at < state_.order.size() ? &view_.rows[state_.order[at]] : nullptr;
+    return row < layout_.rows() && at < state_.order.size() ? &view_.rows[state_.order[at]] : nullptr;
 }
 
 // The colonist under x in a job column.
@@ -893,7 +910,9 @@ std::optional<std::uint8_t> ColoniesListScreen::pop_at(std::size_t row, std::uin
 // selects the viewer's colony there.
 void ColoniesListScreen::hover(render::Point at) {
     state_.pointed_colonist = -1;
-    if (const auto star = hidden_features_ ? list_map_star_under(view_, moved(at, -layout_.extra())) : std::nullopt) {
+    if (const auto star = hidden_features_
+                              ? list_map_star_under(view_, {at.x - layout_.extra(), at.y - layout_.map_down()})
+                              : std::nullopt) {
         state_.scanned_star = static_cast<std::int32_t>(*star);
         if (const std::int32_t colony = view_.stars[*star].colony; colony != sim::kMapStarKeepsColony) {
             state_.selected = colony;
@@ -942,9 +961,9 @@ Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
         return open_colony_ ? open_colony_(colony) : Transition::stay();
     }
     // BUY: every row's button is a mouse field, also a dimmed one (the original then explains the refusal).
-    if (const auto& button = art_->buy[row];
+    if (const auto& button = art_->buy[layout_.buy_picture(row)];
         buy_ && button &&
-        render::Rect{kListBuyX + layout_.extra(), kListBuyY[row], button->size.w, button->size.h}.contains(at)) {
+        render::Rect{kListBuyX + layout_.extra(), layout_.buy_y(row), button->size.w, button->size.h}.contains(at)) {
         OPENMOO2_LOG_DEBUG("ui", "colonies list: BUY of colony {}", colony);
         Transition next = buy_(colony);
         refresh();
@@ -986,28 +1005,29 @@ std::vector<HeldButton> ColoniesListScreen::held_buttons() const {
     if (state_.summary) {
         return {};  // the next click only closes the summary
     }
-    std::vector<HeldButton> out{held_button(art_->return_pressed, moved(kListReturnAt, layout_.extra())),
+    std::vector<HeldButton> out{held_button(art_->return_pressed, return_at(layout_)),
                                 held_button(art_->up_pressed, moved(kListScrollUpAt, layout_.extra())),
-                                held_button(art_->down_pressed, moved(kListScrollDownAt, layout_.extra()))};
+                                held_button(art_->down_pressed, scroll_down_at(layout_))};
     const auto chosen = static_cast<std::size_t>(state_.sort);
+    const std::int32_t sort_y = kListSortY + layout_.down();
     const bool chosen_shown = sort_shown(chosen, layout_, state_.more_sorts);
     for (std::size_t i = 0; i < kAllSortCount; ++i) {
         if (sort_shown(i, layout_, state_.more_sorts)) {
-            out.push_back(held_choice(sort_picture(*art_, i, layout_, true), {layout_.sort_x(i), kListSortY},
+            out.push_back(held_choice(sort_picture(*art_, i, layout_, true), {layout_.sort_x(i), sort_y},
                                       chosen_shown ? sort_picture(*art_, chosen, layout_, false) : nullptr,
-                                      {layout_.sort_x(chosen), kListSortY}));
+                                      {layout_.sort_x(chosen), sort_y}));
         }
     }
     if (layout_.extra_sorts && !layout_.sorts_in_one_row()) {
-        out.push_back({.field = kListSortPlate});
+        out.push_back({.field = sort_plate(layout_)});
     }
     // A row's name, building line and BUY count where the button is let go (fields of the original without a pressed
     // picture); the jobs follow the button themselves.
-    for (std::size_t row = 0; row < kListRows && row_at(row) != nullptr; ++row) {
+    for (std::size_t row = 0; row < layout_.rows() && row_at(row) != nullptr; ++row) {
         out.push_back({.field = list_name_field(row, layout_)});
         out.push_back({.field = list_queue_field(row, layout_)});
-        if (const auto& buy = art_->buy[row]; buy) {
-            out.push_back({.field = {kListBuyX + layout_.extra(), kListBuyY[row], buy->size.w, buy->size.h}});
+        if (const auto& buy = art_->buy[layout_.buy_picture(row)]; buy) {
+            out.push_back({.field = {kListBuyX + layout_.extra(), layout_.buy_y(row), buy->size.w, buy->size.h}});
         }
     }
     return out;
@@ -1018,7 +1038,7 @@ Transition ColoniesListScreen::click(render::Point at) {
     const auto hit = [&](const std::shared_ptr<const render::Sprite>& s, render::Point corner) {
         return s && render::Rect{corner.x, corner.y, s->size.w, s->size.h}.contains(at);
     };
-    if (hit(art_->return_button, moved(kListReturnAt, layout_.extra()))) {
+    if (hit(art_->return_button, return_at(layout_))) {
         leave_carried();
         OPENMOO2_LOG_DEBUG("ui", "colonies list closes: RETURN");
         return Transition::pop();
@@ -1027,34 +1047,36 @@ Transition ColoniesListScreen::click(render::Point at) {
         scroll(-1);
         return Transition::stay();
     }
-    if (hit(art_->scroll_down, moved(kListScrollDownAt, layout_.extra()))) {
+    if (hit(art_->scroll_down, scroll_down_at(layout_))) {
         scroll(1);
         return Transition::stay();
     }
-    if (layout_.extra_sorts && !layout_.sorts_in_one_row() && kListSortPlate.contains(at)) {
+    if (layout_.extra_sorts && !layout_.sorts_in_one_row() && sort_plate(layout_).contains(at)) {
         state_.more_sorts = !state_.more_sorts;
         OPENMOO2_LOG_DEBUG("ui", "colonies list: sort buttons, set {}", state_.more_sorts ? 2 : 1);
         return Transition::stay();
     }
     for (std::size_t i = 0; i < kAllSortCount; ++i) {
         if (sort_shown(i, layout_, state_.more_sorts) &&
-            hit(sort_picture(*art_, i, layout_, false), {layout_.sort_x(i), kListSortY})) {
+            hit(sort_picture(*art_, i, layout_, false), {layout_.sort_x(i), kListSortY + layout_.down()})) {
             sort_by(static_cast<ColoniesSort>(i));
             return Transition::stay();
         }
     }
     // A star of the small map: the list scrolls until the viewer's colony there is its first row.
-    if (const auto star = hidden_features_ ? list_map_star_under(view_, moved(at, -layout_.extra())) : std::nullopt) {
+    if (const auto star = hidden_features_
+                              ? list_map_star_under(view_, {at.x - layout_.extra(), at.y - layout_.map_down()})
+                              : std::nullopt) {
         OPENMOO2_LOG_DEBUG("ui", "colonies list: star {} of the small map clicked", *star);
         const auto place = std::ranges::find(state_.order, view_.stars[*star].colony, [&](std::size_t row) {
             return static_cast<std::int32_t>(view_.rows[row].colony);
         });
-        if (const std::size_t n = state_.order.size(); place != state_.order.end() && n >= kListRows) {
-            show_from(std::min(static_cast<std::size_t>(place - state_.order.begin()), n - kListRows));
+        if (const std::size_t n = state_.order.size(); place != state_.order.end() && n >= layout_.rows()) {
+            show_from(std::min(static_cast<std::size_t>(place - state_.order.begin()), n - layout_.rows()));
         }
         return Transition::stay();
     }
-    for (std::size_t row = 0; row < kListRows && row_at(row) != nullptr; ++row) {
+    for (std::size_t row = 0; row < layout_.rows() && row_at(row) != nullptr; ++row) {
         if (at.x >= kListNameField.x && at.y >= kListFieldTop - 1 + kListRowPitch * static_cast<std::int32_t>(row) &&
             at.y < kListFieldTop + kListRowPitch * static_cast<std::int32_t>(row + 1)) {
             Transition next = click_row(row, at);
@@ -1093,10 +1115,11 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
         // The original scrolls with '+' (up) and '-' (down); the arrow and page keys are conveniences of the remake.
         if (event.key == Key::up || event.key == Key::down || event.key == Key::page_up ||
             event.key == Key::page_down) {
+            const auto page = static_cast<std::int32_t>(layout_.rows());
             const std::int32_t step = event.key == Key::up        ? -1
                                       : event.key == Key::down    ? 1
-                                      : event.key == Key::page_up ? -10
-                                                                  : 10;
+                                      : event.key == Key::page_up ? -page
+                                                                  : page;
             scroll(step);
             return Transition::stay();
         }
@@ -1114,15 +1137,17 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
         }
         return Transition::stay();
     }
-    const bool on_bar = bar_hold_.takes(event, kListBarField, layout_.extra());
+    render::Rect bar = kListBarField;
+    bar.h += layout_.boxes_down();
+    const bool on_bar = bar_hold_.takes(event, bar, layout_.extra());
     if (mouse && !state_.summary && !bar_hold_.held()) {
         hover(event.pos);
     }
     // The thumb's lower end goes to the pointer that holds the bar.
-    if (on_bar && state_.order.size() >= kListRows) {
-        show_from(static_cast<std::size_t>(row_at_height(event.pos.y - kListBarField.y, kListBarHeight,
+    if (on_bar && state_.order.size() >= layout_.rows()) {
+        show_from(static_cast<std::size_t>(row_at_height(event.pos.y - bar.y, layout_.bar_height(),
                                                          static_cast<std::int32_t>(state_.order.size()),
-                                                         static_cast<std::int32_t>(kListRows))));
+                                                         static_cast<std::int32_t>(layout_.rows()))));
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
@@ -1136,7 +1161,7 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
         return next;
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right) {
-        for (std::size_t row = 0; hidden_features_ && row < kListRows; ++row) {
+        for (std::size_t row = 0; hidden_features_ && row < layout_.rows(); ++row) {
             if (row_at(row) != nullptr && list_name_field(row, layout_).contains(event.pos)) {
                 state_.summary = true;
                 OPENMOO2_LOG_DEBUG("ui", "colonies list: planet summary of the selected colony {} opens",
@@ -1149,13 +1174,15 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
 }
 
 void ColoniesListScreen::canvas_changed() {
-    layout_ = ColoniesListLayout::for_width(canvas_width(), extra_sorts_);
+    layout_ = ColoniesListLayout::for_canvas({canvas_width(), canvas_height()}, extra_sorts_);
+    state_.first = scroll_->first(state_.order.size(), layout_.rows());
+    OPENMOO2_LOG_DEBUG("ui", "colonies list: canvas {}x{}, {} rows", layout_.width, layout_.height, layout_.rows());
 }
 
 // The help fields, with the names of the rows where a right click opens the summary.
 ScreenHelp ColoniesListScreen::help() const {
     ScreenHelp help = layout_.help();
-    for (std::size_t row = 0; hidden_features_ && row < kListRows; ++row) {
+    for (std::size_t row = 0; hidden_features_ && row < layout_.rows(); ++row) {
         if (row_at(row) != nullptr) {
             help.own.push_back(list_name_field(row, layout_));
         }
@@ -1181,13 +1208,14 @@ int ColoniesListScreen::pointer_cursor(render::Point /*at*/) const noexcept {
     return state_.carried ? kPointerNone : kPointerNormal;
 }
 
-// Draws, with the widened background on a wide canvas.
+// Draws, with the background made for a larger canvas.
 void ColoniesListScreen::draw(Surface& surface) {
     refresh();
-    state_.first = scroll_->first(state_.order.size(), kListRows);  // the box of a colony screen may have moved it
-    const bool wide = layout_.extra() > 0 && surface.width() == layout_.width;
-    if (wide && wide_background_.width() != layout_.width && art_->background) {
-        wide_background_ = make_wide_picture(*art_->background, layout_.bands(), layout_.width);
+    state_.first = scroll_->first(state_.order.size(), layout_.rows());  // the box of a colony screen may have moved it
+    const render::Size size{layout_.width, layout_.height};
+    const bool wide = !layout_.original_size() && surface.pixels().size() == size;
+    if (wide && wide_background_.size() != size && art_->background) {
+        wide_background_ = make_colonies_picture(*art_->background, layout_);
     }
     draw_colonies_list(surface, *art_, view_, state_, overlays_, layout_, wide ? &wide_background_ : nullptr);
     // A figure with a column of its own is not shown twice.

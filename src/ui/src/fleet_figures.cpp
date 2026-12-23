@@ -27,6 +27,7 @@ void draw_fleet_figures(Surface& surface, const render::FontSet& fonts, const si
                         const FleetsState& state, Language language, const FleetsLayout& layout) {
     // The bare strip between the grid and the buttons.
     constexpr std::int32_t kTop = 361;
+    const std::int32_t down = layout.grid_down() + (layout.down() - layout.grid_down()) / 2;
     if (!fleets_shows_own(view, state)) {
         return;
     }
@@ -43,7 +44,7 @@ void draw_fleet_figures(Surface& surface, const render::FontSet& fonts, const si
     const std::string text = fleet_figures_text(*figures, language);
     surface.clear_clip();
     render::draw_text(surface.pixels(), fonts, style,
-                      {layout.grid_middle() - render::text_width(fonts, style, text) / 2, kTop}, text, nullptr);
+                      {layout.grid_middle() - render::text_width(fonts, style, text) / 2, kTop + down}, text, nullptr);
 }
 
 }  // namespace openmoo2::ui

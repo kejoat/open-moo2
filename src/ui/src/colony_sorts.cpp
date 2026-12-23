@@ -196,18 +196,18 @@ void make_extra_sort_buttons(ColoniesListArt& art) {
     }
 }
 
-void clear_sort_bar(Surface& surface, std::int32_t extra) {
+void clear_sort_bar(Surface& surface, std::int32_t extra, std::int32_t down) {
     // A column without lettering between the first two words, repeated over the field (inside its frame).
     constexpr std::size_t kBlank = 139;
     constexpr std::int32_t kFieldLeft = 93, kFieldRight = 512, kTop = 446, kBottom = 471;
-    for (std::int32_t y = kTop; y < kBottom; ++y) {
+    for (std::int32_t y = kTop + down; y < kBottom + down; ++y) {
         const auto row = surface.pixels().row(y);
         const std::uint8_t plain = row[kBlank];
         std::ranges::fill(row.subspan(kFieldLeft, static_cast<std::size_t>(kFieldRight - kFieldLeft + extra)), plain);
     }
 }
 
-void draw_more_sorts_mark(Surface& surface) {
+void draw_more_sorts_mark(Surface& surface, std::int32_t down) {
     constexpr render::Point kAt{79, 454};
     constexpr std::int32_t kHeight = 9;
     const ColourFinder finder(surface.palette());
@@ -215,7 +215,7 @@ void draw_more_sorts_mark(Surface& surface) {
     // A triangle pointing right, one column shorter at each end per step.
     for (std::int32_t x = 0; x <= kHeight / 2; ++x) {
         for (std::int32_t y = x; y < kHeight - x; ++y) {
-            surface.pixels().row(kAt.y + y)[static_cast<std::size_t>(kAt.x + x)] = colour;
+            surface.pixels().row(kAt.y + down + y)[static_cast<std::size_t>(kAt.x + x)] = colour;
         }
     }
 }

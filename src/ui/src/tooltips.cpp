@@ -160,6 +160,7 @@ std::string colonies_list_tooltip(render::Point at, const ColoniesListState& sta
                                   Language language, const ColoniesListLayout& layout) {
     render::Rect icons = kListIcons;
     icons.w += layout.extra();
+    icons.y += layout.boxes_down();
     if (icons.contains(at)) {
         const auto row = std::ranges::find_if(view.rows, [&](const sim::ColoniesListRow& r) {
             return static_cast<std::int32_t>(r.colony) == state.selected;
@@ -169,7 +170,7 @@ std::string colonies_list_tooltip(render::Point at, const ColoniesListState& sta
                    : production_line(row->view, static_cast<std::size_t>((at.y - icons.y) / kListIconPitch), language);
     }
     const std::int32_t down = at.y - kListFieldTop;
-    if (down < 0 || down >= kListFieldHeight * static_cast<std::int32_t>(kListRows)) {
+    if (down < 0 || down >= kListFieldHeight * static_cast<std::int32_t>(layout.rows())) {
         return {};
     }
     const std::size_t index = state.first + static_cast<std::size_t>(down / kListFieldHeight);
