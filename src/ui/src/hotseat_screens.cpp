@@ -82,11 +82,11 @@ private:
 };
 
 // Background and palette of these screens.
-void start_screen(Surface& surface, const MultiplayerArt& art) {
+void start_screen(Surface& surface, const MultiplayerArt& art, const FrameSides& sides) {
     surface.set_palette(art.palette);
     surface.set_pointer_images(art.pointer_images);
     surface.clear_clip();
-    surface.draw(*art.console, {0, 0});
+    sides.paint(surface);
 }
 
 // True when a point is on the picture drawn at `at`.
@@ -205,7 +205,7 @@ Transition MultiplayerSetupScreen::handle(const InputEvent& e) {
 }
 
 void MultiplayerSetupScreen::draw(Surface& surface) {
-    start_screen(surface, art_->base);
+    start_screen(surface, art_->base, sides_);
     surface.draw(*art_->panel, kSetupPanelAt);
     for (std::size_t m = 0; m < kMultiplayerModes; ++m) {
         surface.draw(*art_->modes[m][static_cast<std::size_t>(mode_) == m ? 1 : 0], kModeAt[m]);
@@ -276,7 +276,7 @@ Transition HotseatSetupScreen::handle(const InputEvent& e) {
 }
 
 void HotseatSetupScreen::draw(Surface& surface) {
-    start_screen(surface, art_->base);
+    start_screen(surface, art_->base, sides_);
     surface.draw(*art_->panel, kHotseatPanelAt);
     for (std::size_t b = 0; b < art_->buttons.size(); ++b) {
         surface.draw(*art_->buttons[b][0], kHotseatButtonAt[b]);
@@ -336,7 +336,7 @@ Transition HandOverScreen::handle(const InputEvent& e) {
 }
 
 void HandOverScreen::draw(Surface& surface) {
-    start_screen(surface, art_);
+    start_screen(surface, art_, sides_);
     const auto centred = [&](const std::string& text, std::int32_t y, std::uint8_t shade, std::uint8_t body) {
         render::TextStyle style;
         style.font = 4;
@@ -361,7 +361,7 @@ NextPlayerScreen::NextPlayerScreen(std::shared_ptr<const NextPlayerArt> art, std
 // Top of the box, centred by the number of rows.
 std::int32_t NextPlayerScreen::top() const noexcept {
     const auto rows = static_cast<std::int32_t>(rows_.size());
-    return std::max(0, (render::kClassicSize.h - art_->top->size.h - rows * kSeatPitch - art_->bottom->size.h) / 2);
+    return std::max(0, (canvas_height() - art_->top->size.h - rows * kSeatPitch - art_->bottom->size.h) / 2);
 }
 
 // The open seat under a point.
@@ -415,7 +415,7 @@ Transition NextPlayerScreen::tick() {
 
 // Draws the box with its seats.
 void NextPlayerScreen::draw(Surface& surface) {
-    start_screen(surface, art_->base);
+    start_screen(surface, art_->base, sides_);
     std::int32_t y = top();
     surface.draw(*art_->top, {kSeatX, y});
     y += art_->top->size.h;

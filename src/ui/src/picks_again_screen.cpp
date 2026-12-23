@@ -159,7 +159,7 @@ void PicksAgainScreen::draw(Surface& surface) {
     const sim::PicksAgain& shown = warning_.empty() ? state_ : shown_;
     draw_race_sheet(
         surface, sheet, [&](const CustomOption& o) { return look_of(shown, sheet.rules, o); },
-        shown.picks_left(sheet.rules), shown.score_percent(sheet.rules));
+        shown.picks_left(sheet.rules), shown.score_percent(sheet.rules), &sides_);
     if (introduction_) {
         introduction_->draw(surface);
     }

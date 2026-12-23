@@ -292,7 +292,7 @@ std::int32_t game_menu_slide(std::int32_t height, std::int32_t step) noexcept {
 }
 
 // Draws the menu at this state.
-void draw_game_menu(Surface& surface, const GameMenuArt& art, const GameMenuState& state) {
+void draw_game_menu(Surface& surface, const GameMenuArt& art, const GameMenuState& state, const FrameSides* sides) {
     const render::Rect panel = game_menu_panel(art, state.page);
     Painter p{surface, art, {panel.x, panel.y}, std::nullopt};
     surface.clear_clip();
@@ -302,7 +302,9 @@ void draw_game_menu(Surface& surface, const GameMenuArt& art, const GameMenuStat
         if (art.backdrop_palette) {
             surface.apply(*art.backdrop_palette);
         }
-        if (art.backdrop) {
+        if (sides != nullptr) {
+            sides->paint(surface);
+        } else if (art.backdrop) {
             surface.draw(*art.backdrop, {0, 0});
         }
     }

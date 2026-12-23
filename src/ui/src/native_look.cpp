@@ -436,6 +436,12 @@ std::vector<std::string> NativePainter::wrap(const TextLook& look, std::string_v
 
 // ---- scrolling --------------------------------------------------------------------------------------------------
 
+void ListScroller::set_place(render::Rect bar, std::size_t visible) noexcept {
+    bar_ = bar;
+    visible_ = visible;
+    first_ = std::min(first_, max_first());
+}
+
 void ListScroller::set_total(std::size_t total) noexcept {
     total_ = total;
     first_ = std::min(first_, max_first());
@@ -736,11 +742,11 @@ void draw_socket(NativePainter& painter, const MetalArt& art, render::Rect butto
 render::Rect console_middle_button() noexcept {
     return {274, 444, 92, 21};
 }
-void draw_console_slot(NativePainter& painter) {
-    constexpr render::Rect kSlot{206, 442, 228, 26};  // the opening of the device
+void draw_console_slot(NativePainter& painter, std::int32_t down) {
+    const render::Rect slot{206, 442 + down, 228, 26};  // the opening of the device
     render::Framebuffer8& s = painter.surface().pixels();
-    s.fill_rect(kSlot, painter.colour({5, 5, 4}));
-    s.fill_rect({kSlot.x, kSlot.y, kSlot.w, 1}, painter.colour({2, 2, 2}));  // the shadow of the upper edge
+    s.fill_rect(slot, painter.colour({5, 5, 4}));
+    s.fill_rect({slot.x, slot.y, slot.w, 1}, painter.colour({2, 2, 2}));  // the shadow of the upper edge
 }
 void draw_button(NativePainter& painter, const ButtonArt& art, render::Rect r, std::string_view label, bool pressed,
                  bool enabled) {

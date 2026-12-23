@@ -437,6 +437,10 @@ void ScreenStack::draw_one(Screen& s, Surface& surface) {
             s.draw_over_held(target);
         }
     };
+    const FrameSides* const sides = s.sides();
+    if (sides != nullptr) {
+        sides->fit(surface.pixels().size(), s.frame_rows());
+    }
     const render::Size size = s.frame_size();
     if (surface.pixels().size() == size) {
         draw_screen(surface);
@@ -446,8 +450,8 @@ void ScreenStack::draw_one(Screen& s, Surface& surface) {
     frame_.take_frame(surface, corner, size);
     draw_screen(frame_);
     frame_.give_frame(surface, corner);
-    if (const FrameSides* sides = s.sides()) {
-        sides->put_around(surface, s.frame_x());
+    if (sides != nullptr) {
+        sides->put_around(surface, frame_.pixels());
     }
 }
 

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "openmoo2/render/scaling.hpp"
+#include "openmoo2/ui/frame_rows.hpp"
 #include "openmoo2/ui/help_areas.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/pointer.hpp"
@@ -244,6 +245,8 @@ public:
     // A screen that is not wide but whose background goes on to the edges of the canvas (ui/frame_sides.hpp): it draws
     // and gets input at 640x480 as every other one, in the middle of the canvas.
     [[nodiscard]] virtual const FrameSides* sides() const noexcept { return nullptr; }
+    // For a screen with sides(): where its rows stand in a taller picture.
+    [[nodiscard]] virtual FrameRows frame_rows() const noexcept { return {}; }
     // The bare painting of a scene of 640x480 without its texts and moving figures: a widescreen window shows its
     // mirror image at both sides, darker with every column (app/wide_stage.hpp). Null = the star field.
     [[nodiscard]] virtual const render::Framebuffer8* side_picture() const { return nullptr; }
@@ -272,13 +275,17 @@ public:
         return wide() ? (picture_.w - canvas_.w) / 2 : frame_left(picture_.w, frame_shift_.x);
     }
     [[nodiscard]] std::int32_t frame_y() const noexcept {
-        return wide() ? (picture_.h - canvas_.h) / 2 : frame_top(picture_.h, frame_shift_.y);
+        return wide() ? (picture_.h - canvas_.h) / 2 : (frame_rows().all ? 0 : frame_top(picture_.h, frame_shift_.y));
     }
     // The size of the frame this screen draws into.
-    [[nodiscard]] render::Size frame_size() const noexcept { return wide() ? canvas_ : kScreenSize; }
+    [[nodiscard]] render::Size frame_size() const noexcept {
+        return wide() ? canvas_ : render::Size{kScreenSize.w, frame_rows().height(picture_.h)};
+    }
     // A pixel of the picture in this screen's own coordinates.
     [[nodiscard]] render::Point in_frame(render::Point at) const noexcept {
-        return {at.x - frame_x(), at.y - frame_y()};
+        const FrameRows rows = frame_rows();
+        const bool parted = rows.top > 0 || rows.bottom < kScreenSize.h;
+        return {at.x - frame_x(), parted ? rows.in_screen(at.y, picture_.h) : at.y - frame_y()};
     }
 
 protected:

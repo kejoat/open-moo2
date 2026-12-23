@@ -47,6 +47,9 @@ public:
     }
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
+    // The name plate stays on the upper rail, the buttons on the lower one.
+    [[nodiscard]] FrameRows frame_rows() const noexcept override { return kNamePlateRows; }
     [[nodiscard]] const sim::PicksAgain& state() const noexcept { return state_; }
     [[nodiscard]] std::string_view warning() const noexcept { return warning_; }
 

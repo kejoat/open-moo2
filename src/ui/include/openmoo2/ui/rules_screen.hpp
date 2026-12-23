@@ -62,6 +62,9 @@ public:
     [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
+    // The option list gets the new rows, so the screen draws them all.
+    [[nodiscard]] FrameRows frame_rows() const noexcept override { return {.all = true}; }
     [[nodiscard]] const RulesState& state() const noexcept { return state_; }
     [[nodiscard]] const ListScroller& scroller() const noexcept { return scroller_; }
 
@@ -75,6 +78,9 @@ public:
     // Remake, new game only: a third button (key G) opens the window of the generator's stepped settings (#169).
     void offer_galaxy_settings();
     [[nodiscard]] Language language() const noexcept { return language_; }
+
+protected:
+    void canvas_changed() override;
 
 private:
     Transition click(render::Point p);
@@ -114,15 +120,19 @@ private:
 };
 
 // Layout (screen pixels), shared by the screen and the tests.
-inline constexpr std::size_t kRulesLinesVisible = 18;
+// `rows` = rows of the canvas: the list gets the new ones, the explanation and the buttons stay at the bottom.
+inline constexpr std::size_t kRulesLinesVisible = 18;  // at 480 rows
+[[nodiscard]] std::size_t rules_lines_visible(std::int32_t rows) noexcept;
 inline constexpr std::int32_t kRulesLinePitch = 16;
 // 0 none, 1 all, 2 recommended, 3 custom. Remake has no "All" (an empty rectangle), the others close up.
 [[nodiscard]] render::Rect rules_preset_rect(std::size_t index, sim::RuleMode mode) noexcept;
 [[nodiscard]] render::Rect rules_page_rect(std::size_t index) noexcept;  // 0 bug fixes, 1 rule changes
 [[nodiscard]] render::Rect rules_line_rect(std::size_t visible_line) noexcept;
-[[nodiscard]] render::Rect rules_button_rect(std::size_t index) noexcept;  // 0 back, 1 accept
-[[nodiscard]] render::Rect rules_scroll_rect() noexcept;                   // the bar with its arrows
-[[nodiscard]] render::Rect rules_galaxy_rect() noexcept;                   // the button of the galaxy settings
+[[nodiscard]] render::Rect rules_button_rect(std::size_t index,
+                                             std::int32_t rows = kScreenSize.h) noexcept;  // 0 back, 1 accept
+[[nodiscard]] render::Rect rules_scroll_rect(std::int32_t rows = kScreenSize.h) noexcept;  // the bar with its arrows
+[[nodiscard]] render::Rect rules_galaxy_rect(
+    std::int32_t rows = kScreenSize.h) noexcept;  // the button of the galaxy settings
 
 // The text looks of the console windows (the greens of the custom race screen).
 [[nodiscard]] TextLook rules_option_look(const formats::Vga6Palette& palette, bool taken, bool pointed);

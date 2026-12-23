@@ -31,6 +31,9 @@ public:
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
+    // The name plate stays on the upper rail, the buttons on the lower one.
+    [[nodiscard]] FrameRows frame_rows() const noexcept override { return kNamePlateRows; }
     [[nodiscard]] const std::vector<std::string>& enabled() const noexcept { return enabled_; }
     [[nodiscard]] std::size_t cursor() const noexcept { return cursor_; }
     void set_step(std::size_t setting, std::size_t step);

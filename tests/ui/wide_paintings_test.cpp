@@ -36,25 +36,35 @@ render::Framebuffer8 columns(std::int32_t period) {
 // A screen of 640x480 on a background of colour 3 with a block of colour 9 at (100, 50).
 class Framed final : public ui::Screen {
 public:
-    explicit Framed(std::vector<render::Point>& clicks)
+    explicit Framed(std::vector<render::Point>& clicks, ui::FrameRows rows = {})
         : clicks_(&clicks),
           sides_([](ui::Surface& s) { s.fill(3); },
-                 [](const render::Framebuffer8&, std::int32_t width) { return render::Framebuffer8({width, 480}, 5); },
-                 {{300, 200, 10, 10}}) {}
+                 // Colour 5; the new rows of a taller picture 6.
+                 [](const render::Framebuffer8&, render::Size size) {
+                     render::Framebuffer8 out(size, 5);
+                     out.fill_rect({0, 480, size.w, size.h - 480}, 6);
+                     return out;
+                 }),
+          rows_(rows) {}
     [[nodiscard]] std::string_view name() const noexcept override { return "framed"; }
     ui::Transition handle(const ui::InputEvent& e) override {
         clicks_->push_back(e.pos);
         return ui::Transition::stay();
     }
     void draw(ui::Surface& s) override {
-        s.fill(3);
+        sides_.paint(s);
         s.pixels().fill_rect({100, 50, 20, 20}, 9);
+        s.pixels().fill_rect({0, 0, 640, 2}, 10);
+        s.pixels().fill_rect({0, s.height() - 2, 640, 2}, 11);
     }
     [[nodiscard]] const ui::FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return ui::kPipeFrameCanvas; }
+    [[nodiscard]] ui::FrameRows frame_rows() const noexcept override { return rows_; }
 
 private:
     std::vector<render::Point>* clicks_;
     ui::FrameSides sides_;
+    ui::FrameRows rows_;
 };
 
 }  // namespace
@@ -76,9 +86,8 @@ TEST_CASE("frame sides: the background goes on, what the screen draws and its cl
     REQUIRE(surface.width() == 854);
     CHECK(surface.pixels().at({0, 0}) == 5);
     CHECK(surface.pixels().at({853, 479}) == 5);
-    CHECK(surface.pixels().at({400, 300}) == 5);        // the bare background inside the frame
-    CHECK(surface.pixels().at({107 + 100, 50}) == 9);   // drawn over it
-    CHECK(surface.pixels().at({107 + 305, 205}) == 3);  // a place of the screen's own
+    CHECK(surface.pixels().at({400, 300}) == 5);       // the bare background inside the frame
+    CHECK(surface.pixels().at({107 + 100, 50}) == 9);  // drawn over it
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::mouse_down;
     e.pos = {107 + 110, 60};
@@ -89,8 +98,138 @@ TEST_CASE("frame sides: the background goes on, what the screen draws and its cl
     stack.set_canvas_width(640);
     stack.draw(surface);
     REQUIRE(surface.width() == 640);
-    CHECK(surface.pixels().at({0, 0}) == 3);
+    CHECK(surface.pixels().at({0, 10}) == 3);
     CHECK(surface.pixels().at({100, 50}) == 9);
+}
+
+TEST_CASE("frame rows: 480 rows change nothing, more rows go to the edges or beside the middle", "[ui][tall]") {
+    const ui::FrameRows whole{};
+    const ui::FrameRows parted{.top = 46, .bottom = 440};
+    const ui::FrameRows all{.all = true};
+    for (const std::int32_t picture : {480, 525, 533, 540, 600, 720, 1080}) {
+        CAPTURE(picture);
+        const std::int32_t more = picture - 480;
+        for (const ui::FrameRows& rows : {whole, parted, all}) {
+            bool same = true;
+            bool back = true;
+            for (std::int32_t y = 0; y < rows.height(picture); ++y) {
+                same = same && (picture != 480 || rows.in_picture(y, picture) == y);
+                back = back && rows.in_screen(rows.in_picture(y, picture), picture) == y;
+            }
+            CHECK(same);
+            CHECK(back);  // a click hits what is drawn there
+        }
+        CHECK(whole.in_picture(0, picture) == more / 2);
+        CHECK(parted.in_picture(45, picture) == 45);
+        CHECK(parted.in_picture(46, picture) == 46 + more / 2);
+        CHECK(parted.in_picture(440, picture) == 440 + more);
+        CHECK(all.height(picture) == picture);
+        if (more > 1) {  // the empty space beside the middle belongs to no button at the edges
+            CHECK(parted.in_screen(46, picture) == 46);
+            CHECK(parted.in_screen(439 + more, picture) == 439);
+        }
+    }
+}
+
+TEST_CASE("frame sides: more rows, the pointer follows the parts of the screen", "[ui][tall]") {
+    std::vector<render::Point> clicks;
+    ui::Surface surface;
+    const auto click = [&](ui::ScreenStack& stack, render::Point at) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_down;
+        e.pos = at;
+        stack.handle(e);
+        return clicks.back();
+    };
+    const bool chained = GENERATE(false, true);
+    const auto open = [&](ui::ScreenStack& stack, ui::FrameRows rows) {
+        stack.set_canvas({854, 540});
+        if (chained) {
+            std::vector<ui::ScreenChain::Stage> stages;
+            stages.emplace_back(
+                [&clicks, rows]() -> std::unique_ptr<ui::Screen> { return std::make_unique<Framed>(clicks, rows); });
+            stack.push(std::make_unique<ui::ScreenChain>(std::move(stages)));
+        } else {
+            stack.push(std::make_unique<Framed>(clicks, rows));
+        }
+        stack.draw(surface);
+        REQUIRE(surface.pixels().size() == render::Size{854, 540});
+        CHECK(surface.pixels().at({0, 100}) == 5);
+        CHECK(surface.pixels().at({853, 539}) == 6);
+    };
+    SECTION("the whole screen in the middle") {
+        ui::ScreenStack stack;
+        open(stack, {});
+        CHECK(surface.pixels().at({400, 29}) == 5);
+        CHECK(surface.pixels().at({400, 30}) == 10);
+        CHECK(surface.pixels().at({207, 80}) == 9);
+        CHECK(surface.pixels().at({400, 509}) == 11);
+        CHECK(surface.pixels().at({400, 510}) == 6);
+        CHECK(click(stack, {217, 90}) == render::Point{110, 60});
+    }
+    SECTION("name plate and buttons at the edges") {
+        ui::ScreenStack stack;
+        open(stack, ui::kNamePlateRows);
+        CHECK(surface.pixels().at({400, 0}) == 10);
+        CHECK(surface.pixels().at({207, 79}) == 5);
+        CHECK(surface.pixels().at({207, 80}) == 9);
+        CHECK(surface.pixels().at({400, 539}) == 11);
+        CHECK(click(stack, {217, 1}) == render::Point{110, 1});
+        CHECK(click(stack, {217, 90}) == render::Point{110, 60});
+        CHECK(click(stack, {217, 539}) == render::Point{110, 479});
+    }
+    SECTION("a screen that draws all rows") {
+        ui::ScreenStack stack;
+        open(stack, {.all = true});
+        CHECK(surface.pixels().at({207, 50}) == 9);
+        CHECK(surface.pixels().at({400, 539}) == 11);
+        CHECK(click(stack, {217, 539}) == render::Point{110, 539});
+    }
+}
+
+TEST_CASE("pipe frame: more rows, every new row has its source, the corners stand at the edges", "[ui][tall]") {
+    // A grid with its period of 42 rows, the pipes with a colour per row, braces and cables on the grid below.
+    render::Framebuffer8 bare = columns(42);
+    for (std::int32_t y = 0; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            const bool pipe = x < 39 || x >= 603;
+            bare.put({x, y}, static_cast<std::uint8_t>(pipe ? y % 200 : 1 + (x % 42 + (y % 42) * 5) % 200));
+        }
+    }
+    bare.fill_rect({160, 432, 320, 48}, 250);
+    for (const ui::PipeDevice device : {ui::PipeDevice::plain, ui::PipeDevice::buttons}) {
+        const std::int32_t rail = device == ui::PipeDevice::buttons ? 441 : 443;
+        for (const std::int32_t w : {640, 854, 960, 1280}) {
+            const render::Framebuffer8 wide = ui::make_wide_pipe_frame(bare, w, device);
+            for (const std::int32_t more : {0, 45, 53, 60, 120, 240, 600}) {
+                CAPTURE(w, more, rail);
+                const render::Framebuffer8 tall = ui::make_large_pipe_frame(bare, {w, 480 + more}, device);
+                REQUIRE(tall.size() == render::Size{w, 480 + more});
+                if (more == 0) {
+                    CHECK(std::ranges::equal(tall.pixels(), wide.pixels()));
+                    continue;
+                }
+                std::int32_t wrong = 0;
+                for (std::int32_t y = 0; y < 480 + more; ++y) {
+                    // Pipes: the new rows repeat 227..249 at the left and 198..235 at the right, counted from the cut.
+                    const auto source = [&](std::int32_t cut, std::int32_t length) {
+                        return y < cut ? y : (y >= cut + more ? y - more : cut - 1 - (cut + more - 1 - y) % length);
+                    };
+                    wrong += tall.at({20, y}) == wide.at({20, source(250, 23)}) ? 0 : 1;
+                    wrong += tall.at({w - 1, y}) == wide.at({w - 1, source(236, 38)}) ? 0 : 1;
+                    for (std::int32_t x = 39; x < w - 37; ++x) {
+                        const bool cable = y >= 432 + more && x >= w / 2 - 160 && x < w / 2 + 160;
+                        const std::uint8_t want = y < 100            ? wide.at({x, y})
+                                                  : y >= rail + more ? wide.at({x, y - more})
+                                                  : cable            ? std::uint8_t{250}
+                                                                     : wide.at({x, 100 + (y - 100) % 42});
+                        wrong += tall.at({x, y}) == want ? 0 : 1;
+                    }
+                }
+                CHECK(wrong == 0);
+            }
+        }
+    }
 }
 
 TEST_CASE("pipe frame: the grid goes on without a step, the corners stand at the edges", "[ui][wide]") {
