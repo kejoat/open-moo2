@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The Remake's comforts over the game (#161, comforts.hpp): tooltips, extra keys, quick save and load, jumps to what
+// waits for orders, the question before a turn with forgotten orders.
 #include "openmoo2/app/comforts.hpp"
 
 #include <algorithm>
@@ -45,6 +47,7 @@ constexpr int kMostScreens = 8;  // more screens than ever lie over the map: a s
 
 }  // namespace
 
+// The next colony that builds nothing after `after`, wrapping around.
 std::optional<std::uint16_t> next_idle_colony(const sim::ColoniesListView& view,
                                               std::optional<std::uint16_t> after) noexcept {
     std::optional<std::uint16_t> first;
@@ -62,6 +65,7 @@ std::optional<std::uint16_t> next_idle_colony(const sim::ColoniesListView& view,
     return first;
 }
 
+// The next own fleet in orbit, in star order, after the star `after`.
 std::optional<std::size_t> next_idle_fleet(const sim::GalaxyView& view, std::uint16_t viewer,
                                            std::optional<std::uint16_t> after) noexcept {
     std::optional<std::size_t> next;
@@ -81,6 +85,7 @@ std::optional<std::size_t> next_idle_fleet(const sim::GalaxyView& view, std::uin
     return next ? next : first;
 }
 
+// What the turn-end question says; empty when nothing was forgotten.
 std::string forgotten_orders(const Session& session) {
     if (!session.save || !session.rules) {
         return {};
@@ -115,6 +120,7 @@ std::string forgotten_orders(const Session& session) {
     return text;
 }
 
+// The question before the turn (comfort setting); empty = end the turn now.
 std::optional<ui::Transition> ask_before_turn(Session& session, ui::GalaxyMapScreen& map) {
     if (std::exchange(session.turn_confirmed, false) || !session.comforts.turn_warning || !session.assets) {
         return std::nullopt;
@@ -133,6 +139,7 @@ std::optional<ui::Transition> ask_before_turn(Session& session, ui::GalaxyMapScr
     auto answer = [&session, &map](bool yes) {
         if (yes) {
             map.set_start_prompt([&session](ui::GalaxyMapScreen& self) {
+                OPENMOO2_LOG_DEBUG("app", "turn confirmed although orders are forgotten");
                 session.turn_confirmed = true;
                 ui::Transition next = self.press_turn();
                 session.turn_confirmed = false;
@@ -144,6 +151,7 @@ std::optional<ui::Transition> ask_before_turn(Session& session, ui::GalaxyMapScr
                                                                        ui::box_text_base(ui::kQuestionKindBase, 0)));
 }
 
+// Parsecs of every star to the nearest own colony.
 std::vector<std::int16_t> own_colony_distances(const Session& session) {
     if (!session.save || !session.rules) {
         return {};
@@ -171,6 +179,7 @@ Comforts::Comforts(const Options& options, Session& session, ui::ScreenStack& st
     layer_.set_source([this](render::Point at) { return tooltip(at); });
 }
 
+// The colonies list of the current save, computed again when the save changes.
 const sim::ColoniesListView* Comforts::colonies() {
     if (!session_.save || !session_.rules) {
         return nullptr;
@@ -187,6 +196,7 @@ const sim::ColoniesListView* Comforts::colonies() {
     return colonies_ ? &*colonies_ : nullptr;
 }
 
+// The tooltip of the top screen at a point of the picture; empty = none.
 std::string Comforts::tooltip(render::Point at) {
     if (!settings_.comforts.tooltips || stack_.finished() || stack_.empty() || stack_.fading()) {
         return {};
@@ -228,6 +238,7 @@ void Comforts::message(std::string_view english, std::string_view german) {
     layer_.message(std::string{text});
 }
 
+// A key or click during a run of turns stops it.
 bool Comforts::interrupt_run() {
     if (!session_.run.active || stack_.empty() || stack_.finished()) {
         return false;
@@ -239,6 +250,7 @@ bool Comforts::interrupt_run() {
     return true;
 }
 
+// The extra keys; true = used up here.
 bool Comforts::key(const ui::InputEvent& event) {
     layer_.dismiss();
     if (event.type == ui::InputEvent::Type::key_down && interrupt_run()) {
@@ -251,10 +263,12 @@ bool Comforts::key(const ui::InputEvent& event) {
     if (!action) {
         return false;
     }
+    OPENMOO2_LOG_DEBUG("app", "comforts: action {} on screen '{}'", static_cast<int>(*action), stack_.top()->name());
     run(*action);
     return true;
 }
 
+// Mouse events: tooltips; true = not for the screens.
 bool Comforts::mouse(const ui::InputEvent& event) {
     if (event.type == ui::InputEvent::Type::mouse_move) {
         if (settings_.comforts.tooltips) {
@@ -273,6 +287,7 @@ bool Comforts::mouse(const ui::InputEvent& event) {
            ui::is_wheel_list(stack_.top()->name());
 }
 
+// What each extra key does.
 void Comforts::run(ui::ComfortAction action) {
     switch (action) {
         case ui::ComfortAction::help:
@@ -376,6 +391,7 @@ void Comforts::open_book() {
                                                          : ui::Transition::push(std::move(*screen)));
 }
 
+// The list of the extra keys.
 void Comforts::open_help() {
     auto art = session_.assets ? ui::load_notice_box_art(*session_.assets)
                                : Unexpected<std::string>{std::string{"no data folder is open"}};
@@ -387,6 +403,7 @@ void Comforts::open_help() {
                                                     settings_.keys));
 }
 
+// Closes the main screens with Escape until the galaxy map is on top; nullptr when one stays open.
 ui::Screen* Comforts::back_to_map() {
     ui::InputEvent escape;
     escape.key = ui::Key::escape;
@@ -407,6 +424,7 @@ ui::Screen* Comforts::back_to_map() {
     return nullptr;
 }
 
+// Goes to another main screen from any of them.
 void Comforts::open(ui::ComfortAction action) {
     if (stack_.top()->name() == ui::screen_of(action) || back_to_map() == nullptr) {
         return;
@@ -442,6 +460,7 @@ void Comforts::quick_save() {
     const std::filesystem::path path = quick_save_path(options_, session_);
     if (path.empty()) {
         message("No folder for quick saves (--save-dir)", "Kein Ordner für Schnellspeicherungen (--save-dir)");
+        OPENMOO2_LOG_DEBUG("app", "quick save refused: no folder");
         return;
     }
     if (const std::string error = write_quick_save(session_, path); !error.empty()) {
@@ -454,6 +473,7 @@ void Comforts::quick_save() {
     message("Game saved", "Spiel gespeichert");
 }
 
+// Loads the quick save after a question; the load itself runs in the next tick().
 void Comforts::ask_quick_load() {
     const std::filesystem::path path = quick_save_path(options_, session_);
     std::error_code ec;
@@ -483,6 +503,7 @@ void Comforts::ask_quick_load() {
     stack_.push(std::make_unique<ui::ConfirmBoxScreen>(
         std::move(*art), fonts(), render::utf8_to_font_text(text),
         [this, path](bool yes) {
+            OPENMOO2_LOG_DEBUG("app", "quick load of {}: yes={}", log::path_str(path), yes);
             if (yes) {
                 load_now_ = path;
             }
@@ -490,6 +511,7 @@ void Comforts::ask_quick_load() {
         ui::box_text_base(ui::kQuestionKindBase, 0)));
 }
 
+// Ctrl+Z: takes the last order back where that is safe.
 void Comforts::take_back_order() {
     const ui::Screen* top = stack_.top();
     // Colonists in the hand are not put down anywhere yet: nothing changes under them.
@@ -506,14 +528,17 @@ void Comforts::take_back_order() {
     }
     const bool german = session_.language == Language::german;
     if (const auto what = session_.undo.take_back(session_)) {
+        OPENMOO2_LOG_INFO("app", "order taken back ({})", undo_what_text(*what, false));
         const std::string_view thing = undo_what_text(*what, german);
         message(std::format("Taken back: {}", undo_what_text(*what, false)),
                 std::format("Zurückgenommen: {}", german ? thing : undo_what_text(*what, true)));
         return;
     }
+    OPENMOO2_LOG_DEBUG("app", "nothing to take back: {}", undo_end_text(session_.undo.end(), false));
     message(undo_end_text(session_.undo.end(), false), undo_end_text(session_.undo.end(), true));
 }
 
+// The build screen of the next idle colony.
 void Comforts::jump_to_colony() {
     if (!session_.save || !session_.rules) {
         return;
@@ -537,6 +562,7 @@ void Comforts::jump_to_colony() {
     stack_.push(std::move(*screen));
 }
 
+// The panel of the next fleet in orbit.
 void Comforts::jump_to_fleet() {
     auto* map = dynamic_cast<ui::GalaxyMapScreen*>(back_to_map());
     if (map == nullptr) {
@@ -551,6 +577,7 @@ void Comforts::jump_to_fleet() {
     stack_.request(map->open_fleet(*icon));
 }
 
+// Colony marks at the stars of the map (overlays).
 void Comforts::refresh_star_marks() {
     const bool wanted = settings_.overlays.colony_state || settings_.overlays.production;
     auto* map = wanted && !stack_.empty() ? dynamic_cast<ui::GalaxyMapScreen*>(stack_.top()) : nullptr;
@@ -590,6 +617,7 @@ void Comforts::tick() {
             return;
         }
         last_colony_.reset();
+        OPENMOO2_LOG_INFO("app", "quick load of {} done", log::path_str(path));
         last_fleet_star_.reset();
         stack_.reset(std::move(*map));
         message("Game loaded", "Spiel geladen");

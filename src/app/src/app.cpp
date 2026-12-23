@@ -1442,9 +1442,9 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     if (!session.save || !session.assets) {
         return ui::Transition::stay();
     }
+    OPENMOO2_LOG_DEBUG("app", "open_fleet_panel: icon {} of player {}", icon, session.viewer);
     auto view = save::to_fleet_panel_view(*session.save, session.viewer, icon, name);
     if (!view) {
-        OPENMOO2_LOG_DEBUG("app", "open_fleet_panel: icon {} of player {}", icon, session.viewer);
         OPENMOO2_LOG_WARN("app", "fleet panel: {}", view.error().message);
         return ui::Transition::stay();
     }
@@ -1996,9 +1996,9 @@ void reopen_panel(Session& session, const std::string& name, ui::GalaxyMapScreen
     const auto left =
         std::ranges::find_if(fleet, [&](std::uint16_t slot) { return session.save->ships[slot].mode <= kLastMapMode; });
     if (left == fleet.end()) {
+        OPENMOO2_LOG_TRACE("app", "reopen_panel: none of {} ships left", fleet.size());
         return;
     }
-    OPENMOO2_LOG_TRACE("app", "reopen_panel: none of {} ships left", fleet.size());
     map.set_start_prompt([&session, name, anchor, place, slot = *left](ui::GalaxyMapScreen& self) -> ui::Transition {
         const auto icon = save::fleet_of_slot(*session.save, self.view(), slot);
         ui::Transition panel = icon ? open_fleet_panel(session, name, self, *icon, anchor) : ui::Transition::stay();
@@ -3647,12 +3647,12 @@ sim::HallOfFame load_hall(const Session& session) {
     }
     std::ifstream in(session.hall_file, std::ios::binary);
     if (!in) {
+        OPENMOO2_LOG_DEBUG("app", "no hall of fame file yet: {}", log::path_str(session.hall_file));
         return hall;
     }
     const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), {}};
     auto parsed = sim::HallOfFame::parse(bytes);
     if (!parsed) {
-        OPENMOO2_LOG_DEBUG("app", "no hall of fame file yet: {}", log::path_str(session.hall_file));
         OPENMOO2_LOG_WARN("app", "'{}' is ignored: {}", log::path_str(session.hall_file), parsed.error());
         return hall;
     }
@@ -3666,6 +3666,7 @@ void save_hall(const Session& session, const sim::HallOfFame& hall) {
     }
     std::error_code ec;
     std::filesystem::create_directories(session.hall_file.parent_path(), ec);
+    OPENMOO2_LOG_DEBUG("app", "writing the hall of fame to {}", log::path_str(session.hall_file));
     const std::vector<std::uint8_t> bytes = hall.serialize();
     std::ofstream out(session.hall_file, std::ios::binary | std::ios::trunc);
     out.write(reinterpret_cast<const char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
@@ -3673,7 +3674,6 @@ void save_hall(const Session& session, const sim::HallOfFame& hall) {
     if (!out) {
         OPENMOO2_LOG_WARN("app", "hall of fame: cannot write '{}'", log::path_str(session.hall_file));
     }
-    OPENMOO2_LOG_DEBUG("app", "hall of fame written to {}", log::path_str(session.hall_file));
 }
 
 }  // namespace
