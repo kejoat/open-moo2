@@ -868,6 +868,9 @@ For a player:
 - Undefined bytes: the AI defence planner reads stack leftovers (U13): 2 of the recorded turns differ for that reason only.
 - Not rules: header 0x42 at the first save (slot text); leftovers in free ship records (status 5); the scratch design slot.
 - Audiences draw random numbers with every picture of the ambassador: orders with an audience cannot be compared byte for byte by clicks.
+- Opening an audience (#458, *verified* 2026-12-23): draws rnd(3), rnd(w), rnd(150), rnd(w) with the full menu, also in a war; rnd(3), rnd(w), rnd(w) with
+  the restricted menu (race pick +0x8B2 at either empire) or when the empire refuses to talk. Submenus, pickers, cancel and good bye draw nothing. So
+  opening and leaving an audience already changes later chance results.
 - 17 of 189 recorded turns differ in the step test in step 25 only: the reference's own answers in battles are others; the whole turn is equal.
 - AUTO BUILD: the flag (colony +0x129) makes the production step call the planner of the computer empires for a colony whose queue holds only
   housing / trade goods or ran empty. A repeat marker behind a building ends when the colony cannot build it again. Oracle (40 edited saves).
@@ -1120,6 +1123,11 @@ and 283 attack cases, 0 mismatches). All recorded cases run against the remake w
 ([`docs/tools/reference-suite.md`](../docs/tools/reference-suite.md)) before every merge.
 
 ## New game (#135, [`docs/re/new-game.md`](../docs/re/new-game.md))
+
+**Opening of the main menu** (#438, #473, 1.31 EN, 2026-12-23): at the start of the program the monitor swings in for 2.7 seconds; space, Escape or a click
+ends that, M goes straight to multi player (*verified*); C, S, L, H, Q skip it too (code). S instead of N is a slip of the original: N works only when
+the menu stands still (*verified*). The credits begin again at every return to the menu; hall of fame fades out and out, continue out and in
+(*verified*). Code: menu 0x816F2, opening 0x80DB4, its flag 0x192005. `MAINMENU.LBX` 1 = bare painting, 2 = finished menu, 21 = the one for the load list.
 
 *Verified 2026-12-15* (1.31-en, headless; 14 captures equal the remake pixel for pixel): main menu, new-game options
 and race selection. Options: a left click on a picture cycles forward and wraps, a right click does nothing; the
@@ -1395,6 +1403,8 @@ research booked is 152 (150 with current values). Open: the messages when attack
 
 *Verified* by recordings unless marked; `docs/re/tactical-animations.md`.
 
+- Cloaked enemy ship under the pointer (#470, 1.31 EN, cloak byte +0x40 set to 0, 1 and 4): pointer picture, target window and lit weapon lines are the same
+  as for a visible one, and SCAN (data window opened in state 4 only) shows all its data. State 4 changes only the map: thin outlines in the player's own turn.
 - A monster that takes a ship opens a message box (0x29790, message 0x4C + the ship's name). Its turn goes on after CLOSE and ends with one more picture (word 0x19194C).
 - Fighters of side 8 are entries 64..79 of the fighter archive, first type only (0x4a263..0x4a338).
 - Monster bars: both whole, then the lost ends of the lower one, then of the upper one.
