@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -30,6 +31,8 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "replay"; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    // As large as the map it shows.
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return ui::kMapLargestCanvas; }
     ui::Transition handle(const ui::InputEvent& event) override;
     ui::Transition tick() override;
     void draw(ui::Surface& surface) override;

@@ -94,13 +94,13 @@ std::optional<ui::Transition> open_colony_at_once(Session& session, std::size_t 
 
 // Opens a window with the growing frame when "expanding help" is on.
 ui::Transition grow_open(const Session& session, render::Point from, render::Rect box, ui::Transition opened,
-                         std::int32_t frame_shift) {
+                         render::Point frame_shift) {
     if (!session.options.expanding_help || opened.kind != ui::Transition::Kind::push || !opened.next || !session.save) {
         return opened;
     }
     auto frame =
         std::make_unique<ui::GrowingBoxScreen>(from, box, session.save->header.rng_seed, std::move(opened.next));
-    frame->set_frame_shift(frame_shift);
+    frame->set_frame_shift(frame_shift.x, frame_shift.y);
     return ui::Transition::push(std::move(frame));
 }
 

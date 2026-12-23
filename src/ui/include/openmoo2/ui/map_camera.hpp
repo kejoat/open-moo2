@@ -26,10 +26,12 @@ struct MapExtent {
     std::int32_t width = 0;  // galaxy units
     std::int32_t height = 0;
     std::uint16_t whole_scale = 0;  // the scale that shows everything
+    std::uint16_t saved_scale = 0;  // the same at 640x480, from the save; 0 = whole_scale
 };
 
 // The scale that shows the whole galaxy in this window: `whole_scale` for the original's shape, for a wide galaxy
-// (#432) the closest one at which its width and height fit, so that it fills a wide window.
+// (#432) the closest one at which its width and height fit, so that it fills a wide window. On a canvas with more than
+// 480 rows the original's shape is shown at the closest of the original's scales at which it fits (#503).
 [[nodiscard]] std::uint16_t whole_scale_for(const MapExtent& extent, const MapLayout& layout) noexcept;
 
 // The scale the camera shows; never further away than the whole galaxy (a window that became wider may show it closer).

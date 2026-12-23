@@ -52,7 +52,7 @@ Transition MapZoomScreen::handle(const InputEvent& event) {
         default:
             break;
     }
-    const render::ClipRect area = MapLayout::for_width(canvas_width()).area();
+    const render::ClipRect area = MapLayout::for_canvas({canvas_width(), canvas_height()}).area();
     if (click && event.button == MouseButton::left && event.pos.x >= area.x1 && event.pos.x <= area.x2 &&
         event.pos.y >= area.y1 && event.pos.y <= area.y2) {
         OPENMOO2_LOG_DEBUG("ui", "zoom: into the frame, step {}", map_.zoom_step());

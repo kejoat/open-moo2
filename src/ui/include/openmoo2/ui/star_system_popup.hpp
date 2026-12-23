@@ -241,7 +241,9 @@ public:
     [[nodiscard]] render::Point origin() const noexcept { return origin_; }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "star-system-popup"; }
-    [[nodiscard]] ScreenHelp help() const override { return help::map_popup(canvas_width(), frame_x()); }
+    [[nodiscard]] ScreenHelp help() const override {
+        return help::map_popup({canvas_width(), canvas_height()}, {frame_x(), frame_y()});
+    }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {

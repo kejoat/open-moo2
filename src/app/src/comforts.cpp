@@ -212,7 +212,7 @@ std::string Comforts::tooltip(render::Point at) {
             return ui::fleet_tooltip(map->view().fleets[*icon], session_.viewer, session_.language);
         }
         const auto& values = map->view().values;
-        return values ? ui::map_panel_tooltip(at, width_, *values, session_.language) : std::string{};
+        return values ? ui::map_panel_tooltip(at, picture_, *values, session_.language) : std::string{};
     }
     if (const auto* log = dynamic_cast<const ui::MessageLogScreen*>(top)) {
         return log->tooltip(at);
@@ -629,7 +629,7 @@ void Comforts::tick() {
 }
 
 void Comforts::draw(ui::Surface& surface) {
-    width_ = surface.pixels().size().w;
+    picture_ = surface.pixels().size();
     layer_.draw(surface);
 }
 

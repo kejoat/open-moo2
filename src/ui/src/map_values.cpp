@@ -36,7 +36,7 @@ constexpr std::uint8_t kNegativeOutline = 73;
 // Prints the values of the map's right panel.
 class Writer {
 public:
-    Writer(Surface& surface, const render::FontSet& fonts, std::uint8_t pulse, std::int32_t shift)
+    Writer(Surface& surface, const render::FontSet& fonts, std::uint8_t pulse, render::Point shift)
         : surface_(surface), fonts_(fonts), glow_(pulse * 4 / 7), shift_(shift) {}
 
     // The colour slots depend on the font: slot 0 has its own colour, in the fonts 2 and 3 slot 2 is one step above it.
@@ -65,7 +65,7 @@ public:
     }
     [[nodiscard]] std::int32_t height(std::size_t font) const { return fonts_.faces[font].height; }
     void left(const render::TextStyle& s, std::int32_t x, std::int32_t y, std::string_view text) {
-        render::draw_text(surface_.pixels(), fonts_, s, {x + shift_, y}, text, nullptr);
+        render::draw_text(surface_.pixels(), fonts_, s, {x + shift_.x, y + shift_.y}, text, nullptr);
     }
     void centred(const render::TextStyle& s, std::int32_t y, std::string_view text) {
         left(s, kCentre - width(s, text) / 2, y, text);
@@ -87,7 +87,7 @@ private:
     Surface& surface_;
     const render::FontSet& fonts_;
     std::int32_t glow_;
-    std::int32_t shift_;
+    render::Point shift_;
 };
 
 // A value with its sign; a text with its number filled in.
@@ -224,7 +224,7 @@ std::uint8_t value_pulse(std::uint32_t steps) noexcept {
 
 // Treasury and income, command points, food, freighters and research.
 render::TextStyle draw_map_values(Surface& surface, const render::FontSet& fonts, const MapValueTexts& texts,
-                                  const sim::MapValues& v, std::uint8_t pulse, std::int32_t shift) {
+                                  const sim::MapValues& v, std::uint8_t pulse, render::Point shift) {
     Writer w(surface, fonts, pulse, shift);
     const auto fitted = [&](const std::string& text, bool negative) {
         return w.style(fit_value_text(fonts, text, 1), negative);

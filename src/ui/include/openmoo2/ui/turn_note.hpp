@@ -14,6 +14,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -48,6 +49,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "turn-note"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kMapLargestCanvas; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {

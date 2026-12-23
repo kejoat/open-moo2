@@ -112,7 +112,7 @@ private:
     const ComfortSettings& settings_;
     ui::ComfortLayer layer_{};
     std::shared_ptr<const render::FontSet> fonts_{};
-    std::int32_t width_ = 640;              // of the last drawn picture: the map's panel sits at its right border
+    render::Size picture_{640, 480};        // of the last drawn picture: the map's panel sits at its right border
     const ui::Screen* last_top_ = nullptr;  // the tooltip belongs to this screen
     std::shared_ptr<const save::SaveFile> colonies_of_{};
     std::optional<sim::ColoniesListView> colonies_{};

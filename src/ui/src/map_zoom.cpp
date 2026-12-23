@@ -133,7 +133,7 @@ MapZoomView recentred(const MapZoomView& view, render::Point pointer, const MapE
 
 // Darkens the map outside the rectangle and draws its moving frame.
 void draw_zoom_frame(Surface& surface, const render::ClipRect& frame, std::uint8_t phase) {
-    const render::ClipRect area = MapLayout::for_width(surface.width()).area();
+    const render::ClipRect area = MapLayout::for_canvas(surface.pixels().size()).area();
     surface.clear_clip();
     const formats::Vga6Palette& palette = surface.palette();
     const ColourFinder finder(palette);

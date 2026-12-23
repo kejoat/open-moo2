@@ -56,10 +56,10 @@ struct ValueFit {
 inline constexpr std::uint8_t kValuePulseTop = 8;
 [[nodiscard]] std::uint8_t value_pulse(std::uint32_t steps) noexcept;
 
-// Draws the values with the original's fonts, colours and places; `shift` moves them to the right (a wider canvas).
+// Draws the values with the original's fonts, colours and places; `shift` moves them with the boxes (a larger canvas).
 // Returns the style of the last text (the research box's lowest line): the original's freighter box prints its own text
 // in whatever style was used last.
 render::TextStyle draw_map_values(Surface& surface, const render::FontSet& fonts, const MapValueTexts& texts,
-                                  const sim::MapValues& values, std::uint8_t pulse = 0, std::int32_t shift = 0);
+                                  const sim::MapValues& values, std::uint8_t pulse = 0, render::Point shift = {});
 
 }  // namespace openmoo2::ui

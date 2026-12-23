@@ -41,8 +41,8 @@ struct TutorialLive {
     std::size_t rows = 0;                     // empires of the race screen, colonies of the colonies list
 };
 
-// What `screen` (ui::Screen::name) needs free in a picture of `width` columns.
-[[nodiscard]] TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& live, std::int32_t width);
+// What `screen` (ui::Screen::name) needs free in a picture of this size.
+[[nodiscard]] TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& live, render::Size picture);
 
 // The words on the box's buttons; `last`: only the one that closes it.
 [[nodiscard]] std::vector<std::string> tutorial_button_labels(bool german, bool last);
@@ -70,9 +70,9 @@ struct TutorialLayout {
                                                             const TutorialKeep& keep, render::Size screen,
                                                             std::size_t buttons, std::size_t turn);
 
-// A part of one of the original's screens, in that screen's coordinates on a canvas of `width` columns; nullopt for
+// A part of one of the original's screens, in that screen's coordinates on a canvas of this size; nullopt for
 // the places that depend on the game (a star, a fleet) and for `none`.
-[[nodiscard]] std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, std::int32_t width);
+[[nodiscard]] std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, render::Size canvas);
 
 // The tutorial's box above all screens.
 class TutorialLayer {

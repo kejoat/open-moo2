@@ -20,7 +20,7 @@ namespace openmoo2::app {
 // A box that opens over the map: with the switch for growing boxes on a frame grows from `from` to `box` first (both in
 // the box's own 640 x 480 frame). Without the switch, or when nothing opens, `opened` as it is.
 [[nodiscard]] ui::Transition grow_open(const Session& session, render::Point from, render::Rect box,
-                                       ui::Transition opened, std::int32_t frame_shift);
+                                       ui::Transition opened, render::Point frame_shift);
 
 // The box of `opened` without the growing frame: a box that comes back after an order does not grow again.
 [[nodiscard]] ui::Transition box_at_once(ui::Transition opened);

@@ -72,11 +72,45 @@ std::vector<Insert> inserts(std::int32_t extra, std::int32_t y) {
     return out;
 }
 
+// The parts of the picture with cuts of their own for new rows, by the original's first column of each.
+constexpr std::int32_t kWindowColumn = 22;        // the map window, right of the left border
+constexpr std::int32_t kRailColumn = 526;         // the rail between map window and right panel
+constexpr std::int32_t kBoxesColumn = 543;        // the five boxes of the right panel
+constexpr std::int32_t kRightBorderColumn = 625;  // the right border
+
+// Where the part with the original's column `x` takes `rows` new rows. The boxes of the panel stay together in the
+// middle: the dark space above them and the one below share the rows. Everything below row 430 moves down by all.
+std::vector<RowInsert> row_inserts(std::int32_t x, std::int32_t rows) {
+    if (x < kWindowColumn) {
+        return {{390, 350, 390, rows}};
+    }
+    if (x < kRailColumn) {
+        return {{400, 380, 400, rows}};  // the picture is transparent here
+    }
+    if (x < kBoxesColumn) {
+        return {{299, 287, 299, rows}};
+    }
+    if (x < kRightBorderColumn) {
+        return {{44, 43, 44, rows / 2}, {420, 420, 421, rows - rows / 2}};
+    }
+    return {{430, 405, 430, rows}};
+}
+
+// Where the 480 rows of a box's frame start for a star at row `at`. The star's box leaves the rows 22..147 of its frame
+// free (it then stands at the bottom) or 296..421 (at the top). The star takes the place that is nearer to being free,
+// with its name, which stands below it.
+std::int32_t box_frame_top(std::int32_t at, std::int32_t room) noexcept {
+    constexpr std::int32_t kStarAbove = 120;
+    constexpr std::int32_t kStarBelow = 315;
+    const bool box_below = at - room - kStarAbove <= std::max(kStarBelow - at, 0);
+    return std::clamp(at - (box_below ? kStarAbove : kStarBelow), 0, room);
+}
+
 }  // namespace
 
-// The layout for a canvas width, even and not below the original's.
-MapLayout MapLayout::for_width(std::int32_t canvas_width) noexcept {
-    return {.width = std::max(canvas_width / 2 * 2, kScreenSize.w)};
+// The layout for a canvas, its width even, neither side below the original's.
+MapLayout MapLayout::for_canvas(render::Size canvas) noexcept {
+    return {.width = std::max(canvas.w / 2 * 2, kScreenSize.w), .height = std::max(canvas.h, kScreenSize.h)};
 }
 
 // How far a point of the original moves right in the wide frame.
@@ -99,10 +133,25 @@ std::int32_t MapLayout::shift(render::Point at) const noexcept {
     return moved;
 }
 
+render::Point MapLayout::moved(render::Point at) const noexcept {
+    return {at.x + shift(at), at.y + row_shift(row_inserts(at.x, extra_rows()), at.y)};
+}
+
 render::Rect MapLayout::place(render::Rect r) const noexcept {
     const std::int32_t left = shift({r.x, r.y});
     const std::int32_t right = shift({r.x + r.w - 1, r.y});
-    return {r.x + left, r.y, r.w + right - left, r.h};
+    // The part of the picture the rectangle belongs to is the one of its middle.
+    return tall_rect({r.x + left, r.y, r.w + right - left, r.h}, row_inserts(r.x + r.w / 2, extra_rows()));
+}
+
+std::vector<PictureZone> MapLayout::zones() const {
+    const std::int32_t rows = extra_rows();
+    const std::int32_t e = extra();
+    return {{0, kWindowColumn, row_inserts(0, rows)},
+            {kWindowColumn, kRailColumn + e, row_inserts(kWindowColumn, rows)},
+            {kRailColumn + e, kBoxesColumn + e, row_inserts(kRailColumn, rows)},
+            {kBoxesColumn + e, kRightBorderColumn + e, row_inserts(kBoxesColumn, rows)},
+            {kRightBorderColumn + e, width, row_inserts(kRightBorderColumn, rows)}};
 }
 
 // For each wide column of a row the source column, -1 for none.
@@ -125,7 +174,7 @@ std::vector<std::int32_t> MapLayout::columns(std::int32_t y) const {
     return out;
 }
 
-// The frame picture stretched to the wide canvas, with its transparency.
+// The frame picture continued to the layout's columns, then to its rows, with its transparency.
 WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout, render::Point corner) {
     // A pixel is transparent when two drawings over different grounds differ there.
     render::Framebuffer8 on_zero(kScreenSize, 0);
@@ -133,9 +182,8 @@ WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout, 
     render::draw_sprite(on_zero, frame, corner, &kWholeScreen);
     render::draw_sprite(on_one, frame, corner, &kWholeScreen);
     WideFrame out;
-    out.width = layout.width;
     out.pixels.resize({layout.width, kScreenSize.h});
-    out.opaque.assign(out.pixels.pixels().size(), 0);
+    render::Framebuffer8 opaque(out.pixels.size(), 0);
     for (std::int32_t y = 0; y < kScreenSize.h; ++y) {
         const auto zero = on_zero.row(y);
         const auto one = on_one.row(y);
@@ -147,9 +195,15 @@ WideFrame make_wide_frame(const render::Sprite& frame, const MapLayout& layout, 
             }
             const auto c = static_cast<std::size_t>(from[x]);
             to[x] = zero[c];
-            out.opaque[static_cast<std::size_t>(y) * to.size() + x] = zero[c] == one[c] ? 1 : 0;
+            opaque.row(y)[x] = zero[c] == one[c] ? 1 : 0;
         }
     }
+    if (layout.extra_rows() > 0) {
+        const std::vector<PictureZone> zones = layout.zones();
+        out.pixels = make_tall_picture(out.pixels, zones, layout.height);
+        opaque = make_tall_picture(opaque, zones, layout.height);
+    }
+    out.opaque.assign(opaque.pixels().begin(), opaque.pixels().end());
     return out;
 }
 
@@ -194,19 +248,16 @@ void draw_wide_frame(render::Framebuffer8& fb, const WideFrame& frame) noexcept 
     }
 }
 
-// Where the original's 640 columns go on a wide map so that a star's box stays free.
-std::int32_t map_frame_shift(std::int32_t canvas_width, std::int32_t star_x) noexcept {
+// Where the original's 640x480 go on a larger map so that a star's box leaves the star free.
+render::Point map_frame_shift(render::Size canvas, render::Point star) noexcept {
     // The boxes stand at the right end of the original's map window for a star in its left half and at the left end
     // otherwise (popup_origin, fleet_panel_layout). The widest box leaves the columns 22..179 or 370..527 free.
     constexpr std::int32_t kStarLeft = 150;
     constexpr std::int32_t kStarRight = 400;
-    const std::int32_t room = canvas_width - kScreenSize.w;
-    if (room <= 0) {
-        return 0;
-    }
-    const bool box_right = star_x - kStarLeft <= room;
-    const std::int32_t left = std::clamp(star_x - (box_right ? kStarLeft : kStarRight), 0, room);
-    return left - frame_left(canvas_width, 0);
+    const render::Size room{std::max(canvas.w - kScreenSize.w, 0), std::max(canvas.h - kScreenSize.h, 0)};
+    const std::int32_t star_column = star.x - kStarLeft <= room.w ? kStarLeft : kStarRight;
+    return {std::clamp(star.x - star_column, 0, room.w) - frame_left(canvas.w, 0),
+            box_frame_top(star.y, room.h) - frame_top(canvas.h, 0)};
 }
 
 }  // namespace openmoo2::ui

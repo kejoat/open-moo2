@@ -76,7 +76,7 @@ TEST_CASE("settings: a box that comes back after an order does not grow again", 
     REQUIRE(app::open_galaxy_map(g.options, g.session).has_value());
     const auto open = [&g] {
         return app::grow_open(g.session, {100, 100}, {180, 148, 347, 273},
-                              ui::Transition::push(std::make_unique<ui::TurnNoteScreen>(nullptr, nullptr)), 0);
+                              ui::Transition::push(std::make_unique<ui::TurnNoteScreen>(nullptr, nullptr)), {});
     };
     g.session.options.expanding_help = false;
     CHECK(open().next->name() == "turn-note");

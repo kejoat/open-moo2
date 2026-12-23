@@ -95,7 +95,7 @@ std::vector<Named> all_tables() {
     sim::FleetPanelView view;
     view.ships.resize(4);
     view.outpost = view.colonize = view.engage = view.transport = view.attack = true;
-    out.emplace_back("fleet panel", help::fleet_panel(ui::fleet_panel_layout(view, {100, 100}), 640, 0));
+    out.emplace_back("fleet panel", help::fleet_panel(ui::fleet_panel_layout(view, {100, 100}), {640, 480}, {0, 0}));
     return out;
 }
 
@@ -161,7 +161,7 @@ TEST_CASE("help areas: the lists of the ship design answer below their lines", "
 TEST_CASE("help areas: the plates of the map move with the canvas", "[ui][help]") {
     for (std::int32_t width = 640; width <= 1280; width += 2) {
         INFO("canvas " << width);
-        const ui::ScreenHelp help = ui::help::galaxy_map(width);
+        const ui::ScreenHelp help = ui::help::galaxy_map({width, 480});
         for (const ui::HelpArea& a : help.areas) {
             CHECK(a.x1 >= 0);
             CHECK(a.x2 < width);
@@ -169,7 +169,7 @@ TEST_CASE("help areas: the plates of the map move with the canvas", "[ui][help]"
         CHECK(help.record_at({width - 60, 80}) == 286U);  // the first plate of the right panel
         // A box whose frame is centred sees the same plates from its own corner.
         const std::int32_t frame = (width - 640) / 2;
-        CHECK(ui::help::map_popup(width, frame).record_at({width - 60 - frame, 80}) == 286U);
+        CHECK(ui::help::map_popup({width, 480}, {frame, 0}).record_at({width - 60 - frame, 80}) == 286U);
     }
 }
 

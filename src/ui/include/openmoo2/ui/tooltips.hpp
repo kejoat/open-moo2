@@ -20,9 +20,9 @@ namespace openmoo2::ui {
 
 struct ColoniesListState;
 
-// The galaxy map's five pictures at the right border of a canvas `width` pixels wide: money, command points, food,
+// The galaxy map's five pictures at the right border of a canvas: money, command points, food,
 // freighters, research. The numbers are the ones the panel itself shows (GalaxyView::values).
-[[nodiscard]] std::string map_panel_tooltip(render::Point at, std::int32_t width, const sim::MapValues& values,
+[[nodiscard]] std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::MapValues& values,
                                             Language language);
 // A fleet icon of the galaxy map: whose, how many ships the viewer sees and the turns left of a moving one.
 [[nodiscard]] std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, Language language);

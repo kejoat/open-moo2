@@ -71,11 +71,11 @@ inline constexpr std::int16_t kAudience = 694;  // the whole scene while an answ
 [[nodiscard]] ScreenHelp custom_race();
 [[nodiscard]] ScreenHelp game_menu(GameMenuPage page, bool over_main_menu);
 
-// The map in canvas coordinates: the plates of the frame move with a wider canvas.
-[[nodiscard]] ScreenHelp galaxy_map(std::int32_t canvas_width = 640);
-// The same for a box over the map whose own frame starts at canvas column `frame_x`, and with the fleet box.
-[[nodiscard]] ScreenHelp map_popup(std::int32_t canvas_width, std::int32_t frame_x);
-[[nodiscard]] ScreenHelp fleet_panel(const FleetPanelLayout& box, std::int32_t canvas_width, std::int32_t frame_x);
+// The map in canvas coordinates: the plates of the frame move with a larger canvas.
+[[nodiscard]] ScreenHelp galaxy_map(render::Size canvas = {640, 480});
+// The same for a box over the map whose own frame starts at the canvas pixel `frame`, and with the fleet box.
+[[nodiscard]] ScreenHelp map_popup(render::Size canvas, render::Point frame);
+[[nodiscard]] ScreenHelp fleet_panel(const FleetPanelLayout& box, render::Size canvas, render::Point frame);
 
 [[nodiscard]] ScreenHelp colony();
 [[nodiscard]] ScreenHelp colony_send();
