@@ -38,13 +38,16 @@ struct Switches {
 
 using Triple = std::array<double, 3>;
 
+// Colour vision model for the tests of the colour-blind palettes: a six-bit channel in linear light, how a colour
 double linear(int six_bit) {
     const double v = six_bit / 63.0;
     return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
 }
 
+// The kinds of colour vision checked.
 enum class Eye { normal, protan, deutan, tritan };
 
+// A colour as that eye sees it (simulated).
 Triple seen(const formats::Vga6& c, Eye eye) {
     const Triple in{linear(c.r), linear(c.g), linear(c.b)};
     std::array<Triple, 3> m{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
@@ -62,6 +65,7 @@ Triple seen(const formats::Vga6& c, Eye eye) {
     return out;
 }
 
+// Linear RGB to CIE L*a*b*.
 Triple lab(const Triple& rgb) {
     const double x = (0.4124 * rgb[0] + 0.3576 * rgb[1] + 0.1805 * rgb[2]) / 0.95047;
     const double y = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
@@ -70,6 +74,7 @@ Triple lab(const Triple& rgb) {
     return {116.0 * f(y) - 16.0, 500.0 * (f(x) - f(y)), 200.0 * (f(y) - f(z))};
 }
 
+// How far apart two colours look to that eye.
 double distance(const formats::Vga6& a, const formats::Vga6& b, Eye eye) {
     const Triple p = lab(seen(a, eye));
     const Triple q = lab(seen(b, eye));
@@ -98,6 +103,7 @@ struct Box final : ui::Screen {
     }
     void draw(ui::Surface& s) override { s.pixels().fill_rect({270, 200, 100, 60}, 7); }
 };
+// A screen below the layer under test.
 struct Ground final : ui::Screen {
     [[nodiscard]] std::string_view name() const noexcept override { return "galaxy-map"; }
     ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
@@ -346,6 +352,7 @@ formats::Vga6Palette ramp_palette() {
     return p;
 }
 
+// The colour a pixel gets after the flash limiter.
 std::uint8_t calmed(const formats::Vga6Palette& palette, std::uint8_t flash, std::uint8_t under,
                     const formats::Vga6Palette* shown = nullptr) {
     ui::Surface surface;

@@ -38,6 +38,7 @@ ui::Transition click(ui::Screen& screen, render::Point at) {
     return screen.handle(mouse(InputEvent::Type::mouse_down, at));
 }
 
+// Made-up art and view of the popup over an enemy colony.
 std::shared_ptr<ui::ColonyPopupArt> popup_art() {
     auto art = std::make_shared<ui::ColonyPopupArt>();
     using B = sim::ColonyPopupButton;
@@ -54,6 +55,7 @@ sim::ColonyPopupView colony(int bombs) {
 }
 
 constexpr render::Point kLowest{380, 340};  // CANCEL
+// Where the second button of that popup lies.
 constexpr render::Point kSecond{380, 340 - ui::kColonyPopupButtonPitch};
 
 }  // namespace

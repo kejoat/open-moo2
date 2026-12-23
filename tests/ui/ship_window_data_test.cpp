@@ -39,11 +39,13 @@ using namespace openmoo2;
 
 namespace {
 
+// The whole file.
 std::string read_all(const std::string& path) {
     std::ifstream in(content::from_utf8(path), std::ios::binary);
     return {std::istreambuf_iterator<char>(in), {}};
 }
 
+// One line of the case file, and its parser.
 struct Case {
     std::string source;
     std::string capture;
@@ -81,6 +83,7 @@ struct Opened {
     formats::Vga6Palette palette{};
 };
 
+// Opens the ship window of a case from a battle state or from a save.
 Opened open_battle(const Case& c, ui::Assets& assets, const sim::TurnRules& rules) {
     const auto file = sim::parse_tactical_state(read_all(c.source));
     REQUIRE(file.has_value());

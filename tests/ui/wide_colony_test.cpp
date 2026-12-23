@@ -20,6 +20,7 @@ namespace {
 
 constexpr std::array<std::int32_t, 6> kWidths{704, 854, 960, 1066, 1120, 1280};
 
+// A made-up 640x480 sprite, access to its pixels and drawing it alone.
 render::Sprite screen_sprite() {
     render::Sprite s;
     s.size = {640, 480};

@@ -34,6 +34,7 @@ using namespace openmoo2;
 
 namespace {
 
+// True when the pixel lies in one of the ignored rectangles.
 bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     for (const render::Rect& r : rects) {
         if (r.contains(p)) {
@@ -43,6 +44,7 @@ bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     return false;
 }
 
+// Parses "x,y".
 render::Point parse_point(const std::string& text) {
     const auto comma = text.find(',');
     return {std::stoi(text.substr(0, comma)), std::stoi(text.substr(comma + 1))};

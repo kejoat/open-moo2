@@ -21,10 +21,12 @@ using namespace openmoo2;
 
 namespace {
 
+// Canvas widths, and the colours that mark each part of the made-up art.
 constexpr std::array<std::int32_t, 5> kWidths{640, 854, 960, 1120, 1280};
 constexpr std::uint8_t kDimScrap = 201, kRelocateOn = 202, kSupportOn = 203, kCombatOn = 204, kShip = 205,
                        kMarked = 206, kThumb = 207;
 
+// A one-colour picture and the art of the screen.
 std::shared_ptr<const render::Sprite> block(std::int32_t w, std::int32_t h, std::uint8_t colour) {
     auto s = std::make_shared<render::Sprite>();
     s->size = {w, h};

@@ -28,9 +28,11 @@ ui::InputEvent key(ui::Key k, char c = 0) {
     e.character = c;
     return e;
 }
+// The middle of a rectangle.
 render::Point middle(render::Rect r) {
     return {r.x + r.w / 2, r.y + r.h / 2};
 }
+// Made-up events, newest first.
 std::vector<TurnEvent> events(int count) {
     std::vector<TurnEvent> out;
     for (int i = 0; i < count; ++i) {  // newest first
@@ -45,6 +47,7 @@ std::vector<TurnEvent> events(int count) {
     return out;
 }
 
+// The screen and what it reported.
 struct Fixture {
     std::vector<TurnEvent> jumped{};
     std::vector<std::uint8_t> filters{};

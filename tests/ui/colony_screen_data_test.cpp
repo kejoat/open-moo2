@@ -37,6 +37,7 @@ namespace {
 constexpr std::uint32_t kClockPeriod = 300;  // both animations repeat after 3 seconds
 constexpr std::uint32_t kClockStep = 10;
 
+// `count` comma separated numbers.
 std::vector<std::int32_t> numbers(const std::string& text, std::size_t count) {
     std::stringstream in(text);
     std::string part;

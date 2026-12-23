@@ -28,6 +28,7 @@ namespace {
 
 using Named = std::pair<std::string, ui::ScreenHelp>;
 
+// Every help table of the program, with its screen's name.
 std::vector<Named> all_tables() {
     namespace help = ui::help;
     std::vector<Named> out{{"main menu", help::main_menu()},

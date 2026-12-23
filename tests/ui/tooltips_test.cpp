@@ -12,6 +12,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A made-up colony.
 sim::ColonyView colony() {
     sim::ColonyView v;
     v.pops = {{.job = 0}, {.job = 0}, {.job = 2}, {.job = 0, .employed = false}};

@@ -40,6 +40,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Splits at `sep`.
 std::vector<std::string> split(const std::string& text, char sep) {
     std::vector<std::string> out;
     std::stringstream in(text);
@@ -50,6 +51,7 @@ std::vector<std::string> split(const std::string& text, char sep) {
     return out;
 }
 
+// The council stage named in a case file.
 ui::CouncilStage stage_of(const std::string& name) {
     static const std::map<std::string, ui::CouncilStage> names{
         {"opening", ui::CouncilStage::opening},     {"speech", ui::CouncilStage::speech},

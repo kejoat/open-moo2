@@ -27,6 +27,7 @@ ui::Transition::Kind click(ui::MonsterDemandScreen& screen, render::Point at) {
     return down == ui::Transition::Kind::stay ? up : down;
 }
 
+// The dialog and the answer it got.
 struct Dialog {
     std::optional<int> answer{};
     ui::MonsterDemandScreen screen;
@@ -42,6 +43,7 @@ struct Dialog {
     }
 };
 
+// Its two buttons, and where the star of the demand is drawn.
 constexpr render::Point kRefuse{200, 320};
 constexpr render::Point kPay{400, 320};
 const render::Point kStarA{302 + (100 * 100 * 10) / 3419, 156 + (100 * 100 * 10) / 4256};

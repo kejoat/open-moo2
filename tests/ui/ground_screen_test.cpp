@@ -18,6 +18,7 @@ using namespace openmoo2::ui;
 
 namespace {
 
+// A made-up ground fight.
 sim::InvasionResult make_fight(std::uint32_t seed, int attackers, int defenders) {
     sim::InvasionResult r;
     r.seed = seed;

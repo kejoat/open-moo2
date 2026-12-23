@@ -46,6 +46,7 @@ std::int32_t drawn_to(ui::Surface& surface) {
     return right;
 }
 
+// Types that many letters; width of a text in the test font.
 void type(ui::Screen& screen, std::size_t letters) {
     ui::InputEvent e;
     e.key = ui::Key::character;

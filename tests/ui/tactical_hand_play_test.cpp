@@ -29,6 +29,7 @@ namespace sf = sim::sf;
 
 namespace {
 
+// The rule groups of a battle.
 struct Rules {
     sim::CombatRules combat;
     sim::TacticalRules tactical;

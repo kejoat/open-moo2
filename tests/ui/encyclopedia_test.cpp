@@ -27,6 +27,7 @@ ui::InputEvent key(ui::Key k, char c = 0, bool shift = false) {
     return e;
 }
 
+// A small made-up encyclopedia.
 std::shared_ptr<const ui::Book> book() {
     auto b = std::make_shared<ui::Book>();
     b->pages = {{.area = Area::technologies, .name = "Beta Drive", .key = "Beta Drive", .record = 7},

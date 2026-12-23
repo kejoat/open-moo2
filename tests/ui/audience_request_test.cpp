@@ -34,10 +34,12 @@ ui::InputEvent key(ui::Key k) {
     return e;
 }
 
+// Canvas y inside the menu entry `i`.
 constexpr std::int32_t entry_y(int i) {
     return 139 + 21 * i + 4;
 }
 
+// An audience screen that records what it sends.
 struct Scene {
     std::vector<std::string> sent{};
     std::unique_ptr<ui::AudienceScreen> screen{};

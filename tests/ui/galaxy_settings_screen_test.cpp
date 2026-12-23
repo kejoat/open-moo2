@@ -28,6 +28,7 @@ ui::InputEvent key(ui::Key k, char c = 0) {
     return e;
 }
 
+// The screen and what it reported.
 struct Fixture {
     std::vector<std::string> accepted{};
     bool done = false;

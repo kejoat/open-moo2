@@ -34,6 +34,7 @@ ui::InputEvent click() {
     return e;
 }
 
+// News art with two made-up stories.
 std::shared_ptr<ui::NewsArt> two_stories() {
     auto art = std::make_shared<ui::NewsArt>();
     art->frames.resize(4);

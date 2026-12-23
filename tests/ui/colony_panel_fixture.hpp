@@ -37,6 +37,7 @@ inline std::vector<std::string> panel_e_strings() {
     return s;
 }
 
+// All strings one after the other, each with its end mark.
 inline std::string joined(const std::vector<std::string>& strings) {
     std::string all;
     for (const std::string& s : strings) {

@@ -15,6 +15,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Made-up pictures, list entries, art and view of the information screen.
 ui::InfoSprite picture(std::int32_t w, std::int32_t h) {
     auto s = std::make_shared<render::Sprite>();
     s->size = {w, h};

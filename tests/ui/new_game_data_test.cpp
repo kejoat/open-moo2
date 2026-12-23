@@ -50,6 +50,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A comma separated list of numbers.
 std::vector<int> numbers(const std::string& text) {
     std::vector<int> out;
     std::stringstream ss(text);
@@ -60,6 +61,7 @@ std::vector<int> numbers(const std::string& text) {
     return out;
 }
 
+// True when the pixel lies in one of the ignored rectangles.
 bool inside(const std::vector<render::Rect>& rects, render::Point p) {
     for (const render::Rect& r : rects) {
         if (r.contains(p)) {

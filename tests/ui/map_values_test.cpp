@@ -15,6 +15,7 @@ using namespace openmoo2;
 
 namespace {
 
+// Fonts whose glyphs are solid blocks, so that pixels can be counted.
 render::FontSet block_fonts() {
     render::FontSet fonts;
     for (std::size_t f = 0; f < fonts.faces.size(); ++f) {
@@ -35,6 +36,7 @@ render::FontSet block_fonts() {
     return fonts;
 }
 
+// Made-up unit words and values of the readouts.
 ui::MapValueTexts words() {
     return {.money_unit = "BC",
             .research_unit = "RP",
@@ -60,6 +62,7 @@ sim::MapValues plain() {
     return v;
 }
 
+// Pixels of one colour in an area.
 int count(const ui::Surface& s, render::Rect area, std::uint8_t colour) {
     int n = 0;
     for (std::int32_t y = area.y; y < area.y + area.h; ++y) {
@@ -70,6 +73,7 @@ int count(const ui::Surface& s, render::Rect area, std::uint8_t colour) {
     return n;
 }
 
+// The readouts drawn on an empty canvas.
 ui::Surface drawn(const sim::MapValues& v, std::uint8_t pulse = 0, std::int32_t shift = 0) {
     ui::Surface s;
     s.fill(0);

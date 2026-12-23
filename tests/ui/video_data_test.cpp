@@ -37,6 +37,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// An audio sink that only collects what is written.
 class CountingSink final : public audio::AudioSink {
 public:
     std::vector<std::uint8_t> data;

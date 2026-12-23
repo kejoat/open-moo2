@@ -25,6 +25,7 @@ ui::InputEvent mouse(ui::InputEvent::Type type, render::Point p, ui::MouseButton
     e.button = button;
     return e;
 }
+// The middle of a rectangle.
 render::Point middle(render::Rect r) {
     return {r.x + r.w / 2, r.y + r.h / 2};
 }

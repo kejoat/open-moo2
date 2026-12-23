@@ -11,6 +11,7 @@ using Queue = ui::BuildQueueEditor::Queue;
 
 namespace {
 
+// A build screen view with that queue.
 sim::BuildScreenView view_with(Queue queue, std::uint16_t bought = 0) {
     sim::BuildScreenView v;
     v.colony = 3;

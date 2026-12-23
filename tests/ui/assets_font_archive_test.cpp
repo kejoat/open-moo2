@@ -11,6 +11,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A data folder holding empty files of these names.
 std::filesystem::path folder_with(const std::string& name, std::initializer_list<const char*> files) {
     const auto dir = test::unique_root(name);
     std::filesystem::create_directories(dir);

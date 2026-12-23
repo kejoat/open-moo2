@@ -21,6 +21,7 @@ ui::InputEvent mouse(ui::InputEvent::Type type, render::Rect r) {
     e.pos = {r.x + r.w / 2, r.y + r.h / 2};
     return e;
 }
+// Press and release on a rectangle.
 template <class Screen>
 ui::Transition click(Screen& screen, render::Rect r) {
     ui::Transition down = screen.handle(mouse(ui::InputEvent::Type::mouse_down, r));
@@ -38,12 +39,14 @@ ui::InputEvent key(ui::Key k, char c = 0, bool shift = false) {
     return e;
 }
 
+// Art of the build lists screen with made-up names.
 ui::BuildListsArt art() {
     ui::BuildListsArt a;
     a.names = {{kListTradeGoods, "Goods"}, {kListHousing, "Homes"}, {1, "Zoo"}, {2, "Barn"}, {3, "Mill"}, {4, ""}};
     return a;
 }
 
+// What the screen asked to be stored, used and forgotten.
 struct Lists {
     std::vector<std::vector<BuildList>> stored{};
     std::vector<std::string> used{};

@@ -36,6 +36,7 @@ std::shared_ptr<const ui::BuildScreenArt> synthetic_art() {
     return art;
 }
 
+// A made-up colony's build screen.
 sim::BuildScreenView view() {
     sim::BuildScreenView v;
     v.colony = 4;
