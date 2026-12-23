@@ -4,8 +4,19 @@
 /* Decisions page (#428): open questions to the owner, then the solved ones. Everything comes from
    src/data/decisions.json; only the headings are translated. */
 import '../scripts/picture-view.css';
-import data from '../data/decisions.json';
+import json from '../data/decisions.json';
 import { langOf } from '../data/site';
+
+// Own types: without an open question the file's own types would know no fields.
+interface Picture { file: string; label: string; alt: string; width: number; height: number }
+interface Question {
+	id: string; when: string; issue: number; title: string; asked: string; about: string;
+	pictures?: { title: string; note: string; images: Picture[] }[];
+	options: { key: string; name: string; means: string }[];
+	recommend: string; why: string;
+}
+interface Solved { id: string; issue?: number; date: string; title: string; decision: string; effect: string }
+const data = json as { open: Question[]; solved: Solved[] };
 
 // The pictures lie with the other screenshots; the build copies the ones that are shown.
 const files = import.meta.glob<string>('../../../docs/screenshots/decisions/*.webp', { eager: true, query: '?url', import: 'default' });
