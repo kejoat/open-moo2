@@ -48,17 +48,19 @@ public:
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept;
     // The sound a left click at `at` makes on the top screen.
     [[nodiscard]] ClickSound click_sound(render::Point at) const;
-    // Widescreen: how many columns a wide screen gets (even, at least 640; 640 = the original's screen, the default).
-    // May change at any time, e.g. with the window.
-    void set_canvas_width(std::int32_t columns);
-    // Columns of the picture draw() makes now: the canvas width when the lowest visible screen is wide, else 640. The
-    // mouse positions given to handle(), pointer_cursor() and click_sound() are its pixels.
-    [[nodiscard]] std::int32_t picture_width() const noexcept;
     // Whether the screen that fills the picture wants the whole height of the window (Screen::fills_height).
     [[nodiscard]] bool fills_height() const noexcept;
+    // Widescreen: how large a canvas a wide screen can have (even columns, at least 640x480 = the original's screen,
+    // the default). May change at any time, e.g. with the window.
+    void set_canvas(render::Size canvas);
+    void set_canvas_width(std::int32_t columns) { set_canvas({columns, canvas_.h}); }
+    // The picture draw() makes now: the canvas, at most Screen::largest_canvas(), when the lowest visible screen is
+    // wide, else 640x480. The mouse positions given to handle(), pointer_cursor() and click_sound() are its pixels.
+    [[nodiscard]] render::Size picture_size() const noexcept;
+    [[nodiscard]] std::int32_t picture_width() const noexcept { return picture_size().w; }
     // The bare painting of the screen that fills the picture (Screen::side_picture), null = it has none.
     [[nodiscard]] const render::Framebuffer8* side_picture() const;
-    // Draws into `surface`, which gets picture_width() columns; with no screen open it is filled with index 0.
+    // Draws into `surface`, which gets picture_size(); with no screen open it is filled with index 0.
     void draw(Surface& surface);
     // The fade of the whole picture: 10 = normal, 9 .. 0 while the old screen fades out, 1 .. 10 while the new one
     // fades in. A step lasts two frames of the original's 70 Hz screen = 1.714 ticks; 10 steps a fade, input is
@@ -78,6 +80,8 @@ private:
     // Number of the lowest visible screen: the highest opaque one.
     [[nodiscard]] std::size_t visible_base() const noexcept;
     void lay_out();
+    // The size of the picture that `base`, its lowest screen, makes on the canvas.
+    [[nodiscard]] render::Size picture_of(const Screen& base) const noexcept;
     void tick_under_box();  // the screen below a live box goes on
     void tell_boxes();      // every screen hears which live box is right above it
     // The screen that has the button under a canvas pixel, and the button in that screen's coordinates.
@@ -121,7 +125,7 @@ private:
     bool renew_ = false;      // the hidden box gets a call of uncovered
     std::size_t hidden_ = 0;  // number + 1 of a box that is not drawn while something is open over it; 0 = none
     HelpOpener help_{};
-    std::int32_t canvas_width_ = kScreenSize.w;
+    render::Size canvas_ = kScreenSize;
     Surface frame_;  // what a popup over a wide screen draws into
     bool quit_ = false;
     Phase phase_ = Phase::none;

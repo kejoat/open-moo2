@@ -9,9 +9,9 @@ namespace openmoo2::ui {
 // The 640 x 480 canvas with palette and clip rectangle.
 Surface::Surface() : pixels_(kScreenSize, 0) {}
 
-// Widens the canvas; a new size starts black.
-void Surface::set_width(std::int32_t columns) {
-    const render::Size size{std::max(columns, kScreenSize.w), kScreenSize.h};
+// Changes the size of the canvas; a new size starts black.
+void Surface::set_size(render::Size size) {
+    size = {std::max(size.w, kScreenSize.w), std::max(size.h, kScreenSize.h)};
     if (size != pixels_.size()) {
         pixels_.resize(size);
         pixels_.fill(0);
@@ -27,16 +27,16 @@ void Surface::take_colours(const Surface& from) {
     table_ = from.table_;
 }
 
-void Surface::take_frame(const Surface& wide, std::int32_t left) {
-    set_width(kScreenSize.w);
+void Surface::take_frame(const Surface& from, render::Point corner, render::Size size) {
+    set_size(size);
     clear_clip();
-    pixels_.blit(wide.pixels_, {-left, 0});
-    take_colours(wide);
+    pixels_.blit(from.pixels_, {-corner.x, -corner.y});
+    take_colours(from);
 }
 
-void Surface::give_frame(Surface& wide, std::int32_t left) const {
-    wide.pixels_.blit(pixels_, {left, 0});
-    wide.take_colours(*this);
+void Surface::give_frame(Surface& to, render::Point corner) const {
+    to.pixels_.blit(pixels_, corner);
+    to.take_colours(*this);
 }
 
 // Puts a part of a palette into the current one.

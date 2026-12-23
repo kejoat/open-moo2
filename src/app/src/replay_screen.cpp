@@ -104,7 +104,7 @@ void ReplayScreen::refresh() {
         map_.reset();
     } else {
         map_ = std::move(*map);
-        map_->set_canvas_width(canvas_width());
+        map_->set_canvas({canvas_width(), canvas_height()});
         if (auto state = save::to_game_state(*s.save, s.save_name)) {
             empires_ = static_cast<int>(state->empires.size());
         }

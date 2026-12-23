@@ -944,7 +944,7 @@ struct MapPopupPlace {
 // A popup near an edge of a wide canvas is shifted to stay on it.
 static MapPopupPlace map_popup_place(const ui::GalaxyMapScreen& map, render::Point at) noexcept {
     const std::int32_t shift = ui::map_frame_shift(map.canvas_width(), at.x);
-    return {shift, {at.x - ui::frame_left(map.canvas_width(), shift), at.y}};
+    return {shift, {at.x - ui::frame_left(map.canvas_width(), shift), at.y - ui::frame_top(map.canvas_height(), 0)}};
 }
 
 // The galaxy map of the loaded save with all its handlers: what each button of the map opens.
@@ -1030,7 +1030,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         }
         const render::Rect box = opened->layout().box;
         const std::int32_t shift = map_popup_place(galaxy, anchor).shift;
-        const render::Point from{at->x + 3 - ui::frame_left(galaxy.canvas_width(), shift), at->y + 3};
+        const render::Point from{at->x + 3 - ui::frame_left(galaxy.canvas_width(), shift),
+                                 at->y + 3 - ui::frame_top(galaxy.canvas_height(), 0)};
         return grow_open(session, from, box, std::move(panel), shift);
     });
     if (session.game_menu) {
@@ -4056,9 +4057,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     std::int64_t frame_limit = options.frames;
     if (!options.input_script.empty()) {
         const std::int32_t any = render::kMaxFramebufferSide;
-        auto loaded = load_input_script(
-            options.input_script, options.canvas_from_window ? render::Size{any, any}
-                                                             : render::Size{std::max(options.canvas_width, 640), 480});
+        auto loaded = load_input_script(options.input_script,
+                                        options.canvas_from_window
+                                            ? render::Size{any, any}
+                                            : render::Size{std::max(options.canvas_width, render::kClassicSize.w),
+                                                           std::max(options.canvas_height, render::kClassicSize.h)});
         if (!loaded) {
             report_error(loaded.error());
             return 1;
@@ -4594,7 +4597,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     render::Size logged_stage{};
     const auto lay_out = [&]() {
         const render::Presentation now = window.layout(run_scaling(options, comfort.widescreen, stack.fills_height()));
-        stack.set_canvas_width(wide_canvas_width(options, comfort.widescreen, now));
+        stack.set_canvas(wide_canvas(options, comfort.widescreen, now));
         if (logged_stage != now.logical) {
             logged_stage = now.logical;
             OPENMOO2_LOG_INFO("app", "canvas {}x{}, scale {}, dest {},{} {}x{}", now.logical.w, now.logical.h,
@@ -4603,8 +4606,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         return now;
     };
     render::Presentation p = lay_out();
-    // The picture sits in the middle of the canvas; its width depends on the visible screen.
-    const auto origin = [&]() { return picture_origin(p.logical, stack.picture_width()); };
+    // The picture sits in the middle of the canvas; its size depends on the visible screen.
+    const auto origin = [&]() { return picture_origin(p.logical, stack.picture_size()); };
     const auto on_picture = [&](render::Point canvas_pixel) {
         const render::Point o = origin();
         return render::Point{canvas_pixel.x - o.x, canvas_pixel.y - o.y};

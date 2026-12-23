@@ -5,6 +5,7 @@
 // (docs/design/ui-screens.md). A screen reads the game through a player view and its own presentation state, draws
 // itself at the original's 640x480 coordinates and answers input with a Transition; it never changes the simulation
 // directly (later: player actions become simulation commands, ADR 0005).
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -12,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/render/scaling.hpp"
 #include "openmoo2/ui/help_areas.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/pointer.hpp"
@@ -26,6 +28,8 @@ class Screen;
 // Where the 640 column frame of a screen that is not wide starts on a canvas of `canvas_width` columns: centred, moved
 // by `shift`, never past the borders (docs/design/widescreen.md).
 [[nodiscard]] std::int32_t frame_left(std::int32_t canvas_width, std::int32_t shift) noexcept;
+// The same for the rows: where its 480 rows start on a canvas of `canvas_height` rows (docs/design/tall-screens.md).
+[[nodiscard]] std::int32_t frame_top(std::int32_t canvas_height, std::int32_t shift) noexcept;
 
 // What the screen stack does after a screen handled an event. Applied after the handler has returned, so a screen is
 // never destroyed while one of its own functions runs.
@@ -224,12 +228,19 @@ public:
     virtual void draw_over_held(Surface& /*surface*/) {}
 
     // ---- Widescreen (docs/design/widescreen.md) ----
-    // A wide screen uses every column of the canvas: it draws into a surface of canvas_width() columns and gets mouse
-    // positions on it. All others draw and get input at the original's 640x480 coordinates, wherever their frame is.
+    // A wide screen uses the canvas up to its largest_canvas(): it draws into a surface of canvas_width() columns and
+    // canvas_height() rows and gets mouse positions on it. All others draw and get input at the original's 640x480
+    // coordinates, wherever their frame is.
     [[nodiscard]] virtual bool wide() const noexcept { return false; }
     // The window shows this screen as high as it is, also where that is no whole number of pixels: a painting without
-    // patterns that would suffer. All others keep whole pixels while these fill nearly all of the window.
+    // patterns that would suffer. The height comes from the scale, not from rows: its largest_canvas() keeps 480 rows.
+    // All others keep whole pixels while these fill nearly all of the window.
     [[nodiscard]] virtual bool fills_height() const noexcept { return false; }
+    // The largest canvas a wide screen (or one with sides()) can fill, at least 640x480. On a larger one it stands in
+    // the middle. A screen that has no cuts for more rows yet keeps the original's 480 (docs/design/tall-screens.md).
+    [[nodiscard]] virtual render::Size largest_canvas() const noexcept {
+        return {render::kMaxWideWidth, kScreenSize.h};
+    }
     // A screen that is not wide but whose background goes on to the edges of the canvas (ui/frame_sides.hpp): it draws
     // and gets input at 640x480 as every other one, in the middle of the canvas.
     [[nodiscard]] virtual const FrameSides* sides() const noexcept { return nullptr; }
@@ -238,19 +249,37 @@ public:
     [[nodiscard]] virtual const render::Framebuffer8* side_picture() const { return nullptr; }
     // True for a picture that stands on black (a video): no star field around it in a widescreen window.
     [[nodiscard]] virtual bool black_surround() const noexcept { return false; }
-    // Columns of the picture this screen is part of; set by the screen stack before anything else is called.
-    [[nodiscard]] std::int32_t canvas_width() const noexcept { return canvas_width_; }
-    void set_canvas_width(std::int32_t width) {
-        if (width != canvas_width_) {
-            canvas_width_ = width;
+    // The size a wide screen draws in; for all others the size of the picture they are part of. Set by the screen
+    // stack before anything else is called.
+    [[nodiscard]] std::int32_t canvas_width() const noexcept { return canvas_.w; }
+    [[nodiscard]] std::int32_t canvas_height() const noexcept { return canvas_.h; }
+    // The screen becomes part of a picture of this size.
+    void set_canvas(render::Size picture) {
+        const render::Size most = wide() ? largest_canvas() : picture;
+        const render::Size own{std::min(picture.w, most.w), std::min(picture.h, most.h)};
+        picture_ = picture;
+        if (own != canvas_) {
+            canvas_ = own;
             canvas_changed();
         }
     }
-    // Moves the frame of a popup from the middle of a wide canvas, e.g. beside the star it belongs to.
-    void set_frame_shift(std::int32_t shift) noexcept { frame_shift_ = shift; }
-    [[nodiscard]] std::int32_t frame_shift() const noexcept { return frame_shift_; }
-    // Canvas column of this screen's column 0.
-    [[nodiscard]] std::int32_t frame_x() const noexcept { return wide() ? 0 : frame_left(canvas_width_, frame_shift_); }
+    void set_canvas_width(std::int32_t width) { set_canvas({width, picture_.h}); }
+    // Moves the frame of a popup from the middle of a larger canvas, e.g. beside the star it belongs to.
+    void set_frame_shift(std::int32_t columns, std::int32_t rows = 0) noexcept { frame_shift_ = {columns, rows}; }
+    [[nodiscard]] std::int32_t frame_shift() const noexcept { return frame_shift_.x; }
+    // Picture column and row of this screen's pixel (0, 0).
+    [[nodiscard]] std::int32_t frame_x() const noexcept {
+        return wide() ? (picture_.w - canvas_.w) / 2 : frame_left(picture_.w, frame_shift_.x);
+    }
+    [[nodiscard]] std::int32_t frame_y() const noexcept {
+        return wide() ? (picture_.h - canvas_.h) / 2 : frame_top(picture_.h, frame_shift_.y);
+    }
+    // The size of the frame this screen draws into.
+    [[nodiscard]] render::Size frame_size() const noexcept { return wide() ? canvas_ : kScreenSize; }
+    // A pixel of the picture in this screen's own coordinates.
+    [[nodiscard]] render::Point in_frame(render::Point at) const noexcept {
+        return {at.x - frame_x(), at.y - frame_y()};
+    }
 
 protected:
     virtual void canvas_changed() {}
@@ -265,8 +294,9 @@ private:
     bool disabled_ = false;
     bool renewed_ = false;
     bool after_disabling_ = false;
-    std::int32_t canvas_width_ = kScreenSize.w;
-    std::int32_t frame_shift_ = 0;
+    render::Size picture_ = kScreenSize;  // the whole picture
+    render::Size canvas_ = kScreenSize;   // what canvas_width() and canvas_height() say
+    render::Point frame_shift_{};
 };
 
 }  // namespace openmoo2::ui

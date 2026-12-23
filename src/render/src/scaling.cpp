@@ -151,6 +151,10 @@ std::int32_t widescreen_canvas_width(Size stage) noexcept {
     return std::clamp(stage.w / 2 * 2, kClassicSize.w, kMaxWideWidth);
 }
 
+std::int32_t widescreen_canvas_height(Size stage) noexcept {
+    return std::max(stage.h, kClassicSize.h);
+}
+
 std::int32_t auto_zoom(std::int32_t output_height) noexcept {
     return std::max(1, output_height / kAutoZoomStep);
 }

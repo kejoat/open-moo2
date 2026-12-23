@@ -287,6 +287,9 @@ public:
     Probe(bool wide, bool opaque) : wide_(wide), opaque_(opaque) {}
     [[nodiscard]] std::string_view name() const noexcept override { return "probe"; }
     [[nodiscard]] bool wide() const noexcept override { return wide_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override {
+        return most.value_or(Screen::largest_canvas());
+    }
     [[nodiscard]] bool opaque() const noexcept override { return opaque_; }
     [[nodiscard]] int pointer_cursor(render::Point p) const noexcept override { return p.x == 10 ? 7 : 1; }
     ui::Transition handle(const ui::InputEvent& e) override {
@@ -298,6 +301,7 @@ public:
             s.fill(9);
         }
         drawn = s.width();
+        drawn_rows = s.height();
         s.pixels().put({10, 20}, 5);
         formats::Vga6Palette p = s.palette();
         p[5] = {1, 2, 3};
@@ -305,6 +309,8 @@ public:
     }
     render::Point at{};
     std::int32_t drawn = 0;
+    std::int32_t drawn_rows = 0;
+    std::optional<render::Size> most{};  // largest_canvas
 
 private:
     bool wide_;
@@ -372,7 +378,87 @@ TEST_CASE("screen stack: a wide screen gets the canvas, popups over it a 640 col
     CHECK(f->at == render::Point{10, 20});
 }
 
+TEST_CASE("screen stack: a screen without cuts for more rows keeps 480 of them", "[ui][screens][tall]") {
+    ui::ScreenStack stack;
+    stack.set_canvas({1706, 540});
+    auto wide = std::make_unique<Probe>(true, true);
+    Probe* base = wide.get();
+    stack.push(std::move(wide));
+    ui::Surface s;
+    stack.draw(s);
+    CHECK(stack.picture_size() == render::Size{1280, 480});
+    CHECK(s.pixels().size() == render::Size{1280, 480});
+    CHECK(base->canvas_width() == 1280);
+    CHECK(base->canvas_height() == 480);
+    CHECK(base->frame_x() == 0);
+    CHECK(base->frame_y() == 0);
+    stack.push(std::make_unique<Probe>(false, true));  // a screen of the original's size
+    CHECK(stack.picture_size() == render::Size{640, 480});
+}
+
+TEST_CASE("screen stack: a tall screen gets the rows, boxes over it a frame in the middle", "[ui][screens][tall]") {
+    ui::ScreenStack stack;
+    stack.set_canvas({854, 541});
+    auto tall = std::make_unique<Probe>(true, true);
+    Probe* base = tall.get();
+    base->most = render::Size{1280, 600};
+    stack.push(std::move(tall));
+    ui::Surface s;
+    stack.draw(s);
+    CHECK(s.pixels().size() == render::Size{854, 541});
+    CHECK(base->drawn_rows == 541);
+    CHECK(s.pixels().at({853, 540}) == 9);
+    stack.handle(press_at({800, 539}));
+    CHECK(base->at == render::Point{800, 539});
+
+    // A box of the original's size: 107 columns and 30 rows from the corner, 12 rows further down by its shift.
+    auto popup = std::make_unique<Probe>(false, false);
+    Probe* p = popup.get();
+    p->set_frame_shift(0, 12);
+    stack.push(std::move(popup));
+    stack.draw(s);
+    CHECK(p->drawn == 640);
+    CHECK(p->drawn_rows == 480);
+    CHECK(p->frame_y() == 42);
+    CHECK(s.pixels().at({117, 62}) == 5);
+    CHECK(s.pixels().at({117, 61}) == 9);
+    CHECK(s.pixels().at({853, 540}) == 9);
+    stack.handle(press_at({117, 62}));
+    CHECK(p->at == render::Point{10, 20});
+    CHECK(stack.pointer_cursor({117, 62}) == 7);
+
+    // A wide box that knows no more than 480 rows: all columns, the rows in the middle.
+    auto strip = std::make_unique<Probe>(true, false);
+    Probe* w = strip.get();
+    stack.push(std::move(strip));
+    stack.draw(s);
+    CHECK(w->canvas_width() == 854);
+    CHECK(w->canvas_height() == 480);
+    CHECK(w->drawn == 854);
+    CHECK(w->drawn_rows == 480);
+    CHECK(w->frame_x() == 0);
+    CHECK(w->frame_y() == 30);
+    CHECK(s.pixels().at({10, 50}) == 5);
+    stack.handle(press_at({10, 50}));
+    CHECK(w->at == render::Point{10, 20});
+
+    // The window becomes smaller and larger while they are open; no more than the screen can fill.
+    stack.set_canvas({640, 480});
+    stack.draw(s);
+    CHECK(s.pixels().size() == render::Size{640, 480});
+    CHECK(p->frame_y() == 0);
+    CHECK(w->frame_y() == 0);
+    stack.set_canvas({854, 720});
+    stack.draw(s);
+    CHECK(s.pixels().size() == render::Size{854, 600});
+    CHECK(base->canvas_height() == 600);
+}
+
 TEST_CASE("frame position stays inside the canvas", "[ui][wide]") {
+    CHECK(ui::frame_top(480, 100) == 0);
+    CHECK(ui::frame_top(525, 0) == 22);
+    CHECK(ui::frame_top(540, 500) == 60);
+    CHECK(ui::frame_top(540, -500) == 0);
     CHECK(ui::frame_left(640, 100) == 0);
     CHECK(ui::frame_left(854, 0) == 107);
     CHECK(ui::frame_left(854, 500) == 214);

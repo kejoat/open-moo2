@@ -82,7 +82,7 @@ std::optional<BoxZoom> draw_zoomed_box(Surface& surface, const std::function<voi
     const Surface below = surface;
     // Drawn twice, over pictures that differ in every pixel: what is equal afterwards, the box has painted.
     Surface other = surface;
-    for (std::int32_t y = 0; y < kScreenSize.h; ++y) {
+    for (std::int32_t y = 0; y < surface.height(); ++y) {
         for (std::int32_t x = 0; x < other.width(); ++x) {
             other.pixels().put({x, y}, static_cast<std::uint8_t>(other.pixels().at({x, y}) ^ 1U));
         }
@@ -90,10 +90,10 @@ std::optional<BoxZoom> draw_zoomed_box(Surface& surface, const std::function<voi
     draw(surface);
     draw(other);
     std::int32_t left = surface.width();
-    std::int32_t top = kScreenSize.h;
+    std::int32_t top = surface.height();
     std::int32_t right = -1;
     std::int32_t bottom = -1;
-    for (std::int32_t y = 0; y < kScreenSize.h; ++y) {
+    for (std::int32_t y = 0; y < surface.height(); ++y) {
         for (std::int32_t x = 0; x < surface.width(); ++x) {
             if (surface.pixels().at({x, y}) == other.pixels().at({x, y})) {
                 left = std::min(left, x);
@@ -103,7 +103,7 @@ std::optional<BoxZoom> draw_zoomed_box(Surface& surface, const std::function<voi
             }
         }
     }
-    const auto zoom = zoom_for({left, top, right - left + 1, bottom - top + 1}, {surface.width(), kScreenSize.h});
+    const auto zoom = zoom_for({left, top, right - left + 1, bottom - top + 1}, surface.pixels().size());
     if (!zoom) {
         return std::nullopt;
     }

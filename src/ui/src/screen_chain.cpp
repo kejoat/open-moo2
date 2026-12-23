@@ -28,7 +28,7 @@ Transition ScreenChain::advance() {
     }
     if (current_) {
         OPENMOO2_LOG_DEBUG("ui", "screen chain: stage {} of {}", next_, stages_.size());
-        current_->set_canvas_width(canvas_width());
+        current_->set_canvas({canvas_width(), canvas_height()});
         return Transition::stay();
     }
 
@@ -63,7 +63,7 @@ int ScreenChain::pointer_cursor(render::Point at) const noexcept {
 
 void ScreenChain::canvas_changed() {
     if (current_) {
-        current_->set_canvas_width(canvas_width());
+        current_->set_canvas({canvas_width(), canvas_height()});
     }
 }
 

@@ -25,12 +25,13 @@ namespace openmoo2::app {
 [[nodiscard]] render::ScalingSettings run_scaling(const Options& options, Widescreen setting,
                                                   bool fills_height = false) noexcept;
 
-// Columns a wide screen gets in a window with this presentation.
-[[nodiscard]] std::int32_t wide_canvas_width(const Options& options, Widescreen setting,
-                                             const render::Presentation& presentation) noexcept;
+// The largest picture a wide screen gets in a window with this presentation. More than 480 rows only with
+// --canvas-height or --canvas-width window until every screen can fill them (docs/design/tall-screens.md).
+[[nodiscard]] render::Size wide_canvas(const Options& options, Widescreen setting,
+                                       const render::Presentation& presentation) noexcept;
 
-// Top-left corner of a centred picture of `columns` x 480 pixels in a stage.
-[[nodiscard]] render::Point picture_origin(render::Size stage, std::int32_t columns) noexcept;
+// Top-left corner of a picture in the middle of a stage.
+[[nodiscard]] render::Point picture_origin(render::Size stage, render::Size picture) noexcept;
 
 // Brightness in percent of a mirrored painting `distance` pixels away from the painting (1 = beside it): it begins in
 // full light, so the edge between the two is not seen, and is dark before the figures in the painting's middle come

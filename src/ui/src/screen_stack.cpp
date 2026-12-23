@@ -16,6 +16,11 @@ std::int32_t frame_left(std::int32_t canvas_width, std::int32_t shift) noexcept 
     return std::clamp(room / 2 + shift, 0, room);
 }
 
+std::int32_t frame_top(std::int32_t canvas_height, std::int32_t shift) noexcept {
+    const std::int32_t room = std::max(canvas_height - kScreenSize.h, 0);
+    return std::clamp(room / 2 + shift, 0, room);
+}
+
 // Whether a screen uses all columns of a wide canvas.
 namespace {
 
@@ -35,8 +40,16 @@ std::size_t ScreenStack::visible_base() const noexcept {
     return first;
 }
 
-std::int32_t ScreenStack::picture_width() const noexcept {
-    return !screens_.empty() && fills_canvas(*screens_[visible_base()]) ? canvas_width_ : kScreenSize.w;
+render::Size ScreenStack::picture_of(const Screen& base) const noexcept {
+    if (!fills_canvas(base)) {
+        return kScreenSize;
+    }
+    const render::Size most = base.largest_canvas();
+    return {std::min(canvas_.w, most.w), std::min(canvas_.h, most.h)};
+}
+
+render::Size ScreenStack::picture_size() const noexcept {
+    return screens_.empty() ? kScreenSize : picture_of(*screens_[visible_base()]);
 }
 
 bool ScreenStack::fills_height() const noexcept {
@@ -47,20 +60,20 @@ const render::Framebuffer8* ScreenStack::side_picture() const {
     return screens_.empty() ? nullptr : screens_[visible_base()]->side_picture();
 }
 
-void ScreenStack::set_canvas_width(std::int32_t columns) {
-    canvas_width_ = std::max(columns / 2 * 2, kScreenSize.w);
+void ScreenStack::set_canvas(render::Size canvas) {
+    canvas_ = {std::max(canvas.w / 2 * 2, kScreenSize.w), std::max(canvas.h, kScreenSize.h)};
     lay_out();
 }
 
-// Every screen gets the width of the picture it belongs to.
+// Every screen gets the size of the picture it belongs to.
 void ScreenStack::lay_out() {
-    std::int32_t picture = kScreenSize.w;
+    render::Size picture = kScreenSize;
     for (std::size_t i = 0; i < screens_.size(); ++i) {
         Screen& s = *screens_[i];
         if (i == 0 || s.opaque()) {
-            picture = fills_canvas(s) ? canvas_width_ : kScreenSize.w;
+            picture = picture_of(s);
         }
-        s.set_canvas_width(picture);
+        s.set_canvas(picture);
     }
 }
 
@@ -100,13 +113,13 @@ void ScreenStack::handle(const InputEvent& event) {
         return;
     }
     InputEvent e = event;
-    // Pointer places become the top screen's columns; a key may count as a click of the original.
+    // Pointer places become the top screen's pixels; a key may count as a click of the original.
     by_mouse_ = e.type != InputEvent::Type::key_down;
     if (e.type != InputEvent::Type::key_down) {
         raw_pointer_ = e.pos;
         e.pos = unzoomed(e.pos);
         pointer_ = e.pos;
-        e.pos.x -= screens_.back()->frame_x();
+        e.pos = screens_.back()->in_frame(e.pos);
     } else if (original_keys_ && original_keys_()) {
         const Screen::KeyUse use = screens_.back()->original_key_use(e);
         if (use == Screen::KeyUse::click) {
@@ -195,7 +208,7 @@ void ScreenStack::handle(const InputEvent& event) {
 // The button at a place: of the top screen, else of the screen below a live box.
 std::optional<ScreenStack::Held> ScreenStack::button_at(render::Point at) const {
     const auto search = [at](const Screen& s) -> std::optional<Held> {
-        const render::Point p{at.x - s.frame_x(), at.y};
+        const render::Point p = s.in_frame(at);
         for (const HeldButton& b : s.held_buttons()) {
             if (b.field.contains(p)) {
                 return Held{&s, b};
@@ -211,8 +224,7 @@ std::optional<ScreenStack::Held> ScreenStack::button_at(render::Point at) const 
         return found;
     }
     // Beside a live box the buttons of the screen below still work (the box passes the click on).
-    if (const auto live = top.live_box();
-        live && screens_.size() > 1 && !live->box.contains({at.x - top.frame_x(), at.y})) {
+    if (const auto live = top.live_box(); live && screens_.size() > 1 && !live->box.contains(top.in_frame(at))) {
         return search(*screens_[screens_.size() - 2]);
     }
     return std::nullopt;
@@ -228,8 +240,7 @@ void ScreenStack::note_kept() {
 // Whether a drag of the screen's own began on another button.
 bool ScreenStack::ends_drag(const Held& on) const {
     const auto from = original() ? std::nullopt : button_at(held_from_);
-    return from && from->button.field != on.button.field &&
-           from->screen->drag_from({held_from_.x - from->screen->frame_x(), held_from_.y});
+    return from && from->button.field != on.button.field && from->screen->drag_from(from->screen->in_frame(held_from_));
 }
 
 // The release that follows a press on a button.
@@ -246,7 +257,7 @@ void ScreenStack::release_held(InputEvent event) {
     }
     if (kept && !(on && on->button.stays)) {  // the chosen one of a group counts wherever the button is let go
         InputEvent choice = event;
-        choice.pos = {kept->x - clicked->frame_x(), kept->y};
+        choice.pos = clicked->in_frame(*kept);
         choice.off_group = true;
         const render::Point at = std::exchange(pointer_, *kept);
         click_at_pointer(choice);  // press and release: some screens act on the release
@@ -268,12 +279,12 @@ void ScreenStack::click_at_pointer(InputEvent event) {
     const Screen* const clicked = screens_.back().get();
     const std::size_t open = screens_.size();
     event.type = InputEvent::Type::mouse_down;
-    event.pos = {pointer_.x - clicked->frame_x(), pointer_.y};
+    event.pos = clicked->in_frame(pointer_);
     apply(screens_.back()->handle(event));
     if (!finished() && phase_ == Phase::none &&
         screens_.size() < open) {  // the screen below learns where the pointer is
         event.type = InputEvent::Type::mouse_move;
-        event.pos = {pointer_.x - screens_.back()->frame_x(), pointer_.y};
+        event.pos = screens_.back()->in_frame(pointer_);
         apply(screens_.back()->handle(event));
         return;
     }
@@ -281,7 +292,7 @@ void ScreenStack::click_at_pointer(InputEvent event) {
         return;  // a screen that opens with the click knows nothing of its release
     }
     event.type = InputEvent::Type::mouse_up;
-    event.pos = {pointer_.x - screens_.back()->frame_x(), pointer_.y};
+    event.pos = screens_.back()->in_frame(pointer_);
     apply(screens_.back()->handle(event));
 }
 
@@ -300,7 +311,7 @@ void ScreenStack::tick_under_box() {
     const Screen& top = *screens_.back();
     if (const auto live = top.live_box()) {
         tell_boxes();
-        const bool on_box = live->box.contains({pointer_.x - top.frame_x(), pointer_.y});
+        const bool on_box = live->box.contains(top.in_frame(pointer_));
         screens_[screens_.size() - 2]->tick_below(on_box ? std::nullopt : std::optional{pointer_});
     }
 }
@@ -383,7 +394,7 @@ void ScreenStack::tick() {
 // Draws from the lowest visible screen upwards.
 void ScreenStack::draw(Surface& surface) {
     lay_out();  // a chain of screens may have gone on to one that uses the canvas in another way
-    surface.set_width(picture_width());
+    surface.set_size(picture_size());
     if (screens_.empty()) {
         surface.fill(0);
         return;
@@ -426,13 +437,15 @@ void ScreenStack::draw_one(Screen& s, Surface& surface) {
             s.draw_over_held(target);
         }
     };
-    if (s.wide() || surface.width() == kScreenSize.w) {
+    const render::Size size = s.frame_size();
+    if (surface.pixels().size() == size) {
         draw_screen(surface);
         return;
     }
-    frame_.take_frame(surface, s.frame_x());
+    const render::Point corner{s.frame_x(), s.frame_y()};
+    frame_.take_frame(surface, corner, size);
     draw_screen(frame_);
-    frame_.give_frame(surface, s.frame_x());
+    frame_.give_frame(surface, corner);
     if (const FrameSides* sides = s.sides()) {
         sides->put_around(surface, s.frame_x());
     }
@@ -451,8 +464,7 @@ int ScreenStack::pointer_cursor(render::Point at) const noexcept {
         return kPointerNone;
     }
     const Screen& top = *screens_.back();
-    const render::Point p = unzoomed(at);
-    return top.pointer_cursor({p.x - top.frame_x(), p.y});
+    return top.pointer_cursor(top.in_frame(unzoomed(at)));
 }
 
 ClickSound ScreenStack::click_sound(render::Point at) const {
@@ -460,8 +472,7 @@ ClickSound ScreenStack::click_sound(render::Point at) const {
         return ClickSound::none;
     }
     const Screen& top = *screens_.back();
-    const render::Point p = unzoomed(at);
-    return top.click_sound({p.x - top.frame_x(), p.y});
+    return top.click_sound(top.in_frame(unzoomed(at)));
 }
 
 // A box passes input on: it closes, or stays while the screen below opens something.
@@ -471,7 +482,8 @@ void ScreenStack::pass_below(const Transition& t) {
     }
     InputEvent e = t.event;
     if (e.type != InputEvent::Type::key_down) {
-        e.pos.x += screens_.back()->frame_x() - screens_[screens_.size() - 2]->frame_x();
+        const Screen& box = *screens_.back();
+        e.pos = screens_[screens_.size() - 2]->in_frame({e.pos.x + box.frame_x(), e.pos.y + box.frame_y()});
     }
     if (t.pass == BoxPass::close || t.pass == BoxPass::none) {
         OPENMOO2_LOG_INFO("ui", "screen '{}' closed", screens_.back()->name());

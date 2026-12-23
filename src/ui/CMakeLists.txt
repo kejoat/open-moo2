@@ -133,6 +133,7 @@ openmoo2_add_module(ui
         src/wide_colony.cpp
         src/wide_columns.cpp
         src/wide_design.cpp
+        src/tall_picture.cpp
         src/wide_fleets.cpp
         src/wide_info.cpp
         src/wide_landscape.cpp
