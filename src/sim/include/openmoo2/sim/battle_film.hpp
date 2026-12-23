@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The three moments of the battle step at which the original plays a small film for a human player (docs/re/videos.md
+// The four moments of the battle step at which the original plays a small film for a human player (docs/re/videos.md
 // "Event clips", issue #260), and what the empire that beats the guardian of the special star gets (0x980DB).
 #include <array>
 #include <cstdint>
@@ -20,6 +20,7 @@ struct BattleFilm {
         guardian_beaten,   // the empire beat the guardian (side 9)
         planet_destroyed,  // the empire chose to destroy the planet of a beaten colony
         colony_devoured,   // a monster of side 10 hit something at the empire's colony
+        invaders_home,     // a tactical battle at the invaders' home is about to begin (0x47977)
     };
     Kind kind = Kind::guardian_beaten;
     int empire = -1;  // the human who sees it

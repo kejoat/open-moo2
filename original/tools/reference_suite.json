@@ -231,6 +231,26 @@
    }
   },
   {
+   "id": "tactical-battles-b",
+   "why": "a battle with fighters whose attack leaves random draws behind (#235)",
+   "tests": [
+    "tactical: played battles*"
+   ],
+   "env": {
+    "OPENMOO2_TACTICAL_BATTLES": "refs:tactical-battles-b"
+   }
+  },
+  {
+   "id": "tactical-fighters",
+   "why": "1500 made-up fighter attacks played by the original's routine: the draws they leave behind (#235)",
+   "tests": [
+    "fighters:*"
+   ],
+   "env": {
+    "OPENMOO2_FIGHTER_DRAWS": "refs:tactical-fighters/attacks.txt"
+   }
+  },
+  {
    "id": "tactical-orders",
    "why": "",
    "tests": [
@@ -359,6 +379,16 @@
    ],
    "env": {
     "OPENMOO2_TURN_STEPS": "refs:turn-steps/human-parity-c"
+   }
+  },
+  {
+   "id": "turn-steps-player-rest-b",
+   "why": "an outpost lost in a battle with the ships behind it, the first turn of a human's game, two games with AUTO BUILD switched on (#235)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/player-rest-b"
    }
   },
   {

@@ -2135,3 +2135,8 @@ address,name,comment
 0x001171ab,scan_mouse_fields,"finds the field under the pointer, draws it pressed while the button is held and returns it on release; keys too (docs/re/input-fields.md). Static."
 0x0017c480,mouse_field_table,"data: pointer to the records of the screen's mouse fields, 0x37 bytes each (docs/re/input-fields.md). Verified."
 0x001abe0e,mouse_field_count,"data: s16, records in mouse_field_table, record 0 (empty) included. Verified."
+0x000a9033,tactical_fighter_beam_step,"code: next picture of one unit's beam in a fighter attack; keeps and restores the random state, except when it returns early (0xa90e9) for a unit that still flies after an earlier beam has ended: rnd(3) draws stay behind (original-bugs.md Q8). Verified 2026-12-23 (#235: 1,500 made-up attacks against the C++ count, fighter_draws_ref.py)."
+0x00191838,screen_star_arg,"s16: star handed to the next screen (leaders screen); 0xFFFF = the capital's. Static, and by its effect live 2026-12-23 (#235)."
+0x001919c6,shown_system_star,"s16: star of the last system display drawn (star box, leaders screen); the fleets screen's LEADERS button opens the leaders screen on it. Verified live 2026-12-23 (#235)."
+0x00085bdd,leaders_button_star,"code: -> star the galaxy map's LEADERS button hands over: the open star box's with an own colony, else the capital's, else the next star with an own colony. First two cases verified live 2026-12-23 (#235), the last static."
+0x00191c90,settings_battle_switches,"u8 x 5 (settings block +0xB4): fast animations, legal moves, missile warning, shield arcs, grid; copied to the words 0x19187e, 0x1918ee, 0x1918c4, 0x1918cc, 0x1918e4 at a battle's start and back at its end. Verified live 2026-12-23 (#235)."

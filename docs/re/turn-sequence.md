@@ -768,7 +768,10 @@ does not answer), and the tables after the turn of the three turn pairs stay byt
    colony). The combat routine sorts both fleet arrays by hull class in place, so what follows the battle sees them sorted. Result -1/0/1.
    Afterwards: a defender that did not win against a non-losing attacker withdraws (all its ships in orbit get mode 9; the
    hyperspace flux destroys them instead when the empire lacks the fast-ships trait) unless it keeps a colony there, or
-   loses every ship when it had no warship and no colony was attacked; a non-winning attacker withdraws the same way; a
+   loses every ship when it had no warship and no colony was attacked. **"No colony" is asked again after the battle**:
+   an outpost destroyed in it protects nobody any more, so the other ships there are lost too, and a human owner first gets a
+   message about them (`TurnHooks::noncombat_lost`; *verified* 2026-12-23, #235: a recorded turn of a human's game). The report of the
+   battle still names the planet it was about. A non-winning attacker withdraws the same way; a
    side without ships left loses its presence marks; the winner over a colony goes on to the colony (`battle_colony_beaten`,
    [`combat.md`](combat.md) 7h: outposts destroyed, monster bombing, the human's choice through `TurnHooks::colony_choice`,
    the computer's mind control, surrender, bombing and invasion; C++ `ColonyAttack`). Then the must-attack bits of both

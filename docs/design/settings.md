@@ -6,7 +6,8 @@ starts, ADR 0006), never stored in a save or its sidecar, and never touch parity
 
 **One exception:** `ship_initiative` does change battles. It is one of the original's own game settings (since version
 1.3), which the original keeps in its settings file and not in a save, so it lives in the player's settings here too; it is
-no rule option and the Rules window does not list it.
+no rule option and the Rules window does not list it. The same holds for `battle_missile_warning` and `battle_fast`, two switches of
+a battle's options panel.
 
 ## The settings
 
@@ -23,6 +24,7 @@ no rule option and the Rules window does not list it.
 | `auto_save_every_turn` | true/false | false | an own file `AUTOSAVE` written **before every turn end**, on top of the original's slot-10 cadence (every 4th turn). Folder: the save folder ([`save-games.md`](save-games.md)). A write failure is logged, the turn goes on | `Session::turn_save_dir`, `app::end_turn` |
 | `video_letterbox` | true/false | false | videos scaled to the largest size that fits (#57; `--video-letterbox` does the same) | `Options::video_letterbox` |
 | `ship_initiative` | true/false | false | tactical battles: the ships of both sides act in one turn in falling initiative ([`../re/tactical-ai.md`](../re/tactical-ai.md) section 19); switched on the settings page of the GAME menu, not on F10 | `Session::options` -> `TurnState::tactical_settings` (`app::end_turn`) |
+| `battle_fast`, `battle_moves`, `battle_missile_warning`, `battle_shields`, `battle_grid` | true/false each | only the warning true | the switches of the options panel in a tactical battle, as the last battle left them ([`../re/tactical-combat-screen.md`](../re/tactical-combat-screen.md)); in both modes, not on F10; also written into saves | `GameOptions::battle` <-> `TurnState::tactical_settings` (`app::end_turn`) |
 | `keys_screens`, `keys_idle`, `quick_save`, `wheel_lists` | true/false each | true | keys for every main screen and the F1 list, next idle colony / fleet, quick save and load, the wheel over lists (#234, [`comfort-features.md`](comfort-features.md)); forced off in Classic | `Session::comforts`, `app::Comforts` |
 | `turn_warning`, `tooltips` | true/false each | false | question before a turn with forgotten orders, tooltips (#234); forced off in Classic | `app::ask_before_turn`, `ui::ComfortLayer` |
 | `keys_fleets` | true/false | true | keys that mark the ships of a fleet and send them to the last destination, #296, [`comfort-features.md`](comfort-features.md); forced off in Classic | `ui::comfort_action`, `app::Comforts` |

@@ -62,6 +62,10 @@ with `auto.txt` = `at 5 click 300 373` (docs/tools/input-script.md).
 (`tactical_capture.py`): the start state, `expect result R`, `expect rounds N`, a line `=== end` and the end state of the
 same battle played by the original's own code (`oracle/tactical_ref.py`). `tests/sim/tactical_played_test.cpp` plays
 every `*.case` of the folder named by `OPENMOO2_TACTICAL_BATTLES` and compares the end (skipped without it).
+`OPENMOO2_TACTICAL_DRAWS=FILE` makes it write the random draws of the last battle, to find the first one that differs from the oracle's.
+
+`original/tools/oracle/fighter_draws_ref.py DUMPDIR COUNT OUT.txt [--seed S]` lets the original's routine play made-up fighter attacks and
+writes how many random draws each leaves behind; `tests/sim/tactical_fighters_test.cpp` compares the file named by `OPENMOO2_FIGHTER_DRAWS`.
 
 ## Battles with a human side
 

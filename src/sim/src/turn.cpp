@@ -1869,6 +1869,9 @@ void with_event_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>
 // The tactical battle with AUTO on the tables of the battle step (see run_tactical_battle).
 std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, BattleFight& f, std::string* why) {
     TurnState& ts = c.ts;
+    if (f.star == ts.num_stars && c.hooks.battle_film) {
+        c.hooks.battle_film(ts, st, BattleFilm{.kind = BattleFilm::Kind::invaders_home, .empire = f.attacker});
+    }
     const TacticalCampaign tc = tactical_campaign(c);
     TacticalCampaignEnv env;
     set_screen_texts(env, ts.planet_names, ts.base_names);
