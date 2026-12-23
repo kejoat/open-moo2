@@ -261,6 +261,10 @@ std::vector<Event> Window::poll_events() {
                 }
                 break;
             }
+            case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+            case SDL_EVENT_WINDOW_FOCUS_LOST:
+                events.push_back({.type = EventType::mouse_leave});
+                break;
             case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                 OPENMOO2_LOG_DEBUG("platform", "window resized, output {}x{} pixels", output_size().w, output_size().h);
                 events.push_back({.type = EventType::resized});
