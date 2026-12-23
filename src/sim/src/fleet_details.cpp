@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The figures of the fleet screen's ship boxes: officer, beam values, hit points, weapons, range and speed.
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The figures of the fleet screen's ship boxes: officer, beam values, hit points, weapons, range and speed.
 #include "openmoo2/sim/fleet_details.hpp"
 
 #include <algorithm>
