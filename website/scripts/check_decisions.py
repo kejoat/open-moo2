@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 FILE = Path(__file__).resolve().parents[1] / "src" / "data" / "decisions.json"
+PICTURES = Path(__file__).resolve().parents[2] / "docs" / "screenshots" / "decisions"
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
@@ -38,6 +39,26 @@ def problems(data: dict) -> list[str]:
     return out
 
 
+def picture_problems(data: dict, folder: Path) -> list[str]:
+    """Pictures of open questions: every file exists and has its texts and size; a file no question shows is left over."""
+    out: list[str] = []
+    used: set[str] = set()
+    for q in data.get("open", []):
+        for group in q.get("pictures", []):
+            if not group.get("title") or not group.get("images"):
+                out.append(f"open {q['id']}: a group of pictures needs a title and pictures")
+            for image in group.get("images", []):
+                name = image.get("file", "")
+                used.add(name)
+                out += [f"open {q['id']}: '{f}' of picture '{name}' is missing" for f in ("label", "alt", "width", "height")
+                        if not image.get(f)]
+                if not re.fullmatch(r"[a-z0-9-]+\.webp", name) or not (folder / name).is_file():
+                    out.append(f"open {q['id']}: picture '{name}' is not in {folder.name}")
+    out += [f"picture '{p.name}' belongs to no open question: delete it" for p in sorted(folder.glob("*.webp"))
+            if p.name not in used]
+    return out
+
+
 def main() -> int:
     """Prints the problems, or the open questions with --list."""
     data = json.loads(FILE.read_text(encoding="utf-8"))
@@ -45,7 +66,7 @@ def main() -> int:
         for q in data["open"]:
             print(f"{q['id']} ({q['when']}, #{q['issue']}): {q['title']} [recommended: {q['recommend']}]")
         return 0
-    found = problems(data)
+    found = problems(data) + picture_problems(data, PICTURES)
     for line in found:
         print(line)
     print(f"decisions: {len(data['open'])} open, {len(data['solved'])} solved, {len(found)} problem(s)")

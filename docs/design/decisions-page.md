@@ -12,6 +12,10 @@ to the owner and, below, the solved ones. Its only source is
    **Everything needed to decide stands in the question itself.** For foreign code, services or fonts: name, address,
    licence, newest version and last change with the date of the look-up, open problems, known security holes, how many people
    keep it up, what it cannot do, and the alternatives by name.
+   **What one has to see gets pictures (`pictures`):** questions about looks show the choices or widths side by side, each with
+   a sentence on what differs. Captures of the running program or test pictures (the note says which), as lossless WebP named
+   `q11-...webp` in [`../screenshots/decisions/`](../screenshots/decisions/), with the credit line both pages add. When the
+   question is solved, its pictures are deleted.
 2. **Answering:** the entry leaves `open` at once and a new one comes first in `solved` (`S36`, date, what was decided,
    what it means for the game), in own words, never as a quotation. `website/scripts/decisions_solve.py` does it. The issue gets a comment with the decision.
 3. **Changing a decision:** a new solved entry; the old one says which entry replaced it.
@@ -35,7 +39,7 @@ after it was read counts as new.
 ## Checks
 
 - `py -3 -I website/scripts/check_decisions.py` finds missing fields, numbers used twice and recommendations without a
-  choice; `--list` prints the open questions.
+  choice, missing pictures and left-over ones; `--list` prints the open questions.
 - The start of a session lists the open questions, and the check before a batch refuses faults in the file and every
   `fix` or `feat` commit without an issue number.
 - `py -3 -I website/scripts/test_decisions_local.py` tests the local page, foreign requests included.

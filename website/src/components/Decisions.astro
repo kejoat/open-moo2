@@ -6,11 +6,16 @@
 import data from '../data/decisions.json';
 import { langOf } from '../data/site';
 
+// The pictures lie with the other screenshots; the build copies the ones that are shown.
+const files = import.meta.glob<string>('../../../docs/screenshots/decisions/*.webp', { eager: true, query: '?url', import: 'default' });
+const urlOf = (name: string) => files[`../../../docs/screenshots/decisions/${name}`];
+const CREDIT = 'Screenshot: Master of Orion II: Battle at Antares (c) 1996 Simtex / MicroProse';
+
 const de = langOf(Astro.locals.starlightRoute.lang) === 'de';
 const REPO = 'https://github.com/kejoat/open-moo2/issues/';
 const t = de
-	? { now: 'Jetzt wichtig', later: 'Kann warten', none: 'Zurzeit ist keine Frage offen.', rec: 'Empfehlung', solved: 'Gelöst', asked: 'gestellt am', effect: 'Für das Spiel:', done: 'gelöst' }
-	: { now: 'Needed now', later: 'Can wait', none: 'No question is open at the moment.', rec: 'Recommended', solved: 'Solved', asked: 'asked', effect: 'For the game:', done: 'solved' };
+	? { now: 'Jetzt wichtig', later: 'Kann warten', none: 'Zurzeit ist keine Frage offen.', rec: 'Empfehlung', solved: 'Gelöst', asked: 'gestellt am', effect: 'Für das Spiel:', done: 'gelöst', big: 'Ein Klick auf ein Bild zeigt es groß.' }
+	: { now: 'Needed now', later: 'Can wait', none: 'No question is open at the moment.', rec: 'Recommended', solved: 'Solved', asked: 'asked', effect: 'For the game:', done: 'solved', big: 'A click on a picture shows it in full size.' };
 const groups = [
 	{ key: 'now', label: t.now, items: data.open.filter((q) => q.when === 'now') },
 	{ key: 'later', label: t.later, items: data.open.filter((q) => q.when === 'later') },
@@ -36,6 +41,23 @@ const groups = [
 						</p>
 						<h3>{q.title}</h3>
 						<p>{q.about}</p>
+						{(q.pictures ?? []).map((g) => (
+							<section class="dec-pics">
+								<h4>{g.title}</h4>
+								<p>{g.note}</p>
+								<div>
+									{g.images.map((i) => (
+										<figure style={`flex:${i.width} 1 ${i.width / 4}px`}>
+											<a href={urlOf(i.file)} target="_blank" rel="noreferrer">
+												<img src={urlOf(i.file)} alt={i.alt} width={i.width} height={i.height} loading="lazy" />
+											</a>
+											<figcaption>{i.label}</figcaption>
+										</figure>
+									))}
+								</div>
+							</section>
+						))}
+						{q.pictures && <p class="dec-credit">{t.big} {CREDIT}</p>}
 						<ul>
 							{q.options.map((o) => (
 								<li class={o.key === q.recommend ? 'dec-rec' : undefined}>
@@ -95,6 +117,12 @@ const groups = [
 	.dec-key { flex: none; width: 1.8rem; height: 1.8rem; line-height: 1.7rem; text-align: center; border: 1px solid var(--mo-line2); border-radius: 50%; font-weight: 600; color: var(--mo-text); }
 	.dec-tag { margin-left: 0.6rem; font-size: 0.85rem; color: var(--mo-ok); }
 	.dec-why { color: var(--mo-muted); }
+	.dec-pics { margin: 1.2rem 0; }
+	.dec-pics h4 { font-size: 1.05rem; margin: 0 0 0.2rem; color: var(--mo-text); }
+	.dec-pics div { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+	.dec-pics figure { margin: 0; min-width: 0; }
+	.dec-pics img { display: block; width: 100%; height: auto; border: 1px solid var(--mo-line2); border-radius: 4px; }
+	.dec-pics figcaption, .dec-credit { font-size: 0.85rem; color: var(--mo-muted); }
 	.dec summary { cursor: pointer; }
 	.dec-s { border-top: 1px solid var(--mo-line); padding: 1rem 0 0.6rem; scroll-margin-top: 5rem; }
 	.dec-done { color: var(--mo-ok); }

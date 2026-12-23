@@ -134,7 +134,8 @@ turn"), so B is a stepping stone to C and D.
    relay (no relay run by the owner)? Configurable STUN list, terms to be checked?
 5. **Strangers:** documentation pointing to existing communities only, or also ship open-source community lobby server
    software (volunteers host, no official server)?
-6. **Library for D:** libjuice (small, recommended) vs libdatachannel vs GameNetworkingSockets; is an MPL-2.0
+6. **Library for D** (question Q16, compared again 2026-12-23: GameNetworkingSockets now has its own ICE client without further
+   libraries, so it is the new recommendation): GameNetworkingSockets vs libjuice (small) vs libdatachannel; is an MPL-2.0
    dependency acceptable under ADR 0002?
 7. **Privacy and encryption:** IP exposure warning accepted; encrypted streams by default?
 8. **Human-vs-human tactical combat:** live on the host with a timeout, then auto-resolve?

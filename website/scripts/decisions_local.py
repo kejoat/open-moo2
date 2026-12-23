@@ -36,6 +36,8 @@ NAME = "openmoo2-decisions"
 
 REPO = Path(__file__).resolve().parents[2]
 ISSUES = "https://github.com/kejoat/open-moo2/issues/"
+PICTURES = REPO / "docs" / "screenshots" / "decisions"
+CREDIT = "Screenshot: Master of Orion II: Battle at Antares (c) 1996 Simtex / MicroProse"
 
 
 class Store:
@@ -49,6 +51,10 @@ class Store:
     def data(self) -> dict:
         """The questions as they are in the file now."""
         return json.loads(self.questions.read_text(encoding="utf-8"))
+
+    def pictures(self) -> set[str]:
+        """File names of the pictures that open questions show; nothing else is ever served."""
+        return {i["file"] for q in self.data()["open"] for g in q.get("pictures", []) for i in g["images"]}
 
     def load(self, name: str) -> dict:
         """One of our own files, empty when it does not exist yet."""
@@ -149,6 +155,10 @@ border:1px solid var(--l1);border-radius:8px;padding:.5rem .7rem;resize:vertical
 border-color:var(--a1)}.send{font:inherit;color:var(--t);background:var(--s2);border:1px solid var(--l2);
 border-radius:8px;padding:.5rem 1rem;cursor:pointer}.send:hover{border-color:var(--a1);color:var(--a1)}
 .s{border-top:1px solid var(--l1);padding:1rem 0 .6rem}.done{color:var(--ok)}.eff{color:var(--m)}summary{cursor:pointer}
+h4{font-size:1.05rem;margin:0 0 .2rem}.pics{margin:1.2rem 0}.pics>div{display:flex;flex-wrap:wrap;gap:.75rem}figure{margin:0;
+min-width:0;flex:1 1 240px}figure.w640{flex:640 1 160px}figure.w960{flex:960 1 240px}figure.w1280{flex:1280 1 320px}
+img{display:block;width:100%;height:auto;border:1px solid var(--l2);border-radius:4px}figcaption,.credit{font-size:.85rem;
+color:var(--m)}.q.wide{width:min(1500px,96vw);margin-left:50%;transform:translateX(-50%)}
 """
 
 SCRIPT = """
@@ -216,11 +226,25 @@ def render(store: Store, secret: str, nonce: str) -> str:
                 f'<span class="k">{escape(o["key"])}</span><span><strong>{escape(o["name"])}</strong>{tag}'
                 f'<span>{escape(o["means"])}</span>{why}</span></button>')
 
+    def pictures(q: dict) -> str:
+        """The comparisons of a question; the page is as wide as the window for them."""
+        out = ""
+        for g in q.get("pictures", []):
+            out += f'<section class="pics"><h4>{escape(g["title"])}</h4><p>{escape(g.get("note", ""))}</p><div>'
+            for i in g["images"]:
+                url = f'/pictures/{escape(i["file"])}'
+                out += (f'<figure class="w{int(i["width"])}"><a href="{url}" target="_blank"><img src="{url}" '
+                        f'alt="{escape(i["alt"])}" width="{int(i["width"])}" height="{int(i["height"])}" loading="lazy">'
+                        f'</a><figcaption>{escape(i["label"])}</figcaption></figure>')
+            out += "</div></section>"
+        return out + (f'<p class="credit">A click on a picture shows it in full size. {CREDIT}</p>' if out else "")
+
     def question(q: dict) -> str:
-        return (f'<article class="q" id="{escape(q["id"])}"><p class="meta"><strong>{escape(q["id"])}</strong>'
+        return (f'<article class="q{" wide" if q.get("pictures") else ""}" id="{escape(q["id"])}"><p class="meta"><strong>{escape(q["id"])}</strong>'
                 f'<a href="{ISSUES}{int(q["issue"])}" target="_blank" rel="noreferrer">#{int(q["issue"])}</a>'
                 f'<span>asked {escape(q["asked"])}</span><span class="state" role="status"></span></p>'
                 f'<h3>{escape(q["title"])}</h3><p>{escape(q["about"])}</p>'
+                + pictures(q)
                 + "".join(option(q, o) for o in q["options"])
                 + f'<div class="note"><textarea rows="1" maxlength="{MAX_NOTE}" aria-label="Note" '
                   'placeholder="Note or another answer (optional)"></textarea>'
@@ -265,18 +289,18 @@ def make_server(store: Store, port: int) -> ThreadingHTTPServer:
         def log_message(self, *args) -> None:
             """No log: under pyw there is no place for it."""
 
-        def reply(self, code: int, body: str, kind: str = "application/json", nonce: str = "") -> None:
+        def reply(self, code: int, body: str | bytes, kind: str = "application/json", nonce: str = "") -> None:
             """Sends the answer; nothing is cached, loaded from elsewhere or shown inside another page."""
-            raw = body.encode("utf-8")
+            raw = body if isinstance(body, bytes) else body.encode("utf-8")
             self.send_response(code)
-            self.send_header("Content-Type", f"{kind}; charset=utf-8")
+            self.send_header("Content-Type", kind if isinstance(body, bytes) else f"{kind}; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Cross-Origin-Resource-Policy", "same-origin")
             self.send_header("Content-Security-Policy",
                              f"default-src 'none'; style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'; "
-                             "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+                             "img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(raw)
 
@@ -298,6 +322,11 @@ def make_server(store: Store, port: int) -> ThreadingHTTPServer:
                 self.reply(200, render(store, secret, nonce), "text/html", nonce)
             elif self.path == "/state":
                 self.reply(200, json.dumps({"name": NAME, "version": version_of(store), "states": store.states()}))
+            elif self.path.startswith("/pictures/") and self.path[10:] in store.pictures():
+                try:
+                    self.reply(200, (PICTURES / self.path[10:]).read_bytes(), "image/webp")
+                except OSError:
+                    self.reply(404, '{"error": "The picture is missing."}')
             else:
                 self.reply(404, '{"error": "Not found."}')
 

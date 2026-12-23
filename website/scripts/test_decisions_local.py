@@ -103,6 +103,23 @@ class LocalPage(unittest.TestCase):
         self.assertIsNone(headers["Access-Control-Allow-Origin"])
         self.assertTrue(dl.running(self.port))
 
+    def test_pictures(self):
+        """Only the pictures of open questions are served, and the page shows them."""
+        image = {"file": "x-1.webp", "label": "A <i>", "alt": "b", "width": 640, "height": 480}
+        self.write([{**QUESTION, "pictures": [{"title": "T", "note": "n", "images": [image]}]}])
+        folder, dl.PICTURES = dl.PICTURES, Path(self.tmp.name)
+        self.addCleanup(setattr, dl, "PICTURES", folder)
+        self.assertEqual(self.ask("GET", "/pictures/x-1.webp")[0], 404)  # the file is missing
+        (dl.PICTURES / "x-1.webp").write_bytes(b"picture")
+        status, headers, text = self.ask("GET", "/pictures/x-1.webp")
+        self.assertEqual((status, headers["Content-Type"], text), (200, "image/webp", "picture"))
+        for other in ("y.webp", "../decisions.json", "decisions.json", "", "%2e%2e/decisions.json"):
+            self.assertEqual(self.ask("GET", "/pictures/" + other)[0], 404)
+        self.assertEqual(self.ask("GET", "/pictures/x-1.webp", Host="example.com")[0], 403)
+        page = self.ask("GET", "/")[2]
+        self.assertIn('src="/pictures/x-1.webp"', page)
+        self.assertIn("A &lt;i&gt;", page)
+
 
 if __name__ == "__main__":
     unittest.main()

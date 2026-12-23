@@ -7,28 +7,64 @@
 			"issue": 164,
 			"title": "Keep the wide screens as they are arranged now?",
 			"asked": "2026-12-22",
-			"about": "Several screens use the extra width: two more columns in the colonies and planets lists and in ship design, a building list in two columns, more room for the leaders, a wider battle panel, and armies at the edges of the window in ground combat. The council stays a single picture in the middle. With widescreen switched off, all of this looks like the original.",
-			"options": [
-				{ "key": "a", "name": "Keep everything", "means": "No more work; the parts belong to the one widescreen setting." },
-				{ "key": "b", "name": "Change single parts", "means": "You name the screens you do not like and what bothers you." }
+			"about": "On a wide window the Remake does not stretch the screens; it uses the extra width. The pictures show each screen three ways: as in the original, on Full HD and, where it matters, on an ultrawide display. With widescreen switched off everything looks like the original, and Classic is never wide. Not shown: the council, which stays one picture in the middle, because no saved game at hand leads to a vote.",
+			"pictures": [
+				{ "title": "1. Colonies list", "note": "Seven new columns: population, morale, food, industry, pollution, research and money.", "images": [
+					{ "file": "q11-colonies-640.webp", "label": "A normal window, as in the original", "alt": "Colonies list, normal width", "width": 640, "height": 480 },
+					{ "file": "q11-colonies-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Colonies list, wide", "width": 960, "height": 480 },
+					{ "file": "q11-colonies-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Colonies list, very wide", "width": 1280, "height": 480 }
+				] },
+				{ "title": "2. Planets list", "note": "Three new columns: distance, special and owner. In the original, special and owner are squeezed in above and below the name.", "images": [
+					{ "file": "q11-planets-640.webp", "label": "A normal window, as in the original", "alt": "Planets list, normal width", "width": 640, "height": 480 },
+					{ "file": "q11-planets-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Planets list, wide", "width": 960, "height": 480 }
+				] },
+				{ "title": "3. Ship design", "note": "Two new columns: total cost and total space of each weapon.", "images": [
+					{ "file": "q11-design-640.webp", "label": "A normal window, as in the original", "alt": "Ship design, normal width", "width": 640, "height": 480 },
+					{ "file": "q11-design-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Ship design, wide", "width": 960, "height": 480 }
+				] },
+				{ "title": "4. What a colony builds", "note": "The lists get wider; a long list of buildings uses two columns.", "images": [
+					{ "file": "q11-building-640.webp", "label": "A normal window, as in the original", "alt": "Building screen, normal width", "width": 640, "height": 480 },
+					{ "file": "q11-building-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Building screen, wide", "width": 960, "height": 480 }
+				] },
+				{ "title": "5. Leaders", "note": "More room for the names and skills. The two maps keep their size, so there is empty space beside them.", "images": [
+					{ "file": "q11-leaders-640.webp", "label": "A normal window, as in the original", "alt": "Leaders, normal width", "width": 640, "height": 480 },
+					{ "file": "q11-leaders-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Leaders, wide", "width": 960, "height": 480 },
+					{ "file": "q11-leaders-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Leaders, very wide", "width": 1280, "height": 480 }
+				] },
+				{ "title": "6. Space battle", "note": "You see much more of the battlefield without scrolling. The panel at the bottom only gets longer: the new part is bare metal.", "images": [
+					{ "file": "q11-battle-640.webp", "label": "A normal window, as in the original", "alt": "Space battle, normal width", "width": 640, "height": 480 },
+					{ "file": "q11-battle-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Space battle, wide", "width": 960, "height": 480 },
+					{ "file": "q11-battle-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Space battle, very wide", "width": 1280, "height": 480 }
+				] },
+				{ "title": "7. Ground combat", "note": "The armies stand at the edges of the window, with more land between them.", "images": [
+					{ "file": "q11-ground-640.webp", "label": "A normal window, as in the original", "alt": "Ground combat, normal width", "width": 640, "height": 480 },
+					{ "file": "q11-ground-960.webp", "label": "Full HD (1920 x 1080)", "alt": "Ground combat, wide", "width": 960, "height": 480 },
+					{ "file": "q11-ground-1280.webp", "label": "Ultrawide (5120 x 2160)", "alt": "Ground combat, very wide", "width": 1280, "height": 480 }
+				] }
 			],
-			"recommend": "a",
-			"why": "All of them were tested and nothing hides the original's content. Your own look at them counts most here."
+			"options": [
+				{ "key": "a", "name": "Keep everything", "means": "No more work. The bare metal in the battle panel and the empty space beside the leaders' maps stay." },
+				{ "key": "b", "name": "Change single parts", "means": "You write the numbers of the screens you do not like and what bothers you." },
+				{ "key": "c", "name": "Keep everything, but use the empty places", "means": "In battle (6) the list of weapons and the ship's data get wider in place of the bare metal, so long entries fit. For the leaders (5) the star map is spread over the empty space; the stars themselves stay as they are, nothing is stretched. You see test pictures before it is built." }
+			],
+			"recommend": "c",
+			"why": "The lists (1 to 4) and ground combat (7) use the width well. The pictures show that only 5 and 6 leave much of it empty."
 		},
 		{
 			"id": "Q16",
 			"when": "later",
 			"issue": 23,
-			"title": "Network play: may we use the library libjuice for the connection?",
+			"title": "Network play: which library makes the connection between two players?",
 			"asked": "2026-12-15",
-			"about": "Connecting two computers through home routers is hard to write well. libjuice does only this: a small library in C without further libraries, licence MPL-2.0, at github.com/paullouisageneau/libjuice. Upkeep, looked up on 2026-12-23: it exists since January 2020, the newest version 1.7.6 is from 29 November 2026, there were six versions since April, and the last change is from 8 December. 24 reported problems are open and 99 are closed. A short search found no known security hole. Its weak point: nearly all of the work comes from one person. It does not encrypt; that needs a second library.",
+			"about": "Two computers at home cannot simply reach each other, because each router blocks calls from outside. Three things are needed: finding a way through both routers, encryption, and sending lost data again in the right order. All facts were looked up on 2026-12-23. Older and well-known libraries that can do the first part: Valve's GameNetworkingSockets (choice a); PJNATH, part of the telephone software PJSIP, in use since 2007, which is free only under the GPL, so it does not fit the commercial licence of this project without a paid one, and which has at least 100 published security reports; and libnice from the Linux world, which needs the large GLib library. ENet and yojimbo are well known for games too, but they do not find the way through routers. RakNet, once very common, is no longer kept up. Without any library we would have to write: asking a public server for the own outside address, exchanging and trying all possible addresses from both sides at the same moment, keeping the way open, sending lost data again and sorting it, and testing all this with many kinds of routers. Encryption should never be written by oneself, so a library for that would be needed anyway.",
 			"options": [
-				{ "key": "a", "name": "Yes, libjuice", "means": "Less work, and the hard part is already used by others. Its licence allows use in free and in sold programs; only changes to the library itself must be published. The version is pinned and gets a security check and a report before it is used." },
-				{ "key": "b", "name": "Its larger sister, libdatachannel", "means": "From the same author, with about four times as many stars on GitHub. It brings encryption along, but also much more code and further libraries that this game does not need." },
-				{ "key": "c", "name": "No foreign code", "means": "No obligations, but clearly more work and more faults at first, in a place that is open to the internet." }
+				{ "key": "a", "name": "GameNetworkingSockets by Valve", "means": "Made by the company behind Steam, public since March 2018, more than 10,000 stars, version 1.6.1 of 3 October 2026, last change on 5 December, licence BSD-3 (free and sold programs allowed, name the author). github.com/ValveSoftware/GameNetworkingSockets. It does all three things and works without Steam. Weak points: it is the largest one and needs two more libraries (protobuf and one for encryption), and nearly all changes come from one person at Valve. Four serious security holes were found in 2020 and closed in version 1.2.0; a short search found no later ones." },
+				{ "key": "b", "name": "libjuice", "means": "A small library in C without further ones, public since January 2020, about 650 stars, version 1.7.6 of 29 November 2026, last change on 8 December, licence MPL-2.0 (changes to the library itself must be published). github.com/paullouisageneau/libjuice. It only finds the way through the routers: encryption needs a second library, and sending lost data again would be our own code. Nearly all the work comes from one person. No known security hole was found." },
+				{ "key": "c", "name": "libdatachannel", "means": "By the same author as libjuice, public since July 2019, about 2,800 stars, version 0.25.0 of 29 November 2026, last change on 21 December, licence MPL-2.0. github.com/paullouisageneau/libdatachannel. It does all three things with the technique of web browsers and needs several further libraries." },
+				{ "key": "d", "name": "No foreign code for the connection", "means": "The parts listed above are written here. No obligations, but by far the most work and the most faults at first, in a place that is open to the internet." }
 			],
 			"recommend": "a",
-			"why": "It is well kept, small enough to be checked, and stands behind an interface of our own, so it can be replaced if its author stops one day."
+			"why": "It is the best known one, made for games, and leaves the least code to write here. It would be tried out first, with a fixed version, a security check and a report to you, and it stands behind an interface of our own, so it can be replaced."
 		},
 		{
 			"id": "Q25",
@@ -82,9 +118,16 @@
 			"title": "Main menu on a tall screen: where does the picture stand?",
 			"asked": "2026-12-23",
 			"about": "The main menu is one painting with the title, the ships and the space station. When the screen is filled to its full height, 60 rows are added on Full HD, 4K and 5120 x 2160, and up to 120 on some other screens. The painting is not stretched; the new rows show empty space with stars. The question is where they go.",
+			"pictures": [
+				{ "title": "The main menu on Full HD (1920 x 1080)", "note": "The pictures of the choices a and b are test pictures, not made by the game yet.", "images": [
+					{ "file": "q31-menu-today.webp", "label": "Today: black strips above and below the picture", "alt": "Main menu today", "width": 960, "height": 480 },
+					{ "file": "q31-menu-a.webp", "label": "Choice a: everything stays together at the bottom", "alt": "Main menu, choice a", "width": 960, "height": 540 },
+					{ "file": "q31-menu-b.webp", "label": "Choice b: the title stays at the top", "alt": "Main menu, choice b", "width": 960, "height": 540 }
+				] }
+			],
 			"options": [
 				{ "key": "a", "name": "Everything stays together at the bottom", "means": "Title, ships, station and menu move down a little, and the new space with stars is above them. The station stands on the frame as before." },
-				{ "key": "b", "name": "The title stays at the top", "means": "Ships, station and menu move down, the title stays where it is. The gap between title and ships grows. There is no test picture of this yet." }
+				{ "key": "b", "name": "The title stays at the top", "means": "Ships, station and menu move down, the title stays where it is. The gap between title and ships grows." }
 			],
 			"recommend": "a",
 			"why": "The painting stays together as it was drawn, and it looks right in the test pictures."
