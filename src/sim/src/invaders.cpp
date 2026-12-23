@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "rule_read.hpp"
@@ -15,6 +16,7 @@ namespace openmoo2::sim {
 
 using namespace rule_read;
 
+// Reads the invaders' numbers from turn.rules; sizes without a design must cost nothing.
 Expected<InvaderRules, std::string> InvaderRules::from_rule_file(const RuleFile& f) {
     InvaderRules r;
     OPENMOO2_TRY(row(f, "turn.invader_cost", r.cost, 0, 255));
@@ -52,6 +54,7 @@ constexpr int kStOrbit = 0x4A, kPlanetColony = 0, kCoOwner = 0, kCoState = 6;
 constexpr int kSizeWithCut = 4;    // the first ship of this size cuts the costs
 constexpr int kOnceOnlySizes = 3;  // sizes whose maximum entry is cleared when it is reached
 
+// Small helpers: signed 16-bit cut, index, the price tables of this run.
 [[nodiscard]] std::int16_t s16(std::int64_t v) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(v & 0xFFFF));
 }
@@ -67,6 +70,7 @@ constexpr int kOnceOnlySizes = 3;  // sizes whose maximum entry is cleared when 
     return *s.prices;
 }
 
+// Spends one pool: always the smallest ship size that may be built and paid, until none fits.
 void buy(InvaderState& s, const InvaderRules& r, bool attack, int since_start, int civilization, int difficulty) {
     InvaderPrices& p = prices_of(s, r);
     std::int16_t& points = attack ? s.offense_points : s.defense_points;
@@ -97,6 +101,8 @@ void buy(InvaderState& s, const InvaderRules& r, bool attack, int since_start, i
             p.max_offense[ix(pick)] = 0;
         }
         points = s16(points - p.cost[ix(pick)]);
+        OPENMOO2_LOG_DEBUG("sim", "invaders: ship of size {} built for {} (points left {})", pick,
+                           attack ? "attacks" : "home", points);
         if (pick == kSizeWithCut && !p.cut && difficulty >= r.cost_cut_difficulty) {
             p.cut = true;
             for (int& c : p.cost) {
@@ -108,6 +114,7 @@ void buy(InvaderState& s, const InvaderRules& r, bool attack, int since_start, i
 
 }  // namespace
 
+// Every `period` turns after the delay: income for both pools (all to attack once home is full), then buying.
 void invader_economy(InvaderState& s, const InvaderRules& r, int turn, int civilization, int difficulty) {
     const int difficulty_row = std::clamp(difficulty, 0, 4);
     const int since_start = turn - r.delay[ix(std::clamp(civilization, 0, 2))];
@@ -124,10 +131,12 @@ void invader_economy(InvaderState& s, const InvaderRules& r, int turn, int civil
         std::int16_t& second = home_full ? s.offense_points : s.defense_points;
         second = s16(second + income);
     }
+    OPENMOO2_LOG_TRACE("sim", "invaders: turn {}: points attack {}, home {}", turn, s.offense_points, s.defense_points);
     buy(s, r, true, since_start, civilization, difficulty_row);
     buy(s, r, false, since_start, civilization, difficulty_row);
 }
 
+// A wave leaves when the attack fleet is a quarter of everything, ships wait and the roll passes.
 bool invader_attack_due(InvaderState& s, const InvaderRules& r, Rng& rng) {
     const InvaderPrices& p = prices_of(s, r);
     int attack = 0;
@@ -137,6 +146,8 @@ bool invader_attack_due(InvaderState& s, const InvaderRules& r, Rng& rng) {
         home = s16(home + p.cost[ix(k)] * s.defense[ix(k)]);
     }
     if (attack * 4 < s16(home + attack + s.offense_points + s.defense_points)) {
+        OPENMOO2_LOG_TRACE("sim", "invaders: attack check: fleet worth {}, home worth {}: fleet too small", attack,
+                           home);
         return false;
     }
     for (int k = 0; k < kInvaderSizes; ++k) {
@@ -145,12 +156,14 @@ bool invader_attack_due(InvaderState& s, const InvaderRules& r, Rng& rng) {
             break;
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "invaders: attack check: pressure {}", s.pressure);
     if (s.pressure <= 0) {
         return false;
     }
     return static_cast<int>(rng.rnd(static_cast<std::uint32_t>(r.attack_roll))) - 1 < s.pressure + 1;
 }
 
+// Picks the empire to attack, weighted by the square of its population above the weakest.
 int invader_victim(TurnState& ts, const InvaderRules& r) {
     const RecordTable& pl = ts.players;
     std::vector<int> empires;
@@ -218,9 +231,11 @@ int invader_victim(TurnState& ts, const InvaderRules& r) {
         ++k;
         left -= weights[k];
     }
+    OPENMOO2_LOG_TRACE("sim", "invaders: empire {} chosen among {} (weight sum {})", empires[k], empires.size(), total);
     return empires[k];
 }
 
+// A random star with a colony of the victim.
 int invader_target_star(TurnState& ts, int victim) {
     std::vector<int> stars;
     for (int star = 0; star < ts.num_stars; ++star) {
@@ -245,9 +260,11 @@ int invader_target_star(TurnState& ts, int victim) {
             target = stars[k];
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "invaders: target star {} among {} stars of empire {}", target, n, victim);
     return target;
 }
 
+// Step 3 of a turn: income, attack test, victim, star, then the wave from the largest ships down.
 bool invader_turn(TurnState& ts, const InvaderRules& r, const InvaderPlace& place) {
     InvaderState& s = ts.invaders;
     if (ts.options.invader_attacks == 0 || s.stopped != 0) {
@@ -263,6 +280,7 @@ bool invader_turn(TurnState& ts, const InvaderRules& r, const InvaderPlace& plac
     if (star < 0) {
         return false;  // a living empire has a star; the original would read outside its tables
     }
+    OPENMOO2_LOG_DEBUG("sim", "invaders: wave to star {} of empire {}", star, victim);
     int leader = -1;
     for (int n = 0; n < r.wave_ships; ++n) {
         int size = kInvaderSizes - 1;
@@ -282,10 +300,12 @@ bool invader_turn(TurnState& ts, const InvaderRules& r, const InvaderPlace& plac
         leader = n == 0 ? slot : leader;
         s.deployed[ix(size)] = s16(s.deployed[ix(size)] + 1);
     }
+    OPENMOO2_LOG_TRACE("sim", "invaders: wave left at {} for star {}", ts.stardate, star);
     s.last_attack = static_cast<std::uint32_t>(ts.stardate);
     return true;
 }
 
+// The design of an invader ship: fixed weapons per size, fixed systems and one device by difficulty.
 std::array<std::uint8_t, 0x63> invader_design(int size, int difficulty, const std::string& name,
                                               const DesignRules* design) {
     struct Weapon {
@@ -360,13 +380,16 @@ std::array<std::uint8_t, 0x63> invader_design(int size, int difficulty, const st
     d[0x5E] = 0xF4;  // cost field: 500
     d[0x5F] = 0x01;
     d[0x60] = design != nullptr ? static_cast<std::uint8_t>(design->drive[kDrive][ix(kFullHullSpeed + size)]) : 0;
+    OPENMOO2_LOG_TRACE("sim", "invaders: design of size {} at difficulty {}", size, difficulty);
     return d;
 }
 
+// A destroyed ship leaves the counters.
 void invader_ship_lost(InvaderState& s, int size, bool at_home) {
     if (size < 0 || size >= kInvaderSizes) {
         return;
     }
+    OPENMOO2_LOG_TRACE("sim", "invaders: ship of size {} lost (at home {})", size, at_home);
     const auto drop = [size](auto& table) { table[ix(size)] = s16(std::max(table[ix(size)] - 1, 0)); };
     if (!at_home) {
         drop(s.built);
@@ -380,8 +403,10 @@ void invader_ship_lost(InvaderState& s, int size, bool at_home) {
     }
 }
 
+// A ship back from an attack can be sent again.
 void invader_ship_home(InvaderState& s, int size) {
     if (size >= 0 && size < kInvaderSizes) {
+        OPENMOO2_LOG_TRACE("sim", "invaders: ship of size {} is home again", size);
         s.deployed[ix(size)] = s16(std::max(s.deployed[ix(size)] - 1, 0));
     }
 }
