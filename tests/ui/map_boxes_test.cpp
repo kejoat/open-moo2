@@ -117,7 +117,7 @@ TEST_CASE("freighter box: the slider, the arrows and the keys", "[ui][map-boxes]
     };
     auto box = make(true);
     const std::pair<std::int32_t, int> clicks[] = {{212, 0},  {213, 0},  {217, 0},  {222, 1},
-                                                   {300, 16}, {317, 19}, {330, 22}, {418, 39}};
+                                                   {300, 17}, {317, 20}, {330, 23}, {418, 40}};
     for (const auto& [x, value] : clicks) {
         (void)click(*box, {x, 296});
         INFO("click at column " << x);
@@ -125,8 +125,10 @@ TEST_CASE("freighter box: the slider, the arrows and the keys", "[ui][map-boxes]
     }
     (void)click(*box, {198, 296});
     (void)click(*box, {198, 296});
-    CHECK(box->value() == 37);
+    CHECK(box->value() == 38);
     (void)click(*box, {440, 296});
+    CHECK(box->value() == 39);
+    (void)click(*box, {198, 296});
     CHECK(box->value() == 38);
     // The original's keys are the wrong way round.
     (void)box->handle(key(ui::Key::character, '+'));

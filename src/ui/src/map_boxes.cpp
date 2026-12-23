@@ -220,9 +220,9 @@ void FreighterBoxScreen::set_value(int value) noexcept {
 }
 
 void FreighterBoxScreen::slide_to(std::int32_t x) noexcept {
-    // The marker is five columns wide: its middle follows the pointer (so do the original's numbers).
-    const std::int32_t along = std::clamp(x - 2 - kFreighterSlider.x, 0, kFreighterSlider.w);
-    set_value(static_cast<int>(along * options_.most / kFreighterSlider.w));
+    // The original divides the bar into most + 1 equal parts, one for each number.
+    const std::int32_t along = std::clamp(x - kFreighterSlider.x, 0, kFreighterSlider.w);
+    set_value(static_cast<int>(along * (options_.most + 1) / kFreighterSlider.w));
 }
 
 std::vector<HeldButton> FreighterBoxScreen::held_buttons() const {

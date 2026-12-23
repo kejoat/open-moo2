@@ -65,8 +65,8 @@ py -3 -I original/tools/turncmp/human_cmp.py openmoo2.exe original/install/1.31-
 
 What differs without being a wrong rule: audiences (random numbers drawn with every picture of the ambassador), a click the original lost or
 took one pixel beside the recorded place, turns ended by a stray click (named as such), and the order of the colonies list, which the running
-original keeps from turn to turn and no save holds. One turn of a computer empire's fleets also differed from the running game, while the same save,
-loaded fresh into the original, gave our result: what the running game still had in memory there is *not known*.
+original keeps from turn to turn and no save holds. Now and then a lone ship of a computer empire also leaves a star it blocks, or stays,
+unlike ours: an unset byte on the original's stack decides it (`docs/re/original-bugs.md` U13). The save loaded fresh into the original gives our result.
 
 A recording that ends at the main menu is no fault of the tool: the human has lost the last colony and the game is over (2026-12-23,
 two games; the remake ends in the same turn).

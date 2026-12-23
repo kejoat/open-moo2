@@ -289,7 +289,8 @@ redirected. Every other defender gets the move order (0xFFD08) and the fleet ind
   0xFF (the defenders go, as with 0); the oracle check hands the real stack bytes to the model.
   *2026-12-23*: nothing between two empires of one pass writes there, so an empire finds what the round of the empire
   before it left (its first covered turns, 0xFF for a dropped record); the C++ port carries the bytes on within a pass
-  and starts every pass with 0xFF. What screens and earlier turns left before the first empire is not modelled.
+  and starts every pass with 0xFF. What screens and earlier turns left before the first empire is not modelled:
+  no fixed value fits (in one recorded game turn 11 needs a small positive byte, turns 10 and 12 need 0 or 0xFF; #235).
 - A defender between stars (no star at its position) clears fleet index entry -1 of its empire, which is the previous
   empire's last entry; for empire 0 the original writes two bytes in front of the table (left out in model and port).
 - The rounds drop the last record, not the uncovered one; monsters on their way count from turn 0.
