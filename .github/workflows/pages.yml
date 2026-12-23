@@ -1,5 +1,5 @@
 # Project website (issue #64, docs/design/website-plan.md): builds website/ with Astro Starlight and deploys it to
-# GitHub Pages (https://kejoat.github.io/open-moo2/). Runs only when the website or this file changes; pull requests
+# GitHub Pages (https://kejoat.github.io/open-moo2/). Runs only when the website, its pictures or this file change; pull requests
 # only build, pushes to main build and deploy. Deploying needs Pages switched on once in the repository settings
 # (source: GitHub Actions). Hosted runner: the job needs no game data and never gets any. Local equivalent:
 # website/README.md.
@@ -10,11 +10,15 @@ on:
     branches: [main]
     paths:
       - "website/**"
+      - "docs/screenshots/wiki/**"
+      - "docs/screenshots/decisions/**"
       - ".github/workflows/pages.yml"
   pull_request:
     branches: [main]
     paths:
       - "website/**"
+      - "docs/screenshots/wiki/**"
+      - "docs/screenshots/decisions/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
