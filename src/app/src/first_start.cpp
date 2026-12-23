@@ -119,8 +119,8 @@ bool first_start_wanted(const Options& o, content::DataState state, bool data_di
         !o.load.empty() || !o.tactical.empty() || o.settings_screen || o.show_help || o.show_version) {
         return false;
     }
-    if (!o.data_dir.empty() || data_dir_from_env) {
-        return false;  // the player named the folder
+    if ((!o.data_dir.empty() && !o.data_dir_from_config) || data_dir_from_env) {
+        return false;  // the player named the folder for this run
     }
     return state != content::DataState::usable;
 }

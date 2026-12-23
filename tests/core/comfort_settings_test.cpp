@@ -136,7 +136,7 @@ TEST_CASE("comfort settings: the language and the remembered rule choice round-t
     CHECK_FALSE(s.last_rules_classic);
     CHECK_FALSE(s.last_rules_remake);
     // Unset values write no rule lines at all.
-    CHECK(format_comfort_settings(s).find("last_rules") == std::string::npos);
+    CHECK(format_comfort_settings(s).find("\nlast_rules") == std::string::npos);
     // Nobody chose a language: the file says so, and the program takes the data's (#235).
     CHECK(format_comfort_settings(s).find("\nlanguage = auto\n") != std::string::npos);
     CHECK_FALSE(parse_comfort_settings(format_comfort_settings(s)).settings.language_chosen);

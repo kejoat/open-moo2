@@ -186,7 +186,7 @@ struct Session {
     std::optional<GameEnd> game_end{};
     std::vector<sim::ScoreView> end_scores{};
     // The hall of fame file (the original's HOF.M2, 452 bytes); empty = kept in memory only. The program keeps it
-    // next to its settings file.
+    // in the user's folder (Options::keep_dir).
     std::filesystem::path hall_file{};
     // The sound sink and the video fit for the ending clips (set by run(); null = no clips are played).
     audio::AudioSink* audio_sink = nullptr;
@@ -547,5 +547,7 @@ int run(const Options& options);
 // Entry point used by main(): parse, handle --help/--version, set up logging and crash handling, run. Exit codes: 0
 // ok, 1 runtime error, 2 invalid command line.
 int main_entry(std::span<const std::string_view> args);
+// Whether the console shows log lines with errors; if not, run() prints each error the user must see to stderr itself.
+void set_console_shows_errors(bool shown) noexcept;
 
 }  // namespace openmoo2::app

@@ -49,8 +49,8 @@ a battle's options panel.
 | `access_signs`, `access_line_colours`, `access_large_boxes`, `access_messages_stay`, `access_calm`, `access_no_fades` | true/false each | false | accessibility (#297, [`accessibility.md`](accessibility.md)); forced off in Classic; also offered on the first start | `ui::set_access_look`, `ui/access.*` |
 | `key_<action>` | two keys or `none` | the program's own | own keys (#299, [`key-bindings.md`](key-bindings.md)); only changed actions are written; Modern only | `ui::apply_key_bindings` |
 
-The other input extras of ADR 0004 (pointer style, own key bindings) are not part of this set: `--pointer` stays a command
-line option.
+Settings of the program itself (mode, window, pointer, data folder, log) are in the same file but not part of this set:
+`core/config_file.hpp`, `ProgramSettings`.
 
 ## Classic
 
@@ -61,20 +61,20 @@ device-level comforts apply in Classic, because the original has them too: the v
 
 ## The file
 
-`settings.ini`, text, `key = value` lines, `#` or `;` comments, case-insensitive keys (`core/comfort_settings.hpp`).
-Unknown keys and invalid values are logged as warnings (naming file, line, key, value) and that setting keeps its
-default; a missing file means all defaults. It is written through a temporary file and renamed. The commented file is
-written when the settings screen closes.
+The settings are part of the configuration file `openmoo2.ini` (#318). For players: [`../configuration.md`](../configuration.md)
+(place, what wins, the complete file). For the code:
 
-| Platform | Folder |
-|---|---|
-| Windows | `%APPDATA%\OpenMOO2\` |
-| Linux | `$XDG_CONFIG_HOME/OpenMOO2/`, else `~/.config/OpenMOO2/` |
-| macOS | `~/Library/Application Support/OpenMOO2/` |
-
-`OPENMOO2_CONFIG_DIR` replaces the folder; in portable mode (a `portable.txt` next to the program, ADR 0010, [`first-start.md`](first-start.md)) the file is `userdata/settings.ini` beside the program; `--settings FILE` names the file itself. **Headless runs (`--headless`)
-read no file unless `--settings` is given**, so tests never depend on or change the user's settings. Command line flags
-(`--skip-intro`, `--video-letterbox`, `--mute`) are applied on top of the file and are never written back.
+- `core/config_file.*`: **one table** (`table()` in `config_file.cpp`) with section, name, meaning, allowed values, example,
+  reading and writing of every key. The file with its comments, the warnings, the list of changed settings in the log and the
+  example in the documentation come from it. **A new setting = one entry there** (switches of `kComfortFlags`,
+  `kMoreOverlayFlags`, `kAccessFlags`, `kKeyActions` come in by themselves); then replace the example in
+  `docs/configuration.md` by the output of `openmoo2 --print-config` (a test compares them).
+- `update_config()` changes only lines whose value differs, so comments, order and unknown lines survive.
+- `app/settings_store.*`: the place (`locate_config`), the first start with the take-over of an older `settings.ini`
+  (`create_config`), saving through a temporary file, and `apply_program_settings` (what the command line left open).
+- `app/main_entry.cpp` reads the file before the log is set up and names it in `Options::settings_file`; `run()` uses only that.
+  So tests that call `run()` never see a file of the user, and **headless runs have none** unless `--settings` or
+  `OPENMOO2_CONFIG_DIR` is given. Command line flags are applied on top and never written back.
 
 ## The settings screen
 

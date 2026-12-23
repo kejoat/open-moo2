@@ -28,8 +28,8 @@ picture and rules, and before the import there is none; the Classic flag only de
   comparison run waits for a person. `--import-screen` asks for it (also headless, for pictures).
 - **State of the data folder:** usable = archives and an import manifest; archives without a manifest = an interrupted
   import (offered again; the importer skips what is already right).
-- **Portable mode:** `portable.txt` next to the executable. The data folder, the saves and the settings file move into
-  `userdata`; `OPENMOO2_DATA_DIR` and `OPENMOO2_CONFIG_DIR` still win.
+- **Portable mode:** `portable.txt` next to the executable. The data folder, the saves, `openmoo2.ini` and the logs move
+  into `userdata`; `OPENMOO2_DATA_DIR` and `OPENMOO2_CONFIG_DIR` still win.
 - **Disc images are read once** (#292, round 2): `check_source()` keeps the extracted image (`SourceCheck::prepared`, a
   `shared_ptr` to the `PreparedSource`) and the import takes it with the detection (`ImportOptions::prepared` and
   `::detection`): no second extraction, no second hash pass. The scratch folder goes when the entry is removed, when the

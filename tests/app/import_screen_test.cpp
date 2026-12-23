@@ -547,6 +547,11 @@ TEST_CASE("first start: scripted, headless and direct starts never open the impo
     CHECK(first_start_wanted(plain, c::DataState::unfinished, false));
     CHECK_FALSE(first_start_wanted(plain, c::DataState::usable, false));
     CHECK_FALSE(first_start_wanted(plain, c::DataState::no_data, true));  // the folder is named by the environment
+    app::Options configured;
+    configured.data_dir = "somewhere";
+    CHECK_FALSE(first_start_wanted(configured, c::DataState::no_data, false));  // --data
+    configured.data_dir_from_config = true;  // the configuration file: the import fills that folder
+    CHECK(first_start_wanted(configured, c::DataState::no_data, false));
 
     const auto with = [](auto set) {
         app::Options o;

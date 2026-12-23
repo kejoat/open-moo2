@@ -11,7 +11,8 @@
 #   share/applications/openmoo2.desktop            Linux: desktop entry with the Classic action
 #   share/icons/hicolor/<n>x<n>/apps/openmoo2.png  Linux: the app icon
 #
-# No game data: the player imports an own copy on the first start (docs/installation.md).
+# No game data: the player imports an own copy on the first start (docs/installation.md). No openmoo2.ini and no logs
+# either: the program writes them itself, and an update must never replace the player's (docs/configuration.md).
 include(GNUInstallDirs)
 
 install(TARGETS openmoo2 openmoo2-tool RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

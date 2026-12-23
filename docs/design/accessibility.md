@@ -4,7 +4,7 @@ Six switches of the Remake in one group of the settings (F10, "Accessibility"), 
 Classic. They change only what is drawn: no rule, no random draw, nothing a save holds. The first start offers the same
 switches on the page after the import.
 
-| Key in `settings.ini` | Switch | Effect |
+| Key in `openmoo2.ini` | Switch | Effect |
 |---|---|---|
 | `access_signs` | Signs beside the colours | a shape per empire colour, a letter per star class, dashed lines for foreign or refused |
 | `access_line_colours` | Blue and orange lines | blue for own / possible, orange for foreign / refused (lines and map marks) |

@@ -9,6 +9,10 @@
 // Every line carries UTC time, level, module, OS thread id, function and file:line. Module names must be string
 // literals (each call site caches its module handle). Levels are per module and changeable at runtime with a spec
 // string such as "info,sim=trace,render=warn" (set_levels(), Config::levels, env var OPENMOO2_LOG).
+//
+// Three places take lines: the ring in memory (for crash reports), the detailed log file and the console by the module
+// levels, and the small log file (#317), which holds only starts, exits and errors whatever the levels are. Which level
+// for what: docs/coding-style.md. The user's home folder is written as "~" in every line.
 
 #include <array>
 #include <atomic>
@@ -49,7 +53,7 @@ struct LevelSpec {
 struct Config {
     std::string default_levels{};  // applied before OPENMOO2_LOG, which overrides it (a tool's own default)
     std::string levels{};          // level spec, applied after OPENMOO2_LOG (so it wins)
-    std::filesystem::path file{};  // rotating log file; empty = no file
+    std::filesystem::path file{};  // the detailed log file, rotating; empty = none
     std::size_t max_file_bytes = std::size_t{5} * 1024 * 1024;
     std::size_t max_files = 3;  // rotated files kept besides the current one
     bool console = false;       // colored output on stderr
@@ -58,6 +62,11 @@ struct Config {
     std::size_t recent_capacity = 256;  // in-memory ring of the last N lines (for crash reports)
     Level recent_level = Level::debug;  // ring records from this level, regardless of module levels
     bool read_env = true;               // apply the OPENMOO2_LOG environment variable
+    // The small log, rotating like the other: ERROR and FATAL of every module, and INFO and above of `small_modules`.
+    std::filesystem::path small_file{};
+    std::size_t small_max_bytes = std::size_t{1024} * 1024;
+    std::size_t small_max_files = 2;
+    std::vector<std::string> small_modules{};
 };
 // NOLINTEND(readability-redundant-member-init)
 
@@ -75,7 +84,7 @@ bool set_levels(std::string_view spec, std::string* error = nullptr);
 // Effective sink level of a module (override or default).
 [[nodiscard]] Level level(std::string_view module);
 
-// Current log file and its rotated siblings (for support bundles); empty without a file sink.
+// The current log files (detailed, small) and their rotated siblings, for support bundles; empty without any.
 [[nodiscard]] std::vector<std::filesystem::path> log_files();
 // The last lines of the ring buffer, oldest first.
 [[nodiscard]] std::vector<std::string> recent_lines();
@@ -98,7 +107,8 @@ private:
     friend struct ModuleAccess;
     std::string name_;
     std::atomic<Level> level_{Level::info};  // sink level
-    std::atomic<Level> gate_{Level::trace};  // min(sink level, ring level)
+    std::atomic<Level> gate_{Level::trace};  // the lowest level that any place wants
+    std::atomic<Level> small_{Level::off};   // the small log takes this level and above
 };
 
 // Returns the handle for a module name, creating it on first use (thread-safe).

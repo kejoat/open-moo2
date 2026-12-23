@@ -22,6 +22,7 @@ enum class PointerStyle : std::uint8_t { original, system };
 // NOLINTBEGIN(readability-redundant-member-init): GCC -Wmissing-field-initializers needs them for designated init
 struct Options {
     Presentation presentation = Presentation::modern;
+    bool mode_given = false;  // --classic or --modern was on the command line: over the configuration file
     std::optional<PointerStyle> pointer{};  // --pointer; empty = Classic: original, Modern: system
     bool headless = false;                  // offscreen video, dummy audio, software renderer (tests, CI)
     std::int64_t frames = 0;                // > 0: exit after this many frames (smoke tests); 0 = run until closed
@@ -29,11 +30,14 @@ struct Options {
     std::int32_t canvas_width = 0;  // --canvas-width N: Modern only, columns of the picture (even, 640..1280); 0 = off
     bool canvas_from_window = false;  // --canvas-width window: scripted runs take it from the window and the setting
     bool fullscreen = false;
+    bool fullscreen_given = false;  // --fullscreen or --windowed: over the configuration file
     bool vsync = true;
+    bool vsync_given = false;             // --vsync or --no-vsync, as above
     std::string log_levels{};             // e.g. "info,platform=debug"
     std::string log_file{};               // empty = none
     std::string load{};                   // save to show (SAVEn.GAM); empty = the test picture (no main menu yet)
     std::string data_dir{};               // imported data; empty = the importer's default folder
+    bool data_dir_from_config = false;    // data_dir comes from the configuration file, not from --data
     std::string rules_dir{};              // rule tables (data/rules); empty = next to the program
     std::optional<std::uint32_t> seed{};  // --seed: galaxy seed of a new game (default: from the clock; tests)
     std::int64_t colony = -1;           // >= 0: open the colony screen of this colony slot over the map (needs --load)
@@ -66,8 +70,10 @@ struct Options {
     bool mute = false;                            // no sound (headless runs are always silent)
     bool skip_intro = false;                      // no start-up videos, as the original's /skipintro
     bool video_letterbox = false;                 // Modern only: scale videos to the largest size that fits the screen
-    std::string settings_file{};  // --settings FILE: the comfort settings file (default: the user's config folder;
-                                  // headless runs read none unless this is given)
+    // --settings FILE: the configuration file. main_entry() puts the file in use here when it was not given
+    // (app::locate_config); empty = this run has none.
+    std::string settings_file{};
+    std::string keep_dir{};              // the folder of the hall of fame; empty = that of settings_file
     std::optional<Language> language{};  // --language en|de: the language of the remake's own windows (over the file)
     bool settings_screen = false;  // --settings-screen: open the settings screen at the start (Modern; needs data)
     bool tutorial_offer = false;   // --tutorial-offer: headless tests ask about the tutorial as at a first start
@@ -75,6 +81,7 @@ struct Options {
     std::vector<std::string> import_sources{};  // --import-source PATH (repeatable): the screen's list, no own search
     bool show_help = false;
     bool show_version = false;
+    bool print_config = false;  // --print-config: a complete configuration file with the defaults on stdout
 };
 // NOLINTEND(readability-redundant-member-init)
 
@@ -85,6 +92,10 @@ struct ParseResult {
 
 // args excludes the program name.
 [[nodiscard]] ParseResult parse_options(std::span<const std::string_view> args);
+
+// Options that do not go together, e.g. a Remake option with Classic: the sentence, or empty. parse_options() asks it;
+// again after the configuration file chose the mode.
+[[nodiscard]] std::string option_conflict(const Options& options);
 
 // The pointer the program really uses: --pointer, else the original's in Classic and the system's in Modern.
 [[nodiscard]] PointerStyle pointer_style(const Options& options) noexcept;

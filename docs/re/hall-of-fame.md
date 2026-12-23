@@ -120,4 +120,4 @@ below every entry changes nothing. The message after the first click is H string
 best entry (a new best), else 40; both take the leader's name. With a set cheat byte (player +0xE69) nothing is entered and the box
 shows H string 23 instead (*live* 2026-12-23). The main menu's HALL OF FAME button shows the same table (`app::open_hall_of_fame`).
 
-Remake file: `HOF.M2` next to the settings file (headless runs without a settings file keep it in memory only).
+Remake file: `HOF.M2` in the user's folder, or beside a named configuration file (headless runs without a settings file keep it in memory only).

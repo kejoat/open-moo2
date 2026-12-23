@@ -20,6 +20,7 @@
 #include <thread>
 
 #include "log_internal.hpp"
+#include "openmoo2/core/crash.hpp"
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -44,11 +45,13 @@ namespace openmoo2::log {
 
 // Grants log.cpp access to Module internals without exposing setters publicly.
 struct ModuleAccess {
-    static void set(Module& mod, Level sink_level, Level ring_level) noexcept {
+    static void set(Module& mod, Level sink_level, Level ring_level, Level small_level) noexcept {
         mod.level_.store(sink_level, std::memory_order_relaxed);
-        mod.gate_.store(std::min(sink_level, ring_level), std::memory_order_relaxed);
+        mod.small_.store(small_level, std::memory_order_relaxed);
+        mod.gate_.store(std::min({sink_level, ring_level, small_level}), std::memory_order_relaxed);
     }
     static Level sink_level(const Module& mod) noexcept { return mod.level_.load(std::memory_order_relaxed); }
+    static Level small_level(const Module& mod) noexcept { return mod.small_.load(std::memory_order_relaxed); }
 };
 
 namespace {
@@ -126,10 +129,22 @@ private:
     std::size_t written_ = 0;
 };
 
+// One rotating file and how many older ones it keeps.
+struct LogFile {
+    std::filesystem::path path{};
+    std::size_t max_files = 0;
+};
+
 struct State {
-    State() : dist{std::make_shared<spdlog::sinks::dist_sink_mt>()}, logger{"openmoo2", dist} {
+    State()
+        : dist{std::make_shared<spdlog::sinks::dist_sink_mt>()},
+          logger{"openmoo2", dist},
+          small{std::make_shared<spdlog::sinks::dist_sink_mt>()},
+          small_logger{"openmoo2-small", small} {
         logger.set_level(spdlog::level::trace);  // filtering happens in Module
         logger.flush_on(spdlog::level::warn);
+        small_logger.set_level(spdlog::level::trace);
+        small_logger.flush_on(spdlog::level::trace);  // few lines, and each may be the last one
         ring.reset(Config{}.recent_capacity);
     }
 
@@ -138,11 +153,14 @@ struct State {
     Level default_level = build_default_level();
     std::vector<std::pair<std::string, Level>> overrides;
     Level recent_level = Config{}.recent_level;
-    std::filesystem::path file;
-    std::size_t max_files = 0;
+    std::vector<LogFile> files;
+    bool small_on = false;
+    std::vector<std::string> small_modules;
 
     std::shared_ptr<spdlog::sinks::dist_sink_mt> dist;  // thread-safe sink list, swapped by init()
     spdlog::logger logger;
+    std::shared_ptr<spdlog::sinks::dist_sink_mt> small;  // the small log, as above
+    spdlog::logger small_logger;
     RingBuffer ring;
 };
 
@@ -160,10 +178,27 @@ Level effective_level(const State& st, std::string_view name) {
     return st.default_level;
 }
 
+void apply_level_locked(const State& st, Module& mod) {
+    const bool named = std::ranges::find(st.small_modules, mod.name()) != st.small_modules.end();
+    const Level small = !st.small_on ? Level::off : named ? Level::info : Level::error;
+    ModuleAccess::set(mod, effective_level(st, mod.name()), st.recent_level, small);
+}
+
 void apply_levels_locked(State& st) {
     for (auto& mod : st.modules) {
-        ModuleAccess::set(mod, effective_level(st, mod.name()), st.recent_level);
+        apply_level_locked(st, mod);
     }
+}
+
+// Opens (and creates) a rotating file; throws when that fails.
+spdlog::sink_ptr open_rotating(const std::filesystem::path& file, std::size_t max_bytes, std::size_t max_files) {
+    if (file.has_parent_path()) {
+        std::filesystem::create_directories(file.parent_path());
+    }
+    // spdlog takes narrow (ANSI code page on Windows) names; path::string() converts or throws.
+    auto sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(file.string(), max_bytes, max_files);
+    sink->set_pattern("%v");
+    return sink;
 }
 
 spdlog::level::level_enum to_spdlog(Level lvl) noexcept {
@@ -360,7 +395,7 @@ Module& module(std::string_view name) {
         }
     }
     Module& mod = st.modules.emplace_back(std::string{name});
-    ModuleAccess::set(mod, effective_level(st, name), st.recent_level);
+    apply_level_locked(st, mod);
     return mod;
 }
 
@@ -380,6 +415,8 @@ bool init(const Config& config, std::string* error) {
         st.default_level = build_default_level();
         st.overrides.clear();
         st.recent_level = config.recent_level;
+        st.small_on = false;
+        st.small_modules = config.small_modules;
         apply_levels_locked(st);
     }
     std::string spec_error;
@@ -403,27 +440,31 @@ bool init(const Config& config, std::string* error) {
         console->set_level(to_spdlog(config.console_level));
         sinks.push_back(std::move(console));
     }
-    std::filesystem::path file;
-    if (!config.file.empty()) {
-        try {
-            if (config.file.has_parent_path()) {
-                std::filesystem::create_directories(config.file.parent_path());
-            }
-            // spdlog takes narrow (ANSI code page on Windows) names; path::string() converts or throws.
-            auto rotating = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(
-                config.file.string(), config.max_file_bytes, config.max_files);
-            rotating->set_pattern("%v");
-            sinks.push_back(std::move(rotating));
-            file = config.file;
-        } catch (const std::exception& e) {
-            add_problem(std::format("cannot open log file '{}': {}", path_str(config.file), e.what()));
+    std::vector<LogFile> files;
+    // Opens one of the two files into its list of sinks.
+    const auto open = [&](const std::filesystem::path& file, std::size_t max_bytes, std::size_t max_files,
+                          std::vector<spdlog::sink_ptr>& into) {
+        if (file.empty()) {
+            return;
         }
-    }
+        try {
+            into.push_back(open_rotating(file, max_bytes, max_files));
+            files.push_back({.path = file, .max_files = max_files});
+        } catch (const std::exception& e) {
+            add_problem(std::format("cannot open log file '{}': {}", path_str(file), e.what()));
+        }
+    };
+    std::vector<spdlog::sink_ptr> small_sinks;
+    open(config.file, config.max_file_bytes, config.max_files, sinks);
+    open(config.small_file, config.small_max_bytes, config.small_max_files, small_sinks);
+    const bool small_on = !small_sinks.empty();
     st.dist->set_sinks(std::move(sinks));
+    st.small->set_sinks(std::move(small_sinks));
     {
         const std::scoped_lock lock{st.mutex};
-        st.file = file;
-        st.max_files = config.max_files;
+        st.files = files;
+        st.small_on = small_on;
+        apply_levels_locked(st);
     }
 
     if (!problems.empty()) {
@@ -431,46 +472,49 @@ bool init(const Config& config, std::string* error) {
         set_error(error, problems);
         return false;
     }
-    OPENMOO2_LOG_DEBUG("core", "logging ready: levels '{}', file '{}', console {}, ring {} lines from {}",
-                       config.levels, path_str(file), config.console, config.recent_capacity,
-                       to_string(config.recent_level));
+    OPENMOO2_LOG_DEBUG("core",
+                       "logging ready: levels '{}', file '{}', small file '{}', console {}, ring {} lines from {}",
+                       config.levels, path_str(config.file), path_str(config.small_file), config.console,
+                       config.recent_capacity, to_string(config.recent_level));
     return true;
 }
 
 void shutdown() noexcept {
     flush();
     state().dist->set_sinks({});
+    state().small->set_sinks({});
     const std::scoped_lock lock{state().mutex};
-    state().file.clear();
+    state().files.clear();
+    state().small_on = false;
+    apply_levels_locked(state());
 }
 
 void flush() noexcept {
     try {
         state().logger.flush();
+        state().small_logger.flush();
     } catch (...) {  // NOLINT(bugprone-empty-catch): flushing is best effort; nothing left to log to
     }
 }
 
 std::vector<std::filesystem::path> log_files() {
-    std::filesystem::path file;
-    std::size_t max_files = 0;
+    std::vector<LogFile> files;
     {
         const std::scoped_lock lock{state().mutex};
-        file = state().file;
-        max_files = state().max_files;
+        files = state().files;
     }
     std::vector<std::filesystem::path> result;
-    if (file.empty()) {
-        return result;
-    }
-    result.push_back(file);
-    // spdlog names rotated files "<stem>.<n><ext>".
-    for (std::size_t i = 1; i <= max_files; ++i) {
-        auto rotated =
-            file.parent_path() / (file.stem().string() + "." + std::to_string(i) + file.extension().string());
-        std::error_code ec;
-        if (std::filesystem::exists(rotated, ec)) {
-            result.push_back(std::move(rotated));
+    for (const LogFile& file : files) {
+        const std::filesystem::path& path = file.path;
+        result.push_back(path);
+        // spdlog names rotated files "<stem>.<n><ext>".
+        for (std::size_t i = 1; i <= file.max_files; ++i) {
+            auto rotated =
+                path.parent_path() / (path.stem().string() + "." + std::to_string(i) + path.extension().string());
+            std::error_code ec;
+            if (std::filesystem::exists(rotated, ec)) {
+                result.push_back(std::move(rotated));
+            }
         }
     }
     return result;
@@ -528,16 +572,24 @@ void emit(Module& mod, Level lvl, const std::source_location& loc, std::string_v
     try {
         thread_local std::string line;  // reused: no allocation per line after warm-up
         line.clear();
+        // "2026-12-04 13:45:12.123Z INFO  [module] t1234 function (file:line): text"
         const auto now = std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
         std::format_to(std::back_inserter(line), "{:%F %T}Z {:<5} [{}] t{} {} ({}:{}): ", now, to_string(lvl),
                        mod.name(), thread_id(), short_function_name(loc.function_name()),
                        relative_source_path(loc.file_name()), loc.line());
+        const std::size_t message = line.size();
         try {
             std::vformat_to(std::back_inserter(line), fmt, args);
         } catch (const std::exception& e) {
             std::format_to(std::back_inserter(line), "<log format error: {}; format '{}'>", e.what(), fmt);
         }
-        st.ring.push(line);  // the gate already checked the ring level
+        if (line.find_first_of("/\\", message) != std::string::npos) {  // only a path can hold the home folder
+            line.resize(message + internal::hide_home(line.data() + message, line.size() - message));
+        }
+        st.ring.push(line);
+        if (lvl >= ModuleAccess::small_level(mod)) {
+            st.small_logger.log(to_spdlog(lvl), spdlog::string_view_t{line.data(), line.size()});
+        }
         if (lvl >= ModuleAccess::sink_level(mod)) {
             st.logger.log(to_spdlog(lvl), spdlog::string_view_t{line.data(), line.size()});
             if (lvl == Level::fatal) {
@@ -647,6 +699,45 @@ std::uint64_t os_thread_id() noexcept {
 #else
     return static_cast<std::uint64_t>(syscall(SYS_gettid));
 #endif
+}
+
+std::size_t hide_home(char* text, std::size_t size) noexcept {
+    static const std::string home = [] {
+        try {
+            return crash::home_folder();
+        } catch (...) {
+            return std::string{};
+        }
+    }();
+    if (home.empty() || size < home.size()) {
+        return size;
+    }
+    const auto same = [](char a, char b) {
+#if defined(_WIN32)
+        return lower_ascii(a == '/' ? '\\' : a) == lower_ascii(b == '/' ? '\\' : b);
+#else
+        return a == b;
+#endif
+    };
+    // "/home/jane" must not match the start of "/home/janet".
+    const auto goes_on = [](char c) {
+        const auto u = static_cast<unsigned char>(c);
+        return u >= 0x80U || (c >= '0' && c <= '9') || (lower_ascii(c) >= 'a' && lower_ascii(c) <= 'z') || c == '_' ||
+               c == '-' || c == '.';
+    };
+    std::size_t out = 0;
+    std::size_t in = 0;
+    while (in < size) {
+        const std::size_t end = in + home.size();
+        if (end <= size && same(text[in], home[0]) && std::equal(home.begin(), home.end(), text + in, same) &&
+            (end == size || !goes_on(text[end]))) {
+            text[out++] = '~';
+            in = end;
+        } else {
+            text[out++] = text[in++];
+        }
+    }
+    return out;
 }
 
 std::size_t write_recent_lines(const RawOut& out) noexcept {

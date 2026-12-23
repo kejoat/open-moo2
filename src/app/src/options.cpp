@@ -6,6 +6,7 @@
 #include <charconv>
 #include <format>
 
+#include "openmoo2/core/config_file.hpp"
 #include "openmoo2/render/scaling.hpp"
 
 namespace openmoo2::app {
@@ -18,14 +19,12 @@ bool parse_int(std::string_view text, std::int64_t& out) {
 }
 
 bool parse_size(std::string_view text, render::Size& out) {
-    const auto x = text.find('x');
-    std::int64_t w = 0;
-    std::int64_t h = 0;
-    if (x == std::string_view::npos || !parse_int(text.substr(0, x), w) || !parse_int(text.substr(x + 1), h) || w < 1 ||
-        h < 1 || w > 16384 || h > 16384) {
+    int w = 0;
+    int h = 0;
+    if (!parse_window_size(text, w, h)) {
         return false;
     }
-    out = {static_cast<std::int32_t>(w), static_cast<std::int32_t>(h)};
+    out = {w, h};
     return true;
 }
 
@@ -45,8 +44,10 @@ ParseResult parse_options(std::span<const std::string_view> args) {
         };
         if (a == "--classic") {
             o.presentation = Presentation::classic;
+            o.mode_given = true;
         } else if (a == "--modern") {
             o.presentation = Presentation::modern;
+            o.mode_given = true;
         } else if (a == "--pointer") {
             const std::string_view v = value();
             if (!result.error.empty()) {
@@ -62,9 +63,15 @@ ParseResult parse_options(std::span<const std::string_view> args) {
         } else if (a == "--headless") {
             o.headless = true;
         } else if (a == "--fullscreen") {
-            o.fullscreen = true;
+            o.fullscreen = o.fullscreen_given = true;
+        } else if (a == "--windowed") {
+            o.fullscreen = false;
+            o.fullscreen_given = true;
+        } else if (a == "--vsync") {
+            o.vsync = o.vsync_given = true;
         } else if (a == "--no-vsync") {
             o.vsync = false;
+            o.vsync_given = true;
         } else if (a == "--mute") {
             o.mute = true;
         } else if (a == "--skip-intro") {
@@ -117,6 +124,8 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.show_help = true;
         } else if (a == "--version") {
             o.show_version = true;
+        } else if (a == "--print-config") {
+            o.print_config = true;
         } else if (a == "--frames") {
             const std::string_view v = value();
             if (result.error.empty() && (!parse_int(v, o.frames) || o.frames < 1)) {
@@ -267,35 +276,41 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             break;
         }
     }
-    if (result.error.empty() && o.video_letterbox && o.presentation == Presentation::classic) {
-        result.error = "--video-letterbox is a Modern option; Classic shows videos unscaled, as the original";
-    }
-    if (result.error.empty() && !o.orders.empty() && o.load.empty()) {
-        result.error = "--order needs --load";
-    }
-    if (result.error.empty() && o.settings_screen && o.presentation == Presentation::classic) {
-        result.error = "--settings-screen is a Modern feature; Classic keeps the original's defaults";
-    }
-    if (result.error.empty() && o.turns > 0 && o.load.empty()) {
-        result.error = "--turns needs --load";
-    }
-    if (result.error.empty() && o.presentation == Presentation::classic &&
-        (o.canvas_width > 0 || o.canvas_from_window)) {
-        result.error = "--canvas-width does not work with --classic (Classic always shows the original's 640x480)";
-    }
-    if (result.error.empty() && o.snap_pointer && o.snap.empty() && o.snap_at.empty()) {
-        result.error = "--snap-pointer needs --snap or --snap-at";
-    }
-    if (result.error.empty() && (!o.input_script.empty() || !o.snap_at.empty()) && !o.headless) {
-        result.error = "--input-script and --snap-at are test features and need --headless";
-    }
-    if (result.error.empty() && o.tutorial_offer && !o.headless) {
-        result.error = "--tutorial-offer is a test feature and needs --headless";
-    }
-    if (result.error.empty() && !o.window_shot.empty() && !o.headless) {
-        result.error = "--window-shot is a test feature and needs --headless";
+    if (result.error.empty()) {
+        result.error = option_conflict(o);
     }
     return result;
+}
+
+std::string option_conflict(const Options& o) {
+    if (o.video_letterbox && o.presentation == Presentation::classic) {
+        return "--video-letterbox is a Modern option; Classic shows videos unscaled, as the original";
+    }
+    if (!o.orders.empty() && o.load.empty()) {
+        return "--order needs --load";
+    }
+    if (o.settings_screen && o.presentation == Presentation::classic) {
+        return "--settings-screen is a Modern feature; Classic keeps the original's defaults";
+    }
+    if (o.turns > 0 && o.load.empty()) {
+        return "--turns needs --load";
+    }
+    if (o.presentation == Presentation::classic && (o.canvas_width > 0 || o.canvas_from_window)) {
+        return "--canvas-width does not work with --classic (Classic always shows the original's 640x480)";
+    }
+    if (o.snap_pointer && o.snap.empty() && o.snap_at.empty()) {
+        return "--snap-pointer needs --snap or --snap-at";
+    }
+    if ((!o.input_script.empty() || !o.snap_at.empty()) && !o.headless) {
+        return "--input-script and --snap-at are test features and need --headless";
+    }
+    if (o.tutorial_offer && !o.headless) {
+        return "--tutorial-offer is a test feature and needs --headless";
+    }
+    if (!o.window_shot.empty() && !o.headless) {
+        return "--window-shot is a test feature and needs --headless";
+    }
+    return {};
 }
 
 PointerStyle pointer_style(const Options& options) noexcept {
@@ -369,7 +384,8 @@ std::string_view usage_text() noexcept {
            "  --snap-pointer   --snap/--snap-at pictures also show the original's pointer (last mouse position; test "
            "aid)\n"
            "  --classic        Classic presentation: exactly 640x480, whole-number scaling, no extras\n"
-           "  --modern         Modern presentation (the default)\n"
+           "  --modern         Modern presentation (the default, unless mode = classic stands in the configuration "
+           "file)\n"
            "  --pointer STYLE  mouse pointer: original (the game's own pictures; the default in Classic) or system\n"
            "                   (the default in Modern)\n"
            "  --canvas-width N picture N columns wide (even, 640..1280) for widescreen tests; 'window' = as wide as "
@@ -377,12 +393,14 @@ std::string_view usage_text() noexcept {
            "                   window and the widescreen setting say. Without it, runs with --headless, --snap,\n"
            "                   --snap-at or --input-script use 640x480 (not with --classic)\n"
            "  --window WxH     window size in pixels (default: largest multiple of 640x480 that fits)\n"
-           "  --fullscreen     borderless fullscreen\n"
-           "  --no-vsync       do not wait for the display refresh\n"
+           "  --fullscreen     borderless fullscreen; --windowed: a window, whatever the configuration file says\n"
+           "  --no-vsync       do not wait for the display refresh; --vsync: wait\n"
            "  --skip-intro     do not play the start-up videos (as the original's /skipintro)\n"
            "  --video-letterbox  Modern: scale videos up to the largest size that fits the screen\n"
-           "  --settings FILE  comfort settings file (default: settings.ini in the per-user config folder, see\n"
-           "                   docs/design/settings.md; headless runs read none unless this is given)\n"
+           "  --settings FILE  configuration file (default: openmoo2.ini next to the program, or in the per-user\n"
+           "                   folder when that cannot be written to, docs/configuration.md; headless runs use none\n"
+           "                   unless this or OPENMOO2_CONFIG_DIR is given). The command line wins over the file\n"
+           "  --print-config   print a complete configuration file with all defaults and exit\n"
            "  --language L     language of the game's own windows (Rules window, settings): en or de\n"
            "                   (default: the language setting of the settings file, else en)\n"
            "  --monitor-look L  look of an old monitor: off, light, strong or own (over the settings file; only the\n"
@@ -397,7 +415,7 @@ std::string_view usage_text() noexcept {
            "  --frames N       exit after N frames (smoke tests)\n"
            "  --log SPEC       log levels, e.g. info,platform=debug (also env OPENMOO2_LOG); the console shows\n"
            "                   warnings and errors only unless this or OPENMOO2_LOG is given\n"
-           "  --log-file PATH  write a rotating log file\n"
+           "  --log-file PATH  write the detailed log to this file (docs/logging.md)\n"
            "  --version        print the version and exit\n"
            "  --help           print this text and exit\n";
 }
