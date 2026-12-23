@@ -8,3 +8,25 @@ pictures, fonts, sounds, text dumps) are never committed.
 | File | What | Source |
 |---|---|---|
 | remake-galaxy-map.png | galaxy map of a game loaded from an original save, 640x480 | OpenMOO2 (English 1.31 data), headless capture, 2026-12-17 |
+
+## Pictures of the wiki (`wiki/`)
+
+At most one per page of the player wiki (issue #64). All are headless captures of OpenMOO2 (Remake, English 1.31 data, release build of
+2026-12-23), 960x480 canvas or a crop of it, WebP. The website shows them with the credit line (`website/src/components/Screenshot.astro`).
+
+| File | What | Page |
+|---|---|---|
+| wiki/new-game.webp | the options of a new game | start/first-game |
+| wiki/galaxy-map.webp | zoomed galaxy map with the panel of values | play/screens |
+| wiki/settings.webp | settings window (F10) | play/comforts |
+| wiki/quick-save.webp | message after a quick save on the map | play/saving |
+| wiki/galaxy-window.webp | galaxy settings of a new game | play/galaxy |
+| wiki/rules-window.webp | rules window of a new game | remake/modes |
+| wiki/colonies-list.webp | colonies list | rules/colonies |
+| wiki/colony.webp | colony screen | rules/population |
+| wiki/research.webp | research choice | rules/research |
+| wiki/ship-design.webp | ship design | rules/ships |
+| wiki/space-battle.webp | space battle at a base | rules/space-battle |
+| wiki/ground-battle.webp | ground battle | rules/ground-battle |
+| wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
+| wiki/leaders.webp | leaders screen | rules/leaders |

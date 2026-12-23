@@ -1,0 +1,113 @@
+---
+title: Growth and morale
+description: How many people fit on a planet, how fast they multiply, what raises morale, what happens in a famine and with conquered people.
+sidebar:
+  order: 2
+---
+
+import PageNotes from '../../../components/PageNotes.astro';
+import Screenshot from '../../../components/Screenshot.astro';
+
+<Screenshot shot="colony" alt="Colony screen with the landscape of the planet and rows of colonists above it" caption="The colony screen. At the top right stand the population and its growth in thousandths of a colonist." />
+
+## How many people fit
+
+The limit is the size of the planet times a percentage for its climate:
+
+| Size | Base |
+| --- | --- |
+| tiny | 5 |
+| small | 10 |
+| medium | 15 |
+| large | 20 |
+| huge | 25 |
+
+| Climate | Percentage |
+| --- | --- |
+| toxic, radiated, barren, desert, tundra, ocean | 25 % |
+| swamp | 40 % |
+| arid | 60 % |
+| terran | 80 % |
+| the best climate | 100 % |
+
+- Races that stand any environment count 25 % more, up to 100 %.
+- Races from the water see tundra and swamp as terran, and ocean and terran as the best climate.
+- Races that live below the ground get 2 more on a tiny planet, 4 on a small one, up to 10 on a huge one.
+- One technology adds 5, one building adds 2.
+
+> **Example.** Medium planet, terran: 15 x 80 % = 12 people. A race that stands any environment: 15.
+
+## How fast they multiply
+
+Growth is counted in thousandths. "+77k" means 77 thousandths a turn; at 1000 a new colonist is there.
+
+The base value is the square root of **2000 x free places x people / limit**. It is highest when the planet is about half
+full.
+
+| Planet with a limit of 12 | Growth a turn | Turns for one colonist |
+| --- | --- | --- |
+| 2 people | 57 | 18 |
+| 6 people | 77 | 13 |
+| 11 people | 42 | 24 |
+
+This changes the base value:
+
+| Reason | Effect |
+| --- | --- |
+| Race | the percentage of the race |
+| Two technologies | +25 %, the better one +50 % instead |
+| Colony leader | +10 or +15 % for each rank |
+| Housing as the first item | +40 % for each point of industry per colonist |
+| Good random event | +100 % |
+| Plague | -200 % |
+
+One building adds 100 thousandths a turn, however many people live there.
+
+> **Example.** 6 people and 12 spare industry with housing: 40 % x 12 / 6 = +80 %. The 77 become 138.
+
+**Tip:** move people from full colonies to half empty ones. A full planet does not grow any more.
+
+New colonists take the job that is needed: farmer when food is short, worker when industry is short, else worker or
+scientist like the others.
+
+## Morale
+
+Morale works in steps of 5 %. Each step changes food, industry, research and taxes of the colony by 5 %.
+
+| Reason | Effect |
+| --- | --- |
+| Three of the simpler governments | -20 % at the start |
+| Barracks, under the four simpler governments | +20 % |
+| First building for amusement | +20 % |
+| Second, larger one | +30 % |
+| One technology | +20 % |
+| Another one, under the four simpler governments | +10 % |
+| People of two empires' races in one colony | -20 % |
+| Colony leader with that skill | 5 % for each rank, or about 8 % with the better skill |
+| No capital | -50, -35 or -20 % by government |
+
+- **Barracks first:** under a simple government they bring the missing 20 % back at once.
+- One pair of governments knows no morale at all. The buildings and the leader are useless there.
+
+## Famine
+
+If food is missing, each unfed colonist costs 50 thousandths a turn. When a whole colonist is used up, he dies. Workers
+and scientists die before farmers. The last one of your own race never starves.
+
+**Tip:** put one more colonist to farming, or buy freighters when another colony has food left.
+
+## Conquered people
+
+- They work 25 % less until they are citizens.
+- One after the other becomes a citizen. How fast depends on the government: one in 2 to 20 turns. One building makes it
+  one in 2 turns under any government.
+- At the first visit the game asks whether the people shall be killed. Under two of the governments it does not ask.
+- People of your own race are citizens at once.
+
+## Sending people away
+
+- Pick people up on the colony screen or in the list and click the other colony.
+- The game asks when the target is full or cannot feed them. Those who arrive at a full planet die.
+- The last colonist cannot leave. Natives cannot be moved and only farm. Androids keep their job.
+
+<PageNotes checked="formulas compared with the original's own calculation, version 1.31 (2026-12-14, 2026-12-15); moving people and the question about conquered people in the running original (2026-12-19)." words="population, growth, housing, morale, unrest, barracks, starvation, famine, maximum population, assimilation, integration, conquered, natives, transport colonists, climate, planet size" />

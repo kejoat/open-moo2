@@ -1,0 +1,143 @@
+---
+title: Raumkampf
+description: Wann es zum Kampf kommt, wie du von Hand kämpfst, wie Treffer, Entfernung, Schilde und Panzerung wirken, dazu Entern, Rückzug und der berechnete Kampf.
+sidebar:
+  order: 5
+---
+
+import PageNotes from '../../../../components/PageNotes.astro';
+import Screenshot from '../../../../components/Screenshot.astro';
+
+## Wann es zum Kampf kommt
+
+Gekämpft wird am Ende eines Zuges an Sternen, an denen ein Reich ein Kriegsschiff hat und etwas, das es angreifen darf.
+
+- **Du greifst an:** Das Spiel fragt, wen. Klicke den Planeten an, um die Kolonie mit allem anzugreifen, was sie
+  verteidigt, oder eine Flotte, um nur sie im Raum zu bekämpfen. Schließe das Fenster, wenn du nicht kämpfen willst.
+- Eine Flotte, deren Besitzer an dem Stern eine Kolonie hat, lässt sich nur über die Kolonie angreifen.
+- Hast du mit dem Gegner einen Vertrag, fragt das Spiel noch einmal nach.
+- Nach einem Nein wirst du an diesem Stern erst wieder gefragt, wenn dort ein Kampf war.
+- Zwischen zwei Computerreichen wird der Kampf immer berechnet.
+
+**Der Verlierer** zieht sich zum nächsten Stern mit eigener Kolonie zurück. Hast du dort nur Truppenschiffe oder andere
+unbewaffnete Schiffe, sind alle verloren.
+
+Mit **taktischem Kampf** (eine Option des neuen Spiels) kämpfst du von Hand. Ohne ihn wird der Kampf sofort berechnet.
+
+## Von Hand kämpfen
+
+<Screenshot shot="space-battle" alt="Kampfkarte mit zwei kleinen Schiffen links und einer Station rechts, darunter die Leiste mit Waffen und Knöpfen" caption="Zwei kleine Schiffe nähern sich einer Station (englische Spieldaten). Die Leiste zeigt das Schiff, das gerade am Zug ist." />
+
+Immer ein Schiff ist am Zug; ein Ring zeigt es an.
+
+| Du willst | So geht es (Tasten der englischen Fassung) |
+| --- | --- |
+| Bewegen | Linksklick auf ein freies markiertes Feld |
+| Schiff drehen | Rechtsklick; auch das kostet Bewegung |
+| Feuern | Gegner anklicken: Jede Waffe, die an ist, zielen kann und weit genug reicht, feuert |
+| Ein anderes eigenes Schiff nehmen | anklicken |
+| Das nächste Schiff vorlassen | WAIT (W) |
+| Den Zug des Schiffs beenden | DONE (D); T beendet den Zug für alle |
+| Den Computer kämpfen lassen | AUTO (A); ein Klick holt den Befehl zurück. Z: ohne Pausen |
+| Ein Schiff ansehen | SCAN, dann anklicken, eigenes oder fremdes |
+| Den Kampf verlassen | RETREAT (R) |
+
+- Feuern beendet den Zug nicht: feuern, weiterfliegen, den Rest feuern.
+- Klicke eine Waffe in der Liste einmal an, um sie für eine Salve zurückzuhalten, zweimal zum Ausschalten, dreimal zum
+  Einschalten.
+- Schieb den Zeiger an den Rand, um die Karte zu bewegen.
+- OPTIONS zeigt, wohin ein Schiff kommt, die vier Schildseiten und ein Gitter.
+
+## Treffen
+
+Für jeden Strahlenschuss würfelt das Spiel 1 bis 100 und zählt deinen Angriff minus die Abwehr des Gegners dazu. Ab 40
+trifft der Schuss. Die Entfernung hebt diese Zahl:
+
+| Entfernung in Feldern | Schwerer um | Schaden |
+| --- | --- | --- |
+| bis 3 | 0 | 100 % |
+| 4 bis 6 | 10 | 90 % |
+| 7 bis 9 | 20 | 80 % |
+| 10 bis 12 | 30 | 70 % |
+| 13 bis 15 | 40 | 60 % |
+| 16 bis 18 | 55 | 50 % |
+| 19 bis 21 | 70 | 40 % |
+| ab 22 | 85 | 35 % |
+
+Ein Wurf über 95 trifft immer, mit vollem Schaden. Je besser der Wurf, desto mehr Schaden.
+
+> **Beispiel.** Angriff 50, Abwehr 30, Entfernung 8. Nötig: 40 + 20 = 60. Du zählst 20 dazu, also trifft ein Wurf ab 40:
+> 61 %.
+
+| Erhöht den Angriff | Betrag |
+| --- | --- |
+| Computer | 25 beim ersten, bis 125 |
+| Mannschaft, nach Erfahrung | 0, 15, 30, 50, 75 |
+| Volk und Offiziere | ihr Bonus |
+
+| Erhöht die Abwehr | Betrag |
+| --- | --- |
+| Tempo | 5 je Punkt |
+| Mannschaft | 0, 15, 30, 50, 75 |
+| Volk, Offiziere, Spezialsysteme | ihr Bonus |
+
+Ein Schiff, dessen Antrieb kein Tempo mehr gibt, verliert weitere 20 Punkte Abwehr.
+
+## Schilde, Panzerung, Rumpf
+
+1. Der Schild zieht von jedem Treffer seine Stufe ab: 1, 3, 5, 7 oder 10.
+2. Der Rest geht auf die Punkte der getroffenen Seite. Ein Schiff hat **vier Seiten**, jede mit eigenen Punkten.
+3. Dann kommt die Panzerung, danach der Rumpf und was darin ist: Antrieb, Computer, Waffen, Systeme.
+
+Punkte je Seite = Rumpfgröße x Schildstufe x 5; der größte Rumpf zählt als 7. Je Zug kommen 30 % zurück.
+
+> **Beispiel.** Größe 3 mit einem Schild der Stufe 3: 45 Punkte je Seite. Ein Treffer mit 12 verliert 3, also gehen 9 von
+> den 45 ab.
+
+**Tipps**
+
+- Schieß immer auf dieselbe Seite. Dreh eine leere Seite vom Gegner weg.
+- Viele schwache Schüsse bringen gegen einen starken Schild wenig. Wenige schwere sind besser.
+- In einem Nebel wirken Schilde nicht, außer mit einem bestimmten Spezialsystem.
+
+## Raketen und Jäger
+
+- Raketen sind unterwegs. Sie treffen am Ende des Zuges der Seite, auf die sie zufliegen.
+- Störsender lenken sie ab. Mehrere in einem Schiff zählen nicht zusammen.
+- Abwehrwaffen und Abfangraketen schießen sie ab. Eine Abfangrakete trifft aus der Nähe mit 64 %, je Entfernungsstufe 4 %
+  weniger.
+- Die Raketenwarnung hält dein Schiff vor einem Treffer an. Klicke die Warnung an, um weiterzufliegen. Sie wirkt auch bei
+  AUTO.
+- Jäger kehren zurück, wenn ihre Schüsse verbraucht sind, und starten neu.
+
+## Entern
+
+BOARD geht bei einem Schiff neben deinem, das sich nicht bewegen kann, oder mit einem Transportgerät auf ein paar Felder, wenn die
+Schildseite zu dir hin leer ist. Höchstens die Hälfte deiner Soldaten geht mit, einmal je Schiff und Zug.
+
+- **Erobern:** Die Truppen kämpfen. Gewinnen deine, gehört das Schiff dir.
+- **Überfall:** Sie beschädigen Teile des Schiffs. Es kann daran zugrunde gehen.
+
+## Rückzug
+
+Das Schiff geht zu **Beginn seines nächsten Zuges**. Bis dahin muss es den Zug des Gegners überstehen. Ein Schiff, das sich
+nicht bewegen kann, kommt nicht weg, und ein bestimmtes Spezialsystem in einem feindlichen Schiff hält alle fest.
+
+## Berechnete Kämpfe
+
+Ohne taktischen Kampf:
+
+- Die Entfernung zählt nicht, und Strahlen haben keine sicheren Treffer.
+- Raketen fliegen in den ersten drei Runden, die von Stationen in jeder. Strahlen kommen ab Runde drei, Bomben ab Runde
+  vier.
+- Nach 50 Runden ist Schluss.
+- Ein Schiff wählt je Runde ein Ziel. Viele kleine Schiffe beschäftigen also die großen.
+
+## Schiffsinitiative
+
+Ein Schalter auf der Einstellungsseite des Originals, am Anfang aus. Mit ihm handeln die Schiffe beider Seiten in einer
+Reihenfolge: Tempo plus ein Zehntel des Angriffs, die höchsten zuerst. Er ändert Kämpfe wirklich.
+
+Was nach einem gewonnenen Kampf an einer Kolonie kommt: [Bomben und Bodenkampf](/open-moo2/de/rules/ground-battle/).
+
+<PageNotes checked="Treffer, Schaden, Schilde, Raketen und Entern mit der Berechnung des Originals in Version 1.31 verglichen (2026-12-15); Bedienung und Fenster im Original (2026-12-16 bis 2026-12-22)." words="Kampf, taktischer Kampf, Gefecht, Angriff, Waffen, Strahlen, Raketen, Jäger, Schild, Panzerung, Rückzug, Entern, Soldaten, Schiff erobern, Überfall, Initiative, Kriegsschiff, Monster" />

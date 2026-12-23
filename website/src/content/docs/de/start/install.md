@@ -6,7 +6,7 @@ sidebar:
 ---
 
 :::note[Noch keine Version]
-Von OpenMOO2 gibt es noch keine Version zum Herunterladen (Stand 2026-12-16). Pakete für Windows und Linux sind für
+Von OpenMOO2 gibt es noch keine Version zum Herunterladen (Stand 2026-12-23). Pakete für Windows und Linux sind für
 Version 1.0 geplant; diese Seite erklärt sie, sobald die erste Version erschienen ist. Bis dahin lässt sich OpenMOO2 nur
 aus dem Quellcode bauen, und das richtet sich an Entwickler.
 :::
@@ -28,9 +28,11 @@ Programme:
   OpenMOO2 braucht, in einen eigenen Datenordner. Jede Kopie wird nach dem Schreiben geprüft. Kopiert werden nur die
   Datenarchive des Spiels, nie Programme, Spielstände oder Einstellungen, und deine Installation wird nur gelesen, nie
   verändert.
-- **`openmoo2 --load SAVE1.GAM`** zeigt die Galaxiekarte eines Spielstands aus deinem eigenen Spiel (Version 1.31), nur
-  zum Ansehen. Spielbar ist das Spiel noch nicht; der Projektstand auf der [Startseite](/open-moo2/de/) zeigt, wie weit
-  die einzelnen Teile sind.
+- **`openmoo2`** ist das Spiel. Beim ersten Start öffnet es ein Fenster, das denselben Import ohne Kommandozeile macht.
+  Mit dem Entwicklungsstand lässt sich eine ganze Partie spielen, vom neuen Spiel bis zum Ende; Tests und Korrekturen
+  gehen weiter. So fängst du an: [Deine erste Partie](/open-moo2/de/start/first-game/).
+
+Der Projektstand auf der [Startseite](/open-moo2/de/) zeigt, wie weit die einzelnen Teile sind.
 
 ## Wohin die importierten Daten kommen
 

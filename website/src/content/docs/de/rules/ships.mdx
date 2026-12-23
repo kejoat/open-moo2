@@ -1,0 +1,93 @@
+---
+title: Schiffe und Entwurf
+description: Rumpfgrößen mit Platz und Kosten, was Platz braucht und was nichts kostet, Geschwindigkeit, Reichweite, Umrüsten und Reisen auf der Karte.
+sidebar:
+  order: 4
+---
+
+import PageNotes from '../../../../components/PageNotes.astro';
+import Screenshot from '../../../../components/Screenshot.astro';
+
+Schiffe entwirfst du nur in einem Spiel **mit taktischem Kampf** selbst. Ohne ihn haben deine Schiffe immer die besten
+Teile, die du kennst, und es gibt keinen Entwurfsschirm.
+
+<Screenshot shot="ship-design" alt="Entwurfsschirm mit Rumpfgrößen, Werten von Antrieb, Panzerung und Schild, Waffen und Spezialsystemen" caption="Der Entwurfsschirm (englische Spieldaten). Kosten und freier Platz stehen unten." />
+
+## Die sechs Rümpfe
+
+| Größe | Kosten | Platz | Trefferpunkte des Rumpfs | Kommandopunkte |
+| --- | --- | --- | --- | --- |
+| 1 (kleinster) | 20 | 25 | 4 | 1 |
+| 2 | 70 | 60 | 10 | 2 |
+| 3 | 250 | 120 | 30 | 3 |
+| 4 | 600 | 250 | 50 | 4 |
+| 5 | 1500 | 500 | 80 | 5 |
+| 6 (größter) | 4000 | 1200 | 150 | 6 |
+
+Bessere Panzerung vervielfacht die Trefferpunkte: mit 2, 4, 6, 8 und bis 10 bei der besten.
+
+## Was kostet und was nicht
+
+| Teil | Kosten | Platz |
+| --- | --- | --- |
+| Antrieb, Panzerung, Treibstoff | nichts, immer das Beste | keiner |
+| Computer | 5, 15, 50, 125, 300, 800 je nach Rumpf, bei jedem Computer gleich | keiner |
+| Schild | 3, 5, 10, 25, 50, 100 je nach Rumpf | 5, 10, 20, 50, 100, 200 je nach Rumpf |
+| Waffen und Spezialsysteme | je nach Teil | je nach Teil |
+
+Also: **Nimm immer den besten Computer und den besten Schild.** Ein besserer kostet nicht mehr als ein schwacher.
+
+- Eine Waffe, die rundum feuert, braucht halb so viel Platz mehr als eine, die nach vorn feuert.
+- Schwere Waffen richten halb so viel Schaden mehr an und reichen weiter. Abwehrwaffen richten nur die Hälfte an, treffen
+  aber Raketen und Jäger besser.
+- Waffen werden kleiner und billiger, wenn du in ihrem Forschungszweig weitermachst. Manche Spezialwaffen nie.
+- Jedes Spezialsystem passt einmal. Manche schließen einander aus.
+
+## Geschwindigkeit
+
+Es gibt zwei:
+
+- **Auf der Karte:** 2 bis 7 Parsec je Zug, je nach Antrieb. Alle Schiffe einer Flotte reisen gemeinsam.
+- **Im Kampf:** Je leerer der Rumpf, desto schneller. Mit dem ersten Antrieb schafft das kleinste Schiff voll beladen 10,
+  zu 60 % beladen 14 und leer 20. Tempo schützt auch: 5 Punkte Abwehr für jeden Punkt.
+
+> **Beispiel.** Lass bei einem kleinen Schiff 40 % leer: 4 mehr Tempo und 20 Punkte mehr Abwehr.
+
+## Einen Entwurf machen
+
+1. Öffne ihn: D im Remake oder der Entwurfsknopf in der Bauliste einer Kolonie.
+2. Wähle **zuerst den Rumpf**. Ein Klick auf eine Größe gibt ein neues Bild und einen neuen Namen.
+3. Klicke Schild und Computer an, dann füge Waffen und Systeme hinzu.
+4. Der Knopf zum Bauen ist dunkel, solange der Entwurf zu viel Platz braucht. Null übrig ist in Ordnung.
+
+Du hast fünf Entwürfe. Sie zu ändern kostet nichts und ändert fliegende Schiffe nicht. Öffne deine Entwürfe nach einer
+neuen Technologie wieder: Der Schirm setzt die besten Teile ein, und mit dem Bauen-Knopf sind sie gespeichert.
+
+## Umrüsten
+
+Der Umrüstknopf in der Bauliste bringt ein altes Schiff auf den neuesten Stand. Das Schiff muss am Stern der Kolonie sein,
+und der Rumpf bleibt derselbe.
+
+- Der Preis ist ein Viertel der Rumpfkosten oder das Doppelte des Unterschieds zum neuen Entwurf, je nachdem, was mehr
+  ist.
+- Das Schiff ist weg, bis die Arbeit fertig ist.
+
+:::caution[Vorsicht]
+Im Original zerstört das Löschen einer Umrüstung aus der Bauliste das Schiff. Das Spiel fragt vorher. Im Remake bleibt beim
+Abbrechen der Bauliste alles, wie es war.
+:::
+
+## Reisen
+
+| Regel | Genauer |
+| --- | --- |
+| Reichweite | am Anfang 4 Parsec um deine Kolonien und die deiner Verbündeten, dann 6, 9, 12 und unbegrenzt |
+| Nebel | die Flotte hält an seinem Rand und schafft dann 1 Parsec je Zug, außer ein Navigator ist an Bord |
+| Wurmloch | ein Zug |
+| Schwarzes Loch | ohne Navigator kein direkter Weg daran vorbei |
+| Im freien Raum | Flotten treffen sich nie; gekämpft wird nur an Sternen |
+| Kolonieschiffe und Truppenschiffe | sind nach der Landung verbraucht |
+
+**Verschrotten** bringt ein Viertel der Kosten, nur an einem Stern mit einer eigenen Kolonie.
+
+<PageNotes checked="Entwurf, Kosten, Tempo und Umrüsten im laufenden Original 1.31 (2026-12-13 bis 2026-12-19); Reisen mit der Berechnung des Originals verglichen (2026-12-15)." words="Schiffsentwurf, Schiffsdesign, Rumpf, Schiffsgröße, Platz, Waffen, Panzerung, Schild, Computer, Umrüsten, Geschwindigkeit, Treibstoff, Reichweite, Nebel, Wurmloch, verschrotten, Kommandopunkte" />

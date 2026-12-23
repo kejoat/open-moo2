@@ -1,0 +1,116 @@
+---
+title: Comforts of the Remake
+description: Everything the Remake adds for comfort - what each one does, whether it is on at first and how to switch it, from build lists to map information and easier colours.
+sidebar:
+  order: 2
+---
+
+import PageNotes from '../../../components/PageNotes.astro';
+import Screenshot from '../../../components/Screenshot.astro';
+
+No comfort changes a rule or a result. Each one can be switched. Classic has none of them.
+
+**How to switch:** press **F10** and click the line. It counts at once, also in a running game. The same names stand in
+the file `openmoo2.ini` next to the program, each with an explanation
+([all settings](https://github.com/kejoat/open-moo2/blob/main/docs/configuration.md)).
+
+<Screenshot shot="settings" alt="Settings window with the groups Sound, Display and Old monitor" caption="The settings (F10). Scroll down for the groups Accessibility, Map and lists, Controls and Game." />
+
+## Group "Controls"
+
+| Comfort | What it does | At first | Name in the file |
+| --- | --- | --- | --- |
+| Keys for every screen | [one key for each main screen](/open-moo2/play/screens/#keys-of-the-remake), F1 lists them | on | `keys_screens` |
+| Keys for idle colonies and fleets | Tab and Shift + Tab jump to the next one | on | `keys_idle` |
+| Quick save and quick load | [F5 and F9](/open-moo2/play/saving/) | on | `quick_save` |
+| Mouse wheel scrolls lists | in every list | on | `wheel_lists` |
+| Keys for the ships of a fleet | A, N, W, K, O | on | `keys_fleets` |
+| Build lists | see below | on | `build_lists` |
+| Find by name | J, then type a part of the name | on | `find_by_name` |
+| Encyclopedia | H, or the button below a help window | on | `encyclopedia` |
+| Notes on the map | B in a star's window: a sign and up to 60 letters | on | `map_notes` |
+| Ships explore by themselves | E, see below | on | `scouts` |
+| Battle forecast | good, even or poor chances before an attack | off | `battle_forecast` |
+| Take back orders | [U](/open-moo2/play/saving/#take-back-an-order) | on | `undo_orders` |
+| Watch the game again | [V](/open-moo2/play/saving/#watch-a-game-again) | on | `replays` |
+| Ask before a forgotten order | a question at the end of a turn when a colony builds nothing or no research is chosen | on | `turn_warning` |
+| Tooltips | explain a picture without text | on | `tooltips` |
+| Tutorial | a guided game, step by step | off | `tutorial` |
+| Scroll the map at the edge | the zoomed map moves while the pointer touches the edge | off | `edge_scroll` |
+| Message log | M: messages of the last turns, a click goes to the place | on | `message_log` |
+| Run turns | Shift + T, see below | on | `run_turns` |
+
+### Build lists
+
+Press **Q** on a colony, its build screen or the colonies list. A list is a named row of buildings that you can give to
+one or many colonies.
+
+- What a colony has or has ordered is left out.
+- What it cannot build yet waits and is ordered in the turn it becomes possible.
+- A list can go to **new colonies by itself**: to all, or only to those with rich or with poor minerals.
+- Lists belong to the program, so they are there in your next game too.
+
+### Run turns
+
+Shift + T ends one turn after the other, at most 20 (you can choose up to 100). Any key or click stops it. It also stops
+by itself. Eight switches, "Running stops: ...", say for what: arrivals, other fleets at your colonies, battles,
+diplomacy, leaders, spies, events and the turn summary. All eight are on at first.
+
+### Exploring ships
+
+Mark warships and press **E**. At the start of every turn each one flies to the unexplored star with the shortest trip.
+It avoids stars where you know of a monster or an enemy. It does not avoid what you have not seen, so a ship can still
+run into something. An order by hand ends the exploring.
+
+### Battle forecast
+
+The words come from 48 trial battles with what you know. The defences of a planet are not counted, and a battle fought
+by hand can end differently.
+
+## Group "Map and lists"
+
+All of these are **off** at first.
+
+| Where | What it shows | Name in the file |
+| --- | --- | --- |
+| Map | how far your colonies see | `overlay_scan_range` |
+| Map | number of your colonies at a star | `overlay_colony_badges` |
+| Map | number of ships beside a fleet | `overlay_fleet_ships` |
+| Map | turns until your next fleet arrives at a star | `overlay_arrivals` |
+| Map | turns a fleet will need that has not left yet | `overlay_order_turns` |
+| Map | how far your ships can go | `overlay_ship_range` |
+| Map | a question mark at unexplored stars | `overlay_unexplored` |
+| Map | stars where a colony shrinks, is full or grows | `overlay_colony_state` |
+| Map | turns the colonies of a star still build | `overlay_production` |
+| Colonies list | population, limit and growth | `overlay_list_growth` |
+| Colonies list | food, industry and research as numbers | `overlay_list_net` |
+| Planets list | distance to your nearest colony | `overlay_distances` |
+| Fleets | speed, range and command points | `overlay_fleet_figures` |
+| Research | expected turns of every project | `overlay_research_turns` |
+
+Good to begin with: the range of your ships, the state of the colonies and the turns of the research projects.
+
+## Group "Accessibility"
+
+All off at first. The first start offers them too.
+
+| Switch | Effect | Name in the file |
+| --- | --- | --- |
+| Signs beside the colours | a shape for every empire, a letter for every star class, dashed lines for what is not yours | `access_signs` |
+| Blue and orange lines | instead of green and red | `access_line_colours` |
+| Larger boxes | small windows and help texts at double size where there is room | `access_large_boxes` |
+| Messages wait for you | they stay until a key or click | `access_messages_stay` |
+| Calm pictures | nothing blinks or pulses | `access_calm` |
+| No fades | screens change at once | `access_no_fades` |
+
+## Picture and sound
+
+| Setting | Values | At first |
+| --- | --- | --- |
+| Widescreen | Crisp (whole pixels), Fill (no strips), Off (4:3) | Crisp |
+| Screen fades, animations | speed from 25 to 400 percent, fades also off | as the original |
+| Enlarge videos | on or off | off |
+| Skip the intro | on or off | off |
+| Look of an old monitor | off, light, strong or your own values | off |
+
+<PageNotes checked="in OpenMOO2, state of 2026-12-23 (names and first values from the file the program writes)." words="quality of life, options, settings, openmoo2.ini, F10, overlay, autobuild, build queue template, colour blind, accessibility, scouting, auto explore, widescreen, CRT" />

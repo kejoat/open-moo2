@@ -1,0 +1,151 @@
+---
+title: "Kolonien: Nahrung, Industrie, Geld"
+description: Was eine Kolonie herstellt und was sie kostet - Nahrung nach Klima, Industrie nach Mineralien, Verschmutzung, Steuer, Unterhalt, Handelsgüter, Kaufen und Frachter, mit Zahlen und Beispielen.
+sidebar:
+  order: 1
+---
+
+import PageNotes from '../../../../components/PageNotes.astro';
+import Screenshot from '../../../../components/Screenshot.astro';
+
+Jeder Kolonist hat eine Arbeit: Farmer, Arbeiter oder Gelehrter. Du verteilst sie im Kolonieschirm oder in der
+Kolonieliste: Klicke einen Kolonisten an, dann die Reihe, in der er arbeiten soll. Wie sich die Leute vermehren und was
+die Stimmung bewirkt, steht unter [Wachstum und Moral](/open-moo2/de/rules/population/).
+
+<Screenshot shot="colonies-list" alt="Tabelle der Kolonien mit Farmern, Arbeitern, Gelehrten und ihren Erträgen" caption="Die Kolonieliste (englische Spieldaten). Ein Klick auf einen Kolonisten nimmt ihn und alle gleichen rechts von ihm in die Hand." />
+
+## Was ein Kolonist schafft
+
+**Farmer**, nach Klima:
+
+| Klima | Nahrung |
+| --- | --- |
+| giftig, verstrahlt, öde | 0 (kein Ackerbau möglich) |
+| Wüste, Tundra, trocken | 1 |
+| Ozean, Sumpf, erdähnlich | 2 |
+| das beste Klima | 3 |
+
+**Arbeiter**, nach Mineralien:
+
+| Mineralien | Industrie |
+| --- | --- |
+| sehr arm | 1 |
+| arm | 2 |
+| normal | 3 |
+| reich | 5 |
+| sehr reich | 8 |
+
+**Gelehrter**: 3 Forschungspunkte auf jedem Planeten.
+
+Volk, Technologien und Gebäude erhöhen diese Werte. Dann kommen Prozente dazu:
+
+| Grund | Wirkung |
+| --- | --- |
+| Moral | 5 % für jede Stufe nach oben oder unten |
+| Schwerkraft, die dem Volk nicht liegt | -25 % je Stufe; ein normales Volk verliert auf einem schweren Planeten 50 % |
+| Eroberter Kolonist, der noch kein Bürger ist | -25 % |
+| Kolonieanführer | +10 oder +15 % je Rang, je nach Fähigkeit |
+| Blockade | -50 % Nahrung und Industrie |
+| Regierung | bis zu +100 % Nahrung und Industrie oder +75 % Forschung |
+
+Die Kolonie zählt alles zusammen und rundet einmal am Schluss. Fabriken, Labore und Farmen geben danach einen festen Betrag
+dazu.
+
+> **Beispiel.** 4 Arbeiter auf einem Planeten mit normalen Mineralien schaffen 4 x 3 = 12 Industrie. Mit +10 % Moral sind
+> es 13,2, gerundet 13. Auf einem schweren Planeten schafft ein normales Volk nur 6.
+
+## Verschmutzung
+
+Ein Planet schluckt einen Teil des Schmutzes. Von allem darüber geht die Hälfte verloren.
+
+| Planetengröße | Sauber bis |
+| --- | --- |
+| winzig | 2 |
+| klein | 4 |
+| mittel | 6 |
+| groß | 8 |
+| riesig | 10 |
+
+- Eine Technologie verdoppelt diese Grenzen. Ein Gebäude halbiert den Schmutz, ein besseres viertelt ihn, das beste
+  beseitigt ihn.
+- Schmutz macht nur, was die Arbeiter und die tiefe Mine schaffen. Die festen Beträge der Fabriken machen keinen.
+
+> **Beispiel.** Mittlerer Planet, 12 Industrie von Arbeitern: 12 - 6 = 6 über der Grenze, die Hälfte geht verloren. 9
+> Industrie bleiben.
+
+**Tipp:** Verteile Arbeiter auf mehrere Planeten oder setze sie auf große.
+
+## Geld
+
+| Einnahme | Betrag |
+| --- | --- |
+| Jeder Kolonist | etwa 1 BC je Zug, 5 % mehr oder weniger je Moralstufe |
+| Steuer | der gewählte Anteil der Industrie, 1 BC je Punkt |
+| Handelsgüter oder leere Bauliste | 1 BC für 2 Industrie |
+| Übrige Nahrung | je ein halber BC |
+| Planet mit Gold, mit Edelsteinen | +5, +10 BC |
+
+Händlervölker bekommen 1 BC für jeden Punkt Handelsgüter und jede Nahrung.
+
+| Ausgabe | Betrag |
+| --- | --- |
+| Gebäude | ihr Unterhalt; auf giftigen Planeten 50 % mehr, auf verstrahlten und Wüstenplaneten 25 % mehr |
+| Frachter im Einsatz | je ein halber BC; freie kosten nichts |
+| Jeder Kommandopunkt zu viel | 10 BC |
+| Jeder Spion | 1 BC |
+| Anführer | etwa ein Hundertstel ihres Preises |
+
+> **Beispiel.** Nach dem Eigenbedarf der Kolonie bleiben 20 Industrie, die Steuer ist 20 %: 4 BC gehen in die Kasse, 16
+> Industrie bauen.
+
+**Unter null:** Wäre die Kasse nach den Einnahmen negativ, verschrottet das Reich zuerst Schiffe und verkauft Gebäude zum
+halben Preis. Reicht das nicht, kommen Spione heim und Anführer werden entlassen.
+
+## Kommandopunkte
+
+Ein Reich beginnt mit 5 Punkten. Stationen im Orbit geben mehr. Der kleinste Rumpf braucht 1 Punkt, jede Größe darüber
+einen mehr, der größte 6.
+
+> **Beispiel.** 8 Punkte und Schiffe, die 11 brauchen: 3 zu viel kosten 30 BC je Zug.
+
+## Bauen
+
+- Die Bauliste hat 7 Plätze. Klicke einen Auftrag und dann einen anderen Platz an: Er rückt davor. Zweimal angeklickt wird
+  er gelöscht.
+- **Handelsgüter, Wohnungsbau und wiederholte Aufträge enden nie.** Was dahinter steht, wird nie gebaut. Stell sie ans Ende.
+- Was beim Fertigwerden übrig ist, zählt für den nächsten Auftrag.
+- Klicke im Kolonieschirm ein Gebäude an, um es zum halben Preis zu verkaufen, eines je Kolonie und Zug.
+- Ein Gebäude besiedelt einen anderen Planeten desselben Systems (200 Industrie). Am Ende des Zuges wählst du den Planeten.
+  Schließt du das Fenster, kannst du die Hälfte der Kosten zurückbekommen.
+
+### Kaufen
+
+Du zahlst die fehlenden Punkte des ersten Auftrags. Je weniger fertig ist, desto teurer ist jeder Punkt:
+
+| Teil des Auftrags | Preis je Punkt |
+| --- | --- |
+| erstes Zehntel | 10 BC |
+| vom Zehntel bis zur Hälfte | 5 BC |
+| zweite Hälfte | 2 BC |
+
+| Auftrag mit 100 Punkten | Preis für den Rest |
+| --- | --- |
+| 0 fertig | 400 BC |
+| 10 fertig | 300 BC |
+| 50 fertig | 100 BC |
+| 80 fertig | 40 BC |
+
+Ein Kauf je Kolonie und Zug. Nicht möglich bei Blockade und nicht für Handelsgüter oder Wohnungsbau. Die Industrie des
+Zuges zählt trotzdem und geht an den nächsten Auftrag.
+
+**Tipp:** Lass einen Auftrag bis zur Hälfte laufen, dann kaufe.
+
+## Nahrung und Frachter
+
+Jeder Kolonist isst 1 Nahrung je Zug; manche Völker essen die Hälfte oder nichts. Frachter bringen Nahrung von Kolonien mit
+Überschuss zu hungrigen, je Frachter eine. Reichen sie nicht, wird zuerst dein eigenes Volk versorgt.
+
+Frachter bringen auch Kolonisten zu anderen Sternen: fünf je Kolonist für die ganze Reise. Innerhalb eines Systems ziehen
+die Leute sofort um und brauchen keine.
+
+<PageNotes checked="Formeln mit der Berechnung des Originals in Version 1.31 verglichen, über 15.000 Fälle (2026-12-14, 2026-12-15); Bauliste, Kaufen und Verkaufen im laufenden Original (2026-12-16 bis 2026-12-19)." words="Wirtschaft, Nahrung, Farmen, Industrie, Produktion, Umweltverschmutzung, Abfall, Steuern, BC, Geld, Einkommen, Handelsgüter, Unterhalt, Frachter, Kommandopunkte, kaufen, Bauliste, Kasse, Schulden" />

@@ -1,0 +1,70 @@
+---
+title: Classic and Remake
+description: The two modes compared, how to start each, what the bug-fix menu does and which mistakes of the original it repairs.
+sidebar:
+  order: 2
+---
+
+import PageNotes from '../../../components/PageNotes.astro';
+import Screenshot from '../../../components/Screenshot.astro';
+
+OpenMOO2 plays the same game in two ways.
+
+| | Classic | Remake |
+| --- | --- | --- |
+| Meant for | the game exactly as it was | the same game with comfort |
+| Rules | version 1.31, the last official one | 1.31 with repairs and optional changes |
+| Picture | 640 x 480, as the original | uses the width of the window |
+| [Keys, lists, undo, map information](/open-moo2/play/comforts/) | no | yes, each can be switched |
+| [Settings for the galaxy](/open-moo2/play/galaxy/) | no | yes |
+| Bug-fix menu | yes | yes, with rule changes beside it |
+| [Saves](/open-moo2/play/saving/) | the original's format | its own format, reads both |
+
+## Start a mode
+
+The program starts as Remake. For Classic:
+
+- use the entry **OpenMOO2 Classic** in the start menu (packages for Windows and Linux), or
+- start the program with `--classic`, or
+- write `mode = classic` in `openmoo2.ini`. `--modern` then starts the Remake once.
+
+## The rules window
+
+It opens after the options of a new game. The rules are fixed when the game starts and are stored in the save. You
+cannot change them later.
+
+<Screenshot shot="rules-window" alt="Rules window with the presets None, Recommended and Custom and a list of fixes" caption="The rules window of a Remake game. Point at a line to read what it changes." />
+
+| Preset | Classic | Remake |
+| --- | --- | --- |
+| None | the original with all its mistakes | the same |
+| Recommended (at first) | repairs that do not change how the game plays | all repairs and the suggested rule changes |
+| All | every repair | not offered: "Recommended" has them all |
+| Custom | your own choice | your own choice |
+
+Every line says first what 1.31 does and then what the repair changes. Your last choice is offered again for the next
+game.
+
+## What the repairs do
+
+Examples from the list, in our own words:
+
+| In 1.31 | Repaired | In Classic "Recommended" |
+| --- | --- | --- |
+| A battle can hang at its end when a ship cannot move | the battle ends | yes |
+| After an order to a part of a fleet, the window often shows the ships that just left | it shows the ships that stay | yes |
+| Moving a repeated item in the build queue deletes the item behind it | nothing is lost | yes |
+| After a ship claims a special find of a system, its planets lose theirs | they keep them | yes |
+| Cancelling a repeated item you have just bought leaves you free production | no production from it | yes |
+| Battles run differently with the battle effects switched off | same rules in both cases | no, it changes battles |
+| A home system can have fewer than two planets | at least two | no, it changes galaxies |
+| New costs are free in their first turn | they are booked at once | no, it changes every turn |
+| The computer players misjudge colonies, research and ship parts in some cases | they use the right values | no, it changes how they play |
+
+## Which one should I take?
+
+- You know the original by heart, or you want to compare: **Classic**.
+- Everybody else: **Remake** with "Recommended".
+- The old picture and rules with fewer crashes: **Classic** with "Recommended".
+
+<PageNotes checked="the mistakes in the original 1.31 (2026-12-15 to 2026-12-23), modes and window in OpenMOO2 (2026-12-23)." words="bug fix, bugs, patch, vanilla, original, modern, 1.31, preset, rules, options, mode, start parameter, difference" />

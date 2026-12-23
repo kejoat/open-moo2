@@ -1,0 +1,139 @@
+---
+title: Space battle
+description: When battles start, how to fight by hand, how hits, range, shields and armour work, boarding, retreat and what happens in a computed battle.
+sidebar:
+  order: 5
+---
+
+import PageNotes from '../../../components/PageNotes.astro';
+import Screenshot from '../../../components/Screenshot.astro';
+
+## When a battle starts
+
+Battles happen at the end of a turn, at stars where an empire has a warship and finds something it may attack.
+
+- **You attack:** the game asks whom. Click the planet to attack the colony with everything that defends it, or a fleet
+  to fight only that fleet in space. Close the window for no battle.
+- A fleet whose owner has a colony at the star can only be attacked through the colony.
+- If you attack somebody you have a treaty with, the game asks again.
+- After a "no" you are not asked again at this star until there has been a battle there.
+- Two computer empires always fight computed battles.
+
+**The loser** withdraws to the nearest star with an own colony. If you have only transports or other unarmed ships there,
+all of them are lost.
+
+With **tactical combat on** (an option of the new game) you fight by hand. With it off, the battle is computed at once.
+
+## Fighting by hand
+
+<Screenshot shot="space-battle" alt="Battle map with two small ships at the left and a base at the right, below a panel with weapons and buttons" caption="Two small ships approach a base. The panel shows the ship whose turn it is." />
+
+One ship at a time has the turn; a ring marks it.
+
+| Do | How (keys of the English version) |
+| --- | --- |
+| Move | left click on a free marked cell |
+| Turn the ship | right click; it costs movement too |
+| Fire | click an enemy: every weapon that is on, bears and reaches fires |
+| Take another own ship | click it |
+| Let the next ship go first | WAIT (W) |
+| End the ship's turn | DONE (D); T ends the turn for all |
+| Let the computer fight | AUTO (A); a click takes the command back. Z: without pauses |
+| Look at a ship | SCAN, then click it, friend or enemy |
+| Leave the battle | RETREAT (R) |
+
+- Firing does not end the turn: fire, fly on, fire the rest.
+- Click a weapon in the list once to hold it back for one volley, twice to switch it off, three times to switch it on.
+- Push the pointer against the edge to move the map.
+- OPTIONS shows where a ship can go, the four shield sides and a grid.
+
+## Hitting
+
+For each shot of a beam the game rolls 1 to 100 and adds your attack minus the enemy's defence. The shot hits at 40 or
+more. Distance raises this number:
+
+| Distance in cells | Harder by | Damage |
+| --- | --- | --- |
+| up to 3 | 0 | 100 % |
+| 4 to 6 | 10 | 90 % |
+| 7 to 9 | 20 | 80 % |
+| 10 to 12 | 30 | 70 % |
+| 13 to 15 | 40 | 60 % |
+| 16 to 18 | 55 | 50 % |
+| 19 to 21 | 70 | 40 % |
+| 22 and more | 85 | 35 % |
+
+A roll above 95 always hits, with full damage. The better the roll, the more damage.
+
+> **Example.** Attack 50, defence 30, distance 8. Needed: 40 + 20 = 60. You add 20, so a roll of 40 or more hits: 61 %.
+
+| Adds to attack | Amount |
+| --- | --- |
+| Computer | 25 for the first, up to 125 |
+| Crew, by experience | 0, 15, 30, 50, 75 |
+| Race and officers | their bonus |
+
+| Adds to defence | Amount |
+| --- | --- |
+| Speed | 5 for each point |
+| Crew | 0, 15, 30, 50, 75 |
+| Race, officers, special systems | their bonus |
+
+A ship whose drive gives no speed any more loses another 20 points of defence.
+
+## Shields, armour, hull
+
+1. The shield takes its level off every hit: 1, 3, 5, 7 or 10.
+2. The rest eats the points of the side that was hit. A ship has **four sides**, each with its own points.
+3. Then comes the armour, then the hull and the parts inside: drive, computer, weapons, systems.
+
+Points of each side = hull size x shield level x 5; the largest hull counts as 7. They come back by 30 % a turn.
+
+> **Example.** Size 3 with a shield of level 3: 45 points a side. A hit of 12 loses 3, so 9 go off the 45.
+
+**Tips**
+
+- Shoot at the same side again. Turn a side that is down away from the enemy.
+- Many weak shots do little against a strong shield. Few heavy ones are better.
+- In a nebula shields do not work, except with one special system.
+
+## Missiles and fighters
+
+- Missiles travel. They hit at the end of the turn of the side they fly at.
+- Jammers make them miss. Several jammers in one ship do not add up.
+- Defence mounts and small rockets for defence shoot them down. Such a rocket hits with 64 % at close range, 4 % less for each range
+  step.
+- The missile warning stops your ship in front of a hit. Click the warning to fly on. It also works with AUTO.
+- Fighters return when their shots are used up, and start again.
+
+## Boarding
+
+BOARD works on a ship next to yours that cannot move, or a few cells away with transporters when the shield side towards
+you is down. At most half of your marines go, once for each ship and turn.
+
+- **Capture:** the troops fight. If yours win, the ship is yours.
+- **Raid:** they damage parts of the ship. It can be destroyed by that.
+
+## Retreat
+
+The ship leaves at the **start of its next turn**. It must survive the enemy's turn until then. A ship that cannot move
+cannot leave, and one special system in an enemy ship keeps everybody there.
+
+## Computed battles
+
+With tactical combat off:
+
+- Distance plays no part, and there are no sure hits for beams.
+- Missiles fly in the first three rounds, those of bases in every round. Beams follow from round three, bombs from round
+  four.
+- After 50 rounds the battle is over.
+- A ship picks one target each round. Many small ships therefore keep big ones busy.
+
+## Ship initiative
+
+A switch of the original's settings page, off at first. With it, the ships of both sides act in one order: speed plus a
+tenth of the attack, highest first. It does change battles.
+
+What follows a won battle at a colony: [Bombs and ground battle](/open-moo2/rules/ground-battle/).
+
+<PageNotes checked="hits, damage, shields, missiles and boarding compared with the original's own calculation, version 1.31 (2026-12-15); controls and windows in the original (2026-12-16 to 2026-12-22)." words="combat, tactical combat, fight, attack, weapons, beam, missile, fighter, shield, armour, retreat, boarding, marines, capture ship, raid, initiative, auto, warship, monster" />

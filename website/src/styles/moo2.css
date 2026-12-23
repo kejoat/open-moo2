@@ -673,3 +673,42 @@ starlight-toc a[aria-current='true'] {
 		outline: 1px solid Highlight;
 	}
 }
+
+/* ---- wiki pages: picture with credit line (Screenshot.astro), notes at the end (PageNotes.astro) */
+.mo-shot {
+	margin: 1.5rem 0;
+	border: 1px solid var(--mo-line);
+	border-radius: var(--mo-r);
+	overflow: hidden;
+	background: var(--mo-surface);
+}
+.mo-shot img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	margin: 0 auto;
+}
+.mo-shot figcaption {
+	padding: 0.5rem 0.9rem;
+	font-size: 0.88rem;
+}
+.mo-shot figcaption small {
+	display: block;
+	opacity: 0.8;
+}
+.mo-pagenotes {
+	margin-top: 2.6rem;
+	padding: 0.7rem 0.9rem;
+	border-top: 1px solid var(--mo-line);
+	font-size: 0.85rem;
+}
+.mo-pagenotes p {
+	margin: 0.2rem 0;
+}
+/* wide tables scroll inside the page on a phone */
+@media (max-width: 50rem) {
+	.sl-markdown-content table {
+		display: block;
+		overflow-x: auto;
+	}
+}

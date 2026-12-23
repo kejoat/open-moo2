@@ -1,0 +1,92 @@
+---
+title: Ships and design
+description: Hull sizes with space and cost, what takes room and what is free, speed, range, refits and travel on the map.
+sidebar:
+  order: 4
+---
+
+import PageNotes from '../../../components/PageNotes.astro';
+import Screenshot from '../../../components/Screenshot.astro';
+
+You design ships yourself only in a game with **tactical combat on**. With it off, your ships always have the best parts
+you know, and there is no design screen.
+
+<Screenshot shot="ship-design" alt="Design screen with hull sizes, values of drive, armour and shield, weapons and special systems" caption="The design screen. Cost and free space stand at the bottom." />
+
+## The six hulls
+
+| Size | Hull cost | Space | Hit points of the hull | Command points |
+| --- | --- | --- | --- | --- |
+| 1 (smallest) | 20 | 25 | 4 | 1 |
+| 2 | 70 | 60 | 10 | 2 |
+| 3 | 250 | 120 | 30 | 3 |
+| 4 | 600 | 250 | 50 | 4 |
+| 5 | 1500 | 500 | 80 | 5 |
+| 6 (largest) | 4000 | 1200 | 150 | 6 |
+
+Better armour multiplies the hit points: by 2, 4, 6, 8 and up to 10 for the best.
+
+## What costs and what is free
+
+| Part | Cost | Space |
+| --- | --- | --- |
+| Drive, armour, fuel | nothing, always your best | none |
+| Computer | 5, 15, 50, 125, 300, 800 by hull, the same for every computer | none |
+| Shield | 3, 5, 10, 25, 50, 100 by hull | 5, 10, 20, 50, 100, 200 by hull |
+| Weapons and special systems | their own | their own |
+
+So **always take the best computer and the best shield**: a better one costs no more than a weak one.
+
+- A weapon that fires all round needs half as much space again as one that fires forward.
+- Heavy mounts do half as much damage again and reach farther. Defence mounts do half, but hit missiles and fighters
+  better.
+- Weapons get smaller and cheaper when you research on in their branch. Some special weapons never do.
+- Each special system fits once. Some exclude each other.
+
+## Speed
+
+Two different speeds:
+
+- **On the map:** 2 to 7 parsecs a turn, by drive. All ships of a fleet travel together.
+- **In battle:** the emptier the hull, the faster. With the first drive, the smallest ship moves 10 when full, 14 when
+  it is 60 % full and 20 when empty. Speed also protects: 5 points of defence for each point of speed.
+
+> **Example.** Leave 40 % of a small ship empty: 4 more speed and 20 more points of defence.
+
+## Making a design
+
+1. Open it: D in the Remake, or the design button of a colony's build screen.
+2. Choose the **hull first**. A click on a size gives a new picture and name.
+3. Click shield and computer, then add weapons and systems.
+4. The build button is dark while the design needs more space than there is. Zero left is fine.
+
+You can keep five designs. Changing them is free and does not touch ships that already fly. Open your designs again
+after a new technology: the screen puts in the best parts, and building stores them.
+
+## Refit
+
+The refit button of the build screen brings an old ship up to date. The ship must be at the colony's star, and the hull
+cannot change.
+
+- The price is a quarter of the hull cost or twice the difference to the new design, whichever is more.
+- The ship is away until the work is done.
+
+:::caution
+In the original a refit that you delete from the queue destroys the ship. The game asks first. In the Remake, leaving the
+build screen with CANCEL keeps everything as it was.
+:::
+
+## Travel
+
+| Rule | Detail |
+| --- | --- |
+| Range | 4 parsecs from your colonies and those of allies at first, then 6, 9, 12 and unlimited |
+| Nebula | the fleet stops at its edge and then makes 1 parsec a turn, unless a navigator is aboard |
+| Wormhole | one turn |
+| Black hole | no direct way past it without a navigator |
+| In deep space | fleets never meet or fight; battles happen only at stars |
+| Colony ships and transports | used up when they land |
+
+**Scrapping** pays a quarter of the cost, only at a star with your own colony.
+
+<PageNotes checked="design, costs, speed and refit in the running original 1.31 (2026-12-13 to 2026-12-19); travel compared with the original's own calculation (2026-12-15)." words="ship design, hull, ship size, space, weapons, armour, shield, computer, refit, upgrade, speed, fuel, range, nebula, wormhole, scrap, miniaturization, command points" />
