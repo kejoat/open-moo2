@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "openmoo2/ui/frame_sides.hpp"
+#include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/screen_chain.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -184,6 +185,49 @@ TEST_CASE("frame sides: more rows, the pointer follows the parts of the screen",
         CHECK(surface.pixels().at({207, 50}) == 9);
         CHECK(surface.pixels().at({400, 539}) == 11);
         CHECK(click(stack, {217, 539}) == render::Point{110, 539});
+    }
+}
+
+TEST_CASE("next player: every line of a long list can be clicked where it stands", "[ui][tall][hotseat]") {
+    const auto picture = [](std::int32_t w, std::int32_t h) {
+        auto s = std::make_shared<render::Sprite>();
+        s->size = {w, h};
+        return s;
+    };
+    for (const std::int32_t humans : {2, 8, 13}) {
+        for (const std::int32_t rows : {480, 525, 600, 1080}) {
+            constexpr std::int32_t kTop = 100, kBottom = 20, kPitch = 36;
+            const std::int32_t box = kTop + humans * kPitch + kBottom;
+            if (box > rows) {
+                continue;  // no place for so many
+            }
+            CAPTURE(humans, rows);
+            auto art = std::make_shared<ui::NextPlayerArt>();
+            art->top = picture(480, kTop);
+            art->bottom = picture(480, kBottom);
+            std::vector<ui::SeatRow> seats;
+            for (std::int32_t n = 0; n < humans; ++n) {
+                art->banners.push_back(picture(30, 28));
+                seats.push_back({.empire = static_cast<std::uint16_t>(n)});
+            }
+            std::int32_t chosen = -1;
+            ui::ScreenStack stack;
+            stack.set_canvas({960, rows});
+            stack.push(std::make_unique<ui::NextPlayerScreen>(art, seats, [&chosen](std::uint16_t empire) {
+                chosen = empire;
+                return ui::Transition::stay();
+            }));
+            for (std::int32_t n = 0; n < humans; ++n) {
+                ui::InputEvent e;
+                e.type = ui::InputEvent::Type::mouse_down;
+                // The line begins 64 rows below the top of the box, which stands in the middle of all rows.
+                e.pos = {160 + 300, (rows - box) / 2 + 64 + 14 + n * kPitch};
+                stack.handle(e);
+                e.type = ui::InputEvent::Type::mouse_up;
+                stack.handle(e);
+                CHECK(chosen == n);
+            }
+        }
     }
 }
 
