@@ -791,9 +791,9 @@ void AiFleets::idle_fleets() {
             ++misc_faults_;
             continue;
         }
-        const int k = s8(index_of[static_cast<std::size_t>(d)]);
-        if (k != -1) {
-            auto& e = entries[static_cast<std::size_t>(k)];
+        const std::size_t k = index_of[static_cast<std::size_t>(d)];
+        if (k != 0xFF) {
+            auto& e = entries[k];
             e.value += static_cast<std::uint32_t>(s16(strength_at(i, d)));
         }
     }

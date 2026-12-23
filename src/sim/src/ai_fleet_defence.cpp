@@ -416,7 +416,7 @@ void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& inde
             if (via[su] == 0xFF || !ai_.can_order_ship(ship)) {
                 continue;
             }
-            const int dest = s8c(via[su]);
+            const int dest = via[su];
             const auto trip = plan_trip({ship}, dest);
             const auto rs = static_cast<std::size_t>(rec_star[su]);
             const int eta = trip[kTripEta];
