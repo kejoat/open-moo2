@@ -10,7 +10,7 @@ to the owner and, below, the solved ones. Its only source is
    It has a number (`Q27`, never used twice), the issue, an explanation without technical words, at least two choices
    with what each one means, and a recommendation with its reason. `when` is `now` or `later`.
 2. **Answering:** the entry leaves `open` at once and a new one comes first in `solved` (`S36`, date, what was decided,
-   what it means for the game), in own words, never as a quotation. The issue gets a comment with the decision.
+   what it means for the game), in own words, never as a quotation. `website/scripts/decisions_solve.py` does it. The issue gets a comment with the decision.
 3. **Changing a decision:** a new solved entry; the old one says which entry replaced it.
 4. English, short plain sentences, no texts of the game, no private data (the page is public).
 

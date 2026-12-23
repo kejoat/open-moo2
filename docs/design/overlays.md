@@ -1,9 +1,8 @@
 # Quality-of-life overlays (issue #170)
 
 Status 2026-12-19. Owner decision of 2026-12-15 (ADR 0013, open-decisions C1): optional information layers on the
-original screens, **Remake (Modern) only**, **off in Classic**, never changing a rule. The owner decides the defaults
-later: "Remake Recommended" = every overlay unless the owner removes one. Until then every overlay is **off by
-default** (the settings file and the settings screen switch them on). Code: `core/comfort_settings.hpp`
+original screens, **Remake (Modern) only**, **off in Classic**, never changing a rule. Every overlay is
+**off by default** (owner, 2026-12-23, decision S36), an exception to "Remake Recommended = every enhancement" (the settings file and the settings screen switch them on). Code: `core/comfort_settings.hpp`
 (`OverlaySettings`), `sim/map_overlay.hpp` (data), `ui/galaxy_map.*` (map drawing), `ui/colonies_list_screen.*` (list
 drawing), `ui/settings_screen.*` (switches), `app/app.cpp` (wiring). Second group: `sim/star_colonies.*` (data),
 `ui/more_overlays.*`, `ui/fleet_figures.*` (drawing), `ui/settings_screen.*` (switches), `app/comforts.*` (wiring).
@@ -23,7 +22,7 @@ rule options ([`rule-options.md`](rule-options.md)). Reasons:
 
 "Off in Classic" is enforced by `effective_comfort_settings(stored, classic = true)`, which forces every overlay off
 whatever the file says (as for fade speed or video scaling); the settings screen is not offered in Classic.
-"Recommended = all" becomes a change of the default values in `default_comfort_settings()` once the owner decides.
+The default values (all off) are in `default_comfort_settings()`.
 
 **The original's pixels stay untouched when an overlay is off**: a screen draws its overlays after the original layers
 and only when at least one is on (`MapOverlays` null or `any()` false = the code path of the original picture).

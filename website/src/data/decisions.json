@@ -2,21 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q1",
-			"when": "now",
-			"issue": 170,
-			"title": "Which extra information is shown on the map and in lists from the start?",
-			"asked": "2026-12-19",
-			"about": "The Remake can draw extra information over the original screens, for example the range of your scanners, the number of colonies at a star, how many turns a fleet still needs, or the exact production in the colonies list. It never changes a rule, and every item can be switched on or off during a game with F10. This is only about what a new player sees first.",
-			"options": [
-				{ "key": "a", "name": "All off", "means": "The screens look like the original until the player switches something on. Clean, but many players will never find the extras." },
-				{ "key": "b", "name": "All on", "means": "Everybody sees the extras at once. The map gets crowded, above all in large galaxies." },
-				{ "key": "c", "name": "A small selection on", "means": "For example arrival turns, colony counts and research turns on, the rest off. A middle way; you would name the items or let me choose them." }
-			],
-			"recommend": "a",
-			"why": "The first impression should be the original game. The extras are one key away."
-		},
-		{
 			"id": "Q2",
 			"when": "now",
 			"issue": 170,
@@ -377,6 +362,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S36", "issue": 170, "date": "2026-12-23", "title": "Extra information on the map and in lists at the start", "decision": "Everything is off at first; the player switches on what is wanted.", "effect": "A new game looks like the original. Every layer can be switched on with F10 at any time." },
 		{ "id": "S35", "issue": 428, "date": "2026-12-23", "title": "Questions and faults are tracked in fixed places", "decision": "Open and solved questions stand on this page; every fault and every enhancement has its own GitHub issue.", "effect": "No change in the game. Nothing gets lost, and everybody can follow why something was changed." },
 		{ "id": "S34", "issue": 318, "date": "2026-12-23", "title": "One settings file", "decision": "All settings stand in one commented file next to the program.", "effect": "Players find every setting with its meaning, its allowed values and an example in openmoo2.ini." },
 		{ "id": "S33", "issue": 317, "date": "2026-12-23", "title": "Logging", "decision": "Small log by default, a detailed one on request, files rotate by themselves.", "effect": "Nothing fills the disk, and a fault report can show step by step what happened." },
@@ -393,7 +379,7 @@
 		{ "id": "S22", "issue": 156, "date": "2026-12-15", "title": "The changes of the version sold today (1.40)", "decision": "Its repairs become fixes in both modes, its rule changes options of the Remake.", "effect": "Nobody loses the repairs, and Classic keeps the old rules." },
 		{ "id": "S21", "issue": 157, "date": "2026-12-15", "title": "Saved games", "decision": "Classic uses the original's saves. The Remake has its own format and also loads original saves and those of the community patch.", "effect": "Old games can be continued; larger galaxies are possible in the Remake." },
 		{ "id": "S20", "issue": 163, "date": "2026-12-15", "title": "Larger galaxies and more players", "decision": "Options of the Remake, already in 1.0.", "effect": "Double the stars works today. How many players there can be is question Q8." },
-		{ "id": "S19", "issue": 170, "date": "2026-12-15", "title": "Extra information on the screens", "decision": "In 1.0, only in the Remake.", "effect": "Every layer can be switched with F10. What is on at first is question Q1." },
+		{ "id": "S19", "issue": 170, "date": "2026-12-15", "title": "Extra information on the screens", "decision": "In 1.0, only in the Remake.", "effect": "Every layer can be switched with F10. At first all of them are off (S36)." },
 		{ "id": "S18", "issue": 158, "date": "2026-12-15", "title": "Mods", "decision": "Low priority. Mods as in the sister project, installable with the common mod managers.", "effect": "The game itself comes first." },
 		{ "id": "S17", "issue": 159, "date": "2026-12-15", "title": "Scripts of mods", "decision": "Lua scripts see only what the player may see; the server checks them in network play.", "effect": "Mods can do much, but not spy or cheat." },
 		{ "id": "S16", "issue": 23, "date": "2026-12-15", "title": "Network play", "decision": "Part of 1.0 with low priority, with an own central server whose code is not public.", "effect": "Players will find games through the server. The details are the questions Q13 to Q20." },
