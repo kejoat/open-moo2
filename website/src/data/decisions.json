@@ -46,34 +46,6 @@
 			"why": "Authors get full freedom, and the closed room is needed for the mods anyway. The ready blocks come first; scripts are switched on only after the security check is passed."
 		},
 		{
-			"id": "Q27",
-			"when": "later",
-			"issue": 434,
-			"title": "How many empires may a small galaxy have?",
-			"asked": "2026-12-23",
-			"about": "Remake only. Home worlds keep a distance from each other, so nobody is attacked at once. On the smallest map with its 20 stars there is no room for 13 such homes, and for 10 only on every twelfth try. All larger maps hold 13.",
-			"options": [
-				{ "key": "a", "name": "Only as many as fit", "means": "The smallest map stays at eight, with half as many stars again it takes ten, everything larger takes 13. The window says why the number ends there." },
-				{ "key": "b", "name": "Always up to 13, homes closer together", "means": "Every map takes 13. On the smallest one an empire has one or two stars for itself and war starts in the first turns." }
-			],
-			"recommend": "a",
-			"why": "The start stays fair, and whoever wants a crowd takes the next larger map."
-		},
-		{
-			"id": "Q28",
-			"when": "later",
-			"issue": 434,
-			"title": "How does the council show more than six voters?",
-			"asked": "2026-12-23",
-			"about": "Remake only, and only in games with more than eight empires. The council chamber has seats for six voters, and the game has pictures for exactly these six seats. With 13 empires up to eleven vote.",
-			"options": [
-				{ "key": "a", "name": "Two rounds in the chamber", "means": "Six vote, then the next five take the seats. The count goes on over both rounds. It looks like the original and takes a little longer." },
-				{ "key": "b", "name": "A list beside the chamber", "means": "Six sit in the chamber, the others vote as lines in a list. Faster, but some races are only names." }
-			],
-			"recommend": "a",
-			"why": "Every race is seen, and it needs no new pictures."
-		},
-		{
 			"id": "Q29",
 			"when": "later",
 			"issue": 434,
@@ -105,6 +77,8 @@
 		}
 	],
 	"solved": [
+		{ "id": "S60", "issue": 434, "date": "2026-12-23", "title": "Council with more than six voters", "decision": "Two rounds in the chamber: six vote, then the others take the seats, and the count goes on over both rounds.", "effect": "Every race is seen, in the original's look. Only for games with more than eight empires in the Remake." },
+		{ "id": "S59", "issue": 434, "date": "2026-12-23", "title": "Number of empires in small galaxies", "decision": "Only as many as fit with a fair distance between the home worlds; the window says why the number ends there.", "effect": "In the Remake the smallest galaxy stays at eight empires; most larger ones take up to 13. Classic stays at eight." },
 		{ "id": "S58", "issue": 287, "date": "2026-12-23", "title": "Campaign: sharing", "decision": "Both ways: players pass on a campaign as one file and import it, and the project's server offers campaigns too. The server takes no uploads from players.", "effect": "Campaigns can be shared freely, also without the internet. How strangers find each other's campaigns without uploads is question Q30." },
 		{ "id": "S57", "issue": 287, "date": "2026-12-23", "title": "Campaign: who sets the rules", "decision": "The author sets the rules, the player chooses the difficulty.", "effect": "Every map can be won as its author planned it." },
 		{ "id": "S56", "issue": 287, "date": "2026-12-23", "title": "Campaign: after a defeat", "decision": "The map starts again without any cost, unless the author made the defeat a part of the story. A campaign can be saved at any time; a save holds the map and the state of the campaign.", "effect": "Nobody gets stuck or loses hours of play." },

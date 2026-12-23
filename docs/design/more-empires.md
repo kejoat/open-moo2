@@ -124,15 +124,15 @@ the empire, because there the old result would have no meaning.
 - `SaveLayout` (`save.hpp:183`) gets the player slots and record sizes. Export to the original, and the original's own format, are refused with more than 8 empires, with the reason.
 - **Migration:** old files load as layout 1 and stay so; nothing is converted on disk. A function 1 -> 2 (append zeros or "none", translate the codes) exists for the generator and tests: *1 -> 2 -> 1 gives the same bytes*.
 
-## 3. Rules to choose (the three questions named here go to the decisions page)
+## 3. Rules to choose (question 1 and 2 decided on 2026-12-23, question 3 is Q29 on the decisions page)
 
 | Rule | Facts | Recommendation |
 |---|---|---|
-| Starting distance | measured with the project's model of the generator, see below | keep the formula and its minimum of 4.1 parsecs; the window offers only as many empires as the galaxy holds (question 1) |
+| Starting distance | measured with the project's model of the generator, see below | keep the formula and its minimum of 4.1 parsecs; the window offers only as many empires as the galaxy holds and says why (question 1, decided: S59) |
 | No place found | the original makes a new galaxy, without a limit | layout 2: after 50 tries a clear message instead of a hang |
 | Races | the draw repeats until a free race comes, which still ends with 13 of 13 | keep it; a custom race marks its picture's race as taken, as in hot seat |
 | Banners | 8 colours for 13 empires | 13 colours (section 4) |
-| Council | from turn 25 every 25 turns; votes by population; two thirds elect; two candidates | same rules; up to 11 voters instead of 6 (question 2) |
+| Council | from turn 25 every 25 turns; votes by population; two thirds elect; two candidates | same rules; up to 11 voters instead of 6, in two rounds in the chamber (question 2, decided: S60) |
 | Meeting others | contact by range; each contact opens an audience | same rule. More than two new contacts in one turn: one report with a list, the audiences on request |
 | Treaties, spies | every empire deals with every other: 156 instead of 56 directions | same rules; the list of spy reports (50) and the message shares (100 for all) grow in proportion |
 | Difficulty | bonuses per computer player, no dependence on their number | unchanged; more neighbours are harder early and leave more victims later: say so in the help text |
