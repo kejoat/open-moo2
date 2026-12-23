@@ -246,7 +246,8 @@ def render(store: Store, secret: str, nonce: str) -> str:
             f'<style nonce="{nonce}">{STYLE}</style></head><body data-secret="{escape(secret)}" '
             f'data-version="{version_of(store)}"><main><h1>Decisions</h1><p>Click a choice to answer. It is saved at '
             f'once; another click changes it, a second click on the same choice takes it back. This page runs only on '
-            f'your computer.</p>{"".join(parts)}<details{is_open}><summary>Solved <span class="n">'
+            f'your computer.</p><p>All questions are about the <strong>Remake</strong>, the default mode. '
+            f'<strong>Classic</strong> stays the original game, with nothing but its optional bug fixes.</p>{"".join(parts)}<details{is_open}><summary>Solved <span class="n">'
             f'{len(data["solved"])}</span></summary>{"".join(map(solved, data["solved"]))}</details></main>'
             f'<script nonce="{nonce}">{SCRIPT}</script></body></html>')
 

@@ -12,7 +12,9 @@ to the owner and, below, the solved ones. Its only source is
 2. **Answering:** the entry leaves `open` at once and a new one comes first in `solved` (`S36`, date, what was decided,
    what it means for the game), in own words, never as a quotation. `website/scripts/decisions_solve.py` does it. The issue gets a comment with the decision.
 3. **Changing a decision:** a new solved entry; the old one says which entry replaced it.
-4. English, short plain sentences, no texts of the game, no private data (the page is public).
+4. Every question about features means the Remake. Classic stays the original game with its optional bug fixes; a question
+   about Classic says so in its title.
+5. English, short plain sentences, no texts of the game, no private data (the page is public).
 
 Changes of the website alone go to `main` without a CI run; GitHub Pages shows them after a few minutes.
 
