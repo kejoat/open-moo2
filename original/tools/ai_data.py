@@ -59,6 +59,7 @@ class AiDataTables(B.AiData):
         self.star_range_ext = bytearray(STAR_SLOTS)
 
     def fill_views(self, num_colonies: int, num_stars: int, num_players: int) -> None:
+        """Cuts the raw tables into the views the building choice reads."""
         self.colony = {c: bytes(self.colony_info[c * 7:c * 7 + 7]) for c in range(num_colonies)}
         self.star_counts = {(s, p): bytes(self.star_info[s * STAR_INFO_STRIDE + 1 + p * REC_STRIDE:
                                                         s * STAR_INFO_STRIDE + 1 + (p + 1) * REC_STRIDE])
@@ -103,6 +104,7 @@ def star_in_range(g: "E.Game", a: int, b: int, rng: int) -> bool:
     st = g.stars
 
     def d(i: int, j: int) -> int:
+        """Parsecs between two stars."""
         return parsecs_xy(st.i16(i, 0xF), st.i16(i, 0x11), st.i16(j, 0xF), st.i16(j, 0x11))
 
     if rng < d(b, a):
@@ -191,6 +193,7 @@ def neighbourhood_planet_worth(g: "E.Game", base: bytes, n_planets: int) -> byte
     pln, col = g.planets, g.colonies
 
     def b16(e: int, i: int) -> int:
+        """A word of an empire's row in a base table."""
         return struct.unpack_from("<H", base, e * 0x2D0 + 2 * i)[0]
 
     for e in range(g.num_players - 1, -1, -1):
@@ -376,6 +379,7 @@ def compute(g: "E.Game", num_stars: int | None = None,
     inf = a.player_info
 
     def inc(off: int) -> None:
+        """Raises a 16-bit counter of the info record."""
         v = (inf[off] | inf[off + 1] << 8) + 1
         inf[off], inf[off + 1] = v & 0xFF, (v >> 8) & 0xFF
 

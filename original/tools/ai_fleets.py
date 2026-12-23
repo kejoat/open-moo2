@@ -98,6 +98,7 @@ class FleetData:
             self.t.setdefault(name, bytearray(size))
 
     def __getitem__(self, name: str) -> bytearray:
+        """A table of the AI data pass by name."""
         return self.t[name]
 
     # typed accessors
@@ -130,27 +131,34 @@ class FleetData:
         return self.u16("strength_neb" if nebula else "strength", ship * 16 + foe * 2)
 
     def fleet(self, p: int, star: int) -> int:
+        """First ship_list index of the empire's ships at the star, -1 when it has none."""
         return self.i16("fleet", p * 0x92 + star * 2)
 
     def set_fleet(self, p: int, star: int, v: int) -> None:
         self.w16("fleet", p * 0x92 + star * 2, v)
 
     def ship_at(self, k: int) -> int:
+        """Ship in entry k of the warship list (sorted by owner and place)."""
         return self.i16("ship_list", k * 2)
 
     def in_range(self, star: int, p: int) -> bool:
+        """Whether the star is within the empire's fuel range."""
         return bool(self.t["range"][star] >> p & 1)
 
     def in_range_ext(self, star: int, p: int) -> bool:
+        """The same for the extended range."""
         return bool(self.t["range_ext"][star] >> p & 1)
 
     def reach(self, star: int, p: int, foe: int, turn: int) -> int:
+        """Strength of foe that can reach the star within "turn" turns."""
         return self.u32("reach", star * 0xA00 + p * 0x140 + foe * 0x28 + turn * 4)
 
     def at_star(self, star: int, p: int, foe: int, turn: int) -> int:
+        """Strength of foe at the star."""
         return self.u32("at_star", star * 0xA00 + p * 0x140 + foe * 0x28 + turn * 4)
 
     def info16(self, p: int, off: int) -> int:
+        """A word of the per-empire info record."""
         return self.i16("info", p * 0x3A + off)
 
 
@@ -204,9 +212,11 @@ class Fleets:
         return self.g.planets.u8(planet, 2)
 
     def plan_trip(self, ships: list, dest: int) -> bytearray:
+        """Route of a group of ships to a star."""
         return M.plan_trip(self.world, ships, dest)
 
     def set_destination(self, ships: list, dest: int, trip: bytes) -> None:
+        """Sends ships on their way (docs/re/ai-fleet-planner.md)."""
         M.set_destination(self.world, ships, dest, trip)
         # the original's move order then calls 0xA1C0D when the list holds a colony ship or outpost ship (kind 1 / 4;
         # the movement model only records it as the effect `ship_refresh`): their target planet (+0x1C) becomes -1 and

@@ -46,6 +46,7 @@ class TechTables:
 
     @classmethod
     def read(cls, r16, r8) -> "TechTables":
+        """Reads the weapon and equipment tables from the EXE's memory."""
         t = cls()
         t.weapon_tech = [s16(r16(0x17780D + 28 * k)) for k in range(N_WEAPONS)]
         t.weapon_kind = [r8(0x17780F + 28 * k) for k in range(N_WEAPONS)]
@@ -68,9 +69,11 @@ class TechLookups:
         self.t, self.players = tables, players
 
     def known(self, p: int, tech: int) -> bool:
+        """Whether the empire has researched the technology."""
         return self.players[p * PLAYER_REC + TECH_KNOWN + tech] == 3
 
     def _best_weapon(self, p: int, kinds: tuple, default: int) -> int:
+        """The strongest known weapon of the given kinds, else the default."""
         best, top = default, 0
         for k in range(N_WEAPONS):
             if self.known(p, self.t.weapon_tech[k]) and self.t.weapon_kind[k] in kinds and top < self.t.weapon_max[k]:
@@ -78,19 +81,23 @@ class TechLookups:
         return best
 
     def missile(self, p: int) -> int:
+        """Missile an empire or monster fights with."""
         if p < 8:
             return self._best_weapon(p, (1, 2), 14)
         return {8: 0x11, 10: 0x11, 11: 0x11, 13: 0x11, 14: 0x11, 9: 0x14, 12: 0x28}.get(p, 14)
 
     def beam(self, p: int) -> int:
+        """Beam weapon an empire or monster fights with."""
         if p < 8:
             return self._best_weapon(p, (0,), 3)
         return {8: 0xB, 9: 4, 10: 1, 13: 1, 11: 0x2A, 12: 9, 14: 0x2B}.get(p, 3)
 
     def bomb(self, p: int) -> int:
+        """Bomb an empire or monster fights with."""
         return self._best_weapon(p, (3,), 0x15) if p < 8 else 0x18
 
     def shield(self, p: int) -> int:
+        """Best known shield."""
         if p < 8:
             best = 0
             for k in range(1, 6):
@@ -100,6 +107,7 @@ class TechLookups:
         return {8: 7, 9: 3}.get(p, 0)
 
     def drive(self, p: int) -> int:
+        """Best known drive."""
         if p < 8:
             best = 0
             for k in range(1, 7):
@@ -109,6 +117,7 @@ class TechLookups:
         return {8: 6, 12: 6, 13: 6, 9: 4, 11: 4, 10: 2, 14: 2}.get(p, 0)
 
     def computer(self, p: int) -> int:
+        """Best known computer."""
         if p < 8:
             best = 0
             for k in range(1, 6):
@@ -118,6 +127,7 @@ class TechLookups:
         return 5
 
     def armour(self, p: int) -> int:
+        """Best known armour."""
         if p < 8:
             best = 1
             for k in range(2, 7):
@@ -129,12 +139,14 @@ class TechLookups:
         return 0 if p < 15 else 1
 
     def attack(self, p: int) -> int:
+        """Beam attack bonus: computer plus the empire's own bonus."""
         v = self.t.computer_attack[self.computer(p)]
         if p < 8:
             v += s8(self.players[p * PLAYER_REC + COMPUTER_BONUS])
         return s16(v)
 
     def hull_special(self, p: int, hull: int) -> int:
+        """Built-in special weapon of a hull size (fixed for monsters)."""
         if p >= 8:
             return {8: 0x25, 10: 0x2D, 13: 0x2C}.get(p, 0)
         best, rank = 0, 0
@@ -167,12 +179,14 @@ class AntaranCounters:
         self.a, self.b, self.c = a or [0] * 9, b or [0] * 9, c or [0] * 9
 
     def defence_lost(self, h: int) -> None:
+        """Takes one defence of hull h out of the three counters."""
         self.a[h] = max(s16(self.a[h] - 1), 0)
         if self.b[h] > 0:
             self.b[h] = max(s16(self.b[h] - 1), 0)
             self.a[h] = s16(self.a[h] + 1)
 
     def offence_lost(self, h: int) -> None:
+        """Takes one offence of hull h out of the counters."""
         self.b[h] = max(s16(self.b[h] - 1), 0)
         self.c[h] = max(s16(self.c[h] - 1), 0)
 

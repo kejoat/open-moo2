@@ -39,6 +39,7 @@ COVER: dict = {}
 
 
 def cover(name: str) -> None:
+    """Counts how often a branch of the model ran."""
     COVER[name] = COVER.get(name, 0) + 1
 
 
@@ -80,6 +81,7 @@ def colony_value(f: "AF.Fleets", c: int, p: int) -> int:
         wo -= 1
 
     def bw(e: int) -> int:
+        """Base worth of the planet for an empire."""
         off = e * 0x2D0 + planet * 2
         return f.base_worth[off] | f.base_worth[off + 1] << 8
     return tdiv(bw(o) * wo + bw(p) * wp, 6)
@@ -148,6 +150,7 @@ def best_missile(f: "AF.Fleets", o: int) -> int:
 
 
 def _space(f: "AF.Fleets", o: int, wid: int, count: int, arc: int, ammo: int, mods: int) -> int:
+    """Space one weapon mount takes on a ship."""
     return S.weapon_space(f.pw.world, o, wid, count, arc, ammo, mods)
 
 

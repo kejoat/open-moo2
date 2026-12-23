@@ -54,6 +54,7 @@ def _rows(values, width):
 
 
 def render_dip(pers, attitude) -> str:
+    """Text of diplomacy.rules."""
     flat = [x for r in pers for x in r]
     return "\n".join([
         HEADER_DIP,
@@ -66,6 +67,7 @@ def render_dip(pers, attitude) -> str:
 
 
 def render_esp() -> str:
+    """Text of espionage.rules."""
     return "\n".join([
         HEADER_ESP,
         "# rows = technology id and value; each known technology adds the value to both skill values of an empire\n"
@@ -75,6 +77,7 @@ def render_esp() -> str:
 
 
 def write(exe: str) -> None:
+    """Reads the tables from the EXE and writes both rule files."""
     from oracle.emu import Oracle   # needs the unicorn package (local/tools/oracle-venv)
     o = Oracle.from_exe(exe)
 
@@ -89,6 +92,7 @@ def write(exe: str) -> None:
 
 
 def parse(text: str) -> dict:
+    """The tables of a rules file by name."""
     tables, cur = {}, None
     for line in text.splitlines():
         line = line.split("#", 1)[0].strip()

@@ -65,6 +65,7 @@ class PowerWorld:
 
     @property
     def lk(self):
+        """The design lookups of the strength calculation."""
         return self.world.lookups()
 
     def player(self, p: int, off: int) -> int:

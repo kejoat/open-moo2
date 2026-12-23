@@ -17,6 +17,7 @@ DEFAULT = Path(__file__).resolve().parents[2] / "data" / "rules" / "classic-1.31
 
 
 def parse_tables(path: Path = DEFAULT) -> dict[str, list[list[int]]]:
+    """The named tables of a rules file as rows of numbers."""
     tables: dict[str, list[list[int]]] = {}
     lines = [ln.split("#", 1)[0].strip() for ln in Path(path).read_text(encoding="utf-8").splitlines()]
     lines = [ln for ln in lines if ln]
@@ -33,6 +34,7 @@ def parse_tables(path: Path = DEFAULT) -> dict[str, list[list[int]]]:
 
 
 def read_rules(path: Path = DEFAULT):
+    """A rules file as the combat model's rules object."""
     t = parse_tables(path)
     r = C.Rules()
     r.weapons = [C.Weapon(kind=w[0], reload=w[1], flags=w[2], dmin=w[3], dmax=w[4]) for w in t["combat.weapons"]]
