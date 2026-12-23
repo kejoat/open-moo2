@@ -208,6 +208,10 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
         for (const render::Point at : clicks) {
             wait(before_click);
             trail += (stack.empty() ? std::string{"-"} : std::string{stack.top()->name()}) + ",";
+            {  // the program draws in every pass; the boxes look for their colours in the palette on the screen
+                ui::Surface seen;
+                stack.draw(seen);
+            }
             const ui::Screen* covered = stack.empty() ? nullptr : stack.top();
             click(stack, at.x, at.y);
             wait(2);

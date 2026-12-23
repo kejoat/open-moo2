@@ -4,14 +4,15 @@
 // own data and saves, owner's PC only; docs/re/turn-reports.md sections 3 and 4). Runs when MOO2_LBX_DIR names the data
 // folder and OPENMOO2_TURN_SUMMARY_CASES a local text file with one case per line:
 //
-//   summary <save.GAM> <capture.png> [page=<n>] [at=x,y] [ignore=x,y,w,h]...
+//   summary <save.GAM> <capture.png> [page=<n>] [at=x,y] [hold=x,y] [ignore=x,y,w,h]...
 //   room <line 0..7> <capture.png> [ignore=x,y,w,h]...
 //   clip <save.GAM> <capture.png> [ignore=x,y,w,h]...
 //
 // A summary case shows the records of the save's message queue over its galaxy map: page 1 is the first, `at` the last
-// pointer position on the list (it chooses the bright row). A room case passes when one picture of the animation equals
-// the capture: the capture does not tell which one was due. The same for a clip case, the film of a wave in its window
-// over the save's galaxy map. Every pixel counts except the `ignore` rectangles.
+// pointer position on the list (it chooses the bright row), `hold` where the left button is held down (a lit button). A
+// room case passes when one picture of the animation equals the capture: the capture does not tell which one was due.
+// The same for a clip case, the film of a wave in its window over the save's galaxy map. Every pixel counts except the
+// `ignore` rectangles.
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -119,6 +120,7 @@ TEST_CASE("turn summary and invaders' room equal DOSBox captures of the original
         words >> kind >> subject >> capture_path;
         int page = 1;
         std::vector<int> at;
+        std::vector<int> hold;
         std::vector<render::Rect> ignore;
         while (words >> word) {
             if (word.rfind("page=", 0) == 0) {
@@ -126,6 +128,9 @@ TEST_CASE("turn summary and invaders' room equal DOSBox captures of the original
             } else if (word.rfind("at=", 0) == 0) {
                 at = numbers(word.substr(3));
                 REQUIRE(at.size() == 2);
+            } else if (word.rfind("hold=", 0) == 0) {
+                hold = numbers(word.substr(5));
+                REQUIRE(hold.size() == 2);
             } else {
                 REQUIRE(word.rfind("ignore=", 0) == 0);
                 const std::vector<int> v = numbers(word.substr(7));
@@ -213,6 +218,14 @@ TEST_CASE("turn summary and invaders' room equal DOSBox captures of the original
             }
             (*map)->draw(surface);
             shown.next->draw(surface);
+            if (!hold.empty()) {  // as the screen stack does while the button is down
+                for (const ui::HeldButton& b : shown.next->held_buttons()) {
+                    if (b.picture && b.field.contains({hold[0], hold[1]})) {
+                        surface.draw(*b.picture, b.at);
+                        break;
+                    }
+                }
+            }
             best = compare(surface, capture, ignore);
         }
         INFO(best.count << " pixels differ, first" << best.first);

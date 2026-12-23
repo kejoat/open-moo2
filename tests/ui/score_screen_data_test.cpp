@@ -4,8 +4,8 @@
 // player's own data and saves, owner's PC only; docs/re/hall-of-fame.md "Verification"). Runs when MOO2_LBX_DIR names
 // the data folder and OPENMOO2_SCORE_CASES a local text file with one case per line:
 //
-//   score <save.GAM> <capture.png> empire=<n> turn_add=<k> [seed=<hex>] [max_differ=<n>] [ignore=x,y,w,h]...
-//   hall  <HOF.M2> <capture.png> [max_differ=<n>] [ignore=x,y,w,h]...
+//   score <save.GAM> <capture.png> empire=<n> turn_add=<k> [seed=<hex>] [message=best|good] [max_differ=<n>]
+//   [ignore=x,y,w,h]... hall  <HOF.M2> <capture.png> [max_differ=<n>] [ignore=x,y,w,h]...
 //
 // Every pixel of the 640x480 screen is compared with the capture except the `ignore` rectangles (the capture's mouse
 // pointer; the icon rows where the state of the random generator is not known, `seed=<hex>`). `max_differ` (default 0)
@@ -133,6 +133,7 @@ TEST_CASE("score screen and hall of fame: equal DOSBox captures of the original 
         int empire = 0;
         int turn_add = 0;
         int max_differ = 0;
+        std::string message;     // the box that the first click opens
         std::uint32_t seed = 0;  // the generator's state when the screen came up: the icon rows are drawn by lot
         std::string word;
         while (words >> word) {
@@ -140,6 +141,9 @@ TEST_CASE("score screen and hall of fame: equal DOSBox captures of the original 
                 empire = std::stoi(word.substr(7));
             } else if (word.rfind("seed=", 0) == 0) {
                 seed = static_cast<std::uint32_t>(std::stoul(word.substr(5), nullptr, 16));
+            } else if (word.rfind("message=", 0) == 0) {
+                message = word.substr(8);
+                REQUIRE((message == "best" || message == "good"));
             } else if (word.rfind("max_differ=", 0) == 0) {
                 max_differ = std::stoi(word.substr(11));
             } else if (word.rfind("turn_add=", 0) == 0) {
@@ -174,6 +178,28 @@ TEST_CASE("score screen and hall of fame: equal DOSBox captures of the original 
                 WARN(art.error());
             }
             REQUIRE(art);
+            if (!message.empty()) {
+                // The lights of the box step to and fro: one of their pictures has to equal the capture.
+                std::string text = message == "best" ? (*art)->best_message : (*art)->good_message;
+                const std::size_t at = text.find("%s");
+                REQUIRE(at != std::string::npos);
+                text.replace(at, 2, view.leader);
+                int best = 640 * 480;
+                std::size_t best_frame = 0;
+                for (std::size_t frame = 0; frame < ui::kWarningBoxFrames; ++frame) {
+                    ui::Surface shown;
+                    ui::draw_score(shown, **art, view);
+                    ui::draw_warning_box(shown, *(*art)->warning_box, *(*art)->fonts, text, frame);
+                    if (const int n = compare(shown, capture_path, ignore); n < best) {
+                        best = n;
+                        best_frame = frame;
+                    }
+                }
+                INFO("picture " << best_frame << " of the lights");
+                CHECK(best <= max_differ);
+                ++checked;
+                continue;
+            }
             ui::draw_score(surface, **art, view);
         } else {
             REQUIRE(kind == "hall");

@@ -16,8 +16,10 @@ namespace {
 constexpr std::string_view kWarningArchive = "WARNING.LBX";
 constexpr std::int32_t kTextLeft = 210;  // the paragraph's box: x 208, 226 wide
 constexpr std::int32_t kTextWidth = 226;
-constexpr std::int32_t kTextCentreY = 239;
+constexpr std::int32_t kOneLineTop = 232;  // of the glyphs; more lines stand around it
+constexpr std::int32_t kTextHeightMost = 120;
 constexpr std::size_t kTextFont = 4;
+constexpr std::size_t kLongTextFont = 3;
 
 constexpr std::string_view kConfirmArchive = "CONFIRM.LBX";
 constexpr std::string_view kTextBoxArchive = "TEXTBOX.LBX";
@@ -385,12 +387,17 @@ void draw_warning_box(Surface& surface, const WarningBoxArt& art, const render::
     style.font = kTextFont;
     style.colours[0] = art.text_colours;
     style.outline_style = 0;
-    const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, kTextWidth);
-    const std::int32_t top = kTextCentreY - layout.height() / 2;
+    render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, kTextWidth);
+    if (layout.height() + 1 > kTextHeightMost) {  // seven lines or more; the smaller font whether it fits then or not
+        style.font = kLongTextFont;
+        layout = render::layout_paragraph(fonts, style, text, kTextWidth);
+    }
+    const std::int32_t top =
+        kOneLineTop - (layout.pitch * (static_cast<std::int32_t>(layout.lines.size()) - 1) + 1) / 2;
     for (std::size_t i = 0; i < layout.lines.size(); ++i) {
         for (const render::ParagraphRun& run : layout.lines[i].runs) {
             render::TextStyle ts;
-            ts.font = kTextFont;
+            ts.font = style.font;
             ts.colours = art.text_colours;
             ts.outline_style = 0;
             const std::int32_t w = render::text_width(fonts, ts, run.text);

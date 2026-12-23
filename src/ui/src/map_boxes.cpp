@@ -122,6 +122,22 @@ void TaxBoxScreen::pick(std::size_t choice) {
     }
 }
 
+std::vector<HeldButton> TaxBoxScreen::held_buttons() const {
+    if (!art_) {
+        return {};
+    }
+    std::vector<HeldButton> out;
+    const auto place = [](std::size_t k) { return render::Point{kTaxChoiceFields[k].x, kTaxChoiceFields[k].y}; };
+    const auto chosen = static_cast<std::size_t>(percent_ / 10);
+    for (std::size_t k = 0; k < kTaxChoices; ++k) {
+        out.push_back(chosen < kTaxChoices
+                          ? held_choice(art_->rates[k][1], place(k), art_->rates[chosen][0], place(chosen))
+                          : held_button(art_->rates[k][1], place(k)));
+    }
+    out.push_back(held_button(art_->accept[1], {kTaxAcceptField.x, kTaxAcceptField.y}));
+    return out;
+}
+
 Transition TaxBoxScreen::handle(const InputEvent& event) {
     if (is_key(event, Key::escape)) {
         return Transition::pop();
@@ -207,6 +223,17 @@ void FreighterBoxScreen::slide_to(std::int32_t x) noexcept {
     // The marker is five columns wide: its middle follows the pointer (so do the original's numbers).
     const std::int32_t along = std::clamp(x - 2 - kFreighterSlider.x, 0, kFreighterSlider.w);
     set_value(static_cast<int>(along * options_.most / kFreighterSlider.w));
+}
+
+std::vector<HeldButton> FreighterBoxScreen::held_buttons() const {
+    if (!art_) {
+        return {};
+    }
+    std::vector<HeldButton> out;
+    for (std::size_t k = 0; k < kFreighterButtons.size(); ++k) {
+        out.push_back(held_button(art_->buttons[k][1], {kFreighterButtons[k].x, kFreighterButtons[k].y}));
+    }
+    return out;
 }
 
 Transition FreighterBoxScreen::handle(const InputEvent& event) {

@@ -1284,6 +1284,45 @@ Transition BuildScreen::click_queue(int slot) {
     return notice(editor_.click_slot(slot));
 }
 
+std::vector<HeldButton> BuildScreen::held_buttons() const {
+    if (!art_) {
+        return {};
+    }
+    const auto button = [this](const std::shared_ptr<const render::Sprite>& normal,
+                               const std::shared_ptr<const render::Sprite>& pressed, render::Point at) {
+        at.x += layout_.buttons_x();
+        HeldButton b;
+        if (normal) {
+            b = {.field = {at.x, at.y, normal->size.w, normal->size.h}, .picture = pressed.get(), .at = at};
+        }
+        return b;
+    };
+    std::vector<HeldButton> out{
+        button(art_->cancel, art_->cancel_pressed, kBuildCancelAt), button(art_->ok, art_->ok_pressed, kBuildOkAt),
+        button(art_->auto_build, editor_.autobuild() ? art_->auto_build : art_->auto_build_on, kBuildAutoAt),
+        button(art_->repeat, art_->repeat_on, kBuildRepeatAt)};
+    if (view_.design_buttons) {
+        out.push_back(button(art_->refit, art_->refit_pressed, kBuildRefitAt));
+        out.push_back(button(art_->design, art_->design_pressed, kBuildDesignAt));
+    }
+    // The lines of the lists have fields without a picture.
+    const std::size_t buildings = build_building_list(art_->texts, view_).size();
+    const std::size_t ships = build_ship_list(view_, editor_).size();
+    const auto lines = [&out](const auto& list, std::size_t count) {
+        for (std::size_t i = 0; i < count; ++i) {
+            const render::Point at = list.at(i);
+            out.push_back({.field = {at.x, at.y, list.width, list.pitch}});
+        }
+    };
+    lines(layout_.buildings(buildings), buildings);
+    lines(layout_.ships(ships), ships);
+    for (std::int32_t i = 0; i < static_cast<std::int32_t>(sim::kQueueSlots); ++i) {
+        out.push_back({.field = {kBuildQueueSlotX + layout_.panel_x(), kBuildQueueSlotTop + i * kBuildQueueSlotPitch,
+                                 kBuildQueueSlotWidth + layout_.middle, 22}});
+    }
+    return out;
+}
+
 Transition BuildScreen::handle(const InputEvent& event) {
     uncover();
     if (!art_) {

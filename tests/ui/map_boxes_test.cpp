@@ -163,3 +163,39 @@ TEST_CASE("galaxy map: a click on the five pictures of the panel names the box, 
         CHECK(research == 1);
     }
 }
+
+TEST_CASE("warning box: a text of seven lines or more is printed in the smaller font", "[ui][map-boxes]") {
+    // One pixel per letter, as in the original's fonts 3 and 4: 13 and 15 pixels high, the lines 15 and 18 apart.
+    render::FontSet fonts;
+    for (const std::size_t f : {std::size_t{3}, std::size_t{4}}) {
+        render::FontFace& face = fonts.faces[f];
+        face.height = f == 3 ? 13 : 15;
+        face.hspace = 2;
+        face.vspace = f == 3 ? 2 : 3;
+        face.advance['A'] = f == 3 ? 5 : 8;
+        face.glyphs['A'].push_back({0, 0, 0});
+    }
+    ui::WarningBoxArt art;
+    art.text_colours.fill(9);
+    const auto rows = [&](int lines) {
+        std::string text = "A";
+        for (int i = 1; i < lines; ++i) {
+            text += "\rA";
+        }
+        ui::Surface surface;
+        ui::draw_warning_box(surface, art, fonts, text, 0);
+        std::vector<std::int32_t> out;
+        for (std::int32_t y = 0; y < 480; ++y) {
+            for (std::int32_t x = 0; x < 640; ++x) {
+                if (surface.pixels().at({x, y}) == 9) {
+                    out.push_back(y);
+                }
+            }
+        }
+        return out;
+    };
+    CHECK(rows(1) == std::vector<std::int32_t>{232});
+    CHECK(rows(2) == std::vector<std::int32_t>{223, 241});
+    CHECK(rows(6) == std::vector<std::int32_t>{187, 205, 223, 241, 259, 277});
+    CHECK(rows(7) == std::vector<std::int32_t>{187, 202, 217, 232, 247, 262, 277});
+}

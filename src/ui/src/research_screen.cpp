@@ -290,7 +290,10 @@ void draw_research_box(Surface& surface, const ResearchBoxArt& art, const Resear
         surface.apply(*art.palette);
     }
     if (art.background) {
-        surface.draw(*art.background, {research_dialog_x(art.mode()), kResearchBoxAt.y});
+        // Black under the picture, but not under its corners: single pixels at its right edge are see-through.
+        const std::int32_t x = research_dialog_x(art.mode());
+        surface.pixels().fill_rect({x + 4, kResearchBoxAt.y + 4, 468, 469}, 0);
+        surface.draw(*art.background, {x, kResearchBoxAt.y});
     }
     for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
         if (const auto& header = art.headers[p][state.header_pressed == p ? 1 : 0]) {

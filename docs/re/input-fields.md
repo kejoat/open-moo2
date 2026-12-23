@@ -72,6 +72,10 @@ Rectangles as x, y, width x height.
 |---|---|
 | Question | YES 235,302 52x22 (key Y) and NO 345,302 52x22 (key N), kind 7: **they never look pressed**. Escape does nothing, Enter only with the pointer on an answer (*verified* with the question before ships are scrapped) |
 | Notice, warning box | one field over the whole screen with the key Escape: any click, Enter and Escape close it, letters do not (*verified*); CLOSE never looks pressed |
+| Tax rate | ACCEPT 237,254 73x19; the six rates at y 198, 22 high (radio buttons) |
+| Research | CANCEL 269,452 92x19; the headers, lines and fields: [`research-screen.md`](research-screen.md) |
+| GAME menu | SAVE 184,68, LOAD 291,68, NEW 184,113, QUIT 291,113 (91x28), SETTINGS 184,332, RETURN 295,332 (91x27); let go beside the panel it closes, wherever the button went down (*verified*) |
+| Turn summary | CLOSE 242,374 65x19; arrows 441,95 and 441,353, 11x15, the one without a page off; the rows x 92, 308 wide; the map around the window closes it |
 | Offer of a leader after a turn | REJECT 211,333 92x27, HIRE 342,333 85x27 |
 | Fleet panel | ALL 48x21 at the lower left of the grid, the wide buttons 195x32 (the box itself is a field behind them) |
 | Command summary, value notices | one field over the whole screen |

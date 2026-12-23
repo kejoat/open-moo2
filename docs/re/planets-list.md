@@ -358,7 +358,7 @@ then every colour of the picture's palette part maps to the closest screen colou
 7 = list[0xC2], slot 2 = list[0xC1] (0xC0 comes from the text-box base colour table, 0xA0 / 0xC0 / 0xE0 by box kind and screen
 group), wrapped to 226 pixels, each line centred as `210 + (226 - w - 1) / 2` and the paragraph's centre at y 239 (line pitch
 18). The centre uses a floor division (a line as wide as the text area, numerator -1, starts one pixel left: *verified* with a
-capture of such a line, #231). The box is modal: any key closes it; a mouse click closes it and then acts on the list as any
+capture of such a line, #231). Seven lines or more are printed in font 3 ([`hall-of-fame.md`](hall-of-fame.md) section 1). The box is modal: any key closes it; a mouse click closes it and then acts on the list as any
 click does, but opens no new box (*verified*: a click on another map star of a system without listed planets while the box was
 open left that star scanned and no box; the pointer's later move onto the list row it had scanned before keeps that star, see "Scanned star").
 

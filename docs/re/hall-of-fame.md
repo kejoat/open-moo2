@@ -10,10 +10,14 @@ Rules and numbers of the score: [`council.md`](council.md) section 9. Clips: [`v
 The turn routine's end check ([`council.md`](council.md) section 6) hits; for the outcome the original plays its
 clips (the remake: `ui::ending_steps`), then runs the score routine for the empire named by the check (`score_screen`
 0x9F712): it builds the score screen, shows it and waits for a click (*live*), enters the score into the hall of fame,
-shows one message in a box over the score screen (the box of the planets list's warnings, *live*) and, after the next
+shows one message in a box over the score screen (the box of the planets list's warnings, *live*; a text of seven lines or more stands there in font 3, below; no box for a score that does not enter the table) and, after the next
 click, the hall of fame table; a last click ends it and the game returns to the main menu. The remake builds the same
 sequence as one `ui::ScreenChain` (`app::open_end_of_game`): clips (only when a sound sink exists), one score screen per
 empire in the end check's score list, the table, then the main menu.
+
+**The message's font** (0x77433, *verified* 2026-12-23 in English and German, every pixel of the box): the red warning box prints in font 4 in
+226 pixels. When the text would be higher than 120 pixels (seven lines or more), it is laid out again in font 3, once, whether it fits then or not. The first
+line stands at y 232 minus half of (line pitch x further lines + 1), each line in the middle. The best score's English message is the one that needs it.
 
 ## 2. The score screen (SCORE.LBX, live)
 
