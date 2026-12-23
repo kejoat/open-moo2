@@ -5,15 +5,16 @@
 			"id": "Q10",
 			"when": "now",
 			"issue": 164,
-			"title": "How does the picture fill a Full HD screen?",
+			"title": "Strips above and below, or fill the whole height?",
 			"asked": "2026-12-22",
-			"about": "The game is drawn with 480 rows. On a screen with 1920 x 1080 dots, exactly double size leaves a narrow strip above and below, while filling the whole height makes some dots larger than others. On 2560 x 1440 the picture fills the screen either way.",
+			"about": "The game is 480 dots high and only looks exactly sharp when it is enlarged by a whole number. 480 fits three times into 1440, so 2560 x 1440 and 3440 x 1440 are filled without any loss. But 1080 divided by 480 is 2.25, and 2160 divided by 480 is 4.5. There the picture is either a little smaller with a strip above and below, or enlarged by the uneven number with slightly soft edges. The width is never a problem: a wider screen simply shows more of the map.",
 			"options": [
-				{ "key": "a", "name": "Sharp, with narrow strips", "means": "Every dot of the game has the same size. A star field is shown in the strips. This is the setting today." },
-				{ "key": "b", "name": "Fill the height", "means": "No strips, but slightly softer edges." }
+				{ "key": "a", "name": "Always sharp, with strips", "means": "Every dot of the game becomes an exact square. On Full HD, 4K and 5120 x 2160 the picture uses 89 percent of the height; a dark star field fills the strip above and below. This is the setting today." },
+				{ "key": "b", "name": "Always fill the height", "means": "No strips, and everything is an eighth larger. On Full HD the edges of letters look slightly soft; on 4K and larger you hardly see it. A little less of the map fits beside each other, because everything is larger." },
+				{ "key": "c", "name": "Automatic: fill on 4K and larger, sharp below", "means": "Large screens get the whole height, because the softness cannot be seen there. Full HD keeps exact squares with strips. Both can still be chosen by hand in the settings." }
 			],
-			"recommend": "a",
-			"why": "The old pictures look best with equal dots. Everybody can change it in the settings."
+			"recommend": "c",
+			"why": "It gives every screen the better of the two pictures. A comparison at 5120 x 2160 showed almost no difference in sharpness."
 		},
 		{
 			"id": "Q11",
