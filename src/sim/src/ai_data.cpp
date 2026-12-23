@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "ai_internal.hpp"
+#include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -63,7 +64,7 @@ bool Ai::star_in_range(int sa, int sb, int range) const {
 }
 
 // Rebuilds every table of the data pass for this turn and then the planet worths.
-void Ai::data_pass(int num_stars) {
+void Ai::data_pass(int num_stars, int black_hole_radius) {
     const EmpireLayout& lay = layout_of(s_.players);
     data_ = AiData{};
     data_.size_for(s_.stars.count(), s_.planets.count());
@@ -161,7 +162,7 @@ void Ai::data_pass(int num_stars) {
             if (d2 > lim_ext[static_cast<std::size_t>(o)]) {
                 continue;
             }
-            if (((st.u8(s0, 0x1F + (s >> 3)) >> (s & 7)) & 1) != 0) {
+            if (mov::lane_blocked(st, num_stars, s0, s, black_hole_radius) != 0) {
                 continue;
             }
             auto& ext = a.range_ext[static_cast<std::size_t>(s)];

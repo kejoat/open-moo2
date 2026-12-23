@@ -6,16 +6,25 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/ai_fleets.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -290,6 +299,86 @@ TEST_CASE("large galaxy: the geometric lane test equals the generator's lane bit
     }
     CHECK(compared > 0);
     CHECK(blocked > 0);  // the seeds have black holes on some lanes
+}
+
+// The computer players' range table, travel times and count of rival stars against the lane rule itself: the record's
+// bit for stars below 72, the generator's geometry from there on (#515).
+TEST_CASE("large galaxy: the computer players know the blocked lanes to every star (#515)", "[galaxy][large][ai]") {
+    constexpr int kRange = 0x324, kSpeed = 0x5A0, kColonised = 0x38, kLanes = 0x1F, kWormhole = 0x29, kEverywhere = 200;
+    const auto built = save::build_new_game_save(make_input(8, 3, 0x2468ACE0), "lanes");
+    REQUIRE(built.has_value());
+    auto world = save::to_economy_state(*built, "lanes");
+    REQUIRE(world.has_value());
+    sim::EconomyState& s = *world;
+    const int n = built->star_count;
+    REQUIRE(n == 142);
+    const int radius = rules().movement.black_hole_radius;
+    const auto blocked = [&s, n, radius](int from, int to) {
+        if (to < sim::kOriginalStarSlots) {
+            return ((s.stars.u8(from, kLanes + to / 8) >> (to % 8)) & 1) != 0;
+        }
+        return sim::lane_marked(
+            n, from, to, radius, [&s](int i) { return std::int64_t{s.stars.i16(i, 0xF)}; },
+            [&s](int i) { return std::int64_t{s.stars.i16(i, 0x11)}; },
+            [&s](int i) { return s.stars.u8(i, 0x16) == 6; });
+    };
+    // Every empire reaches the whole map, empire 1 has colonies everywhere, no wormhole shortens a way.
+    for (int p = 0; p < s.num_players; ++p) {
+        s.players.w16(p, kRange, kEverywhere);
+        s.players.w8(p, kSpeed, 10);
+    }
+    for (int star = 0; star < n; ++star) {
+        s.stars.w8(star, kColonised, 1 << 1);
+        s.stars.w8(star, kWormhole, 0xFF);
+    }
+    // The range table: the first colony of each empire stands at another star in every round.
+    REQUIRE(s.num_colonies >= s.num_players);
+    s.num_colonies = s.num_players;
+    int high_blocked = 0, wrong_ranges = 0;
+    for (int first = 0; first < n; first += s.num_players) {
+        for (int c = 0; c < s.num_players; ++c) {
+            s.colonies.w8(c, 0, c);
+            s.planets.w8(s.colonies.i16(c, 2), 2, (first + c) % n);
+        }
+        sim::Ai ai(s, rules().economy, rules().ai);
+        ai.data_pass(n, radius);
+        for (int c = 0; c < s.num_players; ++c) {
+            for (int star = 0; star < n; ++star) {
+                const bool lane = blocked((first + c) % n, star);
+                const auto at = static_cast<std::size_t>(star);
+                high_blocked += lane && star >= sim::kOriginalStarSlots ? 1 : 0;
+                wrong_ranges += ((ai.data().range[at] >> c) & 1) == (lane ? 1 : 0) ? 1 : 0;
+                wrong_ranges += ((ai.data().range_ext[at] >> c) & 1) == (lane ? 1 : 0) ? 1 : 0;
+            }
+        }
+    }
+    CHECK(high_blocked > 0);  // the galaxy has blocked lanes to stars from number 72 on
+    CHECK(wrong_ranges == 0);
+    // Travel times between all stars, and the stars of empire 1 around each star.
+    sim::Ai ai(s, rules().economy, rules().ai);
+    ai.set_num_stars(n);
+    ai.data_pass(n, radius);
+    std::ranges::fill(ai.data().range_ext, std::uint8_t{0xFF});
+    ai.strengths() = ai.strength_pass();
+    sim::MovementState shell;
+    sim::AiFleetData data;
+    sim::AiFleetEnv env;
+    env.num_stars = n;
+    sim::AiFleets fleets(ai, shell, rules().movement, rules().leaders, data, env);
+    fleets.data_tables();
+    int wrong_turns = 0, wrong_counts = 0;
+    for (int a = 0; a < n; ++a) {
+        int open = 0;
+        for (int b = 0; b < n; ++b) {
+            const bool none = data.turns[static_cast<std::size_t>(a * data.turns_row() + b * 8)] == 0xFF;
+            wrong_turns += none != blocked(a, b) ? 1 : 0;
+            open += blocked(b, a) ? 0 : 1;
+        }
+        wrong_counts += fleets.rival_stars_near(0, 1, a) != open ? 1 : 0;
+    }
+    CHECK(wrong_turns == 0);
+    CHECK(wrong_counts == 0);
+    CHECK(s.stars.faults() == 0);
 }
 
 TEST_CASE("large galaxy: a new game runs 20 turns and survives the Remake save round trip", "[galaxy][large][save]") {
@@ -661,5 +750,84 @@ TEST_CASE("more stars: every size, step and shape can be opened, played and load
                 CHECK(save::read_galaxy_block(*game, "size").has_value());
             }
         }
+    }
+}
+
+// Not part of a normal run (hidden tag): time of a turn late in the largest galaxy with eight computer empires.
+// OPENMOO2_TURN_PERF_SAVE names the file of the game; when it is missing 80 turns are played and written there, so that
+// builds before and after a change measure the same turn.
+TEST_CASE("more stars: time of a turn in the largest galaxy", "[.turn-perf]") {
+    using Clock = std::chrono::steady_clock;
+    constexpr int kControl = 0x28, kRange = 0x324, kFarRange = 100, kTurns = 80, kRepeats = 40;
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto loaded = sim::TurnRules::from_rule_file(*file);
+    REQUIRE(loaded.has_value());
+    const sim::TurnRules& tr = *loaded;
+    const std::filesystem::path path = content::environment_variable("OPENMOO2_TURN_PERF_SAVE");
+    if (path.empty()) {
+        SKIP("OPENMOO2_TURN_PERF_SAVE is not set");
+    }
+    if (!std::filesystem::exists(path)) {
+        auto built = save::build_new_game_save(
+            make_input(8, 3, 0x2468ACE0, {"opt.galaxy.triple_stars", "opt.galaxy.wide"}), "perf");
+        REQUIRE(built.has_value());
+        auto state = save::to_turn_state(*built, "perf");
+        REQUIRE(state.has_value());
+        state->players.w8(0, kControl, 0);  // no human
+        for (int turn = 0; turn < kTurns; ++turn) {
+            REQUIRE(sim::run_turn(*state, tr).ok);
+        }
+        REQUIRE_FALSE(save::apply_turn_state(*built, *state, "perf").has_value());
+        const auto remake = save::from_original_save(*built, std::nullopt, save::kOriginNewGame, "", "perf");
+        REQUIRE(remake.has_value());
+        const auto bytes = save::serialize_remake_save(*remake, "perf");
+        REQUIRE(bytes.has_value());
+        std::ofstream(path, std::ios::binary)
+            .write(reinterpret_cast<const char*>(bytes->data()), static_cast<std::streamsize>(bytes->size()));
+    }
+    std::ifstream in(path, std::ios::binary);
+    const std::vector<char> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::vector<std::uint8_t> bytes(raw.size());
+    std::ranges::transform(raw, bytes.begin(), [](char c) { return static_cast<std::uint8_t>(c); });
+    const auto parsed = save::parse_remake_save(bytes, "perf");
+    REQUIRE(parsed.has_value());
+    const auto game = save::to_game_save(*parsed, "perf");
+    REQUIRE(game.has_value());
+    auto start = save::to_turn_state(*game, "perf");
+    REQUIRE(start.has_value());
+    const auto ms = [](Clock::duration d) { return std::chrono::duration<double, std::milli>(d).count(); };
+    // the state as played, then with ranges over the whole map (every pair of stars gets its travel time)
+    for (const bool far : {false, true}) {
+        for (int p = 0; far && p < start->num_players; ++p) {
+            start->players.w16(p, kRange, kFarRange);
+        }
+        std::vector<double> turns, passes;
+        for (int k = 0; k < kRepeats; ++k) {
+            auto state = *start;
+            Clock::time_point pass_begin{}, pass_end{};
+            sim::TurnHooks hooks;
+            hooks.before_step = [&](sim::TurnState&, int step) {
+                if (step == sim::kStepAiComputeData) {
+                    pass_begin = Clock::now();
+                } else if (pass_begin != Clock::time_point{} && pass_end == Clock::time_point{}) {
+                    pass_end = Clock::now();
+                }
+            };
+            const auto begin = Clock::now();
+            REQUIRE(sim::run_turn(state, tr, hooks).ok);
+            turns.push_back(ms(Clock::now() - begin));
+            passes.push_back(ms(pass_end - pass_begin));
+        }
+        const auto report = [&](const char* what, std::vector<double>& v) {
+            std::ranges::sort(v);
+            const auto at = [&v](std::size_t percent) { return v[(v.size() - 1) * percent / 100]; };
+            std::cout << (far ? "far ranges" : "as played ") << ' ' << what << " ms: least " << at(0) << ", quarter "
+                      << at(25) << ", median " << at(50) << ", three quarters " << at(75) << ", most " << at(100)
+                      << "\n";
+        };
+        report("turn     ", turns);
+        report("data pass", passes);
     }
 }

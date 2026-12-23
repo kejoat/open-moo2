@@ -248,7 +248,7 @@ TEST_CASE("AI colony worth: the traits of the colonists or of the empire that as
             }
             Ai ai(s, er, rules->ai);
             ai.economy().all_colony_calculations();
-            ai.data_pass(c.stars);
+            ai.data_pass(c.stars, kLaneRadius);
             for (int col = 0; col < s.num_colonies; ++col) {
                 if (s.colonies.i8(col, 0) == 0 && ai.data().colony_rec(col)[0] == 0) {
                     out.push_back(ai.colony_worth(col, 1));

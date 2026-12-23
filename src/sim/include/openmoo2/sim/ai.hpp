@@ -127,7 +127,9 @@ public:
     [[nodiscard]] const AiData& data() const { return data_; }
 
     // ---- the data pass (docs/re/ai-colonies.md 6a): fills data(), clears the star arrival masks and surrender marks
-    void data_pass(int num_stars);
+    // `black_hole_radius` (MovementRules): the lanes to stars without a lane bit, from number 72 on, are tested with
+    // it.
+    void data_pass(int num_stars, int black_hole_radius);
 
     // ---- ship strengths (docs/re/ai-colonies.md 6g; the data pass of the original fills them, turn step 5)
     // u16 per ship and empire (8 per ship): the strength of every warship in orbit or on the way against every other
@@ -233,7 +235,7 @@ public:
     void jobs(int p, bool buildings);
     // The data pass, then collect + before_jobs + jobs of every AI empire, highest index first (docs/re/ai-colonies.md
     // 1); the priority flags of the buying step come from the data pass.
-    void run_planners(int num_stars, bool buildings);
+    void run_planners(int num_stars, int black_hole_radius, bool buildings);
     // The planners of every AI empire (highest first) on the data pass tables already in data() (turn step 13).
     void planner_pass(bool buildings);
     // The end of turn step 13 after the last empire (0xD6F9C): every colony (any slot, any owner) whose first queue

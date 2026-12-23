@@ -13,6 +13,7 @@
 
 #include "ai_internal.hpp"
 #include "log_support.hpp"
+#include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -28,8 +29,8 @@ constexpr int kPAlive = 0x24, kPPersonality = 0x27, kPKind = 0x28, kPTech = 0x11
               kPContact = 0x584, kPMainStage = 0x59E, kPSpeed = 0x5A0, kPTreaty = 0x627, kPNoSighting = 0x8BB,
               kPColonyTech = 0x1CF;
 // star record
-constexpr int kSX = 0xF, kSY = 0x11, kSColor = 0x16, kSLane = 0x1F, kSSpecial = 0x28, kSWormhole = 0x29,
-              kSColonized = 0x38, kSGateA = 0x3D, kSGateB = 0x3E, kSStageMark = 0x41, kSPlanets = 0x4A, kSNebula = 0x6F;
+constexpr int kSX = 0xF, kSY = 0x11, kSColor = 0x16, kSSpecial = 0x28, kSWormhole = 0x29, kSColonized = 0x38,
+              kSGateA = 0x3D, kSGateB = 0x3E, kSStageMark = 0x41, kSPlanets = 0x4A, kSNebula = 0x6F;
 // ship record
 constexpr int kShHull = 0x10, kShKind = 0x11, kShShield = 0x12, kShComputer = 0x15, kShArmour = 0x16,
               kShSpecials = 0x17, kShWeapons = 0x1C, kShDesignOwner = 0x5D, kShOwner = 0x63, kShMode = 0x64,
@@ -110,7 +111,7 @@ int AiFleets::travel_turns(const Movement& mv, int p, int a, int b) {
     if (both) {
         speed += 3;
     }
-    if ((!both && bit(sr, a, kSLane, b) != 0) || (speed & 0xFFFF) == 0) {
+    if ((!both && mov::lane_blocked(sr, env_.num_stars, a, b, mr_.black_hole_radius) != 0) || (speed & 0xFFFF) == 0) {
         return -1;
     }
     int x = sr.i16(a, kSX);
