@@ -15,6 +15,7 @@
 
 namespace openmoo2::platform {
 
+// A failed SDL call: the call, SDL's error and the message.
 class PlatformError : public std::runtime_error {
 public:
     PlatformError(std::string call, std::string sdl_error, const std::string& message)

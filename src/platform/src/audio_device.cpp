@@ -17,6 +17,7 @@ namespace {
 // SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK expands to a C-style cast, which -Wold-style-cast rejects on gcc/clang.
 constexpr SDL_AudioDeviceID kDefaultPlaybackDevice = 0xFFFFFFFFu;
 
+// Plays one clip at a time on the default device.
 class SdlAudioDevice final : public audio::AudioDevice {
 public:
     SdlAudioDevice() = default;
@@ -38,6 +39,8 @@ public:
     }
 
     bool play(const audio::PcmClip& clip, std::string& error) override {
+        OPENMOO2_LOG_DEBUG("platform", "sound device: play {} Hz, {} channels, {} bits, {} bytes", clip.rate,
+                           clip.channels, clip.bits, clip.data.size());
         close_stream();
         SDL_AudioSpec spec{};
         spec.format = clip.bits == 8 ? SDL_AUDIO_U8 : SDL_AUDIO_S16LE;
@@ -87,11 +90,13 @@ bool mute_requested_by_environment() {
 
 std::unique_ptr<audio::AudioDevice> open_audio_device(const AudioOptions& options) {
     if (options.muted || mute_requested_by_environment()) {
+        OPENMOO2_LOG_DEBUG("platform", "sound device: muted, nothing is played");
         return std::make_unique<audio::NullAudioDevice>();
     }
     if (options.dummy_driver) {
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
     }
+    OPENMOO2_LOG_DEBUG("platform", "sound device: opening, dummy driver={}", options.dummy_driver);
     auto device = std::make_unique<SdlAudioDevice>();
     std::string error;
     if (!device->init(error)) {

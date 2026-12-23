@@ -25,6 +25,7 @@ struct DialogAnswer {
 };
 // NOLINTEND(readability-redundant-member-init)
 
+// A system dialog to pick a file or a folder, one at a time.
 class FileDialog {
 public:
     FileDialog();

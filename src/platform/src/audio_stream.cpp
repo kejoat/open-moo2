@@ -14,6 +14,7 @@ namespace {
 constexpr SDL_AudioDeviceID kDefaultPlayback = 0xFFFFFFFFU;
 }  // namespace
 
+// One SDL stream on the default device.
 struct AudioStream::Impl {
     SDL_AudioStream* stream = nullptr;
     bool subsystem = false;
@@ -31,6 +32,7 @@ AudioStream::AudioStream() : impl_(std::make_unique<Impl>()) {}
 AudioStream::~AudioStream() {
     impl_->close_stream();
     if (impl_->subsystem) {
+        OPENMOO2_LOG_DEBUG("platform", "audio stream: the audio subsystem stops");
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
     }
 }
@@ -57,6 +59,7 @@ bool AudioStream::open(const audio::PcmFormat& format) {
         impl_->close_stream();
         return false;
     }
+    OPENMOO2_LOG_TRACE("platform", "audio stream open: {} Hz, {} channels", format.rate, format.channels);
     return true;
 }
 
