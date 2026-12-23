@@ -162,8 +162,18 @@ std::int32_t letter_width(char c, const LetterStyle& style, std::size_t tier) {
         case 'j':
             return stem + 1;
         default:
-            return std::max(style.width + extra_width(c) - style.shrink[tier], stem + 1);
+            break;
     }
+    const std::int32_t extra = extra_width(c) * style.special;
+    const std::int32_t rounded = (extra >= 0 ? extra + 50 : extra - 50) / 100;
+    // Two stems and a pixel between them, or the inside of B, H, 8 ... would close.
+    const std::int32_t least = (2 * style.stem[tier] + kQ - 1) / kQ + 1;
+    return std::max(style.width + rounded - style.shrink[tier], least);
+}
+
+// Whether a letter may be drawn wider: not those that are a single stem.
+bool can_widen(char c) {
+    return std::string_view{"Iil.,:;!'() "}.find(c) == std::string_view::npos && c != '\0';
 }
 
 // The measures the strokes of a letter are placed by, in quarter pixels.
@@ -630,9 +640,9 @@ void draw_small(Pen& p, char c, const Measures& m) {
 }
 
 // One letter: its drawing with the rows for dots above and for tails below.
-Pen draw_letter(char c, bool dots, const LetterStyle& style, std::size_t tier) {
+Pen draw_letter(char c, bool dots, const LetterStyle& style, std::size_t tier, std::int32_t widen) {
     Measures m;
-    m.w = letter_width(c, style, tier) * kQ;
+    m.w = (letter_width(c, style, tier) + widen) * kQ;
     m.h = style.height * kQ;
     m.s = std::min(style.stem[tier], m.w);
     m.b = style.bar;
@@ -759,19 +769,27 @@ bool can_letter(std::string_view utf8) {
     return std::ranges::none_of(letters_of(utf8), [](const auto& l) { return l.first == '\0'; });
 }
 
-LetterWord letter_word(std::string_view utf8, const LetterStyle& style, std::size_t tier) {
+LetterWord letter_word(std::string_view utf8, const LetterStyle& style, std::size_t tier, std::int32_t widen) {
     tier = std::min(tier, kLetterTiers - 1);
     // Every letter with its left edge, in quarter pixels.
     std::vector<std::pair<std::int32_t, Pen>> placed;
     std::int32_t end = 0;
     bool after_letter = false;
-    for (const auto& [c, dots] : letters_of(utf8)) {
+    const auto letters = letters_of(utf8);
+    std::int32_t wide_left =
+        static_cast<std::int32_t>(std::ranges::count_if(letters, [](const auto& l) { return can_widen(l.first); }));
+    for (const auto& [c, dots] : letters) {
         if (c == ' ' || c == '\0') {
             end += (style.space - static_cast<std::int32_t>(tier) / 2) * kQ;
             after_letter = false;
             continue;
         }
-        Pen pen = draw_letter(c, dots, style, tier);
+        std::int32_t more = 0;
+        if (can_widen(c)) {  // its share of what is still to give away
+            more = widen / wide_left--;
+            widen -= more;
+        }
+        Pen pen = draw_letter(c, dots, style, tier, more);
         std::int32_t x = end;
         if (after_letter) {
             x += style.gap[tier] * kQ - kerning(placed.back().second, pen);
@@ -809,6 +827,23 @@ LetterWord fitted_word(std::string_view utf8, const LetterStyle& style, std::int
     return word;
 }
 
+LetterWord filled_word(std::string_view utf8, const LetterStyle& style, std::int32_t width) {
+    for (std::size_t tier = 0; tier < kLetterTiers; ++tier) {
+        LetterWord word = letter_word(utf8, style, tier);
+        if (word.size.w > width) {
+            continue;
+        }
+        // Wider letters can lose or win a pixel by moving together, so the first try may miss by a little.
+        std::int32_t widen = width - word.size.w;
+        for (std::int32_t round = 0; round < 4 && word.size.w != width; ++round) {
+            word = letter_word(utf8, style, tier, widen);
+            widen = std::max(widen + width - word.size.w, 0);
+        }
+        return word;
+    }
+    return letter_word(utf8, style, kLetterTiers - 1);
+}
+
 void draw_word(NativePainter& painter, const LetterWord& word, const LetterLook& look, render::Point at) {
     constexpr std::int32_t kSolid = kLetterFull / 2;
     render::Framebuffer8& canvas = painter.surface().pixels();
@@ -842,7 +877,8 @@ void draw_word(NativePainter& painter, const LetterWord& word, const LetterLook&
                 back = mixed(look.glow, under, look.glow_percent * near, 100 * kLetterFull);
             }
             const bool edge = word.at(x - 1, y) < kSolid || word.at(x, y - 1) < kSolid;
-            const formats::Vga6 colour = mixed(look.lit && edge ? *look.lit : look.body, back, cover, kLetterFull);
+            const formats::Vga6 colour =
+                mixed(look.lit && edge ? *look.lit : look.body, back, cover * look.opaque_percent, kLetterFull * 100);
             if (!(colour == under)) {
                 canvas.put(p, painter.colour(colour));
             }

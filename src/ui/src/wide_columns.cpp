@@ -111,20 +111,15 @@ render::Rect visible_part(const render::Sprite& picture) {
 
 }  // namespace
 
-// A column heading in capitals, made shorter or smaller to fit.
-void draw_column_heading(Surface& surface, const render::FontSet& fonts, const ColumnHeading& heading,
-                         Language language, const HeadingColours& colours, render::Point middle, std::int32_t width) {
-    constexpr std::size_t kFont = 2, kSmallFont = 1;
-    const NativePainter painter(surface, surface.palette(), &fonts);
-    TextLook look{.font = kFont, .shade = colours.shade, .body = colours.body, .outline = 1, .hspace = 1, .bold = true};
-    std::string words = upper_utf8(heading.words.in(language));
-    if (painter.width(look, words) > width) {
-        words = upper_utf8(heading.brief.in(language));
+// A column heading in our lettering, beside the painted ones; the short word where the long one has no room.
+void draw_column_heading(Surface& surface, const ColumnHeading& heading, Language language, const HeadingLook& look,
+                         render::Point middle, std::int32_t width) {
+    NativePainter painter(surface, surface.palette(), nullptr);
+    LetterWord word = fitted_word(upper_utf8(heading.words.in(language)), look.letters, width);
+    if (word.size.w > width) {
+        word = fitted_word(upper_utf8(heading.brief.in(language)), look.letters, width);
     }
-    if (painter.width(look, words) > width) {
-        look.font = kSmallFont;
-    }
-    painter.text(look, {middle.x, middle.y - fonts.faces.at(look.font).height / 2}, words, TextPlace::centre);
+    draw_word(painter, word, look.colours, {middle.x - word.size.w / 2, middle.y - look.letters.height / 2});
 }
 
 // The additional columns of the wide colonies list.
@@ -141,9 +136,9 @@ void draw_colony_columns(Surface& surface, const ColoniesListArt& art, const sim
             const render::Rect seen = visible_part(*picture);
             surface.draw(*picture, {middle - seen.x - seen.w / 2, kHeadingMiddle - seen.y - seen.h / 2});
         } else if (column.what == ColonyColumn::population) {
-            constexpr HeadingColours kGrey{.shade = {26, 26, 26}, .body = {38, 38, 38}};
-            draw_column_heading(surface, fonts, kPopulationHeading, art.german ? Language::german : Language::english,
-                                kGrey, {middle, kHeadingMiddle}, column.w - 12);
+            constexpr HeadingLook kGrey{.letters = kMetalLetters, .colours = {.body = {38, 38, 38}}};
+            draw_column_heading(surface, kPopulationHeading, art.german ? Language::german : Language::english, kGrey,
+                                {middle, kHeadingMiddle}, column.w - 12);
         }
         for (std::size_t r = 0; r < layout.rows() && state.first + r < state.order.size(); ++r) {
             const sim::ColoniesListRow& row = view.rows[state.order[state.first + r]];

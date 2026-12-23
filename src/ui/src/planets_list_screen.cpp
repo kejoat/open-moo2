@@ -209,14 +209,14 @@ void draw_added_columns(Surface& surface, const PlanetsListArt& art, const sim::
 // Headings of the wide canvas's extra columns.
 void draw_added_headings(Surface& surface, const PlanetsListArt& art, const PlanetsListLayout& layout) {
     constexpr std::int32_t kMiddle = 24;
-    constexpr HeadingColours kLight{.shade = {40, 41, 40}, .body = {54, 55, 54}};
+    constexpr HeadingLook kLight{.letters = kHeadingLetters,
+                                 .colours = {.body = {54, 55, 54}, .shadow = formats::Vga6{2, 2, 2}}};
     const Language language = art.german ? Language::german : Language::english;
     for (const PlanetsListLayout::Column& column : layout.columns) {
         const ColumnHeading& heading = column.what == PlanetColumn::distance  ? kDistanceHeading
                                        : column.what == PlanetColumn::special ? kSpecialHeading
                                                                               : kOwnerHeading;
-        draw_column_heading(surface, *art.fonts, heading, language, kLight, {column.x + column.w / 2, kMiddle},
-                            column.w - 12);
+        draw_column_heading(surface, heading, language, kLight, {column.x + column.w / 2, kMiddle}, column.w - 12);
     }
 }
 

@@ -20,8 +20,9 @@ namespace {
 
 constexpr std::string_view kCapitals = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 constexpr std::string_view kSmall = "abcdefghijklmnopqrstuvwxyz";
-constexpr std::array<const ui::LetterStyle*, 4> kStyles{&ui::kMetalLetters, &ui::kConsoleLetters, &ui::kTitleLetters,
-                                                        &ui::kTabLetters};
+constexpr std::array<const ui::LetterStyle*, 7> kStyles{&ui::kMetalLetters,  &ui::kConsoleLetters, &ui::kTitleLetters,
+                                                        &ui::kTabLetters,    &ui::kMenuLetters,    &ui::kMonitorLetters,
+                                                        &ui::kHeadingLetters};
 
 // Whether some pixel of these rows is covered.
 bool any_in_rows(const ui::LetterWord& word, std::int32_t from, std::int32_t before) {
@@ -111,6 +112,14 @@ TEST_CASE("lettering: a long word gets narrower letters, never less than the nar
         CHECK(ui::fitted_word("SCHLIESSEN", *style, widest - 1).size.w < widest);
         CHECK(ui::fitted_word("SCHLIESSEN", *style, 5).size.w == before);
     }
+}
+
+TEST_CASE("lettering: a word can fill a given width, as the main menu's do", "[ui][lettering]") {
+    for (const std::string_view word : {"OPTIONS", "OPTIONEN", "CONTINUE", "HALL OF FAME", "MULTI PLAYER"}) {
+        INFO(word);
+        CHECK(ui::filled_word(word, ui::kMonitorLetters, 127).size.w == 127);
+    }
+    CHECK(ui::filled_word("I", ui::kMonitorLetters, 127).size.w < 127);  // a single stem stays one
 }
 
 TEST_CASE("lettering: strokes in the body's colour, edges mixed with the ground, the rest untouched",
