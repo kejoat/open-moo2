@@ -8,13 +8,16 @@
 #include <cstdlib>
 
 #include "ai_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 
 namespace openmoo2::sim {
 using namespace aiu;
 
 namespace {
+// No strength goes above this.
 constexpr int kMaxStrength = 64000;
+// Weapon modifier bits that change a weapon's strength.
 constexpr int kModBits[] = {1, 2, 5, 7, 8, 9, 10, 11, 12, 13, 14};
 constexpr std::array<int, 4> kPlanetShieldThreshold{2, 7, 12, 22};  // damage a planetary shield of level 0..3 stops
 // ship record offsets (0x81 bytes)
@@ -22,6 +25,7 @@ constexpr int kShHull = 0x10, kShShield = 0x12, kShComputer = 0x15, kShSpecials 
               kShOwner = 0x63, kShMode = 0x64, kShTrip = 0x65, kShCrew = 0x71, kShOfficer = 0x74,
               kShArmourDamage = 0x7B, kShStructDamage = 0x7D;
 
+// Signed byte and 32-bit cuts as the original's registers make them.
 constexpr std::int32_t s8c(std::int64_t v) noexcept {
     return static_cast<std::int8_t>(static_cast<std::uint8_t>(v & 0xFF));
 }
@@ -33,6 +37,7 @@ constexpr std::uint32_t u32c(std::int64_t v) noexcept {
 }
 }  // namespace
 
+// The design routines work on a copy of the tables; these copy it in and back.
 void Ai::sync_design(bool ships_too) {
     dstate_.players = s_.players;
     if (ships_too) {
@@ -57,6 +62,7 @@ ShipDesign Ai::design_routines() {
     return ShipDesign(*env_->design, dstate_);
 }
 
+// The strongest beam with the point defence bit the empire knows.
 int Ai::best_point_defence_weapon(int p) const {
     if (p >= 8) {
         return 4;
@@ -75,6 +81,7 @@ int Ai::best_point_defence_weapon(int p) const {
     return best;
 }
 
+// A weapon's strength with the percentages of its modifiers.
 int Ai::modified_weapon_strength(int strength, int mods) const {
     const DesignRules& dr = *env_->design;
     int total = 100;
@@ -87,6 +94,7 @@ int Ai::modified_weapon_strength(int strength, int mods) const {
     return static_cast<int>(std::min<std::uint32_t>(v, kMaxStrength));
 }
 
+// Damaged or reinforced hulls count less than in proportion.
 int Ai::strength_hits_modifier(int hits) {
     const int h = s16(hits);
     if (h <= 100) {
@@ -95,6 +103,7 @@ int Ai::strength_hits_modifier(int hits) {
     return static_cast<int>(tdiv(h - 100, 4)) + 100;
 }
 
+// What a foe's ships avoid hits with: drive, pilots and the helmsman pick.
 int Ai::base_defence(int foe) {
     ShipDesign sd(*env_->design, dstate_);
     const int drive = sd.look_drive(foe);
@@ -108,6 +117,7 @@ int Ai::base_defence(int foe) {
     return v;
 }
 
+// The attack value of a ship: computer, officer, crew and empire; with Tactical Combat off the strategic value.
 int Ai::attack_bonus(int i) {
     const DesignRules& dr = *env_->design;
     auto& ships = dstate_.ships;
@@ -145,6 +155,7 @@ int Ai::attack_bonus(int i) {
     return v;
 }
 
+// The hit points of a ship.
 int Ai::max_hits(int i) {
     const DesignRules& dr = *env_->design;
     auto& ships = dstate_.ships;
@@ -177,6 +188,7 @@ int Ai::max_hits(int i) {
     return static_cast<int>(u32c(base + sd.ship_armour_hits(i)));
 }
 
+// The damage a foe's shields stop.
 int Ai::shield_value_of(int foe) {
     if (foe < 8) {
         ShipDesign sd(*env_->design, dstate_);
@@ -185,6 +197,7 @@ int Ai::shield_value_of(int foe) {
     return foe == 8 ? 6 : foe == 9 ? 8 : 0;
 }
 
+// A ship's strength: its weapons' damage past the shield, by hit chance and modifiers, scaled by hull and hits.
 int Ai::strength_by_shield(int i, int foe, int shield) {
     const DesignRules& dr = *env_->design;
     auto& ships = dstate_.ships;
@@ -198,6 +211,8 @@ int Ai::strength_by_shield(int i, int foe, int shield) {
         const int o = b + kShWeapons + 8 * j;
         int wid = s16(ships.u16(0, o));
         if (wid <= 0) {
+            // Weapons with mods bit 0x40 and ids 0x22 and 0x0D ignore the shield; fighters and missiles count as their
+            // bombs or beams, three each.
             continue;
         }
         const int cnt = ships.u8(0, o + 3);
@@ -258,6 +273,7 @@ int Ai::strength_by_shield(int i, int foe, int shield) {
     int factor = gap >= 0 ? 100 : 100 - std::abs(gap) * 10;
     factor = s16(factor) <= 10 ? 10 : s16(factor);
     total = static_cast<std::int64_t>(u32c(static_cast<std::int64_t>(factor) * total) / 100U);
+    // Weaker shields than the best known lower the strength.
     if (env_->tactical_off != 0) {
         return static_cast<int>(std::min<std::int64_t>(total, kMaxStrength));
     }
@@ -271,6 +287,7 @@ std::array<int, 4> Ai::strength_vs_planet_shields(int ship) {
     const DesignRules& dr = *env_->design;
     const auto& ships = dstate_.ships;
     const int b = ship * kDesignShipRecord;
+    // Bomb damage against the four planetary shield levels.
     std::array<std::uint32_t, 4> acc{};
     if (env_->tactical_off == 1) {
         const int hull = ships.u8(0, b + kShHull);
@@ -317,6 +334,7 @@ int Ai::strength_vs_ships(int ship, int foe) {
     return strength_by_shield(ship, foe, shield_value_of(foe));
 }
 
+// Strength against a foe's own shields; `live_strength` computes it outside the data pass.
 int Ai::live_strength(int ship, int foe, bool nebula) {
     if (env_ == nullptr || env_->design == nullptr || env_->crew == nullptr) {
         return 0;
@@ -335,6 +353,7 @@ std::vector<std::uint16_t> Ai::strength_pass() {
     bombs_.assign(static_cast<std::size_t>(s_.num_ships) * 4, 0);
     if (env_ == nullptr || env_->design == nullptr || env_->crew == nullptr) {
         return out;
+        // The whole table: every ship in orbit or under way against every living foe, with the sums per empire.
     }
     sync_design(true);
     auto& pl = s_.players;
@@ -403,11 +422,13 @@ std::vector<std::uint16_t> Ai::strength_pass() {
 std::array<int, 4> Ai::bomb_strengths_now(int ship) {
     sync_design(true);
     const std::array<int, 4> v = strength_vs_planet_shields(ship);
+    OPENMOO2_LOG_TRACE("sim", "ai power: strengths of {} ships against {} empires rated", s_.num_ships, npl);
     design_ships_back();
     return v;
 }
 
 void Ai::refresh_strategic_ship(int ship) {
+    // The same parts for callers outside the pass: bombs, the strategic equipment update and structure points.
     if (env_ == nullptr || env_->design == nullptr) {
         return;
     }

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "ai_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 
 namespace openmoo2::sim {
@@ -18,6 +19,7 @@ namespace {
 
 constexpr int kRec = kAiStarRec;
 
+// The integer square root, rounded down.
 std::int64_t exact_isqrt(std::int64_t v) {
     auto r = static_cast<std::int64_t>(std::sqrt(static_cast<double>(v)));
     while (r * r > v) {
@@ -44,6 +46,7 @@ std::int64_t aiu::parsecs_xy(int x1, int y1, int x2, int y2) {
     return q;
 }
 
+// In range directly or through the other end of star b's wormhole.
 bool Ai::star_in_range(int sa, int sb, int range) const {
     const auto& st = s_.stars;
     const auto d = [&](int i, int j) {
@@ -58,6 +61,7 @@ bool Ai::star_in_range(int sa, int sb, int range) const {
     return true;
 }
 
+// Rebuilds every table of the data pass for this turn and then the planet worths.
 void Ai::data_pass(int num_stars) {
     data_ = AiData{};
     data_.size_for(s_.stars.count(), s_.planets.count());
@@ -71,6 +75,7 @@ void Ai::data_pass(int num_stars) {
     const int ncol = s_.num_colonies;
     const auto bit = [](int mask, int index) { return ((mask >> (index & 31)) & 1) != 0; };
 
+    // The star at a map point, -1 none.
     const auto xy_to_star = [&](int x, int y) {
         for (int s = 0; s <= num_stars; ++s) {
             if (st.u16(s, 0xF) == (x & 0xFFFF) && st.u16(s, 0x11) == (y & 0xFFFF)) {
@@ -112,6 +117,7 @@ void Ai::data_pass(int num_stars) {
             }
         }
     }
+    // A ship that arrives in t turns counts as present from then on.
     for (int s = 0; s < num_stars; ++s) {
         for (int t = 0; t < 9; ++t) {
             for (int p = 0; p < npl; ++p) {
@@ -165,7 +171,8 @@ void Ai::data_pass(int num_stars) {
         }
     }
 
-    // the 7-byte record of every colony
+    // The 7 bytes: [0] the race that holds the pops, [1] its largest population, [2] and [4] flags from its traits, [5]
+    // an enemy fleet nears, [6] pops marked 4. the 7-byte record of every colony
     for (int c = ncol - 1; c >= 0; --c) {
         const int o = col.i8(c, 0);
         if (o == -1) {
@@ -214,6 +221,7 @@ void Ai::data_pass(int num_stars) {
         }
         std::copy(r.begin(), r.end(), a.colony.begin() + static_cast<std::ptrdiff_t>(c) * kAiColonyInfo);
     }
+    // Byte 5: another empire's ship reaches the colony's star.
     for (int c = ncol - 1; c >= 0; --c) {
         const int o = col.i8(c, 0);
         if (o == -1) {
@@ -299,6 +307,7 @@ void Ai::data_pass(int num_stars) {
                 }
             }
         }
+        // Which empires with a world near the star count as friend, neutral or enemy for each empire seen there.
         for (int me = npl - 1; me >= 0; --me) {
             if (!bit(st.u8(s, 0x38), me)) {
                 continue;
@@ -326,7 +335,8 @@ void Ai::data_pass(int num_stars) {
         }
     }
 
-    // per empire info
+    // Info per empire: colonies (+0), lead of the largest (+2), stars (+6, +8), contacts (+0xA), known empires (+0xC,
+    // +0xE). per empire info
     auto& inf = a.empire;
     const auto inc = [&inf](int off) {
         const std::size_t i = static_cast<std::size_t>(off);
@@ -401,6 +411,8 @@ void Ai::data_pass(int num_stars) {
         st.w8(s, 0x34, 0);
     }
     planet_worth_pass();
+    OPENMOO2_LOG_TRACE("sim", "ai data: pass done for {} empires, {} colonies, {} ships, {} stars", npl, ncol,
+                       s_.num_ships, num_stars);
 }
 
 }  // namespace openmoo2::sim
