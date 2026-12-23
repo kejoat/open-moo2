@@ -137,9 +137,9 @@ BattleFilm guardian_reward(EconomyState& s, int empire, const std::string& ship_
         pool.at(at) = pool.back();
         pool.pop_back();
     }
-    return out;
     OPENMOO2_LOG_INFO("sim", "guardian prize for empire {}: ship record {}, officer joins {}, {} technologies", empire,
                       ship, out.officer, out.techs.size());
+    return out;
 }
 
 }  // namespace openmoo2::sim

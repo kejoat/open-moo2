@@ -187,9 +187,9 @@ BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile)
             }
         }
     }
-    return res;
     OPENMOO2_LOG_DEBUG("sim", "beam: ship {} weapon {} at {} {}: damage {}, shields took {}, reflected {}", a, weapon,
                        at_missile != 0 ? "stack" : "ship", t, res.total, res.shield, res.reflected);
+    return res;
 }
 
 // ---- damage to a ship (0x494a8, 0x39985 and the internal-damage routines) ----------------------------------------
@@ -610,9 +610,9 @@ ShipDamageResult Combat::ship_damage(int t, int dmg, int facing, int mods, int w
             left = s16(internal_damage(t, left, kind, slot, 1));
         }
     }
-    return {result, s16(dmg + extra), absorbed};
     OPENMOO2_LOG_TRACE("sim", "damage: ship {} facing {}: {} to the ship, shields took {}, structure damage {} of {}",
                        t, facing, dmg + extra, absorbed, S.i16(t, sf::structure_damage), S.i16(t, sf::structure_max));
+    return {result, s16(dmg + extra), absorbed};
 }
 
 }  // namespace openmoo2::sim

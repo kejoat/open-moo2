@@ -568,9 +568,9 @@ int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std
         fa = f.fa;
         fd = f.fd;
     }
-    return res < 0 ? -1 : (res > 0 ? 1 : 0);
     OPENMOO2_LOG_INFO("sim", "battle at star {}: side {} ({} ships) against side {} ({} ships), colony {}: result {}",
                       star, attacker, fa.size(), defender, fd.size(), colony, res);
+    return res < 0 ? -1 : (res > 0 ? 1 : 0);
 }
 
 // The side's "has warships here" mark again, from its ship kinds.
