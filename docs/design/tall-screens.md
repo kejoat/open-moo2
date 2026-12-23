@@ -1,6 +1,6 @@
 # Filling the height (issue #438)
 
-Status 2026-12-23: **steps 1 to 3 are built** ("What step 1 built" and so on), and the main menu in its own way ("The main menu beside the other screens"); until the other steps follow a player sees no taller screen. The Remake fills the whole height of the window at a whole-number scale, without
+Status 2026-12-23: **steps 1 to 4 are built** ("What step 1 built" and so on), and the main menu in its own way ("The main menu beside the other screens"); until the other steps follow a player sees no taller screen. The Remake fills the whole height of the window at a whole-number scale, without
 strips and without softened pixels. It continues [`widescreen.md`](widescreen.md), whose words are used here. **Remake only: Classic keeps
 640x480 and its pixels.** Everything shown comes from the player's own data at run time.
 
@@ -64,9 +64,9 @@ Rows of the original's 480. "Left", "middle", "right" are the zones at 960 colum
 | Screen | Cuts (before <- repeated rows) | What becomes taller |
 |---|---|---|
 | Galaxy map (built) | left border 403 <- 402; rail 299 <- 287-298; right border 394 <- 393 (the pipes widen downwards: longer pieces showed a joint every 40 or 25 rows); panel 44 <- 43 and 420 <- 420, half each | the map window; the five boxes of the panel stand in the middle, the dark space above and below them grows |
-| Colonies list | 311 <- 280-310 (a row of 31); rest 437 <- 435-436 | one more line per 31 rows; rest in the lower boxes, small map centred |
-| Planets list | 421 <- 366-420 (a row of 55); rest over the 8 rows, 45+55i <- 43+55i, 44+55i; panel 130 <- 118-129; bar 440 <- 400-439; rails 290 <- 260-289 | one more planet per 55 rows, else rows up to 7 higher; the small map |
-| Fleets | cells 292 <- 232-291 (a row of 60); rest: plate laid at 372; data panel 440 <- 380-439; divider 300 <- 284-298; rails 330 <- 300-329 | one more row of ships per 60 rows; the data panel |
+| Colonies list (built) | 311 <- 280-310 (a row of 31); rest 437 <- 435-436, in the small map other stars of its own field | one more line per 31 rows; rest in the lower boxes, small map centred |
+| Planets list (built) | 421 <- 366-420 (a row of 55); rest over all rows, 10 rows below each border <- the 2 above; map stripes 133 <- 118-120, going on from above; their frame 105 <- 90-104; bar 440 <- 425-439; rails 290 <- 260-289 | one more planet per 55 rows, else rows up to 7 higher; the small map |
+| Fleets (built) | cells 292 <- 232-291 (a row of 60); rest: plate laid at 372; data panel with rail and divider 440 <- 380-439 | one more row of ships per 60 rows; the data panel |
 | Leaders | the four gaps 143+109i <- 240-251; system 170 <- 150-169; map 380 <- 360-379; ship page 135 <- 75-134; rails 300 <- 260-299 | space between the four, both pictures on the right, ship rows |
 | Race relations | 147 <- 144-146, 254 <- 251-253, 360 <- 357-359 | the three spaces between the plates |
 | Race report | left border 400 <- 370-399; left box 310 <- 300-309; field 380 <- 350-379 | the green field |
@@ -210,6 +210,24 @@ the layout the rows beside the columns (`for_width` becomes a function of both),
 | 8 | `wide_paintings`, `score_screen`; `wide_stage` for the place of a mirrored scene | the score screen's frame at the top, as for the leaders; the main menu needs nothing |
 | 9 | `app::wide_canvas`, `render::compute_presentation` | the stage's rows are rounded up to an even number, so 1680x1050 gives 526 instead of 525. **`fills_height`:** the new automatic rule is for the screens that fill by rows only. For the others `run_scaling` goes on asking for today's filling (`ScalingSettings::fill`), so that branch of `compute_presentation` stays, and 480 rows. Test every window of the table with the menu, the way to the map and back. A step chosen by the player (step 10) does not change the menu either |
 
+### What step 4 built
+
+The three layouts have `for_canvas(size)` beside `for_width`, and `down()` beside `extra()`. All three screens take up to 1280x720 (`kLargestListCanvas`).
+
+| Screen | Lines at 480, 525, 540, 600, 720 rows | What is left over |
+|---|---|---|
+| Colonies list | 10, 11, 11, 13, 17 | the boxes below; the stars of the small map stay in the middle |
+| Planets list | 8, 8, 9, 10, 12 | every line a little higher, its content in the middle |
+| Fleets | 5, 5, 6, 7, 9 rows of ships | the metal plate between the grid and the buttons |
+
+- New lines are used, not only shown: scrolling, page keys, the bar's length and arithmetic, clicks, hovering, held buttons, help areas, tooltips, overlays
+  and the tutorial ask the layout for the number of lines.
+- The small map of the planets list grows until it has the proportions of the galaxy (142 rows), then it stands in the middle of its box.
+- The data panel of the fleets gets all new rows; the text of a support ship stands in its middle.
+- Pictures of a scroll track are lengthened while drawn (`draw_tall_sprite`); a pattern that must go on from above uses `add_continued_rows`; help areas
+  use `tall_area` (all in `ui/tall_picture.hpp`).
+- The list opens where it was left, counted from its end, for every number of lines.
+
 **Side by side:** steps 2 to 8 share no layout, picture or screen file. Common are only `help_areas.cpp` (3 to 7) and `tutorial_layer.cpp` (3, 4, 5, 6), where each screen
 has functions of its own: small diffs, no waiting.
 
@@ -236,7 +254,7 @@ limit and stands in the middle, so no half-finished screen is ever seen.
 | 1 (built) | Height in canvas, surface, stack (`frame_y`), stage, pointer; `--canvas-height`; `largest_canvas()`; `RowInsert` and `make_tall_picture` with tests | L |
 | 2 (built) | Pipe frame and grid (all screens of a new game, rules, multi-player) | M |
 | 3 (built) | Galaxy map with panel, map boxes, replay | M |
-| 4 | Colonies list, planets list, fleets | M |
+| 4 (built) | Colonies list, planets list, fleets: "What step 4 built" | M |
 | 5 | Leaders, races, report, information, ship design, encyclopedia, tree | L |
 | 6 | Landscapes: colony, build, landing, ground combat | M |
 | 7 | Battle: rows in the camera, panel at the bottom | M |

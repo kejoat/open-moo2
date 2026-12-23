@@ -352,3 +352,114 @@ TEST_CASE("wide fleets: another width keeps the first ship in sight", "[ui][flee
 TEST_CASE("width change: the fleets screen", "[ui][wide]") {
     test::check_width_change([] { return std::make_unique<ui::FleetsScreen>(fleet_of(100), art()); });
 }
+
+// ---- more than 480 rows (#504) ----------------------------------------------------------------------------------
+
+TEST_CASE("tall fleets: whole rows of ships, the picture fills every height", "[ui][fleets][wide][tall]") {
+    const render::Sprite picture = *striped_background();
+    for (const std::int32_t width : kWidths) {
+        const auto same = ui::FleetsLayout::for_canvas({width, 480});
+        CHECK(same == ui::FleetsLayout::for_width(width));
+        CHECK(same.grid_rows() == ui::kFleetsGridRows);
+        CHECK(same.track() == ui::kFleetsTrack);
+        for (const std::int32_t more : {1, 45, 53, 60, 120, 240}) {
+            CAPTURE(width, more);
+            const auto l = ui::FleetsLayout::for_canvas({width, 480 + more});
+            CHECK(l.grid_rows() == 5 + more / 60);
+            CHECK(l.cell_at(l.ships() - 1).y == 53 + 60 * (l.grid_rows() - 1));
+            for (const auto& inserts : {l.panel_inserts(), l.grid_inserts()}) {
+                CHECK(ui::inserted_rows(inserts, 480).size() == static_cast<std::size_t>(480 + more));
+            }
+            const render::Framebuffer8 tall = ui::make_wide_fleets_picture(picture, l);
+            const render::Framebuffer8 wide = ui::make_wide_fleets_picture(picture, same);
+            REQUIRE(tall.size() == render::Size{width, 480 + more});
+            // Above the first cut and below the last one it is the picture of 480 rows.
+            for (const std::int32_t y : {0, 100, 231}) {
+                CHECK(std::ranges::equal(tall.row(y), wide.row(y)));
+            }
+            for (const std::int32_t y : {440, 460, 479}) {
+                CHECK(std::ranges::equal(tall.row(y + more), wide.row(y)));
+            }
+        }
+    }
+}
+
+TEST_CASE("tall fleets: every part is clicked where it is drawn", "[ui][fleets][wide][tall]") {
+    for (const std::int32_t width : kWidths) {
+        for (const std::int32_t more : {45, 53, 60, 120, 240}) {
+            CAPTURE(width, more);
+            int leaders = 0;
+            ui::FleetsHooks hooks;
+            hooks.leaders = [&leaders] {
+                ++leaders;
+                return ui::Transition::stay();
+            };
+            auto owned = std::make_unique<ui::FleetsScreen>(fleet_of(200), art(), std::move(hooks));
+            ui::FleetsScreen& screen = *owned;
+            ui::ScreenStack stack;
+            stack.set_canvas({width, 480 + more});
+            stack.push(std::move(owned));
+            ui::Surface s;
+            stack.draw(s);
+            REQUIRE(s.pixels().size() == render::Size{width, 480 + more});
+            const ui::FleetsLayout& l = screen.layout();
+            const std::int32_t dx = width - 640;
+            const auto click = [&stack](render::Point at) {
+                stack.handle(press(at));
+                stack.handle(mouse(ui::InputEvent::Type::mouse_up, at));
+            };
+            for (std::int32_t cell = 0; cell < l.ships(); ++cell) {
+                const render::Point at = l.cell_at(cell);
+                CHECK(s.pixels().at({at.x + 29, at.y + 30}) == kShip);
+                click({at.x + 1, at.y + 1});
+                CHECK(screen.selected_slots().size() == static_cast<std::size_t>(cell + 1));
+            }
+            // The scroll bar: arrows, both ends of the track, the picture as long as the track.
+            const std::int32_t last = l.rows_of(200) - l.grid_rows();
+            click({ui::kFleetsDownAt.x + dx + 3, ui::kFleetsDownAt.y + l.grid_down() + 5});
+            CHECK(screen.state().first_row == 1);
+            click({ui::kFleetsUpAt.x + dx + 3, ui::kFleetsUpAt.y + 5});
+            CHECK(screen.state().first_row == 0);
+            const std::int32_t bar = ui::kFleetsBarField.x + dx + 5;
+            stack.handle(press({bar, ui::kFleetsBarField.y + l.track()}));
+            CHECK(screen.state().first_row == last);
+            stack.handle(release());
+            CHECK(s.pixels().at({ui::kFleetsThumbAt.x + dx, ui::kFleetsThumbAt.y + l.track()}) == kThumb);
+            CHECK(s.pixels().at({ui::kFleetsThumbAt.x + dx, ui::kFleetsThumbAt.y + l.track() + 1}) != kThumb);
+
+            // The two rows of buttons.
+            CHECK(first_of(s, 390 + more, kDimScrap) == ui::kFleetsScrapAt.x + dx);
+            click({ui::kFleetsLeadersAt.x + 5, 440 + more});
+            CHECK(leaders == 1);
+            const auto support = first_of(s, 440 + more, kSupportOn);
+            REQUIRE(support);
+            click({*support + 5, 440 + more});
+            CHECK_FALSE(screen.state().support);
+            click({ui::kFleetsRelocateAt.x + dx / 2 + 5, 390 + more});
+            CHECK(screen.state().mode == ui::FleetsMode::relocate);
+            CHECK(screen.click_sound({ui::kFleetsAllAt.x + 5, 390 + more}) == ui::ClickSound::button);
+            const ui::ScreenHelp help = l.help(3);
+            CHECK(help.record_at({ui::kFleetsAllAt.x + 5, 390 + more}) == 368);
+            CHECK(help.record_at({ui::kFleetsReturnAt.x + dx + 5, 440 + more}) == 374);
+            CHECK(help.record_at({100, 460 + more}) == 366);
+            const render::Point corner = l.cell_at(l.ships() - 1);
+            CHECK(help.record_at({corner.x + 28, corner.y + 28}) == 360);
+            click({ui::kFleetsReturnAt.x + dx + 5, 440 + more});
+            CHECK(stack.empty());
+        }
+    }
+}
+
+TEST_CASE("tall fleets: another height keeps the first ship in sight", "[ui][fleets][tall]") {
+    ui::FleetsScreen screen(fleet_of(100), art());
+    ui::InputEvent wheel = mouse(ui::InputEvent::Type::mouse_wheel, {400, 100});
+    wheel.wheel = -7;
+    screen.handle(wheel);
+    screen.set_canvas({640, 600});
+    CHECK(screen.state().first_row == 7);
+    wheel.wheel = -100;
+    screen.handle(wheel);
+    CHECK(screen.state().first_row == 18);  // 25 rows of four, seven of them in sight
+    screen.set_canvas({640, 480});
+    CHECK(screen.state().first_row == 18);
+}
