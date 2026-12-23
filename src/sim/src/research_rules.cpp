@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Loads the research tables (research_rules.hpp) from the rule file and cross-checks their indexes.
 #include "openmoo2/sim/research_rules.hpp"
 
+#include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
 
 using namespace rule_read;
 
+// All research.* tables; the applications of each field are collected from the app table.
 Expected<ResearchRules, std::string> ResearchRules::from_rule_file(const RuleFile& f) {
     ResearchRules r;
     OPENMOO2_TRY(read_table(f, "research.field", kResearchFields, 3, 0, 1'000'000,
@@ -56,6 +59,7 @@ Expected<ResearchRules, std::string> ResearchRules::from_rule_file(const RuleFil
         }
         slots[free_slot] = a;
     }
+    OPENMOO2_LOG_TRACE("sim", "research rules read");
     return r;
 }
 

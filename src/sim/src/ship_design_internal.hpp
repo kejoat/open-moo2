@@ -38,6 +38,7 @@ inline constexpr int kTShield = 0x11, kTShieldCost = 0x13, kTShieldSpace = 0x15,
                      kTSpaceUsed = 0xED, kTCost = 0xF1, kTNWeapons = 0xF6, kTNSpecials = 0xF8;
 inline constexpr int kSlots = 8;
 
+// 32-bit signed value, and the template's (row 0) signed reads and writes.
 [[nodiscard]] constexpr std::int64_t s32(std::int64_t v) noexcept {
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(static_cast<std::uint64_t>(v)));
 }

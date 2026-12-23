@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Per star summaries of the own colonies for the Remake's map marks (star_colonies.hpp).
 #include "openmoo2/sim/star_colonies.hpp"
 
 #include <algorithm>
@@ -13,6 +14,7 @@ constexpr std::int16_t kEndlessItem = -2;  // ColoniesListRow::item_sort_type of
 
 }  // namespace
 
+// Colonies, idle ones, the next finished item and whether the star's people grow, shrink or are full.
 std::vector<StarColonies> star_colonies(const ColoniesListView& view, std::size_t stars) {
     std::vector<StarColonies> out(stars);
     std::vector<std::size_t> full(stars, 0);
@@ -46,6 +48,7 @@ std::vector<StarColonies> star_colonies(const ColoniesListView& view, std::size_
     return out;
 }
 
+// Each star's distance to the nearest own colony.
 std::vector<std::int16_t> own_colony_parsecs(std::span<const MapPoint> stars, const std::vector<bool>& own) {
     std::vector<std::int16_t> out(stars.size(), kNoDistance);
     for (std::size_t i = 0; i < stars.size(); ++i) {

@@ -1,20 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The Remake's build lists (build_plan.hpp): what of a wished list goes into a colony's queue and where.
 #include "openmoo2/sim/build_plan.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
 
+#include "openmoo2/core/log.hpp"
+
 namespace openmoo2::sim {
 namespace {
 
+// Trade goods and housing never finish.
 bool endless(std::int16_t code) {
     return code == kQueueTradeGoods || code == kQueueHousing;
 }
 
 }  // namespace
 
+// Adds what is new and possible before the first endless item; the rest is reported as waiting.
 BuildPlan plan_build_list(const BuildScreenView& view, const std::vector<std::int16_t>& items,
                           const std::function<bool(std::int16_t)>& built) {
     std::vector<std::int16_t> queue;
@@ -47,6 +52,8 @@ BuildPlan plan_build_list(const BuildScreenView& view, const std::vector<std::in
     }
     plan.queue.fill(kQueueEmpty);
     std::ranges::copy(queue, plan.queue.begin());
+    OPENMOO2_LOG_TRACE("sim", "build list for colony {}: {} items added, {} wait", view.colony, plan.added,
+                       plan.waiting.size());
     return plan;
 }
 

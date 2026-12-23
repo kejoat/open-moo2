@@ -15,6 +15,7 @@ inline constexpr std::uint32_t kPopConquered = 0x400;
 inline constexpr int kPopKindRequiredFarmer = 9;  // kinds 8 / 9: required colonists
 inline constexpr int kPopKindRequiredFixed = 8;
 
+// Job 0 farmer, 1 worker, 2 scientist.
 inline int pop_job(std::uint32_t pop) {
     return static_cast<int>((pop >> 7) & 3U);
 }

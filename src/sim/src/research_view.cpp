@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The research box and the advisor's choice (research_view.hpp): for each of the branches the next field to research,
+// its applications and cost. Read-only on the research state.
 #include "openmoo2/sim/research_view.hpp"
 
 #include <algorithm>
@@ -15,6 +17,7 @@ constexpr int kOffFieldState = 0xC4, kOffAppState = 0x117, kOffCompletions = 0x1
               kOffTargetField = 0x321, kOffTargetApp = 0x322, kOffFreeResearch = 0x8B5;
 }  // namespace
 
+// One slot per branch in the screen's column order; an error when the record or the rule table does not fit.
 Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& state, int player,
                                                          const ResearchRules& rules, bool box_mode) {
     if (player < 0 || player >= state.num_players) {
@@ -47,6 +50,7 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
         }
         view.columns[pos] = static_cast<std::uint8_t>(column);
         view.lists[pos] = std::move(*list);
+        // The first field of the branch that can be researched.
         std::int32_t field = rules.column_chain_start[static_cast<std::size_t>(column) - 1];
         int steps = 0;
         while (field != 0 && !(field_state(field) == kResearchable && field != skip)) {
@@ -92,6 +96,7 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
     return view;
 }
 
+// Turns each slot would take at the empire's research points; nothing where that cannot be told.
 std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchState& state, int player,
                                                                 const ResearchBoxView& view) {
     constexpr int kOffPoints = 0xAC;
@@ -111,6 +116,7 @@ std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchSt
     return out;
 }
 
+// The empire has no target, or its target field is researched already.
 bool research_needs_choice(const ResearchState& state, int player) {
     if (player < 0 || player >= state.num_players) {
         return false;

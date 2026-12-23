@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Loads the leader rules (leader_rules.hpp) from the rule file.
 #include "openmoo2/sim/leader_rules.hpp"
 
+#include "openmoo2/core/log.hpp"
 #include "rule_read.hpp"
 
 namespace openmoo2::sim {
 
 using namespace rule_read;
 
+// All leaders.* values; the level thresholds must rise.
 Expected<LeaderRules, std::string> LeaderRules::from_rule_file(const RuleFile& f) {
     LeaderRules r;
     OPENMOO2_TRY(scalar(f, "leaders.start_stardate", r.start_stardate, 0, 1'000'000));
@@ -47,6 +50,7 @@ Expected<LeaderRules, std::string> LeaderRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(scalar(f, "leaders.shuffle_b_range", r.shuffle_b_range, 1, 67));
     OPENMOO2_TRY(scalar(f, "leaders.offers_per_empire", r.offers_per_empire, 0, 10));
     OPENMOO2_TRY(matrix(f, "leaders.skill", r.skills, 0, 524288));
+    OPENMOO2_LOG_TRACE("sim", "leader rules read");
     return r;
 }
 

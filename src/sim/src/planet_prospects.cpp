@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// What a planet would give a colony, from plain facts (planet_prospects.hpp), for lists and hints.
 #include "openmoo2/sim/planet_prospects.hpp"
 
 #include <algorithm>
@@ -8,6 +9,7 @@
 
 namespace openmoo2::sim {
 
+// Upkeep percent, gravity penalty and the output of one farmer, worker and scientist.
 PlanetProspects planet_prospects(const EconomyRules& rules, const PlanetProspectInput& in) noexcept {
     using econ::pick;
     PlanetProspects out;

@@ -9,6 +9,8 @@
 namespace openmoo2::sim {
 using namespace econ;
 
+// Command points by source (officer, colonies, bases, technology, government), ships that use them and the cost of
+// what is missing.
 CommandSummary Economy::command_summary(int player) const {
     const auto& pl = s_.players;
     const auto& col = s_.colonies;
@@ -31,6 +33,7 @@ CommandSummary Economy::command_summary(int player) const {
             out.officer = lid;
         }
     }
+    // Colonies and their orbital bases.
     for (int c = s_.num_colonies - 1; c >= 0; --c) {
         if (col.i8(c, cOwner) != player || col.u8(c, cInactive) != 0) {
             continue;
@@ -57,6 +60,7 @@ CommandSummary Economy::command_summary(int player) const {
     out.government_points = pl.u8(player, pGovernment) == 3 ? td(sum, 2) : 0;
     out.total = s16(sum + out.government_points);
 
+    // Ships in service use hull class + 1 points each.
     const auto& sh = s_.ships;
     for (int s = 0; s < s_.num_ships; ++s) {
         if (sh.i8(s, 0x63) != player || sh.i8(s, 0x64) > 2 || sh.u8(s, 0x80) != 0) {
@@ -75,6 +79,7 @@ CommandSummary Economy::command_summary(int player) const {
     return out;
 }
 
+// The same for a turn state.
 CommandSummary command_summary(TurnState& state, const TurnRules& rules, PlayerId player) {
     if (static_cast<int>(player) >= state.num_players) {
         return {};

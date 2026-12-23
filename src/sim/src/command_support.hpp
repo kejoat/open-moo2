@@ -74,8 +74,6 @@ private:
     TurnState& ts_;
 };
 
-// Planets of the colony's star that building 11 could settle: kind "planet" without a colony, or with an outpost
-// (the build screen offers building 11 while fewer are queued).
 // Ship records of `player` that a new ship can take: free ones and the ones beyond the ship count.
 inline int free_ship_records(const EconomyState& st, PlayerId player) {
     constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipModeFree = 5;
@@ -89,6 +87,8 @@ inline int free_ship_records(const EconomyState& st, PlayerId player) {
     return n;
 }
 
+// Planets of the colony's star that building 11 could settle: kind "planet" without a colony, or with an outpost
+// (the build screen offers building 11 while fewer are queued).
 inline int free_planets_at_star(const EconomyState& st, int c) {
     const int star = st.planets.u8(st.colonies.i16(c, cPlanet), 2);
     int n = 0;

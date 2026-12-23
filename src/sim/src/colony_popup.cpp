@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The colony box of an attack (colony_popup.hpp): the colony's data, the troops of both sides and the buttons offered.
 #include "openmoo2/sim/colony_popup.hpp"
 
 #include <cstddef>
@@ -7,6 +8,7 @@
 namespace openmoo2::sim {
 namespace {
 
+// Offsets in the colony, planet, star and player records.
 constexpr int kColonyPlanet = 0x02;
 constexpr int kColonyPopulation = 0x0A;
 constexpr int kColonyPops = 0x0C;
@@ -25,6 +27,7 @@ constexpr int kPlayerBestInfantry = 0x1A7;  // technology state 3 = known
 constexpr int kPlayerMindPick = 0x8B8;
 constexpr int kKnown = 3;
 
+// One side's troops with the empire's race picture and better equipment.
 PopupTroops troops(const EconomyState& s, int player, const std::array<int, 4>& counts) {
     PopupTroops t;
     t.counts = counts;
@@ -38,6 +41,7 @@ PopupTroops troops(const EconomyState& s, int player, const std::array<int, 4>& 
 
 }  // namespace
 
+// The box's data; `record` is a bombardment already run, whose losses come off the defenders.
 ColonyPopupView colony_popup_view(const EconomyState& s, const ColonyChoice& choice, const BombRecord* record) {
     ColonyPopupView v;
     const int c = choice.colony;
@@ -86,6 +90,7 @@ ColonyPopupView colony_popup_view(const EconomyState& s, const ColonyChoice& cho
     return v;
 }
 
+// The buttons in the box's order, depending on whether bombs are falling.
 ColonyPopupButtons colony_popup_buttons(const ColonyPopupView& v, const BombingState* bombing) {
     ColonyPopupButtons out;
     const auto add = [&out](bool present, ColonyPopupButton b) {
