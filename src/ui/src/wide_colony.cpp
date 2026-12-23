@@ -9,6 +9,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// Widths of the colony screen's groups.
 constexpr std::int32_t kSystemMost = 56;     // more than the longest line of a planet needs
 constexpr std::int32_t kSendBoxWidth = 472;  // the box with the colonies
 // Columns between the groups of the panel, where the help areas are told apart.
@@ -24,6 +25,7 @@ void move_area(HelpArea& a, std::int32_t left, std::int32_t right) {
 
 }  // namespace
 
+// Shares the extra width between system, production and colonists.
 ColonyPlaces ColonyPlaces::for_width(std::int32_t canvas_width) {
     ColonyPlaces p;
     p.width = std::max(canvas_width / 2 * 2, kScreenSize.w);
@@ -34,16 +36,19 @@ ColonyPlaces ColonyPlaces::for_width(std::int32_t canvas_width) {
     return p;
 }
 
+// Places for the surface view, which only centres.
 ColonyPlaces ColonyPlaces::landscape_at(std::int32_t left) noexcept {
     ColonyPlaces p;
     p.width = kScreenSize.w + 2 * std::max(left, 0);
     return p;
 }
 
+// Where the box for sending colonists stands.
 std::int32_t ColonyPlaces::send_box_x() const noexcept {
     return extra() == 0 ? 0 : (width - kSendBoxWidth) / 2;
 }
 
+// Where the colony picture is cut, by row.
 std::vector<PictureBand> ColonyPlaces::bands() const {
     // The rails and the lines between the rows are continued where they have one shade for a while, the fields between
     // them, black with a few stars, from a wider range. The clamps on the rails stay where they are.
@@ -74,6 +79,7 @@ std::vector<PictureBand> ColonyPlaces::bands() const {
             {200, kScreenSize.h, {to_plates}}};
 }
 
+// The help areas moved with their groups.
 ScreenHelp ColonyPlaces::help() const {
     ScreenHelp out = help::colony();
     if (extra() == 0) {
@@ -100,6 +106,7 @@ ScreenHelp ColonyPlaces::help() const {
     return out;
 }
 
+// The wide frame with its holes kept.
 render::Sprite make_wide_colony_frame(const render::Sprite& frame, const ColonyPlaces& places) {
     render::Framebuffer8 on_zero(kScreenSize, 0);
     render::Framebuffer8 on_one(kScreenSize, 1);

@@ -37,6 +37,7 @@ struct SummaryRowPlace {
 // The pages of rows with these numbers of text lines.
 [[nodiscard]] std::vector<SummaryRowPlace> place_summary_rows(const std::vector<std::size_t>& line_counts);
 
+// The list of what happened in the last turn.
 class TurnSummaryScreen final : public Screen {
 public:
     // `open_row` answers a click on a row (a stay when the row opens nothing).

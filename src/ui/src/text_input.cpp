@@ -14,6 +14,7 @@ char base_letter(std::uint32_t cp) noexcept {
     return cp >= 0xC0 && cp <= 0xFF && cp - 0xC0 < kBases.size() ? kBases[cp - 0xC0] : '\0';
 }
 
+// Appends one Latin-1 character as UTF-8.
 void append_utf8(std::string& out, std::uint32_t cp) {
     if (cp < 0x80) {
         out += static_cast<char>(cp);
@@ -25,6 +26,7 @@ void append_utf8(std::string& out, std::uint32_t cp) {
 
 }  // namespace
 
+// Edits a typed text with a key event; true when the key was the field's.
 bool type_into(std::string& text, const InputEvent& event, std::size_t max) {
     if (event.type != InputEvent::Type::key_down || event.ctrl || event.alt) {
         return false;
@@ -69,6 +71,7 @@ bool type_into(std::string& text, const InputEvent& event, std::size_t max) {
     return true;
 }
 
+// Text lower case without accents; umlauts optionally as two letters.
 std::string fold_for_search(std::string_view utf8, bool two_letters) {
     std::string out;
     for (std::size_t i = 0; i < utf8.size(); ++i) {
@@ -98,6 +101,7 @@ std::string fold_for_search(std::string_view utf8, bool two_letters) {
     return out;
 }
 
+// Search that finds umlauts written either way.
 bool text_matches(std::string_view text, std::string_view needle) {
     return fold_for_search(text, false).find(fold_for_search(needle, false)) != std::string::npos ||
            fold_for_search(text, true).find(fold_for_search(needle, true)) != std::string::npos;

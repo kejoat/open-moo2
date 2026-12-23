@@ -21,6 +21,7 @@ void move_area(HelpArea& a, std::int32_t left, std::int32_t right) {
 
 }  // namespace
 
+// Extra width: first wider rows, then more columns of the grid.
 LeadersLayout LeadersLayout::for_width(std::int32_t canvas_width) {
     LeadersLayout l;
     l.width = std::max(canvas_width / 2 * 2, kScreenSize.w);
@@ -30,6 +31,7 @@ LeadersLayout LeadersLayout::for_width(std::int32_t canvas_width) {
     return l;
 }
 
+// Cells per page, rows for a number of ships, where a cell and the map are.
 std::int32_t LeadersLayout::ships() const noexcept {
     return columns * kLeaderGridRows;
 }
@@ -49,6 +51,7 @@ FleetsMapLayout LeadersLayout::map() const noexcept {
     return m;
 }
 
+// Where the leaders picture is cut, by row and page.
 std::vector<PictureBand> LeadersLayout::bands(std::size_t page) const {
     const std::int32_t grid = extra() - rows_growth;
     const ColumnInsert rows{.at = 280, .count = rows_growth, .from = 110, .length = 160};
@@ -71,6 +74,7 @@ std::vector<PictureBand> LeadersLayout::bands(std::size_t page) const {
               {.at = kReturnCut, .count = grid, .from = 420, .length = 76}}}};
 }
 
+// The wide leaders picture, with the hire bar lengthened.
 render::Framebuffer8 make_wide_leaders_picture(const render::Sprite& background, const render::Sprite& box,
                                                const render::Sprite* bar, std::size_t page,
                                                const LeadersLayout& layout) {
@@ -100,6 +104,7 @@ render::Framebuffer8 make_wide_leaders_picture(const render::Sprite& background,
     return out;
 }
 
+// The help areas of the wide screen, with the empty cells added.
 ScreenHelp LeadersLayout::help(bool ship_page, std::span<const int> skill_lines, std::size_t ships) const {
     ScreenHelp out = help::leaders(ship_page, skill_lines, ships);
     if (extra() == 0) {

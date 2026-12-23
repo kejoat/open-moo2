@@ -24,6 +24,7 @@ std::int32_t row_of(const ScrollBar& bar) noexcept {
     return std::max(row, 0);
 }
 
+// Keeps the bar inside its track.
 // Pulls the bar back into its track; true when it was outside.
 bool clamp(ScrollBar& bar) noexcept {
     const std::int32_t half = bar.height() / 2;
@@ -40,6 +41,7 @@ bool clamp(ScrollBar& bar) noexcept {
 
 }  // namespace
 
+// Bar height and top from the list's length.
 std::int32_t ScrollBar::height() const noexcept {
     return total < visible ? track : (visible * track + visible - 1) / std::max(total, 1);
 }
@@ -49,6 +51,7 @@ std::int32_t ScrollBar::top() const noexcept {
     return track - (std::clamp(position, half, std::max(track - half, half)) + half);
 }
 
+// One pass while held: the list follows a move of more than half the bar.
 void ScrollBar::pass() noexcept {
     bool commit = true;
     if (previous != -1) {
@@ -68,6 +71,7 @@ void ScrollBar::pass() noexcept {
     }
 }
 
+// Scrolls by rows and moves the bar with them.
 void ScrollBar::scroll(std::int32_t rows) noexcept {
     if (total <= visible) {
         return;
@@ -97,11 +101,13 @@ void ScrollBar::scroll(std::int32_t rows) noexcept {
     previous = committed = position;
 }
 
+// The bar held at a height.
 void ScrollBar::hold(std::int32_t y) noexcept {
     position = std::clamp(track - y, 0, track);
     pass();
 }
 
+// Sets the bar to a list moved by other means.
 void ScrollBar::follow(std::int32_t rows, std::int32_t first_row) noexcept {
     if (previous != -1 && rows == total && first_row == first) {
         return;

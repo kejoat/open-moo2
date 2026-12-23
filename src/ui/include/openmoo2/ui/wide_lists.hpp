@@ -51,6 +51,7 @@ struct PictureBand {
 // The added columns, in screen order: they stand between the scientists and the building column.
 enum class ColonyColumn : std::uint8_t { population, morale, food, industry, pollution, science, bc };
 
+// Columns of the colonies list on a canvas of any width.
 struct ColoniesListLayout {
     struct Column {
         ColonyColumn what = ColonyColumn::population;
@@ -82,6 +83,7 @@ struct ColoniesListLayout {
 enum class PlanetColumn : std::uint8_t { distance, special, owner };
 inline constexpr std::size_t kPlanetFacts = 5;  // the original's columns: planet, climate, gravity, minerals, size
 
+// Columns of the planets list on a canvas of any width.
 struct PlanetsListLayout {
     struct Column {
         PlanetColumn what = PlanetColumn::distance;

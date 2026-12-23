@@ -48,6 +48,7 @@ struct TutorialLive {
 [[nodiscard]] std::vector<std::string> tutorial_button_labels(bool german, bool last);
 [[nodiscard]] std::vector<std::string> tutorial_offer_labels(bool german);
 
+// One step's box: texts, buttons and the place it points at.
 struct TutorialBox {
     std::string title;
     std::string text;                  // UTF-8, at most kTutorialLines lines when wrapped
@@ -57,6 +58,7 @@ struct TutorialBox {
     bool modal = false;  // a question: nothing below gets a click until it is answered
 };
 
+// Where a box and its buttons stand.
 struct TutorialLayout {
     MetalPanel panel{};
     render::Rect box{};
@@ -72,8 +74,10 @@ struct TutorialLayout {
 // the places that depend on the game (a star, a fleet) and for `none`.
 [[nodiscard]] std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, std::int32_t width);
 
+// The tutorial's box above all screens.
 class TutorialLayer {
 public:
+    // What an input meant for the box.
     struct Answer {
         bool taken = false;                   // the screens must not get the event
         std::optional<std::size_t> button{};  // the button that was clicked

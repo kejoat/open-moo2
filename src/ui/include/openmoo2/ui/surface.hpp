@@ -25,6 +25,7 @@ namespace openmoo2::ui {
 inline constexpr render::Size kScreenSize{640, 480};
 inline constexpr render::ClipRect kWholeScreen{0, 0, kScreenSize.w - 1, kScreenSize.h - 1};
 
+// The canvas the screens draw into.
 class Surface {
 public:
     Surface();  // 640x480, all index 0, black palette, clipping off

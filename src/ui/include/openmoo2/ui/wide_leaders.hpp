@@ -19,6 +19,7 @@
 
 namespace openmoo2::ui {
 
+// Places of the leaders screen on a wide canvas.
 struct LeadersLayout {
     std::int32_t width = 640;
     std::int32_t columns = 5;      // of the ship grid

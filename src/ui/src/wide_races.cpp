@@ -26,10 +26,12 @@ constexpr std::int32_t kBottomRail = 470;
 constexpr std::int32_t kButtonsEnd = 520;            // the line between the four buttons and RETURN
 constexpr render::Rect kStripes{345, 392, 150, 12};  // an empty part of the plate above the buttons
 
+// Whether a row lies in a strip of buttons.
 bool in_strip(std::span<const std::int32_t> strips, std::int32_t y) {
     return std::ranges::any_of(strips, [y](std::int32_t top) { return y >= top && y < top + kStripRows; });
 }
 
+// Where one row of the races picture is cut.
 std::vector<ColumnInsert> inserts_of(std::int32_t y, const RacesPlaces& p) {
     const std::int32_t half = p.half();
     const std::int32_t rest = p.extra() - half;
@@ -69,6 +71,7 @@ std::vector<ColumnInsert> inserts_of(std::int32_t y, const RacesPlaces& p) {
     return out;
 }
 
+// The wide races picture.
 render::Framebuffer8 make_wide(const render::Framebuffer8& original, const RacesPlaces& p) {
     std::vector<PictureBand> bands;
     for (std::int32_t y = 0; y < kScreenSize.h; ++y) {
@@ -87,6 +90,7 @@ render::Framebuffer8 make_wide(const render::Framebuffer8& original, const Races
 
 }  // namespace
 
+// Places of the wide races screen and its help areas.
 RacesPlaces RacesPlaces::for_width(std::int32_t canvas_width) noexcept {
     return {.width = std::max(canvas_width / 2 * 2, kScreenSize.w)};
 }
@@ -102,6 +106,7 @@ ScreenHelp RacesPlaces::help() const {
     return out;
 }
 
+// The wide background with its holes kept.
 render::Sprite make_wide_races_background(const render::Sprite& background, const RacesPlaces& places) {
     const auto over = [&](std::uint8_t ground) {
         render::Framebuffer8 original(kScreenSize, ground);

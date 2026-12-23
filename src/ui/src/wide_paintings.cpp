@@ -83,6 +83,7 @@ private:
 
 }  // namespace
 
+// The menu's place on a wide canvas.
 MainMenuPlaces MainMenuPlaces::for_width(std::int32_t canvas_width) noexcept {
     return {.width = std::max(canvas_width / 2 * 2, kScreenSize.w)};
 }
@@ -96,6 +97,7 @@ ScreenHelp MainMenuPlaces::help() const {
     return out;
 }
 
+// The column where the painting is cut apart, by row.
 std::int32_t menu_painting_cut(std::int32_t y) noexcept {
     std::size_t to = 1;
     while (to + 1 < kCut.size() && y >= kCut.at(to).y) {
@@ -106,6 +108,7 @@ std::int32_t menu_painting_cut(std::int32_t y) noexcept {
     return a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y);
 }
 
+// The painting pulled apart along the cut, with stars in the new space.
 render::Framebuffer8 make_wide_menu_painting(const render::Framebuffer8& picture, const render::Framebuffer8& painting,
                                              std::int32_t width) {
     const std::int32_t extra = width - kScreenSize.w;
@@ -149,10 +152,12 @@ render::Framebuffer8 make_wide_menu_painting(const render::Framebuffer8& picture
 
 // ---- score and hall of fame -------------------------------------------------------------------------------------
 
+// Places of the score screens on a wide canvas.
 ScorePlaces ScorePlaces::for_width(std::int32_t canvas_width) noexcept {
     return {.width = std::max(canvas_width / 2 * 2, kScreenSize.w)};
 }
 
+// The wide score background; a table also gets wider columns.
 render::Framebuffer8 make_wide_score_background(const render::Framebuffer8& picture, const ScorePlaces& places,
                                                 bool table) {
     const std::int32_t extra = places.extra();

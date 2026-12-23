@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/blend.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -20,6 +21,7 @@ constexpr render::Point kTurnPressedAt{544, 441};
 constexpr std::size_t kNoteFont = 3;
 constexpr std::int32_t kFontHeight = 13;  // the height the original asks of its font 3
 
+// A filled rectangle of one colour, both corners inside.
 void line(Surface& surface, render::Point from, render::Point to, std::uint8_t colour) {
     for (std::int32_t y = from.y; y <= to.y; ++y) {
         for (std::int32_t x = from.x; x <= to.x; ++x) {
@@ -76,6 +78,7 @@ Expected<std::shared_ptr<const TurnNoteArt>, std::string> load_turn_note_art(Ass
     return std::shared_ptr<const TurnNoteArt>{std::move(art)};
 }
 
+// The turn note in the middle of the map, with the turn button held.
 void draw_turn_note(Surface& surface, const TurnNoteArt& art) {
     const MapLayout layout = MapLayout::for_width(surface.width());
     surface.clear_clip();
@@ -96,18 +99,22 @@ void draw_turn_note(Surface& surface, const TurnNoteArt& art) {
     render::draw_text(surface.pixels(), *art.fonts, style, {at.x + 8, at.y + 6}, art.text, nullptr);
 }
 
+// Tells the handler whether to go on, and closes.
 Transition TurnNoteScreen::close(bool go_on) {
     if (done_) {
+        OPENMOO2_LOG_DEBUG("ui", "turn note: closed, go on {}", go_on);
         done_(go_on);
     }
     return Transition::pop();
 }
 
+// A key or click stops the run of turns.
 Transition TurnNoteScreen::handle(const InputEvent& event) {
     const bool stop = event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down;
     return stop ? close(false) : Transition::stay();
 }
 
+// After its time it closes and the next turn follows.
 Transition TurnNoteScreen::tick() {
     return ++ticks_ >= kTicks ? close(true) : Transition::stay();
 }

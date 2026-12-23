@@ -24,6 +24,7 @@ constexpr std::int32_t kLowTop = 428, kLowBottom = 461;
 // The metal plate below the grid where no button lies on it.
 constexpr std::array<render::Rect, 2> kPlate{{{345, 361, 275, 15}, {345, 413, 275, 14}}};
 
+// Moves a help area sideways.
 void move_area(HelpArea& a, std::int32_t by) {
     a.x1 = static_cast<std::int16_t>(a.x1 + by);
     a.x2 = static_cast<std::int16_t>(a.x2 + by);
@@ -31,6 +32,7 @@ void move_area(HelpArea& a, std::int32_t by) {
 
 }  // namespace
 
+// Fills a gap with strips of the plate, shifted so the repeat does not show.
 void fill_with_plate(render::Framebuffer8& out, const render::Framebuffer8& original, render::Rect to,
                      std::span<const render::Rect> strips, std::int32_t first) {
     constexpr std::int32_t kShift = 97;  // columns between the starts of two strips
@@ -45,6 +47,7 @@ void fill_with_plate(render::Framebuffer8& out, const render::Framebuffer8& orig
     }
 }
 
+// Extra width becomes more grid columns; the rest centres the grid.
 FleetsLayout FleetsLayout::for_width(std::int32_t canvas_width) {
     FleetsLayout l;
     l.width = std::max(canvas_width / 2 * 2, kScreenSize.w);
@@ -54,6 +57,7 @@ FleetsLayout FleetsLayout::for_width(std::int32_t canvas_width) {
     return l;
 }
 
+// Cells per page, rows for a number of ships, and where a cell is.
 std::int32_t FleetsLayout::ships() const noexcept {
     return columns * kFleetsGridRows;
 }
@@ -71,6 +75,7 @@ std::int32_t FleetsLayout::grid_middle() const noexcept {
     return kFleetsCellLeft + grid_x + columns * kFleetsCellStepX / 2;
 }
 
+// Where the fleets picture is cut, by row.
 std::vector<PictureBand> FleetsLayout::bands() const {
     const std::int32_t all = extra();
     const std::int32_t half = middle();
@@ -107,6 +112,7 @@ std::vector<PictureBand> FleetsLayout::bands() const {
             {470, 480, {{.at = 580, .count = all, .from = 405, .length = 175}}}};
 }
 
+// The wide fleets picture.
 render::Framebuffer8 make_wide_fleets_picture(const render::Sprite& picture, const FleetsLayout& layout) {
     const std::vector<PictureBand> bands = layout.bands();
     render::Framebuffer8 out = make_wide_picture(picture, bands, layout.width);
@@ -131,6 +137,7 @@ render::Framebuffer8 make_wide_fleets_picture(const render::Sprite& picture, con
     return out;
 }
 
+// The help areas of the wide screen, with the empty cells added.
 ScreenHelp FleetsLayout::help(std::size_t shown) const {
     ScreenHelp out = help::fleets(shown);
     if (extra() == 0) {

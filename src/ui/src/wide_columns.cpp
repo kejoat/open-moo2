@@ -16,6 +16,7 @@ namespace {
 constexpr std::int32_t kHeadingMiddle = 21;  // of the colonies list: the row in the middle of the lettering
 constexpr std::uint8_t kFirstGovernmentWithoutMorale = 6;
 
+// What a cell of the colonies list shows.
 struct CellText {
     std::string line{};
     std::string below{};  // smaller
@@ -23,6 +24,7 @@ struct CellText {
     bool below_bad = false;
 };
 
+// The texts of one colony in one column.
 CellText colony_cell(const sim::ColoniesListRow& row, ColonyColumn what, std::uint8_t government) {
     const auto left_over = [&](std::size_t kind) {
         const sim::ProductionRow& made = row.view.production.at(kind);
@@ -65,6 +67,7 @@ render::TextStyle cell_style(std::size_t font, bool bad, bool selected) {
     return style;
 }
 
+// The small picture that heads a column.
 const render::Sprite* heading_picture(const ColoniesListArt& art, ColonyColumn what) {
     constexpr std::size_t kPollution = 9;  // the small pictures: 0..3 one unit of each output, 9 industry lost
     switch (what) {
@@ -108,6 +111,7 @@ render::Rect visible_part(const render::Sprite& picture) {
 
 }  // namespace
 
+// A column heading in capitals, made shorter or smaller to fit.
 void draw_column_heading(Surface& surface, const render::FontSet& fonts, const ColumnHeading& heading,
                          Language language, const HeadingColours& colours, render::Point middle, std::int32_t width) {
     constexpr std::size_t kFont = 2, kSmallFont = 1;
@@ -123,6 +127,7 @@ void draw_column_heading(Surface& surface, const render::FontSet& fonts, const C
     painter.text(look, {middle.x, middle.y - fonts.faces.at(look.font).height / 2}, words, TextPlace::centre);
 }
 
+// The additional columns of the wide colonies list.
 void draw_colony_columns(Surface& surface, const ColoniesListArt& art, const sim::ColoniesListView& view,
                          const ColoniesListState& state, const ColoniesListLayout& layout) {
     if (!art.fonts) {

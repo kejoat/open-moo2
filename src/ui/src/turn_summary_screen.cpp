@@ -6,11 +6,13 @@
 #include <cstdint>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Places of the turn summary window.
 constexpr std::string_view kArchive = "TURNSUM.LBX";
 constexpr render::Point kWindowAt{84, 51};
 constexpr render::Point kUpAt{441, 95};
@@ -39,6 +41,7 @@ constexpr std::string_view kBullet = "^";  // the font's diamond
 constexpr std::array<std::uint8_t, formats::kFontColourSlots> kNormal{0x6E, 0x72, 0x71, 0x71, 0x71, 0x72, 0x72, 0x73};
 constexpr std::array<std::uint8_t, formats::kFontColourSlots> kChosen{0x6E, 0x75, 0x74, 0x73, 0x74, 0x74, 0x75, 0x76};
 
+// The style of a row, chosen or not.
 render::ParagraphStyle row_style(bool chosen) {
     render::ParagraphStyle style;
     style.font = kFont;
@@ -49,6 +52,7 @@ render::ParagraphStyle row_style(bool chosen) {
 
 }  // namespace
 
+// The window's pictures and fonts.
 Expected<std::shared_ptr<const TurnSummaryArt>, std::string> load_turn_summary_art(Assets& assets) {
     auto art = std::make_shared<TurnSummaryArt>();
     auto window = assets.sprite(kArchive, 0, 0);
@@ -75,6 +79,7 @@ Expected<std::shared_ptr<const TurnSummaryArt>, std::string> load_turn_summary_a
     return std::shared_ptr<const TurnSummaryArt>{std::move(art)};
 }
 
+// Spreads the rows over pages by their height.
 std::vector<SummaryRowPlace> place_summary_rows(const std::vector<std::size_t>& line_counts) {
     std::vector<SummaryRowPlace> out;
     int page = 0;
@@ -91,6 +96,7 @@ std::vector<SummaryRowPlace> place_summary_rows(const std::vector<std::size_t>& 
     return out;
 }
 
+// The turn summary; `open_row` is called for a clicked row.
 TurnSummaryScreen::TurnSummaryScreen(std::shared_ptr<const TurnSummaryArt> art, std::vector<std::string> rows,
                                      RowHandler open_row)
     : art_(std::move(art)), rows_(std::move(rows)), open_row_(std::move(open_row)) {
@@ -103,8 +109,10 @@ TurnSummaryScreen::TurnSummaryScreen(std::shared_ptr<const TurnSummaryArt> art, 
                 : 1);
     }
     places_ = place_summary_rows(lines);
+    OPENMOO2_LOG_DEBUG("ui", "turn summary: opened with {} rows", rows_.size());
 }
 
+// The row under a point on the page shown.
 std::optional<std::size_t> TurnSummaryScreen::row_at(render::Point at) const {
     if (at.x < kRowLeft || at.x > kRowRight) {
         return std::nullopt;
@@ -117,10 +125,13 @@ std::optional<std::size_t> TurnSummaryScreen::row_at(render::Point at) const {
     return std::nullopt;
 }
 
+// Pages back or forth, stopping at the ends.
 void TurnSummaryScreen::turn_page(int step) {
     page_ = std::clamp(page_ + step, 0, pages() - 1);
+    OPENMOO2_LOG_DEBUG("ui", "turn summary: page {} of {}", page_ + 1, pages());
 }
 
+// The fields that act when the button is let go.
 std::vector<HeldButton> TurnSummaryScreen::held_buttons() const {
     if (!art_) {
         return {};
@@ -147,10 +158,12 @@ std::vector<HeldButton> TurnSummaryScreen::held_buttons() const {
     return out;
 }
 
+// Escape, paging keys and wheel; clicks: close, arrows, a row.
 Transition TurnSummaryScreen::handle(const InputEvent& event) {
     switch (event.type) {
         case InputEvent::Type::key_down:
             if (event.key == Key::escape) {
+                OPENMOO2_LOG_DEBUG("ui", "turn summary: closed by escape");
                 return Transition::pop();
             }
             if (event.key == Key::page_up || event.key == Key::up) {
@@ -176,6 +189,7 @@ Transition TurnSummaryScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (kCloseField.contains(event.pos) || !kWindowField.contains(event.pos)) {
+        OPENMOO2_LOG_DEBUG("ui", "turn summary: closed by click");
         return Transition::pop();
     }
     if (kUpField.contains(event.pos)) {
@@ -185,6 +199,7 @@ Transition TurnSummaryScreen::handle(const InputEvent& event) {
     } else if (const auto row = row_at(event.pos)) {
         chosen_ = *row;
         if (open_row_) {
+            OPENMOO2_LOG_DEBUG("ui", "turn summary: row {} opened", *row);
             return open_row_(*row);
         }
     }

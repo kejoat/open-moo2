@@ -23,6 +23,7 @@ namespace openmoo2::ui {
 void fill_with_plate(render::Framebuffer8& out, const render::Framebuffer8& original, render::Rect to,
                      std::span<const render::Rect> strips, std::int32_t first);
 
+// Places of the fleets screen on a wide canvas.
 struct FleetsLayout {
     std::int32_t width = 640;
     std::int32_t columns = 4;  // of the grid

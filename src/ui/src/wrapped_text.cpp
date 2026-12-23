@@ -12,6 +12,7 @@ namespace {
 // A word may break at code 8 (a soft hyphen of the German texts), with a hyphen; it has no width otherwise (#272).
 constexpr char kSoftHyphen = 8;
 
+// Takes the soft hyphens out of a word.
 std::string without_soft_hyphens(std::string_view word) {
     std::string out;
     for (const char c : word) {
@@ -24,6 +25,7 @@ std::string without_soft_hyphens(std::string_view word) {
 
 }  // namespace
 
+// Breaks a text into lines of a width.
 std::vector<WrappedLine> wrap_text(const render::FontSet& fonts, const render::TextStyle& style, std::string_view text,
                                    std::int32_t width) {
     const render::FontFace& face = fonts.faces[style.font];
@@ -85,6 +87,7 @@ std::vector<WrappedLine> wrap_text(const render::FontSet& fonts, const render::T
     return lines;
 }
 
+// Draws the lines, centred or justified; returns their number.
 std::size_t draw_wrapped_text(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style,
                               render::Point at, std::int32_t width, std::int32_t pitch, std::string_view text,
                               TextAlign align) {
