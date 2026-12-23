@@ -9,6 +9,11 @@ owner hosting servers or chat rooms**. Related: ADR 0008 (hotseat accepted for 1
 integer simulation driven by commands, per-player view), ADR 0003 (C++20, vcpkg, SDL3), ADR 0002 (AGPL-3.0-only +
 commercial licences).
 
+**Decided by the owner (2026-12-23), newer than the proposals below:** one computer decides, a player's or the project's
+server (S46); turns at different times **and** live games are both worked on (S47); players meet with short codes, and the
+project's server passes the data on when no direct connection is possible (S48). Network play belongs to 1.0 at low priority
+(2026-12-15).
+
 ## 1. Terms in short
 
 - **NAT / router:** the home router hides your PC behind one public IP address. Outsiders cannot open a connection to

@@ -31,35 +31,6 @@
 			"why": "All of them were tested and nothing hides the original's content. Your own look at them counts most here."
 		},
 		{
-			"id": "Q14",
-			"when": "later",
-			"issue": 23,
-			"title": "Network play: what comes first?",
-			"asked": "2026-12-15",
-			"about": "Players can take turns at different times, with the turn passed on as a file or through the server, or they can all be online at the same time.",
-			"options": [
-				{ "key": "a", "name": "Turns at different times first", "means": "Much simpler, and it suits a game that takes many evenings. A game may last weeks." },
-				{ "key": "b", "name": "Live games first", "means": "What most people expect of network play, but more work with connections, waiting and players who leave." }
-			],
-			"recommend": "a",
-			"why": "It is usable early, and live play builds on the same parts."
-		},
-		{
-			"id": "Q15",
-			"when": "later",
-			"issue": 23,
-			"title": "Network play: how do two players at home find each other?",
-			"asked": "2026-12-15",
-			"about": "Home routers block incoming connections. Players could type a short code, and a free public service tells both computers their addresses. For an estimated 15 to 30 of 100 pairs this does not work; they need a server that passes the data on.",
-			"options": [
-				{ "key": "a", "name": "Codes, and your server as a fallback", "means": "Works for nearly everybody. Your server carries the data of some games, which is little for a turn-based game." },
-				{ "key": "b", "name": "Only codes", "means": "No load on your server, but some players cannot play together at home." },
-				{ "key": "c", "name": "Always through your server", "means": "Simplest and most reliable. No server, no game." }
-			],
-			"recommend": "a",
-			"why": "Reliable for the players and still usable when the server is away."
-		},
-		{
 			"id": "Q16",
 			"when": "later",
 			"issue": 23,
@@ -217,6 +188,8 @@
 		}
 	],
 	"solved": [
+		{ "id": "S48", "issue": 23, "date": "2026-12-23", "title": "Network play: how two players at home find each other", "decision": "With short codes; the project's server passes the data on when a direct connection does not work.", "effect": "Nearly everybody can play together from home, and most games run without load on the server." },
+		{ "id": "S47", "issue": 23, "date": "2026-12-23", "title": "Network play: turns at different times or live", "decision": "Work on both: turns at different times and live games.", "effect": "Neither kind is put off until later. Both use the same base, in which one computer decides." },
 		{ "id": "S46", "issue": 23, "date": "2026-12-23", "title": "Network play: who calculates the game", "decision": "One computer decides: a player's computer or the project's server calculates, the others send orders and receive what they may see.", "effect": "Cheating is hard and small differences between computers do no harm. The host must stay online." },
 		{ "id": "S45", "issue": 164, "date": "2026-12-23", "title": "Two more comforts for the map and the colonies list", "decision": "Both: scrolling the map at the edge of the window, as a setting that is off at first, and sorting the colonies list by morale, growth, distance and owner as well.", "effect": "Large empires in the Remake are easier to manage. The original's sorting stays. Classic has neither." },
 		{ "id": "S44", "issue": 163, "date": "2026-12-23", "title": "Size of a larger galaxy", "decision": "Fixed steps, for example normal, one and a half, double and triple.", "effect": "The Remake's switch for twice the stars becomes a choice of a few sizes, each of them tested. Classic keeps the original's sizes." },
