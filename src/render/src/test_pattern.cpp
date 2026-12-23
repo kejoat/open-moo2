@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// A picture without game data to check palette, scaling and sharpness.
 #include "openmoo2/render/test_pattern.hpp"
 
 #include <algorithm>

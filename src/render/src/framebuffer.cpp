@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The canvas of palette indices the game draws on, and its conversion to the colours shown.
 #include "openmoo2/render/framebuffer.hpp"
 
 #include <algorithm>
@@ -13,6 +14,7 @@
 namespace openmoo2::render {
 namespace {
 
+// Number of pixels; a size outside the limits is logged and throws.
 std::size_t checked_area(Size size) {
     if (size.w < 0 || size.h < 0 || size.w > kMaxFramebufferSide || size.h > kMaxFramebufferSide) {
         OPENMOO2_LOG_ERROR("render", "invalid framebuffer size {}x{} (allowed 0..{} per side)", size.w, size.h,
@@ -31,6 +33,9 @@ Framebuffer8::Framebuffer8(Size size, std::uint8_t fill_index) {
 
 void Framebuffer8::resize(Size size, std::uint8_t fill_index) {
     const std::size_t area = checked_area(size);
+    if (size != size_) {
+        OPENMOO2_LOG_TRACE("render", "framebuffer is now {}x{}", size.w, size.h);
+    }
     size_ = size;
     pixels_.assign(area, fill_index);
 }
@@ -120,6 +125,7 @@ Lut make_lut(const formats::Palette& palette) noexcept {
 }  // namespace
 
 void to_rgba32(const Framebuffer8& src, const formats::Palette& palette, Rgba32Image& dst) {
+    // Each index becomes its palette colour, four bytes per pixel.
     const Lut lut = make_lut(palette);
     dst.size = src.size();
     const auto in = src.pixels();
@@ -132,6 +138,7 @@ void to_rgba32(const Framebuffer8& src, const formats::Palette& palette, Rgba32I
 }
 
 void draw_surround(Rgba32Image& picture, const Rgba32Image& surround, Rect hole, std::int32_t level) noexcept {
+    // Outside the hole the other picture shows, dimmed to level/10; pictures of unequal size change nothing.
     if (surround.size != picture.size || surround.bytes.size() != picture.bytes.size()) {
         return;
     }

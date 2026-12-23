@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// What the old-monitor look may show at a size, the glow's grid, and the guard that switches it down when too slow.
 #include "openmoo2/render/monitor_look.hpp"
 
 #include <algorithm>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::render {
 
 MonitorValues monitor_values_for(MonitorValues wanted, std::int32_t shown_w, std::int32_t canvas_w,
                                  bool cheap) noexcept {
+    // Scan lines need twice the canvas size on screen, stripes three times; the cheap look drops stripes and curve.
     const std::int64_t shown = std::int64_t{std::max(shown_w, 0)} * 100;
     const std::int64_t canvas = std::max(canvas_w, 1);
     if (shown < canvas * 199) {  // below 2 (a hundredth of play)
@@ -41,6 +45,7 @@ void MonitorWatchdog::reset(bool cheap) noexcept {
 }
 
 MonitorWatchdog::Action MonitorWatchdog::feed(std::int64_t frame_us) noexcept {
+    // Frames of more than a quarter second are pauses; the first ones only warm up; then the mean of a window counts.
     if (budget_us_ <= 0 || frame_us < 0 || frame_us > 250'000) {
         return Action::none;
     }
@@ -58,6 +63,8 @@ MonitorWatchdog::Action MonitorWatchdog::feed(std::int64_t frame_us) noexcept {
     if (last_mean_us_ <= budget_us_) {
         return Action::none;
     }
+    OPENMOO2_LOG_DEBUG("render", "monitor look too slow: mean frame {} us, budget {} us: {}", last_mean_us_, budget_us_,
+                       cheap_ ? "off" : "cheaper");
     return cheap_ ? Action::switch_off : Action::go_cheap;
 }
 

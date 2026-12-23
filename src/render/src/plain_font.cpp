@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Our own small font, for text that needs no game data.
 #include "openmoo2/render/plain_font.hpp"
 
 #include <algorithm>
@@ -141,6 +142,7 @@ Glyph tailed_glyph(char c) {
     }
 }
 
+// A code's glyph: from the table, a letter with a tail, one of ours, or the question mark.
 Glyph ascii_glyph(unsigned code) {
     if (const char c = static_cast<char>(code); c == 'g' || c == 'j' || c == 'p' || c == 'q' || c == 'y') {
         return tailed_glyph(c);
@@ -203,6 +205,7 @@ char32_t next_code_point(std::string_view s, std::size_t& i) noexcept {
     return c;
 }
 
+// Letters of a UTF-8 text.
 std::size_t letter_count(std::string_view s) noexcept {
     std::size_t n = 0;
     for (std::size_t i = 0; i < s.size();) {
@@ -243,6 +246,7 @@ std::int32_t draw_plain_text(Framebuffer8& fb, Point at, std::string_view utf8, 
     return x == at.x ? 0 : x - at.x - scale;
 }
 
+// Cuts the middle out of a text that is too wide and puts three dots there.
 std::string plain_ellipsis_middle(std::string_view utf8, std::int32_t width, std::int32_t scale) {
     if (plain_text_width(utf8, scale) <= width) {
         return std::string{utf8};
@@ -268,6 +272,7 @@ std::string plain_ellipsis_middle(std::string_view utf8, std::int32_t width, std
     return out;
 }
 
+// Breaks at blanks and line ends; a word longer than a line is cut.
 std::vector<std::string> plain_wrap(std::string_view utf8, std::int32_t width, std::int32_t scale) {
     std::vector<std::string> lines;
     const std::size_t per_line = static_cast<std::size_t>(std::max<std::int32_t>(width / (kPlainAdvance * scale), 1));

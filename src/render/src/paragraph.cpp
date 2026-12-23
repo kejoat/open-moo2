@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Paragraphs as the original sets them: colour and align codes, tabs, line breaks and squeezing into a box.
 #include "openmoo2/render/paragraph.hpp"
 
 #include <algorithm>
@@ -8,6 +9,7 @@
 namespace openmoo2::render {
 namespace {
 
+// Control codes in a text, and the narrowest spacing squeezing goes to.
 constexpr char kSoftHyphen = 8;  // a word may break here, with a hyphen
 constexpr char kAlignCode = 26;
 constexpr char kColourCode = 27;
@@ -15,12 +17,14 @@ constexpr std::int32_t kMinSqueezeSpacing = 2;
 
 constexpr char kTab = 9;
 
+// One character of the line being built.
 struct Cell {
     char ch = 0;
     std::uint8_t set = 0;
     std::int32_t stop = 0;  // of a tab: where the next character goes
 };
 
+// Pen move of a character and the style's letter spacing.
 std::int32_t advance_of(const FontFace& face, std::int32_t hspace, char c) noexcept {
     return c == kSoftHyphen ? 0 : face.advance[static_cast<std::uint8_t>(c)] + hspace;
 }
@@ -69,6 +73,7 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
     bool right_mode = false;
     std::uint8_t set = 0;
 
+    // Closes the current line: the left part as runs, the right part placed against the right edge.
     const auto finish_line = [&](bool hyphenated = false) {
         std::erase_if(left, [](const Cell& c) { return c.ch == kSoftHyphen; });
         ParagraphLine line;
@@ -92,6 +97,7 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
         right_mode = false;
     };
 
+    // Codes first, then the character goes on the line or starts the next one.
     for (std::size_t i = 0; i < text.size(); ++i) {
         const char c = text[i];
         if (c == kColourCode || c == kAlignCode) {
@@ -171,6 +177,7 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
 
 ParagraphLayout fitted_paragraph(const FontSet& fonts, const ParagraphStyle& style, std::string_view text,
                                  std::int32_t width) {
+    // Set once, then again as narrow as the widest line.
     ParagraphLayout layout = layout_paragraph(fonts, style, text, width);
     const FontFace& face = fonts.faces[std::min<std::size_t>(style.font, formats::kFontCount - 1)];
     const std::int32_t hsp = hspace_of(face, style);
@@ -189,6 +196,7 @@ ParagraphLayout fitted_paragraph(const FontSet& fonts, const ParagraphStyle& sty
 
 ParagraphLayout squeeze_paragraph(const FontSet& fonts, const ParagraphStyle& style, std::string_view text,
                                   std::int32_t width, std::int32_t max_height) {
+    // Tighter spacing, then smaller fonts, until the height fits.
     ParagraphStyle s = style;
     ParagraphLayout layout = layout_paragraph(fonts, s, text, width);
     while (layout.height() > max_height) {
