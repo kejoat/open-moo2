@@ -978,4 +978,10 @@ void ColonyScreen::draw(Surface& surface) {
     }
 }
 
+void ColonyScreen::draw_over_held(Surface& surface) {
+    if (art_ && art_->panel && frame_.carrying && frame_.pointer && !covered_ && !art_->panel->carried.empty()) {
+        draw_colony_carried(surface, *art_->panel, *frame_.pointer);
+    }
+}
+
 }  // namespace openmoo2::ui

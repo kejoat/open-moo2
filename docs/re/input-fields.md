@@ -123,6 +123,7 @@ Rectangles as x, y, width x height.
 
 ## In the remake
 
+Colonists in hand hang over a lit button (*verified* on the colony screen, the colonies list and the box that sends them; `Screen::draw_over_held`).
 `Screen::held_buttons()` names the buttons of a screen with their pressed pictures; `ScreenStack` holds a click on one of them back until the mouse
 button is let go and draws the picture on top. Both modes use it, on wide canvases too (`make_wide_part` widens the pictures of the map's bar like the bar).
 Rows and lines without a picture are held too (colonies list, leader panels, star box, information screen, summary box, and the lists
