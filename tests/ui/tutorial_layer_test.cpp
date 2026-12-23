@@ -13,6 +13,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/races_screen.hpp"
 
 using namespace openmoo2;
 
@@ -145,6 +146,18 @@ TEST_CASE("tutorial box: on a tall colony screen it leaves the same parts free",
             REQUIRE(frame);
             CHECK(render::intersect(*frame, keep.box[0]) == *frame);  // in the panel
             check_places(frame, keep, picture, 2);
+        }
+    }
+}
+
+TEST_CASE("tutorial box: the race relations stay free on more rows (#505)", "[ui][tutorial][tall]") {
+    for (const render::Size size : {render::Size{640, 525}, {960, 540}, {960, 600}, {1280, 600}}) {
+        const std::int32_t down = size.h - 480;
+        for (std::size_t rows = 1; rows <= 6; ++rows) {
+            CAPTURE(size.w, size.h, rows);
+            const ui::TutorialKeep keep = ui::tutorial_keep_free("races", {.rows = rows}, size);
+            CHECK(keep.box.back().y == ui::kRacesButtons.front().y + down);
+            check_places(std::nullopt, keep, size, 2);
         }
     }
 }

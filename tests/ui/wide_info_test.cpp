@@ -352,3 +352,229 @@ TEST_CASE("width change: race relations", "[ui][wide]") {
     races->background = columns();
     test::check_width_change([&] { return std::make_unique<ui::RacesScreen>(sim::RacesView{}, races); });
 }
+
+// ---- more than 480 rows (#505, docs/design/tall-screens.md) ----
+
+namespace {
+
+constexpr std::array<std::int32_t, 7> kHeights{480, 525, 526, 533, 540, 600, 720};
+
+// Every page of the information screen with pictures for its buttons.
+std::shared_ptr<ui::InfoArt> drawn_info_art() {
+    const auto art = info_art();
+    for (auto& button : art->page_buttons) {
+        button = {picture(160, 24), picture(160, 24)};
+    }
+    for (auto& button : art->graph_buttons) {
+        button = {picture(50, 18), picture(50, 18)};
+    }
+    art->background = columns();
+    art->fonts = std::make_shared<render::FontSet>();
+    art->technology.fonts = art->fonts;
+    return art;
+}
+
+}  // namespace
+
+TEST_CASE("tall information: 480 rows are the places of today", "[ui][info][tall]") {
+    for (const std::int32_t w : {640, 854, 960, 1280}) {
+        CHECK(ui::InfoPlaces::for_canvas({w, 480}) == ui::InfoPlaces::for_width(w));
+        CHECK(ui::TechnologyPlaces::for_canvas({w, 480}, 5) == ui::TechnologyPlaces::for_width(w, 5));
+        CHECK(ui::RacesPlaces::for_canvas({w, 480}) == ui::RacesPlaces::for_width(w));
+        for (const std::int32_t h : kHeights) {
+            CAPTURE(w, h);
+            const auto p = ui::InfoPlaces::for_canvas({w, h});
+            CHECK(p.card_step() >= 183);
+            CHECK(60 + p.card_rows() * p.card_step() - 13 <= 413 + p.down());
+            CHECK(p.card_rows() == (h == 720 && p.card_columns() < 4 ? 3 : 2));
+        }
+    }
+}
+
+TEST_CASE("tall race report: a page of the list is longer, tabs and arrows stand lower", "[ui][report][tall]") {
+    CHECK(ui::page_report_groups({15, 15, 15}).pages == 3);
+    CHECK(ui::page_report_groups({15, 15, 15}, 88).pages == 3);
+    CHECK(ui::page_report_groups({15, 15, 15}, 89).pages == 2);
+    auto art = std::make_shared<ui::ReportArt>();
+    art->lists[0] = std::vector<ui::ReportListGroup>(20);
+    for (ui::ReportListGroup& g : art->lists[0]) {
+        g.entries.resize(3);  // 61 rows each: five on a page of the original
+    }
+    for (auto& tab : art->tabs) {
+        tab = {picture(50, 18), picture(50, 18)};
+    }
+    art->return_pressed = picture(106, 47);
+    for (const std::int32_t h : kHeights) {
+        CAPTURE(h);
+        const std::int32_t down = h - 480;
+        ui::ReportScreen screen(sim::ReportView{}, art);
+        screen.set_canvas({640, h});
+        openmoo2::test::walk_held(screen);
+        const int groups = (345 + down) / 61;
+        // The last entry of the last group on the page.
+        screen.handle(move(240, 64 + 61 * (groups - 1) + 16 + 2 * 13 + 5));
+        CHECK(screen.state().chosen[0] == 3 * groups - 1);
+        screen.handle(click(415, 400 + down));
+        CHECK(screen.state().page[0] == 2);
+        CHECK(screen.state().chosen[0] == 3 * groups);
+        screen.handle(click(415, 70));
+        CHECK(screen.state().page[0] == 1);
+        screen.handle(click(320, 430 + down));
+        CHECK(screen.state().tab == 1);
+        CHECK(screen.help().record_at({639, h - 1}).has_value());
+        CHECK(screen.handle(click(580, 450 + down)).kind == ui::Transition::Kind::pop);
+    }
+}
+
+TEST_CASE("tall information: clicks and the pointer follow the longer pages", "[ui][info][tall]") {
+    for (const std::int32_t h : kHeights) {
+        CAPTURE(h);
+        const std::int32_t down = h - 480;
+        sim::InfoView view;
+        view.stat_empires.resize(8);
+        const auto on = [&](ui::InfoPage page) {
+            view.page = static_cast<std::size_t>(page);
+            auto art = drawn_info_art();
+            art->reference.categories[0].entries.assign(100, entry(0, 0));
+            auto screen = std::make_unique<ui::InfoScreen>(view, art);
+            screen->set_canvas({640, 600});  // the lists are cut anew for another size only
+            screen->set_canvas({640, h});
+            openmoo2::test::walk_held(*screen);
+            return screen;
+        };
+        const auto races = on(ui::InfoPage::races);
+        CHECK(races->state().places.cards() == (h == 720 ? 6U : 4U));
+        races->handle(click(410, 438 + down));
+        CHECK(races->state().race_page == 1);
+        CHECK(races->handle(click(580, 448 + down)).kind == ui::Transition::Kind::pop);
+
+        const auto history = on(ui::InfoPage::history);
+        const bool was = history->state().graphs[0];
+        history->handle(click(240, 430 + down));
+        CHECK(history->state().graphs[0] != was);
+
+        view.page = static_cast<std::size_t>(ui::InfoPage::summary);
+        ui::InfoScreen summary(view, info_art());  // without fonts the two messages keep their pages
+        summary.set_canvas({640, h});
+        summary.handle(click(596, 401 + down));
+        CHECK(summary.state().summary_page == 1);
+        summary.handle(click(596, 90));
+        CHECK(summary.state().summary_page == 0);
+
+        const auto reference = on(ui::InfoPage::reference);
+        reference->handle(click(230, 105));
+        REQUIRE(reference->state().category == 0);
+        const auto rows = static_cast<std::size_t>((314 + down) / 17);
+        reference->handle(move(230, 96 + 17 * static_cast<std::int32_t>(rows - 1) + 5));
+        CHECK(reference->state().chosen_entry == rows - 1);
+        reference->handle(click(403, 400 + down));
+        CHECK(reference->state().category_page == 1);
+        CHECK(reference->state().chosen_entry == rows);
+        reference->handle(click(390, 430 + down));
+        CHECK(reference->state().category == -1);
+        CHECK(reference->help().record_at({300, h - 1}) == reference->help().record_at({300, 100}));
+        CHECK(reference->help().record_at({100, h - 1}) == reference->help().record_at({100, 300}));
+    }
+}
+
+TEST_CASE("tall races: every field moves with its plate", "[ui][races][tall]") {
+    auto art = std::make_shared<ui::RacesArt>();
+    for (auto& panel : art->mode_buttons) {
+        panel = {{{picture(75, 13), nullptr}, {picture(72, 14), nullptr}, {picture(40, 13), nullptr}}};
+    }
+    for (auto& button : art->chosen_buttons) {
+        button = picture(87, 17);
+    }
+    art->return_pressed = picture(73, 18);
+    sim::RacesView view;
+    for (std::uint8_t k = 0; k < 7; ++k) {
+        sim::RaceRow row;
+        row.empire = k;
+        row.contact = true;
+        view.rows.push_back(row);
+    }
+    for (const std::int32_t h : {480, 525, 526, 533, 540, 600}) {
+        CAPTURE(h);
+        const std::int32_t down = h - 480;
+        ui::RacesScreen screen(view, art);
+        screen.set_canvas({960, h});
+        openmoo2::test::walk_held(screen);
+        int met = -1;
+        screen.set_report_handler([&](const sim::RaceRow& row) {
+            met = row.empire;
+            return ui::Transition::stay();
+        });
+        std::pair<int, int> spies{-1, -1};
+        screen.set_spy_mode_handler([&](std::uint8_t empire, std::uint8_t mode) { spies = {int{empire}, int{mode}}; });
+        const ui::RacesPlaces& p = screen.state().places;
+        std::int32_t end = 44;
+        for (std::size_t k = 0; k < 7; ++k) {
+            const render::Rect field = ui::races_field_rect(k, p);
+            CHECK(field.y >= (k == 4 ? 44 : end));  // no plate reaches into the next one
+            end = field.y + field.h;
+            CHECK(end <= h - 20);
+            const std::int32_t row = down * static_cast<std::int32_t>(k % 4) / 3;
+            const bool left = k < 4;
+            screen.handle(move(left ? 108 : 531 + p.extra(), ui::races_portrait_rect(k, p).y + 50));
+            CHECK(screen.state().hover == static_cast<int>(k));
+            screen.handle(click(440 + p.half(), 430 + down));
+            REQUIRE(screen.state().mode == ui::RacesMode::report);
+            const render::Rect portrait = ui::races_portrait_rect(k, p);
+            screen.handle(click(portrait.x + 5, portrait.y + 80));
+            CHECK(met == static_cast<int>(k));
+            const std::int32_t strip = std::array{126, 233, 338, 445}[k % 4] + row + 5;
+            screen.handle(click((left ? 125 : 337) + p.mode_x(k, 0), strip));
+            CHECK(spies == std::pair{static_cast<int>(k), 0});
+        }
+        const ui::ScreenHelp tall = screen.help();
+        const ui::ScreenHelp before = ui::RacesPlaces::for_width(960).help();
+        if (down == 0) {
+            CHECK(tall.areas == before.areas);
+        }
+        CHECK(tall.record_at({959, h - 1}) == before.record_at({959, 479}));
+        CHECK(tall.record_at({430 + p.half(), 450 + down}) == before.record_at({430 + p.half(), 450}));
+        CHECK(tall.record_at({500 + p.half(), 372 + down}) == before.record_at({500 + p.half(), 372}));
+        CHECK(screen.handle(click(570 + p.extra(), 442 + down)).kind == ui::Transition::Kind::pop);
+    }
+}
+
+TEST_CASE("tall information, report and races: the frames are continued, their ends stay", "[ui][info][races][tall]") {
+    const auto original = columns();
+    for (const std::int32_t w : {640, 854, 960, 1280}) {
+        for (const std::int32_t h : kHeights) {
+            CAPTURE(w, h);
+            for (const ui::InfoFrame frame : {ui::InfoFrame::information, ui::InfoFrame::report}) {
+                const render::Sprite wide = ui::make_wide_info_background(*original, {w, 480}, frame);
+                const render::Sprite tall = ui::make_wide_info_background(*original, {w, h}, frame);
+                CHECK(test::tall_faults(wide, tall, 100, 80) == 0);
+            }
+            const render::Sprite wide =
+                ui::make_wide_races_background(*original, ui::RacesPlaces::for_canvas({w, 480}));
+            const render::Sprite tall = ui::make_wide_races_background(*original, ui::RacesPlaces::for_canvas({w, h}));
+            CHECK(test::tall_faults(wide, tall, 140, 115) == 0);
+        }
+    }
+}
+
+TEST_CASE("height change: information, report and races", "[ui][tall]") {
+    for (const ui::InfoPage page : {ui::InfoPage::history, ui::InfoPage::technology, ui::InfoPage::races,
+                                    ui::InfoPage::summary, ui::InfoPage::reference}) {
+        sim::InfoView view;
+        view.page = static_cast<std::size_t>(page);
+        view.stat_empires.resize(5);
+        const auto art = drawn_info_art();
+        test::check_height_change([&] { return std::make_unique<ui::InfoScreen>(view, art); }, ui::kInfoLargest);
+    }
+    auto report = std::make_shared<ui::ReportArt>();
+    report->lists[0] = five_pages();
+    report->background = test::patterned_painting();
+    for (auto& tab : report->tabs) {
+        tab = {picture(50, 18), picture(50, 18)};
+    }
+    test::check_height_change([&] { return std::make_unique<ui::ReportScreen>(sim::ReportView{}, report); },
+                              ui::kInfoLargest);
+    auto races = std::make_shared<ui::RacesArt>();
+    races->background = columns();
+    test::check_height_change([&] { return std::make_unique<ui::RacesScreen>(sim::RacesView{}, races); },
+                              ui::kRacesLargest);
+}

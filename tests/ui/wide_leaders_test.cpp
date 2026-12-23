@@ -588,3 +588,168 @@ TEST_CASE("wide leaders: names stand on the map without touching a star, an icon
 TEST_CASE("width change: the leaders screen", "[ui][wide]") {
     test::check_width_change([] { return std::make_unique<ui::LeadersScreen>(view_of(100), art()); });
 }
+
+// ---- more than 480 rows (#505, docs/design/tall-screens.md) ----
+
+namespace {
+
+constexpr std::array<std::int32_t, 6> kHeights{480, 525, 526, 533, 540, 600};
+
+}  // namespace
+
+TEST_CASE("tall leaders: 480 rows are the layout of today, new rows are shared without a rest", "[ui][leaders][tall]") {
+    for (const std::int32_t width : kWidths) {
+        for (std::size_t page = 0; page < 2; ++page) {
+            ui::LeadersLayout today = ui::LeadersLayout::for_width(width, true);
+            today.page = page;
+            CHECK(ui::LeadersLayout::for_canvas({width, 480}, true, page) == today);
+            for (std::int32_t height = 480; height <= 600; ++height) {
+                CAPTURE(width, height, page);
+                const auto l = ui::LeadersLayout::for_canvas({width, height}, true, page);
+                const std::int32_t down = height - 480;
+                for (const auto& rows : {l.left_inserts(), l.right_inserts()}) {
+                    std::int32_t sum = 0;
+                    for (const ui::RowInsert& i : rows) {
+                        REQUIRE(i.count >= 0);
+                        sum += i.count;
+                    }
+                    REQUIRE(sum == down);
+                }
+                // The places of the four leaders follow each other down to the end of the plate.
+                std::int32_t next = ui::kLeaderPanelTop;
+                for (std::size_t s = 0; s < 4; ++s) {
+                    REQUIRE(l.leader_field(s).y == next);
+                    REQUIRE(l.portrait_field(s).y == next);
+                    next += l.leader_field(s).h;
+                }
+                REQUIRE(next == 470 + down);
+                const render::Rect map = l.map().box;
+                REQUIRE(map.y == ui::kLeaderMapBox.y + l.upper());
+                REQUIRE(map.y + map.h == ui::kLeaderMapBox.y + ui::kLeaderMapBox.h + down);
+                if (page == 0) {
+                    REQUIRE(l.cell_at(l.ships() - 1).y + 60 == ui::kLeaderGridAt.y + 180 + l.upper());
+                }
+            }
+        }
+    }
+    CHECK(ui::LeadersLayout::for_canvas({960, 540}, false, 0).grid_rows() == 4);
+    CHECK(ui::LeadersLayout::for_canvas({960, 600}, false, 0).grid_rows() == 5);
+    CHECK(ui::LeadersLayout::for_canvas({960, 526}, false, 0).grid_rows() == 3);
+}
+
+TEST_CASE("tall leaders: ships, bars and buttons are clicked where they are drawn", "[ui][leaders][tall]") {
+    for (const std::int32_t height : kHeights) {
+        for (const std::int32_t width : {640, 960}) {
+            CAPTURE(width, height);
+            auto owned = std::make_unique<ui::LeadersScreen>(view_of(100), art());
+            ui::LeadersScreen& screen = *owned;
+            openmoo2::test::walk_held(screen);
+            ui::ScreenStack stack;
+            stack.set_canvas({width, height});
+            stack.push(std::move(owned));
+            const std::int32_t dx = width - 640;
+            const std::int32_t down = height - 480;
+            click(stack, press({ui::kLeaderShipTabAt.x + screen.layout().rows_growth + 5, 20}));
+            REQUIRE(screen.state().page == 0);
+            const ui::LeadersLayout l = screen.layout();
+            const std::int32_t upper = l.upper();
+            CHECK(upper == down / 60 * 60);
+            ui::Surface s;
+            stack.draw(s);
+            REQUIRE(s.pixels().size() == render::Size{width, height});
+            CHECK(first_of(s, 450 + down, kDullHire) == ui::kLeaderHireAt.x + l.rows_growth);
+            for (std::int32_t cell = 0; cell < l.ships(); ++cell) {
+                const render::Point at = l.cell_at(cell);
+                CHECK(s.pixels().at({at.x + 29, at.y + 30}) == kShip);
+                stack.handle(move({at.x + 5, at.y + 5}));
+                CHECK(screen.state().hover_ship == cell);
+            }
+            // The bar's picture reaches down the longer track; its end shows the last row.
+            CHECK(first_of(s, 165 + upper, kThumb) == ui::kLeaderScrollBar.x + dx);
+            const std::int32_t last = l.rows_of(100) - l.grid_rows();
+            stack.handle(press({ui::kLeaderBarField.x + dx + 5, 166 + upper}));
+            CHECK(screen.state().first_row == last);
+            stack.handle(move({ui::kLeaderBarField.x + dx + 5, 45}));
+            CHECK(screen.state().first_row == 0);
+            click(stack, press({ui::kLeaderScrollDownAt.x + dx + 3, ui::kLeaderScrollDownAt.y + upper + 5}));
+            CHECK(screen.state().first_row == 1);
+            // Below a leader's own rows its place goes on.
+            const std::int32_t end = l.leader_field(1).y;
+            stack.handle(move({150, end - 1}));
+            CHECK(screen.state().hover == 0);
+            stack.handle(move({150, end}));
+            CHECK(screen.state().hover == 1);
+            click(stack, press({ui::kLeaderReturnAt.x + dx + 5, 450 + down}));
+            CHECK(stack.empty());
+        }
+    }
+}
+
+TEST_CASE("tall leaders: stars, arrows and the list of posts of the colony page", "[ui][leaders][tall]") {
+    for (const std::int32_t height : kHeights) {
+        CAPTURE(height);
+        ui::LeadersScreen screen(view_with_posts(30), art());
+        screen.set_canvas({960, height});
+        const ui::LeadersLayout l = screen.layout();
+        CHECK(l.upper() == (height - 480) / 2);
+        ui::Surface s;
+        s.set_size({960, height});
+        screen.draw(s);
+        const render::Point third = ui::leaders_star_at(screen.view(), 2, l);
+        CHECK(s.pixels().at(third) == kStar);
+        screen.handle(press(third));
+        CHECK(screen.state().star == 2);
+        screen.handle(press({ui::kLeaderNextAt.x + l.right() + 5, ui::kLeaderNextAt.y + l.upper() + 5}));
+        CHECK(screen.state().star == 3);
+        screen.handle(press({ui::kLeaderPrevAt.x + l.rows_growth + 5, ui::kLeaderPrevAt.y + l.upper() + 5}));
+        CHECK(screen.state().star == 2);
+
+        const std::vector<std::int16_t> order = ui::leader_posts(screen.view());
+        const ui::PostsPlaces places = ui::posts_places(l, order.size());
+        CHECK(places.visible == (154 + l.upper()) / places.pitch);
+        const render::Rect row = places.row(places.visible - 1);
+        CHECK(row.y + row.h <= l.posts_box().y + l.posts_box().h);
+        screen.handle(move({row.x + 5, row.y + 5}));
+        CHECK(screen.state().scanned == order[static_cast<std::size_t>(places.visible - 1)]);
+        screen.handle(press({ui::kLeaderBarField.x + l.right() + 5, 166 + l.upper()}));
+        CHECK(screen.state().first_post == 30 - places.visible);
+    }
+}
+
+TEST_CASE("tall leaders: the help areas move and grow with what they explain", "[ui][leaders][tall]") {
+    const std::array<int, 4> skills{1, 0, 1, 2};
+    for (const std::int32_t height : kHeights) {
+        for (const std::size_t page : {0U, 1U}) {
+            CAPTURE(height, page);
+            const auto l = ui::LeadersLayout::for_canvas({960, height}, false, page);
+            const auto today = ui::LeadersLayout::for_canvas({960, 480}, false, page);
+            const ui::ScreenHelp help = l.help(page == 0, skills, 3);
+            const ui::ScreenHelp before = today.help(page == 0, skills, 3);
+            const std::int32_t down = height - 480;
+            if (down == 0) {
+                CHECK(help.areas == before.areas);
+            }
+            const std::int32_t x = 295 + l.rows_growth;
+            const std::size_t leader = page == 0 ? 328 : 316;
+            for (std::size_t s = 0; s < 4; ++s) {
+                const render::Rect field = l.leader_field(s);
+                CHECK(help.record_at({x, field.y + field.h - 3}) == leader);
+            }
+            CHECK(help.record_at({466 + l.middle(), 215 + l.upper()}) == before.record_at({466 + l.middle(), 215}));
+            CHECK(help.record_at({466 + l.middle(), 403 + down}) == (page == 0 ? 332U : 321U));
+            CHECK(help.record_at({466 + l.middle(), 420 + down}) == 322U);
+            for (const std::int32_t button : {310 + l.rows_growth, 475 + l.rows_growth, 560 + l.extra()}) {
+                REQUIRE(before.record_at({button, 450}).has_value());
+                CHECK(help.record_at({button, 450 + down}) == before.record_at({button, 450}));
+            }
+            for (std::int32_t cell = 3; page == 0 && cell < l.ships(); ++cell) {
+                CHECK(help.record_at({l.cell_at(cell).x + 28, l.cell_at(cell).y + 28}) == 333U);
+            }
+        }
+    }
+}
+
+TEST_CASE("height change: the leaders screen", "[ui][tall]") {
+    openmoo2::test::check_height_change([] { return std::make_unique<ui::LeadersScreen>(view_of(100), art()); },
+                                        ui::kLeadersLargest);
+}

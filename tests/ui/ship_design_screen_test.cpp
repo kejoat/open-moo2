@@ -541,3 +541,78 @@ TEST_CASE("width change: the ship design screen", "[ui][wide]") {
     painted->background = test::patterned_painting();
     test::check_width_change([&] { return std::make_unique<ui::ShipDesignScreen>(editor(), painted); });
 }
+
+// ---- more than 480 rows (#505, docs/design/tall-screens.md) ----
+
+TEST_CASE("tall ship design: clicks, boxes and help follow the layout", "[ui][ship_design][tall]") {
+    for (const std::int32_t h : {480, 525, 526, 533, 540, 600, 720}) {
+        CAPTURE(h);
+        const std::int32_t down = h - 480;
+        CHECK(ui::DesignPlaces::for_canvas({960, 480}) == ui::DesignPlaces::for_width(960));
+        auto s = make();
+        s.set_canvas({960, h});
+        const auto& p = s.places();
+        const std::int32_t e = 320;
+        click(s, 24, 173);  // the count button keeps its place
+        CHECK(s.design().spec().weapons[0].count == 2);
+        // Under the last row of the weapons nothing answers, the systems begin half of the new rows lower.
+        click(s, 300, 318 + down / 2);
+        CHECK(s.special_box() == nullptr);
+        CHECK(s.weapon_box() == nullptr);
+        click(s, 300, 325 + down / 2);
+        REQUIRE(s.special_box() != nullptr);
+        s.handle(key(ui::Key::escape));
+
+        auto today = make();
+        today.set_canvas({960, 480});
+        const auto same = [&](render::Point at, std::int32_t lower) {
+            CAPTURE(at.x, at.y);
+            CHECK(today.help().record_at(at).has_value());
+            CHECK(s.help().record_at({at.x, at.y + lower}) == today.help().record_at(at));
+        };
+        same({20, 20}, 0);
+        same({500, 200}, 0);
+        same({500, 280}, down / 2);
+        same({500, 380}, down / 2);
+        same({500, 428}, down);
+        for (const std::int32_t x : {30, 240, 371 + p.clear_x(), 470 + p.cancel_x(), 560 + p.build_x()}) {
+            same({x, 450}, down);
+        }
+        for (auto* screen : {&today, &s}) {
+            click(*screen, 100, 176);
+            REQUIRE(screen->weapon_box() != nullptr);
+        }
+        same({152 + e / 2, 273}, down / 2);
+        same({0, 470}, down);
+        same({959, 5}, 0);
+        click(s, e / 2 + 152, 273 + down / 2);  // a filter of the box in the middle
+        REQUIRE(s.weapon_box() != nullptr);
+        click(s, e / 2 - 1, 240 + down / 2);
+        CHECK(s.weapon_box() == nullptr);
+        CHECK(s.click_sound({461 + p.cancel_x(), 443 + down}) == ui::ClickSound::button);
+        CHECK(s.click_sound({461 + p.cancel_x(), 442 + down}) == ui::ClickSound::none);
+        CHECK(click(s, 374 + p.clear_x(), 450 + down) == Kind::stay);
+        CHECK(s.design().spec().weapons[0].weapon == 0);
+    }
+}
+
+TEST_CASE("tall ship design: the background is continued, its ends stay", "[ui][ship_design][tall]") {
+    const auto original = test::patterned_painting();
+    for (const std::int32_t w : {640, 854, 960, 1280}) {
+        const render::Sprite wide = ui::make_wide_design_background(*original, ui::DesignPlaces::for_canvas({w, 480}));
+        for (const std::int32_t h : {480, 525, 526, 533, 540, 600, 720}) {
+            CAPTURE(w, h);
+            const render::Sprite tall =
+                ui::make_wide_design_background(*original, ui::DesignPlaces::for_canvas({w, h}));
+            CHECK(tall.size == render::Size{w, h});
+            CHECK(test::tall_faults(wide, tall, 260, 60) == 0);
+        }
+    }
+}
+
+TEST_CASE("height change: the ship design screen", "[ui][tall]") {
+    auto painted = std::make_shared<ui::ShipDesignArt>();
+    painted->background = test::patterned_painting();
+    test::check_height_change([&] { return std::make_unique<ui::ShipDesignScreen>(editor(), painted); },
+                              ui::kDesignLargest);
+}

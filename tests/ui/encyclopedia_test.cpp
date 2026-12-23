@@ -206,3 +206,37 @@ TEST_CASE("width change: the encyclopedia and the technology tree", "[ui][wide]"
                                                     std::function<ui::Transition(std::size_t)>{});
     });
 }
+
+TEST_CASE("tall encyclopedia and tree: more rows show more lines, all parts stay inside (#505)", "[ui][book][tall]") {
+    const auto today = ui::encyclopedia_layout({960, 480});
+    const auto tree = ui::tree_layout({960, 480}, 8);
+    for (std::int32_t height = 480; height <= 720; ++height) {
+        CAPTURE(height);
+        const std::int32_t down = height - 480;
+        const auto l = ui::encyclopedia_layout({960, height});
+        REQUIRE(l.panel.rect().y + l.panel.rect().h == today.panel.rect().y + today.panel.rect().h + down);
+        REQUIRE(l.back.y == today.back.y + down);
+        REQUIRE(l.list_rows >= today.list_rows + static_cast<std::size_t>(down / ui::kBookRow));
+        REQUIRE(l.page_rows >= today.page_rows + static_cast<std::size_t>(down / ui::kBookLine));
+        REQUIRE(l.list.y + l.list.h <= l.back.y);
+        REQUIRE(l.page.y + l.page.h <= l.back.y);
+        REQUIRE(l.page_bar.h == l.page.h);
+        const auto t = ui::tree_layout({960, height}, 8);
+        REQUIRE(t.close.y == tree.close.y + down);
+        REQUIRE(t.legend.y == tree.legend.y + down);
+        REQUIRE(t.rows >= tree.rows + static_cast<std::size_t>(down / ui::kTreeLine));
+        REQUIRE(t.body.y + t.body.h <= t.legend.y);
+        REQUIRE(t.bar.h == t.body.h);
+    }
+}
+
+TEST_CASE("height change: the encyclopedia and the technology tree", "[ui][tall]") {
+    test::check_height_change(
+        [] { return std::make_unique<ui::EncyclopediaScreen>(nullptr, book(), Language::english); }, ui::kBookLargest);
+    test::check_height_change(
+        [] {
+            return std::make_unique<ui::TechTreeScreen>(nullptr, std::vector<ui::TreeBranch>(8), Language::english,
+                                                        std::function<ui::Transition(std::size_t)>{});
+        },
+        ui::kTreeLargest);
+}
