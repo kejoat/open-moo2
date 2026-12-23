@@ -208,9 +208,12 @@ int Events::pick_contact(int player) {
     int cnt = 0;
     for (int p = 0; p < w_.num_players; ++p) {
         if (w_.players.u8(p, pElim) == 0) {
-            const int bits = w_.players.u8(player, pContact + (p >> 3));
-            const int bit = (bits >> (p & 7)) & 1;  // not an empire's bit: quirk, contact bytes read as bits
-            if (bit != 0 && p != player) {
+            // The original reads the first contact byte as if it were a mask; with more empires than it knows that has
+            // no meaning, so the entry of the empire counts.
+            const bool met = layout_of(w_.players).slots == kLayout8.slots
+                                 ? ((w_.players.u8(player, pContact) >> p) & 1) != 0  // not an empire's entry
+                                 : w_.players.u8_of(player, pContact, p) != 0;
+            if (met && p != player) {
                 ++cnt;
                 if (rnd(cnt) == 1) {
                     res = p;
@@ -665,7 +668,7 @@ void Events::determine_event() {
         }
         if (kind == 4 || kind == 5) {
             other = pick_contact(victim);
-            if (other == -1 || pl.u8(victim, pTreaty + other) >= r_.max_treaty) {
+            if (other == -1 || pl.u8_of(victim, pTreaty, other) >= r_.max_treaty) {
                 kind = -1;
             }
         }

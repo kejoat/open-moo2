@@ -276,8 +276,8 @@ int End::run(int result) {
             env_.bio_penalty(att, f_.star, lost);
         }
         if (!lay.special(def)) {
-            t_.players.w16(att, kPlLosses + 2 * def, t_.players.i16(att, kPlLosses + 2 * def) + att_losses);
-            t_.players.w16(def, kPlLosses + 2 * att, t_.players.i16(def, kPlLosses + 2 * att) + def_losses);
+            t_.players.w16_of(att, kPlLosses, def, t_.players.i16_of(att, kPlLosses, def) + att_losses);
+            t_.players.w16_of(def, kPlLosses, att, t_.players.i16_of(def, kPlLosses, att) + def_losses);
             if (amount_att < 1) {
                 amount_att = 1;
             }

@@ -135,8 +135,8 @@ std::optional<EmpireMessage> next_empire_message(const TurnState& ts, PlayerId p
         return std::nullopt;
     }
     for (int e = 0; e < ts.num_players; ++e) {
-        const int message = ts.players.u8(e, kMessage + player);
-        if (e == static_cast<int>(player) || message == 0 || ((ts.players.u8(player, kIgnored) >> e) & 1) != 0 ||
+        const int message = ts.players.u8_of(e, kMessage, player);
+        if (e == static_cast<int>(player) || message == 0 || ts.players.mask_has(player, kIgnored, e) ||
             ts.players.u8(e, kEliminated) != 0) {
             continue;
         }
@@ -252,7 +252,7 @@ CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId 
             break;
         case ReadReport::Kind::message: {
             const int empire = o.number;
-            const int message = empire < ts.num_players ? ts.players.u8(empire, kMessage + player) : 0;
+            const int message = empire < ts.num_players ? ts.players.u8_of(empire, kMessage, player) : 0;
             if (message == 0 || empire == static_cast<int>(player) || is_proposal_message(message)) {
                 return refuse(
                     CommandRefusal::not_possible,
@@ -260,7 +260,7 @@ CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId 
             }
             (void)draw_message_scene(ts.rng, o.wordings);
             hear_empire_message(ts, rules, player, empire, message);
-            ts.players.w8(empire, kMessage + player, 0);
+            ts.players.w8_of(empire, kMessage, player, 0);
             done = std::format("message {} of empire {} is heard", message, empire);
             break;
         }

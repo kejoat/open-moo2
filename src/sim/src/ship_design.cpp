@@ -98,7 +98,7 @@ std::int64_t ShipDesign::mini_level(int p, int tech) const {
             ++n;
             x = nxt;
         } else {
-            const std::int64_t i = static_cast<std::int64_t>(p) * kDesignPlayerRecord + kPlRepeat + nxt - 0x4B;
+            const std::int64_t i = static_cast<std::int64_t>(p) * s_.players.record_size() + kPlRepeat + nxt - 0x4B;
             const auto size = static_cast<std::int64_t>(s_.players.bytes().size());
             return n + (i >= 0 && i < size ? s_.players.bytes()[static_cast<std::size_t>(i)] : 0);
         }

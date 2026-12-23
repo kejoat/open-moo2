@@ -365,7 +365,7 @@ std::vector<std::uint16_t> Ai::strength_pass() {
     const int npl = s_.num_players;
     for (int p = 0; p < npl; ++p) {
         for (int k = 0; k < 8; ++k) {
-            pl.w32(p, 0x5EC + 4 * k, 0);
+            pl.w32_of(p, 0x5EC, k, 0);
         }
     }
     for (int i = s_.num_ships - 1; i >= 0; --i) {
@@ -416,9 +416,9 @@ std::vector<std::uint16_t> Ai::strength_pass() {
             continue;
         }
         for (int foe = 0; foe < npl && foe < 8; ++foe) {
-            pl.w32(owner, 0x5EC + 4 * foe,
-                   static_cast<std::int64_t>(pl.u32(owner, 0x5EC + 4 * foe)) +
-                       out[static_cast<std::size_t>(i) * 8 + static_cast<std::size_t>(foe)]);
+            pl.w32_of(owner, 0x5EC, foe,
+                      static_cast<std::int64_t>(pl.u32_of(owner, 0x5EC, foe)) +
+                          out[static_cast<std::size_t>(i) * 8 + static_cast<std::size_t>(foe)]);
         }
     }
     OPENMOO2_LOG_TRACE("sim", "ai power: strengths of {} ships against {} empires rated", s_.num_ships, npl);

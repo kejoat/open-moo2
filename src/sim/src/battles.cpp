@@ -149,12 +149,12 @@ bool BattleSearch::may_attack(int a, int b) {
         return false;
     }
     if (!layout_of(s_.players).special(a) && !human(a)) {
-        const int t = s_.players.u8(a, kPlTreaty + b);
+        const int t = s_.players.u8_of(a, kPlTreaty, b);
         if (t != 0) {
             return t >= 4 && t <= 6;
         }
-        if (s_.players.u8(a, kPlPeaceWish + b) != 0 || s_.players.u8(a, kPlTrade + b) != 0 ||
-            s_.players.u8(a, kPlResearch + b) != 0) {
+        if (s_.players.u8_of(a, kPlPeaceWish, b) != 0 || s_.players.u8_of(a, kPlTrade, b) != 0 ||
+            s_.players.u8_of(a, kPlResearch, b) != 0) {
             return false;
         }
         const int pers = s_.players.u8(a, kPlPersonality);
@@ -676,7 +676,7 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
     int colony = planet != -1 ? s_.planets.i16(planet, 0) : -1;
     const int defender = side != -1 ? side : s_.colonies.i8(colony, kCoOwner);
     if (!lay.special(attacker) && !lay.special(defender)) {
-        s_.players.w8(attacker, kPlNoWar + defender, 0);
+        s_.players.w8_of(attacker, kPlNoWar, defender, 0);
     }
     current_ = star;
     std::vector<int> fa, fd;

@@ -173,7 +173,7 @@ void controller_pass(TurnState& ts, int base_refund) {
         if (layout_of(ts.players).empire(ctl) && ctl != owner) {
             bool hostile = layout_of(ts.players).special(owner);
             if (!hostile && owner >= 0) {
-                const int treaty = ts.players.u8(ctl, kPlTreaty + owner);
+                const int treaty = ts.players.u8_of(ctl, kPlTreaty, owner);
                 hostile = treaty > 3 && treaty < 7;
             }
             if (hostile) {
@@ -395,15 +395,15 @@ int government_pct(const std::array<std::int32_t, 6>& table, int government) {
 // Moves the current value toward the target the original's way: a fifth of the target plus the empire's own value,
 // plus one when a roll of 1..5 is not above the target's remainder.
 void grow_treaty(TurnState& ts, int p, int q, int cur_off, int tgt_off, int target) {
-    const int cur = ts.players.i16(p, cur_off + 2 * q);
+    const int cur = ts.players.i16_of(p, cur_off, q);
     int next = target;
     if (cur < target) {
         const int rem = target % 5;
         const int bump = rem == 0 ? 0 : (rem >= static_cast<int>(ts.rng.rnd(5)) ? 1 : 0);
         next = std::min(target / 5 + cur + bump, target);
     }
-    ts.players.w16(p, tgt_off + 2 * q, static_cast<std::uint16_t>(target));
-    ts.players.w16(p, cur_off + 2 * q, static_cast<std::uint16_t>(next));
+    ts.players.w16_of(p, tgt_off, q, static_cast<std::uint16_t>(target));
+    ts.players.w16_of(p, cur_off, q, static_cast<std::uint16_t>(next));
     OPENMOO2_LOG_TRACE("sim", "turn {}: treaty value of empire {} with {}: {} -> {} (target {})",
                        turn_text(ts.stardate), p, q, cur, next, target);
 }
@@ -419,7 +419,7 @@ void treaty_values_step(TurnState& ts, const TurnSmallRules& rules, const std::f
     for (int p = ts.num_players - 1; p >= 0; --p) {
         for (int q = ts.num_players - 1; q >= 0; --q) {
             const int government = ts.players.u8(p, kGovernment);
-            if (ts.players.u8(p, kTradeFlag + q) != 0) {
+            if (ts.players.u8_of(p, kTradeFlag, q) != 0) {
                 int pct = government_pct(rules.treaty_trade_pct, government);
                 if (ts.players.u8(p, kFamous) != 0) {
                     pct += rules.treaty_trade_famous_pct;
@@ -440,7 +440,7 @@ void treaty_values_step(TurnState& ts, const TurnSmallRules& rules, const std::f
                 }
                 grow_treaty(ts, p, q, kTrade, kTradeTarget, treaty_base(ts, p, q, kCitizens) * (pct + best) / 100);
             }
-            if (ts.players.u8(p, kResearchFlag + q) != 0) {
+            if (ts.players.u8_of(p, kResearchFlag, q) != 0) {
                 grow_treaty(
                     ts, p, q, kResearch, kResearchTarget,
                     treaty_base(ts, p, q, kCitizensAll) * government_pct(rules.treaty_research_pct, government) / 100);
@@ -607,13 +607,13 @@ void contact_recalc(MovementState& m, const Movement& mv) {
     for (int p = n - 1; p >= 0; --p) {
         for (int k = 0; k < 8; ++k) {
             old[static_cast<std::size_t>(p)][static_cast<std::size_t>(k)] =
-                static_cast<std::uint8_t>(pl.u8(p, kContactRow + k));
-            pl.w8(p, kContactRow + k, 0);
-            pl.w8(p, kRangeRow + k, 0);
+                static_cast<std::uint8_t>(pl.u8_of(p, kContactRow, k));
+            pl.w8_of(p, kContactRow, k, 0);
+            pl.w8_of(p, kRangeRow, k, 0);
         }
-        pl.w8(p, kRangeRow + p, 1);
-        pl.w8(p, kNewMask, 0);
-        pl.w8(p, kContactRow + p, 1);
+        pl.w8_of(p, kRangeRow, p, 1);
+        pl.set_mask(p, kNewMask, 0);
+        pl.w8_of(p, kContactRow, p, 1);
     }
     auto star_of = [&m](int colony) { return m.planets.u8(m.colonies.u16(colony, kCoPlanet), kPlStar); };
     auto reach = [&](int star, int empire) { return mv.range_ok(star, empire, s16(pl.u16(empire, kRange))); };
@@ -636,33 +636,33 @@ void contact_recalc(MovementState& m, const Movement& mv) {
             if (reach_ext(star2, o1)) {
                 met = true;
                 if (reach(star2, o1)) {
-                    pl.w8(o1, kRangeRow + o2, 1);
+                    pl.w8_of(o1, kRangeRow, o2, 1);
                 }
             }
             if (reach_ext(star1, o2)) {
                 met = true;
                 if (reach(star1, o2)) {
-                    pl.w8(o2, kRangeRow + o1, 1);
+                    pl.w8_of(o2, kRangeRow, o1, 1);
                 }
             }
             if (met) {
-                pl.w8(o1, kContactRow + o2, 1);
-                pl.w8(o2, kContactRow + o1, 1);
+                pl.w8_of(o1, kContactRow, o2, 1);
+                pl.w8_of(o2, kContactRow, o1, 1);
             }
         }
     }
     for (int p = n - 1; p >= 0; --p) {
-        OPENMOO2_LOG_TRACE("sim", "empire {}: new contacts mask {:#x}", p, pl.u8(p, kNewMask));
+        OPENMOO2_LOG_TRACE("sim", "empire {}: new contacts mask {:#x}", p, pl.mask(p, kNewMask));
         bool changed = false;
         for (int k = n - 1; k >= 0; --k) {
             const int before = old[static_cast<std::size_t>(p)][static_cast<std::size_t>(k)];
-            if (before == pl.u8(p, kContactRow + k)) {
+            if (before == pl.u8_of(p, kContactRow, k)) {
                 continue;
             }
             changed = true;
             if (before == 0) {
-                pl.w8(p, kNewMask, pl.u8(p, kNewMask) | (1 << k));
-                pl.w8(p, kNewCount + k, pl.u8(p, kNewCount + k) + 1);
+                pl.add_to_mask(p, kNewMask, (1 << k));
+                pl.w8_of(p, kNewCount, k, pl.u8_of(p, kNewCount, k) + 1);
             }
             break;
         }
@@ -704,7 +704,7 @@ void star_blockade_pass(TurnState& ts, const std::function<void(int, int, int, i
             continue;
         }
         for (int q = ts.num_players - 1; q >= 0; --q) {
-            const int treaty = ts.players.u8(owner, kTreaty + q);
+            const int treaty = ts.players.u8_of(owner, kTreaty, q);
             if (q != owner && bit(colonies, q) && treaty > 3 && treaty < 7) {
                 st.add_to_mask(star, kStarBlocked, 1 << q);
                 st.set_star_mask_of(star, q, st.star_mask_of(star, q) | (1 << owner));

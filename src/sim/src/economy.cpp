@@ -27,7 +27,7 @@ void EconomyState::apply_load_fixups() {
     }
     for (int i = 0; i < num_players; ++i) {
         for (int k = 0; k < num_players; ++k) {
-            players.w8(i, 0x897 + k, 0xFF);
+            players.w8_of(i, 0x897, k, 0xFF);
         }
     }
 }

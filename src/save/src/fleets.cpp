@@ -105,9 +105,9 @@ int star_mark(const SaveFile& save, const Star& star, sim::PlayerId viewer, bool
             continue;
         }
         const std::uint8_t owner = save.colonies[colony].owner;
-        const bool visible =
-            all_seeing || owner == viewer ||
-            (owner < save.players[viewer].raw.size() && save.players[viewer].raw[kPlayerKnownOffset + owner] != 0);
+        const bool visible = all_seeing || owner == viewer ||
+                             (owner < save.players[viewer].raw.size() &&
+                              sim::empire_u8(save.players[viewer].raw, kPlayerKnownOffset, owner) != 0);
         if (owner < counts.size() && visible) {
             ++counts[owner];
         }

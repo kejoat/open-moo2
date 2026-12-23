@@ -100,7 +100,7 @@ bool star_in_range(const Context& c, std::size_t s) {
         if (other == c.viewer) {
             continue;
         }
-        if (c.me.raw[kPlayerTreatyOffset + other] == 2 && star_in_range_of(c, s, other)) {
+        if (sim::empire_u8(c.me.raw, kPlayerTreatyOffset, other) == 2 && star_in_range_of(c, s, other)) {
             return true;
         }
     }

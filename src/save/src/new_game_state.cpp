@@ -394,9 +394,9 @@ private:
             }
             pl.w8(p, kPNoPending, 0xFF);
             pl.w8(p, kPPendingOffer, 0xFF);
-            pl.w8(p, 0xE72, 0xFF);   // surrender choice: none
-            pl.w8(p, 0x584 + p, 1);  // an empire knows itself: no new contact
-            pl.w8(p, 0x595 + p, 1);
+            pl.w8(p, 0xE72, 0xFF);     // surrender choice: none
+            pl.w8_of(p, 0x584, p, 1);  // an empire knows itself: no new contact
+            pl.w8_of(p, 0x595, p, 1);
             pl.w8(p, 0xE5F, 0x4F);
         }
     }
