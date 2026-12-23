@@ -736,6 +736,44 @@ lights the whole field and the title is clickable. A deficit sale of buildings s
 original opens the colony screen of every colony with an empty queue.
 **Third round (#227, 2026-12-19, 1.31 EN, German data for the German checks):** *Verified in the original:* a pending leader offer (player +0x5A1 = record, employer = the player) is shown when a save with it is loaded, also when nothing else is pending; after a turn the ambassador scenes come in this order: war declared because of an attack (message 0x50), then other empires' messages (e.g. 0x03), then the summary; **refusing a demand for tribute (message 0x6A) is a declaration of war the same turn**, refusing a demand for a technology only brings a threat, the empires' questions (0x69, 0x6A, 0x7C) and treaty offers need an answer. A colonies list with a negative income keeps all six lines of its box in the blue-grey (also at -10); the original's build list writes the short name of a ship just added at once, and the design view prints two weapons side by side (two columns); a leader offer's text breaks later ("... for 0 BC / now and ..."). In the German original the leader titles come from the German leader data file. Trade and research treaties over one turn (original) agree with the model once governments 6 and 7 use 100 % (see "Turn sequence"). Without findings (equal in both programs): settlers to another star, mineral events 11 and 12 on a home planet (also with the job memory switch on or off, 14 cases), a finished field with the choice of the next one, held weapons in a battle by hand (a held weapon skips the next volley, then fires), turns 13 to 17 from the original's saves, a turn with and without a tribute treaty. *Not tested:* the weapon arc part of the combat fix, treaties over several turns in the original (the remake: trade and research run from -6 to the limit in about 8 turns), government 7.
 
+### Buttons, fields and keys of the screens (#235, 2026-12-23, 1.31 EN and DE)
+
+*Verified* in the running original unless marked; `docs/re/input-fields.md`.
+
+- **Field table of every screen:** pointer at data VA 0x17C480, count (s16) at 0x1ABE0E, 0x37 bytes a record; key at +0x34. Same addresses in the German program. Details: `docs/re/input-fields.md`.
+- Buttons are drawn pressed while held and act **on release**; Enter = click at the pointer. Question boxes take no Escape; notices close with click, Enter or Escape.
+- YES / NO, CLOSE, RELOCATE, POOL, DISMISS and the tabs of the leaders screen never look pressed (fields without a picture).
+- **Radio groups** (kind 3): the variable changes while the button is held and keeps the value off the group. Let go beside it: tax rate and spy mode hold; the hull size holds with its first picture but without the default name; sort buttons and report tabs keep only the light (list and page unchanged until reopened). Info pages: off them the first button is lit, the page stays.
+- Menu lines (audience EN+DE, council vote EN; kind 10): light follows the pointer, the last one stays lit, letting go beside does nothing, release over a line acts. Council vote fields 214,408 / 429 / 450, 181x22, the head line is a field too (387, 181x18).
+- New game options: the value plates below the pictures cycle too; a held switch shows its new value; race buttons go dark while held.
+- GAME menu: letting go beside the panel closes it.
+- Keys: races A R D I, planets 1-5 C + -, leaders H P D X S C , . + -, build < > B E, colony < > A B L.
+- Report and audience print the race name of the **empire's record** (+0x15 of the save's player element), not the string table's.
+- Leaders screen: gate icons at (587, 185) and 12 further left, the field of the first at (587, 184) 16x16.
+- Movement line of a foreign fleet: the test for "own colony at the destination" is the viewer's bit in star byte +0x38.
+- Report's pulsing colour: blue = (red - 9) * 7 / 30, rounded.
+- An edited save (`S314`) has stale economy numbers and star bits: the original recalculates the economy when another screen is opened, so captures taken after a walk differ from those right after loading.
+- **Courses of fleets** (0x734F1) are on the leaders screen too, by the fleets screen's rule, and are not clipped to the small map.
+- **Red warning box** (0x77433): width 226; font 4, or font 3 (once) when the text would be higher than 120 pixels; first line at 232 - (pitch x further lines + 1) / 2. The record-score message (English 7 lines, German too) is in font 3. A score that does not enter the hall of fame shows no box.
+- Research box: colour 0 is filled from (x+4, 4) to (x+471, 472) before the picture (0x10DC12): six see-through pixels at its right edge are black.
+- The pulse of a red number in the map's right panel stands still at a random step while a box is open.
+- Build screen: E toggles REPEAT BUILD; colonies list: hidden key Z shows nothing in an idle list.
+- **Recipe, message after the end:** load `ui-score/files/*score-B.GAM`, write 0 to the s16 at data address 0x1920E0 (council winner = the player), TURN, click on the score page; ten low scores in the instance's HOF.M2 (s16 at 202) give the record message, higher ones the "good" one. The score page's rows of people depend on the generator: read its state on the page and give it as `seed=`.
+
+For a player:
+
+- A button counts when you **let go** of the mouse, and only the place under the pointer matters then. Pressed the wrong one? Move away and let go: nothing
+  happens.
+- **Exception: choices of which one is always lit.** Tax rate and spy mode are set as soon as you hold the button on them, also when you move away and let go
+  elsewhere. In the ship design the hull size changes in the same way, but the name of the design stays.
+- In the GAME menu a click beside the panel closes it without a question.
+- Enter works as a click at the pointer; Escape leaves most screens but never answers a YES/NO question.
+- New game: the text plates under the pictures step through the values too.
+- Races screen keys: A audience, R report, D declare war, I ignore. Planets: 1 to 5 switch the filters, C sends a colony ship. Build screen: B buys,
+  E repeats the item, < and > change the colony.
+- Leaders and fleets screens show the courses of your fleets as moving dashes, green for your own, red for others that fly to a system of yours.
+- After the end of a game: a score that is the best so far gets a long message, one that enters the table a short one, a lower one none.
+
 ## Diplomacy (#90, [`docs/re/diplomacy.md`](../docs/re/diplomacy.md))
 
 *Verified 2026-12-15:* the record-level diplomacy routines are modelled in `tools/diplomacy.py` (relation events,
