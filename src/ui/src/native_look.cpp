@@ -278,12 +278,16 @@ PixelImage blank_face(const PixelImage& button, render::Rect letters, const form
         }
         const formats::Vga6& a = palette[static_cast<std::size_t>(above)];
         const formats::Vga6& b = palette[static_cast<std::size_t>(below)];
+        // The brightness goes over in even steps, the hue stays the upper row's: the lower one can be tinted by the
+        // word.
+        const std::int32_t from = std::max(a.r + a.g + a.b, 1);
+        const std::int32_t to = b.r + b.g + b.b;
         for (std::int32_t k = 1; k < steps; ++k) {
-            const auto between = [k, steps](std::uint8_t from, std::uint8_t to) {
-                return static_cast<std::uint8_t>((from * (steps - k) + to * k + steps / 2) / steps);
+            const std::int32_t light = from * (steps - k) + to * k;  // times `steps`
+            const auto lit = [light, whole = from * steps](std::uint8_t v) {
+                return static_cast<std::uint8_t>(std::min((v * light + whole / 2) / whole, 63));
             };
-            out.set(x, letters.y + k - 1,
-                    a == b ? above : finder.closest({between(a.r, b.r), between(a.g, b.g), between(a.b, b.b)}));
+            out.set(x, letters.y + k - 1, a == b ? above : finder.closest({lit(a.r), lit(a.g), lit(a.b)}));
         }
     }
     return out;
