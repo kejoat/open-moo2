@@ -198,6 +198,8 @@ public:
     [[nodiscard]] std::array<int, 51> choice_weights(int c) const;
     void delete_from_queue(int c, int item);
     void choose_colony_building(int c);
+    // The choice for a colony with pops that builds nothing, housing or trade goods (0xD2754).
+    void assign_colony_building(int c);
     [[nodiscard]] bool room_for_another_pop(int c, int race) const;
 
     // ---- the per-empire planner (docs/re/ai-colonies.md 1..5)

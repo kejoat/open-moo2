@@ -63,8 +63,8 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {20, "fleet_movement_pass", K::ported, "movement pass (#139)"},
     {21, "spy_turn", K::ported, ""},
     {22, "turn_colony_step", K::partial,
-     "growth, integration, production with the building routine and the queue closing; the automatic builder, the "
-     "checks after building ids 44 and 48 and an empty colony's lost buildings are effects"},
+     "growth, integration, production with the building routine, the queue closing, repeated buildings and the "
+     "automatic builder; an empty colony's lost buildings are effects"},
     {23, "absorb_pass", K::ported, "star hand-over marks and absorption are effects"},
     {24, "frame_stack_pop", K::ui_only, "no game effect"},
     {25, "turn_battle_search", K::partial,
@@ -449,6 +449,25 @@ void set_up_economy(const Ctx& c, EconomyState& st, Economy& e) {
     });
     e.use_spy_routine(true);
     e.use_building_routines(true);
+    const auto planner = [&c, &st](const auto& fn) {
+        Ai ai(st, c.r.economy, c.r.ai);
+        ai.set_num_planets(c.ts.num_planets);
+        ai.set_num_stars(c.ts.num_stars);
+        ai.data() = c.ts.ai_data;
+        return fn(ai);
+    };
+    e.set_queue_routines({
+        .autobuild =
+            [planner](int colony) {
+                planner([colony](Ai& ai) {
+                    ai.colony_calculation(colony);
+                    ai.assign_colony_building(colony);
+                });
+            },
+        .can_build = [planner](int colony,
+                               int item) { return planner([=](Ai& ai) { return ai.can_build(colony, item); }); },
+        .step_and_shipping = [planner](int colony) { planner([=](Ai& ai) { ai.colony_step_and_shipping(colony); }); },
+    });
 }
 
 template <class Fn>

@@ -63,8 +63,9 @@ wsl -d Ubuntu --exec python3 -u .../human_rec.py ID local/tmp/x/series/A 100 SEE
 py -3 -I original/tools/turncmp/human_cmp.py openmoo2.exe original/install/1.31-en local/tmp/x/series/A local/tmp/x/out --rules data/rules
 ```
 
-What differs without being a wrong rule: audiences (random numbers drawn with every picture of the ambassador), Escape in a YES / NO box
-(the original ignores it, the remake takes it for NO), a click the original lost, and turns ended by a stray click (named as such).
+What differs without being a wrong rule: audiences (random numbers drawn with every picture of the ambassador), a click the original lost or
+took one pixel beside the recorded place, turns ended by a stray click (named as such), and the order of the colonies list, which the running
+original keeps from turn to turn and no save holds.
 
 ## session.py: one-action experiments (issue #40)
 

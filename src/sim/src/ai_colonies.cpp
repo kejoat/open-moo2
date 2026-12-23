@@ -771,12 +771,7 @@ void Ai::jobs(int p, bool buildings) {
         // the empire building planner, then the colony choice for each entry
         plan_empire(p);
         for (auto it = entries.rbegin(); it != entries.rend(); ++it) {
-            const int c = it->c;
-            const int head = s_.colonies.u16(c, kQueue);
-            if (s_.colonies.u8(c, 6) == 0 && s_.colonies.u8(c, 0x0A) != 0 &&
-                (head == 0xFFDA || head == 0xFFFD || head == 0xFFFE || head == 0xFFFF)) {
-                choose_colony_building(c);
-            }
+            assign_colony_building(it->c);
         }
     }
     sanity(p);

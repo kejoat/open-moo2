@@ -43,8 +43,8 @@ never undefined behaviour), so every field can be compared with the model byte f
 | `sim/economy_rules.hpp` | the numeric rule values, read from `data/rules/classic-1.31/economy.rules` ([`../tools/rule-tables.md`](../tools/rule-tables.md)) |
 | `save/economy_state.hpp` | `to_economy_state(SaveFile)`: the tables, counts, difficulty and generator state of a save; `apply_load_fixups(SaveFile&)`: the load fix-ups, once when an original save is opened; `apply_economy_state(SaveFile&, state)` writes a computed state back (#118) |
 
-Not modelled (listed in `EconomyState::effects` / `notes`, as in the model): ship completion, the automatic builder, queue
-editing, the effects of a completed building, messages.
+Not modelled (listed in `EconomyState::effects` / `notes`, as in the model): queue editing by the player, messages. Ship completion,
+the effects of a completed building, repeated buildings and the automatic builder run in the turn (`Economy::set_queue_routines`).
 
 **Tests.** `tests/sim/economy_colony_test.cpp` runs generated cases (`economy_cases.inc`, written by
 `original/tools/economy_unit_cases.py` from the model: one hand-made case and 14 random ones with invented values, no game
@@ -375,9 +375,19 @@ for the colony's planet, the colony is destroyed (effect).
     race's limit up, count the pops whose own race limit is at or below the level; no room when that count reaches the
     level for any level at which some race has its limit;
   - queue heads -1 afterwards; a "repeat" marker in the second slot (+0x117 = -10) is cleared only by the special-pop
-    path, and a completed building then recalculates the colony (not modelled).
-- Not modelled: ship completion (new ship, design cost), the automatic builder (picks the next item), queue editing
-  (closing gaps, deleting items), the building routine's own effects, messages. The player's queue edits and BUY are
+    path; **a completed building with the marker behind it** (0xE392B..0xE399C): the colony step and its owner's food shipping
+    (not for an outpost), the owner's sums, then the colony is asked whether it can build the item (0xE11BC): only the answer 0
+    empties slot 0, and the closing up drops the marker, too. So "repeat" with building 11 ends with the last free planet of the
+    star; with any other building at once. *Verified* 2026-12-23 (#235): in a game with orders and in the oracle.
+  - After building 44: when the colony cannot build it any more, every 44 leaves its queue. After 48: when no planet of the star
+    has the kind 1 or 2, every 48 leaves the queues of all colonies of the star (0xE116F).
+  - **A spy without room** (63 agents): 100 BC back, and every spy leaves the queue at once. The step then empties slot 0 as after
+    any item, so **the item that has just moved up is lost** (a bug of the original).
+  - **The automatic builder** (+0x129, 0xD2783): the colony is calculated and gets a building by the same draw as a colony of a computer
+    empire (0xD2754, [`ai-colonies.md`](ai-colonies.md)). Asked at the start of the production step while slot 0 is housing, trade
+    goods or empty, and after an item that left the queue empty (byte 9 of the message is 1). *Verified* 2026-12-23 (#235): the whole
+    turn in the oracle, 40 saves with changed queues (76 colonies with the flag), every draw and byte of the step equal.
+- The player's queue edits and BUY are
   the commands of [`build-queue.md`](build-queue.md) (#184). Found there (2026-12-16): after a turn the original's saves
   hold -1 in +0x123 although this step writes the completed item (cleared by the notice on entry of the colony screen,
   [`colony-screen.md`](colony-screen.md)); the spy routine (a finished spy joins the home pool, player byte +0xE57 + own number, refund of 100 BC only at 63) is ported in the turn loop since #141 part 5.

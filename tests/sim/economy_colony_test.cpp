@@ -299,6 +299,54 @@ TEST_CASE("economy: a finished building is added, its upkeep value goes to the t
     CHECK(added);
 }
 
+TEST_CASE("economy: a repeated building, the ids 44 and 48, a spy without room and the automatic builder (#235)",
+          "[economy]") {
+    const EconomyRules rules = classic_economy_rules();
+    EconomyState s = make_state(economy_cases::all().front());
+    Economy econ(s, rules);
+    econ.use_building_routines(true);
+    econ.use_spy_routine(true);
+    econ.all_colony_calculations();
+    int answer = 1, steps = 0, built = 0;
+    econ.set_queue_routines({.autobuild =
+                                 [&](int c) {
+                                     ++built;
+                                     s.colonies.w16(c, 0x115, 7);
+                                 },
+                             .can_build = [&](int, int) { return answer; },
+                             .step_and_shipping = [&](int) { ++steps; }});
+    const auto finish = [&](std::vector<int> items) {
+        items.resize(7, -1);
+        for (int k = 0; k < 7; ++k) {
+            s.colonies.w16(0, 0x115 + 2 * k, items[static_cast<std::size_t>(k)]);
+        }
+        s.colonies.w16(0, 0x125, 20000);
+        econ.apply_colony_changes(0, true);
+        std::vector<int> left;
+        for (int k = 0; k < 7 && s.colonies.i16(0, 0x115 + 2 * k) != -1; ++k) {
+            left.push_back(s.colonies.i16(0, 0x115 + 2 * k));
+        }
+        return left;
+    };
+    using Queue = std::vector<int>;
+    // The marker keeps the building only while the colony can build it again; then both go.
+    CHECK(finish({11, -10, 7}) == Queue{11, -10, 7});
+    CHECK(steps == 1);
+    answer = 0;
+    CHECK(finish({11, -10, 7}) == Queue{7});
+    // 44 leaves the queue when nothing is left to change.
+    CHECK(finish({44, 44, 7}) == Queue{7});
+    // A spy without room: every spy leaves the queue, and the item that moved up is lost.
+    s.players.w8(s.colonies.i8(0, 0), 0xE57 + s.colonies.i8(0, 0), 63);
+    CHECK(finish({-7, 22, -7, 7}) == Queue{7});
+    // The automatic builder: asked when the queue ran empty, and before the step while it only holds trade goods.
+    s.colonies.w8(0, 0x129, 1);
+    CHECK(finish({22}) == Queue{7});
+    CHECK(built == 1);
+    finish({-2});
+    CHECK(built == 3);  // 7 was chosen, finished at once, and the next one chosen
+}
+
 TEST_CASE("economy: with the building routines a finished building is present and the queue closes up", "[economy]") {
     const EconomyRules rules = classic_economy_rules();
     EconomyState s = make_state(economy_cases::all().front());

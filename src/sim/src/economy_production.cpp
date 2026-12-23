@@ -3,7 +3,8 @@
 // Economy: completion of the first queue item at the turn step (docs/re/economy.md "Production"): cost, progress,
 // buildings, freighters, spies, special pops and ships (docs/re/build-screen.md "Ships in the queue"), the building
 // routine of a completed building and the closing of the queue's gaps (both only with `use_building_routines`). Not
-// modelled (listed as effects): the automatic builder, the checks after ids 44 and 48, repeated buildings.
+// modelled without the routines of the planner (listed as effects): the automatic builder, the checks after ids 44 and
+// 48, repeated buildings.
 #include <algorithm>
 #include <array>
 #include <string>
@@ -749,6 +750,62 @@ bool Economy::remove_building(int c, int id) {
     return false;
 }
 
+bool Economy::autobuild(int c) {
+    s_.effects.push_back({EffectKind::autobuild, c, 0});
+    if (!queue_routines_.autobuild) {
+        return false;
+    }
+    queue_routines_.autobuild(c);
+    return true;
+}
+
+// Building `id` at the head of the queue is done. A repeat marker behind it keeps it there only when the colony can
+// build it again (building 11 while the star has a free planet); 44 leaves the queue when it has nothing left to
+// change, and 48 leaves the queues of the whole star when no planet there can be changed any more (0xE116F).
+void Economy::building_completed(int c, int id) {
+    auto& col = s_.colonies;
+    if (col.i16(c, cQueue1) != -10) {
+        col.w16(c, cQueue0, kQueueNone);
+    } else if (!queue_routines_.can_build) {
+        s_.notes.emplace_back("completion of a repeated building is not modelled");
+    } else {
+        if (col.u8(c, cInactive) == 0) {
+            queue_routines_.step_and_shipping(c);
+        }
+        player_stats(owner(c));
+        if (queue_routines_.can_build(c, col.i16(c, cQueue0)) == 0) {
+            col.w16(c, cQueue0, kQueueNone);
+        }
+    }
+    if (id == 0x2C) {
+        s_.effects.push_back({EffectKind::check_can_build, c, id});
+        if (queue_routines_.can_build && queue_routines_.can_build(c, id) == 0) {
+            queue_delete_item(col, c, id);
+        }
+    } else if (id == 0x30) {
+        s_.effects.push_back({EffectKind::delete_obsolete_planets, c, 0});
+        if (!queue_routines_.can_build) {
+            return;
+        }
+        constexpr int kStarOrbit0 = 0x4A, kPlKind = 4;
+        const int star = star_of(c);
+        std::array<int, 5> planets{};
+        for (int o = 0; o < 5; ++o) {
+            planets[static_cast<std::size_t>(o)] = s_.stars.i16(star, kStarOrbit0 + 2 * o);
+        }
+        if (std::ranges::any_of(planets, [this](int p) {
+                return p != -1 && (s_.planets.u8(p, kPlKind) == 1 || s_.planets.u8(p, kPlKind) == 2);
+            })) {
+            return;
+        }
+        for (const int p : planets) {
+            if (const int other = p == -1 ? -1 : s_.planets.i16(p, 0); other != -1) {
+                queue_delete_item(col, other, id);
+            }
+        }
+    }
+}
+
 // Turn step 4: the colony adds its production surplus to the stored progress of the first queue item; when the cost is
 // reached the item is completed (buildings, freighters, spies, special pops; ships are not modelled) and the cost taken
 // off. Queue editing, building effects and messages are listed in the effects only.
@@ -759,10 +816,10 @@ void Economy::apply_production(int c, bool spy_added) {
         return;
     }
     const int own = owner(c);
-    const int q = col.u16(c, cQueue0);
-    if (col.u8(c, cAutobuild) != 0 && q >= kQueueHousing) {
-        s_.effects.push_back({EffectKind::autobuild, c, 0});
+    if (col.u8(c, cAutobuild) != 0 && col.u16(c, cQueue0) >= kQueueHousing) {
+        autobuild(c);
     }
+    const int q = col.u16(c, cQueue0);
     const int cost = s16(product_cost(c, col.i16(c, cQueue0)));
     col.w16(c, cBuilt, 0xFFFF);
     if (q >= kQueueHousing) {
@@ -801,16 +858,7 @@ void Economy::apply_production(int c, bool spy_added) {
                 add_building(c, qs);
             }
             treasury_add(own, s16(r_.building_upkeep[static_cast<std::size_t>(qs)]));
-            if (col.i16(c, cQueue1) == -10) {
-                s_.notes.emplace_back("completion of a repeated building is not modelled");
-            } else {
-                col.w16(c, cQueue0, kQueueNone);
-            }
-            if (qs == 0x2C) {
-                s_.effects.push_back({EffectKind::check_can_build, c, 0x2C});
-            } else if (qs == 0x30) {
-                s_.effects.push_back({EffectKind::delete_obsolete_planets, c, 0});
-            }
+            building_completed(c, qs);
         } else if (qs < -99) {
             complete_ship(c, qs);
             s_.effects.push_back({EffectKind::ship_completion, c, 0});
@@ -823,6 +871,10 @@ void Economy::apply_production(int c, bool spy_added) {
                 if (!spy_added && !(spy_routine_ && add_spy(own))) {
                     treasury_add(own, 100);
                     s_.effects.push_back({EffectKind::delete_from_queue, c, -7});
+                    if (building_routines_) {  // no room: every spy leaves the queue, and the item that moves up is
+                                               // lost
+                        queue_delete_item(col, c, -7);
+                    }
                 }
                 treasury_add(own, 1);
             } else if (q >= 0xFFFA && q <= 0xFFFC) {
@@ -844,7 +896,7 @@ void Economy::apply_production(int c, bool spy_added) {
             close_queue_gaps(c);
         }
         if (col.i16(c, cQueue0) == -1 && col.u8(c, cAutobuild) != 0) {
-            s_.effects.push_back({EffectKind::autobuild, c, 0});
+            autobuild(c);
             done.b(9, 1);
         }
         s_.messages.emplace_back(own, done.w(6, col.i16(c, cQueue0)));
