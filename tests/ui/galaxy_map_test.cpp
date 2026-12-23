@@ -599,3 +599,18 @@ TEST_CASE("width change: the galaxy map", "[ui][wide]") {
     test::check_width_change(
         [&] { return std::make_unique<ui::GalaxyMapScreen>(test_view(), ui::MapViewport::whole_galaxy(15, 1), art); });
 }
+
+TEST_CASE("galaxy map: the home star prompt names only the player's star", "[ui][galaxy]") {
+    sim::GalaxyView v;
+    v.stars.resize(3);
+    v.stars[0].name = "Other";
+    v.stars[0].name_tone = sim::NameTone::owner;  // another empire's home in sight, with the lower number
+    v.stars[2].name = "Mine";
+    v.stars[2].name_tone = sim::NameTone::owner;
+    ui::GalaxyMapScreen screen(v, ui::MapViewport::whole_galaxy(15, 1), nullptr);
+    screen.rename_star(2, "Chosen");
+    CHECK(screen.view().stars[0].name == "Other");
+    CHECK(screen.view().stars[2].name == "Chosen");
+    screen.rename_star(3, "Nobody");  // no such star: nothing happens
+    CHECK(screen.view().stars[2].name == "Chosen");
+}

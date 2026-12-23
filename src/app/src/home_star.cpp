@@ -47,7 +47,7 @@ void ask_home_star_name(Session& session, ui::GalaxyMapScreen& map, std::size_t 
         return ui::Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
             art, name, [&self, &session, star](const std::string& chosen) -> ui::Transition {
                 OPENMOO2_LOG_DEBUG("app", "home star {} named", star);
-                self.rename_own_star(chosen);
+                self.rename_star(star, chosen);
                 rename_star(session, star, chosen);
                 return ui::Transition::pop();
             }));
