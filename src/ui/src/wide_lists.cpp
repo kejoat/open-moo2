@@ -38,17 +38,20 @@ std::vector<Column> first_that_fits(std::initializer_list<std::vector<Column>> g
     return {};
 }
 
+// The total width of the columns.
 template <typename Column>
 std::int32_t width_of(const std::vector<Column>& columns) {
     return std::accumulate(columns.begin(), columns.end(), 0,
                            [](std::int32_t sum, const Column& c) { return sum + c.w; });
 }
 
+// Moves the sides of a help area.
 void move_area(HelpArea& a, std::int32_t left, std::int32_t right) {
     a.x1 = static_cast<std::int16_t>(a.x1 + left);
     a.x2 = static_cast<std::int16_t>(a.x2 + right);
 }
 
+// A canvas width: even and at least 640.
 std::int32_t canvas(std::int32_t width) {
     return std::max(width / 2 * 2, kScreenSize.w);
 }
@@ -128,6 +131,7 @@ render::Sprite make_holed_sprite(const render::Framebuffer8& on_zero, const rend
 
 // ---- the colonies list ------------------------------------------------------------------------------------------
 
+// Extra width takes as many further columns as fit; the rest goes to name, jobs and queue.
 ColoniesListLayout ColoniesListLayout::for_width(std::int32_t canvas_width) {
     ColoniesListLayout l;
     l.width = canvas(canvas_width);
@@ -238,6 +242,7 @@ std::vector<PictureBand> ColoniesListLayout::bands() const {
             {471, 480, {{.at = 190, .count = half, .from = 190}, {.at = 440, .count = extra() - half, .from = 440}}}};
 }
 
+// The help areas moved with the columns.
 ScreenHelp ColoniesListLayout::help() const {
     ScreenHelp out = help::colonies();
     if (extra() == 0) {
@@ -290,6 +295,7 @@ constexpr std::int32_t kNewColumns = 404;  // new columns go before this one: th
 
 }  // namespace
 
+// Further columns as they fit; the rest is shared between all columns.
 PlanetsListLayout PlanetsListLayout::for_width(std::int32_t canvas_width) {
     PlanetsListLayout l;
     l.width = canvas(canvas_width);
@@ -325,6 +331,7 @@ const PlanetsListLayout::Column* PlanetsListLayout::column(PlanetColumn what) co
     return c == columns.end() ? nullptr : &*c;
 }
 
+// Where the planets list's picture is widened, per band of rows.
 std::vector<PictureBand> PlanetsListLayout::bands() const {
     const std::int32_t half = extra() / 2;
     constexpr std::int32_t kPlate = 249, kPlateLength = 8;  // plain columns of the gravity plate
@@ -360,6 +367,7 @@ std::vector<PictureBand> PlanetsListLayout::bands() const {
             {472, 480, {{.at = 160, .count = half, .from = 160}, {.at = 300, .count = extra() - half, .from = 300}}}};
 }
 
+// The help areas moved with the table.
 ScreenHelp PlanetsListLayout::help() const {
     ScreenHelp out = help::planets();
     for (HelpArea& a : out.areas) {
