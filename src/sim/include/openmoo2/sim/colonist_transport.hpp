@@ -53,6 +53,9 @@ struct SettlePlan {
 // The colony while a player holds the colonist `pop` and its identical ones in hand: they do not work, the colony's
 // production is counted without them. Not an order: the screens show the game like this until the colonists are put
 // down.
+// The colony and its empire's sums are calculated anew, nothing else changes: what the build screen does (0xBB1A6).
+[[nodiscard]] CommandResult calculate_colony(TurnState& state, const TurnRules& rules, PlayerId player,
+                                             std::uint16_t colony);
 [[nodiscard]] CommandResult lift_colonists(TurnState& state, const TurnRules& rules, PlayerId player,
                                            std::uint16_t colony, std::uint8_t pop);
 

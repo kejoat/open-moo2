@@ -6,11 +6,13 @@
 // end of the list in the beginning; the original keeps it as long as the program runs.
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 
 namespace openmoo2::ui {
 
 struct ColonyScroll {
     std::size_t below = 0;
+    std::uint8_t list_sort = 0;  // the order chosen last in the colonies list (ColoniesSort), kept the same way
 
     // The first row in a window of `rows` rows; a list that does not fill the window goes back to the end.
     std::size_t first(std::size_t count, std::size_t rows) noexcept {

@@ -345,12 +345,13 @@ void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesList
     std::ranges::stable_sort(order, before);
 }
 
-std::vector<std::size_t> colonies_list_order(const sim::ColoniesListView& view, const ColoniesListTexts& texts) {
+std::vector<std::size_t> colonies_list_order(const sim::ColoniesListView& view, const ColoniesListTexts& texts,
+                                             ColoniesSort sort) {
     std::vector<std::size_t> order(view.rows.size());
     for (std::size_t i = 0; i < order.size(); ++i) {
         order[i] = i;
     }
-    colonies_list_sort(order, view, texts, ColoniesSort::name);
+    colonies_list_sort(order, view, texts, sort);
     return order;
 }
 
@@ -715,6 +716,12 @@ ColoniesListScreen::ColoniesListScreen(sim::ColoniesListView view, std::shared_p
 
 void ColoniesListScreen::share_scroll(std::shared_ptr<ColonyScroll> scroll) {
     scroll_ = std::move(scroll);
+    state_.sort = static_cast<ColoniesSort>(scroll_->list_sort);
+    state_.order = colonies_list_order(view_, art_->texts, state_.sort);
+    if (!state_.order.empty()) {
+        state_.selected = view_.rows[state_.order.front()].colony;
+        state_.scanned_star = view_.rows[state_.order.front()].star;
+    }
     state_.first = scroll_->first(state_.order.size(), kListRows);
 }
 
@@ -725,8 +732,18 @@ void ColoniesListScreen::show_from(std::size_t first) {
 
 void ColoniesListScreen::sort_by(ColoniesSort sort) {
     state_.sort = sort;
+    scroll_->list_sort = static_cast<std::uint8_t>(sort);
     colonies_list_sort(state_.order, view_, art_->texts, sort);
     show_from(0);  // the original scrolls back to the top when the order changes
+}
+
+// Back from a screen that was opened here: the original runs the whole screen anew, so the list is built and sorted by
+// the chosen order with the numbers of now.
+void ColoniesListScreen::enter_again() {
+    away_ = false;
+    refresh();
+    state_.order = colonies_list_order(view_, art_->texts, state_.sort);
+    state_.first = scroll_->first(state_.order.size(), kListRows);
 }
 
 // Takes new rows: the order, the scroll position and the selected colony stay (the original draws the list from the
@@ -737,10 +754,7 @@ void ColoniesListScreen::show(Update update) {
     view_ = std::move(update.view);
     art_ = std::move(update.art);
     if (!same) {
-        state_.order = colonies_list_order(view_, art_->texts);
-        if (state_.sort != ColoniesSort::name) {
-            colonies_list_sort(state_.order, view_, art_->texts, state_.sort);
-        }
+        state_.order = colonies_list_order(view_, art_->texts, state_.sort);
         const std::size_t n = state_.order.size();
         show_from(n < kListRows ? 0 : std::min(state_.first, n - kListRows));
     }
@@ -846,6 +860,7 @@ Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
         if (state_.carried && colonists_.drop) {
             return put_down(sim::kKeepJob);
         }
+        away_ = true;
         return open_colony_ ? open_colony_(colony) : Transition::stay();
     }
     // BUY: every row's button is a mouse field, also a dimmed one (the original then explains the refusal).
@@ -860,6 +875,7 @@ Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
     if (open_build_ && list_queue_field(row, layout_).contains(at)) {
         leave_carried();
         carry(std::nullopt);
+        away_ = true;
         return open_build_(colony);
     }
     for (std::uint8_t job = 0; job < sim::kJobCount; ++job) {
@@ -1034,6 +1050,9 @@ ScreenHelp ColoniesListScreen::help() const {
 }
 
 Transition ColoniesListScreen::tick() {
+    if (away_) {
+        enter_again();
+    }
     ++ticks_;
     if (passes_.tick()) {
         ++pass_count_;

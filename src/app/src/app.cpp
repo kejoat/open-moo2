@@ -3411,6 +3411,9 @@ void show_build_queue(Session& session, ui::BuildScreen& screen) {
 Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& session, std::uint16_t colony,
                                                                      bool from_colonies_list) {
     OPENMOO2_LOG_SCOPE("app::open_build_screen", "colony={}", colony);
+    if (session.save && session.rules && !rule_option_on(session, "fix.ui.list_put_back")) {
+        calculate_colony(session, colony);  // the original's screen does it with every pass
+    }
     auto loaded = load_build_screen(session, colony, from_colonies_list);
     if (!loaded) {
         return Unexpected<std::string>{loaded.error()};

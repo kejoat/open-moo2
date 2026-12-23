@@ -91,9 +91,10 @@ struct ColoniesListTexts {
 // the previous sort left (docs/re/colonies-list.md "Which colonies, in which order").
 void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesListView& view,
                         const ColoniesListTexts& texts, ColoniesSort sort);
-// The order on entering: the slot order sorted by name.
+// The order on entering: the slot order sorted once, by the order chosen last.
 [[nodiscard]] std::vector<std::size_t> colonies_list_order(const sim::ColoniesListView& view,
-                                                           const ColoniesListTexts& texts);
+                                                           const ColoniesListTexts& texts,
+                                                           ColoniesSort sort = ColoniesSort::name);
 
 struct ColoniesListArt {
     std::optional<formats::PalettePart> palette{};  // part of the background picture: all 256 colours
@@ -216,6 +217,7 @@ protected:
 
 private:
     void sort_by(ColoniesSort sort);
+    void enter_again();
     void show_from(std::size_t first);
     void scroll(std::int32_t rows);
     void refresh();
@@ -240,6 +242,7 @@ private:
     std::shared_ptr<ColonyScroll> scroll_ = std::make_shared<ColonyScroll>();
     BarHold bar_hold_{};
     ColoniesListState state_{};
+    bool away_ = false;  // another screen was opened from here
     std::uint32_t ticks_ = 0;
     PassClock passes_{};  // the loop of the original runs one pass a timer tick (measured, #277)
     std::uint32_t pass_count_ = 0;

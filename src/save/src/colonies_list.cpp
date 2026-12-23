@@ -249,6 +249,24 @@ Expected<SaveFile, SaveError> lifted_game(const SaveFile& save, const sim::TurnR
 
 }  // namespace
 
+Expected<SaveFile, SaveError> with_colony_calculated(const SaveFile& save, const sim::TurnRules& rules,
+                                                     sim::PlayerId viewer, std::uint16_t colony,
+                                                     std::string_view name) {
+    auto state = to_turn_state(save, name);
+    if (!state) {
+        return Unexpected{state.error()};
+    }
+    if (const sim::CommandResult r = sim::calculate_colony(*state, rules, viewer, colony); !r.ok()) {
+        return Unexpected{
+            SaveError{.code = SaveErrorCode::value_out_of_range, .file = std::string{name}, .message = r.message}};
+    }
+    SaveFile calculated = save;
+    if (auto error = apply_turn_state(calculated, *state, name)) {
+        return Unexpected{std::move(*error)};
+    }
+    return calculated;
+}
+
 Expected<SaveFile, SaveError> with_colonists_lifted(const SaveFile& save, const sim::TurnRules& rules,
                                                     sim::PlayerId viewer, std::uint16_t colony, std::uint8_t pop,
                                                     std::string_view name) {

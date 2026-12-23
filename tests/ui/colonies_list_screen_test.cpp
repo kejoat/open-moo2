@@ -305,6 +305,33 @@ TEST_CASE("colonies list screen: sort hotkeys re-sort the current order and scro
     CHECK(screen.state().order.front() == 0);
 }
 
+TEST_CASE("colonies list screen: the chosen order stays for the next opening and is made anew on the way back (#235)",
+          "[ui][colonies]") {
+    const auto scroll = std::make_shared<ui::ColonyScroll>();
+    ui::ColoniesListScreen first(twelve_colonies(), test_art(), nullptr);
+    first.share_scroll(scroll);
+    first.handle(key('p'));
+    ui::ColoniesListScreen second(twelve_colonies(), test_art(), [](std::uint16_t) { return ui::Transition::stay(); });
+    second.share_scroll(scroll);
+    CHECK(second.state().sort == ui::ColoniesSort::population);
+    CHECK(second.state().order.front() == 11);
+    CHECK(second.state().selected == second.view().rows[11].colony);
+
+    // The biggest colony lost its people while another screen stood over the list.
+    auto changed = twelve_colonies();
+    changed.rows[11].population = 0;
+    ui::ColoniesListScreen third(
+        twelve_colonies(), test_art(), [](std::uint16_t) { return ui::Transition::stay(); }, nullptr,
+        [&] { return ui::ColoniesListScreen::Update{.view = changed, .art = test_art()}; });
+    third.share_scroll(scroll);
+    third.tick();
+    CHECK(third.state().order.front() == 11);
+    third.handle(mouse(ui::InputEvent::Type::mouse_down, 40, 50));
+    third.handle(mouse(ui::InputEvent::Type::mouse_up, 40, 50));
+    third.tick();
+    CHECK(third.state().order.front() != 11);
+}
+
 TEST_CASE("colonies list screen: the scroll keys stop at both ends", "[ui][colonies]") {
     ui::ColoniesListScreen screen(twelve_colonies(), test_art(), nullptr);
     screen.handle(key_named(ui::Key::up));

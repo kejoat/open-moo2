@@ -127,6 +127,20 @@ void leave_colonists_in_hand(Session& session, std::uint16_t colony, std::uint8_
     });
 }
 
+void calculate_colony(Session& session, std::uint16_t colony) {
+    std::shared_ptr<const sim::TurnRules> rules = session_turn_rules(session);
+    if (!rules) {
+        return;
+    }
+    mark(session, [rules, colony, viewer = session.viewer](save::SaveFile& game) {
+        if (auto done = save::with_colony_calculated(game, *rules, viewer, colony)) {
+            game = std::move(*done);
+        } else {
+            OPENMOO2_LOG_WARN("app", "colony {} calculated: {}", colony, done.error().message);
+        }
+    });
+}
+
 void clear_colony_notice(Session& session, std::uint16_t colony) {
     mark(session, [colony](save::SaveFile& game) { save::clear_colony_notice(game, colony); });
 }
