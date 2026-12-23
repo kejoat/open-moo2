@@ -1,11 +1,11 @@
 # Filling the height (issue #438)
 
-Status 2026-12-23: **plan; only the main menu is made, in another way (below).** The Remake fills the whole height of the window at a whole-number scale, without
+Status 2026-12-23: **step 1 is built** ("What step 1 built"), and the main menu in its own way ("The main menu beside the other screens"); until the other steps follow a player sees no taller screen. The Remake fills the whole height of the window at a whole-number scale, without
 strips and without softened pixels. It continues [`widescreen.md`](widescreen.md), whose words are used here. **Remake only: Classic keeps
 640x480 and its pixels.** Everything shown comes from the player's own data at run time.
 
 The method was tried on pictures of the running program (640, 854, 960 and 1280 columns; 45, 60, 120 and 240 more rows; some at 1706x720
-and 1920x1080). "Looks good" below is a judgement of these pictures by eye; the program itself has not drawn them.
+and 1920x1080). "Looks good" below is a judgement of these pictures by eye; the program itself has not drawn them yet.
 
 ## Rules
 
@@ -44,7 +44,7 @@ at least 640x480. The step `k` is automatic or chosen by the player (#454).
 
 ## The method
 
-A cut is `{before, first, last}`: new rows come in before row `before` and repeat the rows `first`..`last - 1`. A picture is divided into zones
+A cut is `{before, first, last}` and the number of new rows: they come in before row `before` and repeat the rows `first`..`last - 1`. A picture is divided into zones
 of columns (left border, content, right border), each with its own cuts; every zone gets the same number of new rows. This is `ColumnInsert` and
 `PictureBand` with rows and columns exchanged: `RowInsert`, `PictureZone`, `make_tall_picture`. The tall picture is made from the wide one.
 
@@ -110,7 +110,7 @@ No taller pictures were made of the score screen, encyclopedia, tree, replay and
 | Audience, council, news, invaders | 240 above or below | 240 at each side | the mirror image fades into the darkened star field instead of into black (not tried yet) |
 | Popups | keep their size | keep their size | - |
 
-A layout says its limit itself: `Screen::largest_canvas()` returns columns and rows; the stack gives the screen the smaller of canvas and limit.
+A layout says its limit itself: `Screen::largest_canvas()` returns columns and rows (without an own answer 1280x480); the stack gives the screen the smaller of canvas and limit.
 The surface is then smaller than the stage, and `ui::Backdrop` draws the star field around it. This is today's code for 4:3 screens on a wide window,
 so nothing new is needed for "beyond the limit". A step at which every screen is at its limit is still allowed; the setting's text
 says that menus do not grow any further.
@@ -121,14 +121,14 @@ than seven plates without scrolling (#163), a longer build queue, texts of the f
 ## Popups, mouse, help, scripts
 
 - **Popups** get a 640x480 frame as today, now with a top as well: `frame_y()` = half of the new rows. `ScreenStack` subtracts both parts from the
-  mouse position in all places that use `frame_x()`; `map_frame_shift` also gets rows, so a star's box follows a star at the new top or
+  mouse position (`Screen::in_frame`); `map_frame_shift` also gets rows (step 3), so a star's box follows a star at the new top or
   bottom. Boxes that belong to a place on the screen (build choice, colony menus) take their shift from the layout of the screen below.
 - **Click and help areas:** each `*Layout`/`*Places` gets a function for rows beside the one for columns, from the same cuts as the picture. A
   rectangle that spans a cut grows. Drawing, clicking, hovering and `ScreenHelp` use the same function, so they cannot differ.
-- **Pointer, tooltips, messages, larger boxes:** read the size of the surface instead of 480. 480 or 1280 stands in about 70 files (not
-  each one is a screen height); step 1 replaces the ones that mean the height of the canvas by `kScreenSize.h` or the canvas height.
-- **Tools:** `--canvas-height N` (480 or more, needs `--canvas-width`, not with `--classic`); `--canvas-width window` takes both from the window. The limit
-  of 1280 for `--canvas-width` goes. Without these options scripts and `--snap` stay at 640x480; with `--canvas-width` alone at 480 rows.
+- **Pointer, tooltips, messages, larger boxes:** read the size of the surface instead of 480. What is drawn over
+  every screen does so since step 1; the 480 that belong to one screen are named in "What each next step has to do".
+- **Tools:** `--canvas-height N` (480 or more, needs `--canvas-width N`, not with `--classic`); `--canvas-width window` takes both from the window.
+  `--canvas-width` has no limit of 1280. Without these options scripts and `--snap` stay at 640x480; with `--canvas-width` alone at 480 rows.
 - **Change while running:** the stack lays out again as it does today for the width; screens keep their list position and the map its centre.
 
 ## What stays equal
@@ -143,6 +143,54 @@ than seven plates without scrolling (#163), a longer build queue, texts of the f
 **Main menu, made 2026-12-23 (S67):** not a taller wide menu, but the original picture whole in the middle at the full height of the window, own space beside it
 ([`widescreen.md`](widescreen.md) "The main menu"). It has 480 rows at every window, so it needs none of the steps below. Remake only.
 
+## The main menu beside the other screens
+
+There are two ways to fill the height, and a screen has exactly one of them:
+
+| Way | Who | Says so with | Picture | Scale |
+|---|---|---|---|---|
+| by its own scale | the main menu and its load list: one painting without patterns that could go on | `Screen::fills_height()` = true, `largest_canvas()` stays at 480 rows | always 480 rows | what makes 480 rows as high as the window, softened where that is no whole number |
+| by rows | all others | `largest_canvas()` with more than 480 rows | 480 rows and more | whole numbers |
+
+- The lowest visible screen decides both: `ScreenStack::fills_height()` goes into `run_scaling`, `ScreenStack::picture_size()` gives the rows. The scale then changes
+  between the menu and the next screen while the fade is black; the pointer keeps its place in the window.
+- With `--canvas-height` the canvas is fixed and has no scale of its own: the menu stands in the middle of the rows, stars above and below it.
+- No screen may answer both: more rows at a scale made for 480 would never be seen.
+
+## What step 1 built
+
+| Part | Now |
+|---|---|
+| `render::widescreen_canvas_height`, `app::wide_canvas` | the size of the canvas. A player's window still gets 480 rows; more only with `--canvas-height` or `--canvas-width window` |
+| `ui::Surface` | `set_size`, `height()`; `take_frame` / `give_frame` take a corner and a size |
+| `Screen` | `canvas_height()`, `largest_canvas()`, `frame_y()`, `in_frame()` (a point of the picture in the screen's own pixels), `set_frame_shift(columns, rows)` |
+| `ScreenStack` | `set_canvas`, `picture_size()`. The lowest visible screen decides: the smaller of canvas and its limit |
+| boxes over a tall screen | 640x480 in the middle. A box that is `wide()` gets all columns and at most its own limit of rows, in the middle too |
+| stage, star field, mirror image, pointer, tooltips, messages, enlarged boxes | take the size of the picture |
+| `ui/tall_picture.hpp` | `RowInsert`, `PictureZone`, `make_tall_picture`, `inserted_rows`; `row_shift` and `tall_rect` move buttons and help areas by the same cuts |
+
+No screen has cuts of its own yet, so with `--canvas-height 540` each one stands in the middle, pixel for pixel as at 480 rows.
+
+### What each next step has to do
+
+For every screen: answer `largest_canvas()` from the table "Largest good size", make the picture with `make_tall_picture` from the wide one, give
+the layout the rows beside the columns (`for_width` becomes a function of both), move clicks and help areas with `tall_rect`, and test 0 rows = today.
+`canvas_changed()` is called for a new height too.
+
+| Step | Files with a 480 or a fixed bottom of their own | Also |
+|---|---|---|
+| 2 | `frame_sides` (`put_around` fills 480 rows and knows only the left edge), the screens with `sides()` | the stack draws them in the middle by `frame_y()` already |
+| 3 | `map_layout`, `galaxy_map`, `map_zoom`, `map_boxes`, `map_distance_screen`, `map_zoom_screen`, `turn_note`, `fleet_panel`, `replay_screen` | rows in `map_frame_shift` and `map_popup_place` (`app.cpp`); the three wide boxes over the map need the map's `largest_canvas()`; map entries of `tutorial_layer`, `tooltips`, `help_areas` |
+| 4 | `wide_lists`, `colonies_list_screen`, `planets_list_screen`, `wide_fleets`, `fleets_actions` | `tutorial_layer` (sort bar of the colonies list) |
+| 5 | `wide_leaders`, `leaders_screen`, `wide_races`, `wide_info`, `report_screen`, `wide_design`, `ship_design_edit`, `encyclopedia_screen`, `tech_tree_screen` | the leaders' system display uses a frame at the top (`take_frame(surface, column)`) |
+| 6 | `wide_colony`, `colony_screen`, `colony_panel`, `wide_build`, `build_screen`, `wide_landscape`, `wide_scenes`, `ground_model`, `landing_screen` | the box with the colonies is a wide box: it needs the colony screen's limit |
+| 7 | `wide_tactical`, `battle_windows`, `tactical_screen`, `tactical_panel`, `tactical_devices`, `tactical_anim`, `battle_access` (compares only the width of two pictures) | - |
+| 8 | `wide_paintings`, `score_screen`; `wide_stage` for the place of a mirrored scene | the score screen's frame at the top, as for the leaders; the main menu needs nothing |
+| 9 | `app::wide_canvas`, `render::compute_presentation` | the stage's rows are rounded up to an even number, so 1680x1050 gives 526 instead of 525. **`fills_height`:** the new automatic rule is for the screens that fill by rows only. For the others `run_scaling` goes on asking for today's filling (`ScalingSettings::fill`), so that branch of `compute_presentation` stays, and 480 rows. Test every window of the table with the menu, the way to the map and back. A step chosen by the player (step 10) does not change the menu either |
+
+**Side by side:** steps 2 to 8 share no layout, picture or screen file. Common are only `help_areas.cpp` (3 to 7) and `tutorial_layer.cpp` (3, 4, 5, 6), where each screen
+has functions of its own: small diffs, no waiting.
+
 ## Steps
 
 Each step can be merged alone. Until step 9 the height is used only with `--canvas-height`; a screen without its own cuts reports 480 rows as its
@@ -150,7 +198,7 @@ limit and stands in the middle, so no half-finished screen is ever seen.
 
 | Step | Content | Effort |
 |---|---|---|
-| 1 | Height in canvas, surface, stack (`frame_y`), stage, pointer; `--canvas-height`; `largest_canvas()`; `RowInsert` and `make_tall_picture` with tests | L |
+| 1 (built) | Height in canvas, surface, stack (`frame_y`), stage, pointer; `--canvas-height`; `largest_canvas()`; `RowInsert` and `make_tall_picture` with tests | L |
 | 2 | Pipe frame and grid (all screens of a new game, rules, multi-player) | M |
 | 3 | Galaxy map with panel, map boxes, replay | M |
 | 4 | Colonies list, planets list, fleets | M |
