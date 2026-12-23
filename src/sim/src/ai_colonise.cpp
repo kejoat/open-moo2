@@ -217,7 +217,7 @@ void Ai::found_colony(int planet, int owner) {
     col.w16(c, 0x123, 0xFFD9);
     col.w16(c, 0x115, 0xFFFF);
     star_masks(star);
-    OPENMOO2_LOG_TRACE("sim", "ai colonise: empire {} founded colony {} on planet {} (outpost before: {})", owner, c,
+    OPENMOO2_LOG_DEBUG("sim", "ai colonise: empire {} founded colony {} on planet {} (outpost before: {})", owner, c,
                        planet, outpost);
 }
 
@@ -253,7 +253,7 @@ void Ai::found_outpost(int planet, int owner) {
     const int star = pl.u8(planet, kPlStar);
     s_.stars.w8(star, kStColonised, s_.stars.u8(star, kStColonised) | (1 << (owner & 7)));
     star_masks(star);
-    OPENMOO2_LOG_TRACE("sim", "ai colonise: empire {} founded outpost {} on planet {}", owner, c, planet);
+    OPENMOO2_LOG_DEBUG("sim", "ai colonise: empire {} founded outpost {} on planet {}", owner, c, planet);
 }
 
 // A planet with special 7 joins the empire as a colony of up to three pops.
@@ -309,7 +309,7 @@ bool Ai::join_colony(int star, int owner) {
     star_masks(star);
     colony_calculation(c);
     col.w16(c, 0x123, 0xFFD9);
-    OPENMOO2_LOG_TRACE("sim", "ai colonise: planet {} joined empire {} as colony {} with {} pops", planet, owner, c,
+    OPENMOO2_LOG_DEBUG("sim", "ai colonise: planet {} joined empire {} as colony {} with {} pops", planet, owner, c,
                        pops);
     return true;
 }
