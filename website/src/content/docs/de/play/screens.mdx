@@ -1,0 +1,98 @@
+---
+title: Bildschirme und Tasten
+description: Was Sternenkarte, Werte am rechten Rand, Listen und Sternfenster zeigen, und jede Taste des Remakes mit ihrem Ort.
+sidebar:
+  order: 1
+---
+
+import PageNotes from '../../../../components/PageNotes.astro';
+import Screenshot from '../../../../components/Screenshot.astro';
+
+Alles beginnt auf der Sternenkarte. Die Leiste unten öffnet die anderen Bildschirme, Escape führt zurück.
+
+<Screenshot shot="galaxy-map" alt="Sternenkarte mit Namen, einer Spalte mit Werten rechts und einer Leiste mit Knöpfen unten" caption="Die Sternenkarte des Remakes in einem breiten Fenster, eine Stufe vergrößert (englische Spieldaten)." />
+
+## Die Werte am rechten Rand
+
+Von oben nach unten:
+
+| Feld | Zeigt | Klick |
+| --- | --- | --- |
+| Sternzeit | das Datum; jeder Spielzug zählt 0,1 weiter | |
+| Geld | Kasse und Änderung je Zug | Steuersatz |
+| Kommandopunkte | freie Punkte, in Klammern alle | Übersicht |
+| Nahrung | Überschuss des Reichs je Zug | |
+| Frachter | freie, in Klammern alle | einige verschrotten |
+| Forschung | Chance, erwartete Züge, Punkte je Zug | Projekt wählen |
+
+Eine rot pulsierende Zahl ist unter null. Eine Prozentzahl bei der Forschung heißt: Das Projekt kann am Ende dieses Zuges
+fertig werden, mit dieser Chance.
+
+## Die Bildschirme
+
+| Bildschirm | Wofür |
+| --- | --- |
+| Kolonien | alle Kolonien in einer Tabelle; Kolonisten auf andere Arbeit oder Kolonien verteilen, Bauaufträge ändern |
+| Planeten | erforschte, noch freie Planeten; ein Klick schickt das nächste Kolonie- oder Außenpostenschiff |
+| Flotten | die Schiffe einer Flotte mit ihren Daten; verschrotten, neue Schiffe zu einem Sammelpunkt schicken |
+| Anführer | [Anführer](/open-moo2/de/rules/leaders/) anwerben und einsetzen |
+| Völker | [Verträge](/open-moo2/de/rules/diplomacy/), Audienzen und [Spione](/open-moo2/de/rules/spies/) |
+| Informationen | Verlaufskurven, eigene Technologien, Daten der Völker, Bericht des letzten Zuges, Nachschlagen |
+
+Ein **Rechtsklick** auf fast alles erklärt es. In der Planetenliste blenden fünf Schalter Planeten aus, die dir nichts
+nützen; der für Planeten außer Reichweite ist am Anfang an.
+
+**Ein Klick auf einen Stern** öffnet sein Fenster. Zeige auf einen Planeten, um seine Daten zu sehen, klicke deine
+Kolonie an, um sie zu öffnen. Ein Rechtsklick auf einen Planeten zeigt, wie viele deiner Leute dort Platz haben und was
+ein Farmer, Arbeiter oder Gelehrter dort schafft.
+
+**Schiffe schicken:** Flotte anklicken, Schiffe markieren, Stern anklicken. Am Anfang sind alle Schiffe markiert. Eine
+grüne Linie heißt: Der Stern ist in Reichweite; eine rote: nicht.
+
+## Tasten des Remakes
+
+Die Buchstaben wirken auf der Sternenkarte, die Funktionstasten auf allen Hauptschirmen. **F1** zeigt diese Liste im
+Spiel. Jede Taste lässt sich ändern: F10, "Bedienung", "Tasten ändern...".
+
+| Taste | Wirkung |
+| --- | --- |
+| C oder F2 | Kolonien |
+| P oder F3 | Planeten |
+| F oder F4 | Flotten |
+| L oder F6 | Anführer |
+| R oder F7 | Völker |
+| S oder F8 | Forschung |
+| I | Informationen |
+| D | Schiffsentwurf |
+| T | Spielzug beenden |
+| Umschalt + T | Spielzüge durchlaufen, bis etwas dich braucht |
+| M | Meldungsprotokoll |
+| J | Stern, Kolonie, Flotte oder Anführer nach Namen suchen |
+| B | deine Notizen; im Sternfenster die Notiz des Sterns |
+| H | Enzyklopädie mit dem Forschungsbaum |
+| Tab | nächste Kolonie, die nichts baut |
+| Umschalt + Tab | nächste Flotte ohne Befehl |
+| U | letzten Befehl zurücknehmen |
+| V | Spiel noch einmal ansehen |
+| F5, F9 | sofort speichern, sofort laden |
+| G oder Escape | Menü: speichern, laden, beenden |
+| F10, F11 | Einstellungen, Vollbild |
+| Mausrad, + und - | Karte vergrößern; die Pfeiltasten verschieben sie |
+
+Bei geöffneter Flotte:
+
+| Taste | Markiert oder tut |
+| --- | --- |
+| A, N | alle Schiffe, keines |
+| W | Schiffe mit Waffen |
+| K | eine Klasse von Schiffen; noch einmal für die nächste |
+| O | schickt die markierten Schiffe zum letzten Ziel |
+| E | die markierten Kriegsschiffe erkunden selbst oder hören damit auf |
+
+In der Kolonieliste sortieren **M**, **G** und **D** nach Moral, Wachstum und Entfernung von der Hauptstadt. **Q** öffnet
+deine [Baulisten](/open-moo2/de/play/comforts/#baulisten).
+
+Classic behält die eigenen Tasten des Originals und hat keine von diesen. In einer Ja-Nein-Frage des Originals bewirkt
+Escape nichts: Antworte mit einem Klick, bei englischen Spieldaten auch mit Y oder N.
+
+<PageNotes checked="die Bildschirme des Originals in Version 1.31 (2026-12-15 bis 2026-12-19); die Tasten in der Liste des Remakes (2026-12-23)." words="Tastenkürzel, Tastatur, Steuerung, Bedienung, Karte, Oberfläche, Knöpfe, Maus, Zoom, Planetenliste, Kolonieliste, Flotte" />

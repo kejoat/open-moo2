@@ -6,7 +6,7 @@ sidebar:
 ---
 
 :::note[No release yet]
-There is no OpenMOO2 release to download yet (state of 2026-12-16). Windows and Linux packages are planned for
+There is no OpenMOO2 release to download yet (state of 2026-12-23). Windows and Linux packages are planned for
 version 1.0; this page will explain them once the first release is out. Until then OpenMOO2 can only be built from
 its source code, which is meant for developers.
 :::
@@ -26,8 +26,11 @@ Developers who build OpenMOO2 from source (instructions in
 - **`openmoo2-tool import run`** finds your copy of the game, recognises its version and copies the data files
   OpenMOO2 needs into its own data folder. Every copy is checked after it is written. Only the game's data archives
   are copied, never programs, saves or settings, and your installation is only read, never changed.
-- **`openmoo2 --load SAVE1.GAM`** shows the galaxy map of a save from your own game (version 1.31), read only. The
-  game itself is not playable yet; the project status on the [home page](/open-moo2/) shows how far each part is.
+- **`openmoo2`** is the game. At the first start it opens a window that does the same import without a command line. A
+  whole game can be played with the development build, from the new game to the end; testing and repairs go on. How to
+  begin: [Your first game](/open-moo2/start/first-game/).
+
+The project status on the [home page](/open-moo2/) shows how far each part is.
 
 ## Where the imported data goes
 

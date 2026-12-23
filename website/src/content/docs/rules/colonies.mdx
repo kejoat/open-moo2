@@ -1,0 +1,147 @@
+---
+title: "Colonies: food, industry, money"
+description: What a colony produces and what it costs - food by climate, industry by minerals, pollution, tax, upkeep, trade goods, buying and freighters, with numbers and examples.
+sidebar:
+  order: 1
+---
+
+import PageNotes from '../../../components/PageNotes.astro';
+import Screenshot from '../../../components/Screenshot.astro';
+
+Every colonist has one job: farmer, worker or scientist. You give the jobs on the colony screen or in the colonies list:
+click a colonist, then the row he shall work in. How people multiply and what mood does is on [Growth and
+morale](/open-moo2/rules/population/).
+
+<Screenshot shot="colonies-list" alt="Table of colonies with farmers, workers, scientists and their results" caption="The colonies list. A click on a colonist takes him and all alike to his right in hand." />
+
+## What one colonist makes
+
+**Farmer**, by climate:
+
+| Climate | Food |
+| --- | --- |
+| toxic, radiated, barren | 0 (nobody can farm) |
+| desert, tundra, arid | 1 |
+| ocean, swamp, terran | 2 |
+| the best climate | 3 |
+
+**Worker**, by minerals:
+
+| Minerals | Industry |
+| --- | --- |
+| ultra poor | 1 |
+| poor | 2 |
+| abundant | 3 |
+| rich | 5 |
+| ultra rich | 8 |
+
+**Scientist**: 3 research points on every planet.
+
+Race, technologies and buildings add to these values. Then percentages come in:
+
+| Reason | Effect |
+| --- | --- |
+| Morale | 5 % for each step up or down |
+| Gravity that does not suit the race | -25 % for each step; a normal race on a heavy planet loses 50 % |
+| Conquered colonist who is not yet a citizen | -25 % |
+| Colony leader | +10 or +15 % for each rank, by skill |
+| Blockade | -50 % food and industry |
+| Government | up to +100 % food and industry or +75 % research |
+
+The colony adds everything up and rounds once at the end. Factories, laboratories and farms then add a fixed amount.
+
+> **Example.** 4 workers on a planet with abundant minerals make 4 x 3 = 12 industry. With morale +10 % it is 13.2,
+> rounded 13. On a heavy planet a normal race makes only 6.
+
+## Pollution
+
+A planet swallows a part of the dirt. Half of what is above that is lost.
+
+| Planet size | No pollution up to |
+| --- | --- |
+| tiny | 2 |
+| small | 4 |
+| medium | 6 |
+| large | 8 |
+| huge | 10 |
+
+- One technology doubles these limits. One building halves the dirt, a better one quarters it, the best removes it.
+- Only what workers and the deep mine produce makes dirt. The fixed amounts of the factories do not.
+
+> **Example.** Medium planet, 12 industry from workers: 12 - 6 = 6 above the limit, half of it is lost. 9 industry stay.
+
+**Tip:** spread workers over several planets, or put them on large ones.
+
+## Money
+
+| Income | Amount |
+| --- | --- |
+| Each colonist | about 1 BC a turn, 5 % more or less for each step of morale |
+| Tax | the chosen percentage of the industry, 1 BC for each point |
+| Trade goods, or an empty queue | 1 BC for 2 industry |
+| Food left over | half a BC each |
+| Planet with gold, with gems | +5, +10 BC |
+
+Traders by race get 1 BC for each point of trade goods and each food.
+
+| Cost | Amount |
+| --- | --- |
+| Buildings | their upkeep; 50 % more on toxic, 25 % more on radiated and desert planets |
+| Freighters in use | half a BC each; idle ones cost nothing |
+| Each command point too many | 10 BC |
+| Each spy | 1 BC |
+| Leaders | about a hundredth of their price |
+
+> **Example.** 20 industry are left after the colony's own needs, and the tax is 20 %: 4 BC go to the treasury, 16
+> industry build.
+
+**Below zero:** if the treasury would be negative after the income, the empire first scraps ships and sells buildings
+for half their price. If that is not enough, spies come home and leaders are dismissed.
+
+## Command points
+
+An empire starts with 5 points. Orbital bases add more. A ship needs 1 point for the smallest hull and one more for each
+size, up to 6 for the largest.
+
+> **Example.** 8 points, and ships that need 11: 3 too many cost 30 BC a turn.
+
+## Building
+
+- The queue has 7 places. Click an entry, then another place: it moves in front of it. Click it twice: it is deleted.
+- **Trade goods, housing and repeated items never end.** Nothing behind them is ever built. Put them last.
+- What is left over when an item is done counts for the next one.
+- Click a building on the colony screen to sell it for half its cost, one for each colony and turn.
+- A building for the same system settles another planet there (200 industry). At the end of that turn you choose the
+  planet. Close the window and you can have half of the cost back.
+
+### Buying
+
+You pay for the missing points of the first item. The less is done, the dearer is each point:
+
+| Part of the item | Price of a point |
+| --- | --- |
+| first tenth | 10 BC |
+| from a tenth to half | 5 BC |
+| second half | 2 BC |
+
+| 100-point item with | Price of the rest |
+| --- | --- |
+| 0 done | 400 BC |
+| 10 done | 300 BC |
+| 50 done | 100 BC |
+| 80 done | 40 BC |
+
+One purchase for each colony and turn. It is not possible under blockade, and not for trade goods or housing. The
+industry of the turn still counts and goes to the next item.
+
+**Tip:** let an item reach half, then buy.
+
+## Food and freighters
+
+Each colonist eats 1 food a turn; some races eat half or nothing. Freighters bring food from colonies with a surplus to
+hungry ones, one food each. If they are too few, your own race is fed first.
+
+Freighters also carry colonists to other stars: five for each colonist for the whole trip. Inside a star system people
+move at once and need none.
+
+<PageNotes checked="formulas compared with the original's own calculation, version 1.31, over 15,000 cases (2026-12-14, 2026-12-15); queue, buying and selling in the running original (2026-12-16 to 2026-12-19)." words="economy, food, farming, industry, production, pollution, waste, tax, BC, money, income, trade goods, upkeep, maintenance, freighter, command points, buy, rush, build queue, treasury, deficit" />

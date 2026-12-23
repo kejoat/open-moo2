@@ -1,0 +1,84 @@
+---
+title: Speichern, Zurücknehmen, Ansehen
+description: Speicherplätze, automatisches und sofortiges Speichern, wo die Dateien liegen, welche Spielstände des Originals gehen, wie du einen Befehl zurücknimmst und eine Partie noch einmal ansiehst.
+sidebar:
+  order: 3
+---
+
+import PageNotes from '../../../../components/PageNotes.astro';
+import Screenshot from '../../../../components/Screenshot.astro';
+
+## Speichern und laden
+
+Das Menü öffnest du mit **G** oder Escape auf der Karte oder mit dem Knopf ganz oben. Es hat zehn Plätze.
+
+<Screenshot shot="quick-save" alt="Sternenkarte mit der Meldung Game saved am oberen Rand" caption="F5 speichert sofort; eine kurze Meldung bestätigt es (hier auf Englisch)." />
+
+| Spielstand | Wann | Platz oder Datei |
+| --- | --- | --- |
+| Deine | wenn du im Menü speicherst | Plätze 1 bis 9 |
+| Automatisch wie im Original | vor dem Ende jedes 4. Zuges und beim Beenden über das Menü | Platz 10 |
+| Sofort speichern (Remake) | F5; F9 lädt ihn nach einer Rückfrage | `QUICKSAVE` |
+| Jeden Spielzug speichern (Remake, am Anfang aus) | vor dem Ende jedes Zuges | `AUTOSAVE`, `AUTOSAVE2`, ... |
+
+"Jeden Spielzug speichern" schaltest du mit F10 in der Gruppe "Spiel" ein. Dort wählst du auch, wie viele dieser Dateien
+bleiben, 1 bis 10. Mit fünf Dateien kannst du fünf Züge zurück.
+
+:::caution[Vorsicht]
+- Beim Überschreiben eines belegten Platzes fragt das Spiel **nicht** nach.
+- Laden aus dem Menü beginnt sofort. Nicht gespeicherte Züge sind weg.
+- Lass nichts Wichtiges auf Platz 10: Das Programm überschreibt ihn.
+:::
+
+**Namen geben:** Platz anklicken und tippen. Die Rücktaste als erste Taste löscht den alten Namen. Enter speichert, Escape
+bricht ab.
+
+## Wo die Dateien liegen
+
+| System | Ordner |
+| --- | --- |
+| Windows | `%APPDATA%\OpenMOO2\saves` |
+| Linux | `~/.local/share/OpenMOO2/saves` |
+| Portable Version | der Ordner `userdata` neben dem Programm |
+
+`save_dir` in `openmoo2.ini` nennt einen anderen Ordner. In den Ordner des Originalspiels wird nie geschrieben.
+
+## Spielstände des Originals
+
+Die Seiten zum Laden zeigen auch die Spielstände deines Originalspiels. Beide Modi können sie laden.
+
+| | Classic | Remake |
+| --- | --- | --- |
+| Schreibt | das Format des Originals (`.GAM`) und eine kleine Datei daneben | ein eigenes Format (`.omsave`) |
+| Lädt | beide | beide |
+
+Notizen, Meldungsprotokoll und Aufzeichnung brauchen das Format des Remakes. Eine Partie mit mehr Sternen oder der breiten
+Galaxie lässt sich nur dort speichern.
+
+## Einen Befehl zurücknehmen
+
+Drücke **U**. Der letzte Befehl dieses Zuges wird zurückgenommen, dann der davor, bis zu 100 Schritte. Eine Meldung sagt,
+was zurückkam. Auch Käufe, verkaufte Gebäude und verschrottete Schiffe kommen zurück, das Geld steht wieder wie vorher.
+
+Es endet dort, wo wirklich etwas geschehen ist:
+
+| Nicht zurückzunehmen | Warum |
+| --- | --- |
+| das Ende eines Zuges | er ist vorbei |
+| eine gegründete Kolonie, ein Außenposten, ein benannter Stern | es ist geschehen |
+| alles, was du einem anderen Reich gesagt hast | die anderen haben es gehört |
+| ein Befehl mit Zufall, etwa ein erbeutetes Schiff verschrotten | du kennst das Ergebnis |
+| die Antwort auf das Angebot eines Anführers | es wird nur einmal gefragt |
+
+Im Flottenschirm ist U ein Filter des Originals. Das Zurücknehmen geht auf der Karte, bei einer Kolonie und in den Listen.
+
+## Eine Partie noch einmal ansehen
+
+Das Remake zeichnet jede Partie in ihrem Spielstand auf. **V** auf der Karte spielt sie ab dem ersten aufgezeichneten Zug
+ab, nur zum Zusehen. Du kannst anhalten, 1 oder 10 Züge springen und eines von drei Tempos wählen. Solange die Partie
+läuft, siehst du, was du damals sehen konntest. Ist sie zu Ende, kannst du zwischen den Reichen und der ganzen Karte
+wechseln.
+
+Eine Aufzeichnung läuft nur mit der Programmversion, den Regeln und der Sprache, mit denen sie entstand.
+
+<PageNotes checked="Plätze, automatisches Speichern und Namen im Original 1.31 (2026-12-19); Dateien, Zurücknehmen und Aufzeichnung in OpenMOO2 (2026-12-22, 2026-12-23)." words="Spielstand, speichern, laden, automatisch speichern, Autosave, Quicksave, F5, F9, rückgängig, Undo, Platz 10, GAM, omsave, Ordner, Wiederholung, Replay, Aufzeichnung, fortsetzen" />

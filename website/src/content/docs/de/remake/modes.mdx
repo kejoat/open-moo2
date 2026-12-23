@@ -1,0 +1,70 @@
+---
+title: Classic und Remake
+description: Die zwei Modi im Vergleich, wie du jeden startest, was das Menü der Korrekturen tut und welche Fehler des Originals es behebt.
+sidebar:
+  order: 2
+---
+
+import PageNotes from '../../../../components/PageNotes.astro';
+import Screenshot from '../../../../components/Screenshot.astro';
+
+OpenMOO2 spielt dasselbe Spiel auf zwei Arten.
+
+| | Classic | Remake |
+| --- | --- | --- |
+| Gedacht als | das Spiel genau wie früher | dasselbe Spiel mit Komfort |
+| Regeln | Version 1.31, die letzte offizielle | 1.31 mit Korrekturen und möglichen Änderungen |
+| Bild | 640 x 480 wie im Original | nutzt die Breite des Fensters |
+| [Tasten, Listen, Zurücknehmen, Karteninfos](/open-moo2/de/play/comforts/) | nein | ja, alles einzeln schaltbar |
+| [Einstellungen der Galaxie](/open-moo2/de/play/galaxy/) | nein | ja |
+| Menü der Korrekturen | ja | ja, dazu Regeländerungen |
+| [Spielstände](/open-moo2/de/play/saving/) | Format des Originals | eigenes Format, liest beide |
+
+## Einen Modus starten
+
+Das Programm startet als Remake. Für Classic:
+
+- nimm im Startmenü den Eintrag **OpenMOO2 Classic** (Pakete für Windows und Linux) oder
+- starte das Programm mit `--classic` oder
+- schreibe `mode = classic` in `openmoo2.ini`. Mit `--modern` startet dann einmal das Remake.
+
+## Das Fenster der Regeln
+
+Es öffnet sich nach den Optionen eines neuen Spiels. Die Regeln stehen mit dem Beginn der Partie fest und werden mit ihr
+gespeichert. Später lassen sie sich nicht ändern.
+
+<Screenshot shot="rules-window" alt="Fenster der Regeln mit den Vorgaben None, Recommended und Custom und einer Liste von Korrekturen" caption="Das Fenster der Regeln im Remake (hier auf Englisch). Zeige auf eine Zeile, um zu lesen, was sie ändert." />
+
+| Auswahl | Classic | Remake |
+| --- | --- | --- |
+| Keine | das Original mit allen Fehlern | ebenso |
+| Empfohlen (am Anfang) | Korrekturen, die den Spielverlauf nicht ändern | alle Korrekturen und die vorgeschlagenen Änderungen |
+| Alle | jede Korrektur | gibt es nicht: "Empfohlen" enthält schon alle |
+| Eigene | was du selbst auswählst | was du selbst auswählst |
+
+Jede Zeile sagt zuerst, was 1.31 tut, und dann, was die Korrektur ändert. Deine letzte Auswahl wird beim nächsten neuen
+Spiel wieder angeboten.
+
+## Was die Korrekturen tun
+
+Beispiele aus der Liste, in eigenen Worten:
+
+| In 1.31 | Mit Korrektur | In Classic "Empfohlen" |
+| --- | --- | --- |
+| Ein Kampf kann am Ende hängen bleiben, wenn ein Schiff sich nicht bewegen kann | der Kampf endet | ja |
+| Nach einem Befehl an einen Teil der Flotte zeigt das Fenster oft die Schiffe, die gerade losfliegen | es zeigt die Schiffe, die bleiben | ja |
+| Wer einen wiederholten Auftrag verschiebt, verliert den Auftrag dahinter | nichts geht verloren | ja |
+| Beansprucht ein Schiff den besonderen Fund eines Systems, verlieren dessen Planeten ihre Funde | sie behalten sie | ja |
+| Bricht man die Wiederholung eines eben gekauften Auftrags ab, bleibt kostenlose Produktion | keine Produktion daraus | ja |
+| Kämpfe verlaufen anders, wenn die Kampfeffekte aus sind | dieselben Regeln in beiden Fällen | nein, ändert Kämpfe |
+| Ein Heimatsystem kann weniger als zwei Planeten haben | mindestens zwei | nein, ändert Galaxien |
+| Neue Kosten fallen im ersten Zug nicht an | sie werden sofort gebucht | nein, ändert jeden Zug |
+| Computergegner schätzen Kolonien, Forschung und Schiffsteile in manchen Fällen falsch ein | sie nehmen die richtigen Werte | nein, ändert ihr Spiel |
+
+## Was soll ich nehmen?
+
+- Du kennst das Original in- und auswendig oder willst vergleichen: **Classic**.
+- Alle anderen: **Remake** mit "Empfohlen".
+- Altes Bild, alte Regeln, weniger Abstürze: **Classic** mit "Empfohlen".
+
+<PageNotes checked="die Fehler im Original 1.31 (2026-12-15 bis 2026-12-23), Modi und Fenster in OpenMOO2 (2026-12-23)." words="Fehlerkorrektur, Bugfix, Fehler, Patch, Original, modern, 1.31, Vorgabe, Regeln, Optionen, Modus, Startparameter, Unterschied" />
