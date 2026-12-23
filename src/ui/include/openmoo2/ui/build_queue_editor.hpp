@@ -45,7 +45,7 @@ public:
     // Building 11 stands in the ship list (when the colony can build it at all). The original makes the list when the
     // screen opens and when that entry is clicked, before the item is added: it stays after the last free planet is
     // taken, and the next click on it adds what stands there then (0xB2D21).
-    [[nodiscard]] bool colony_base_listed() const noexcept;
+    [[nodiscard]] bool building11_listed() const noexcept;
     // A click on an entry of the ship list: appended (repeatable).
     BuildNotice click_ship(std::int16_t code);
     // A click on queue slot `slot`: the first click picks the item up, a click on another slot moves it before that

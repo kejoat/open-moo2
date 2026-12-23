@@ -165,20 +165,20 @@ TEST_CASE("build queue editor: the original's ship list keeps building 11 one cl
     ui::BuildQueueEditor e(v);
     CHECK(e.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::none);
     CHECK(e.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::none);
-    CHECK(e.colony_base_listed());  // no planet is left
+    CHECK(e.building11_listed());  // no planet is left
     CHECK(e.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::none);
-    CHECK(!e.colony_base_listed());
+    CHECK(!e.building11_listed());
     CHECK(e.queue() == Queue{7, sim::kColonyBaseBuilding, sim::kColonyBaseBuilding, sim::kQueueFreighters, kE, kE, kE});
     e.click_slot(2);
     e.click_slot(2);  // one is taken out: the entry does not come back
-    CHECK(!e.colony_base_listed());
+    CHECK(!e.building11_listed());
 
     v.whole_moves = true;
     ui::BuildQueueEditor fixed(v);
     CHECK(fixed.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::none);
-    CHECK(fixed.colony_base_listed());
+    CHECK(fixed.building11_listed());
     CHECK(fixed.click_ship(sim::kColonyBaseBuilding) == ui::BuildNotice::none);
-    CHECK(!fixed.colony_base_listed());
+    CHECK(!fixed.building11_listed());
 }
 
 TEST_CASE("build queue editor: building 11 is limited by the free planets; new ships are queued as their code",
