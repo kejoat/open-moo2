@@ -135,6 +135,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
     sim::LeadersView view;
     view.viewer = viewer;
     view.map_scale = block->whole_galaxy_scale;
+    const MapShift shift = small_map_shift(*block);
     const auto& leaders = state->leaders;
     const int me = static_cast<int>(viewer);
 
@@ -184,8 +185,8 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
     for (std::size_t s = 0; s < star_count; ++s) {
         const Star& star = save.stars[s];
         sim::LeadersStar out;
-        out.map.x = star.x;
-        out.map.y = star.y;
+        out.map.x = static_cast<std::uint16_t>(star.x + shift.x);
+        out.map.y = static_cast<std::uint16_t>(star.y + shift.y);
         out.map.name = star.name;
         out.map.explored = ((star.raw[kStarVisitedOffset] >> viewer) & 1U) != 0 || all_seeing;
         out.map.black_hole = star.color == kBlackHole;

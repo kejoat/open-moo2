@@ -6,6 +6,7 @@
 #include <cstddef>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/galaxy.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -18,11 +19,6 @@ render::Size window_size(const MapLayout& layout) noexcept {
 
 std::int32_t units(std::int32_t pixels, std::uint16_t scale) noexcept {
     return pixels * scale / 10;
-}
-
-std::uint16_t scale_of(const MapCamera& camera, const MapExtent& extent) noexcept {
-    const std::uint16_t s = camera.scale == 0 ? extent.whole_scale : camera.scale;
-    return s == 0 ? std::uint16_t{10} : s;
 }
 
 // Keeps one axis inside the galaxy, or centres a small galaxy.
@@ -46,10 +42,26 @@ MapCamera at_corner(render::Point corner, std::uint16_t scale, const MapExtent& 
 
 }  // namespace
 
+// The scale at which everything fits, rounded up.
+std::uint16_t whole_scale_for(const MapExtent& extent, const MapLayout& layout) noexcept {
+    if (!sim::wide_galaxy(extent.width, extent.height)) {
+        return extent.whole_scale;
+    }
+    const render::Size px = window_size(layout);
+    return static_cast<std::uint16_t>(
+        std::max((extent.width * 10 + px.w - 1) / px.w, (extent.height * 10 + px.h - 1) / px.h));
+}
+
+std::uint16_t scale_of(const MapCamera& camera, const MapExtent& extent) noexcept {
+    const bool whole = camera.scale == 0 || (extent.whole_scale != 0 && camera.scale > extent.whole_scale);
+    const std::uint16_t s = whole ? extent.whole_scale : camera.scale;
+    return s == 0 ? std::uint16_t{10} : s;
+}
+
 // The galaxy position at the map window's corner.
 render::Point view_corner(const MapCamera& camera, const MapExtent& extent, const MapLayout& layout) noexcept {
     const std::uint16_t scale = scale_of(camera, extent);
-    if (scale == extent.whole_scale) {
+    if (scale == extent.whole_scale && !sim::wide_galaxy(extent.width, extent.height)) {
         // The whole galaxy fills the original's window: only the extra width is shared out. (Not from the extent, so a
         // save with unusual values looks the same as ever at 640 columns.)
         // Moved by a number of pixels that is a whole number of galaxy units, so every star and icon keeps its exact

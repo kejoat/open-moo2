@@ -143,7 +143,8 @@ bool has_map_name(const sim::GalaxyView& view, std::size_t star) noexcept {
 }
 
 std::size_t name_font(std::uint16_t scale) noexcept {
-    return scale == 10 ? 3 : (scale == 30 ? 1 : 2);
+    // Between the original's four scales (10, 15, 20, 30: larger and wide galaxies): the font of the nearest.
+    return scale <= 10 ? 3 : (scale >= 25 ? 1 : 2);
 }
 
 // A star's name below it, with the signs of its owners and of a promise.
