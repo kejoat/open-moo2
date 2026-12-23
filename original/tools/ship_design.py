@@ -82,6 +82,7 @@ class Rules:
 
 
 def read_rules(design: Path | None = None, research: Path | None = None) -> Rules:
+    """Reads the design and research rule files."""
     r = Rules()
     r.t = parse_tables(design or RULES_DIR / "design.rules")
     rs = parse_tables(research or RULES_DIR / "research.rules")
@@ -99,6 +100,7 @@ class World:
 
     def __init__(self, rules: Rules, players: bytearray, current: int = 0, n_players: int = 8, speed_flag: int = 0,
                  stardate: int = 35000) -> None:
+        """The design arithmetic of one game: rules, player records and settings."""
         self.r = rules
         self.p = players
         self.cur = current
@@ -108,6 +110,7 @@ class World:
         self.globals: dict = {}
 
     def state(self, p: int, tech: int) -> int:
+        """The empire's state of a technology."""
         return self.p[p * PLAYER_REC + P_TECH_STATE + tech]
 
     def lookups(self) -> TechLookups:
@@ -748,6 +751,7 @@ STRUCT_SHIP_TRIPLE_BIT = 14         # ... and a ship record the same with bit 14
 
 
 def _hp(w: World, hull: int, armour: int) -> int:
+    """Structure points of a hull with an armour."""
     hp = s16(w.r["design.hull"][hull][2])
     return cdiv(s16(w.r["design.armour"][armour][1]) * hp, 100) + hp
 
@@ -875,9 +879,11 @@ def ai_design_class(w: World, rng, p: int, no_design_global: int) -> int:
         return 0 if a else 3
 
     def one_or_two():                                # 0x5fc66
+        """Draws nothing: one weapon slot with fighters, else two."""
         return 1 if fighters else 2
 
     def roll_theme0() -> int:                        # themes 0 and 100
+        """Draws the weapon theme for themes 0 and 100."""
         r = rng.rnd(20)
         if r < 0x10:
             if r < 1:
@@ -898,6 +904,7 @@ def ai_design_class(w: World, rng, p: int, no_design_global: int) -> int:
         return 0
 
     def roll_theme1() -> int:
+        """Draws the weapon theme for theme 1."""
         r = rng.rnd(20)
         if r < 3:
             if r < 1:
@@ -918,6 +925,7 @@ def ai_design_class(w: World, rng, p: int, no_design_global: int) -> int:
         return 0
 
     def second_roll(res: int) -> int:                # 0x5fcf7, themes 2 and 3
+        """The second draw of themes 2 and 3."""
         r = rng.rnd(20)
         if r < 6:
             if r < 2:

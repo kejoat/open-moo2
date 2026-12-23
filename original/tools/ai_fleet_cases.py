@@ -62,12 +62,14 @@ def spans(b: bytes) -> str:
 
 
 def tables(g: "E.Game") -> dict:
+    """The raw tables of the game by name."""
     return {"colony": g.colonies.data, "planet": g.planets.data, "star": g.stars.data, "leader": g.leaders.data,
             "player": g.players.data, "ship": g.ships.data}
 
 
 def write_case(out, stage: str, f: "AF.Fleets", p: int, tac: int, seed: int, kind: int, x: int, star: int,
                target: bytes | None, run) -> None:
+    """Writes one case: the state before and what the model did with it."""
     g = f.g
     out.write(f"case {stage} {p} {f.difficulty} {tac} {seed} {kind} {x} {star}\n")
     out.write(f"counts {g.num_ships} {g.num_colonies} {g.num_players} {g.num_stars} {f.num_planets} "
