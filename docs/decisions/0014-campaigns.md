@@ -79,6 +79,9 @@ Nothing of it exists yet; the mod layer (ADR 0009, #158) is empty too. ADR 0013 
 
 ## Open questions for the owner
 
+Answered on 2026-12-23: 2 = yes for the editor, and the player can choose the size of the display, in the game too (S54, #454);
+4 = as recommended (S55). The low priority stays.
+
 1. **Look of the editor:** decided by the owner on 2026-12-19. Bridge console (A) everywhere, with the goals at the
    stars from the star chart (B). The helper from the storyboard (C) is kept as a function in the look of A; C's visual
    style is not used.

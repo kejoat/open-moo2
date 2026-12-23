@@ -31,35 +31,6 @@
 			"why": "It is well kept, small enough to be checked, and stands behind an interface of our own, so it can be replaced if its author stops one day."
 		},
 		{
-			"id": "Q21",
-			"when": "later",
-			"issue": 288,
-			"title": "Campaign editor: higher resolution and an own font?",
-			"asked": "2026-12-19",
-			"about": "The game's screens have 480 rows and the original's small letters. A flow chart with many boxes needs more room and well readable text.",
-			"options": [
-				{ "key": "a", "name": "Yes, only for the editor", "means": "Clear and readable. It gets a free font that you approve by name. The game itself stays unchanged." },
-				{ "key": "b", "name": "No, like the game", "means": "Everything looks the same, but large campaigns are hard to survey." }
-			],
-			"recommend": "a",
-			"why": "The editor is a tool and not a part of the original's look."
-		},
-		{
-			"id": "Q22",
-			"when": "later",
-			"issue": 287,
-			"title": "Campaign: how much of it belongs in 1.0?",
-			"asked": "2026-12-19",
-			"about": "The campaign consists of playing linked maps, an editor, a first campaign and later galaxies drawn star by star. It has low priority today.",
-			"options": [
-				{ "key": "a", "name": "Playing, editor and a first campaign", "means": "A complete feature in 1.0, but the release comes later. Galaxies drawn by hand follow afterwards." },
-				{ "key": "b", "name": "Everything after 1.0", "means": "1.0 is finished sooner and concentrates on the original game." },
-				{ "key": "c", "name": "Everything in 1.0", "means": "The largest scope and the latest release." }
-			],
-			"recommend": "b",
-			"why": "You put the working game first. This differs from the plan of 19 December, which had recommended (a)."
-		},
-		{
 			"id": "Q23",
 			"when": "later",
 			"issue": 287,
@@ -160,6 +131,8 @@
 		}
 	],
 	"solved": [
+		{ "id": "S55", "issue": 287, "date": "2026-12-23", "title": "How much of the campaign belongs in 1.0", "decision": "Playing linked maps, the editor and a first campaign. Galaxies drawn star by star follow afterwards.", "effect": "1.0 becomes more complete and is released later. The original game still has priority, the campaign comes after it." },
+		{ "id": "S54", "issue": 288, "date": "2026-12-23", "title": "Higher resolution for the editor, and a choice of the size", "decision": "Yes for the campaign editor: high resolution and a readable free font, which is approved by name first. The game itself may get a higher resolution one day. For game and editors alike the player can choose how large everything is shown.", "effect": "People with very fine or very coarse monitors set a size that they can read well. Classic stays as it is." },
 		{ "id": "S53", "issue": 23, "date": "2026-12-23", "title": "Network play: encryption and a hint about addresses", "decision": "Connections are always encrypted, and a short hint appears before a direct game.", "effect": "Nobody on the way can read along, and players know that the other side sees their internet address. The encryption needs a proven library of its own, which is asked about by name before it is used." },
 		{ "id": "S52", "issue": 23, "date": "2026-12-23", "title": "Network play: services of Steam and GOG", "decision": "Left out for now, but the network part is built so that such a service can be added later without a rebuild.", "effect": "The game works the same wherever a player bought the original. Friends lists and invitations of a store could follow one day." },
 		{ "id": "S51", "issue": 23, "date": "2026-12-23", "title": "Network play: same version and mods", "decision": "Everybody needs exactly the same version, rules and mods.", "effect": "The program compares them at the start and says what differs, so a game does not break in the middle." },
