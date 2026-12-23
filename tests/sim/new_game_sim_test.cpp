@@ -25,6 +25,7 @@ sim::NewGameRules classic_rules() {
     return *rules;
 }
 
+// The pick blocks of the generated cases.
 std::vector<sim::PickBlock> picks_table() {
     std::vector<sim::PickBlock> t;
     for (const auto& r : nc::kPicks) {
@@ -33,6 +34,7 @@ std::vector<sim::PickBlock> picks_table() {
     return t;
 }
 
+// A made-up ship design that depends on player, slot and hull.
 std::array<std::uint8_t, sim::kDesignBytes> design(std::uint32_t p, std::uint32_t s, std::uint8_t hull) {
     std::array<std::uint8_t, sim::kDesignBytes> d{};
     for (std::uint32_t i = 0; i < d.size(); ++i) {
@@ -42,6 +44,7 @@ std::array<std::uint8_t, sim::kDesignBytes> design(std::uint32_t p, std::uint32_
     return d;
 }
 
+// FNV-1a hash of a ship record, as the case file holds it.
 std::uint64_t fnv(const std::array<std::uint8_t, sim::kShipRecordBytes>& b) {
     std::uint64_t h = 0xCBF29CE484222325ULL;
     for (const std::uint8_t x : b) {

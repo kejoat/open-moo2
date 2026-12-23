@@ -39,6 +39,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// One block of the case file.
 struct DipCase {
     std::string name;
     fs::path start, before, after;
@@ -138,10 +139,12 @@ std::vector<DipCase> read_cases(const fs::path& file) {
     return out;
 }
 
+// The state's table with the case file's name.
 sim::RecordTable& whole_table(sim::TurnState& ts, const std::string& kind) {
     return kind == "stars" ? ts.stars : (kind == "planets" ? ts.planets : (kind == "ships" ? ts.ships : ts.colonies));
 }
 
+// The whole file.
 std::vector<std::uint8_t> read_bytes(const fs::path& path) {
     std::ifstream in(path, std::ios::binary);
     REQUIRE(in.good());

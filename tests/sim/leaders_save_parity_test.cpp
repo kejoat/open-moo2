@@ -147,6 +147,7 @@ int s16_at(const std::vector<std::uint8_t>& b, std::size_t o) {
     return static_cast<std::int16_t>(u16_at(b, o));
 }
 
+// Effects as lists of numbers, the form of the case file.
 template <class Effects>
 std::vector<std::vector<std::int32_t>> flat_effects(const Effects& effects) {
     std::vector<std::vector<std::int32_t>> out;

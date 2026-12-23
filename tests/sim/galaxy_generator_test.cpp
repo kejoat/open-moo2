@@ -22,6 +22,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The repository's rule tables.
 fs::path rules_root() {
     return fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules";
 }

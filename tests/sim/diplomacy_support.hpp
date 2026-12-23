@@ -23,6 +23,7 @@ struct DipRules {
     ResearchRules research;
 };
 
+// The classic diplomacy and research rules from data/rules.
 inline DipRules classic_diplomacy_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);

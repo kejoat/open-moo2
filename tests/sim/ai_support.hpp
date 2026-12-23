@@ -53,6 +53,7 @@ inline int hex_nibble(char ch) {
     return ch <= '9' ? ch - '0' : ch - 'a' + 10;
 }
 
+// Bytes from a hex string.
 inline std::vector<std::uint8_t> from_hex(const std::string& h) {
     std::vector<std::uint8_t> out;
     for (std::size_t i = 0; i + 1 < h.size(); i += 2) {

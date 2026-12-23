@@ -71,6 +71,7 @@ constexpr std::array<Row, 36> kOriginal{{
     {10, 3, 13, 0, 253, 214, 274, 260, 0},  {5, 22, 8, 0, 359, 202, 327, 137, 0},
 }};
 
+// The draws for one row of the table above.
 int draws_of(const Row& r) {
     return fighter_attack_draws({.weapon = r[0],
                                  .count = r[1],

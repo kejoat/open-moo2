@@ -45,6 +45,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// The rule groups of a battle.
 struct Rules {
     CombatRules combat;
     TacticalRules tactical;
@@ -65,6 +66,7 @@ const Rules& classic() {
     return rules;
 }
 
+// FNV-1a hash of a state, as the case files hold it.
 struct Fnv {
     std::uint32_t h = 0x811C9DC5U;
     void add(int byte) { h = (h ^ static_cast<std::uint32_t>(byte & 0xFF)) * 0x01000193U; }
@@ -93,12 +95,14 @@ std::string check_words(const TacticalState& s) {
                        s.turn_ptr);
 }
 
+// One check line of a case file.
 struct Line {
     std::string check;
     bool ok = true;
     std::string text;
 };
 
+// A case: start and end state, result and the scripted orders.
 struct Case {
     std::string start;
     std::string end;
@@ -210,6 +214,7 @@ struct Battle {
     TacticalState& s() { return file.state; }
 };
 
+// A battle of the generated cases with a human side.
 std::unique_ptr<Battle> human_battle() {
     auto out = std::make_unique<Battle>();
     auto file = parse_tactical_state(tactical_cases::kBattles[0].state);

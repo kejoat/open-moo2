@@ -41,6 +41,7 @@ EndgameRules classic_endgame_rules() {
     return *r;
 }
 
+// Runs the operations of a generated case on the council and on the end-of-game port.
 struct CouncilAdapter {
     const CouncilRules& rules;
 

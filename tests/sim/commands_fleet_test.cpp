@@ -97,6 +97,7 @@ TurnState fleet_state() {
     return s;
 }
 
+// A command of a player.
 template <typename Order>
 Command order(Order o, int player = 0) {
     return {.player = static_cast<PlayerId>(player), .order = std::move(o)};

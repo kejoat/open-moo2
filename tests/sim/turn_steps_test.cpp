@@ -51,6 +51,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// What the original did in one step: generator state, draws, calls and changed bytes.
 struct RefStep {
     std::uint32_t state = 0;
     std::vector<std::uint32_t> draws;
@@ -58,12 +59,14 @@ struct RefStep {
     std::vector<std::pair<std::size_t, std::vector<std::uint8_t>>> bytes;  // save file offset, new bytes
 };
 
+// The reference of one recorded turn.
 struct Reference {
     RefStep init;
     std::map<int, RefStep> steps;
     bool complete = false;
 };
 
+// Parses a reference file.
 Reference read_reference(const fs::path& path) {
     Reference ref;
     RefStep* at = &ref.init;
@@ -118,6 +121,7 @@ TurnState state_of(const std::vector<std::uint8_t>& image, const std::string& na
     return std::move(*state);
 }
 
+// Writes a step's changed bytes into a table image.
 void apply(std::vector<std::uint8_t>& image, const RefStep& step) {
     for (const auto& [off, v] : step.bytes) {
         for (std::size_t k = 0; k < v.size() && off + k < image.size(); ++k) {

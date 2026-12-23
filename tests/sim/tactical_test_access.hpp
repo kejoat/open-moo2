@@ -8,6 +8,7 @@
 
 namespace openmoo2::sim {
 
+// Passes on the private actions the tests call.
 class TacticalTestAccess {
 public:
     static void lose_defences(TacticalBattle& tb, int n) { tb.lose_defences(n); }

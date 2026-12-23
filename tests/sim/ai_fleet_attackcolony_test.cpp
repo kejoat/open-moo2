@@ -157,6 +157,7 @@ TEST_CASE("ai fleets: no colony ships and no fleets change nothing", "[ai][fleet
 
 namespace {
 
+// One case of the case file: stage, inputs, expected generator state and the changed bytes.
 struct FleetCase {
     std::string stage;
     int p = 0, difficulty = 0, tactical_off = 0, kind = 0, x = 0, star = 0;
@@ -165,6 +166,7 @@ struct FleetCase {
     std::map<std::string, std::vector<std::pair<std::size_t, std::vector<std::uint8_t>>>> before, data, after;
 };
 
+// Offset and bytes pairs up to the end of the line.
 std::vector<std::pair<std::size_t, std::vector<std::uint8_t>>> read_spans(std::istringstream& ls) {
     std::vector<std::pair<std::size_t, std::vector<std::uint8_t>>> out;
     std::string tok;
@@ -178,6 +180,7 @@ std::vector<std::pair<std::size_t, std::vector<std::uint8_t>>> read_spans(std::i
     return out;
 }
 
+// Parses the case file.
 std::vector<FleetCase> read_fleet_cases(const std::string& path) {
     std::ifstream in(path);
     std::vector<FleetCase> out;
@@ -207,6 +210,7 @@ std::vector<FleetCase> read_fleet_cases(const std::string& path) {
     return out;
 }
 
+// Zeroes a table and writes the spans into it.
 void fill(std::vector<std::uint8_t>& t, const std::vector<std::pair<std::size_t, std::vector<std::uint8_t>>>& spans) {
     std::fill(t.begin(), t.end(), std::uint8_t{0});
     for (const auto& [off, bytes] : spans) {
@@ -216,6 +220,7 @@ void fill(std::vector<std::uint8_t>& t, const std::vector<std::pair<std::size_t,
     }
 }
 
+// The state's table with the case file's name.
 RecordTable& table(EconomyState& s, const std::string& name) {
     return name == "colony"   ? s.colonies
            : name == "planet" ? s.planets

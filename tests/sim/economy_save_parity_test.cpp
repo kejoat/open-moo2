@@ -41,6 +41,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// Result of one stage of the model: generator state, effects and changed bytes.
 struct SaveStage {
     bool present = false;
     std::uint32_t rng = 0;

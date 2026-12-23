@@ -84,6 +84,7 @@ TurnState state() {
     return s;
 }
 
+// The order to send colonists, and its plan without carrying it out.
 Command send(int pop, int to, int job = kKeepJob, int count = 1) {
     return {.player = kPlayer,
             .order = SendColonists{.from = kHome,

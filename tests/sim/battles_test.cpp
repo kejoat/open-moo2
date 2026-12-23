@@ -48,6 +48,7 @@ EconomyState two_empires(bool human0) {
     return s;
 }
 
+// Puts a warship of an owner at a star.
 void warship(EconomyState& s, int i, int owner, int star) {
     s.ships.w8(i, 0x63, owner);
     s.ships.w8(i, 0x64, 0);

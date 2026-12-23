@@ -14,6 +14,7 @@ using namespace openmoo2;
 
 namespace {
 
+// A planet, the order of a sorted list and a ship for the travel time column.
 sim::PlanetsListPlanet planet(std::uint16_t number, std::uint8_t climate, std::int16_t minerals = 2,
                               std::int16_t max_pop = 4) {
     sim::PlanetsListPlanet p;
@@ -144,6 +145,7 @@ TEST_CASE("planets list: the sort buttons use climate, mineral value and populat
 
 namespace {
 
+// A ship with kind, weight and travel times.
 sim::PlanetsListShip ship(std::uint8_t kind, std::int16_t weight, std::vector<std::uint8_t> eta) {
     sim::PlanetsListShip s;
     s.kind = kind;

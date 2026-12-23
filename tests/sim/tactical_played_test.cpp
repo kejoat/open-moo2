@@ -40,6 +40,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// A case: start and end state and the result of the original's code.
 struct Case {
     std::string start;
     std::string end;

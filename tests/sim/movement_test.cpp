@@ -17,6 +17,7 @@ using namespace openmoo2::sim::world_cases;
 
 namespace {
 
+// The rule groups movement reads.
 struct Rules {
     MovementRules movement;
     LeaderRules leaders;
@@ -36,6 +37,7 @@ Rules classic_rules() {
 
 constexpr int kNebulaRecord = 6 + 256;  // x, y (16 bit), width, height, up to 16 x 16 cells (the case writer's layout)
 
+// Runs the operations of a generated case on the movement port.
 struct MovementAdapter {
     const Rules& rules;
 

@@ -109,10 +109,12 @@ TEST_CASE("player view: a lore officer shows the names of unexplored stars like 
 // ---- Fleets (#108; docs/re/galaxy-map.md "Fleets") ----
 namespace {
 
+// A ship standing at a star.
 sim::Ship ship_at_star(std::uint8_t owner, std::uint16_t star, std::uint16_t x, std::uint16_t y) {
     return {.owner = owner, .mode = 0, .star_or_trip = star, .x = x, .y = y};
 }
 
+// Three empires with a few ships.
 sim::GameState fleet_state() {
     sim::GameState g;
     g.empires = {{.colour = 3, .known = 0b11}, {.colour = 5, .known = 0b11}, {.colour = 1, .known = 0b111}};

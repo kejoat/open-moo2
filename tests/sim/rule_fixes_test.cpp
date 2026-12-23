@@ -31,6 +31,7 @@ std::unique_ptr<TurnRules> classic_rules() {
     return std::make_unique<TurnRules>(*rules);
 }
 
+// The classic rules with the named fixes applied.
 std::unique_ptr<TurnRules> with(std::vector<std::string> ids) {
     auto r = classic_rules();
     apply_rule_fixes(*r, ids);

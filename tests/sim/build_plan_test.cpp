@@ -13,6 +13,7 @@ namespace {
 
 constexpr std::int16_t kNo = sim::kQueueEmpty;
 
+// A build screen view with that queue and those possible items.
 sim::BuildScreenView view_of(const Items& queue, Items possible) {
     sim::BuildScreenView v;
     v.queue.fill(kNo);
@@ -21,12 +22,14 @@ sim::BuildScreenView view_of(const Items& queue, Items possible) {
     return v;
 }
 
+// The filled places of a plan.
 Items queue_of(const sim::BuildPlan& plan) {
     Items out;
     std::ranges::copy_if(plan.queue, std::back_inserter(out), [](std::int16_t q) { return q != kNo; });
     return out;
 }
 
+// No item is excluded.
 bool nothing(std::int16_t /*code*/) {
     return false;
 }

@@ -106,6 +106,7 @@ std::vector<SaveCase> read_cases(const std::string& path) {
     return out;
 }
 
+// Compares the player table with the start table plus the model's changes.
 void expect_players(const RecordTable& start, const RecordTable& got, const Stage& want, const std::string& tag) {
     std::vector<std::uint8_t> bytes = start.bytes();
     const auto size = static_cast<std::size_t>(start.record_size());

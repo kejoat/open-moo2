@@ -32,6 +32,7 @@ namespace openmoo2::sim::test {
 
 inline constexpr int kCaseShips = 6, kCaseStacks = 4, kCasePlayers = 8, kCaseLeaders = 8;
 
+// The classic combat rules from data/rules.
 inline CombatRules classic_combat_rules() {
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
@@ -72,6 +73,7 @@ struct ParsedCase {
     }
 };
 
+// Splits one case string into its key=value items.
 inline ParsedCase parse_case(const char* text) {
     ParsedCase c;
     for (const auto& item : split(text, ';')) {

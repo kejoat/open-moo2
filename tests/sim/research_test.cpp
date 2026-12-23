@@ -11,6 +11,7 @@ using namespace openmoo2::sim::test;
 
 namespace openmoo2::sim::test {
 
+// Runs one operation of a generated case.
 Outcome run_research_op(Research& r, ResearchState& s, const research_cases::Op& op) {
     (void)s;
     Outcome out;

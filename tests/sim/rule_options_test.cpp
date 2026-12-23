@@ -14,6 +14,7 @@ namespace {
 
 // A test registry with implemented options: the built-in one is all stubs.
 constexpr RuleOptionDef kA{"fix.area.a", RuleOptionKind::fix, true, true, "A", "A-de", "help a", "Hilfe a"};
+// Made-up options of both kinds, with and without a gameplay change.
 constexpr RuleOptionDef kB{"fix.area.b", RuleOptionKind::fix, false, true, "B", "B-de", "help b", "Hilfe b"};
 constexpr RuleOptionDef kC{"opt.area.c", RuleOptionKind::opt, true, true, "C", "C-de", "help c", "Hilfe c"};
 constexpr RuleOptionDef kD{"opt.area.d", RuleOptionKind::opt, true, false, "D", "D-de", "help d", "Hilfe d"};  // stub

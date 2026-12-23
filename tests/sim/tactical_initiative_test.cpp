@@ -19,6 +19,7 @@ using Step = TacticalBattle::Step;
 
 namespace {
 
+// The rule groups of a battle.
 struct Rules {
     CombatRules combat;
     TacticalRules tactical;
@@ -39,6 +40,7 @@ const Rules& classic() {
     return rules;
 }
 
+// A loaded battle with its file.
 struct Battle {
     TacticalFile file;
     std::unique_ptr<TacticalBattle> b;

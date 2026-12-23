@@ -33,6 +33,7 @@ const TurnRules& rules() {
     return r;
 }
 
+// The rule groups the attack on a colony reads.
 ColonyAttackRules attack_rules() {
     const TurnRules& r = rules();
     return ColonyAttackRules{&r.economy, &r.combat, &r.design, &r.ai, &r.leaders};
@@ -83,6 +84,7 @@ EconomyState world(int pops) {
     return s;
 }
 
+// Puts a ship of an owner at the colony's star.
 void ship(EconomyState& s, int i, int owner, int kind, int hull) {
     s.ships.w8(i, 0x63, owner);
     s.ships.w8(i, 0x64, 0);
@@ -254,6 +256,7 @@ TEST_CASE("colony attack: the bombing a human watches starts from the state befo
 
 // The clips of #260: only a human who owns (monster) or chooses (destroy) the colony sees them.
 namespace {
+// Bombs the colony and returns the clips that would play.
 std::vector<std::string> clips_of_bombing(EconomyState& s, int attacker_ship_owner, int defender_control) {
     s.players.w8(1, 0x28, static_cast<std::uint8_t>(defender_control));
     ship(s, 0, attacker_ship_owner, 0, 1);

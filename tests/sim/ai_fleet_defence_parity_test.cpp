@@ -43,6 +43,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// One case: empire, settings, save image and the model's result.
 struct DefenceCase {
     std::string name;
     int p = 0;
@@ -89,6 +90,7 @@ std::vector<DefenceCase> read_cases(const fs::path& path) {
     return out;
 }
 
+// FNV-1a hash, to compare a table with the hash of the case file.
 std::uint64_t fnv64(const std::vector<std::uint8_t>& b) {
     std::uint64_t h = 0xCBF29CE484222325ULL;
     for (const std::uint8_t x : b) {
@@ -97,6 +99,7 @@ std::uint64_t fnv64(const std::vector<std::uint8_t>& b) {
     return h;
 }
 
+// Fills a fixed array from the case's bytes.
 template <typename A>
 void copy_into(A& dst, const std::vector<std::uint8_t>& src) {
     REQUIRE(src.size() >= dst.size());

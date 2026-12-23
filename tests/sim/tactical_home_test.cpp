@@ -65,6 +65,7 @@ EconomyState world() {
     return s;
 }
 
+// The fight at the extra star.
 BattleFight fight_there() {
     BattleFight f;
     f.attacker = 0;
@@ -75,6 +76,7 @@ BattleFight fight_there() {
     return f;
 }
 
+// Sets up that battle with the given ships per side.
 TacticalSetup set_up(int difficulty, const std::array<int, 9>& ships) {
     TacticalCampaign tc;
     tc.combat = &rules().combat;
@@ -101,6 +103,7 @@ int find(const TacticalSetup& t, int hull, bool fortress) {
     return 0;
 }
 
+// Number of specials a ship carries.
 int specials(const TacticalSetup& t, int i) {
     int n = 0;
     for (int k = 0; k < 5 * 8; ++k) {
@@ -250,6 +253,7 @@ TacticalSetup colony_battle(const TacticalCampaignEnv& hooks) {
     return tactical_setup(s, f, tc, hooks);
 }
 
+// The name stored in a ship record.
 std::string record_name(const TacticalSetup& t, int i) {
     std::string name;
     for (int k = 0; k < 0x1E && t.state.combat.ships.u8(i, k) != 0; ++k) {

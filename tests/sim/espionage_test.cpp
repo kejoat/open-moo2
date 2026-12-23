@@ -18,6 +18,7 @@ using namespace openmoo2::sim::test;
 
 namespace {
 
+// The rule groups espionage reads.
 struct EspRules {
     DipRules base;
     EconomyRules economy;
@@ -39,6 +40,7 @@ EspRules classic_esp_rules() {
     return r;
 }
 
+// The espionage state of one generated case.
 EspionageState make_esp_state(const dip_cases::Case& c) {
     EspionageState s;
     s.dip = make_dip_state(c);
@@ -77,6 +79,7 @@ EspionageState make_esp_state(const dip_cases::Case& c) {
     return s;
 }
 
+// Runs one operation of a generated case.
 void run_esp_op(Espionage& e, const dip_cases::Op& op, std::vector<std::int64_t>& out, bool& rejected) {
     const auto& a = op.args;
     const auto arg = [&a](std::size_t i) { return static_cast<int>(a.at(i)); };
@@ -158,6 +161,7 @@ void run_esp_op(Espionage& e, const dip_cases::Op& op, std::vector<std::int64_t>
     }
 }
 
+// Replays one case and counts the differences from the model.
 int replay_esp_case(const dip_cases::Case& c, const EspRules& rules, bool report) {
     int bad = 0;
     const EspionageState start = make_esp_state(c);

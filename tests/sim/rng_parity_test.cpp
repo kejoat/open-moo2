@@ -33,6 +33,7 @@ std::string env_value(const char* name) {
 #endif
 }
 
+// A hex number of the recording.
 std::uint32_t hex32(const std::string& s) {
     return static_cast<std::uint32_t>(std::stoul(s, nullptr, 16));
 }
