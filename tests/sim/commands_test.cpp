@@ -236,6 +236,20 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
         CHECK(apply_command(s, rules, queue({kColonyBaseBuilding, kColonyBaseBuilding, -1, -1, -1, -1, -1})).refusal ==
               CommandRefusal::duplicate_item);
     }
+    SECTION("building 11: the planet of an outpost counts as free, that of a colony does not (#235)") {
+        TurnState s = small_state();
+        s.num_colonies = 2;
+        s.planets.w16(1, 0, kColony + 1);
+        s.colonies.w8(kColony + 1, 0, kPlayer);
+        s.colonies.w16(kColony + 1, 2, 1);
+        s.players.w8(kPlayer, 0x117 + rules.ai.building_tech[kColonyBaseBuilding], 3);
+        CHECK_FALSE(apply_command(s, rules, queue({kColonyBaseBuilding, -1, -1, -1, -1, -1, -1})).ok());
+        CHECK(build_screen_view(s, rules, kPlayer, kColony)->free_planets == 0);
+        s.colonies.w8(kColony + 1, 6, 1);
+        CHECK(apply_command(s, rules, queue({kColonyBaseBuilding, -1, -1, -1, -1, -1, -1})).ok());
+        CHECK(build_screen_view(s, rules, kPlayer, kColony)->building11_listed);
+        CHECK(build_screen_view(s, rules, kPlayer, kColony)->free_planets == 1);
+    }
     SECTION("ships under construction: kept, reordered or dropped (then released); never invented") {
         TurnState s = small_state();
         s.ships.w8(2, 0x64, 6);
