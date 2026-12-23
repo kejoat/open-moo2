@@ -147,8 +147,6 @@
 namespace openmoo2::app {
 namespace {
 
-constexpr int kControlByte = 0x28;  // player record: 100 = human, else the kind of computer player
-
 // Canvas of runs without game data: a fixed test picture.
 // Placeholder until the main menu exists: the skeleton's test picture; Escape quits.
 class TestPatternScreen final : public ui::Screen {
@@ -1126,9 +1124,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             return ui::Transition::push(std::move(*screen));
         });
     }
-    // The TURN button ends the turn and shows the map of the new state in place of this one. When a galactic council
-    // turn pauses for the human's tactical battles (turn_run.hpp, #187); a game end opens the end-of-game screens
-    // (#207). Hot seat: the button ends this player's seat.
+    // The TURN button ends the turn and shows the map of the new state in place of this one. The turn pauses for the
+    // human's battles (turn_run.hpp, #187) and for the galactic council (#481); a game end opens the end-of-game
+    // screens (#207). Hot seat: the button ends this player's seat.
     const auto run_turn = [&session, name]() -> ui::Transition {
         return hotseat_game(session) ? end_seat(session, name) : turn_button(session, name);
     };
@@ -1141,20 +1139,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     map->set_turn_handler([&session, run_turn, surrendered, self = map.get()]() -> ui::Transition {
         if (auto question = surrendered() ? std::nullopt : ask_before_turn(session, *self)) {
             return std::move(*question);
-        }
-        if (hotseat_game(session)) {
-            return run_turn();  // no council with several humans at one computer (docs/re/hotseat.md)
-        }
-        // The council convenes in the coming turn: its screen first, run_turn after it.
-        auto preview = preview_council(session);
-        if (!preview) {
-            OPENMOO2_LOG_WARN("app", "{}", preview.error());
-        } else if (*preview) {
-            auto council = open_council_screen(session, std::move(**preview), run_turn);
-            if (council) {
-                return ui::Transition::replace(std::move(*council));
-            }
-            OPENMOO2_LOG_WARN("app", "{}", council.error());
         }
         return run_turn();
     });
@@ -2424,7 +2408,7 @@ void prepare_end_of_game(Session& session, const sim::TurnState& state, const Ga
 namespace {
 
 // The turn state of the loaded save with everything the turn needs from the player's data (nebula pictures, the texts
-// of the AI's designs); shared by the turn and by the council preview.
+// of the AI's designs).
 struct PreparedTurn {
     std::unique_ptr<sim::TurnState> state;
     std::unique_ptr<sim::TurnRules> rules;  // on the heap (issue #232)
@@ -2478,34 +2462,6 @@ Expected<PreparedTurn, std::string> prepare_turn(Session& session) {
 
 }  // namespace
 
-// Runs the coming turn on a copy as far as the council meeting; empty when none convenes or the human takes no part.
-Expected<std::optional<CouncilPreview>, std::string> preview_council(Session& session) {
-    OPENMOO2_LOG_SCOPE("app::preview_council", "save={}", session.save_name);
-    auto prepared = prepare_turn(session);
-    if (!prepared) {
-        return Unexpected<std::string>{prepared.error()};
-    }
-    sim::TurnState& state = *prepared->state;
-    state.council_preview = true;
-    const log::Mark mark{"[preview of the turn, thrown away] "};  // its lines are no events (#441)
-    const sim::TurnReport report = sim::run_turn(state, *prepared->rules);
-    if (!report.ok) {
-        return Unexpected<std::string>{std::format("council preview: {}", report.error)};
-    }
-    if (!state.council_snapshot) {
-        return std::optional<CouncilPreview>{};
-    }
-    const sim::CouncilState& snap = *state.council_snapshot;
-    // The meeting needs the human only when he is alive and takes part (a voter or a candidate).
-    const bool alive = snap.players.u8(snap.current, 0x24) == 0 && snap.players.u8(snap.current, kControlByte) == 100;
-    OPENMOO2_LOG_DEBUG("app", "council preview: a meeting, player {} takes part: {}", snap.current, alive);
-    if (!alive) {
-        return std::optional<CouncilPreview>{};
-    }
-    return std::optional<CouncilPreview>{CouncilPreview{sim::council_view(snap, prepared->rules->council),
-                                                        *state.council_snapshot, prepared->rules->council}};
-}
-
 namespace {
 
 // The turn's hooks, with a note of every question to the player whose answer changes the game.
@@ -2525,6 +2481,7 @@ sim::TurnHooks watch_decisions(const sim::TurnHooks& hooks, bool& decided) {
     watch(out.colony_bombing);
     watch(out.monster_demand);
     watch(out.tactical_battle);
+    watch(out.council_vote);
     return out;
 }
 
@@ -2548,11 +2505,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     ReplayEntry recorded{.kind = ReplayEntry::Kind::turn,
                          .options = pack_game_options(session.options),
                          .council_winner = session.council_winner};
-    bool decided = session.council_plan.has_value();
+    bool decided = false;
     const sim::TurnHooks watched = watch_decisions(hooks, decided);
-    state->council_plan = session.council_plan;
     state->council.winner = session.council_winner;
-    session.council_plan.reset();
     const std::int64_t stardate_before = state->stardate;
     // The auto-save comes first and writes the state before the turn (turn_advance of the original: game modes 0 and 1,
     // stardate x 10 a multiple of 4, slot 10).
@@ -3759,26 +3714,29 @@ void save_hall(const Session& session, const sim::HallOfFame& hall) {
 
 }  // namespace
 
-// The council screen; then runs with the human's vote and answer in the session.
-Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& session, CouncilPreview preview,
-                                                                       std::function<ui::Transition()> then) {
-    OPENMOO2_LOG_SCOPE("app::open_council_screen", "candidates={},{}", preview.view.candidate[0],
-                       preview.view.candidate[1]);
+// The council screen of the meeting the turn waits at; the count is computed on a copy of it.
+Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& session,
+                                                                       const sim::CouncilState& meeting,
+                                                                       const sim::CouncilRules& rules,
+                                                                       std::function<void(sim::CouncilPlan)> reply) {
+    OPENMOO2_LOG_SCOPE("app::open_council_screen", "candidates={},{}", meeting.cand[0], meeting.cand[1]);
     if (!session.assets) {
         return Unexpected<std::string>{"council screen: no data folder is open"};
     }
-    auto art = ui::load_council_art(*session.assets, preview.view);
+    sim::CouncilView view = sim::council_view(meeting, rules);
+    auto art = ui::load_council_art(*session.assets, view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    auto shared = std::make_shared<const CouncilPreview>(std::move(preview));
     auto screen = std::make_unique<ui::CouncilScreen>(
-        shared->view, std::move(*art),
-        [shared](int vote) { return sim::council_outcome(shared->snapshot, shared->rules, vote); },
-        [&session, then = std::move(then)](int vote, int answer) -> ui::Transition {
-            session.council_plan = sim::CouncilPlan{vote, answer};
+        std::move(view), std::move(*art),
+        [snapshot = std::make_shared<const sim::CouncilState>(meeting), rules](int vote) {
+            return sim::council_outcome(*snapshot, rules, vote);
+        },
+        [reply = std::move(reply)](int vote, int answer) -> ui::Transition {
             OPENMOO2_LOG_INFO("app", "council: the human votes {} and answers {}", vote, answer);
-            return then();
+            reply({.vote = vote, .answer = answer});
+            return ui::Transition::pop();
         });
     screen->set_animations(session.options.animations);
     screen->set_remake(session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);
@@ -4240,10 +4198,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         if (options.turns > 0 || !options.orders.empty()) {
             // --turns N: the turn button pressed N times before the first frame (headless tests). Nobody answers: at a
             // council the player abstains and refuses a ruling, so the votes of the others still count.
+            sim::TurnHooks nobody;
+            nobody.council_vote = [](const auto&, const auto&) { return sim::kCouncilNobody; };
             for (std::int64_t t = 0; t < options.turns; ++t) {
-                session.council_plan = sim::CouncilPlan{.vote = 2, .answer = 1};
                 OPENMOO2_LOG_DEBUG("app", "--turns: turn {} of {}", t + 1, options.turns);
-                if (const std::string err = end_turn(session); !err.empty()) {
+                if (const std::string err = end_turn(session, nobody); !err.empty()) {
                     report_error(err);
                     return 1;
                 }

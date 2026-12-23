@@ -123,7 +123,7 @@ TEST_CASE("council ceremony: a different congratulation for every figure, drawn 
     CHECK(council_ceremony(rng, 40).size() == kCouncilCongratulations);  // never more than there are
 }
 
-TEST_CASE("council: the preview run and the planned run of a save agree (needs OPENMOO2_COUNCIL_SAVE)",
+TEST_CASE("council: the turn of a save counts what the human saw (needs OPENMOO2_COUNCIL_SAVE)",
           "[sim][council][data]") {
     const std::string path = content::environment_variable("OPENMOO2_COUNCIL_SAVE");
     if (path.empty()) {
@@ -148,26 +148,20 @@ TEST_CASE("council: the preview run and the planned run of a save agree (needs O
             }
         }
     };
-    TurnState preview = *state;
-    preview.council_preview = true;
-    REQUIRE(run_turn(preview, *rules, marked).ok);
-    REQUIRE(preview.council_snapshot);
-    {
-        // The snapshot's generator does not write into the log of the turn it came from.
-        const std::size_t logged = preview.draws.size();
-        Rng rng = preview.council_snapshot->rng;
-        static_cast<void>(rng.rnd(2));
-        CHECK(preview.draws.size() == logged);
-    }
-    const CouncilView view = council_view(*preview.council_snapshot, rules->council);
     for (int choice = 0; choice < 3; ++choice) {
-        const CouncilOutcome predicted = council_outcome(*preview.council_snapshot, rules->council, choice);
         for (int answer = 0; answer < 2; ++answer) {
             TurnState real = *state;
-            real.council_plan = CouncilPlan{choice, answer};
+            CouncilOutcome predicted;
+            int asked = 0;
+            marked.council_vote = [&](const CouncilState& meeting, const CouncilRules& council) {
+                ++asked;
+                CHECK(council_view(meeting, council).voters.size() <= 6);
+                predicted = council_outcome(meeting, council, choice);
+                return CouncilPlan{choice, answer};
+            };
             REQUIRE(run_turn(real, *rules, marked).ok);
             INFO("choice " << choice << " answer " << answer);
-            // The real turn counts what the preview showed.
+            REQUIRE(asked == 1);
             CHECK(real.council.tally == predicted.tally);
             if (predicted.winner >= 0) {
                 CHECK(real.council.session == (predicted.human_wins ? council_human_elected : council_other_elected));
@@ -177,7 +171,6 @@ TEST_CASE("council: the preview run and the planned run of a save agree (needs O
             }
         }
     }
-    CHECK(view.voters.size() <= 6);
 }
 
 TEST_CASE("council: absorbing an empire and a star hand-over move colonies and ships (issue #207)",

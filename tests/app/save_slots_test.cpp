@@ -289,7 +289,6 @@ TEST_CASE("saves: nothing of the last game goes on after a load", "[app][saves][
         // What a game may leave behind.
         app::Session& s = played.session;
         s.journal.emplace_back("35002 test");
-        s.council_plan.emplace();
         s.idle_colony_shown = 3;
         s.pending_landing = 4;
         s.pending_reports = {"a report"};
@@ -318,7 +317,6 @@ TEST_CASE("saves: nothing of the last game goes on after a load", "[app][saves][
         const auto same = [&] {
             CHECK(state_of(s) == state_of(fresh));
             CHECK(s.journal == fresh.journal);
-            CHECK(s.council_plan.has_value() == fresh.council_plan.has_value());
             CHECK(s.idle_colony_shown == fresh.idle_colony_shown);
             CHECK(s.pending_landing == fresh.pending_landing);
             CHECK(s.pending_reports == fresh.pending_reports);
