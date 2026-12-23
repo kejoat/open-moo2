@@ -44,35 +44,6 @@
 			"why": "It is expected today and costs hardly any speed."
 		},
 		{
-			"id": "Q18",
-			"when": "later",
-			"issue": 23,
-			"title": "Network play: how do two people fight a battle against each other?",
-			"asked": "2026-12-15",
-			"about": "A battle on the battle screen can take many minutes. The other players would have to wait.",
-			"options": [
-				{ "key": "a", "name": "Live, with a time limit", "means": "Both fight themselves. When the time is up, the computer finishes the battle." },
-				{ "key": "b", "name": "Always calculated", "means": "Fast for everybody, but the ship battles, a main part of the game, are missing between people." },
-				{ "key": "c", "name": "The players agree before the game", "means": "Both ways are offered. Most freedom, a little more work." }
-			],
-			"recommend": "a",
-			"why": "It keeps the battles and limits the waiting."
-		},
-		{
-			"id": "Q19",
-			"when": "later",
-			"issue": 23,
-			"title": "Network play: must everybody have exactly the same version and mods?",
-			"asked": "2026-12-15",
-			"about": "Different versions or mods can calculate different results.",
-			"options": [
-				{ "key": "a", "name": "Yes, exactly the same", "means": "The program compares version, rules and mods at the start and says what differs. No strange faults later on." },
-				{ "key": "b", "name": "Allow small differences", "means": "More comfortable after an update, but games can break in the middle." }
-			],
-			"recommend": "a",
-			"why": "A clear message at the start is better than a broken game after ten evenings."
-		},
-		{
 			"id": "Q20",
 			"when": "later",
 			"issue": 23,
@@ -216,6 +187,8 @@
 		}
 	],
 	"solved": [
+		{ "id": "S51", "issue": 23, "date": "2026-12-23", "title": "Network play: same version and mods", "decision": "Everybody needs exactly the same version, rules and mods.", "effect": "The program compares them at the start and says what differs, so a game does not break in the middle." },
+		{ "id": "S50", "issue": 23, "date": "2026-12-23", "title": "Network play: battles between two people", "decision": "The players agree on it before the game starts: battles live, with or without a time limit, or no battles on the battle screen, so all are calculated. It can also be allowed to save or leave during a battle.", "effect": "Every group chooses how long the others may have to wait. An interrupted battle can go on later." },
 		{ "id": "S49", "issue": 164, "date": "2026-12-23", "title": "Filling the whole height of the screen", "decision": "Neither strips nor uneven enlargement: every dot stays an exact square, and the frames and backgrounds are continued until the screen is full. Frames grow only at places where a repeating pattern is not noticed; patterns such as the green grid simply go on. Menus and their contents are not stretched.", "effect": "On Full HD, 4K and similar screens the Remake will fill the whole height sharply. Until it is built, the strips stay. Classic stays as it is." },
 		{ "id": "S48", "issue": 23, "date": "2026-12-23", "title": "Network play: how two players at home find each other", "decision": "With short codes; the project's server passes the data on when a direct connection does not work.", "effect": "Nearly everybody can play together from home, and most games run without load on the server." },
 		{ "id": "S47", "issue": 23, "date": "2026-12-23", "title": "Network play: turns at different times or live", "decision": "Work on both: turns at different times and live games.", "effect": "Neither kind is put off until later. Both use the same base, in which one computer decides." },
