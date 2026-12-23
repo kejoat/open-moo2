@@ -9,6 +9,7 @@
 
 #include "command_support.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/leaders.hpp"
 #include "pop_words.hpp"
 #include "turn_leaders.hpp"
@@ -52,7 +53,7 @@ bool marked_for(const TurnState& ts, int star, int player) {
 }
 
 bool arrived(const TurnState& ts, int star, int player) {
-    return ((ts.stars.u8(star, kStarArrived) >> (player & 7)) & 1) != 0;
+    return (ts.stars.u8(star, kStarArrived) & layout_of(ts.players).bit(player)) != 0;
 }
 
 // The picture of the find (0xFD875).
@@ -75,7 +76,7 @@ void read_arrival(TurnState& ts, int star, int player) {
     if (marked_for(ts, star, player)) {
         ts.stars.w8(star, kStarSpecial, 0);
     }
-    ts.stars.w8(star, kStarArrived, ts.stars.u8(star, kStarArrived) & ~(1 << (player & 7)));
+    ts.stars.w8(star, kStarArrived, ts.stars.u8(star, kStarArrived) & ~layout_of(ts.players).bit(player));
 }
 
 // An empire that sees the whole galaxy gets no report: the original only drops the marks.

@@ -12,6 +12,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -123,7 +124,7 @@ std::optional<Waiting> next_star(const TurnState& ts, int player, const Passed& 
                         .colony = waiting_ship(ts, player, kColonyShip, star),
                         .outpost = waiting_ship(ts, player, kOutpostShip, star)};
         const bool ships = w.colony != kNone || w.outpost != kNone;
-        if (w.base != kNone || (ships && ((ts.stars.u8(star, kStarDeclined) >> (player & 7)) & 1) == 0)) {
+        if (w.base != kNone || (ships && (ts.stars.u8(star, kStarDeclined) & layout_of(ts.players).bit(player)) == 0)) {
             return w;
         }
         passed(star);
@@ -242,7 +243,7 @@ CommandResult answer_star(TurnState& ts, const TurnRules& rules, PlayerId player
         }
         if (planet < 0) {
             refund = refund_bases(st, player, w.star);
-            st.stars.w8(w.star, kStarDeclined, st.stars.u8(w.star, kStarDeclined) | (1 << (player & 7)));
+            st.stars.w8(w.star, kStarDeclined, st.stars.u8(w.star, kStarDeclined) | layout_of(st.players).bit(player));
         } else {
             found(st, rules, player, w.star, planet, outpost);
             if (w.base != kNone) {

@@ -6,6 +6,7 @@
 
 #include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/movement.hpp"
 
@@ -28,7 +29,7 @@ int Movement::parsecs_between(int x1, int y1, int x2, int y2) noexcept {
 // A ship's range; special 11 adds half; non-players reach everywhere.
 int Movement::ship_range(int ship) const {
     const int owner = s8(s_.ships.u8(ship, kShOwner));
-    if (owner >= 8) {
+    if (layout_of(s_.players).special(owner)) {
         return 0xFF;
     }
     int r = s16(s_.players.u16(owner, kPlRange));
@@ -209,7 +210,7 @@ void Movement::update_range(int player) {
 }
 
 int Movement::empire_speed(int player) const {
-    if (player >= 8) {
+    if (layout_of(s_.players).special(player)) {
         return 1;
     }
     const int drive = best_drive(player);

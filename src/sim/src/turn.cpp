@@ -15,6 +15,7 @@
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
@@ -303,7 +304,7 @@ void movement_message(Ctx& c, const MovementEffect& e) {
     }
     if (e.kind == MovementEffectKind::owner_left && !e.v.empty() &&
         !c.hooks.battles_alone) {  // a roaming monster went away by itself
-        monster_event(c.ts.events, static_cast<int>(e.v[0]), -1, -1);
+        monster_event(c.ts.events, layout_of(c.ts.players), static_cast<int>(e.v[0]), -1, -1);
     }
     if (e.kind == MovementEffectKind::message && e.v.size() == 5) {
         c.message(e.v[0],
@@ -724,6 +725,7 @@ void council_colony_routines(Ctx& c, int colony, int owner, bool destroy);
 void colony_to_empire(TurnState& ts, int colony, int owner) {
     constexpr int kColOwner = 0, kColPlanet = 2, kColCount = 0x0A, kColPops = 0x0C, kColTransfer = 0x13F,
                   kColOrder = 0x129, kPlanetStarAt = 2;
+    const EmpireLayout& lay = layout_of(ts.players);
     const int old = ts.colonies.i8(colony, kColOwner);
     OPENMOO2_LOG_DEBUG("sim", "turn {}: colony {} passes from empire {} to empire {}", turn_text(ts.stardate), colony,
                        old, owner);
@@ -734,9 +736,9 @@ void colony_to_empire(TurnState& ts, int colony, int owner) {
     ts.colonies.w8(colony, kColOwner, owner & 0xFF);
     for (int k = ts.colonies.u8(colony, kColCount) - 1; k >= 0; --k) {
         const int at = kColPops + 4 * k;
-        const int b = ts.colonies.u8(colony, at);
-        if (((b & 0x7F) >> 4) == old) {
-            ts.colonies.w8(colony, at, (b & 0x8F) | ((owner & 7) << 4));
+        const auto w = static_cast<std::uint32_t>(ts.colonies.u16(colony, at));
+        if (lay.home_of(w) == old) {
+            ts.colonies.w16(colony, at, (w & ~lay.home) | lay.home_bits(owner));
         }
     }
     const int planet = ts.colonies.i16(colony, kColPlanet);
@@ -1513,7 +1515,7 @@ void player_economy_step(Ctx& c) {
     constexpr int kShipNewFlag = 0x80, kShipOwnerByte = 0x63;
     for (int s = ts.num_ships - 1; s >= 0; --s) {
         const int owner = ts.ships.i8(s, kShipOwnerByte);
-        if (owner >= 0 && owner < 8 && owner < ts.players.count() && is_ai(ts, owner)) {
+        if (layout_of(ts.players).empire(owner) && owner < ts.players.count() && is_ai(ts, owner)) {
             ts.ships.w8(s, kShipNewFlag, 0);
         }
     }
@@ -1727,7 +1729,7 @@ BattleFilm beaten_guardian(Ctx& c, Ai& ai, ColonyLoss& loss, int empire) {
 // 0xF9711: what a roaming monster did in a battle, in its event slot.
 void battle_monster_event(const Ctx& c, EconomyState& st, int side, int planet, int winner) {
     if (!c.hooks.battles_alone) {
-        monster_event(st.events, side, planet, winner);
+        monster_event(st.events, layout_of(st.players), side, planet, winner);
     }
 }
 

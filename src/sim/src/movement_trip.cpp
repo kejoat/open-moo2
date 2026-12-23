@@ -6,6 +6,7 @@
 #include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/movement.hpp"
 
 namespace openmoo2::sim {
@@ -24,11 +25,12 @@ int Movement::star_at(int x, int y) const {
 
 // Whether the ships can fly to `dest` and how long: range, black holes, gates and wormholes; empty = guard hit.
 std::optional<std::array<std::uint8_t, kTripSize>> Movement::plan_trip(const std::vector<int>& ships, int dest) const {
+    const EmpireLayout& lay = layout_of(s_.players);
     std::array<std::uint8_t, kTripSize> tr{};
     const int first = ships.front();
     const int owner = s8(s_.ships.u8(first, kShOwner));
-    const int speed0 = owner < 8 ? s_.players.u8(owner, kPlSpeed) : 1;
-    if (dest != s_.num_stars && owner < 8 && s_.players.u8(owner, kPlFastShips) == 0 &&
+    const int speed0 = !lay.special(owner) ? s_.players.u8(owner, kPlSpeed) : 1;
+    if (dest != s_.num_stars && !lay.special(owner) && s_.players.u8(owner, kPlFastShips) == 0 &&
         (s_.restrict_mode == 2 || s_.restrict_mode == 4 || s_.restrict_mode == 6)) {
         tr[kTrRefused] = 1;
         return tr;
@@ -63,7 +65,7 @@ std::optional<std::array<std::uint8_t, kTripSize>> Movement::plan_trip(const std
         tr[kTrOk] = 1;
         return tr;
     }
-    if (owner < 8 && !range_ok(dest, owner, min_range)) {
+    if (!lay.special(owner) && !range_ok(dest, owner, min_range)) {
         const int near = nearest_colony_star(owner, dest);
         if (near != -1) {
             tr[kTrRangeGap] =
@@ -73,7 +75,7 @@ std::optional<std::array<std::uint8_t, kTripSize>> Movement::plan_trip(const std
         }
         tr[kTrOutOfRange] = 1;
     }
-    if (owner < 8) {
+    if (!lay.special(owner)) {
         if (src < 0) {
             if (path_near_black_hole(x0, y0, s_.stars.u16(dest, kStX), s_.stars.u16(dest, kStY))) {
                 tr[kTrBlocked] = 1;

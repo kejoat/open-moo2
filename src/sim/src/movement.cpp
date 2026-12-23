@@ -6,6 +6,7 @@
 
 #include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 
@@ -123,6 +124,7 @@ StepResult Movement::step_position(int owner, int x, int y, int dest, int steps,
 
 // Puts a ship in orbit and marks the star as visited and reached.
 void Movement::arrive(int ship, int dest) {
+    const EmpireLayout& lay = layout_of(s_.players);
     auto& sh = s_.ships;
     auto& st = s_.stars;
     sh.w8(ship, kShMode, 0);
@@ -133,7 +135,7 @@ void Movement::arrive(int ship, int dest) {
     const int star = s16(sh.u16(ship, kShTrip));
     st.w8(star, kStHold, 0);
     const int owner = s8(sh.u8(ship, kShOwner));
-    if (owner < 8) {
+    if (!lay.special(owner)) {
         const auto bit = static_cast<unsigned>(owner) & 31U;
         if (st.u8(dest, kStSpecial) == 11 && st.u8(dest, kStVisited) == 0) {
             s_.effects.push_back({MovementEffectKind::special_star, {owner}});
@@ -141,17 +143,17 @@ void Movement::arrive(int ship, int dest) {
         const int kind = sh.u8(ship, kShKind);
         if (kind == 1 || kind == 4) {
             const int at = s16(sh.u16(ship, kShTrip));
-            st.w8(at, kStGuard, st.u8(at, kStGuard) & ~(1 << (owner & 7)) & 0xFF);
+            st.w8(at, kStGuard, st.u8(at, kStGuard) & ~lay.bit(owner) & 0xFF);
         }
         const int at = s16(sh.u16(ship, kShTrip));
         if (((static_cast<unsigned>(st.u8(at, kStVisited)) >> bit) & 1U) == 0) {
-            st.w8(at, kStVisited, st.u8(at, kStVisited) | ((1 << (owner & 7)) & 0xFF));
-            st.w8(at, kStArrived, st.u8(at, kStArrived) | ((1 << (owner & 7)) & 0xFF));
+            st.w8(at, kStVisited, st.u8(at, kStVisited) | lay.bit(owner));
+            st.w8(at, kStArrived, st.u8(at, kStArrived) | lay.bit(owner));
         }
-    } else if (owner == 13) {
+    } else if (lay.is(SpecialOwner::monster_4, owner)) {
         sh.w16(ship, kShBuilt, 0);
     }
-    if (owner < 8) {
+    if (!lay.special(owner)) {
         if (owner >= 0) {
             s_.moved[static_cast<std::size_t>(owner)] = 1;
         }

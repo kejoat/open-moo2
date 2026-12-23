@@ -9,6 +9,7 @@
 
 #include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -286,7 +287,7 @@ void Leaders::die(int lid) {
     OPENMOO2_LOG_DEBUG("sim", "leader {} of empire {} dies", lid, emp);
     if (asg > -1) {
         if (k == 1) {
-            if (emp > -1 && emp < 8) {
+            if (layout_of(s_.players).empire(emp)) {
                 s_.stars.w8(asg, sLeader + emp, 0xFF);
             }
         } else {
