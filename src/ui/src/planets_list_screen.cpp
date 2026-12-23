@@ -801,7 +801,8 @@ void planets_list_toggle_filter(PlanetsListState& state, const sim::PlanetsListV
         }
     }
     fix_first_row(state);
-    OPENMOO2_LOG_DEBUG("ui", "planets list: restriction {} is now {}, {} planets listed", static_cast<int>(filter), *flag, state.list.order.size());
+    OPENMOO2_LOG_DEBUG("ui", "planets list: restriction {} is now {}, {} planets listed", static_cast<int>(filter),
+                       *flag, state.list.order.size());
 }
 
 void planets_list_set_sort(PlanetsListState& state, const sim::PlanetsListView& view, sim::PlanetsSort sort) {
@@ -1222,7 +1223,8 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
             const std::int32_t ship = sim::nearest_ship(view_, send_kind(state_.ship_button), row.star, row.planet);
             if (ship >= 0) {
                 check_buttons_ = true;  // also when the player says NO
-                OPENMOO2_LOG_DEBUG("ui", "planets list: ship {} is asked to go to planet {} of star {}", view_.ships[static_cast<std::size_t>(ship)].slot, row.planet, row.star);
+                OPENMOO2_LOG_DEBUG("ui", "planets list: ship {} is asked to go to planet {} of star {}",
+                                   view_.ships[static_cast<std::size_t>(ship)].slot, row.planet, row.star);
                 Transition next = send_(view_.ships[static_cast<std::size_t>(ship)].slot, row.star, row.planet);
                 if (next.kind != Transition::Kind::stay) {
                     return next;
@@ -1285,7 +1287,8 @@ std::optional<Transition> PlanetsListScreen::icon_clicked(render::Point at) {
                 OPENMOO2_LOG_DEBUG("ui", "planets list: the icon's field finds no ship for planet {}", planet.planet);
                 return Transition::stay();  // the original's field takes the click and finds no ship
             }
-            OPENMOO2_LOG_DEBUG("ui", "planets list: ship icon clicked, ship {} on the way to planet {}", view_.ships[static_cast<std::size_t>(ship)].slot, planet.planet);
+            OPENMOO2_LOG_DEBUG("ui", "planets list: ship icon clicked, ship {} on the way to planet {}",
+                               view_.ships[static_cast<std::size_t>(ship)].slot, planet.planet);
             check_buttons_ = true;
             return undo_(view_.ships[static_cast<std::size_t>(ship)], planet);
         }

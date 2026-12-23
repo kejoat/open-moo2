@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "metal_list.hpp"
-
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::ui {

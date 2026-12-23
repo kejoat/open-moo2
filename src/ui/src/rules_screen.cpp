@@ -256,7 +256,8 @@ RulesScreen::RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const 
     std::sort(initial.begin(), initial.end());
     state_.enabled = std::move(initial);
     show_page(RulesPage::fixes);
-    OPENMOO2_LOG_DEBUG("ui", "rules screen: opened, mode {}, {} options on", static_cast<int>(state_.mode), state_.enabled.size());
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: opened, mode {}, {} options on", static_cast<int>(state_.mode),
+                       state_.enabled.size());
 }
 
 // Lists the options of the page's kind by group, with a heading before each group.
@@ -339,7 +340,8 @@ void RulesScreen::set_preset(sim::RulePreset preset) {
     }
     state_.enabled = sim::preset_options(registry_, state_.mode, preset);
     state_.note.clear();
-    OPENMOO2_LOG_DEBUG("ui", "rules screen: preset {} applied, {} options on", static_cast<int>(preset), state_.enabled.size());
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: preset {} applied, {} options on", static_cast<int>(preset),
+                       state_.enabled.size());
 }
 
 // Switches one option; the steps of a galaxy setting exclude each other.

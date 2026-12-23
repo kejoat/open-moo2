@@ -125,7 +125,8 @@ void MessageLogScreen::refilter() {
     scroller_.set_total(shown_.size());
     scroller_.scroll_to(0);
     focus_.reset();
-    OPENMOO2_LOG_DEBUG("ui", "message log: {} of {} messages shown, kinds {}", shown_.size(), all_.size(), static_cast<int>(mask_));
+    OPENMOO2_LOG_DEBUG("ui", "message log: {} of {} messages shown, kinds {}", shown_.size(), all_.size(),
+                       static_cast<int>(mask_));
     buttons_.enable(0, mask_ != kAllEventKinds);
 }
 

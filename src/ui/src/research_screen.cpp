@@ -498,7 +498,8 @@ Transition ResearchBoxScreen::release(render::Point at) {
     if (std::exchange(pick_armed_, false)) {
         hover(at);  // the line under the pointer now counts, not the one where the button went down
         if (state_.slot && pick_ && !view_.slots[*state_.slot].lines.empty()) {
-            OPENMOO2_LOG_DEBUG("ui", "research screen: column {} chosen, line {}", *state_.slot, state_.line[*state_.slot]);
+            OPENMOO2_LOG_DEBUG("ui", "research screen: column {} chosen, line {}", *state_.slot,
+                               state_.line[*state_.slot]);
             picked_ = *state_.slot;
             pick_ticks_ = 3 * kTimerTicks4;
             state_.slot.reset();

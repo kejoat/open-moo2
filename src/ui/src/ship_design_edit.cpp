@@ -510,7 +510,8 @@ void ShipDesignScreen::leave_out(int cost, int space) {
 // The box of the shields or computers; refused when there is nothing to choose.
 void ShipDesignScreen::open_part(bool computer) {
     if (computer ? !design_.computer_box_opens() : !design_.shield_box_opens()) {
-        OPENMOO2_LOG_DEBUG("ui", "ship design: the {} box does not open, nothing to choose", computer ? "computer" : "shield");
+        OPENMOO2_LOG_DEBUG("ui", "ship design: the {} box does not open, nothing to choose",
+                           computer ? "computer" : "shield");
         warn(art_->texts.h_string(computer ? kHNoComputer : kHNoShield));
         return;
     }
@@ -609,7 +610,8 @@ void ShipDesignScreen::choose_weapon(int row) {
 
 // Stores the box's weapon in the slot.
 void ShipDesignScreen::accept_weapon() {
-    OPENMOO2_LOG_DEBUG("ui", "ship design: slot {} gets weapon {}, arc {}, rack {}, modifications {}", weapon_->slot, weapon_->choice.weapon, weapon_->choice.arc, weapon_->choice.rack, weapon_->choice.mods);
+    OPENMOO2_LOG_DEBUG("ui", "ship design: slot {} gets weapon {}, arc {}, rack {}, modifications {}", weapon_->slot,
+                       weapon_->choice.weapon, weapon_->choice.arc, weapon_->choice.rack, weapon_->choice.mods);
     design_.store_weapon(weapon_->slot, weapon_->choice);
     close_box();
 }
@@ -692,7 +694,9 @@ void ShipDesignScreen::box_click(const DesignBoxHit& h) {
                 on = !on;
                 memory_->filter = b.filter;
                 fill_weapon_rows(false);
-                OPENMOO2_LOG_DEBUG("ui", "ship design: weapon list filtered (beams {}, missiles {}, bombs {}, others {}), {} rows", b.filter.beams, b.filter.missiles, b.filter.bombs, b.filter.specials, b.rows.size());
+                OPENMOO2_LOG_DEBUG(
+                    "ui", "ship design: weapon list filtered (beams {}, missiles {}, bombs {}, others {}), {} rows",
+                    b.filter.beams, b.filter.missiles, b.filter.bombs, b.filter.specials, b.rows.size());
                 break;
             }
             case BoxKind::rack:

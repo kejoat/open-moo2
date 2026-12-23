@@ -130,7 +130,7 @@ Transition PicksAgainScreen::handle(const InputEvent& event) {
         result = state_.click_ability(rules, option->index);
     }
     OPENMOO2_LOG_DEBUG("ui", "picks again: option {}/{} clicked, result {}", option->group, option->index,
-        static_cast<int>(result));
+                       static_cast<int>(result));
     if (result == sim::CustomRace::Click::refused_rock_eater) {
         warn(kRefusedFood);
     } else if (result == sim::CustomRace::Click::refused_penalties) {

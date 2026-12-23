@@ -838,7 +838,8 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         art->title = *t;
     }
     if (!view.explored) {
-        OPENMOO2_LOG_DEBUG("ui", "star system box: star {} is unexplored and the leaders screen shows nothing", view.star);
+        OPENMOO2_LOG_DEBUG("ui", "star system box: star {} is unexplored and the leaders screen shows nothing",
+                           view.star);
         if (embedded) {  // the leaders screen leaves the box empty (the system cannot be viewed)
             return std::shared_ptr<const StarSystemPopupArt>{std::move(art)};
         }
@@ -857,7 +858,8 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             return Unexpected<std::string>{d.error()};
         }
         art->description = *d;
-        OPENMOO2_LOG_DEBUG("ui", "star system box: star {} is unexplored, description of class {}", view.star, view.star_class);
+        OPENMOO2_LOG_DEBUG("ui", "star system box: star {} is unexplored, description of class {}", view.star,
+                           view.star_class);
         return std::shared_ptr<const StarSystemPopupArt>{std::move(art)};
     }
     if (view.wormhole) {
@@ -898,7 +900,8 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
     std::shared_ptr<const std::vector<std::string>> names;
     if (auto t = assets.tech_names()) {
         names = *t;
-        OPENMOO2_LOG_WARN("ui", "star system box: the technology names are missing, hover lines stay empty: {}", t.error());
+        OPENMOO2_LOG_WARN("ui", "star system box: the technology names are missing, hover lines stay empty: {}",
+                          t.error());
     }
     const auto name_at = [&](std::size_t n) -> std::string { return names && n < names->size() ? (*names)[n] : ""; };
     const auto count_line = [&](std::size_t number, std::int32_t count) {
@@ -1214,7 +1217,8 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
     }
     std::stable_sort(art->planets.begin(), art->planets.end(),
                      [](const PopupPlanet& a, const PopupPlanet& b) { return a.corner.y < b.corner.y; });
-    OPENMOO2_LOG_DEBUG("ui", "star system box: star {}: {} planets, {} fleet icons, {} gates, details {}", view.star, art->planets.size(), art->ships.size(), art->gates.size(), details);
+    OPENMOO2_LOG_DEBUG("ui", "star system box: star {}: {} planets, {} fleet icons, {} gates, details {}", view.star,
+                       art->planets.size(), art->ships.size(), art->gates.size(), details);
     return std::shared_ptr<const StarSystemPopupArt>{std::move(art)};
 }
 
@@ -1568,7 +1572,8 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
         InputEvent e = event;
         e.pos.x += frame_x();
         const BoxPass pass = map_.pass ? map_.pass(e) : BoxPass::none;
-        OPENMOO2_LOG_DEBUG("ui", "star system box: {} beside the box, passed to the map {}", click ? "click" : "key", pass != BoxPass::none);
+        OPENMOO2_LOG_DEBUG("ui", "star system box: {} beside the box, passed to the map {}", click ? "click" : "key",
+                           pass != BoxPass::none);
         return pass == BoxPass::none ? Transition::stay() : Transition::below(event, pass);
     }
     if (click && event.button == MouseButton::left) {
@@ -1579,7 +1584,8 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
         // A fleet icon opens the fleet panel.
         for (const PopupIcon& ship : art_->ships) {
             if (map_.open_fleet && ship.field.contains({event.pos.x - origin_.x, event.pos.y - origin_.y})) {
-                OPENMOO2_LOG_DEBUG("ui", "star system box: fleet icon of owner {} clicked, fleet panel opens {}", ship.owner, panel.next != nullptr);
+                OPENMOO2_LOG_DEBUG("ui", "star system box: fleet icon of owner {} clicked, fleet panel opens {}",
+                                   ship.owner, panel.next != nullptr);
                 Transition panel = map_.open_fleet(ship.owner);
                 return panel.next ? Transition::replace(std::move(panel.next)) : Transition::stay();
             }
