@@ -5,12 +5,14 @@
 // the data folder and OPENMOO2_SCORE_CASES a local text file with one case per line:
 //
 //   score <save.GAM> <capture.png> empire=<n> turn_add=<k> [seed=<hex>] [message=best|good] [max_differ=<n>]
-//   [ignore=x,y,w,h]... hall  <HOF.M2> <capture.png> [max_differ=<n>] [ignore=x,y,w,h]...
+//   [ignore=x,y,w,h]...
+//   hall  <HOF.M2> <capture.png> [place=<n> phase=<n>] [max_differ=<n>] [ignore=x,y,w,h]...
 //
-// Every pixel of the 640x480 screen is compared with the capture except the `ignore` rectangles (the capture's mouse
-// pointer; the icon rows where the state of the random generator is not known, `seed=<hex>`). `max_differ` (default 0)
-// tolerates the known approximations (docs/re/hall-of-fame.md "Verification": the dark ground behind the small texts of
-// the eliminated boxes, the scattered one-pixel differences of the table rows).
+// `place` = the row just entered as its index in the file's ascending order (9 = the first row), `phase` = the step of
+// its glow (-1 .. 6). Every pixel of the 640x480 screen is compared with the capture except the `ignore` rectangles
+// (the capture's mouse pointer; the icon rows where the state of the random generator is not known, `seed=<hex>`).
+// `max_differ` (default 0) tolerates the known approximations (docs/re/hall-of-fame.md "Verification": the dark ground
+// behind the small texts of the eliminated boxes, the scattered one-pixel differences of the table rows).
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -134,6 +136,8 @@ TEST_CASE("score screen and hall of fame: equal DOSBox captures of the original 
         int turn_add = 0;
         int max_differ = 0;
         std::string message;     // the box that the first click opens
+        int place = -1;
+        int phase = 0;
         std::uint32_t seed = 0;  // the generator's state when the screen came up: the icon rows are drawn by lot
         std::string word;
         while (words >> word) {
@@ -146,6 +150,10 @@ TEST_CASE("score screen and hall of fame: equal DOSBox captures of the original 
                 REQUIRE((message == "best" || message == "good"));
             } else if (word.rfind("max_differ=", 0) == 0) {
                 max_differ = std::stoi(word.substr(11));
+            } else if (word.rfind("place=", 0) == 0) {
+                place = std::stoi(word.substr(6));
+            } else if (word.rfind("phase=", 0) == 0) {
+                phase = std::stoi(word.substr(6));
             } else if (word.rfind("turn_add=", 0) == 0) {
                 turn_add = std::stoi(word.substr(9));
             } else {
@@ -211,7 +219,8 @@ TEST_CASE("score screen and hall of fame: equal DOSBox captures of the original 
                 WARN(art.error());
             }
             REQUIRE(art);
-            ui::draw_hall(surface, **art, *hall);
+            const ui::HallGlow glow = place < 0 ? ui::HallGlow{} : ui::HallGlow(static_cast<std::size_t>(place), phase);
+            ui::draw_hall(surface, **art, *hall, {}, nullptr, glow);
         }
         CHECK(compare(surface, capture_path, ignore) <= max_differ);
         ++checked;

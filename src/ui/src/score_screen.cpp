@@ -37,6 +37,14 @@ Colours ramp(std::uint8_t base, std::uint8_t limit = 0) {
     return c;
 }
 
+// The set with every colour but the shadow (slot 0) `by` places further up the palette.
+Colours shifted(Colours c, int by) {
+    for (std::size_t i = 1; i < c.size(); ++i) {
+        c[i] = static_cast<std::uint8_t>(c[i] + by);
+    }
+    return c;
+}
+
 render::TextStyle style(std::uint8_t base) {
     render::TextStyle s;
     s.font = kFont;
@@ -45,11 +53,8 @@ render::TextStyle style(std::uint8_t base) {
     return s;
 }
 
-void text_at(Surface& surface, const render::FontSet& fonts, std::int32_t x, std::int32_t y, std::string_view text,
-             std::uint8_t base = 0xD0, std::uint8_t limit = 0) {
-    render::TextStyle s = style(base);
-    s.colours = ramp(base, limit);
-    render::draw_text(surface.pixels(), fonts, s, {x, y}, text, nullptr);
+void text_at(Surface& surface, const render::FontSet& fonts, std::int32_t x, std::int32_t y, std::string_view text) {
+    render::draw_text(surface.pixels(), fonts, style(0xD0), {x, y}, text, nullptr);
 }
 
 // The leader dots use the colour set (0xD0, 0xD1): the dimmer orange.
@@ -57,13 +62,6 @@ void dot_at(Surface& surface, const render::FontSet& fonts, std::int32_t x, std:
     render::TextStyle s = style(0xD0);
     s.colours = ramp(0xD0, 0xD1);
     render::draw_text(surface.pixels(), fonts, s, {x, y}, ".", nullptr);
-}
-
-void text_right(Surface& surface, const render::FontSet& fonts, std::int32_t x, std::int32_t y, std::string_view text,
-                std::uint8_t base = 0xD0, std::uint8_t limit = 0) {
-    render::TextStyle s = style(base);
-    s.colours = ramp(base, limit);
-    render::draw_text(surface.pixels(), fonts, s, {x - render::text_width(fonts, s, text), y}, text, nullptr);
 }
 
 // A row: the label on the left, dots up to the number, the number right-aligned (the original's leader line).
@@ -417,8 +415,19 @@ render::TextStyle fitted_word(const render::FontSet& fonts, render::TextStyle s,
 
 }  // namespace
 
+void HallGlow::pass() noexcept {
+    if (!place_ || ++passes_ % kPassesPerStep != 0) {
+        return;
+    }
+    phase_ += step_;
+    if (phase_ == -1 || phase_ == 6) {
+        step_ = -step_;
+        passes_ = 0;
+    }
+}
+
 void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall, const ScorePlaces& places,
-               const render::Framebuffer8* wide) {
+               const render::Framebuffer8* wide, const HallGlow& glow) {
     surface.clear_clip();
     surface.fill(0);
     if (art.palette) {
@@ -455,13 +464,23 @@ void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall
     const std::int32_t word_y = 16 - fonts.faces[race.font].height;
     // The highest score first; rows 29 pixels apart.
     for (std::size_t i = 0; i < sim::kHallEntries; ++i) {
-        const sim::HallEntry& e = hall.entries[sim::kHallEntries - 1 - i];
+        const std::size_t place = sim::kHallEntries - 1 - i;
+        const sim::HallEntry& e = hall.entries[place];
+        if (e.leader.empty() && e.race_name.empty() && e.score == 0) {
+            continue;
+        }
+        const int phase = glow.phase_of(place);
+        race.colours = level.colours = shifted(ramp(0xEF, 0xF4), phase);
         const std::int32_t y = 135 + 29 * static_cast<std::int32_t>(i);
-        text_at(surface, fonts, 164, y, e.leader, 0xEF, 0xF4);
+        render::TextStyle plain = style(0xEF);
+        plain.colours = race.colours;
+        render::draw_text(surface.pixels(), fonts, plain, {164, y}, e.leader, nullptr);
         render::draw_text(surface.pixels(), fonts, race, {places.race_x(), word_y + y}, e.race_name, nullptr);
         render::draw_text(surface.pixels(), fonts, level, {places.level_x(), word_y + y}, difficulty_word(art, e),
                           nullptr);
-        text_right(surface, fonts, places.points_right(), y, std::format("{}", e.score), 0xEF, 0xF4);
+        const std::string score = std::format("{}", e.score);
+        render::draw_text(surface.pixels(), fonts, plain,
+                          {places.points_right() - render::text_width(fonts, plain, score), y}, score, nullptr);
     }
 }
 
@@ -536,8 +555,13 @@ void ScoreScreen::draw(Surface& surface) {
 }
 
 HallScreen::HallScreen(sim::HallOfFame hall, std::shared_ptr<const HallArt> art, std::function<Transition()> next,
-                       EndPageKeys keys)
-    : hall_(std::move(hall)), art_(std::move(art)), next_(std::move(next)), keys_(keys) {}
+                       EndPageKeys keys, HallGlow glow)
+    : hall_(std::move(hall)), art_(std::move(art)), next_(std::move(next)), keys_(keys), glow_(glow) {}
+
+Transition HallScreen::tick() {
+    glow_.pass();
+    return Transition::stay();
+}
 
 Transition HallScreen::handle(const InputEvent& event) {
     if (!goes_on(event, keys_, false)) {
@@ -552,7 +576,8 @@ void HallScreen::canvas_changed() {
 }
 
 void HallScreen::draw(Surface& surface) {
-    draw_hall(surface, *art_, hall_, places_, wide_background(background_, surface, art_->background, places_, true));
+    draw_hall(surface, *art_, hall_, places_, wide_background(background_, surface, art_->background, places_, true),
+              glow_);
 }
 
 }  // namespace openmoo2::ui

@@ -77,8 +77,26 @@ struct HallArt {
 
 [[nodiscard]] Expected<std::shared_ptr<const HallArt>, std::string> load_hall_art(Assets& assets);
 
+// The colours of the row just entered swell and fade: every text colour but the shadow lies `phase` (-1 .. 6) places
+// further up the palette. One step every six passes of the original's loop.
+class HallGlow {
+public:
+    static constexpr int kPassesPerStep = 6;
+    HallGlow() = default;
+    HallGlow(std::size_t place, int phase) noexcept : place_(place), phase_(phase) {}  // `place` in HallOfFame::entries
+    void pass() noexcept;
+    [[nodiscard]] int phase_of(std::size_t place) const noexcept { return place_ == place ? phase_ : 0; }
+
+private:
+    std::optional<std::size_t> place_{};  // none = no row glows
+    int phase_ = 0;
+    int step_ = 1;
+    int passes_ = 0;
+};
+
+// An entry without any name and score (a table with free places, which the original does not have) stays blank.
 void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall, const ScorePlaces& places = {},
-               const render::Framebuffer8* wide = nullptr);
+               const render::Framebuffer8* wide = nullptr, const HallGlow& glow = {});
 
 // Which input goes on from the score screen and the table (docs/re/hall-of-fame.md, section 1). `original` = as the
 // original does (Classic): Escape, Enter or a left click; its message box takes Enter and either mouse button but not
@@ -114,13 +132,15 @@ private:
     std::size_t light_passes_ = 0;
 };
 
-// The table, closed by the same input as the score screen (`next` = what follows, empty = pop).
+// The table, closed by the same input as the score screen (`next` = what follows, empty = pop). `glow` = the row of the
+// score just entered.
 class HallScreen final : public Screen {
 public:
     HallScreen(sim::HallOfFame hall, std::shared_ptr<const HallArt> art, std::function<Transition()> next = {},
-               EndPageKeys keys = EndPageKeys::any_key);
+               EndPageKeys keys = EndPageKeys::any_key, HallGlow glow = {});
     [[nodiscard]] std::string_view name() const noexcept override { return "hall-of-fame"; }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
 
@@ -134,6 +154,7 @@ private:
     render::Framebuffer8 background_{};
     std::function<Transition()> next_;
     EndPageKeys keys_ = EndPageKeys::any_key;
+    HallGlow glow_{};
 };
 
 }  // namespace openmoo2::ui

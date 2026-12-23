@@ -2457,6 +2457,10 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     OPENMOO2_LOG_DEBUG("app", "end check: over={} winner={} current={} players={} mode={} suppress={}", end.over,
                        state->council.winner, state->council.current, state->council.num_players, state->council.mode,
                        state->council.suppress_end);
+    if (end.over) {
+        // Now: the icon rows are drawn by lot, and the news of the turn, which the original never gets to, draw too.
+        prepare_end_of_game(session, *state, end);
+    }
     const bool seats = hotseat_game(session);
     if (!seats) {  // several humans at one computer: every one's when he sits down (hotseat.cpp)
         collect_turn_reports(session, *state);
@@ -2477,6 +2481,8 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {
+        session.game_end.reset();
+        session.end_scores.clear();
         return err->message;
     }
     store_turn_messages(session, *next, *state);
@@ -2506,7 +2512,6 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (end.over) {
         OPENMOO2_LOG_WARN("app", "the game is over after this turn ({}; final score of empire {})", end.reason,
                           end.score_empire);
-        prepare_end_of_game(session, *state, end);
         if (session.game_over_hook) {
             session.game_over_hook(end);
         }
@@ -3515,7 +3520,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& 
             return then();
         });
     screen->set_animations(session.options.animations);
-    screen->set_zones_on_text(session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);
+    screen->set_remake(session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
@@ -3597,8 +3602,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
         stages.push_back([view, art = *score_art, message, keys]() -> std::unique_ptr<ui::Screen> {
             return std::make_unique<ui::ScoreScreen>(view, art, std::function<ui::Transition()>{}, message, keys);
         });
-        stages.push_back([hall, art = *hall_art, keys]() -> std::unique_ptr<ui::Screen> {
-            return std::make_unique<ui::HallScreen>(hall, art, std::function<ui::Transition()>{}, keys);
+        const ui::HallGlow glow = outcome.inserted ? ui::HallGlow(outcome.place, 0) : ui::HallGlow{};
+        stages.push_back([hall, art = *hall_art, keys, glow]() -> std::unique_ptr<ui::Screen> {
+            return std::make_unique<ui::HallScreen>(hall, art, std::function<ui::Transition()>{}, keys, glow);
         });
     }
     save_hall(session, hall);

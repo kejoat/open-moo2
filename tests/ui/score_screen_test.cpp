@@ -6,6 +6,7 @@
 
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <vector>
 
 #include "width_change.hpp"
 
@@ -86,6 +87,26 @@ TEST_CASE("score screen and table: the original's keys in Classic", "[ui][score]
     CHECK(table.handle(key(ui::Key::escape)).kind == Kind::pop);
     CHECK(table.handle(key(ui::Key::enter)).kind == Kind::pop);
     CHECK(table.handle(click(ui::MouseButton::left)).kind == Kind::pop);
+}
+
+TEST_CASE("hall of fame: the glow of the entered row swells and fades one step every six passes", "[ui][score]") {
+    ui::HallGlow glow(3, 0);
+    std::vector<int> seen;
+    for (int step = 0; step < 16; ++step) {
+        for (int pass = 0; pass < ui::HallGlow::kPassesPerStep; ++pass) {
+            const int before = glow.phase_of(3);
+            glow.pass();
+            CHECK((pass == ui::HallGlow::kPassesPerStep - 1) == (glow.phase_of(3) != before));
+        }
+        seen.push_back(glow.phase_of(3));
+    }
+    CHECK(seen == std::vector<int>{1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0, -1, 0, 1, 2});
+    CHECK(glow.phase_of(4) == 0);  // the other rows keep their colours
+    ui::HallGlow none;
+    for (int pass = 0; pass < 30; ++pass) {
+        none.pass();
+    }
+    CHECK(none.phase_of(0) == 0);
 }
 
 TEST_CASE("score screen: drawing without fonts or pictures does not fail", "[ui][score]") {
