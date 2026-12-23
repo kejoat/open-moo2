@@ -88,6 +88,20 @@
 			],
 			"recommend": "a",
 			"why": "The painting stays together as it was drawn, and it looks right in the test pictures."
+		},
+		{
+			"id": "Q32",
+			"when": "later",
+			"issue": 436,
+			"title": "Colonies list: what should sorting by owner do?",
+			"asked": "2026-12-23",
+			"about": "You decided that the colonies list can also be sorted by owner. While building it, a mistake in my question came to light: the list holds only your own colonies, so all rows have the same owner and nothing would change. Morale, growth and distance are being built as decided.",
+			"options": [
+				{ "key": "a", "name": "Leave it out", "means": "The list gets the three useful new ways: morale, growth and distance." },
+				{ "key": "b", "name": "Sort by the people who live there", "means": "Colonies with people of other races come first, the most of them on top. Useful after conquests. The button is then called Races, not Owner." }
+			],
+			"recommend": "a",
+			"why": "It keeps the row of buttons short. The other meaning can be added at any time."
 		}
 	],
 	"solved": [
