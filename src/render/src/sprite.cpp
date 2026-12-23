@@ -206,6 +206,35 @@ Sprite make_outlined_sprite(const Sprite& src, Point offset, Size canvas, std::u
     return out;
 }
 
+// Nearest pixel, from the middle of every new one.
+Sprite make_resized_sprite(const Sprite& src, std::int32_t to, std::int32_t from) {
+    const auto pixels = [](Size s) { return static_cast<std::size_t>(s.w) * static_cast<std::size_t>(s.h); };
+    std::vector<std::uint8_t> flat = src.bytes;
+    if (src.coding == Sprite::Coding::rle) {
+        flat.assign(pixels(src.size), 0);
+        for (const SpriteRun& r : src.runs) {
+            const std::size_t at = static_cast<std::size_t>(r.row) * static_cast<std::size_t>(src.size.w) +
+                                   static_cast<std::size_t>(r.column);
+            std::copy_n(src.bytes.begin() + static_cast<std::ptrdiff_t>(r.offset), r.count,
+                        flat.begin() + static_cast<std::ptrdiff_t>(at));
+        }
+    }
+    Sprite out;
+    out.size = {std::max(src.size.w * to / from, 1), std::max(src.size.h * to / from, 1)};
+    out.coding = Sprite::Coding::raw;
+    out.translucent = src.translucent;
+    out.bytes.reserve(pixels(out.size));
+    for (std::int32_t y = 0; y < out.size.h; ++y) {
+        const std::int32_t row = std::min((2 * y + 1) * from / (2 * to), src.size.h - 1);
+        for (std::int32_t x = 0; x < out.size.w; ++x) {
+            const std::int32_t column = std::min((2 * x + 1) * from / (2 * to), src.size.w - 1);
+            out.bytes.push_back(flat[static_cast<std::size_t>(row) * static_cast<std::size_t>(src.size.w) +
+                                     static_cast<std::size_t>(column)]);
+        }
+    }
+    return out;
+}
+
 void draw_sprite(Framebuffer8& framebuffer, const Sprite& sprite, Point at, const ClipRect* clip,
                  const BlendTable* blend) noexcept {
     // Without a limit, outside of it (nothing), or partly inside: the original has a blitter for each.

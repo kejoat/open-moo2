@@ -65,6 +65,9 @@ struct Sprite {
 // colony screen's shortage icons are made this way (picture at (1,1) of a 30 x 30 canvas, colour 0xED).
 [[nodiscard]] Sprite make_outlined_sprite(const Sprite& src, Point offset, Size canvas, std::uint8_t colour);
 
+// `src` made `to` / `from` times as large (nearest pixel, at least 1 x 1), as a raw sprite: value 0 stays transparent.
+[[nodiscard]] Sprite make_resized_sprite(const Sprite& src, std::int32_t to, std::int32_t from);
+
 // Draws the sprite with its top-left corner at `at`. `clip` = nullptr: no clipping by the original's rules (the frame
 // buffer bounds still apply). The right and bottom screen limits of the original (639, 479) are the frame buffer's
 // last column and row here.
