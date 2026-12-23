@@ -111,6 +111,7 @@ public:
                 std::string message = {}, EndPageKeys keys = EndPageKeys::any_key);
     [[nodiscard]] std::string_view name() const noexcept override { return "score"; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
@@ -140,6 +141,7 @@ public:
                EndPageKeys keys = EndPageKeys::any_key, HallGlow glow = {});
     [[nodiscard]] std::string_view name() const noexcept override { return "hall-of-fame"; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] bool wide() const noexcept override { return true; }

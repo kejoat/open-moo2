@@ -97,6 +97,11 @@ struct HeldButton {
     // One of a group: once held it stays the chosen one, off it too, and counts when the button is let go beside all.
     bool stays = false;
 };
+// A screen that a click anywhere takes on: one field over everything, whatever the canvas and the frame's place.
+[[nodiscard]] inline HeldButton held_everywhere() {
+    constexpr std::int32_t kFar = 10'000;
+    return HeldButton{.field = {-kFar, -kFar, 2 * kFar, 2 * kFar}};
+}
 // A button whose field is its picture's place (no field without a picture).
 [[nodiscard]] inline HeldButton held_button(const std::shared_ptr<const render::Sprite>& pressed, render::Point at) {
     return pressed

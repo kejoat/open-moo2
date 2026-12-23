@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -60,6 +61,21 @@ struct Fixture {
 };
 
 }  // namespace
+
+TEST_CASE("council screen: a message goes on when the button is let go anywhere", "[ui][council]") {
+    Fixture f;
+    ui::ScreenStack stack;
+    auto screen = std::make_unique<ui::CouncilScreen>(
+        view(), f.art, [](int) { return sim::CouncilOutcome{}; }, [](int, int) { return ui::Transition::pop(); });
+    const ui::CouncilScreen& shown = *screen;
+    stack.reset(std::move(screen));
+    stack.handle(click());
+    CHECK(shown.state().stage == ui::CouncilStage::opening);
+    ui::InputEvent up = click();
+    up.type = ui::InputEvent::Type::mouse_up;
+    stack.handle(up);
+    CHECK(shown.state().stage == ui::CouncilStage::speech);
+}
 
 TEST_CASE("council screen: no result ends the meeting after the vote and one more click", "[ui][council]") {
     Fixture f;

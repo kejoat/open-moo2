@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <vector>
 
+#include "openmoo2/ui/screen_stack.hpp"
 #include "width_change.hpp"
 
 using namespace openmoo2;
@@ -87,6 +88,35 @@ TEST_CASE("score screen and table: the original's keys in Classic", "[ui][score]
     CHECK(table.handle(key(ui::Key::escape)).kind == Kind::pop);
     CHECK(table.handle(key(ui::Key::enter)).kind == Kind::pop);
     CHECK(table.handle(click(ui::MouseButton::left)).kind == Kind::pop);
+}
+
+TEST_CASE("score screen and table: a click counts when the button is let go", "[ui][score]") {
+    ui::ScreenStack stack;
+    ui::InputEvent up = click(ui::MouseButton::left);
+    up.type = ui::InputEvent::Type::mouse_up;
+    SECTION("page and box") {
+        auto page = std::make_unique<ui::ScoreScreen>(sim::ScoreView{}, std::make_shared<ui::ScoreArt>(),
+                                                      std::function<ui::Transition()>{}, "text");
+        const ui::ScoreScreen& shown = *page;
+        stack.reset(std::move(page));
+        stack.handle(up);  // the release of the click that ended the clip before
+        CHECK_FALSE(shown.message_open());
+        stack.handle(click(ui::MouseButton::left));
+        CHECK_FALSE(shown.message_open());
+        stack.handle(up);
+        CHECK(shown.message_open());
+        stack.handle(click(ui::MouseButton::left));
+        CHECK_FALSE(stack.finished());
+        stack.handle(up);
+        CHECK(stack.finished());
+    }
+    SECTION("table") {
+        stack.reset(std::make_unique<ui::HallScreen>(sim::HallOfFame{}, std::make_shared<ui::HallArt>()));
+        stack.handle(click(ui::MouseButton::left));
+        CHECK_FALSE(stack.finished());
+        stack.handle(up);
+        CHECK(stack.finished());
+    }
 }
 
 TEST_CASE("hall of fame: the glow of the entered row swells and fades one step every six passes", "[ui][score]") {

@@ -90,11 +90,13 @@ Rectangles as x, y, width x height.
 | Offer of a leader after a turn | REJECT 211,333 92x27, HIRE 342,333 85x27 |
 | Fleet panel | ALL 48x21 at the lower left of the grid, the wide buttons 195x32 (the box itself is a field behind them) |
 | Command summary, value notices | one field over the whole screen |
+| Score page, its message box, hall of fame (also from the main menu), messages of the council | one field over the whole screen: a press alone does nothing, letting go goes on (*verified* 2026-12-23, English). **Clips are different:** the press ends them |
 
 ## In the remake
 
 `Screen::held_buttons()` names the buttons of a screen with their pressed pictures; `ScreenStack` holds a click on one of them back until the mouse
 button is let go and draws the picture on top. Both modes use it, on wide canvases too (`make_wide_part` widens the pictures of the map's bar like the bar).
-Fields without a picture still act on the press, except YES and NO. In Classic the keys follow the original too (`Screen::original_key_use`,
+Fields without a picture still act on the press, except YES and NO, the council's menus and messages, the score page and the hall of fame
+(`held_everywhere`). In Classic the keys follow the original too (`Screen::original_key_use`,
 `ScreenStack::set_original_keys`): Enter clicks at the pointer and a question knows only its letters; in Remake Enter means YES and Escape NO, and any key
 closes a notice. The captures are compared by the test of the windows after a turn (`hold=x,y`).
