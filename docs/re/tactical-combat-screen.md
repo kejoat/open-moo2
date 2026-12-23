@@ -86,8 +86,8 @@ colours 0, 76 (the tip of a missile) and 223 (the shadow of the yellow lines), a
 - **Transparency:** colour index 0 of a ship picture is not drawn (the game copies the frame into a bitmap and draws that).
   *Verified* (the outline pixels of the pictures are index 0).
 - **Which ships are drawn:** every record that is not removed (byte +0x24 = 0), in slot order, the planet slot first, so ships lie
-  over the planet. A cloaked ship (byte +0x40 = 4) is drawn only for its owner (a translucent copy, *static*); beams, missiles,
-  fighters, shield flashes and explosions are drawn over the ships by their own routines (not reproduced).
+  over the planet. Of a cloaked ship (byte +0x40 = 4) only an outline is drawn, of both sides' ships, during the
+  player's own turn ([`tactical-animations.md`](tactical-animations.md) "States of a ship"); beams, missiles, fighters, shield flashes and explosions are drawn over the ships by their own routines (not reproduced).
 
 ## Planet and colony (verified)
 
@@ -182,9 +182,9 @@ their engine frame by the slot. Fighter stacks: `CMBTFGTR.LBX` type x 16 + facin
 missiles and torpedoes `CMBTMISL.LBX` the same way (0x3c2dc). *Verified* (#252). A stack is drawn as 1 to 9 units:
 [`tactical-animations.md`](tactical-animations.md) "The units of a stack".
 
-**In the remake** the OPTIONS button only asks for the self destruct (the original slides a panel with switches in), and
+**In the remake** the OPTIONS button opens the panel with the switches and SELF DESTRUCT, as in the original, and
 flights, turns, beams, missiles and explosions are animated ([`tactical-animations.md`](tactical-animations.md)); the attacks of fighters
-and the box after a boarding by a capture stack ([`tactical-boarding.md`](tactical-boarding.md)) are too; the raid's box is not yet.
+and the boxes after a capture and after a raid ([`tactical-boarding.md`](tactical-boarding.md)) are too.
 
 ## What a played battle does after the start (from [`turn-sequence.md`](turn-sequence.md) section 3a)
 
