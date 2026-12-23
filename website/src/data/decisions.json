@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q35",
+			"when": "now",
+			"issue": 472,
+			"title": "How much of your PC may the development use, and when?",
+			"asked": "2026-12-23",
+			"about": "Building and testing on your PC is the narrowest point of the development. At the moment it may use half of the processor (not the half for games), builds with 4 jobs at a time, and starts new work only while 24 GB of memory are free. On 2026-12-23 building took 462 minutes and waiting for a free place about 160 minutes. More work will move to the two build machines, but tests with the original game's data must stay on your PC.",
+			"options": [
+				{ "key": "a", "name": "Automatic", "means": "While a game runs or you use mouse or keyboard: as today, and with a game only what leaves it 32 GB. After 30 minutes without input: the whole processor, and new work as long as 14 GB stay free. As soon as you come back it goes down again; what already runs is finished with low priority." },
+				{ "key": "b", "name": "Fixed hours", "means": "The whole processor at night, for example from 0:00 to 10:00, else as today. You write the hours." },
+				{ "key": "c", "name": "As today", "means": "Nothing changes; you lift the limits yourself when it suits you." }
+			],
+			"recommend": "a",
+			"why": "It uses the hours in which nobody is at the PC without a word from you, and never takes anything from a game."
+		},
+		{
 			"id": "Q31",
 			"when": "now",
 			"issue": 438,
