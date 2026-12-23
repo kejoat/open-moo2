@@ -12,6 +12,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/colony_attack.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "pop_words.hpp"
 
@@ -135,9 +136,9 @@ CommandResult treat_conquered(EconomyState& st, const TurnRules& rules, PlayerId
 }
 
 // May colonist k take the job: fixed kinds, food on the planet and the room in the row.
-CommandResult cmd::check_new_job(const RecordTable& colonies, int c, int k, int job) {
+CommandResult cmd::check_new_job(const EmpireLayout& lay, const RecordTable& colonies, int c, int k, int job) {
     const std::uint32_t pop = colonies.u32(c, cPopList + 4 * k);
-    const int state = pop_state(pop);
+    const int state = pop_state(lay, pop);
     if (state == 3 && job != 0) {
         return refuse(CommandRefusal::pop_locked, std::format("colony {}: colonist {} (kind 9) can only farm", c, k));
     }

@@ -8,6 +8,7 @@
 #include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -15,13 +16,12 @@ using namespace econ;
 namespace {
 // Fields of a colonist word: race, original empire, working flag, unintegrated flag.
 constexpr std::uint32_t kPopRace = 0xF;
-constexpr std::uint32_t kPopOrigin = 0x70;
 constexpr std::uint32_t kPopWorking = 0x200;
 constexpr std::uint32_t kPopFlagged = 0x400;
 
 // The colonist word with another original empire.
-std::uint32_t with_origin(std::uint32_t word, int owner) {
-    return (word & ~kPopOrigin) | (static_cast<std::uint32_t>(owner & 7) << 4);
+std::uint32_t with_origin(const EmpireLayout& lay, std::uint32_t word, int owner) {
+    return (word & ~lay.home) | lay.home_bits(owner);
 }
 }  // namespace
 
@@ -116,6 +116,7 @@ int Economy::new_pop_job(int c, int race) {
 // Turn step 1: removal of one unintegrated pop, starvation deaths, then growth: each race adds its growth (thousands of
 // a pop) to its accumulator and a new pop appears at 1000 while the colony has room.
 void Economy::apply_pop_growth(int c) {
+    const EmpireLayout& lay = layout_of(s_.players);
     auto& col = s_.colonies;
     if (production_blackout(c) || col.u8(c, cPops) == 0) {
         return;
@@ -128,7 +129,7 @@ void Economy::apply_pop_growth(int c) {
         for (int k = col.u8(c, cPops) - 1; k >= 0; --k) {
             const std::uint32_t w = pop_word(c, k);
             const int race = static_cast<int>(w & kPopRace);
-            if (race == 9 || (race < 8 && race != own && (w & kPopFlagged) != 0)) {
+            if (race == lay.native() || (lay.people_of_empire(race) && race != own && (w & kPopFlagged) != 0)) {
                 ++count;
                 if (s_.rng.rnd(count) == 1) {
                     pick = k;
@@ -170,18 +171,18 @@ void Economy::apply_pop_growth(int c) {
         }
         if (sel != -1) {
             keep[static_cast<std::size_t>(sel)] = 1;
-        } else if (count[8] < 1) {
-            keep[9] = 1;
+        } else if (count[static_cast<std::size_t>(lay.android())] < 1) {
+            keep[static_cast<std::size_t>(lay.native())] = 1;
         } else {
-            keep[8] = 1;
+            keep[static_cast<std::size_t>(lay.android())] = 1;
         }
     } else {
-        keep[static_cast<std::size_t>(own & 7)] = 1;
+        empire_entry(keep, own) = 1;
     }
     // Starvation: a race with negative growth loses a pop for every 1000 its accumulator falls below 0.
     bool starved = false;
-    for (int r = 0; r < 10; ++r) {
-        if ((r >= npl && r < 8) || col.i16(c, cGrowth + 2 * r) >= 0) {
+    for (int r = 0; r < lay.people_kinds(); ++r) {
+        if ((r >= npl && lay.people_of_empire(r)) || col.i16(c, cGrowth + 2 * r) >= 0) {
             continue;
         }
         starved = true;
@@ -231,7 +232,7 @@ void Economy::apply_pop_growth(int c) {
             const int pops_now = col.u8(c, cPops);
             if (pops_now < colony_race_max_pop(c, r)) {
                 const int job = new_pop_job(c, r);
-                const std::uint32_t word = static_cast<std::uint32_t>(r) | (static_cast<std::uint32_t>(own & 7) << 4) |
+                const std::uint32_t word = static_cast<std::uint32_t>(r) | lay.home_bits(own) |
                                            (static_cast<std::uint32_t>(job & 3) << 7) | kPopWorking;
                 set_pop_word(c, pops_now, word);
                 col.w8(c, cPops, pops_now + 1);
@@ -249,6 +250,7 @@ void Economy::apply_pop_growth(int c) {
 // Turn step 2: while the colony integrates foreign pops (+0x12F == 3) its progress grows by a rate of the government
 // (120 with building 1, doubled or halved by two race picks); every 240 one flagged pop is integrated.
 void Economy::apply_integration(int c) {
+    const EmpireLayout& lay = layout_of(s_.players);
     auto& col = s_.colonies;
     const auto& pl = s_.players;
     if (production_blackout(c) || col.u8(c, cIntegrationState) != 3) {
@@ -260,7 +262,7 @@ void Economy::apply_integration(int c) {
     for (int k = n - 1; k >= 0; --k) {
         const std::uint32_t w = pop_word(c, k);
         if (pl.u8(static_cast<int>((w & 0x7F) >> 4), pGovernment) == 0) {
-            set_pop_word(c, k, with_origin(w, own));
+            set_pop_word(c, k, with_origin(lay, w, own));
         }
     }
     if (has_building(c, 1)) {
@@ -277,7 +279,7 @@ void Economy::apply_integration(int c) {
         int pick_k = -1;
         for (int k = 0; k < n; ++k) {
             const std::uint32_t w = pop_word(c, k);
-            if ((w & kPopFlagged) != 0 && (w & kPopRace) < 8) {
+            if ((w & kPopFlagged) != 0 && lay.people_of_empire(EmpireLayout::kind_of(w))) {
                 ++count;
                 if (s_.rng.rnd(count) == 1) {
                     pick_k = k;
@@ -292,7 +294,7 @@ void Economy::apply_integration(int c) {
                                                   .b(4, static_cast<int>(pop_word(c, pick_k) & kPopRace)));
             }
             OPENMOO2_LOG_DEBUG("sim", "colony {}: pop {} is integrated", c, pick_k);
-            set_pop_word(c, pick_k, with_origin(pop_word(c, pick_k) & ~kPopFlagged, own));
+            set_pop_word(c, pick_k, with_origin(lay, pop_word(c, pick_k) & ~kPopFlagged, own));
         }
         progress -= 0xF0;
     }

@@ -23,6 +23,7 @@
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/colonist_transport.hpp"
 #include "openmoo2/sim/colony_orders.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "pop_words.hpp"
@@ -488,7 +489,7 @@ CommandResult move_colonists(EconomyState& st, const TurnRules& rules, PlayerId 
     }
     const auto word = [&](int k) { return st.colonies.u32(c, cPopList + 4 * k); };
     const std::uint32_t picked = word(o.pop);
-    if ((picked & 0xFU) == kPopKindRequiredFarmer) {
+    if (EmpireLayout::kind_of(picked) == layout_of(st.players).native()) {
         return refuse(CommandRefusal::pop_locked,
                       std::format("colony {}: colonist {} is of a kind that cannot be moved", c, o.pop));
     }
@@ -509,7 +510,7 @@ CommandResult move_colonists(EconomyState& st, const TurnRules& rules, PlayerId 
             continue;
         }
         if (stopped.ok() && pop_job(pop) != o.job) {
-            stopped = check_new_job(st.colonies, c, k, o.job);
+            stopped = check_new_job(layout_of(st.players), st.colonies, c, k, o.job);
             if (stopped.ok()) {
                 pop = (pop & ~(3U << 7)) | (static_cast<std::uint32_t>(o.job) << 7);
             }

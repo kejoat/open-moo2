@@ -10,6 +10,7 @@
 #include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/colony_breakdown.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -90,7 +91,7 @@ int Economy::officer_level(int leader) const {
 
 // Production factor in quarters (4 = no penalty) for a pop of `race` on the colony's planet.
 int Economy::gravity_factor(int c, int race, int fallback) const {
-    if (has_building(c, 25) || race >= 8) {
+    if (has_building(c, 25) || !layout_of(s_.players).people_of_empire(race)) {
         return 4;
     }
     const int grav = s_.planets.u8(planet_of(c), 6);
@@ -149,7 +150,8 @@ int Economy::research_per_scientist(int c) const {
 // Base value of one pop's job output before the factors (food in half units): the colony's value plus the race bonus.
 int Economy::race_base(int c, int job, int race) const {
     JobMemory& memory = s_.job_memory;
-    if (!memory.on || race < 0 || race >= 10 || (job == jobFood && s_.colonies.u8(c, cFoodPerFarmer) == 0)) {
+    if (!memory.on || race < 0 || race >= layout_of(s_.players).people_kinds() ||
+        (job == jobFood && s_.colonies.u8(c, cFoodPerFarmer) == 0)) {
         return fresh_race_base(c, job, race);  // a colony without farming does not touch the food set
     }
     JobMemory::Set& set = memory.sets[static_cast<std::size_t>(job)];
@@ -164,6 +166,7 @@ int Economy::race_base(int c, int job, int race) const {
 }
 
 int Economy::fresh_race_base(int c, int job, int race) const {
+    const EmpireLayout& lay = layout_of(s_.players);
     int v = 0;
     const auto& col = s_.colonies;
     const auto& pl = s_.players;
@@ -174,11 +177,11 @@ int Economy::fresh_race_base(int c, int job, int race) const {
         } else {
             int bonus = 0;
             int water_dweller = 0;
-            if (race == 8) {
+            if (race == lay.android()) {
                 bonus = 6;
-            } else if (race == 9) {
+            } else if (race == lay.native()) {
                 bonus = 4;
-            } else if (race < 8) {
+            } else if (lay.people_of_empire(race)) {
                 bonus = pl.i8(race, pFoodPick);
                 if (pl.u8(race, pWaterDweller) != 0) {
                     const int t = col.u8(c, cEffectiveType);
@@ -193,14 +196,14 @@ int Economy::fresh_race_base(int c, int job, int race) const {
         }
     } else if (job == jobIndustry) {
         const int base = col.u8(c, cIndustryPerWorker);
-        v = race < 8 ? base + pl.i8(race, pIndustryPick) : base + (race == 8 ? 3 : 0);
+        v = lay.people_of_empire(race) ? base + pl.i8(race, pIndustryPick) : base + (race == lay.android() ? 3 : 0);
     } else {
         const int base = col.u8(c, cResearchPerScientist);
-        if (race < 8) {
+        if (lay.people_of_empire(race)) {
             const int extra = (race == owner(c) && knows(race, techResearchPlus1)) ? 1 : 0;
             v = base + pl.i8(race, pResearchPick) + extra;
         } else {
-            v = base + (race == 8 ? 3 : 0);
+            v = base + (race == lay.android() ? 3 : 0);
         }
     }
     return s16(v);
@@ -235,7 +238,7 @@ int Economy::job_output(int c, int job) const {
         if (((p >> 8) & 4) != 0) {
             s -= static_cast<std::int64_t>(base) * 5;
         }
-        if (morale_applies && (job == jobIndustry || race != 8)) {
+        if (morale_applies && (job == jobIndustry || race != layout_of(s_.players).android())) {
             s += static_cast<std::int64_t>(base) * morale;
         }
         if (job <= jobIndustry) {
@@ -293,7 +296,7 @@ int Economy::mixed_race_penalty(int c) const {
     const auto list = pops(c);
     for (const std::uint32_t word : std::views::reverse(list)) {
         const int r = static_cast<int>(word & 0xF);
-        if (r >= 8) {
+        if (!layout_of(s_.players).people_of_empire(r)) {
             continue;
         }
         if (first == -1) {
@@ -335,7 +338,7 @@ void Economy::upkeep_groups(int c, bool food) {
     for (const std::uint32_t p : pops(c)) {
         const int race = static_cast<int>(p & 0xF);
         const bool flagged = ((p >> 10) & 1) != 0;
-        if (race < 8) {
+        if (layout_of(s_.players).people_of_empire(race)) {
             int v = 0;
             if (s_.players.u8(race, pHalfUpkeep) != 0) {
                 v = 1;
@@ -357,6 +360,7 @@ void Economy::upkeep_groups(int c, bool food) {
 
 // Industry of the workers plus buildings, minus pollution (planet tolerance, cleaning buildings, officer).
 void Economy::industry_production(int c) {
+    const EmpireLayout& lay = layout_of(s_.players);
     auto& col = s_.colonies;
     col.w8(c, cAiBonus, 0);
     const int pop = col.u8(c, cPops);
@@ -408,7 +412,7 @@ void Economy::industry_production(int c) {
             int pollution_proof = 0;
             for (const std::uint32_t q : pops(c)) {
                 const int r = static_cast<int>(q & 0xF);
-                if ((r < 8 && s_.players.u8(r, pPollutionProof) != 0) || r == 8) {
+                if ((lay.people_of_empire(r) && s_.players.u8(r, pPollutionProof) != 0) || r == lay.android()) {
                     ++pollution_proof;
                 }
             }
