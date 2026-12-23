@@ -14,6 +14,7 @@
 namespace openmoo2::app {
 namespace {
 
+// What an order means for undo: it either ends the chain (why) or can be taken back (what).
 struct Kind {
     UndoEnd end;
     UndoWhat what;
@@ -83,6 +84,7 @@ UndoWhat undo_what_of(const sim::Command& command) noexcept {
     return std::visit(kKindOf, command.order).what;
 }
 
+// The names shown in "Taken back: ...".
 std::string_view undo_what_text(UndoWhat what, bool german) noexcept {
     switch (what) {
         case UndoWhat::build_list:
@@ -127,6 +129,7 @@ std::string_view undo_what_text(UndoWhat what, bool german) noexcept {
     return german ? "Befehl" : "order";
 }
 
+// Why there is nothing to take back.
 std::string_view undo_end_text(UndoEnd end, bool german) noexcept {
     switch (end) {
         case UndoEnd::nothing:
@@ -164,6 +167,7 @@ void UndoHistory::reset() noexcept {
     end_ = UndoEnd::nothing;
 }
 
+// Notes an order; one that cannot be taken back, or that drew, ends the chain.
 void UndoHistory::ordered(const sim::Command& command, bool drew) noexcept {
     const UndoEnd why = undo_end_of(command);
     if (why != UndoEnd::nothing) {
@@ -176,6 +180,7 @@ void UndoHistory::ordered(const sim::Command& command, bool drew) noexcept {
 }
 
 void UndoHistory::end_chain(UndoEnd why) noexcept {
+    OPENMOO2_LOG_TRACE("app", "undo: chain ends, reason {}", static_cast<int>(why));
     steps_.clear();
     ended_ = true;
     // The reports after a turn are read before the player can do anything: they do not hide the turn's end.
@@ -184,6 +189,7 @@ void UndoHistory::end_chain(UndoEnd why) noexcept {
     }
 }
 
+// The parts of the session a step restores.
 UndoHistory::State UndoHistory::state_of(const Session& session) {
     return {.save = session.save,
             .journal = session.journal.size(),
@@ -194,6 +200,7 @@ UndoHistory::State UndoHistory::state_of(const Session& session) {
             .replay = session.replay.mark()};
 }
 
+// Once per tick: a change of the game made by an order becomes a step that can be taken back.
 void UndoHistory::observe(const Session& session) {
     if (!session.comforts.undo_orders || !session.save) {
         reset();
@@ -225,6 +232,7 @@ void UndoHistory::observe(const Session& session) {
     ended_ = false;
 }
 
+// A change that belongs to the last step (the program's own follow-up), done again after an undo.
 void UndoHistory::absorb(const Session& session, Again again) {
     if (!session.comforts.undo_orders || !session.save) {
         reset();
@@ -237,6 +245,7 @@ void UndoHistory::absorb(const Session& session, Again again) {
     }
 }
 
+// Restores the state before the last order; nullopt when there is none.
 std::optional<UndoWhat> UndoHistory::take_back(Session& session) {
     observe(session);
     if (steps_.empty()) {
