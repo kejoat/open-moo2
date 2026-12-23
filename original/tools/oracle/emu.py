@@ -34,11 +34,13 @@ ARG_REGS = ("eax", "edx", "ebx", "ecx")   # Watcom register convention order
 
 
 class OracleError(RuntimeError):
+    """A call into the original's code failed (unmapped memory, instruction limit)."""
     pass
 
 
 @dataclass(frozen=True)
 class CallResult:
+    """The registers a routine returned."""
     eax: int
     edx: int
     ebx: int
@@ -51,6 +53,7 @@ class CallResult:
 
 
 class Oracle:
+    """An emulated 32-bit address space with stack in which routines can be called."""
     def __init__(self) -> None:
         self.uc = Uc(UC_ARCH_X86, UC_MODE_32)
         self.uc.mem_map(STACK_BASE, STACK_SIZE)
@@ -66,6 +69,7 @@ class Oracle:
 
     @classmethod
     def from_exe(cls, path: str) -> "Oracle":
+        """Oracle with the objects of the game's EXE mapped at their addresses."""
         o = cls()
         img: LEImage = load_exe(path)
         for ob in img.objects:
@@ -109,6 +113,7 @@ class Oracle:
         self._replaced.pop(addr, None)
 
     def _on_code(self, uc, address, size, _):
+        """Runs a Python stand-in instead of a replaced routine and returns to its caller."""
         hit = self._replaced.get(address)
         if hit is None:
             return
@@ -138,6 +143,7 @@ class Oracle:
             raise OracleError(f"read of {n} bytes at {addr:#x} failed: {e}")
 
     def write(self, addr: int, data: bytes) -> None:
+        """Writes memory; OracleError when the range is not mapped."""
         try:
             self.uc.mem_write(addr, bytes(data))
         except UcError as e:
@@ -167,6 +173,7 @@ class Oracle:
         uc.emu_stop()
 
     def _on_unmapped(self, uc, access, addr, size, value, _):
+        """Remembers where an access outside the mapped memory happened."""
         self._error = f"unmapped access {addr:#x} (+{size}) at eip={uc.reg_read(X.UC_X86_REG_EIP):#x}"
         return False
 

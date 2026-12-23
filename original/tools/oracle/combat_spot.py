@@ -60,12 +60,14 @@ def make_save(src: Path, out: Path, mode: str = "ships") -> None:
 
 
 def instance(n: int):
+    """The headless instance with this id (imports the turn harness on demand)."""
     import turncmp as T
     T.ALLOWED_IDS = (n,)
     return T, T.Instance(n, print)
 
 
 def cmd_run(save: Path, n: int) -> None:
+    """prepare step "run": loads the save in the original and installs the hooks."""
     T, _ = instance(n)
     import session as S
     i = S.load(n, save)
@@ -77,6 +79,7 @@ def cmd_run(save: Path, n: int) -> None:
 
 
 def cmd_ring(n: int, out: Path) -> None:
+    """Writes the captured entries of the ring buffer to files."""
     _, i = instance(n)
     out.mkdir(parents=True, exist_ok=True)
     ents = H.read(i.mem)
@@ -117,6 +120,7 @@ def _compare_loader(d: Path, save: Path, ring: list, w, g, g2) -> bool:
 
 
 def cmd_compare(d: Path, save: Path) -> int:
+    """Runs our model on the captured battle and compares with the original's result."""
     import combat as C
     from moo2rng import Moo2Rng
     from oracle import check_combat as K

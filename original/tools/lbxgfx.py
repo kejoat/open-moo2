@@ -54,6 +54,7 @@ RLE_END_ROWS = 1000    # the row skip that ends every RLE frame in the files (an
 
 @dataclass
 class PalettePart:
+    """Palette entries carried by a picture, replacing colours from "start" on."""
     start: int
     colours: list[tuple[int, int, int]]  # 6-bit VGA (0..63)
     flags: bytes  # first byte of every 4-byte colour (0 in the files)
@@ -61,6 +62,7 @@ class PalettePart:
 
 @dataclass
 class Picture:
+    """Header and frame offsets of one picture entry."""
     width: int
     height: int
     frame_index: int  # run-time frame counter of the player, 0 in the files
@@ -82,6 +84,7 @@ class Picture:
 
 
 def parse_picture(e: bytes, name: str = "<entry>") -> Picture:
+    """Parses the header of a picture entry."""
     if len(e) < PIC_HEADER + 8:
         raise GfxError(f"{name}: {len(e)} bytes, too short for a picture header")
     w, h, cur, n, loop, key, res, flags = struct.unpack_from("<HHHHBBBB", e, 0)
@@ -113,6 +116,7 @@ def parse_picture(e: bytes, name: str = "<entry>") -> Picture:
 
 @dataclass
 class Frame:
+    """One decoded frame."""
     pixels: bytearray  # width*height colour indices, row-major
     mask: bytearray  # 1 where a pixel was drawn, 0 = transparent
     used: int = 0  # bytes of the frame data consumed by the decoder
@@ -211,12 +215,14 @@ CURSORS = 20
 
 @dataclass
 class PaletteEntry:
+    """A whole palette entry with its mouse pointers."""
     colours: list[tuple[int, int, int]]  # 256 colours, 6-bit VGA
     flags: bytes  # first byte of every colour (1 in the files)
     cursors: list[bytes]  # 20 images of 24x24 colour indices, 0 = transparent
 
 
 def parse_palette_entry(e: bytes, name: str = "<entry>") -> PaletteEntry:
+    """Parses a palette entry."""
     if len(e) != PALETTE_ENTRY_SIZE:
         raise GfxError(f"{name}: palette entry has {len(e)} bytes, expected {PALETTE_ENTRY_SIZE}")
     cols = [tuple(e[4 * i + 1:4 * i + 4]) for i in range(256)]
@@ -254,6 +260,7 @@ _TBL_HEIGHT, _TBL_HSPACE, _TBL_VSPACE, _TBL_WIDTH, _TBL_OFFSET = 1324, 1340, 135
 
 @dataclass
 class Font:
+    """One font of a font entry."""
     height: int  # rows per glyph
     hspace: int  # pixels added after every glyph
     vspace: int  # pixels added between lines
@@ -263,6 +270,7 @@ class Font:
 
 @dataclass
 class FontFile:
+    """The fonts of a font entry with their shared glyph data."""
     blends: list[tuple[int, int, int, int]]  # 16 x (percent, r, g, b)
     fonts: list[Font]
     glyphs: bytes
@@ -270,6 +278,7 @@ class FontFile:
 
 
 def parse_font_file(e: bytes, name: str = "<entry>") -> FontFile:
+    """Parses a font entry."""
     if len(e) < FONT_GLYPHS:
         raise GfxError(f"{name}: font entry has {len(e)} bytes, needs at least {FONT_GLYPHS}")
     blends = [tuple(e[4 * i:4 * i + 4]) for i in range(16)]
@@ -356,6 +365,7 @@ def render_styled(ff: FontFile, font: int, text: bytes, colours: list[int], styl
 # ---- PNG --------------------------------------------------------------------------------------------------------
 
 def write_png(path: Path, width: int, height: int, rgba: bytes) -> None:
+    """Minimal RGBA PNG writer."""
     if len(rgba) != width * height * 4:
         raise ValueError(f"{path}: {len(rgba)} RGBA bytes for {width}x{height}")
 
@@ -388,6 +398,7 @@ def frame_rgba(pic: Picture, f: Frame, pal: list[tuple[int, int, int]], blends=N
 # ---- CLI --------------------------------------------------------------------------------------------------------
 
 def _require_local(outdir: str) -> Path:
+    """Output folder below local/; anything else is refused."""
     out = Path(outdir).resolve()
     if not lbx.is_inside_repo_local(out):
         raise SystemExit(f"refusing to write to {out}: must be inside <repo>/local/ (game data, never commit)")
@@ -396,6 +407,7 @@ def _require_local(outdir: str) -> Path:
 
 
 def _entries(path: str) -> lbx.Lbx:
+    """Reads and parses the archive."""
     p = Path(path)
     return lbx.parse_lbx(p.read_bytes(), p.name)
 
@@ -410,6 +422,7 @@ def _palette_arg(spec: str | None) -> list[tuple[int, int, int]] | None:
 
 
 def cmd_info(args) -> int:
+    """info: picture headers."""
     a = _entries(args.file)
     idx = [int(i) for i in args.entry] or range(a.count)
     for i in idx:
@@ -426,6 +439,7 @@ def cmd_info(args) -> int:
 
 
 def cmd_png(args) -> int:
+    """png: the frames of one picture as PNG files."""
     out = _require_local(args.outdir)
     a = _entries(args.file)
     name = f"{a.name}:{args.entry}"
@@ -448,6 +462,7 @@ def cmd_png(args) -> int:
 
 
 def cmd_palette(args) -> int:
+    """palette: the palettes as colour charts."""
     out = _require_local(args.outdir)
     a = _entries(args.file)
     for i in range(1, a.count):
@@ -471,6 +486,7 @@ def cmd_palette(args) -> int:
 
 
 def cmd_font(args) -> int:
+    """font: a sample sheet of the glyphs."""
     out = _require_local(args.outdir)
     a = _entries(args.file)
     ff = parse_font_file(a.entries[0], f"{a.name}:0")
@@ -581,6 +597,7 @@ def digest_file(path: Path):
 
 
 def cmd_digest(args) -> int:
+    """digest: one line with a checksum per decoded item, to compare two decoders."""
     for p in lbx.iter_lbx_files([args.dir]):
         for line in digest_file(p):
             print(line)
@@ -588,6 +605,7 @@ def cmd_digest(args) -> int:
 
 
 def cmd_survey(args) -> int:
+    """survey: how every entry of many archives decodes."""
     tot = {"files": 0, "pictures": 0, "picture_frames": 0, "picture_fail": [], "palettes": 0, "fonts": 0,
            "font_fail": [], "kinds": Counter(), "flags": Counter(), "leftover": Counter(), "other": Counter()}
     for p in lbx.iter_lbx_files(args.paths):

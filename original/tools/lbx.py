@@ -45,6 +45,7 @@ class NotLbxError(LbxError):
 
 @dataclass
 class Lbx:
+    """A parsed archive: entries and what is needed to write it back byte for byte."""
     name: str
     version: int  # u16 at offset 6 (always 0 in the 1.31 data)
     offsets: list[int]  # count+1 offsets as stored
@@ -58,6 +59,7 @@ class Lbx:
 
 
 def parse_lbx(data: bytes, name: str = "<memory>") -> Lbx:
+    """Parses an archive; NotLbxError for video files and damaged tables."""
     size = len(data)
     if size < HEADER_SIZE:
         raise NotLbxError(f"{name}: {size} bytes, too short for an LBX header ({HEADER_SIZE})", "too-short")
@@ -160,10 +162,12 @@ def classify_file(data: bytes, name: str = "<memory>") -> tuple[str, Lbx | None]
 
 
 def roundtrip_bytes(data: bytes, name: str = "<memory>") -> bool:
+    """Whether writing the parsed archive again gives the same bytes."""
     return build_lbx(parse_lbx(data, name)) == data
 
 
 def iter_lbx_files(paths: list[str]):
+    """The given files, and the LBX files of given folders."""
     for p in paths:
         pp = Path(p)
         if pp.is_dir():
@@ -175,6 +179,7 @@ def iter_lbx_files(paths: list[str]):
 # ---- CLI ----------------------------------------------------------------------------------------------------
 
 def cmd_list(args) -> int:
+    """list: entries with offsets and sizes."""
     rc = 0
     for f in iter_lbx_files(args.files):
         data = f.read_bytes()
@@ -193,6 +198,7 @@ def cmd_list(args) -> int:
 
 
 def cmd_survey(args) -> int:
+    """survey: facts about many archives."""
     for f in iter_lbx_files(args.paths):
         data = f.read_bytes()
         kind, lbx = classify_file(data, f.name)
@@ -205,6 +211,7 @@ def cmd_survey(args) -> int:
 
 
 def cmd_roundtrip(args) -> int:
+    """roundtrip: checks that reading and writing changes nothing."""
     ok = diff = other = video = 0
     for f in iter_lbx_files(args.paths):
         data = f.read_bytes()
@@ -240,6 +247,7 @@ def is_inside_repo_local(path: Path) -> bool:
 
 
 def cmd_extract(args) -> int:
+    """extract: the entries into a folder below local/."""
     out = Path(args.outdir).resolve()
     if not is_inside_repo_local(out):
         print(f"refusing to extract to {out}: must be inside <repo>/local/", file=sys.stderr)

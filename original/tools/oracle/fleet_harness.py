@@ -53,12 +53,14 @@ def put(b: bytearray, off: int, fmt: str, v: int) -> None:
 
 @dataclass
 class Case:
+    """One prepared case: the save, the model's fleet state and the stand-in call counts."""
     save: bytes
     f: "AF.Fleets"
     calls: dict
 
 
 class FleetEnv:
+    """The oracle set up once for many fleet planner cases."""
     def __init__(self, exe: str, saves: list[bytes], tactical_off: int | None = None):
         self.o = Oracle.from_exe(str(exe))
         patch_segment_ops(self.o)
@@ -93,6 +95,7 @@ class FleetEnv:
         o.replace(FN_SURRENDER, count("surrender"))
 
     def load(self, save: bytes) -> None:
+        """Loads a save and resets what a save does not hold."""
         o = self.o
         self.st.load(save)
         o.w8(G_NEB_COUNT, 0)                      # no nebula pictures (they are not in a save)
@@ -102,9 +105,11 @@ class FleetEnv:
         self._stubs()
 
     def data_pass(self) -> None:
+        """Runs the original's whole AI data pass."""
         self.o.call(FN_DATA_PASS, max_insn=3_000_000_000)
 
     def read_data(self) -> "AF.FleetData":
+        """The AI data tables the original built, as the model's object."""
         o = self.o
         fd = AF.FleetData()
         for name, gaddr, size in AF.DATA_TABLES:
@@ -125,6 +130,7 @@ class FleetEnv:
         return g
 
     def fleets(self, save: bytes) -> "AF.Fleets":
+        """The model's fleet planner state from the emulated memory."""
         o = self.o
         g = self.game(save)
         fd = self.read_data()
@@ -137,6 +143,7 @@ class FleetEnv:
         return f
 
     def case(self, save: bytes) -> Case:
+        """Loads the save, runs the data pass and returns the case."""
         self.load(save)
         self.data_pass()
         return Case(save, self.fleets(save), dict(self.calls))

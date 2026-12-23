@@ -29,6 +29,7 @@ SDL_INCLUDE_RE = re.compile(r"#\s*include\s*[<\"]SDL3?/")
 
 
 def check(root: Path) -> list[str]:
+    """All violations below root/src, as readable lines."""
     problems: list[str] = []
     src = root / "src"
     present = {p.name for p in src.iterdir() if p.is_dir()}

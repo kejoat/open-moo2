@@ -30,6 +30,7 @@ def u32(x):
 
 
 def jmp(src, dst):
+    """x86 near jump from src to dst."""
     return b"\xe9" + struct.pack("<i", dst - (src + 5))
 
 
@@ -37,11 +38,13 @@ STO = b"\x89\x07\x83\xc7\x04"                  # mov [edi],eax; add edi,4 (no st
 
 
 def copy(code, src, n):
+    """Code that copies n bytes to [edi]."""
     code += b"\xbe" + u32(src) + b"\xb9" + u32(n // 4)          # mov esi,src; mov ecx,n/4
     code += b"\x8b\x06\x89\x07\x83\xc6\x04\x83\xc7\x04\x49\x75\xf3"   # loop: mov eax,[esi]; mov [edi],eax; add esi,4; add edi,4; dec ecx; jnz loop
 
 
 def capture(code: bytearray, hook_id: int):
+    """Code that stores one entry (registers and records) in the ring buffer, up to its capacity."""
     code += b"\x9c\x60"                              # pushfd; pushad
     code += b"\x8b\x1d" + u32(RING)                  # mov ebx,[RING]
     code += b"\x83\xfb" + bytes([CAP])               # cmp ebx,CAP
@@ -63,6 +66,7 @@ def capture(code: bytearray, hook_id: int):
 
 
 def build(h1_instr: bytes):
+    """The stub code for both hooks and where each one starts."""
     code = bytearray()
     e1 = STUB + len(code)
     capture(code, 1)
@@ -75,6 +79,7 @@ def build(h1_instr: bytes):
 
 
 def install(get, put):
+    """Checks the two hook sites and patches them to jump into the stubs."""
     h1 = get(H1, 6)
     h2 = get(H2, 5)
     if h1[:2] != b"\x66\xa1" or h2[0] != 0xE9 or struct.unpack("<i", h2[1:])[0] + H2 + 5 != H2_TARGET:
@@ -90,6 +95,7 @@ def install(get, put):
 
 
 def read(get):
+    """Reads the captured entries from the ring buffer."""
     n = struct.unpack("<I", get(RING, 4))[0]
     out = []
     for k in range(min(n, CAP)):

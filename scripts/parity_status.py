@@ -27,6 +27,7 @@ DEFAULT_FILE = pathlib.Path(__file__).resolve().parent.parent / "docs" / "roadma
 
 
 class ParityError(Exception):
+    """The parity list cannot be read or has a wrong entry."""
     pass
 
 
@@ -87,6 +88,7 @@ def parse(text):
 
 
 def summarise(diffs, cov, checklist):
+    """Counts the differences per class and state and lists the open blockers."""
     counts = {c: {} for c in CLASSES}
     for d in diffs:
         counts[d["class"]][d["state"]] = counts[d["class"]].get(d["state"], 0) + 1
@@ -114,6 +116,7 @@ def summarise(diffs, cov, checklist):
 
 
 def render(s):
+    """The summary as readable text."""
     out = ["Parity list (docs/roadmap/parity-1.0.md)", ""]
     for cls in CLASSES:
         parts = ", ".join(f"{n} {st}" for st, n in sorted(s["counts"][cls].items())) or "none"

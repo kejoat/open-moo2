@@ -29,6 +29,7 @@ class Types:
     """Resolve per-module type indices to descriptors; struct tags give the struct names."""
 
     def __init__(self, records: list[dict]):
+        """Type records of one program, looked up by module and index."""
         self.by = {(r["module"], r["index"]): r for r in records}
         self.struct_names: dict[tuple[int, int], str] = {}
         for r in records:  # scope 1 = struct tag, 2 = union tag; scope 0 = plain typedef (used only if untagged)
@@ -42,6 +43,7 @@ class Types:
                     self.struct_names[k] = r["name"]
 
     def desc(self, module: int, idx: int, depth: int = 0) -> str:
+        """Short text form of a type for the Ghidra script."""
         r = self.by.get((module, idx))
         if r is None or depth > 12:
             return "?"
@@ -62,6 +64,7 @@ class Types:
         return "?"
 
     def structs(self) -> list[list[str]]:
+        """One row block per struct with its fields."""
         out, seen = [], {}
         for (m, i), name in sorted(self.struct_names.items()):
             r = self.by.get((m, i))
@@ -81,6 +84,7 @@ class Types:
 
 
 def routines(info: dict, types: Types) -> list[list[str]]:
+    """One row per routine with return type and register parameters."""
     out = []
     for r in info["routines"]:
         proc = types.by.get((r["module"], r["type_index"]))
@@ -99,6 +103,7 @@ def routines(info: dict, types: Types) -> list[list[str]]:
 
 
 def export(data: dict) -> list[list[str]]:
+    """Structs, then routines."""
     sec = data["sections"][0]
     types = Types(sec["types"])
     return types.structs() + routines(sec, types)

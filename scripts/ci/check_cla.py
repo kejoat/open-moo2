@@ -23,6 +23,7 @@ ENTITY = re.compile(
 
 
 def problem(author: str, body: str | None) -> str | None:
+    """The error text for a PR description without the agreement line, or None."""
     if author.lower() == OWNER:
         return None
     text = (body or "").replace("\r\n", "\n")

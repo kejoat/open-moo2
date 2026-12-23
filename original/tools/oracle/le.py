@@ -20,11 +20,13 @@ LE_PATTERN = re.compile(rb"LE\x00\x00\x00\x00\x00\x00[\x02\x03]\x00\x01\x00")
 
 
 class LEError(RuntimeError):
+    """The file is not a readable LE program."""
     pass
 
 
 @dataclass
 class LEObject:
+    """One object of the program with its linear address and bytes."""
     number: int          # 1-based, as in fixups and debug info
     base: int            # linear address
     vsize: int
@@ -38,6 +40,7 @@ class LEObject:
 
 @dataclass
 class LEImage:
+    """The loaded program: objects, entry point and fixup counts."""
     objects: list[LEObject]
     entry: int
     fixup_count: int
@@ -73,6 +76,7 @@ def load_le(data: bytes, bw_base: int = BW_DATA_BASE) -> LEImage:
         objs.append(LEObject(i + 1, base, vs, flags, img))
 
     def locate(lin: int) -> tuple[LEObject, int] | None:
+        """Object and offset of a linear address, or None."""
         for i, ob in enumerate(objs):
             if starts[i] <= lin < starts[i] + raw_objs[i][4] * ps:
                 return ob, lin - starts[i]
@@ -118,5 +122,6 @@ def load_le(data: bytes, bw_base: int = BW_DATA_BASE) -> LEImage:
 
 
 def load_exe(path: str) -> LEImage:
+    """Reads and loads the EXE."""
     with open(path, "rb") as f:
         return load_le(f.read())
