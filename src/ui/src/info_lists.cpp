@@ -5,14 +5,17 @@
 #include <numeric>
 
 #include "info_draw.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 
 namespace openmoo2::ui::info {
 
+// True when a point is on the picture drawn at `corner`.
 bool sprite_hit(const InfoSprite& sprite, render::Point corner, render::Point at) {
     return sprite && render::Rect{corner.x, corner.y, sprite->size.w, sprite->size.h}.contains(at);
 }
 
+// Fills pages from the top; each entry gets its page and row.
 void place_entries(std::vector<InfoListEntry>& entries, std::int32_t top, std::int32_t bottom, std::int32_t gap) {
     std::size_t page = 0;
     std::int32_t y = top;
@@ -25,8 +28,10 @@ void place_entries(std::vector<InfoListEntry>& entries, std::int32_t top, std::i
         entry.y = y;
         y += entry.height + gap;
     }
+    OPENMOO2_LOG_TRACE("ui", "list placed: {} entries, last page {}", entries.size(), page);
 }
 
+// The entry of this page under a point, -1 if none.
 int list_entry_at(const std::vector<InfoListEntry>& entries, std::size_t page, std::int32_t x, std::int32_t width,
                   render::Point at) {
     for (std::size_t k = 0; k < entries.size(); ++k) {
@@ -38,10 +43,12 @@ int list_entry_at(const std::vector<InfoListEntry>& entries, std::size_t page, s
     return -1;
 }
 
+// Number of pages, at least one.
 std::size_t page_count(const std::vector<InfoListEntry>& entries) {
     return entries.empty() ? 1 : entries.back().page + 1;
 }
 
+// The two arrows, lit when there is a page that way.
 void draw_arrows(Surface& surface, const InfoArt& art, render::Point up, render::Point down, std::size_t page,
                  std::size_t pages) {
     draw(surface, page > 0 ? art.arrow_buttons[0] : art.arrows[0], up);
@@ -51,6 +58,7 @@ void draw_arrows(Surface& surface, const InfoArt& art, render::Point up, render:
 namespace {
 
 // The lines of a paragraph as plain texts (with the blanks at their ends).
+// A paragraph's lines as plain texts.
 struct Lines {
     std::vector<std::string> texts{};
     std::vector<bool> hyphenated{};
@@ -79,6 +87,7 @@ Lines lines_of(const render::FontSet& fonts, const render::TextStyle& style, std
 // How far every character of a line moves to the right until the line is `surplus` pixels wider. The original gives
 // one pixel at a time, in rounds over the line: rounds that widen the blanks and rounds that widen every character, in
 // a pattern that depends on how many blanks the line has; after three rounds of the second kind only blanks grow.
+// How far each character moves so a line fills the width.
 std::vector<std::int32_t> spread(std::string_view words, std::int32_t surplus) {
     std::vector<std::int32_t> shift(words.size(), 0);
     const auto blanks = static_cast<std::size_t>(std::ranges::count(words, ' '));
@@ -119,6 +128,7 @@ std::vector<std::int32_t> spread(std::string_view words, std::int32_t surplus) {
 
 }  // namespace
 
+// A title centred in the width and around `at`.
 void print_block(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, render::Point at,
                  std::int32_t width, std::string_view text) {
     const Lines lines = lines_of(fonts, style, text, width);
@@ -130,6 +140,7 @@ void print_block(Surface& surface, const render::FontSet& fonts, const render::T
     }
 }
 
+// A text with justified lines as the original spreads them.
 void print_justified(Surface& surface, const render::FontSet& fonts, const render::TextStyle& style, render::Point at,
                      std::int32_t width, std::string_view text) {
     std::int32_t y = at.y;

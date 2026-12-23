@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The box with a colony's ground troops and their strength.
 #include "openmoo2/ui/garrison_box.hpp"
 
 #include <format>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Places inside the box.
 constexpr render::Point kBoxAt{2, 329};
 constexpr std::int32_t kDarkTop = 330;
 constexpr std::int32_t kDarkBottom = 473;
@@ -22,12 +25,14 @@ constexpr std::int32_t kColumnTextTop = 447;
 
 }  // namespace
 
+// Loads fonts, frame and troop pictures.
 Expected<std::shared_ptr<const GarrisonBoxArt>, std::string> load_garrison_box(Assets& assets,
                                                                                const GroundSideArt& side) {
     auto art = std::make_shared<GarrisonBoxArt>();
     auto fonts = assets.fonts();
     auto frame = load_ground_frame(assets);
     if (!fonts || !frame) {
+        OPENMOO2_LOG_WARN("ui", "garrison box: fonts or frame not loaded");
         return Unexpected<std::string>{std::format("garrison box: {}", !fonts ? fonts.error() : frame.error())};
     }
     art->fonts = std::move(*fonts);
@@ -36,6 +41,7 @@ Expected<std::shared_ptr<const GarrisonBoxArt>, std::string> load_garrison_box(A
     art->colour = side.colour;
     auto icons = load_troop_icons(assets, side);
     if (!icons) {
+        OPENMOO2_LOG_WARN("ui", "garrison box: troop pictures not loaded: {}", icons.error());
         return Unexpected<std::string>{std::format("garrison box: {}", icons.error())};
     }
     for (std::size_t k = 0; k < kGarrisonColumns; ++k) {
@@ -44,15 +50,18 @@ Expected<std::shared_ptr<const GarrisonBoxArt>, std::string> load_garrison_box(A
     return std::shared_ptr<const GarrisonBoxArt>{std::move(art)};
 }
 
+// The box with the lines of the strength values.
 GarrisonBox::GarrisonBox(std::shared_ptr<const GarrisonBoxArt> art, GroundTexts texts, std::vector<GroundLine> lines,
                          const sim::ground::Block& block)
     : art_(std::move(art)), texts_(std::move(texts)), lines_(std::move(lines)), block_(block) {}
 
+// Any click or key closes.
 Transition GarrisonBox::handle(const InputEvent& event) {
     const bool used = event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down;
     return used ? Transition::pop() : Transition::stay();
 }
 
+// Lines of values above a column per troop class.
 void GarrisonBox::draw(Surface& surface) {
     if (!art_ || !art_->fonts || !art_->frame) {
         return;

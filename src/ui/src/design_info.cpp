@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The information box on a ship design: its parts as lines of text, and drawing them.
 #include "openmoo2/ui/design_info.hpp"
 
 #include <algorithm>
@@ -8,6 +9,7 @@
 namespace openmoo2::ui {
 namespace {
 
+// E string numbers of the labels.
 constexpr std::size_t kEInfoCost = 0x63;
 constexpr std::size_t kEInfoShield = 0x77;
 constexpr std::size_t kEInfoComputer = 0x62;
@@ -16,12 +18,14 @@ constexpr std::size_t kEInfoDrive = 0x68;
 constexpr std::size_t kEInfoWeapons = 0x82;
 constexpr std::size_t kEInfoSpecials = 0x81;
 
+// Tab stops and widths that decide one or two columns.
 constexpr std::int32_t kTabFirst = 5;  // tab stops of the paragraph: 5, 124, 243
 constexpr std::int32_t kTabPitch = 119;
 constexpr std::int32_t kNarrowWeapon = 111;  // a weapon text shorter than this shares its line
 constexpr std::int32_t kNarrowSpecial = 116;
 constexpr std::size_t kInfoFont = 1;
 
+// Places of the parts in a saved design record.
 constexpr int kDesignShield = 0x12;
 constexpr int kDesignDrive = 0x13;
 constexpr int kDesignComputer = 0x15;
@@ -30,11 +34,13 @@ constexpr int kDesignSpecials = 0x17;  // 39 bits
 constexpr int kDesignWeapons = 0x1C;   // 8 slots of 8 bytes: weapon id (u16), count
 constexpr int kDesignCost = 0x5E;
 
+// A name of the tech name list, empty when out of range.
 std::string name_of(const BuildScreenTexts& t, std::size_t index) {
     return t.tech && index < t.tech->size() ? (*t.tech)[index] : std::string{};
 }
 
 // The text between the control-code arguments of an E format: "%sLabel: %s%d" -> "Label:".
+// The label inside a message format.
 std::string label_of(const std::string& format) {
     std::string s = format;
     while (s.starts_with("\n")) {
@@ -54,6 +60,7 @@ std::string label_of(const std::string& format) {
 
 }  // namespace
 
+// The lines: cost, shield, computer, armour, drive, weapons and specials.
 std::vector<DesignInfoLine> design_info_lines(const render::FontSet& fonts, const BuildScreenTexts& texts,
                                               const std::array<std::uint8_t, 99>& d, const DesignInfoHeader* header) {
     std::vector<DesignInfoLine> lines;
@@ -130,6 +137,7 @@ std::vector<DesignInfoLine> design_info_lines(const render::FontSet& fonts, cons
     return lines;
 }
 
+// Draws the lines with an outline.
 void draw_design_info(Surface& surface, const render::FontSet& fonts, const BuildScreenTexts& texts,
                       const std::array<std::uint8_t, 99>& design, render::Point at, const DesignInfoHeader* header,
                       const std::array<std::uint8_t, 8>& colours) {

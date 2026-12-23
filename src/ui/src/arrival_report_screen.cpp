@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// The report of a fleet's arrival: the star's box, with a find's box over it first.
 #include "openmoo2/ui/arrival_report_screen.hpp"
 
 #include <array>
 #include <cstdint>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+// Archive entries and places of the find box.
 constexpr std::string_view kArchive = "MAINPUPS.LBX";
 constexpr std::size_t kFrameEntry = 0, kFirstPicture = 4, kFirstName = 697;
 constexpr render::Point kBoxAt{6, 76};  // relative to the popup
@@ -22,6 +25,7 @@ constexpr std::array<std::uint8_t, formats::kFontColourSlots> kColours{0x6E, 0x7
 
 }  // namespace
 
+// Loads the picture and texts of a find.
 Expected<std::shared_ptr<const FindBoxArt>, std::string> load_find_box_art(Assets& assets, int special) {
     const auto number = static_cast<std::size_t>(special < 0 ? 0 : special);
     auto frame = assets.sprite(kArchive, kFrameEntry);
@@ -30,6 +34,7 @@ Expected<std::shared_ptr<const FindBoxArt>, std::string> load_find_box_art(Asset
     auto text = assets.main_text(number);
     auto names = assets.e_strings();
     if (!frame || !picture || !fonts || !text || !names) {
+        OPENMOO2_LOG_WARN("ui", "arrival report: find {} not loaded", special);
         return Unexpected<std::string>{"find of an arrival: " + (!frame     ? frame.error()
                                                                  : !picture ? picture.error()
                                                                  : !fonts   ? fonts.error()
@@ -38,12 +43,14 @@ Expected<std::shared_ptr<const FindBoxArt>, std::string> load_find_box_art(Asset
     }
     auto title = (*names)->at(kFirstName + number);
     if (!title) {
+        OPENMOO2_LOG_WARN("ui", "arrival report: title of find {} not loaded", special);
         return Unexpected<std::string>{"find of an arrival: " + title.error().message};
     }
     return std::make_shared<const FindBoxArt>(
         FindBoxArt{.frame = *frame, .picture = *picture, .fonts = *fonts, .title = std::string{*title}, .text = *text});
 }
 
+// The box of a find: picture, title and text.
 void draw_find_box(Surface& surface, const FindBoxArt& art, render::Point popup_origin) {
     const render::Point at{popup_origin.x + kBoxAt.x, popup_origin.y + kBoxAt.y};
     surface.clear_clip();
@@ -78,15 +85,18 @@ void draw_find_box(Surface& surface, const FindBoxArt& art, render::Point popup_
     }
 }
 
+// See the header.
 ArrivalReportScreen::ArrivalReportScreen(std::shared_ptr<const StarSystemPopupArt> popup,
                                          std::shared_ptr<const FindBoxArt> find,
                                          StarSystemPopup::OpenColony open_colony)
     : popup_(std::move(popup), kArrivalReportOrigin, std::move(open_colony)), find_(std::move(find)) {}
 
+// The first notice, then the find box, then the star's box take the input.
 Transition ArrivalReportScreen::handle(const InputEvent& event) {
     if (first_) {
         if (first_->handle(event).kind == Transition::Kind::pop) {
             first_.reset();
+            OPENMOO2_LOG_DEBUG("ui", "arrival report: first notice closed");
         }
         return Transition::stay();
     }
@@ -95,12 +105,14 @@ Transition ArrivalReportScreen::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down) {
         find_.reset();
+        OPENMOO2_LOG_DEBUG("ui", "arrival report: find box closed");
     } else if (event.type == InputEvent::Type::mouse_move) {
         (void)popup_.handle(event);
     }
     return Transition::stay();
 }
 
+// Animates the notice or the star's box.
 Transition ArrivalReportScreen::tick() {
     if (first_ && first_->tick().kind == Transition::Kind::pop) {
         first_.reset();
@@ -108,6 +120,7 @@ Transition ArrivalReportScreen::tick() {
     return first_ ? Transition::stay() : popup_.tick();
 }
 
+// Draws the star's box with what lies over it.
 void ArrivalReportScreen::draw(Surface& surface) {
     popup_.draw(surface);
     if (first_) {

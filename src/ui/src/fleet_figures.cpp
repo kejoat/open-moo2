@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
+// Remake: speed, range and command points under the fleets screen's ship grid.
 #include "openmoo2/ui/fleet_figures.hpp"
 
 #include <cstddef>
@@ -11,6 +12,7 @@
 
 namespace openmoo2::ui {
 
+// The line of figures in the language.
 std::string fleet_figures_text(const sim::FleetFigures& f, Language language) {
     const bool de = language == Language::german;
     const std::string range = f.range < sim::kUnlimitedRange ? std::format("{} pc", f.range)
@@ -20,6 +22,7 @@ std::string fleet_figures_text(const sim::FleetFigures& f, Language language) {
               : std::format("Speed {}   Range {}   Command {}", f.speed, range, f.command);
 }
 
+// Draws it for an own fleet.
 void draw_fleet_figures(Surface& surface, const render::FontSet& fonts, const sim::FleetsView& view,
                         const FleetsState& state, Language language, const FleetsLayout& layout) {
     // The bare strip between the grid and the buttons.
