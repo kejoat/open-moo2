@@ -1144,6 +1144,10 @@ Transition TacticalScreen::order(const sim::TacticalOrder& order) {
         camera_->look(order.a, run_->state);
     }
     using Kind = sim::TacticalOrder::Kind;
+    // The original makes the panel again for an order, but not for SCAN, BOARD and scrolling (#347).
+    if (order.kind != Kind::scan_mode && order.kind != Kind::board_mode && order.kind != Kind::scroll) {
+        old_list_.reset();
+    }
     const bool report =
         (order.kind == Kind::raid || order.kind == Kind::capture) && refusal == sim::TacticalRefusal::none;
     if ((report || sim::tactical_refusal_shown(refusal)) && battle_->waiting()) {
@@ -1174,6 +1178,7 @@ Transition TacticalScreen::board(int ship) {
 
 // The AUTO button: starts the battle, turns AUTO on, or stops it while the computer plays.
 Transition TacticalScreen::press_auto() {
+    old_list_.reset();
     if (!battle_) {
         start();
         return Transition::stay();
@@ -1246,6 +1251,7 @@ void TacticalScreen::flip(TacticalSwitch which) {
         case TacticalSwitch::legal_boxes:
         case TacticalSwitch::grid:  // the original makes the whole screen again for these two
             (which == TacticalSwitch::grid ? run_->grid : run_->legal_boxes) = on;
+            old_list_.reset();
             if (player_) {
                 player_->panel_drawn();
             }
@@ -1350,7 +1356,7 @@ Transition TacticalScreen::show_current() {
 }
 
 // A click on the bottom panel: buttons, tabs, weapon lines, portrait, warning, radar.
-Transition TacticalScreen::click_panel(render::Point at) {
+Transition TacticalScreen::click_panel(render::Point at, bool off_group) {
     using Kind = sim::TacticalOrder::Kind;
     const auto in = [at](const render::ClipRect& r) {
         return at.x >= r.x1 && at.x <= r.x2 && at.y >= r.y1 && at.y <= r.y2;
@@ -1368,8 +1374,7 @@ Transition TacticalScreen::click_panel(render::Point at) {
     if (!options_.shown()) {
         for (std::size_t k = 0; k < kTacticalTabFields.size(); ++k) {
             if (in(kTacticalTabFields[k])) {
-                specials_ = k == 1;
-                OPENMOO2_LOG_DEBUG("ui", "battle screen: list shows the specials: {}", specials_);
+                click_tab(k == 1, off_group);
                 return Transition::stay();
             }
         }
@@ -1394,6 +1399,28 @@ Transition TacticalScreen::click_panel(render::Point at) {
         return order({Kind::look, x, y});
     }
     return Transition::stay();
+}
+
+// A tab is clicked. Let go beside it, the original only lights it and leaves the list as it is (#347).
+void TacticalScreen::click_tab(bool specials, bool off_group) {
+    const int ship = run_->state.current;
+    const bool drawn = old_list_ && old_list_->first == ship ? old_list_->second : specials_;
+    specials_ = specials;
+    old_list_.reset();
+    if (off_group && drawn != specials) {
+        old_list_.emplace(ship, drawn);
+    }
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: list shows the specials: {}, kept old list: {}", specials_,
+                       old_list_.has_value());
+}
+
+// Which list is on the screen. Seen in the original (#347): while the pointer is over the map, a chosen SPECIALS tab
+// draws its list even where the panel still holds the old one; the WEAPONS tab does not.
+bool TacticalScreen::listed_specials() const {
+    if (!old_list_ || !run_ || old_list_->first != run_->state.current) {
+        return specials_;
+    }
+    return (specials_ && mouse_ && mouse_->y < kTacticalMapFieldH) || old_list_->second;
 }
 
 // Right button: turns the ship towards the pointer's cell.
@@ -1575,7 +1602,7 @@ Transition TacticalScreen::handle(const InputEvent& event) {
         return waiting() && !options_.shown() ? click_map(event.pos) : Transition::stay();
     }
     const auto at = TacticalPanelPlaces::for_width(canvas_width()).on_panel(event.pos);
-    return at ? click_panel(*at) : Transition::stay();
+    return at ? click_panel(*at, event.off_group) : Transition::stay();
 }
 
 // Shape of the pointer over the map.
@@ -1639,14 +1666,15 @@ ScreenHelp TacticalScreen::help() const {
     }
     const TacticalRun& r = *run_;
     const int shown = r.state.current;
+    const bool listed = listed_specials();
     const TacticalPanel panel =
-        tactical_panel(r.state, battle_.get(), *r.combat, r.design, r.panel->texts, shown, specials_, target());
+        tactical_panel(r.state, battle_.get(), *r.combat, r.design, r.panel->texts, shown, listed, target());
     std::vector<std::int16_t> lines;
     for (const TacticalPanelLine& line : panel.lines) {
         const auto row = static_cast<std::size_t>(
-            specials_ ? line.slot : r.state.combat.ships.i16(shown, sim::sf::weapon(line.slot, sim::sf::w_id)));
+            listed ? line.slot : r.state.combat.ships.i16(shown, sim::sf::weapon(line.slot, sim::sf::w_id)));
         const int tech =
-            r.design == nullptr ? 0 : (specials_ ? r.design->special.at(row)[0] : r.design->weapon.at(row)[0]);
+            r.design == nullptr ? 0 : (listed ? r.design->special.at(row)[0] : r.design->weapon.at(row)[0]);
         lines.resize(static_cast<std::size_t>(line.row), -1);  // an empty slot has no help
         lines.push_back(static_cast<std::int16_t>(tech == 0 ? -1 : tech));
     }
@@ -1660,7 +1688,8 @@ void TacticalScreen::draw(Surface& surface) {
         return;
     }
     const TacticalRun& r = *run_;
-    TacticalFrameArt art{art_.get(), r.panel.get(), r.combat, r.design, specials_};
+    TacticalFrameArt art{art_.get(), r.panel.get(), r.combat, r.design, listed_specials()};
+    art.tab = specials_;
     art.clock = r.time_of_day.value_or(static_cast<std::int32_t>(ticks_));
     if (animating()) {
         draw_tactical_frame(surface, art, player_->front());
