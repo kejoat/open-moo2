@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) 2026 kejo.at
+// SPDX-FileCopyrightText: 2026 kejo.at
 //
 // The canvas changes while a screen is open (a window resized, another monitor): afterwards the screen draws and is
 // pointed at as one that was opened at that width (#164).
