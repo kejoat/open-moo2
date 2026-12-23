@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "diplomacy_math.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 #include "watcom_sort.hpp"
 
@@ -20,6 +21,7 @@ constexpr I kTechMax = 0xC343CB00LL;  // upper bound the offer assembly passes t
 constexpr int kApps = 0xCC;           // the techs the diplomacy code looks at: ids 0..0xCB
 }  // namespace
 
+// `i` may still be asked by `a` with the council in view: `a` has voted for nobody and `i` not for `a`.
 bool Diplomacy::council_free(int a, int i) const {
     if (i8(i, kCouncilVote) == a) {
         return false;
@@ -32,16 +34,19 @@ I Diplomacy::tier_rank(I f) const {
     return f >= 0 && f < kResearchFields ? res_.field_tier[static_cast<std::size_t>(f)] : 0;
 }
 
+// Gives empire `p` the technology, through the hook (with the recalculations) or the research port alone.
 void Diplomacy::gain_tech(int p, int app) {
     if (s_.hooks.gain_tech) {
         const auto gain = s_.hooks.gain_tech;  // a copy: the call may exchange the hooks
         gain(p, app);
     } else if (!tech_.gain_app(p, app)) {
+        OPENMOO2_LOG_TRACE("sim", "diplomacy: empire {} cannot gain technology {}", p, app);
         failed_ = true;
     }
 }
 
 // ---- tech swap ------------------------------------------------------------------------------------------------------
+// The research cost of the application's field; applications of kind 0x27 count 1000-fold.
 I Diplomacy::tech_price(int k) const {
     // The model indexes with the field id, a negative one counts from the end of the table.
     I f = res_.app_field[static_cast<std::size_t>(k)];
@@ -55,6 +60,7 @@ I Diplomacy::tech_price(int k) const {
     return v;
 }
 
+// Computer empires in contact trade their dearest missing technologies, each empire every n-th turn.
 void Diplomacy::tech_swap() {
     for (int i = 0; i < n(); ++i) {
         if (human(i) || u8(i, kPickB2) != 0) {
@@ -99,6 +105,8 @@ void Diplomacy::tech_swap() {
             if (best_i != -1 && best_j != -1) {
                 gain_tech(i, best_j);
                 gain_tech(j, best_i);
+                OPENMOO2_LOG_DEBUG("sim", "diplomacy: computer empires {} and {} swap technologies {} and {}", i, j,
+                                   best_i, best_j);
             }
         }
     }
@@ -106,6 +114,7 @@ void Diplomacy::tech_swap() {
 
 // ---- choice of a peace partner
 // ----------------------------------------------------------------------------------------
+// The empire a computer empire wants peace with because it is weak or busy elsewhere, -1 none.
 I Diplomacy::peace_partner(int a) {
     if (human(a) || stardate() - 35000 < 0x96) {
         return -1;
@@ -149,9 +158,13 @@ I Diplomacy::peace_partner(int a) {
     if (v > score) {
         score = v;
     }
+    OPENMOO2_LOG_TRACE(
+        "sim", "diplomacy: peace wish of empire {}: score {} (population {}% of the largest, average power {}%)", a,
+        score, s1, s2);
     if (score < rnd(100)) {
         return -1;
     }
+    // A partner it has contact with: the most populous peaceful computer empire, else weaker fallbacks.
     int best = -1;
     I bp = 0;
     for (int i = 0; i < n(); ++i) {
@@ -190,11 +203,13 @@ I Diplomacy::peace_partner(int a) {
             }
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "diplomacy: empire {} picks empire {} as peace partner", a, best);
     return best;
 }
 
 // ---- the offer assembly
 // -------------------------------------------------------------------------------------------------
+// What a values: the technologies of b it may get, with their value within lo..hi, best first when sorted.
 std::vector<std::pair<int, I>> Diplomacy::tech_offer_list(int a, int b, I lo, I hi, bool sort) {
     std::vector<std::pair<int, I>> out;
     const auto rival = tech_.rival_tiers(a);
@@ -226,6 +241,7 @@ std::vector<std::pair<int, I>> Diplomacy::tech_offer_list(int a, int b, I lo, I 
     return out;
 }
 
+// Builds one offer from a to b (BC, technology, treaty or star) into the four offer words; 1 when there is one.
 I Diplomacy::offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, I star_ok) {
     s_.offer_bc = 0;
     s_.offer_tech = 0;
@@ -235,6 +251,7 @@ I Diplomacy::offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, 
     I count = 0;
     std::vector<std::pair<int, I>> lst;
     I ratio = 0;
+    // How much of each kind the giver can afford at this level.
     if (tech_ok == 1) {
         lst = tech_offer_list(a, b, 0, kTechMax, true);
         count = static_cast<I>(lst.size());
@@ -267,6 +284,7 @@ I Diplomacy::offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, 
         }
     }
     if (lvl == 0) {
+        OPENMOO2_LOG_TRACE("sim", "diplomacy: no offer from empire {} to empire {} at level 0", a, b);
         return 0;
     }
     if (lvl > 6) {
@@ -288,6 +306,7 @@ I Diplomacy::offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, 
     if (base + star_ok == 0) {
         return 0;
     }
+    // Which kind: a star first, then a technology, the treaty, money.
     int choice = 0;
     if (star_ok == 1 && (rnd(3) == 1 || base == 0)) {
         choice = 3;
@@ -304,6 +323,7 @@ I Diplomacy::offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, 
     if (choice == 4) {
         s_.offer_star = 0xFFFF;
         s_.offer_treaty = (lvl >= 3 ? 1 : 0) + 1;
+        OPENMOO2_LOG_TRACE("sim", "diplomacy: offer {} to {}: treaty {} (level {})", a, b, s_.offer_treaty, lvl);
         return 1;
     }
     if (choice == 1) {
@@ -325,6 +345,7 @@ I Diplomacy::offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, 
         }
         s_.offer_bc = v & 0xFFFF;
         s_.offer_tech = 0;
+        OPENMOO2_LOG_TRACE("sim", "diplomacy: offer {} to {}: {} BC (level {})", a, b, s_.offer_bc, lvl);
         return 1;
     }
     if (choice == 3) {
@@ -345,6 +366,7 @@ I Diplomacy::offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, 
         if (star != -1 && s_.hooks.star_offer_ok && s_.hooks.star_offer_ok(static_cast<int>(star), b, a)) {
             s_.offer_star = s8(star & 0xFF) & 0xFFFF;
             s_.offer_treaty = 0;
+            OPENMOO2_LOG_TRACE("sim", "diplomacy: offer {} to {}: star {}", a, b, star);
             return 1;
         }
         return 0;
@@ -360,6 +382,7 @@ I Diplomacy::offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, 
         }
         s_.offer_bc = 0;
         s_.offer_tech = lst[static_cast<std::size_t>(idx)].first;
+        OPENMOO2_LOG_TRACE("sim", "diplomacy: offer {} to {}: technology {} (level {})", a, b, s_.offer_tech, lvl);
         return 1;
     }
     return 0;
@@ -367,6 +390,7 @@ I Diplomacy::offer_assembly(int a, int b, I level, I kind4, I tech_ok, I bc_ok, 
 
 // ---- the war-time talk
 // --------------------------------------------------------------------------------------------------
+// With enough war pressure (+0x717) the computer empire asks for a price or offers one to end the war.
 void Diplomacy::war_talk(int a, int b) {
     const I v = u8(a, kV717, b);
     if (v < 10) {
@@ -374,6 +398,7 @@ void Diplomacy::war_talk(int a, int b) {
     }
     const I w = v - 9;
     const auto seen = [this](int x, int y) -> I { return s_.hooks.seen_systems ? s_.hooks.seen_systems(x, y) : 0; };
+    // Its view of the war: allies, strength, systems seen, relations and reputation.
     I e = s16(war_partners(a, b)) * 5 - s16(war_partners(b, a)) * 5;
     e += cdiv(strength_ratio(a, b), 10);
     e = e - 10 + seen(a, b) * 40 - seen(b, a) * 20;
@@ -393,6 +418,7 @@ void Diplomacy::war_talk(int a, int b) {
         thr = s16(-e * w);
     }
     if (rnd(100) > thr) {
+        OPENMOO2_LOG_TRACE("sim", "diplomacy: war talk {} with {}: score {}, no talk this turn", a, b, sc);
         return;
     }
     if (sc < -10) {
@@ -415,10 +441,12 @@ void Diplomacy::war_talk(int a, int b) {
         set8(a, kEvPool, b, 0x53);
     }
     set8(a, kV717, b, 0);
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: war talk {} with {}: score {}, event {}", a, b, sc, u8(a, kEvPool, b));
 }
 
 // ---- the AI's own wishes
 // ------------------------------------------------------------------------------------------------
+// How ready `first` is to give to `second`, a percentage from reputation, traits and a draw rnd(150).
 I Diplomacy::willingness(int first, int second) {
     const I r = rnd(150);
     I v = i8(first, kRep, second) - difficulty() * 25 + r;
@@ -439,6 +467,7 @@ I Diplomacy::willingness(int first, int second) {
     return cdiv(10000, 100 - v);
 }
 
+// Whether a's wishes towards b come to a head now.
 bool Diplomacy::wish_gate(int a, int b) {
     if (s8(u8(a, kTreaty, b)) >= 4) {
         return false;
@@ -462,11 +491,13 @@ bool Diplomacy::wish_gate(int a, int b) {
     return rnd(100) <= q;
 }
 
+// Both sides start to collect pressure again.
 void Diplomacy::clear_wish_pressure(int a, int b) {
     set16(a, kV817, b, 0);
     set16(b, kV817, a, 0);
 }
 
+// A computer empire picks a technology of b that it would like as a gift.
 void Diplomacy::gift_tech(int a, int b) {
     if (u8(a, kEvPool, b) != 0 || s8(u8(a, kTreaty, b)) >= 4) {
         return;
@@ -500,9 +531,13 @@ void Diplomacy::gift_tech(int a, int b) {
         set8(a, kEvPool, b, 0x65);
         set32(a, kGiftPrice, b, u32(price));
         set8(a, kGiftTech, b, pick.first);
+        OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} asks empire {} for technology {} as a gift (price {})", a, b,
+                           pick.first, price);
     }
 }
 
+// What a computer empire wants from b: a gift, a treaty or agreement, or a joint war; the message goes to the event
+// pool.
 void Diplomacy::ai_wish(int a, int b) {
     if (s8(u8(a, kTreaty, b)) >= 4) {
         return;
@@ -511,6 +546,7 @@ void Diplomacy::ai_wish(int a, int b) {
         return;
     }
     int pick = 0;
+    // Three draws; the last one that names something wins.
     for (int t = 0; t < 3; ++t) {
         const I r = rnd(20);
         if (r < 10) {
@@ -539,11 +575,14 @@ void Diplomacy::ai_wish(int a, int b) {
             }
         }
     }
+    OPENMOO2_LOG_TRACE("sim", "diplomacy: wish of empire {} towards {}: pick {}", a, b, pick);
     const I tb = table(r_.relation_bias, u8(a, kPers));
     if (pick == 5) {
         gift_tech(a, b);
         if (u8(a, kEvPool, b) != 0) {
             clear_wish_pressure(a, b);
+            OPENMOO2_LOG_DEBUG("sim", "diplomacy: wish of empire {} towards {} ends with event {}", a, b,
+                               u8(a, kEvPool, b));
             return;
         }
     }
@@ -552,6 +591,8 @@ void Diplomacy::ai_wish(int a, int b) {
         if (rnd(u32(500 - difficulty() * 50 + tb * 2)) >= v) {
             set8(a, kEvPool, b, 0x61);
             clear_wish_pressure(a, b);
+            OPENMOO2_LOG_DEBUG("sim", "diplomacy: wish of empire {} towards {} ends with event {}", a, b,
+                               u8(a, kEvPool, b));
             return;
         }
     }
@@ -560,6 +601,8 @@ void Diplomacy::ai_wish(int a, int b) {
         if (rnd(u32(0x15E - difficulty() * 50 + tb * 2)) >= v) {
             set8(a, kEvPool, b, 0x62);
             clear_wish_pressure(a, b);
+            OPENMOO2_LOG_DEBUG("sim", "diplomacy: wish of empire {} towards {} ends with event {}", a, b,
+                               u8(a, kEvPool, b));
             return;
         }
     }
@@ -577,6 +620,8 @@ void Diplomacy::ai_wish(int a, int b) {
         if (s16(thr) <= rnd(300)) {
             set8(a, kEvPool, b, 0x64);
             clear_wish_pressure(a, b);
+            OPENMOO2_LOG_DEBUG("sim", "diplomacy: wish of empire {} towards {} ends with event {}", a, b,
+                               u8(a, kEvPool, b));
             return;
         }
     }
@@ -593,6 +638,8 @@ void Diplomacy::ai_wish(int a, int b) {
         if (s16(thr) <= rnd(300)) {
             set8(a, kEvPool, b, 0x63);
             clear_wish_pressure(a, b);
+            OPENMOO2_LOG_DEBUG("sim", "diplomacy: wish of empire {} towards {} ends with event {}", a, b,
+                               u8(a, kEvPool, b));
             return;
         }
     }
@@ -623,15 +670,19 @@ void Diplomacy::ai_wish(int a, int b) {
                 set8(a, kV7E4, b, third);
                 clear_wish_pressure(a, b);
                 queue_offer(a, b);
+                OPENMOO2_LOG_DEBUG("sim", "diplomacy: wish of empire {} towards {} ends with event {}", a, b,
+                                   u8(a, kEvPool, b));
                 return;
             }
         }
     }
     clear_wish_pressure(a, b);
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: wish of empire {} towards {} ends with event {}", a, b, u8(a, kEvPool, b));
 }
 
 // ---- the AI asks the human
 // ----------------------------------------------------------------------------------------------
+// One byte of empire p's history record.
 I Diplomacy::hist(int p, I i) {
     return u8(p, kHist, static_cast<int>(i));
 }
@@ -644,6 +695,7 @@ I add16(I ebx, I w) {
 }
 }  // namespace
 
+// Why and how strongly computer empire a turns to the human h: grudges, strength, trends; then a draw decides.
 AskChoice Diplomacy::ask_choice(int a, int h) {
     const I att = i8(a, kAtt, h);
     I best = cdiv(att, att >= 50 ? 5 : 10);
@@ -758,6 +810,8 @@ AskChoice Diplomacy::ask_choice(int a, int h) {
     }
     ebx = s32(ebx + leader_bonus(h));
     ebx = s32(ebx + 0xF - difficulty());
+    // The sum decides the chance, the pressure counter (+0x88F) the readiness.
+    OPENMOO2_LOG_TRACE("sim", "diplomacy: ask {} of {}: grievance {} (reason {}), weight {}", a, h, best, reason, s);
     const I s = s16(ebx);
     const I counter = u8(a, kV88F, h);
     I chance = 0;
@@ -779,9 +833,11 @@ AskChoice Diplomacy::ask_choice(int a, int h) {
     }
     AskChoice out;
     if (rnd(100) > chance) {
+        OPENMOO2_LOG_TRACE("sim", "diplomacy: ask {} of {}: not this turn (chance {}, level {})", a, h, chance, lvl);
         return out;
     }
     if (u8(a, kV88F, h) < 10) {
+        OPENMOO2_LOG_TRACE("sim", "diplomacy: ask {} of {}: pressure {} too low", a, h, u8(a, kV88F, h));
         return out;
     }
     out.has_limit = true;
@@ -810,6 +866,7 @@ AskChoice Diplomacy::ask_choice(int a, int h) {
     return out;
 }
 
+// Peace with every computer empire `a` is at war with.
 void Diplomacy::peace_all(int a) {
     for (int b = 0; b < n(); ++b) {
         if (!human(b) && s8(u8(a, kTreaty, b)) >= 4) {
@@ -818,6 +875,7 @@ void Diplomacy::peace_all(int a) {
     }
 }
 
+// Every computer empire without a war plan asks each human it knows: a warning, a demand, a request or a war plan.
 void Diplomacy::ai_ask_human() {
     for (int a = 0; a < n(); ++a) {
         if (human(a) || u8(a, kElim) != 0) {
@@ -846,6 +904,7 @@ void Diplomacy::ai_ask_human() {
                 set32(a, kMemValue, k, 0);
             }
         }
+        // The choice per human.
         std::array<I, 8> kind{};
         std::array<I, 8> lim{};
         std::array<I, 8> why{};
@@ -866,6 +925,7 @@ void Diplomacy::ai_ask_human() {
                 const bool within = rnd(100) <= s16(table(r_.break_peace_pct, temper(a, k)));
                 if (!within && kind[static_cast<std::size_t>(k)] != 0) {
                     set8(a, kV816, 0, rnd(20) + 0x14);
+                    OPENMOO2_LOG_TRACE("sim", "diplomacy: empire {} stays silent towards {} for a while", a, k);
                     continue;
                 }
             }
@@ -880,6 +940,7 @@ void Diplomacy::ai_ask_human() {
                     if (ai_war > 0 && rnd(4) < difficulty()) {
                         peace_all(a);
                     }
+                    OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} lets a grievance against {} rest", a, k);
                 } else if (i16(a, kMemCount, k) > 0) {
                     set16(a, kPlan, 0, tgt);
                     set8(a, kPlanByte9, 0, why[static_cast<std::size_t>(k)]);
@@ -888,6 +949,8 @@ void Diplomacy::ai_ask_human() {
                         peace_all(a);
                     }
                 }
+                OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} plans to attack planet {} of empire {} (reason {})", a,
+                                   tgt, k, why[static_cast<std::size_t>(k)]);
                 continue;
             }
             if (kd == 1) {
@@ -914,12 +977,15 @@ void Diplomacy::ai_ask_human() {
             set8(a, kEvKind, k, 0);
             set8(a, kEvPool, k, msg);
             queue_offer(a, k);
+            OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} asks human empire {} (message {}, choice {})", a, k, msg,
+                               kd);
         }
     }
 }
 
 // ---- the answer of an AI to a proposal of the human in an audience
 // -------------------------------------------------------
+// One of the reasons the empire gives for saying no (some drawn when they apply).
 I Diplomacy::refusal_message(int a, int h) {
     if (rnd(4) == 1 && u8(a, kV6DF, h) != 0) {
         return 0x8B;
@@ -936,6 +1002,7 @@ I Diplomacy::refusal_message(int a, int h) {
     return 0x8A;
 }
 
+// Builds an offer of a for h and writes it into the reply; false when nothing could be offered.
 bool Diplomacy::counter_offer(int a, int h, I level, I treaty_ok, I s1, I s2, I s3, AudienceReply& out) {
     if ((build_offer(a, h, treaty_ok, level, s1, s2, s3) & 0xFFFF) != 1) {
         return false;
@@ -967,9 +1034,12 @@ bool Diplomacy::counter_offer(int a, int h, I level, I treaty_ok, I s1, I s2, I 
     return true;
 }
 
+// The answer of computer empire a to what the human h proposes (kind 1, 2, 3, 7, 8); with a counter-offer for classes
+// 1, 2.
 AudienceReply Diplomacy::audience_answer(int a, int h, I kind) {
     AudienceReply out;
     if (kind != 1 && kind != 2 && kind != 3 && kind != 7 && kind != 8) {
+        OPENMOO2_LOG_TRACE("sim", "diplomacy: audience {} with {}: no answer to proposal kind {}", a, h, kind);
         return out;
     }
     I cls = 0;
@@ -997,6 +1067,7 @@ AudienceReply Diplomacy::audience_answer(int a, int h, I kind) {
     }
     cls &= 0xFFFF;
     out.cls = static_cast<int>(cls);
+    OPENMOO2_LOG_TRACE("sim", "diplomacy: audience {} with {}: proposal kind {}, answer class {}", a, h, kind, cls);
     if (cls > 3) {
         return out;
     }
@@ -1063,6 +1134,9 @@ AudienceReply Diplomacy::audience_answer(int a, int h, I kind) {
         out.has_message = true;
         out.message = 0xAA;
     }
+    OPENMOO2_LOG_DEBUG(
+        "sim", "diplomacy: empire {} answers the proposal {} of empire {}: class {}, message {}, counter kind {}", a,
+        kind, h, out.cls, out.message, out.out_kind);
     return out;
 }
 
@@ -1086,6 +1160,7 @@ I Diplomacy::swap_ratio(int x, int y, int mode) {
     return s16(v >= 0 ? v + 100 : cdiv(10000, 100 - v));
 }
 
+// The technology pairs of an exchange between x and y: what y can give and what x hands over for it.
 std::vector<Diplomacy::SwapEntry> Diplomacy::swap_lists(int x, int y) {
     const I w = swap_ratio(x, y);
     if (w <= 0) {
@@ -1144,9 +1219,11 @@ std::vector<Diplomacy::SwapEntry> Diplomacy::swap_lists(int x, int y) {
         }
         out.push_back(e);
     }
+    OPENMOO2_LOG_TRACE("sim", "diplomacy: technology swap list of {} with {}: {} lines, ratio {}", x, y, out.size(), w);
     return out;
 }
 
+// An angry computer empire answers a refusal more sharply and remembers it.
 void Diplomacy::grumpy_reply(int ai, int human, I& message) {
     const I memory = i16(ai, kV827, human);
     if (memory > -4) {
@@ -1182,6 +1259,7 @@ void Diplomacy::grumpy_reply(int ai, int human, I& message) {
     }
     set16(ai, kV827, human, v);
     set16(human, kV827, ai, v);
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} answers {} with a grudge, counter {}", ai, human, v);
 }
 
 }  // namespace openmoo2::sim
