@@ -623,3 +623,55 @@ TEST_CASE(
     CHECK(events[0].type == ui::InputEvent::Type::mouse_move);
     CHECK(events[0].pos == render::Point{11, 11});
 }
+
+TEST_CASE("tactical screen: a tab let go beside it lights, but the list stays until the panel is made again (#347)",
+          "[ui][tactical]") {
+    using Type = ui::InputEvent::Type;
+    using Kind = sim::TacticalOrder::Kind;
+    ui::ScreenStack stack;
+    auto run = human_run();
+    auto panel = std::make_shared<ui::TacticalPanelArt>();
+    for (auto& tab : panel->tabs) {
+        for (auto& picture : tab) {
+            auto sprite = std::make_shared<render::Sprite>();
+            sprite->size = {74, 13};
+            picture = std::move(sprite);
+        }
+    }
+    run->panel = std::move(panel);
+    auto opened = open_screen(std::move(run));
+    ui::TacticalScreen& screen = *opened;
+    stack.push(std::move(opened));
+    ticks_to_wait(screen);
+    REQUIRE(screen.waiting());
+    const auto mouse = [&stack](Type type, render::Point at) {
+        ui::InputEvent e;
+        e.type = type;
+        e.pos = at;
+        stack.handle(e);
+    };
+    const render::Point specials{225, 367}, beside{108, 440}, map{150, 100};
+    mouse(Type::mouse_down, specials);
+    mouse(Type::mouse_move, beside);
+    mouse(Type::mouse_up, beside);
+    CHECK_FALSE(screen.listed_specials());
+    mouse(Type::mouse_move, map);  // over the map the chosen SPECIALS list is drawn
+    CHECK(screen.listed_specials());
+    mouse(Type::mouse_move, beside);
+    CHECK_FALSE(screen.listed_specials());
+    screen.order({Kind::scan_mode});  // SCAN does not make the panel again
+    screen.order({Kind::scan_mode});
+    CHECK_FALSE(screen.listed_specials());
+    screen.order({Kind::look, 20, 20});  // a click on the radar does
+    CHECK(screen.listed_specials());
+
+    mouse(Type::mouse_down, {150, 367});  // WEAPONS, let go beside it: the specials stay, over the map too
+    mouse(Type::mouse_move, beside);
+    mouse(Type::mouse_up, beside);
+    CHECK(screen.listed_specials());
+    mouse(Type::mouse_move, map);
+    CHECK(screen.listed_specials());
+    mouse(Type::mouse_down, {150, 367});  // a whole click changes the list at once
+    mouse(Type::mouse_up, {150, 367});
+    CHECK_FALSE(screen.listed_specials());
+}
