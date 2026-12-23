@@ -22,6 +22,7 @@ N_WEAPONS = 40
 
 
 def s16(v: int) -> int:
+    """Signed views of 16 and 8 bit values."""
     v &= 0xFFFF
     return v - 0x10000 if v & 0x8000 else v
 

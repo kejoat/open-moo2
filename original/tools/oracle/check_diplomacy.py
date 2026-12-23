@@ -40,6 +40,7 @@ STUB_NOTIFY, STUB_LEADER, STUB_NEAR = 0x1FEF5, 0xE5E09, 0xDBCC8
 
 
 def default_exe() -> Path:
+    """The installed EXE of the own copy."""
     for base in HERE.parents:
         p = base / "original" / "install" / "1.31-en" / "ORION2.EXE"
         if p.is_file():
@@ -98,6 +99,7 @@ def rand_table(rng: random.Random, n: int) -> bytearray:
 
 
 def pair(rng: random.Random, n: int) -> tuple:
+    """Two different players."""
     a = rng.randrange(n)
     b = rng.choice([x for x in range(n) if x != a])
     return a, b

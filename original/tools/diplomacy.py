@@ -80,6 +80,7 @@ TR_NONE, TR_NAP, TR_ALLY, TR_PEACE, TR_LIMITED, TR_WAR, TR_TOTAL = range(7)
 
 
 def s8(v: int) -> int:
+    """Signed views of the original's 8, 16 and 32 bit values."""
     v &= 0xFF
     return v - 0x100 if v & 0x80 else v
 
@@ -158,6 +159,7 @@ class Dip:
         self.t[p * REC + off + o] = v & 0xFF
 
     def i16(self, p: int, off: int, o: int = 0) -> int:
+        """Read and write the fields of a player record (o: index in an array field)."""
         a = p * REC + off + 2 * o
         return s16(self.t[a] | self.t[a + 1] << 8)
 

@@ -91,6 +91,7 @@ class Check(CD.Check):
         return 0
 
     def _handover_stub(self, o, regs):
+        """Records a hand-over of votes."""
         k, p, v = regs["eax"] & 0xFFFF, regs["edx"] & 0xFFFF, regs["ebx"] & 0xFFFF
         self.eff.append(("star_handover", k, p, D.s16(v)))
         o.w8(self.stars + k * 0x71 + 0x67 + p, 0xFF)

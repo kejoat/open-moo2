@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 kejo.at
+"""Tests of watcomtypes.py, the reader of the debug type records."""
 import sys
 import unittest
 from pathlib import Path

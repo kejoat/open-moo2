@@ -199,6 +199,7 @@ class World:
         self.t, self.g, self.hk, self.tables = t, g, hk, tables
 
     def dip(self, t: bytearray | None = None) -> D.Dip:
+        """The diplomacy state of a case."""
         g = self.g
         d = D.Dip(bytearray(self.t if t is None else t), g["n"], Moo2Rng(g["seed"]), self.tables, stardate=g["stardate"],
                   difficulty=g["difficulty"], mode=g["mode"], galaxy_size=g["galaxy_size"], flux_state=g["flux"])
@@ -630,6 +631,7 @@ class EspWorld:
         return [self.ncol] + list(self.skills) + list(self.star_stat) + sorted(self.blackout)
 
     def world(self) -> E.World:
+        """The economy world of a case."""
         g = self.g
         ro = R.Options(tactical_combat_off=g["tactical_off"], invader_attacks=g["invaders"], difficulty=g["difficulty"],
                        stardate_x10=g["stardate"])

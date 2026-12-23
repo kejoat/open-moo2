@@ -34,6 +34,7 @@ class Api:
         self.base = f"http://127.0.0.1:{port}/api/v1/"
 
     def get(self, addr: int, n: int) -> bytes:
+        """Reads and writes memory over the DOSBox REST API."""
         with urllib.request.urlopen(f"{self.base}memory/0x{addr:x}/{n}", timeout=30) as r:
             return r.read()
 

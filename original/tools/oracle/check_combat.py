@@ -234,6 +234,7 @@ def random_battle(rng: random.Random, rules: C.Rules, *, nebula: int | None = No
 
 
 def random_ship(rng: random.Random, b: C.Battle, i: int) -> None:
+    """Randomises one ship of a battle."""
     s = b.ships[i]
     s.owner = rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
     s.hull_class = rng.randrange(9)
@@ -303,6 +304,7 @@ class Standins:
         return dmg - dmg // 4
 
     def _planet_emu(self, o, r):
+        """Stand-ins for the planet position and the missile damage."""
         p = r["eax"]
         o.w16(p, self.planet(C.s16(o.r16(p))))
         return 2
@@ -337,6 +339,7 @@ def check_tables(w: World, n: int, rng: random.Random):
 
 
 def check_distance(w: World, n: int, rng: random.Random):
+    """One check per routine of the combat rules."""
     bad = []
     for _ in range(n):
         x1, y1, x2, y2 = (rng.randrange(-5, 40) for _ in range(4))

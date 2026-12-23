@@ -114,6 +114,7 @@ class World:
         return self.p[p * PLAYER_REC + P_TECH_STATE + tech]
 
     def lookups(self) -> TechLookups:
+        """The technology lookups of this world."""
         r = self.r
         tt = TechTables(
             weapon_tech=[w[0] for w in r["design.weapon"]], weapon_kind=[w[1] for w in r["design.weapon"]],

@@ -206,6 +206,7 @@ class X11:
         return w, h, bytes(rgb)
 
     def fake(self, kind, detail=0, x=0, y=0):
+        """Sends a key or pointer event through XTEST."""
         if self.xtest is None:
             name = b'XTEST'
             self.s.sendall(struct.pack('<BxHH2x', 98, 2 + (len(name) + 3) // 4, len(name)) + name.ljust(8, b'\0'))
@@ -241,6 +242,7 @@ class Instance:
         self._conn = None
 
     def state(self) -> dict:
+        """The instance's saved state."""
         try:
             return json.loads(self.state_file.read_text())
         except (OSError, ValueError):
@@ -290,6 +292,7 @@ class Instance:
         return w[-1]
 
     def focus(self):
+        """Gives the DOSBox window the input focus."""
         # No window manager on Xvfb: XSetInputFocus is enough; xdotool's XTEST events then reach SDL.
         self.xdotool('windowfocus', '--sync', self.window())
 

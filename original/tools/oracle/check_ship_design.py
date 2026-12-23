@@ -39,6 +39,7 @@ SIZE = 8 * S.PLAYER_REC
 
 
 def default_exe() -> Path:
+    """The installed EXE of the own copy."""
     for base in HERE.parents:
         p = base / "original" / "install" / "1.31-en" / "ORION2.EXE"
         if p.is_file():
@@ -47,6 +48,7 @@ def default_exe() -> Path:
 
 
 def rand_players(rng: random.Random) -> bytearray:
+    """Random players and designs."""
     t = bytearray(SIZE)
     for p in range(8):
         b = p * S.PLAYER_REC
@@ -140,6 +142,7 @@ class Check:
         return S.World(self.rules, bytearray(t), cur, 8, flag)
 
     def poke(self, t: bytearray, cur: int, flag: int) -> None:
+        """Writes a case into the emulator."""
         o = self.o
         o.write(self.player, bytes(t))
         o.w16(G_COUNT, 8)

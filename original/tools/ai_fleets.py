@@ -38,6 +38,7 @@ HUMAN = 100                    # personality byte +0x28 of a human empire
 
 
 def s8(v: int) -> int:
+    """Signed views of 8, 16 and 32 bit values."""
     v &= 0xFF
     return v - 0x100 if v & 0x80 else v
 

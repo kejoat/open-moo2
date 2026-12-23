@@ -29,6 +29,7 @@ REC = 0xEA9
 
 
 def run(iid: int, pressures: list[int], out: Path) -> None:
+    """Sets pressures in the running game and records a turn."""
     import session as S
     import turncmp as T
     i = S.load(iid, S.START)
@@ -52,6 +53,7 @@ def run(iid: int, pressures: list[int], out: Path) -> None:
 
 
 def compare(path: Path) -> int:
+    """Compares a recorded file with the model."""
     import check_diplomacy as C
     import check_diplomacy_talk as K
     import diplomacy_ai as A

@@ -81,6 +81,7 @@ def tdiv(a: int, b: int) -> int:
 
 
 def s8(v: int) -> int:
+    """Signed views of the original's 8 and 16 bit values."""
     v &= 0xFF
     return v - 0x100 if v & 0x80 else v
 
@@ -205,6 +206,7 @@ class Game:
         return self.players.u8(player, P_KIND) != 100
 
     def pops(self, c: int) -> list[int]:
+        """The colonists of a colony as record words."""
         return [struct.unpack_from("<I", self.colonies.data, self.colonies.off(c, 0x0C + 4 * k))[0]
                 for k in range(self.colonies.u8(c, 0x0A))]
 
@@ -231,6 +233,7 @@ def colony_officer(g: Game, c: int) -> int:
 
 
 def leader_level(experience: int, famous: bool) -> int:
+    """Level of a leader from experience."""
     e = s16(experience)
     if e < 60:
         return 0
@@ -244,6 +247,7 @@ def leader_level(experience: int, famous: bool) -> int:
 
 
 def officer_level(g: Game, lid: int) -> int:
+    """Level of an officer of a game."""
     famous = False
     if lid != 66:
         famous = g.players.u8(g.leaders.i8(lid, 0x3A), P_FAMOUS) != 0
@@ -344,6 +348,7 @@ def research_per_scientist(g: Game, c: int) -> int:
 
 
 def race_food_x2(g: Game, c: int, race: int) -> int:
+    """Food of one farmer of a race at a colony, doubled."""
     base = g.colonies.u8(c, 0xDD)
     if base < 1:
         return base
@@ -364,6 +369,7 @@ def race_food_x2(g: Game, c: int, race: int) -> int:
 
 
 def race_industry(g: Game, c: int, race: int) -> int:
+    """Production of one worker of a race."""
     base = g.colonies.u8(c, 0xDE)
     if race < 8:
         return base + g.players.i8(race, P_INDUSTRY_PICK)
@@ -371,6 +377,7 @@ def race_industry(g: Game, c: int, race: int) -> int:
 
 
 def race_research(g: Game, c: int, race: int) -> int:
+    """Research of one scientist of a race."""
     base = g.colonies.u8(c, 0xDF)
     if race < 8:
         extra = 1 if race == g.owner(c) and g.knows(race, TECH_RESEARCH_PLUS1) else 0
@@ -1614,6 +1621,7 @@ def apply_production(g: Game, c: int, spy_added: bool = False) -> None:
 
 
 def treasury_add(g: Game, player: int, amount: int) -> None:
+    """Adds money to a player's treasury."""
     pl = g.players
     struct.pack_into("<I", pl.data, pl.off(player, P_TREASURY), (pl.u32(player, P_TREASURY) + amount) & 0xFFFFFFFF)
 

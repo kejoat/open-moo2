@@ -39,6 +39,7 @@ ATAN_DEG = [int(math.atan(i / 128) * 57 + 0.5) for i in range(128)]
 
 
 def s16(v: int) -> int:
+    """Signed views of 16 and 32 bit values."""
     v &= 0xFFFF
     return v - 0x10000 if v & 0x8000 else v
 
@@ -64,6 +65,7 @@ class Mem:
         self.hi_base, self.hi = hi_base, bytearray(hi)
 
     def _buf(self, a: int) -> tuple[bytearray, int]:
+        """The buffer that holds an address, with the offset in it."""
         if a >= len(self.b) and self.hi_base <= a < self.hi_base + len(self.hi):
             return self.hi, a - self.hi_base
         return self.b, a
@@ -74,6 +76,7 @@ class Mem:
         return b[o]
 
     def u16(self, a: int) -> int:
+        """Reads and writes of the original's memory image."""
         b, o = self._buf(a)
         return b[o] | b[o + 1] << 8
 
@@ -1607,6 +1610,7 @@ class Tactical:
             self._orig(0x465D0)
 
     def cloak_effect(self, i: int, kind: int) -> None:
+        """The cloak's sparkle; only the draws matter."""
         if self.orig is not None:
             self._orig(0xACB4A, i, kind)
 

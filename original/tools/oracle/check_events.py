@@ -47,6 +47,7 @@ SETTERS = (0x233AB, 0x233B8, 0x233C5, 0x233D2, 0x233E6)
 
 
 def default_exe() -> Path:
+    """The installed EXE of the own copy."""
     for base in HERE.parents:
         p = base / "original" / "install" / "1.31-en" / "ORION2.EXE"
         if p.is_file():
@@ -61,6 +62,7 @@ class CaseHooks(EV.Hooks):
         self.salt = salt
 
     def tech_choices(self, player):
+        """Stand-in answers derived from the case's salt."""
         n = (self.salt >> (player & 7)) % 3
         return [((self.salt >> 3) + 7 * i + player) % 80 + 1 for i in range(n)]
 

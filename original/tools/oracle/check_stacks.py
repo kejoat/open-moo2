@@ -248,6 +248,7 @@ def check_move(w: K.World, n: int, rng: random.Random):
 
 
 def _retarget_hooks(w: K.World, log: list, defences: list) -> None:
+    """Stand-ins and state for the retargeting check."""
     o = w.o
     o.replace(F_LEGAL, lambda o_, r: legal(C.s16(r["eax"]), C.s16(r["ebx"])))
     o.replace(F_DEFENCES, lambda o_, r: defences[0])

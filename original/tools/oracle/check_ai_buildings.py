@@ -153,6 +153,7 @@ def can_cases(o, st, base, rng, n_cases, control, info, counts) -> list[str]:
 
 
 def random_ai_data(g: "E.Game", rng: random.Random) -> B.AiData:
+    """Random AI data for every colony."""
     ai = B.AiData()
     for c in range(g.num_colonies):
         ai.colony[c] = bytes(rng.choice((0, 0, 1, 3, 7, 20, 100, 255)) for _ in range(7))

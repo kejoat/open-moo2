@@ -97,16 +97,19 @@ def c_mod(a: int, b: int) -> int:
 
 
 def s16(v: int) -> int:
+    """Signed 16 bit view."""
     v &= 0xFFFF
     return v - 0x10000 if v & 0x8000 else v
 
 
 def s32(v: int) -> int:
+    """Signed 32 bit view."""
     v &= 0xFFFFFFFF
     return v - (1 << 32) if v & 0x80000000 else v
 
 
 def isqrt_capped(v: int) -> int:
+    """Integer square root, at most 0xFFFF."""
     if v >= 0xFFFE0001:
         return 0xFFFF
     import math
@@ -380,6 +383,7 @@ class Generator:
 
     @staticmethod
     def parsecs_xy(x1: int, y1: int, x2: int, y2: int) -> int:
+        """Distance of two map points in parsecs."""
         d2 = (x1 - x2) ** 2 + (y1 - y2) ** 2
         q = isqrt_capped(d2 // 900)
         while q * q * 900 < d2:
@@ -446,6 +450,7 @@ class Generator:
             return
 
     def reset_tables(self) -> None:
+        """Empties the body and planet tables."""
         self.bodies_used = 0
         self.planets[:] = bytes(len(self.planets))
         self.stars[:] = bytes(len(self.stars))
@@ -454,6 +459,7 @@ class Generator:
         self.monster_count = 0
 
     def shuffle_names(self) -> None:
+        """Draws the order of the star names."""
         n = len(self.data.star_names)
         order = list(range(n))
         for _ in range(n):
@@ -463,12 +469,14 @@ class Generator:
         self.name_order = order
 
     def nebula_count(self) -> None:
+        """Draws how many nebulae the map gets."""
         size = self.cfg.size
         n = self.rnd(2) - 1 if size == 0 else self.rnd(2) if size == 1 else self.rnd(3) if size == 2 else \
             self.rnd(3) + 1 if size == 3 else 0
         self.nebulae = [(0, 0, 0)] * n
 
     def place_nebulae(self) -> None:
+        """Places the nebulae."""
         count = len(self.nebulae)
         kinds = [self.rnd(12) - 1 for _ in range(count)]
         w0, h0 = self.data.nebula_first_size
@@ -510,6 +518,7 @@ class Generator:
             return
 
     def shuffle_list(self, values: list) -> None:
+        """Shuffles a list with the original's sequence of draws."""
         n = len(values)
         for _ in range(n * 3 // 2):
             a, b = self.rnd(n) - 1, self.rnd(n) - 1
@@ -517,6 +526,7 @@ class Generator:
                 values[a], values[b] = values[b], values[a]
 
     def far_points(self, px: int, py: int, x0: int, y0: int, x1: int, y1: int, min_d2: int, cap: int) -> list:
+        """Random points of a rectangle that keep a minimum distance."""
         xs = [-1] * 640
         ys = [-1] * 480
         for v in range(x0, x1):
@@ -594,6 +604,7 @@ class Generator:
         return False
 
     def position_bad(self, i: int, width: int, min_dist: int, px_i: int) -> bool:
+        """Whether a star's position is too close to others or off the map."""
         xi, yi = self.px(self.x(i)), self.px(self.y(i))
         max_px = self.px(self.ext_x)
         for j in range(i):
@@ -612,6 +623,7 @@ class Generator:
         return False
 
     def star_contents(self, i: int) -> None:
+        """Draws the bodies and the special of one star."""
         self.tag = f'star {i}'
         for k in range(8):
             self.sws(i, S_WORDS8 + 2 * k, 0xFFFF)
@@ -635,10 +647,12 @@ class Generator:
         self.sset(i, S_WORMHOLE, 0xFF)
 
     def body_count(self, s: int) -> int:
+        """Draws how many bodies a star has."""
         r = self.rnd(10) - 1
         return BODY_COUNT[r][self.cls(s)] if self.cls(s) < 6 else 0
 
     def free_orbit(self, s: int) -> int:
+        """Draws a free orbit, weighted by the galaxy's age."""
         weights = [ORBIT_WEIGHTS[o][self.cfg.age] for o in range(5)]
         while True:
             o = self.weighted(weights)
@@ -646,6 +660,7 @@ class Generator:
                 return o
 
     def body_kind(self, s: int, o: int) -> int:
+        """Draws the kind of a body."""
         while True:
             r = self.rnd(10) - 1
             kind = BODY_KIND[r][o]
@@ -661,6 +676,7 @@ class Generator:
             return kind
 
     def add_body(self, s: int) -> None:
+        """Adds one body to a star."""
         o = self.free_orbit(s)
         kind = self.body_kind(s, o)
         if kind in (1, 2, 3):
@@ -688,6 +704,7 @@ class Generator:
         self.secondary(s, p)
 
     def zone(self, p: int) -> int:
+        """The climate zone of a planet: orbit against star class."""
         o = self.pget(p, P_ORBIT)
         c = self.cls(self.pget(p, P_STAR))
         if self.companion == 1:
@@ -718,6 +735,7 @@ class Generator:
         struct.pack_into('<H', self.planets, p * PLANET_REC, 0xFFFF)
 
     def star_special(self, s: int) -> None:
+        """Draws the special of a star."""
         special = 0
         if self.rnd(100) > SPECIAL_NONE_LIMIT:
             special = self.pick_special(s, True, 0)
@@ -797,6 +815,7 @@ class Generator:
         return False
 
     def fix_black_holes(self) -> None:
+        """Repairs the placement around black holes."""
         a, h = BLACK_HOLE_TEST, BLACK_HOLE_TEST // 2
         for s in range(self.star_total):
             if self.cls(s) != BLACK_HOLE:
@@ -951,6 +970,7 @@ class Generator:
         return self.rnd(5) - 1
 
     def make_planet(self, s: int, idx: int, o: int, food: bool) -> None:
+        """Creates one planet; a food planet moves the star to a warmer class."""
         if food and self.cls(s) >= 5:
             self.sset(s, S_CLASS, self.rnd(5) - 1)
         self.make_food = food
@@ -967,6 +987,7 @@ class Generator:
             self.set_orbit(s, o, idx)
 
     def three_planets(self, s: int) -> None:
+        """Makes sure a home star has three planets."""
         count = self.planets_of_kind3(s)
         if count >= 3:
             return
@@ -1008,6 +1029,7 @@ class Generator:
         return p
 
     def food_value(self, s: int, p: int) -> int:
+        """Food one farmer gets there."""
         livable = self.cls(s) < 6 or self.sget(s, S_SPECIAL) == SPECIAL_ORION
         return FOOD[self.pget(p, P_CLIMATE)] if livable else 0
 
@@ -1194,6 +1216,7 @@ class Generator:
                 return s
 
     def orion(self) -> None:
+        """Sets up the guarded central system."""
         self.tag = 'orion'
         target = self.orion_star()
         chosen = -1
@@ -1270,6 +1293,7 @@ class Generator:
             new += 1
 
     def mark_black_holes_visited(self) -> None:
+        """Marks the black holes as known."""
         for s in range(self.star_total):
             if self.cls(s) == BLACK_HOLE:
                 self.sset(s, S_VISITED, 0xFF)
@@ -1363,6 +1387,7 @@ class Generator:
         return 0xFFFF if w > 0xFFFE else w
 
     def adv_parsec_table(self) -> None:
+        """Distances between all stars for the advanced start."""
         n = self.star_total
         self.adv_dist = [[0] * MAX_STARS for _ in range(MAX_STARS)]
         for i in range(n):
@@ -1605,6 +1630,7 @@ class Generator:
                 struct.pack_into('<H', self.planets, pl * PLANET_REC, len(self.colonies) - 1)
 
     def colonized(self, s: int) -> bool:
+        """Whether any orbit of a star has a colony."""
         return any(self.orbit(s, o) > -1 and struct.unpack_from('<h', self.planets, self.orbit(s, o) * PLANET_REC)[0]
                    != -1 for o in range(5))
 
@@ -1684,6 +1710,7 @@ class Generator:
                     break
 
     def wormholes(self) -> None:
+        """Links stars with wormholes, away from the home stars."""
         self.tag = 'wormholes'
         homes = {self.pget(p, P_STAR) for p in self.home_planets if p > -1}
         for _ in range(self.wormhole_count):
@@ -1777,6 +1804,7 @@ class Generator:
                 self.sset(s, S_ARTIFACT_FLAG, 1)
 
     def nebula_flags(self) -> None:
+        """Marks the stars inside a nebula."""
         for s in range(self.star_total - 1, -1, -1):
             self.sset(s, S_IN_NEBULA, 1 if self.in_nebula(self.x(s), self.y(s)) else 0)
 

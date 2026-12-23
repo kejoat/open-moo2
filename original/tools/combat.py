@@ -89,6 +89,7 @@ class ModelFault(Exception):
 
 
 def s16(v: int) -> int:
+    """Signed views of the original's 8, 16 and 32 bit values."""
     v &= 0xFFFF
     return v - 0x10000 if v & 0x8000 else v
 
@@ -140,6 +141,7 @@ class _Array:
         return self._n
 
     def _at(self, i):
+        """A record of the array; refuses an index outside it."""
         if not 0 <= i < self._n:
             raise IndexError(f"index {i} outside 0..{self._n - 1}")
         return self._o + i * self._stride
@@ -237,6 +239,7 @@ Leader = _record_class("Leader", LEADER_REC, LEADER_FIELDS, {})
 
 @dataclass
 class Weapon:
+    """One weapon table entry, fields with their offsets."""
     kind: int = 0        # +12: 0 beam, 1 missile, 2 torpedo, 3 bomb, 4 fighter, 5 special
     flags: int = 0       # +18 u16 combat flags (see combat.md)
     dmin: int = 0        # +20

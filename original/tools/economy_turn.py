@@ -31,6 +31,7 @@ COMPARED = ((0x0A, 1), (0xB4, 20), (0xDC, 1), (0x115, 4), (0x123, 2), (0x125, 2)
 
 
 def apply_all(g: "E.Game", spy_added: bool = False) -> None:
+    """Applies the turn's colony rules to every colony."""
     for c in range(g.num_colonies):
         if g.colonies.i8(c, 0) != -1 and g.colonies.u8(c, 6) == 0:
             E.apply_colony_changes(g, c, True, spy_added)
@@ -96,6 +97,7 @@ def diff(model: "E.Game", after: "E.Game", before: "E.Game") -> list[int]:
 
 
 def skipped(model: "E.Game", after: "E.Game") -> set[int]:
+    """Colonies the comparison leaves out because the model does not handle them."""
     auto = {e[1] for e in model.effects if e[0] in ("autobuild", "ship_completion")}
     ship = {c for c in range(model.num_colonies) if model.colonies.i8(c, 0) != -1
             and after.colonies.i16(c, 0x115) < -99 and model.colonies.i16(c, 0x115) >= -99}
