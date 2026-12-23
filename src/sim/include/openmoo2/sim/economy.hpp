@@ -176,9 +176,12 @@ public:
     [[nodiscard]] bool knows(int player, int tech) const { return s_.players.u8(player, 0x117 + tech) == 3; }
     [[nodiscard]] bool is_ai(int player) const { return s_.players.u8(player, 0x28) != 100; }
     [[nodiscard]] std::vector<std::uint32_t> pops(int c) const;
+    // Events at the colony: no production at its star, blockaded for its owner, no research.
     [[nodiscard]] bool production_blackout(int c) const;
     [[nodiscard]] bool blockaded(int c) const;
     [[nodiscard]] bool research_stopped(int c) const;
+    // The governor of the colony's star (-1 none), a leader's level 0..5, the race's population limit on the colony's
+    // planet and whether the leader serves where a blackout is.
     [[nodiscard]] int colony_officer(int c) const;
     [[nodiscard]] int officer_level(int leader) const;
     [[nodiscard]] int colony_race_max_pop(int c, int race) const;
@@ -271,7 +274,8 @@ private:
     [[nodiscard]] int famous_bonus(int player) const;
     [[nodiscard]] int officer_cost(int player, int leader) const;
 
-    // turn step (economy_turn.cpp; production and queue: economy_production.cpp)
+    // turn step (economy_turn.cpp; production and queue: economy_production.cpp): a colony's growth, integration of
+    // conquered pops, ground troops, loss of an empty colony, production; then the pieces they use.
     void apply_pop_growth(int c);
     void apply_integration(int c);
     void produce_ground_military(int c);

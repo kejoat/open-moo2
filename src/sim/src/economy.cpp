@@ -8,6 +8,7 @@
 #include <ranges>
 
 #include "economy_internal.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/colony_breakdown.hpp"
 
 namespace openmoo2::sim {
@@ -15,6 +16,7 @@ using namespace econ;
 
 // ---- state ------------------------------------------------------------------------------------------------------
 void EconomyState::apply_load_fixups() {
+    OPENMOO2_LOG_TRACE("sim", "load fix-ups for {} empires", num_players);
     for (int i = 0; i < kPlayerSlotCount; ++i) {
         const int old = players.u16(i, 0x2E);
         if (old != 0) {
@@ -45,6 +47,7 @@ std::vector<std::uint32_t> Economy::pops(int c) const {
     return out;
 }
 
+// Event states 2, 4 and 6 are running events.
 bool Economy::event_active(int rec) const {
     const int st = s_.events.u8(rec, 1);
     return st == 2 || st == 4 || st == 6;
@@ -76,6 +79,7 @@ int Economy::colony_officer(int c) const {
     return lid;
 }
 
+// Level by experience (+0x24), 0..5; leader 66 never gets the famous bonus.
 int Economy::officer_level(int leader) const {
     bool famous = false;
     if (leader != 66) {
@@ -102,6 +106,7 @@ int Economy::gravity_factor(int c, int race, int fallback) const {
     return fallback;
 }
 
+// Planet's food plus food technology and buildings, in half units.
 int Economy::food_per_farmer_x2(int c, int player) const {
     int v = s_.planets.u8(planet_of(c), 0x0B) * 2;
     if (v == 0 && knows(player, techFoodOnBarren)) {
@@ -128,6 +133,7 @@ int Economy::industry_per_worker(int c, int player) const {
     return v;
 }
 
+// 3 or 4, plus research buildings and the planet's special.
 int Economy::research_per_scientist(int c) const {
     int v = has_building(c, 4) ? 4 : 3;
     v += (has_building(c, 30) ? 2 : 0) + (has_building(c, 19) ? 3 : 0) + (has_building(c, 35) ? 1 : 0);
@@ -140,10 +146,7 @@ int Economy::research_per_scientist(int c) const {
     return v;
 }
 
-namespace {
 // Base value of one pop's job output before the factors (food in half units): the colony's value plus the race bonus.
-}  // namespace
-
 int Economy::race_base(int c, int job, int race) const {
     JobMemory& memory = s_.job_memory;
     if (!memory.on || race < 0 || race >= 10 || (job == jobFood && s_.colonies.u8(c, cFoodPerFarmer) == 0)) {
@@ -219,6 +222,7 @@ int Economy::job_output(int c, int job) const {
     const int morale = s_.colonies.i8(c, cMorale);
     std::int64_t total = 0;
     const auto list = pops(c);
+    // Each working pop in twentieths: base, gravity, officer, morale, government, blockade, AI bonus.
     for (const std::uint32_t p : std::views::reverse(list)) {
         if (((p >> 8) & 2) == 0 || ((p >> 7) & 3) != static_cast<std::uint32_t>(job)) {
             continue;
@@ -280,6 +284,7 @@ void Economy::environment(int c) {
     s_.colonies.w8(c, cHasFood, food_per_farmer_x2(c, owner(c)) != 0 ? 0xFF : 0);
 }
 
+// -4 morale with colonists of different player races and no building 1.
 int Economy::mixed_race_penalty(int c) const {
     if (s_.colonies.u8(c, cPops) < 2 || has_building(c, 1)) {
         return 0;
@@ -350,6 +355,7 @@ void Economy::upkeep_groups(int c, bool food) {
     col.w8(c, out, td(total + 1, 2));
 }
 
+// Industry of the workers plus buildings, minus pollution (planet tolerance, cleaning buildings, officer).
 void Economy::industry_production(int c) {
     auto& col = s_.colonies;
     col.w8(c, cAiBonus, 0);
@@ -370,6 +376,7 @@ void Economy::industry_production(int c) {
     if (is_ai(own)) {
         col.w8(c, cAiBonus, col.u8(c, cAiBonus) + td(static_cast<std::int64_t>(s_.difficulty) * pop + 4, 8));
     }
+    // Pollution: what is above the planet's tolerance, half of it is lost.
     int total = jobs + flat + deep + extra;
     if (has_building(c, 13)) {
         col.w16(c, cPollution, 0);
@@ -485,6 +492,7 @@ void Economy::research_production(int c) {
     col.w16(c, cResearch, v);
 }
 
+// The empire's tax rate turns surplus industry into BC.
 void Economy::industry_to_tax(int c) {
     auto& col = s_.colonies;
     const int x = col.i16(c, cIndustry) - col.u8(c, cIndustryUpkeep);
@@ -501,6 +509,7 @@ void Economy::bc_production(int c) {
     s_.colonies.w16(c, cBc, money_breakdown(c).total());
 }
 
+// Building upkeep and replicated food, with the climate's maintenance percent.
 void Economy::bc_upkeep(int c) {
     auto& col = s_.colonies;
     if (col.u8(c, cPops) == 0 || production_blackout(c)) {
@@ -542,6 +551,8 @@ void Economy::colony_pass(int c) {
     industry_to_tax(c);
     bc_production(c);
     bc_upkeep(c);
+    OPENMOO2_LOG_TRACE("sim", "colony {}: food {}, industry {}, research {}, BC {}, upkeep {}", c, col.i16(c, cFood),
+                       col.i16(c, cIndustry), col.i16(c, cResearch), col.u16(c, cBc), col.u8(c, cBcUpkeep));
 }
 
 std::vector<int> Economy::live_colonies() const {
