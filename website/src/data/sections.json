@@ -11,7 +11,7 @@
       "slot": "gs", "ring": 1,
       "en": { "title": "Get started", "blurb": "Install, your own game copy and the versions the import supports." },
       "de": { "title": "Einstieg", "blurb": "Installation, deine eigene Spielkopie und die Versionen, die der Import unterstützt." },
-      "pages": ["start/first-game", "start/install", "start/versions"]
+      "pages": ["start/install", "start/versions", "start/first-game"]
     },
     {
       "slot": "pl", "ring": 1,
