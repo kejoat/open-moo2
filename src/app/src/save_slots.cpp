@@ -512,7 +512,7 @@ std::string write_quick_save(const Session& session, const fs::path& path) {
         return problem;
     }
     save::SaveFile copy = *session.save;
-    copy.header.description = "Quick save";
+    copy.header.description = session.language == Language::german ? "Schnellspeicherung" : "Quick save";
     std::string err = write_game_save(session, copy, path);
     if (err.empty()) {
         OPENMOO2_LOG_INFO("app", "quick save written: {} (stardate {})", log::path_str(path), copy.header.stardate_x10);
