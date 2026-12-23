@@ -82,6 +82,67 @@ TEST_CASE("news: a click goes through an opening line and a story per event", "[
     CHECK(end.fade_in);
 }
 
+TEST_CASE("news: Classic sees a click only while the button is down at a picture of the studio", "[ui][news]") {
+    ui::InputEvent up = click();
+    up.type = ui::InputEvent::Type::mouse_up;
+    const auto wait = [](ui::NewsScreen& screen, int ticks) {
+        for (int t = 0; t < ticks; ++t) {
+            CHECK(screen.tick().kind == ui::Transition::Kind::stay);
+        }
+    };
+    ui::NewsScreen screen(two_stories(), true);
+    screen.set_original_clicks(true);
+    // The pictures come with ticks 7, 14, 20, 27, 33 ...: a click of 3 ticks between two of them is lost.
+    wait(screen, 1);
+    (void)screen.handle(click());
+    wait(screen, 3);
+    CHECK(screen.handle(up).kind == ui::Transition::Kind::stay);
+    CHECK(screen.state().page == 0);
+    // The same click over a picture counts, when the button is let go.
+    wait(screen, 2);
+    (void)screen.handle(click());
+    wait(screen, 3);
+    CHECK(screen.state().page == 0);
+    (void)screen.handle(up);
+    CHECK(screen.state().page == 1);
+    // Seven ticks (117 ms) are always enough; the page waits for the release, however long it takes.
+    for (std::size_t page = 2; page < 4; ++page) {
+        (void)screen.handle(click());
+        wait(screen, page == 2 ? 7 : 100);
+        CHECK(screen.state().page == page - 1);
+        (void)screen.handle(up);
+        CHECK(screen.state().page == page);
+    }
+    // A press and a release at once is never seen. Enter always counts; other keys do nothing.
+    (void)screen.handle(click());
+    CHECK(screen.handle(up).kind == ui::Transition::Kind::stay);
+    CHECK(screen.state().page == 3);
+    ui::InputEvent key;
+    key.type = ui::InputEvent::Type::key_down;
+    key.key = ui::Key::enter;
+    CHECK(screen.original_key_use(key) == ui::Screen::KeyUse::own);
+    key.key = ui::Key::escape;
+    CHECK(screen.original_key_use(key) == ui::Screen::KeyUse::nothing);
+    CHECK(screen.handle(key).kind == ui::Transition::Kind::stay);
+    key.key = ui::Key::enter;
+    CHECK(screen.handle(key).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("news: the Remake turns the page at the press, however short, and with every key", "[ui][news]") {
+    ui::NewsScreen screen(two_stories(), true);
+    ui::InputEvent up = click();
+    up.type = ui::InputEvent::Type::mouse_up;
+    (void)screen.handle(click());
+    CHECK(screen.state().page == 1);
+    (void)screen.handle(up);
+    CHECK(screen.state().page == 1);
+    ui::InputEvent key;
+    key.type = ui::InputEvent::Type::key_down;
+    key.key = ui::Key::escape;
+    (void)screen.handle(key);
+    CHECK(screen.state().page == 2);
+}
+
 TEST_CASE("news: the studio moves at 9.1 pictures a second, not with the animations off",
           "[ui][news][settings-switches]") {
     for (const bool animated : {true, false}) {
