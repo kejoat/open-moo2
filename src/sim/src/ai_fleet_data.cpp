@@ -461,9 +461,9 @@ void AiFleets::empire_ratings() {
             }
         }
         at(p, 0x14) = players.u8(p, kPColonyTech) == 3 || s16v(ai_.best_free_planet(p)) != -1 ? 0 : 1;
+        OPENMOO2_LOG_TRACE("sim", "ai fleet data: rating of empire {}: [{}]", p,
+                           joined(std::span(out).subspan(static_cast<std::size_t>(p * kRatingRec), kRatingRec)));
     }
-    OPENMOO2_LOG_TRACE("sim", "ai fleet data: rating of empire {}: [{}]", p,
-                       joined(std::span(out).subspan(static_cast<std::size_t>(p * kRatingRec), kRatingRec)));
 }
 
 // ---- 0xD33D1: refit gain of a ship in orbit ----
