@@ -20,10 +20,9 @@
 namespace openmoo2::ui {
 namespace {
 
-// Padding, list height and frame colour of the tutorial box.
+// Padding and list height of the tutorial box.
 constexpr std::int32_t kTextPad = 10;
 constexpr std::int32_t kListHeight = static_cast<std::int32_t>(kTutorialLines) * kTutorialLinePitch + 8;
-constexpr formats::Vga6 kFrameColour{63, 34, 0};  // the orange of the original's pressed buttons
 
 // The metal dialog's picture, cut to `size`: the border stays, the middle of the dialog repeats between it.
 PixelImage cut_frame(const PixelImage& frame, render::Size size) {
@@ -50,7 +49,7 @@ PixelImage cut_frame(const PixelImage& frame, render::Size size) {
 
 // Whether a box would cover, or nearly touch, a place.
 bool meets(const render::Rect& a, const render::Rect& b) {
-    // Two pixels of frame around a place, and one of air.
+    // Room for a mark around a place.
     return !render::intersect(a, {b.x - 3, b.y - 3, b.w + 6, b.h + 6}).empty();
 }
 
@@ -98,17 +97,15 @@ std::vector<render::Point> open_places(const Shape& shape, render::Size screen,
                                        const std::optional<render::Rect>& frame, const TutorialKeep& keep) {
     const std::int32_t w = shape.box.w;
     const std::int32_t h = shape.box.h;
-    const std::int32_t low = screen.h - h - 62;  // above the map's button bar
-    const std::int32_t right = screen.w - w - 115;
-    const std::int32_t middle = (screen.w - w) / 2;
-    const std::array<render::Point, 8> liked{{{30, low},
-                                              {30, 30},
-                                              {right, low},
-                                              {right, 30},
-                                              {middle, low},
-                                              {middle, 30},
-                                              {2, 2},
-                                              {screen.w - w - 2, screen.h - h - 2}}};
+    // The corners of the screen's inside, then the middle of its lower and upper edge, all as far from the frame.
+    const render::Rect in = keep.inside.empty() ? render::Rect{0, 0, screen.w, screen.h} : keep.inside;
+    const std::int32_t left = in.x + kTutorialGap;
+    const std::int32_t high = in.y + kTutorialGap;
+    const std::int32_t low = in.y + in.h - kTutorialGap - h;
+    const std::int32_t right = in.x + in.w - kTutorialGap - w;
+    const std::int32_t middle = in.x + (in.w - w) / 2;
+    const std::array<render::Point, 6> liked{
+        {{left, low}, {left, high}, {right, low}, {right, high}, {middle, low}, {middle, high}}};
     std::vector<render::Point> open;
     for (const render::Point at : liked) {
         if (fits(shape, at, screen, frame, keep)) {
@@ -119,7 +116,7 @@ std::vector<render::Point> open_places(const Shape& shape, render::Size screen,
         return open;
     }
     std::vector<std::int32_t> xs{2, screen.w - w - 2};
-    std::vector<std::int32_t> ys{low, 30, 2, screen.h - h - 2};
+    std::vector<std::int32_t> ys{low, high, 2, screen.h - h - 2};
     const auto beside = [&](const render::Rect& r) {
         xs.insert(xs.end(), {r.x - 3 - w, r.x + r.w + 3});
         ys.insert(ys.end(), {r.y - 3 - h, r.y + r.h + 3});
@@ -171,9 +168,42 @@ std::optional<TutorialLayout> tutorial_layout(const std::optional<render::Rect>&
     return std::nullopt;
 }
 
+// The inner edges of the frames, measured on the pictures; in a larger picture they move as the screens' parts do.
+render::Rect tutorial_inside(std::string_view screen, render::Size picture) {
+    if (screen == "main-menu") {
+        // The device in the middle of the lower rail stands higher than the corner struts beside it.
+        constexpr std::int32_t kSide = 40, kTop = 42, kStrut = 438, kDevice = 432, kDeviceLeft = 182;
+        const std::int32_t device = (picture.w - kScreenSize.w) / 2 + kDeviceLeft;
+        const bool above_device = kSide + 2 * kTutorialGap + kTutorialBoxWidth > device;
+        return {kSide, kTop, picture.w - 2 * kSide, (above_device ? kDevice : kStrut) - kTop};
+    }
+    if (screen == "galaxy-map" || screen == "fleet-panel") {
+        const render::ClipRect map = MapLayout::for_canvas(picture).area();
+        return {map.x1, map.y1, map.x2 - map.x1 + 1, map.y2 - map.y1 + 1};
+    }
+    if (screen == "colonies-list") {
+        // The table; the boxes below it and the sort bar stay in sight.
+        const render::Size own{std::min(picture.w, kLargestListCanvas.w), std::min(picture.h, kLargestListCanvas.h)};
+        const render::Point at{(picture.w - own.w) / 2, (picture.h - own.h) / 2};
+        const auto rows = static_cast<std::int32_t>(ColoniesListLayout::for_canvas(own).rows());
+        return {at.x + 10, at.y + kListFieldTop, own.w - 30, rows * kListRowPitch};
+    }
+    if (screen == "colony") {
+        // No frame: the landscape between the panel, the edges and the row of the garrison.
+        const auto [places, corner] = colony_frame(picture);
+        constexpr std::int32_t kPanelEnd = 157, kGarrison = 448;
+        return {corner.x, corner.y + kPanelEnd, places.width, kGarrison - kPanelEnd + places.bottom_y()};
+    }
+    if (screen == "races") {
+        return {14, 44, picture.w - 28, picture.h - 57};
+    }
+    return {0, 0, picture.w, picture.h};
+}
+
 TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& live, render::Size picture) {
     const std::int32_t width = picture.w;
     TutorialKeep keep;
+    keep.inside = tutorial_inside(screen, picture);
     const auto rows = static_cast<std::int32_t>(live.rows);
     if (screen == "main-menu") {
         keep.box.push_back({kMenuButtonX - 4 + MainMenuPlaces::for_width(width).menu_x(), kMenuButtonY.front() - 3, 170,
@@ -194,6 +224,9 @@ TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& liv
         const std::int32_t top = live.list_at.y;
         keep.box.push_back({0, top, width, kListRowTop - 3 + shown * kListRowPitch});
         keep.box.push_back({0, top + 441 + live.list.down(), width, kScreenSize.h - 441});
+        if (shown > 4) {  // too little of the table is left: down to the sort bar
+            keep.inside.h = top + 441 + live.list.down() - keep.inside.y;
+        }
     } else if (screen == "colony") {
         const ColonyFrame colony = colony_frame(picture);
         const render::Point at = colony.corner;
@@ -225,6 +258,30 @@ std::vector<std::string> tutorial_offer_labels(bool german) {
     return german ? std::vector<std::string>{"Ja", "Nein"} : std::vector<std::string>{"Yes", "No"};
 }
 
+TutorialMarkKind tutorial_mark_kind(TutorialPlace place) noexcept {
+    switch (place) {
+        case TutorialPlace::home_star:
+            return TutorialMarkKind::star;
+        case TutorialPlace::own_fleet:
+        case TutorialPlace::colony_fleet:
+            return TutorialMarkKind::fleet;
+        case TutorialPlace::research:
+            return TutorialMarkKind::figure;
+        case TutorialPlace::colony_names:
+            return TutorialMarkKind::line;
+        case TutorialPlace::colonists:
+            return TutorialMarkKind::colonists;
+        case TutorialPlace::none:
+        case TutorialPlace::new_game:
+        case TutorialPlace::colonies_entry:
+        case TutorialPlace::colony_item:
+        case TutorialPlace::turn_button:
+        case TutorialPlace::races_entry:
+            break;
+    }
+    return TutorialMarkKind::button;
+}
+
 // The screen place a step points at.
 std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, render::Size canvas) {
     const std::int32_t width = canvas.w;
@@ -243,9 +300,10 @@ std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, render::Siz
         case TutorialPlace::races_entry:
             return map.place(kRacesButton);
         case TutorialPlace::colony_names:
-            return render::Rect{12, 35, 90, 300};  // the name column of the list
+            return kListNameField;  // the first line
         case TutorialPlace::colony_item:
-            return render::Rect{corner.x + 505 + colony.right_x(), corner.y + 5, 132, 146};
+            // CHANGE below the item in production
+            return render::Rect{corner.x + kChangeButtonAt.x + colony.right_x(), corner.y + kChangeButtonAt.y, 63, 22};
         case TutorialPlace::colonists:
             return render::Rect{corner.x + kPopRowX + colony.colonists_x(), corner.y + 62,
                                 kPopFieldWidth + colony.colonists, 90};
@@ -263,6 +321,9 @@ void TutorialLayer::show(TutorialBox box, render::Size screen) {
     if (!box_ || box_->title != box.title) {
         pressed_.reset();  // another step: a button held down stands for nothing
     }
+    if (!box_ || !box_->mark || !box.mark || box_->mark->place != box.mark->place) {
+        ticks_ = 0;  // a new place begins lit
+    }
     box_ = std::move(box);
     screen_ = screen;
 }
@@ -271,7 +332,8 @@ std::optional<TutorialLayout> TutorialLayer::layout() const {
     if (!box_) {
         return std::nullopt;
     }
-    return tutorial_layout(box_->frame, box_->keep, screen_, box_->buttons.size(), turn_);
+    return tutorial_layout(box_->mark ? std::optional{box_->mark->place} : std::nullopt, box_->keep, screen_,
+                           box_->buttons.size(), turn_);
 }
 
 // Takes the inputs that are the box's: its buttons, a click on its body, everything while modal.
@@ -317,7 +379,7 @@ TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
     return answer;
 }
 
-// The frame round the place pointed at, then the box with heading, text and buttons.
+// The mark of the place pointed at, then the box with heading, text and buttons.
 void TutorialLayer::draw(Surface& surface) const {
     if (!box_ || !art_ || art_->frame.empty()) {
         return;
@@ -325,14 +387,8 @@ void TutorialLayer::draw(Surface& surface) const {
     const auto at = layout();
     surface.clear_clip();
     NativePainter painter(surface, art_->palette, art_->fonts.get());
-    if (box_->frame) {
-        const render::Rect f = *box_->frame;
-        const std::uint8_t colour = painter.colour(kFrameColour);
-        render::Framebuffer8& fb = surface.pixels();
-        fb.fill_rect({f.x - 2, f.y - 2, f.w + 4, 2}, colour);
-        fb.fill_rect({f.x - 2, f.y + f.h, f.w + 4, 2}, colour);
-        fb.fill_rect({f.x - 2, f.y, 2, f.h}, colour);
-        fb.fill_rect({f.x + f.w, f.y, 2, f.h}, colour);
+    if (box_->mark) {
+        draw_tutorial_mark(painter, marks_.get(), *box_->mark, ticks_);
     }
     if (!at) {
         return;

@@ -894,6 +894,22 @@ std::vector<HeldButton> ColonyScreen::held_buttons() const {
     return out;
 }
 
+HeldButton ColonyScreen::change_button() const {
+    return art_ ? held_button(art_->change_button.pressed, art_->change_button.at) : HeldButton{};
+}
+
+std::vector<render::Rect> ColonyScreen::colonist_places() const {
+    std::vector<render::Rect> out;
+    for (const PlacedSprite& p : art_ ? art_->pops : std::vector<PlacedSprite>{}) {
+        if (p.sprite) {
+            constexpr std::int32_t kFirstRow = 62, kPitch = 30, kHigh = 25;  // without the line between two rows
+            const std::int32_t end = kFirstRow + std::max(p.at.y - kFirstRow, 0) / kPitch * kPitch + kHigh;
+            out.push_back({p.at.x, p.at.y, p.sprite->size.w, std::min(p.sprite->size.h, end - p.at.y)});
+        }
+    }
+    return out;
+}
+
 // A left click on the state as it is now.
 Transition ColonyScreen::press(render::Point at) {
     covered_ = false;

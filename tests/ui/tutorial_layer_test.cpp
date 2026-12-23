@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The box of the tutorial (#306): beside the framed place, its clicks, nothing while it is off. No game data.
+// The box of the tutorial (#306): beside the marked place, as far from the frame everywhere (#528), its clicks, nothing
+// while it is off. No game data.
 #include "openmoo2/ui/tutorial_layer.hpp"
 
 #include <algorithm>
@@ -76,6 +77,14 @@ std::vector<ui::TutorialLive> situations(std::string_view screen, std::int32_t w
     return out;
 }
 
+// The distances of a box to the left and the lower edge of the screen's inside, and to the other two.
+struct Gaps {
+    std::int32_t left = 0, low = 0, right = 0, high = 0;
+};
+Gaps gaps_of(const render::Rect& box, const render::Rect& in) {
+    return {box.x - in.x, in.y + in.h - box.y - box.h, in.x + in.w - box.x - box.w, box.y - in.y};
+}
+
 // Checks that the tutorial box keeps clear of what it points at.
 void check_places(const std::optional<render::Rect>& frame, const ui::TutorialKeep& keep, render::Size screen,
                   std::size_t buttons) {
@@ -130,6 +139,46 @@ TEST_CASE("tutorial box: on every screen of every step it leaves free what the s
     }
 }
 
+TEST_CASE("tutorial box: in its corner it has the same distance to both edges of the frame on every screen",
+          "[ui][tutorial]") {
+    for (const render::Size picture :
+         {render::Size{640, 480}, {854, 480}, {960, 480}, {1280, 480}, {960, 540}, {1280, 720}}) {
+        for (const TutorialEntry& entry : tutorial_steps()) {
+            for (const TutorialScreen& step : entry.screens) {
+                if (step.screen.empty() || step.screen == "races" || step.screen == "fleet-panel") {
+                    continue;  // there the lower left corner is in use; see the next check
+                }
+                CAPTURE(picture.w, picture.h, step.screen);
+                const ui::TutorialLive live{.list = ui::ColoniesListLayout::for_canvas(picture), .rows = 1};
+                const ui::TutorialKeep keep = ui::tutorial_keep_free(step.screen, live, picture);
+                const auto at = ui::tutorial_layout(ui::tutorial_place_rect(step.place, picture), keep, picture, 2, 0);
+                REQUIRE(at);
+                const Gaps gaps = gaps_of(at->box, keep.inside);
+                CHECK(gaps.left == ui::kTutorialGap);
+                CHECK(gaps.low == ui::kTutorialGap);
+            }
+        }
+    }
+    // With the lower left corner taken another corner is as far from its two edges.
+    const ui::TutorialKeep keep = ui::tutorial_keep_free("races", {.rows = 4}, {960, 480});
+    const auto at = ui::tutorial_layout(std::nullopt, keep, {960, 480}, 2, 0);
+    REQUIRE(at);
+    const Gaps gaps = gaps_of(at->box, keep.inside);
+    CHECK(gaps.right == ui::kTutorialGap);
+    CHECK(gaps.high == ui::kTutorialGap);
+}
+
+TEST_CASE("tutorial box: in the main menu it stands above the device of the frame where it reaches it",
+          "[ui][tutorial]") {
+    const auto low = [](std::int32_t width) {
+        const render::Rect in = ui::tutorial_inside("main-menu", {width, 480});
+        return in.y + in.h;
+    };
+    CHECK(low(640) == 432);
+    CHECK(low(960) == 432);
+    CHECK(low(1280) == 438);
+}
+
 TEST_CASE("tutorial box: on a tall colony screen it leaves the same parts free", "[ui][tutorial][tall]") {
     for (const render::Size picture : {render::Size{640, 525}, {960, 540}, {960, 600}, {1280, 720}, {1500, 900}}) {
         CAPTURE(picture.w, picture.h);
@@ -149,7 +198,7 @@ TEST_CASE("tutorial box: on a tall colony screen it leaves the same parts free",
     }
 }
 
-TEST_CASE("tutorial box: with no room it is left out, only the frame stays", "[ui][tutorial]") {
+TEST_CASE("tutorial box: with no room it is left out, only the mark stays", "[ui][tutorial]") {
     const ui::TutorialKeep keep = ui::tutorial_keep_free("races", {.rows = 7}, {640, 480});
     CHECK_FALSE(ui::tutorial_layout(std::nullopt, keep, {640, 480}, 2, 0));
     ui::TutorialLayer layer;

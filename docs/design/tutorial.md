@@ -1,11 +1,11 @@
 # Tutorial for new players (#306)
 
-Status 2026-12-22. Remake only. Wanted by the owner on 2026-12-19 ([`comfort-features.md`](comfort-features.md)).
+Status 2026-12-24. Remake only. Wanted by the owner on 2026-12-19 ([`comfort-features.md`](comfort-features.md)).
 
 ## Decisions
 
-- **A guide beside the game, not a scenario.** The player plays an ordinary game; a box says what to try next and a
-  frame marks the place. No map of its own, no scripted events, no forced input.
+- **A guide beside the game, not a scenario.** The player plays an ordinary game; a box says what to try next and the
+  place is marked in the game's own look. No map of its own, no scripted events, no forced input.
 - **It only reads.** No rule, random draw, save data or replay changes; no command is ever given for the player.
 - **Nothing of the campaign system (#287) is reused:** it is a design only, no code exists. Its conditions are
   evaluated by the simulation at turn ends; the tutorial's conditions are mostly about what the player looks at, so
@@ -20,17 +20,53 @@ Status 2026-12-22. Remake only. Wanted by the owner on 2026-12-19 ([`comfort-fea
 - **With the switch off** nothing is drawn and no event is taken.
 - **Where the box shows:** only on the screens a step names, never over windows, battles or videos. A click on its
   body moves it elsewhere, for what it happens to hide.
-- **What stays free** (`ui::tutorial_keep_free`): the framed place, and per screen the fleet box wherever it opened,
+- **What stays free** (`ui::tutorial_keep_free`): the marked place, and per screen the fleet box wherever it opened,
   the fields of the listed empires and the buttons of the race screen, the rows of the colonies list and its sort bar,
   the colony's upper part with LEADERS and RETURN, the menu of the main menu and the button bar of the map. No button
   of the tutorial lies on a button of the game (the value boxes right of the map may lie under the box's body). Beside
   a large fleet box at 640 columns the box is 300 wide instead of 320.
-- **No room:** the box is left out and only the frame is drawn (the race screen with all seven empires listed, a
+- **No room:** the box is left out and only the mark is drawn (the race screen with all seven empires listed, a
   colonies list with more than six colonies). Fields without an empire may be covered: nothing else is free there.
 - **Every step** has SKIP STEP; the box has END GUIDE.
 - **No small battle.** A safe set-up would need a game or a state made up for it; a fight inside the player's own
   game would change that game. The step is left out.
 - **No game names** in any text: the texts say "a star", "a project", "another empire".
+
+## Marks (#527)
+
+Wish of the owner (2026-12-23): no foreign frame; a place looks as if the game itself drew attention to it. A step names a place,
+`ui::tutorial_mark_kind` its kind, `ui::draw_tutorial_mark` knows how that kind is marked, so a new step needs nothing of its own.
+
+| Kind | Mark | Why it is the game's own |
+|---|---|---|
+| button | its own lit or pressed picture, slowly on and off; the plates of the map's bar go down as a whole, with their lamps | the picture the game shows under the pointer or while it is held |
+| star | the pulsing corner brackets of the star box, and the name glows | the brackets mark a planet in the star box, the name glows under the pointer |
+| planet | the same brackets | as in the star box; no step uses it yet |
+| fleet | the same brackets, close; the icon plays its frames | the icon plays them under the pointer |
+| figure (research) | picture and number get brighter | the map's red figures glow the same way |
+| line (names of the colonies) | the words get brighter, not the lines of the table | the list writes the chosen colony brighter |
+| colonists | the people get brighter, not the rows | the game lets the colonist under the pointer blink |
+
+- **Pace:** 2.6 seconds from bright to bright, eight steps; a new place begins lit.
+- **Calm pictures:** the mark stands still, fully lit.
+- **Without colour:** with the signs for colour-blind players, and with calm pictures, the brackets stand round every kind of place.
+- The brackets are cut from the player's own picture at run time and fitted to the place; they are corners, never a closed frame.
+
+## Where the box stands (#528)
+
+In a corner of the screen's inside, `kTutorialGap` (8) pixels from the frame's inner edge both ways, on every screen and at every
+size: lower left, else upper left, lower right, upper right, then the middle of the two edges. A click on its body takes the next one.
+`ui::tutorial_inside` knows the inside:
+
+| Screen | Its edges |
+|---|---|
+| main menu | the pipes; below the struts of the corners, or the device in the middle where the box reaches it (in a picture of less than 1028 columns) |
+| galaxy map, fleet box | the map window |
+| colonies list | the table; with more than four colonies down to the sort bar |
+| colony | the edges of the landscape, the panel above, the row of the garrison below |
+| race relations | the plates |
+
+While a box stands over the main menu, the credits rest; afterwards they begin anew.
 
 ## Steps
 
@@ -55,7 +91,8 @@ measurement anew.
 | Part | Where |
 |---|---|
 | step table, conditions, progress (no SDL, no game data) | `core/tutorial.*` |
-| frame, box, hit test, places of the fixed parts | `ui/tutorial_layer.*` |
+| box, hit test, places of the fixed parts | `ui/tutorial_layer.*` |
+| marks by the kind of place | `ui/tutorial_marks.*` |
 | facts from the session, offer, settings | `app/tutorial_guide.*`, called from the main loop |
 
 The box is the metal dialog of the game menu ([`native-look.md`](native-look.md)), cut smaller from the same picture.
@@ -63,5 +100,5 @@ The box is the metal dialog of the game menu ([`native-look.md`](native-look.md)
 ## Tests
 
 `tests/core/tutorial_test.cpp` (steps, conditions, skipping), `tests/ui/tutorial_layer_test.cpp` (every step,
-screen and width: what stays free; clicks; nothing drawn while off; with game data the button words in both languages), `tests/app/tutorial_guide_test.cpp` (offer, switch off).
-Only a run of the program with game data can show the look and the places of the frames.
+screen and width: what stays free, the distance to the frame; clicks; nothing drawn while off; with game data the button words in both languages), `tests/ui/tutorial_marks_test.cpp` (every kind, calm pictures, signs), `tests/app/tutorial_guide_test.cpp` (offer, switch off).
+Only a run of the program with game data can show the look and the places of the marks.

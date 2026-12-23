@@ -13,7 +13,7 @@
 
 namespace openmoo2 {
 
-// A part of a screen that a frame can mark; the program knows where it is.
+// A part of a screen that can be marked; the program knows where it is and how (ui/tutorial_marks.hpp).
 enum class TutorialPlace : std::uint8_t {
     none,
     new_game,
@@ -32,7 +32,7 @@ enum class TutorialPlace : std::uint8_t {
 enum class TutorialStep : std::uint8_t { start, look, research, build, colonists, scout, settle, turn, talk, end };
 inline constexpr std::size_t kTutorialSteps = 10;
 
-// A screen on which a step's box shows (ui::Screen::name), with the place it frames there.
+// A screen on which a step's box shows (ui::Screen::name), with the place it marks there.
 struct TutorialScreen {
     std::string_view screen{};
     TutorialPlace place = TutorialPlace::none;
@@ -71,7 +71,7 @@ public:
 
     [[nodiscard]] std::size_t index() const noexcept { return index_; }
     [[nodiscard]] const TutorialEntry& entry() const noexcept { return tutorial_steps()[index_]; }
-    // The place to frame on `screen`; nullopt = the box does not show there.
+    // The place to mark on `screen`; nullopt = the box does not show there.
     [[nodiscard]] std::optional<TutorialPlace> place_on(std::string_view screen) const noexcept;
 
     // The program shows `screen` with these facts. Moves on over every step that is done; true when the step changed.
