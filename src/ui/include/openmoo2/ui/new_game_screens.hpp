@@ -70,6 +70,9 @@ inline constexpr std::int32_t kCreditCycleSteps = 532;
 inline constexpr std::int32_t kCreditRowPitch = 14;
 inline constexpr std::int32_t kCreditFirstRowTop = 422;
 inline constexpr render::ClipRect kCreditClip{66, 298, 300, 422};
+// Remake (#530): the first row starts here, hidden by the frame and its device, and the upper rows fade.
+inline constexpr std::int32_t kCreditHiddenTop = 450;
+inline constexpr std::int32_t kCreditFadeRows = 28;
 inline constexpr std::int32_t kCreditLeftX = 66;
 inline constexpr std::int32_t kCreditRightX = 194;
 
@@ -85,6 +88,7 @@ struct MainMenuState {
     std::optional<MenuButton> hover{};
     std::array<bool, kMenuButtons> enabled{false, false, true, true, true, true};  // see docs/re/new-game.md
     std::int32_t credit_step = -1;                                                 // -1 = the roll has not started
+    bool credits_behind = false;  // Remake: the roll comes out from behind the frame and fades at the top (#530)
 };
 
 // `wide`: the finished background (the painting with the title and the menu's monitor) for `places`; without it the
@@ -115,6 +119,16 @@ public:
     void start_opening(Sound sound, bool n_starts_new_game = false);
     // A button without use is grey and cannot be pressed: Continue and Load without saves.
     void set_enabled(MenuButton button, bool enabled) { state_.enabled[static_cast<std::size_t>(button)] = enabled; }
+    // Remake: the credits come out from behind the frame (#530); Classic cuts them in empty space as the original.
+    void set_credits_behind(bool on) noexcept { state_.credits_behind = on; }
+    // While a box stands over the menu there are no credits; afterwards they begin anew (#528).
+    void rest_credits(bool on) noexcept {
+        if (on) {
+            shown_again();
+        }
+    }
+    // A button's field and its lit picture, the one under the pointer.
+    [[nodiscard]] HeldButton lit_button(MenuButton button) const;
 
 protected:
     void canvas_changed() override;
