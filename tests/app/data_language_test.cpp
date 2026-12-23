@@ -7,6 +7,7 @@
 
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/ui/access.hpp"
 
 using namespace openmoo2;
 
@@ -22,6 +23,7 @@ Language language_with(const char* archive, bool chosen, Language before) {
     session.language = before;
     session.language_chosen = chosen;
     app::open_assets(session);
+    CHECK(ui::access_language() == session.language);  // the colour signs' words as well (#522)
     return session.language;
 }
 

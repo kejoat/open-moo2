@@ -2387,6 +2387,9 @@ void open_assets(Session& session) {
     if (!session.language_chosen) {
         session.language = session.assets->language() == kGermanData ? Language::german : Language::english;
     }
+    // What the colour signs add (banner names, class letters) speaks the same language, from the first picture on
+    // (#522).
+    ui::set_access_look(ui::access_look(), session.language);
 }
 
 // After a load: the home star name prompt at turn 0, else the turn's reports when this player has not seen them.
