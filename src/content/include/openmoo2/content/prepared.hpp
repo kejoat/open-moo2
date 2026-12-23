@@ -15,6 +15,7 @@
 
 namespace openmoo2::content {
 
+// How a source is unpacked.
 struct PrepareOptions {
     std::filesystem::path scratch_dir{};  // base folder for the extraction; default_scratch_dir() if empty
     // Only extract files whose upper-case name satisfies this (all LBX files if empty); folders are never filtered.
@@ -23,8 +24,10 @@ struct PrepareOptions {
     FileFn on_file{};       // the file being extracted (may throw ImportError("cancelled"))
 };
 
+// A source ready to read; owns its scratch folder.
 class PreparedSource {
 public:
+    // Movable only, since the destructor removes the scratch folder.
     PreparedSource() = default;
     PreparedSource(const PreparedSource&) = delete;
     PreparedSource& operator=(const PreparedSource&) = delete;

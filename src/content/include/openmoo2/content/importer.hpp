@@ -38,6 +38,7 @@ inline constexpr std::string_view kUnfinishedName = "import-unfinished.txt";
 // The Classic texts warning was shown for this data folder (warnings.hpp).
 inline constexpr std::string_view kTextsWarningName = "classic-texts-warning.shown";
 
+// What to import, where to, and the hooks of the caller.
 struct ImportOptions {
     std::filesystem::path source{};                     // game folder (or a folder above it, see find_data_root)
     std::filesystem::path data_dir{};                   // target; default_data_dir() if empty
@@ -56,6 +57,7 @@ struct ImportOptions {
     std::uint64_t* simulated_free_bytes = nullptr;
 };
 
+// One imported file as the manifest lists it.
 struct ManifestFile {
     std::string name{};
     std::uint64_t size = 0;
@@ -63,6 +65,7 @@ struct ManifestFile {
     bool known = false;  // hash occurs in the edition table
 };
 
+// The manifest: where the data came from and which files it holds.
 struct Manifest {
     std::string source{};
     std::string edition_id{};
@@ -75,6 +78,7 @@ struct Manifest {
     std::vector<ManifestFile> files{};
 };
 
+// What an import did, or would do in a dry run.
 struct ImportResult {
     Detection detection{};
     std::filesystem::path data_dir{};
@@ -113,12 +117,14 @@ struct ImportResult {
 // Throws ImportError (codes in error.hpp).
 [[nodiscard]] ImportResult import_data(const ImportOptions& options, const EditionTable& table);
 
+// Result of checking the data folder against its manifest.
 struct VerifyResult {
     std::filesystem::path data_dir{};
     Manifest manifest{};
     std::size_t ok = 0;
     std::vector<std::string> missing{};    // listed in the manifest, not in the folder
     std::vector<std::string> different{};  // size or hash differs from the manifest
+    // Every listed file is there unchanged.
     [[nodiscard]] bool passed() const noexcept { return missing.empty() && different.empty(); }
 };
 

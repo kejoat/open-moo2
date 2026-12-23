@@ -19,11 +19,13 @@
 
 namespace openmoo2::content {
 
+// The data folder's archives by name, loaded once.
 class DataFiles {
 public:
     // Lists `dir`. A folder that cannot be read or holds no archive gives error() (and every lookup fails with it).
     explicit DataFiles(std::filesystem::path dir);
 
+    // The folder, why it cannot be used ("" = it can) and how many archives it lists.
     [[nodiscard]] const std::filesystem::path& dir() const noexcept { return dir_; }
     [[nodiscard]] const std::string& error() const noexcept { return error_; }
     [[nodiscard]] std::size_t archive_count() const noexcept { return paths_.size(); }

@@ -67,6 +67,7 @@ struct GameRules {
     sim::RaceRules race{};
     sim::PicksAgainRules picks_again{};  // the race picks chosen again after technology #62
 };
+// All rules of a set with its overlays; the error names the file or value.
 [[nodiscard]] Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& root,
                                                                std::string_view base = kClassicRuleSet,
                                                                const std::vector<std::string>& overlays = {});

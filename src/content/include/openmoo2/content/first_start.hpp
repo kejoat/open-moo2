@@ -23,6 +23,7 @@ namespace openmoo2::content {
 // The same for the running program (executable_dir()).
 [[nodiscard]] std::filesystem::path portable_root();
 
+// What the data folder holds.
 enum class DataState : std::uint8_t {
     usable,     // an import manifest and game archives are there
     no_data,    // the folder does not exist or holds no archives

@@ -26,10 +26,12 @@ struct Message {
     std::vector<Message> inner{};  // sentences that go into this one as "{n}" after the plain values (see message_text)
 };
 
+// Every failure of finding, preparing and importing data.
 class ImportError : public std::runtime_error {
 public:
     ImportError(std::string code, const std::string& message, std::string key = {}, std::vector<std::string> args = {})
         : std::runtime_error(message), code_(std::move(code)), key_(std::move(key)), args_(std::move(args)) {}
+    // Stable id of the failure kind, the values of the sentence, and the sentence with both.
     [[nodiscard]] const std::string& code() const noexcept { return code_; }
     [[nodiscard]] const std::string& key() const noexcept { return key_; }  // "" = no translation, use what()
     [[nodiscard]] const std::vector<std::string>& args() const noexcept { return args_; }

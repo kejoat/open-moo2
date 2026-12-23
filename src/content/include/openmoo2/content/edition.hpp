@@ -20,6 +20,7 @@
 
 namespace openmoo2::content {
 
+// One edition the table knows.
 struct EditionProfile {
     std::string id{};             // e.g. "cd-1.31"
     std::string label{};          // human readable
@@ -50,6 +51,7 @@ struct KnownFile {
     std::uint32_t mask = 0;
 };
 
+// Everything known about the editions.
 struct EditionTable {
     std::vector<EditionProfile> profiles{};
     std::vector<KnownFile> files{};
@@ -65,8 +67,10 @@ enum class Match : std::uint8_t {
     incomplete,  // the files that exist match, but more than 10 % of the edition's files are missing
     unknown,     // no edition matches well enough
 };
+// The match as a word, for logs and the manifest.
 [[nodiscard]] std::string_view to_string(Match match) noexcept;
 
+// A file of the source as detect() saw it.
 struct SourceFile {
     std::string name{};  // upper case, e.g. "FONTS.LBX"
     std::filesystem::path path{};
@@ -88,15 +92,18 @@ struct DamagedFile {
     std::uint64_t size = 0;
 };
 
+// How far the source is from one edition.
 struct ProfileScore {
     std::size_t profile = 0;  // index into EditionTable::profiles
     std::size_t matching = 0;
     std::size_t different = 0;  // name known to the edition, hash differs
     std::size_t missing = 0;    // file of the edition not in the source
     std::size_t extra = 0;      // source file the edition does not have
+    // All files that are not equal; the smallest wins.
     [[nodiscard]] std::size_t distance() const noexcept { return different + missing + extra; }
 };
 
+// The result of detect() for one folder.
 struct Detection {
     std::filesystem::path data_root{};
     std::vector<SourceFile> files{};     // all *.LBX files of the folder, sorted by name
@@ -127,6 +134,7 @@ struct Detection {
 
     // Worth importing without --allow-unknown (the edition is recognised; see intact() for damaged files).
     [[nodiscard]] bool importable() const noexcept { return match == Match::exact || match == Match::close; }
+    // No file the edition needs is damaged.
     [[nodiscard]] bool intact() const noexcept { return damaged.empty(); }
 };
 
