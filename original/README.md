@@ -895,6 +895,34 @@ For a player:
 - *verified* The missile warning is on by default and also stops ships in a battle fought with AUTO, so switching it off changes how such battles end.
 - *verified* The order chosen in the colonies list stays until the program ends.
 
+### Buttons, keys and dialogs of a battle (#252, 2026-12-23, 1.31 EN)
+
+*Verified* unless marked; `docs/re/input-fields.md`, `docs/re/tactical-combat-screen.md`.
+
+- All fields of the battle screen, target choice, report, bombing menu, landing scene and scan window act when the left button is LET GO, wherever it was pressed. Buttons have held pictures; lit SCAN and BOARD show the unlit picture while held.
+- Options panel: OPTIONS and SELF DESTRUCT have held pictures, the five switches none.
+- AUTO on: one field over the whole screen, no key.
+- Move grid is filled once more, boarding mode off, after a message window (raid, capture, refused second boarding). Repaired.
+- Boarding mode refused (second boarding in a turn): BOARD stays unlit and a click on an enemy fires.
+- Bombing menu: 110x26 at x 373, from y 334 up, 25 apart; keys Escape, B, I; while bombs fall H, A.
+- Ground combat: a press during the fight decides it; its release after a pass leaves.
+- Open: text under the pointer stands still while CLOSE of the target window is held (ours goes on).
+- Bombing menu after the colony is wiped out: CANCEL only, its icons gone, the bombs still listed. Ours equal (5 pictures).
+- Colony send box: CANCEL lights up while held, below the colonists in hand; ours covered them. Repaired, 6 pictures equal.
+- YES/NO of a question light up while held (self-destruct, war, scrap); RELOCATE, POOL, DISMISS do not.
+- A press on the map that slides onto DONE lights DONE and clicks it; the boarding slider let go on RAID starts the raid. Classic the same, Remake neither.
+- Battle questions use the map group's text colour.
+
+For a player:
+
+- (verified) A button counts when you let go. Pressed the wrong one? Move off it and let go beside it.
+- (verified) One boarding per ship and turn. After it a click on an enemy fires instead of boarding.
+- (verified) At most half of the marines (rounded up) can be sent.
+- (verified) Right click on empty space turns the ship towards it; turning costs movement.
+- (verified) A click anywhere stops AUTO.
+- (verified) During ground combat a click ends the show at once. (hypothesis) The result is the same as after watching it.
+- (verified) Escape closes the boarding window without sending anybody; BOARD stays lit.
+
 ## Random events (#109, [`docs/re/events.md`](../docs/re/events.md))
 
 *Verified 2026-12-15:* event creation, the per-turn effects, the victim/colony/star/ship pickers, the event-luck roll, the

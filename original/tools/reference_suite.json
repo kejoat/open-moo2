@@ -1301,6 +1301,17 @@
     "OPENMOO2_OPTIONS_CASES": "refs:ui-tactical/options-cases.txt"
     }
    },
+  {
+   "id": "ui-tactical-options-de",
+   "why": "held buttons of the battle panel with the German data (#252)",
+   "tests": [
+    "tactical options*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_OPTIONS_CASES": "refs:ui-tactical/options-cases-de.txt"
+   }
+  },
    {
    "id": "ui-tactical-de",
    "why": "the same with the German data (#272)",
