@@ -36,7 +36,7 @@ namespace openmoo2::ui {
 // The research readout of the right panel (the fifth box) that opens the research box.
 inline constexpr render::Rect kResearchReadout = kValueBoxes[static_cast<std::size_t>(ValueBox::research)];
 
-// Layout of the Classic galaxy map (640x480). On a wider canvas the map window is MapLayout::area() and the buttons
+// Layout of the Classic galaxy map (640x480). On a larger canvas the map window is MapLayout::area() and the buttons
 // below are where MapLayout::place() puts them.
 inline constexpr std::int32_t kMapOrigin = 21;  // screen x and y of the view's top-left galaxy corner
 // The buttons of the map: the original's own mouse fields, read from its running program (2026-12-22, English and
@@ -95,8 +95,8 @@ struct MapViewport {
                                       const MapLayout& layout) const noexcept;
     // What the original shows after loading a save: the whole galaxy (verified 2026-12-13).
     [[nodiscard]] static MapViewport whole_galaxy(std::uint16_t max_scale, std::int16_t zoom_cap) noexcept;
-    // Size step of star sprites and nebula pictures, 0 (largest) .. 3: the scale's step (10, 15, 20, other -> 0..3),
-    // at most the zoom cap.
+    // Size step of star sprites and nebula pictures, 0 (largest) .. 3: the scale's step (up to 10, 15, 20, more ->
+    // 0..3), at most the zoom cap.
     [[nodiscard]] std::size_t sprite_step() const noexcept;
     // Screen pixel of a galaxy coordinate: (g - view) * 10 / scale + 21 per axis, with the original's 16-bit wrap and
     // truncation toward zero.
@@ -185,8 +185,8 @@ struct StarDistance {
     bool blocked = false;  // by a black hole: the text is red
 };
 
-// A surface of more than 640 columns shows a wider map window (MapLayout); `wide_frame` is then the continued frame
-// picture for that width (null = it is made anew for this drawing).
+// A surface larger than 640x480 shows a larger map window (MapLayout); `wide_frame` is then the continued frame
+// picture for that size (null = it is made anew for this drawing).
 // Returns the style of the last text of the right panel (draw_map_values).
 render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
                                   const MapViewport& viewport, const Parallax& parallax = {},
@@ -199,7 +199,7 @@ public:
     GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std::shared_ptr<const GalaxyMapArt> art);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "galaxy-map"; }
-    [[nodiscard]] ScreenHelp help() const override { return help::galaxy_map(canvas_width()); }
+    [[nodiscard]] ScreenHelp help() const override { return help::galaxy_map({canvas_width(), canvas_height()}); }
     // Escape closes the map (and so ends the read-only game); a left click logs the galaxy point under the mouse.
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] bool ends_turn_at(render::Point at) const override;
@@ -213,6 +213,7 @@ public:
     void tick_below(std::optional<render::Point> pointer) override;
     void draw(Surface& surface) override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kMapLargestCanvas; }
 
     // Remake: zoom and scroll (docs/design/widescreen.md). The app owns the camera, so it outlives this screen (a turn
     // end makes a new one); it must live as long as the screen. Null = the whole galaxy, always.
@@ -434,7 +435,7 @@ private:
     MapNavigator navigator_{};
     MapLayout map_layout_{};
     std::optional<WideFrame> wide_frame_{};
-    std::array<render::Sprite, kMapButtons> wide_pressed_{};  // the pressed buttons of a widened frame
+    std::array<render::Sprite, kMapButtons> wide_pressed_{};  // the pressed buttons of a continued frame
     IconHit icon_hit_{};
     ValuesSource values_source_{};
     std::function<void(GalaxyMapScreen&)> refresh_{};
@@ -469,6 +470,7 @@ private:
     TurnDemand turn_demand_{};
     sim::GalaxyView view_;
     MapViewport viewport_;
+    std::uint16_t saved_scale_ = 0;  // MapViewport::whole_scale as the save has it
     Parallax parallax_{};
     const OverlaySettings* overlay_settings_ = nullptr;
     const bool* relocation_lines_ = nullptr;

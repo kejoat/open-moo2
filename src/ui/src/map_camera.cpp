@@ -3,6 +3,7 @@
 #include "openmoo2/ui/map_camera.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 
 #include "openmoo2/core/log.hpp"
@@ -40,16 +41,49 @@ MapCamera at_corner(render::Point corner, std::uint16_t scale, const MapExtent& 
     return {.scale = scale, .middle = {kept.x + w / 2, kept.y + h / 2}};
 }
 
+constexpr std::array<std::uint16_t, 4> kMapScales{10, 15, 20, 30};  // the original's
+
+// The scale at which a galaxy of this size fits into the window, rounded up.
+std::int32_t fitting_scale(const MapExtent& extent, render::Size window) noexcept {
+    return std::max((extent.width * 10 + window.w - 1) / window.w, (extent.height * 10 + window.h - 1) / window.h);
+}
+
+std::uint16_t saved_scale_of(const MapExtent& extent) noexcept {
+    return extent.saved_scale != 0 ? extent.saved_scale : extent.whole_scale;
+}
+
+// Pixels the whole galaxy of the original's shape takes: the original's window at the scale of the save.
+render::Size whole_size(const MapExtent& extent, std::uint16_t scale) noexcept {
+    const render::Size window = window_size(MapLayout{});
+    const std::int32_t saved = saved_scale_of(extent);
+    return {window.w * saved / scale, window.h * saved / scale};
+}
+
 }  // namespace
 
-// The scale at which everything fits, rounded up.
+// The scale at which everything fits.
 std::uint16_t whole_scale_for(const MapExtent& extent, const MapLayout& layout) noexcept {
-    if (!sim::wide_galaxy(extent.width, extent.height)) {
-        return extent.whole_scale;
-    }
     const render::Size px = window_size(layout);
-    return static_cast<std::uint16_t>(
-        std::max((extent.width * 10 + px.w - 1) / px.w, (extent.height * 10 + px.h - 1) / px.h));
+    if (sim::wide_galaxy(extent.width, extent.height)) {
+        // More rows never bring it closer than the original's closest scale: its pictures have no larger size.
+        const std::int32_t at_480 = fitting_scale(extent, window_size(MapLayout::for_width(layout.width)));
+        return static_cast<std::uint16_t>(
+            std::max(fitting_scale(extent, px), std::min<std::int32_t>(at_480, kMapScales.front())));
+    }
+    const std::uint16_t saved = saved_scale_of(extent);
+    if (layout.extra_rows() == 0) {
+        return saved;
+    }
+    for (const std::uint16_t s : kMapScales) {
+        if (s >= saved) {
+            break;
+        }
+        const render::Size whole = whole_size(extent, s);
+        if (whole.w <= px.w && whole.h <= px.h && fitting_scale(extent, px) <= s) {
+            return s;
+        }
+    }
+    return saved;
 }
 
 std::uint16_t scale_of(const MapCamera& camera, const MapExtent& extent) noexcept {
@@ -61,18 +95,22 @@ std::uint16_t scale_of(const MapCamera& camera, const MapExtent& extent) noexcep
 // The galaxy position at the map window's corner.
 render::Point view_corner(const MapCamera& camera, const MapExtent& extent, const MapLayout& layout) noexcept {
     const std::uint16_t scale = scale_of(camera, extent);
+    const render::Size px = window_size(layout);
     if (scale == extent.whole_scale && !sim::wide_galaxy(extent.width, extent.height)) {
-        // The whole galaxy fills the original's window: only the extra width is shared out. (Not from the extent, so a
-        // save with unusual values looks the same as ever at 640 columns.)
+        // The whole galaxy fills the original's window: only the extra size is shared out. (Not from the extent, so a
+        // save with unusual values looks the same as ever at 640x480.)
         // Moved by a number of pixels that is a whole number of galaxy units, so every star and icon keeps its exact
         // distance to the others (rounding included).
-        std::int32_t pixels = layout.extra() / 2;
-        while (pixels * scale % 10 != 0) {
-            --pixels;
-        }
-        return {-units(pixels, scale), 0};
+        const render::Size whole = whole_size(extent, scale);
+        const auto start = [scale](std::int32_t room) {
+            std::int32_t pixels = std::max(room, 0) / 2;
+            while (pixels * scale % 10 != 0) {
+                --pixels;
+            }
+            return -units(pixels, scale);
+        };
+        return {start(px.w - whole.w), start(px.h - whole.h)};
     }
-    const render::Size px = window_size(layout);
     return {corner_on_axis(camera.middle.x, units(px.w, scale), extent.width),
             corner_on_axis(camera.middle.y, units(px.h, scale), extent.height)};
 }
@@ -80,7 +118,7 @@ render::Point view_corner(const MapCamera& camera, const MapExtent& extent, cons
 // The zoom steps up to the whole galaxy.
 std::vector<std::uint16_t> map_scales(std::uint16_t whole_scale) {
     std::vector<std::uint16_t> out;
-    for (const std::uint16_t s : {std::uint16_t{10}, std::uint16_t{15}, std::uint16_t{20}, std::uint16_t{30}}) {
+    for (const std::uint16_t s : kMapScales) {
         if (s < whole_scale) {
             out.push_back(s);
         }

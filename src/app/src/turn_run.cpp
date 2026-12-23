@@ -395,10 +395,10 @@ public:
         worker_.reset();
         return next_map(session_, name_, err, true);
     }
-    // The map behind a dialog follows the width of the canvas, like the map of the turn.
+    // The map behind a dialog follows the size of the canvas, like the map of the turn.
     [[nodiscard]] bool wide() const noexcept override { return !backdrop_ || backdrop_->wide(); }
     [[nodiscard]] render::Size largest_canvas() const noexcept override {
-        return backdrop_ ? backdrop_->largest_canvas() : Screen::largest_canvas();
+        return backdrop_ ? backdrop_->largest_canvas() : ui::kMapLargestCanvas;
     }
     void draw(ui::Surface& surface) override {
         if (backdrop_) {

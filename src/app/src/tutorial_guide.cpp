@@ -194,7 +194,7 @@ std::optional<render::Rect> TutorialGuide::frame(TutorialPlace place, render::Si
         }
         return std::nullopt;
     }
-    auto rect = ui::tutorial_place_rect(place, top->wide() ? picture.w : ui::kScreenSize.w);
+    auto rect = ui::tutorial_place_rect(place, top->wide() ? picture : ui::kScreenSize);
     if (rect && !top->wide()) {
         rect->x += top->frame_x();
         rect->y += top->frame_y();
@@ -214,7 +214,7 @@ ui::TutorialKeep TutorialGuide::keep_free(render::Size picture) const {
     } else if (const auto* races = dynamic_cast<const ui::RacesScreen*>(top)) {
         live.rows = races->view().rows.size();
     }
-    return ui::tutorial_keep_free(top->name(), live, picture.w);
+    return ui::tutorial_keep_free(top->name(), live, picture);
 }
 
 // The box to show now: the offer on the main menu, else the current step.

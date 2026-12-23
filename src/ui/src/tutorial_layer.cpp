@@ -160,18 +160,20 @@ std::optional<TutorialLayout> tutorial_layout(const std::optional<render::Rect>&
     return std::nullopt;
 }
 
-TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& live, std::int32_t width) {
+TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& live, render::Size picture) {
+    const std::int32_t width = picture.w;
     TutorialKeep keep;
     const auto rows = static_cast<std::int32_t>(live.rows);
     if (screen == "main-menu") {
         keep.box.push_back({kMenuButtonX - 4 + MainMenuPlaces::for_width(width).menu_x(), kMenuButtonY.front() - 3, 170,
                             kMenuButtonY.back() - kMenuButtonY.front() + 23});
     } else if (screen == "galaxy-map" || screen == "fleet-panel") {
-        const MapLayout map = MapLayout::for_width(width);
+        const MapLayout map = MapLayout::for_canvas(picture);
+        const std::int32_t bar = map.place(kColoniesButton).y - 4;
         keep.box.push_back(map.place(kGameButton));
-        keep.box.push_back({0, kColoniesButton.y - 4, width, kScreenSize.h - kColoniesButton.y + 4});
+        keep.box.push_back({0, bar, width, map.height - bar});
         const std::int32_t column = map.place(kValueBoxes.front()).x - 2;  // the values at the right are buttons too
-        keep.buttons.push_back({column, 0, width - column, kColoniesButton.y - 4});
+        keep.buttons.push_back({column, 0, width - column, bar});
         if (live.fleet_box) {
             keep.box.push_back(*live.fleet_box);
         }
@@ -209,8 +211,9 @@ std::vector<std::string> tutorial_offer_labels(bool german) {
 }
 
 // The screen place a step points at.
-std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, std::int32_t width) {
-    const MapLayout map = MapLayout::for_width(width);
+std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, render::Size canvas) {
+    const std::int32_t width = canvas.w;
+    const MapLayout map = MapLayout::for_canvas(canvas);
     const ColonyPlaces colony = ColonyPlaces::for_width(width);
     switch (place) {
         case TutorialPlace::new_game:

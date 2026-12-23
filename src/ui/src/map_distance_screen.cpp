@@ -21,15 +21,16 @@ constexpr std::uint8_t kBlockedText[3] = {76, 80, 78};
 // The first star's box stays live while the second one is picked.
 std::optional<Screen::LiveBox> MapDistanceScreen::live_box() const {
     // The first star's name glows as with its box open, but the pointer marks nothing.
-    return LiveBox{.box = {0, 0, canvas_width(), kScreenSize.h}, .star = from_};
+    return LiveBox{.box = {0, 0, canvas_width(), canvas_height()}, .star = from_};
 }
 
 // Pointer shape: "from" or "to" over the map.
 int MapDistanceScreen::pointer_cursor(render::Point at) const noexcept {
     // The original's regions with the normal pointer: the top, the right panel, the buttons and the very first column
     // (of the left border only that one).
-    const render::ClipRect area = MapLayout::for_width(canvas_width()).area();
-    const bool buttons = at.x >= 11 && at.x <= area.x2 + 90 && at.y >= 434;
+    const MapLayout layout = MapLayout::for_canvas({canvas_width(), canvas_height()});
+    const render::ClipRect area = layout.area();
+    const bool buttons = at.x >= 11 && at.x <= area.x2 + 90 && at.y >= 434 + layout.extra_rows();
     if (at.y <= 21 || at.x >= area.x2 || at.x <= 0 || buttons) {
         return kPointerNormal;
     }
@@ -65,7 +66,7 @@ void MapDistanceScreen::draw(Surface& surface) {
     if (art == nullptr || !art->fonts || !from_ || !to_ || from_ == to_) {
         return;
     }
-    const render::ClipRect area = MapLayout::for_width(surface.width()).area();
+    const render::ClipRect area = MapLayout::for_canvas(surface.pixels().size()).area();
     const auto at = [&](std::size_t star) {
         const sim::StarSight& s = map_.view().stars[star];
         return map_.viewport().to_screen(s.x, s.y);

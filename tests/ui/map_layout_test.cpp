@@ -188,11 +188,11 @@ TEST_CASE("map camera: wheel, drag and arrow keys", "[ui][galaxy][wide]") {
 
 TEST_CASE("map popups: the frame moves beside the star, never at 640 columns", "[ui][galaxy][wide]") {
     for (std::int32_t x = 22; x < 528; ++x) {
-        REQUIRE(ui::map_frame_shift(640, x) == 0);
+        REQUIRE(ui::map_frame_shift({640, 480}, {x, 200}) == render::Point{});
     }
     for (const std::int32_t w : {960, 1120, 1280}) {
         for (std::int32_t x = 22; x <= 527 + w - 640; ++x) {
-            const std::int32_t left = ui::frame_left(w, ui::map_frame_shift(w, x));
+            const std::int32_t left = ui::frame_left(w, ui::map_frame_shift({w, 480}, {x, 200}).x);
             CAPTURE(w, x, left);
             REQUIRE(left >= 0);
             REQUIRE(left <= w - 640);

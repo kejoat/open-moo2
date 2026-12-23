@@ -19,8 +19,8 @@
 namespace openmoo2::app {
 namespace {
 
-// Layout of the bar and the play speeds.
-constexpr std::int32_t kBarTop = 428;
+// Layout of the bar at the bottom and the play speeds.
+constexpr std::int32_t kBarHeight = 52;
 constexpr std::int32_t kStatusDown = 6;
 constexpr std::int32_t kButtonsDown = 26;
 constexpr std::array<std::int32_t, kReplayButtons> kWidths{104, 46, 40, 40, 46, 88, 132, 90};
@@ -29,15 +29,15 @@ constexpr ui::TextLook kStatus{.font = 2, .shade = {0, 14, 0}, .body = {30, 54, 
 constexpr std::array<int, kReplaySpeeds> kSpeedTicksTenths{15, 5, 1};  // a turn every 1.5 s, 0.5 s, 0.1 s
 
 // The buttons in a centred row.
-std::vector<render::Rect> rects(std::int32_t canvas) {
+std::vector<render::Rect> rects(render::Size canvas) {
     std::int32_t total = -kGap;
     for (const std::int32_t w : kWidths) {
         total += w + kGap;
     }
     std::vector<render::Rect> out;
-    std::int32_t x = (canvas - total) / 2;
+    std::int32_t x = (canvas.w - total) / 2;
     for (const std::int32_t w : kWidths) {
-        out.push_back({x, kBarTop + kButtonsDown, w, ui::kMetalButtonHeight});
+        out.push_back({x, canvas.h - kBarHeight + kButtonsDown, w, ui::kMetalButtonHeight});
         x += w + kGap;
     }
     return out;
@@ -74,7 +74,7 @@ ui::Transition open_replay(Session& session) {
 
 ReplayScreen::ReplayScreen(std::unique_ptr<ReplayPlayer> player, std::shared_ptr<const ui::MetalArt> art,
                            std::uint16_t viewer)
-    : player_(std::move(player)), art_(std::move(art)), view_(viewer), row_(rects(ui::kScreenSize.w)) {
+    : player_(std::move(player)), art_(std::move(art)), view_(viewer), row_(rects(ui::kScreenSize)) {
     refresh();
 }
 
@@ -91,7 +91,7 @@ Expected<std::unique_ptr<ReplayScreen>, std::string> ReplayScreen::open(const Se
 }
 
 void ReplayScreen::canvas_changed() {
-    row_ = ui::ButtonRow(rects(canvas_width()));
+    row_ = ui::ButtonRow(rects({canvas_width(), canvas_height()}));
     refresh();
 }
 
@@ -306,9 +306,10 @@ void ReplayScreen::draw(ui::Surface& surface) {
     }
     ui::NativePainter painter(surface, art_->palette, art_->fonts.get());
     const std::int32_t width = canvas_width();
-    surface.pixels().fill_rect({0, kBarTop, width, ui::kScreenSize.h - kBarTop}, painter.colour({0, 3, 4}));
-    surface.pixels().fill_rect({0, kBarTop, width, 1}, painter.colour({0, 30, 0}));
-    painter.text(kStatus, {width / 2, kBarTop + kStatusDown}, status(), ui::TextPlace::centre);
+    const std::int32_t top = canvas_height() - kBarHeight;
+    surface.pixels().fill_rect({0, top, width, kBarHeight}, painter.colour({0, 3, 4}));
+    surface.pixels().fill_rect({0, top, width, 1}, painter.colour({0, 30, 0}));
+    painter.text(kStatus, {width / 2, top + kStatusDown}, status(), ui::TextPlace::centre);
     for (std::size_t i = 0; i < kReplayButtons; ++i) {
         const render::Rect r = row_.rect(i);
         ui::draw_socket(painter, *art_, r);

@@ -92,8 +92,8 @@ std::string production_line(const sim::ColonyView& view, std::size_t kind, Langu
 }
 
 // The tooltip of a value box of the map's right panel.
-std::string map_panel_tooltip(render::Point at, std::int32_t width, const sim::MapValues& v, Language language) {
-    const MapLayout layout = MapLayout::for_width(width);
+std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::MapValues& v, Language language) {
+    const MapLayout layout = MapLayout::for_canvas(canvas);
     const auto box = std::ranges::find_if(kValueBoxes, [&](render::Rect r) { return layout.place(r).contains(at); });
     if (box == kValueBoxes.end()) {
         return {};

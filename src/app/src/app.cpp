@@ -934,15 +934,16 @@ ui::Transition settle_from_panel(Session& session, const std::string& name, ui::
                                  const std::vector<std::uint16_t>& fleet);
 }  // namespace
 
-// Where the 640 column frame of a popup about the map point `at` goes on a wide canvas, and the point inside it.
+// Where the 640x480 frame of a popup about the map point `at` goes on a larger canvas, and the point inside it.
 struct MapPopupPlace {
-    std::int32_t shift = 0;
+    render::Point shift{};
     render::Point anchor{};
 };
-// A popup near an edge of a wide canvas is shifted to stay on it.
+// A popup near an edge of a larger canvas is shifted to stay on it.
 static MapPopupPlace map_popup_place(const ui::GalaxyMapScreen& map, render::Point at) noexcept {
-    const std::int32_t shift = ui::map_frame_shift(map.canvas_width(), at.x);
-    return {shift, {at.x - ui::frame_left(map.canvas_width(), shift), at.y - ui::frame_top(map.canvas_height(), 0)}};
+    const render::Size canvas{map.canvas_width(), map.canvas_height()};
+    const render::Point shift = ui::map_frame_shift(canvas, at);
+    return {shift, {at.x - ui::frame_left(canvas.w, shift.x), at.y - ui::frame_top(canvas.h, shift.y)}};
 }
 
 // The galaxy map of the loaded save with all its handlers: what each button of the map opens.
@@ -992,7 +993,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         const MapPopupPlace place = map_popup_place(*galaxy, at);
         ui::Transition t = star_popup(session, star, ui::popup_origin(place.anchor), {});
         if (t.next) {
-            t.next->set_frame_shift(place.shift);
+            t.next->set_frame_shift(place.shift.x, place.shift.y);
         }
         if (auto* box = dynamic_cast<ui::StarSystemPopup*>(t.next.get())) {
             box->set_map_hooks(
@@ -1027,9 +1028,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             return panel;
         }
         const render::Rect box = opened->layout().box;
-        const std::int32_t shift = map_popup_place(galaxy, anchor).shift;
-        const render::Point from{at->x + 3 - ui::frame_left(galaxy.canvas_width(), shift),
-                                 at->y + 3 - ui::frame_top(galaxy.canvas_height(), 0)};
+        const render::Point shift = map_popup_place(galaxy, anchor).shift;
+        const render::Point from{at->x + 3 - ui::frame_left(galaxy.canvas_width(), shift.x),
+                                 at->y + 3 - ui::frame_top(galaxy.canvas_height(), shift.y)};
         return grow_open(session, from, box, std::move(panel), shift);
     });
     if (session.game_menu) {
@@ -1572,7 +1573,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     };
     const MapPopupPlace place = map_popup_place(map, anchor);
     auto panel = std::make_unique<ui::FleetPanel>(std::move(*view), std::move(*art), place.anchor, std::move(hooks));
-    panel->set_frame_shift(place.shift);
+    panel->set_frame_shift(place.shift.x, place.shift.y);
     if (!session.options.auto_select_ships) {
         panel->clear_marks();
     }

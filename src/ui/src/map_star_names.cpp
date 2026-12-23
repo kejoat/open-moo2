@@ -185,7 +185,7 @@ void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::Galaxy
     // In the whole galaxy view a name that would leave the window sticks to its left or right border. There the
     // original skips the spacing of zero-width glyphs (issue #92; inside it does not).
     const bool whole = viewport.scale == viewport.whole_scale;
-    const render::ClipRect area = MapLayout::for_width(surface.width()).area();
+    const render::ClipRect area = MapLayout::for_canvas(surface.pixels().size()).area();
     if (whole && left < area.x1) {
         left = area.x1;
         style.zero_width_no_advance = true;
@@ -227,7 +227,7 @@ void draw_flux_label(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     constexpr std::uint8_t kDark = 73;
     constexpr std::uint8_t kRed = 76;
     constexpr std::int32_t kTextTop = 24;
-    const std::int32_t right = MapLayout::for_width(surface.width()).area().x2 - 1;
+    const std::int32_t right = MapLayout::for_canvas(surface.pixels().size()).area().x2 - 1;
     const auto glow = static_cast<std::uint8_t>(pulse * 5 / 9);
     render::TextStyle style;
     style.font = 3;

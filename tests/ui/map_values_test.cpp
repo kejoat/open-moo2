@@ -74,7 +74,7 @@ int count(const ui::Surface& s, render::Rect area, std::uint8_t colour) {
 }
 
 // The readouts drawn on an empty canvas.
-ui::Surface drawn(const sim::MapValues& v, std::uint8_t pulse = 0, std::int32_t shift = 0) {
+ui::Surface drawn(const sim::MapValues& v, std::uint8_t pulse = 0, render::Point shift = {}) {
     ui::Surface s;
     s.fill(0);
     ui::draw_map_values(s, block_fonts(), words(), v, pulse, shift);
@@ -148,7 +148,7 @@ TEST_CASE("map values: every box gets its lines, negative numbers are red", "[ui
     // The glow adds up to four steps to the colour.
     CHECK(count(drawn(v, 8), food, kRed + 4) == count(s, food, kRed));
     // A wider canvas moves everything.
-    CHECK(count(drawn(v, 0, -100), {445, 250, 69, 17}, kRed) == count(s, food, kRed));
+    CHECK(count(drawn(v, 0, {-100, 0}), {445, 250, 69, 17}, kRed) == count(s, food, kRed));
 }
 
 TEST_CASE("map values: the research box shows what the choice allows", "[ui][galaxy][values]") {
