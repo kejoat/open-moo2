@@ -767,9 +767,9 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
     }
 
     MapMarks marks = viewport.marks;
-    const std::vector<StarSigns> signs =
-        access_signs() ? layout_map_signs(surface.pixels().size(), art, view, viewport, fleet_boxes(art, view, viewport))
-                       : std::vector<StarSigns>{};
+    const std::vector<StarSigns> signs = access_signs() ? layout_map_signs(surface.pixels().size(), art, view, viewport,
+                                                                           fleet_boxes(art, view, viewport))
+                                                        : std::vector<StarSigns>{};
     const auto marked_name = [&](std::optional<std::size_t> star) {
         if (star && has_map_name(view, *star)) {
             draw_star_name(surface, art, view, viewport, *star, signs,
