@@ -10,8 +10,8 @@
 namespace openmoo2::sim {
 namespace {
 
-// Name, description and the three steps of each option; the step without an id is the original.
-constexpr std::array<GalaxySetting, 8> kSettings{{
+// Name, description and the steps of each option; the step without an id is the original.
+constexpr std::array<GalaxySetting, 10> kSettings{{
     {"Planets per star",
      "Planeten je Stern",
      "How many planets, gas giants and asteroid belts a star system tends to have.",
@@ -68,13 +68,29 @@ constexpr std::array<GalaxySetting, 8> kSettings{{
      {{{"opt.galaxy.closer_homes", "Closer", "Näher"},
        {"", "Original", "Original"},
        {"opt.galaxy.farther_homes", "Farther", "Weiter"}}}},
+    {"Number of stars",
+     "Anzahl der Sterne",
+     "How many stars the chosen galaxy size has. The map grows with them, so they stand as far apart as before.",
+     "Wie viele Sterne die gewählte Galaxiegröße hat. Die Karte wächst mit, ihre Abstände bleiben also gleich.",
+     {{{"", "Original", "Original"},
+       {"opt.galaxy.half_more_stars", "1.5 times", "1,5-fach"},
+       {"opt.galaxy.double_stars", "Twice", "Doppelt"},
+       {"opt.galaxy.triple_stars", "3 times", "Dreifach"}}},
+     4},
+    {"Shape",
+     "Form",
+     "Wide: the same stars and distances on a map a fifth wider and a sixth lower. All of it fills a wide window.",
+     "Breit: gleiche Sterne und Abstände, die Karte ist ein Fünftel breiter und ein Sechstel niedriger. So füllt sie "
+     "ein breites Fenster.",
+     {{{"", "Original", "Original"}, {"opt.galaxy.wide", "Wide", "Breit"}}},
+     2},
 }};
 
 }  // namespace
 
 // Index of the original's step.
 std::size_t GalaxySetting::original() const noexcept {
-    for (std::size_t i = 0; i < steps.size(); ++i) {
+    for (std::size_t i = 0; i < count; ++i) {
         if (steps[i].id.empty()) {
             return i;
         }
@@ -100,7 +116,7 @@ const GalaxySetting* galaxy_setting_of(std::string_view id) noexcept {
 
 // The step the enabled ids select.
 std::size_t galaxy_setting_step(const GalaxySetting& setting, const std::vector<std::string>& enabled) noexcept {
-    for (std::size_t i = 0; i < setting.steps.size(); ++i) {
+    for (std::size_t i = 0; i < setting.count; ++i) {
         const std::string_view id = setting.steps[i].id;
         if (!id.empty() && std::find(enabled.begin(), enabled.end(), id) != enabled.end()) {
             return i;
@@ -112,7 +128,7 @@ std::size_t galaxy_setting_step(const GalaxySetting& setting, const std::vector<
 // Selects a step: replaces the option's ids and keeps the list sorted.
 void set_galaxy_setting(std::vector<std::string>& enabled, const GalaxySetting& setting, std::size_t step) {
     std::erase_if(enabled, [&](const std::string& id) { return galaxy_setting_of(id) == &setting; });
-    if (step < setting.steps.size() && !setting.steps[step].id.empty()) {
+    if (step < setting.count && !setting.steps[step].id.empty()) {
         enabled.emplace_back(setting.steps[step].id);
         std::sort(enabled.begin(), enabled.end());
     }

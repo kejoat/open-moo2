@@ -14,10 +14,9 @@ namespace {
 // Places of the rows, steps, buttons and help text.
 constexpr std::int32_t kNameX = 58;
 constexpr std::int32_t kStepX = 232;
-constexpr std::int32_t kStepPitch = 122;
-constexpr std::int32_t kStepWidth = 118;
+constexpr std::int32_t kStepsWidth = 366;  // a row's steps share it: three as wide as 122 pixels, four narrower
 constexpr std::int32_t kRowTop = 56;
-constexpr std::int32_t kRowPitch = 34;
+constexpr std::int32_t kRowPitch = 28;
 constexpr std::int32_t kRowHeight = 18;
 constexpr std::int32_t kLabelOffset = 20;
 constexpr std::int32_t kHelpTop = 343;
@@ -37,12 +36,14 @@ constexpr Bilingual kAccept{"Accept", "Weiter"};
 
 // Rectangles of a setting's row, a step and a button.
 render::Rect galaxy_row_rect(std::size_t setting) noexcept {
-    return {kNameX - 2, kRowTop + static_cast<std::int32_t>(setting) * kRowPitch, kStepX + 3 * kStepPitch - kNameX,
+    return {kNameX - 2, kRowTop + static_cast<std::int32_t>(setting) * kRowPitch, kStepX + kStepsWidth - kNameX,
             kRowHeight};
 }
 render::Rect galaxy_step_rect(std::size_t setting, std::size_t step) noexcept {
-    return {kStepX - 2 + static_cast<std::int32_t>(step) * kStepPitch,
-            kRowTop + static_cast<std::int32_t>(setting) * kRowPitch, kStepWidth, kRowHeight};
+    const auto count = static_cast<std::int32_t>(std::max<std::size_t>(sim::galaxy_settings()[setting].count, 3));
+    const std::int32_t pitch = kStepsWidth / count;
+    return {kStepX - 2 + static_cast<std::int32_t>(step) * pitch,
+            kRowTop + static_cast<std::int32_t>(setting) * kRowPitch, pitch - 4, kRowHeight};
 }
 render::Rect galaxy_button_rect(std::size_t index) noexcept {
     return index == 1 ? console_middle_button() : rules_button_rect(index == 0 ? 0 : 1);
@@ -71,7 +72,7 @@ GalaxySettingsScreen::GalaxySettingsScreen(std::shared_ptr<const ConsoleArt> art
 // Chooses a step of one setting.
 void GalaxySettingsScreen::set_step(std::size_t setting, std::size_t step) {
     const auto settings = sim::galaxy_settings();
-    if (setting < settings.size() && step < sim::kGalaxySettingSteps) {
+    if (setting < settings.size() && step < settings[setting].count) {
         sim::set_galaxy_setting(enabled_, settings[setting], step);
         OPENMOO2_LOG_DEBUG("ui", "galaxy settings: setting {} step {}", setting, step);
         cursor_ = setting;
@@ -89,7 +90,7 @@ void GalaxySettingsScreen::reset() {
 // The step or row under a point.
 std::optional<GalaxySettingsScreen::Place> GalaxySettingsScreen::place_at(render::Point p) const noexcept {
     for (std::size_t s = 0; s < sim::galaxy_settings().size(); ++s) {
-        for (std::size_t k = 0; k < sim::kGalaxySettingSteps; ++k) {
+        for (std::size_t k = 0; k < sim::galaxy_settings()[s].count; ++k) {
             if (galaxy_step_rect(s, k).contains(p)) {
                 return Place{s, k};
             }
@@ -144,10 +145,10 @@ Transition GalaxySettingsScreen::key(const InputEvent& e) {
             set_step(cursor_, step == 0 ? 0 : step - 1);
             break;
         case Key::right:
-            set_step(cursor_, std::min(step + 1, sim::kGalaxySettingSteps - 1));
+            set_step(cursor_, std::min(step + 1, settings[cursor_].count - 1));
             break;
         case Key::space:
-            set_step(cursor_, (step + 1) % sim::kGalaxySettingSteps);
+            set_step(cursor_, (step + 1) % settings[cursor_].count);
             break;
         case Key::home:
             reset();
@@ -229,7 +230,7 @@ void GalaxySettingsScreen::draw(Surface& surface) {
         painter.text(rules_option_look(art.palette, true, s == cursor_), {kNameX, y},
                      de ? settings[s].name_de : settings[s].name_en);
         const std::size_t chosen = sim::galaxy_setting_step(settings[s], enabled_);
-        for (std::size_t k = 0; k < sim::kGalaxySettingSteps; ++k) {
+        for (std::size_t k = 0; k < settings[s].count; ++k) {
             const render::Point box{galaxy_step_rect(s, k).x + 2, y};
             painter.image(art.boxes[k == chosen ? 1 : 0], box);
             painter.text(rules_option_look(art.palette, k == chosen, false), {box.x + kLabelOffset, y},
