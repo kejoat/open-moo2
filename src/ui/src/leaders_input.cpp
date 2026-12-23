@@ -469,7 +469,17 @@ render::Rect shifted(render::Rect r, std::int32_t dx) noexcept {
 }  // namespace
 
 std::vector<HeldButton> LeadersScreen::held_buttons() const {
-    enum Picture : std::uint8_t { up, down, prev, next, hire, pool, dismiss, back, cancel };  // LeadersArt::pressed
+    enum Picture : std::uint8_t {
+        up,
+        down,
+        prev,
+        next,
+        hire_offer,
+        to_pool,
+        dismiss,
+        back,
+        cancel
+    };  // LeadersArt::pressed
     const std::int32_t left = layout_.rows_growth;
     const std::int32_t right = layout_.extra();
     std::vector<HeldButton> out;
@@ -492,7 +502,7 @@ std::vector<HeldButton> LeadersScreen::held_buttons() const {
         out.push_back({.field = {kLeaderPoolAt.x + left, kLeaderPoolAt.y, 75, 28}});
         out.push_back({.field = {kLeaderDismissAt.x + left, kLeaderDismissAt.y, 75, 28}});
         if (view_.offer_waiting[page()]) {
-            add(hire, kLeaderHireAt, left);
+            add(hire_offer, kLeaderHireAt, left);
         }
     }
     if (state_.mode != LeadersMode::none) {

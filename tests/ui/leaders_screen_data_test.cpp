@@ -76,6 +76,34 @@ render::Point parse_point(const std::string& text) {
     return {std::stoi(text.substr(0, comma)), std::stoi(text.substr(comma + 1))};
 }
 
+// The slider of the ship page's grid. The captures with a click there and a pointer further on are drags: the button
+// stayed down, so it is let go only before the next click.
+constexpr render::Rect kGridSlider{608, 50, 20, 115};
+
+// The original draws the course of a foreign fleet when the viewer's bit in the star's byte +0x38 is set or an outpost
+// is there; the remake looks at the colonies (docs/re/galaxy-map.md "Movement lines"). Both are the same in every save
+// the game wrote, but some captures are of edited saves with colonies and without the bits: there the lines go.
+void drop_unmarked_courses(sim::LeadersView& view, const std::vector<std::uint8_t>& save, std::uint8_t viewer) {
+    const auto word_at = [&](std::size_t at) { return static_cast<std::size_t>(save.at(at) | (save.at(at + 1) << 8)); };
+    const auto outpost_at = [&](std::size_t star) {
+        for (std::size_t c = 0; c < 250; ++c) {
+            const std::size_t colony = 0x25D + c * 0x169;
+            const std::size_t planet = word_at(colony + 2);
+            if (save.at(colony) < 8 && save.at(colony + 6) != 0 && planet < 360 &&
+                save.at(0x162E9 + planet * 0x11 + 2) == star) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (sim::FleetSight& f : view.fleets.icons) {
+        if (f.owner != viewer && f.line_to != sim::kNoStar &&
+            ((save.at(0x17AD3 + f.line_to * std::size_t{0x71} + 0x38) >> viewer) & 1) == 0 && !outpost_at(f.line_to)) {
+            f.line_to = sim::kNoStar;
+        }
+    }
+}
+
 }  // namespace
 
 TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (needs MOO2_LBX_DIR)",
@@ -107,6 +135,7 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         std::optional<std::int16_t> star;
         std::optional<ui::LeaderOfferState> offer;
         bool search = false;
+        bool held = false;                   // the button is still down on the slider
         std::uint32_t search_frames = 1600;  // frames=N: how many counter values the search tries (default 1600)
         while (words >> word) {
             ui::InputEvent e;
@@ -123,12 +152,21 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
             } else if (word.rfind("click=", 0) == 0 || word.rfind("rclick=", 0) == 0) {
                 e.type = ui::InputEvent::Type::mouse_move;
                 e.pos = parse_point(word.substr(word.find('=') + 1));
+                if (held) {
+                    ui::InputEvent up = steps.back();
+                    up.type = ui::InputEvent::Type::mouse_up;
+                    up.button = ui::MouseButton::left;
+                    steps.push_back(up);
+                }
                 steps.push_back(e);
                 e.type = ui::InputEvent::Type::mouse_down;
                 e.button = word[0] == 'r' ? ui::MouseButton::right : ui::MouseButton::left;
                 steps.push_back(e);
-                e.type = ui::InputEvent::Type::mouse_up;
-                steps.push_back(e);
+                held = kGridSlider.contains(e.pos);
+                if (!held) {
+                    e.type = ui::InputEvent::Type::mouse_up;
+                    steps.push_back(e);
+                }
             } else if (word.rfind("star=", 0) == 0) {
                 star = static_cast<std::int16_t>(std::stoi(word.substr(5)));
             } else if (word.rfind("offer=", 0) == 0) {
@@ -167,6 +205,9 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         REQUIRE(block);
         auto view = save::to_leaders_view_after(*save, block->current_player, rules.turn, {}, save_path);
         REQUIRE(view);
+        std::ifstream raw_file(content::from_utf8(save_path), std::ios::binary);
+        const std::vector<std::uint8_t> raw{std::istreambuf_iterator<char>(raw_file), {}};
+        drop_unmarked_courses(*view, raw, static_cast<std::uint8_t>(block->current_player));
         auto art = ui::load_leaders_art(assets, *view, rules.leaders);
         REQUIRE(art);
         ui::ScreenStack stack;
@@ -176,6 +217,9 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         host.assets = &assets;
         host.preview = [&](const std::vector<sim::LeaderStep>& done) -> std::optional<sim::LeadersView> {
             auto next = save::to_leaders_view_after(*save, block->current_player, rules.turn, done, save_path);
+            if (next) {
+                drop_unmarked_courses(*next, raw, static_cast<std::uint8_t>(block->current_player));
+            }
             return next ? std::optional<sim::LeadersView>{std::move(*next)} : std::nullopt;
         };
         screen.set_host(std::move(host));
